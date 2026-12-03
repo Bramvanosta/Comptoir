@@ -11,7 +11,7 @@
   },
   "browserslist": "safari >= 13.1",
   "scripts": {
-    "check": "pnpm --silent check:format && pnpm --silent check:lint && pnpm --silent check:types && pnpm --silent check:test && pnpm --silent check:architecture && pnpm --silent check:tokens && pnpm --silent check:stylesheets && pnpm --silent check:scripts && pnpm --silent check:bundle && pnpm --silent check:rust",
+    "check": "pnpm --silent check:format && pnpm --silent check:lint && pnpm --silent check:types && pnpm --silent check:test && pnpm --silent check:architecture && pnpm --silent check:tokens && pnpm --silent check:stylesheets && pnpm --silent check:scripts && pnpm --silent check:release && pnpm --silent check:bundle && pnpm --silent check:rust",
     "check:format": "sh scripts/quiet.sh biome format --reporter=concise .",
     "check:lint": "sh scripts/quiet.sh biome lint --error-on-warnings --reporter=concise --diagnostic-level=warn .",
     "check:types": "sh scripts/quiet.sh sh scripts/check-types.sh",
@@ -25,6 +25,7 @@
     "check:stylesheets": "sh scripts/quiet.sh node packages/tooling/src/browser-support/stylesheets-main.ts",
     "check:scripts": "sh scripts/quiet.sh node packages/tooling/src/browser-support/scripts-main.ts",
     "check:bundle": "sh scripts/quiet.sh node packages/tooling/src/browser-support/bundle-main.ts",
+    "check:release": "sh scripts/quiet.sh node --test --test-reporter=dot \"scripts/*.test.mjs\"",
     "check:rust": "sh scripts/quiet.sh sh scripts/check-rust.sh",
     "check:desktop": "sh scripts/quiet.sh sh scripts/check-desktop.sh",
     "bindings": "sh scripts/quiet.sh sh scripts/bindings.sh",
@@ -44,6 +45,7 @@
     "@tauri-apps/cli": "2.12.6",
     "@types/node": "26.6.6",
     "typescript": "7.0.2",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "yaml": "2.9.1"
   }
 }

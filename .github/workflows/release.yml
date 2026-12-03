@@ -1,0 +1,297 @@
+# The macOS application and its GitHub release, from a version tag, after Ranch's release.yml
+# (docs/releasing.md):
+#  - a pushed tag vX.Y.Z makes a release, vX.Y.Z-rc.N a pre-release.
+#
+# The build runs the code of every dependency (pnpm's packages and their install scripts, cargo's
+# build scripts and proc macros, the Tauri CLI), so it holds no secret, no variable and no
+# environment; the jobs that hold a token or a secret run no build tool:
+#  - release: the tag is a version (scripts/set-version.mjs); its commit is on main and its CI on
+#    main passed (scripts/check-release-commit.sh); what the `release` environment holds, each set
+#    of secrets all or nothing, a partial set failing here before anything is built
+#    (scripts/release-preflight.mjs, which sees each secret as set or not, never its value); the
+#    release created as a DRAFT, or updated by a re-run.
+#  - build-macos: pnpm install, cargo, the Tauri CLI, `contents: read` and nothing else. One
+#    universal application, unsigned, packed with /usr/bin/tar as
+#    <product>_<version>_universal.app.tar.gz, its sha256 as the job's output, uploaded as an
+#    artifact.
+#  - attach: the packed application checked against the build's sha256, attached to the release
+#    with its SHA256SUMS-macos.txt (scripts/attach-release.sh, `gh release upload --clobber`), then
+#    a build provenance attestation of what ships.
+#  - publish: the release made public, as a pre-release for a tag with -rc.N.
+#
+# The Developer ID signature, the notarization and the DMG come with CPT-18.6, on a fresh runner of
+# the `release` environment between the build and the attachment; the update archive and its feed
+# with CPT-18.7. The release uses the job's own token, handed only to the steps that call `gh`.
+# scripts/release-workflow.test.mjs and scripts/workflows.test.mjs hold this file to its rules.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    # The environment's secrets are only seen as set or not (`secrets.X != ''`).
+    environment: release
+    # Up to 25 minutes waiting for the CI of the tagged commit on main.
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      product: ${{ steps.version.outputs.product }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # The tag is the version; anything but vX.Y.Z or vX.Y.Z-rc.N stops the release here.
+      - name: Version
+        id: version
+        run: node scripts/set-version.mjs "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      - name: On main, with a green CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/check-release-commit.sh "$GITHUB_SHA"
+      # Presence only: no value of a secret reaches this job.
+      - name: What is configured
+        env:
+          HAS_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE != '' }}
+          HAS_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD != '' }}
+          HAS_APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY != '' }}
+          HAS_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID != '' }}
+          HAS_APPLE_API_KEY: ${{ secrets.APPLE_API_KEY != '' }}
+          HAS_APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER != '' }}
+          HAS_APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 != '' }}
+        run: node scripts/release-preflight.mjs --output "$GITHUB_OUTPUT"
+      - name: Release notes
+        env:
+          PRODUCT: ${{ steps.version.outputs.product }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          cat > notes.md <<EOF
+          ## Install
+
+          Download \`${PRODUCT}_${VERSION}_universal.app.tar.gz\`, open it and move ${PRODUCT} into Applications: one universal application, for Apple Silicon and Intel, from macOS 10.13.
+
+          This build is not signed with a Developer ID nor notarized: macOS refuses to open it once downloaded. For a build you trust: \`xattr -dr com.apple.quarantine "/Applications/$PRODUCT.app"\`.
+
+          The file comes with its \`SHA256SUMS-macos.txt\` and a build provenance attestation: \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`.
+          EOF
+          cat notes.md
+      - name: Create the release (draft)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCT: ${{ steps.version.outputs.product }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          set -eu
+          # A re-run updates the release of the tag instead of failing on it, and leaves it a draft
+          # or public as it is. The release is looked up among all of them, drafts included; a
+          # failure of gh stops the step rather than counting as no release.
+          found=$(gh release list --limit 1000 --json tagName,isDraft \
+            --jq '[.[] | select(.tagName == env.GITHUB_REF_NAME)] | length')
+          case "$found" in
+            0)
+              gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "$PRODUCT $VERSION" \
+                --notes-file notes.md --prerelease="$PRERELEASE"
+              ;;
+            1)
+              gh release edit "$GITHUB_REF_NAME" --title "$PRODUCT $VERSION" \
+                --notes-file notes.md --prerelease="$PRERELEASE"
+              ;;
+            *)
+              echo "::error::found '$found' releases for $GITHUB_REF_NAME, expected 0 or 1"
+              exit 1
+              ;;
+          esac
+
+  build-macos:
+    needs: release
+    # Its Xcode and its rustup build both architectures.
+    runs-on: macos-15
+    # Not measured yet: two architectures built from nothing, without a cache.
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The repository's own Node, which pnpm requires (`engines`), and no cache: every package is
+      # fetched afresh and checked against the lockfile.
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Install the dependencies
+        run: pnpm install --frozen-lockfile
+      # The Rust of rust-toolchain.toml, the one CI tested, by the rustup of the runner's image,
+      # with the two targets of a universal build.
+      - name: Set up Rust
+        run: |
+          set -eu
+          rustup toolchain install --no-self-update
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Version
+        id: version
+        run: node scripts/set-version.mjs "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      # Unsigned: no secret here. In three steps, as Ranch builds: a universal build compiles
+      # every binary of the crate for both architectures but merges only the main one into
+      # target/universal-apple-darwin, and the bundler may then look there for `comptoir-mcp`, a
+      # [[bin]] that needs no feature. So the build without the bundle, the merge of that binary
+      # with lipo, then the bundle. `tauri bundle` does not read the default features from the
+      # build: it is given `desktop`, which the main binary requires. `-- --locked`: cargo builds
+      # exactly Cargo.lock, as CI did.
+      - name: Build the application
+        run: |
+          set -eu
+          pnpm tauri build --target universal-apple-darwin --no-bundle -- --locked
+          T=src-tauri/target
+          lipo -create -output "$T/universal-apple-darwin/release/comptoir-mcp" \
+            "$T/aarch64-apple-darwin/release/comptoir-mcp" \
+            "$T/x86_64-apple-darwin/release/comptoir-mcp"
+          pnpm tauri bundle --target universal-apple-darwin --features desktop --bundles app
+      # Every binary the bundle holds, the main one and any other, for both architectures, in
+      # whatever order lipo lists them.
+      - name: Check that it is universal
+        env:
+          PRODUCT: ${{ steps.version.outputs.product }}
+        run: |
+          set -eu
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/$PRODUCT.app"
+          BINARY=$(plutil -extract CFBundleExecutable raw -o - "$APP/Contents/Info.plist")
+          echo "$PRODUCT.app from macOS $(plutil -extract LSMinimumSystemVersion raw -o - "$APP/Contents/Info.plist")"
+          if [ ! -f "$APP/Contents/MacOS/$BINARY" ]; then
+            echo "::error::the bundle holds no $BINARY"
+            exit 1
+          fi
+          for f in "$APP"/Contents/MacOS/*; do
+            echo "$(basename "$f"): $(lipo -archs "$f")"
+            if ! lipo "$f" -verify_arch x86_64 arm64; then
+              echo "::error::$(basename "$f") does not hold both x86_64 and arm64"
+              exit 1
+            fi
+          done
+      # A tar keeps the application's links and modes, and no extended attribute.
+      - name: Pack the application
+        id: pack
+        env:
+          PRODUCT: ${{ steps.version.outputs.product }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          A="$RUNNER_TEMP/artifact"
+          F="${PRODUCT}_${VERSION}_universal.app.tar.gz"
+          rm -rf "$A"
+          mkdir -p "$A"
+          /usr/bin/tar --no-mac-metadata --no-xattrs -czf "$A/$F" \
+            -C src-tauri/target/universal-apple-darwin/release/bundle/macos "$PRODUCT.app"
+          echo "sha256=$(shasum -a 256 "$A/$F" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Keep the packed application
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-unsigned
+          path: ${{ runner.temp }}/artifact
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  attach:
+    needs: [release, build-macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # The attestations' OIDC token is minted here, in a job that runs no build tool, never in the
+    # build job.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the packed application
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-unsigned
+          path: ${{ runner.temp }}/release/macos
+      # The very file build-macos packed (its sha256), alone, before anything is attached.
+      - name: The build job's application
+        env:
+          SHA256: ${{ needs.build-macos.outputs.sha256 }}
+          PRODUCT: ${{ needs.release.outputs.product }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -eu
+          D="$RUNNER_TEMP/release/macos"
+          F="${PRODUCT}_${VERSION}_universal.app.tar.gz"
+          if ! printf '%s\n' "$SHA256" | grep -Eqx '[0-9a-f]{64}'; then
+            echo "::error::build-macos gave no sha256 of its application"
+            exit 1
+          fi
+          found=$(ls -A "$D")
+          if [ "$found" != "$F" ]; then
+            echo "::error::expected $F alone from build-macos, found: $(printf '%s' "$found" | tr '\n' ' ')"
+            exit 1
+          fi
+          (cd "$D" && echo "$SHA256  $F" | shasum -a 256 -c)
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/attach-release.sh macos "$RUNNER_TEMP/release/macos"
+      # What ships, as attached: the files the sums list.
+      - name: Attest the build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/release/macos/SHA256SUMS-macos.txt
+
+  publish:
+    needs: [release, attach]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.release.outputs.prerelease }}
+        run: |
+          set -eu
+          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" != true ]; then
+            echo "already public"
+            exit 0
+          fi
+          if [ "$PRERELEASE" = true ]; then
+            gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease
+          else
+            gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          fi

@@ -25,8 +25,6 @@ The steps that put Comptoir in https://github.com/Bramvanosta/Comptoir, in order
      -f name='v*' -f type=tag
    ```
 
-## To do
-
 4. **Claude**: the first commit, the whole tree of the old repository but `framing/`, pushed to `main`. It is the only push to `main` outside a pull request.
 5. **Claude**: the two rulesets, right after that push. `integration_id` 15368 is GitHub Actions; the actor 5 of type `RepositoryRole` is the admin role, which may bypass them.
 
@@ -85,6 +83,8 @@ The steps that put Comptoir in https://github.com/Bramvanosta/Comptoir, in order
    }
    EOF
    ```
+
+## To do
 
 6. **Claude**: the local checkout. The folder of the new repository becomes the working copy of every session; the folder of the old one is no longer worked in.
 7. **Bram**: the secrets of the environment `release`, when the release tickets ask for them, each with `gh secret set <name> --env release --repo Bramvanosta/Comptoir`, never as a secret of the repository. Each set is all or nothing.
