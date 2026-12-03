@@ -5,8 +5,10 @@
 
 pub mod contract;
 mod in_memory;
+mod sheet_reading;
 
 pub use in_memory::{InMemoryIngredients, InMemoryRecipes};
+pub use sheet_reading::ScriptedSheetReading;
 
 use comptoir_kernel::{Quantity, Ratio, Refusal, Unit};
 use uuid::Uuid;

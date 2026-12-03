@@ -1,8 +1,11 @@
 //! A small client of Anthropic's Claude API over HTTP: whether the API accepts a key
-//! (`GET /v1/models`, which reads nothing and costs nothing), and later a message answered in a
-//! JSON schema. A failure says what the person can do about it, never the API's own message.
+//! (`GET /v1/models`, which reads nothing and costs nothing), and one message about an image,
+//! answered in a JSON schema (structured outputs). A failure says what the person can do about it, never the API's own message.
 
 use std::time::Duration;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 
 /// The address of the API.
 pub const ANTHROPIC_API: &str = "https://api.anthropic.com";
@@ -24,6 +27,25 @@ pub enum Failure {
     /// The API answered something this client does not expect: another status, or a body it
     /// cannot read.
     Unexpected,
+    /// The model declined to answer (`stop_reason` `refusal`).
+    Declined,
+    /// The answer was cut at its most tokens (`stop_reason` `max_tokens`): never half an answer.
+    Cut,
+}
+
+/// One question about an image: the answer held to a JSON schema (structured outputs).
+#[derive(Debug, Clone, Copy)]
+pub struct ImageQuestion<'a> {
+    /// The model, by its identifier.
+    pub model: &'a str,
+    /// The image, a JPEG.
+    pub jpeg: &'a [u8],
+    /// What the model is asked about the image.
+    pub question: &'a str,
+    /// The JSON schema of the answer, every object closed (`additionalProperties: false`).
+    pub schema: &'a serde_json::Value,
+    /// The most tokens of the answer, its thinking included.
+    pub max_tokens: u32,
 }
 
 /// A client of the API at an address: `ANTHROPIC_API`, or a local server in the tests.
@@ -65,6 +87,75 @@ impl Client {
         let body = response.text().await.unwrap_or_default();
         Err(failure_of(status, &body))
     }
+}
+
+impl Client {
+    /// Asks the model about an image: its answer, the JSON the schema holds it to, or why there
+    /// is none.
+    pub async fn ask_about_an_image(
+        &self,
+        key: &str,
+        question: &ImageQuestion<'_>,
+    ) -> Result<serde_json::Value, Failure> {
+        let body = serde_json::json!({
+            "model": question.model,
+            "max_tokens": question.max_tokens,
+            "messages": [{
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": "image/jpeg",
+                            "data": BASE64.encode(question.jpeg),
+                        },
+                    },
+                    { "type": "text", "text": question.question },
+                ],
+            }],
+            "output_config": {
+                "format": { "type": "json_schema", "schema": question.schema },
+            },
+        });
+        let response = self
+            .http
+            .post(format!("{}/v1/messages", self.base))
+            .header("x-api-key", key)
+            .header("anthropic-version", API_VERSION)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|_| Failure::Unreachable)?;
+        let status = response.status().as_u16();
+        let text = response.text().await.map_err(|_| Failure::Unreachable)?;
+        if !(200..300).contains(&status) {
+            return Err(failure_of(status, &text));
+        }
+        answer_of(&text)
+    }
+}
+
+/// The JSON a message answered: the text of its answer read as JSON, once its stop reason says it
+/// ended of itself.
+pub fn answer_of(body: &str) -> Result<serde_json::Value, Failure> {
+    let message: serde_json::Value = serde_json::from_str(body).map_err(|_| Failure::Unexpected)?;
+    match message["stop_reason"].as_str() {
+        Some("end_turn") => {}
+        Some("refusal") => return Err(Failure::Declined),
+        Some("max_tokens") => return Err(Failure::Cut),
+        _ => return Err(Failure::Unexpected),
+    }
+    let text = message["content"]
+        .as_array()
+        .and_then(|blocks| {
+            blocks
+                .iter()
+                .find(|block| block["type"] == "text")
+                .and_then(|block| block["text"].as_str())
+        })
+        .ok_or(Failure::Unexpected)?;
+    serde_json::from_str(text).map_err(|_| Failure::Unexpected)
 }
 
 /// The failure an answer of the API is, from its status and its body.

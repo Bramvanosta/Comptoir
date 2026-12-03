@@ -1,9 +1,10 @@
-//! The key's store and its check in memory, for tests.
+//! The key's store and its check, and the preparation of a photo, in memory, for tests.
 
 use std::pin::pin;
 use std::sync::Mutex;
 use std::task::{Context, Poll, Waker};
 
+use crate::application::photo::{PhotoPreparation, PhotoUnreadable, PreparedPhoto};
 use crate::application::ports::{KeyCheck, KeyCheckFailure, KeyStore};
 use crate::domain::api_key::ApiKey;
 
@@ -91,6 +92,43 @@ impl KeyCheck for ScriptedKeyCheck {
             .expect("the check of the test")
             .push(key.as_sent().to_string());
         self.answer
+    }
+}
+
+/// A preparation that answers as it is told, and counts the photos it was given.
+#[derive(Debug)]
+pub struct ScriptedPreparation {
+    answer: Result<PreparedPhoto, PhotoUnreadable>,
+    given: Mutex<usize>,
+}
+
+impl ScriptedPreparation {
+    /// Makes every photo the JPEG given.
+    pub fn making(jpeg: &[u8]) -> Self {
+        Self {
+            answer: Ok(PreparedPhoto::of_jpeg(jpeg.to_vec())),
+            given: Mutex::new(0),
+        }
+    }
+
+    /// Refuses every photo.
+    pub fn refusing() -> Self {
+        Self {
+            answer: Err(PhotoUnreadable),
+            given: Mutex::new(0),
+        }
+    }
+
+    /// How many photos it was given.
+    pub fn given(&self) -> usize {
+        *self.given.lock().expect("the preparation of the test")
+    }
+}
+
+impl PhotoPreparation for ScriptedPreparation {
+    async fn prepare(&self, _: &[u8]) -> Result<PreparedPhoto, PhotoUnreadable> {
+        *self.given.lock().expect("the preparation of the test") += 1;
+        self.answer.clone()
     }
 }
 

@@ -8,7 +8,7 @@
 //! recipes a recipe may nest, those that hold a recipe and those that use an article, add, change,
 //! move and remove a step, create, change and move a category, list the categories and the recipes
 //! by category, each write with its entries in the change journal, and the ports they read and
-//! write through.
+//! write through. And the port a photo of a sheet is read through, its answer a sheet as written.
 
 mod application;
 mod domain;
@@ -81,6 +81,10 @@ pub use application::remove_component::{
 };
 pub use application::remove_step::{
     RemoveStepOutcome, RemoveStepPorts, RemoveStepRequest, remove_step,
+};
+pub use application::sheet_reading::{
+    LineAsRead, NamesKnown, PhotoShows, ReadingFailure, RecipeSheetReading, SheetAsRead,
+    StepAsRead, read_recipe_sheet,
 };
 pub use domain::category::{
     Category, CategoryChange, CategoryChanging, CategoryColour, CategoryDescription, CategoryField,
