@@ -1,0 +1,1320 @@
+//! The operations of the articles, on Purchasing in memory: each case of the route tests of the
+//! TypeScript (removed in CPT-06.20) that is not about HTTP, kept, its body the arguments of the
+//! command, its answer the command's, and its refusal the typed error with the route's code as its
+//! kind, compared as JSON. What the types of the bindings refuse (a property they do not name, a
+//! word that is none) is refused as the arguments are read, before any operation runs. The recipes
+//! that use an article are told to the in-memory uses, standing for Recipes.
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
+
+use comptoir_journal::{Actor, ActorKind, ChangeAction};
+use comptoir_kernel::Unit;
+use comptoir_lib::commands::{
+    change_article_inner, change_article_on_its_page_inner, create_article_inner,
+    create_supplier_inner, delete_article_inner, list_articles_inner, list_shown_articles_inner,
+    read_article_inner, read_article_on_its_page_inner, read_article_uses_inner,
+};
+use comptoir_lib::contract::{ArticleChange, ArticleCreation, ArticleFilter, ErrorDto};
+use comptoir_purchasing::ArticleUse;
+use comptoir_purchasing::testing::InMemoryArticleUses;
+use serde_json::{Value, json};
+use support::{
+    InMemory, arguments, example_id, id_of, json_of, of, offer_added, price_added, unreadable,
+};
+
+const FIRST_ARTICLE: &str = "00000000-0000-4000-8000-000000000001";
+/// The identifier of what is created after the first article: here, a supplier.
+const SECOND_OBJECT: &str = "00000000-0000-4000-8000-000000000002";
+
+fn flour() -> Value {
+    json!({ "name": "Farine exemple T55", "type": "ingredient", "unit": "gram" })
+}
+
+fn sixty_grams() -> Value {
+    json!({ "value": { "numerator": "60", "denominator": "1" }, "unit": "gram" })
+}
+
+/// Sixty grams as a person types them.
+fn sixty_grams_typed() -> Value {
+    json!({ "value": "60", "unit": "gram" })
+}
+
+/// A body with these fields besides, or in place of its own.
+fn with(body: Value, fields: Value) -> Value {
+    let mut body = body;
+    if let (Some(body), Some(fields)) = (body.as_object_mut(), fields.as_object()) {
+        body.extend(fields.clone());
+    }
+    body
+}
+
+/// Creates an article as the person at the station: what the command answered, as JSON.
+async fn created(station: &InMemory, body: Value) -> Result<Value, Value> {
+    let creation: ArticleCreation = arguments(body);
+    as_json(create_article_inner(&station.ports(), creation).await)
+}
+
+async fn changed(station: &InMemory, id: &str, body: Value) -> Result<Value, Value> {
+    let change: ArticleChange = arguments(body);
+    as_json(change_article_inner(&station.ports(), id_of(id), change).await)
+}
+
+async fn deleted(station: &InMemory, id: &str) -> Result<Value, Value> {
+    as_json(delete_article_inner(&station.ports(), id_of(id)).await)
+}
+
+async fn read(station: &InMemory, id: &str) -> Result<Value, Value> {
+    as_json(read_article_inner(&station.ports(), id_of(id)).await)
+}
+
+async fn uses(station: &InMemory, id: &str) -> Result<Value, Value> {
+    as_json(read_article_uses_inner(&station.ports(), id_of(id)).await)
+}
+
+async fn supplier_created(station: &InMemory, name: &str) -> String {
+    let creation = arguments(json!({ "name": name }));
+    create_supplier_inner(&station.ports(), creation)
+        .await
+        .expect("the supplier")
+        .id
+}
+
+/// An answer, or its error, as they travel.
+fn as_json<T: serde::Serialize>(answer: Result<T, ErrorDto>) -> Result<Value, Value> {
+    answer.map(json_of).map_err(json_of)
+}
+
+/// The refusal of a text a person typed, about `field`, and why.
+fn typed(field: &str, reason: &str, message: &str) -> Value {
+    json!({
+        "kind": "invalid_input",
+        "message": message,
+        "data": { "field": field, "reason": reason },
+    })
+}
+
+#[test]
+fn refuses_a_property_the_route_does_not_know_in_a_creation_and_in_a_change_before_any_operation() {
+    assert!(unreadable::<ArticleCreation>(with(
+        flour(),
+        json!({ "colour": "white" })
+    )));
+    assert!(unreadable::<ArticleChange>(json!({ "colour": "white" })));
+}
+
+#[test]
+fn refuses_before_any_operation_what_the_types_of_the_bindings_refuse() {
+    for (what, wrong) in [
+        ("a type that is not one", json!({ "type": "furniture" })),
+        ("a unit that is not one", json!({ "unit": "cup" })),
+        (
+            "a weight in a unit that is not one",
+            json!({ "litreWeight": { "value": "1", "unit": "pound" } }),
+        ),
+        (
+            "a weight given as a ratio, not as typed",
+            json!({ "litreWeight": { "value": { "numerator": "1", "denominator": "1" }, "unit": "gram" } }),
+        ),
+        (
+            "a weight of a piece given as null in a creation",
+            json!({ "pieceWeight": null }),
+        ),
+        (
+            "a weight of a litre given as null in a creation",
+            json!({ "litreWeight": null }),
+        ),
+    ] {
+        assert!(
+            unreadable::<ArticleCreation>(with(flour(), wrong)),
+            "{what}"
+        );
+    }
+    for (what, change) in [
+        ("a name given as null", json!({ "name": null })),
+        ("a type given as null", json!({ "type": null })),
+        ("a unit given as null", json!({ "unit": null })),
+    ] {
+        assert!(unreadable::<ArticleChange>(change), "{what}");
+    }
+}
+
+#[tokio::test]
+async fn refuses_what_the_route_read_and_refused_with_the_field_that_is_wrong_and_keeps_nothing() {
+    let digits = "1".repeat(41);
+    for (what, wrong, field, reason, message) in [
+        (
+            "a name the article would take, among more spaces than the text read",
+            json!({ "name": format!("{}{}", "a".repeat(120), " ".repeat(81)) }),
+            "name",
+            "too_long",
+            "Too big: expected string to have <=200 characters.".to_string(),
+        ),
+        (
+            "a weight of more than 40 characters",
+            json!({ "pieceWeight": { "value": digits, "unit": "gram" } }),
+            "pieceWeight.value",
+            "not_a_number",
+            format!(
+                "\"{}...\" is not a decimal number: expected one such as 9,40 or 1 250,5.",
+                "1".repeat(40)
+            ),
+        ),
+        (
+            "a weight left blank at the creation, which the form says is missing",
+            json!({ "pieceWeight": { "value": "  ", "unit": "gram" } }),
+            "pieceWeight.value",
+            "empty",
+            "\"\" is not a decimal number: expected one such as 9,40 or 1 250,5.".to_string(),
+        ),
+        (
+            "a weight that is no number",
+            json!({ "pieceWeight": { "value": "abc", "unit": "gram" } }),
+            "pieceWeight.value",
+            "not_a_number",
+            "\"abc\" is not a decimal number: expected one such as 9,40 or 1 250,5.".to_string(),
+        ),
+        (
+            "a weight whose point could separate thousands",
+            json!({ "litreWeight": { "value": "1.250", "unit": "gram" } }),
+            "litreWeight.value",
+            "ambiguous",
+            "\"1.250\" could be a thousand or a decimal: write the decimals with a comma, such as 0,188, or the thousands with a space, such as 1 250.".to_string(),
+        ),
+    ] {
+        let station = InMemory::new();
+
+        let creation = created(&station, with(flour(), wrong)).await;
+
+        assert_eq!(creation, Err(typed(field, reason, &message)), "{what}");
+        assert_eq!(station.entries().len(), 0, "{what}");
+    }
+}
+
+#[tokio::test]
+async fn refuses_a_change_whose_weight_or_name_the_route_refused_with_the_field_that_is_wrong() {
+    let station = InMemory::new();
+    created(
+        &station,
+        with(flour(), json!({ "pieceWeight": sixty_grams_typed() })),
+    )
+    .await
+    .expect("the flour");
+
+    let name = changed(&station, FIRST_ARTICLE, json!({ "name": "a".repeat(201) })).await;
+    let weight = changed(
+        &station,
+        FIRST_ARTICLE,
+        json!({ "litreWeight": { "value": "1/2", "unit": "gram" } }),
+    )
+    .await;
+    let piece_weight = changed(
+        &station,
+        FIRST_ARTICLE,
+        json!({ "pieceWeight": { "value": "  ", "unit": "gram" } }),
+    )
+    .await;
+
+    assert_eq!(
+        name,
+        Err(typed(
+            "name",
+            "too_long",
+            "Too big: expected string to have <=200 characters."
+        ))
+    );
+    assert_eq!(
+        weight,
+        Err(typed(
+            "litreWeight.value",
+            "not_a_number",
+            "\"1/2\" is not a decimal number: expected one such as 9,40 or 1 250,5."
+        ))
+    );
+    // A weight whose value is left blank is removed, as `null` removes it.
+    assert_eq!(
+        piece_weight.expect("the change")["pieceWeight"],
+        Value::Null
+    );
+    assert_eq!(station.entries().len(), 2);
+}
+
+#[tokio::test]
+async fn reads_a_name_of_120_characters_among_spaces_up_to_the_longest_text_read_which_the_article_trims()
+ {
+    let station = InMemory::new();
+    let name = "a".repeat(120);
+
+    let creation = created(
+        &station,
+        with(
+            flour(),
+            json!({ "name": format!("{}{name}{}", " ".repeat(40), " ".repeat(40)) }),
+        ),
+    )
+    .await;
+
+    assert_eq!(creation.expect("the article")["name"], json!(name));
+}
+
+#[tokio::test]
+async fn counts_the_text_read_in_utf_16_code_units_as_the_route_did_not_in_bytes_nor_in_characters()
+{
+    let station = InMemory::new();
+    // 200 code units of 320 bytes: 40 spaces, 120 letters of two bytes each, 40 spaces.
+    let accented = "é".repeat(120);
+    // 202 code units of 101 characters: each emoji is two code units.
+    let emoji = "🍵".repeat(101);
+
+    let creation = created(
+        &station,
+        with(
+            flour(),
+            json!({ "name": format!("{}{accented}{}", " ".repeat(40), " ".repeat(40)) }),
+        ),
+    )
+    .await;
+    let refused = created(&station, with(flour(), json!({ "name": emoji }))).await;
+
+    assert_eq!(creation.expect("the article")["name"], json!(accented));
+    assert_eq!(
+        refused,
+        Err(typed(
+            "name",
+            "too_long",
+            "Too big: expected string to have <=200 characters."
+        ))
+    );
+}
+
+#[tokio::test]
+async fn answers_the_reason_an_article_whose_preferred_offer_has_no_price_has_no_unit_price() {
+    let station = InMemory::new();
+    created(&station, flour()).await.expect("the flour");
+    let supplier = supplier_created(&station, "Grossiste exemple").await;
+    let ports = station.ports();
+    offer_added(
+        &ports,
+        FIRST_ARTICLE,
+        &supplier,
+        of(1, Unit::Kilogram),
+        None,
+    )
+    .await;
+
+    let listed = list_articles_inner(&ports).await.map(json_of);
+
+    assert_eq!(
+        listed.expect("the articles")["articles"][0]["unitPrice"],
+        json!({ "outcome": "not_priced", "reason": "no_price" })
+    );
+}
+
+#[tokio::test]
+async fn reads_a_weight_typed_in_40_characters_among_spaces_the_most_a_number_is_read_in() {
+    let station = InMemory::new();
+    // Trimmed before it is counted: the spaces around it are not among the 40.
+    let typed = format!("  0,{}  ", "9".repeat(38));
+
+    let creation = created(
+        &station,
+        with(
+            flour(),
+            json!({ "pieceWeight": { "value": typed, "unit": "gram" } }),
+        ),
+    )
+    .await;
+
+    assert_eq!(
+        creation.expect("the article")["pieceWeight"],
+        json!({
+            "value": { "numerator": "9".repeat(38), "denominator": format!("1{}", "0".repeat(38)) },
+            "unit": "gram",
+        })
+    );
+}
+
+#[tokio::test]
+async fn answers_what_the_article_refuses_as_an_invalid_input_with_the_field_it_is_about() {
+    let station = InMemory::new();
+    let no_weight = json!({ "value": "0", "unit": "gram" });
+    let in_litres = json!({ "value": "1", "unit": "litre" });
+
+    created(&station, flour()).await.expect("the flour");
+    let unnamed = created(&station, with(flour(), json!({ "name": "   " }))).await;
+    let weightless = created(
+        &station,
+        with(
+            flour(),
+            json!({ "name": "Sucre exemple", "pieceWeight": no_weight }),
+        ),
+    )
+    .await;
+    let weighed = changed(
+        &station,
+        FIRST_ARTICLE,
+        json!({ "pieceWeight": sixty_grams_typed(), "litreWeight": in_litres }),
+    )
+    .await;
+
+    assert_eq!(
+        unnamed,
+        Err(typed(
+            "name",
+            "empty",
+            "The name of an article is empty: expected 1 to 120 characters."
+        ))
+    );
+    assert_eq!(
+        weightless,
+        Err(typed(
+            "pieceWeight",
+            "not_above_zero",
+            "The weight of a piece is a mass above zero, such as 60 g."
+        ))
+    );
+    assert_eq!(
+        weighed,
+        Err(typed(
+            "litreWeight",
+            "not_a_mass",
+            "The weight of a litre is a mass, in grams or kilograms, such as 60 g: it was given in litre."
+        ))
+    );
+    assert_eq!(station.entries().len(), 1);
+}
+
+#[tokio::test]
+async fn cpt_23_6_ac3_keeps_a_name_typed_among_spaces_trimmed_its_runs_made_one_and_refuses_one_empty_or_longer_than_120_characters_on_the_name()
+ {
+    let station = InMemory::new();
+    let too_long = "a".repeat(121);
+
+    let creation = created(
+        &station,
+        with(flour(), json!({ "name": "  Farine   exemple  T55 " })),
+    )
+    .await;
+    let renamed = changed(
+        &station,
+        FIRST_ARTICLE,
+        json!({ "name": "\tFarine  exemple   T65  " }),
+    )
+    .await;
+    let empty = created(&station, with(flour(), json!({ "name": "" }))).await;
+    let longer = created(&station, with(flour(), json!({ "name": too_long }))).await;
+    let renamed_empty = changed(&station, FIRST_ARTICLE, json!({ "name": "   " })).await;
+    let renamed_longer = changed(&station, FIRST_ARTICLE, json!({ "name": too_long })).await;
+
+    assert_eq!(
+        creation.expect("the article")["name"],
+        json!("Farine exemple T55")
+    );
+    assert_eq!(
+        renamed.expect("the article")["name"],
+        json!("Farine exemple T65")
+    );
+    let refused_empty = typed(
+        "name",
+        "empty",
+        "The name of an article is empty: expected 1 to 120 characters.",
+    );
+    let refused_longer = typed(
+        "name",
+        "too_long",
+        "The name of an article has more than 120 characters.",
+    );
+    assert_eq!(empty, Err(refused_empty.clone()));
+    assert_eq!(renamed_empty, Err(refused_empty));
+    assert_eq!(longer, Err(refused_longer.clone()));
+    assert_eq!(renamed_longer, Err(refused_longer));
+    assert_eq!(station.entries().len(), 2);
+}
+
+#[tokio::test]
+async fn cpt_06_2_ac2_refuses_a_name_another_article_has_in_another_letter_case_with_that_article()
+{
+    let station = InMemory::new();
+    created(&station, flour()).await.expect("the flour");
+
+    let refused = created(
+        &station,
+        with(flour(), json!({ "name": "FARINE exemple t55" })),
+    )
+    .await;
+
+    assert_eq!(
+        refused,
+        Err(json!({
+            "kind": "article_name_already_used",
+            "message": "The name is already used by the article \"Farine exemple T55\".",
+            "data": { "article": { "id": FIRST_ARTICLE, "name": "Farine exemple T55" } },
+        }))
+    );
+}
+
+#[tokio::test]
+async fn cpt_06_2_ac4_refuses_the_deletion_of_an_article_an_offer_uses_with_the_offer_and_keeps_the_article()
+ {
+    let station = InMemory::new();
+    created(&station, flour()).await.expect("the flour");
+    let supplier = supplier_created(&station, "Moulin exemple").await;
+    let offer = offer_added(
+        &station.ports(),
+        FIRST_ARTICLE,
+        &supplier,
+        of(25, Unit::Kilogram),
+        Some("sac"),
+    )
+    .await;
+
+    let refused = deleted(&station, FIRST_ARTICLE).await;
+
+    assert_eq!(
+        refused,
+        Err(json!({
+            "kind": "article_in_use",
+            "message": "The article \"Farine exemple T55\" cannot be deleted: it is used by the offer \"Moulin exemple, sac, 25 kg\".",
+            "data": {
+                "uses": [{ "kind": "offer", "id": offer, "name": "Moulin exemple, sac, 25 kg" }],
+                "usesShown": "l'offre «\u{202f}Moulin exemple, sac de 25 kg\u{202f}»",
+            },
+        }))
+    );
+    assert!(read(&station, FIRST_ARTICLE).await.is_ok());
+}
+
+#[tokio::test]
+async fn cpt_06_2_ac3_and_cpt_06_16_ac4_changes_only_the_fields_given_removes_a_weight_given_as_null_and_journals_each_change_by_the_person_at_the_station()
+ {
+    let station = InMemory::new();
+    created(&station, flour()).await.expect("the flour");
+
+    let weighed = changed(
+        &station,
+        FIRST_ARTICLE,
+        json!({ "pieceWeight": sixty_grams_typed() }),
+    )
+    .await;
+    let unchanged = changed(&station, FIRST_ARTICLE, json!({})).await;
+    let unweighed = changed(&station, FIRST_ARTICLE, json!({ "pieceWeight": null })).await;
+
+    let flour = with(
+        flour(),
+        json!({ "id": FIRST_ARTICLE, "pieceWeight": null, "litreWeight": null }),
+    );
+    let weighed_flour = with(flour.clone(), json!({ "pieceWeight": sixty_grams() }));
+    assert_eq!(weighed, Ok(weighed_flour.clone()));
+    assert_eq!(unchanged, Ok(weighed_flour));
+    assert_eq!(unweighed, Ok(flour));
+    let entries: Vec<_> = station
+        .entries()
+        .into_iter()
+        .map(|recorded| {
+            let entry = recorded.entry;
+            let fields: Vec<_> = entry
+                .fields()
+                .iter()
+                .map(|field| {
+                    (
+                        field.name().to_string(),
+                        field.before().cloned(),
+                        field.after().cloned(),
+                    )
+                })
+                .collect();
+            (entry.actor().kind(), entry.action(), fields)
+        })
+        .collect();
+    assert_eq!(entries.len(), 3);
+    assert_eq!(
+        entries[0..1]
+            .iter()
+            .map(|(actor, action, _)| (*actor, *action))
+            .collect::<Vec<_>>(),
+        [(ActorKind::Person, ChangeAction::Created)]
+    );
+    assert_eq!(
+        entries[1..],
+        [
+            (
+                ActorKind::Person,
+                ChangeAction::Changed,
+                vec![(
+                    "pieceWeight".to_string(),
+                    Some(Value::Null),
+                    Some(sixty_grams())
+                )]
+            ),
+            (
+                ActorKind::Person,
+                ChangeAction::Changed,
+                vec![(
+                    "pieceWeight".to_string(),
+                    Some(sixty_grams()),
+                    Some(Value::Null)
+                )]
+            ),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn creates_an_article_with_the_weight_of_a_litre_sets_it_and_removes_it_given_as_null() {
+    let station = InMemory::new();
+    let a_litre_weighs =
+        json!({ "value": { "numerator": "103", "denominator": "100" }, "unit": "kilogram" });
+
+    let creation = created(
+        &station,
+        with(
+            flour(),
+            json!({ "litreWeight": { "value": "1,03", "unit": "kilogram" } }),
+        ),
+    )
+    .await;
+    let unweighed = changed(&station, FIRST_ARTICLE, json!({ "litreWeight": null })).await;
+    let weighed = changed(
+        &station,
+        FIRST_ARTICLE,
+        json!({ "litreWeight": sixty_grams_typed() }),
+    )
+    .await;
+
+    let flour = with(flour(), json!({ "id": FIRST_ARTICLE, "pieceWeight": null }));
+    assert_eq!(
+        creation,
+        Ok(with(
+            flour.clone(),
+            json!({ "litreWeight": a_litre_weighs })
+        ))
+    );
+    assert_eq!(
+        unweighed,
+        Ok(with(flour.clone(), json!({ "litreWeight": null })))
+    );
+    assert_eq!(
+        weighed,
+        Ok(with(flour, json!({ "litreWeight": sixty_grams() })))
+    );
+    let last_fields: Vec<_> = station
+        .entries()
+        .iter()
+        .filter_map(|recorded| {
+            let field = recorded.entry.fields().last()?;
+            Some((
+                field.name().to_string(),
+                field.before().cloned(),
+                field.after().cloned(),
+            ))
+        })
+        .collect();
+    assert_eq!(
+        last_fields,
+        [
+            (
+                "litreWeight".to_string(),
+                None,
+                Some(a_litre_weighs.clone())
+            ),
+            (
+                "litreWeight".to_string(),
+                Some(a_litre_weighs),
+                Some(Value::Null)
+            ),
+            (
+                "litreWeight".to_string(),
+                Some(Value::Null),
+                Some(sixty_grams())
+            ),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn changes_the_type_and_the_unit_of_an_article() {
+    let station = InMemory::new();
+    created(&station, flour()).await.expect("the flour");
+
+    let changed = changed(
+        &station,
+        FIRST_ARTICLE,
+        json!({ "type": "packaging", "unit": "kilogram" }),
+    )
+    .await
+    .expect("the change");
+
+    assert_eq!(
+        (&changed["name"], &changed["type"], &changed["unit"]),
+        (
+            &json!("Farine exemple T55"),
+            &json!("packaging"),
+            &json!("kilogram")
+        )
+    );
+    assert_eq!(read(&station, FIRST_ARTICLE).await, Ok(changed));
+}
+
+#[tokio::test]
+async fn cpt_06_5_ac1_lists_the_articles_each_with_the_number_of_its_offers_its_preferred_offer_and_its_unit_price_or_the_reason_it_has_none()
+ {
+    let station = InMemory::new();
+    created(&station, flour()).await.expect("the flour");
+    let supplier = supplier_created(&station, "Grossiste exemple").await;
+    created(&station, with(flour(), json!({ "name": "Sucre exemple" })))
+        .await
+        .expect("the sugar");
+    // The identifiers given in the order of the creations: the flour, the supplier, the sugar,
+    // then the offers.
+    let (sugar_id, offer_id) = (example_id(3).to_string(), example_id(4).to_string());
+    let ports = station.ports();
+    offer_added(
+        &ports,
+        FIRST_ARTICLE,
+        &supplier,
+        of(10, Unit::Kilogram),
+        Some("sac"),
+    )
+    .await;
+    offer_added(&ports, FIRST_ARTICLE, &supplier, of(60, Unit::Gram), None).await;
+    price_added(&ports, &offer_id, "2025-11-12", "89").await;
+
+    let listed = list_articles_inner(&ports).await.map(json_of);
+
+    let ten_kilograms =
+        json!({ "value": { "numerator": "10", "denominator": "1" }, "unit": "kilogram" });
+    let unknown_weights = json!({ "pieceWeight": null, "litreWeight": null });
+    assert_eq!(
+        listed,
+        Ok(json!({
+            "articles": [
+                with(with(with(flour(), unknown_weights.clone()), json!({ "id": FIRST_ARTICLE })), json!({
+                    "offerCount": 2,
+                    "preferredOffer": {
+                        "id": offer_id,
+                        "supplier": { "id": SECOND_OBJECT, "name": "Grossiste exemple" },
+                        "packSize": ten_kilograms,
+                        "packName": "sac",
+                    },
+                    "unitPrice": {
+                        "outcome": "priced",
+                        "amount": { "numerator": "89", "denominator": "10" },
+                        "per": { "value": { "numerator": "1", "denominator": "1" }, "unit": "kilogram" },
+                        "offerId": offer_id,
+                        "priceDate": "2025-11-12",
+                    },
+                })),
+                with(with(flour(), unknown_weights), json!({
+                    "id": sugar_id,
+                    "name": "Sucre exemple",
+                    "offerCount": 0,
+                    "preferredOffer": null,
+                    "unitPrice": { "outcome": "not_priced", "reason": "no_offer" },
+                })),
+            ],
+        }))
+    );
+}
+
+#[tokio::test]
+async fn answers_the_unit_price_of_an_article_whose_pack_does_not_convert_with_the_conversion_it_lacks()
+ {
+    let station = InMemory::new();
+    created(&station, flour()).await.expect("the flour");
+    let supplier = supplier_created(&station, "Grossiste exemple").await;
+    let ports = station.ports();
+    let offer = offer_added(&ports, FIRST_ARTICLE, &supplier, of(6, Unit::Piece), None).await;
+    price_added(&ports, &offer, "2025-11-12", "3").await;
+
+    let listed = list_articles_inner(&ports).await.map(json_of);
+
+    assert_eq!(
+        listed.expect("the articles")["articles"][0]["unitPrice"],
+        json!({
+            "outcome": "not_priced",
+            "reason": "pack_does_not_convert",
+            "missingConversion": { "from": "piece", "to": "mass" },
+        })
+    );
+}
+
+#[tokio::test]
+async fn answers_the_code_of_an_unknown_article_to_a_change_and_a_deletion_of_an_identifier_no_article_has()
+ {
+    let station = InMemory::new();
+    let unknown = "00000000-0000-4000-8000-0000000000c9";
+    let refusal = json!({
+        "kind": "unknown_article",
+        "message": format!("No article has the identifier {unknown}."),
+    });
+
+    let change = changed(&station, unknown, json!({ "name": "Sucre exemple" })).await;
+    let deletion = deleted(&station, unknown).await;
+
+    assert_eq!(change, Err(refusal.clone()));
+    assert_eq!(deletion, Err(refusal));
+}
+
+#[tokio::test]
+async fn reads_an_article_and_answers_the_code_of_its_own_to_an_identifier_no_article_has_read_in_lower_case()
+ {
+    let station = InMemory::new();
+    created(&station, flour()).await.expect("the flour");
+    let unknown = "00000000-0000-4000-8000-0000000000C9";
+
+    let found = read(&station, FIRST_ARTICLE).await;
+    let not_found = read(&station, unknown).await;
+
+    assert_eq!(
+        found,
+        Ok(with(
+            flour(),
+            json!({ "id": FIRST_ARTICLE, "pieceWeight": null, "litreWeight": null })
+        ))
+    );
+    assert_eq!(
+        not_found,
+        Err(json!({
+            "kind": "unknown_article",
+            "message": format!("No article has the identifier {}.", unknown.to_lowercase()),
+        }))
+    );
+}
+
+/// Six example recipes that use the flour, told in the order of their names, as Recipes answers
+/// them, each by an identifier with a letter.
+fn six_recipes() -> Vec<ArticleUse> {
+    ["Abricot", "Brioche", "Kouign", "Mousse", "zeste", "éclair"]
+        .into_iter()
+        .zip(0xa1..)
+        .map(|(name, last)| ArticleUse::Recipe {
+            id: example_id(last).into(),
+            name: format!("{name} exemple"),
+        })
+        .collect()
+}
+
+fn as_a_recipe(recipe: &ArticleUse) -> Value {
+    json!({ "kind": "recipe", "id": json_id(recipe), "name": recipe.name() })
+}
+
+fn json_id(recipe: &ArticleUse) -> String {
+    match recipe {
+        ArticleUse::Offer { id, .. } => id.to_string(),
+        ArticleUse::Recipe { id, .. } => id.to_string(),
+    }
+}
+
+#[tokio::test]
+async fn cpt_07_2_ac4_names_what_uses_an_article_as_its_deletion_names_it_its_offer_then_its_recipes_read_from_an_identifier_in_upper_case()
+ {
+    let recipes = six_recipes();
+    let station =
+        InMemory::used(InMemoryArticleUses::default().used_by(example_id(1).into(), &recipes));
+    created(&station, flour()).await.expect("the flour");
+    created(&station, with(flour(), json!({ "name": "Sucre exemple" })))
+        .await
+        .expect("the sugar");
+    let supplier = supplier_created(&station, "Moulin exemple").await;
+    let offer = offer_added(
+        &station.ports(),
+        FIRST_ARTICLE,
+        &supplier,
+        of(500, Unit::Gram),
+        Some("sachet"),
+    )
+    .await;
+
+    let of_the_flour = uses(&station, &FIRST_ARTICLE.to_uppercase()).await;
+    let of_the_sugar = uses(&station, &example_id(2).to_string()).await;
+
+    let mut expected =
+        vec![json!({ "kind": "offer", "id": offer, "name": "Moulin exemple, sachet, 500 g" })];
+    expected.extend(recipes.iter().map(as_a_recipe));
+    assert_eq!(of_the_flour, Ok(json!({ "uses": expected })));
+    assert_eq!(of_the_sugar, Ok(json!({ "uses": [] })));
+}
+
+#[tokio::test]
+async fn cpt_07_2_ac4_answers_the_code_of_an_unknown_article_to_the_uses_of_an_identifier_no_article_has_and_refuses_one_that_is_none_before_any_operation()
+ {
+    let station = InMemory::new();
+    let unknown = "00000000-0000-4000-8000-0000000000C9";
+
+    assert_eq!(
+        uses(&station, unknown).await,
+        Err(json!({
+            "kind": "unknown_article",
+            "message": format!("No article has the identifier {}.", unknown.to_lowercase()),
+        }))
+    );
+    assert!(unreadable::<uuid::Uuid>(json!("farine")));
+}
+
+#[tokio::test]
+async fn cpt_06_16_ac2_cpt_23_6_refuses_the_deletion_of_an_article_used_by_more_than_three_with_every_use_names_three_and_how_many_more_and_writes_them_all_as_french_joins_them()
+ {
+    let recipes = six_recipes();
+    let station =
+        InMemory::used(InMemoryArticleUses::default().used_by(example_id(1).into(), &recipes));
+    created(&station, flour()).await.expect("the flour");
+    let supplier = supplier_created(&station, "Moulin exemple").await;
+    let offer = offer_added(
+        &station.ports(),
+        FIRST_ARTICLE,
+        &supplier,
+        of(500, Unit::Gram),
+        Some("sachet"),
+    )
+    .await;
+
+    let refused = deleted(&station, FIRST_ARTICLE).await;
+
+    let mut every_use =
+        vec![json!({ "kind": "offer", "id": offer, "name": "Moulin exemple, sachet, 500 g" })];
+    every_use.extend(recipes.iter().map(as_a_recipe));
+    assert_eq!(
+        refused,
+        Err(json!({
+            "kind": "article_in_use",
+            "message": "The article \"Farine exemple T55\" cannot be deleted: it is used by the offer \"Moulin exemple, sachet, 500 g\", the recipe \"Abricot exemple\", the recipe \"Brioche exemple\" and 4 more.",
+            "data": {
+                "uses": every_use,
+                "usesShown": "l'offre «\u{202f}Moulin exemple, sachet de 500 g\u{202f}», \
+                    la recette «\u{202f}Abricot exemple\u{202f}», \
+                    la recette «\u{202f}Brioche exemple\u{202f}», \
+                    la recette «\u{202f}Kouign exemple\u{202f}», \
+                    la recette «\u{202f}Mousse exemple\u{202f}», \
+                    la recette «\u{202f}zeste exemple\u{202f}» \
+                    et la recette «\u{202f}éclair exemple\u{202f}»",
+            },
+        }))
+    );
+    assert!(read(&station, FIRST_ARTICLE).await.is_ok());
+}
+
+#[tokio::test]
+async fn cpt_07_1_ac4_refuses_that_an_article_a_recipe_uses_becomes_packaging_with_the_recipe_and_keeps_it()
+ {
+    let recipe = ArticleUse::Recipe {
+        id: example_id(0xa1).into(),
+        name: "Cake exemple aux noix".to_string(),
+    };
+    let station = InMemory::used(
+        InMemoryArticleUses::default()
+            .used_as_an_ingredient_by(example_id(1).into(), std::slice::from_ref(&recipe)),
+    );
+    created(&station, with(flour(), json!({ "name": "Noix exemple" })))
+        .await
+        .expect("the nut");
+
+    let refused = changed(&station, FIRST_ARTICLE, json!({ "type": "packaging" })).await;
+
+    assert_eq!(
+        refused,
+        Err(json!({
+            "kind": "article_used_as_an_ingredient",
+            "message": "The article \"Noix exemple\" cannot become packaging: it is used by the recipe \"Cake exemple aux noix\".",
+            "data": {
+                "uses": [as_a_recipe(&recipe)],
+                "recipesUsingIt": "la recette «\u{202f}Cake exemple aux noix\u{202f}» l'utilise",
+            },
+        }))
+    );
+    assert_eq!(
+        read(&station, FIRST_ARTICLE).await.expect("the nut")["type"],
+        json!("ingredient")
+    );
+}
+
+#[tokio::test]
+async fn deletes_an_article_nothing_uses_which_is_then_unknown_the_deletion_journaled_by_the_person_at_the_station()
+ {
+    let station = InMemory::new();
+    created(&station, flour()).await.expect("the flour");
+
+    let deletion = deleted(&station, FIRST_ARTICLE).await;
+
+    assert_eq!(deletion, Ok(Value::Null));
+    assert!(read(&station, FIRST_ARTICLE).await.is_err());
+    let last = station.entries().pop().expect("an entry").entry;
+    assert_eq!(
+        (last.actor(), last.action()),
+        (&Actor::Person, ChangeAction::Deleted)
+    );
+}
+
+/// Creates an example article of a type in a unit, as the person at the station: its identifier.
+async fn article_of(station: &InMemory, name: &str, article_type: &str, unit: &str) -> String {
+    let body = json!({ "name": name, "type": article_type, "unit": unit });
+    created(station, body).await.expect("the article")["id"]
+        .as_str()
+        .expect("an identifier")
+        .to_string()
+}
+
+/// An offer of the article by the supplier, in a pack, priced from a day: its identifier.
+async fn priced_offer(
+    station: &InMemory,
+    article: &str,
+    supplier: &str,
+    pack: (i64, Unit, Option<&str>),
+    day: &str,
+    euros: &str,
+) -> String {
+    let ports = station.ports();
+    let offer = offer_added(&ports, article, supplier, of(pack.0, pack.1), pack.2).await;
+    price_added(&ports, &offer, day, euros).await;
+    offer
+}
+
+/// The list of the articles the filter keeps, as the screen asks it.
+async fn shown(station: &InMemory, filter: Value) -> Value {
+    let filter: ArticleFilter = arguments(filter);
+    as_json(list_shown_articles_inner(&station.ports(), filter).await).expect("the articles")
+}
+
+/// Every article, as the screen asks for it with no search and every type.
+fn no_filter() -> Value {
+    json!({ "search": "", "type": null })
+}
+
+/// The names of the articles of a list, in its order.
+fn names_shown(list: &Value) -> Vec<String> {
+    list["articles"]
+        .as_array()
+        .expect("the articles")
+        .iter()
+        .map(|article| article["name"].as_str().expect("a name").to_string())
+        .collect()
+}
+
+#[test]
+fn cpt_23_4_refuses_a_filter_without_its_search_or_its_type_or_with_a_property_it_does_not_know() {
+    assert!(unreadable::<ArticleFilter>(json!({ "type": null })));
+    assert!(unreadable::<ArticleFilter>(json!({ "search": "" })));
+    assert!(unreadable::<ArticleFilter>(
+        json!({ "search": "", "type": "furniture" })
+    ));
+    assert!(unreadable::<ArticleFilter>(
+        json!({ "search": "", "type": null, "unit": "gram" })
+    ));
+}
+
+#[tokio::test]
+async fn cpt_23_4_ac1_lists_the_articles_without_a_price_first_then_those_with_one_each_group_in_the_order_of_french()
+ {
+    let station = InMemory::new();
+    let supplier = supplier_created(&station, "Grossiste exemple").await;
+    // The order of French and the order of the core, by code point once folded, differ: an
+    // accented first letter comes after `z` in the second.
+    for name in ["Zeste exemple", "Éclair exemple", "abricot exemple"] {
+        let article = article_of(&station, name, "ingredient", "gram").await;
+        priced_offer(
+            &station,
+            &article,
+            &supplier,
+            (1, Unit::Kilogram, None),
+            "2026-02-12",
+            "9.40",
+        )
+        .await;
+    }
+    let ports = station.ports();
+    for name in ["Sucre exemple", "Échalote exemple"] {
+        article_of(&station, name, "ingredient", "gram").await;
+    }
+    let butter = article_of(&station, "beurre exemple", "ingredient", "gram").await;
+    offer_added(&ports, &butter, &supplier, of(1, Unit::Kilogram), None).await;
+
+    let list = shown(&station, no_filter()).await;
+
+    assert_eq!(
+        names_shown(&list),
+        [
+            "beurre exemple",
+            "Échalote exemple",
+            "Sucre exemple",
+            "abricot exemple",
+            "Éclair exemple",
+            "Zeste exemple",
+        ]
+    );
+    assert_eq!(list["count"], json!(6));
+    assert_eq!(list["countShown"], json!("6 articles"));
+    assert_eq!(list["keptShown"], json!("6 articles"));
+    assert_eq!(list["withoutPriceShown"], json!("3"));
+}
+
+#[tokio::test]
+async fn cpt_23_4_ac2_keeps_the_articles_of_the_type_whose_name_holds_the_search_whatever_its_accents_its_ligatures_and_its_case()
+ {
+    let station = InMemory::new();
+    for (name, article_type) in [
+        ("Crème fraîche exemple", "ingredient"),
+        ("Crème glacée exemple", "resold_as_it_is"),
+        ("Boîte à crème exemple", "packaging"),
+        ("Œufs exemple", "ingredient"),
+        ("Oeufs frais exemple", "ingredient"),
+    ] {
+        article_of(&station, name, article_type, "gram").await;
+    }
+    let filter =
+        |search: &str, article_type: Value| json!({ "search": search, "type": article_type });
+
+    let creams = shown(&station, filter("CREME", Value::Null)).await;
+    let ingredients = shown(&station, filter("crème", json!("ingredient"))).await;
+    let packaging = shown(&station, filter("", json!("packaging"))).await;
+    let eggs = shown(&station, filter("  œufs ", json!("ingredient"))).await;
+    let none = shown(&station, filter("tarte", Value::Null)).await;
+    let every = shown(&station, filter("   ", Value::Null)).await;
+
+    assert_eq!(
+        names_shown(&creams),
+        [
+            "Boîte à crème exemple",
+            "Crème fraîche exemple",
+            "Crème glacée exemple"
+        ]
+    );
+    assert_eq!(names_shown(&ingredients), ["Crème fraîche exemple"]);
+    assert_eq!(names_shown(&packaging), ["Boîte à crème exemple"]);
+    assert_eq!(names_shown(&eggs), ["Œufs exemple", "Oeufs frais exemple"]);
+    assert_eq!(names_shown(&none), Vec::<String>::new());
+    assert_eq!(names_shown(&every).len(), 5);
+    // The counts are of every article, whatever the filter keeps, but the one of those kept.
+    assert_eq!(ingredients["count"], json!(5));
+    assert_eq!(ingredients["countShown"], json!("5 articles"));
+    assert_eq!(ingredients["withoutPriceShown"], json!("5"));
+    assert_eq!(ingredients["keptShown"], json!("1 article"));
+    assert_eq!(none["count"], json!(5));
+    assert_eq!(none["keptShown"], json!("0 article"));
+}
+
+#[tokio::test]
+async fn cpt_23_4_ac3_answers_each_unit_price_written_for_its_reference_quantity_with_its_day_or_the_kind_of_its_reason()
+ {
+    let station = InMemory::new();
+    let supplier = supplier_created(&station, "Grossiste exemple").await;
+    let in_grams = article_of(&station, "a en grammes", "ingredient", "gram").await;
+    let in_kilograms = article_of(&station, "b en kilogrammes", "ingredient", "kilogram").await;
+    let in_millilitres = article_of(&station, "c en millilitres", "ingredient", "millilitre").await;
+    let in_litres = article_of(&station, "d en litres", "ingredient", "litre").await;
+    let in_pieces = article_of(&station, "e en pièces", "packaging", "piece").await;
+    let below_a_cent = article_of(&station, "f sous le centime", "packaging", "piece").await;
+    let without_offer = article_of(&station, "g sans offre", "ingredient", "gram").await;
+    let without_price = article_of(&station, "h sans prix", "ingredient", "gram").await;
+    let lacking_a_piece = article_of(&station, "i sans poids de pièce", "ingredient", "gram").await;
+    let lacking_a_litre = article_of(&station, "j sans poids de litre", "ingredient", "gram").await;
+    let not_converting = article_of(&station, "k sans conversion", "ingredient", "piece").await;
+    for (article, pack, euros) in [
+        (&in_grams, (1, Unit::Kilogram, Some("plaque")), "9.40"),
+        (&in_kilograms, (25, Unit::Kilogram, Some("sac")), "23"),
+        (&in_millilitres, (500, Unit::Millilitre, None), "2"),
+        (&in_litres, (2, Unit::Litre, Some("bidon")), "9.20"),
+        (&in_pieces, (100, Unit::Piece, Some("lot")), "28"),
+        (&below_a_cent, (1000, Unit::Piece, None), "3"),
+        (&lacking_a_piece, (6, Unit::Piece, None), "3"),
+        (&lacking_a_litre, (1, Unit::Litre, None), "3"),
+        (&not_converting, (1, Unit::Litre, None), "3"),
+    ] {
+        priced_offer(&station, article, &supplier, pack, "2026-02-12", euros).await;
+    }
+    let ports = station.ports();
+    offer_added(
+        &ports,
+        &without_price,
+        &supplier,
+        of(1, Unit::Kilogram),
+        None,
+    )
+    .await;
+
+    let list = shown(&station, no_filter()).await;
+
+    let line_of = |id: &str| {
+        list["articles"]
+            .as_array()
+            .expect("the articles")
+            .iter()
+            .find(|article| article["id"] == json!(id))
+            .cloned()
+            .expect("the article")
+    };
+    let priced =
+        |shown: &str| json!({ "outcome": "priced", "shown": shown, "since": "12 févr. 2026" });
+    let not_priced = |reason: &str| json!({ "outcome": "not_priced", "reason": reason });
+    for (article, unit_price) in [
+        (&in_grams, priced("9,40\u{a0}€ / kg")),
+        (&in_kilograms, priced("0,92\u{a0}€ / kg")),
+        (&in_millilitres, priced("4,00\u{a0}€ / l")),
+        (&in_litres, priced("4,60\u{a0}€ / l")),
+        (&in_pieces, priced("0,28\u{a0}€ / pièce")),
+        (&below_a_cent, priced("0,003\u{a0}€ / pièce")),
+        (&without_offer, not_priced("no_offer")),
+        (&without_price, not_priced("no_price")),
+        (&lacking_a_piece, not_priced("missing_piece_weight")),
+        (&lacking_a_litre, not_priced("missing_litre_weight")),
+        (&not_converting, not_priced("pack_does_not_convert")),
+    ] {
+        assert_eq!(line_of(article)["unitPrice"], unit_price, "{article}");
+    }
+    assert_eq!(
+        line_of(&in_grams),
+        json!({
+            "id": in_grams,
+            "name": "a en grammes",
+            "type": "ingredient",
+            "offerCount": 1,
+            "offersShown": "1 offre",
+            "preferredOffer": {
+                "supplierName": "Grossiste exemple",
+                "packName": "plaque",
+                "packSize": "1 kg",
+            },
+            "unitPrice": priced("9,40\u{a0}€ / kg"),
+        })
+    );
+    assert_eq!(
+        line_of(&in_pieces)["preferredOffer"]["packSize"],
+        json!("100 pièces")
+    );
+    assert_eq!(line_of(&without_offer)["preferredOffer"], Value::Null);
+    assert_eq!(line_of(&without_offer)["offersShown"], json!("0 offre"));
+    // Every article but one has a unit price written; four have none.
+    assert_eq!(list["withoutPriceShown"], json!("5"));
+}
+
+#[tokio::test]
+async fn cpt_23_5_ac3_refuses_that_an_article_recipes_use_becomes_packaging_with_the_names_of_the_recipes_joined_as_french_joins_them()
+ {
+    let recipes: Vec<ArticleUse> = six_recipes().into_iter().take(3).collect();
+    let station = InMemory::used(
+        InMemoryArticleUses::default().used_as_an_ingredient_by(example_id(1).into(), &recipes),
+    );
+    created(&station, flour()).await.expect("the flour");
+
+    let refused = changed(&station, FIRST_ARTICLE, json!({ "type": "packaging" }))
+        .await
+        .expect_err("refused");
+    let one = InMemory::used(
+        InMemoryArticleUses::default()
+            .used_as_an_ingredient_by(example_id(1).into(), &recipes[..1]),
+    );
+    created(&one, flour()).await.expect("the flour");
+    let refused_for_one = changed(&one, FIRST_ARTICLE, json!({ "type": "packaging" }))
+        .await
+        .expect_err("refused");
+
+    assert_eq!(
+        refused["data"]["recipesUsingIt"],
+        json!(
+            "les recettes «\u{202f}Abricot exemple\u{202f}», «\u{202f}Brioche exemple\u{202f}» et «\u{202f}Kouign exemple\u{202f}» l'utilisent"
+        )
+    );
+    assert_eq!(
+        refused["data"]["uses"],
+        json!(recipes.iter().map(as_a_recipe).collect::<Vec<_>>())
+    );
+    assert_eq!(
+        refused_for_one["data"]["recipesUsingIt"],
+        json!("la recette «\u{202f}Abricot exemple\u{202f}» l'utilise")
+    );
+}
+
+#[tokio::test]
+async fn cpt_23_5_answers_the_article_on_its_page_with_the_values_of_its_conversions_written_after_a_read_and_after_a_change()
+ {
+    let station = InMemory::new();
+    let litre = json!({ "value": "1,0315", "unit": "kilogram" });
+    created(
+        &station,
+        with(
+            flour(),
+            json!({ "pieceWeight": sixty_grams_typed(), "litreWeight": litre }),
+        ),
+    )
+    .await
+    .expect("the flour");
+
+    let read =
+        as_json(read_article_on_its_page_inner(&station.ports(), id_of(FIRST_ARTICLE)).await);
+    let change: ArticleChange = arguments(json!({
+        "pieceWeight": { "value": "2,5", "unit": "kilogram" },
+        "litreWeight": null,
+    }));
+    let changed = as_json(
+        change_article_on_its_page_inner(&station.ports(), id_of(FIRST_ARTICLE), change).await,
+    );
+
+    assert_eq!(
+        read,
+        Ok(json!({
+            "id": FIRST_ARTICLE,
+            "name": "Farine exemple T55",
+            "type": "ingredient",
+            "unit": "gram",
+            "referenceUnit": "kilogram",
+            "pieceWeight": { "value": "60", "unit": "gram" },
+            "litreWeight": { "value": "1,032", "unit": "kilogram" },
+            "conversions": ["pieceWeight", "litreWeight"],
+        }))
+    );
+    assert_eq!(
+        changed.expect("changed")["pieceWeight"],
+        json!({ "value": "2,5", "unit": "kilogram" })
+    );
+    assert_eq!(
+        as_json(read_article_on_its_page_inner(&station.ports(), id_of(FIRST_ARTICLE)).await)
+            .expect("the flour")["litreWeight"],
+        Value::Null
+    );
+}
+
+#[tokio::test]
+async fn cpt_23_6_answers_the_conversions_an_article_can_hold_by_its_unit_and_those_it_holds_whatever_its_unit()
+ {
+    let station = InMemory::new();
+    let page_of = |id: String| {
+        let ports = station.ports();
+        async move { as_json(read_article_on_its_page_inner(&ports, id_of(&id)).await) }
+    };
+    let mut answers = Vec::new();
+    for (name, unit, weights) in [
+        ("Farine exemple", "gram", json!({})),
+        ("Oeuf exemple", "piece", json!({})),
+        ("Lait exemple", "litre", json!({})),
+        (
+            "Oeuf exemple pesé",
+            "piece",
+            json!({ "litreWeight": { "value": "1,03", "unit": "kilogram" } }),
+        ),
+        (
+            "Lait exemple pesé",
+            "millilitre",
+            json!({ "pieceWeight": sixty_grams_typed() }),
+        ),
+    ] {
+        let creation = with(
+            json!({ "name": name, "type": "ingredient", "unit": unit }),
+            weights,
+        );
+        let id = created(&station, creation).await.expect("the article")["id"]
+            .as_str()
+            .expect("an identifier")
+            .to_string();
+        let page = page_of(id).await.expect("the page");
+        answers.push((page["referenceUnit"].clone(), page["conversions"].clone()));
+    }
+
+    assert_eq!(
+        answers,
+        [
+            (json!("kilogram"), json!(["pieceWeight", "litreWeight"])),
+            (json!("piece"), json!(["pieceWeight"])),
+            (json!("litre"), json!(["litreWeight"])),
+            (json!("piece"), json!(["pieceWeight", "litreWeight"])),
+            (json!("litre"), json!(["pieceWeight", "litreWeight"])),
+        ]
+    );
+}

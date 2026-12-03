@@ -1,0 +1,221 @@
+use std::fmt;
+use std::pin::pin;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::task::{Context, Poll, Waker};
+
+use serde_json::Value;
+
+use crate::application::journal_reading::{ChangeJournalReading, EntriesAsked, ValueAsked};
+use crate::application::write_unit::{ChangeRecorder, Entries, Outcome, WriteFailure, WriteUnit};
+use crate::domain::actor::Actor;
+use crate::domain::actor_key::ActorKey;
+use crate::domain::change_entry::{ChangeEntry, RecordedEntry};
+
+/// Why a store in memory, or the in-memory write unit, failed.
+#[derive(Debug, PartialEq, Eq)]
+pub struct InMemoryFailure(pub String);
+
+impl fmt::Display for InMemoryFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for InMemoryFailure {}
+
+/// The result of a future of the in-memory unit and of stores in memory, which is ready at once:
+/// they wait on nothing. A test runs a use case on them without an async runtime.
+pub fn at_once<T>(future: impl Future<Output = T>) -> T {
+    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(value) => value,
+        Poll::Pending => panic!("a future in memory waited"),
+    }
+}
+
+struct Kept<S> {
+    stores: S,
+    recorded: Vec<RecordedEntry>,
+}
+
+/// The write unit in memory: the stores `S` of a context and the journal behind one lock, held
+/// for the whole unit, so that units run one after the other. The work writes into a copy of the
+/// stores, kept with its entries only when the unit commits, as a transaction is; the copy is
+/// compared with the stores to tell a work that wrote without recording an entry. A clone shares
+/// the same stores and journal. Its future waits on nothing the stores do not wait on, and holds
+/// the lock: it is for tests, not sent to another thread.
+pub struct InMemoryWriteUnit<S> {
+    recorder: ChangeRecorder,
+    kept: Arc<Mutex<Kept<S>>>,
+}
+
+impl<S> Clone for InMemoryWriteUnit<S> {
+    fn clone(&self) -> Self {
+        Self {
+            recorder: self.recorder.clone(),
+            kept: Arc::clone(&self.kept),
+        }
+    }
+}
+
+impl<S: Clone> InMemoryWriteUnit<S> {
+    pub fn new(stores: S, recorder: ChangeRecorder) -> Self {
+        Self {
+            recorder,
+            kept: Arc::new(Mutex::new(Kept {
+                stores,
+                recorded: Vec::new(),
+            })),
+        }
+    }
+
+    /// The stores, as the units committed them.
+    pub fn stores(&self) -> S {
+        self.lock().stores.clone()
+    }
+
+    /// The entries of the journal, in the order of their recording.
+    pub fn recorded(&self) -> Vec<RecordedEntry> {
+        self.lock().recorded.clone()
+    }
+
+    /// This unit with the entries recorded after those it holds, in their order, as if units had
+    /// recorded them: entries of any actor, station and time, or those of other units merged.
+    pub fn holding_entries(self, entries: impl IntoIterator<Item = ChangeEntry>) -> Self {
+        {
+            let mut kept = self.lock();
+            for entry in entries {
+                let recording_number = kept
+                    .recorded
+                    .last()
+                    .map_or(1, |last| last.recording_number + 1);
+                kept.recorded.push(RecordedEntry {
+                    recording_number,
+                    entry,
+                });
+            }
+        }
+        self
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Kept<S>> {
+        self.kept.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+impl<S: Clone + PartialEq + Send> WriteUnit for InMemoryWriteUnit<S> {
+    type Stores = S;
+    type Error = InMemoryFailure;
+
+    // The lock stands for the lock of writing of a transaction, held until the unit ends. A test
+    // that runs two units at once on one thread would wait for ever: the in-memory units of a
+    // test run one after the other.
+    #[expect(
+        clippy::await_holding_lock,
+        reason = "the lock of the unit, held until it ends"
+    )]
+    async fn run<R, W>(&self, actor: &Actor, work: W) -> Result<R, WriteFailure<InMemoryFailure>>
+    where
+        W: AsyncFnOnce(&mut S, &mut Entries) -> Result<Outcome<R>, InMemoryFailure>,
+    {
+        let mut kept = self.lock();
+        let mut stores = kept.stores.clone();
+        let mut entries = self.recorder.entries_for(actor);
+        let outcome = work(&mut stores, &mut entries)
+            .await
+            .map_err(WriteFailure::Failed)?;
+        let entries = entries.into_entries().map_err(WriteFailure::Refused)?;
+        let value = match outcome {
+            Outcome::Undo(value) => return Ok(value),
+            Outcome::Commit(value) => value,
+        };
+        if entries.is_empty() {
+            // A work that changed its stores without recording an entry is undone.
+            return if stores == kept.stores {
+                Ok(value)
+            } else {
+                Err(WriteFailure::Unrecorded)
+            };
+        }
+        let mut recorded = kept.recorded.clone();
+        for entry in entries {
+            if recorded.iter().any(|r| r.entry.id() == entry.id()) {
+                return Err(WriteFailure::Failed(InMemoryFailure(format!(
+                    "an entry of the change journal has the identifier {} already",
+                    entry.id()
+                ))));
+            }
+            let recording_number = recorded.last().map_or(1, |last| last.recording_number + 1);
+            recorded.push(RecordedEntry {
+                recording_number,
+                entry,
+            });
+        }
+        kept.stores = stores;
+        kept.recorded = recorded;
+        Ok(value)
+    }
+}
+
+/// The value of a field an entry holds: its value after, or before when it has none after.
+fn value_held(entry: &ChangeEntry, field: &str) -> Option<Value> {
+    let held = entry.fields().iter().find(|held| held.name() == field)?;
+    held.after().or(held.before()).cloned()
+}
+
+// The reading of the journal on the entries the unit recorded, as the SQLite adapter reads its
+// table: it never fails.
+impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
+    type Error = InMemoryFailure;
+
+    async fn latest_entries(
+        &self,
+        asked: EntriesAsked<'_>,
+    ) -> Result<Vec<RecordedEntry>, InMemoryFailure> {
+        Ok(self
+            .lock()
+            .recorded
+            .iter()
+            .rev()
+            .filter(|recorded| {
+                asked
+                    .before
+                    .is_none_or(|before| recorded.recording_number < before)
+            })
+            .filter(|recorded| asked.actor.is_none_or(|actor| actor.made(&recorded.entry)))
+            .take(asked.count)
+            .cloned()
+            .collect())
+    }
+
+    async fn entry_values_at(
+        &self,
+        asked: &[ValueAsked],
+    ) -> Result<Vec<Option<Value>>, InMemoryFailure> {
+        let kept = self.lock();
+        Ok(asked
+            .iter()
+            .map(|one| {
+                kept.recorded
+                    .iter()
+                    .rev()
+                    .filter(|recorded| recorded.recording_number <= one.at_or_before)
+                    .filter(|recorded| {
+                        recorded.entry.object_kind() == one.object_kind
+                            && recorded.entry.object_id() == one.object_id
+                    })
+                    .find_map(|recorded| value_held(&recorded.entry, &one.field))
+            })
+            .collect())
+    }
+
+    async fn entry_actors(&self) -> Result<Vec<ActorKey>, InMemoryFailure> {
+        let mut actors: Vec<ActorKey> = Vec::new();
+        for recorded in self.lock().recorded.iter().rev() {
+            let actor = ActorKey::of_entry(&recorded.entry);
+            if !actors.contains(&actor) {
+                actors.push(actor);
+            }
+        }
+        Ok(actors)
+    }
+}

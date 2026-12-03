@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comptoir, nom et logo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap">
+<style>
+/* tokens: start (a copy of packages/ui/src/tokens.css, written by `pnpm mockups:tokens`, never by hand) */
+/* The design tokens of Comptoir: direction J "Carte", plum palette (Q-412), light theme only (Q-413).
+   The only stylesheet that holds a literal colour, font or radius: `pnpm check` refuses one anywhere else.
+   The mockups carry a copy of this file, rewritten by `pnpm mockups:tokens`. */
+:root {
+  color-scheme: light;
+  /* colour; --line-strong, the border of a field and of a secondary button, is darker than the
+     mockup's #cbb2b4: a contrast of 3 to 1 on --surface and on --bg (Q-905) */
+  --bg: #fbf3f0; --surface: #ffffff; --fg: #2c1a2e; --muted: #75616f; --line: #ecdcd8; --line-strong: #ab8386;
+  --side: #3a1f3d; --side-fg: #ffffff; --accent: #3a1f3d; --accent-fg: #ffffff; --accent-soft: #f3e1e4;
+  /* the primary button under the pointer, a state the mockup does not draw: the accent at 85% over
+     the surface */
+  --accent-hover: #58415a;
+  /* the count of a chosen filter chip: the surface at 75% over the text, which it is written on */
+  --chip-count-chosen: #cac6cb;
+  /* a translucent white over the side colour: the current entry of the navigation, a pill on a band
+     (the mockup's 14% and 16% are merged, as its sizes are) */
+  --side-soft: rgba(255,255,255,.14);
+  /* an entry of the navigation that is not the current one: the side text at 78% over the side colour */
+  --side-fg-muted: #d4ced4;
+  /* one colour per category of recipe, named after the colour (the keys of `CategoryColour` of the
+     recipes), and per type of article */
+  --cat-amber: #e39a2d; --cat-gold: #d9b310; --cat-copper: #c0793d; --cat-rose: #d9577a; --cat-lavender: #8b78c9;
+  --type-ingredient: #4e9b78; --type-emballage: #5f86cf; --type-revendu: #c0793d; --type-fournisseur: #7a6a8f; --type-assistant: #5f86cf;
+  /* the square and the icon of a badge of each colour above: the colour at 30% over white, and at
+     58% over black */
+  --cat-amber-square: #f7e1c0; --cat-amber-icon: #84591a; --cat-gold-square: #f4e8b7; --cat-gold-icon: #7e6809;
+  --cat-copper-square: #ecd7c5; --cat-copper-icon: #6f4623; --cat-rose-square: #f4cdd7; --cat-rose-icon: #7e3247;
+  --cat-lavender-square: #dcd7ef; --cat-lavender-icon: #514675;
+  --type-ingredient-square: #cae1d7; --type-ingredient-icon: #2d5a46; --type-emballage-square: #cfdbf1; --type-emballage-icon: #374e78;
+  --type-revendu-square: #ecd7c5; --type-revendu-icon: #6f4623; --type-fournisseur-square: #d7d2dd; --type-fournisseur-icon: #473d53;
+  --type-assistant-square: #cfdbf1; --type-assistant-icon: #374e78;
+  --seg-1: #3a1f3d; --seg-2: #d9577a; --seg-3: #f0b23c; --seg-4: #b9a2b4;
+  --good: #1f7a55; --good-soft: #dff1e8; --warn: #9a5800; --warn-soft: #fbe9c8; --bad: #c2410c; --bad-soft: #fde3d3; --incomplete: #e0a12b;
+  --incomplete-square: #f6e3bf; --incomplete-icon: #825d19;
+  /* the printed sheet, read on paper far from the screen: its ink, its secondary texts and its dotted line */
+  --print-fg: #111111; --print-sub: #6a5a66; --print-muted: #555555; --print-line: #999999;
+  /* type: each stack names the family twice, as the application declares it (the variable font it
+     serves itself) and as Google Fonts declares it for a published mockup */
+  --font: "DM Sans Variable", "DM Sans", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
+  --font-display-weight: 800; --font-display-tracking: -.02em;
+  /* above the body, sizes one pixel apart in the mockup are merged into the nearest even size: 15, 17, 19 and 21 are not missing */
+  /* text sizes, named after their pixels; --text-14 is the body */
+  --text-11: 11px; --text-12: 12px; --text-13: 13px; --text-14: 14px; --text-16: 16px; --text-18: 18px;
+  --text-20: 20px; --text-22: 22px; --text-24: 24px; --text-26: 26px; --text-28: 28px; --text-30: 30px;
+  --text-32: 32px; --text-36: 36px; --text-38: 38px; --text-40: 40px; --text-48: 48px;
+  --leading: 1.45; --leading-display: 1.1;
+  /* spacings, named after their pixels: gaps, paddings and margins; the odd ones are the paddings of
+     the controls (a button, an input, a tag), kept to the pixel so that a control is as high as in the mockup */
+  --space-2: 2px; --space-4: 4px; --space-5: 5px; --space-6: 6px; --space-7: 7px; --space-8: 8px; --space-9: 9px;
+  --space-10: 10px; --space-12: 12px;
+  --space-14: 14px; --space-16: 16px; --space-18: 18px; --space-20: 20px; --space-22: 22px; --space-24: 24px;
+  --space-28: 28px; --space-36: 36px;
+  /* shape; --pad is the padding of a screen and of a panel, --pad-phone the one of a screen on a phone */
+  --radius: 14px; --radius-s: 10px; --pad: var(--space-20); --pad-phone: var(--space-14);
+  /* the other radii, named after their pixels, and the pill; radii one pixel apart in the mockup are
+     merged as the sizes are: its 9px into --radius-8, its 11px into --radius-s */
+  --radius-4: 4px; --radius-6: 6px; --radius-8: 8px; --radius-16: 16px; --radius-18: 18px; --radius-20: 20px;
+  --radius-pill: 99px;
+  --shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 16px -8px rgba(0,0,0,.12);
+  /* the suggestions that drop under the input of the mockup's `.adder3`, which no component draws
+     yet (the list of a select has --shadow, as the mockup's menu), and the printed sheet laid on the page */
+  --shadow-drop: 0 12px 28px -10px rgba(0,0,0,.35); --shadow-print: 0 10px 30px -12px rgba(0,0,0,.3);
+  /* what dims the page under a dialog, which the mockups do not draw */
+  --backdrop: rgba(44,26,46,.4);
+  /* the focus ring of every control, and the gap between a control and its ring */
+  --focus-ring: 2px solid var(--accent); --focus-ring-offset: 2px;
+  /* the focus ring of a control on the side colour (the action of a banner), where the accent would not show */
+  --focus-ring-on-side: 2px solid var(--side-fg);
+  /* the layer of what opens over the page (a dialog and its backdrop, a menu, a popover, the list
+     of a select), above anything a screen stacks with a z-index of its own, which stays under it */
+  --layer-overlay: 1000;
+  /* the smallest height and width of a control under a finger, on a phone */
+  --touch-min: 40px;
+  /* the width under which a screen is laid out for a phone cannot be a token (a media query reads
+     no custom property): it is 760px, as in the mockup */
+}
+/* tokens: end */
+/* Session of names and logos. The specimens keep the app's palette (packages/ui/src/tokens.css):
+   plum #3a1f3d, cream #fbf3f0, amber #f0b23c, raspberry #d9577a. Only the page around them follows the theme. */
+:root {
+  color-scheme: light;
+  --b-bg: #fbf3f0; --b-surface: #ffffff; --b-fg: #2c1a2e; --b-muted: #75616f; --b-line: #ecdcd8; --b-line-strong: #ab8386;
+  --b-accent: #3a1f3d; --b-accent-soft: #f3e1e4; --b-link: #8a2f52;
+  --b-free: #1f7a55; --b-free-soft: #dff1e8; --b-crowded: #9a5800; --b-crowded-soft: #fbe9c8; --b-risky: #c2410c; --b-risky-soft: #fde3d3; --b-taken: #75616f; --b-taken-soft: #ece4e8;
+  --b-font: "DM Sans Variable", "DM Sans", system-ui, sans-serif;
+  --b-font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --b-bg: #171016; --b-surface: #221823; --b-fg: #f4eaee; --b-muted: #b8a5b2; --b-line: #3a2b3b; --b-line-strong: #6e5870;
+    --b-accent: #f0b23c; --b-accent-soft: #2e2030; --b-link: #f3a6bd;
+    --b-free: #7fd3ad; --b-free-soft: #173226; --b-crowded: #f2c06c; --b-crowded-soft: #3a2a10; --b-risky: #f6a37c; --b-risky-soft: #3d1f12; --b-taken: #b8a5b2; --b-taken-soft: #2e2430;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --b-bg: #171016; --b-surface: #221823; --b-fg: #f4eaee; --b-muted: #b8a5b2; --b-line: #3a2b3b; --b-line-strong: #6e5870;
+  --b-accent: #f0b23c; --b-accent-soft: #2e2030; --b-link: #f3a6bd;
+  --b-free: #7fd3ad; --b-free-soft: #173226; --b-crowded: #f2c06c; --b-crowded-soft: #3a2a10; --b-risky: #f6a37c; --b-risky-soft: #3d1f12; --b-taken: #b8a5b2; --b-taken-soft: #2e2430;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--b-bg); color: var(--b-fg); font: 15px/1.5 var(--b-font); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 64px; }
+h1, h2, h3 { font-family: var(--b-font-display); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(30px, 6vw, 44px); }
+h2 { font-size: 28px; margin: 48px 0 6px; }
+h3 { font-size: 21px; }
+p { margin: 0; }
+a { color: var(--b-link); }
+.lede { color: var(--b-muted); max-width: 70ch; margin-top: 10px; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.toc a { text-decoration: none; color: var(--b-fg); border: 1px solid var(--b-line-strong); border-radius: 99px; padding: 6px 14px; font-weight: 500; }
+.toc a:hover { background: var(--b-accent-soft); }
+.section-lede { color: var(--b-muted); max-width: 75ch; margin-bottom: 18px; }
+:focus-visible { outline: 2px solid var(--b-accent); outline-offset: 2px; }
+
+/* names */
+.names { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.name { background: var(--b-surface); border: 1px solid var(--b-line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.name header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.name h3 { font-size: 26px; margin-right: auto; }
+.name.taken h3 { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--b-muted); }
+.badge { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-radius: 99px; padding: 3px 10px; }
+.badge.free { color: var(--b-free); background: var(--b-free-soft); }
+.badge.crowded { color: var(--b-crowded); background: var(--b-crowded-soft); }
+.badge.risky { color: var(--b-risky); background: var(--b-risky-soft); }
+.badge.taken { color: var(--b-taken); background: var(--b-taken-soft); }
+.badge.work { color: var(--b-fg); background: var(--b-accent-soft); }
+.name .idea { font-weight: 500; }
+.name ul { margin: 0; padding-left: 18px; color: var(--b-muted); font-size: 14px; display: grid; gap: 4px; }
+.name .verdict { font-size: 14px; border-top: 1px solid var(--b-line); padding-top: 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--b-muted); margin-bottom: 14px; align-items: center; }
+.opinion { margin-top: 16px; background: var(--b-accent-soft); border-radius: 14px; padding: 16px 18px; max-width: 80ch; }
+
+/* name picker */
+.picker { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--b-bg) 92%, transparent); backdrop-filter: blur(8px); padding: 10px 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-bottom: 1px solid var(--b-line); }
+.picker span { font-size: 13px; color: var(--b-muted); margin-right: 4px; }
+.picker button { font: inherit; font-size: 14px; border: 1px solid var(--b-line-strong); background: var(--b-surface); color: var(--b-fg); border-radius: 99px; padding: 5px 12px; cursor: pointer; }
+.picker button[aria-pressed="true"] { background: var(--b-fg); color: var(--b-bg); border-color: var(--b-fg); }
+
+/* concepts */
+.concept { background: var(--b-surface); border: 1px solid var(--b-line); border-radius: 18px; padding: 20px; margin-bottom: 20px; }
+.c-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+.c-head .num { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--b-fg); color: var(--b-bg); font-family: var(--b-font-display); font-weight: 800; font-size: 20px; }
+.c-head p { color: var(--b-muted); margin-top: 4px; max-width: 75ch; }
+.c-head .fit { font-size: 14px; }
+.c-head .fit strong { color: var(--b-fg); }
+.c-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+.cell { margin: 0; border-radius: 14px; border: 1px solid var(--b-line); padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cell figcaption { font-size: 12.5px; color: var(--b-muted); }
+.stage { flex: 1; display: grid; place-items: center; min-height: 200px; }
+.stage svg { max-width: 100%; height: auto; }
+.cell.light .stage { background: #fbf3f0; border-radius: 10px; }
+.cell.gridbg .stage { background: repeating-conic-gradient(#ffffff 0 25%, #f1eaee 0 50%) 0 0 / 16px 16px; border-radius: 10px; color: #3a1f3d; }
+.row-sizes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; background: #fbf3f0; border-radius: 10px; padding: 12px; }
+.row-sizes.zoom { background: #e9dfe3; }
+.sz { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sz small { font-size: 11px; color: #75616f; }
+.locks { gap: 8px; }
+.lock-bg { border-radius: 10px; padding: 16px 14px; }
+.lock-bg.light { background: #fbf3f0; }
+.lock-bg.white { background: #ffffff; border: 1px solid #ecdcd8; }
+.lock-bg.dark { background: #1c1220; }
+.lockup { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; }
+.lockup svg { flex: none; }
+.lockup .word { font-family: var(--b-font-display); font-weight: 800; letter-spacing: -.02em; font-size: 32px; line-height: 1; overflow-wrap: anywhere; }
+.lockup.on-light .word { color: #3a1f3d; }
+.lockup.on-dark .word { color: #fbf3f0; }
+.app-bg { background: #fbf3f0; border-radius: 12px; padding: 2px 10px 2px 0; flex: 1; }
+.side { background: #3a1f3d; color: #ffffff; border-radius: 18px; margin: 10px 0 10px 10px; padding: 18px 10px; display: flex; flex-direction: column; gap: 2px; width: min(208px, calc(100% - 10px)); font-family: var(--b-font); font-size: 14px; }
+.side-brand { display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+.side-brand svg { flex: none; }
+.side .brand { font-family: var(--b-font-display); font-weight: 800; letter-spacing: -.02em; font-size: 22px; line-height: 1.2; }
+.side .venue { opacity: .7; padding: 0 10px 14px 42px; font-size: 12px; }
+.side .nav { display: flex; align-items: center; gap: 10px; opacity: .78; font-weight: 500; padding: 9px 10px; border-radius: 10px; }
+.side .nav.on { opacity: 1; background: rgba(255,255,255,.14); }
+.side .nav svg { width: 17px; height: 17px; flex: none; }
+
+/* closing */
+.answer { background: var(--b-surface); border: 1px solid var(--b-line); border-radius: 18px; padding: 20px; display: grid; gap: 14px; }
+.answer code, .answer kbd { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13.5px; background: var(--b-accent-soft); border-radius: 6px; padding: 1px 6px; }
+.answer ol, .answer ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.example { font-family: var(--b-font-display); font-weight: 600; font-size: 19px; border-left: 4px solid var(--b-accent); padding: 4px 0 4px 14px; }
+.muted { color: var(--b-muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Nom et logo de l'application</h1>
+  <p class="lede">Une séance de choix : huit noms à côté de Comptoir, le nom de travail, avec ce qu'on trouve déjà sous chacun ; puis six idées de marque, chacune vue en grand, en icône d'application sur la grille macOS, aux petites tailles, en logotype et dans la barre latérale. Les couleurs et les polices sont celles de l'application. Le salon de thé et les noms de lieu sont des exemples.</p>
+  <nav class="toc" aria-label="Sommaire"><a href="#noms">Les noms</a><a href="#logos">Les logos</a><a href="#reponse">Répondre</a></nav>
+</header>
+
+<h2 id="noms">Les noms</h2>
+<p class="section-lede">Courts, français ou faciles en français, qui disent le salon de thé, le comptoir, le cahier de cuisine, le coût ou le métier. La recherche a porté sur l'App Store, les annuaires de logiciels (Capterra, GetApp, Software Advice) et les marques françaises connues, le 2 décembre 2026. Ni l'INPI, ni l'EUIPO, ni les noms de domaine n'ont été vérifiés : c'est l'étape suivante pour le nom retenu.</p>
+<div class="legend"><span class="badge free">libre</span> rien trouvé à ce nom dans le métier <span class="badge crowded">encombré</span> mot très employé, autour <span class="badge risky">risqué</span> marque connue du même rayon <span class="badge taken">pris</span> produit du même métier</div>
+<div class="names">
+<article class="name crowded">
+  <header><h3>Comptoir</h3><span class="badge crowded" title="Plusieurs usages proches">encombré</span><span class="badge work">nom de travail</span></header>
+  <p class="idea">Le comptoir où l'on sert, et où l'on compte : le nom de travail, qui dit le lieu et le calcul.</p>
+  <ul><li>Comptoir Français du Thé, marque de thés vendue en ligne et en boutique depuis plus de 25 ans : le même rayon que le salon de thé. <a href="https://www.maxicoffee.com/en-eu/comptoir-francais-m-198.html" rel="noreferrer">source</a></li><li>Comptoir by JAYE, listé parmi les logiciels de gestion de restaurant. <a href="https://www.softwareadvice.com.au/software/695925/Comptoir-by-JAYE" rel="noreferrer">source</a></li><li>App Store : Mon Comptoir et Comptoir Drive (commandes de restaurants), Comptoir Presse, Comptoir EC, Comptoir des Cotonniers. <a href="https://apps.apple.com/xk/app/mon-comptoir/id1513786842" rel="noreferrer">source</a></li></ul>
+  <p class="verdict">Encombré : très courant dans les noms de commerces, introuvable seul dans une recherche, et une marque de thé connue porte déjà le mot. Bon nom interne, faible comme marque.</p>
+</article>
+<article class="name free">
+  <header><h3>Écot</h3><span class="badge free" title="Rien trouvé à ce nom">libre</span></header>
+  <p class="idea">« Payer son écot » : sa part de la dépense. Chaque recette paie sa part des charges, c'est la promesse même du produit.</p>
+  <ul><li>Aucune application ni logiciel à ce nom dans les recherches ; les plus proches sont Eccotemp, Ecotag, Ecotrack, sans rapport. <a href="https://apps.apple.com/fr/app/eccotemp/id1507808674" rel="noreferrer">source</a></li></ul>
+  <p class="verdict">Libre à première vue. Mot rare donc trouvable ; à l'oral il se confond avec « éco », il faut l'écrire avec son accent.</p>
+</article>
+<article class="name free">
+  <header><h3>Pesée</h3><span class="badge free" title="Rien trouvé à ce nom">libre</span></header>
+  <p class="idea">Toute recette commence par la pesée ; ici on pèse aussi ce qu'elle coûte.</p>
+  <ul><li>Aucune application à ce nom ; les calculateurs de coûts de pâtisserie portent d'autres noms (My Cake Calculator, Cake Aide, Cost A Cake). <a href="https://apps.apple.com/FR/app/id1439685088" rel="noreferrer">source</a></li><li>Le mot sert de sous-titre à une application de pesée par photo, Balance pour Grammes. <a href="https://apps.apple.com/us/app/%EA%B7%B8%EB%9E%A8-%EC%A0%80%EC%9A%B8-ai-%EC%B8%A1%EC%A0%95/id6752837799?l=fr-FR" rel="noreferrer">source</a></li></ul>
+  <p class="verdict">Libre à première vue, mais mot courant : on le trouvera mal sans un second mot.</p>
+</article>
+<article class="name free">
+  <header><h3>Tablier</h3><span class="badge free" title="Rien trouvé à ce nom">libre</span></header>
+  <p class="idea">Le tablier du métier : l'outil de celle qui fait tout elle-même.</p>
+  <ul><li>Aucune application à ce nom ; les carnets de recettes de l'App Store s'appellent Taste, WeChef, Crouton, Recipe Keeper. <a href="https://apps.apple.com/FR/app/id1621869968" rel="noreferrer">source</a></li></ul>
+  <p class="verdict">Libre à première vue. Dit l'artisanat, ne dit rien du coût.</p>
+</article>
+<article class="name free">
+  <header><h3>Tamis</h3><span class="badge free" title="Rien trouvé à ce nom">libre</span></header>
+  <p class="idea">On passe les coûts au tamis : il ne reste que ce qui compte.</p>
+  <ul><li>Aucun logiciel à ce nom ; voisins : TAMI (veille concurrentielle) et Tamus Sales, une application de suivi des ventes de restaurant. <a href="https://apps.apple.com/es/app/tamus-sales/id1587683581?l=en-GB" rel="noreferrer">source</a></li></ul>
+  <p class="verdict">Libre à première vue, avec un voisin proche dans la restauration (Tamus).</p>
+</article>
+<article class="name crowded">
+  <header><h3>Ardoise</h3><span class="badge crowded" title="Plusieurs usages proches">encombré</span></header>
+  <p class="idea">L'ardoise des prix au mur, et « avoir une ardoise » : ce qu'on doit au comptoir.</p>
+  <ul><li>Ardoiza, logiciel de réservation et de vente à emporter pour restaurants. <a href="https://www.getapp.fr/software/2379405/ardoiza" rel="noreferrer">source</a></li><li>Lightspeed appelle « ardoise » l'addition laissée ouverte, une fonction de sa caisse. <a href="https://lightspeedhq.com/fr/caisse/restaurant" rel="noreferrer">source</a></li></ul>
+  <p class="verdict">Encombré : mot de tous les bistrots et déjà une fonction de caisse ; il fait penser à la caisse, que le produit n'est pas.</p>
+</article>
+<article class="name risky">
+  <header><h3>Fournée</h3><span class="badge risky" title="Une marque connue du même rayon">risqué</span></header>
+  <p class="idea">Ce qui sort du four d'un coup : la production, comptée.</p>
+  <ul><li>La Fournée Dorée, marque vendéenne de brioches et viennoiseries, troisième marque nationale du rayon. <a href="https://www.lsa-conso.fr/la-fournee-doree-s-affiche-pour-ses-20-ans,258522" rel="noreferrer">source</a></li><li>BoulanPro appelle « Fournées » un de ses modules de gestion de boulangerie. <a href="https://tool-advisor.fr/metier/boulangerie/" rel="noreferrer">source</a></li></ul>
+  <p class="verdict">Risqué : trop proche d'une marque alimentaire connue du même métier.</p>
+</article>
+<article class="name taken">
+  <header><h3>Mise</h3><span class="badge taken" title="Déjà un produit du même métier">pris</span></header>
+  <p class="idea">La mise en place : tout prêt, tout pesé, avant le service.</p>
+  <ul><li>Mise, logiciel de calcul du coût des recettes pour restaurateurs indépendants. <a href="https://sourceforge.net/software/product/Mise/" rel="noreferrer">source</a></li><li>Misen App et Mise en Place, autres outils de cuisine professionnelle. <a href="https://www.capterra.com/p/10046463/Misen-App/" rel="noreferrer">source</a></li></ul>
+  <p class="verdict">Pris : plusieurs produits du même métier, en anglais. Montré pour mémoire, à écarter.</p>
+</article>
+</div>
+<p class="opinion"><strong>Mon avis.</strong> Écot est le seul nom qui dit exactement ce que fait le produit (chaque recette paie sa part des charges), et il est libre à première vue. Comptoir reste un bon nom à dire mais il se perd dans une recherche et croise une marque de thé ; s'il est gardé, un second mot l'aiderait (par exemple « Comptoir de salon »), à vérifier lui aussi.</p>
+
+<h2 id="logos">Les logos</h2>
+<p class="section-lede">Chaque marque est une forme géométrique simple avec un seul élément en couleur, comme celle de Ranch, mais dans le monde de Comptoir : la prune de la barre latérale, la crème du fond, l'ambre ou la framboise des catégories. L'icône pose la marque à 56 % d'un corps de 824 px dans 1024 px ; les versions 32 et 16 px sont redessinées sur leur grille, pas réduites. Le logotype est en Bricolage Grotesque 800, comme le titre de la barre latérale aujourd'hui.</p>
+<div class="picker" role="group" aria-label="Nom affiché dans les logotypes">
+  <span>Nom affiché :</span>
+  <button type="button" data-name="" aria-pressed="true">celui de chaque idée</button>
+  <button type="button" data-name="Comptoir" aria-pressed="false">Comptoir</button>
+  <button type="button" data-name="Écot" aria-pressed="false">Écot</button>
+  <button type="button" data-name="Pesée" aria-pressed="false">Pesée</button>
+  <button type="button" data-name="Tablier" aria-pressed="false">Tablier</button>
+  <button type="button" data-name="Tamis" aria-pressed="false">Tamis</button>
+  <button type="button" data-name="Ardoise" aria-pressed="false">Ardoise</button>
+  <button type="button" data-name="Fournée" aria-pressed="false">Fournée</button>
+</div>
+<article class="concept" id="logo-1">
+  <header class="c-head">
+    <span class="num">1</span>
+    <div><h3>La part</h3><p>Une tarte vue de dessus dont une part, en couleur, se détache : la marge, ce qui reste une fois chaque coût servi.</p><p class="fit">Va le mieux avec <strong>Écot</strong>, tient aussi avec Comptoir. Accent : ambre.</p></div>
+  </header>
+  <div class="c-grid">
+    <figure class="cell big light"><div class="stage"><svg viewBox="0 0 32 32" width="160" height="160" role="img" aria-label="Marque La part"><path d="M15.5 16.8 L25.89 10.8 A12 12 0 1 1 15.5 4.8 Z" fill="#3a1f3d"/><path d="M16.4 15.3 L16.4 3.3 A12 12 0 0 1 26.79 9.3 Z" fill="#e39a2d"/></svg></div><figcaption>La marque</figcaption></figure>
+    <figure class="cell big gridbg"><div class="stage"><svg viewBox="0 0 1024 1024" width="200" height="200" role="img" aria-label="Icône sur la grille macOS">
+<rect width="1024" height="1024" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="4" stroke-dasharray="16 12"/>
+<defs><filter id="i1" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#i1)"/><rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/><g transform="translate(281.3 281.3) scale(14.42)"><path d="M15.5 16.8 L25.89 10.8 A12 12 0 1 1 15.5 4.8 Z" fill="#fbf3f0"/><path d="M16.4 15.3 L16.4 3.3 A12 12 0 0 1 26.79 9.3 Z" fill="#f0b23c"/></g>
+<rect x="100" y="100" width="824" height="824" rx="185.4" fill="none" stroke="#2f8fd8" stroke-width="3"/>
+<rect x="281.3" y="281.3" width="461.4" height="461.4" fill="none" stroke="#2f8fd8" stroke-width="3" stroke-dasharray="10 8"/>
+<path d="M512 100 V924 M100 512 H924" stroke="#2f8fd8" stroke-width="2" stroke-opacity=".6"/>
+</svg></div><figcaption>Icône, grille macOS : corps de 824 dans 1024, marque à 56 %</figcaption></figure>
+    <figure class="cell sizes">
+      <div class="row-sizes">
+        <span class="sz"><svg viewBox="0 0 1024 1024" width="128" height="128" role="img" aria-label="Icône 128 px"><defs><filter id="i2" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#i2)"/><rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/><g transform="translate(281.3 281.3) scale(14.42)"><path d="M15.5 16.8 L25.89 10.8 A12 12 0 1 1 15.5 4.8 Z" fill="#fbf3f0"/><path d="M16.4 15.3 L16.4 3.3 A12 12 0 0 1 26.79 9.3 Z" fill="#f0b23c"/></g></svg><small>128</small></span>
+        <span class="sz"><svg viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Tuile 32 px" shape-rendering="auto"><rect width="32" height="32" rx="7.2" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><path d="M15 17 L22.36 12.75 A8.5 8.5 0 1 1 15 8.5 Z" fill="#fbf3f0"/><path d="M15.8 15.6 L15.8 7.1 A8.5 8.5 0 0 1 23.16 11.35 Z" fill="#f0b23c"/></g></svg><small>32</small></span>
+        <span class="sz"><svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Tuile 16 px" shape-rendering="auto"><rect width="16" height="16" rx="3.6" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><path d="M7.5 8.5 L12.5 8.5 A5 5 0 1 1 7.5 3.5 Z" fill="#fbf3f0"/><path d="M8.5 7.5 L8.5 2.5 A5 5 0 0 1 13.5 7.5 Z" fill="#f0b23c"/></g></svg><small>16</small></span>
+      </div>
+      <div class="row-sizes zoom">
+        <span class="sz"><svg viewBox="0 0 32 32" width="112" height="112" aria-hidden="true" shape-rendering="crispEdges"><rect width="32" height="32" rx="7.2" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><path d="M15 17 L22.36 12.75 A8.5 8.5 0 1 1 15 8.5 Z" fill="#fbf3f0"/><path d="M15.8 15.6 L15.8 7.1 A8.5 8.5 0 0 1 23.16 11.35 Z" fill="#f0b23c"/></g><g stroke="#ffffff" stroke-opacity=".18" stroke-width="0.04"><path d="M1 0 V32 M0 1 H32"/><path d="M2 0 V32 M0 2 H32"/><path d="M3 0 V32 M0 3 H32"/><path d="M4 0 V32 M0 4 H32"/><path d="M5 0 V32 M0 5 H32"/><path d="M6 0 V32 M0 6 H32"/><path d="M7 0 V32 M0 7 H32"/><path d="M8 0 V32 M0 8 H32"/><path d="M9 0 V32 M0 9 H32"/><path d="M10 0 V32 M0 10 H32"/><path d="M11 0 V32 M0 11 H32"/><path d="M12 0 V32 M0 12 H32"/><path d="M13 0 V32 M0 13 H32"/><path d="M14 0 V32 M0 14 H32"/><path d="M15 0 V32 M0 15 H32"/><path d="M16 0 V32 M0 16 H32"/><path d="M17 0 V32 M0 17 H32"/><path d="M18 0 V32 M0 18 H32"/><path d="M19 0 V32 M0 19 H32"/><path d="M20 0 V32 M0 20 H32"/><path d="M21 0 V32 M0 21 H32"/><path d="M22 0 V32 M0 22 H32"/><path d="M23 0 V32 M0 23 H32"/><path d="M24 0 V32 M0 24 H32"/><path d="M25 0 V32 M0 25 H32"/><path d="M26 0 V32 M0 26 H32"/><path d="M27 0 V32 M0 27 H32"/><path d="M28 0 V32 M0 28 H32"/><path d="M29 0 V32 M0 29 H32"/><path d="M30 0 V32 M0 30 H32"/><path d="M31 0 V32 M0 31 H32"/></g></svg><small>32, grossi</small></span>
+        <span class="sz"><svg viewBox="0 0 16 16" width="112" height="112" aria-hidden="true" shape-rendering="crispEdges"><rect width="16" height="16" rx="3.6" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><path d="M7.5 8.5 L12.5 8.5 A5 5 0 1 1 7.5 3.5 Z" fill="#fbf3f0"/><path d="M8.5 7.5 L8.5 2.5 A5 5 0 0 1 13.5 7.5 Z" fill="#f0b23c"/></g><g stroke="#ffffff" stroke-opacity=".18" stroke-width="0.03"><path d="M1 0 V16 M0 1 H16"/><path d="M2 0 V16 M0 2 H16"/><path d="M3 0 V16 M0 3 H16"/><path d="M4 0 V16 M0 4 H16"/><path d="M5 0 V16 M0 5 H16"/><path d="M6 0 V16 M0 6 H16"/><path d="M7 0 V16 M0 7 H16"/><path d="M8 0 V16 M0 8 H16"/><path d="M9 0 V16 M0 9 H16"/><path d="M10 0 V16 M0 10 H16"/><path d="M11 0 V16 M0 11 H16"/><path d="M12 0 V16 M0 12 H16"/><path d="M13 0 V16 M0 13 H16"/><path d="M14 0 V16 M0 14 H16"/><path d="M15 0 V16 M0 15 H16"/></g></svg><small>16, grossi</small></span>
+      </div>
+      <figcaption>Tailles réelles, puis 32 et 16 grossis sur leur grille. À 16 px la part passe d'un sixième à un quart, sinon elle se perd.</figcaption>
+    </figure>
+    <figure class="cell locks">
+      <div class="lock-bg light"><span class="lockup on-light"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><path d="M15.5 16.8 L25.89 10.8 A12 12 0 1 1 15.5 4.8 Z" fill="#3a1f3d"/><path d="M16.4 15.3 L16.4 3.3 A12 12 0 0 1 26.79 9.3 Z" fill="#e39a2d"/></svg><span class="word" data-word>Écot</span></span></div>
+      <div class="lock-bg white"><span class="lockup on-light"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><path d="M15.5 16.8 L25.89 10.8 A12 12 0 1 1 15.5 4.8 Z" fill="#3a1f3d"/><path d="M16.4 15.3 L16.4 3.3 A12 12 0 0 1 26.79 9.3 Z" fill="#e39a2d"/></svg><span class="word" data-word>Écot</span></span></div>
+      <div class="lock-bg dark"><span class="lockup on-dark"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><path d="M15.5 16.8 L25.89 10.8 A12 12 0 1 1 15.5 4.8 Z" fill="#fbf3f0"/><path d="M16.4 15.3 L16.4 3.3 A12 12 0 0 1 26.79 9.3 Z" fill="#f0b23c"/></svg><span class="word" data-word>Écot</span></span></div>
+      <figcaption>Logotype, sur crème, blanc et nuit</figcaption>
+    </figure>
+    <figure class="cell sidecell"><div class="app-bg"><nav class="side" aria-label="Exemple de barre latérale">
+  <span class="side-brand"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><path d="M15.5 16.8 L25.89 10.8 A12 12 0 1 1 15.5 4.8 Z" fill="#fbf3f0"/><path d="M16.4 15.3 L16.4 3.3 A12 12 0 0 1 26.79 9.3 Z" fill="#f0b23c"/></svg><span class="brand" data-word>Écot</span></span>
+  <span class="venue">Salon de thé exemple</span>
+  <span class="nav on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Recettes</span>
+  <span class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/></svg>Achats</span>
+</nav></div><figcaption>En tête de la barre latérale</figcaption></figure>
+  </div>
+</article>
+<article class="concept" id="logo-2">
+  <header class="c-head">
+    <span class="num">2</span>
+    <div><h3>La tasse</h3><p>Une tasse remplie dont le haut, en couleur, est la marge : le niveau qui reste au-dessus du coût.</p><p class="fit">Va le mieux avec <strong>Comptoir</strong>, tient aussi avec Tablier. Accent : ambre.</p></div>
+  </header>
+  <div class="c-grid">
+    <figure class="cell big light"><div class="stage"><svg viewBox="0 0 32 32" width="160" height="160" role="img" aria-label="Marque La tasse"><g transform="translate(1.4 -1.3)"><rect x="5" y="7" width="16" height="3.5" rx="1" fill="#e39a2d"/><path d="M5 12 h16 v3 a8 8 0 0 1 -8 8 a8 8 0 0 1 -8 -8 z" fill="#3a1f3d"/><path d="M21 13.5 h1.8 a3.2 3.2 0 0 1 0 6.4 h-1.8" fill="none" stroke="#3a1f3d" stroke-width="2.4"/><rect x="3" y="25" width="22" height="2.6" rx="1.3" fill="#3a1f3d"/></g></svg></div><figcaption>La marque</figcaption></figure>
+    <figure class="cell big gridbg"><div class="stage"><svg viewBox="0 0 1024 1024" width="200" height="200" role="img" aria-label="Icône sur la grille macOS">
+<rect width="1024" height="1024" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="4" stroke-dasharray="16 12"/>
+<defs><filter id="i3" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#i3)"/><rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/><g transform="translate(281.3 281.3) scale(14.42)"><g transform="translate(1.4 -1.3)"><rect x="5" y="7" width="16" height="3.5" rx="1" fill="#f0b23c"/><path d="M5 12 h16 v3 a8 8 0 0 1 -8 8 a8 8 0 0 1 -8 -8 z" fill="#fbf3f0"/><path d="M21 13.5 h1.8 a3.2 3.2 0 0 1 0 6.4 h-1.8" fill="none" stroke="#fbf3f0" stroke-width="2.4"/><rect x="3" y="25" width="22" height="2.6" rx="1.3" fill="#fbf3f0"/></g></g>
+<rect x="100" y="100" width="824" height="824" rx="185.4" fill="none" stroke="#2f8fd8" stroke-width="3"/>
+<rect x="281.3" y="281.3" width="461.4" height="461.4" fill="none" stroke="#2f8fd8" stroke-width="3" stroke-dasharray="10 8"/>
+<path d="M512 100 V924 M100 512 H924" stroke="#2f8fd8" stroke-width="2" stroke-opacity=".6"/>
+</svg></div><figcaption>Icône, grille macOS : corps de 824 dans 1024, marque à 56 %</figcaption></figure>
+    <figure class="cell sizes">
+      <div class="row-sizes">
+        <span class="sz"><svg viewBox="0 0 1024 1024" width="128" height="128" role="img" aria-label="Icône 128 px"><defs><filter id="i4" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#i4)"/><rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/><g transform="translate(281.3 281.3) scale(14.42)"><g transform="translate(1.4 -1.3)"><rect x="5" y="7" width="16" height="3.5" rx="1" fill="#f0b23c"/><path d="M5 12 h16 v3 a8 8 0 0 1 -8 8 a8 8 0 0 1 -8 -8 z" fill="#fbf3f0"/><path d="M21 13.5 h1.8 a3.2 3.2 0 0 1 0 6.4 h-1.8" fill="none" stroke="#fbf3f0" stroke-width="2.4"/><rect x="3" y="25" width="22" height="2.6" rx="1.3" fill="#fbf3f0"/></g></g></svg><small>128</small></span>
+        <span class="sz"><svg viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Tuile 32 px" shape-rendering="auto"><rect width="32" height="32" rx="7.2" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><g transform="translate(1 0)"><rect x="8" y="9" width="11" height="2" rx=".5" fill="#f0b23c"/><path d="M8 13 h11 v2 a5.5 5.5 0 0 1 -5.5 5.5 a5.5 5.5 0 0 1 -5.5 -5.5 z" fill="#fbf3f0"/><path d="M19 14 h1.5 a2.5 2.5 0 0 1 0 5 h-1.5" fill="none" stroke="#fbf3f0" stroke-width="2"/><rect x="6" y="22" width="16" height="2" rx="1" fill="#fbf3f0"/></g></g></svg><small>32</small></span>
+        <span class="sz"><svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Tuile 16 px" shape-rendering="auto"><rect width="16" height="16" rx="3.6" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><g transform="translate(.5 -.5)"><rect x="3" y="4" width="7" height="2" fill="#f0b23c"/><path d="M3 7 h7 v1 a3 3 0 0 1 -3 3 a3 3 0 0 1 -3 -3 z" fill="#fbf3f0"/><path d="M10 7.5 h.5 a1.5 1.5 0 0 1 0 3 h-.5" fill="none" stroke="#fbf3f0" stroke-width="1.2"/><rect x="2" y="12" width="10" height="1" fill="#fbf3f0"/></g></g></svg><small>16</small></span>
+      </div>
+      <div class="row-sizes zoom">
+        <span class="sz"><svg viewBox="0 0 32 32" width="112" height="112" aria-hidden="true" shape-rendering="crispEdges"><rect width="32" height="32" rx="7.2" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><g transform="translate(1 0)"><rect x="8" y="9" width="11" height="2" rx=".5" fill="#f0b23c"/><path d="M8 13 h11 v2 a5.5 5.5 0 0 1 -5.5 5.5 a5.5 5.5 0 0 1 -5.5 -5.5 z" fill="#fbf3f0"/><path d="M19 14 h1.5 a2.5 2.5 0 0 1 0 5 h-1.5" fill="none" stroke="#fbf3f0" stroke-width="2"/><rect x="6" y="22" width="16" height="2" rx="1" fill="#fbf3f0"/></g></g><g stroke="#ffffff" stroke-opacity=".18" stroke-width="0.04"><path d="M1 0 V32 M0 1 H32"/><path d="M2 0 V32 M0 2 H32"/><path d="M3 0 V32 M0 3 H32"/><path d="M4 0 V32 M0 4 H32"/><path d="M5 0 V32 M0 5 H32"/><path d="M6 0 V32 M0 6 H32"/><path d="M7 0 V32 M0 7 H32"/><path d="M8 0 V32 M0 8 H32"/><path d="M9 0 V32 M0 9 H32"/><path d="M10 0 V32 M0 10 H32"/><path d="M11 0 V32 M0 11 H32"/><path d="M12 0 V32 M0 12 H32"/><path d="M13 0 V32 M0 13 H32"/><path d="M14 0 V32 M0 14 H32"/><path d="M15 0 V32 M0 15 H32"/><path d="M16 0 V32 M0 16 H32"/><path d="M17 0 V32 M0 17 H32"/><path d="M18 0 V32 M0 18 H32"/><path d="M19 0 V32 M0 19 H32"/><path d="M20 0 V32 M0 20 H32"/><path d="M21 0 V32 M0 21 H32"/><path d="M22 0 V32 M0 22 H32"/><path d="M23 0 V32 M0 23 H32"/><path d="M24 0 V32 M0 24 H32"/><path d="M25 0 V32 M0 25 H32"/><path d="M26 0 V32 M0 26 H32"/><path d="M27 0 V32 M0 27 H32"/><path d="M28 0 V32 M0 28 H32"/><path d="M29 0 V32 M0 29 H32"/><path d="M30 0 V32 M0 30 H32"/><path d="M31 0 V32 M0 31 H32"/></g></svg><small>32, grossi</small></span>
+        <span class="sz"><svg viewBox="0 0 16 16" width="112" height="112" aria-hidden="true" shape-rendering="crispEdges"><rect width="16" height="16" rx="3.6" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><g transform="translate(.5 -.5)"><rect x="3" y="4" width="7" height="2" fill="#f0b23c"/><path d="M3 7 h7 v1 a3 3 0 0 1 -3 3 a3 3 0 0 1 -3 -3 z" fill="#fbf3f0"/><path d="M10 7.5 h.5 a1.5 1.5 0 0 1 0 3 h-.5" fill="none" stroke="#fbf3f0" stroke-width="1.2"/><rect x="2" y="12" width="10" height="1" fill="#fbf3f0"/></g></g><g stroke="#ffffff" stroke-opacity=".18" stroke-width="0.03"><path d="M1 0 V16 M0 1 H16"/><path d="M2 0 V16 M0 2 H16"/><path d="M3 0 V16 M0 3 H16"/><path d="M4 0 V16 M0 4 H16"/><path d="M5 0 V16 M0 5 H16"/><path d="M6 0 V16 M0 6 H16"/><path d="M7 0 V16 M0 7 H16"/><path d="M8 0 V16 M0 8 H16"/><path d="M9 0 V16 M0 9 H16"/><path d="M10 0 V16 M0 10 H16"/><path d="M11 0 V16 M0 11 H16"/><path d="M12 0 V16 M0 12 H16"/><path d="M13 0 V16 M0 13 H16"/><path d="M14 0 V16 M0 14 H16"/><path d="M15 0 V16 M0 15 H16"/></g></svg><small>16, grossi</small></span>
+      </div>
+      <figcaption>Tailles réelles, puis 32 et 16 grossis sur leur grille. À 16 px l'anse devient un trait d'un pixel et la soucoupe une ligne pleine.</figcaption>
+    </figure>
+    <figure class="cell locks">
+      <div class="lock-bg light"><span class="lockup on-light"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><g transform="translate(1.4 -1.3)"><rect x="5" y="7" width="16" height="3.5" rx="1" fill="#e39a2d"/><path d="M5 12 h16 v3 a8 8 0 0 1 -8 8 a8 8 0 0 1 -8 -8 z" fill="#3a1f3d"/><path d="M21 13.5 h1.8 a3.2 3.2 0 0 1 0 6.4 h-1.8" fill="none" stroke="#3a1f3d" stroke-width="2.4"/><rect x="3" y="25" width="22" height="2.6" rx="1.3" fill="#3a1f3d"/></g></svg><span class="word" data-word>Comptoir</span></span></div>
+      <div class="lock-bg white"><span class="lockup on-light"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><g transform="translate(1.4 -1.3)"><rect x="5" y="7" width="16" height="3.5" rx="1" fill="#e39a2d"/><path d="M5 12 h16 v3 a8 8 0 0 1 -8 8 a8 8 0 0 1 -8 -8 z" fill="#3a1f3d"/><path d="M21 13.5 h1.8 a3.2 3.2 0 0 1 0 6.4 h-1.8" fill="none" stroke="#3a1f3d" stroke-width="2.4"/><rect x="3" y="25" width="22" height="2.6" rx="1.3" fill="#3a1f3d"/></g></svg><span class="word" data-word>Comptoir</span></span></div>
+      <div class="lock-bg dark"><span class="lockup on-dark"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><g transform="translate(1.4 -1.3)"><rect x="5" y="7" width="16" height="3.5" rx="1" fill="#f0b23c"/><path d="M5 12 h16 v3 a8 8 0 0 1 -8 8 a8 8 0 0 1 -8 -8 z" fill="#fbf3f0"/><path d="M21 13.5 h1.8 a3.2 3.2 0 0 1 0 6.4 h-1.8" fill="none" stroke="#fbf3f0" stroke-width="2.4"/><rect x="3" y="25" width="22" height="2.6" rx="1.3" fill="#fbf3f0"/></g></svg><span class="word" data-word>Comptoir</span></span></div>
+      <figcaption>Logotype, sur crème, blanc et nuit</figcaption>
+    </figure>
+    <figure class="cell sidecell"><div class="app-bg"><nav class="side" aria-label="Exemple de barre latérale">
+  <span class="side-brand"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><g transform="translate(1.4 -1.3)"><rect x="5" y="7" width="16" height="3.5" rx="1" fill="#f0b23c"/><path d="M5 12 h16 v3 a8 8 0 0 1 -8 8 a8 8 0 0 1 -8 -8 z" fill="#fbf3f0"/><path d="M21 13.5 h1.8 a3.2 3.2 0 0 1 0 6.4 h-1.8" fill="none" stroke="#fbf3f0" stroke-width="2.4"/><rect x="3" y="25" width="22" height="2.6" rx="1.3" fill="#fbf3f0"/></g></svg><span class="brand" data-word>Comptoir</span></span>
+  <span class="venue">Salon de thé exemple</span>
+  <span class="nav on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Recettes</span>
+  <span class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/></svg>Achats</span>
+</nav></div><figcaption>En tête de la barre latérale</figcaption></figure>
+  </div>
+</article>
+<article class="concept" id="logo-3">
+  <header class="c-head">
+    <span class="num">3</span>
+    <div><h3>Le fléau</h3><p>La balance du pâtissier, penchée : le plateau qui monte, en couleur, porte la marge.</p><p class="fit">Va le mieux avec <strong>Pesée</strong>, tient aussi avec Comptoir. Accent : ambre.</p></div>
+  </header>
+  <div class="c-grid">
+    <figure class="cell big light"><div class="stage"><svg viewBox="0 0 32 32" width="160" height="160" role="img" aria-label="Marque Le fléau"><rect x="15" y="9" width="2" height="16" fill="#3a1f3d"/><rect x="9" y="25" width="14" height="2.6" rx="1.3" fill="#3a1f3d"/><circle cx="16" cy="7.5" r="2.2" fill="#3a1f3d"/><path d="M5.5 13 L26.5 10" stroke="#3a1f3d" stroke-width="2.4" stroke-linecap="round"/><path d="M5.5 13 V17 M26.5 10 V14" stroke="#3a1f3d" stroke-width="1.6"/><path d="M1.5 17 h8 a4 4 0 0 1 -8 0 z" fill="#3a1f3d"/><path d="M22.5 14 h8 a4 4 0 0 1 -8 0 z" fill="#e39a2d"/></svg></div><figcaption>La marque</figcaption></figure>
+    <figure class="cell big gridbg"><div class="stage"><svg viewBox="0 0 1024 1024" width="200" height="200" role="img" aria-label="Icône sur la grille macOS">
+<rect width="1024" height="1024" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="4" stroke-dasharray="16 12"/>
+<defs><filter id="i5" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#i5)"/><rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/><g transform="translate(281.3 281.3) scale(14.42)"><rect x="15" y="9" width="2" height="16" fill="#fbf3f0"/><rect x="9" y="25" width="14" height="2.6" rx="1.3" fill="#fbf3f0"/><circle cx="16" cy="7.5" r="2.2" fill="#fbf3f0"/><path d="M5.5 13 L26.5 10" stroke="#fbf3f0" stroke-width="2.4" stroke-linecap="round"/><path d="M5.5 13 V17 M26.5 10 V14" stroke="#fbf3f0" stroke-width="1.6"/><path d="M1.5 17 h8 a4 4 0 0 1 -8 0 z" fill="#fbf3f0"/><path d="M22.5 14 h8 a4 4 0 0 1 -8 0 z" fill="#f0b23c"/></g>
+<rect x="100" y="100" width="824" height="824" rx="185.4" fill="none" stroke="#2f8fd8" stroke-width="3"/>
+<rect x="281.3" y="281.3" width="461.4" height="461.4" fill="none" stroke="#2f8fd8" stroke-width="3" stroke-dasharray="10 8"/>
+<path d="M512 100 V924 M100 512 H924" stroke="#2f8fd8" stroke-width="2" stroke-opacity=".6"/>
+</svg></div><figcaption>Icône, grille macOS : corps de 824 dans 1024, marque à 56 %</figcaption></figure>
+    <figure class="cell sizes">
+      <div class="row-sizes">
+        <span class="sz"><svg viewBox="0 0 1024 1024" width="128" height="128" role="img" aria-label="Icône 128 px"><defs><filter id="i6" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#i6)"/><rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/><g transform="translate(281.3 281.3) scale(14.42)"><rect x="15" y="9" width="2" height="16" fill="#fbf3f0"/><rect x="9" y="25" width="14" height="2.6" rx="1.3" fill="#fbf3f0"/><circle cx="16" cy="7.5" r="2.2" fill="#fbf3f0"/><path d="M5.5 13 L26.5 10" stroke="#fbf3f0" stroke-width="2.4" stroke-linecap="round"/><path d="M5.5 13 V17 M26.5 10 V14" stroke="#fbf3f0" stroke-width="1.6"/><path d="M1.5 17 h8 a4 4 0 0 1 -8 0 z" fill="#fbf3f0"/><path d="M22.5 14 h8 a4 4 0 0 1 -8 0 z" fill="#f0b23c"/></g></svg><small>128</small></span>
+        <span class="sz"><svg viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Tuile 32 px" shape-rendering="auto"><rect width="32" height="32" rx="7.2" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><rect x="15" y="10" width="2" height="12" fill="#fbf3f0"/><rect x="11" y="22" width="10" height="2" rx="1" fill="#fbf3f0"/><circle cx="16" cy="9" r="1.5" fill="#fbf3f0"/><path d="M8 13 L24 11" stroke="#fbf3f0" stroke-width="2" stroke-linecap="round"/><path d="M8 13 V16 M24 11 V14" stroke="#fbf3f0" stroke-width="1"/><path d="M5 16 h6 a3 3 0 0 1 -6 0 z" fill="#fbf3f0"/><path d="M21 14 h6 a3 3 0 0 1 -6 0 z" fill="#f0b23c"/></g></svg><small>32</small></span>
+        <span class="sz"><svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Tuile 16 px" shape-rendering="auto"><rect width="16" height="16" rx="3.6" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><rect x="7" y="4" width="2" height="8" fill="#fbf3f0"/><rect x="5" y="12" width="6" height="1.5" rx=".75" fill="#fbf3f0"/><path d="M3.5 6.5 L12.5 5" stroke="#fbf3f0" stroke-width="1.4" stroke-linecap="round"/><path d="M2.5 8 h4 a2 2 0 0 1 -4 0 z" fill="#fbf3f0"/><path d="M9.5 6.5 h4 a2 2 0 0 1 -4 0 z" fill="#f0b23c"/></g></svg><small>16</small></span>
+      </div>
+      <div class="row-sizes zoom">
+        <span class="sz"><svg viewBox="0 0 32 32" width="112" height="112" aria-hidden="true" shape-rendering="crispEdges"><rect width="32" height="32" rx="7.2" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><rect x="15" y="10" width="2" height="12" fill="#fbf3f0"/><rect x="11" y="22" width="10" height="2" rx="1" fill="#fbf3f0"/><circle cx="16" cy="9" r="1.5" fill="#fbf3f0"/><path d="M8 13 L24 11" stroke="#fbf3f0" stroke-width="2" stroke-linecap="round"/><path d="M8 13 V16 M24 11 V14" stroke="#fbf3f0" stroke-width="1"/><path d="M5 16 h6 a3 3 0 0 1 -6 0 z" fill="#fbf3f0"/><path d="M21 14 h6 a3 3 0 0 1 -6 0 z" fill="#f0b23c"/></g><g stroke="#ffffff" stroke-opacity=".18" stroke-width="0.04"><path d="M1 0 V32 M0 1 H32"/><path d="M2 0 V32 M0 2 H32"/><path d="M3 0 V32 M0 3 H32"/><path d="M4 0 V32 M0 4 H32"/><path d="M5 0 V32 M0 5 H32"/><path d="M6 0 V32 M0 6 H32"/><path d="M7 0 V32 M0 7 H32"/><path d="M8 0 V32 M0 8 H32"/><path d="M9 0 V32 M0 9 H32"/><path d="M10 0 V32 M0 10 H32"/><path d="M11 0 V32 M0 11 H32"/><path d="M12 0 V32 M0 12 H32"/><path d="M13 0 V32 M0 13 H32"/><path d="M14 0 V32 M0 14 H32"/><path d="M15 0 V32 M0 15 H32"/><path d="M16 0 V32 M0 16 H32"/><path d="M17 0 V32 M0 17 H32"/><path d="M18 0 V32 M0 18 H32"/><path d="M19 0 V32 M0 19 H32"/><path d="M20 0 V32 M0 20 H32"/><path d="M21 0 V32 M0 21 H32"/><path d="M22 0 V32 M0 22 H32"/><path d="M23 0 V32 M0 23 H32"/><path d="M24 0 V32 M0 24 H32"/><path d="M25 0 V32 M0 25 H32"/><path d="M26 0 V32 M0 26 H32"/><path d="M27 0 V32 M0 27 H32"/><path d="M28 0 V32 M0 28 H32"/><path d="M29 0 V32 M0 29 H32"/><path d="M30 0 V32 M0 30 H32"/><path d="M31 0 V32 M0 31 H32"/></g></svg><small>32, grossi</small></span>
+        <span class="sz"><svg viewBox="0 0 16 16" width="112" height="112" aria-hidden="true" shape-rendering="crispEdges"><rect width="16" height="16" rx="3.6" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><rect x="7" y="4" width="2" height="8" fill="#fbf3f0"/><rect x="5" y="12" width="6" height="1.5" rx=".75" fill="#fbf3f0"/><path d="M3.5 6.5 L12.5 5" stroke="#fbf3f0" stroke-width="1.4" stroke-linecap="round"/><path d="M2.5 8 h4 a2 2 0 0 1 -4 0 z" fill="#fbf3f0"/><path d="M9.5 6.5 h4 a2 2 0 0 1 -4 0 z" fill="#f0b23c"/></g><g stroke="#ffffff" stroke-opacity=".18" stroke-width="0.03"><path d="M1 0 V16 M0 1 H16"/><path d="M2 0 V16 M0 2 H16"/><path d="M3 0 V16 M0 3 H16"/><path d="M4 0 V16 M0 4 H16"/><path d="M5 0 V16 M0 5 H16"/><path d="M6 0 V16 M0 6 H16"/><path d="M7 0 V16 M0 7 H16"/><path d="M8 0 V16 M0 8 H16"/><path d="M9 0 V16 M0 9 H16"/><path d="M10 0 V16 M0 10 H16"/><path d="M11 0 V16 M0 11 H16"/><path d="M12 0 V16 M0 12 H16"/><path d="M13 0 V16 M0 13 H16"/><path d="M14 0 V16 M0 14 H16"/><path d="M15 0 V16 M0 15 H16"/></g></svg><small>16, grossi</small></span>
+      </div>
+      <figcaption>Tailles réelles, puis 32 et 16 grossis sur leur grille. À 16 px les fils des plateaux disparaissent et le fléau tient sur un pixel et demi.</figcaption>
+    </figure>
+    <figure class="cell locks">
+      <div class="lock-bg light"><span class="lockup on-light"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><rect x="15" y="9" width="2" height="16" fill="#3a1f3d"/><rect x="9" y="25" width="14" height="2.6" rx="1.3" fill="#3a1f3d"/><circle cx="16" cy="7.5" r="2.2" fill="#3a1f3d"/><path d="M5.5 13 L26.5 10" stroke="#3a1f3d" stroke-width="2.4" stroke-linecap="round"/><path d="M5.5 13 V17 M26.5 10 V14" stroke="#3a1f3d" stroke-width="1.6"/><path d="M1.5 17 h8 a4 4 0 0 1 -8 0 z" fill="#3a1f3d"/><path d="M22.5 14 h8 a4 4 0 0 1 -8 0 z" fill="#e39a2d"/></svg><span class="word" data-word>Pesée</span></span></div>
+      <div class="lock-bg white"><span class="lockup on-light"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><rect x="15" y="9" width="2" height="16" fill="#3a1f3d"/><rect x="9" y="25" width="14" height="2.6" rx="1.3" fill="#3a1f3d"/><circle cx="16" cy="7.5" r="2.2" fill="#3a1f3d"/><path d="M5.5 13 L26.5 10" stroke="#3a1f3d" stroke-width="2.4" stroke-linecap="round"/><path d="M5.5 13 V17 M26.5 10 V14" stroke="#3a1f3d" stroke-width="1.6"/><path d="M1.5 17 h8 a4 4 0 0 1 -8 0 z" fill="#3a1f3d"/><path d="M22.5 14 h8 a4 4 0 0 1 -8 0 z" fill="#e39a2d"/></svg><span class="word" data-word>Pesée</span></span></div>
+      <div class="lock-bg dark"><span class="lockup on-dark"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><rect x="15" y="9" width="2" height="16" fill="#fbf3f0"/><rect x="9" y="25" width="14" height="2.6" rx="1.3" fill="#fbf3f0"/><circle cx="16" cy="7.5" r="2.2" fill="#fbf3f0"/><path d="M5.5 13 L26.5 10" stroke="#fbf3f0" stroke-width="2.4" stroke-linecap="round"/><path d="M5.5 13 V17 M26.5 10 V14" stroke="#fbf3f0" stroke-width="1.6"/><path d="M1.5 17 h8 a4 4 0 0 1 -8 0 z" fill="#fbf3f0"/><path d="M22.5 14 h8 a4 4 0 0 1 -8 0 z" fill="#f0b23c"/></svg><span class="word" data-word>Pesée</span></span></div>
+      <figcaption>Logotype, sur crème, blanc et nuit</figcaption>
+    </figure>
+    <figure class="cell sidecell"><div class="app-bg"><nav class="side" aria-label="Exemple de barre latérale">
+  <span class="side-brand"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><rect x="15" y="9" width="2" height="16" fill="#fbf3f0"/><rect x="9" y="25" width="14" height="2.6" rx="1.3" fill="#fbf3f0"/><circle cx="16" cy="7.5" r="2.2" fill="#fbf3f0"/><path d="M5.5 13 L26.5 10" stroke="#fbf3f0" stroke-width="2.4" stroke-linecap="round"/><path d="M5.5 13 V17 M26.5 10 V14" stroke="#fbf3f0" stroke-width="1.6"/><path d="M1.5 17 h8 a4 4 0 0 1 -8 0 z" fill="#fbf3f0"/><path d="M22.5 14 h8 a4 4 0 0 1 -8 0 z" fill="#f0b23c"/></svg><span class="brand" data-word>Pesée</span></span>
+  <span class="venue">Salon de thé exemple</span>
+  <span class="nav on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Recettes</span>
+  <span class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/></svg>Achats</span>
+</nav></div><figcaption>En tête de la barre latérale</figcaption></figure>
+  </div>
+</article>
+<article class="concept" id="logo-4">
+  <header class="c-head">
+    <span class="num">4</span>
+    <div><h3>Le ticket</h3><p>Le ticket du comptoir : des lignes de coûts et, en bas, le total en couleur.</p><p class="fit">Va le mieux avec <strong>Comptoir</strong>, tient aussi avec Ardoise. Accent : framboise.</p></div>
+  </header>
+  <div class="c-grid">
+    <figure class="cell big light"><div class="stage"><svg viewBox="0 0 32 32" width="160" height="160" role="img" aria-label="Marque Le ticket"><path d="M8 4 h16 a2 2 0 0 1 2 2 v21 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 V6 a2 2 0 0 1 2 -2 z" fill="#3a1f3d"/><rect x="10" y="8.5" width="12" height="2.4" rx="1.2" fill="#fbf3f0"/><rect x="10" y="13" width="8" height="2.4" rx="1.2" fill="#fbf3f0"/><rect x="10" y="17.5" width="10" height="2.4" rx="1.2" fill="#fbf3f0"/><rect x="10" y="21.2" width="12" height="3" rx="1.5" fill="#d9577a"/></svg></div><figcaption>La marque</figcaption></figure>
+    <figure class="cell big gridbg"><div class="stage"><svg viewBox="0 0 1024 1024" width="200" height="200" role="img" aria-label="Icône sur la grille macOS">
+<rect width="1024" height="1024" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="4" stroke-dasharray="16 12"/>
+<defs><filter id="i7" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#i7)"/><rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/><g transform="translate(281.3 281.3) scale(14.42)"><path d="M8 4 h16 a2 2 0 0 1 2 2 v21 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 V6 a2 2 0 0 1 2 -2 z" fill="#fbf3f0"/><rect x="10" y="8.5" width="12" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="13" width="8" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="17.5" width="10" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="21.2" width="12" height="3" rx="1.5" fill="#d9577a"/></g>
+<rect x="100" y="100" width="824" height="824" rx="185.4" fill="none" stroke="#2f8fd8" stroke-width="3"/>
+<rect x="281.3" y="281.3" width="461.4" height="461.4" fill="none" stroke="#2f8fd8" stroke-width="3" stroke-dasharray="10 8"/>
+<path d="M512 100 V924 M100 512 H924" stroke="#2f8fd8" stroke-width="2" stroke-opacity=".6"/>
+</svg></div><figcaption>Icône, grille macOS : corps de 824 dans 1024, marque à 56 %</figcaption></figure>
+    <figure class="cell sizes">
+      <div class="row-sizes">
+        <span class="sz"><svg viewBox="0 0 1024 1024" width="128" height="128" role="img" aria-label="Icône 128 px"><defs><filter id="i8" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#i8)"/><rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/><g transform="translate(281.3 281.3) scale(14.42)"><path d="M8 4 h16 a2 2 0 0 1 2 2 v21 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 V6 a2 2 0 0 1 2 -2 z" fill="#fbf3f0"/><rect x="10" y="8.5" width="12" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="13" width="8" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="17.5" width="10" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="21.2" width="12" height="3" rx="1.5" fill="#d9577a"/></g></svg><small>128</small></span>
+        <span class="sz"><svg viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Tuile 32 px" shape-rendering="auto"><rect width="32" height="32" rx="7.2" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><path d="M11 7 h10 a1 1 0 0 1 1 1 v16 l-2 -1.5 l-2 1.5 l-2 -1.5 l-2 1.5 l-2 -1.5 l-2 1.5 V8 a1 1 0 0 1 1 -1 z" fill="#fbf3f0"/><rect x="12" y="9.5" width="8" height="1.5" fill="#3a1f3d"/><rect x="12" y="12.5" width="5" height="1.5" fill="#3a1f3d"/><rect x="12" y="15.5" width="6" height="1.5" fill="#3a1f3d"/><rect x="12" y="18.5" width="8" height="2" fill="#d9577a"/></g></svg><small>32</small></span>
+        <span class="sz"><svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Tuile 16 px" shape-rendering="auto"><rect width="16" height="16" rx="3.6" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><path d="M5 3 h6 a1 1 0 0 1 1 1 v9 l-2 -1.2 l-2 1.2 l-2 -1.2 l-2 1.2 V4 a1 1 0 0 1 1 -1 z" fill="#fbf3f0"/><rect x="6" y="5" width="4" height="1" fill="#3a1f3d"/><rect x="6" y="8" width="4" height="2" fill="#d9577a"/></g></svg><small>16</small></span>
+      </div>
+      <div class="row-sizes zoom">
+        <span class="sz"><svg viewBox="0 0 32 32" width="112" height="112" aria-hidden="true" shape-rendering="crispEdges"><rect width="32" height="32" rx="7.2" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><path d="M11 7 h10 a1 1 0 0 1 1 1 v16 l-2 -1.5 l-2 1.5 l-2 -1.5 l-2 1.5 l-2 -1.5 l-2 1.5 V8 a1 1 0 0 1 1 -1 z" fill="#fbf3f0"/><rect x="12" y="9.5" width="8" height="1.5" fill="#3a1f3d"/><rect x="12" y="12.5" width="5" height="1.5" fill="#3a1f3d"/><rect x="12" y="15.5" width="6" height="1.5" fill="#3a1f3d"/><rect x="12" y="18.5" width="8" height="2" fill="#d9577a"/></g><g stroke="#ffffff" stroke-opacity=".18" stroke-width="0.04"><path d="M1 0 V32 M0 1 H32"/><path d="M2 0 V32 M0 2 H32"/><path d="M3 0 V32 M0 3 H32"/><path d="M4 0 V32 M0 4 H32"/><path d="M5 0 V32 M0 5 H32"/><path d="M6 0 V32 M0 6 H32"/><path d="M7 0 V32 M0 7 H32"/><path d="M8 0 V32 M0 8 H32"/><path d="M9 0 V32 M0 9 H32"/><path d="M10 0 V32 M0 10 H32"/><path d="M11 0 V32 M0 11 H32"/><path d="M12 0 V32 M0 12 H32"/><path d="M13 0 V32 M0 13 H32"/><path d="M14 0 V32 M0 14 H32"/><path d="M15 0 V32 M0 15 H32"/><path d="M16 0 V32 M0 16 H32"/><path d="M17 0 V32 M0 17 H32"/><path d="M18 0 V32 M0 18 H32"/><path d="M19 0 V32 M0 19 H32"/><path d="M20 0 V32 M0 20 H32"/><path d="M21 0 V32 M0 21 H32"/><path d="M22 0 V32 M0 22 H32"/><path d="M23 0 V32 M0 23 H32"/><path d="M24 0 V32 M0 24 H32"/><path d="M25 0 V32 M0 25 H32"/><path d="M26 0 V32 M0 26 H32"/><path d="M27 0 V32 M0 27 H32"/><path d="M28 0 V32 M0 28 H32"/><path d="M29 0 V32 M0 29 H32"/><path d="M30 0 V32 M0 30 H32"/><path d="M31 0 V32 M0 31 H32"/></g></svg><small>32, grossi</small></span>
+        <span class="sz"><svg viewBox="0 0 16 16" width="112" height="112" aria-hidden="true" shape-rendering="crispEdges"><rect width="16" height="16" rx="3.6" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><path d="M5 3 h6 a1 1 0 0 1 1 1 v9 l-2 -1.2 l-2 1.2 l-2 -1.2 l-2 1.2 V4 a1 1 0 0 1 1 -1 z" fill="#fbf3f0"/><rect x="6" y="5" width="4" height="1" fill="#3a1f3d"/><rect x="6" y="8" width="4" height="2" fill="#d9577a"/></g><g stroke="#ffffff" stroke-opacity=".18" stroke-width="0.03"><path d="M1 0 V16 M0 1 H16"/><path d="M2 0 V16 M0 2 H16"/><path d="M3 0 V16 M0 3 H16"/><path d="M4 0 V16 M0 4 H16"/><path d="M5 0 V16 M0 5 H16"/><path d="M6 0 V16 M0 6 H16"/><path d="M7 0 V16 M0 7 H16"/><path d="M8 0 V16 M0 8 H16"/><path d="M9 0 V16 M0 9 H16"/><path d="M10 0 V16 M0 10 H16"/><path d="M11 0 V16 M0 11 H16"/><path d="M12 0 V16 M0 12 H16"/><path d="M13 0 V16 M0 13 H16"/><path d="M14 0 V16 M0 14 H16"/><path d="M15 0 V16 M0 15 H16"/></g></svg><small>16, grossi</small></span>
+      </div>
+      <figcaption>Tailles réelles, puis 32 et 16 grossis sur leur grille. À 16 px il ne garde qu'une ligne et le total, et quatre dents au lieu de huit.</figcaption>
+    </figure>
+    <figure class="cell locks">
+      <div class="lock-bg light"><span class="lockup on-light"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><path d="M8 4 h16 a2 2 0 0 1 2 2 v21 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 V6 a2 2 0 0 1 2 -2 z" fill="#3a1f3d"/><rect x="10" y="8.5" width="12" height="2.4" rx="1.2" fill="#fbf3f0"/><rect x="10" y="13" width="8" height="2.4" rx="1.2" fill="#fbf3f0"/><rect x="10" y="17.5" width="10" height="2.4" rx="1.2" fill="#fbf3f0"/><rect x="10" y="21.2" width="12" height="3" rx="1.5" fill="#d9577a"/></svg><span class="word" data-word>Comptoir</span></span></div>
+      <div class="lock-bg white"><span class="lockup on-light"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><path d="M8 4 h16 a2 2 0 0 1 2 2 v21 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 V6 a2 2 0 0 1 2 -2 z" fill="#3a1f3d"/><rect x="10" y="8.5" width="12" height="2.4" rx="1.2" fill="#ffffff"/><rect x="10" y="13" width="8" height="2.4" rx="1.2" fill="#ffffff"/><rect x="10" y="17.5" width="10" height="2.4" rx="1.2" fill="#ffffff"/><rect x="10" y="21.2" width="12" height="3" rx="1.5" fill="#d9577a"/></svg><span class="word" data-word>Comptoir</span></span></div>
+      <div class="lock-bg dark"><span class="lockup on-dark"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><path d="M8 4 h16 a2 2 0 0 1 2 2 v21 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 V6 a2 2 0 0 1 2 -2 z" fill="#fbf3f0"/><rect x="10" y="8.5" width="12" height="2.4" rx="1.2" fill="#1c1220"/><rect x="10" y="13" width="8" height="2.4" rx="1.2" fill="#1c1220"/><rect x="10" y="17.5" width="10" height="2.4" rx="1.2" fill="#1c1220"/><rect x="10" y="21.2" width="12" height="3" rx="1.5" fill="#d9577a"/></svg><span class="word" data-word>Comptoir</span></span></div>
+      <figcaption>Logotype, sur crème, blanc et nuit</figcaption>
+    </figure>
+    <figure class="cell sidecell"><div class="app-bg"><nav class="side" aria-label="Exemple de barre latérale">
+  <span class="side-brand"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><path d="M8 4 h16 a2 2 0 0 1 2 2 v21 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 V6 a2 2 0 0 1 2 -2 z" fill="#fbf3f0"/><rect x="10" y="8.5" width="12" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="13" width="8" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="17.5" width="10" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="21.2" width="12" height="3" rx="1.5" fill="#d9577a"/></svg><span class="brand" data-word>Comptoir</span></span>
+  <span class="venue">Salon de thé exemple</span>
+  <span class="nav on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Recettes</span>
+  <span class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/></svg>Achats</span>
+</nav></div><figcaption>En tête de la barre latérale</figcaption></figure>
+  </div>
+</article>
+<article class="concept" id="logo-5">
+  <header class="c-head">
+    <span class="num">5</span>
+    <div><h3>Le C</h3><p>Un C épais, le bord d'une tasse vue de dessus, avec un sucre en couleur posé dans l'ouverture.</p><p class="fit">Va le mieux avec <strong>Comptoir</strong>. Accent : ambre.</p></div>
+  </header>
+  <div class="c-grid">
+    <figure class="cell big light"><div class="stage"><svg viewBox="0 0 32 32" width="160" height="160" role="img" aria-label="Marque Le C"><path d="M22.28 10.55 A9.5 9.5 0 1 0 22.28 21.45" fill="none" stroke="#3a1f3d" stroke-width="5" stroke-linecap="round"/><circle cx="24.5" cy="16" r="2.8" fill="#e39a2d"/></svg></div><figcaption>La marque</figcaption></figure>
+    <figure class="cell big gridbg"><div class="stage"><svg viewBox="0 0 1024 1024" width="200" height="200" role="img" aria-label="Icône sur la grille macOS">
+<rect width="1024" height="1024" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="4" stroke-dasharray="16 12"/>
+<defs><filter id="i9" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#i9)"/><rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/><g transform="translate(281.3 281.3) scale(14.42)"><path d="M22.28 10.55 A9.5 9.5 0 1 0 22.28 21.45" fill="none" stroke="#fbf3f0" stroke-width="5" stroke-linecap="round"/><circle cx="24.5" cy="16" r="2.8" fill="#f0b23c"/></g>
+<rect x="100" y="100" width="824" height="824" rx="185.4" fill="none" stroke="#2f8fd8" stroke-width="3"/>
+<rect x="281.3" y="281.3" width="461.4" height="461.4" fill="none" stroke="#2f8fd8" stroke-width="3" stroke-dasharray="10 8"/>
+<path d="M512 100 V924 M100 512 H924" stroke="#2f8fd8" stroke-width="2" stroke-opacity=".6"/>
+</svg></div><figcaption>Icône, grille macOS : corps de 824 dans 1024, marque à 56 %</figcaption></figure>
+    <figure class="cell sizes">
+      <div class="row-sizes">
+        <span class="sz"><svg viewBox="0 0 1024 1024" width="128" height="128" role="img" aria-label="Icône 128 px"><defs><filter id="i10" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#i10)"/><rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/><g transform="translate(281.3 281.3) scale(14.42)"><path d="M22.28 10.55 A9.5 9.5 0 1 0 22.28 21.45" fill="none" stroke="#fbf3f0" stroke-width="5" stroke-linecap="round"/><circle cx="24.5" cy="16" r="2.8" fill="#f0b23c"/></g></svg><small>128</small></span>
+        <span class="sz"><svg viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Tuile 32 px" shape-rendering="auto"><rect width="32" height="32" rx="7.2" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><path d="M19.48 11.82 A6.5 6.5 0 1 0 19.48 20.18" fill="none" stroke="#fbf3f0" stroke-width="3.5" stroke-linecap="round" transform="translate(-1.5 0)"/><circle cx="21" cy="16" r="2" fill="#f0b23c"/></g></svg><small>32</small></span>
+        <span class="sz"><svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Tuile 16 px" shape-rendering="auto"><rect width="16" height="16" rx="3.6" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><path d="M10.19 5.31 A3.8 3.8 0 1 0 10.19 10.69" fill="none" stroke="#fbf3f0" stroke-width="2" stroke-linecap="round"/><circle cx="11.5" cy="8" r="1.3" fill="#f0b23c"/></g></svg><small>16</small></span>
+      </div>
+      <div class="row-sizes zoom">
+        <span class="sz"><svg viewBox="0 0 32 32" width="112" height="112" aria-hidden="true" shape-rendering="crispEdges"><rect width="32" height="32" rx="7.2" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><path d="M19.48 11.82 A6.5 6.5 0 1 0 19.48 20.18" fill="none" stroke="#fbf3f0" stroke-width="3.5" stroke-linecap="round" transform="translate(-1.5 0)"/><circle cx="21" cy="16" r="2" fill="#f0b23c"/></g><g stroke="#ffffff" stroke-opacity=".18" stroke-width="0.04"><path d="M1 0 V32 M0 1 H32"/><path d="M2 0 V32 M0 2 H32"/><path d="M3 0 V32 M0 3 H32"/><path d="M4 0 V32 M0 4 H32"/><path d="M5 0 V32 M0 5 H32"/><path d="M6 0 V32 M0 6 H32"/><path d="M7 0 V32 M0 7 H32"/><path d="M8 0 V32 M0 8 H32"/><path d="M9 0 V32 M0 9 H32"/><path d="M10 0 V32 M0 10 H32"/><path d="M11 0 V32 M0 11 H32"/><path d="M12 0 V32 M0 12 H32"/><path d="M13 0 V32 M0 13 H32"/><path d="M14 0 V32 M0 14 H32"/><path d="M15 0 V32 M0 15 H32"/><path d="M16 0 V32 M0 16 H32"/><path d="M17 0 V32 M0 17 H32"/><path d="M18 0 V32 M0 18 H32"/><path d="M19 0 V32 M0 19 H32"/><path d="M20 0 V32 M0 20 H32"/><path d="M21 0 V32 M0 21 H32"/><path d="M22 0 V32 M0 22 H32"/><path d="M23 0 V32 M0 23 H32"/><path d="M24 0 V32 M0 24 H32"/><path d="M25 0 V32 M0 25 H32"/><path d="M26 0 V32 M0 26 H32"/><path d="M27 0 V32 M0 27 H32"/><path d="M28 0 V32 M0 28 H32"/><path d="M29 0 V32 M0 29 H32"/><path d="M30 0 V32 M0 30 H32"/><path d="M31 0 V32 M0 31 H32"/></g></svg><small>32, grossi</small></span>
+        <span class="sz"><svg viewBox="0 0 16 16" width="112" height="112" aria-hidden="true" shape-rendering="crispEdges"><rect width="16" height="16" rx="3.6" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><path d="M10.19 5.31 A3.8 3.8 0 1 0 10.19 10.69" fill="none" stroke="#fbf3f0" stroke-width="2" stroke-linecap="round"/><circle cx="11.5" cy="8" r="1.3" fill="#f0b23c"/></g><g stroke="#ffffff" stroke-opacity=".18" stroke-width="0.03"><path d="M1 0 V16 M0 1 H16"/><path d="M2 0 V16 M0 2 H16"/><path d="M3 0 V16 M0 3 H16"/><path d="M4 0 V16 M0 4 H16"/><path d="M5 0 V16 M0 5 H16"/><path d="M6 0 V16 M0 6 H16"/><path d="M7 0 V16 M0 7 H16"/><path d="M8 0 V16 M0 8 H16"/><path d="M9 0 V16 M0 9 H16"/><path d="M10 0 V16 M0 10 H16"/><path d="M11 0 V16 M0 11 H16"/><path d="M12 0 V16 M0 12 H16"/><path d="M13 0 V16 M0 13 H16"/><path d="M14 0 V16 M0 14 H16"/><path d="M15 0 V16 M0 15 H16"/></g></svg><small>16, grossi</small></span>
+      </div>
+      <figcaption>Tailles réelles, puis 32 et 16 grossis sur leur grille. À 16 px l'ouverture s'élargit à un quart de tour pour que le sucre ne colle pas au bord.</figcaption>
+    </figure>
+    <figure class="cell locks">
+      <div class="lock-bg light"><span class="lockup on-light"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><path d="M22.28 10.55 A9.5 9.5 0 1 0 22.28 21.45" fill="none" stroke="#3a1f3d" stroke-width="5" stroke-linecap="round"/><circle cx="24.5" cy="16" r="2.8" fill="#e39a2d"/></svg><span class="word" data-word>Comptoir</span></span></div>
+      <div class="lock-bg white"><span class="lockup on-light"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><path d="M22.28 10.55 A9.5 9.5 0 1 0 22.28 21.45" fill="none" stroke="#3a1f3d" stroke-width="5" stroke-linecap="round"/><circle cx="24.5" cy="16" r="2.8" fill="#e39a2d"/></svg><span class="word" data-word>Comptoir</span></span></div>
+      <div class="lock-bg dark"><span class="lockup on-dark"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><path d="M22.28 10.55 A9.5 9.5 0 1 0 22.28 21.45" fill="none" stroke="#fbf3f0" stroke-width="5" stroke-linecap="round"/><circle cx="24.5" cy="16" r="2.8" fill="#f0b23c"/></svg><span class="word" data-word>Comptoir</span></span></div>
+      <figcaption>Logotype, sur crème, blanc et nuit</figcaption>
+    </figure>
+    <figure class="cell sidecell"><div class="app-bg"><nav class="side" aria-label="Exemple de barre latérale">
+  <span class="side-brand"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><path d="M22.28 10.55 A9.5 9.5 0 1 0 22.28 21.45" fill="none" stroke="#fbf3f0" stroke-width="5" stroke-linecap="round"/><circle cx="24.5" cy="16" r="2.8" fill="#f0b23c"/></svg><span class="brand" data-word>Comptoir</span></span>
+  <span class="venue">Salon de thé exemple</span>
+  <span class="nav on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Recettes</span>
+  <span class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/></svg>Achats</span>
+</nav></div><figcaption>En tête de la barre latérale</figcaption></figure>
+  </div>
+</article>
+<article class="concept" id="logo-6">
+  <header class="c-head">
+    <span class="num">6</span>
+    <div><h3>La cloche</h3><p>La cloche à gâteaux du salon de thé sur son plat, qui se lit aussi comme la sonnette du comptoir ; son bouton est en couleur.</p><p class="fit">Va le mieux avec <strong>Comptoir</strong>, tient aussi avec Tablier. Accent : framboise.</p></div>
+  </header>
+  <div class="c-grid">
+    <figure class="cell big light"><div class="stage"><svg viewBox="0 0 32 32" width="160" height="160" role="img" aria-label="Marque La cloche"><rect x="3" y="24" width="26" height="3" rx="1.5" fill="#3a1f3d"/><path d="M5.5 22 a10.5 10.5 0 0 1 21 0 z" fill="#3a1f3d"/><circle cx="16" cy="8" r="2.6" fill="#d9577a"/></svg></div><figcaption>La marque</figcaption></figure>
+    <figure class="cell big gridbg"><div class="stage"><svg viewBox="0 0 1024 1024" width="200" height="200" role="img" aria-label="Icône sur la grille macOS">
+<rect width="1024" height="1024" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="4" stroke-dasharray="16 12"/>
+<defs><filter id="i11" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#i11)"/><rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/><g transform="translate(281.3 281.3) scale(14.42)"><rect x="3" y="24" width="26" height="3" rx="1.5" fill="#fbf3f0"/><path d="M5.5 22 a10.5 10.5 0 0 1 21 0 z" fill="#fbf3f0"/><circle cx="16" cy="8" r="2.6" fill="#d9577a"/></g>
+<rect x="100" y="100" width="824" height="824" rx="185.4" fill="none" stroke="#2f8fd8" stroke-width="3"/>
+<rect x="281.3" y="281.3" width="461.4" height="461.4" fill="none" stroke="#2f8fd8" stroke-width="3" stroke-dasharray="10 8"/>
+<path d="M512 100 V924 M100 512 H924" stroke="#2f8fd8" stroke-width="2" stroke-opacity=".6"/>
+</svg></div><figcaption>Icône, grille macOS : corps de 824 dans 1024, marque à 56 %</figcaption></figure>
+    <figure class="cell sizes">
+      <div class="row-sizes">
+        <span class="sz"><svg viewBox="0 0 1024 1024" width="128" height="128" role="img" aria-label="Icône 128 px"><defs><filter id="i12" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#i12)"/><rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/><g transform="translate(281.3 281.3) scale(14.42)"><rect x="3" y="24" width="26" height="3" rx="1.5" fill="#fbf3f0"/><path d="M5.5 22 a10.5 10.5 0 0 1 21 0 z" fill="#fbf3f0"/><circle cx="16" cy="8" r="2.6" fill="#d9577a"/></g></svg><small>128</small></span>
+        <span class="sz"><svg viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Tuile 32 px" shape-rendering="auto"><rect width="32" height="32" rx="7.2" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><rect x="7" y="21" width="18" height="2" rx="1" fill="#fbf3f0"/><path d="M9 19.5 a7 7 0 0 1 14 0 z" fill="#fbf3f0"/><circle cx="16" cy="10.5" r="1.6" fill="#d9577a"/></g></svg><small>32</small></span>
+        <span class="sz"><svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="Tuile 16 px" shape-rendering="auto"><rect width="16" height="16" rx="3.6" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><rect x="3" y="11" width="10" height="1.5" rx=".75" fill="#fbf3f0"/><path d="M4 10 a4 4 0 0 1 8 0 z" fill="#fbf3f0"/><circle cx="8" cy="4.6" r="1.2" fill="#d9577a"/></g></svg><small>16</small></span>
+      </div>
+      <div class="row-sizes zoom">
+        <span class="sz"><svg viewBox="0 0 32 32" width="112" height="112" aria-hidden="true" shape-rendering="crispEdges"><rect width="32" height="32" rx="7.2" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><rect x="7" y="21" width="18" height="2" rx="1" fill="#fbf3f0"/><path d="M9 19.5 a7 7 0 0 1 14 0 z" fill="#fbf3f0"/><circle cx="16" cy="10.5" r="1.6" fill="#d9577a"/></g><g stroke="#ffffff" stroke-opacity=".18" stroke-width="0.04"><path d="M1 0 V32 M0 1 H32"/><path d="M2 0 V32 M0 2 H32"/><path d="M3 0 V32 M0 3 H32"/><path d="M4 0 V32 M0 4 H32"/><path d="M5 0 V32 M0 5 H32"/><path d="M6 0 V32 M0 6 H32"/><path d="M7 0 V32 M0 7 H32"/><path d="M8 0 V32 M0 8 H32"/><path d="M9 0 V32 M0 9 H32"/><path d="M10 0 V32 M0 10 H32"/><path d="M11 0 V32 M0 11 H32"/><path d="M12 0 V32 M0 12 H32"/><path d="M13 0 V32 M0 13 H32"/><path d="M14 0 V32 M0 14 H32"/><path d="M15 0 V32 M0 15 H32"/><path d="M16 0 V32 M0 16 H32"/><path d="M17 0 V32 M0 17 H32"/><path d="M18 0 V32 M0 18 H32"/><path d="M19 0 V32 M0 19 H32"/><path d="M20 0 V32 M0 20 H32"/><path d="M21 0 V32 M0 21 H32"/><path d="M22 0 V32 M0 22 H32"/><path d="M23 0 V32 M0 23 H32"/><path d="M24 0 V32 M0 24 H32"/><path d="M25 0 V32 M0 25 H32"/><path d="M26 0 V32 M0 26 H32"/><path d="M27 0 V32 M0 27 H32"/><path d="M28 0 V32 M0 28 H32"/><path d="M29 0 V32 M0 29 H32"/><path d="M30 0 V32 M0 30 H32"/><path d="M31 0 V32 M0 31 H32"/></g></svg><small>32, grossi</small></span>
+        <span class="sz"><svg viewBox="0 0 16 16" width="112" height="112" aria-hidden="true" shape-rendering="crispEdges"><rect width="16" height="16" rx="3.6" fill="#3a1f3d"/><g shape-rendering="geometricPrecision"><rect x="3" y="11" width="10" height="1.5" rx=".75" fill="#fbf3f0"/><path d="M4 10 a4 4 0 0 1 8 0 z" fill="#fbf3f0"/><circle cx="8" cy="4.6" r="1.2" fill="#d9577a"/></g><g stroke="#ffffff" stroke-opacity=".18" stroke-width="0.03"><path d="M1 0 V16 M0 1 H16"/><path d="M2 0 V16 M0 2 H16"/><path d="M3 0 V16 M0 3 H16"/><path d="M4 0 V16 M0 4 H16"/><path d="M5 0 V16 M0 5 H16"/><path d="M6 0 V16 M0 6 H16"/><path d="M7 0 V16 M0 7 H16"/><path d="M8 0 V16 M0 8 H16"/><path d="M9 0 V16 M0 9 H16"/><path d="M10 0 V16 M0 10 H16"/><path d="M11 0 V16 M0 11 H16"/><path d="M12 0 V16 M0 12 H16"/><path d="M13 0 V16 M0 13 H16"/><path d="M14 0 V16 M0 14 H16"/><path d="M15 0 V16 M0 15 H16"/></g></svg><small>16, grossi</small></span>
+      </div>
+      <figcaption>Tailles réelles, puis 32 et 16 grossis sur leur grille. Aucun redessin de forme : à 16 px les épaisseurs tombent seulement sur la grille.</figcaption>
+    </figure>
+    <figure class="cell locks">
+      <div class="lock-bg light"><span class="lockup on-light"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><rect x="3" y="24" width="26" height="3" rx="1.5" fill="#3a1f3d"/><path d="M5.5 22 a10.5 10.5 0 0 1 21 0 z" fill="#3a1f3d"/><circle cx="16" cy="8" r="2.6" fill="#d9577a"/></svg><span class="word" data-word>Comptoir</span></span></div>
+      <div class="lock-bg white"><span class="lockup on-light"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><rect x="3" y="24" width="26" height="3" rx="1.5" fill="#3a1f3d"/><path d="M5.5 22 a10.5 10.5 0 0 1 21 0 z" fill="#3a1f3d"/><circle cx="16" cy="8" r="2.6" fill="#d9577a"/></svg><span class="word" data-word>Comptoir</span></span></div>
+      <div class="lock-bg dark"><span class="lockup on-dark"><svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true"><rect x="3" y="24" width="26" height="3" rx="1.5" fill="#fbf3f0"/><path d="M5.5 22 a10.5 10.5 0 0 1 21 0 z" fill="#fbf3f0"/><circle cx="16" cy="8" r="2.6" fill="#d9577a"/></svg><span class="word" data-word>Comptoir</span></span></div>
+      <figcaption>Logotype, sur crème, blanc et nuit</figcaption>
+    </figure>
+    <figure class="cell sidecell"><div class="app-bg"><nav class="side" aria-label="Exemple de barre latérale">
+  <span class="side-brand"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><rect x="3" y="24" width="26" height="3" rx="1.5" fill="#fbf3f0"/><path d="M5.5 22 a10.5 10.5 0 0 1 21 0 z" fill="#fbf3f0"/><circle cx="16" cy="8" r="2.6" fill="#d9577a"/></svg><span class="brand" data-word>Comptoir</span></span>
+  <span class="venue">Salon de thé exemple</span>
+  <span class="nav on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Recettes</span>
+  <span class="nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/></svg>Achats</span>
+</nav></div><figcaption>En tête de la barre latérale</figcaption></figure>
+  </div>
+</article>
+
+<h2 id="reponse">Répondre</h2>
+<section class="answer">
+  <p>Une ligne suffit : le nom, le numéro du logo, et une variante si besoin.</p>
+  <p class="example">« Nom Écot, logo 1, avec l'accent framboise. »</p>
+  <p class="example">« On garde Comptoir, logo 6, mais la cloche plus haute. »</p>
+  <p class="muted">Les variantes possibles sans nouvelle séance : l'accent (ambre ou framboise), le fond de l'icône (prune, ou crème avec la marque en prune), l'épaisseur des traits, le nom en minuscules. Un logo peut aussi être pris avec un autre nom que celui qu'il montre : le sélecteur au-dessus des logos les affiche tous avec chaque nom.</p>
+  <p><strong>Une fois choisi</strong>, et pas avant :</p>
+  <ol>
+    <li>La décision entre dans <code>docs/decisions.md</code> avec sa date ; si le nom change, le glossaire, le README et les textes de l'application suivent dans le même commit.</li>
+    <li>Les sources, dans le <code>src-tauri/icons/source/</code> de l'application de bureau, au modèle de Ranch : l'icône sur la grille macOS (824 dans 1024), la tuile sans marge, la tuile redessinée sur la grille de 32 px et celle de 16 px, et l'icône de la barre des menus en image modèle si l'application en a une.</li>
+    <li>Les rendus : les icônes de chaque plateforme tirées de ces sources (icns, ico, png), et le favicon de l'application web.</li>
+    <li>La marque dans l'application : un composant SVG dans <code>packages/ui</code>, l'accent en couleur et le reste en <code>currentColor</code>, décoratif puisque le nom est toujours à côté, avec sa version sur la grille de pixels sous 16 px ; il prend place dans l'en-tête de la barre latérale.</li>
+    <li>Une section « Logo » dans la documentation de design, comme celle de Ranch : la marque, le logotype, l'icône et la table des sources.</li>
+  </ol>
+</section>
+</div>
+<script>
+// The name picker: shows every lockup and sidebar with the chosen name, or each idea's own.
+document.querySelectorAll("[data-word]").forEach(el => { el.dataset.own = el.textContent; });
+document.querySelector(".picker").addEventListener("click", e => {
+  const b = e.target.closest("button[data-name]");
+  if (!b) return;
+  document.querySelectorAll(".picker button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  document.querySelectorAll("[data-word]").forEach(el => { el.textContent = b.dataset.name || el.dataset.own; });
+});
+</script>
+</body>
+</html>

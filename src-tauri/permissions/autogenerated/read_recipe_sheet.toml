@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-recipe-sheet"
+description = "Enables the read_recipe_sheet command without any pre-configured scope."
+commands.allow = ["read_recipe_sheet"]
+
+[[permission]]
+identifier = "deny-read-recipe-sheet"
+description = "Denies the read_recipe_sheet command without any pre-configured scope."
+commands.deny = ["read_recipe_sheet"]

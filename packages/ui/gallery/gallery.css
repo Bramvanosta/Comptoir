@@ -1,0 +1,176 @@
+/* The page of the gallery: the background and the text of the tokens, as a screen of the
+   application has them, and the name of the view above it. */
+body {
+  margin: 0;
+  padding: var(--pad);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: var(--text-14);
+  line-height: var(--leading);
+}
+
+h1 {
+  margin: 0 0 var(--space-16);
+  font-family: var(--font);
+  font-size: var(--text-12);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* The element of a view, as large as what it shows, with room around it for what a component
+   draws outside its box: a shadow, a focus ring. */
+[data-view] {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--space-16);
+}
+
+/* What a row shows is half a gap apart on each side, the row drawn half a gap out on each side:
+   a gap between lines too, which Safari 13.1 has in a grid alone. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: calc(0px - var(--space-4));
+}
+
+.row > * {
+  margin: var(--space-4);
+}
+
+/* The width of a form in a panel of a screen. */
+.column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  row-gap: var(--space-14);
+  width: 320px;
+  max-width: 100%;
+}
+
+/* The width a banner is given under a list or a recipe, where a short message holds on one line
+   beside the action and the close button. */
+.column.for-a-banner {
+  width: 380px;
+}
+
+.column > * {
+  justify-self: stretch;
+}
+
+.column > .ui-button {
+  justify-self: start;
+}
+
+/* The buttons of a form, one under the other, each as wide as the form. */
+.as-wide-as-a-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-8);
+  width: 320px;
+  max-width: 100%;
+}
+
+/* The room an open list takes under its select. */
+.room-below {
+  padding-bottom: 190px;
+}
+
+/* The room the proposals of a field take under it: its chips and three proposals. */
+.room-for-proposals {
+  padding-bottom: 330px;
+}
+
+/* The room a menu or a popover takes under its trigger, beside it too: it is drawn outside the box
+   of the trigger. A menu is aligned on the right edge of its trigger. */
+.room-for-a-popup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  row-gap: var(--space-14);
+  width: 290px;
+  max-width: 100%;
+  padding-bottom: 190px;
+}
+
+.room-for-a-popup.at-the-end {
+  justify-items: end;
+}
+
+/* The room of a dialog, drawn in the middle of the window: the view covers the window but for the
+   padding of the page, the name of the view and its own. */
+.room-for-a-dialog {
+  width: calc(100vw - 2 * var(--pad) - 2 * var(--space-16));
+  height: calc(100vh - 110px);
+}
+
+/* What sits at the bottom right corner of the room of a dialog, but for its first child, at the
+   top, away from what opens there. */
+.room-for-a-dialog.at-the-bottom-end {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+}
+
+.room-for-a-dialog.at-the-bottom-end > :first-child {
+  margin-bottom: auto;
+}
+
+/* A page taller than the window, which scrolls, for what must keep it from scrolling. */
+.taller-than-the-window {
+  min-height: 200vh;
+  margin: 0;
+}
+
+/* A band a screen stacks over its content, positioned with a z-index of its own, as the mockup's
+   proposals under a field are: what a dialog must be drawn over. */
+.stacked-band {
+  position: relative;
+  z-index: 2;
+  margin: var(--space-16) 0 0;
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+
+/* An area of a screen that scrolls what it holds, and is not positioned. The box that scrolls is a
+   bare rectangle, with no background, no border and no scrollbar: its surface and its edge are
+   drawn by its frame, which does not scroll. A box that scrolls over a background of its own is
+   drawn by the browser apart from the page, and a text in it has not the same pixels in every
+   run (see the rule above the views, views.tsx). */
+.scrolling-area-frame {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+
+.scrolling-area {
+  box-sizing: border-box;
+  height: 108px;
+  overflow-y: auto;
+  padding: var(--space-8);
+}
+
+/* Without a bar, which Safari 13.1 hides by this pseudo-element, never by `scrollbar-width`. */
+.scrolling-area::-webkit-scrollbar {
+  display: none;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li {
+  padding: var(--space-10) var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+
+.rows li:last-child {
+  border-bottom: 0;
+}

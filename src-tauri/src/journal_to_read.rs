@@ -1,0 +1,81 @@
+//! What the journal is read with, from the public entries of the contexts whose objects it tells:
+//! the one place where the kinds of objects of every context meet for their names.
+
+use comptoir_journal::{KindNaming, ObjectNaming, ObjectNamings, Reference};
+use comptoir_purchasing::{
+    ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND, SUPPLIER_OBJECT_KIND,
+};
+use comptoir_recipes::{
+    CATEGORY_OBJECT_KIND, COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND, STEP_OBJECT_KIND,
+};
+
+/// How each kind of object an entry tells is named, as it was at the entry. An object with a name
+/// of its own is named by it; the others by the objects they belong to or are made of: an offer by
+/// its article and its supplier, a purchase price by the offer it is a price of (so by the same
+/// two), a component by its recipe and its article or nested recipe, a step by its recipe. The
+/// pack of an offer and the date of a price are not part of a name: an entry of a price holds its
+/// date and its amount among its fields, and those of an offer its pack. The fields are named as
+/// the contexts journal them (`Journaled`); a new journaled kind adds its naming here, and
+/// `tests/journal_namings.rs` names its entries through the context.
+pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
+    KindNaming {
+        kind: ARTICLE_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    },
+    KindNaming {
+        kind: SUPPLIER_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    },
+    KindNaming {
+        kind: OFFER_OBJECT_KIND,
+        naming: ObjectNaming::TheObjectsItRefersTo(&[
+            Reference {
+                field: "articleId",
+                kind: ARTICLE_OBJECT_KIND,
+            },
+            Reference {
+                field: "supplierId",
+                kind: SUPPLIER_OBJECT_KIND,
+            },
+        ]),
+    },
+    KindNaming {
+        kind: PURCHASE_PRICE_OBJECT_KIND,
+        naming: ObjectNaming::TheObjectsItRefersTo(&[Reference {
+            field: "offerId",
+            kind: OFFER_OBJECT_KIND,
+        }]),
+    },
+    KindNaming {
+        kind: RECIPE_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    },
+    KindNaming {
+        kind: COMPONENT_OBJECT_KIND,
+        naming: ObjectNaming::TheObjectsItRefersTo(&[
+            Reference {
+                field: "recipeId",
+                kind: RECIPE_OBJECT_KIND,
+            },
+            Reference {
+                field: "articleId",
+                kind: ARTICLE_OBJECT_KIND,
+            },
+            Reference {
+                field: "nestedRecipeId",
+                kind: RECIPE_OBJECT_KIND,
+            },
+        ]),
+    },
+    KindNaming {
+        kind: STEP_OBJECT_KIND,
+        naming: ObjectNaming::TheObjectsItRefersTo(&[Reference {
+            field: "recipeId",
+            kind: RECIPE_OBJECT_KIND,
+        }]),
+    },
+    KindNaming {
+        kind: CATEGORY_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    },
+]);

@@ -1,0 +1,24 @@
+/* A list that could not be loaded: what happened, then the button that asks again. The gap, on a
+   line and between lines, is half on each side of each, the row drawn half a gap out on each side:
+   Safari 13.1 has no gap in a flex container. */
+.listing-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: calc(0px - var(--space-5)) calc(0px - var(--space-8));
+}
+
+.listing-failure > :nth-child(n) {
+  margin: var(--space-5) var(--space-8);
+}
+
+/* A list that holds nothing yet. */
+.list-invitation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-4);
+}
+
+.list-invitation p {
+  margin: 0;
+}

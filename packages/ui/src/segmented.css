@@ -1,0 +1,64 @@
+/* A row of options joined in one frame, of which one is chosen: the mockup's `.tabs`, which draws
+   both the tabs (Achats) and the mode switch (Fiche technique, Édition). The Tabs mark the chosen
+   option `data-active`, the two-way switch `data-checked`.
+
+   The mockup's frame clips its options (`overflow: hidden`), which would clip the focus ring of an
+   option too: here each option draws its part of the frame, the outer edges only, so that the ring
+   is drawn whole around the option that holds the focus. The edges are found by type: the options
+   are the buttons of the frame, and nothing else is. */
+.ui-segmented {
+  display: inline-flex;
+}
+
+.ui-segment {
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--space-8) var(--space-14);
+  border: 1px solid var(--line-strong);
+  border-right-width: 0;
+  border-left-width: 0;
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ui-segment:first-of-type {
+  border-left-width: 1px;
+  border-radius: var(--radius-s) 0 0 var(--radius-s);
+}
+
+.ui-segment:last-of-type {
+  border-right-width: 1px;
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+}
+
+/* A hover only where a pointer hovers, and on an option that is not chosen. The mockup does not
+   draw it: the soft accent, as the filter chips have it. */
+@media (hover: hover) {
+  .ui-segment:not([data-active], [data-checked]):hover {
+    background: var(--accent-soft);
+    color: var(--fg);
+  }
+}
+
+.ui-segment[data-active],
+.ui-segment[data-checked] {
+  background: var(--fg);
+  color: var(--surface);
+}
+
+.ui-keys-focus .ui-segment:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (max-width: 760px) {
+  .ui-segment {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+}

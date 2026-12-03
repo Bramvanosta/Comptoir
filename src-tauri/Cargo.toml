@@ -1,0 +1,235 @@
+[package]
+name = "comptoir"
+version = "0.0.0"
+description = "Comptoir, the management tool of a tea room"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+# The app crate is also the workspace root, where the Tauri CLI expects it. The kernel, the
+# contexts and the adapters are crates of their own under crates/, so the dependency rule holds at
+# compile time: each manifest lists what its layer may name, and tests/dependency_rules.rs reads
+# the manifests for what they must not list. One `Cargo.lock`, one `target/`.
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+
+# The versions the members share, pinned exactly.
+[workspace.dependencies]
+comptoir-kernel = { path = "crates/kernel" }
+comptoir-journal = { path = "crates/journal" }
+comptoir-sqlite = { path = "crates/sqlite" }
+comptoir-purchasing = { path = "crates/purchasing" }
+comptoir-recipes = { path = "crates/recipes" }
+comptoir-profitability = { path = "crates/profitability" }
+# The type of a time, `DateTime<Utc>`, without the clock of the machine.
+chrono = { version = "=0.4.45", default-features = false }
+# The type of an identifier. Without the feature `v7`: only the app crate's generator makes one.
+uuid = { version = "=1.29.3", default-features = false }
+# The values before and after of a field of an entry of the change journal, kept as JSON.
+# `float_roundtrip`: a number read back is the double written, to the bit.
+serde_json = { version = "=1.0.154", default-features = false, features = ["std", "float_roundtrip"] }
+# The exact fraction of a ratio, `BigRational`, kept in lowest terms with a positive denominator.
+num-rational = { version = "=0.4.2", default-features = false, features = ["num-bigint-std"] }
+# The whole numbers of a ratio, without a bound. The 0.4 line, the one num-rational 0.4 requires.
+num-bigint = { version = "=0.4.8", default-features = false, features = ["std"] }
+# The order of names in French, as `Intl.Collator("fr")` gives it.
+icu_collator = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+# The language of that order, French, named by its locale.
+icu_locale_core = { version = "=2.4.0", default-features = false }
+# The composed and decomposed forms of a text (Unicode NFC and NFD).
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+# The general category of a character: a space, a control or format character, a mark.
+icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+# The characters of a text as a person sees them (grapheme clusters), as `Intl.Segmenter` gives them.
+icu_segmenter = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+# The futures of the contract tests run at the same time (`join_all`), in memory as on SQLite.
+futures-util = { version = "=0.3.34", default-features = false, features = ["alloc"] }
+# The property tests.
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+# SQLite, its pool and its migrations. Runtime `sqlx::query()` only: `macros` serves `migrate!`,
+# which embeds the migrations at build and needs no database; no `query!`, so no offline cache.
+# `sqlite-bundled` builds SQLite in, without the extension loading the feature `sqlite` brings.
+sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "migrate", "macros", "uuid"] }
+# The runtime of the async adapters and of their tests.
+tokio = { version = "=1.54.1", default-features = false }
+# The folders of the contract tests, removed after them.
+tempfile = { version = "=3.27.0" }
+# The statements sqlx asks, which it says as events of `tracing` (target `sqlx::query`): counted by
+# a test of the SQLite adapter that proves a read asks as many whatever the recipes it reaches.
+tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
+
+[lib]
+# The `_lib` suffix avoids a name collision with the binary on Windows
+# (https://github.com/rust-lang/cargo/issues/8519).
+name = "comptoir_lib"
+
+# The local MCP server, which the assistant's client starts on the station over stdio
+# (`src/shells/mcp/`). Under `src/bin/`, as Ranch's `ranch-mcp`, without a feature of its own, so
+# that `pnpm check` builds and tests it. `pnpm tauri build` (tauri-cli 2.12.6) runs `cargo build
+# --bins`, yet its bundle holds `comptoir` alone (evidence of CPT-05.2): the documented way to embed
+# another binary is `bundle.externalBin`, which CPT-20.2 takes to ship it in `Contents/MacOS`.
+# Declared before the application, as Ranch does, for the order the bundler signs binaries in.
+[[bin]]
+name = "comptoir-mcp"
+path = "src/bin/comptoir_mcp.rs"
+
+# The desktop application, which `pnpm tauri dev` and `pnpm tauri build` run and bundle.
+[[bin]]
+name = "comptoir"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+# The journeys' shell: the built interface and the commands over the loopback, on the SQLite of a
+# data folder it is given, for the journeys alone (`src/journeys/`). Never shipped: not under
+# `src/bin/`, whose every file Tauri's bundler adds to the application, and behind the feature
+# `journeys`, which the release never turns on (tests/dependency_rules.rs).
+[[bin]]
+name = "comptoir-journeys"
+path = "src/journeys/main.rs"
+required-features = ["journeys"]
+
+# The loader of the example data: the set written into the SQLite of a data folder it is given,
+# through the use cases (`src/example_data/`), for development and the journeys alone. Never shipped:
+# outside `src/bin/`, which tauri-cli lists as binaries of the application, and behind the feature
+# `example-data`, which the release never turns on (tests/dependency_rules.rs, the example data
+# being a test crate).
+[[bin]]
+name = "load-example-data"
+path = "src/example_data/main.rs"
+required-features = ["example-data"]
+
+# The desktop shell, Tauri and its plugins, behind a default feature, as Ranch does: the library,
+# the other crates of the workspace and their tests build without it, and so without WebKit
+# (`pnpm check:rust` builds with `--no-default-features`, `pnpm check:desktop` with it).
+[features]
+default = ["desktop"]
+desktop = [
+    "dep:tauri",
+    "dep:tauri-build",
+    "dep:tauri-plugin-dialog",
+    "dep:rfd",
+    "dep:tauri-plugin-single-instance",
+    "dep:tauri-specta",
+    "dep:specta-typescript",
+    "dep:objc2-foundation",
+]
+# The journeys' shell, `comptoir-journeys`: HTTP on the loopback, without Tauri. `pnpm check:desktop`
+# builds and tests it beside the desktop shell; no build of the release turns it on.
+journeys = ["dep:axum", "dep:tower-http", "tokio/net", "tokio/io-util"]
+# The loader of the example data, `load-example-data`, and the set it loads. `pnpm example-data`
+# builds it with this feature alone; the crate's own tests turn it on through their dev-dependency.
+example-data = ["dep:comptoir-example-data"]
+# What the tests of the app crate alone use: a tool of the MCP server whose call waits until the
+# test releases it (`tests/mcp_schema_watch.rs`). Turned on by the crate's own dev-dependency on
+# itself, never by a build of the product (tests/dependency_rules.rs).
+test-support = []
+
+[build-dependencies]
+tauri-build = { version = "=2.7.6", optional = true , features = [] }
+# The product name read from tauri.conf.json (build.rs), with or without the feature `desktop`.
+serde_json = { workspace = true }
+
+[dependencies]
+comptoir-kernel = { workspace = true }
+comptoir-journal = { workspace = true }
+comptoir-sqlite = { workspace = true }
+# Purchasing: the use cases the operations of the articles and the suppliers call.
+comptoir-purchasing = { workspace = true }
+# Recipes: the kinds of its objects name the entries of the journal (`journal_to_read`); the ports
+# it reads Purchasing through, which this crate composes, and the recipes among the uses of an
+# article.
+comptoir-recipes = { workspace = true }
+# Profitability: the use cases of the material costs, whose ports this crate composes from Recipes
+# and Purchasing.
+comptoir-profitability = { workspace = true }
+# The time of the machine, for the system clock (`Utc::now`), and the time zone of its system,
+# for the time at the station (`Local`): the feature `clock`, which turns on `now` and reads the
+# zone with `iana-time-zone`. This crate alone names it: tests/dependency_rules.rs holds the kernel,
+# the contexts and the adapters under crates/ to no clock of the machine.
+chrono = { workspace = true, features = ["clock"] }
+# The generator of identifiers: UUID v7, ordered by their time. Only this crate lists `v7`.
+# `serde`: the identifier an operation is given, read from its arguments.
+uuid = { workspace = true, features = ["std", "v7", "serde"] }
+# The example data set, which `load-example-data` loads (feature `example-data`), a test crate.
+comptoir-example-data = { path = "crates/example-data", optional = true }
+tauri = { version = "=2.12.7", optional = true , features = [] }
+# The native dialog that says why the data cannot be opened, before the application quits.
+tauri-plugin-dialog = { version = "=2.8.4", optional = true }
+# The alert that asks to confirm an import onto data (`desktop.rs`), called directly: the dialog
+# plugin, built on it, takes an outcome that is no click for its second button. The version the
+# plugin itself uses, so that one rfd is built.
+rfd = { version = "=0.17.2", optional = true, default-features = false }
+# A second launch brings the window of the first to the front instead of starting again.
+tauri-plugin-single-instance = { version = "=2.5.5", optional = true }
+# The wire types of the commands (contract/): what they write and read, and their TypeScript
+# description. Outside the feature `desktop`, so that the operations and their tests build without
+# Tauri. specta has no stable 2.0: its candidate is the one tauri-specta requires, pinned exactly
+# as its documentation asks.
+serde = { version = "=1.0.229", features = ["derive"] }
+# `uuid`: an identifier in the arguments of a command is a `string` of TypeScript.
+specta = { version = "=2.0.0-rc.28", features = ["derive", "uuid"] }
+# The commands of the interface and their TypeScript bindings, apps/web/src/api/bindings.ts
+# (commands/mod.rs, tests/codegen.rs). A release candidate whose API still changes, pinned exactly;
+# a later one is taken by a commit of its own that regenerates the bindings.
+tauri-specta = { version = "=2.0.0-rc.29", features = ["typescript"], optional = true }
+specta-typescript = { version = "=0.0.15", optional = true }
+# The HTTP of the journeys' shell (feature `journeys`): `POST /invoke/{command}` and the built
+# interface. The line of Ranch's `ranch-server`; HTTP/1 and JSON alone.
+axum = { version = "=0.8.9", optional = true, default-features = false, features = ["http1", "json", "tokio"] }
+# The files of the built interface, served by the journeys' shell (`ServeDir`), on the same `http` 1
+# and `tower` 0.5 as axum 0.8.
+tower-http = { version = "=0.7.1", optional = true, default-features = false, features = ["fs"] }
+# The runtime of the shells without Tauri: the MCP server, its standard input and output and the
+# watch of its schema, and the journeys' shell, which adds its socket on the loopback (`net`) and
+# the reading of its standard input (`io-util`) through its feature.
+tokio = { workspace = true, features = ["rt", "macros", "io-std", "time", "sync"] }
+# The values of the change journal in the answers of its commands, and the arguments and the
+# answers of the commands as the journeys' shell and the MCP server read and write them.
+serde_json = { workspace = true }
+# The local MCP server (`comptoir-mcp`), over stdio: `server`, `transport-io` (its standard input
+# and output), `macros` (`#[tool]`) and `schemars` (the schema of a tool's input). 3.11.0 is the
+# latest release published two weeks before the ticket (decisions.md, "The tickets of the port of
+# M1"), where Ranch pins 1.6.
+rmcp = { version = "=3.11.0", default-features = false, features = ["server", "transport-io", "macros", "schemars"] }
+# The path of the field a tool's arguments are refused on (`pieceWeight.value`), which serde_json
+# does not say: the arguments of a tool are read by the tool, so that a refusal of their shape is a
+# result marked as an error naming its field. Already in the lockfile through axum and Tauri.
+serde_path_to_error = "=0.1.20"
+
+# The version of macOS the window runs on (`NSProcessInfo`), which says whether its webview can
+# print (`commands/sheet.rs`): the version wry and Tauri already build, pinned as they resolve it.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "=0.3.2", optional = true, default-features = false, features = ["std", "NSProcessInfo"] }
+
+[dev-dependencies]
+# The crate itself with its test support and the loader of the example data, for its tests alone.
+comptoir = { path = ".", default-features = false, features = ["test-support", "example-data"] }
+# The tests of the MCP server drive its real binary as a client would (`client`), started as a
+# child process over its standard input and output (`transport-child-process`).
+rmcp = { version = "=3.11.0", default-features = false, features = ["client", "transport-child-process"] }
+# The start on a database of a newer schema (tests/startup.rs).
+sqlx = { workspace = true }
+# The tests of the journeys' shell also start its binary and ask it over the loopback.
+tokio = { workspace = true, features = ["macros", "rt", "process", "time", "io-util", "net"] }
+tempfile = { workspace = true }
+# The wire form of a failure (tests/about.rs).
+serde_json = { workspace = true }
+# The stores of Purchasing and of the change journal in memory, their builders and the time a
+# test fixes, for the operations of the articles and the suppliers.
+comptoir-purchasing = { workspace = true, features = ["test-support"] }
+comptoir-journal = { workspace = true, features = ["test-support"] }
+comptoir-kernel = { workspace = true, features = ["test-support"] }
+# Two units on two connections (`comptoir_sqlite::testing`), for the composition of the two
+# contexts (tests/recipes_and_purchasing_on_sqlite.rs).
+comptoir-sqlite = { workspace = true, features = ["test-support"] }
+# The stores of Recipes in memory, whose entries the namings of the journal name
+# (tests/journal_namings.rs), and the builders of Recipes.
+comptoir-recipes = { workspace = true, features = ["test-support"] }
+# The example data set and its reference cases, read through the composed ports of the costs
+# (tests/costs_reference_cases.rs).
+comptoir-example-data = { path = "crates/example-data" }

@@ -1,0 +1,42 @@
+   Compiling comptoir-kernel v0.0.0 ({root}/src-tauri/crates/kernel)
+   Compiling comptoir v0.0.0 ({root}/src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+     Running unittests src/lib.rs (target/debug/build/comptoir/18091a6b0b0c28e3/out/comptoir_lib-18091a6b0b0c28e3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/dependency_rules.rs (target/debug/build/comptoir/700a4c9218fd42c6/out/dependency_rules-700a4c9218fd42c6)
+
+running 5 tests
+test every_crate_the_rule_names_is_refused ... ok
+test a_pure_member_that_lists_a_crate_of_io_fails_naming_the_manifest_and_the_entry ... ok
+test a_member_that_lists_a_shell_or_a_wire_format_fails_naming_the_manifest_and_the_entry ... ok
+test the_scan_sees_what_it_looks_for ... ok
+test no_member_lists_what_its_layer_must_not_name ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/comptoir-kernel/eca433d9366bd866/out/comptoir_kernel-eca433d9366bd866)
+
+running 1 test
+test clock::tests::an_example_that_fails ... FAILED
+
+failures:
+
+---- clock::tests::an_example_that_fails stdout ----
+
+thread 'clock::tests::an_example_that_fails' (49020179) panicked at crates/kernel/src/clock.rs:13:9:
+assertion `left == right` failed: an example value
+  left: 2
+ right: 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    clock::tests::an_example_that_fails
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p comptoir-kernel --lib`

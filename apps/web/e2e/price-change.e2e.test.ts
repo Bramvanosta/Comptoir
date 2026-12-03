@@ -1,0 +1,78 @@
+import { readFile } from "node:fs/promises";
+import { widthOfPng } from "@comptoir/browser-testing";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./testing/example-data.ts";
+import { checkAndKeepScreen, SCREENSHOTS_FOLDER } from "./testing/screen.ts";
+
+// The journey of a price change (docs/decisions.md, Q-503), on the example data: the Paris-brest
+// individuel holds 450 g of the butter, whose preferred offer, a plaque of 1 kg, costs 9,40 € since
+// 12 November 2026. A price of 11,40 € saved on that offer on the set's today moves the butter's
+// line from 4,23 € to 5,13 €, the batch from 9,80 € to 10,70 € and a piece from 0,98 € to 1,07 €:
+// 0,45 kg × (11,40 € - 9,40 €) = 0,90 € more, computed by hand in evidence/08.3.md. Every figure
+// the journey reads is the one the core writes.
+
+const RECIPE = "Paris-brest individuel";
+const BUTTER = "Beurre doux 82 %";
+
+/** The tile of a recipe in the list, by its name. */
+const tileOf = (page: Page, name: string) =>
+  page.getByRole("link", { name: new RegExp(`^${name} `, "u") });
+const cost = (page: Page) => page.getByRole("region", { name: "Coût matière" });
+const legendLineOf = (page: Page, name: string) =>
+  cost(page).getByRole("listitem").filter({ hasText: name });
+const prices = (page: Page) => page.getByRole("region", { name: "Prix de l'offre retenue" });
+
+test("CPT-08.3 AC2 and AC3: a newer price saved on the preferred offer of the butter changes the cost of a recipe that uses it, on its page and in the list, by the quantity bought times the difference, every screen accessible and kept", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address());
+  await expect(tileOf(page, RECIPE).getByText("0,98 €", { exact: true })).toBeVisible();
+  await checkAndKeepScreen(page, { screen: "recipes-list", state: "journey-before-price" });
+
+  await tileOf(page, RECIPE).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(RECIPE);
+  await expect(cost(page).getByText("9,80 € la fournée", { exact: true })).toBeVisible();
+  await expect(cost(page).getByText("0,98 € par pièce", { exact: true })).toBeVisible();
+  await expect(legendLineOf(page, BUTTER).getByText("4,23 €", { exact: true })).toBeVisible();
+  await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-before-price" });
+
+  await page.getByRole("link", { name: BUTTER, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(BUTTER);
+  await expect(page.getByText("Plaque de 1 kg à 9,40 €", { exact: true })).toBeVisible();
+  await expect(prices(page).getByText("Plaque de 1 kg, depuis le 12 nov. 2026")).toBeVisible();
+  await expect(prices(page).getByLabel("Date", { exact: true })).toHaveValue("2026-11-30");
+  await prices(page).getByRole("textbox", { name: "Nouveau prix" }).fill("11,40");
+  await prices(page).getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "11,40" })).toHaveText(
+    "Le prix de 11,40 € du 30 nov. 2026 est enregistré.",
+  );
+  await expect(prices(page).getByText("Plaque de 1 kg, depuis le 30 nov. 2026")).toBeVisible();
+  await expect(page.getByText("Plaque de 1 kg à 11,40 €", { exact: true })).toBeVisible();
+  await checkAndKeepScreen(page, { screen: "article-prices", state: "journey" });
+
+  await page.getByRole("navigation").getByRole("link", { name: "Recettes" }).click();
+  await expect(tileOf(page, RECIPE).getByText("1,07 €", { exact: true })).toBeVisible();
+  await checkAndKeepScreen(page, { screen: "recipes-list", state: "journey-price-changed" });
+
+  await tileOf(page, RECIPE).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(RECIPE);
+  await expect(cost(page).getByText("10,70 € la fournée", { exact: true })).toBeVisible();
+  await expect(cost(page).getByText("1,07 € par pièce", { exact: true })).toBeVisible();
+  await expect(legendLineOf(page, BUTTER).getByText("5,13 €", { exact: true })).toBeVisible();
+  await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-price-changed" });
+
+  for (const file of [
+    "recipes-list-journey-before-price",
+    "recipe-editing-journey-before-price",
+    "article-prices-journey",
+    "recipes-list-journey-price-changed",
+    "recipe-editing-journey-price-changed",
+  ]) {
+    for (const width of [1280, 390]) {
+      const screenshot = await readFile(`${SCREENSHOTS_FOLDER}/${file}-light-${width}.png`);
+      expect(widthOfPng(screenshot), `${file}-light-${width}.png`).toBe(width);
+    }
+  }
+});

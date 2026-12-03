@@ -1,0 +1,136 @@
+use comptoir_journal::{Entries, Journaled, journaled_quantity};
+use comptoir_kernel::Refusal;
+use serde_json::{Value, json};
+
+use super::article_ports::ArticleRepository;
+use super::offer_ports::{OfferFault, OfferRepository};
+use crate::domain::article::ArticleId;
+use crate::domain::offer::{
+    ArticleOffers, Offer, OfferDefinitionOutcome, OfferField, OfferId, OfferReplacement,
+    OffersToWrite,
+};
+
+/// The kind of object an offer is in the change journal.
+pub const OFFER_OBJECT_KIND: &str = "offer";
+
+fn name_of(field: OfferField) -> &'static str {
+    match field {
+        OfferField::ArticleId => "articleId",
+        OfferField::SupplierId => "supplierId",
+        OfferField::PackSize => "packSize",
+        OfferField::PackName => "packName",
+        OfferField::IsPreferred => "isPreferred",
+    }
+}
+
+/// The value of a field of an offer as the change journal keeps it: its article and its supplier
+/// by their identifiers, the pack size in the exact wire form of a quantity, the name of the pack
+/// as it is written or `null` when it has none, and whether it is the preferred offer.
+fn value_of(offer: &Offer, field: OfferField) -> Value {
+    match field {
+        OfferField::ArticleId => json!(offer.article_id().to_string()),
+        OfferField::SupplierId => json!(offer.supplier_id().to_string()),
+        OfferField::PackSize => journaled_quantity(Some(offer.pack().size())),
+        OfferField::PackName => offer.pack().name().map_or(Value::Null, |name| json!(name)),
+        OfferField::IsPreferred => json!(offer.is_preferred()),
+    }
+}
+
+/// How the change journal tells the changes of an offer.
+pub const JOURNALED_OFFER: Journaled<Offer, OfferField> = Journaled {
+    object_kind: OFFER_OBJECT_KIND,
+    name_of,
+    value_of,
+};
+
+/// The refusal of a definition, as the outcome of a use case that refuses it.
+pub fn refused<O: From<OfferDefinitionOutcome>>(
+    refusal: Refusal<OfferDefinitionOutcome>,
+) -> Refusal<O> {
+    Refusal {
+        outcome: refusal.outcome.into(),
+        message: refusal.message,
+    }
+}
+
+pub fn unknown_offer_message(id: OfferId) -> String {
+    format!("no offer has the identifier {id}")
+}
+
+/// The message of an offer that is not one of the article it is chosen for.
+pub fn unknown_offer_of_the_article_message(id: OfferId) -> String {
+    format!("the article has no offer with the identifier {id}")
+}
+
+/// The offers of an article, the article read for a change first: until the unit ends, no other
+/// unit writes one of them. The one place where a write of an offer reads them. Nothing when no
+/// article has the identifier.
+pub async fn offers_for_change_of<S, E>(
+    stores: &mut S,
+    article_id: ArticleId,
+) -> Result<Option<ArticleOffers>, E>
+where
+    S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
+{
+    if stores.find_article_for_change(article_id).await?.is_none() {
+        return Ok(None);
+    }
+    let offers = stores.list_offers_of_article(article_id).await?;
+    Ok(Some(ArticleOffers::of(offers)))
+}
+
+/// The offers of the article an offer belongs to, read as `offers_for_change_of` reads them: the
+/// offer is read to learn its article, then again among the offers of that article once the article
+/// is read for a change. Nothing when no offer has the identifier.
+pub async fn offers_for_change_of_the_article_of<S, E>(
+    stores: &mut S,
+    offer_id: OfferId,
+) -> Result<Option<ArticleOffers>, E>
+where
+    S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
+{
+    let Some(found) = stores.find_offer_for_change(offer_id).await? else {
+        return Ok(None);
+    };
+    offers_for_change_of(stores, found.article_id()).await
+}
+
+/// Writes what was decided of the offers of an article, each write with its entry in the change
+/// journal: the replacements in the order given, with the fields that changed and their value
+/// before and after; the additions, with the value of every field; the removals, with the value
+/// every field had. Fails with the error the stores make of an `OfferFault` when the store answers
+/// that it replaced or removed nothing: the offers were read in the unit, so the unit keeps nothing.
+pub async fn write_with_their_entries<S, E>(
+    stores: &mut S,
+    entries: &mut Entries,
+    to_write: &OffersToWrite,
+) -> Result<(), E>
+where
+    S: OfferRepository<Error = E>,
+{
+    for OfferReplacement {
+        before,
+        after,
+        changed_fields,
+    } in &to_write.to_replace
+    {
+        if !stores.replace_offer(after).await? {
+            return Err(stores.offer_fault(OfferFault::NotReplaced(after.id())));
+        }
+        let id = after.id().to_string();
+        entries.record(JOURNALED_OFFER.changed(id, changed_fields, before, after));
+    }
+    for added in &to_write.to_add {
+        stores.add_offer(added).await?;
+        let id = added.id().to_string();
+        entries.record(JOURNALED_OFFER.created(id, &OfferField::ALL, added));
+    }
+    for removed in &to_write.to_remove {
+        if !stores.remove_offer(removed.id()).await? {
+            return Err(stores.offer_fault(OfferFault::NotRemoved(removed.id())));
+        }
+        let id = removed.id().to_string();
+        entries.record(JOURNALED_OFFER.deleted(id, &OfferField::ALL, removed));
+    }
+    Ok(())
+}

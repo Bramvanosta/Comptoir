@@ -1,0 +1,19 @@
+packages:
+  - apps/*
+  - packages/*
+
+engineStrict: true
+
+# Scripts print only what fails: no `$ command` line before each, no install chatter.
+loglevel: warn
+
+# What browserslist brings, at the last release published two weeks before CPT-23.1 started
+# (2026-12-02): its ranges take them, and the releases of the day are newer than two weeks.
+overrides:
+  caniuse-lite: 1.0.30001826
+  electron-to-chromium: 1.5.490
+  node-releases: 2.0.65
+  baseline-browser-mapping: 2.11.38
+  # pdf.js draws in Node with @napi-rs/canvas, an optional dependency; the journeys read their
+  # PDF with pdf.js in the browser (apps/web/e2e/testing/printed-pages.ts), so it is not installed.
+  "@napi-rs/canvas:optional": "-"

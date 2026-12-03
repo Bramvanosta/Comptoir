@@ -1,0 +1,110 @@
+//! The harness of the contract suites of Purchasing on SQLite: each case on a migrated database
+//! of its own, the write unit of the product on its pool.
+
+use std::sync::Arc;
+
+use comptoir_journal::testing::IdsInOrder;
+use comptoir_journal::{ChangeRecorder, RecordedEntry};
+use comptoir_purchasing::testing::contract::{PurchasingHarness, recorder};
+use comptoir_purchasing::{ArticleId, ArticleUse, ArticleUses, OfferRepository};
+use comptoir_sqlite::test_database::TestDatabase;
+use comptoir_sqlite::{SqliteStores, SqliteWriteUnit};
+
+pub struct Sqlite {
+    pub unit: Arc<SqliteWriteUnit>,
+    pub database: TestDatabase,
+}
+
+/// A database of its own, its entries at the time of the contract, under identifiers in order.
+pub async fn sqlite() -> Sqlite {
+    Sqlite::new(recorder(IdsInOrder::default())).await
+}
+
+/// What uses an article in the tests of Purchasing on SQLite: its offers, which the stores answer
+/// (`offer_uses_of_article`). The recipes among its uses are the app crate's composition
+/// (`WhatUsesAnArticle`), proven there.
+pub struct OffersUseAnArticle;
+
+impl ArticleUses<SqliteStores> for OffersUseAnArticle {
+    type Error = sqlx::Error;
+
+    async fn uses_of(
+        &self,
+        stores: &mut SqliteStores,
+        article_id: ArticleId,
+    ) -> Result<Vec<ArticleUse>, sqlx::Error> {
+        stores.offer_uses_of_article(article_id).await
+    }
+
+    async fn uses_as_an_ingredient(
+        &self,
+        _: &mut SqliteStores,
+        _: ArticleId,
+    ) -> Result<Vec<ArticleUse>, sqlx::Error> {
+        Ok(Vec::new())
+    }
+}
+
+impl PurchasingHarness for Sqlite {
+    type Error = sqlx::Error;
+    type Stores = SqliteStores;
+    type Unit = SqliteWriteUnit;
+    type Uses = OffersUseAnArticle;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        let database = TestDatabase::new().await;
+        let unit = Arc::new(SqliteWriteUnit::new(database.pool().clone(), recorder));
+        Self { unit, database }
+    }
+
+    fn unit(&self) -> &SqliteWriteUnit {
+        &self.unit
+    }
+
+    fn uses(&self) -> &OffersUseAnArticle {
+        &OffersUseAnArticle
+    }
+
+    fn a_failure(&self) -> sqlx::Error {
+        sqlx::Error::Protocol("an example of a failure after the two writes".to_string())
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.database.recorded().await
+    }
+}
+
+/// Inserts a row past the application and past the CHECK constraints of the tables, on a
+/// connection of its own, as a tool that ignores them would: a row the table would refuse.
+pub async fn insert_past_the_checks(harness: &Sqlite, statement: &'static str, binds: &[&str]) {
+    let mut connection = harness
+        .database
+        .pool()
+        .acquire()
+        .await
+        .expect("a connection");
+    sqlx::query("PRAGMA ignore_check_constraints = ON")
+        .execute(&mut *connection)
+        .await
+        .expect("the checks ignored");
+    let mut query = sqlx::query(statement);
+    for bind in binds {
+        query = query.bind(*bind);
+    }
+    query.execute(&mut *connection).await.expect("the row");
+    sqlx::query("PRAGMA ignore_check_constraints = OFF")
+        .execute(&mut *connection)
+        .await
+        .expect("the checks back");
+}
+
+/// The message of a refusal of SQLite, or a panic naming what was let through.
+pub fn refused_with(result: Result<(), sqlx::Error>, what: &str) -> String {
+    match result {
+        Ok(()) => panic!("{what} was let through"),
+        Err(e) => match e.as_database_error() {
+            Some(e) => e.message().to_string(),
+            None => panic!("{what} is answered otherwise: {e}"),
+        },
+    }
+}

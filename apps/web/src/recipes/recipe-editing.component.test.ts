@@ -1,0 +1,1291 @@
+import type { Page } from "@playwright/test";
+import { generatePath } from "react-router";
+import type {
+  ComponentChange,
+  ComponentOnItsPage,
+  QuantityNudge,
+  Ratio,
+  RecipeChange,
+  RecipeOnItsPage,
+} from "../api/bindings.ts";
+import { Path } from "../routes/paths.ts";
+import { aCategory } from "../testing/category-builder.ts";
+import {
+  answerCommand,
+  answerCommandOnceReleased,
+  failCommand,
+  failToReachCommand,
+} from "../testing/command-answers.ts";
+import { aListedRecipe, aRatio } from "../testing/listed-recipe-builder.ts";
+import { aRecipe, type LineQuantity, nudgedTo } from "../testing/recipe-builder.ts";
+import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
+import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
+import { answerNoRecipe } from "../testing/recipes-answered.ts";
+import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+
+// Examples, on the fictional tart of the mockup (m1.html, view 3): the core is the test's, in the
+// stage.
+const MESSAGE = "An example of a message.";
+
+const TARTS = aCategory().build();
+const TART_ID = "00000000-0000-4000-8000-0000000007a1";
+const TART = aRecipe().withId(TART_ID).inCategory(TARTS).build();
+const COST = aRecipeCost().of(TART).build();
+const THE_TART: RecipePageHeld = {
+  recipe: TART,
+  cost: COST,
+  categories: [TARTS],
+};
+
+const PATH_OF_THE_TART = generatePath(Path.Recipe, { id: TART_ID });
+
+/** Answers the change of the tart given with the recipe given, from now on. */
+const answerTheChange = (page: Page, change: RecipeChange, recipe: RecipeOnItsPage) =>
+  answerCommand(page, { command: "changeRecipe", arguments: [TART_ID, change], answer: recipe });
+
+/** Answers the cost of the tart read again with the cost given, from now on. */
+const answerTheCost = (page: Page, cost: RecipePageHeld["cost"]) =>
+  answerCommand(page, { command: "readRecipeCost", arguments: [TART_ID], answer: cost });
+
+async function openTheTart(page: Page, state: string, held = THE_TART): Promise<void> {
+  answerTheRecipePage(page, held);
+  await openScreen(page, {
+    screen: Screen.RecipeEditing,
+    state,
+    path: PATH_OF_THE_TART,
+  });
+}
+
+const nameField = (page: Page) => page.getByRole("textbox", { name: "Nom de la recette" });
+const yieldChip = (page: Page) => page.getByRole("button", { name: /par fournée$/u });
+const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
+
+test("CPT-07.6 AC1: the head shows the name of the recipe as its title, the chip of its category and the chip of its yield", async ({
+  page,
+}) => {
+  await openTheTart(page, "head");
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette citron meringuée");
+  await expect(nameField(page)).toHaveValue("Tartelette citron meringuée");
+  await expect(page.getByText("Tartes et flans", { exact: true })).toBeVisible();
+  await expect(yieldChip(page)).toHaveText("12 pièces par fournée");
+  // As the mockup draws it, "par fournée" small and muted.
+  await expect(yieldChip(page).locator("small")).toHaveText("par fournée");
+  await expect(page.getByRole("link", { name: "Recettes" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("CPT-07.6 AC1: a recipe in no category says so on its chip", async ({ page }) => {
+  const loose = aRecipe().withId(TART_ID).build();
+  await openTheTart(page, "without-category", {
+    recipe: loose,
+    cost: COST,
+  });
+
+  await expect(page.getByText("Sans catégorie", { exact: true })).toBeVisible();
+});
+
+test("CPT-07.6 AC1: a name typed in place and sent with Enter is the name of the recipe once the page is reopened, and the cost is read again", async ({
+  page,
+}) => {
+  await openTheTart(page, "renamed");
+  const renamed = { ...TART, name: "Tartelette citron vert" };
+  // Sent as typed: the core trims the name.
+  const sent = answerTheChange(page, { name: "  Tartelette citron vert " }, renamed);
+  const costs = answerTheCost(page, COST);
+
+  await nameField(page).fill("  Tartelette citron vert ");
+  await nameField(page).press("Enter");
+
+  await expect.poll(() => costs.length).toBe(1);
+  expect(sent).toHaveLength(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette citron vert");
+
+  answerTheRecipePage(page, { ...THE_TART, recipe: renamed });
+  await page.reload();
+  await expect(nameField(page)).toHaveValue("Tartelette citron vert");
+});
+
+test("CPT-07.6 AC1: leaving the name field sends what was typed, once", async ({ page }) => {
+  await openTheTart(page, "renamed-on-leaving");
+  const renamed = { ...TART, name: "Tartelette exemple" };
+  const sent = answerTheChange(page, { name: "Tartelette exemple" }, renamed);
+  answerTheCost(page, COST);
+
+  await nameField(page).fill("Tartelette exemple");
+  await nameField(page).press("Enter");
+  await nameField(page).press("Tab");
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette exemple");
+  expect(sent).toHaveLength(1);
+
+  await nameField(page).fill("Tartelette exemple bis");
+  const second = answerTheChange(
+    page,
+    { name: "Tartelette exemple bis" },
+    { ...TART, name: "Tartelette exemple bis" },
+  );
+  await nameField(page).blur();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette exemple bis");
+  expect(second).toHaveLength(1);
+  expect(sent).toHaveLength(1);
+});
+
+test("CPT-07.6 AC1: Escape puts the name back and sends nothing", async ({ page }) => {
+  await openTheTart(page, "rename-cancelled");
+  const sent = answerTheChange(page, { name: "Tartelette exemple" }, TART);
+
+  await nameField(page).fill("Tartelette exemple");
+  await nameField(page).press("Escape");
+  await nameField(page).blur();
+
+  await expect(nameField(page)).toHaveValue("Tartelette citron meringuée");
+  expect(sent).toHaveLength(0);
+});
+
+test("CPT-07.6 AC1: a name another recipe has is said beside the field, and the name typed stays", async ({
+  page,
+}) => {
+  await openTheTart(page, "name-used");
+  failCommand(page, {
+    command: "changeRecipe",
+    arguments: [TART_ID, { name: "flan vanille" }],
+    refusal: {
+      kind: "recipe_name_already_used",
+      message: MESSAGE,
+      data: { recipe: { id: "00000000-0000-4000-8000-0000000007a2", name: "Flan vanille" } },
+    },
+  });
+
+  await nameField(page).fill("flan vanille");
+  await nameField(page).press("Enter");
+
+  await expect(nameField(page)).toHaveAccessibleDescription(
+    "Ce nom est déjà celui de la recette « Flan vanille ».",
+  );
+  await expect(nameField(page)).toHaveValue("flan vanille");
+  // Said where it appears, politely, to assistive technology.
+  await expect(
+    page.getByText("Ce nom est déjà celui de la recette « Flan vanille ».").locator(".."),
+  ).toHaveAttribute("aria-live", "polite");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette citron meringuée");
+  await keepScreen(page);
+
+  // Escape gives the name kept back, and the refusal goes with what was typed.
+  await nameField(page).press("Escape");
+  await expect(nameField(page)).toHaveAccessibleDescription("");
+});
+
+test("CPT-07.6 AC1: after a refused name, Enter on the same text sends it again, and leaving the field does not", async ({
+  page,
+}) => {
+  await openTheTart(page, "rename-again");
+  const sent = failCommand(page, {
+    command: "changeRecipe",
+    arguments: [TART_ID, { name: "Tartelette exemple" }],
+    refusal: { kind: "database", message: MESSAGE },
+  });
+
+  await nameField(page).fill("Tartelette exemple");
+  await nameField(page).press("Enter");
+  await expect(nameField(page)).toHaveAccessibleDescription(
+    "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+  );
+  await nameField(page).press("Enter");
+  await expect.poll(() => sent.length).toBe(2);
+  await nameField(page).blur();
+
+  await expect(nameField(page)).toHaveAccessibleDescription(/ce n'est pas de ton fait/u);
+  expect(sent).toHaveLength(2);
+});
+
+test("CPT-07.6 AC1: after a change of the name that did not reach the core, Enter sends it again", async ({
+  page,
+}) => {
+  await openTheTart(page, "rename-unreachable-again");
+  const sent = failToReachCommand(page, {
+    command: "changeRecipe",
+    arguments: [TART_ID, { name: "Tartelette exemple" }],
+  });
+
+  await nameField(page).fill("Tartelette exemple");
+  await nameField(page).press("Enter");
+  await expect(nameField(page)).toHaveAccessibleDescription(/Comptoir ne répond pas/u);
+  await nameField(page).press("Enter");
+
+  await expect.poll(() => sent.length).toBe(2);
+});
+
+test("CPT-07.6 AC1, CPT-23.9 AC4: an empty name, sent as typed, is refused by the core as empty and said beside the field", async ({
+  page,
+}) => {
+  await openTheTart(page, "name-empty");
+  const refused = failCommand(page, {
+    command: "changeRecipe",
+    arguments: [TART_ID, { name: "   " }],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "name", reason: "empty" },
+    },
+  });
+
+  await nameField(page).fill("   ");
+  await nameField(page).press("Enter");
+
+  await expect(nameField(page)).toHaveAccessibleDescription("Écris le nom de la recette.");
+  expect(refused).toHaveLength(1);
+});
+
+test("CPT-07.6 AC1: a change of the name that does not reach the core is said beside the field", async ({
+  page,
+}) => {
+  await openTheTart(page, "rename-unreachable");
+  failToReachCommand(page, {
+    command: "changeRecipe",
+    arguments: [TART_ID, { name: "Tartelette exemple" }],
+  });
+
+  await nameField(page).fill("Tartelette exemple");
+  await nameField(page).press("Enter");
+
+  await expect(nameField(page)).toHaveAccessibleDescription(
+    "Comptoir ne répond pas. Vérifie ta connexion à Internet, puis réessaie.",
+  );
+});
+
+async function chooseUnit(page: Page, unit: string): Promise<void> {
+  await page.getByRole("combobox", { name: "Unité", exact: true }).click();
+  await page.getByRole("option", { name: unit, exact: true }).click();
+}
+
+test("CPT-07.6 AC1: the yield changed from its chip is the yield of the recipe once the page is reopened, and the cost is read again", async ({
+  page,
+}) => {
+  await openTheTart(page, "yield");
+  const changed = aRecipe()
+    .withId(TART_ID)
+    .inCategory(TARTS)
+    .yielding("24", "piece", "24 pièces", "pièces")
+    .build();
+  const sent = answerTheChange(
+    page,
+    {
+      yield: { value: "24", unit: "piece" },
+      yieldNoun: "pièces",
+    },
+    changed,
+  );
+  const costs = answerTheCost(page, COST);
+
+  await yieldChip(page).click();
+  await expect(field(page, "Rendement")).toHaveValue("12");
+  await expect(field(page, "Nom d'une pièce")).toHaveValue("pièces");
+  await keepScreen(page);
+  await field(page, "Rendement").fill("24");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(yieldChip(page)).toHaveText("24 pièces par fournée");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+  await expect.poll(() => costs.length).toBe(1);
+
+  answerTheRecipePage(page, { ...THE_TART, recipe: changed });
+  await page.reload();
+  await expect(yieldChip(page)).toHaveText("24 pièces par fournée");
+});
+
+test("CPT-07.6 AC1: a yield in kilograms is sent without the noun of a piece", async ({ page }) => {
+  await openTheTart(page, "yield-in-kilograms");
+  const changed = aRecipe().withId(TART_ID).yielding("1,5", "kilogram", "1,5 kg").build();
+  const sent = answerTheChange(
+    page,
+    { yield: { value: "1,5", unit: "kilogram" }, yieldNoun: null },
+    changed,
+  );
+  answerTheCost(page, COST);
+
+  await yieldChip(page).click();
+  await field(page, "Rendement").fill("1,5");
+  await chooseUnit(page, "Kilogramme");
+  await expect(field(page, "Nom d'une pièce")).toHaveCount(0);
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(yieldChip(page)).toHaveText("1,5 kg par fournée");
+  expect(sent).toHaveLength(1);
+});
+
+test("CPT-23.13 AC3: Escape in the list of a select inside a popover closes the list alone, the popover open and the focus on the select", async ({
+  page,
+}) => {
+  await openTheTart(page, "yield-unit-escape");
+  const unit = page.getByRole("combobox", { name: "Unité", exact: true });
+
+  await yieldChip(page).click();
+  await unit.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(unit).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("CPT-07.6 AC1: a change of the dimension of the yield of a recipe other recipes hold is said on the unit, with those recipes", async ({
+  page,
+}) => {
+  const curd = aRecipe()
+    .withId(TART_ID)
+    .named("Crème citron")
+    .yielding("1,5", "kilogram", "1,5 kg")
+    .build();
+  await openTheTart(page, "yield-dimension-kept", { recipe: curd, cost: COST });
+  failCommand(page, {
+    command: "changeRecipe",
+    arguments: [
+      TART_ID,
+      {
+        yield: { value: "12", unit: "piece" },
+        yieldNoun: "pièces",
+      },
+    ],
+    refusal: {
+      kind: "recipe_used_as_a_component",
+      message: MESSAGE,
+      data: {
+        uses: [
+          { kind: "recipe", name: "Tartelette citron meringuée" },
+          { kind: "recipe", name: "Tarte exemple" },
+        ],
+        // As the core joins them, the quotes held to each name by a narrow no-break space.
+        usesShown: "«\u202FTartelette citron meringuée\u202F» et «\u202FTarte exemple\u202F»",
+      },
+    },
+  });
+
+  await yieldChip(page).click();
+  await field(page, "Rendement").fill("12");
+  await chooseUnit(page, "Pièce");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(page.getByRole("combobox", { name: "Unité" })).toHaveAccessibleDescription(
+    "Cette recette est dans «\u202FTartelette citron meringuée\u202F» et «\u202FTarte exemple\u202F» : son rendement reste une masse, en grammes ou en kilogrammes.",
+  );
+  await expect(yieldChip(page)).toHaveText("1,5 kg par fournée");
+  await keepScreen(page);
+});
+
+test("CPT-07.6 AC1, CPT-23.9 AC1: a yield of zero, sent as typed, is refused by the core and said on its field", async ({
+  page,
+}) => {
+  await openTheTart(page, "yield-refused");
+  const refused = failCommand(page, {
+    command: "changeRecipe",
+    arguments: [TART_ID, { yield: { value: "0", unit: "piece" }, yieldNoun: "pièces" }],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "yield", reason: "not_above_zero" },
+    },
+  });
+
+  await yieldChip(page).click();
+  await field(page, "Rendement").fill("0");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(field(page, "Rendement")).toHaveAccessibleDescription(
+    "Écris un nombre plus grand que zéro, comme 12 ou 1,5.",
+  );
+  expect(refused).toHaveLength(1);
+});
+
+// Each refusal of the core, its field and why, said beside the field it names (CPT-23.9 AC4).
+const YIELD_REFUSALS = [
+  [
+    "yield.value",
+    "ambiguous",
+    "Rendement",
+    "Écris un nombre plus grand que zéro, comme 12 ou 1,5.",
+  ],
+  ["yield.value", "empty", "Rendement", "Écris ce que donne la recette, comme 12 ou 1,5."],
+  [
+    "yieldNoun",
+    "too_long",
+    "Nom d'une pièce",
+    "Écris un nom d'une ligne, de 40 caractères au plus.",
+  ],
+  ["yieldNoun", "empty", "Nom d'une pièce", "Écris comment s'appelle une pièce, comme parts."],
+] as const;
+
+for (const [refused, reason, label, said] of YIELD_REFUSALS) {
+  test(`CPT-07.25, CPT-23.9 AC4: a yield whose argument ${refused} the core refuses as ${reason} is said beside the field ${label}`, async ({
+    page,
+  }) => {
+    await openTheTart(page, "yield-refused-by-the-core");
+    failCommand(page, {
+      command: "changeRecipe",
+      arguments: [
+        TART_ID,
+        {
+          yield: { value: "24", unit: "piece" },
+          yieldNoun: "pièces",
+        },
+      ],
+      refusal: { kind: "invalid_input", message: MESSAGE, data: { field: refused, reason } },
+    });
+
+    await yieldChip(page).click();
+    await field(page, "Rendement").fill("24");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+
+    // The field of the noun keeps its hint before what is said.
+    await expect(field(page, label)).toHaveAccessibleDescription(
+      new RegExp(`(^|\\. )${RegExp.escape(said)}$`, "u"),
+    );
+    // Said on that field alone.
+    for (const [, , other] of YIELD_REFUSALS.filter(([, , shown]) => shown !== label)) {
+      await expect(field(page, other)).not.toHaveAttribute("aria-invalid", "true");
+    }
+    await expect(yieldChip(page)).toHaveText("12 pièces par fournée");
+  });
+}
+
+test("CPT-07.25: a name another recipe has, the core naming none, is said beside the field without a name", async ({
+  page,
+}) => {
+  await openTheTart(page, "name-used-by-another");
+  failCommand(page, {
+    command: "changeRecipe",
+    arguments: [TART_ID, { name: "Flan vanille" }],
+    refusal: { kind: "recipe_name_already_used", message: MESSAGE, data: {} },
+  });
+
+  await nameField(page).fill("Flan vanille");
+  await nameField(page).press("Enter");
+
+  await expect(nameField(page)).toHaveAccessibleDescription(
+    "Ce nom est déjà celui d'une autre recette.",
+  );
+});
+
+test("CPT-07.6: a recipe no longer there is said, with the way back to the recipes", async ({
+  page,
+}) => {
+  const unknown = { kind: "unknown_recipe", message: MESSAGE } as const;
+  failCommand(page, { command: "readRecipe", arguments: [TART_ID], refusal: unknown });
+  failCommand(page, { command: "readRecipeCost", arguments: [TART_ID], refusal: unknown });
+  // The page asks for the categories of its badges, then the way back opens the list.
+  answerCommand(page, { command: "listCategories", arguments: [], answer: { categories: [] } });
+  answerNoRecipe(page);
+  await openScreen(page, {
+    screen: Screen.RecipeEditing,
+    state: "unknown",
+    path: PATH_OF_THE_TART,
+  });
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recette introuvable");
+  await page.getByRole("link", { name: "Revenir aux recettes" }).click();
+  await expect(page).toHaveURL(/\/$/u);
+});
+
+test("CPT-07.6: when the core fails to give the recipe, the page says so and asks again on demand", async ({
+  page,
+}) => {
+  answerTheRecipePage(page, THE_TART);
+  failCommand(page, {
+    command: "readRecipeCost",
+    arguments: [TART_ID],
+    refusal: { kind: "database", message: MESSAGE },
+  });
+  await openScreen(page, {
+    screen: Screen.RecipeEditing,
+    state: "failed",
+    path: PATH_OF_THE_TART,
+  });
+
+  await expect(page.getByRole("alert")).toHaveText("La recette n'a pas pu être chargée.");
+
+  answerTheCost(page, COST);
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(nameField(page)).toHaveValue("Tartelette citron meringuée");
+});
+
+// The tart of the mockup with its five components: three bases, the butter and the lime, which
+// has no price.
+const BASES = aCategory()
+  .withId("00000000-0000-4000-8000-0000000005c5")
+  .named("Bases")
+  .coloured("lavender")
+  .withIcon("layers")
+  .build();
+const base = (number: number, name: string, value: Ratio) =>
+  aListedRecipe()
+    .withId(`00000000-0000-4000-8000-0000000007b${number}`)
+    .named(name)
+    .yielding(value, "kilogram")
+    .inCategory(BASES)
+    .build();
+const LEMON_CURD = base(1, "Crème citron", aRatio("3", "2"));
+const PASTRY = base(2, "Pâte sucrée", aRatio("6", "5"));
+const MERINGUE = base(3, "Meringue italienne", aRatio("3", "5"));
+const BUTTER = {
+  id: "00000000-0000-4000-8000-0000000006a2",
+  name: "Beurre doux",
+  unit: "gram",
+} as const;
+const LIME = {
+  id: "00000000-0000-4000-8000-0000000006a3",
+  name: "Citron vert",
+  unit: "piece",
+} as const;
+
+const FULL_TART = aRecipe()
+  .withId(TART_ID)
+  .inCategory(TARTS)
+  .withRecipe(LEMON_CURD, ["600", "gram", "g"], { category: BASES })
+  .withRecipe(PASTRY, ["360", "gram", "g"], { category: BASES })
+  .withRecipe(MERINGUE, ["300", "gram", "g"], { category: BASES })
+  .withIngredient(BUTTER, ["20", "gram", "g"], { note: "pour les moules" })
+  .withIngredient(LIME, ["1", "piece", "pièce"], {
+    note: "zestes",
+    lossValue: "60",
+    canNudgeDown: false,
+  })
+  .counting("5")
+  .build();
+/** The component of the tart at a place, from 0. */
+function componentAt(place: number) {
+  const component = FULL_TART.components[place];
+  if (component === undefined) {
+    throw new Error(`The tart has no component at ${place}.`);
+  }
+  return component;
+}
+const CURD_LINE = componentAt(0);
+const PASTRY_LINE = componentAt(1);
+const MERINGUE_LINE = componentAt(2);
+const BUTTER_LINE = componentAt(3);
+const LIME_LINE = componentAt(4);
+
+// The shares of the four priced lines of 6,15, 1,66, 1,20 and 0,19 € in 9,20 €, as the core
+// writes them and draws them, the first two the values its own test pins.
+const SHARES_OF_THE_PRICED_TART = [
+  ["67 %", "0", "66.85"],
+  ["18 %", "66.85", "18.04"],
+  ["13 %", "84.89", "13.04"],
+  ["2 %", "97.93", "2.07"],
+] as const;
+// The same shares, said for assistive technology as the core says them.
+const SHARES_SAID_OF_THE_PRICED_TART =
+  "Crème citron 67 %, Pâte sucrée 18 %, Meringue italienne 13 %, Beurre doux 2 %";
+
+function costOfTheFullTart(builder = aRecipeCost()) {
+  const [curd, pastry, meringue, butter] = SHARES_OF_THE_PRICED_TART;
+  return builder
+    .of(FULL_TART)
+    .perUnit("0,77 €", "par pièce")
+    .totalling("au moins 9,20 €")
+    .withLine(CURD_LINE, "6,15 €", curd)
+    .withLine(PASTRY_LINE, "1,66 €", pastry)
+    .withLine(MERINGUE_LINE, "1,20 €", meringue)
+    .withLine(BUTTER_LINE, "0,19 €", butter)
+    .sayingTheShares(SHARES_SAID_OF_THE_PRICED_TART)
+    .withMissingLine(LIME_LINE)
+    .missing(LIME, "aucun prix")
+    .incomplete();
+}
+
+const THE_FULL_TART: RecipePageHeld = {
+  recipe: FULL_TART,
+  cost: costOfTheFullTart().build(),
+  categories: [TARTS, BASES],
+};
+
+const grams = (value: string): ComponentChange => ({ quantity: { value, unit: "gram" } });
+
+const lines = (page: Page) =>
+  page.getByRole("region", { name: /^Composants/u }).getByRole("listitem");
+const lineOf = (page: Page, name: string) => lines(page).filter({ hasText: name });
+/** The arguments of the change of a line of the tart. */
+const changeOf = (
+  line: ComponentOnItsPage,
+  change: ComponentChange,
+): [string, string, ComponentChange] => [TART_ID, line.id, change];
+
+/** Answers a change of a line of the tart with the line given, from now on. */
+const answerTheLineChange = (
+  page: Page,
+  line: ComponentOnItsPage,
+  change: ComponentChange,
+  answered: ComponentOnItsPage = line,
+) =>
+  answerCommand(page, {
+    command: "changeComponent",
+    arguments: changeOf(line, change),
+    answer: answered,
+  });
+
+/** Answers a nudge of a line of the tart with the line given, from now on. */
+const answerTheNudge = (
+  page: Page,
+  line: ComponentOnItsPage,
+  nudge: QuantityNudge,
+  answered: ComponentOnItsPage,
+) =>
+  answerCommand(page, {
+    command: "nudgeComponentQuantity",
+    arguments: [TART_ID, line.id, nudge],
+    answer: answered,
+  });
+
+/**
+ * Answers the removal of a line of the full tart, and the tart read again without it, its count
+ * as the core writes it, from now on; returns the arguments of each removal.
+ */
+const answerTheRemoval = (page: Page, line: ComponentOnItsPage, componentsShown: string) => {
+  const components = FULL_TART.components.filter(({ id }) => id !== line.id);
+  answerCommand(page, {
+    command: "readRecipe",
+    arguments: [TART_ID],
+    answer: { ...FULL_TART, componentsShown, components },
+  });
+  return answerCommand(page, {
+    command: "removeComponent",
+    arguments: [TART_ID, line.id],
+    answer: null,
+  });
+};
+
+async function openTheFullTart(page: Page, state: string, held = THE_FULL_TART): Promise<void> {
+  await openTheTart(page, state, held);
+}
+
+const quantityField = (page: Page, name: string) =>
+  page.getByRole("textbox", { name: `Quantité de ${name}`, exact: true });
+const noteField = (page: Page, name: string) =>
+  page.getByRole("textbox", { name: `Note de ${name}`, exact: true });
+const lossField = (page: Page, name: string) =>
+  page.getByRole("textbox", { name: `Perte de ${name}, en pourcentage`, exact: true });
+
+test("CPT-07.6 AC2: each component is a line with its name, its note, what it is, its loss, its quantity and what it costs", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "lines");
+
+  await expect(page.getByRole("heading", { level: 2, name: "Composants 5" })).toBeVisible();
+  await expect(lines(page)).toHaveCount(5);
+  await expect(
+    lineOf(page, "Crème citron").getByRole("link", { name: "Crème citron" }),
+  ).toHaveAttribute("href", `/recettes/${LEMON_CURD.id}`);
+  await expect(
+    lineOf(page, "Beurre doux").getByRole("link", { name: "Beurre doux" }),
+  ).toHaveAttribute("href", `/achats/articles/${BUTTER.id}`);
+  await expect(quantityField(page, "Crème citron")).toHaveValue("600");
+  await expect(lineOf(page, "Crème citron")).toContainText("Recette, Bases");
+  await expect(lineOf(page, "Crème citron")).toContainText("6,15 €");
+  await expect(noteField(page, "Beurre doux")).toHaveValue("pour les moules");
+  await expect(lineOf(page, "Beurre doux")).toContainText("Ingrédient");
+  await expect(quantityField(page, "Citron vert")).toHaveValue("1");
+  await expect(lineOf(page, "Citron vert")).toContainText("pièce");
+  await expect(lossField(page, "Citron vert")).toHaveValue("60");
+  await expect(lineOf(page, "Citron vert")).toContainText("Sans prix");
+  await expect(lossField(page, "Crème citron")).toHaveCount(0);
+});
+
+test("CPT-07.6 AC2: an empty note and a missing loss show nothing until their line is hovered or focused, as in the mockup", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "empty-fields");
+  const curdNote = noteField(page, "Crème citron");
+  const butterLoss = lineOf(page, "Beurre doux").locator(".component-line-loss");
+
+  await expect(curdNote).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
+  await expect(butterLoss).toHaveCSS("opacity", "0");
+  await expect(lineOf(page, "Citron vert").locator(".component-line-loss")).toHaveCSS(
+    "opacity",
+    "1",
+  );
+
+  await lossField(page, "Beurre doux").focus();
+  await expect(butterLoss).toHaveCSS("opacity", "1");
+  await lineOf(page, "Crème citron").hover();
+  await expect(curdNote).toHaveAttribute("placeholder", "ajouter une note");
+  await expect(curdNote).not.toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
+  await lossField(page, "Beurre doux").focus();
+  await keepScreen(page);
+});
+
+test("CPT-07.6 AC2: a quantity typed in place is sent in the unit of the line, and the line shows what the cost read again says", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "quantity");
+  const changed = nudgedTo(BUTTER_LINE, ["25", "gram", "g"]);
+  const sent = answerTheLineChange(page, BUTTER_LINE, grams("25"), changed);
+  const recosted = aRecipeCost()
+    .of(FULL_TART)
+    .withLine(BUTTER_LINE, "0,24 €", ["3 %", "0", "2.6"])
+    .build();
+  answerTheCost(page, recosted);
+
+  await quantityField(page, "Beurre doux").fill("25");
+  await quantityField(page, "Beurre doux").press("Enter");
+
+  await expect(lineOf(page, "Beurre doux")).toContainText("0,24 €");
+  await expect(quantityField(page, "Beurre doux")).toHaveValue("25");
+  // Answered only for the line of the butter, of the tart, in grams.
+  expect(sent).toHaveLength(1);
+});
+
+test("CPT-07.6 AC2: plus adds 10 grams to a quantity in grams, minus takes a piece from a quantity in pieces, never down to zero", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "steps");
+  const sent = answerTheNudge(page, CURD_LINE, "up", nudgedTo(CURD_LINE, ["610", "gram", "g"]));
+  answerTheCost(page, THE_FULL_TART.cost);
+
+  await page.getByRole("button", { name: "Augmenter la quantité de Crème citron" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(quantityField(page, "Crème citron")).toHaveValue("610");
+  await expect(
+    page.getByRole("button", { name: "Diminuer la quantité de Citron vert" }),
+  ).toBeDisabled();
+});
+
+test("CPT-07.6 AC2: two clicks on plus before the first answer add two steps, sent one after the other", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "steps-in-a-row");
+  const held = answerCommandOnceReleased(page, {
+    command: "nudgeComponentQuantity",
+    arguments: [TART_ID, CURD_LINE.id, "up"],
+    answer: nudgedTo(CURD_LINE, ["610", "gram", "g"]),
+  });
+  answerTheCost(page, THE_FULL_TART.cost);
+  const plus = page.getByRole("button", { name: "Augmenter la quantité de Crème citron" });
+
+  await plus.click();
+  await expect.poll(() => held.received.length).toBe(1);
+  // The answer given last answers the second nudge, which the core takes from 610 g.
+  const second = answerTheNudge(page, CURD_LINE, "up", nudgedTo(CURD_LINE, ["620", "gram", "g"]));
+  await plus.click();
+  // The second step waits for the first to be answered.
+  expect(second).toHaveLength(0);
+  held.release();
+
+  await expect.poll(() => second.length).toBe(1);
+  expect(held.received).toHaveLength(1);
+  await expect(quantityField(page, "Crème citron")).toHaveValue("620");
+});
+
+test("CPT-07.6 AC2: a step after a quantity typed in place starts from what was typed", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "typed-then-step");
+  const held = answerCommandOnceReleased(page, {
+    command: "changeComponent",
+    arguments: changeOf(CURD_LINE, grams("700")),
+    answer: nudgedTo(CURD_LINE, ["700", "gram", "g"]),
+  });
+  const second = answerTheNudge(page, CURD_LINE, "up", nudgedTo(CURD_LINE, ["710", "gram", "g"]));
+  answerTheCost(page, THE_FULL_TART.cost);
+
+  await quantityField(page, "Crème citron").fill("700");
+  await quantityField(page, "Crème citron").press("Enter");
+  await page.getByRole("button", { name: "Augmenter la quantité de Crème citron" }).click();
+  await expect.poll(() => held.received.length).toBe(1);
+  expect(second).toHaveLength(0);
+  held.release();
+
+  await expect.poll(() => second.length).toBe(1);
+  expect(held.received).toHaveLength(1);
+  await expect(quantityField(page, "Crème citron")).toHaveValue("710");
+});
+
+test("CPT-07.6 AC2: when minus reaches the smallest quantity it is disabled, and the focus goes to plus", async ({
+  page,
+}) => {
+  const { twoLimes, line: twoLimesLine } = twoLimesTart();
+  await openTheFullTart(page, "minus-floor", { ...THE_FULL_TART, recipe: twoLimes });
+  const sent = answerTheNudge(
+    page,
+    twoLimesLine,
+    "down",
+    nudgedTo(twoLimesLine, ["1", "piece", "pièce"], false),
+  );
+  answerTheCost(page, THE_FULL_TART.cost);
+  const minus = page.getByRole("button", { name: "Diminuer la quantité de Citron vert" });
+
+  await minus.focus();
+  await page.keyboard.press("Enter");
+
+  await expect(minus).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Augmenter la quantité de Citron vert" }),
+  ).toBeFocused();
+  expect(sent).toHaveLength(1);
+});
+
+/** The tart of two limes, a line in pieces one nudge above the smallest quantity, and that line. */
+function twoLimesTart() {
+  const twoLimes = aRecipe()
+    .withId(TART_ID)
+    .withIngredient(LIME, ["2", "piece", "pièces"])
+    .counting("1")
+    .build();
+  const line = twoLimes.components[0];
+  if (line === undefined) {
+    throw new Error("The recipe of the limes has a line.");
+  }
+  return { twoLimes, line };
+}
+
+test("CPT-23.8: a second click on minus before the first is answered, which reaches the smallest quantity, sends nothing and says nothing", async ({
+  page,
+}) => {
+  const { twoLimes, line } = twoLimesTart();
+  await openTheFullTart(page, "minus-floor-twice", { ...THE_FULL_TART, recipe: twoLimes });
+  const held = answerCommandOnceReleased(page, {
+    command: "nudgeComponentQuantity",
+    arguments: [TART_ID, line.id, "down"],
+    answer: nudgedTo(line, ["1", "piece", "pièce"], false),
+  });
+  answerTheCost(page, THE_FULL_TART.cost);
+  const minus = page.getByRole("button", { name: "Diminuer la quantité de Citron vert" });
+
+  await minus.click();
+  await minus.click();
+  await expect.poll(() => held.received.length).toBe(1);
+  held.release();
+
+  await expect(minus).toBeDisabled();
+  await expect(quantityField(page, "Citron vert")).toHaveValue("1");
+  await expect(quantityField(page, "Citron vert")).toHaveAccessibleDescription("");
+  await expect(lineOf(page, "Citron vert").getByRole("alert")).toHaveCount(0);
+  expect(held.received).toHaveLength(1);
+});
+
+test("CPT-23.8: when minus reaches the smallest quantity after the focus left it, the focus stays where it went", async ({
+  page,
+}) => {
+  const { twoLimes, line } = twoLimesTart();
+  await openTheFullTart(page, "minus-floor-focus-left", { ...THE_FULL_TART, recipe: twoLimes });
+  const held = answerCommandOnceReleased(page, {
+    command: "nudgeComponentQuantity",
+    arguments: [TART_ID, line.id, "down"],
+    answer: nudgedTo(line, ["1", "piece", "pièce"], false),
+  });
+  answerTheCost(page, THE_FULL_TART.cost);
+  const minus = page.getByRole("button", { name: "Diminuer la quantité de Citron vert" });
+
+  await minus.click();
+  await expect.poll(() => held.received.length).toBe(1);
+  await noteField(page, "Citron vert").focus();
+  held.release();
+
+  await expect(minus).toBeDisabled();
+  await expect(noteField(page, "Citron vert")).toBeFocused();
+});
+
+test("CPT-07.6 AC2: a note changed in place is sent as typed, and one emptied is sent empty, which removes it", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "note");
+  const changed = answerTheLineChange(page, BUTTER_LINE, { note: " pour les cercles " });
+  const removed = answerTheLineChange(page, BUTTER_LINE, { note: "" });
+  answerTheCost(page, THE_FULL_TART.cost);
+
+  await noteField(page, "Beurre doux").fill(" pour les cercles ");
+  await noteField(page, "Beurre doux").press("Enter");
+  await expect.poll(() => changed.length).toBe(1);
+  await noteField(page, "Beurre doux").fill("");
+  await noteField(page, "Beurre doux").press("Enter");
+  await expect.poll(() => removed.length).toBe(1);
+  expect(changed).toHaveLength(1);
+});
+
+test("CPT-07.6 AC2, CPT-23.9 AC2: a loss changed in place is sent as typed, one emptied is sent empty, which removes it, and one of 100 the core refuses is said beside the field", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "loss");
+  const refused = failCommand(page, {
+    command: "changeComponent",
+    arguments: changeOf(LIME_LINE, { loss: "100" }),
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "loss", reason: "not_below_a_hundred" },
+    },
+  });
+  const changed = answerTheLineChange(page, LIME_LINE, { loss: "12,5" });
+  const removed = answerTheLineChange(page, LIME_LINE, { loss: "" });
+  answerTheCost(page, THE_FULL_TART.cost);
+
+  await lossField(page, "Citron vert").fill("100");
+  await lossField(page, "Citron vert").press("Enter");
+  await expect(lossField(page, "Citron vert")).toHaveAccessibleDescription(
+    "Écris un pourcentage d'au moins 0 et de moins de 100, comme 20.",
+  );
+  await keepScreen(page);
+  expect(refused).toHaveLength(1);
+  await lossField(page, "Citron vert").fill("12,5");
+  await lossField(page, "Citron vert").press("Enter");
+  await expect.poll(() => changed.length).toBe(1);
+  await lossField(page, "Citron vert").fill("");
+  await lossField(page, "Citron vert").press("Enter");
+  await expect.poll(() => removed.length).toBe(1);
+  expect(changed).toHaveLength(1);
+});
+
+test("CPT-07.6 AC2, CPT-23.9 AC4: a quantity the core refuses is said beside the field", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "quantity-refused");
+  failCommand(page, {
+    command: "changeComponent",
+    arguments: changeOf(CURD_LINE, grams("2")),
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "quantity" },
+    },
+  });
+
+  await quantityField(page, "Crème citron").fill("2");
+  await quantityField(page, "Crème citron").press("Enter");
+
+  await expect(quantityField(page, "Crème citron")).toHaveAccessibleDescription(
+    "Écris un nombre plus grand que zéro, comme 20 ou 1,5.",
+  );
+});
+
+test("CPT-07.6 AC2, CPT-07.12: the bin hides the line at once, the focus on the heading of the components, and once its banner is closed the removal is sent and the recipe and the cost are read again", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "removed");
+  const removed = answerTheRemoval(page, MERINGUE_LINE, "4");
+  const costs = answerTheCost(page, THE_FULL_TART.cost);
+
+  await page.getByRole("button", { name: "Retirer Meringue italienne de la recette" }).click();
+
+  await expect(lines(page)).toHaveCount(4);
+  await expect(lineOf(page, "Meringue italienne")).toHaveCount(0);
+  // The count stays the core's until the removal is sent.
+  await expect(page.getByRole("heading", { level: 2, name: "Composants 5" })).toBeFocused();
+  expect(removed).toHaveLength(0);
+
+  await page.getByRole("button", { name: "Fermer" }).click();
+  await expect.poll(() => costs.length).toBe(1);
+  await expect(page.getByRole("heading", { level: 2, name: "Composants 4" })).toBeVisible();
+  // Answered only for the line of the meringue, of the tart.
+  expect(removed).toHaveLength(1);
+});
+
+test("CPT-07.6 AC2, CPT-07.12: the focus goes back to the heading of the components when the banner that had it closes, before the cost is read again", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "removed-focus-at-once");
+  answerTheRemoval(page, BUTTER_LINE, "4");
+  const costs = answerCommandOnceReleased(page, {
+    command: "readRecipeCost",
+    arguments: [TART_ID],
+    answer: THE_FULL_TART.cost,
+  });
+
+  await page.getByRole("button", { name: "Retirer Beurre doux de la recette" }).click();
+  await page.getByRole("button", { name: "Fermer" }).click();
+  await expect.poll(() => costs.received.length).toBe(1);
+
+  await expect(page.getByRole("heading", { level: 2, name: /^Composants/u })).toBeFocused();
+  costs.release();
+});
+
+test("CPT-07.6 AC2, CPT-07.12: a removal that does not reach the core brings its line back at its place, and says why where the banner was", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "removal-unreachable");
+  failToReachCommand(page, { command: "removeComponent", arguments: [TART_ID, BUTTER_LINE.id] });
+
+  await page.getByRole("button", { name: "Retirer Beurre doux de la recette" }).click();
+  await page.getByRole("button", { name: "Fermer" }).click();
+
+  await expect(page.getByRole("alert").filter({ hasText: "Beurre doux" })).toHaveText(
+    "Le composant «\u202fBeurre doux\u202f» n'a pas été retiré. Comptoir ne répond pas. Vérifie ta connexion à Internet, puis réessaie.",
+  );
+  await expect(lines(page)).toHaveCount(5);
+  await expect(lines(page).nth(3)).toContainText("Beurre doux");
+});
+
+// The tart with its four priced components, the lime left out: a complete cost, 9,20 € the batch
+// of 12, 0,77 € a piece.
+const PRICED_TART = aRecipe()
+  .withId(TART_ID)
+  .inCategory(TARTS)
+  .withRecipe(LEMON_CURD, ["600", "gram", "g"], { category: BASES })
+  .withRecipe(PASTRY, ["360", "gram", "g"], { category: BASES })
+  .withRecipe(MERINGUE, ["300", "gram", "g"], { category: BASES })
+  .withIngredient(BUTTER, ["20", "gram", "g"], { note: "pour les moules" })
+  .counting("4")
+  .build();
+
+type PricedTartCost = {
+  readonly curd: string;
+  readonly total: string;
+  readonly shares: readonly (readonly [string, string, string])[];
+  readonly sharesSaid: string;
+};
+
+// The priced tart once its curd costs 3,05 €, then 1 €, as the core writes each cost.
+const CURD_AT_3_05: PricedTartCost = {
+  curd: "3,05 €",
+  total: "6,10 €",
+  shares: [
+    ["50 %", "0", "50"],
+    ["27 %", "50", "27.21"],
+    ["20 %", "77.21", "19.68"],
+    ["3 %", "96.89", "3.11"],
+  ],
+  sharesSaid: "Crème citron 50 %, Pâte sucrée 27 %, Meringue italienne 20 %, Beurre doux 3 %",
+};
+const CURD_AT_1: PricedTartCost = {
+  curd: "1,00 €",
+  total: "4,05 €",
+  shares: [
+    ["25 %", "0", "24.69"],
+    ["41 %", "24.69", "40.99"],
+    ["30 %", "65.68", "29.63"],
+    ["5 %", "95.31", "4.69"],
+  ],
+  sharesSaid: "Crème citron 25 %, Pâte sucrée 41 %, Meringue italienne 30 %, Beurre doux 5 %",
+};
+
+function costOfThePricedTart(
+  { curd, total, shares, sharesSaid }: PricedTartCost = {
+    curd: "6,15 €",
+    total: "9,20 €",
+    shares: SHARES_OF_THE_PRICED_TART,
+    sharesSaid: SHARES_SAID_OF_THE_PRICED_TART,
+  },
+) {
+  const [curdLine, pastryLine, meringueLine, butterLine] = PRICED_TART.components;
+  if (
+    curdLine === undefined ||
+    pastryLine === undefined ||
+    meringueLine === undefined ||
+    butterLine === undefined
+  ) {
+    throw new Error("The priced tart has four components.");
+  }
+  const [curdShare, pastryShare, meringueShare, butterShare] = shares;
+  return aRecipeCost()
+    .of(PRICED_TART)
+    .perUnit("0,77 €", "par pièce")
+    .totalling(total)
+    .withLine(curdLine, curd, curdShare)
+    .withLine(pastryLine, "1,66 €", pastryShare)
+    .withLine(meringueLine, "1,20 €", meringueShare)
+    .withLine(butterLine, "0,19 €", butterShare)
+    .sayingTheShares(sharesSaid)
+    .build();
+}
+
+const THE_PRICED_TART: RecipePageHeld = {
+  ...THE_FULL_TART,
+  recipe: PRICED_TART,
+  cost: costOfThePricedTart(),
+};
+
+const costCard = (page: Page) => page.getByRole("region", { name: "Coût matière" });
+const costBar = (page: Page) => costCard(page).getByRole("img");
+const legend = (page: Page) => costCard(page).getByRole("listitem");
+
+test("CPT-07.6 AC3: a recipe with four priced components shows its cost per piece, the cost of its batch and the bar of the share of each, as in the mockup", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "default", THE_PRICED_TART);
+
+  await expect(costCard(page)).toContainText("9,20 € la fournée");
+  await expect(costCard(page).getByText(/0,77\s€/u)).toHaveText("0,77 € par pièce");
+  await expect(costCard(page)).not.toContainText("au moins");
+  await expect(costBar(page)).toHaveAccessibleName(
+    "Part de chaque composant dans le coût matière : Crème citron 67 %, Pâte sucrée 18 %, Meringue italienne 13 %, Beurre doux 2 %",
+  );
+  // Each part drawn where the core draws it, on a bar of 100.
+  const parts = costBar(page).locator("rect");
+  await expect(parts).toHaveCount(4);
+  for (const [place, [, start, width]] of SHARES_OF_THE_PRICED_TART.entries()) {
+    await expect(parts.nth(place)).toHaveAttribute("x", start);
+    await expect(parts.nth(place)).toHaveAttribute("width", width);
+  }
+  await expect(legend(page)).toHaveText([
+    "Crème citron6,15 €",
+    "Pâte sucrée1,66 €",
+    "Meringue italienne1,20 €",
+    "Beurre doux0,19 €",
+  ]);
+  // As the mockup draws the legend: its entries under the bar, without a marker nor an indent.
+  const legendList = costCard(page).getByRole("list");
+  await expect(legendList).toHaveCSS("list-style-type", "none");
+  await expect(legendList).toHaveCSS("padding-left", "0px");
+  await expect(legendList).toHaveCSS("margin-top", "0px");
+  await expect(costCard(page).getByRole("link")).toHaveCount(0);
+  await keepScreen(page);
+});
+
+test("CPT-07.6 AC4: a recipe with an ingredient without a price and a quantity that does not convert shows its cost as at least, says which, and links to each article", async ({
+  page,
+}) => {
+  const milk = { id: "00000000-0000-4000-8000-0000000006a4", name: "Lait entier" };
+  const cost = costOfTheFullTart()
+    .missing(milk, "poids d'un litre manquant (dans Crème citron)")
+    .build();
+  await openTheFullTart(page, "incomplete", { ...THE_FULL_TART, cost });
+
+  await expect(costCard(page)).toContainText("au moins 9,20 € la fournée");
+  await expect(costCard(page).getByText(/0,77\s€/u)).toHaveText("au moins 0,77 € par pièce");
+  const missing = costCard(page)
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link") });
+  await expect(missing).toHaveText([
+    "Citron vert : aucun prix",
+    "Lait entier : poids d'un litre manquant (dans Crème citron)",
+  ]);
+  await expect(missing.getByRole("link", { name: "Citron vert" })).toHaveAttribute(
+    "href",
+    `/achats/articles/${LIME.id}`,
+  );
+  await expect(missing.getByRole("link", { name: "Lait entier" })).toHaveAttribute(
+    "href",
+    `/achats/articles/${milk.id}`,
+  );
+  // The line of the lime has no share, and the bar names the four that have one.
+  await expect(costBar(page)).toHaveAccessibleName(/Beurre doux 2\s%$/u);
+  await keepScreen(page);
+});
+
+test("CPT-23.8: a line says what it misses as the core answers it, a price or a conversion", async ({
+  page,
+}) => {
+  const [curd, pastry, meringue] = SHARES_OF_THE_PRICED_TART;
+  const cost = aRecipeCost()
+    .of(FULL_TART)
+    .withLine(CURD_LINE, "6,15 €", curd)
+    .withLine(PASTRY_LINE, "1,66 €", pastry)
+    .withLine(MERINGUE_LINE, "1,20 €", meringue)
+    .withMissingLine(BUTTER_LINE, "price")
+    .withMissingLine(LIME_LINE, "conversion")
+    .sayingTheShares("Crème citron 67 %, Pâte sucrée 18 %, Meringue italienne 13 %")
+    .incomplete()
+    .build();
+  await openTheFullTart(page, "line-misses", { ...THE_FULL_TART, cost });
+
+  await expect(lineOf(page, "Beurre doux")).toContainText("Sans prix");
+  await expect(lineOf(page, "Citron vert")).toContainText("Sans conversion");
+  await expect(lineOf(page, "Citron vert")).not.toContainText("Sans prix");
+  // A line without a cost has no part of the bar, whatever it misses.
+  await expect(costBar(page)).toHaveAccessibleName(/Meringue italienne 13\s%$/u);
+});
+
+test("CPT-07.6 AC1: the cost per unit follows the yield once the cost is read again", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "cost-follows-yield", THE_PRICED_TART);
+  const yieldOf24 = { value: "24", unit: "piece" } as const;
+  const changed = { ...PRICED_TART, yieldValue: "24", batchShown: "24 pièces" };
+  answerTheChange(page, { yield: yieldOf24, yieldNoun: "pièces" }, changed);
+  const halved = aRecipeCost()
+    .of(PRICED_TART)
+    .perUnit("0,38 €", "par pièce")
+    .totalling("9,20 €")
+    .build();
+  answerTheCost(page, halved);
+
+  await yieldChip(page).click();
+  await field(page, "Rendement").fill("24");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(costCard(page).getByText(/0,38\s€/u)).toHaveText("0,38 € par pièce");
+});
+
+test("CPT-07.6 AC2: when a quantity changes, the cost and the bar follow the cost read again", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "cost-follows-quantity", THE_PRICED_TART);
+  answerTheLineChange(page, CURD_LINE, grams("300"));
+  answerTheCost(page, costOfThePricedTart(CURD_AT_3_05));
+
+  await quantityField(page, "Crème citron").fill("300");
+  await quantityField(page, "Crème citron").press("Enter");
+
+  await expect(legend(page).first()).toHaveText("Crème citron3,05 €");
+  await expect(costBar(page)).toHaveAccessibleName(
+    /^Part de chaque composant dans le coût matière\s:\sCrème citron 50\s%/u,
+  );
+});
+
+test("CPT-07.6 AC2: a cost read for an earlier change that arrives after the cost of a later one is dropped", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "stale-cost", THE_PRICED_TART);
+  answerTheLineChange(page, CURD_LINE, grams("100"));
+  answerTheLineChange(page, PASTRY_LINE, grams("200"));
+  const earlier = answerCommandOnceReleased(page, {
+    command: "readRecipeCost",
+    arguments: [TART_ID],
+    answer: costOfThePricedTart(CURD_AT_1),
+  });
+  await quantityField(page, "Crème citron").fill("100");
+  await quantityField(page, "Crème citron").press("Enter");
+  await expect.poll(() => earlier.received.length).toBe(1);
+
+  // The cost read after the later change is answered by the answer given last.
+  answerTheCost(page, costOfThePricedTart(CURD_AT_3_05));
+  await quantityField(page, "Pâte sucrée").fill("200");
+  await quantityField(page, "Pâte sucrée").press("Enter");
+  await expect(legend(page).first()).toHaveText("Crème citron3,05 €");
+  earlier.release();
+  await earlier.handedBack();
+
+  await expect(legend(page).first()).toHaveText("Crème citron3,05 €");
+  await expect(costCard(page)).toContainText("6,10 € la fournée");
+});
+
+// Each nudge as the core answers it, the line written once the nudge is taken.
+const STEPS: readonly (readonly [string, LineQuantity, "Diminuer" | "Augmenter", LineQuantity])[] =
+  [
+    ["minus takes 10 grams", ["600", "gram", "g"], "Diminuer", ["590", "gram", "g"]],
+    [
+      "plus adds a tenth of a kilogram",
+      ["1,5", "kilogram", "kg"],
+      "Augmenter",
+      ["1,6", "kilogram", "kg"],
+    ],
+    [
+      "minus takes a tenth of a kilogram",
+      ["1,5", "kilogram", "kg"],
+      "Diminuer",
+      ["1,4", "kilogram", "kg"],
+    ],
+    ["plus adds one piece", ["1", "piece", "pièce"], "Augmenter", ["2", "piece", "pièces"]],
+  ];
+
+for (const [name, quantity, button, nudged] of STEPS) {
+  test(`CPT-07.6 AC2: ${name}`, async ({ page }) => {
+    const butter = aRecipe().withId(TART_ID).withIngredient(BUTTER, quantity).counting("1").build();
+    await openTheFullTart(page, "step", { ...THE_FULL_TART, recipe: butter });
+    const line = butter.components[0] ?? BUTTER_LINE;
+    const nudge = button === "Augmenter" ? "up" : "down";
+    const sent = answerTheNudge(page, line, nudge, nudgedTo(line, nudged));
+    answerTheCost(page, THE_FULL_TART.cost);
+
+    await page.getByRole("button", { name: `${button} la quantité de Beurre doux` }).click();
+
+    await expect.poll(() => sent.length).toBe(1);
+    await expect(quantityField(page, "Beurre doux")).toHaveValue(nudged[0]);
+    await expect(lineOf(page, "Beurre doux")).toContainText(nudged[2]);
+  });
+}

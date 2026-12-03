@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-nudge-component-quantity"
+description = "Enables the nudge_component_quantity command without any pre-configured scope."
+commands.allow = ["nudge_component_quantity"]
+
+[[permission]]
+identifier = "deny-nudge-component-quantity"
+description = "Denies the nudge_component_quantity command without any pre-configured scope."
+commands.deny = ["nudge_component_quantity"]

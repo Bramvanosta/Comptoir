@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-create-recipe"
+description = "Enables the create_recipe command without any pre-configured scope."
+commands.allow = ["create_recipe"]
+
+[[permission]]
+identifier = "deny-create-recipe"
+description = "Denies the create_recipe command without any pre-configured scope."
+commands.deny = ["create_recipe"]

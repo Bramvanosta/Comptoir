@@ -1,0 +1,295 @@
+# Every step that verifies code calls a pnpm script of the repository, so the same checks run on a
+# developer's machine.
+name: CI
+
+# Every pull request, and every push to main, which receives the merges of the pull requests: a
+# change reaches main only through a pull request whose jobs passed (the ruleset "Main",
+# docs/tickets/18-desktop-shell-release/public-repository.md). The names of the jobs, `check`,
+# `component` and `desktop`, are the required status checks of that ruleset: renaming one is
+# changing the ruleset in the same pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A new push to a pull request makes its previous run moot; main runs to the end.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every job runs on GitHub's hosted runners: a runner of one's own never runs the pull requests
+# of a public repository, which may come from anyone's fork.
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    # Not measured yet on these runners. Ten minutes held the TypeScript alone on the runners of
+    # the old repository; the Rust adds the install of the toolchain (some 200 MB) and, without a
+    # cache, the build of the workspace.
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history, the base branch and the release tags, which the check of the
+          # migrations compares with.
+          fetch-depth: 0
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Install the dependencies
+        run: pnpm install --frozen-lockfile
+      # The Rust of rust-toolchain.toml: the rustup of the runner's image installs the toolchain
+      # and the components that file names.
+      - name: Set up Rust
+        run: rustup toolchain install --no-self-update
+      # The registry of cargo and the target folder of the workspace, kept in the cache of GitHub
+      # Actions between runs, as Ranch does.
+      - name: Keep the build of the Rust workspace
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+      - name: Run the checks
+        run: pnpm check
+      # A migration a release shipped never changes: sqlx refuses to start when an applied
+      # migration no longer matches its file. A pull request is compared with its base branch. A
+      # push to main is compared with the commit main held before it. A push with no commit
+      # before it (all zeros: a new branch) has nothing to compare with; after a forced push, the
+      # commit before it is gone and the commit before the pushed one is the base.
+      - name: Check that no shipped migration changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            pnpm check:migrations "origin/$BASE_REF"
+          elif [ -n "$(printf '%s' "$BEFORE" | tr -d 0)" ]; then
+            if git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then
+              pnpm check:migrations "$BEFORE"
+            else
+              echo "migrations: $BEFORE is no longer in the history (a forced push), compared with the commit before"
+              pnpm check:migrations HEAD~1
+            fi
+          fi
+      # The browser of the journeys, at the version the lockfile gives Playwright, with the system
+      # libraries it needs, which Playwright installs through apt (`--with-deps`).
+      - name: Install the browser of the journeys
+        run: pnpm e2e:browser --with-deps
+      # On the Rust core, without PostgreSQL: the setup of the journeys builds
+      # `comptoir-journeys` with the Rust set up above and runs it on a SQLite of its own.
+      - name: Run the journeys
+        id: journeys
+        run: pnpm check:e2e
+      # The screenshots the journeys wrote, kept with the run as the artifact `screenshots`, also
+      # when a journey failed: the step runs once the journeys ran, whatever their result. An
+      # upload that fails shows as a warning on the step and does not fail the job
+      # (`continue-on-error`). A re-run replaces the artifact of the run before it.
+      - name: Keep the screenshots of the journeys
+        if: always() && (steps.journeys.outcome == 'success' || steps.journeys.outcome == 'failure')
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: apps/web/e2e/screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
+      # Fails on a known vulnerability of high or critical severity and names the package. It is
+      # not part of `pnpm check` because it asks the registry.
+      - name: Audit the dependencies
+        run: pnpm check:audit
+      # A failing check prints only what fails; its whole output is kept in node_modules/.comptoir
+      # (scripts/quiet.sh), a folder only this runner holds. Whether this step still runs when the
+      # job is stopped by its time limit has not been proven.
+      - name: Show the full output of the failing checks
+        if: failure() || cancelled()
+        run: cat node_modules/.comptoir/*.txt 2>/dev/null || true
+
+  # The component tests, of the components and of the screens, in the container whose rendering
+  # the references of the gallery were written with: a push that changes a pixel of a component
+  # without its reference is red.
+  component:
+    runs-on: ubuntu-24.04
+    # Measured under emulation, on an arm64 machine that held the image: 2 min 25 s to 2 min 45 s
+    # with a filled cache volume, some twenty seconds more with an empty one, which is what every
+    # job of a hosted runner has: a volume does not outlive its job. A linux/amd64 runner emulates
+    # nothing and should be faster. The rest is for the image of Playwright (2.6 GB), which every
+    # job pulls. Not measured yet on these runners.
+    timeout-minutes: 20
+    env:
+      # The container of this job carries the id of the run, `comptoir-component-<id>`, so that
+      # two runs never meet on one engine and the last step removes this run's alone.
+      COMPTOIR_CHECK_ID: ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Node and pnpm run the check. No install: the container installs its own dependencies, in
+      # its cache volume.
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # The container is always linux/amd64. On an engine of another architecture it runs under
+      # emulation, slower, with the same pixels, when the engine has an emulator, and does not
+      # start when it has none: the job then fails at the next step.
+      - name: Show the architecture of the runner and of its Docker engine
+        run: echo "Runner $(uname -m), Docker engine $(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')."
+      # Without the option, pnpm installs the dependencies before it runs a script.
+      - name: Run the component tests
+        id: component
+        run: pnpm --config.verify-deps-before-run=false check:component
+      # The screenshots the component tests of the screens wrote in the container, which the check
+      # copied out of it, kept with the run as the artifact `component-screenshots`, also when a
+      # test failed: the step runs once the check ran, whatever its result. They are compared
+      # with nothing: the evidence of a ticket, beside its mockup. A check that passed wrote
+      # them: the step then fails the job when the folder holds no file, so that missing
+      # evidence is loud. After a check that failed there may be none, and the step fails nothing.
+      - name: Keep the screenshots of the screens
+        if: always() && (steps.component.outcome == 'success' || steps.component.outcome == 'failure')
+        continue-on-error: ${{ steps.component.outcome != 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: component-screenshots
+          path: apps/web/component-screenshots/
+          if-no-files-found: ${{ steps.component.outcome == 'success' && 'error' || 'ignore' }}
+          retention-days: 14
+          overwrite: true
+      # What a failing run left: the images of each difference (expected, actual, difference) and
+      # Playwright's report, kept with the run as the artifact `component`. The folder is under
+      # `node_modules/.comptoir`, whose name starts with a dot.
+      - name: Keep the images of the differences and the report
+        if: always() && steps.component.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: component
+          path: node_modules/.comptoir/component/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
+      - name: Show the full output of the failing check
+        if: failure() || cancelled()
+        run: cat node_modules/.comptoir/*.txt 2>/dev/null || true
+      # Also when a step failed or the run was cancelled: a check the runner kills removes
+      # nothing. The container of this run, by its name, and nothing else: the cache volumes
+      # `comptoir-component-cache-<key>` are the check's to remove, which it does only when it
+      # creates another (on a hosted runner a volume does not outlive its job anyway).
+      - name: Remove the container of this run
+        if: always()
+        run: docker rm --force --volumes "comptoir-component-$COMPTOIR_CHECK_ID" > /dev/null 2>&1 || true
+      # The container mounts no folder of the runner and the check copies what it keeps out of it
+      # as the user of the runner: this step proves it, and fails the job on a file of the
+      # workspace that belongs to anyone else.
+      - name: Check that every file of the workspace belongs to the runner
+        if: always()
+        run: |
+          others=$(find . ! -user "$(id -u)" | head -n 20)
+          echo "Files of the workspace that do not belong to $(id -un) ($(id -u)): ${others:-none}"
+          [ -z "$others" ]
+
+  # The lint and the tests of the Rust workspace with its feature `desktop`, Tauri built in, which
+  # `pnpm check` leaves out: `pnpm check:desktop`, the bindings held to the commands included. On
+  # Linux, in the official Rust image pinned by its digest, so that the Rust and the Debian
+  # packages are the same whatever the image of the runner; the macOS build is proven by the
+  # release workflow, so no pull request spends a macOS runner.
+  desktop:
+    runs-on: ubuntu-24.04
+    # Measured on a linux/amd64 runner of the old repository: 3 min 20 s, of which 1 min for the
+    # packages, Node and pnpm and 1 min 40 s for the check, which builds the workspace from
+    # nothing. Not measured yet on these runners.
+    timeout-minutes: 30
+    env:
+      # The container of this job carries the id of the run,
+      # `comptoir-desktop-ci-<run id>-<attempt>`, so that two runs never meet and the last step
+      # removes this run's alone.
+      COMPTOIR_CONTAINER: comptoir-desktop-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      # The Rust of rust-toolchain.toml, by its digest (the index, which holds linux/amd64 and
+      # linux/arm64): the container runs at the architecture of the engine. To change it with the
+      # toolchain: read the digest with `docker buildx imagetools inspect rust:<version>-trixie`.
+      # rust:1.100.1-trixie
+      COMPTOIR_RUST_IMAGE: rust@sha256:a3bc561ec852be20425a44271bb91b77669b42e6a46e6798b3e1d4d7f4666674
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No cache: a volume does not outlive its job on a hosted runner, so a cache volume would be
+      # empty every time, and the build from nothing took under two minutes on the runners of the
+      # old repository (docs/tickets/18-desktop-shell-release/evidence/18.4.md). The container
+      # mounts no folder of the runner, so the job works whether the runner is a machine or a
+      # container that reaches an engine through its socket.
+      - name: Start the container of this run
+        run: |
+          echo "Runner $(uname -m), Docker engine $(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')."
+          # Without debug information or incremental build, as Ranch builds: the target folder
+          # stays small, and the test binaries link faster and with less memory.
+          docker run --quiet --detach --init --name "$COMPTOIR_CONTAINER" \
+            --label "comptoir.desktop.run=$COMPTOIR_CONTAINER" \
+            --env CI=true --env CARGO_TERM_COLOR=never \
+            --env CARGO_PROFILE_DEV_DEBUG=0 --env CARGO_INCREMENTAL=0 \
+            "$COMPTOIR_RUST_IMAGE" sleep infinity > /dev/null
+      # The checked-out commit, its .git included (check-desktop.sh asks git whether the build
+      # changed a committed file), on the standard input of the container.
+      - name: Copy the repository into the container
+        run: tar -cf - . | docker exec --interactive "$COMPTOIR_CONTAINER" sh -c 'mkdir /work && tar -xf - -C /work --no-same-owner'
+      # As root: Tauri's Linux packages, Node of .node-version (its archive checked against the
+      # sums nodejs.org publishes), pnpm of `packageManager` and the components rust-toolchain.toml
+      # names that the image lacks (clippy, rustfmt), so that a failing check prints none of
+      # rustup's lines. Then the user the checks run as,
+      # who owns the repository: as root, a test of a folder the system refuses
+      # would have nothing to refuse.
+      - name: Install Tauri's Linux packages, Node and pnpm in the container
+        run: |
+          docker exec --env NODE_VERSION="$(cat .node-version)" \
+            --env PNPM="$(sed -n 's/^ *"packageManager": "\(pnpm@[^"]*\)".*/\1/p' package.json)" \
+            "$COMPTOIR_CONTAINER" sh -euc '
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --no-install-recommends \
+                libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev \
+                libxdo-dev libssl-dev libdbus-1-dev pkg-config > /dev/null
+              case $(uname -m) in
+                x86_64) arch=x64 ;;
+                aarch64) arch=arm64 ;;
+                *) echo "No Node for $(uname -m)." >&2; exit 1 ;;
+              esac
+              archive="node-v$NODE_VERSION-linux-$arch.tar.xz"
+              cd /tmp
+              curl --proto "=https" --tlsv1.2 --silent --show-error --fail --location --remote-name "https://nodejs.org/dist/v$NODE_VERSION/$archive"
+              curl --proto "=https" --tlsv1.2 --silent --show-error --fail --location "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt" |
+                grep " $archive\$" | sha256sum --check --quiet -
+              tar -xJf "$archive" -C /usr/local --strip-components=1 --no-same-owner
+              npm install --global --silent --no-fund --no-audit "$PNPM"
+              cd /work
+              rustup --quiet toolchain install --no-self-update
+              useradd --uid 10001 --create-home builder
+              chown -R builder /work
+            '
+      # Without the option, pnpm installs the dependencies before it runs a script: the check
+      # needs none.
+      - name: Run the checks of the feature desktop
+        run: docker exec --user builder --env HOME=/home/builder --workdir /work "$COMPTOIR_CONTAINER" pnpm --config.verify-deps-before-run=false check:desktop
+      - name: Show the full output of the failing check
+        if: failure() || cancelled()
+        run: docker exec "$COMPTOIR_CONTAINER" sh -c 'cat /work/node_modules/.comptoir/*.txt' 2>/dev/null || true
+      # Also when a step failed or the run was cancelled: a check the runner kills removes
+      # nothing. The container of this run, by its name, and nothing else. Then the engine is
+      # read: the step fails when a container of this run is left.
+      - name: Remove the container of this run
+        if: always()
+        run: |
+          docker rm --force --volumes "$COMPTOIR_CONTAINER" > /dev/null 2>&1 || true
+          left=$(docker ps --all --filter "name=^$COMPTOIR_CONTAINER\$" --format '{{.Names}} {{.Status}}')
+          echo "Containers of this run on the engine (${COMPTOIR_CONTAINER}): ${left:-none}"
+          [ -z "$left" ]

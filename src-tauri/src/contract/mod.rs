@@ -1,0 +1,84 @@
+//! The wire types: what the operations answer to a shell, the interface's commands today and the
+//! MCP server later, with the serde and specta attributes the wire needs. Their TypeScript is
+//! generated (`apps/web/src/api/bindings.ts`), never written twice. A type that replaces the JSON
+//! of a route keeps its shape: its field names, the tags of its unions, a ratio as two texts.
+
+mod about;
+mod articles;
+mod categories;
+mod component_proposals;
+mod costs;
+mod error;
+mod journal;
+mod offers;
+mod purchase_prices;
+mod quantity;
+mod reading;
+mod recipe_list;
+mod recipes;
+mod sheet;
+mod steps;
+mod suppliers;
+
+pub use about::About;
+pub use articles::{
+    Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,
+    ArticleOnItsPage, ArticleType, ArticleUnitPrice, ArticleUse, ArticleUseKind, ArticleUses,
+    Articles, Conversion, ListedArticle, MissingConversion, Named, NoUnitPriceKind,
+    NoUnitPriceReason, NotPriced, PackDoesNotConvert, PreferredOffer, Priced, ShownArticle,
+    ShownArticles, ShownPreferredOffer, ShownUnitPrice, ShownWeight, UsesAsAnIngredient,
+    UsesOfAnArticle,
+};
+pub use categories::{
+    Categories, Category, CategoryChange, CategoryColour, CategoryCreation, CategoryIcon,
+    CategoryMove, CategoryNameAlreadyUsed, CategoryWithRecipes, RecipesByCategory,
+};
+pub use component_proposals::{
+    ComponentProposal, ComponentProposals, IngredientProposal, RecipeProposal,
+};
+pub use costs::{
+    ConversionMissing, ConversionMissingReason, CostLine, CostLineOnItsPage, CostUnitPrice,
+    Missing, MissingIngredientLine, MissingItem, MissingLineOnItsPage, MissingOfALine,
+    MissingOnItsPage, MissingPrice, NestedRecipeLine, PricedIngredientLine, PricedLineOnItsPage,
+    RecipeCost, RecipeCostOnItsPage, RecipeCosts, ShareOfALine,
+};
+pub use error::{DATABASE_MESSAGE, ErrorDto, sentence_of};
+pub use journal::{
+    JournalAction, JournalActor, JournalActors, JournalChange, JournalField, JournalNamesShown,
+    JournalObject, JournalObjectName, JournalPage, JournalQuery, JournalSaid, ShownJournalChange,
+    ShownJournalDay, ShownJournalPage,
+};
+pub use offers::{
+    CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDifference,
+    OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice, ShownOffer,
+    ShownOffers,
+};
+pub use purchase_prices::{
+    DateAlreadyPriced, OfferPurchasePrices, PriceStanding, PurchasePrice, PurchasePriceAddition,
+    PurchasePriceCorrection, ShownPurchasePrice, ShownPurchasePrices,
+};
+pub use quantity::{Dimension, Quantity, Ratio, TypedQuantity, Unit};
+pub use reading::{InvalidInput, TypedRefusal};
+pub(crate) use reading::{given, present};
+pub use recipe_list::{
+    CategoryChip, LineOfRecipes, RecipeChips, RecipeFilter, ShownCostPerUnit, ShownRecipe,
+    ShownRecipes,
+};
+pub use recipes::{
+    ApplianceTime, Component, ComponentAddition, ComponentChange, ComponentOnItsPage,
+    ExpandedComponent, ExpandedRecipe, ExpandedRecipeComponent, Ingredient, IngredientComponent,
+    IngredientKind, IngredientOnItsPage, ListedRecipe, NestedRecipe, NestedRecipeOnItsPage,
+    QuantityNudge, QuantityOfALine, Recipe, RecipeAmongExpanded, RecipeById, RecipeChange,
+    RecipeComponent, RecipeCreation, RecipeKind, RecipeNameAlreadyUsed, RecipeOnItsPage, RecipeUse,
+    RecipeUses, RecipeWouldContainItself, Recipes, Step, StepAddition, StepChange, StepMove,
+    StepTotals, Steps, UsesAsAComponent,
+};
+pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};
+pub use steps::{
+    ApplianceOfAStep, StepOnItsPage, StepsOnItsPage, TimeOfAStep, TypedStepAddition,
+    TypedStepChange,
+};
+pub use suppliers::{
+    ListedSupplier, OfferOfSupplier, ShownSupplier, ShownSuppliers, Supplier, SupplierChange,
+    SupplierCreation, SupplierInUse, SupplierNameAlreadyUsed, Suppliers,
+};

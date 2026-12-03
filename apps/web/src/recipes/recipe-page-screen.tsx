@@ -1,0 +1,165 @@
+import type { ReactElement } from "react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useMatch, useParams } from "react-router";
+import { ListingFailure } from "../listing/listing-failure.tsx";
+import { Path } from "../routes/paths.ts";
+import { ComponentLines } from "./component-lines.tsx";
+import { RecipeCostCard } from "./recipe-cost-card.tsx";
+import { RecipeHeader } from "./recipe-header.tsx";
+import { RecipeSheet } from "./recipe-sheet.tsx";
+import { type SheetPage, useRecipeSheet } from "./recipe-sheet.ts";
+import { RecipeSteps } from "./recipe-steps.tsx";
+import type { Category } from "./listed-recipes.ts";
+import { type Component, PageStatus, type RecipeShown, useRecipePage } from "./recipe-page.ts";
+import "./recipe-page.css";
+
+/**
+ * The page of a recipe once shown: its head, its components and the field that adds one, its cost
+ * beside them, and its steps under them.
+ */
+function ShownRecipe({
+  shown,
+  isCostStale,
+  isRecipeStale,
+  onRecipeChanged,
+  onCategoriesChanged,
+  onComponentChanged,
+  onComponentAdded,
+  onComponentRemoved,
+}: {
+  readonly shown: RecipeShown;
+  readonly isCostStale: boolean;
+  readonly isRecipeStale: boolean;
+  readonly onRecipeChanged: (recipe: RecipeShown["recipe"]) => Promise<void>;
+  readonly onCategoriesChanged: (categories: readonly Category[]) => void;
+  readonly onComponentChanged: (component: Component) => Promise<void>;
+  readonly onComponentAdded: (component: Component) => Promise<void>;
+  readonly onComponentRemoved: (component: Component) => Promise<void>;
+}): ReactElement {
+  const { recipe, categories } = shown;
+  return (
+    <>
+      <RecipeHeader
+        recipe={recipe}
+        categories={[...categories.values()]}
+        onChanged={onRecipeChanged}
+        onCategoriesChanged={onCategoriesChanged}
+      />
+      <div className="recipe-page-columns">
+        <ComponentLines
+          shown={shown}
+          isRecipeStale={isRecipeStale}
+          onChanged={onComponentChanged}
+          onAdded={onComponentAdded}
+          onRemoved={onComponentRemoved}
+        />
+        <RecipeCostCard shown={shown} isCostStale={isCostStale} />
+      </div>
+      <RecipeSteps recipe={recipe} />
+    </>
+  );
+}
+
+/** What the page says of a recipe it does not show: unknown, failed, or nothing while it loads. */
+function NotShown({
+  status,
+  onRetry,
+}: {
+  readonly status: Exclude<PageStatus, typeof PageStatus.Shown>;
+  readonly onRetry: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  if (status === PageStatus.Unknown) {
+    return (
+      <>
+        <h1>{t("recipes.page.unknown")}</h1>
+        <p>{t("recipes.page.unknownExplanation")}</p>
+        <Link to={Path.Home}>{t("recipes.page.backToRecipes")}</Link>
+      </>
+    );
+  }
+  return (
+    <>
+      <h1>{t("recipes.title")}</h1>
+      {status === PageStatus.Failed ? (
+        <ListingFailure message={t("recipes.page.loadFailed")} onRetry={onRetry} />
+      ) : null}
+    </>
+  );
+}
+
+/** The technical sheet of the recipe of the identifier given: nothing while it loads, then it. */
+function RecipeSheetOf({
+  id,
+  onRetry,
+}: {
+  readonly id: string;
+  readonly onRetry: () => void;
+}): ReactElement {
+  const page: SheetPage = useRecipeSheet(id);
+  if (page.status === PageStatus.Shown) {
+    return <RecipeSheet shown={page.shown} />;
+  }
+  return <NotShown status={page.status} onRetry={onRetry} />;
+}
+
+/** The page of the recipe of the identifier given: nothing while it loads, then the recipe. */
+function RecipePageOf({
+  id,
+  onRetry,
+}: {
+  readonly id: string;
+  readonly onRetry: () => void;
+}): ReactElement {
+  const {
+    page,
+    isCostStale,
+    isRecipeStale,
+    keepTheRecipe,
+    keepTheCategories,
+    keepTheComponent,
+    keepTheAddedComponent,
+    forgetTheComponent,
+  } = useRecipePage(id);
+  if (page.status === PageStatus.Shown) {
+    return (
+      <ShownRecipe
+        shown={page.shown}
+        isCostStale={isCostStale}
+        isRecipeStale={isRecipeStale}
+        onRecipeChanged={keepTheRecipe}
+        onCategoriesChanged={keepTheCategories}
+        onComponentChanged={keepTheComponent}
+        onComponentAdded={keepTheAddedComponent}
+        onComponentRemoved={forgetTheComponent}
+      />
+    );
+  }
+  return <NotShown status={page.status} onRetry={onRetry} />;
+}
+
+/**
+ * The page of a recipe in its two modes, each at its path: in editing (CPT-07.6), its name and its
+ * yield changed in its head, its components changed on their lines, and its material cost beside
+ * them, read again after each change; as its technical sheet (CPT-07.7), read and printed, without
+ * a cost. The mode switch of each opens the other; in editing the menu of the recipe sits beside it
+ * (CPT-07.12).
+ */
+export function RecipePageScreen(): ReactElement {
+  const { id = "" } = useParams();
+  const isSheet = useMatch(Path.RecipeSheet) !== null;
+  // Each try mounts the page again, which asks the core again; another recipe or another mode is
+  // another page.
+  const [tries, setTries] = useState(0);
+  const retry = () => setTries((count) => count + 1);
+  return (
+    <div className="recipe-page">
+      {isSheet ? (
+        <RecipeSheetOf key={`sheet-${id}-${tries}`} id={id} onRetry={retry} />
+      ) : (
+        <RecipePageOf key={`${id}-${tries}`} id={id} onRetry={retry} />
+      )}
+    </div>
+  );
+}

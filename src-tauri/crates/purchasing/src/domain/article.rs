@@ -1,0 +1,307 @@
+use std::fmt;
+
+use comptoir_kernel::{Conversion, Dimension, Name, Quantity, Refusal, Sign, Unit};
+use uuid::Uuid;
+
+use super::named;
+
+/// The identifier of an article, made by the core (UUID v7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ArticleId(Uuid);
+
+impl From<Uuid> for ArticleId {
+    fn from(id: Uuid) -> Self {
+        Self(id)
+    }
+}
+
+impl From<ArticleId> for Uuid {
+    fn from(id: ArticleId) -> Self {
+        id.0
+    }
+}
+
+impl fmt::Display for ArticleId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+/// What an article is bought for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ArticleType {
+    Ingredient,
+    Packaging,
+    ResoldAsItIs,
+}
+
+impl ArticleType {
+    /// Every type, in the order a message lists them.
+    pub const ALL: [Self; 3] = [Self::Ingredient, Self::Packaging, Self::ResoldAsItIs];
+
+    /// The word of the type, as the change journal and the interface write it.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Ingredient => "ingredient",
+            Self::Packaging => "packaging",
+            Self::ResoldAsItIs => "resold_as_it_is",
+        }
+    }
+}
+
+/// The fields of an article a person sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ArticleField {
+    Name,
+    Type,
+    Unit,
+    PieceWeight,
+    LitreWeight,
+}
+
+impl ArticleField {
+    /// Every field, in the order a change lists those that differ.
+    pub const ALL: [Self; 5] = [
+        Self::Name,
+        Self::Type,
+        Self::Unit,
+        Self::PieceWeight,
+        Self::LitreWeight,
+    ];
+}
+
+/// The weights of an article, the fields a refusal of a weight is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum WeightField {
+    PieceWeight,
+    LitreWeight,
+}
+
+impl WeightField {
+    fn said(self) -> &'static str {
+        match self {
+            Self::PieceWeight => "the weight of a piece",
+            Self::LitreWeight => "the weight of a litre",
+        }
+    }
+}
+
+impl From<WeightField> for ArticleField {
+    fn from(field: WeightField) -> Self {
+        match field {
+            WeightField::PieceWeight => Self::PieceWeight,
+            WeightField::LitreWeight => Self::LitreWeight,
+        }
+    }
+}
+
+/// Why an article is refused, with the field the refusal is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ArticleDefinitionOutcome {
+    /// `invalid_name`: the text is not a name.
+    InvalidName,
+    /// `invalid_weight`: the weight of a piece or of a litre is not a mass above zero.
+    InvalidWeight { field: WeightField },
+}
+
+impl ArticleDefinitionOutcome {
+    /// The field the refusal is about.
+    pub fn field(self) -> ArticleField {
+        match self {
+            Self::InvalidName => ArticleField::Name,
+            Self::InvalidWeight { field } => field.into(),
+        }
+    }
+}
+
+/// What an article is defined with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArticleDescription {
+    pub id: ArticleId,
+    pub name: String,
+    pub article_type: ArticleType,
+    /// The unit the article is dosed in.
+    pub unit: Unit,
+    /// What a piece of the article weighs, when it is known.
+    pub piece_weight: Option<Quantity>,
+    /// What a litre of the article weighs, when it is known.
+    pub litre_weight: Option<Quantity>,
+}
+
+/// What a person changes of an article: only the fields given change. A weight given as
+/// `Some(None)` is removed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ArticleChange {
+    pub name: Option<String>,
+    pub article_type: Option<ArticleType>,
+    pub unit: Option<Unit>,
+    pub piece_weight: Option<Option<Quantity>>,
+    pub litre_weight: Option<Option<Quantity>>,
+}
+
+/// The article once changed, with the fields whose value differs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArticleChanging {
+    pub article: Article,
+    pub changed_fields: Vec<ArticleField>,
+}
+
+fn refusal_of_weight(
+    weight: Option<&Quantity>,
+    field: WeightField,
+) -> Option<Refusal<ArticleDefinitionOutcome>> {
+    let weight = weight?;
+    let said = field.said();
+    let refused = |message: String| Refusal {
+        outcome: ArticleDefinitionOutcome::InvalidWeight { field },
+        message,
+    };
+    if weight.dimension() != Dimension::Mass {
+        return Some(refused(format!(
+            "{said} is a mass, in grams or kilograms, such as 60 g: it was given in {}",
+            weight.unit()
+        )));
+    }
+    (weight.value().sign() != Sign::Positive)
+        .then(|| refused(format!("{said} is a mass above zero, such as 60 g")))
+}
+
+fn conversion_of(weight: Option<&Quantity>, weighed: Unit) -> Option<Conversion> {
+    // Always defined: a weight of an article is a mass above zero, and what it weighs is not a
+    // mass.
+    Conversion::between(weight?.clone(), Quantity::of(1, weighed)).ok()
+}
+
+/// Anything bought: an ingredient, a packaging or a product resold as it is, dosed in a unit, with
+/// what a piece and what a litre of it weigh when they are known. Both weights mean something
+/// whatever the unit: a fruit dosed in grams has a weight per piece. Never changed: a change gives
+/// another article.
+#[derive(Debug, Clone)]
+pub struct Article {
+    id: ArticleId,
+    name: Name,
+    article_type: ArticleType,
+    unit: Unit,
+    piece_weight: Option<Quantity>,
+    litre_weight: Option<Quantity>,
+}
+
+/// Two articles are equal when every field is, the name as it is written: `Name` alone is equal
+/// whatever the case of its letters.
+impl PartialEq for Article {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id && ArticleField::ALL.iter().all(|&f| self.has_same(f, other))
+    }
+}
+
+impl Eq for Article {}
+
+impl Article {
+    /// The article a description defines, or the refusal of a name that is not one, or of a
+    /// weight that is not a mass above zero.
+    pub fn define(
+        description: ArticleDescription,
+    ) -> Result<Self, Refusal<ArticleDefinitionOutcome>> {
+        let name =
+            Name::parse(&description.name, named::OF_AN_ARTICLE).map_err(|refusal| Refusal {
+                outcome: ArticleDefinitionOutcome::InvalidName,
+                message: refusal.message,
+            })?;
+        let refusal =
+            refusal_of_weight(description.piece_weight.as_ref(), WeightField::PieceWeight).or_else(
+                || refusal_of_weight(description.litre_weight.as_ref(), WeightField::LitreWeight),
+            );
+        if let Some(refusal) = refusal {
+            return Err(refusal);
+        }
+        Ok(Self {
+            id: description.id,
+            name,
+            article_type: description.article_type,
+            unit: description.unit,
+            piece_weight: description.piece_weight,
+            litre_weight: description.litre_weight,
+        })
+    }
+
+    pub fn id(&self) -> ArticleId {
+        self.id
+    }
+
+    pub fn name(&self) -> &Name {
+        &self.name
+    }
+
+    pub fn article_type(&self) -> ArticleType {
+        self.article_type
+    }
+
+    /// The unit the article is dosed in.
+    pub fn unit(&self) -> Unit {
+        self.unit
+    }
+
+    /// What a piece of the article weighs, when it is known.
+    pub fn piece_weight(&self) -> Option<&Quantity> {
+        self.piece_weight.as_ref()
+    }
+
+    /// What a litre of the article weighs, when it is known.
+    pub fn litre_weight(&self) -> Option<&Quantity> {
+        self.litre_weight.as_ref()
+    }
+
+    /// This article with the fields a change gives, and which of them differ: none when every
+    /// field given has the value it had, and the article is then this one. Refused as a
+    /// definition is.
+    pub fn changed_by(
+        &self,
+        change: ArticleChange,
+    ) -> Result<ArticleChanging, Refusal<ArticleDefinitionOutcome>> {
+        let article = Self::define(ArticleDescription {
+            id: self.id,
+            name: change.name.unwrap_or_else(|| self.name.value().to_string()),
+            article_type: change.article_type.unwrap_or(self.article_type),
+            unit: change.unit.unwrap_or(self.unit),
+            piece_weight: change
+                .piece_weight
+                .unwrap_or_else(|| self.piece_weight.clone()),
+            litre_weight: change
+                .litre_weight
+                .unwrap_or_else(|| self.litre_weight.clone()),
+        })?;
+        let changed_fields: Vec<ArticleField> = ArticleField::ALL
+            .into_iter()
+            .filter(|&field| !self.has_same(field, &article))
+            .collect();
+        Ok(ArticleChanging {
+            article: if changed_fields.is_empty() {
+                self.clone()
+            } else {
+                article
+            },
+            changed_fields,
+        })
+    }
+
+    /// The conversions the article holds, for what is computed from it: a piece to its mass, a
+    /// volume to its mass.
+    pub fn conversions(&self) -> Vec<Conversion> {
+        conversion_of(self.piece_weight.as_ref(), Unit::Piece)
+            .into_iter()
+            .chain(conversion_of(self.litre_weight.as_ref(), Unit::Litre))
+            .collect()
+    }
+
+    /// Whether a field has the same value in the other article: a name as it is written, a weight
+    /// of the same value in the same unit.
+    fn has_same(&self, field: ArticleField, other: &Self) -> bool {
+        match field {
+            ArticleField::Name => self.name.value() == other.name.value(),
+            ArticleField::Type => self.article_type == other.article_type,
+            ArticleField::Unit => self.unit == other.unit,
+            ArticleField::PieceWeight => self.piece_weight == other.piece_weight,
+            ArticleField::LitreWeight => self.litre_weight == other.litre_weight,
+        }
+    }
+}

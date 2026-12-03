@@ -1,0 +1,32 @@
+# Profitability: the material cost of a recipe, its lines, its total, its cost per unit and what it
+# misses with its paths, and the use cases that read the cost of one recipe and of every recipe
+# through its ports. Pure: no shell, no wire format, no I/O, no store and no other context (see
+# tests/dependency_rules.rs); a recipe and an article are given to it in its own words, through
+# the ports of the recipes and the articles to cost, which the app crate composes from Recipes and
+# Purchasing.
+[package]
+name = "comptoir-profitability"
+description = "The profitability of Comptoir: the material cost of a recipe and what it misses"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+comptoir-kernel = { workspace = true }
+uuid = { workspace = true }
+
+[features]
+# The recipes and the articles to cost kept in memory, as Recipes and Purchasing would read them:
+# for tests only.
+test-support = []
+
+[dev-dependencies]
+# The crate itself with its test support, for its own tests.
+comptoir-profitability = { path = ".", features = ["test-support"] }
+# The future of a use case on what is kept in memory, ready at once (`at_once`).
+comptoir-journal = { workspace = true, features = ["test-support"] }
+# The example data and its reference cases, computed line by line (tests/material_cost.rs).
+comptoir-example-data = { path = "../example-data" }
+# The properties of the material cost (tests/material_cost_properties.rs).
+proptest = { workspace = true }

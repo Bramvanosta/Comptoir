@@ -1,0 +1,293 @@
+//! Recipes composed at the root of the application: its use cases on the stores of SQLite, with
+//! what Recipes reads of Purchasing, the identifiers and the actor of every write. What it reads of
+//! Purchasing: the article of a component, read through the stores of the unit that adds or
+//! changes the component, which keeps the article from deletion until it ends, and the
+//! ingredients a recipe is shown with, read by their identifiers outside any unit. Recipes never
+//! names Purchasing: an article of Purchasing is restated here in the words of Recipes.
+//! The operations of Recipes (`commands`) take its ports, generic over the write unit, so that
+//! their tests run them on the stores in memory as well. The actor is composed, never given by a
+//! command: the application and the journeys' shell compose the person at the station
+//! (`Recipes::of_the_person_at_the_station`).
+
+use std::sync::Arc;
+
+use comptoir_journal::{Actor, ChangeRecorder, StationId, WriteUnit};
+use comptoir_kernel::{Clock, IdGenerator};
+use comptoir_purchasing::{ArticlesByIdentifier, ArticlesKeptFromDeletion};
+use comptoir_recipes::{
+    Article, ArticleId, ArticleType, CategoryReading, CategoryRepository, Ingredient,
+    IngredientReading, Ingredients, RecipeAndWhatItHolds, RecipeAndWhatItHoldsReading, RecipeId,
+    RecipeReading, RecipeRepository, article_ids_of, nested_recipe_ids_of,
+};
+use comptoir_sqlite::{Database, SqliteReadUnit, SqliteStores, SqliteWriteUnit};
+use uuid::Uuid;
+
+use crate::purchasing::SqliteFailure;
+
+/// An article of Purchasing as a recipe reads it: its identifier, its name as it is written, its
+/// type and the unit it is dosed in.
+fn as_recipes_read_it(article: &comptoir_purchasing::Article) -> Article {
+    let r#type = match article.article_type() {
+        comptoir_purchasing::ArticleType::Ingredient => ArticleType::Ingredient,
+        comptoir_purchasing::ArticleType::Packaging => ArticleType::Packaging,
+        comptoir_purchasing::ArticleType::ResoldAsItIs => ArticleType::ResoldAsItIs,
+    };
+    Article {
+        id: Uuid::from(article.id()).into(),
+        name: article.name().value().to_string(),
+        r#type,
+        unit: article.unit(),
+    }
+}
+
+fn in_purchasing(id: ArticleId) -> comptoir_purchasing::ArticleId {
+    Uuid::from(id).into()
+}
+
+/// The failure of a read of an article a component keeps from deletion and no store has: a fault
+/// of the stores, not of the driver, so a `Decode` error naming the article, as a corrupted row.
+fn article_not_kept(id: ArticleId) -> SqliteFailure {
+    SqliteFailure::Decode(format!("the article {id} of a component is not kept").into())
+}
+
+/// The ingredients of the components asked, from the articles of Purchasing found for them: each
+/// once, or the failure of the first asked that no article answers, which only a store kept
+/// corrupted meets.
+fn ingredients_of(
+    ids: &[ArticleId],
+    found: &[comptoir_purchasing::Article],
+) -> Result<Vec<Ingredient>, SqliteFailure> {
+    let read: Vec<Article> = found.iter().map(as_recipes_read_it).collect();
+    if let Some(&missing) = ids.iter().find(|id| !read.iter().any(|a| a.id == **id)) {
+        return Err(article_not_kept(missing));
+    }
+    Ok(read.iter().map(Ingredient::from).collect())
+}
+
+/// The articles of Purchasing as a recipe reads them through the stores of a unit on SQLite: under
+/// the lock of writing a write unit holds when it writes a component, or as the database was at
+/// the first read of a read transaction when a recipe is read at one time
+/// (`recipe_and_what_it_holds_in`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct IngredientsOfPurchasing;
+
+impl IngredientsOfPurchasing {
+    /// The ingredients the components of a recipe are quantities of, each once, in one statement
+    /// through `stores`. It fails when an identifier has no article, as
+    /// `IngredientsReadFromPurchasing` does.
+    pub async fn ingredients_of_components(
+        &self,
+        stores: &mut SqliteStores,
+        ids: &[ArticleId],
+    ) -> Result<Vec<Ingredient>, SqliteFailure> {
+        let asked: Vec<_> = ids.iter().copied().map(in_purchasing).collect();
+        let found =
+            ArticlesKeptFromDeletion::find_articles_kept_from_deletion(stores, &asked).await?;
+        ingredients_of(ids, &found)
+    }
+}
+
+impl Ingredients<SqliteStores> for IngredientsOfPurchasing {
+    type Error = SqliteFailure;
+
+    async fn find_article_kept_from_deletion(
+        &self,
+        stores: &mut SqliteStores,
+        id: ArticleId,
+    ) -> Result<Option<Article>, SqliteFailure> {
+        let found =
+            ArticlesKeptFromDeletion::find_article_kept_from_deletion(stores, in_purchasing(id))
+                .await?;
+        Ok(found.as_ref().map(as_recipes_read_it))
+    }
+
+    async fn article_of_component(
+        &self,
+        stores: &mut SqliteStores,
+        id: ArticleId,
+    ) -> Result<Article, SqliteFailure> {
+        let found = self.find_article_kept_from_deletion(stores, id).await?;
+        found.ok_or_else(|| article_not_kept(id))
+    }
+}
+
+/// The articles of Purchasing as a recipe shows them beside its components, read by their
+/// identifiers outside any unit, through `R`, in one statement.
+pub struct IngredientsReadFromPurchasing<'a, R> {
+    articles: &'a R,
+}
+
+impl<'a, R> IngredientsReadFromPurchasing<'a, R> {
+    pub fn new(articles: &'a R) -> Self {
+        Self { articles }
+    }
+}
+
+impl<R> IngredientReading for IngredientsReadFromPurchasing<'_, R>
+where
+    R: ArticlesByIdentifier<Error = SqliteFailure>,
+{
+    type Error = SqliteFailure;
+
+    async fn ingredients_of_components(
+        &self,
+        ids: &[ArticleId],
+    ) -> Result<Vec<Ingredient>, SqliteFailure> {
+        let asked: Vec<_> = ids.iter().copied().map(in_purchasing).collect();
+        let found = self.articles.find_articles_by_ids(&asked).await?;
+        ingredients_of(ids, &found)
+    }
+}
+
+/// What a recipe is read with, through the stores of one read transaction: the recipe with its
+/// components (one statement) and its steps (one), the articles its ingredients are of, as
+/// Recipes reads them (`IngredientsOfPurchasing`, one), and the recipes its components nest (one),
+/// each once: four statements whatever the number of its components. Read through `stores` alone,
+/// so that it sees the database as it was at the first read of the transaction.
+pub async fn recipe_and_what_it_holds_in(
+    stores: &mut SqliteStores,
+    id: RecipeId,
+) -> Result<Option<RecipeAndWhatItHolds>, SqliteFailure> {
+    // Read for a change, as a write unit reads it; in a read transaction it is read as the
+    // database was at its first read, and nothing is kept from another unit.
+    let Some(recipe) = stores.find_recipe_for_change(id).await? else {
+        return Ok(None);
+    };
+    let ingredients = IngredientsOfPurchasing
+        .ingredients_of_components(stores, &article_ids_of(&recipe))
+        .await?;
+    let nested_recipes = stores
+        .nested_recipes_of_components_for_change(&nested_recipe_ids_of(&recipe))
+        .await?;
+    Ok(Some(RecipeAndWhatItHolds {
+        recipe,
+        ingredients,
+        nested_recipes,
+    }))
+}
+
+/// A recipe and what its components hold on SQLite, read outside any write unit in one read
+/// transaction (`recipe_and_what_it_holds_in`), so that a write of the window or of the assistant
+/// between its reads is never seen half, as `WhereAnArticleIsUsed` reads where an article is used.
+pub struct RecipeReadAtOneTime {
+    reads: SqliteReadUnit,
+}
+
+impl RecipeReadAtOneTime {
+    /// The read of a recipe on the database.
+    pub fn on(database: &Database) -> Self {
+        Self {
+            reads: SqliteReadUnit::new(database.pool().clone()),
+        }
+    }
+}
+
+impl RecipeAndWhatItHoldsReading for RecipeReadAtOneTime {
+    type Error = SqliteFailure;
+
+    async fn find_recipe_and_what_it_holds(
+        &self,
+        id: RecipeId,
+    ) -> Result<Option<RecipeAndWhatItHolds>, SqliteFailure> {
+        self.reads
+            .read(async |stores| recipe_and_what_it_holds_in(stores, id).await)
+            .await
+    }
+}
+
+/// The stores of a unit, as the operations of Recipes write through them.
+pub trait RecipesStores<E>: RecipeRepository<Error = E> + CategoryRepository<Error = E> {}
+
+impl<E, S> RecipesStores<E> for S where
+    S: RecipeRepository<Error = E> + CategoryRepository<Error = E>
+{
+}
+
+/// The write unit of Recipes, which also reads the recipes and the categories outside any unit,
+/// its failures of one type `E`.
+pub trait RecipesUnit<E>:
+    WriteUnit<Error = E, Stores: RecipesStores<E>>
+    + RecipeReading<Error = E>
+    + CategoryReading<Error = E>
+{
+}
+
+impl<E, U> RecipesUnit<E> for U where
+    U: WriteUnit<Error = E, Stores: RecipesStores<E>>
+        + RecipeReading<Error = E>
+        + CategoryReading<Error = E>
+{
+}
+
+/// What the operations of Recipes go through: the write unit, the articles of Purchasing read
+/// inside it (`ingredients`) and outside any (`ingredient_reading`), a recipe and what it holds
+/// read at one time (`recipe_reading`), what gives an identifier, and the actor every write is
+/// journaled with.
+pub struct RecipesPorts<'a, U, I, R, S> {
+    pub unit: &'a U,
+    pub ingredients: &'a I,
+    pub ingredient_reading: R,
+    pub recipe_reading: S,
+    pub ids: &'a dyn IdGenerator,
+    pub actor: &'a Actor,
+}
+
+/// Recipes on the database of the station: its write unit, which journals each change with the
+/// station, the clock, the identifiers it is given and its actor, the articles of Purchasing
+/// read inside a unit and outside any, and the read of a recipe at one time.
+pub struct Recipes {
+    unit: SqliteWriteUnit,
+    recipe_reading: RecipeReadAtOneTime,
+    ids: Arc<dyn IdGenerator>,
+    actor: Actor,
+}
+
+impl Recipes {
+    /// Recipes written by the person at the station: the one the application composes, and the
+    /// journeys' shell with it.
+    pub fn of_the_person_at_the_station(
+        database: &Database,
+        station: StationId,
+        clock: Arc<dyn Clock>,
+        ids: Arc<dyn IdGenerator>,
+    ) -> Self {
+        Self::on(database, station, clock, ids, Actor::Person)
+    }
+
+    /// Recipes on the database, each of its writes journaled with `actor`.
+    pub fn on(
+        database: &Database,
+        station: StationId,
+        clock: Arc<dyn Clock>,
+        ids: Arc<dyn IdGenerator>,
+        actor: Actor,
+    ) -> Self {
+        let recorder = ChangeRecorder::new(clock, Arc::clone(&ids), station);
+        Self {
+            unit: SqliteWriteUnit::new(database.pool().clone(), recorder),
+            recipe_reading: RecipeReadAtOneTime::on(database),
+            ids,
+            actor,
+        }
+    }
+
+    /// The ports the operations take.
+    pub fn ports(
+        &self,
+    ) -> RecipesPorts<
+        '_,
+        SqliteWriteUnit,
+        IngredientsOfPurchasing,
+        IngredientsReadFromPurchasing<'_, SqliteWriteUnit>,
+        &RecipeReadAtOneTime,
+    > {
+        RecipesPorts {
+            unit: &self.unit,
+            ingredients: &IngredientsOfPurchasing,
+            ingredient_reading: IngredientsReadFromPurchasing::new(&self.unit),
+            recipe_reading: &self.recipe_reading,
+            ids: self.ids.as_ref(),
+            actor: &self.actor,
+        }
+    }
+}

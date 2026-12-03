@@ -1,0 +1,90 @@
+//! For tests only (feature `test-support`): the recipes and the articles to cost kept in memory, as
+//! Recipes and Purchasing would read them.
+
+use std::collections::HashMap;
+use std::convert::Infallible;
+
+use crate::application::recipe_costs::{ArticlesToCost, RecipeCostPorts, RecipesToCost};
+use crate::domain::RecipeId;
+use crate::domain::material_cost::{ArticleToCost, ComponentToCost, RecipeToCost};
+
+/// What the costs of the recipes read, kept in memory: the recipes and the articles given, the
+/// latter with their prices of one day. Never fails.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InMemoryCostsToRead {
+    recipes: Vec<RecipeToCost>,
+    articles: Vec<ArticleToCost>,
+}
+
+impl InMemoryCostsToRead {
+    pub fn holding(recipes: Vec<RecipeToCost>, articles: Vec<ArticleToCost>) -> Self {
+        Self { recipes, articles }
+    }
+
+    /// The ports of the costs on what is kept.
+    pub fn ports(&self) -> RecipeCostPorts<'_, Self, Self> {
+        RecipeCostPorts {
+            recipes: self,
+            articles: self,
+        }
+    }
+
+    /// The recipe that has the identifier and every recipe it contains, each once, the deepest
+    /// first, so that the recipe asked is not the first given; none for no recipe.
+    fn with_every_recipe_below(&self, id: RecipeId) -> Option<Vec<RecipeToCost>> {
+        let by_id: HashMap<RecipeId, &RecipeToCost> = self
+            .recipes
+            .iter()
+            .map(|recipe| (recipe.id, recipe))
+            .collect();
+        let mut reached: Vec<&RecipeToCost> = Vec::new();
+        let mut to_read = vec![id];
+        let mut index = 0;
+        while let Some(&next) = to_read.get(index) {
+            index += 1;
+            let Some(&recipe) = by_id.get(&next) else {
+                continue;
+            };
+            if reached.iter().any(|kept| kept.id == next) {
+                continue;
+            }
+            reached.push(recipe);
+            to_read.extend(
+                recipe
+                    .components
+                    .iter()
+                    .filter_map(|component| match component {
+                        ComponentToCost::Recipe(nested) => Some(nested.recipe_id),
+                        ComponentToCost::Ingredient(_) => None,
+                    }),
+            );
+        }
+        if reached.is_empty() {
+            return None;
+        }
+        Some(reached.into_iter().rev().cloned().collect())
+    }
+}
+
+impl RecipesToCost for InMemoryCostsToRead {
+    type Error = Infallible;
+
+    async fn every_recipe_to_cost(&self) -> Result<Vec<RecipeToCost>, Infallible> {
+        Ok(self.recipes.clone())
+    }
+
+    async fn recipe_to_cost_with_every_recipe_below(
+        &self,
+        id: RecipeId,
+    ) -> Result<Option<Vec<RecipeToCost>>, Infallible> {
+        Ok(self.with_every_recipe_below(id))
+    }
+}
+
+impl ArticlesToCost for InMemoryCostsToRead {
+    type Error = Infallible;
+
+    async fn every_article_to_cost(&self) -> Result<Vec<ArticleToCost>, Infallible> {
+        Ok(self.articles.clone())
+    }
+}

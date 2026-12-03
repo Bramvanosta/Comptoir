@@ -1,0 +1,25 @@
+.DS_Store
+node_modules/
+
+# Build and tool output
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local files
+.env
+.env.*
+!.env.example
+*.log
+
+# Screenshots the journeys write
+apps/web/e2e/screenshots/
+
+# Screenshots the component tests of the screens write
+apps/web/component-screenshots/
+
+# What cargo builds
+/src-tauri/target/
+
+# What tauri-build generates: the schemas of the capabilities
+/src-tauri/gen/

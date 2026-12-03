@@ -1,0 +1,625 @@
+//! The loading of the example data (feature `example-data`, binary `load-example-data`): the set of
+//! `comptoir-example-data` written into the database of a data folder through the use cases of
+//! Purchasing and Recipes, as a person would enter it, each object under the set's identifier,
+//! every entry of the change journal naming the system `example-data`. The set's today is the day of
+//! the load: the clock starts at noon of that day at the station and today at the station answers
+//! it, so the price that waits, dated the day after, is accepted whatever the day the load runs.
+//!
+//! It loads into a database that holds no data, the row of `station` being none; on a database
+//! that holds the set already, every object of the set and no other, it writes nothing; it refuses
+//! any other, saying why, before writing anything. What the database of a folder holds is read
+//! before the database is opened for writing, which migrates it: a database it refuses, at any
+//! schema, is left as it was, and the application's own folder of data is refused whatever it
+//! holds. Each object is written in a unit of its own: a load stopped half way leaves part of the
+//! set, which a later load refuses as other data.
+//!
+//! The decision and the writes are not one transaction: run it on a folder no application, MCP
+//! server or other loader has open.
+//!
+//! Never shipped: the binary is outside `src/bin/` and the feature is never turned on by the
+//! release, the example data being a test crate (tests/dependency_rules.rs).
+
+use std::collections::BTreeSet;
+use std::fmt;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use comptoir_example_data::{
+    ExampleArticle, ExampleComponent, ExampleData, ExampleOffer, ExampleRecipe,
+};
+use comptoir_journal::{Actor, StationId, WriteFailure};
+use comptoir_kernel::{IdGenerator, Refusal};
+use comptoir_purchasing::{
+    AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, ArticleType,
+    ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, CreateArticlePorts,
+    CreateArticleRequest, CreateSupplierPorts, CreateSupplierRequest, add_offer,
+    add_purchase_price, choose_preferred_offer, create_article, create_supplier,
+};
+use comptoir_recipes::{
+    AddComponentPorts, AddComponentRequest, AddNestedRecipePorts, AddNestedRecipeRequest,
+    AddStepPorts, AddStepRequest, ChangeRecipePorts, ChangeRecipeRequest, CreateCategoryPorts,
+    CreateCategoryRequest, CreateRecipePorts, CreateRecipeRequest, RecipeChange, StepContent,
+    YieldDescription, add_component, add_nested_recipe, add_step, change_recipe, create_category,
+    create_recipe,
+};
+use comptoir_sqlite::{Database, HeldAt, HeldData, HeldRow, MIGRATIONS, Schema};
+use uuid::Uuid;
+
+use crate::adapters::{ShellTime, SystemClock, UuidV7Generator};
+use crate::purchasing::{Purchasing, SqliteFailure};
+use crate::recipes::Recipes;
+
+/// The name of the system that writes the example data, which every entry of its load names.
+pub const LOADER: &str = "example-data";
+
+/// What a load did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Loaded {
+    /// The database held no data: the set is written into it.
+    Written,
+    /// The database held the set already: nothing is written.
+    AlreadyThere,
+}
+
+/// Why a load wrote nothing more, or stopped.
+#[derive(Debug)]
+pub enum LoadFailure {
+    /// The folder is the application's own folder of data: nothing was read or written.
+    OwnFolder(PathBuf),
+    /// The database holds data at another schema than this loader's: nothing was written, nothing
+    /// migrated.
+    OtherSchema { found: i64, known: i64 },
+    /// The database holds data other than the set: nothing was written.
+    OtherData(String),
+    /// A rule of the domain refused an object of the set: the objects written before it are kept.
+    Refused { object: String, message: String },
+    /// The database failed, or the set's today has no noon at the station.
+    Failed(String),
+}
+
+impl fmt::Display for LoadFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::OwnFolder(folder) => write!(
+                f,
+                "{} is the application's own folder of data, which the example data never goes into",
+                folder.display()
+            ),
+            Self::OtherSchema { found, known } => write!(
+                f,
+                "the database holds data at schema {found}, where this loader knows schema {known}: \
+                 nothing was written or migrated"
+            ),
+            Self::OtherData(why) => write!(
+                f,
+                "the database holds data other than the example data, {why}: nothing was written"
+            ),
+            Self::Refused { object, message } => {
+                write!(f, "{object} of the example data was refused: {message}")
+            }
+            Self::Failed(why) => f.write_str(why),
+        }
+    }
+}
+
+impl std::error::Error for LoadFailure {}
+
+/// Loads `set` into the database of `folder`, created when missing and opened as the application
+/// opens it, unless `folder` is `own`, the application's own folder of data in a release. What its
+/// database holds is read first, without migrating it: one that holds the set is left as it is, one
+/// that holds other data, or data at another schema, is refused and left as it was.
+pub async fn load_example_data_into(
+    folder: &Path,
+    own: &Path,
+    set: &ExampleData,
+) -> Result<Loaded, LoadFailure> {
+    if is_the_same_folder(folder, own) {
+        return Err(LoadFailure::OwnFolder(folder.to_path_buf()));
+    }
+    let held = Database::held_in(folder, &MIGRATIONS)
+        .await
+        .map_err(|e| LoadFailure::Failed(format!("the database could not be read: {e}")))?;
+    if let Some(HeldAt { schema, data }) = held
+        && !data.is_empty()
+    {
+        if let Schema::Older { found, known } | Schema::Newer { found, known } = schema {
+            return Err(LoadFailure::OtherSchema { found, known });
+        }
+        return match other_data_in(&data, set) {
+            None => Ok(Loaded::AlreadyThere),
+            Some(why) => Err(LoadFailure::OtherData(why)),
+        };
+    }
+    std::fs::create_dir_all(folder)
+        .map_err(|e| LoadFailure::Failed(format!("the folder could not be created: {e}")))?;
+    let database = Database::open(folder)
+        .await
+        .map_err(|e| LoadFailure::Failed(e.to_string()))?;
+    let loaded = async {
+        let station = database
+            .station(&UuidV7Generator)
+            .await
+            .map_err(|e| LoadFailure::Failed(format!("the station: {e}")))?;
+        load_example_data(&database, station, set).await
+    }
+    .await;
+    database.close().await;
+    loaded
+}
+
+/// Whether two folders are one: the same once resolved, when they exist, whatever the case of their
+/// letters, as the file system of a Mac compares names.
+fn is_the_same_folder(folder: &Path, own: &Path) -> bool {
+    let resolved = |path: &Path| {
+        path.canonicalize()
+            .unwrap_or_else(|_| path.to_path_buf())
+            .to_string_lossy()
+            .to_lowercase()
+    };
+    resolved(folder) == resolved(own)
+}
+
+/// Loads `set` into `database`, of `station`, unless it holds the set already; refuses a database
+/// holding other data before writing anything.
+pub async fn load_example_data(
+    database: &Database,
+    station: StationId,
+    set: &ExampleData,
+) -> Result<Loaded, LoadFailure> {
+    let held = database
+        .held_data()
+        .await
+        .map_err(|e| LoadFailure::Failed(format!("the database could not be read: {e}")))?;
+    if !held.is_empty() {
+        return match other_data_in(&held, set) {
+            None => Ok(Loaded::AlreadyThere),
+            Some(why) => Err(LoadFailure::OtherData(why)),
+        };
+    }
+    Loader::on(database, station, set)?.load(set).await?;
+    Ok(Loaded::Written)
+}
+
+/// Every identifier of the set, each object's.
+pub fn identifiers_of(set: &ExampleData) -> BTreeSet<String> {
+    let suppliers = set.suppliers.iter().map(|supplier| supplier.id);
+    let articles = set.articles.iter().map(|article| article.id);
+    let offers = set.offers.iter().map(|offer| offer.id);
+    let prices = set.purchase_prices.iter().map(|price| price.id);
+    let categories = set.categories.iter().map(|category| category.id);
+    let recipes = set.recipes.iter().flat_map(|recipe| {
+        let components = recipe.components.iter().map(ExampleComponent::id);
+        let steps = recipe.steps.iter().map(|step| step.id);
+        std::iter::once(recipe.id).chain(components).chain(steps)
+    });
+    suppliers
+        .chain(articles)
+        .chain(offers)
+        .chain(prices)
+        .chain(categories)
+        .chain(recipes)
+        .map(|id| id.to_string())
+        .collect()
+}
+
+/// Why a database that holds data does not hold the set, or `None` when it holds every object of
+/// the set and no other, whatever its change journal holds.
+fn other_data_in(held: &HeldData, set: &ExampleData) -> Option<String> {
+    let of_the_set = identifiers_of(set);
+    let not_of_the_set: Vec<_> = held
+        .rows
+        .iter()
+        .filter(|row| !of_the_set.contains(&row.id))
+        .collect();
+    if let Some(first) = not_of_the_set.first() {
+        return Some(format!(
+            "{} object(s) that are not of the set, the first {}",
+            not_of_the_set.len(),
+            said(first)
+        ));
+    }
+    let kept: BTreeSet<&str> = held.rows.iter().map(|row| row.id.as_str()).collect();
+    let missing: Vec<&String> = of_the_set
+        .iter()
+        .filter(|id| !kept.contains(id.as_str()))
+        .collect();
+    if let Some(first) = missing.first() {
+        if held.rows.is_empty() {
+            return Some(format!(
+                "{} entries of the change journal and no object",
+                held.entries
+            ));
+        }
+        return Some(format!(
+            "part of the set alone, {} object(s) of it missing, the first {first}; a load stopped \
+             half way leaves it: delete the folder and load again",
+            missing.len()
+        ));
+    }
+    None
+}
+
+/// A row held, named by the word of the glossary for what its table keeps, and its identifier.
+fn said(row: &HeldRow) -> String {
+    let word = match row.table.as_str() {
+        "supplier" => "the supplier",
+        "article" => "the article",
+        "offer" => "the offer",
+        "purchase_price" => "the purchase price",
+        "category" => "the category",
+        "recipe" => "the recipe",
+        "recipe_component" => "the component",
+        "recipe_step" => "the step",
+        other => return format!("a row of the table {other}, {}", row.id),
+    };
+    format!("{word} {}", row.id)
+}
+
+/// The identifier a use case draws: the one of the object of the set it writes, given before it
+/// is called. A use case draws one identifier, before it judges what it writes.
+#[derive(Default)]
+struct TheSetsIdentifier {
+    next: Mutex<Option<Uuid>>,
+}
+
+impl TheSetsIdentifier {
+    fn give(&self, id: Uuid) {
+        *self.next.lock().unwrap_or_else(PoisonError::into_inner) = Some(id);
+    }
+
+    /// Whether the identifier given was drawn, taking it back when it was not.
+    fn drawn(&self) -> bool {
+        self.next
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+            .is_none()
+    }
+}
+
+impl IdGenerator for TheSetsIdentifier {
+    fn new_id(&self) -> Uuid {
+        self.next
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+            .expect("a use case draws one identifier, the one of the object of the set it writes")
+    }
+}
+
+/// Purchasing and Recipes composed on the database as the application composes them, their
+/// actor the system `example-data`, their clock and today at the station those of the set's today.
+/// The entries of the journal take identifiers of their own; the objects, the set's.
+struct Loader {
+    purchasing: Purchasing,
+    recipes: Recipes,
+    ids: TheSetsIdentifier,
+}
+
+type Written<T, O> = Result<Result<T, Refusal<O>>, WriteFailure<SqliteFailure>>;
+
+impl Loader {
+    fn on(database: &Database, station: StationId, set: &ExampleData) -> Result<Self, LoadFailure> {
+        let ShellTime {
+            clock,
+            station_time,
+        } = ShellTime::starting(Some(set.today), SystemClock)
+            .map_err(|e| LoadFailure::Failed(e.to_string()))?;
+        let actor = Actor::System {
+            name: LOADER.to_string(),
+        };
+        let purchasing = Purchasing::on(
+            database,
+            station,
+            Arc::clone(&clock),
+            Arc::new(UuidV7Generator),
+            station_time,
+            actor.clone(),
+        );
+        let recipes = Recipes::on(database, station, clock, Arc::new(UuidV7Generator), actor);
+        Ok(Self {
+            purchasing,
+            recipes,
+            ids: TheSetsIdentifier::default(),
+        })
+    }
+
+    async fn load(&self, set: &ExampleData) -> Result<(), LoadFailure> {
+        for supplier in &set.suppliers {
+            let request = CreateSupplierRequest {
+                name: supplier.name.to_string(),
+                note: supplier.note.map(str::to_string),
+                actor: self.actor(),
+            };
+            let unit = self.purchasing.ports().unit;
+            let ports = CreateSupplierPorts {
+                suppliers: unit,
+                writes: unit,
+                ids: &self.ids,
+            };
+            self.with_id(supplier.id, "the supplier", create_supplier(ports, request))
+                .await?;
+        }
+        for article in &set.articles {
+            self.create_article(article).await?;
+        }
+        for offer in &set.offers {
+            self.add_offer(offer).await?;
+        }
+        for offer in set.offers.iter().filter(|offer| offer.is_preferred) {
+            let request = ChoosePreferredOfferRequest {
+                article_id: offer.article_id.into(),
+                offer_id: offer.id.into(),
+                actor: self.actor(),
+            };
+            let ports = ChoosePreferredOfferPorts {
+                writes: self.purchasing.ports().unit,
+            };
+            let chosen = choose_preferred_offer(ports, request).await;
+            written(offer.id, "the preferred offer", chosen)?;
+        }
+        for price in &set.purchase_prices {
+            let request = AddPurchasePriceRequest {
+                offer_id: price.offer_id.into(),
+                date: price.date,
+                amount: price.amount.clone(),
+                actor: self.actor(),
+            };
+            let ports = self.purchasing.ports();
+            let ports = AddPurchasePricePorts {
+                writes: ports.unit,
+                ids: &self.ids,
+                station_time: ports.station_time,
+            };
+            self.with_id(
+                price.id,
+                "the purchase price",
+                add_purchase_price(ports, request),
+            )
+            .await?;
+        }
+        for category in &set.categories {
+            let request = CreateCategoryRequest {
+                name: category.name.to_string(),
+                colour: category.colour.key().to_string(),
+                icon: category.icon.key().to_string(),
+                actor: self.actor(),
+            };
+            let unit = self.recipes.ports().unit;
+            let ports = CreateCategoryPorts {
+                categories: unit,
+                writes: unit,
+                ids: &self.ids,
+            };
+            self.with_id(category.id, "the category", create_category(ports, request))
+                .await?;
+        }
+        for recipe in &set.recipes {
+            self.create_recipe(recipe).await?;
+        }
+        Ok(())
+    }
+
+    fn actor(&self) -> Actor {
+        self.purchasing.ports().actor.clone()
+    }
+
+    async fn create_article(&self, article: &ExampleArticle) -> Result<(), LoadFailure> {
+        let article_type = ArticleType::ALL
+            .into_iter()
+            .find(|of_purchasing| of_purchasing.word() == article.r#type.key())
+            .ok_or_else(|| LoadFailure::Refused {
+                object: format!("the article {}", article.id),
+                message: format!("Purchasing has no type `{}`", article.r#type.key()),
+            })?;
+        let request = CreateArticleRequest {
+            name: article.name.to_string(),
+            article_type,
+            unit: article.unit,
+            piece_weight: article.piece_weight.clone(),
+            litre_weight: None,
+            actor: self.actor(),
+        };
+        let unit = self.purchasing.ports().unit;
+        let ports = CreateArticlePorts {
+            articles: unit,
+            writes: unit,
+            ids: &self.ids,
+        };
+        self.with_id(article.id, "the article", create_article(ports, request))
+            .await
+    }
+
+    async fn add_offer(&self, offer: &ExampleOffer) -> Result<(), LoadFailure> {
+        let request = AddOfferRequest {
+            article_id: offer.article_id.into(),
+            supplier_id: offer.supplier_id.into(),
+            pack_size: offer.pack_size.clone(),
+            pack_name: Some(offer.pack_name.to_string()),
+            actor: self.actor(),
+        };
+        let ports = AddOfferPorts {
+            writes: self.purchasing.ports().unit,
+            ids: &self.ids,
+        };
+        self.with_id(offer.id, "the offer", add_offer(ports, request))
+            .await
+    }
+
+    /// The recipe, put in its category, then its components and its steps in their order.
+    async fn create_recipe(&self, recipe: &ExampleRecipe) -> Result<(), LoadFailure> {
+        let ports = self.recipes.ports();
+        let request = CreateRecipeRequest {
+            name: recipe.name.to_string(),
+            r#yield: YieldDescription {
+                quantity: recipe.r#yield.quantity.clone(),
+                noun: recipe.r#yield.noun.map(str::to_string),
+            },
+            actor: self.actor(),
+        };
+        let create = CreateRecipePorts {
+            recipes: ports.unit,
+            writes: ports.unit,
+            ids: &self.ids,
+        };
+        self.with_id(recipe.id, "the recipe", create_recipe(create, request))
+            .await?;
+        let request = ChangeRecipeRequest {
+            id: recipe.id.into(),
+            change: RecipeChange {
+                name: None,
+                r#yield: None,
+                category_id: Some(Some(recipe.category_id.into())),
+            },
+            actor: self.actor(),
+        };
+        let change = ChangeRecipePorts {
+            recipes: ports.unit,
+            writes: ports.unit,
+        };
+        written(
+            recipe.id,
+            "the category of the recipe",
+            change_recipe(change, request).await,
+        )?;
+        for component in &recipe.components {
+            match component {
+                ExampleComponent::Ingredient(ingredient) => {
+                    let request = AddComponentRequest {
+                        recipe_id: recipe.id.into(),
+                        article_id: ingredient.article_id.into(),
+                        quantity: ingredient.quantity.clone(),
+                        note: ingredient.note.map(str::to_string),
+                        loss: ingredient.loss.clone(),
+                        actor: self.actor(),
+                    };
+                    let add = AddComponentPorts {
+                        writes: ports.unit,
+                        ingredients: ports.ingredients,
+                        ids: &self.ids,
+                    };
+                    self.with_id(ingredient.id, "the component", add_component(add, request))
+                        .await?;
+                }
+                ExampleComponent::Recipe(nested) => {
+                    let request = AddNestedRecipeRequest {
+                        recipe_id: recipe.id.into(),
+                        nested_recipe_id: nested.nested_recipe_id.into(),
+                        quantity: nested.quantity.clone(),
+                        note: None,
+                        actor: self.actor(),
+                    };
+                    let add = AddNestedRecipePorts {
+                        writes: ports.unit,
+                        ids: &self.ids,
+                    };
+                    let added = add_nested_recipe(add, request);
+                    self.with_id(nested.id, "the component", added).await?;
+                }
+            }
+        }
+        for step in &recipe.steps {
+            let request = AddStepRequest {
+                recipe_id: recipe.id.into(),
+                content: StepContent {
+                    text: step.text.to_string(),
+                    working_time: step.working_time,
+                    appliance: step.appliance.map(str::to_string),
+                    appliance_time: step.appliance_time,
+                    resting_time: step.resting_time,
+                },
+                actor: self.actor(),
+            };
+            let add = AddStepPorts {
+                writes: ports.unit,
+                ids: &self.ids,
+            };
+            self.with_id(step.id, "the step", add_step(add, request))
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Writes the object `id` of the set through `write`, a use case that draws `id` as the
+    /// identifier of what it creates.
+    async fn with_id<T, O>(
+        &self,
+        id: Uuid,
+        object: &str,
+        write: impl Future<Output = Written<T, O>>,
+    ) -> Result<(), LoadFailure> {
+        drawing(&self.ids, id, object, write).await
+    }
+}
+
+/// Writes the object `id` of the set through `write`, given `id` to draw: a write that does not
+/// draw it fails the load, since its object would be kept under another identifier or not at all.
+async fn drawing<T, O>(
+    ids: &TheSetsIdentifier,
+    id: Uuid,
+    object: &str,
+    write: impl Future<Output = Written<T, O>>,
+) -> Result<(), LoadFailure> {
+    ids.give(id);
+    let done = write.await;
+    if !ids.drawn() {
+        return Err(LoadFailure::Failed(format!(
+            "{object} {id} was written without drawing its identifier"
+        )));
+    }
+    written(id, object, done)
+}
+
+/// What a write of the object `id` of the set answered, its refusal or its failure said.
+fn written<T, O>(id: Uuid, object: &str, done: Written<T, O>) -> Result<(), LoadFailure> {
+    match done {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(refusal)) => Err(LoadFailure::Refused {
+            object: format!("{object} {id}"),
+            message: refusal.message,
+        }),
+        Err(failure) => Err(LoadFailure::Failed(format!("{object} {id}: {failure}"))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use comptoir_kernel::Refusal;
+
+    use super::*;
+
+    const AN_EXAMPLE: Uuid = Uuid::from_u128(0x1000_0000_0000_4000_8000_0000_0000_0001);
+
+    #[tokio::test]
+    async fn a_write_that_draws_the_sets_identifier_is_written() {
+        let ids = TheSetsIdentifier::default();
+        let write = async {
+            assert_eq!(ids.new_id(), AN_EXAMPLE);
+            Ok::<Result<(), Refusal<()>>, _>(Ok(()))
+        };
+
+        let done = drawing(&ids, AN_EXAMPLE, "the supplier", write).await;
+
+        assert!(done.is_ok(), "{done:?}");
+    }
+
+    #[tokio::test]
+    async fn a_write_that_does_not_draw_the_sets_identifier_fails_the_load() {
+        let ids = TheSetsIdentifier::default();
+        let write = async { Ok::<Result<(), Refusal<()>>, _>(Ok(())) };
+
+        let done = drawing(&ids, AN_EXAMPLE, "the supplier", write).await;
+
+        let Err(LoadFailure::Failed(why)) = done else {
+            panic!("not failed: {done:?}");
+        };
+        assert_eq!(
+            why,
+            format!("the supplier {AN_EXAMPLE} was written without drawing its identifier")
+        );
+        assert!(
+            ids.drawn(),
+            "the identifier given is kept for the next write"
+        );
+    }
+}

@@ -1,0 +1,90 @@
+import { type FocusEventHandler, type ReactElement, type Ref, useId } from "react";
+import { useElementRef } from "../element-ref/element-ref.ts";
+import { LabelText, nameOf, type Requirement } from "./label-text.tsx";
+import { useMessages } from "./messages.tsx";
+
+/**
+ * What a field takes. A decimal is an amount or a quantity written as a text, with the comma: the
+ * kernel reads it, so the browser is never asked for a number. A date is a day of the calendar,
+ * chosen with the browser's own control, whose value is written `YYYY-MM-DD` whatever it shows.
+ */
+export const FieldType = {
+  Text: "text",
+  Email: "email",
+  Password: "password",
+  Decimal: "decimal",
+  Date: "date",
+} as const;
+export type FieldType = (typeof FieldType)[keyof typeof FieldType];
+
+export type FieldProps = Requirement & {
+  readonly label: string;
+  /** A field named for assistive technology alone, where the screen shows what it is for. */
+  readonly isLabelHidden?: boolean;
+  readonly type?: FieldType;
+  readonly hint?: string;
+  /** Why the value is refused: its presence makes the field invalid. */
+  readonly error?: string;
+  readonly name?: string;
+  readonly value?: string;
+  readonly defaultValue?: string;
+  readonly onValueChange?: (value: string) => void;
+  readonly placeholder?: string;
+  readonly autoComplete?: string;
+  readonly disabled?: boolean;
+  /** A value that is shown and sent, and that the person cannot change. */
+  readonly readOnly?: boolean;
+  /** The most characters the input takes. */
+  readonly maxLength?: number;
+  readonly onBlur?: FocusEventHandler<HTMLElement>;
+  /** The input, for a screen that brings the focus to its first refused field. */
+  readonly ref?: Ref<HTMLElement>;
+};
+
+/**
+ * A text input under its label, with a hint and an error under it, both tied to the input for
+ * assistive technology; the error is announced when it appears.
+ */
+export function Field({
+  label,
+  isLabelHidden = false,
+  type = FieldType.Text,
+  hint,
+  error,
+  disabled = false,
+  optional,
+  onValueChange,
+  ref,
+  ...input
+}: FieldProps): ReactElement {
+  const id = useId();
+  const element = useElementRef(ref);
+  const { describedBy, messages } = useMessages({ hint, error });
+  const isDecimal = type === FieldType.Decimal;
+  const isInvalid = error !== undefined;
+  return (
+    <div className="ui-field">
+      {isLabelHidden ? null : (
+        <label htmlFor={id} className="ui-label">
+          <LabelText label={label} optional={optional} />
+        </label>
+      )}
+      <input
+        {...input}
+        ref={element}
+        id={id}
+        className="ui-input"
+        type={isDecimal ? FieldType.Text : type}
+        inputMode={isDecimal ? "decimal" : undefined}
+        disabled={disabled}
+        onChange={(event) => onValueChange?.(event.target.value)}
+        aria-label={isLabelHidden ? nameOf({ label, optional }) : undefined}
+        aria-describedby={describedBy}
+        aria-invalid={isInvalid ? true : undefined}
+        data-invalid={isInvalid ? "" : undefined}
+        data-disabled={disabled ? "" : undefined}
+      />
+      {messages}
+    </div>
+  );
+}

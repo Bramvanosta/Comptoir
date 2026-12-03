@@ -1,0 +1,37 @@
+import type { ReactElement } from "react";
+import { type SwitchOption, TwoWaySwitch } from "../../src/index.ts";
+import { Interaction } from "../view.ts";
+import type { View } from "../views.tsx";
+
+const TWO_WAY_SWITCH = {
+  component: "two-way-switch",
+  isFixture: false,
+  interaction: Interaction.None,
+} as const;
+
+/** The two modes of a recipe, as the mockup has them. */
+export const MODES: readonly [SwitchOption, SwitchOption] = [
+  { value: "fiche", label: "Fiche technique" },
+  { value: "edition", label: "Édition" },
+];
+
+/** The mode switch of a recipe, with the mode of the value chosen. */
+export function Mode({ chosen }: { readonly chosen: string }): ReactElement {
+  return <TwoWaySwitch label="Mode" options={MODES} defaultValue={chosen} />;
+}
+
+const mode = (chosen: string) => () => <Mode chosen={chosen} />;
+
+export const TWO_WAY_SWITCH_VIEWS: readonly View[] = [
+  { ...TWO_WAY_SWITCH, state: "rest", render: mode("fiche") },
+  { ...TWO_WAY_SWITCH, state: "chosen", render: mode("edition") },
+  // The first way is not the chosen one, so that the pointer hovers a way that is not chosen.
+  {
+    ...TWO_WAY_SWITCH,
+    state: "hover",
+    interaction: Interaction.Hover,
+    render: mode("edition"),
+  },
+  // The chosen way is the first: Tab reaches the chosen radio of a group.
+  { ...TWO_WAY_SWITCH, state: "focus", interaction: Interaction.Focus, render: mode("fiche") },
+];

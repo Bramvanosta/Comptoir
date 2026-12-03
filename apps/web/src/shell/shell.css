@@ -1,0 +1,220 @@
+/* The mockup's `.app` and `.side`: the navigation a band on the left of the window, which stays
+   in view while the screen beside it scrolls, Compte at its bottom. The height of the window is
+   `vh`, which Safari 13.1 has: a window of the Mac has no bar that comes and goes, so it is the
+   height `dvh` would give. */
+.shell {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  align-items: start;
+  min-height: 100vh;
+}
+
+.shell-navigation {
+  position: sticky;
+  top: var(--space-10);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 2 * var(--space-10));
+  margin: var(--space-10) 0 var(--space-10) var(--space-10);
+  padding: var(--space-18) var(--space-10);
+  border-radius: var(--radius-18);
+  background: var(--side);
+  color: var(--side-fg);
+}
+
+/* The mockup's `.brand`, the gap to the entries under it. */
+.shell-product {
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-10);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--text-22);
+  letter-spacing: var(--font-display-tracking);
+}
+
+.shell-entries {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The gap between two entries, a margin: Safari 13.1 has no gap in a flex container. */
+.shell-entries > :not(:first-child) {
+  margin-top: var(--space-2);
+}
+
+/* The mockup's `.side a`, its opacity of 0.78 mixed into its colour, so that the focus ring
+   keeps its own. */
+.shell-entry a {
+  display: flex;
+  align-items: center;
+  padding: var(--space-9) var(--space-10);
+  border-radius: var(--radius-s);
+  color: var(--side-fg-muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.shell-entry a[aria-current="page"] {
+  background: var(--side-soft);
+  color: var(--side-fg);
+}
+
+.ui-keys-focus .shell-entry a:focus {
+  outline: var(--focus-ring-on-side);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.shell-entry svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-right: var(--space-10);
+}
+
+/* The mockup's `.screen`. The skip link brings the focus here: the screen itself is no control. */
+.shell-content {
+  min-width: 0;
+  padding: var(--pad);
+}
+
+.shell-content:focus {
+  outline: none;
+}
+
+/* Out of sight until the keyboard reaches it, first of the page; then over the navigation, under
+   what opens over the page. */
+.shell-skip {
+  position: absolute;
+  top: var(--space-10);
+  left: var(--space-10);
+  z-index: calc(var(--layer-overlay) - 1);
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+}
+
+.shell-skip:not(:focus) {
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ui-keys-focus .shell-skip:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* A phone, 760 pixels or less (the mockup's width, which a media query cannot read from a token):
+   the navigation is a bar fixed under the content, the entries in one row, without the name of
+   the product. The screen keeps a space under it as high as the bar and its gap
+   to the bottom of the window, so the bar hides none of it, and the window scrolls a control the
+   focus reaches above the bar. The insets keep the bar clear of the rounded corners and the home
+   indicator of a phone. The space is kept on the root element, where `revealInWindow` of
+   packages/ui reads it, under the class the shell sets there while it shows (Safari 13.1 has no
+   `:has()`). */
+@media (max-width: 760px) {
+  html.shell-root {
+    --shell-bar-space: calc(
+      var(--touch-min) + 2 * var(--space-8) + var(--space-10) + env(safe-area-inset-bottom, 0px)
+    );
+    scroll-padding-bottom: var(--shell-bar-space);
+  }
+
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shell-navigation {
+    position: fixed;
+    top: auto;
+    right: max(var(--space-10), env(safe-area-inset-right, 0px));
+    bottom: calc(var(--space-10) + env(safe-area-inset-bottom, 0px));
+    left: max(var(--space-10), env(safe-area-inset-left, 0px));
+    z-index: calc(var(--layer-overlay) - 1);
+    height: auto;
+    margin: 0;
+    padding: var(--space-8);
+    border-radius: var(--radius-16);
+  }
+
+  .shell-product {
+    display: none;
+  }
+
+  /* Until a screen of an area exists, the bar would have nothing to show. */
+  .shell-navigation[data-empty] {
+    display: none;
+  }
+
+  .shell-entries {
+    flex-direction: row;
+  }
+
+  .shell-entries > :not(:first-child) {
+    margin-top: 0;
+    margin-left: var(--space-2);
+  }
+
+  .shell-entry {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .shell-entry a {
+    box-sizing: border-box;
+    justify-content: center;
+    height: var(--touch-min);
+    min-width: var(--touch-min);
+    white-space: nowrap;
+  }
+
+  /* The mockup's `.screen` on a phone. */
+  .shell-content {
+    padding: var(--pad-phone);
+    padding-bottom: calc(var(--pad-phone) + var(--shell-bar-space));
+  }
+}
+
+/* A narrow phone: four entries side by side leave no room for an icon beside its text, so the
+   icon goes above it, in the same height. */
+@media (max-width: 480px) {
+  .shell-entry a {
+    flex-direction: column;
+    padding: 0 var(--space-4);
+    font-size: var(--text-12);
+    line-height: var(--leading-display);
+  }
+
+  .shell-entry svg {
+    margin-right: 0;
+    margin-bottom: var(--space-2);
+  }
+}
+
+/* On paper, the screen alone: neither the navigation nor the link that skips it, and no margin
+   but the page's (the technical sheet of a recipe, CPT-07.7). */
+@media print {
+  .shell {
+    display: block;
+    min-height: 0;
+  }
+
+  .shell-navigation,
+  .shell-skip {
+    display: none;
+  }
+
+  .shell-content {
+    padding: 0;
+  }
+}

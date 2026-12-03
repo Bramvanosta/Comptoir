@@ -1,0 +1,184 @@
+//! What the application does at start before its window opens: it opens the database in the
+//! folder of its data, and when that database cannot be opened it says why in a native dialog and
+//! quits, rather than open a window that would show nothing. The dialog and the exit are ports,
+//! given by the desktop shell (`desktop.rs`) and by the tests (`tests/startup.rs`).
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
+use comptoir_journal::StationId;
+use comptoir_sqlite::{Database, OpenError};
+
+use crate::PRODUCT_NAME;
+use crate::adapters::UuidV7Generator;
+
+/// How the application was built: a developer's build (`debug_assertions`) or the one that ships.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Build {
+    Development,
+    Release,
+}
+
+impl Build {
+    /// The build of this binary.
+    pub const CURRENT: Build = if cfg!(debug_assertions) {
+        Build::Development
+    } else {
+        Build::Release
+    };
+}
+
+/// The variable of the environment that names another folder for the data, in a development
+/// build alone: a developer's run of the application on a folder of its own.
+pub const DATA_FOLDER_VARIABLE: &str = "COMPTOIR_DATA_FOLDER";
+
+/// The suffix of the folder of a development build, beside the application's own.
+const DEVELOPMENT_SUFFIX: &str = ".dev";
+
+/// A folder for the data the application refuses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DataFolderRefusal {
+    /// `COMPTOIR_DATA_FOLDER` names a relative path, which would depend on where the
+    /// application was started.
+    Relative(PathBuf),
+}
+
+impl std::fmt::Display for DataFolderRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Relative(path) => write!(
+                f,
+                "{DATA_FOLDER_VARIABLE} must name an absolute path, not {}",
+                path.display()
+            ),
+        }
+    }
+}
+
+impl std::error::Error for DataFolderRefusal {}
+
+/// The folder of the data. A release takes the application's own (`own`, the folder of its
+/// identifier) whatever the environment says. A development build never takes it, so a
+/// developer's run never migrates the data of the venue: it takes the absolute folder
+/// `COMPTOIR_DATA_FOLDER` names (`named`), or else the folder of the identifier followed by
+/// `.dev`, beside the application's own.
+pub fn data_folder(
+    build: Build,
+    named: Option<OsString>,
+    own: &Path,
+) -> Result<PathBuf, DataFolderRefusal> {
+    match build {
+        Build::Release => Ok(own.to_path_buf()),
+        Build::Development => match named {
+            Some(folder) if !folder.is_empty() => {
+                let folder = PathBuf::from(folder);
+                if folder.is_absolute() {
+                    Ok(folder)
+                } else {
+                    Err(DataFolderRefusal::Relative(folder))
+                }
+            }
+            _ => {
+                let mut name = own.file_name().unwrap_or_default().to_os_string();
+                name.push(DEVELOPMENT_SUFFIX);
+                Ok(own.with_file_name(name))
+            }
+        },
+    }
+}
+
+/// The title of the dialog of a refusal.
+pub const REFUSAL_TITLE: &str = concat!(
+    env!("COMPTOIR_PRODUCT_NAME"),
+    " ne peut pas ouvrir ses données."
+);
+
+/// The one button of the dialog of a refusal, which quits the application.
+pub const QUIT_BUTTON: &str = "Quitter";
+
+/// The status the application quits with after a refusal.
+pub const REFUSAL_EXIT_CODE: i32 = 1;
+
+/// Why the data could not be opened, as the dialog says it under its title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    pub reason: String,
+}
+
+/// The native dialog that says a refusal, with its one button. `closed` is called once the
+/// person has closed it.
+pub trait RefusalDialog {
+    fn show(&self, refusal: &Refusal, closed: Box<dyn FnOnce() + Send>);
+}
+
+/// The end of the application, with its status.
+pub trait Exit: Send + 'static {
+    fn exit(&self, code: i32);
+}
+
+/// The data of the station, open: its database and the station it belongs to, which every entry
+/// of the change journal names.
+pub struct OpenedData {
+    pub database: Database,
+    pub station: StationId,
+}
+
+/// Opens the database in `folder`, creating the folder when it is missing, and reads its station,
+/// made at the first opening. When it cannot be opened or read, shows why in the dialog, asks the
+/// exit once the dialog is closed, and gives nothing: the caller opens no window. The database is
+/// left as it was (see `comptoir_sqlite`).
+pub async fn open_data(
+    folder: &Path,
+    dialog: &impl RefusalDialog,
+    exit: impl Exit,
+) -> Option<OpenedData> {
+    let opened = match std::fs::create_dir_all(folder) {
+        Ok(()) => opened_with_its_station(folder).await,
+        Err(e) => Err(format!(
+            "Le dossier de tes données n'a pas pu être créé : {e}."
+        )),
+    };
+    match opened {
+        Ok(data) => Some(data),
+        Err(reason) => {
+            let refusal = Refusal {
+                reason: format!("{reason}\n\nDossier : {}", folder.display()),
+            };
+            dialog.show(&refusal, Box::new(move || exit.exit(REFUSAL_EXIT_CODE)));
+            None
+        }
+    }
+}
+
+/// The database of `folder` and its station, or why they could not be read, in the words of the
+/// interface.
+async fn opened_with_its_station(folder: &Path) -> Result<OpenedData, String> {
+    let database = Database::open(folder).await.map_err(|e| reason_of(&e))?;
+    match database.station(&UuidV7Generator).await {
+        Ok(station) => Ok(OpenedData { database, station }),
+        Err(e) => {
+            database.close().await;
+            Err(reason_of(&OpenError::Database(e)))
+        }
+    }
+}
+
+/// Why the database could not be opened, in the words of the interface.
+fn reason_of(error: &OpenError) -> String {
+    match error {
+        OpenError::NewerSchema { found, known } => format!(
+            "Une version plus récente de {PRODUCT_NAME} les a écrites (schéma {found}, cette \
+             version connaît jusqu'au schéma {known}). Mets {PRODUCT_NAME} à jour pour les ouvrir."
+        ),
+        OpenError::Database(e) => format!("Le système refuse de les ouvrir ou de les lire : {e}."),
+        OpenError::Migration(e) => format!("Leur mise à jour a échoué : {e}."),
+        OpenError::Backup { path, source } => format!(
+            "La copie faite avant leur mise à jour n'a pas pu être écrite ({}) : {source}.",
+            path.display()
+        ),
+        OpenError::Private { path, source } => format!(
+            "Le système refuse de créer {} ou de le réserver à ton seul compte : {source}.",
+            path.display()
+        ),
+    }
+}

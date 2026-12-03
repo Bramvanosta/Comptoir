@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../node_modules/@biomejs/biome/configuration_schema.json",
+  "root": true,
+  "vcs": { "enabled": false },
+  "files": { "includes": ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"] },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": { "rules": { "preset": "none" } },
+  "overrides": [
+    {
+      "includes": ["**", "!**/*.test.*", "!**/*.test-d.*", "!**/testing/**"],
+      "plugins": ["./showing-interface.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "BigInt": "The interface only shows what the core answers: it computes nothing, with no BigInt.",
+                  "Intl": "The interface only shows what the core answers: it formats nothing, with no Intl."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,177 @@
+//! The example data set as the material cost takes it, and the check of a line against its
+//! reference case.
+//!
+//! Profitability lists no other context, its tests included (tests/dependency_rules.rs), so the
+//! inputs Recipes and Purchasing give it are made here from the example data by the rules
+//! `reference-cases.md` writes for the person who computes it by hand: the quantity bought is the
+//! quantity divided by one minus the loss; the unit price of an article is the latest price of its
+//! preferred offer dated on or before the day, divided by its pack size, for the reference
+//! quantity of the article. The same set read through Recipes and Purchasing themselves is the
+//! composition of the app crate.
+
+use std::cmp::Ordering;
+
+use comptoir_example_data::{
+    ExampleArticle, ExampleComponent, ExampleData, ExampleRecipe, ReferenceLine, example_data,
+};
+use comptoir_kernel::{CalendarDay, Conversion, Quantity, QuantityOutcome, Ratio, Sign, Unit};
+use comptoir_profitability::{
+    ArticleId, ArticlePrice, ArticleToCost, ComponentId, ComponentToCost, CostLine,
+    IngredientToCost, NestedRecipeToCost, NoUnitPriceReason, RecipeId, RecipeToCost,
+};
+
+use super::{conversion, unit_price};
+
+const PERCENT: i32 = 100;
+
+/// The recipes and the articles of the example data set, as the material cost takes them.
+pub struct ExampleSetToCost {
+    /// Every recipe of the set, each after every recipe it holds.
+    pub recipes: Vec<RecipeToCost>,
+    pub articles: Vec<ArticleToCost>,
+}
+
+/// The weight of a piece of an article, as the conversion it holds.
+fn conversions_of(article: &ExampleArticle) -> Vec<Conversion> {
+    article
+        .piece_weight
+        .iter()
+        .map(|weight| conversion(Quantity::of(1, Unit::Piece), weight.clone()))
+        .collect()
+}
+
+/// The unit price of an article on a day: the latest price of its preferred offer dated on or
+/// before the day, divided by its pack size brought to the reference quantity of the article.
+fn price_of(set: &ExampleData, article: &ExampleArticle, day: CalendarDay) -> ArticlePrice {
+    let Some(offer) = set
+        .offers
+        .iter()
+        .find(|offer| offer.article_id == article.id && offer.is_preferred)
+    else {
+        return Err(NoUnitPriceReason::NoOffer);
+    };
+    let Some(price) = set
+        .purchase_prices
+        .iter()
+        .filter(|price| price.offer_id == offer.id && price.date.compare(&day) != Sign::Positive)
+        .max_by(|first, second| Ordering::from(first.date.compare(&second.date)))
+    else {
+        return Err(NoUnitPriceReason::NoPrice);
+    };
+    let per = article.unit.reference_quantity();
+    let conversions = conversions_of(article);
+    let pack = offer
+        .pack_size
+        .in_unit(per.unit(), conversions.first())
+        .map_err(|refusal| {
+            let QuantityOutcome::MissingConversion { from, to } = refusal.outcome;
+            NoUnitPriceReason::PackDoesNotConvert { from, to }
+        })?;
+    Ok(unit_price(price.amount.clone(), &pack))
+}
+
+/// The quantity bought of an ingredient: its quantity divided by one minus its loss.
+fn bought(quantity: &Quantity, loss: Option<&Ratio>) -> Quantity {
+    let Some(loss) = loss else {
+        return quantity.clone();
+    };
+    let kept = Ratio::from(PERCENT).minus(loss);
+    let factor = Ratio::from(PERCENT)
+        .divided_by(&kept)
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    quantity.times(&factor)
+}
+
+fn component_of(component: &ExampleComponent) -> ComponentToCost {
+    match component {
+        ExampleComponent::Recipe(nested) => ComponentToCost::Recipe(NestedRecipeToCost {
+            id: ComponentId::from(nested.id),
+            recipe_id: RecipeId::from(nested.nested_recipe_id),
+            quantity: nested.quantity.clone(),
+        }),
+        ExampleComponent::Ingredient(ingredient) => ComponentToCost::Ingredient(IngredientToCost {
+            id: ComponentId::from(ingredient.id),
+            article_id: ArticleId::from(ingredient.article_id),
+            quantity_bought: bought(&ingredient.quantity, ingredient.loss.as_ref()),
+        }),
+    }
+}
+
+fn recipe_of(recipe: &ExampleRecipe) -> RecipeToCost {
+    RecipeToCost {
+        id: RecipeId::from(recipe.id),
+        name: recipe.name.to_string(),
+        r#yield: recipe.r#yield.quantity.clone(),
+        components: recipe.components.iter().map(component_of).collect(),
+    }
+}
+
+/// The example data set as the material cost takes it, its prices those of a day: by default the
+/// set's today, on which its figures are those of the reference cases.
+pub fn example_set_to_cost(day: Option<CalendarDay>) -> ExampleSetToCost {
+    let set = example_data();
+    let day = day.unwrap_or(set.today);
+    ExampleSetToCost {
+        recipes: set.recipes.iter().map(recipe_of).collect(),
+        articles: set
+            .articles
+            .iter()
+            .map(|article| ArticleToCost {
+                id: ArticleId::from(article.id),
+                name: article.name.to_string(),
+                price: price_of(&set, article, day),
+                conversions: conversions_of(article),
+            })
+            .collect(),
+    }
+}
+
+/// Whether two quantities are the same, whatever units of one dimension they are written in.
+fn is_same_quantity(first: Option<&Quantity>, second: Option<&Quantity>) -> bool {
+    match (first, second) {
+        (Some(first), Some(second)) => first.compare(second, None) == Ok(Sign::Zero),
+        (first, second) => first.is_none() && second.is_none(),
+    }
+}
+
+/// The figures of a line that differ from those its reference line writes, by their names.
+pub fn differences_of(line: &CostLine, reference: &ReferenceLine) -> Vec<&'static str> {
+    let bought = match line {
+        CostLine::Ingredient(line) => &line.component.quantity_bought,
+        CostLine::NestedRecipe(line) => &line.component.quantity,
+    };
+    let mut differences = Vec::new();
+    if !is_same_quantity(Some(bought), Some(&reference.bought)) {
+        differences.push("quantity bought");
+    }
+    let Ok(priced) = line.line_cost() else {
+        if reference.cost.is_some() {
+            differences.push("cost (none computed)");
+        }
+        return differences;
+    };
+    if !is_same_quantity(priced.converted.as_ref(), reference.converted.as_ref()) {
+        differences.push("converted quantity");
+    }
+    if reference.unit_price.as_ref() != Some(&priced.unit_price) {
+        differences.push("unit price");
+    }
+    if reference.cost.as_ref() != Some(&priced.cost) {
+        differences.push("cost");
+    }
+    differences
+}
+
+/// Holds that a line of a material cost has the figures its reference line writes: the quantity
+/// bought, the converted quantity, the unit price and the cost, each compared whatever unit it is
+/// written in, since the file writes 2 500 g where the cost converts to 2,5 kg.
+#[track_caller]
+pub fn assert_costs_as_written(line: &CostLine, reference: &ReferenceLine) {
+    let differences = differences_of(line, reference);
+    assert!(
+        differences.is_empty(),
+        "the line of {} differs from the file in: {}",
+        reference.component,
+        differences.join(", ")
+    );
+}

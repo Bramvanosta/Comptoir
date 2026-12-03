@@ -1,0 +1,67 @@
+use std::future::Future;
+
+use comptoir_kernel::Unit;
+
+use crate::domain::ingredient::{Article, ArticleId, ArticleType};
+
+/// An article of Purchasing as a recipe shows it beside a component: its identifier, its name as
+/// it is written, its type, which the line of the component shows, and the unit it is dosed in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ingredient {
+    pub id: ArticleId,
+    pub name: String,
+    pub r#type: ArticleType,
+    pub unit: Unit,
+}
+
+impl From<&Article> for Ingredient {
+    fn from(article: &Article) -> Self {
+        Self {
+            id: article.id,
+            name: article.name.clone(),
+            r#type: article.r#type,
+            unit: article.unit,
+        }
+    }
+}
+
+/// The articles of Purchasing as a recipe asks for them when it writes a component, read through
+/// the stores `S` of the write unit. A port beside the stores, not one of them: Purchasing fulfils
+/// it and the app crate composes the two on a type of its own (CPT-07.31), so that Recipes never
+/// names Purchasing.
+pub trait Ingredients<S> {
+    type Error;
+
+    /// The article as it is now, kept from deletion until the unit ends, so that a component never
+    /// lacks its article. None when no article has the identifier.
+    fn find_article_kept_from_deletion(
+        &self,
+        stores: &mut S,
+        id: ArticleId,
+    ) -> impl Future<Output = Result<Option<Article>, Self::Error>>;
+
+    /// The article a component of the recipe read for a change is a quantity of, as it is now. It
+    /// fails when no article has the identifier: the component keeps it from deletion, so only a
+    /// store kept corrupted meets it.
+    fn article_of_component(
+        &self,
+        stores: &mut S,
+        id: ArticleId,
+    ) -> impl Future<Output = Result<Article, Self::Error>>;
+}
+
+/// The articles of Purchasing as a recipe shows them beside its components, read outside any
+/// write unit. Purchasing fulfils it and the app crate composes it (CPT-07.31): Recipes reads no
+/// table of Purchasing itself.
+pub trait IngredientReading {
+    type Error;
+
+    /// The ingredients the components of a recipe are quantities of, each once, in no order that
+    /// is promised, all in one read so that an adapter reads them as they are at one time. It
+    /// fails when an identifier has no article: a component keeps its article from deletion, so
+    /// only a store kept corrupted meets it.
+    fn ingredients_of_components(
+        &self,
+        ids: &[ArticleId],
+    ) -> impl Future<Output = Result<Vec<Ingredient>, Self::Error>>;
+}

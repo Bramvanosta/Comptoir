@@ -1,0 +1,634 @@
+import type { Page } from "@playwright/test";
+import { generatePath } from "react-router";
+import type { RecipeOnItsPage, StepOnItsPage, TypedStepChange } from "../api/bindings.ts";
+import { Path } from "../routes/paths.ts";
+import { aCategory } from "../testing/category-builder.ts";
+import {
+  answerCommand,
+  answerCommandOnceReleased,
+  commandsCalledBy,
+  failCommand,
+  failToReachCommand,
+} from "../testing/command-answers.ts";
+import { aRecipe, aStep } from "../testing/recipe-builder.ts";
+import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
+import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
+import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+
+// Examples, on the fictional tart of the mockup (m1.html, view 3, the block Étapes): the core is
+// the test's, in the stage. Every value the core writes is a literal here, as
+// the core writes it (`src-tauri/tests/steps_on_its_page.rs` pins the same texts).
+const MESSAGE = "An example of a message.";
+
+const TARTS = aCategory().build();
+const TART_ID = "00000000-0000-4000-8000-0000000007a1";
+
+const ROLL = aStep(
+  "01",
+  "1",
+  "Abaisser la pâte sucrée à 2,5 mm entre deux feuilles et la laisser reposer 10 minutes au froid. Détailler douze disques de 10 cm, foncer les cercles de 8 cm en chassant l'air dans les angles, puis araser le bord au couteau. Piquer le fond.",
+  { workingTime: ["15", "15 min"] },
+);
+const BAKE = aStep(
+  "02",
+  "2",
+  "Cuire à blanc à 160 °C, four ventilé, sur plaque perforée, jusqu'à une couleur blonde uniforme. Décercler à la sortie du four et laisser refroidir sur grille.",
+  { appliance: ["Four", ["25", "25 min"]] },
+);
+const FILL = aStep(
+  "03",
+  "3",
+  "Détendre la crème citron au fouet pour la lisser. Garnir chaque fond à ras bord à la poche, puis lisser à la spatule coudée.",
+);
+const TOTALS = "15 min de travail, 25 min de Four";
+
+const tartWith = (steps: readonly StepOnItsPage[], totals: string | null): RecipeOnItsPage =>
+  aRecipe().withId(TART_ID).inCategory(TARTS).withSteps(steps, totals).build();
+
+const TART = tartWith([ROLL, BAKE, FILL], TOTALS);
+const THE_TART: RecipePageHeld = {
+  recipe: TART,
+  cost: aRecipeCost().of(TART).build(),
+  categories: [TARTS],
+};
+
+const PATH_OF_THE_TART = generatePath(Path.Recipe, { id: TART_ID });
+
+async function openTheTart(page: Page, state: string, held = THE_TART): Promise<void> {
+  answerTheRecipePage(page, held);
+  await openScreen(page, {
+    screen: Screen.RecipeEditing,
+    state,
+    path: PATH_OF_THE_TART,
+  });
+}
+
+/** Answers the recipe read again after a write of a step with the recipe given, from now on. */
+const answerTheReadAgain = (page: Page, recipe: RecipeOnItsPage) =>
+  answerCommand(page, { command: "readRecipe", arguments: [TART_ID], answer: recipe });
+
+/** Answers the change of a step with the step given, from now on. */
+const answerTheChange = (
+  page: Page,
+  step: StepOnItsPage,
+  change: TypedStepChange,
+  answer: StepOnItsPage,
+) => answerCommand(page, { command: "changeStep", arguments: [TART_ID, step.id, change], answer });
+
+const stepList = (page: Page) => page.getByRole("list", { name: "Étapes de la recette" });
+const numbers = (page: Page) => stepList(page).locator(".recipe-step-number");
+const textOf = (page: Page, number: string) =>
+  page.getByRole("textbox", { name: `Texte de l'étape ${number}`, exact: true });
+const handleOf = (page: Page, number: string) =>
+  page.getByRole("button", { name: `Déplacer l'étape ${number}`, exact: true });
+const timesOf = (page: Page, number: string) =>
+  // The name of a control collapses the narrow space before the colon into a space.
+  page.getByRole("button", { name: new RegExp(`^Temps de l'étape ${number}\\s:`, "u") });
+const stepsHeading = (page: Page) => page.getByRole("heading", { name: /^Étapes/u });
+const adder = (page: Page) => page.getByRole("textbox", { name: "Ajouter une étape", exact: true });
+const timeField = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
+const said = (page: Page) => page.locator(".recipe-steps > [aria-live='polite']");
+
+test("CPT-07.9: the steps take the full width under the components and the cost, each with its number, its text, its times as pills, its handle and its bin, and the totals in the heading", async ({
+  page,
+}) => {
+  await openTheTart(page, "steps");
+
+  await expect(stepsHeading(page)).toHaveText(`Étapes ${TOTALS}`);
+  await expect(numbers(page)).toHaveText(["1", "2", "3"]);
+  await expect(textOf(page, "1")).toHaveValue(ROLL.text);
+  await expect(timesOf(page, "1")).toContainText("Travail 15 min");
+  await expect(timesOf(page, "2")).toContainText("Four 25 min");
+  await expect(timesOf(page, "3")).toContainText("Ajouter un temps");
+  await expect(handleOf(page, "3")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Supprimer l'étape 2", exact: true }),
+  ).toBeVisible();
+  await expect(adder(page)).toBeVisible();
+  // Under the two columns, as wide as both.
+  const steps = await page.locator(".recipe-steps").boundingBox();
+  const columns = await page.locator(".recipe-page-columns").boundingBox();
+  expect(steps?.width).toBe(columns?.width);
+  expect(steps?.y ?? 0).toBeGreaterThan((columns?.y ?? 0) + (columns?.height ?? 0) - 1);
+  await keepScreen(page);
+});
+
+test("CPT-07.9: the text of a step and the name of an appliance take no more than the core reads", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-lengths");
+
+  // 2000 characters and 80 for the spaces the core trims; a name, 120 and 80.
+  await expect(textOf(page, "1")).toHaveAttribute("maxlength", "2080");
+  await expect(adder(page)).toHaveAttribute("maxlength", "2080");
+  await timesOf(page, "1").click();
+  await expect(timeField(page, "Appareil")).toHaveAttribute("maxlength", "200");
+});
+
+test("CPT-07.9: a recipe without a step says so, and its heading has no totals", async ({
+  page,
+}) => {
+  const bare = tartWith([], null);
+  await openTheTart(page, "no-step", { ...THE_TART, recipe: bare });
+
+  await expect(stepsHeading(page)).toHaveText("Étapes");
+  await expect(page.getByText("Aucune étape pour l'instant.")).toBeVisible();
+});
+
+test("CPT-07.9 AC1: a step added with its text typed is the last step, and keeps its text once the page is reopened", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-added");
+  const text = "Au moment de servir, zester le citron vert au-dessus de chaque tartelette.";
+  const zest = aStep("04", "4", text);
+  const added = answerCommand(page, {
+    command: "addStep",
+    arguments: [TART_ID, { text }],
+    answer: zest,
+  });
+  const withTheZest = tartWith([ROLL, BAKE, FILL, zest], TOTALS);
+  const read = answerTheReadAgain(page, withTheZest);
+
+  await adder(page).fill(text);
+  await adder(page).press("Control+Enter");
+
+  await expect.poll(() => read.length).toBe(1);
+  expect(added).toHaveLength(1);
+  await expect(numbers(page)).toHaveText(["1", "2", "3", "4"]);
+  await expect(textOf(page, "4")).toHaveValue(text);
+  // Emptied for the next step, the focus kept on it.
+  await expect(adder(page)).toHaveValue("");
+  await expect(adder(page)).toBeFocused();
+  expect(commandsCalledBy(page).slice(-2)).toEqual(["add_step", "read_recipe"]);
+
+  answerTheRecipePage(page, { ...THE_TART, recipe: withTheZest });
+  await page.reload();
+  await expect(textOf(page, "4")).toHaveValue(text);
+});
+
+test("CPT-07.9 AC1: a text the core refuses is said beside the adder, which keeps what was typed and adds nothing", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-refused");
+  failCommand(page, {
+    command: "addStep",
+    arguments: [TART_ID, { text: "  " }],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "text", reason: "empty" },
+    },
+  });
+
+  await adder(page).fill("  ");
+  await adder(page).press("Control+Enter");
+
+  await expect(adder(page)).toHaveAccessibleDescription("Écris le texte de l'étape.");
+  await expect(adder(page)).toHaveValue("  ");
+  await expect(numbers(page)).toHaveText(["1", "2", "3"]);
+  // Read once, when the page opened: a refused addition is not followed by a read.
+  expect(commandsCalledBy(page).filter((command) => command === "read_recipe")).toHaveLength(1);
+});
+
+test("CPT-07.9 AC1: leaving the adder empty sends nothing", async ({ page }) => {
+  await openTheTart(page, "step-not-added");
+
+  await adder(page).focus();
+  await adder(page).blur();
+
+  expect(commandsCalledBy(page)).not.toContain("add_step");
+});
+
+test("CPT-07.9 AC1: a text changed in place is sent as typed, and the recipe is read again", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-text");
+  const text = "Garnir chaque fond à la poche.";
+  const filled = { ...FILL, text };
+  answerTheChange(page, FILL, { text }, filled);
+  const read = answerTheReadAgain(page, tartWith([ROLL, BAKE, filled], TOTALS));
+
+  await textOf(page, "3").fill(text);
+  await textOf(page, "3").blur();
+
+  await expect.poll(() => read.length).toBe(1);
+  await expect(textOf(page, "3")).toHaveValue(text);
+});
+
+test("CPT-07.9 AC2: a working time, an appliance with its duration and a resting time set on a step show on its pills, and the totals of the heading follow", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-times");
+  const timed = aStep("03", "3", FILL.text, {
+    workingTime: ["10", "10 min"],
+    appliance: ["Four", ["5", "5 min"]],
+    restingTime: ["120", "2 h"],
+  });
+  const sent = answerTheChange(
+    page,
+    FILL,
+    { workingTime: "10", appliance: "Four", applianceTime: "5", restingTime: "120" },
+    timed,
+  );
+  const totals = "25 min de travail, 30 min de Four, 2 h de repos";
+  const read = answerTheReadAgain(page, tartWith([ROLL, BAKE, timed], totals));
+
+  await timesOf(page, "3").click();
+  await expect(timesOf(page, "3")).toHaveAttribute("aria-expanded", "true");
+  await expect(timeField(page, "Travail, en minutes")).toBeFocused();
+  await timeField(page, "Travail, en minutes").fill("10");
+  await timeField(page, "Appareil").fill("Four");
+  await timeField(page, "Appareil, en minutes").fill("5");
+  await timeField(page, "Repos, en minutes").fill("120");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+
+  await expect.poll(() => read.length).toBe(1);
+  expect(sent).toHaveLength(1);
+  await expect(timesOf(page, "3")).toContainText("Travail 10 min");
+  await expect(timesOf(page, "3")).toContainText("Four 5 min");
+  await expect(timesOf(page, "3")).toContainText("Repos 2 h");
+  await expect(stepsHeading(page)).toHaveText(`Étapes ${totals}`);
+  // The form closes, the focus back on what opened it.
+  await expect(timeField(page, "Repos, en minutes")).toHaveCount(0);
+  await expect(timesOf(page, "3")).toBeFocused();
+});
+
+test("CPT-07.9 AC2: the form of the times starts from the times the step has, and a time left blank is sent blank to be removed", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-time-removed");
+  const untimed = aStep("01", "1", ROLL.text);
+  answerTheChange(
+    page,
+    ROLL,
+    { workingTime: "", appliance: "", applianceTime: "", restingTime: "" },
+    untimed,
+  );
+  answerTheReadAgain(page, tartWith([untimed, BAKE, FILL], "25 min de Four"));
+
+  await timesOf(page, "1").click();
+  await expect(timeField(page, "Travail, en minutes")).toHaveValue("15");
+  await timeField(page, "Travail, en minutes").fill("");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+
+  await expect(timesOf(page, "1")).toContainText("Ajouter un temps");
+  await expect(stepsHeading(page)).toHaveText("Étapes 25 min de Four");
+});
+
+test("CPT-07.9 AC2: a time the core refuses is said beside its field, which takes the focus, and the form stays open", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-time-refused");
+  failCommand(page, {
+    command: "changeStep",
+    arguments: [
+      TART_ID,
+      FILL.id,
+      { workingTime: "", appliance: "Four", applianceTime: "", restingTime: "" },
+    ],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "applianceTime", reason: "empty" },
+    },
+  });
+
+  await timesOf(page, "3").click();
+  await timeField(page, "Appareil").fill("Four");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+
+  const appliance = timeField(page, "Appareil, en minutes");
+  await expect(appliance).toHaveAccessibleDescription("Écris le temps de l'appareil, en minutes.");
+  await expect(appliance).toBeFocused();
+  await expect(timeField(page, "Appareil")).toHaveValue("Four");
+  await keepScreen(page);
+});
+
+test("CPT-07.9 AC2: a time that is no whole number of minutes is said beside its field as the core refused it", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-time-not-a-duration");
+  failCommand(page, {
+    command: "changeStep",
+    arguments: [
+      TART_ID,
+      FILL.id,
+      { workingTime: "", appliance: "", applianceTime: "", restingTime: "1,5" },
+    ],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "restingTime", reason: "not_a_duration" },
+    },
+  });
+
+  await timesOf(page, "3").click();
+  await timeField(page, "Repos, en minutes").fill("1,5");
+  await timeField(page, "Repos, en minutes").press("Enter");
+
+  await expect(timeField(page, "Repos, en minutes")).toHaveAccessibleDescription(
+    "Écris un nombre entier de minutes, de 1 à 43 200, comme 15 ou 120.",
+  );
+});
+
+test("CPT-07.9 AC2: Escape closes the form of the times without sending them", async ({ page }) => {
+  await openTheTart(page, "step-times-cancelled");
+
+  await timesOf(page, "2").click();
+  await timeField(page, "Repos, en minutes").fill("30");
+  await timeField(page, "Repos, en minutes").press("Escape");
+
+  await expect(timeField(page, "Repos, en minutes")).toHaveCount(0);
+  await expect(timesOf(page, "2")).toBeFocused();
+  expect(commandsCalledBy(page)).not.toContain("change_step");
+});
+
+/** The steps the core answers once the third is moved first, numbered in the new order. */
+const MOVED_FIRST = [
+  { ...FILL, number: "1" },
+  { ...ROLL, number: "2" },
+  { ...BAKE, number: "3" },
+];
+
+test("CPT-07.9 AC3: the third step dragged by its handle onto the first goes first, and the numbers follow the new order", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-dragged");
+  const sent = answerCommand(page, {
+    command: "moveStep",
+    arguments: [TART_ID, FILL.id, { position: 1 }],
+    answer: { steps: MOVED_FIRST },
+  });
+  answerTheReadAgain(page, tartWith(MOVED_FIRST, TOTALS));
+
+  const from = await handleOf(page, "3").boundingBox();
+  const target = await handleOf(page, "1").boundingBox();
+  if (from === null || target === null) {
+    throw new Error("The handles are not drawn.");
+  }
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + 2, { steps: 5 });
+  await page.mouse.up();
+
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(numbers(page)).toHaveText(["1", "2", "3"]);
+  await expect(textOf(page, "1")).toHaveValue(FILL.text);
+  await expect(textOf(page, "2")).toHaveValue(ROLL.text);
+  await expect(textOf(page, "3")).toHaveValue(BAKE.text);
+});
+
+test("CPT-07.9 AC3: a drag starts from the main button of the pointer only", async ({ page }) => {
+  await openTheTart(page, "step-not-dragged");
+
+  const from = await handleOf(page, "3").boundingBox();
+  const target = await handleOf(page, "1").boundingBox();
+  if (from === null || target === null) {
+    throw new Error("The handles are not drawn.");
+  }
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(target.x + target.width / 2, target.y + 2, { steps: 5 });
+  await page.mouse.up({ button: "middle" });
+
+  expect(commandsCalledBy(page)).not.toContain("move_step");
+});
+
+test("CPT-07.9 AC4: the third step moved first with the keyboard alone, up twice, is sent one move after the other, the numbers follow and the new place is said", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-moved");
+  const once = [
+    { ...ROLL, number: "1" },
+    { ...FILL, number: "2" },
+    { ...BAKE, number: "3" },
+  ];
+  const first = answerCommandOnceReleased(page, {
+    command: "moveStep",
+    arguments: [TART_ID, FILL.id, { position: 2 }],
+    answer: { steps: once },
+  });
+  const firstRead = answerTheReadAgain(page, tartWith(once, TOTALS));
+
+  await handleOf(page, "3").focus();
+  await expect(handleOf(page, "3")).toHaveAccessibleDescription(
+    "Flèche haut ou bas pour la déplacer d'une place.",
+  );
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => first.received.length).toBe(1);
+  await page.keyboard.press("ArrowUp");
+  const second = answerCommandOnceReleased(page, {
+    command: "moveStep",
+    arguments: [TART_ID, FILL.id, { position: 1 }],
+    answer: { steps: MOVED_FIRST },
+  });
+  expect(second.received).toHaveLength(0);
+  first.release();
+  // The second move is sent once the first was answered and the recipe read again after it.
+  await expect.poll(() => second.received.length).toBe(1);
+  expect(firstRead).toHaveLength(1);
+  answerTheReadAgain(page, tartWith(MOVED_FIRST, TOTALS));
+  second.release();
+
+  await expect(numbers(page)).toHaveText(["1", "2", "3"]);
+  await expect(textOf(page, "1")).toHaveValue(FILL.text);
+  await expect(textOf(page, "2")).toHaveValue(ROLL.text);
+  await expect(textOf(page, "3")).toHaveValue(BAKE.text);
+  await expect(handleOf(page, "1")).toBeFocused();
+  await expect(said(page)).toHaveText("Étape déplacée, c'est maintenant l'étape 1.");
+});
+
+test("CPT-07.9 AC4: the first step does not go up, nor the last down: nothing is sent and it is said", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-not-moved");
+
+  await handleOf(page, "1").press("ArrowUp");
+  await expect(said(page)).toHaveText("C'est déjà la première étape.");
+  // Said again, the region changes, so that a screen reader says it again.
+  const once = await said(page).textContent();
+  await handleOf(page, "1").press("ArrowUp");
+  await expect.poll(() => said(page).textContent()).not.toBe(once);
+  await expect(said(page)).toHaveText("C'est déjà la première étape.");
+  const twice = await said(page).textContent();
+  await handleOf(page, "1").press("ArrowUp");
+  await expect.poll(() => said(page).textContent()).not.toBe(twice);
+  await handleOf(page, "3").press("ArrowDown");
+  await expect(said(page)).toHaveText("C'est déjà la dernière étape.");
+
+  await expect(handleOf(page, "3")).toBeFocused();
+  expect(commandsCalledBy(page)).not.toContain("move_step");
+});
+
+test("CPT-07.9 AC4: the first step moved down with the keyboard has the focus back on its handle as soon as the steps the core answered show, wherever its row went, before the recipe is read again", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-moved-down");
+  const rollSecond = [
+    { ...BAKE, number: "1" },
+    { ...ROLL, number: "2" },
+    { ...FILL, number: "3" },
+  ];
+  const moved = answerCommandOnceReleased(page, {
+    command: "moveStep",
+    arguments: [TART_ID, ROLL.id, { position: 2 }],
+    answer: { steps: rollSecond },
+  });
+  const read = answerCommandOnceReleased(page, {
+    command: "readRecipe",
+    arguments: [TART_ID],
+    answer: tartWith(rollSecond, TOTALS),
+  });
+
+  await handleOf(page, "1").press("ArrowDown");
+  await expect.poll(() => moved.received.length).toBe(1);
+  // The focus lost, as an engine loses it on a row it moves: it is brought back all the same.
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  });
+  moved.release();
+
+  await expect(textOf(page, "2")).toHaveValue(ROLL.text);
+  await expect(handleOf(page, "2")).toBeFocused();
+  await expect(said(page)).toHaveText("Étape déplacée, c'est maintenant l'étape 2.");
+  expect(read.received).toHaveLength(1);
+  read.release();
+});
+
+test("CPT-07.9 AC4: a move that does not reach the core is said, and the order stays", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-move-failed");
+  failToReachCommand(page, {
+    command: "moveStep",
+    arguments: [TART_ID, FILL.id, { position: 2 }],
+  });
+
+  await handleOf(page, "3").press("ArrowUp");
+
+  await expect(page.locator(".recipe-steps > .recipe-steps-refusal")).toHaveText(/ne répond pas/u);
+  await expect(textOf(page, "3")).toHaveValue(FILL.text);
+});
+
+const binOf = (page: Page, number: string) =>
+  page.getByRole("button", { name: `Supprimer l'étape ${number}`, exact: true });
+
+test("CPT-07.9 AC5, CPT-07.12: a step whose bin is pressed is hidden at once, the focus on the bin of the step now at its place; once its banner is closed the core removes it, numbered as it answers, and the totals follow", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-removed");
+  const fillSecond = { ...FILL, number: "2" };
+  const removed = answerCommandOnceReleased(page, {
+    command: "removeStep",
+    arguments: [TART_ID, BAKE.id],
+    answer: { steps: [ROLL, fillSecond] },
+  });
+  const read = answerCommandOnceReleased(page, {
+    command: "readRecipe",
+    arguments: [TART_ID],
+    answer: tartWith([ROLL, fillSecond], "15 min de travail"),
+  });
+
+  await binOf(page, "2").click();
+  // Hidden, the others numbered as the core last wrote them until the removal is sent.
+  await expect(numbers(page)).toHaveText(["1", "3"]);
+  await expect(binOf(page, "3")).toBeFocused();
+  expect(removed.received).toHaveLength(0);
+
+  await page.getByRole("button", { name: "Fermer" }).click();
+  await expect.poll(() => removed.received.length).toBe(1);
+  // The banner had the focus: it goes back to the bin of the step now at its place.
+  await expect(binOf(page, "3")).toBeFocused();
+  removed.release();
+
+  // The steps the removal answered, numbered by the core, before the recipe is read again.
+  await expect.poll(() => read.received.length).toBe(1);
+  await expect(numbers(page)).toHaveText(["1", "2"]);
+  await expect(textOf(page, "2")).toHaveValue(FILL.text);
+  await expect(binOf(page, "2")).toBeFocused();
+  read.release();
+  await expect(stepsHeading(page)).toHaveText("Étapes 15 min de travail");
+});
+
+test("CPT-07.9 AC5, CPT-07.12: the last step hidden gives the focus to the bin of the step before it, and the only step to the line that adds one", async ({
+  page,
+}) => {
+  await openTheTart(page, "steps-removed-to-none");
+  const kept = [ROLL, { ...BAKE, number: "2" }];
+  answerCommand(page, {
+    command: "removeStep",
+    arguments: [TART_ID, FILL.id],
+    answer: { steps: kept },
+  });
+  answerTheReadAgain(page, tartWith(kept, TOTALS));
+
+  await binOf(page, "3").click();
+
+  await expect(numbers(page)).toHaveText(["1", "2"]);
+  await expect(binOf(page, "2")).toBeFocused();
+
+  // The second removal sends the first, whose banner it replaces.
+  answerCommand(page, {
+    command: "removeStep",
+    arguments: [TART_ID, BAKE.id],
+    answer: { steps: [ROLL] },
+  });
+  answerTheReadAgain(page, tartWith([ROLL], "15 min de travail"));
+  await binOf(page, "2").click();
+  await expect(numbers(page)).toHaveText(["1"]);
+  await expect(binOf(page, "1")).toBeFocused();
+
+  await binOf(page, "1").click();
+  await expect(page.getByText("Aucune étape pour l'instant.")).toBeVisible();
+  await expect(adder(page)).toBeFocused();
+});
+
+test("CPT-07.9 AC5: when the recipe cannot be read again after a removal, the step stays removed and the section says so", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-removed-stale");
+  answerCommand(page, {
+    command: "removeStep",
+    arguments: [TART_ID, BAKE.id],
+    answer: { steps: [ROLL, { ...FILL, number: "2" }] },
+  });
+  failToReachCommand(page, { command: "readRecipe", arguments: [TART_ID] });
+
+  await page.getByRole("button", { name: "Supprimer l'étape 2", exact: true }).click();
+  await page.getByRole("button", { name: "Fermer" }).click();
+
+  await expect(page.locator(".recipe-steps > .recipe-steps-refusal")).toHaveText(
+    "La recette n'a pas pu être relue. Recharge la page pour la voir à jour.",
+  );
+  await expect(stepList(page).getByRole("listitem")).toHaveCount(2);
+  // The totals stay the core's last: the page sums nothing.
+  await expect(stepsHeading(page)).toHaveText(`Étapes ${TOTALS}`);
+});
+
+test("CPT-07.9 AC4, CPT-07.12: a step moved while the one above it waits for its banner goes to the place it takes among the steps shown, sent as its place among every step", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-moved-past-a-hidden-one");
+  const movedFirst = [
+    { ...FILL, number: "1" },
+    { ...ROLL, number: "2" },
+    { ...BAKE, number: "3" },
+  ];
+  const moved = answerCommand(page, {
+    command: "moveStep",
+    arguments: [TART_ID, FILL.id, { position: 1 }],
+    answer: { steps: movedFirst },
+  });
+  answerTheReadAgain(page, tartWith(movedFirst, TOTALS));
+
+  await binOf(page, "2").click();
+  await expect(numbers(page)).toHaveText(["1", "3"]);
+  await handleOf(page, "3").press("ArrowUp");
+
+  await expect.poll(() => moved.length).toBe(1);
+  await expect(numbers(page)).toHaveText(["1", "2"]);
+  await expect(textOf(page, "1")).toHaveValue(FILL.text);
+  expect(commandsCalledBy(page)).not.toContain("remove_step");
+});

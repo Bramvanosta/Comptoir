@@ -1,0 +1,505 @@
+//! The steps of a recipe as its page shows them (CPT-07.9): the operations the commands of the
+//! window call, `add_step_on_its_page_inner`, `change_step_on_its_page_inner` and
+//! `move_step_on_its_page_inner`, which take what was typed and answer the steps written, and the
+//! steps and their totals `read_recipe_on_its_page_inner` answers. Examples, on the fictional tart
+//! of the mockup (m1.html, view 3). Every write is by the person at the station.
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod recipes_support;
+
+use comptoir_journal::{ActorKind, ChangeAction};
+use comptoir_lib::commands::{
+    add_step_on_its_page_inner, change_step_on_its_page_inner, move_step_on_its_page_inner,
+    read_recipe_on_its_page_inner, remove_step_inner, remove_step_on_its_page_inner,
+};
+use comptoir_lib::contract::{TypedStepAddition, TypedStepChange};
+use recipes_support::{InMemory, TheseIds, Write, a_tart, arguments, id_of, unreadable};
+use serde_json::{Value, json};
+
+const TART: &str = "00000000-0000-4000-8000-0000000000e1";
+const FIRST: &str = "00000000-0000-4000-8000-0000000000ba";
+const SECOND: &str = "00000000-0000-4000-8000-0000000000bb";
+const THIRD: &str = "00000000-0000-4000-8000-0000000000bc";
+const OVEN: &str = "Four exemple";
+
+impl InMemory {
+    async fn add_on_its_page(&self, text: &str) -> Result<Value, Value> {
+        self.call(add_step_on_its_page_inner(
+            &self.ports(),
+            id_of(TART),
+            arguments(json!({ "text": text })),
+        ))
+        .await
+    }
+
+    async fn change_on_its_page(&self, step: &str, body: Value) -> Result<Value, Value> {
+        self.call(change_step_on_its_page_inner(
+            &self.ports(),
+            id_of(TART),
+            id_of(step),
+            arguments(body),
+        ))
+        .await
+    }
+
+    async fn move_on_its_page(&self, step: &str, position: i32) -> Result<Value, Value> {
+        self.call(move_step_on_its_page_inner(
+            &self.ports(),
+            id_of(TART),
+            id_of(step),
+            arguments(json!({ "position": position })),
+        ))
+        .await
+    }
+
+    /// The tart as its page reads it.
+    async fn page(&self) -> Value {
+        self.call(read_recipe_on_its_page_inner(&self.ports(), id_of(TART)))
+            .await
+            .expect("the tart")
+    }
+}
+
+/// The tart, with the steps of the texts given added from its page, in their order: ba, bb, bc.
+async fn with_steps(texts: &[&str]) -> InMemory {
+    let later: Vec<String> = (0xc0..0xd0)
+        .map(|last| format!("00000000-0000-4000-8000-0000000000{last:x}"))
+        .collect();
+    let mut ids = vec![TART, FIRST, SECOND, THIRD];
+    ids.extend(later.iter().map(String::as_str));
+    let station = InMemory::with_ids(Box::new(TheseIds::of(&ids)));
+    station.recipe(a_tart()).await;
+    for text in texts {
+        station.add_on_its_page(text).await.expect("the step");
+    }
+    station
+}
+
+fn time(value: &str, shown: &str) -> Value {
+    json!({ "value": value, "shown": shown })
+}
+
+/// A step as its page shows it, without a time unless `times` gives some.
+fn step(id: &str, number: &str, text: &str, times: Value) -> Value {
+    let mut step = json!({
+        "id": id,
+        "number": number,
+        "text": text,
+        "workingTime": null,
+        "appliance": null,
+        "restingTime": null,
+    });
+    let fields = step.as_object_mut().expect("an object");
+    fields.extend(times.as_object().expect("an object").clone());
+    step
+}
+
+/// The refusal of what was typed in `field`, and why.
+fn typed_refusal(field: &str, reason: &str, message: &str) -> Value {
+    json!({
+        "kind": "invalid_input",
+        "message": message,
+        "data": { "field": field, "reason": reason },
+    })
+}
+
+#[tokio::test]
+async fn cpt_07_9_ac1_adds_a_step_from_its_page_last_with_its_text_as_typed_answers_it_numbered_and_reads_it_there()
+ {
+    let station = with_steps(&["Foncer les cercles."]).await;
+
+    let added = station
+        .add_on_its_page("  Zester le citron vert\r\nau moment de servir.  ")
+        .await;
+
+    let zested = step(
+        SECOND,
+        "2",
+        "Zester le citron vert\nau moment de servir.",
+        json!({}),
+    );
+    assert_eq!(added, Ok(zested.clone()));
+    let page = station.page().await;
+    assert_eq!(
+        page["steps"],
+        json!([step(FIRST, "1", "Foncer les cercles.", json!({})), zested])
+    );
+    assert_eq!(page["stepTotals"], Value::Null, "no step has a time");
+    let Write {
+        actor,
+        object_kind,
+        action,
+        ..
+    } = station.writes().pop().expect("an entry");
+    assert_eq!(
+        (actor, object_kind.as_str(), action),
+        (ActorKind::Person, "recipe-step", ChangeAction::Created)
+    );
+}
+
+#[tokio::test]
+async fn cpt_07_9_ac1_refuses_a_text_typed_that_shows_nothing_is_too_long_or_holds_a_tab_on_the_text_with_why_and_keeps_nothing()
+ {
+    let station = with_steps(&["Foncer les cercles."]).await;
+    let entries = station.entry_count();
+    for (typed, reason) in [
+        ("   ", "empty"),
+        ("\u{200D}", "empty"),
+        (&"a".repeat(2001), "too_long"),
+        (&"a".repeat(2081), "too_long"),
+        ("Cuire\tà blanc.", "not_one_line"),
+    ] {
+        let added = station.add_on_its_page(typed).await;
+        let refusal = added.expect_err("a refusal");
+        assert_eq!(
+            (&refusal["kind"], &refusal["data"]),
+            (
+                &json!("invalid_input"),
+                &json!({ "field": "text", "reason": reason })
+            ),
+            "{typed:?}"
+        );
+        let changed = station
+            .change_on_its_page(FIRST, json!({ "text": typed }))
+            .await;
+        assert_eq!(
+            changed.expect_err("a refusal")["data"],
+            json!({ "field": "text", "reason": reason }),
+            "{typed:?}"
+        );
+    }
+    assert_eq!(station.entry_count(), entries);
+}
+
+#[tokio::test]
+async fn cpt_07_9_ac2_sets_each_time_as_typed_answers_it_written_for_its_pill_and_the_totals_follow_on_the_page()
+ {
+    let station = with_steps(&["Abaisser la pâte.", "Cuire à blanc.", "Laisser prendre."]).await;
+
+    let worked = station
+        .change_on_its_page(FIRST, json!({ "workingTime": " 15 " }))
+        .await;
+    let baked = station
+        .change_on_its_page(
+            SECOND,
+            json!({ "workingTime": "10", "appliance": OVEN, "applianceTime": "25" }),
+        )
+        .await;
+    let rested = station
+        .change_on_its_page(THIRD, json!({ "restingTime": "120", "workingTime": "15" }))
+        .await;
+
+    assert_eq!(
+        worked,
+        Ok(step(
+            FIRST,
+            "1",
+            "Abaisser la pâte.",
+            json!({ "workingTime": time("15", "15 min") })
+        ))
+    );
+    assert_eq!(
+        baked,
+        Ok(step(
+            SECOND,
+            "2",
+            "Cuire à blanc.",
+            json!({
+                "workingTime": time("10", "10 min"),
+                "appliance": { "name": OVEN, "time": time("25", "25 min") },
+            })
+        ))
+    );
+    assert_eq!(
+        rested,
+        Ok(step(
+            THIRD,
+            "3",
+            "Laisser prendre.",
+            json!({ "workingTime": time("15", "15 min"), "restingTime": time("120", "2 h") })
+        ))
+    );
+    let page = station.page().await;
+    assert_eq!(
+        page["steps"],
+        json!([
+            worked.expect("the step"),
+            baked.expect("the step"),
+            rested.expect("the step")
+        ])
+    );
+    // CPT-07.8 AC5: 15, 10 and 15 minutes of work, 25 of an oven and 2 hours of rest.
+    assert_eq!(
+        page["stepTotals"],
+        json!("40 min de travail, 25 min de Four exemple, 2 h de repos")
+    );
+
+    let removed = station
+        .change_on_its_page(
+            SECOND,
+            json!({ "workingTime": "", "appliance": " ", "applianceTime": "" }),
+        )
+        .await;
+    assert_eq!(removed, Ok(step(SECOND, "2", "Cuire à blanc.", json!({}))));
+    assert_eq!(
+        station.page().await["stepTotals"],
+        json!("30 min de travail, 2 h de repos"),
+        "a time left blank is removed, an appliance with its time"
+    );
+}
+
+#[tokio::test]
+async fn cpt_07_9_ac2_writes_the_totals_of_the_appliances_under_their_names_d_before_a_vowel_in_hours_and_minutes()
+ {
+    let station = with_steps(&["Étuver.", "Cuire.", "Laisser lever."]).await;
+    for (step, body) in [
+        (
+            FIRST,
+            json!({ "appliance": "étuve", "applianceTime": "45" }),
+        ),
+        (
+            SECOND,
+            json!({ "appliance": OVEN, "applianceTime": "50", "restingTime": "65" }),
+        ),
+        (
+            THIRD,
+            json!({ "appliance": "Étuve", "applianceTime": "30" }),
+        ),
+    ] {
+        station
+            .change_on_its_page(step, body)
+            .await
+            .expect("the step");
+    }
+
+    assert_eq!(
+        station.page().await["stepTotals"],
+        json!("1 h 15 d'étuve, 50 min de Four exemple, 1 h 05 de repos")
+    );
+}
+
+#[tokio::test]
+async fn cpt_07_9_ac2_writes_de_before_an_appliance_whose_name_starts_with_a_y() {
+    let station = with_steps(&["Étuver."]).await;
+    station
+        .change_on_its_page(
+            FIRST,
+            json!({ "appliance": "yaourtière exemple", "applianceTime": "480" }),
+        )
+        .await
+        .expect("the step");
+
+    assert_eq!(
+        station.page().await["stepTotals"],
+        json!("8 h de yaourtière exemple")
+    );
+}
+
+#[tokio::test]
+async fn cpt_07_9_ac2_refuses_a_time_typed_that_is_no_number_not_above_zero_or_no_whole_number_of_minutes_up_to_30_days_on_its_field_with_why_and_keeps_nothing()
+ {
+    let station = with_steps(&["Cuire à blanc."]).await;
+    let entries = station.entry_count();
+    for (field, typed, reason) in [
+        ("workingTime", "abc", "not_a_number"),
+        ("restingTime", "1.500", "ambiguous"),
+        ("workingTime", "0", "not_above_zero"),
+        ("restingTime", "-5", "not_above_zero"),
+        ("workingTime", "1,5", "not_a_duration"),
+        ("restingTime", "43201", "not_a_duration"),
+        ("workingTime", "99999999999999999999999", "not_a_duration"),
+    ] {
+        let changed = station
+            .change_on_its_page(FIRST, json!({ field: typed }))
+            .await;
+        assert_eq!(
+            changed.expect_err("a refusal")["data"],
+            json!({ "field": field, "reason": reason }),
+            "{field} {typed}"
+        );
+    }
+    let changed = station
+        .change_on_its_page(FIRST, json!({ "appliance": OVEN, "applianceTime": "0" }))
+        .await;
+    assert_eq!(
+        changed.expect_err("a refusal")["data"],
+        json!({ "field": "applianceTime", "reason": "not_above_zero" })
+    );
+    // 43200 minutes, 30 days, is the longest time a step holds.
+    assert_eq!(
+        station
+            .change_on_its_page(FIRST, json!({ "restingTime": "43200" }))
+            .await
+            .expect("the step")["restingTime"],
+        time("43200", "720 h")
+    );
+    assert_eq!(station.entry_count(), entries + 1);
+}
+
+#[tokio::test]
+async fn cpt_07_9_ac2_refuses_an_appliance_typed_without_its_time_or_the_reverse_saying_the_one_missing_and_an_appliance_that_is_no_line()
+ {
+    let station = with_steps(&["Cuire à blanc."]).await;
+
+    let without_time = station
+        .change_on_its_page(FIRST, json!({ "appliance": OVEN, "applianceTime": " " }))
+        .await;
+    let without_appliance = station
+        .change_on_its_page(FIRST, json!({ "appliance": "", "applianceTime": "25" }))
+        .await;
+    let not_a_line = station
+        .change_on_its_page(
+            FIRST,
+            json!({ "appliance": "Four\u{0007}", "applianceTime": "25" }),
+        )
+        .await;
+
+    assert_eq!(
+        without_time,
+        Err(typed_refusal(
+            "applianceTime",
+            "empty",
+            "The time of the appliance of a step is missing: an appliance is given with its time, such as 25 minutes of an oven."
+        ))
+    );
+    assert_eq!(
+        without_appliance.expect_err("a refusal")["data"],
+        json!({ "field": "appliance", "reason": "empty" })
+    );
+    assert_eq!(
+        not_a_line.expect_err("a refusal")["data"],
+        json!({ "field": "appliance", "reason": "not_one_line" })
+    );
+}
+
+#[tokio::test]
+async fn cpt_07_9_ac3_ac4_moves_the_third_step_first_and_answers_every_step_numbered_in_the_new_order()
+ {
+    let station = with_steps(&["Foncer.", "Cuire.", "Garnir."]).await;
+
+    let moved = station.move_on_its_page(THIRD, 1).await;
+
+    let order = json!({ "steps": [
+        step(THIRD, "1", "Garnir.", json!({})),
+        step(FIRST, "2", "Foncer.", json!({})),
+        step(SECOND, "3", "Cuire.", json!({})),
+    ] });
+    assert_eq!(moved, Ok(order.clone()));
+    assert_eq!(station.page().await["steps"], order["steps"]);
+    assert_eq!(
+        station
+            .move_on_its_page(THIRD, 4)
+            .await
+            .expect_err("a refusal")["data"],
+        json!({ "field": "position" })
+    );
+}
+
+#[tokio::test]
+async fn cpt_07_9_ac5_a_step_removed_leaves_the_page_and_the_totals_follow() {
+    let station = with_steps(&["Abaisser.", "Laisser prendre."]).await;
+    station
+        .change_on_its_page(FIRST, json!({ "workingTime": "15" }))
+        .await
+        .expect("the step");
+    station
+        .change_on_its_page(SECOND, json!({ "restingTime": "120" }))
+        .await
+        .expect("the step");
+    assert_eq!(
+        station.page().await["stepTotals"],
+        json!("15 min de travail, 2 h de repos")
+    );
+
+    let removed = station
+        .call(remove_step_on_its_page_inner(
+            &station.ports(),
+            id_of(TART),
+            id_of(FIRST),
+        ))
+        .await;
+
+    // The step that was second is answered numbered 1, as the page then shows it.
+    let kept = json!([step(
+        SECOND,
+        "1",
+        "Laisser prendre.",
+        json!({ "restingTime": time("120", "2 h") })
+    )]);
+    assert_eq!(removed, Ok(json!({ "steps": kept })));
+    let page = station.page().await;
+    assert_eq!(page["steps"], kept);
+    assert_eq!(page["stepTotals"], json!("2 h de repos"));
+}
+
+#[tokio::test]
+async fn cpt_07_9_ac5_the_local_mcp_server_still_removes_a_step_answering_nothing() {
+    let station = with_steps(&["Abaisser.", "Laisser prendre."]).await;
+
+    let removed = station
+        .call(remove_step_inner(
+            &station.ports(),
+            id_of(TART),
+            id_of(SECOND),
+        ))
+        .await;
+
+    assert_eq!(removed, Ok(Value::Null));
+    assert_eq!(
+        station.page().await["steps"],
+        json!([step(FIRST, "1", "Abaisser.", json!({}))])
+    );
+}
+
+#[tokio::test]
+async fn cpt_07_9_answers_unknown_recipe_and_unknown_step_to_the_writes_of_the_page() {
+    let station = with_steps(&["Foncer."]).await;
+    let unknown = "00000000-0000-4000-8000-0000000000bf";
+
+    let changed = station
+        .change_on_its_page(unknown, json!({ "text": "Cuire." }))
+        .await;
+    let moved = station.move_on_its_page(unknown, 1).await;
+    let removed = station
+        .call(remove_step_on_its_page_inner(
+            &station.ports(),
+            id_of(TART),
+            id_of(unknown),
+        ))
+        .await;
+    let added = station
+        .call(add_step_on_its_page_inner(
+            &station.ports(),
+            id_of(unknown),
+            arguments(json!({ "text": "Cuire." })),
+        ))
+        .await;
+
+    assert_eq!(
+        changed.expect_err("a refusal")["kind"],
+        json!("unknown_step")
+    );
+    assert_eq!(moved.expect_err("a refusal")["kind"], json!("unknown_step"));
+    assert_eq!(
+        removed.expect_err("a refusal")["kind"],
+        json!("unknown_step")
+    );
+    assert_eq!(
+        added.expect_err("a refusal")["kind"],
+        json!("unknown_recipe")
+    );
+}
+
+#[test]
+fn cpt_07_9_refuses_before_any_operation_a_time_sent_as_a_number_a_property_it_does_not_know_and_an_addition_with_a_time()
+ {
+    assert!(unreadable::<TypedStepChange>(json!({ "workingTime": 15 })));
+    assert!(unreadable::<TypedStepChange>(
+        json!({ "workingTime": null })
+    ));
+    assert!(unreadable::<TypedStepChange>(json!({ "position": "1" })));
+    assert!(unreadable::<TypedStepAddition>(
+        json!({ "text": "Cuire.", "workingTime": "15" })
+    ));
+    assert!(unreadable::<TypedStepAddition>(json!({})));
+}

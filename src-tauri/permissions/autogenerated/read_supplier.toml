@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-supplier"
+description = "Enables the read_supplier command without any pre-configured scope."
+commands.allow = ["read_supplier"]
+
+[[permission]]
+identifier = "deny-read-supplier"
+description = "Denies the read_supplier command without any pre-configured scope."
+commands.deny = ["read_supplier"]

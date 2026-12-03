@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-change-recipe"
+description = "Enables the change_recipe command without any pre-configured scope."
+commands.allow = ["change_recipe"]
+
+[[permission]]
+identifier = "deny-change-recipe"
+description = "Denies the change_recipe command without any pre-configured scope."
+commands.deny = ["change_recipe"]

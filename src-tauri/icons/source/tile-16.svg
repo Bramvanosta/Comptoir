@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" shape-rendering="auto">
+  <!-- The tile redrawn on the 16 px grid: one line and the total, four teeth. -->
+  <rect width="16" height="16" rx="3.6" fill="#3a1f3d"/>
+  <g shape-rendering="geometricPrecision"><path d="M5 3 h6 a1 1 0 0 1 1 1 v9 l-2 -1.2 l-2 1.2 l-2 -1.2 l-2 1.2 V4 a1 1 0 0 1 1 -1 z" fill="#fbf3f0"/><rect x="6" y="5" width="4" height="1" fill="#3a1f3d"/><rect x="6" y="8" width="4" height="2" fill="#d9577a"/></g>
+</svg>

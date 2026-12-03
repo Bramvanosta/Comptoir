@@ -1,0 +1,450 @@
+/* The technical sheet of a recipe (CPT-07.7): the mockup's view 4 on the screen, its view 4 bis on
+   paper. Every gap is a grid's, which Safari 13.1 has. */
+.recipe-sheet {
+  display: grid;
+  row-gap: var(--space-18);
+  min-width: 0;
+}
+
+.recipe-sheet-title {
+  margin: 0;
+  font-size: var(--text-32);
+  line-height: var(--leading-display);
+}
+
+/* The chips of the head on the left, the print button and the mode switch on the right. */
+.recipe-sheet-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-10);
+}
+
+/* The mockup's `.chip`, which only says: neither pressed nor opened. */
+.recipe-sheet-chip {
+  box-sizing: border-box;
+  display: inline-grid;
+  grid-auto-flow: column;
+  align-items: center;
+  column-gap: var(--space-7);
+  padding: var(--space-5) var(--space-12);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--text-13);
+  font-weight: 600;
+}
+
+.recipe-sheet-chip[data-badged] {
+  padding-left: var(--space-6);
+}
+
+.recipe-sheet-chip svg {
+  width: 17px;
+  height: 17px;
+}
+
+.recipe-sheet-chip small {
+  color: var(--muted);
+  font-size: var(--text-12);
+  font-weight: 500;
+}
+
+.recipe-sheet-tools {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: center;
+  column-gap: var(--space-8);
+}
+
+.recipe-sheet-tools .ui-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* The mockup's `.fichecols`: the quantities in a narrow column, the method in a wide one. */
+.recipe-sheet-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  align-items: start;
+  gap: var(--space-16) var(--space-28);
+}
+
+.recipe-sheet-quantities,
+.recipe-sheet-part {
+  display: grid;
+  row-gap: var(--space-12);
+  min-width: 0;
+}
+
+.recipe-sheet-quantities {
+  row-gap: var(--space-18);
+}
+
+/* The mockup's `.lines.big`: a line its badge, its name, its quantity on the right. */
+.recipe-sheet-lines {
+  display: grid;
+  row-gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recipe-sheet-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-10);
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font-size: var(--text-16);
+}
+
+.recipe-sheet-line-badge {
+  display: grid;
+}
+
+.recipe-sheet-name {
+  display: grid;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.recipe-sheet-name:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-4);
+}
+
+.recipe-sheet-hint {
+  color: var(--muted);
+  font-size: var(--text-12);
+  text-decoration: underline;
+}
+
+.recipe-sheet-quantity {
+  min-width: 84px;
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--text-20);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* The mockup's `.method`: each step its number in a dark round, its text, its times. */
+.recipe-sheet-steps {
+  display: grid;
+  row-gap: var(--space-14);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recipe-sheet-step {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  column-gap: var(--space-12);
+  row-gap: var(--space-4);
+  font-size: var(--text-16);
+  line-height: 1.5;
+}
+
+.recipe-sheet-step-number {
+  display: grid;
+  grid-row: 1 / span 2;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+}
+
+.recipe-sheet-step-times {
+  display: grid;
+  grid-auto-flow: column;
+  justify-content: flex-start;
+  column-gap: var(--space-6);
+}
+
+.recipe-sheet-none {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* On a tablet and a phone, the quantities above the method, as the mockup's narrower views. */
+@media (max-width: 860px) {
+  .recipe-sheet-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .recipe-sheet-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recipe-sheet-tools {
+    justify-content: flex-start;
+  }
+
+  .recipe-sheet-title {
+    font-size: var(--text-26);
+  }
+}
+
+/* The printed page, which only paper shows (the mockup's `.page`, third version): large type, the
+   ink of paper, readable in black and white. On the screen it is drawn out of sight, at the width
+   of its pages, where they are measured; it shows only in print. */
+.recipe-print {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 186mm;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* A page: its top, its columns, its foot at the bottom, its own margins within it. The window
+   prints without margins (Tauri gives WKWebView none), and WebKit shrinks the page by 1.25: an A4
+   page is about 197 by 278 mm of the page's CSS, a US Letter one 204 by 262. A page of 186 by
+   255 mm, centred, fits either, and Chromium's A4 of 210 by 297; it is as wide as where it was
+   measured. */
+.recipe-print-sheet {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: 186mm;
+  height: 255mm;
+  margin: 0 auto;
+  padding-top: 6mm;
+  page-break-after: always;
+  page-break-inside: avoid;
+}
+
+.recipe-print-sheet:last-child {
+  page-break-after: auto;
+}
+
+.recipe-print-top {
+  padding-bottom: var(--space-14);
+  border-bottom: 3px solid var(--accent);
+}
+
+.recipe-print-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-14);
+  padding-bottom: var(--space-18);
+}
+
+.recipe-print-head .ui-badge {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-16);
+}
+
+.recipe-print-head .ui-badge svg {
+  width: 34px;
+  height: 34px;
+}
+
+.recipe-print-title {
+  margin: 0;
+  color: var(--print-fg);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--text-40);
+  line-height: var(--leading-display);
+  letter-spacing: var(--font-display-tracking);
+}
+
+.recipe-print-category {
+  margin: var(--space-2) 0 0;
+  color: var(--print-sub);
+  font-size: var(--text-16);
+  font-weight: 600;
+}
+
+/* The band of the title at the top of each next page: the name and the category on one line. */
+.recipe-print-band {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-12);
+}
+
+.recipe-print-band .recipe-print-category {
+  margin: 0;
+}
+
+.recipe-print-band-title {
+  margin: 0;
+  color: var(--print-fg);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--text-22);
+  line-height: var(--leading-display);
+}
+
+.recipe-print-facts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recipe-print-facts li {
+  display: inline-grid;
+  grid-auto-flow: column;
+  align-items: center;
+  column-gap: var(--space-6);
+  margin: 0 var(--space-6) var(--space-6) 0;
+  padding: var(--space-6) var(--space-14);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+}
+
+.recipe-print-facts b {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--text-18);
+}
+
+.recipe-print-facts svg {
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+}
+
+.recipe-print-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: start;
+  column-gap: var(--space-28);
+  padding-top: var(--space-22);
+}
+
+.recipe-print-columns[data-method-only] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A unit a page holds whole: a line or a step, with the heading of its list when it opens it.
+   A grid, so that the margins of what it holds stay within the height measured. */
+.recipe-print-unit {
+  display: grid;
+}
+
+.recipe-print-unit + .recipe-print-unit[data-opens] {
+  padding-top: var(--space-14);
+}
+
+.recipe-print-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-8);
+  margin: 0 0 var(--space-8);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--text-16);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.recipe-print-heading::after {
+  content: "";
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.recipe-print-line {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-10);
+  padding: var(--space-10) 0;
+  border-bottom: 1px dotted var(--print-line);
+  color: var(--print-fg);
+  font-size: var(--text-16);
+}
+
+.recipe-print-line b {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--text-18);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.recipe-print-step {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--space-10);
+  padding: var(--space-9) 0;
+  color: var(--print-fg);
+  font-size: var(--text-16);
+  line-height: 1.45;
+}
+
+.recipe-print-step-number {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-pill);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--text-14);
+}
+
+.recipe-print-step-text .recipe-step-pill {
+  display: inline-grid;
+  margin-right: var(--space-4);
+  vertical-align: baseline;
+}
+
+.recipe-print-foot {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--line-strong);
+  color: var(--print-muted);
+  font-size: var(--text-12);
+}
+
+.recipe-print-foot strong {
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--text-14);
+}
+
+@media print {
+  .recipe-sheet-on-screen {
+    display: none;
+  }
+
+  .recipe-print {
+    position: static;
+    width: auto;
+    visibility: visible;
+  }
+}

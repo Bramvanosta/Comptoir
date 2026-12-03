@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-recipe-uses"
+description = "Enables the read_recipe_uses command without any pre-configured scope."
+commands.allow = ["read_recipe_uses"]
+
+[[permission]]
+identifier = "deny-read-recipe-uses"
+description = "Denies the read_recipe_uses command without any pre-configured scope."
+commands.deny = ["read_recipe_uses"]

@@ -1,0 +1,29 @@
+/* The form of a creation in a panel: its fields side by side while they fit, its buttons after them. */
+.creation-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  align-items: start;
+  gap: var(--space-14);
+}
+
+.creation-form-refusal {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-s);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* The gap between the buttons, on a line and between lines, is half on each side of a button, the
+   row drawn half a gap out on each side: Safari 13.1 has no gap in a flex container. */
+.creation-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  margin: calc(0px - var(--space-4));
+}
+
+.creation-form-actions > :nth-child(n) {
+  margin: var(--space-4);
+}

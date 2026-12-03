@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The application icon, concept 4 of mockups/brand.html, "Le ticket": the body on the macOS grid (824 inside 1024), the mark at 56 % of the body. -->
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185.4" fill="#3a1f3d" filter="url(#shadow)"/>
+  <rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="4"/>
+  <g transform="translate(281.3 281.3) scale(14.42)"><path d="M8 4 h16 a2 2 0 0 1 2 2 v21 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 V6 a2 2 0 0 1 2 -2 z" fill="#fbf3f0"/><rect x="10" y="8.5" width="12" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="13" width="8" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="17.5" width="10" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="21.2" width="12" height="3" rx="1.5" fill="#d9577a"/></g>
+</svg>

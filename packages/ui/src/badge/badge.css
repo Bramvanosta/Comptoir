@@ -1,0 +1,95 @@
+/* The mockup's `.ico`, with `.s` and `.l`: the colour of the palette mixed with white for the
+   square and with black for the icon, as tokens of their own. */
+.ui-badge {
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-s);
+  background: var(--badge-square);
+  color: var(--badge-icon);
+}
+
+.ui-badge svg {
+  width: 19px;
+  height: 19px;
+}
+
+.ui-badge[data-size="small"] {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-8);
+}
+
+.ui-badge[data-size="small"] svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ui-badge[data-size="large"] {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-16);
+}
+
+.ui-badge[data-size="large"] svg {
+  width: 28px;
+  height: 28px;
+}
+
+.ui-badge[data-colour="cat-amber"] {
+  --badge-square: var(--cat-amber-square);
+  --badge-icon: var(--cat-amber-icon);
+}
+
+.ui-badge[data-colour="cat-gold"] {
+  --badge-square: var(--cat-gold-square);
+  --badge-icon: var(--cat-gold-icon);
+}
+
+.ui-badge[data-colour="cat-copper"] {
+  --badge-square: var(--cat-copper-square);
+  --badge-icon: var(--cat-copper-icon);
+}
+
+.ui-badge[data-colour="cat-rose"] {
+  --badge-square: var(--cat-rose-square);
+  --badge-icon: var(--cat-rose-icon);
+}
+
+.ui-badge[data-colour="cat-lavender"] {
+  --badge-square: var(--cat-lavender-square);
+  --badge-icon: var(--cat-lavender-icon);
+}
+
+.ui-badge[data-colour="type-ingredient"] {
+  --badge-square: var(--type-ingredient-square);
+  --badge-icon: var(--type-ingredient-icon);
+}
+
+.ui-badge[data-colour="type-emballage"] {
+  --badge-square: var(--type-emballage-square);
+  --badge-icon: var(--type-emballage-icon);
+}
+
+.ui-badge[data-colour="type-revendu"] {
+  --badge-square: var(--type-revendu-square);
+  --badge-icon: var(--type-revendu-icon);
+}
+
+.ui-badge[data-colour="type-fournisseur"] {
+  --badge-square: var(--type-fournisseur-square);
+  --badge-icon: var(--type-fournisseur-icon);
+}
+
+.ui-badge[data-colour="type-assistant"] {
+  --badge-square: var(--type-assistant-square);
+  --badge-icon: var(--type-assistant-icon);
+}
+
+.ui-badge[data-colour="incomplete"] {
+  --badge-square: var(--incomplete-square);
+  --badge-icon: var(--incomplete-icon);
+}

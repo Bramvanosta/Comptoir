@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-duplicate-recipe"
+description = "Enables the duplicate_recipe command without any pre-configured scope."
+commands.allow = ["duplicate_recipe"]
+
+[[permission]]
+identifier = "deny-duplicate-recipe"
+description = "Denies the duplicate_recipe command without any pre-configured scope."
+commands.deny = ["duplicate_recipe"]

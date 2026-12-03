@@ -1,0 +1,110 @@
+/* The mockup's `.screen` of the activity (m1.html, view 7 bis): its parts one under the other, a
+   grid of one column, whose gap Safari 13.1 has. */
+.activity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-16);
+  min-width: 0;
+}
+
+/* The mockup's `.sub`. */
+.activity-subtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+}
+
+/* The mockup's `h3` of a day. */
+.activity-day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-10);
+}
+
+.activity-day-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--text-20);
+  letter-spacing: -0.01em;
+}
+
+/* The mockup's `.rows`: one change per line, a rule between two. */
+.activity-changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-change {
+  display: flex;
+  align-items: center;
+  padding: var(--space-10) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* The gap between the badge, the sentence and the time, a margin: Safari 13.1 has no gap in a flex
+   container. */
+.activity-change > :not(:first-child) {
+  margin-left: var(--space-10);
+}
+
+.activity-change:last-child {
+  border-bottom: 0;
+}
+
+.ui-keys-focus .activity-change:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Who did what, then what changed under it, in the mockup's `.kind`. */
+.activity-said {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  /* `overflow-wrap: anywhere` as Safari 13.1 has it: a long word breaks, and the column keeps its
+     width. */
+  word-break: break-word;
+}
+
+.activity-detail {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-12);
+}
+
+.activity-time {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-12);
+  white-space: nowrap;
+}
+
+/* On a phone the time goes under the line, as the mockup draws it, alone on its row: the gap is
+   above it. */
+@media (max-width: 760px) {
+  .activity-change {
+    flex-wrap: wrap;
+  }
+
+  .activity-change > .activity-time {
+    flex-basis: 100%;
+    margin-top: var(--space-6);
+    margin-left: 0;
+  }
+}
+
+.activity-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  row-gap: var(--space-8);
+}
+
+.activity-more > p {
+  margin: 0;
+}
+
+.activity-none > p {
+  margin: 0 0 var(--space-4);
+}

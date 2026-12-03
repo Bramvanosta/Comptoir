@@ -1,0 +1,52 @@
+# Where Comptoir keeps its data: SQLite on the station, through sqlx, with its migrations. An
+# adapter, so it may list a crate of I/O (see IO_ADAPTERS in tests/dependency_rules.rs); no shell
+# (tauri), no wire format (specta, schemars).
+[package]
+name = "comptoir-sqlite"
+description = "Where Comptoir keeps its data: SQLite, its pool and its migrations"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+comptoir-kernel = { workspace = true }
+comptoir-journal = { workspace = true }
+# Purchasing: the ports of its articles, suppliers, offers and purchase prices, which this crate
+# implements.
+comptoir-purchasing = { workspace = true }
+# Recipes: the ports of its recipes, their components, their steps and their categories, which
+# this crate implements.
+comptoir-recipes = { workspace = true }
+# The time of an entry, written in RFC 3339.
+chrono = { workspace = true, features = ["alloc"] }
+uuid = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+# The temporary file of an export, beside its destination, owner-only, removed unless renamed;
+# also the folders of the contract tests (`test-support`).
+tempfile = { workspace = true }
+
+# The blocking threads an import reads and copies its file on (`spawn_blocking`), and the signals
+# and the wait of two units on two connections (`testing`, `test-support`). sqlx runs on it already.
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+# The statements sqlx asks, counted by a subscriber of the whole test binary
+# (`testing::statements`, `test-support`): for tests only. sqlx says each statement through it.
+tracing = { workspace = true, optional = true }
+
+[features]
+# The database of a contract test, `test_database::TestDatabase`, the example store of the
+# contract of the write unit, the two units on two connections and the statements counted
+# (`testing`): for tests only.
+test-support = ["comptoir-journal/test-support", "dep:tracing"]
+
+[dev-dependencies]
+# The crate itself with its test support, for its own tests.
+comptoir-sqlite = { path = ".", features = ["test-support"] }
+# The contract suites of Purchasing, and their builders.
+comptoir-purchasing = { workspace = true, features = ["test-support"] }
+# The contract suites of Recipes, and their builders.
+comptoir-recipes = { workspace = true, features = ["test-support"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+# The time at the station a test fixes, for a page of the journal.
+comptoir-kernel = { workspace = true, features = ["test-support"] }

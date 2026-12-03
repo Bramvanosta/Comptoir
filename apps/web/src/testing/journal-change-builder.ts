@@ -1,0 +1,100 @@
+import type { JournalActor, ShownJournalChange } from "../api/bindings.ts";
+
+/** The station of the example, which the application writes on. */
+export const THIS_STATION = "01930000-0000-7000-8000-0000000000b1";
+
+/**
+ * The person at a station of the example, named as the core writes it: `Ce poste` on the station
+ * of the application, `Autre poste` and the end of its identifier on another, given as written.
+ */
+export const aPersonActor = (station: string, nameShown: string): JournalActor => ({
+  kind: "person",
+  key: `person:${station}`,
+  station,
+  nameShown,
+});
+
+/** An assistant of the example, on a station, with the name it declared. */
+export const anAssistantActor = (name: string, station: string = THIS_STATION): JournalActor => ({
+  kind: "assistant",
+  key: `assistant:${station}:${name}`,
+  name,
+  station,
+});
+
+/** The system of the example, named after what acted. */
+export const aSystemActor = (name: string): JournalActor => ({
+  kind: "system",
+  key: `system:${name}`,
+  name,
+});
+
+/** The names a change's sentence says, as the core writes them: `sans nom` where none is given. */
+type NamesShown = ShownJournalChange["namesShown"];
+
+const UNNAMED: NamesShown = {
+  name: "sans nom",
+  article: "sans nom",
+  supplier: "sans nom",
+  recipe: "sans nom",
+  component: "sans nom",
+};
+
+/**
+ * An example entry of the journal as `list_changes` answers it to the Activité page, every text
+ * as the core writes it: the person at this station of a fictional pastry shop created the
+ * article Citron vert, an ingredient dosed in grams, at 17:45.
+ * `aShownChange().by(assistant).at("14:12").saying("recipe", "created", { name: "Financier noisette" }).withDetail("Rendement : 24 financiers.").build()`.
+ */
+export function aShownChange(): ShownChangeBuilder {
+  return new ShownChangeBuilder();
+}
+
+class ShownChangeBuilder {
+  #change: ShownJournalChange = {
+    id: "00000000-0000-4000-8000-00000000c001",
+    happenedAt: "2026-12-02T16:45:00.000Z",
+    time: "17:45",
+    actor: aPersonActor(THIS_STATION, "Ce poste"),
+    action: "created",
+    said: "article",
+    namesShown: { ...UNNAMED, name: "Citron vert", article: "Citron vert" },
+    detailShown: "Ingrédient, se dose en grammes.",
+  };
+
+  withId(id: string): this {
+    this.#change = { ...this.#change, id };
+    return this;
+  }
+
+  by(actor: JournalActor): this {
+    this.#change = { ...this.#change, actor };
+    return this;
+  }
+
+  /** The time at the station, as the core writes it. */
+  at(time: string): this {
+    this.#change = { ...this.#change, time };
+    return this;
+  }
+
+  /** The sentences that say it, its action and the names they say, the others `sans nom`. */
+  saying(
+    said: ShownJournalChange["said"],
+    action: ShownJournalChange["action"],
+    names: Partial<NamesShown>,
+  ): this {
+    this.#change = { ...this.#change, said, action, namesShown: { ...UNNAMED, ...names } };
+    return this;
+  }
+
+  /** What changed, written whole as the core writes it, `null` when nothing is said. */
+  withDetail(detailShown: string | null): this {
+    this.#change = { ...this.#change, detailShown };
+    return this;
+  }
+
+  build(): ShownJournalChange {
+    return this.#change;
+  }
+}

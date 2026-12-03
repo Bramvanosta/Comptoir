@@ -1,0 +1,127 @@
+use comptoir_kernel::Name;
+
+use super::ingredient_ports::Ingredient;
+use crate::domain::category::CategoryId;
+use crate::domain::component::Component;
+use crate::domain::recipe::{NestedRecipe, RecipeId};
+use crate::domain::recipe_yield::Yield;
+use crate::domain::step::Step;
+
+/// A component with its ingredient as Purchasing names it, read together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComponentWithIngredient {
+    pub component: Component,
+    pub ingredient: Ingredient,
+}
+
+/// A component with the recipe it nests, as that recipe is now, read together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComponentWithNestedRecipe {
+    pub component: Component,
+    pub nested_recipe: NestedRecipe,
+}
+
+/// A component read with what it is a quantity of: its ingredient, or the recipe it nests.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ComponentRead {
+    WithIngredient(ComponentWithIngredient),
+    WithNestedRecipe(ComponentWithNestedRecipe),
+}
+
+impl ComponentRead {
+    /// The component, whatever it is a quantity of.
+    pub fn component(&self) -> &Component {
+        match self {
+            Self::WithIngredient(read) => &read.component,
+            Self::WithNestedRecipe(read) => &read.component,
+        }
+    }
+}
+
+/// A recipe as it is read alone: its name, its yield, its category, its components in their
+/// order, each with its ingredient or with the recipe it nests, which is not read further, and its
+/// steps in their order. Equal to another when every field is, its name compared as written.
+#[derive(Debug, Clone)]
+pub struct RecipeWithComponents {
+    pub id: RecipeId,
+    pub name: Name,
+    pub r#yield: Yield,
+    /// The category the recipe is in, by its identifier; none when it is in none.
+    pub category_id: Option<CategoryId>,
+    pub components: Vec<ComponentRead>,
+    pub steps: Vec<Step>,
+}
+
+impl PartialEq for RecipeWithComponents {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+            && self.name.value() == other.name.value()
+            && self.r#yield == other.r#yield
+            && self.category_id == other.category_id
+            && self.components == other.components
+            && self.steps == other.steps
+    }
+}
+
+impl Eq for RecipeWithComponents {}
+
+/// A component of a recipe read expanded with the identifier of the recipe it nests, which is read
+/// once among the recipes of the expanded read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComponentWithNestedRecipeId {
+    pub component: Component,
+    pub nested_recipe_id: RecipeId,
+}
+
+/// A component of a recipe read expanded: with its ingredient, or with the identifier of the
+/// recipe it nests.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExpandedComponent {
+    WithIngredient(ComponentWithIngredient),
+    WithNestedRecipeId(ComponentWithNestedRecipeId),
+}
+
+impl ExpandedComponent {
+    /// The component, whatever it is a quantity of.
+    pub fn component(&self) -> &Component {
+        match self {
+            Self::WithIngredient(read) => &read.component,
+            Self::WithNestedRecipeId(read) => &read.component,
+        }
+    }
+}
+
+/// One recipe of an expanded read, with its category and its components in their order. Equal to
+/// another when every field is, its name compared as written.
+#[derive(Debug, Clone)]
+pub struct RecipeAmongExpanded {
+    pub id: RecipeId,
+    pub name: Name,
+    pub r#yield: Yield,
+    /// The category the recipe is in, by its identifier; none when it is in none.
+    pub category_id: Option<CategoryId>,
+    pub components: Vec<ExpandedComponent>,
+}
+
+impl PartialEq for RecipeAmongExpanded {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+            && self.name.value() == other.name.value()
+            && self.r#yield == other.r#yield
+            && self.category_id == other.category_id
+            && self.components == other.components
+    }
+}
+
+impl Eq for RecipeAmongExpanded {}
+
+/// A recipe read expanded: the identifier of that recipe, and the recipes, each once however many
+/// paths lead to it: that recipe first, then every recipe it contains, at any depth, in the order
+/// they are first met going down level by level, the components of each recipe in the order of
+/// their positions. Its size is bounded by the number of recipes below the first, never by the
+/// number of paths.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpandedRecipe {
+    pub recipe_id: RecipeId,
+    pub recipes: Vec<RecipeAmongExpanded>,
+}

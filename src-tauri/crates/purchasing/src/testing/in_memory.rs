@@ -1,0 +1,603 @@
+use std::collections::HashMap;
+
+use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
+use comptoir_kernel::{CalendarDay, Name};
+
+use crate::{
+    Article, ArticleAddition, ArticleId, ArticleReading, ArticleReplacement, ArticleRepository,
+    ArticleUse, ArticleUses, ArticleUsesReading, ArticlesByIdentifier, ArticlesKeptFromDeletion,
+    Offer, OfferCounts, OfferFault, OfferId, OfferOfArticle, OfferOfSupplier, OfferReading,
+    OfferRepository, PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition,
+    PurchasePriceFault, PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, Supplier,
+    SupplierAddition, SupplierId, SupplierReading, SupplierReplacement, SupplierRepository,
+    SupplierUses, current_price_among, in_the_order_named, in_the_order_of_their_names,
+};
+
+/// The stores of Purchasing in memory, as the stores of the database will be: the articles, the
+/// suppliers, the offers and the purchase prices, each in the order they were kept, behind one
+/// in-memory write unit of the journal, which reads them outside a unit too. They implement every
+/// port of the stores. What a test keeps before the unit is composed is given to the builders
+/// below: once the unit holds them, they are written only through a unit.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InMemoryPurchasing {
+    articles: Vec<Article>,
+    suppliers: Vec<Supplier>,
+    offers: Vec<Offer>,
+    purchase_prices: Vec<PurchasePrice>,
+    /// The offers these stores answer they neither replaced nor removed, as stores at fault would.
+    offers_written_nothing_of: Vec<OfferId>,
+    /// Whether these stores answer they neither replaced nor removed any purchase price, as stores
+    /// at fault would.
+    write_nothing_of_purchase_prices: bool,
+}
+
+impl InMemoryPurchasing {
+    /// These stores with the article kept, as if it had been created.
+    pub fn holding_article(mut self, article: Article) -> Self {
+        self.articles.push(article);
+        self
+    }
+
+    /// These stores with the supplier kept, as if it had been created.
+    pub fn holding_supplier(mut self, supplier: Supplier) -> Self {
+        self.suppliers.push(supplier);
+        self
+    }
+
+    /// These stores with the offer kept: its article is among them.
+    pub fn holding_offer(mut self, offer: Offer) -> Self {
+        self.offers.push(offer);
+        self
+    }
+
+    /// These stores with the purchase price kept: its offer is among them.
+    pub fn holding_purchase_price(mut self, price: PurchasePrice) -> Self {
+        self.purchase_prices.push(price);
+        self
+    }
+
+    /// These stores, which answer that they neither replaced nor removed the offer, although they
+    /// keep it: stores at fault, for a test of what a unit does then.
+    pub fn writing_nothing_of_offer(mut self, offer_id: OfferId) -> Self {
+        self.offers_written_nothing_of.push(offer_id);
+        self
+    }
+
+    /// These stores, which answer that they neither replaced nor removed any purchase price,
+    /// although they keep it: stores at fault, for a test of what a unit does then.
+    pub fn writing_nothing_of_purchase_prices(mut self) -> Self {
+        self.write_nothing_of_purchase_prices = true;
+        self
+    }
+
+    fn article_named(&self, name: &Name) -> Option<&Article> {
+        self.articles.iter().find(|a| a.name().is_same_as(name))
+    }
+
+    fn supplier_named(&self, name: &Name) -> Option<&Supplier> {
+        self.suppliers.iter().find(|s| s.name().is_same_as(name))
+    }
+
+    /// An offer as a supplier's offers name it, with the name of its article.
+    fn of_supplier(&self, offer: &Offer) -> Result<OfferOfSupplier, InMemoryFailure> {
+        let Some(article) = self.articles.iter().find(|a| a.id() == offer.article_id()) else {
+            let id = offer.id();
+            return Err(InMemoryFailure(format!(
+                "the offer {id} is kept in memory without its article"
+            )));
+        };
+        Ok(OfferOfSupplier {
+            offer_id: offer.id(),
+            article_id: offer.article_id(),
+            article_name: article.name().value().to_string(),
+            pack: offer.pack().clone(),
+        })
+    }
+
+    /// The name of the supplier of an offer.
+    fn supplier_name_of(&self, offer: &Offer) -> Result<&Name, InMemoryFailure> {
+        let supplier = self
+            .suppliers
+            .iter()
+            .find(|s| s.id() == offer.supplier_id());
+        let fault = || failure_of(OfferFault::KeptWithoutItsSupplier(offer.id()));
+        supplier.map(Supplier::name).ok_or_else(fault)
+    }
+
+    /// An offer with the name of its supplier and its current price on the day given.
+    fn of_article(
+        &self,
+        offer: &Offer,
+        today: &CalendarDay,
+    ) -> Result<OfferOfArticle, InMemoryFailure> {
+        let prices: Vec<PurchasePrice> = self.prices_of(offer.id()).cloned().collect();
+        Ok(OfferOfArticle {
+            offer: offer.clone(),
+            supplier_name: self.supplier_name_of(offer)?.clone(),
+            current_price: current_price_among(&prices, today).cloned(),
+        })
+    }
+
+    fn prices_of(&self, offer_id: OfferId) -> impl Iterator<Item = &PurchasePrice> {
+        self.purchase_prices
+            .iter()
+            .filter(move |p| p.offer_id() == offer_id)
+    }
+
+    fn offers_of(&self, article_id: ArticleId) -> impl Iterator<Item = &Offer> {
+        self.offers
+            .iter()
+            .filter(move |o| o.article_id() == article_id)
+    }
+
+    fn writes_nothing_of(&self, offer_id: OfferId) -> bool {
+        self.offers_written_nothing_of.contains(&offer_id)
+    }
+}
+
+/// A fault of a write of an offer or of a purchase price, as the stores in memory fail with it.
+fn failure_of(fault: impl ToString) -> InMemoryFailure {
+    InMemoryFailure(fault.to_string())
+}
+
+/// In memory the units run one after the other: reading inside one is reading alone.
+impl ArticleRepository for InMemoryPurchasing {
+    type Error = InMemoryFailure;
+
+    async fn find_article_for_change(
+        &mut self,
+        id: ArticleId,
+    ) -> Result<Option<Article>, InMemoryFailure> {
+        Ok(self.articles.iter().find(|a| a.id() == id).cloned())
+    }
+
+    async fn add_article(&mut self, article: &Article) -> Result<ArticleAddition, InMemoryFailure> {
+        if self.articles.iter().any(|a| a.id() == article.id()) {
+            let id = article.id();
+            return Err(InMemoryFailure(format!(
+                "an article has the identifier {id} already"
+            )));
+        }
+        if self.article_named(article.name()).is_some() {
+            return Ok(ArticleAddition::NameAlreadyUsed);
+        }
+        self.articles.push(article.clone());
+        Ok(ArticleAddition::Added)
+    }
+
+    async fn replace_article(
+        &mut self,
+        article: &Article,
+    ) -> Result<ArticleReplacement, InMemoryFailure> {
+        let Some(at) = self.articles.iter().position(|a| a.id() == article.id()) else {
+            return Ok(ArticleReplacement::UnknownArticle);
+        };
+        let named = self.article_named(article.name());
+        if named.is_some_and(|same_name| same_name.id() != article.id()) {
+            return Ok(ArticleReplacement::NameAlreadyUsed);
+        }
+        self.articles[at] = article.clone();
+        Ok(ArticleReplacement::Replaced)
+    }
+
+    async fn remove_article(&mut self, id: ArticleId) -> Result<bool, InMemoryFailure> {
+        let before = self.articles.len();
+        self.articles.retain(|article| article.id() != id);
+        Ok(self.articles.len() != before)
+    }
+}
+
+/// In memory the units run one after the other: reading inside one is reading alone.
+impl ArticlesKeptFromDeletion for InMemoryPurchasing {
+    type Error = InMemoryFailure;
+
+    async fn find_article_kept_from_deletion(
+        &mut self,
+        id: ArticleId,
+    ) -> Result<Option<Article>, InMemoryFailure> {
+        Ok(self.articles.iter().find(|a| a.id() == id).cloned())
+    }
+
+    async fn find_articles_kept_from_deletion(
+        &mut self,
+        ids: &[ArticleId],
+    ) -> Result<Vec<Article>, InMemoryFailure> {
+        Ok(self
+            .articles
+            .iter()
+            .filter(|article| ids.contains(&article.id()))
+            .cloned()
+            .collect())
+    }
+}
+
+/// In memory the units run one after the other: reading inside one is reading alone.
+impl SupplierRepository for InMemoryPurchasing {
+    type Error = InMemoryFailure;
+
+    async fn find_supplier_for_change(
+        &mut self,
+        id: SupplierId,
+    ) -> Result<Option<Supplier>, InMemoryFailure> {
+        Ok(self.suppliers.iter().find(|s| s.id() == id).cloned())
+    }
+
+    async fn add_supplier(
+        &mut self,
+        supplier: &Supplier,
+    ) -> Result<SupplierAddition, InMemoryFailure> {
+        if self.suppliers.iter().any(|s| s.id() == supplier.id()) {
+            let id = supplier.id();
+            return Err(InMemoryFailure(format!(
+                "a supplier has the identifier {id} already"
+            )));
+        }
+        if self.supplier_named(supplier.name()).is_some() {
+            return Ok(SupplierAddition::NameAlreadyUsed);
+        }
+        self.suppliers.push(supplier.clone());
+        Ok(SupplierAddition::Added)
+    }
+
+    async fn replace_supplier(
+        &mut self,
+        supplier: &Supplier,
+    ) -> Result<SupplierReplacement, InMemoryFailure> {
+        let Some(at) = self.suppliers.iter().position(|s| s.id() == supplier.id()) else {
+            return Ok(SupplierReplacement::UnknownSupplier);
+        };
+        let named = self.supplier_named(supplier.name());
+        if named.is_some_and(|same_name| same_name.id() != supplier.id()) {
+            return Ok(SupplierReplacement::NameAlreadyUsed);
+        }
+        self.suppliers[at] = supplier.clone();
+        Ok(SupplierReplacement::Replaced)
+    }
+
+    async fn remove_supplier(&mut self, id: SupplierId) -> Result<bool, InMemoryFailure> {
+        let before = self.suppliers.len();
+        self.suppliers.retain(|supplier| supplier.id() != id);
+        Ok(self.suppliers.len() != before)
+    }
+}
+
+impl SupplierUses for InMemoryPurchasing {
+    type Error = InMemoryFailure;
+
+    async fn offers_of_supplier(
+        &mut self,
+        supplier_id: SupplierId,
+    ) -> Result<Vec<OfferOfSupplier>, InMemoryFailure> {
+        let of_the_supplier = self
+            .offers
+            .iter()
+            .filter(|o| o.supplier_id() == supplier_id);
+        let offers = of_the_supplier
+            .map(|offer| self.of_supplier(offer))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(in_the_order_named(offers))
+    }
+}
+
+/// In memory the units run one after the other: reading inside one is reading alone.
+impl OfferRepository for InMemoryPurchasing {
+    type Error = InMemoryFailure;
+
+    async fn find_offer_for_change(
+        &mut self,
+        id: OfferId,
+    ) -> Result<Option<Offer>, InMemoryFailure> {
+        Ok(self.offers.iter().find(|o| o.id() == id).cloned())
+    }
+
+    async fn list_offers_of_article(
+        &mut self,
+        article_id: ArticleId,
+    ) -> Result<Vec<Offer>, InMemoryFailure> {
+        Ok(self.offers_of(article_id).cloned().collect())
+    }
+
+    async fn add_offer(&mut self, offer: &Offer) -> Result<(), InMemoryFailure> {
+        self.offers.push(offer.clone());
+        Ok(())
+    }
+
+    async fn replace_offer(&mut self, offer: &Offer) -> Result<bool, InMemoryFailure> {
+        let at = self.offers.iter().position(|o| o.id() == offer.id());
+        let Some(at) = at.filter(|_| !self.writes_nothing_of(offer.id())) else {
+            return Ok(false);
+        };
+        self.offers[at] = offer.clone();
+        Ok(true)
+    }
+
+    async fn remove_offer(&mut self, id: OfferId) -> Result<bool, InMemoryFailure> {
+        if self.writes_nothing_of(id) {
+            return Ok(false);
+        }
+        let before = self.offers.len();
+        self.offers.retain(|offer| offer.id() != id);
+        Ok(self.offers.len() != before)
+    }
+
+    fn offer_fault(&self, fault: OfferFault) -> InMemoryFailure {
+        failure_of(fault)
+    }
+
+    async fn offer_uses_of_article(
+        &mut self,
+        article_id: ArticleId,
+    ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
+        let uses = self
+            .offers_of(article_id)
+            .map(|offer| {
+                let supplier_name = self.supplier_name_of(offer)?;
+                Ok(ArticleUse::Offer {
+                    id: offer.id(),
+                    name: format!("{}, {}", supplier_name.value(), offer.pack().said()),
+                })
+            })
+            .collect::<Result<Vec<_>, InMemoryFailure>>()?;
+        Ok(in_the_order_of_their_names(uses))
+    }
+}
+
+/// In memory the units run one after the other: reading inside one is reading alone.
+impl PurchasePriceRepository for InMemoryPurchasing {
+    type Error = InMemoryFailure;
+
+    async fn find_purchase_price_for_change(
+        &mut self,
+        id: PurchasePriceId,
+    ) -> Result<Option<PurchasePrice>, InMemoryFailure> {
+        Ok(self.purchase_prices.iter().find(|p| p.id() == id).cloned())
+    }
+
+    async fn list_purchase_prices_of_offer(
+        &mut self,
+        offer_id: OfferId,
+    ) -> Result<Vec<PurchasePrice>, InMemoryFailure> {
+        Ok(self.prices_of(offer_id).cloned().collect())
+    }
+
+    async fn add_purchase_price(
+        &mut self,
+        price: &PurchasePrice,
+    ) -> Result<PurchasePriceAddition, InMemoryFailure> {
+        // The date is looked at first, as the unique constraint of a table is: the same identifier
+        // for the same date of the same offer is the refusal of the date.
+        if self
+            .prices_of(price.offer_id())
+            .any(|p| p.date() == price.date())
+        {
+            return Ok(PurchasePriceAddition::DateAlreadyPriced);
+        }
+        if self.purchase_prices.iter().any(|p| p.id() == price.id()) {
+            let id = price.id();
+            return Err(InMemoryFailure(format!(
+                "a purchase price has the identifier {id} already"
+            )));
+        }
+        self.purchase_prices.push(price.clone());
+        Ok(PurchasePriceAddition::Added)
+    }
+
+    async fn replace_purchase_price(
+        &mut self,
+        price: &PurchasePrice,
+    ) -> Result<bool, InMemoryFailure> {
+        let at = self
+            .purchase_prices
+            .iter()
+            .position(|p| p.id() == price.id());
+        let Some(at) = at.filter(|_| !self.write_nothing_of_purchase_prices) else {
+            return Ok(false);
+        };
+        self.purchase_prices[at] = price.clone();
+        Ok(true)
+    }
+
+    async fn remove_purchase_price(
+        &mut self,
+        id: PurchasePriceId,
+    ) -> Result<bool, InMemoryFailure> {
+        if self.write_nothing_of_purchase_prices {
+            return Ok(false);
+        }
+        let before = self.purchase_prices.len();
+        self.purchase_prices.retain(|price| price.id() != id);
+        Ok(self.purchase_prices.len() != before)
+    }
+
+    fn purchase_price_fault(&self, fault: PurchasePriceFault) -> InMemoryFailure {
+        failure_of(fault)
+    }
+}
+
+/// The articles as the units committed them, read outside any unit.
+impl ArticleReading for InMemoryWriteUnit<InMemoryPurchasing> {
+    type Error = InMemoryFailure;
+
+    async fn find_article(&self, id: ArticleId) -> Result<Option<Article>, InMemoryFailure> {
+        Ok(self.stores().articles.into_iter().find(|a| a.id() == id))
+    }
+
+    async fn find_article_by_name(&self, name: &Name) -> Result<Option<Article>, InMemoryFailure> {
+        Ok(self.stores().article_named(name).cloned())
+    }
+
+    async fn list_articles(&self) -> Result<Vec<Article>, InMemoryFailure> {
+        Ok(self.stores().articles)
+    }
+}
+
+/// The articles as the units committed them, read by their identifiers outside any unit, in the
+/// order they were kept, which is neither the order of the identifiers asked nor its reverse in
+/// the contract's cases.
+impl ArticlesByIdentifier for InMemoryWriteUnit<InMemoryPurchasing> {
+    type Error = InMemoryFailure;
+
+    async fn find_articles_by_ids(
+        &self,
+        ids: &[ArticleId],
+    ) -> Result<Vec<Article>, InMemoryFailure> {
+        let articles = self.stores().articles.into_iter();
+        Ok(articles.filter(|a| ids.contains(&a.id())).collect())
+    }
+}
+
+/// The suppliers as the units committed them, read outside any unit.
+impl SupplierReading for InMemoryWriteUnit<InMemoryPurchasing> {
+    type Error = InMemoryFailure;
+
+    async fn find_supplier(&self, id: SupplierId) -> Result<Option<Supplier>, InMemoryFailure> {
+        Ok(self.stores().suppliers.into_iter().find(|s| s.id() == id))
+    }
+
+    async fn find_supplier_by_name(
+        &self,
+        name: &Name,
+    ) -> Result<Option<Supplier>, InMemoryFailure> {
+        Ok(self.stores().supplier_named(name).cloned())
+    }
+
+    async fn list_suppliers(&self) -> Result<Vec<Supplier>, InMemoryFailure> {
+        Ok(self.stores().suppliers)
+    }
+}
+
+/// The offers as the units committed them, counted by supplier outside any unit.
+impl OfferCounts for InMemoryWriteUnit<InMemoryPurchasing> {
+    type Error = InMemoryFailure;
+
+    async fn offer_count_of_each_supplier(
+        &self,
+    ) -> Result<HashMap<SupplierId, usize>, InMemoryFailure> {
+        let mut counts = HashMap::new();
+        for offer in self.stores().offers {
+            *counts.entry(offer.supplier_id()).or_insert(0) += 1;
+        }
+        Ok(counts)
+    }
+}
+
+/// The offers as the units committed them, read outside any unit.
+impl OfferReading for InMemoryWriteUnit<InMemoryPurchasing> {
+    async fn find_offer(&self, id: OfferId) -> Result<Option<Offer>, InMemoryFailure> {
+        Ok(self.stores().offers.into_iter().find(|o| o.id() == id))
+    }
+
+    async fn offers_of_article(
+        &self,
+        article_id: ArticleId,
+        today: &CalendarDay,
+    ) -> Result<Vec<OfferOfArticle>, InMemoryFailure> {
+        let stores = self.stores();
+        let offers = stores.offers_of(article_id);
+        offers
+            .map(|offer| stores.of_article(offer, today))
+            .collect()
+    }
+
+    async fn preferred_offers(
+        &self,
+        today: &CalendarDay,
+    ) -> Result<Vec<PreferredOfferOfArticle>, InMemoryFailure> {
+        let stores = self.stores();
+        let preferred = stores.offers.iter().filter(|offer| offer.is_preferred());
+        preferred
+            .map(|offer| {
+                Ok(PreferredOfferOfArticle {
+                    preferred: stores.of_article(offer, today)?,
+                    offer_count: stores.offers_of(offer.article_id()).count(),
+                })
+            })
+            .collect()
+    }
+}
+
+/// The purchase prices as the units committed them, read outside any unit.
+impl PurchasePriceReading for InMemoryWriteUnit<InMemoryPurchasing> {
+    type Error = InMemoryFailure;
+
+    async fn purchase_prices_of_offer(
+        &self,
+        offer_id: OfferId,
+    ) -> Result<Vec<PurchasePrice>, InMemoryFailure> {
+        Ok(self.stores().prices_of(offer_id).cloned().collect())
+    }
+}
+
+/// What uses the articles, as the app crate composes it: the offers of the article read from the
+/// stores it is given, then what a test tells, standing for the recipes, in the order told.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InMemoryArticleUses {
+    uses: Vec<(ArticleId, ArticleUse)>,
+    uses_as_an_ingredient: Vec<(ArticleId, ArticleUse)>,
+}
+
+impl InMemoryArticleUses {
+    /// These uses, and these too of the article.
+    pub fn used_by(mut self, article_id: ArticleId, uses: &[ArticleUse]) -> Self {
+        let told = uses.iter().map(|used| (article_id, used.clone()));
+        self.uses.extend(told);
+        self
+    }
+
+    /// These uses, and these too of the article as an ingredient.
+    pub fn used_as_an_ingredient_by(mut self, article_id: ArticleId, uses: &[ArticleUse]) -> Self {
+        let told = uses.iter().map(|used| (article_id, used.clone()));
+        self.uses_as_an_ingredient.extend(told);
+        self.used_by(article_id, uses)
+    }
+}
+
+fn told_of(uses: &[(ArticleId, ArticleUse)], article_id: ArticleId) -> Vec<ArticleUse> {
+    let of_the_article = uses.iter().filter(|(used, _)| *used == article_id);
+    of_the_article.map(|(_, used)| used.clone()).collect()
+}
+
+impl<S: OfferRepository<Error = InMemoryFailure>> ArticleUses<S> for InMemoryArticleUses {
+    type Error = InMemoryFailure;
+
+    async fn uses_of(
+        &self,
+        stores: &mut S,
+        article_id: ArticleId,
+    ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
+        let mut uses = stores.offer_uses_of_article(article_id).await?;
+        uses.extend(told_of(&self.uses, article_id));
+        Ok(uses)
+    }
+
+    async fn uses_as_an_ingredient(
+        &self,
+        _: &mut S,
+        article_id: ArticleId,
+    ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
+        Ok(told_of(&self.uses_as_an_ingredient, article_id))
+    }
+}
+
+/// Where an article is used, read outside any unit as the app crate composes it: the article and
+/// its offers read from one copy of the stores of the unit, then what the uses tell.
+#[derive(Clone)]
+pub struct InMemoryArticleUsesReading {
+    pub unit: InMemoryWriteUnit<InMemoryPurchasing>,
+    pub uses: InMemoryArticleUses,
+}
+
+impl ArticleUsesReading for InMemoryArticleUsesReading {
+    type Error = InMemoryFailure;
+
+    async fn uses_of_article(
+        &self,
+        id: ArticleId,
+    ) -> Result<Option<Vec<ArticleUse>>, InMemoryFailure> {
+        let mut stores = self.unit.stores();
+        if !stores.articles.iter().any(|article| article.id() == id) {
+            return Ok(None);
+        }
+        Ok(Some(self.uses.uses_of(&mut stores, id).await?))
+    }
+}

@@ -1,0 +1,608 @@
+import { PRODUCT_NAME } from "../product-name.ts";
+
+/**
+ * Every text of the interface, in French. A component reads a text by its key, through
+ * `useTranslation` of react-i18next: a key this catalog does not hold fails the type check. A text
+ * that counts has one key per plural form of French (`_one` for 0 and 1, `_other` above), which
+ * `t` chooses from its `count`. A colon keeps the narrow space of French typography before it,
+ * one that never breaks (`\u202f`), so that no line starts with the colon.
+ */
+export const catalog = {
+  productName: PRODUCT_NAME,
+  navigation: {
+    name: "Navigation",
+    skipToContent: "Aller au contenu",
+    recipes: "Recettes",
+    purchasing: "Achats",
+    activity: "Activité",
+  },
+  notFound: {
+    title: "Page introuvable",
+    home: "Revenir à l'accueil",
+  },
+  // The banner a removal shows until it is sent, which brings the thing back (CPT-07.12).
+  removal: {
+    undo: "Annuler",
+    close: "Fermer",
+  },
+  listing: {
+    retry: "Réessayer",
+  },
+  articleType: {
+    ingredient: "Ingrédient",
+    packaging: "Emballage",
+    resold_as_it_is: "Revendu tel quel",
+  },
+  // The unit a unit price is an amount of.
+  perUnit: {
+    gram: "{{amount}} / g",
+    kilogram: "{{amount}} / kg",
+    millilitre: "{{amount}} / ml",
+    litre: "{{amount}} / l",
+    piece: "{{amount}} / pièce",
+  },
+  recipes: {
+    title: "Recettes",
+    list: {
+      // How many recipes there are and how many are to complete, as the core writes them.
+      summaryToComplete: "{{summary}}, {{toComplete}} à compléter",
+      withoutCategory: "Sans catégorie",
+      incomplete: "Incomplet\u202f: {{missing}}",
+      loadFailed: "Les recettes n'ont pas pu être chargées.",
+      search: "Chercher une recette",
+      chips: "Catégorie",
+      all: "Toutes",
+      toComplete: "À compléter",
+      noMatch: "Aucune recette ne correspond.",
+      newRecipe: "Nouvelle recette",
+      none: "Aucune recette pour l'instant.",
+      noneInvitation:
+        "Crée la première\u202f: son nom et ce qu'elle donne, puis ses ingrédients sur sa page.",
+      createFirst: "Créer la première recette",
+    },
+    creation: {
+      title: "Nouvelle recette",
+      name: "Nom",
+      create: "Créer la recette",
+      creating: "Création en cours…",
+      cancel: "Annuler",
+      nameMissing: "Écris le nom de la recette.",
+      nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
+      nameUsed: "Ce nom est déjà celui de la recette «\u202f{{name}}\u202f».",
+      nameUsedByAnother: "Ce nom est déjà celui d'une autre recette.",
+      unreachable: `${PRODUCT_NAME} ne répond pas. Vérifie ta connexion à Internet, puis réessaie.`,
+      unexpected:
+        "La création n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+    },
+    // The yield of a recipe, typed when it is created and changed on its page.
+    yield: {
+      quantity: "Rendement",
+      unit: "Unité",
+      noun: "Nom d'une pièce",
+      nounHint: "Au pluriel, comme parts ou entremets.",
+      // What a piece of a new recipe is called until the person writes another noun.
+      firstNoun: "pièces",
+      quantityMissing: "Écris ce que donne la recette, comme 12 ou 1,5.",
+      quantityRefused: "Écris un nombre plus grand que zéro, comme 12 ou 1,5.",
+      nounMissing: "Écris comment s'appelle une pièce, comme parts.",
+      nounRefused: "Écris un nom d'une ligne, de 40 caractères au plus.",
+    },
+    // The steps of a recipe on its page in editing (CPT-07.9), their numbers, their times and the
+    // totals of the heading written by the core.
+    steps: {
+      title: "Étapes",
+      none: "Aucune étape pour l'instant.",
+      list: "Étapes de la recette",
+      text: "Texte de l'étape {{number}}",
+      move: "Déplacer l'étape {{number}}",
+      moveHint: "Flèche haut ou bas pour la déplacer d'une place.",
+      // Said once a step moved, its number the core's: `Étape déplacée, c'est maintenant l'étape 1.`
+      moved: "Étape déplacée, c'est maintenant l'étape {{number}}.",
+      alreadyFirst: "C'est déjà la première étape.",
+      alreadyLast: "C'est déjà la dernière étape.",
+      remove: "Supprimer l'étape {{number}}",
+      // The banner of a step removed, its number the core's, and what is said when the removal did
+      // not go through.
+      removed: "Étape {{number}} supprimée.",
+      notRemoved: "L'étape {{number}} n'a pas été supprimée. {{why}}",
+      add: "Ajouter une étape",
+      // Before the pills of the times of a step, unseen: what the button that changes them says.
+      timesOf: "Temps de l'étape {{number}}\u202f:",
+      addTime: "Ajouter un temps",
+      // The pills of a step: `Travail 15 min`, `Four 25 min`, `Repos 2 h`.
+      working: "Travail {{time}}",
+      appliance: "{{name}} {{time}}",
+      resting: "Repos {{time}}",
+      timesTitle: "Temps de l'étape {{number}}",
+      workingTime: "Travail, en minutes",
+      applianceName: "Appareil",
+      applianceNamePlaceholder: "four",
+      applianceTime: "Appareil, en minutes",
+      restingTime: "Repos, en minutes",
+      timesHint: "Laisse un temps vide pour le retirer.",
+      save: "Enregistrer",
+      saving: "Enregistrement en cours…",
+      cancel: "Annuler",
+      textMissing: "Écris le texte de l'étape.",
+      textRefused: "Écris un texte de 2\u202f000 caractères au plus, sans tabulation.",
+      timeRefused: "Écris un nombre entier de minutes, de 1 à 43\u202f200, comme 15 ou 120.",
+      applianceMissing: "Écris l'appareil de ce temps, comme four.",
+      applianceTimeMissing: "Écris le temps de l'appareil, en minutes.",
+      applianceRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
+      unknown: "Cette étape n'existe plus. Recharge la page pour la voir à jour.",
+    },
+    // The two modes of the page of a recipe (CPT-07.7): its technical sheet, to read and to print,
+    // and its editing.
+    mode: {
+      label: "Mode de la recette",
+      sheet: "Fiche technique",
+      editing: "Édition",
+    },
+    // The technical sheet of a recipe and its printed page (CPT-07.7), every count, quantity,
+    // time and day written by the core.
+    sheet: {
+      print: "Imprimer",
+      bases: "Bases à préparer",
+      ingredients: "À peser",
+      method: "Déroulé",
+      seeItsSheet: "Voir sa fiche",
+      noComponent: "Aucun composant pour l'instant.",
+      noStep: "Aucune étape pour l'instant.",
+      // The foot of the printed page, the day written by the core: `Fiche du 30 nov. 2026`.
+      printedOn: "Fiche du {{day}}",
+    },
+    // The chip of the category of a recipe and its popover: the choice of a category.
+    category: {
+      title: "Catégorie de la recette",
+      // The name of the chip, which shows the category alone: `Catégorie : Tartes et flans`.
+      chip: "Catégorie\u202f: {{name}}",
+      list: "Catégories",
+      move: "Déplacer {{name}}",
+      moveHint: "Flèche haut ou bas pour la déplacer d'une place.",
+      // Said once a category moved: `Biscuits, place 1 sur 3`.
+      moved: "{{name}}, place {{position}} sur {{count}}",
+      alreadyFirst: "{{name}} est déjà la première.",
+      alreadyLast: "{{name}} est déjà la dernière.",
+      createdNotChosen:
+        "La catégorie «\u202f{{name}}\u202f» est créée, mais la recette n'a pas pu y être mise. Choisis-la dans la liste pour réessayer.",
+      rename: "Renommer {{name}}",
+      name: "Nouveau nom de {{name}}",
+      new: "Nouvelle catégorie",
+      namePlaceholder: "Nom",
+      colour: "Couleur",
+      icon: "Icône",
+      create: "Créer",
+      creating: "Création en cours…",
+      nameMissing: "Écris le nom de la catégorie.",
+      nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
+      nameUsed: "Ce nom est déjà celui de la catégorie «\u202f{{name}}\u202f».",
+      nameUsedByAnother: "Ce nom est déjà celui d'une autre catégorie.",
+      colours: {
+        amber: "Ambre",
+        gold: "Or",
+        copper: "Cuivre",
+        rose: "Rose",
+        lavender: "Lavande",
+      },
+      icons: {
+        "cake-slice": "Part de gâteau",
+        cookie: "Biscuit",
+        citrus: "Agrume",
+        croissant: "Croissant",
+        layers: "Couches",
+        candy: "Bonbon",
+        egg: "Œuf",
+        milk: "Lait",
+      },
+      unknown: "Cette catégorie n'existe plus\u202f: recharge la page pour voir les autres.",
+    },
+    page: {
+      name: "Nom de la recette",
+      // After the yield on its chip: `12 pièces par fournée`.
+      perBatch: "par fournée",
+      yieldTitle: "Rendement de la recette",
+      // The dimension the yield of a recipe keeps while other recipes hold it.
+      yieldKeeps: {
+        gram: "Cette recette est dans {{uses}}\u202f: son rendement reste une masse, en grammes ou en kilogrammes.",
+        kilogram:
+          "Cette recette est dans {{uses}}\u202f: son rendement reste une masse, en grammes ou en kilogrammes.",
+        millilitre:
+          "Cette recette est dans {{uses}}\u202f: son rendement reste un volume, en millilitres ou en litres.",
+        litre:
+          "Cette recette est dans {{uses}}\u202f: son rendement reste un volume, en millilitres ou en litres.",
+        piece: "Cette recette est dans {{uses}}\u202f: son rendement reste en pièces.",
+      },
+      save: "Enregistrer",
+      saving: "Enregistrement en cours…",
+      loadFailed: "La recette n'a pas pu être chargée.",
+      unknown: "Recette introuvable",
+      unknownExplanation: "Cette recette n'existe pas, ou plus.",
+      backToRecipes: "Revenir aux recettes",
+      components: "Composants",
+      noComponent: "Aucun composant pour l'instant.",
+      nestedRecipe: "Recette",
+      // A nested recipe in a category: `Recette, Bases`.
+      nestedRecipeIn: "Recette, {{category}}",
+      note: "Note de {{name}}",
+      notePlaceholder: "ajouter une note",
+      // Between the name of a line and its note: `Beurre doux, pour les moules`.
+      noteSeparator: ",",
+      noteRefused: "Écris une note d'une ligne, de 120 caractères au plus.",
+      quantity: "Quantité de {{name}}",
+      quantityRefused: "Écris un nombre plus grand que zéro, comme 20 ou 1,5.",
+      less: "Diminuer la quantité de {{name}}",
+      more: "Augmenter la quantité de {{name}}",
+      // The loss of an ingredient, in the line of what it is: `Ingrédient, 60 % de perte`.
+      loss: "Perte de {{name}}, en pourcentage",
+      lossBefore: ", ",
+      lossAfter: "% de perte",
+      lossPlaceholder: "0",
+      lossRefused: "Écris un pourcentage d'au moins 0 et de moins de 100, comme 20.",
+      remove: "Retirer {{name}} de la recette",
+      // The banner of a component removed, and what is said when the removal did not go through.
+      removed: "Composant retiré\u202f: {{name}}.",
+      notRemoved: "Le composant «\u202f{{name}}\u202f» n'a pas été retiré. {{why}}",
+      // The menu "…" of the recipe (CPT-07.12).
+      actions: "Autres actions",
+      duplicate: "Dupliquer",
+      delete: "Supprimer la recette",
+      // The recipes that hold it, joined by the core: `« Tarte exemple » et « Flan exemple »`.
+      inUse: "Cette recette ne peut pas être supprimée tant qu'elle est utilisée dans {{uses}}.",
+      deleted: "Recette supprimée\u202f: {{name}}.",
+      notDeleted: "La recette «\u202f{{name}}\u202f» n'a pas été supprimée. {{why}}",
+      usedNow: "Elle est utilisée dans {{uses}}.",
+      withoutPrice: "Sans prix",
+      withoutConversion: "Sans conversion",
+      // The material cost beside the components.
+      cost: {
+        title: "Coût matière",
+        batch: "{{amount}} la fournée",
+        bar: "Part de chaque composant dans le coût matière\u202f: {{shares}}",
+        incomplete: "Incomplet, il manque\u202f:",
+        // What a cost misses of an article, as the core says it, after its name, which links to
+        // its page.
+        missing: {
+          said: "\u202f: {{said}}",
+        },
+      },
+      // The field under the components that adds one, and its proposals.
+      adding: {
+        field: "Ajouter un article ou une recette",
+        proposals: "Propositions",
+        kinds: "Type de composant",
+        all: "Tout",
+        ingredients: "Ingrédients",
+        recipes: "Mes recettes",
+        // Between the parts of what a proposal is: `Ingrédient, 3,20 € / kg, déjà dans la recette`.
+        separator: ", ",
+        withoutPrice: "sans prix",
+        inTheRecipe: "déjà dans la recette",
+        create: "Créer l'article «\u202f{{name}}\u202f»",
+        newIngredient: "Un nouvel ingrédient",
+        newIngredientDosed: "Un nouvel ingrédient, dosé dans l'unité choisie",
+        // Said politely when the list shows, the proposals counted by the core (`3 propositions`):
+        // the chips that filter it come after the field.
+        count: "{{proposals}}. Tab mène aux types, pour filtrer.",
+        failed: "Les propositions n'ont pas pu être chargées.",
+        dosing: "Ajouter {{name}}",
+        quantity: "Quantité de {{name}} à ajouter",
+        unit: "Unité de {{name}}",
+        add: "Ajouter",
+        adding: "Ajout en cours…",
+        cancel: "Annuler",
+        quantityMissing: "Écris la quantité, comme 20 ou 1,5.",
+        nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
+        nameUsed: "Un article porte déjà ce nom\u202f: choisis-le parmi les propositions.",
+      },
+      costStale: "Le coût n'a pas pu être recalculé. Recharge la page pour le voir à jour.",
+      recipeStale: "La recette n'a pas pu être relue. Recharge la page pour la voir à jour.",
+      unreachable: `${PRODUCT_NAME} ne répond pas. Vérifie ta connexion à Internet, puis réessaie.`,
+      changeFailed:
+        "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+    },
+  },
+  purchasing: {
+    title: "Achats",
+    tabs: {
+      articles: "Articles",
+      suppliers: "Fournisseurs",
+    },
+    suppliers: {
+      title: "Fournisseurs",
+      footnote:
+        "Un fournisseur est un nom et une note. Ce qui s'achète chez chacun forme le rapport fournisseur.",
+      loadFailed: "Les fournisseurs n'ont pas pu être chargés.",
+      newSupplier: "Nouveau fournisseur",
+      none: "Aucun fournisseur pour l'instant.",
+      noneInvitation: "Crée le premier\u202f: son nom, et une note si tu veux.",
+      createFirst: "Créer le premier fournisseur",
+      name: "Nom",
+      nameOfTheSupplier: "Nom du fournisseur",
+      note: "Note",
+      noteOfTheSupplier: "Note du fournisseur",
+      noNote: "Aucune note",
+      optional: "facultatif",
+      create: "Créer le fournisseur",
+      creating: "Création en cours…",
+      cancel: "Annuler",
+      created: "Le fournisseur «\u202f{{name}}\u202f» est créé.",
+      nameMissing: "Écris le nom du fournisseur.",
+      nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
+      nameUsed: "Ce nom est déjà celui du fournisseur «\u202f{{name}}\u202f».",
+      nameUsedByAnother: "Ce nom est déjà celui d'un autre fournisseur.",
+      noteRefused: "Écris une note de 2000 caractères au plus, sans tabulation.",
+      unreachable: `${PRODUCT_NAME} ne répond pas. Vérifie ta connexion à Internet, puis réessaie.`,
+      unexpected:
+        "La création n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+      changeFailed:
+        "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+      deleteSupplier: "Supprimer le fournisseur",
+      deleteTitle: "Supprimer le fournisseur\u202f?",
+      deleteSentence: "Le fournisseur «\u202f{{name}}\u202f» sera supprimé.",
+      deleted: "Le fournisseur «\u202f{{name}}\u202f» est supprimé.",
+      opened: "Le fournisseur «\u202f{{name}}\u202f» est ouvert.",
+      // Its offers counted, and what to do of them agreeing with their number, as the core
+      // writes them: `2 offres`, `Supprime-les d'abord depuis la page de leur article`.
+      inUse: "Ce fournisseur ne peut pas être supprimé tant qu'il a {{offers}}. {{removal}}\u202f:",
+      // An offer of the supplier as the line of its article says it: `Beurre doux 82 %, plaque de 1 kg`.
+      offer: "{{article}}, {{pack}}",
+    },
+    articles: {
+      summaryWithoutPrice: "{{summary}}, {{withoutPrice}} sans prix",
+      column: {
+        article: "Article",
+        preferredOffer: "Offre retenue",
+        price: "Prix",
+        since: "Depuis le",
+      },
+      typeAndOffers: "{{type}}, {{offers}}",
+      offer: "{{supplier}}, {{pack}}",
+      namedPack: "{{name}} de {{size}}",
+      noOffer: "Aucune offre",
+      noPrice: "Aucun prix",
+      missingPieceWeight: "Poids d'une pièce manquant",
+      missingLitreWeight: "Poids d'un litre manquant",
+      packDoesNotConvert: "Conditionnement non convertible",
+      note: "Les articles sans prix remontent en tête. Le prix est ramené à l'unité de l'article, hors taxes.",
+      loadFailed: "Les articles n'ont pas pu être chargés.",
+      search: "Chercher un article",
+      typeFilter: "Type d'article",
+      allTypes: "Tous les types",
+      ofType: {
+        ingredient: "Ingrédients",
+        packaging: "Emballages",
+        resold_as_it_is: "Revendus tels quels",
+      },
+      newArticle: "Nouvel article",
+      noMatch: "Aucun article ne correspond.",
+      none: "Aucun article pour l'instant.",
+      noneInvitation:
+        "Crée le premier\u202f: un ingrédient, un emballage ou un article revendu tel quel.",
+      createFirst: "Créer le premier article",
+    },
+    creation: {
+      title: "Nouvel article",
+      name: "Nom",
+      type: "Type",
+      unit: "Unité",
+      create: "Créer l'article",
+      creating: "Création en cours…",
+      cancel: "Annuler",
+      nameMissing: "Écris le nom de l'article.",
+      nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
+      nameUsed: "Ce nom est déjà celui de l'article «\u202f{{name}}\u202f».",
+      nameUsedByAnother: "Ce nom est déjà celui d'un autre article.",
+      unreachable: `${PRODUCT_NAME} ne répond pas. Vérifie ta connexion à Internet, puis réessaie.`,
+      unexpected:
+        "La création n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+    },
+    article: {
+      where: "Achats, articles",
+      name: "Nom de l'article",
+      loadFailed: "L'article n'a pas pu être chargé.",
+      unknown: "Article introuvable",
+      backToArticles: "Revenir aux articles",
+      unreachable: `${PRODUCT_NAME} ne répond pas. Vérifie ta connexion à Internet, puis réessaie.`,
+      changeFailed:
+        "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+      typeTitle: "Type de l'article",
+      changing: "Modification en cours…",
+      // `recipes` is what the core says of them: `la recette « … » l'utilise`.
+      usedAsAnIngredient:
+        "Cet article ne peut pas devenir un emballage : {{recipes}} comme ingrédient.",
+      // The chip of the unit the article is dosed in.
+      dosedIn: {
+        gram: "En grammes",
+        kilogram: "En kilogrammes",
+        millilitre: "En millilitres",
+        litre: "En litres",
+        piece: "À la pièce",
+      },
+      conversionsTitle: "Conversions de l'article",
+      conversionsSentence:
+        "Ce que pèse une pièce ou un litre de l'article : une offre vendue dans une autre unité est ramenée à son prix avec.",
+      pieceWeight: "Poids d'une pièce",
+      litreWeight: "Poids d'un litre",
+      pieceWeightUnit: "Unité du poids d'une pièce",
+      litreWeightUnit: "Unité du poids d'un litre",
+      gram: "g",
+      kilogram: "kg",
+      optional: "facultatif",
+      weightRefused: "Écris un poids plus grand que zéro, comme 60 ou 1,5, ou vide le champ.",
+      save: "Enregistrer",
+      saving: "Enregistrement en cours…",
+      readAgainFailed: "Les offres n'ont pas pu être relues. Recharge la page.",
+      offers: "Offres",
+      offersNote: "celle qui est retenue sert au calcul des coûts",
+      noOffer: "Aucune offre pour l'instant.",
+      // The pack of an offer and its current price: `Plaque de 1 kg à 9,40 €`.
+      packAt: "{{pack}} à {{price}}",
+      // The difference of the unit price of an offer to the one of the preferred offer.
+      difference: {
+        less: "{{description}}, {{percent}} % de moins",
+        more: "{{description}}, {{percent}} % de plus",
+        same: "{{description}}, au même prix",
+      },
+      preferred: "Retenue",
+      choose: "Retenir",
+      chooseNamed: "Retenir l'offre {{offer}}",
+      choosing: "Choix en cours…",
+      chosen: "L'offre {{offer}} est retenue.",
+      deleteOfferNamed: "Supprimer l'offre {{offer}}",
+      deleteOfferTitle: "Supprimer l'offre ?",
+      deleteOfferSentence: "L'offre {{offer}} et ses prix seront supprimés.",
+      deleteOffer: "Supprimer l'offre",
+      offerIsPreferred:
+        "L'offre retenue ne peut pas être supprimée tant que l'article a d'autres offres : retiens-en d'abord une autre.",
+      offerDeleted: "L'offre a été supprimée.",
+      added: "L'offre {{offer}} est ajoutée.",
+      // An offer added whose pack the core has not written yet, its offers not read again.
+      addedOfSupplier: "L'offre de {{supplier}} est ajoutée.",
+      conversionsSaved: "Les conversions de l'article sont enregistrées.",
+      cancel: "Annuler",
+      addOffer: "Ajouter une offre",
+      supplier: "Fournisseur",
+      supplierPlaceholder: "Choisis un fournisseur",
+      packSize: "Taille du conditionnement",
+      packUnit: "Unité",
+      packName: "Nom du conditionnement",
+      packNameHint: "Comme plaque, sac ou carton.",
+      supplierMissing: "Choisis le fournisseur de l'offre.",
+      supplierUnknown: "Ce fournisseur n'existe plus. Choisis-en un autre.",
+      sizeMissing: "Écris la taille du conditionnement, comme 10 ou 2,5.",
+      sizeRefused: "Écris une taille plus grande que zéro, comme 10 ou 2,5.",
+      packNameRefused: "Écris un nom d'une ligne, de 60 caractères au plus.",
+      suppliersFailed: "Les fournisseurs n'ont pas pu être chargés.",
+      noSupplier: "Aucun fournisseur pour l'instant.",
+      add: "Ajouter l'offre",
+      adding: "Ajout en cours…",
+      deleteArticle: "Supprimer l'article",
+      deleteArticleTitle: "Supprimer l'article ?",
+      deleteArticleSentence: "L'article « {{name}} » sera supprimé.",
+      articleInUse:
+        "Cet article ne peut pas être supprimé tant que quelque chose l'utilise : {{uses}}.",
+      // The prices of the preferred offer, beside the offers (CPT-06.8).
+      prices: {
+        title: "Prix de l'offre retenue",
+        // The pack and the day the current price holds since: `Plaque de 1 kg, depuis le 12 nov. 2026`.
+        since: "{{pack}}, depuis le {{day}}",
+        noCurrent: "Aucun prix actuel",
+        // A price dated tomorrow, which waits until its day.
+        waiting: "Puis {{amount}} à partir du {{day}}.",
+        none: "Aucun prix pour cette offre pour l'instant.",
+        loadFailed: "Les prix de l'offre n'ont pas pu être chargés.",
+        curve: "Courbe des prix de l'offre retenue",
+        points: "Les points de la courbe, chacun ouvre son prix",
+        listed: "Les prix de l'offre retenue, du plus ancien au plus récent :",
+        // A price, as a point of the curve and its text alternative name it.
+        point: {
+          past: "{{amount}} le {{day}}",
+          current: "{{amount}} le {{day}}, prix actuel",
+          waiting: "{{amount}} le {{day}}, en attente",
+        },
+        // The form that saves a dated price.
+        date: "Date",
+        amount: "Nouveau prix",
+        amountPlaceholder: "0,00 €",
+        save: "Enregistrer",
+        saving: "Enregistrement en cours…",
+        dateMissing: "Choisis le jour à partir duquel le prix compte.",
+        dateRefused:
+          "Choisis un jour entre le 1 janv. 2000 et demain : un prix s'enregistre le jour où il compte, ou la veille.",
+        dateAlreadyPriced: "Le {{day}} a déjà un prix : corrige-le depuis son point sur la courbe.",
+        amountMissing: "Écris le montant du prix, comme 9,40.",
+        amountRefused:
+          "Écris un montant de zéro ou plus, avec une virgule avant les centimes, comme 9,40.",
+        saved: "Le prix de {{amount}} du {{day}} est enregistré.",
+        // A point of the curve opened: its amount corrected in place, or the price removed.
+        correction: "Montant du prix du {{day}}",
+        euro: "€",
+        corrected: "Le prix du {{day}} est maintenant de {{amount}}.",
+        remove: "Supprimer ce prix",
+        removeTitle: "Supprimer le prix ?",
+        removeSentence: "Le prix de {{amount}} du {{day}} sera supprimé.",
+        removeConfirm: "Supprimer le prix",
+        removed: "Le prix du {{day}} est supprimé.",
+        // A price corrected after it was removed elsewhere, in another tab or by another person.
+        gone: "Le prix du {{day}} n'existe plus\u202f: il a été supprimé entre-temps.",
+        readAgainFailed: "Les prix n'ont pas pu être relus. Recharge la page.",
+        foot: "Les anciens prix sont gardés. Un article qui se dose à la pièce ou au litre peut dire ce que pèse une pièce ou un litre, depuis sa pastille « {{chip}} ».",
+      },
+    },
+  },
+  // The journal of changes, read on the screen Activité.
+  activity: {
+    title: "Activité",
+    subtitle: "Ce qui a changé, du plus récent au plus ancien",
+    chips: "Auteur",
+    all: "Tout",
+    none: "Rien n'a encore changé.",
+    noneExplanation:
+      "Chaque création, modification ou suppression s'écrira ici, avec son auteur et l'heure.",
+    loadFailed: "L'activité n'a pas pu être chargée.",
+    more: "Voir les modifications plus anciennes",
+    loadingMore: "Chargement en cours…",
+    moreFailed: "Les modifications suivantes n'ont pas pu être chargées. Réessaie.",
+    // What an actor is, said by its badge on the line of a change.
+    actorKind: {
+      person: "Poste",
+      assistant: "Assistant",
+      system: "Système",
+    },
+    // What an actor did, after its name, by kind of object and action.
+    said: {
+      article: {
+        created: "a créé l'article {{name}}",
+        changed: "a modifié l'article {{name}}",
+        deleted: "a supprimé l'article {{name}}",
+      },
+      supplier: {
+        created: "a créé le fournisseur {{name}}",
+        changed: "a modifié le fournisseur {{name}}",
+        deleted: "a supprimé le fournisseur {{name}}",
+      },
+      offer: {
+        created: "a ajouté une offre de {{supplier}} à {{article}}",
+        changed: "a modifié l'offre de {{supplier}} pour {{article}}",
+        deleted: "a supprimé l'offre de {{supplier}} pour {{article}}",
+      },
+      purchasePrice: {
+        created: "a ajouté un prix à {{article}}",
+        changed: "a corrigé un prix de {{article}}",
+        deleted: "a supprimé un prix de {{article}}",
+      },
+      recipe: {
+        created: "a créé la recette {{name}}",
+        changed: "a modifié la recette {{name}}",
+        deleted: "a supprimé la recette {{name}}",
+      },
+      component: {
+        created: "a ajouté {{component}} à {{recipe}}",
+        changed: "a modifié {{recipe}}",
+        deleted: "a retiré {{component}} de {{recipe}}",
+      },
+      step: {
+        created: "a ajouté une étape à {{recipe}}",
+        changed: "a modifié une étape de {{recipe}}",
+        deleted: "a supprimé une étape de {{recipe}}",
+      },
+      category: {
+        created: "a créé la catégorie {{name}}",
+        changed: "a modifié la catégorie {{name}}",
+        deleted: "a supprimé la catégorie {{name}}",
+      },
+      other: {
+        created: "a créé un objet",
+        changed: "a modifié un objet",
+        deleted: "a supprimé un objet",
+      },
+    },
+  },
+  unit: {
+    gram: "Gramme",
+    kilogram: "Kilogramme",
+    millilitre: "Millilitre",
+    litre: "Litre",
+    piece: "Pièce",
+  },
+} as const;

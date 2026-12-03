@@ -1,0 +1,201 @@
+import {
+  type KeyboardEvent,
+  type ReactElement,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import type { Icon } from "../icons.tsx";
+import { Align, Side, useLayer } from "../layer/layer.ts";
+import { useOverlayContainer } from "../overlay-layer/overlay-layer.tsx";
+import { useLetters, valueAfterKey, Walk } from "../roving/roving.ts";
+import { attributesOf, type Trigger, TriggerContent } from "../trigger/trigger.tsx";
+
+/** What an entry of a menu does to what the screen shows: an action, or one that removes. */
+export const MenuItemTone = { Plain: "plain", Danger: "danger" } as const;
+export type MenuItemTone = (typeof MenuItemTone)[keyof typeof MenuItemTone];
+
+export type MenuItem = {
+  /** What the menu tells its owner when the entry is chosen. */
+  readonly value: string;
+  readonly label: string;
+  readonly icon?: Icon;
+  readonly tone?: MenuItemTone;
+};
+
+export type MenuProps = {
+  readonly trigger: Trigger;
+  readonly items: readonly MenuItem[];
+  readonly onChoose: (value: string) => void;
+};
+
+// The menu drops under its trigger, aligned on its right edge, at the gap of the mockup's `.menu`.
+const UNDER_AT_THE_END = { side: Side.Bottom, align: Align.End, gap: 6 } as const;
+
+/** Which entry takes the focus when the menu opens: the first, or the last (ArrowUp). */
+const From = { First: "first", Last: "last" } as const;
+type From = (typeof From)[keyof typeof From];
+
+/** The entry that has the focus, and whether a key gave it. */
+type Focused = { readonly value: string; readonly isByKeyboard: boolean };
+
+/**
+ * The actions of what a screen shows, behind one trigger: the mockup's menu "…" of a recipe, the
+ * menu button of the Authoring Practices. It drops under its trigger, aligned on its right edge.
+ * It opens with the pointer, Enter or Space on its first entry, ArrowDown on its first, ArrowUp
+ * on its last; the arrow keys go round its entries, Home and End reach its ends, a letter reaches
+ * the next entry that starts with it, and Enter, Space or a press chooses one. Escape, Tab and a
+ * press outside close it without choosing. Closed, the focus is back on the trigger. Assistive
+ * technology hears a menu of items, named by the trigger.
+ */
+export function Menu({ trigger, items, onChoose }: MenuProps): ReactElement {
+  const [opened, setOpened] = useState<From | undefined>(undefined);
+  const [focused, setFocused] = useState<Focused | undefined>(undefined);
+  // Whether what moves the focus next is a key, so that the entry draws its ring (Safari 13.1 has
+  // no `:focus-visible`): a press opens with the pointer, its `detail` 0 when a key pressed it.
+  const isByKeyboard = useRef(false);
+  const isOpen = opened !== undefined;
+  const letters = useLetters();
+  const close = (): void => {
+    setOpened(undefined);
+    setFocused(undefined);
+    letters.forget();
+  };
+  const layer = useLayer({
+    isOpen,
+    placement: UNDER_AT_THE_END,
+    onEscape: close,
+    onPressOutside: close,
+  });
+  const container = useOverlayContainer() ?? document.body;
+  const id = useId();
+  const triggerId = `${id}trigger`;
+  const menuId = `${id}menu`;
+  const entries = useRef(new Map<string, HTMLElement>());
+  const values = items.map(({ value }) => value);
+
+  // Opened, the focus goes to the entry the key asked, once the entries are in the page: once per
+  // opening, not again when the owner gives new entries.
+  const focusFrom = useEffectEvent((from: From) => {
+    const first = from === From.First ? values[0] : values[values.length - 1];
+    if (first !== undefined) {
+      entries.current.get(first)?.focus();
+    }
+  });
+  useEffect(() => {
+    if (opened !== undefined) {
+      focusFrom(opened);
+    }
+  }, [opened]);
+
+  const choose = (value: string): void => {
+    close();
+    onChoose(value);
+  };
+
+  const onTriggerKey = (event: KeyboardEvent): void => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      isByKeyboard.current = true;
+      setOpened(event.key === "ArrowDown" ? From.First : From.Last);
+    }
+  };
+
+  const onEntryKey = (event: KeyboardEvent, value: string): void => {
+    if (event.key === "Tab") {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key === "Enter" || (event.key === " " && !letters.isSearching(event))) {
+      event.preventDefault();
+      choose(value);
+      return;
+    }
+    const next =
+      valueAfterKey(event, Walk.Menu, values, value) ?? letters.valueAfter(event, items, value);
+    if (next !== undefined) {
+      isByKeyboard.current = true;
+      entries.current.get(next)?.focus();
+    }
+  };
+
+  return (
+    <>
+      <button
+        ref={layer.trigger}
+        type="button"
+        id={triggerId}
+        {...attributesOf(trigger)}
+        // Without it, WebKit on macOS leaves a button out of Tab (see button.tsx).
+        tabIndex={0}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? menuId : undefined}
+        data-popup-open={isOpen ? "" : undefined}
+        onClick={(event) => {
+          if (isOpen) {
+            close();
+          } else {
+            isByKeyboard.current = event.detail === 0;
+            setOpened(From.First);
+          }
+        }}
+        onKeyDown={onTriggerKey}
+      >
+        <TriggerContent trigger={trigger} />
+      </button>
+      {isOpen
+        ? createPortal(
+            // The positioner is what the layer places; the menu is drawn inside it.
+            <div ref={layer.popup} className="ui-popup-positioner">
+              <div
+                id={menuId}
+                role="menu"
+                aria-labelledby={triggerId}
+                tabIndex={-1}
+                className="ui-popup ui-menu"
+              >
+                {items.map(({ value, label, icon: ItemIcon, tone = MenuItemTone.Plain }) => (
+                  <div
+                    key={value}
+                    ref={(element) => {
+                      if (element === null) {
+                        entries.current.delete(value);
+                      } else {
+                        entries.current.set(value, element);
+                      }
+                    }}
+                    role="menuitem"
+                    tabIndex={-1}
+                    className="ui-popup-item"
+                    data-tone={tone}
+                    data-highlighted={focused?.value === value ? "" : undefined}
+                    data-focus-visible={
+                      focused?.value === value && focused.isByKeyboard ? "" : undefined
+                    }
+                    onFocus={() => setFocused({ value, isByKeyboard: isByKeyboard.current })}
+                    onPointerMove={(event) => {
+                      if (event.currentTarget !== document.activeElement) {
+                        isByKeyboard.current = false;
+                        event.currentTarget.focus();
+                      }
+                    }}
+                    onKeyDown={(event) => onEntryKey(event, value)}
+                    onClick={() => choose(value)}
+                  >
+                    {ItemIcon === undefined ? null : <ItemIcon aria-hidden />}
+                    {label}
+                  </div>
+                ))}
+              </div>
+            </div>,
+            container,
+          )
+        : null}
+    </>
+  );
+}

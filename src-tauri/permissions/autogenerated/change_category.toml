@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-change-category"
+description = "Enables the change_category command without any pre-configured scope."
+commands.allow = ["change_category"]
+
+[[permission]]
+identifier = "deny-change-category"
+description = "Denies the change_category command without any pre-configured scope."
+commands.deny = ["change_category"]

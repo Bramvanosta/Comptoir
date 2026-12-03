@@ -1,0 +1,120 @@
+//! Purchasing: what the tea room buys and from whom. The articles (an ingredient, a packaging or a
+//! product resold as it is, dosed in a unit, with the weight of a piece and of a litre when they
+//! are known), the suppliers, the offers that tie them in a pack, one of them the preferred offer
+//! of its article, the dated purchase prices of an offer, and the unit price of an article. Its
+//! application: the use cases that create, change, delete and read an article or a supplier, that
+//! add, change, choose, delete and read the offers of an article, that add, correct, remove and
+//! read the prices of an offer, and that read the unit prices of the articles today at the venue,
+//! each write with its entries in the change journal, and the ports they read and write through.
+
+mod application;
+mod domain;
+#[cfg(feature = "test-support")]
+pub mod testing;
+
+pub use application::add_offer::{AddOfferOutcome, AddOfferPorts, AddOfferRequest, add_offer};
+pub use application::add_purchase_price::{
+    AddPurchasePriceOutcome, AddPurchasePricePorts, AddPurchasePriceRequest, add_purchase_price,
+};
+pub use application::article_ports::{
+    ArticleAddition, ArticleReading, ArticleReplacement, ArticleRepository, ArticleUse,
+    ArticleUses, ArticleUsesReading, ArticlesByIdentifier, ArticlesKeptFromDeletion,
+    in_the_order_of_their_names,
+};
+pub use application::article_writes::ARTICLE_OBJECT_KIND;
+pub use application::change_article::{
+    ChangeArticleOutcome, ChangeArticlePorts, ChangeArticleRequest, change_article,
+};
+pub use application::change_offer::{
+    ChangeOfferOutcome, ChangeOfferPorts, ChangeOfferRequest, ChangedOffer, change_offer,
+};
+pub use application::change_supplier::{
+    ChangeSupplierOutcome, ChangeSupplierPorts, ChangeSupplierRequest, change_supplier,
+};
+pub use application::choose_preferred_offer::{
+    ChoosePreferredOfferOutcome, ChoosePreferredOfferPorts, ChoosePreferredOfferRequest,
+    choose_preferred_offer,
+};
+pub use application::correct_purchase_price::{
+    CorrectPurchasePriceOutcome, CorrectPurchasePricePorts, CorrectPurchasePriceRequest,
+    correct_purchase_price,
+};
+pub use application::create_article::{
+    CreateArticleOutcome, CreateArticlePorts, CreateArticleRequest, create_article,
+};
+pub use application::create_supplier::{
+    CreateSupplierOutcome, CreateSupplierPorts, CreateSupplierRequest, create_supplier,
+};
+pub use application::delete_article::{
+    DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, delete_article,
+};
+pub use application::delete_offer::{
+    DeleteOfferOutcome, DeleteOfferPorts, DeleteOfferRequest, delete_offer,
+};
+pub use application::delete_supplier::{
+    DeleteSupplierOutcome, DeleteSupplierPorts, DeleteSupplierRequest, delete_supplier,
+};
+pub use application::offer_ports::{
+    OfferFault, OfferOfArticle, OfferReading, OfferRepository, PreferredOfferOfArticle,
+    in_the_order_shown,
+};
+pub use application::offer_writes::OFFER_OBJECT_KIND;
+pub use application::purchase_price_ports::{
+    PurchasePriceAddition, PurchasePriceFault, PurchasePriceReading, PurchasePriceRepository,
+};
+pub use application::purchase_price_writes::PURCHASE_PRICE_OBJECT_KIND;
+pub use application::read_articles::{
+    ReadArticleOutcome, list_articles, read_article, read_article_uses,
+};
+pub use application::read_offers::{
+    ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer, list_offers_of_article,
+};
+pub use application::read_purchase_prices::{
+    ListPurchasePricesOfOfferPorts, ListPurchasePricesOutcome, PurchasePricesOfOffer,
+    list_purchase_prices_of_offer,
+};
+pub use application::read_suppliers::{
+    ListSuppliersWithTheirOfferCountsPorts, ReadSupplierOutcome, SupplierWithItsOfferCount,
+    list_suppliers, list_suppliers_in_french_order, list_suppliers_with_their_offer_counts,
+    read_supplier,
+};
+pub use application::read_unit_prices::{
+    ArticleWithItsUnitPrice, ArticlesKept, ListOfArticles, PreferredOffer, ReadUnitPriceOutcome,
+    ReadUnitPricePorts, list_articles_with_their_unit_prices, list_the_articles_kept,
+    read_unit_price_of_article,
+};
+pub use application::remove_purchase_price::{
+    RemovePurchasePriceOutcome, RemovePurchasePricePorts, RemovePurchasePriceRequest,
+    remove_purchase_price,
+};
+pub use application::supplier_ports::{
+    OfferCounts, OfferOfSupplier, SupplierAddition, SupplierReading, SupplierReplacement,
+    SupplierRepository, SupplierUses, in_the_order_named,
+};
+pub use application::supplier_writes::SUPPLIER_OBJECT_KIND;
+pub use domain::article::{
+    Article, ArticleChange, ArticleChanging, ArticleDefinitionOutcome, ArticleDescription,
+    ArticleField, ArticleId, ArticleType, WeightField,
+};
+/// How the names of what Purchasing names are called in a refusal, for an adapter that reads a
+/// name alone through `Name::parse`.
+pub use domain::named;
+pub use domain::offer::{
+    ArticleOffers, ArticleOffersOutcome, Offer, OfferAdding, OfferChanging, OfferChoiceOutcome,
+    OfferDefinitionOutcome, OfferDescription, OfferField, OfferId, OfferReplacement, OffersToWrite,
+    PackChange,
+};
+pub use domain::offer_price::{
+    ArticlePriced, ArticleUnitPrice, NoUnitPriceReason, reference_quantity_of, unit_price_of,
+};
+pub use domain::pack::{MAXIMUM_PACK_NAME_LENGTH, Pack, PackDefinitionOutcome, PackDescription};
+pub use domain::purchase_price::{
+    PurchasePrice, PurchasePriceCorrection, PurchasePriceCorrectionOutcome,
+    PurchasePriceDefinitionOutcome, PurchasePriceDescription, PurchasePriceField, PurchasePriceId,
+    current_price_among, from_the_latest,
+};
+pub use domain::recipe::RecipeId;
+pub use domain::supplier::{
+    MAXIMUM_NOTE_LENGTH, Supplier, SupplierChange, SupplierChanging, SupplierDefinitionOutcome,
+    SupplierDescription, SupplierField, SupplierId,
+};

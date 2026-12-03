@@ -1,0 +1,103 @@
+/* The banner after a removal, which the mockup describes and does not draw: a band in the colour of
+   the navigation, its message, its action and its close button on one line, the two at the end. Its region is in
+   the page before its message is (banner.tsx), and draws nothing while it is empty. */
+.ui-banner {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16);
+  border-radius: var(--radius);
+  background: var(--side);
+  color: var(--side-fg);
+  box-shadow: var(--shadow-drop);
+}
+
+/* Empty, the region draws nothing and stays in the page and in the accessibility tree: neither
+   `display: none` nor `visibility: hidden`, which would take it out, so that its message is
+   announced when it comes. */
+.ui-banner:empty {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.ui-banner-message {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.ui-banner-actions {
+  display: flex;
+  flex: none;
+  margin-left: var(--space-12);
+}
+
+.ui-banner-action {
+  box-sizing: border-box;
+  flex: none;
+  margin: 0;
+  padding: var(--space-9) var(--space-14);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--side-soft);
+  color: var(--side-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The close button, as high as the action and as wide as it is high, lighter than it: no
+   background until the pointer is over it. */
+.ui-banner-close {
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-items: center;
+  margin: 0;
+  padding: 0 var(--space-9);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--side-fg);
+  cursor: pointer;
+}
+
+.ui-banner-actions > .ui-banner-close {
+  margin-left: var(--space-4);
+}
+
+.ui-banner-close svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* The states the description does not draw, in the colours of the band: inverted under the
+   pointer and pressed, a ring in the colour of its text when reached with the keyboard. */
+@media (hover: hover) {
+  .ui-banner-action:hover,
+  .ui-banner-close:hover {
+    background: var(--side-fg);
+    color: var(--side);
+  }
+}
+
+.ui-banner-action:active,
+.ui-banner-close:active {
+  background: var(--side-fg);
+  color: var(--side);
+}
+
+.ui-keys-focus .ui-banner-action:focus,
+.ui-keys-focus .ui-banner-close:focus {
+  outline: var(--focus-ring-on-side);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (max-width: 760px) {
+  .ui-banner-action,
+  .ui-banner-close {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+}

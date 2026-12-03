@@ -1,0 +1,6 @@
+# Read by the architecture check of packages/tooling (pnpm check:architecture).
+contexts: []   # Q-301; profitability is Rust alone since CPT-08.6, recipes since CPT-07.27, purchasing since CPT-06.20, the journal since CPT-05.9, which removed identity; forecast later
+layers: [domain, application, infrastructure, presentation]   # inward order
+shared: []                                                   # the kernel is Rust alone since CPT-05.9
+test-packages: [vitest]   # what test code may import, also in a domain layer; never production code
+paths: ["packages/{context}/src/{layer}"]                       # one package per context (Q-211)

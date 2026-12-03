@@ -1,0 +1,82 @@
+/* The mockup's `.filters` and `.fchip`, with `.plain` for a chip without a badge. */
+/* The gap between the chips, on a line and between lines, is half on each side of a chip, the row
+   drawn half a gap out on each side: Safari 13.1 has no gap in a flex container. */
+.ui-chips {
+  display: flex;
+  flex-wrap: wrap;
+  margin: calc(0px - var(--space-4));
+}
+
+.ui-chip {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: var(--space-5) var(--space-12);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-13);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ui-chips > .ui-chip {
+  margin: var(--space-4);
+}
+
+.ui-chip[data-badged] {
+  padding-left: var(--space-6);
+}
+
+/* The badge before the label and what follows it, a gap apart. */
+.ui-chip > .ui-badge {
+  margin-right: var(--space-7);
+}
+
+.ui-chip > .ui-chip-count,
+.ui-chip > .ui-chip-detail {
+  margin-left: var(--space-7);
+}
+
+/* The mockup's `small`, at the size the browser gives it. */
+.ui-chip-count {
+  font-size: smaller;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* A hover only where a pointer hovers, and on a chip that is not chosen. The mockup does not draw
+   it: the soft accent, since the chips lie on the background of the page, which the hover of a
+   button would not change. */
+@media (hover: hover) {
+  .ui-chip[data-unchecked]:hover {
+    background: var(--accent-soft);
+  }
+}
+
+.ui-chip[data-checked] {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--surface);
+}
+
+/* The mockup's count at three quarters of the chosen text, mixed rather than made translucent: a
+   translucent text would be drawn apart from the page. */
+.ui-chip[data-checked] .ui-chip-count {
+  color: var(--chip-count-chosen);
+}
+
+.ui-keys-focus .ui-chip:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (max-width: 760px) {
+  .ui-chip {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+}

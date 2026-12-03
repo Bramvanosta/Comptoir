@@ -1,0 +1,447 @@
+//! What a screen shows of a value, written in French by the core: an amount, a unit price, a
+//! quantity with its unit and its plural, a number of minutes, a percentage, a share and where it is
+//! drawn, a day, names joined in a sentence.
+//! The interface shows these texts as they are and writes none of them (decisions.md, "The
+//! interface only shows"). A value is rounded here only, half away from zero, and never computed
+//! with again.
+//!
+//! The groups of digits, the abbreviations of the months and the joining of names are those of the
+//! French data of the CLDR, as `Intl` gives them in French, written here as rules: three digits a
+//! group from the first thousand, a narrow space that never breaks between groups, the months of
+//! `Intl.DateTimeFormat("fr-FR")` with `month: "short"`, and `et` before the last name.
+
+use num_bigint::{BigInt, BigUint, Sign as BigIntSign};
+
+use crate::amount::Amount;
+use crate::calendar_day::CalendarDay;
+use crate::duration::Duration;
+use crate::quantity::{Quantity, Unit};
+use crate::ratio::Ratio;
+use crate::unit_price::UnitPrice;
+
+/// The words French writes before an amount that misses something: it is at least that amount.
+pub const AT_LEAST: &str = "au moins";
+
+const DECIMAL_BASE: u32 = 10;
+const CENTS: u32 = 2;
+const CENTS_IN_A_EURO: u32 = 100;
+// The decimals a quantity is shown with at most: a gram of a kilogram, a millilitre of a litre.
+const QUANTITY_DECIMALS: u32 = 3;
+// The decimals a percentage is shown with.
+const PERCENT_DECIMALS: u32 = 1;
+const PERCENT: u32 = 100;
+// A share drawn on a bar is rounded to a hundredth of a percent: finer than a pixel of any bar.
+const DRAWING_DECIMALS: u32 = 2;
+// The digits of a group of the whole part.
+const DIGITS_OF_A_GROUP: usize = 3;
+
+// French writes a comma before the decimals; a narrow space that never breaks between the groups
+// of digits, as `Intl.NumberFormat("fr-FR")` does; and a space that never breaks before the symbol
+// of the euro and before the sign of a percentage.
+const DECIMAL_SEPARATOR: char = ',';
+const BETWEEN_GROUPS: char = '\u{202F}';
+const EURO: &str = "\u{A0}\u{20AC}";
+const PERCENT_SIGN: &str = "\u{A0}%";
+// A share drawn is a number of SVG, which writes a point before its decimals.
+const DRAWING_SEPARATOR: char = '.';
+// The minus of a value below zero, as the interface wrote it: a hyphen-minus.
+const MINUS: &str = "-";
+
+// The months of a day written short, as `Intl.DateTimeFormat("fr-FR", { month: "short" })` gives
+// them.
+const MONTHS: [&str; 12] = [
+    "janv.",
+    "f\u{E9}vr.",
+    "mars",
+    "avr.",
+    "mai",
+    "juin",
+    "juil.",
+    "ao\u{FB}t",
+    "sept.",
+    "oct.",
+    "nov.",
+    "d\u{E9}c.",
+];
+
+// A name in a sentence is between the quotes of French, a narrow space that never breaks inside
+// them; names are joined as `Intl.ListFormat("fr", { type: "conjunction" })` joins them.
+const OPENING_QUOTE: &str = "\u{AB}\u{202F}";
+const CLOSING_QUOTE: &str = "\u{202F}\u{BB}";
+const BETWEEN_NAMES: &str = ", ";
+const BEFORE_THE_LAST_NAME: &str = " et ";
+
+/// A whole number in French: its groups of three digits, a narrow space that never breaks between
+/// them.
+fn grouped(whole: &BigInt) -> String {
+    let digits = whole.to_string();
+    let mut shown = String::with_capacity(digits.len() * 2);
+    for (at, digit) in digits.chars().enumerate() {
+        if at > 0 && (digits.len() - at).is_multiple_of(DIGITS_OF_A_GROUP) {
+            shown.push(BETWEEN_GROUPS);
+        }
+        shown.push(digit);
+    }
+    shown
+}
+
+/// A ratio rounded to a number of decimals, half away from zero, as it is written: whether it is
+/// below zero once rounded (a value that rounds to zero is not), and its magnitude as a whole
+/// number of the last of its decimals.
+struct Rounded {
+    negative: bool,
+    magnitude: BigInt,
+    decimals: u32,
+}
+
+impl Rounded {
+    fn of(value: &Ratio, decimals: u32) -> Self {
+        let (numerator, denominator) = (value.numerator(), value.denominator());
+        let below_zero = numerator.sign() == BigIntSign::Minus;
+        let magnitude = BigInt::from(numerator.magnitude().clone());
+        let scale = BigInt::from(DECIMAL_BASE).pow(decimals);
+        // Half away from zero on the magnitude: floor((2n + d) / 2d) is floor(n / d + 1/2).
+        let two = BigInt::from(2);
+        let magnitude = (&two * magnitude * scale + denominator) / (&two * denominator);
+        Self {
+            negative: below_zero && magnitude.sign() != BigIntSign::NoSign,
+            magnitude,
+            decimals,
+        }
+    }
+
+    fn scale(&self) -> BigInt {
+        BigInt::from(DECIMAL_BASE).pow(self.decimals)
+    }
+
+    /// The whole part of the value as it is written, without its sign: `1` for `-1,999`.
+    fn whole(&self) -> BigInt {
+        &self.magnitude / self.scale()
+    }
+
+    /// The decimals as they are written, padded with zeros: `050` for `2,050`.
+    fn fraction(&self) -> String {
+        let width = usize::try_from(self.decimals).expect("a few decimals fit a usize");
+        format!("{:0>width$}", (&self.magnitude % self.scale()).to_string())
+    }
+
+    fn sign(&self) -> &'static str {
+        if self.negative { MINUS } else { "" }
+    }
+
+    /// The value with its sign, as a whole number of the last of its decimals.
+    fn signed(&self) -> BigInt {
+        if self.negative {
+            -&self.magnitude
+        } else {
+            self.magnitude.clone()
+        }
+    }
+
+    /// In French: the sign, the groups of the whole part, then a comma and the decimals.
+    fn in_french(&self) -> String {
+        if self.decimals == 0 {
+            format!("{}{}", self.sign(), grouped(&self.whole()))
+        } else {
+            format!(
+                "{}{}{DECIMAL_SEPARATOR}{}",
+                self.sign(),
+                grouped(&self.whole()),
+                self.fraction()
+            )
+        }
+    }
+}
+
+/// The ratio rounded to the decimals given, half away from zero, in French: the groups of its whole
+/// part, then a comma and its decimals. The minus of a value below zero that rounds to zero is
+/// dropped.
+fn shown_decimal(value: &Ratio, decimals: u32) -> String {
+    Rounded::of(value, decimals).in_french()
+}
+
+/// A decimal text without the zeros at the end of its decimals, and without its separator when no
+/// other decimal is left: `2,500` is `2,5`, `25,000` is `25`.
+fn without_trailing_zeros(shown: &str, separator: char) -> String {
+    match shown.split_once(separator) {
+        Some((whole, fraction)) => {
+            let fraction = fraction.trim_end_matches('0');
+            if fraction.is_empty() {
+                whole.to_string()
+            } else {
+                format!("{whole}{separator}{fraction}")
+            }
+        }
+        None => shown.to_string(),
+    }
+}
+
+/// An amount in euros rounded to the cent, as French writes it: `1 234,50 €`.
+pub fn shown_amount(amount: &Amount) -> String {
+    format!("{}{EURO}", shown_amount_value(amount))
+}
+
+/// An amount in euros rounded to the cent without its symbol, as a field holds it for a person to
+/// change: `9,40`.
+pub fn shown_amount_value(amount: &Amount) -> String {
+    shown_decimal(amount.euros(), CENTS)
+}
+
+/// The decimals that show the first two significant digits of a number below one cent and above
+/// zero (`0,0045`): its first significant decimal, then one more.
+fn decimals_of_two_significant_digits(value: &Ratio) -> u32 {
+    let magnitude = value.numerator().magnitude();
+    let denominator = value.denominator().magnitude();
+    let mut decimals = 1;
+    while magnitude * BigUint::from(DECIMAL_BASE).pow(decimals) < *denominator {
+        decimals += 1;
+    }
+    decimals + 1
+}
+
+/// The amount of a unit price as French writes it: to the cent like any amount, but below one cent
+/// with the decimals that show its first two significant digits, rounded half away from zero, the
+/// zeros after them dropped (`0,003 €` a piece of a lot of 1000 at 3 €, `0,0045 €`), so that it
+/// never reads as nothing.
+pub fn shown_unit_price_amount(amount: &Amount) -> String {
+    let euros = amount.euros();
+    let is_below_a_cent = !euros.is_zero()
+        && euros.numerator().magnitude() * CENTS_IN_A_EURO < *euros.denominator().magnitude();
+    if !is_below_a_cent {
+        return shown_amount(amount);
+    }
+    let shown = shown_decimal(euros, decimals_of_two_significant_digits(euros));
+    format!(
+        "{}{EURO}",
+        without_trailing_zeros(&shown, DECIMAL_SEPARATOR)
+    )
+}
+
+/// The reference unit of a unit after a unit price, as the list of recipes writes it: `/ kg` for a
+/// mass, `/ l` for a volume, `/ pièce` for pieces.
+pub fn shown_per_reference_unit(unit: Unit) -> String {
+    format!("/ {}", word_of(unit.reference_quantity().unit(), false))
+}
+
+/// The reference unit of a unit after a cost per unit, as the cost of a recipe writes it: `par kg`,
+/// `par l`, `par pièce`.
+pub fn shown_by_reference_unit(unit: Unit) -> String {
+    format!("par {}", word_of(unit.reference_quantity().unit(), false))
+}
+
+/// A unit price for the reference quantity of its unit, which is what a person reads (per
+/// kilogram, not per gram): `9,40 € / kg`, `0,25 € / pièce`.
+pub fn shown_unit_price(price: &UnitPrice) -> String {
+    let reference = price.unit().reference_quantity();
+    let amount = price
+        .amount_for(&reference, None)
+        .expect("the reference quantity of a unit is of its dimension");
+    shown_amount_per_reference_unit(&amount, price.unit())
+}
+
+/// The amount of a unit price already given for the reference quantity of a unit, written as a
+/// unit price: `9,40 € / kg` for an amount per kilogram of an article in grams or kilograms.
+pub fn shown_amount_per_reference_unit(amount: &Amount, unit: Unit) -> String {
+    format!(
+        "{} {}",
+        shown_unit_price_amount(amount),
+        shown_per_reference_unit(unit)
+    )
+}
+
+/// A whole number of things as French writes it, alone: its groups of three digits, `1 000`.
+pub fn shown_number(count: u64) -> String {
+    grouped(&BigInt::from(count))
+}
+
+/// A whole number of things as French writes it, its number then the noun in the plural the
+/// number takes, 0 and 1 singular as the plural rules of French in the CLDR have them: `0 offre`,
+/// `1 article`, `9 articles`, `1 000 fournisseurs`.
+pub fn shown_count(count: u64, singular: &str, plural: &str) -> String {
+    let noun = if count >= 2 { plural } else { singular };
+    format!("{} {noun}", shown_number(count))
+}
+
+/// A percentage rounded half away from zero to one decimal, as French writes it: `5,3`.
+pub fn shown_percent(percent: &Ratio) -> String {
+    shown_decimal(percent, PERCENT_DECIMALS)
+}
+
+/// A percentage rounded half away from zero to one decimal, with its sign after a space that never
+/// breaks, as French writes it: `5,3 %`.
+pub fn shown_percentage(percent: &Ratio) -> String {
+    format!("{}{PERCENT_SIGN}", shown_percent(percent))
+}
+
+/// The value of a quantity rounded to three decimals, the zeros after them dropped: `2,5`.
+pub fn shown_quantity_value(value: &Ratio) -> String {
+    without_trailing_zeros(&shown_decimal(value, QUANTITY_DECIMALS), DECIMAL_SEPARATOR)
+}
+
+/// Whether a value takes the plural of its unit: from the whole part of the value as it is written,
+/// rounded to three decimals, 0 and 1 singular, 2 and more plural, whatever its sign (`1,5 pièce`,
+/// `1,999 pièce`, `2 pièces` for 1,9996), as the plural rules of French in the CLDR take the
+/// whole digits of the number written.
+fn is_plural(value: &Ratio) -> bool {
+    Rounded::of(value, QUANTITY_DECIMALS).whole() >= BigInt::from(2)
+}
+
+/// The word of a unit after a value, in the plural or not: `kg`, `pièce`, `pièces`.
+fn word_of(unit: Unit, plural: bool) -> &'static str {
+    match unit {
+        Unit::Gram => "g",
+        Unit::Kilogram => "kg",
+        Unit::Millilitre => "ml",
+        Unit::Litre => "l",
+        Unit::Piece if plural => "pi\u{E8}ces",
+        Unit::Piece => "pi\u{E8}ce",
+    }
+}
+
+/// The word of the unit of a quantity after its value, in the plural its value as written takes:
+/// `kg`, `pièce` for 1,5, `pièces` for 2.
+pub fn shown_unit(quantity: &Quantity) -> &'static str {
+    word_of(quantity.unit(), is_plural(quantity.value()))
+}
+
+/// A quantity as French writes it, its value then its unit: `25 kg`, `1,5 pièce`, `100 pièces`.
+pub fn shown_quantity(quantity: &Quantity) -> String {
+    format!(
+        "{} {}",
+        shown_quantity_value(quantity.value()),
+        shown_unit(quantity)
+    )
+}
+
+/// A number of minutes, as the catalog of the interface wrote it (`activity.detail.minutes`): its
+/// digits without groups, then `min`: `25 min`, `1500 min`.
+pub fn shown_minutes(duration: &Duration) -> String {
+    format!("{} min", duration.minutes())
+}
+
+/// A time of a step, or a total of them, as a recipe writes it: the minutes alone below an hour
+/// (`25 min`), the hours otherwise, in groups of three digits, with the minutes left on two digits
+/// when there are any (`2 h`, `1 h 30`, `1 h 05`).
+pub fn shown_duration(duration: &Duration) -> String {
+    let minutes = duration.minutes();
+    if minutes < MINUTES_IN_AN_HOUR {
+        return format!("{minutes} min");
+    }
+    let hours = shown_number(minutes / MINUTES_IN_AN_HOUR);
+    match minutes % MINUTES_IN_AN_HOUR {
+        0 => format!("{hours} h"),
+        left => format!("{hours} h {left:02}"),
+    }
+}
+
+const MINUTES_IN_AN_HOUR: u64 = 60;
+
+/// The share of a part in a whole, in percent, exact; none when the whole is zero.
+fn share_in_percent(part: &Ratio, whole: &Ratio) -> Option<Ratio> {
+    part.times(&Ratio::from(PERCENT)).divided_by(whole).ok()
+}
+
+/// The share of a part in a whole above zero, in whole percent rounded half away from zero, as
+/// French writes it: `67 %`. What a bar says to assistive technology of each of its parts. None
+/// when the whole is zero, which has no share.
+pub fn shown_share(part: &Ratio, whole: &Ratio) -> Option<String> {
+    share_in_percent(part, whole).map(|share| format!("{}{PERCENT_SIGN}", shown_decimal(&share, 0)))
+}
+
+/// Where a part is drawn on a bar of 100, as numbers of SVG: its start and its width.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnPart {
+    pub start: String,
+    pub width: String,
+}
+
+/// A number of hundredths as SVG writes a number: a point before its decimals, none of the zeros
+/// after them, `66.85`, `0.1`, `100`.
+fn svg_number(hundredths: &BigInt) -> String {
+    let rounded = Rounded {
+        negative: hundredths.sign() == BigIntSign::Minus,
+        magnitude: BigInt::from(hundredths.magnitude().clone()),
+        decimals: DRAWING_DECIMALS,
+    };
+    let written = format!(
+        "{}{}{DRAWING_SEPARATOR}{}",
+        rounded.sign(),
+        rounded.whole(),
+        rounded.fraction()
+    );
+    without_trailing_zeros(&written, DRAWING_SEPARATOR)
+}
+
+/// The parts of a whole above zero drawn on a bar of 100, in their order: each starts where the one
+/// before ends, and ends at the sum of the exact shares up to it, rounded half away from zero to the
+/// hundredth, so that the parts meet without a gap and the last ends where the sum of all the
+/// shares does; a part below zero is drawn back from there, its width below zero. The interface
+/// draws them as they are and adds nothing. None when the whole is zero.
+pub fn drawn_bar(parts: &[Ratio], whole: &Ratio) -> Option<Vec<DrawnPart>> {
+    let mut sum = Ratio::zero();
+    let mut start = BigInt::from(0);
+    let mut drawn = Vec::with_capacity(parts.len());
+    for part in parts {
+        sum = sum.plus(&share_in_percent(part, whole)?);
+        let end = Rounded::of(&sum, DRAWING_DECIMALS).signed();
+        drawn.push(DrawnPart {
+            start: svg_number(&start),
+            width: svg_number(&(&end - &start)),
+        });
+        start = end;
+    }
+    Some(drawn)
+}
+
+/// The share of a part in a whole above zero, in percent rounded half away from zero to the
+/// hundredth, as a number of SVG holds it: `66.85`, the width of a part drawn alone on a bar of
+/// 100. None when the whole is zero.
+pub fn share_for_drawing(part: &Ratio, whole: &Ratio) -> Option<String> {
+    drawn_bar(std::slice::from_ref(part), whole)?
+        .pop()
+        .map(|drawn| drawn.width)
+}
+
+/// The month of a day, written short.
+fn month_of(day: &CalendarDay) -> &'static str {
+    let month = usize::try_from(day.month()).expect("a month fits a usize");
+    MONTHS[month - 1]
+}
+
+/// A day of the calendar as French writes it short: `12 nov. 2026`.
+pub fn shown_day(day: &CalendarDay) -> String {
+    format!("{} {} {}", day.day(), month_of(day), day.year())
+}
+
+/// A day of the calendar without its year, as a curve labels its points: `12 nov.`. Wherever the
+/// year is not beside it, the day is said whole too.
+pub fn shown_day_of_the_year(day: &CalendarDay) -> String {
+    format!("{} {}", day.day(), month_of(day))
+}
+
+/// Names in a sentence as French writes a list, each between French quotes, the last after `et`:
+/// `« A », « B » et « C »`. Nothing for no name.
+pub fn listed_in_french<Name: AsRef<str>>(names: &[Name]) -> String {
+    let quoted: Vec<String> = names
+        .iter()
+        .map(|name| format!("{OPENING_QUOTE}{}{CLOSING_QUOTE}", name.as_ref()))
+        .collect();
+    joined_in_french(&quoted)
+}
+
+/// Parts of a sentence joined as French writes a list, the last after `et`: `A, B et C`. Nothing
+/// for no part.
+pub fn joined_in_french<Part: AsRef<str>>(parts: &[Part]) -> String {
+    match parts.split_last() {
+        Some((last, [])) => last.as_ref().to_string(),
+        Some((last, others)) => {
+            let others: Vec<&str> = others.iter().map(AsRef::as_ref).collect();
+            format!(
+                "{}{BEFORE_THE_LAST_NAME}{}",
+                others.join(BETWEEN_NAMES),
+                last.as_ref()
+            )
+        }
+        None => String::new(),
+    }
+}

@@ -1,0 +1,1090 @@
+//! The operations of the change journal (CPT-09.5 AC3): a page of its changes and its actors, on
+//! the journal in memory, then on SQLite as the application composes it; their answers compared as
+//! JSON, the shape of the routes of the journal and of its actors of the Node server (removed in
+//! CPT-05.9) but for the actor, told apart by its kind; the query the route refused, refused with
+//! the field that is wrong; and the types the bindings generate. Examples of a fictional pastry
+//! shop.
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
+
+use std::sync::Arc;
+
+use comptoir_journal::testing::contract::{example_station, time};
+use comptoir_journal::testing::reading_contract::other_station;
+use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, a_change_entry};
+use comptoir_journal::{Actor, ChangeEntry, ChangeRecorder, FieldChange};
+use comptoir_kernel::testing::FixedStationTime;
+use comptoir_lib::adapters::UuidV7Generator;
+use comptoir_lib::commands::{
+    create_article_inner, list_actors_inner, list_changes_inner, list_shown_changes_inner,
+};
+use comptoir_lib::contract::{ErrorDto, JournalQuery};
+use comptoir_lib::journal::{Journal, JournalPorts};
+use serde_json::{Value, json};
+use support::{NOW, OnSqlite, arguments, json_of, unreadable};
+use uuid::Uuid;
+
+const ARTICLE: &str = "00000000-0000-4000-8000-0000000000a1";
+const SUPPLIER: &str = "00000000-0000-4000-8000-0000000000a2";
+const STATION: &str = "01930000-0000-7000-8000-000000000001";
+
+/// The journal in memory, holding the entries of a test, today 2 March 2026 at the example venue,
+/// one hour ahead of UTC.
+struct InMemory {
+    journal: InMemoryWriteUnit<()>,
+    station_time: FixedStationTime,
+}
+
+impl InMemory {
+    fn holding(entries: Vec<ChangeEntry>) -> Self {
+        let recorder = ChangeRecorder::new(
+            Arc::new(FixedClock::at(time(NOW))),
+            Arc::new(IdsInOrder::default()),
+            example_station(),
+        );
+        Self {
+            journal: InMemoryWriteUnit::new((), recorder).holding_entries(entries),
+            station_time: FixedStationTime::at(time(NOW), 1),
+        }
+    }
+
+    fn ports(&self) -> JournalPorts<'_, InMemoryWriteUnit<()>> {
+        JournalPorts {
+            journal: &self.journal,
+            station_time: &self.station_time,
+            station: example_station(),
+        }
+    }
+
+    /// The page the query asks, as JSON, or its error.
+    async fn page(&self, query: Value) -> Result<Value, Value> {
+        let query: JournalQuery = arguments(query);
+        as_json(list_changes_inner(&self.ports(), query).await)
+    }
+
+    /// The page the query asks as the Activité page shows it, as JSON.
+    async fn shown(&self, query: Value) -> Value {
+        let query: JournalQuery = arguments(query);
+        as_json(list_shown_changes_inner(&self.ports(), query).await).expect("the shown page")
+    }
+}
+
+fn as_json<T: serde::Serialize>(answer: Result<T, ErrorDto>) -> Result<Value, Value> {
+    answer.map(json_of).map_err(json_of)
+}
+
+fn assistant() -> Actor {
+    Actor::Assistant {
+        name: "Assistant exemple".to_string(),
+    }
+}
+
+fn system() -> Actor {
+    Actor::System {
+        name: "import".to_string(),
+    }
+}
+
+fn entry_id(last: u128) -> Uuid {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0000 | last)
+}
+
+/// An article created by the person at the station at 23:30 the day before at the station, its
+/// type changed by an assistant this morning, then a supplier deleted by the system on another
+/// station.
+fn three_changes() -> Vec<ChangeEntry> {
+    vec![
+        a_change_entry()
+            .with_id(entry_id(0xe1))
+            .at(time("2026-03-01T22:30:00Z"))
+            .of_object("article", ARTICLE)
+            .creating([
+                FieldChange::created("name", json!("Beurre exemple")),
+                FieldChange::created("type", json!("ingredient")),
+            ])
+            .build(),
+        a_change_entry()
+            .with_id(entry_id(0xe2))
+            .by(&assistant())
+            .at(time("2026-03-02T08:00:00.250Z"))
+            .of_object("article", ARTICLE)
+            .changing([FieldChange::changed(
+                "type",
+                json!("ingredient"),
+                json!("resale"),
+            )])
+            .build(),
+        a_change_entry()
+            .with_id(entry_id(0xe3))
+            .by(&system())
+            .on(other_station())
+            .at(time("2026-03-02T08:15:00Z"))
+            .of_object("supplier", SUPPLIER)
+            .deleting([
+                FieldChange::deleted("name", json!("Laiterie exemple")),
+                FieldChange::deleted("note", Value::Null),
+            ])
+            .build(),
+    ]
+}
+
+/// The person at a station, said as the screen says it.
+fn person_actor(station: &str, said: &str) -> Value {
+    json!({
+        "kind": "person",
+        "key": format!("person:{station}"),
+        "station": station,
+        "nameShown": said,
+    })
+}
+
+fn assistant_actor() -> Value {
+    json!({
+        "kind": "assistant",
+        "key": format!("assistant:{STATION}:Assistant exemple"),
+        "name": "Assistant exemple",
+        "station": STATION,
+    })
+}
+
+fn system_actor() -> Value {
+    json!({ "kind": "system", "key": "system:import", "name": "import" })
+}
+
+fn invalid(field: &str, message: &str) -> Value {
+    json!({ "kind": "invalid_input", "message": message, "data": { "field": field } })
+}
+
+/// AC3, and CPT-09.2 AC1 of the route tests: each change with its actor told apart by its kind,
+/// its day and its time at the station, its action, its object named as it was then and its
+/// fields as journaled, a value `null` kept and a value none left out; the page with today and
+/// yesterday at the station, and no mark on its last page.
+#[tokio::test]
+async fn ac3_answers_each_change_with_its_actor_told_apart_by_its_kind_its_day_and_its_time_and_the_page_with_today_yesterday_and_next()
+ {
+    let journal = InMemory::holding(three_changes());
+
+    let page = journal.page(json!({})).await;
+
+    let butter = json!({
+        "kind": "article",
+        "id": ARTICLE,
+        "names": [{ "kind": "article", "id": ARTICLE, "name": "Beurre exemple" }],
+    });
+    assert_eq!(
+        page,
+        Ok(json!({
+            "today": "2026-03-02",
+            "yesterday": "2026-03-01",
+            "changes": [
+                {
+                    "id": entry_id(0xe3).to_string(),
+                    "happenedAt": "2026-03-02T08:15:00.000Z",
+                    "day": "2026-03-02",
+                    "time": "09:15",
+                    "actor": system_actor(),
+                    "action": "deleted",
+                    "object": {
+                        "kind": "supplier",
+                        "id": SUPPLIER,
+                        "names": [{ "kind": "supplier", "id": SUPPLIER, "name": "Laiterie exemple" }],
+                    },
+                    "fields": [
+                        { "name": "name", "before": "Laiterie exemple" },
+                        { "name": "note", "before": null },
+                    ],
+                },
+                {
+                    "id": entry_id(0xe2).to_string(),
+                    "happenedAt": "2026-03-02T08:00:00.250Z",
+                    "day": "2026-03-02",
+                    "time": "09:00",
+                    "actor": assistant_actor(),
+                    "action": "changed",
+                    "object": butter,
+                    "fields": [{ "name": "type", "before": "ingredient", "after": "resale" }],
+                },
+                {
+                    "id": entry_id(0xe1).to_string(),
+                    "happenedAt": "2026-03-01T22:30:00.000Z",
+                    "day": "2026-03-01",
+                    "time": "23:30",
+                    "actor": person_actor(STATION, "Ce poste"),
+                    "action": "created",
+                    "object": butter,
+                    "fields": [
+                        { "name": "name", "after": "Beurre exemple" },
+                        { "name": "type", "after": "ingredient" },
+                    ],
+                },
+            ],
+            "next": null,
+        }))
+    );
+}
+
+/// CPT-09.2 AC1: fifty changes a page, the mark of the next given as `after`, which answers the
+/// rest, with no mark on the last page.
+#[tokio::test]
+async fn gives_fifty_changes_a_page_and_the_mark_that_asks_for_the_next_ones() {
+    let entries = (1..=51)
+        .map(|place| a_change_entry().with_id(entry_id(0x100 + place)).build())
+        .collect();
+    let journal = InMemory::holding(entries);
+
+    let first = journal.page(json!({})).await.expect("the first page");
+    let next = first["next"].as_str().expect("a mark").to_string();
+    let second = journal.page(json!({ "after": next })).await;
+
+    let ids = |page: &Value| -> Vec<String> {
+        page["changes"]
+            .as_array()
+            .expect("the changes")
+            .iter()
+            .map(|change| change["id"].as_str().expect("an id").to_string())
+            .collect()
+    };
+    let first_ids = ids(&first);
+    assert_eq!(
+        (first_ids.len(), first_ids[0].clone(), first_ids[49].clone()),
+        (
+            50,
+            entry_id(0x100 + 51).to_string(),
+            entry_id(0x100 + 2).to_string()
+        )
+    );
+    let second = second.expect("the second page");
+    assert_eq!(
+        (ids(&second), second["next"].clone()),
+        (vec![entry_id(0x101).to_string()], Value::Null)
+    );
+}
+
+/// CPT-09.3 AC2 and CPT-09.2 AC2: each actor once, the latest to act first, told apart by its
+/// kind, each with the key that lists its changes alone.
+#[tokio::test]
+async fn lists_each_actor_once_with_the_key_that_lists_its_changes_alone() {
+    let journal = InMemory::holding(three_changes());
+
+    let actors = as_json(list_actors_inner(&journal.ports()).await);
+
+    assert_eq!(
+        actors,
+        Ok(
+            json!({ "actors": [system_actor(), assistant_actor(), person_actor(STATION, "Ce poste")] })
+        )
+    );
+    for (actor, id) in [
+        (system_actor(), 0xe3),
+        (assistant_actor(), 0xe2),
+        (person_actor(STATION, "Ce poste"), 0xe1),
+    ] {
+        let page = journal
+            .page(json!({ "actor": actor["key"] }))
+            .await
+            .expect("the page of the actor");
+        let listed: Vec<&Value> = page["changes"]
+            .as_array()
+            .expect("the changes")
+            .iter()
+            .map(|change| &change["id"])
+            .collect();
+        assert_eq!(listed, [&json!(entry_id(id).to_string())], "{actor}");
+    }
+}
+
+/// CPT-09.6 AC2: the person at the station of the application is said `Ce poste`, the person of
+/// another station `Autre poste` and the last four characters of that station's identifier, in
+/// a change as among the actors, one actor per station; an assistant and the system keep their
+/// names.
+#[tokio::test]
+async fn says_the_person_at_this_station_ce_poste_and_the_person_of_another_autre_poste_and_the_end_of_its_identifier()
+ {
+    let mut entries = three_changes();
+    entries.push(
+        a_change_entry()
+            .with_id(entry_id(0xe4))
+            .on(other_station())
+            .at(time("2026-03-02T08:30:00Z"))
+            .of_object("article", ARTICLE)
+            .changing([FieldChange::changed(
+                "name",
+                json!("Beurre exemple"),
+                json!("Beurre doux exemple"),
+            )])
+            .build(),
+    );
+    let journal = InMemory::holding(entries);
+    let other = "01930000-0000-7000-8000-000000000002";
+
+    let page = journal.page(json!({})).await.expect("the page");
+    let actors = as_json(list_actors_inner(&journal.ports()).await);
+
+    let said: Vec<&Value> = page["changes"]
+        .as_array()
+        .expect("the changes")
+        .iter()
+        .map(|change| &change["actor"])
+        .collect();
+    assert_eq!(
+        said,
+        [
+            &person_actor(other, "Autre poste 0002"),
+            &system_actor(),
+            &assistant_actor(),
+            &person_actor(STATION, "Ce poste"),
+        ]
+    );
+    assert_eq!(
+        actors,
+        Ok(json!({ "actors": [
+            person_actor(other, "Autre poste 0002"),
+            system_actor(),
+            assistant_actor(),
+            person_actor(STATION, "Ce poste"),
+        ] }))
+    );
+}
+
+/// CPT-09.2 AC1 and the route tests of the key of an actor: a mark that is no recording number as
+/// a page writes it, and a key that names no actor (no station, a name with U+0000, a line break
+/// or a zero width space, longer than any key), refused with the field that is wrong; the actor
+/// first, as the route listed it.
+#[tokio::test]
+async fn refuses_a_mark_or_a_key_the_route_refused_with_the_field_that_is_wrong() {
+    let journal = InMemory::holding(three_changes());
+    let mark = "The mark of the next page is the one a page gave as its next: a whole number \
+                above zero of at most 18 digits.";
+    let key = "The key of an actor names no actor of the journal: it is person:<station>, \
+               assistant:<station>:<name> or system:<name>, as a listing gives it.";
+
+    for (what, query, refusal) in [
+        (
+            "a negative mark",
+            json!({ "after": "-1" }),
+            invalid("after", mark),
+        ),
+        (
+            "a mark of zero",
+            json!({ "after": "0" }),
+            invalid("after", mark),
+        ),
+        (
+            "a mark with a leading zero",
+            json!({ "after": "012" }),
+            invalid("after", mark),
+        ),
+        (
+            "a mark with an exponent",
+            json!({ "after": "1e3" }),
+            invalid("after", mark),
+        ),
+        (
+            "an empty mark",
+            json!({ "after": "" }),
+            invalid("after", mark),
+        ),
+        (
+            "a mark of 19 digits",
+            json!({ "after": "1".repeat(19) }),
+            invalid("after", mark),
+        ),
+        (
+            "a key whose station is no identifier",
+            json!({ "actor": "person:NOT-AN-IDENTIFIER" }),
+            invalid("actor", key),
+        ),
+        (
+            "a key whose name holds U+0000",
+            json!({ "actor": "system:\u{0}" }),
+            invalid("actor", key),
+        ),
+        (
+            "a key whose name holds a line break",
+            json!({ "actor": format!("assistant:{STATION}:Assistant\nexemple") }),
+            invalid("actor", key),
+        ),
+        (
+            "a key whose name holds a zero width space",
+            json!({ "actor": "system:import\u{200B}" }),
+            invalid("actor", key),
+        ),
+        (
+            "a key longer than any key",
+            json!({ "actor": format!("system:{}", "a".repeat(141)) }),
+            invalid(
+                "actor",
+                "Too big: expected string to have <=147 characters.",
+            ),
+        ),
+        (
+            "a wrong key and a wrong mark",
+            json!({ "actor": "nobody", "after": "-1" }),
+            invalid("actor", key),
+        ),
+    ] {
+        assert_eq!(journal.page(query).await, Err(refusal), "{what}");
+    }
+    assert_eq!(
+        journal.page(json!({ "after": "9".repeat(18) })).await,
+        journal.page(json!({})).await,
+        "the greatest mark"
+    );
+}
+
+/// What the types of the bindings refuse is refused as the arguments are read, before any
+/// operation runs: a property the query does not name, a mark or a key given as `null`, a mark
+/// given as a number.
+#[test]
+fn refuses_before_any_operation_what_the_types_of_the_bindings_refuse() {
+    for (what, query) in [
+        ("a property the query does not name", json!({ "page": "2" })),
+        ("an actor given as null", json!({ "actor": null })),
+        ("a mark given as null", json!({ "after": null })),
+        ("a mark given as a number", json!({ "after": 2 })),
+    ] {
+        assert!(unreadable::<JournalQuery>(query), "{what}");
+    }
+}
+
+/// On SQLite, as the application composes it: an article created by the person at the station is
+/// the first change, by the person at this station, today.
+#[tokio::test]
+async fn lists_on_sqlite_the_change_the_person_at_the_station_just_made() {
+    let station = OnSqlite::new().await;
+    let creation =
+        arguments(json!({ "name": "Beurre exemple", "type": "ingredient", "unit": "gram" }));
+    let article = create_article_inner(&station.ports(), creation)
+        .await
+        .expect("the article");
+    let station_of_the_writes = station
+        .database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let station_id = station_of_the_writes.uuid().to_string();
+    let journal = Journal::on(
+        &station.database,
+        station_of_the_writes,
+        Arc::new(FixedStationTime::at(time(NOW), 1)),
+    );
+
+    let page = as_json(
+        list_changes_inner(
+            &journal.ports().await.expect("the ports"),
+            arguments(json!({})),
+        )
+        .await,
+    )
+    .expect("the page");
+    let actors = as_json(list_actors_inner(&journal.ports().await.expect("the ports")).await);
+
+    let first = &page["changes"][0];
+    assert_eq!(
+        (
+            &first["actor"],
+            &first["action"],
+            &first["object"]["names"],
+            &first["day"],
+            &page["today"],
+        ),
+        (
+            &person_actor(&station_id, "Ce poste"),
+            &json!("created"),
+            &json!([{ "kind": "article", "id": article.id, "name": "Beurre exemple" }]),
+            &json!("2026-03-02"),
+            &json!("2026-03-02"),
+        )
+    );
+    assert_eq!(
+        actors,
+        Ok(json!({ "actors": [person_actor(&station_id, "Ce poste")] }))
+    );
+}
+
+/// AC3: the bindings type the actor as the operations answer it, a union told apart by its kind,
+/// and the page as the Activité page is answered it (CPT-23.10): its days, each with its heading
+/// and its changes written, its next and the count it adds.
+#[cfg(feature = "desktop")]
+#[test]
+fn ac3_the_bindings_type_the_actor_as_a_union_told_apart_by_its_kind_and_the_shown_page_with_its_days_next_and_count()
+ {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let path = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&path).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&path).expect("the generated bindings");
+    let declaration = |name: &str| -> String {
+        let start = bindings
+            .find(&format!("export type {name} ="))
+            .unwrap_or_else(|| panic!("the bindings declare no {name}"));
+        let rest = &bindings[start..];
+        let end = rest.find(";\n\n").unwrap_or(rest.len());
+        rest[..end]
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("/**"))
+            .map(str::trim)
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+
+    assert_eq!(
+        declaration("JournalActor"),
+        "export type JournalActor = { kind: \"person\"; key: string; station: string; \
+         nameShown: string } | \
+         { kind: \"assistant\"; key: string; name: string; station: string } | \
+         { kind: \"system\"; key: string; name: string }"
+    );
+    assert_eq!(
+        declaration("ShownJournalPage"),
+        "export type ShownJournalPage = { days: ShownJournalDay[], next: string | null, \
+         addedShown: string | null, }"
+    );
+    assert_eq!(
+        declaration("ShownJournalDay"),
+        "export type ShownJournalDay = { headingShown: string, continued: boolean, changes: \
+         ShownJournalChange[], }"
+    );
+    assert!(
+        declaration("ShownJournalChange").contains(
+            "time: string, actor: JournalActor, action: JournalAction, said: JournalSaid, \
+             namesShown: JournalNamesShown, detailShown: string | null,"
+        ),
+        "{}",
+        declaration("ShownJournalChange")
+    );
+}
+
+// CPT-23.10: the page as the Activité page shows it, every text written by the core. French puts
+// a narrow space that never breaks before a colon and inside quotation marks, and a space that
+// never breaks before the symbol of the euro.
+const NARROW: &str = "\u{202F}";
+const OFFER: &str = "00000000-0000-4000-8000-0000000000a3";
+const RECIPE: &str = "00000000-0000-4000-8000-0000000000a4";
+const COMPONENT: &str = "00000000-0000-4000-8000-0000000000a5";
+const STEP: &str = "00000000-0000-4000-8000-0000000000a6";
+const PRICE: &str = "00000000-0000-4000-8000-0000000000a7";
+
+fn ratio(numerator: &str, denominator: &str) -> Value {
+    json!({ "numerator": numerator, "denominator": denominator })
+}
+
+fn quantity(numerator: &str, unit: &str) -> Value {
+    json!({ "value": ratio(numerator, "1"), "unit": unit })
+}
+
+/// Entries recorded in their order, a minute apart from 08:00 at UTC on the day given.
+fn entries_on(
+    day: &str,
+    first: u128,
+    changes: Vec<(&str, &str, Vec<FieldChange>, &str)>,
+) -> Vec<ChangeEntry> {
+    changes
+        .into_iter()
+        .zip(0..)
+        .map(|((kind, id, fields, action), minute)| {
+            let entry = a_change_entry()
+                .with_id(entry_id(first + minute))
+                .at(time(&format!("{day}T08:{minute:02}:00Z")))
+                .of_object(kind, id);
+            match action {
+                "created" => entry.creating(fields),
+                "deleted" => entry.deleting(fields),
+                _ => entry.changing(fields),
+            }
+            .build()
+        })
+        .collect()
+}
+
+/// The changes of the page, latest first, whatever their day: each one's field `name`.
+fn every(page: &Value, name: &str) -> Vec<Value> {
+    page["days"]
+        .as_array()
+        .expect("the days")
+        .iter()
+        .flat_map(|day| day["changes"].as_array().expect("the changes").clone())
+        .map(|change| change[name].clone())
+        .collect()
+}
+
+/// An article and a supplier named, an offer of one by the other: what a price is named by.
+fn the_butter_of_the_dairy() -> Vec<(&'static str, &'static str, Vec<FieldChange>, &'static str)> {
+    vec![
+        (
+            "article",
+            ARTICLE,
+            vec![FieldChange::created("name", json!("Beurre doux 82 %"))],
+            "created",
+        ),
+        (
+            "supplier",
+            SUPPLIER,
+            vec![FieldChange::created("name", json!("Laiterie exemple"))],
+            "created",
+        ),
+        (
+            "offer",
+            OFFER,
+            vec![
+                FieldChange::created("articleId", json!(ARTICLE)),
+                FieldChange::created("supplierId", json!(SUPPLIER)),
+            ],
+            "created",
+        ),
+    ]
+}
+
+/// AC1: an article's price and the day it applies from, a component's quantity in pieces and its
+/// loss, a recipe's yield in pieces with its noun and a step's time, each written as the page wrote
+/// them: the amount to the cent, the day short, the pieces with their plural or their noun, the
+/// percentage to one decimal, the minutes.
+#[tokio::test]
+async fn ac1_writes_each_value_before_and_after_as_the_page_wrote_it() {
+    let mut changes = the_butter_of_the_dairy();
+    changes.extend([
+        (
+            "purchase-price",
+            PRICE,
+            vec![
+                FieldChange::created("offerId", json!(OFFER)),
+                FieldChange::created("date", json!("2026-03-02")),
+                FieldChange::created("amount", ratio("47", "5")),
+            ],
+            "created",
+        ),
+        (
+            "recipe",
+            RECIPE,
+            vec![
+                FieldChange::created("name", json!("Financier noisette")),
+                FieldChange::created("yield", quantity("24", "piece")),
+                FieldChange::created("yieldNoun", json!("financiers")),
+            ],
+            "created",
+        ),
+        (
+            "recipe-component",
+            COMPONENT,
+            vec![
+                FieldChange::changed("recipeId", json!(RECIPE), json!(RECIPE)),
+                FieldChange::changed("articleId", json!(ARTICLE), json!(ARTICLE)),
+                FieldChange::changed("quantity", quantity("1", "piece"), quantity("3", "piece")),
+                FieldChange::changed("loss", ratio("5", "1"), ratio("15", "2")),
+            ],
+            "changed",
+        ),
+        (
+            "recipe-step",
+            STEP,
+            vec![
+                FieldChange::changed("recipeId", json!(RECIPE), json!(RECIPE)),
+                FieldChange::changed("workingTime", json!(20), json!(1500)),
+                FieldChange::changed("restingTime", Value::Null, json!(5)),
+                FieldChange::changed("position", json!(2), json!(2)),
+            ],
+            "changed",
+        ),
+    ]);
+    let journal = InMemory::holding(entries_on("2026-03-02", 0x200, changes));
+
+    let page = journal.shown(json!({})).await;
+
+    assert_eq!(
+        every(&page, "detailShown")[..4],
+        [
+            json!(format!(
+                "\u{C9}tape 2{NARROW}: Travail{NARROW}: 20 min devient 1500 min, Repos{NARROW}: rien devient 5 min."
+            )),
+            json!(format!(
+                "Beurre doux 82 %{NARROW}: 1 pi\u{E8}ce devient 3 pi\u{E8}ces, Perte{NARROW}: 5,0\u{A0}% devient 7,5\u{A0}%."
+            )),
+            json!(format!("Rendement{NARROW}: 24 financiers.")),
+            json!(format!(
+                "Laiterie exemple{NARROW}: 9,40\u{A0}\u{20AC}, \u{E0} partir du 2 mars 2026."
+            )),
+        ]
+    );
+}
+
+/// A name of the article changed, as many times as given.
+fn renames(count: usize) -> Vec<(&'static str, &'static str, Vec<FieldChange>, &'static str)> {
+    (0..count)
+        .map(|_| {
+            (
+                "article",
+                ARTICLE,
+                vec![FieldChange::changed("name", json!("A"), json!("B"))],
+                "changed",
+            )
+        })
+        .collect()
+}
+
+/// AC2 and AC4: the changes grouped by their day, the latest first, today and yesterday by their
+/// words and an earlier day written; a page that ends inside a day continues it on the next, which
+/// says how many changes it adds with their plural; a page that starts on a new day does not.
+#[tokio::test]
+async fn ac2_groups_the_changes_by_day_today_and_yesterday_by_their_words_and_continues_a_day_a_page_ended_inside()
+ {
+    let mut entries = entries_on("2026-02-27", 0x300, renames(2));
+    entries.extend(entries_on("2026-03-01", 0x310, renames(12)));
+    entries.extend(entries_on("2026-03-02", 0x330, renames(40)));
+    let journal = InMemory::holding(entries);
+
+    let first = journal.shown(json!({})).await;
+    let next = first["next"].as_str().expect("a mark").to_string();
+    let second = journal.shown(json!({ "after": next })).await;
+
+    let days = |page: &Value| -> Vec<(Value, Value, usize)> {
+        page["days"]
+            .as_array()
+            .expect("the days")
+            .iter()
+            .map(|day| {
+                (
+                    day["headingShown"].clone(),
+                    day["continued"].clone(),
+                    day["changes"].as_array().expect("the changes").len(),
+                )
+            })
+            .collect()
+    };
+    assert_eq!(
+        (days(&first), &first["addedShown"]),
+        (
+            vec![
+                (json!("Aujourd'hui"), json!(false), 40),
+                (json!("Hier"), json!(false), 10)
+            ],
+            &Value::Null
+        )
+    );
+    assert_eq!(
+        (days(&second), &second["addedShown"], &second["next"]),
+        (
+            vec![
+                (json!("Hier"), json!(true), 2),
+                (json!("27 f\u{E9}vr. 2026"), json!(false), 2)
+            ],
+            &json!("4 modifications de plus."),
+            &Value::Null
+        )
+    );
+}
+
+/// AC2 and AC4: a page whose first change is of another day than the last of the page before
+/// starts that day, and one change added is said in the singular.
+#[tokio::test]
+async fn ac2_a_page_that_starts_on_another_day_than_the_page_before_ended_does_not_continue_it() {
+    let mut entries = entries_on("2026-03-01", 0x400, renames(1));
+    entries.extend(entries_on("2026-03-02", 0x410, renames(50)));
+    let journal = InMemory::holding(entries);
+
+    let first = journal.shown(json!({})).await;
+    let next = first["next"].as_str().expect("a mark").to_string();
+    let second = journal.shown(json!({ "after": next })).await;
+
+    assert_eq!(
+        (
+            &second["days"][0]["headingShown"],
+            &second["days"][0]["continued"],
+            &second["addedShown"]
+        ),
+        (
+            &json!("Hier"),
+            &json!(false),
+            &json!("1 modification de plus.")
+        )
+    );
+}
+
+/// AC3: a value of a shape its field does not have, as a journal written by an earlier version may
+/// hold, is said by nothing rather than by a wrong one: `rien` beside a value said, the field left
+/// out when neither is, the heading alone when no field is said.
+#[tokio::test]
+async fn ac3_says_nothing_of_a_value_of_a_shape_its_field_does_not_have() {
+    let changes = vec![
+        (
+            "article",
+            ARTICLE,
+            vec![
+                FieldChange::changed("type", json!("resale"), json!("ingredient")),
+                FieldChange::changed("unit", json!("barrel"), json!(3)),
+                FieldChange::changed(
+                    "pieceWeight",
+                    quantity("1", "barrel"),
+                    json!({ "value": 3 }),
+                ),
+            ],
+            "changed",
+        ),
+        (
+            "purchase-price",
+            PRICE,
+            vec![
+                FieldChange::created("date", json!("2026-02-30")),
+                FieldChange::created("amount", json!(9.4)),
+            ],
+            "created",
+        ),
+        (
+            "recipe-step",
+            STEP,
+            vec![
+                FieldChange::created("workingTime", json!("25")),
+                FieldChange::created("restingTime", json!(0)),
+                FieldChange::created("position", json!(3)),
+            ],
+            "created",
+        ),
+        (
+            "offer",
+            OFFER,
+            vec![FieldChange::changed(
+                "isPreferred",
+                json!("yes"),
+                json!(true),
+            )],
+            "changed",
+        ),
+    ];
+    let journal = InMemory::holding(entries_on("2026-03-02", 0x500, changes));
+
+    let page = journal.shown(json!({})).await;
+
+    assert_eq!(
+        every(&page, "detailShown"),
+        [
+            json!(format!("Retenue{NARROW}: rien devient oui.")),
+            json!("\u{C9}tape 3."),
+            json!("sans nom."),
+            json!("rien devient Ingr\u{E9}dient."),
+        ]
+    );
+}
+
+/// AC4: a step deleted at the fourth place headed by its place, a detail that ends with a closing
+/// quotation taking no period, and a component whose article no entry named said `sans nom`, each
+/// change with the sentences of its kind.
+#[tokio::test]
+async fn ac4_writes_the_heading_of_a_step_the_period_of_a_detail_and_sans_nom() {
+    let changes = vec![
+        (
+            "recipe",
+            RECIPE,
+            vec![FieldChange::created("name", json!("Flan vanille"))],
+            "created",
+        ),
+        (
+            "recipe-step",
+            STEP,
+            vec![
+                FieldChange::deleted("recipeId", json!(RECIPE)),
+                FieldChange::deleted("text", json!("Laisser ti\u{E9}dir avant de d\u{E9}mouler.")),
+                FieldChange::deleted("workingTime", Value::Null),
+                FieldChange::deleted("position", json!(4)),
+            ],
+            "deleted",
+        ),
+        (
+            "recipe-component",
+            COMPONENT,
+            vec![
+                FieldChange::created("recipeId", json!(RECIPE)),
+                FieldChange::created("articleId", json!(ARTICLE)),
+                FieldChange::created("quantity", quantity("550", "gram")),
+            ],
+            "created",
+        ),
+    ];
+    let journal = InMemory::holding(entries_on("2026-03-02", 0x600, changes));
+
+    let page = journal.shown(json!({})).await;
+
+    let names = |recipe: &str, component: &str| {
+        json!({
+            "name": "sans nom",
+            "article": component,
+            "supplier": "sans nom",
+            "recipe": recipe,
+            "component": component,
+        })
+    };
+    assert_eq!(
+        (
+            every(&page, "said"),
+            every(&page, "namesShown")[..2].to_vec(),
+            every(&page, "detailShown")[..2].to_vec()
+        ),
+        (
+            vec![json!("component"), json!("step"), json!("recipe")],
+            vec![
+                names("Flan vanille", "sans nom"),
+                names("Flan vanille", "sans nom")
+            ],
+            vec![
+                json!("550 g."),
+                json!(format!(
+                    "\u{C9}tape 4{NARROW}: \u{AB}{NARROW}Laisser ti\u{E9}dir avant de d\u{E9}mouler.{NARROW}\u{BB}"
+                )),
+            ]
+        )
+    );
+}
+
+/// AC2: the day of a change is its day at the station, not in UTC: two changes of the same day in
+/// UTC, at 22:30 and 23:30, are at 23:30 and 00:30 at the venue an hour ahead, so a page that ends
+/// on the second is not continued by the next, which starts on the first.
+#[tokio::test]
+async fn ac2_groups_by_the_day_at_the_station_across_midnight_there_on_either_side_of_a_page_edge()
+{
+    let entry = |number: u128, at: &str| {
+        a_change_entry()
+            .with_id(entry_id(number))
+            .at(time(at))
+            .of_object("article", ARTICLE)
+            .changing([FieldChange::changed("name", json!("A"), json!("B"))])
+            .build()
+    };
+    let mut entries = vec![entry(0x700, "2026-02-28T22:30:00Z")];
+    entries.extend((1..=50).map(|number| entry(0x700 + number, "2026-02-28T23:30:00Z")));
+    let journal = InMemory::holding(entries);
+
+    let first = journal.shown(json!({})).await;
+    let next = first["next"].as_str().expect("a mark").to_string();
+    let second = journal.shown(json!({ "after": next })).await;
+
+    let days = |page: &Value| -> Vec<(Value, Value)> {
+        page["days"]
+            .as_array()
+            .expect("the days")
+            .iter()
+            .map(|day| (day["headingShown"].clone(), day["continued"].clone()))
+            .collect()
+    };
+    assert_eq!(
+        (days(&first), days(&second)),
+        (
+            vec![(json!("Hier"), json!(false))],
+            vec![(json!("28 f\u{E9}vr. 2026"), json!(false))]
+        )
+    );
+    assert_eq!(second["days"][0]["changes"][0]["time"], json!("23:30"));
+}
+
+/// AC4: a detail that ends with a punctuation of its own, a period, an exclamation or a question
+/// mark or an ellipsis, takes no period; one that ends otherwise takes one.
+#[tokio::test]
+async fn ac4_a_detail_that_ends_with_its_own_punctuation_takes_no_period() {
+    let notes = [
+        "Livrer le matin.",
+        "Fragile\u{A0}!",
+        "Livrer quand\u{A0}?",
+        "\u{C0} suivre\u{2026}",
+        "Livrer le matin",
+    ];
+    let changes = notes
+        .iter()
+        .map(|note| {
+            (
+                "supplier",
+                SUPPLIER,
+                vec![
+                    FieldChange::created("name", json!("Laiterie exemple")),
+                    FieldChange::created("note", json!(note)),
+                ],
+                "created",
+            )
+        })
+        .collect();
+    let journal = InMemory::holding(entries_on("2026-03-02", 0x800, changes));
+
+    let page = journal.shown(json!({})).await;
+
+    let said: Vec<Value> = notes
+        .iter()
+        .rev()
+        .map(|note| {
+            let ends_itself = !note.ends_with('n');
+            json!(format!(
+                "Note{NARROW}: {note}{}",
+                if ends_itself { "" } else { "." }
+            ))
+        })
+        .collect();
+    assert_eq!(every(&page, "detailShown"), said);
+}
+
+/// AC2 and AC4 on SQLite, as the application composes it: fifty-one articles created by the person
+/// at the station this morning; the page after the mark of the first continues today and says the
+/// one change it adds.
+#[tokio::test]
+async fn ac2_on_sqlite_a_page_after_a_mark_continues_the_day_and_says_the_change_it_adds() {
+    let station = OnSqlite::new().await;
+    for number in 1..=51 {
+        let creation = arguments(json!({
+            "name": format!("Article exemple {number:02}"),
+            "type": "ingredient",
+            "unit": "gram",
+        }));
+        create_article_inner(&station.ports(), creation)
+            .await
+            .expect("the article");
+    }
+    let station_of_the_writes = station
+        .database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let journal = Journal::on(
+        &station.database,
+        station_of_the_writes,
+        Arc::new(FixedStationTime::at(time(NOW), 1)),
+    );
+    let shown = |query: Value| {
+        let journal = &journal;
+        async move {
+            as_json(
+                list_shown_changes_inner(
+                    &journal.ports().await.expect("the ports"),
+                    arguments(query),
+                )
+                .await,
+            )
+            .expect("the shown page")
+        }
+    };
+
+    let first = shown(json!({})).await;
+    let next = first["next"].as_str().expect("a mark").to_string();
+    let second = shown(json!({ "after": next })).await;
+
+    assert_eq!(
+        (
+            &first["days"][0]["headingShown"],
+            first["days"][0]["changes"].as_array().map(Vec::len),
+            &first["addedShown"],
+        ),
+        (&json!("Aujourd'hui"), Some(50), &Value::Null)
+    );
+    let added = &second["days"][0]["changes"][0];
+    assert_eq!(
+        (
+            &second["days"][0]["headingShown"],
+            &second["days"][0]["continued"],
+            &added["namesShown"]["name"],
+            &added["detailShown"],
+            &second["addedShown"],
+            &second["next"],
+        ),
+        (
+            &json!("Aujourd'hui"),
+            &json!(true),
+            &json!("Article exemple 01"),
+            &json!("Ingr\u{E9}dient, se dose en grammes."),
+            &json!("1 modification de plus."),
+            &Value::Null,
+        )
+    );
+}

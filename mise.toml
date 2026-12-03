@@ -1,0 +1,5 @@
+# The versions of the tools, for `mise install`. Node is .node-version's, Rust is
+# rust-toolchain.toml's: bump them there, then here, in one commit.
+[tools]
+node = "26.13.1" # same as .node-version
+rust = "1.100.1" # same as rust-toolchain.toml

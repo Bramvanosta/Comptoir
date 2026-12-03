@@ -1,0 +1,110 @@
+# Milestones
+
+The delivery targets, their order and the list of epics. The format of a ticket is in [`README.md`](README.md). Decided in framing lots 1 and 6 on 2026-11-30 (Q-101, Q-109, Q-601, Q-602). A milestone cuts across epics; each ticket names its milestone in its front matter.
+
+| Milestone | Name | What is usable at the end | Tickets |
+|---|---|---|---|
+| M0 | Foundations | The workspace, the architecture check, CI, one Node server with PostgreSQL, an empty page with a first end-to-end journey, the design tokens, and a Docker image published on GitHub. Done; since 2026-12-02 its server and its image are the TypeScript foundations the port replaces | 8, done |
+| D0 | Desktop foundations | The Tauri application on macOS holding the existing screens, the Rust workspace and its dependency rules, SQLite and its migrations, the kernel ported, CI for Rust, the release workflow up to a signed and notarized DMG with signed updates. Nothing new to use, but the application installs. The example data is loaded in M1, once the contexts it fills are ported | 15, written in full |
+| M1 | Recipes and material cost | On the station, without signing in: articles, suppliers, offers and dated prices, recipes that nest, with their steps and times, their technical sheet and the material cost of each, the Activity page, the export and the import of the data. The assistant reads and writes the same through the local MCP server. The contexts are ported from TypeScript to Rust, the screens kept | 72 written for the Rust core on 2026-12-02 (the port of each context, the journeys on the core, the export and the import, the local MCP server, the tickets not merged rewritten, and the 18 of epic 23, the interface on the WebKit of Safari 13.1); 33 merged for the web, the specification of the port; 8 canceled, CPT-18.11 among them |
+| M2 | Full cost and margins | Labour and energy computed from the steps, the power of the appliances, fixed charges and rates, channels with their prices, VAT and packaging: the full cost broken down and the margin per channel, with the labour switch | 29, written in full |
+| M3 | Suppliers and control of the assistant | The supplier report, the Activity page with undo and the requests to validate; the assistant reads the report and the journal. The first usable version is complete | titled |
+| S | Synchronisation | A synchronisation server set in the application, the same core in a server mode, deployed by whoever runs it; a second station shares the data. The last write wins. The server also serves a remote MCP endpoint, for an assistant on the web such as ChatGPT (docs/decisions.md, "The assistant from ChatGPT on the web") | to title |
+| M4 | Forecast | The forecast built on the costs of M1 to M3 | to title |
+| M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | to title |
+| Mobile | Mobile application | A native mobile application, offline, with the same core and the same synchronisation | to title |
+| R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8 |
+| IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | to title |
+| UI | Redesign on Prune A | The interface redesigned on Prune A, mocked up by its own session | to title |
+| AL | Allergens and printed dossier | The allergens of a recipe drawn from its ingredients, on the printed sheet and printed alone as a poster or labels | to title |
+| IA | AI in the application | The other uses of the analysis of 2026-12-03: steps from a text, steps rewritten, a recipe reviewed, the palette that reads a sentence, the panel Demander, allergens proposed | to title |
+
+The tickets of M0, M1 and M2 are written in full; the mockups of M1 were validated by Bram on 2026-11-30, those of M2 on 2026-12-01. Those of M3 are titled in the notes of their epic's README, and written once the screens of their slice are mocked up and validated (Q-603).
+
+Where earlier documents say "M1" for the first usable version, it now means M1 to M3. The application became a desktop application on 2026-12-02 ([`../decisions.md`](../decisions.md), "A desktop application"): D0 comes before the rest of M1, and the tickets of M1 and M2 written for the web are rewritten for the port before they start, their acceptance criteria kept where the behaviour is the same.
+
+The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisions.md), "The order of the milestones after M1"): R1, IA1, UI, M2, M3, M4, AL, IA, M5, S, Mobile.
+
+## Epics
+
+| Epic | Title | Milestone |
+|---|---|---|
+| [01](01-repository-toolchain-ci/README.md) | Repository, toolchain and CI | M0 |
+| [02](02-server-database-deployment/README.md) | Server, database and deployment | M0; replaced by epics 18 and 19 on 2026-12-02, the deployment by the synchronisation |
+| [03](03-web-foundations/README.md) | Web foundations | M0 |
+| [04](04-identity-sign-in/README.md) | Identity and sign-in | M1; dropped on 2026-12-02 (no sign-in on the station): CPT-04.5 canceled, the merged code removed with the Node server (CPT-05.9) |
+| [05](05-application-shell/README.md) | Application shell and example data | M1 |
+| [06](06-purchasing/README.md) | Purchasing | M1 |
+| [07](07-recipes/README.md) | Recipes | M1 |
+| [08](08-material-cost/README.md) | Material cost | M1 |
+| [09](09-change-journal/README.md) | Change journal | M1 |
+| [10](10-mcp-connector/README.md) | MCP connector | M1; its OAuth and its endpoint dropped on 2026-12-02 (CPT-10.1, CPT-10.4 to CPT-10.6 canceled), its tools CPT-10.2 and CPT-10.3 rewritten for the local MCP server (epic 20) |
+| [11](11-steps-labour-energy/README.md) | Labour and energy | M2 |
+| [12](12-venue-settings/README.md) | Venue settings | M2 |
+| [13](13-channels-prices/README.md) | Channels and prices | M2 |
+| [14](14-full-cost-margins/README.md) | Full cost and margins | M2 |
+| [15](15-supplier-report/README.md) | Supplier report | M3 |
+| [16](16-activity/README.md) | Activity and control of the assistant | M3 |
+| [17](17-account-assistants/README.md) | Account and connected assistants | M1; dropped on 2026-12-02: CPT-17.2 and CPT-17.3 canceled, CPT-17.1 removed with the Node server |
+| [18](18-desktop-shell-release/README.md) | Desktop shell and release | D0 |
+| [19](19-rust-core-sqlite/README.md) | Rust core and SQLite | D0; the port of each context in M1 is written in the epic of that context (05 to 09) |
+| [20](20-local-mcp-server/README.md) | Local MCP server | M1 |
+| [21](21-export-and-import/README.md) | Export and import | M1 |
+| 22 | Synchronisation | S |
+| [23](23-interface-on-safari-13-1/README.md) | The interface on the WebKit of Safari 13.1 | M1 |
+
+Epic numbers are never reused. The forecast and invoice reading get their epics when M4 approaches.
+
+## Order
+
+D0 runs first, in this order: CPT-19.1 (the Cargo workspace, its dependency rules, Rust in `pnpm check`), CPT-19.2 (ratios and amounts), CPT-19.3 (quantities and unit prices), CPT-19.4 (days, durations, names and texts), CPT-19.5 (SQLite and its migrations), CPT-18.1 (the Tauri shell, which opens the database), CPT-19.6 (the change journal and the write unit), CPT-18.2 (the name, the icon and the identifier), CPT-18.3 (the commands and their generated bindings), CPT-18.4 (CI for the feature `desktop`), CPT-18.9 (no more Docker image), CPT-18.5 (the release workflow up to an unsigned build), CPT-18.6 (the signature, the notarization and the DMG), CPT-18.7 (the signed update archive and its feed) and CPT-18.8 (updates inside the application). The kernel (CPT-19.2 to CPT-19.4) and the database (CPT-19.5) depend only on CPT-19.1, and CPT-19.6 on CPT-19.1 and CPT-19.5. The example data planned for D0 moved to M1: loading it into SQLite needs Purchasing and Recipes ported, so CPT-05.2 is rewritten for the Rust core with them. M1 follows, written on 2026-12-02. A context is ported layer by layer, the TypeScript being its specification: its domain, its use cases on in-memory adapters, its SQLite adapters with their contract suites, its operations with their Tauri commands, its screens switched to the commands, then its TypeScript removed. The order:
+
+1. What the screens and the journeys need first: CPT-05.6 (the stage answers the commands) and CPT-05.8 (the example data in Rust). They wait for nothing of M1 and can run beside the first ports, as the checks of Safari 13.1 and French as the core writes it do (CPT-23.1 to CPT-23.3, item 8).
+2. Purchasing: CPT-06.9, CPT-06.10, CPT-06.11, CPT-06.12, CPT-06.13 (which brings the port of the station's time), then the journeys' shell CPT-05.7, which gives that port its day, and CPT-05.10 (the journeys run on it); CPT-06.14 (which begins every write unit with `BEGIN IMMEDIATE`), CPT-06.15, CPT-06.16, CPT-06.17, then its screens CPT-06.18 and CPT-06.19.
+3. The journal's reading, after the port of the station's time: CPT-09.4, CPT-09.5, then CPT-09.6 once the Purchasing screen writes on the station, its actors said as Bram decided on 2026-12-03 ("Ce poste", [`../decisions.md`](../decisions.md), "The actors of the Activité page").
+4. Recipes and the material cost: CPT-07.14, CPT-07.15, CPT-07.16, CPT-07.17, CPT-07.18 (steps), CPT-07.28 (categories), CPT-07.29 (duplication and deletion), CPT-07.19 (recipes and components on SQLite), CPT-07.30 (nesting and expanded reads), CPT-07.31 (Recipes and Purchasing composed), CPT-07.20, CPT-07.21, CPT-07.22; CPT-08.4 (its reference cases on the example data in Rust), CPT-08.5; then CPT-07.23 (the proposals), and the screens CPT-07.24, CPT-07.25, CPT-07.26.
+5. The example data loaded (CPT-05.2), the features of M1 not merged for the web, rewritten for the desktop: CPT-07.9 (the steps on the recipe page), CPT-07.7 (the technical sheet and its print), CPT-07.12 (the menu and the undo); and the journeys of the cost, CPT-08.3.
+6. The local MCP server: CPT-20.1, then its tools CPT-10.2 and CPT-10.3, then CPT-20.2 (the binary in the signed application and Claude Desktop), which needs the signed release of D0.
+7. The export and the import: CPT-21.1, which needs only D0 and can be taken any time, then CPT-18.10 (the menu bar in French, decided by Bram on 2026-12-02); CPT-21.2 once the SQLite adapters and the reading of the costs and of the journal are done (CPT-06.15, CPT-07.20, CPT-08.5, CPT-09.5), since its fixture of M1's data is read back through their operations; then CPT-21.3, after CPT-20.1, whose server reads the imported data without stopping.
+8. The interface on the WebKit of Safari 13.1, and the interface that only shows (epic 23, decided by Bram on 2026-12-02, [`../decisions.md`](../decisions.md), "The interface on the WebKit of Safari 13.1", "The interface only shows", "What replaces Base UI"). CPT-23.1, CPT-23.2 and CPT-23.3 come first, beside item 1, since every screen switched after their checks is held by them: their allowlist of the findings of the day only shrinks. Each screen then stops computing after the ticket that switches it to the commands: CPT-23.4, CPT-23.5 and CPT-23.6 after CPT-06.19, CPT-23.7 after CPT-07.24, CPT-23.8 after CPT-07.25, CPT-23.9 after CPT-07.26, CPT-23.10 after CPT-09.6. Base UI is replaced any time after CPT-23.2 (CPT-23.11, then CPT-23.12 and CPT-23.13, then CPT-23.14); CPT-23.15 takes the kernel and the last built-ins out once the screens are done; the stylesheets follow Base UI (CPT-23.16, CPT-23.17); CPT-23.18, the bundle checked and Bram's check on the Intel Mac, comes last, before the acceptance of M1. The tickets of M1 not merged that show something (CPT-06.19, CPT-07.7, CPT-07.9, CPT-07.12, CPT-07.24 to CPT-07.26, CPT-09.6) hold these rules and say so; the tickets of M2, rewritten for the port before M2 starts, are written under them.
+9. The TypeScript removed, in the order the Node server composes the contexts: CPT-08.6 (the material cost, the proposals and the example data of TypeScript), CPT-07.27 (Recipes), CPT-06.20 (Purchasing), then CPT-05.9 (after CPT-23.15; the Node server, the kernel's TypeScript, identity, e-mail, the database tool, the journal's TypeScript, PostgreSQL, the HTTP client and the sign-in), and last CPT-05.11 (the docs rewritten for the Rust core).
+
+The dropped tickets of epics 04, 10 and 17 are marked `status: canceled`. M2 is built on the Rust core: its tickets, written for the web, are rewritten for the port before it starts (CPT-12.5 first, the venue's time zone replacing the day at the station; CPT-14.5 and CPT-14.11 for the local MCP server; CPT-14.8 without an account).
+
+The history of the web milestones follows.
+
+M0 runs in this order: CPT-01.1, CPT-01.2, CPT-01.3 (whose title check every later pull request passes), CPT-02.1, CPT-02.2, CPT-03.1, CPT-03.2, CPT-02.3. Nothing in it waits for a decision.
+
+The application is not deployed anywhere yet: the deployment and the backups are titled in the notes of epic 02 and written once Bram decides where it runs.
+
+M1 opens with CPT-04.6, CPT-04.1, CPT-04.2 and CPT-09.1: sign-in protects every route and the journal records every write before the first of either exists. Then the foundations of the screens, CPT-06.1, CPT-05.3 and CPT-05.4, with the sign-in screen; Purchasing (epic 06) and Recipes (epic 07) with the material cost (epic 08); the connector (epic 10), whose first real trial follows CPT-10.5, and the account (epic 17).
+
+The tickets of M1 were read by an independent agent on 2026-11-30 and rewritten on its findings and on framing lot 8.
+
+M2 opens with the venue as an object and its settings, CPT-12.5, CPT-12.1, CPT-12.2 and CPT-12.3; then the appliances and the times, CPT-11.2, CPT-11.5, CPT-11.3 and CPT-11.4; the channels, CPT-13.1 to CPT-13.4 and CPT-13.6; the example data and the computation, CPT-14.9, CPT-14.1, CPT-14.6 and CPT-14.2. The screens follow: CPT-14.8 (the preferences and the switch), CPT-12.6 (the entry Rentabilité), CPT-12.4, CPT-11.6, CPT-14.3, CPT-14.7, CPT-11.7, CPT-13.5 and CPT-14.4; then the tools, CPT-14.5 and CPT-14.11, and the journeys, CPT-14.10. The tickets of M2 were read by an independent agent on 2026-12-01 and rewritten on its findings; the points that are a choice were framing lot 11, decided on 2026-12-01: the tickets follow the answers, and CPT-13.6 was added for Q-1107.
+
+## Human tests collected for the acceptance of a milestone
+
+Autonomy is `autonomous`: Claude pushes a ticket to `main` once every local check passes, and the tests only a person can run are collected here, per milestone, for Bram to run at its acceptance.
+
+D0:
+
+- CPT-18.7: make the updater key pair, keep the private key, and put the public key in `tauri.conf.json` by a pull request merged to `main`.
+- CPT-18.6: create the Apple certificate and API key and the secrets of the release; settle the identifier of the application; push the first tag, install the DMG and open it without a warning from Gatekeeper.
+- CPT-18.8: once the update feed is reachable, push a second tag and install the update from the dialog of the application, its data intact.
+
+M0:
+
+- CPT-02.3: pull the published image, start it with the compose file on a machine of his own, and open the page.
+
+M1 (those of CPT-04.4 and of epic 10 were dropped with the sign-in and the OAuth on 2026-12-02; the local MCP server has its own):
+
+- CPT-08.1, then CPT-08.4 on the Rust core: read the file of reference cases of the material cost and redo one of them with a calculator.
+- CPT-20.2: add Comptoir to Claude Desktop, ask the assistant for the cost of a recipe and what is missing, have it create a recipe and change a price, then find them in the application and on the Activité page under the assistant's name.
+- CPT-21.2: export the station's data, import it into an empty station, and find everything as it was.
+- CPT-23.18 (CPT-18.11 until it was canceled): on the Intel Mac on High Sierra with Safari 13.1.2, install the application, read the version of WebKit its webview reports, go through each screen of M1 and the export, and take the screenshots; again at each release that changes the interface.
+
+M2:
+
+- CPT-14.1: read the reference case of the tart and redo its full cost and its margin on one channel with a calculator.
+- CPT-14.11: with the application reachable through the tunnel, ask a connected assistant for the margins of a recipe on every channel, have it change one selling price, then find the new margin on the recipe page and the entry on the Activity page.

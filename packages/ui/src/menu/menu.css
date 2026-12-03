@@ -1,0 +1,19 @@
+/* The mockup's `.menu` of a recipe, its entries and their `.danger`. */
+.ui-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 210px;
+}
+
+.ui-popup-item[data-tone="danger"] {
+  color: var(--bad);
+}
+
+/* The entry that removes, under the keyboard or the pointer, in the danger colour, as a danger
+   button is pressed: its colour on the soft accent would not stand out enough to be read (WCAG
+   1.4.3). Its focus ring, drawn inside, takes the colour of its text, which stands out from it. */
+.ui-popup-item[data-tone="danger"][data-highlighted] {
+  background: var(--bad);
+  color: var(--accent-fg);
+  outline-color: var(--accent-fg);
+}

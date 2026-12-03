@@ -1,0 +1,20 @@
+language js
+
+// The interface only shows what the core answers (docs/decisions.md, "The interface only shows"):
+// `noRestrictedGlobals` refuses `Intl` and `BigInt`, but not when an object holds them, and
+// `toLocale*` and `localeCompare` format or order with the rules of a language.
+or {
+  `$object.Intl`,
+  `$object.BigInt`,
+  `$object.toLocaleString`,
+  `$object.toLocaleDateString`,
+  `$object.toLocaleTimeString`,
+  `$object.toLocaleUpperCase`,
+  `$object.toLocaleLowerCase`,
+  `$object.localeCompare`
+} as $use where {
+  register_diagnostic(
+    span=$use,
+    message="The interface only shows what the core answers: the core computes, orders and writes every value it shows."
+  )
+}

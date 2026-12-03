@@ -1,0 +1,95 @@
+import type { Named, NoUnitPriceKind, OfferDifference, ShownOffer } from "../api/bindings.ts";
+
+/**
+ * An example offer as the command `listOffersOfArticle` answers it, each value written by the
+ * core, valid as it is: the preferred offer of the butter of the mockup, a plaque of 1 kg from the
+ * dairy at 9,40 € from 12 November 2026, which is 9,40 € per kilogram.
+ * `aShownOffer().from("Grossiste exemple").inAPack("carton de 10 kg", "Carton de 10 kg").build()`.
+ */
+export function aShownOffer(): ShownOfferBuilder {
+  return new ShownOfferBuilder();
+}
+
+/** An example difference to the preferred offer, its percentage written: `less("5,3")`. */
+export const less = (percent: string): OfferDifference => ({ way: "less", percent });
+export const more = (percent: string): OfferDifference => ({ way: "more", percent });
+/** A difference written `0,0`, which the core says is the same price. */
+export const same = (): OfferDifference => ({ way: "same", percent: "0,0" });
+
+class ShownOfferBuilder {
+  #offer: ShownOffer = {
+    id: "00000000-0000-4000-8000-0000000007b1",
+    supplier: { id: "00000000-0000-4000-8000-0000000007f1", name: "Laiterie exemple" },
+    isPreferred: true,
+    pack: "plaque de 1 kg",
+    packStartingASentence: "Plaque de 1 kg",
+    currentPrice: "9,40 €",
+    unitPrice: { outcome: "priced", shown: "9,40 € / kg", since: "12 nov. 2026" },
+    difference: null,
+  };
+
+  withId(id: string): this {
+    this.#offer = { ...this.#offer, id };
+    return this;
+  }
+
+  /** The supplier, by its name; its identifier stays the example one. */
+  from(name: string): this {
+    this.#offer = { ...this.#offer, supplier: { id: this.#offer.supplier.id, name } };
+    return this;
+  }
+
+  fromSupplier(supplier: Named): this {
+    this.#offer = { ...this.#offer, supplier };
+    return this;
+  }
+
+  /** The pack as the core writes it, and as it writes it at the start of a sentence. */
+  inAPack(pack: string, packStartingASentence: string): this {
+    this.#offer = { ...this.#offer, pack, packStartingASentence };
+    return this;
+  }
+
+  /** The current price of the pack, written: `89,00 €`. */
+  pricedAt(currentPrice: string): this {
+    this.#offer = { ...this.#offer, currentPrice };
+    return this;
+  }
+
+  /** The unit price for the reference quantity and the day of its price, written. */
+  unitPricedAt(shown: string, since: string): this {
+    this.#offer = { ...this.#offer, unitPrice: { outcome: "priced", shown, since } };
+    return this;
+  }
+
+  /** No current price, so no unit price. */
+  withoutAPrice(): this {
+    this.#offer = {
+      ...this.#offer,
+      currentPrice: null,
+      unitPrice: { outcome: "not_priced", reason: "no_price" },
+    };
+    return this;
+  }
+
+  /** No unit price, for the reason the core gives. */
+  notPriced(reason: NoUnitPriceKind): this {
+    this.#offer = { ...this.#offer, unitPrice: { outcome: "not_priced", reason } };
+    return this;
+  }
+
+  /** The difference to the preferred offer the core answers. */
+  differing(difference: OfferDifference): this {
+    this.#offer = { ...this.#offer, difference };
+    return this;
+  }
+
+  notPreferred(): this {
+    this.#offer = { ...this.#offer, isPreferred: false };
+    return this;
+  }
+
+  build(): ShownOffer {
+    return this.#offer;
+  }
+}

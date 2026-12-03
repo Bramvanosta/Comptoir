@@ -1,0 +1,17 @@
+# The example data: the fictional pastry shop of the mockups, as plain data with the kernel's
+# values, and the reference cases of its costs with their parser. Test and development code: a
+# crate lists it only among its dev-dependencies, or the app crate as an optional dependency that
+# no feature of the release turns on (see tests/dependency_rules.rs). It lists the kernel and no
+# context: the keys of a context's closed lists are written here as the context gives them.
+[package]
+name = "comptoir-example-data"
+description = "The example data of Comptoir, fictional, and the reference cases of its costs"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+comptoir-kernel = { workspace = true }
+# The type of the set's identifiers, fixed and readable.
+uuid = { workspace = true }

@@ -1,0 +1,774 @@
+//! The tools of Purchasing of the local MCP server, its real binary driven by rmcp's client on a
+//! throwaway data folder: what they are listed as, what they read, what they write and with which
+//! actor, what they refuse, and their pages. The data a test starts from is written before the
+//! binary starts, by the person at the station, through the operations the commands call.
+
+mod mcp_support;
+
+use std::path::Path;
+use std::sync::Arc;
+
+use comptoir_lib::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use comptoir_lib::commands::{
+    add_offer_inner, add_purchase_price_inner, create_article_inner, create_supplier_inner,
+    list_articles_inner, list_offers_of_article_inner, list_purchase_prices_of_offer_inner,
+    list_suppliers_inner, read_article_inner, read_supplier_inner,
+    read_unit_price_of_article_inner,
+};
+use comptoir_lib::contract::{
+    ArticleCreation, ArticleType, OfferAddition, PurchasePriceAddition, Quantity, Ratio,
+    SupplierCreation, TypedQuantity, Unit,
+};
+use comptoir_lib::purchasing::Purchasing;
+use comptoir_sqlite::Database;
+use mcp_support::{
+    CLIENT_NAME, RECIPES_TOOLS, actors_journaled, answered, called, client_on, closed,
+    entries_journaled, json_of, refusal_of, within, without_rounded,
+};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use uuid::Uuid;
+
+/// The database of `folder` as the application leaves it, and Purchasing written by the person
+/// at its station, which the data of a test is written with.
+async fn opened(folder: &Path) -> (Database, Purchasing) {
+    let database = Database::open(folder).await.expect("the database opens");
+    let station = database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station is made");
+    let purchasing = Purchasing::of_the_person_at_the_station(
+        &database,
+        station,
+        Arc::new(SystemClock),
+        Arc::new(UuidV7Generator),
+        Arc::new(SystemStationTime::new(SystemClock)),
+    );
+    (database, purchasing)
+}
+
+fn ratio(numerator: &str, denominator: &str) -> Ratio {
+    Ratio {
+        numerator: numerator.to_string(),
+        denominator: denominator.to_string(),
+    }
+}
+
+fn quantity(value: &str, unit: Unit) -> Quantity {
+    Quantity {
+        value: ratio(value, "1"),
+        unit,
+    }
+}
+
+fn id_of(text: &str) -> Uuid {
+    Uuid::parse_str(text).expect("an identifier")
+}
+
+async fn a_supplier(purchasing: &Purchasing, name: &str) -> Uuid {
+    let supplier = create_supplier_inner(
+        &purchasing.ports(),
+        SupplierCreation {
+            name: name.to_string(),
+            note: None,
+        },
+    )
+    .await
+    .expect("the supplier is created");
+    id_of(&supplier.id)
+}
+
+async fn an_article(purchasing: &Purchasing, name: &str) -> Uuid {
+    let article = create_article_inner(
+        &purchasing.ports(),
+        ArticleCreation {
+            name: name.to_string(),
+            article_type: ArticleType::Ingredient,
+            unit: Unit::Kilogram,
+            piece_weight: None,
+            litre_weight: None,
+        },
+    )
+    .await
+    .expect("the article is created");
+    id_of(&article.id)
+}
+
+/// An offer of 25 kg of the article by the supplier, priced 9,40 € from 2020-01-01.
+async fn a_priced_offer(purchasing: &Purchasing, article: Uuid, supplier: Uuid) -> Uuid {
+    let offer = add_offer_inner(
+        &purchasing.ports(),
+        article,
+        OfferAddition {
+            supplier_id: supplier,
+            pack_size: TypedQuantity {
+                value: "25".to_string(),
+                unit: Unit::Kilogram,
+            },
+            pack_name: Some("sac".to_string()),
+        },
+    )
+    .await
+    .expect("the offer is added");
+    let offer = id_of(&offer.id);
+    add_purchase_price_inner(
+        &purchasing.ports(),
+        offer,
+        PurchasePriceAddition {
+            date: "2020-01-01".to_string(),
+            amount: "9,40".to_string(),
+        },
+    )
+    .await
+    .expect("the price is added");
+    offer
+}
+
+#[tokio::test]
+async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_change_an_object() {
+    let folder = TempDir::new().expect("a temporary folder");
+    opened(folder.path()).await.0.close().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let tools = within("the tools are listed", client.list_all_tools())
+        .await
+        .expect("the tools are listed");
+
+    // (name, read only, destructive: changes an existing object)
+    let expected = [
+        ("about", true, false),
+        ("add_offer", false, false),
+        ("add_purchase_price", false, false),
+        ("change_article", false, true),
+        ("change_offer", false, true),
+        ("change_supplier", false, true),
+        ("choose_preferred_offer", false, true),
+        ("correct_purchase_price", false, true),
+        ("create_article", false, false),
+        ("create_supplier", false, false),
+        ("list_articles", true, false),
+        ("list_purchase_prices_of_offer", true, false),
+        ("list_suppliers", true, false),
+        ("read_article", true, false),
+    ];
+    let mut listed: Vec<(String, bool, bool)> = tools
+        .iter()
+        .map(|tool| {
+            let title = tool.title.as_deref().unwrap_or_default();
+            assert!(!title.is_empty(), "{} has a title", tool.name);
+            let annotations = tool.annotations.as_ref().expect("annotated");
+            assert_eq!(annotations.title.as_deref(), Some(title), "{}", tool.name);
+            assert_eq!(annotations.open_world_hint, Some(false), "{}", tool.name);
+            (
+                tool.name.to_string(),
+                annotations.read_only_hint.expect("readOnlyHint"),
+                annotations.destructive_hint.expect("destructiveHint"),
+            )
+        })
+        .collect();
+    // The tools of Recipes are held by tests/mcp_recipes_tools.rs.
+    listed.retain(|(name, _, _)| !RECIPES_TOOLS.contains(&name.as_str()));
+    listed.sort();
+    let expected: Vec<(String, bool, bool)> = expected
+        .iter()
+        .map(|(name, read_only, destructive)| (name.to_string(), *read_only, *destructive))
+        .collect();
+    assert_eq!(listed, expected);
+    assert!(
+        tools.iter().all(|tool| !tool.name.contains("delete")
+            && !tool.name.contains("remove")
+            && !tool
+                .description
+                .as_deref()
+                .unwrap_or_default()
+                .contains("Deletes")),
+        "no tool deletes"
+    );
+    closed(client).await;
+}
+
+#[tokio::test]
+async fn ac2_the_reading_tools_return_what_the_operations_return() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (database, purchasing) = opened(folder.path()).await;
+    let supplier = a_supplier(&purchasing, "Fournisseur exemple").await;
+    let priced = an_article(&purchasing, "Farine exemple").await;
+    let without_offer = an_article(&purchasing, "Sucre exemple").await;
+    let offer = a_priced_offer(&purchasing, priced, supplier).await;
+    let ports = purchasing.ports();
+    let articles = list_articles_inner(&ports).await.expect("the articles");
+    let suppliers = list_suppliers_inner(&ports).await.expect("the suppliers");
+    let prices = list_purchase_prices_of_offer_inner(&ports, offer)
+        .await
+        .expect("the prices");
+    let mut read = Vec::new();
+    for article in [priced, without_offer] {
+        read.push(json!({
+            "article": json_of(read_article_inner(&ports, article).await.expect("the article")),
+            "unitPrice": json_of(
+                read_unit_price_of_article_inner(&ports, article).await.expect("its unit price")
+            ),
+            "offers": json_of(
+                list_offers_of_article_inner(&ports, article).await.expect("its offers").offers
+            ),
+        }));
+    }
+    drop(purchasing);
+    database.close().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let listed = answered(&client, "list_articles", json!({})).await;
+    let farine = answered(&client, "read_article", json!({"id": priced})).await;
+    let sucre = answered(&client, "read_article", json!({"id": without_offer})).await;
+    let listed_prices = answered(
+        &client,
+        "list_purchase_prices_of_offer",
+        json!({"offerId": offer}),
+    )
+    .await;
+    let listed_suppliers = answered(&client, "list_suppliers", json!({})).await;
+
+    let mut articles = json_of(articles);
+    articles["next"] = Value::Null;
+    assert_eq!(without_rounded(listed.clone()), articles);
+    assert_eq!(without_rounded(farine.clone()), read[0]);
+    assert_eq!(without_rounded(sucre.clone()), read[1]);
+    let mut prices = json_of(prices);
+    prices["next"] = Value::Null;
+    assert_eq!(without_rounded(listed_prices.clone()), prices);
+    let mut suppliers = json_of(suppliers);
+    suppliers["next"] = Value::Null;
+    assert_eq!(listed_suppliers, suppliers);
+    // 9,40 € the 25 kg: 0,376 € the kilogram, rounded to the cent beside its exact ratio.
+    assert_eq!(
+        listed["articles"][0]["unitPrice"]["amount"],
+        json!({"numerator": "47", "denominator": "125", "rounded": "0,38"})
+    );
+    assert_eq!(
+        farine["offers"][0]["packSize"]["value"],
+        json!({"numerator": "25", "denominator": "1", "rounded": "25,00"})
+    );
+    assert_eq!(
+        listed_prices["prices"][0]["amount"],
+        json!({"numerator": "47", "denominator": "5", "rounded": "9,40"})
+    );
+    // The article without an offer has no unit price, and says why.
+    let no_price = json!({"outcome": "not_priced", "reason": "no_offer"});
+    assert_eq!(listed["articles"][1]["name"], "Sucre exemple");
+    assert_eq!(listed["articles"][1]["unitPrice"], no_price);
+    assert_eq!(sucre["unitPrice"], no_price);
+    assert_eq!(sucre["offers"], json!([]));
+    closed(client).await;
+}
+
+#[tokio::test]
+async fn ac3_each_writing_tool_writes_what_the_operations_read_journaled_as_the_assistant() {
+    let folder = TempDir::new().expect("a temporary folder");
+    opened(folder.path()).await.0.close().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let first = answered(
+        &client,
+        "create_supplier",
+        json!({"name": "Fournisseur exemple"}),
+    )
+    .await;
+    let second = answered(
+        &client,
+        "create_supplier",
+        json!({"name": "Moulin exemple", "note": "Livre le mardi, un exemple."}),
+    )
+    .await;
+    let article = answered(
+        &client,
+        "create_article",
+        json!({
+            "name": "Farine exemple",
+            "type": "ingredient",
+            "unit": "kilogram",
+            "pieceWeight": {"value": "0,5", "unit": "kilogram"},
+        }),
+    )
+    .await;
+    let article_id = article["id"].clone();
+    let first_offer = answered(
+        &client,
+        "add_offer",
+        json!({
+            "articleId": article_id,
+            "supplierId": first["id"],
+            "packSize": {"value": "25", "unit": "kilogram"},
+        }),
+    )
+    .await;
+    let second_offer = answered(
+        &client,
+        "add_offer",
+        json!({
+            "articleId": article_id,
+            "supplierId": second["id"],
+            "packSize": {"value": "10", "unit": "kilogram"},
+            "packName": "sac",
+        }),
+    )
+    .await;
+    let chosen = answered(
+        &client,
+        "choose_preferred_offer",
+        json!({"articleId": article_id, "offerId": second_offer["id"]}),
+    )
+    .await;
+    answered(
+        &client,
+        "change_offer",
+        json!({"id": first_offer["id"], "packSize": {"value": "12,5", "unit": "kilogram"}, "packName": "sac"}),
+    )
+    .await;
+    let price = answered(
+        &client,
+        "add_purchase_price",
+        json!({"offerId": second_offer["id"], "date": "2020-01-01", "amount": "9,4"}),
+    )
+    .await;
+    let corrected = answered(
+        &client,
+        "correct_purchase_price",
+        json!({"id": price["id"], "amount": "1 250,05"}),
+    )
+    .await;
+    answered(
+        &client,
+        "change_article",
+        json!({"id": article_id, "name": "Farine de blé exemple", "pieceWeight": null}),
+    )
+    .await;
+    answered(
+        &client,
+        "change_supplier",
+        json!({"id": second["id"], "note": null}),
+    )
+    .await;
+    closed(client).await;
+
+    assert_eq!(chosen["offers"][0]["id"], second_offer["id"]);
+    assert_eq!(
+        corrected["amount"],
+        json!({"numerator": "25001", "denominator": "20", "rounded": "1250,05"})
+    );
+    let (database, purchasing) = opened(folder.path()).await;
+    let ports = purchasing.ports();
+    let article_id = id_of(article_id.as_str().expect("an identifier"));
+    let read = read_article_inner(&ports, article_id)
+        .await
+        .expect("the article");
+    let offers = list_offers_of_article_inner(&ports, article_id)
+        .await
+        .expect("its offers")
+        .offers;
+    let second_offer_id = id_of(second_offer["id"].as_str().expect("an identifier"));
+    let prices = list_purchase_prices_of_offer_inner(&ports, second_offer_id)
+        .await
+        .expect("its prices");
+    let supplier = read_supplier_inner(&ports, id_of(second["id"].as_str().expect("an id")))
+        .await
+        .expect("the supplier");
+    let first_supplier = read_supplier_inner(&ports, id_of(first["id"].as_str().expect("an id")))
+        .await
+        .expect("the supplier");
+    drop(purchasing);
+    database.close().await;
+    assert_eq!(read.name, "Farine de blé exemple");
+    assert_eq!(read.piece_weight, None);
+    assert_eq!(first_supplier.name, "Fournisseur exemple");
+    assert_eq!(
+        (supplier.name.as_str(), supplier.note),
+        ("Moulin exemple", None)
+    );
+    let packs: Vec<(String, Quantity, Option<String>, bool)> = offers
+        .into_iter()
+        .map(|offer| {
+            (
+                offer.id,
+                offer.pack_size,
+                offer.pack_name,
+                offer.is_preferred,
+            )
+        })
+        .collect();
+    assert_eq!(
+        packs,
+        [
+            (
+                second_offer_id.to_string(),
+                quantity("10", Unit::Kilogram),
+                Some("sac".to_string()),
+                true
+            ),
+            (
+                first_offer["id"].as_str().expect("an id").to_string(),
+                Quantity {
+                    value: ratio("25", "2"),
+                    unit: Unit::Kilogram
+                },
+                Some("sac".to_string()),
+                false
+            ),
+        ]
+    );
+    let dated: Vec<(String, Ratio)> = prices
+        .prices
+        .into_iter()
+        .map(|price| (price.date, price.amount))
+        .collect();
+    assert_eq!(dated, [("2020-01-01".to_string(), ratio("25001", "20"))]);
+    let actors = actors_journaled(folder.path()).await;
+    let entries = [
+        ("supplier", "created"),
+        ("supplier", "created"),
+        ("article", "created"),
+        ("offer", "created"),
+        ("offer", "created"),
+        // The choice of the preferred offer changes the one it leaves, then the one it takes.
+        ("offer", "changed"),
+        ("offer", "changed"),
+        ("offer", "changed"),
+        ("purchase-price", "created"),
+        ("purchase-price", "changed"),
+        ("article", "changed"),
+        ("supplier", "changed"),
+    ]
+    .map(|(kind, action)| (kind.to_string(), action.to_string()));
+    assert_eq!(entries_journaled(folder.path()).await, entries);
+    assert_eq!(actors.len(), entries.len(), "{actors:?}");
+    assert!(
+        actors
+            .iter()
+            .all(|actor| actor == &("assistant".to_string(), Some(CLIENT_NAME.to_string()))),
+        "{actors:?}"
+    );
+}
+
+#[tokio::test]
+async fn ac4_a_refused_write_writes_nothing_and_says_which_rule_with_its_kind() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (database, purchasing) = opened(folder.path()).await;
+    let supplier = a_supplier(&purchasing, "Fournisseur exemple").await;
+    let article = an_article(&purchasing, "Farine exemple").await;
+    let offer = a_priced_offer(&purchasing, article, supplier).await;
+    let price = list_purchase_prices_of_offer_inner(&purchasing.ports(), offer)
+        .await
+        .expect("its prices")
+        .prices[0]
+        .id
+        .clone();
+    drop(purchasing);
+    database.close().await;
+    let unknown = Uuid::nil();
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+    let before = (
+        actors_journaled(folder.path()).await,
+        answered(&client, "list_articles", json!({})).await,
+        answered(&client, "list_suppliers", json!({})).await,
+        answered(&client, "read_article", json!({"id": article})).await,
+        answered(
+            &client,
+            "list_purchase_prices_of_offer",
+            json!({"offerId": offer}),
+        )
+        .await,
+    );
+    // (tool, arguments, kind, field, what the message says)
+    let refusals = [
+        (
+            "create_article",
+            json!({"name": " ", "type": "ingredient", "unit": "kilogram"}),
+            "invalid_input",
+            Some("name"),
+            "",
+        ),
+        (
+            "create_article",
+            json!({"name": "Sucre exemple", "type": "ingredient", "unit": "kilogram",
+                   "pieceWeight": {"value": "un demi", "unit": "gram"}}),
+            "invalid_input",
+            Some("pieceWeight.value"),
+            "is not a decimal number",
+        ),
+        (
+            "change_article",
+            json!({"id": unknown, "name": "Sucre exemple"}),
+            "unknown_article",
+            None,
+            "",
+        ),
+        (
+            "create_supplier",
+            json!({"name": "FOURNISSEUR EXEMPLE"}),
+            "supplier_name_already_used",
+            None,
+            "",
+        ),
+        (
+            "change_supplier",
+            json!({"id": unknown, "name": "Moulin exemple"}),
+            "unknown_supplier",
+            None,
+            "",
+        ),
+        (
+            "add_offer",
+            json!({"articleId": article, "supplierId": supplier,
+                   "packSize": {"value": "0", "unit": "kilogram"}}),
+            "invalid_input",
+            Some("packSize"),
+            "",
+        ),
+        (
+            "add_offer",
+            json!({"articleId": article, "supplierId": supplier,
+                   "packSize": {"value": "1.250", "unit": "kilogram"}}),
+            "invalid_input",
+            Some("packSize.value"),
+            "could be a thousand or a decimal",
+        ),
+        (
+            "change_offer",
+            json!({"id": offer, "packSize": {"value": "douze", "unit": "kilogram"}}),
+            "invalid_input",
+            Some("packSize.value"),
+            "is not a decimal number",
+        ),
+        (
+            "choose_preferred_offer",
+            json!({"articleId": article, "offerId": unknown}),
+            "unknown_offer",
+            None,
+            "",
+        ),
+        (
+            "add_purchase_price",
+            json!({"offerId": offer, "date": "2020-01-01", "amount": "9,40"}),
+            "date_already_priced",
+            None,
+            "",
+        ),
+        (
+            "add_purchase_price",
+            json!({"offerId": offer, "date": "2020-02-30", "amount": "9,40"}),
+            "invalid_input",
+            Some("date"),
+            "",
+        ),
+        (
+            "add_purchase_price",
+            json!({"offerId": offer, "date": "2020-02-01", "amount": "neuf euros"}),
+            "invalid_input",
+            Some("amount"),
+            "is not an amount",
+        ),
+        (
+            "add_offer",
+            json!({"articleId": article, "supplierId": supplier,
+                   "packSize": {"value": "-5", "unit": "kilogram"}}),
+            "invalid_input",
+            Some("packSize"),
+            "",
+        ),
+        (
+            "add_purchase_price",
+            json!({"offerId": offer, "date": "2020-02-01", "amount": "1".repeat(41)}),
+            "invalid_input",
+            Some("amount"),
+            "is not an amount",
+        ),
+        (
+            "correct_purchase_price",
+            json!({"id": price, "amount": "-1"}),
+            "invalid_input",
+            Some("amount"),
+            "",
+        ),
+    ];
+
+    for (tool, arguments, kind, field, said) in refusals {
+        let answer = called(&client, tool, arguments.clone()).await;
+
+        let case = format!("{tool} {arguments}: {answer:?}");
+        let (structured, message) = refusal_of(&answer);
+        assert_eq!(structured["kind"], kind, "{case}");
+        assert!(message.contains(said), "{case}");
+        if let Some(field) = field {
+            assert_eq!(structured["data"]["field"], field, "{case}");
+        }
+    }
+    let after = (
+        actors_journaled(folder.path()).await,
+        answered(&client, "list_articles", json!({})).await,
+        answered(&client, "list_suppliers", json!({})).await,
+        answered(&client, "read_article", json!({"id": article})).await,
+        answered(
+            &client,
+            "list_purchase_prices_of_offer",
+            json!({"offerId": offer}),
+        )
+        .await,
+    );
+    assert_eq!(after, before);
+    closed(client).await;
+}
+
+#[tokio::test]
+async fn ac5_fifty_one_articles_are_read_in_a_page_of_fifty_then_a_page_of_the_last() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (database, purchasing) = opened(folder.path()).await;
+    for number in 1..=51 {
+        an_article(&purchasing, &format!("Article exemple {number:02}")).await;
+    }
+    drop(purchasing);
+    database.close().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let first = answered(&client, "list_articles", json!({})).await;
+    let next = first["next"].clone();
+    let second = answered(&client, "list_articles", json!({"after": next})).await;
+
+    let names = |page: &Value| -> Vec<String> {
+        page["articles"]
+            .as_array()
+            .expect("the articles")
+            .iter()
+            .map(|article| article["name"].as_str().expect("a name").to_string())
+            .collect()
+    };
+    let expected: Vec<String> = (1..=50)
+        .map(|number| format!("Article exemple {number:02}"))
+        .collect();
+    assert_eq!(names(&first), expected);
+    assert!(next.is_string(), "{next}");
+    assert_eq!(names(&second), ["Article exemple 51"]);
+    assert_eq!(second["next"], Value::Null);
+    closed(client).await;
+}
+
+#[tokio::test]
+async fn the_suppliers_and_the_prices_of_an_offer_are_read_in_pages_of_fifty_too() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (database, purchasing) = opened(folder.path()).await;
+    let mut suppliers = Vec::new();
+    for number in 1..=51 {
+        suppliers.push(a_supplier(&purchasing, &format!("Fournisseur exemple {number:02}")).await);
+    }
+    let article = an_article(&purchasing, "Farine exemple").await;
+    let offer = a_priced_offer(&purchasing, article, suppliers[0]).await;
+    // 2020-01-01 is priced already: fifty days more, in February and March.
+    for day in 0..50 {
+        add_purchase_price_inner(
+            &purchasing.ports(),
+            offer,
+            PurchasePriceAddition {
+                date: format!("2020-{:02}-{:02}", 2 + day / 28, 1 + day % 28),
+                amount: "9,40".to_string(),
+            },
+        )
+        .await
+        .expect("the price is added");
+    }
+    let prices = list_purchase_prices_of_offer_inner(&purchasing.ports(), offer)
+        .await
+        .expect("its prices")
+        .prices;
+    drop(purchasing);
+    database.close().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let first = answered(&client, "list_suppliers", json!({})).await;
+    let second = answered(&client, "list_suppliers", json!({"after": first["next"]})).await;
+    let first_prices = answered(
+        &client,
+        "list_purchase_prices_of_offer",
+        json!({"offerId": offer}),
+    )
+    .await;
+    let rest = answered(
+        &client,
+        "list_purchase_prices_of_offer",
+        json!({"offerId": offer, "after": first_prices["next"]}),
+    )
+    .await;
+
+    let named = |page: &Value, key: &str, field: &str| -> Vec<String> {
+        page[key]
+            .as_array()
+            .expect("a page")
+            .iter()
+            .map(|object| object[field].as_str().expect("a text").to_string())
+            .collect()
+    };
+    let expected: Vec<String> = (1..=50)
+        .map(|number| format!("Fournisseur exemple {number:02}"))
+        .collect();
+    assert_eq!(named(&first, "suppliers", "name"), expected);
+    assert_eq!(
+        named(&second, "suppliers", "name"),
+        ["Fournisseur exemple 51"]
+    );
+    assert_eq!(second["next"], Value::Null);
+    let ids: Vec<String> = prices.into_iter().map(|price| price.id).collect();
+    assert_eq!(ids.len(), 51);
+    assert_eq!(named(&first_prices, "prices", "id"), ids[..50]);
+    assert_eq!(named(&rest, "prices", "id"), ids[50..]);
+    assert_eq!(rest["prices"][0]["date"], "2020-01-01");
+    assert_eq!(rest["next"], Value::Null);
+    closed(client).await;
+}
+
+#[tokio::test]
+async fn arguments_of_another_shape_are_refused_as_an_error_of_the_tool_naming_their_field() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (database, purchasing) = opened(folder.path()).await;
+    a_supplier(&purchasing, "Fournisseur exemple").await;
+    an_article(&purchasing, "Farine exemple").await;
+    drop(purchasing);
+    database.close().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+    let before = actors_journaled(folder.path()).await;
+    // (tool, arguments, the field refused)
+    let refusals = [
+        (
+            "create_supplier",
+            json!({"name": "Moulin exemple", "colour": "rouge"}),
+            "colour",
+        ),
+        ("create_supplier", json!({}), "name"),
+        (
+            "create_article",
+            json!({"name": "Sucre exemple", "type": "ingredient", "unit": "kilogram",
+                   "pieceWeight": null}),
+            "pieceWeight",
+        ),
+        (
+            "add_offer",
+            json!({"articleId": Uuid::nil(), "supplierId": Uuid::nil(),
+                   "packSize": {"value": 25, "unit": "kilogram"}}),
+            "packSize.value",
+        ),
+        ("read_article", json!({"id": "abc"}), "id"),
+        ("list_articles", json!({"after": "abc"}), "after"),
+        ("about", json!({"station": "abc"}), "station"),
+    ];
+
+    for (tool, arguments, field) in refusals {
+        let answer = called(&client, tool, arguments.clone()).await;
+
+        let (refusal, _) = refusal_of(&answer);
+        let case = format!("{tool} {arguments}: {refusal}");
+        assert_eq!(refusal["kind"], "invalid_input", "{case}");
+        assert_eq!(refusal["data"]["field"], field, "{case}");
+    }
+    assert_eq!(actors_journaled(folder.path()).await, before);
+    let first = answered(&client, "list_articles", json!({})).await;
+    let after_null = answered(&client, "list_articles", json!({"after": null})).await;
+    assert_eq!(after_null, first);
+    assert_eq!(first["articles"][0]["name"], "Farine exemple");
+    closed(client).await;
+}

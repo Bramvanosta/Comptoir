@@ -1,0 +1,985 @@
+//! The contract of the articles: their repository and their reads (`article-repository`), the
+//! articles by identifier (`articles-by-identifier`), the articles kept from deletion
+//! (`articles-kept-from-deletion`) and the writes of an article with their entries
+//! (`journaled-article-writes`). The cases that run units at the same time start them together;
+//! a store of a database takes them one after the other, as its write unit holds the lock of
+//! writing from its first statement.
+
+use comptoir_journal::testing::{IdsInOrder, TheseIds};
+use comptoir_journal::{
+    ChangeAction, ChangeEntry, Entries, FieldChange, ObjectChange, Outcome, WriteFailure, WriteUnit,
+};
+use comptoir_kernel::{Dimension, Quantity, Ratio, Refusal, Unit};
+use futures_util::future::join_all;
+use serde_json::{Value, json};
+
+use super::{
+    NOW, PurchasingHarness, an_actor, example_id, in_a_unit, read, recorder, tried_in_a_unit,
+};
+use crate::testing::an_article;
+use crate::{
+    Article, ArticleAddition, ArticleChange, ArticleId, ArticleReading, ArticleReplacement,
+    ArticleRepository, ArticleType, ArticlesByIdentifier, ArticlesKeptFromDeletion,
+    ChangeArticleOutcome, ChangeArticlePorts, ChangeArticleRequest, CreateArticleOutcome,
+    CreateArticlePorts, CreateArticleRequest, DeleteArticleOutcome, DeleteArticlePorts,
+    DeleteArticleRequest, change_article, create_article, delete_article,
+};
+use comptoir_journal::testing::contract::{example_station, time};
+use comptoir_kernel::BigInt;
+
+/// How many additions of one name the case of the additions at the same time starts.
+const SAME_TIME_ADDITIONS: usize = 8;
+
+fn id(last: u128) -> ArticleId {
+    example_id(last).into()
+}
+
+fn sixty_grams() -> Quantity {
+    Quantity::of(60, Unit::Gram)
+}
+
+async fn harness<H: PurchasingHarness>() -> H {
+    H::new(recorder(IdsInOrder::default())).await
+}
+
+async fn find<H: PurchasingHarness>(harness: &H, id: ArticleId) -> Option<Article> {
+    read(harness.unit().find_article(id).await, "the article")
+}
+
+async fn find_named<H: PurchasingHarness>(harness: &H, name: &str) -> Option<Article> {
+    let name = an_article().named(name).build().name().clone();
+    read(
+        harness.unit().find_article_by_name(&name).await,
+        "the article by its name",
+    )
+}
+
+async fn add<H: PurchasingHarness>(harness: &H, article: &Article) -> ArticleAddition {
+    in_a_unit(harness, async |stores: &mut H::Stores| {
+        stores.add_article(article).await
+    })
+    .await
+}
+
+async fn replace<H: PurchasingHarness>(harness: &H, article: &Article) -> ArticleReplacement {
+    in_a_unit(harness, async |stores: &mut H::Stores| {
+        stores.replace_article(article).await
+    })
+    .await
+}
+
+// The repository of the articles.
+
+/// CPT-06.2 AC1: lists an added article with its name, its type and its unit, and finds it by its
+/// identifier and by its name.
+pub async fn lists_an_added_article_and_finds_it_by_its_identifier_and_by_its_name<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let box_ = an_article()
+        .with_id(id(0x101))
+        .named("Boîte exemple")
+        .of_type(ArticleType::Packaging)
+        .dosed_in(Unit::Piece)
+        .build();
+
+    let addition = add(&harness, &box_).await;
+
+    assert_eq!(addition, ArticleAddition::Added);
+    let listed = read(harness.unit().list_articles().await, "the list");
+    let listed = listed.into_iter().find(|a| a.id() == box_.id());
+    assert_eq!(listed.as_ref(), Some(&box_));
+    let fields = listed.map(|a| (a.name().value().to_string(), a.article_type(), a.unit()));
+    assert_eq!(
+        fields,
+        Some((
+            "Boîte exemple".to_string(),
+            ArticleType::Packaging,
+            Unit::Piece
+        ))
+    );
+    assert_eq!(find(&harness, box_.id()).await.as_ref(), Some(&box_));
+    assert_eq!(find_named(&harness, "BOÎTE exemple").await, Some(box_));
+}
+
+/// Keeps the weight of a piece and the weight of a litre exactly, each in its unit.
+pub async fn keeps_the_weight_of_a_piece_and_of_a_litre_exactly_each_in_its_unit<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let cream = an_article()
+        .with_id(id(0x102))
+        .named("Crème exemple")
+        .dosed_in(Unit::Millilitre)
+        .with_piece_weight(Quantity::of(Ratio::of(125, 2), Unit::Gram))
+        .with_litre_weight(Quantity::of(Ratio::of(103, 100), Unit::Kilogram))
+        .build();
+
+    add(&harness, &cream).await;
+
+    let kept = find(&harness, cream.id()).await;
+    assert_eq!(kept.as_ref(), Some(&cream));
+    let piece = kept.as_ref().and_then(|a| a.piece_weight()).cloned();
+    let litre = kept.as_ref().and_then(|a| a.litre_weight()).cloned();
+    assert_eq!(piece, Some(Quantity::of(Ratio::of(125, 2), Unit::Gram)));
+    assert_eq!(
+        litre,
+        Some(Quantity::of(Ratio::of(103, 100), Unit::Kilogram))
+    );
+}
+
+/// AC2: keeps an article of every type, dosed in every unit, with a weight in every unit of mass.
+pub async fn keeps_an_article_of_every_type_dosed_in_every_unit_with_a_weight_in_every_unit_of_mass<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let masses = Unit::ALL
+        .into_iter()
+        .filter(|unit| unit.dimension() == Dimension::Mass);
+    let builders = ArticleType::ALL
+        .into_iter()
+        .map(|t| an_article().of_type(t))
+        .chain(Unit::ALL.into_iter().map(|u| an_article().dosed_in(u)))
+        .chain(
+            masses
+                .clone()
+                .map(|u| an_article().with_piece_weight(Quantity::of(1, u))),
+        )
+        .chain(masses.map(|u| an_article().with_litre_weight(Quantity::of(1, u))));
+    let of_every_kind: Vec<Article> = builders
+        .zip(0x140..)
+        .map(|(builder, n)| {
+            builder
+                .with_id(id(n))
+                .named(&format!("Sorte exemple {n}"))
+                .build()
+        })
+        .collect();
+
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        for article in &of_every_kind {
+            stores.add_article(article).await?;
+        }
+        Ok(())
+    })
+    .await;
+
+    for article in &of_every_kind {
+        assert_eq!(find(&harness, article.id()).await.as_ref(), Some(article));
+    }
+}
+
+/// AC2: keeps a weight whose numerator and denominator have forty digits, the longest that travel,
+/// and reads it back exactly.
+pub async fn keeps_a_weight_whose_numerator_and_denominator_have_forty_digits_and_reads_it_back_exactly<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let ten_to = |power: u32| BigInt::from(10).pow(power);
+    let forty_digits = Quantity::of(Ratio::of(ten_to(40) - 1, ten_to(39)), Unit::Gram);
+    let precise = an_article()
+        .with_id(id(0x160))
+        .named("Précis exemple")
+        .with_piece_weight(forty_digits.clone())
+        .with_litre_weight(forty_digits)
+        .build();
+
+    add(&harness, &precise).await;
+
+    let kept = find(&harness, precise.id()).await;
+    assert_eq!(kept.as_ref(), Some(&precise));
+    let piece = kept.as_ref().and_then(|a| a.piece_weight());
+    let digits = piece.map(|w| {
+        (
+            w.value().numerator().to_string(),
+            w.value().denominator().to_string(),
+        )
+    });
+    assert_eq!(
+        digits,
+        Some(("9".repeat(40), format!("1{}", "0".repeat(39))))
+    );
+}
+
+/// Lists every article kept, each once (beyond the TypeScript, which lists one).
+pub async fn lists_every_article_kept_each_once<H: PurchasingHarness>() {
+    let harness = harness::<H>().await;
+    let kept: Vec<Article> = (0x170..0x173)
+        .map(|n| {
+            an_article()
+                .with_id(id(n))
+                .named(&format!("Liste exemple {n}"))
+                .build()
+        })
+        .collect();
+    for article in &kept {
+        add(&harness, article).await;
+    }
+
+    let mut listed = read(harness.unit().list_articles().await, "the list");
+
+    listed.sort_by_key(|a| a.id().to_string());
+    assert_eq!(listed, kept);
+}
+
+/// An article added under the identifier of another fails its unit, which keeps nothing, and the
+/// first stays: an identifier is made by the core, so a second one is a fault, never a value
+/// (beyond the TypeScript).
+pub async fn fails_the_unit_of_an_article_added_under_an_identifier_an_article_has_and_keeps_the_first<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let first = an_article()
+        .with_id(id(0x175))
+        .named("Premier exemple")
+        .build();
+    let second = an_article()
+        .with_id(id(0x175))
+        .named("Second exemple")
+        .build();
+    add(&harness, &first).await;
+
+    let tried = tried_in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_article(&second).await
+    })
+    .await;
+
+    assert!(
+        matches!(tried, Err(WriteFailure::Failed(_))),
+        "the unit did not fail: {tried:?}"
+    );
+    assert_eq!(find(&harness, first.id()).await, Some(first));
+    assert_eq!(find_named(&harness, "Second exemple").await, None);
+}
+
+/// Finds no article by an identifier or a name no article has.
+pub async fn finds_no_article_by_an_identifier_or_a_name_no_article_has<H: PurchasingHarness>() {
+    let harness = harness::<H>().await;
+
+    assert_eq!(find(&harness, id(0x103)).await, None);
+    assert_eq!(find_named(&harness, "Absent exemple").await, None);
+}
+
+/// CPT-06.2 AC2: refuses an article whose name an article has in another letter case, an accented
+/// letter too, and keeps the first.
+pub async fn refuses_an_article_whose_name_an_article_has_in_another_letter_case_and_keeps_the_first<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let first = an_article()
+        .with_id(id(0x104))
+        .named("Éclair exemple")
+        .build();
+    add(&harness, &first).await;
+
+    let second = an_article()
+        .with_id(id(0x105))
+        .named("éCLAIR EXEMPLE")
+        .build();
+    let addition = add(&harness, &second).await;
+
+    assert_eq!(addition, ArticleAddition::NameAlreadyUsed);
+    assert_eq!(find_named(&harness, "Éclair exemple").await, Some(first));
+    assert_eq!(find(&harness, id(0x105)).await, None);
+}
+
+/// CPT-06.2 AC2, AC3: keeps one of the articles added with one name at the same time, and refuses
+/// the others, every unit ending.
+pub async fn keeps_one_of_the_articles_added_with_one_name_at_the_same_time_and_refuses_the_others<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let same_time: Vec<Article> = (0..SAME_TIME_ADDITIONS)
+        .map(|n| {
+            an_article()
+                .with_id(id(0x110 + n as u128))
+                .named("Même instant exemple")
+                .build()
+        })
+        .collect();
+
+    let additions = join_all(same_time.iter().map(|article| add(&harness, article))).await;
+
+    let added = additions
+        .iter()
+        .filter(|a| **a == ArticleAddition::Added)
+        .count();
+    let refused = additions
+        .iter()
+        .filter(|a| **a == ArticleAddition::NameAlreadyUsed)
+        .count();
+    assert_eq!((added, refused), (1, SAME_TIME_ADDITIONS - 1));
+}
+
+/// CPT-06.2 AC2: refuses to replace an article by one whose name another article has in another
+/// letter case, and keeps both as they were.
+pub async fn refuses_to_replace_an_article_by_one_whose_name_another_article_has_and_keeps_both<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let sugar = an_article()
+        .with_id(id(0x120))
+        .named("Sucre exemple")
+        .build();
+    let salt = an_article().with_id(id(0x121)).named("Sel exemple").build();
+    let renamed = an_article()
+        .with_id(salt.id())
+        .named("SUCRE exemple")
+        .build();
+
+    let replacement = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_article(&sugar).await?;
+        stores.add_article(&salt).await?;
+        stores.replace_article(&renamed).await
+    })
+    .await;
+
+    assert_eq!(replacement, ArticleReplacement::NameAlreadyUsed);
+    assert_eq!(find(&harness, salt.id()).await, Some(salt));
+    assert_eq!(find(&harness, sugar.id()).await, Some(sugar));
+}
+
+/// Replaces an article by one that has its own name in another letter case.
+pub async fn replaces_an_article_by_one_that_has_its_own_name_in_another_letter_case<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let butter = an_article()
+        .with_id(id(0x122))
+        .named("Beurre exemple")
+        .build();
+    let rewritten = an_article()
+        .with_id(id(0x122))
+        .named("BEURRE exemple")
+        .build();
+
+    let replacement = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_article(&butter).await?;
+        stores.replace_article(&rewritten).await
+    })
+    .await;
+
+    assert_eq!(replacement, ArticleReplacement::Replaced);
+    assert_eq!(find(&harness, id(0x122)).await, Some(rewritten));
+}
+
+/// Replaces every field of an article, the type, the unit and both weights, then removes both
+/// weights, and reads it back whole.
+pub async fn replaces_every_field_of_an_article_then_removes_both_weights_and_reads_it_back_whole<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let syrup = an_article()
+        .with_id(id(0x126))
+        .named("Sirop entier exemple")
+        .with_piece_weight(sixty_grams())
+        .with_litre_weight(Quantity::of(1300, Unit::Gram))
+        .build();
+    let bottle = || {
+        an_article()
+            .with_id(syrup.id())
+            .named("Bouteille entière exemple")
+            .of_type(ArticleType::Packaging)
+            .dosed_in(Unit::Litre)
+    };
+    let replaced = bottle()
+        .with_piece_weight(Quantity::of(Ratio::of(3, 4), Unit::Kilogram))
+        .with_litre_weight(Quantity::of(Ratio::of(133, 100), Unit::Kilogram))
+        .build();
+    let unweighed = bottle().build();
+    add(&harness, &syrup).await;
+
+    replace(&harness, &replaced).await;
+    let kept_whole = find(&harness, syrup.id()).await;
+    replace(&harness, &unweighed).await;
+
+    assert_eq!(kept_whole, Some(replaced));
+    assert_eq!(find(&harness, syrup.id()).await, Some(unweighed));
+}
+
+/// CPT-06.2 AC3: keeps the weight of a piece set on an article dosed in grams, read for its change.
+pub async fn keeps_the_weight_of_a_piece_set_on_an_article_dosed_in_grams_read_for_its_change<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let lemon = an_article()
+        .with_id(id(0x123))
+        .named("Citron exemple")
+        .build();
+    add(&harness, &lemon).await;
+
+    let replacement = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        let before = stores.find_article_for_change(lemon.id()).await?;
+        let change = ArticleChange {
+            piece_weight: Some(Some(sixty_grams())),
+            ..ArticleChange::default()
+        };
+        let changed = before.as_ref().map(|b| b.changed_by(change));
+        let outcome = match changed {
+            Some(Ok(changing)) => Some(stores.replace_article(&changing.article).await?),
+            _ => None,
+        };
+        Ok((before, outcome))
+    })
+    .await;
+
+    assert_eq!(
+        replacement,
+        (Some(lemon.clone()), Some(ArticleReplacement::Replaced))
+    );
+    let weighed = an_article()
+        .with_id(id(0x123))
+        .named("Citron exemple")
+        .with_piece_weight(sixty_grams())
+        .build();
+    assert_eq!(find(&harness, lemon.id()).await, Some(weighed));
+}
+
+/// Says that no article has the identifier of a replacement, reads none for a change, and keeps
+/// nothing.
+pub async fn says_that_no_article_has_the_identifier_of_a_replacement_reads_none_for_a_change_and_keeps_nothing<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let unknown = an_article()
+        .with_id(id(0x124))
+        .named("Inconnu exemple")
+        .build();
+
+    let outcome = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        let read = stores.find_article_for_change(unknown.id()).await?;
+        Ok((read, stores.replace_article(&unknown).await?))
+    })
+    .await;
+
+    assert_eq!(outcome, (None, ArticleReplacement::UnknownArticle));
+    assert_eq!(find(&harness, unknown.id()).await, None);
+}
+
+/// CPT-06.2 AC4: removes an article, which leaves the list, and says that it removed none the
+/// second time.
+pub async fn removes_an_article_which_leaves_the_list_and_says_that_it_removed_none_the_second_time<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let vanilla = an_article()
+        .with_id(id(0x125))
+        .named("Vanille exemple")
+        .build();
+    add(&harness, &vanilla).await;
+
+    let removals = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        Ok([
+            stores.remove_article(vanilla.id()).await?,
+            stores.remove_article(vanilla.id()).await?,
+        ])
+    })
+    .await;
+
+    assert_eq!(removals, [true, false]);
+    let listed = read(harness.unit().list_articles().await, "the list");
+    assert!(!listed.contains(&vanilla), "the article is still listed");
+    assert_eq!(find(&harness, vanilla.id()).await, None);
+}
+
+// The articles by identifier.
+
+/// Read the articles the identifiers name, each once with its own identifier, name as it is
+/// written and unit, and none for an identifier no article has.
+pub async fn read_the_articles_the_identifiers_name_each_once_and_none_for_an_identifier_no_article_has<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let egg = an_article()
+        .with_id(id(0x602))
+        .named("Oeuf exemple 1")
+        .dosed_in(Unit::Piece)
+        .build();
+    let box_ = an_article()
+        .with_id(id(0x603))
+        .named("Boîte exemple 1")
+        .of_type(ArticleType::Packaging)
+        .dosed_in(Unit::Piece)
+        .build();
+    let flour = an_article()
+        .with_id(id(0x601))
+        .named("Farine  exemple 1")
+        .build();
+    let milk = an_article()
+        .with_id(id(0x604))
+        .named("Lait exemple 1")
+        .dosed_in(Unit::Litre)
+        .build();
+    // Kept in an order that is neither the one of their identifiers nor its reverse.
+    for article in [&egg, &box_, &flour, &milk] {
+        add(&harness, article).await;
+    }
+
+    let asked = [id(0x604), id(0x601), id(0x609), id(0x602), id(0x601)];
+    let read_back = read(
+        harness.unit().find_articles_by_ids(&asked).await,
+        "the articles by identifier",
+    );
+
+    let mut by_id: Vec<(String, String, Unit)> = read_back
+        .iter()
+        .map(|a| (a.id().to_string(), a.name().value().to_string(), a.unit()))
+        .collect();
+    by_id.sort_by(|first, second| first.0.cmp(&second.0));
+    let expected = |a: &Article, name: &str| (a.id().to_string(), name.to_string(), a.unit());
+    assert_eq!(
+        by_id,
+        [
+            expected(&flour, "Farine exemple 1"),
+            expected(&egg, "Oeuf exemple 1"),
+            expected(&milk, "Lait exemple 1"),
+        ]
+    );
+    assert_eq!(read_back.len(), 3, "each article once");
+}
+
+/// Read no article for no identifier.
+pub async fn read_no_article_for_no_identifier<H: PurchasingHarness>() {
+    let harness = harness::<H>().await;
+    let flour = an_article()
+        .with_id(id(0x611))
+        .named("Farine exemple 2")
+        .build();
+    add(&harness, &flour).await;
+
+    let read_back = read(
+        harness.unit().find_articles_by_ids(&[]).await,
+        "the articles by identifier",
+    );
+
+    assert_eq!(read_back, []);
+}
+
+// The articles kept from deletion.
+
+/// CPT-07.1 AC4: reads an article with its identifier, its name as it is written, its type and its
+/// unit, each article with its own, and nothing for an identifier no article has; several at once
+/// each once (CPT-10.3).
+pub async fn reads_an_article_kept_from_deletion_each_with_its_own_fields_and_nothing_for_an_unknown_identifier<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let box_ = an_article()
+        .with_id(id(0x701))
+        .named("Boîte exemple 1")
+        .of_type(ArticleType::Packaging)
+        .dosed_in(Unit::Piece)
+        .build();
+    let jam = an_article()
+        .with_id(id(0x702))
+        .named("Confiture exemple 1")
+        .of_type(ArticleType::ResoldAsItIs)
+        .dosed_in(Unit::Kilogram)
+        .build();
+    let not_asked = an_article()
+        .with_id(id(0x703))
+        .named("Farine exemple 1")
+        .of_type(ArticleType::Ingredient)
+        .dosed_in(Unit::Kilogram)
+        .build();
+
+    let read_back = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_article(&box_).await?;
+        stores.add_article(&jam).await?;
+        stores.add_article(&not_asked).await?;
+        let one_by_one = [
+            stores.find_article_kept_from_deletion(jam.id()).await?,
+            stores.find_article_kept_from_deletion(box_.id()).await?,
+            stores.find_article_kept_from_deletion(id(0x709)).await?,
+        ];
+        let at_once = stores
+            .find_articles_kept_from_deletion(&[jam.id(), id(0x709), box_.id(), jam.id()])
+            .await?;
+        let none_asked = stores.find_articles_kept_from_deletion(&[]).await?;
+        Ok((one_by_one, at_once, none_asked))
+    })
+    .await;
+    let (one_by_one, mut at_once, none_asked) = read_back;
+    at_once.sort_by_key(|article| article.name().value().to_string());
+
+    assert_eq!(one_by_one, [Some(jam.clone()), Some(box_.clone()), None]);
+    assert_eq!(
+        at_once,
+        [box_, jam],
+        "each once, the unknown and the one not asked left out"
+    );
+    assert_eq!(none_asked, []);
+}
+
+// The writes of an article with their entries.
+
+fn entry_id(last: u128) -> uuid::Uuid {
+    example_id(0x2e00 | last)
+}
+
+/// The entry of a write of an article by the example actor, now.
+fn entry(
+    n: u128,
+    object_id: ArticleId,
+    action: ChangeAction,
+    fields: Vec<FieldChange>,
+) -> ChangeEntry {
+    let change = ObjectChange {
+        object_kind: "article".to_string(),
+        object_id: object_id.to_string(),
+        action,
+        fields,
+    };
+    ChangeEntry::of(
+        entry_id(n),
+        &an_actor(),
+        example_station(),
+        time(NOW),
+        change,
+    )
+    .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+fn grams_as_journaled(grams: u32) -> Value {
+    json!({ "value": { "numerator": grams.to_string(), "denominator": "1" }, "unit": "gram" })
+}
+
+fn create<'a, H: PurchasingHarness>(
+    harness: &'a H,
+    ids: &'a TheseIds,
+    name: &str,
+) -> impl Future<Output = Result<Result<Article, Refusal<CreateArticleOutcome>>, WriteFailure<H::Error>>>
++ 'a {
+    let ports = CreateArticlePorts {
+        articles: harness.unit(),
+        writes: harness.unit(),
+        ids,
+    };
+    create_article(
+        ports,
+        CreateArticleRequest {
+            name: name.to_string(),
+            article_type: ArticleType::Ingredient,
+            unit: Unit::Gram,
+            piece_weight: None,
+            litre_weight: None,
+            actor: an_actor(),
+        },
+    )
+}
+
+async fn change_weight<H: PurchasingHarness>(
+    harness: &H,
+    id: ArticleId,
+    grams: u32,
+) -> Result<(), ChangeArticleOutcome> {
+    let ports = ChangeArticlePorts {
+        articles: harness.unit(),
+        writes: harness.unit(),
+        uses: harness.uses(),
+    };
+    let change = ArticleChange {
+        piece_weight: Some(Some(Quantity::of(grams, Unit::Gram))),
+        ..ArticleChange::default()
+    };
+    let request = ChangeArticleRequest {
+        id,
+        change,
+        actor: an_actor(),
+    };
+    let changed = read(change_article(ports, request).await, "the change");
+    changed.map(|_| ()).map_err(|refusal| refusal.outcome)
+}
+
+async fn delete<H: PurchasingHarness>(
+    harness: &H,
+    id: ArticleId,
+) -> Result<(), Refusal<DeleteArticleOutcome>> {
+    let ports = DeleteArticlePorts {
+        writes: harness.unit(),
+        uses: harness.uses(),
+    };
+    let request = DeleteArticleRequest {
+        id,
+        actor: an_actor(),
+    };
+    read(delete_article(ports, request).await, "the deletion")
+}
+
+async fn entries<H: PurchasingHarness>(harness: &H) -> Vec<ChangeEntry> {
+    let recorded = harness.recorded().await;
+    recorded.into_iter().map(|r| r.entry).collect()
+}
+
+/// Keeps neither the row of an article nor an entry written through its stores when its work fails
+/// after both.
+pub async fn keeps_neither_the_article_nor_an_entry_when_the_work_fails_after_both<
+    H: PurchasingHarness,
+>() {
+    let harness = H::new(recorder(TheseIds::new([entry_id(1)]))).await;
+    let article = an_article()
+        .with_id(id(0x2c1))
+        .named("Défait exemple")
+        .build();
+    let failure = harness.a_failure();
+    let failure_said = failure.to_string();
+
+    let unit = harness
+        .unit()
+        .run(
+            &an_actor(),
+            async |stores: &mut H::Stores, entries: &mut Entries| {
+                stores.add_article(&article).await?;
+                entries.record(ObjectChange {
+                    object_kind: "article".to_string(),
+                    object_id: article.id().to_string(),
+                    action: ChangeAction::Created,
+                    fields: vec![FieldChange::created("name", json!("Défait exemple"))],
+                });
+                Err::<Outcome<()>, _>(failure)
+            },
+        )
+        .await;
+
+    match unit {
+        Err(WriteFailure::Failed(e)) => assert_eq!(e.to_string(), failure_said),
+        other => panic!("the unit did not fail with the failure of its work: {other:?}"),
+    }
+    assert_eq!(find(&harness, article.id()).await, None);
+    assert_eq!(entries(&harness).await, []);
+}
+
+/// CPT-06.2 AC1, AC3, AC4: keeps the row of an article and the entry of each write together:
+/// created, the weight of a piece set with its value before and after, deleted.
+pub async fn keeps_the_article_and_the_entry_of_each_write_together_created_changed_deleted<
+    H: PurchasingHarness,
+>() {
+    let harness = H::new(recorder(TheseIds::new((1..=3).map(entry_id)))).await;
+    let article_id = id(0x2c2);
+    let ids = TheseIds::new([article_id.into()]);
+
+    let created = read(create(&harness, &ids, "Oeuf exemple").await, "the creation");
+    let changed = change_weight(&harness, article_id, 60).await;
+    let kept = find(&harness, article_id).await;
+    let deleted = delete(&harness, article_id).await;
+
+    assert!(created.is_ok(), "the creation: {created:?}");
+    assert_eq!((changed, deleted), (Ok(()), Ok(())));
+    assert_eq!(
+        kept.and_then(|a| a.piece_weight().cloned()),
+        Some(sixty_grams())
+    );
+    assert_eq!(find(&harness, article_id).await, None);
+    assert_eq!(
+        entries(&harness).await,
+        [
+            entry(
+                1,
+                article_id,
+                ChangeAction::Created,
+                vec![
+                    FieldChange::created("name", json!("Oeuf exemple")),
+                    FieldChange::created("type", json!("ingredient")),
+                    FieldChange::created("unit", json!("gram")),
+                    FieldChange::created("pieceWeight", Value::Null),
+                    FieldChange::created("litreWeight", Value::Null),
+                ],
+            ),
+            entry(
+                2,
+                article_id,
+                ChangeAction::Changed,
+                vec![FieldChange::changed(
+                    "pieceWeight",
+                    Value::Null,
+                    grams_as_journaled(60)
+                )],
+            ),
+            entry(
+                3,
+                article_id,
+                ChangeAction::Deleted,
+                vec![
+                    FieldChange::deleted("name", json!("Oeuf exemple")),
+                    FieldChange::deleted("type", json!("ingredient")),
+                    FieldChange::deleted("unit", json!("gram")),
+                    FieldChange::deleted("pieceWeight", grams_as_journaled(60)),
+                    FieldChange::deleted("litreWeight", Value::Null),
+                ],
+            ),
+        ]
+    );
+}
+
+/// CPT-06.2 AC2: refuses the name of an article in another letter case with that article, the unit
+/// ending, and journals nothing.
+pub async fn refuses_the_name_of_an_article_in_another_letter_case_with_that_article_and_journals_nothing<
+    H: PurchasingHarness,
+>() {
+    let harness = H::new(recorder(TheseIds::new([entry_id(5), entry_id(6)]))).await;
+    let ids = TheseIds::new([id(0x2c3).into(), id(0x2c4).into()]);
+    read(create(&harness, &ids, "Thé exemple").await, "the creation").ok();
+
+    let refused = read(create(&harness, &ids, "THÉ exemple").await, "the creation");
+
+    let first = an_article().with_id(id(0x2c3)).named("Thé exemple").build();
+    assert_eq!(
+        refused,
+        Err(Refusal {
+            outcome: CreateArticleOutcome::NameAlreadyUsed {
+                existing: Some(Box::new(first)),
+            },
+            message: "the name is already used by the article \"Thé exemple\"".to_string(),
+        })
+    );
+    let journaled: Vec<String> = entries(&harness)
+        .await
+        .iter()
+        .map(|e| e.object_id().to_string())
+        .collect();
+    assert_eq!(journaled, [id(0x2c3).to_string()]);
+}
+
+/// The fields of the entries of an action on the article, in the order of their recording.
+async fn journaled<H: PurchasingHarness>(
+    harness: &H,
+    article_id: ArticleId,
+    actions: &[ChangeAction],
+) -> Vec<(ChangeAction, Vec<FieldChange>)> {
+    let of_the_article = entries(harness)
+        .await
+        .into_iter()
+        .filter(|e| e.object_id() == article_id.to_string() && actions.contains(&e.action()));
+    of_the_article
+        .map(|e| (e.action(), e.fields().to_vec()))
+        .collect()
+}
+
+/// CPT-06.2 AC3, AC4 of CPT-06.14: applies two changes of one article made at the same time one
+/// after the other, each journaling the true value before.
+pub async fn applies_two_changes_of_one_article_made_at_the_same_time_one_after_the_other<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let article_id = id(0x2c5);
+    let ids = TheseIds::new([article_id.into()]);
+    read(
+        create(&harness, &ids, "Pomme exemple").await,
+        "the creation",
+    )
+    .ok();
+
+    let changes = join_all([60, 70].map(|grams| change_weight(&harness, article_id, grams))).await;
+
+    assert_eq!(changes, [Ok(()), Ok(())], "both changed");
+    let changed = journaled(&harness, article_id, &[ChangeAction::Changed]).await;
+    let chained = |first: u32, second: u32| {
+        vec![
+            (
+                ChangeAction::Changed,
+                vec![FieldChange::changed(
+                    "pieceWeight",
+                    Value::Null,
+                    grams_as_journaled(first),
+                )],
+            ),
+            (
+                ChangeAction::Changed,
+                vec![FieldChange::changed(
+                    "pieceWeight",
+                    grams_as_journaled(first),
+                    grams_as_journaled(second),
+                )],
+            ),
+        ]
+    };
+    assert!(
+        changed == chained(60, 70) || changed == chained(70, 60),
+        "the entries do not chain: {changed:?}"
+    );
+}
+
+/// CPT-06.2 AC3, AC4: applies a change and a deletion of one article made at the same time one
+/// after the other: the deletion journals the value the change kept, or the change finds no
+/// article, never a deletion that journals the value before the change.
+pub async fn applies_a_change_and_a_deletion_of_one_article_made_at_the_same_time_one_after_the_other<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let article_id = id(0x2c8);
+    let ids = TheseIds::new([article_id.into()]);
+    read(
+        create(&harness, &ids, "Poire exemple").await,
+        "the creation",
+    )
+    .ok();
+
+    let (change, deletion) = futures_util::future::join(
+        change_weight(&harness, article_id, 60),
+        delete(&harness, article_id),
+    )
+    .await;
+
+    let after = journaled(
+        &harness,
+        article_id,
+        &[ChangeAction::Changed, ChangeAction::Deleted],
+    )
+    .await;
+    let actions: Vec<ChangeAction> = after.iter().map(|(action, _)| *action).collect();
+    let weight_deleted: Vec<FieldChange> = after
+        .iter()
+        .filter(|(action, _)| *action == ChangeAction::Deleted)
+        .flat_map(|(_, fields)| fields.iter().filter(|f| f.name() == "pieceWeight").cloned())
+        .collect();
+    let seen = (change, deletion.is_ok(), actions, weight_deleted);
+    let change_then_deletion = (
+        Ok(()),
+        true,
+        vec![ChangeAction::Changed, ChangeAction::Deleted],
+        vec![FieldChange::deleted("pieceWeight", grams_as_journaled(60))],
+    );
+    let deletion_then_nothing = (
+        Err(ChangeArticleOutcome::UnknownArticle),
+        true,
+        vec![ChangeAction::Deleted],
+        vec![FieldChange::deleted("pieceWeight", Value::Null)],
+    );
+    assert!(
+        seen == change_then_deletion || seen == deletion_then_nothing,
+        "neither the change then the deletion nor the deletion alone: {seen:?}"
+    );
+}
+
+/// The tests of every case of this suite for a harness: `articles_contract!(Harness, #[test] with
+/// at_once)` or `articles_contract!(Harness, #[tokio::test] async)`.
+#[macro_export]
+macro_rules! articles_contract {
+    ($($form:tt)*) => {
+        $crate::__purchasing_contract_tests!(articles; [$($form)*];
+            lists_an_added_article_and_finds_it_by_its_identifier_and_by_its_name,
+            keeps_the_weight_of_a_piece_and_of_a_litre_exactly_each_in_its_unit,
+            keeps_an_article_of_every_type_dosed_in_every_unit_with_a_weight_in_every_unit_of_mass,
+            keeps_a_weight_whose_numerator_and_denominator_have_forty_digits_and_reads_it_back_exactly,
+            lists_every_article_kept_each_once,
+            fails_the_unit_of_an_article_added_under_an_identifier_an_article_has_and_keeps_the_first,
+            finds_no_article_by_an_identifier_or_a_name_no_article_has,
+            refuses_an_article_whose_name_an_article_has_in_another_letter_case_and_keeps_the_first,
+            keeps_one_of_the_articles_added_with_one_name_at_the_same_time_and_refuses_the_others,
+            refuses_to_replace_an_article_by_one_whose_name_another_article_has_and_keeps_both,
+            replaces_an_article_by_one_that_has_its_own_name_in_another_letter_case,
+            replaces_every_field_of_an_article_then_removes_both_weights_and_reads_it_back_whole,
+            keeps_the_weight_of_a_piece_set_on_an_article_dosed_in_grams_read_for_its_change,
+            says_that_no_article_has_the_identifier_of_a_replacement_reads_none_for_a_change_and_keeps_nothing,
+            removes_an_article_which_leaves_the_list_and_says_that_it_removed_none_the_second_time,
+            read_the_articles_the_identifiers_name_each_once_and_none_for_an_identifier_no_article_has,
+            read_no_article_for_no_identifier,
+            reads_an_article_kept_from_deletion_each_with_its_own_fields_and_nothing_for_an_unknown_identifier,
+            keeps_neither_the_article_nor_an_entry_when_the_work_fails_after_both,
+            keeps_the_article_and_the_entry_of_each_write_together_created_changed_deleted,
+            refuses_the_name_of_an_article_in_another_letter_case_with_that_article_and_journals_nothing,
+            applies_two_changes_of_one_article_made_at_the_same_time_one_after_the_other,
+            applies_a_change_and_a_deletion_of_one_article_made_at_the_same_time_one_after_the_other,
+        );
+    };
+}

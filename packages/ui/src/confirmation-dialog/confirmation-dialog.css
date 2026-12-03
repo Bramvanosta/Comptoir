@@ -1,0 +1,79 @@
+/* The dialog of confirmation, which no mockup draws: a panel of the tokens (panel.css) over the page
+   dimmed by the backdrop, in the middle of the window, its actions at the end of its foot. */
+
+/* Over the whole window, under the backdrop, drawn as nothing: it is there for the pixels alone.
+   Base UI laid the same cover there, and without it Chromium draws the page under the backdrop
+   on other pixels (the corners of the band of `dialog-stacked`). A press beside the dialog lands
+   on the viewport, above it, which the trap of the dialog refuses. */
+.ui-dialog-cover {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.ui-dialog-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--layer-overlay);
+  background: var(--backdrop);
+}
+
+.ui-dialog-viewport {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--layer-overlay);
+  display: grid;
+  place-items: center;
+  padding: var(--pad);
+}
+
+.ui-dialog {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-8);
+  width: 100%;
+  max-width: 420px;
+  padding: var(--pad);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-drop);
+  color: var(--fg);
+  outline: 0;
+}
+
+.ui-dialog-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
+  font-size: var(--text-20);
+  line-height: var(--leading-display);
+}
+
+.ui-dialog-sentence {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The gap between the actions, on a line and between lines, after each, the row drawn a gap
+   wider and higher: Safari 13.1 has no gap in a flex container. */
+.ui-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin: var(--space-12) calc(0px - var(--space-8)) calc(0px - var(--space-8)) 0;
+}
+
+.ui-dialog-actions > .ui-button {
+  margin: 0 var(--space-8) var(--space-8) 0;
+}

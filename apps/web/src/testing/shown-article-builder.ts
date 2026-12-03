@@ -1,0 +1,79 @@
+import type { ArticleType, NoUnitPriceKind, ShownArticle } from "../api/bindings.ts";
+
+/**
+ * An example article as the command `listArticles` answers it, each value written by the core,
+ * valid as it is: the flour, an ingredient with one offer, a bag of 25 kg from the mill, priced
+ * 0,92 € per kilogram from 3 November 2026.
+ * `aShownArticle().named("Citron vert").withoutAnOffer().build()`.
+ */
+export function aShownArticle(): ShownArticleBuilder {
+  return new ShownArticleBuilder();
+}
+
+class ShownArticleBuilder {
+  #article: ShownArticle = {
+    id: "00000000-0000-4000-8000-0000000006a1",
+    name: "Farine T55",
+    type: "ingredient",
+    offerCount: 1,
+    offersShown: "1 offre",
+    preferredOffer: { supplierName: "Minoterie exemple", packName: "sac", packSize: "25 kg" },
+    unitPrice: { outcome: "priced", shown: "0,92 € / kg", since: "3 nov. 2026" },
+  };
+
+  withId(id: string): this {
+    this.#article = { ...this.#article, id };
+    return this;
+  }
+
+  named(name: string): this {
+    this.#article = { ...this.#article, name };
+    return this;
+  }
+
+  ofType(type: ArticleType): this {
+    this.#article = { ...this.#article, type };
+    return this;
+  }
+
+  /**
+   * The preferred offer, its pack size written (`1 kg`), and how many offers the article has,
+   * written as the core writes them (`3 offres`).
+   */
+  offeredBy(supplierName: string, packSize: string, packName: string | null, offerCount = 1): this {
+    this.#article = {
+      ...this.#article,
+      offerCount,
+      offersShown: `${offerCount} ${offerCount >= 2 ? "offres" : "offre"}`,
+      preferredOffer: { supplierName, packName, packSize },
+    };
+    return this;
+  }
+
+  /** The unit price for the reference quantity and the day of its price, written: `9,40 € / kg`. */
+  pricedAt(shown: string, since: string): this {
+    this.#article = { ...this.#article, unitPrice: { outcome: "priced", shown, since } };
+    return this;
+  }
+
+  withoutAnOffer(): this {
+    this.#article = {
+      ...this.#article,
+      offerCount: 0,
+      offersShown: "0 offre",
+      preferredOffer: null,
+      unitPrice: { outcome: "not_priced", reason: "no_offer" },
+    };
+    return this;
+  }
+
+  /** No unit price, for one of the reasons a preferred offer gives. */
+  notPriced(reason: Exclude<NoUnitPriceKind, "no_offer">): this {
+    this.#article = { ...this.#article, unitPrice: { outcome: "not_priced", reason } };
+    return this;
+  }
+
+  build(): ShownArticle {
+    return this.#article;
+  }
+}

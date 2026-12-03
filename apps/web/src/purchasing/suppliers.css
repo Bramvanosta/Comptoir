@@ -1,0 +1,150 @@
+/* The mockup's `.cols` of view 7: the list, then the panel of the supplier selected beside it while
+   they fit, under it on a phone. */
+.suppliers-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-16);
+}
+
+@media (max-width: 860px) {
+  .suppliers-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The panel of the supplier selected, or the creation, in the second column. */
+.suppliers-place {
+  min-width: 0;
+}
+
+/* The mockup's `.rows`. */
+.suppliers-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suppliers-lines > li {
+  border-bottom: 1px solid var(--line);
+}
+
+.suppliers-lines > li:last-child {
+  border-bottom: 0;
+}
+
+/* A line of the list, which selects its supplier: the whole line is the button. The gap, on a line
+   and between lines, is half on each side of each part, taken from the padding of the button:
+   Safari 13.1 has no gap in a flex container. */
+.suppliers-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: calc(var(--space-10) - var(--space-6) / 2) calc(var(--space-8) - var(--space-7));
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.suppliers-line > :nth-child(n) {
+  margin: calc(var(--space-6) / 2) var(--space-7);
+}
+
+.suppliers-line:hover {
+  background: var(--bg);
+}
+
+.ui-keys-focus .suppliers-line:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* The supplier selected, whose panel is open: framed as the mockup frames a line that is chosen. */
+.suppliers-line[aria-current] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* The mockup's `.withico` and `.kind`, the gap after the badge a margin. */
+.suppliers-with-badge {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.suppliers-with-badge > :not(:first-child) {
+  margin-left: var(--space-10);
+}
+
+.suppliers-with-badge > span:last-child {
+  min-width: 0;
+}
+
+.suppliers-name {
+  display: block;
+  /* `overflow-wrap: anywhere` as Safari 13.1 has it: a long word breaks, and the column keeps its
+     width. */
+  word-break: break-word;
+}
+
+/* The note keeps its lines as they were written. */
+.suppliers-note {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-12);
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+/* The panel of the supplier selected: its fields one under the other, then its deletion, grids of
+   one column, whose gap Safari 13.1 has. */
+.supplier-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-14);
+  min-width: 0;
+}
+
+.supplier-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  row-gap: var(--space-4);
+  min-width: 0;
+}
+
+.supplier-field > .ui-label {
+  margin: 0;
+}
+
+/* The refusal of a deletion: what keeps the supplier, and the way to each of its offers. */
+.supplier-refusal {
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-s);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.supplier-refusal > p {
+  margin: 0;
+}
+
+.supplier-refusal > ul {
+  margin: var(--space-6) 0 0;
+  padding-left: var(--space-18);
+}
+
+/* A link of the list, a target a pointer finds (WCAG 2.5.8). */
+.supplier-refusal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: inherit;
+}

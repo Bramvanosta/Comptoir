@@ -1,0 +1,806 @@
+//! The loading of the example data (`comptoir_lib::example_data`, binary `load-example-data`), on
+//! a SQLite of the test helper (`TestDatabase`): the set written through the use cases of
+//! Purchasing and Recipes under its identifiers, written once, and refused onto other data.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::process::Command;
+use std::sync::Arc;
+
+use comptoir_example_data::{ExampleComponent, ExampleData, example_data};
+use comptoir_journal::{Actor, StationId};
+use comptoir_kernel::{StationTime, Unit};
+use comptoir_lib::adapters::{ShellTime, SystemClock, SystemStationTime, UuidV7Generator};
+use comptoir_lib::example_data::{
+    LOADER, LoadFailure, Loaded, identifiers_of, load_example_data, load_example_data_into,
+};
+use comptoir_lib::purchasing::Purchasing;
+use comptoir_lib::recipes::Recipes;
+use comptoir_purchasing::{
+    CreateSupplierPorts, CreateSupplierRequest, DeleteSupplierPorts, DeleteSupplierRequest,
+    ListOffersOfArticlePorts, ListPurchasePricesOfOfferPorts, SupplierId, create_supplier,
+    delete_supplier, list_articles, list_offers_of_article, list_purchase_prices_of_offer,
+    list_suppliers,
+};
+use comptoir_recipes::{ComponentRead, StepContent, list_categories, read_recipe};
+use comptoir_sqlite::test_database::TestDatabase;
+use comptoir_sqlite::{Database, MIGRATIONS};
+use tempfile::TempDir;
+
+/// A migrated database and its station, as the application opens it: its row of `station` alone.
+async fn a_fresh_station() -> (TestDatabase, StationId) {
+    let database = TestDatabase::new().await;
+    let station = database
+        .database()
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    (database, station)
+}
+
+/// Purchasing and Recipes as the person at the station writes and reads them, at the set's today.
+fn the_contexts(database: &Database, station: StationId) -> (Purchasing, Recipes) {
+    let ShellTime {
+        clock,
+        station_time,
+    } = ShellTime::starting(Some(example_data().today), SystemClock).expect("a noon");
+    let purchasing = Purchasing::of_the_person_at_the_station(
+        database,
+        station,
+        Arc::clone(&clock),
+        Arc::new(UuidV7Generator),
+        station_time,
+    );
+    let recipes =
+        Recipes::of_the_person_at_the_station(database, station, clock, Arc::new(UuidV7Generator));
+    (purchasing, recipes)
+}
+
+/// The set written one object a line, every identifier, name and figure the domain keeps of it.
+fn lines_of_the_set(set: &ExampleData) -> Vec<String> {
+    let mut lines = Vec::new();
+    for supplier in &set.suppliers {
+        lines.push(format!(
+            "supplier {} {:?} {:?}",
+            supplier.id, supplier.name, supplier.note
+        ));
+    }
+    for article in &set.articles {
+        lines.push(format!(
+            "article {} {:?} {} {:?} {:?}",
+            article.id,
+            article.name,
+            article.r#type.key(),
+            article.unit,
+            article.piece_weight
+        ));
+    }
+    for offer in &set.offers {
+        lines.push(format!(
+            "offer {} of {} from {} {:?} {:?} preferred {}",
+            offer.id,
+            offer.article_id,
+            offer.supplier_id,
+            offer.pack_size,
+            offer.pack_name,
+            offer.is_preferred
+        ));
+    }
+    for price in &set.purchase_prices {
+        lines.push(format!(
+            "price {} of {} {} {:?}",
+            price.id, price.offer_id, price.date, price.amount
+        ));
+    }
+    for category in &set.categories {
+        lines.push(format!(
+            "category {} {:?} {} {}",
+            category.id,
+            category.name,
+            category.colour.key(),
+            category.icon.key()
+        ));
+    }
+    for recipe in &set.recipes {
+        lines.push(format!(
+            "recipe {} {:?} in {} yields {:?} {:?}",
+            recipe.id,
+            recipe.name,
+            recipe.category_id,
+            recipe.r#yield.quantity,
+            recipe.r#yield.noun
+        ));
+        for (component, at) in recipe.components.iter().zip(1..) {
+            lines.push(match component {
+                ExampleComponent::Ingredient(ingredient) => format!(
+                    "  {at} {} {} of {} {:?} {:?} loss {:?}",
+                    component.kind(),
+                    ingredient.id,
+                    ingredient.article_id,
+                    ingredient.quantity,
+                    ingredient.note,
+                    ingredient.loss
+                ),
+                ExampleComponent::Recipe(nested) => format!(
+                    "  {at} {} {} of {} {:?}",
+                    component.kind(),
+                    nested.id,
+                    nested.nested_recipe_id,
+                    nested.quantity
+                ),
+            });
+        }
+        for (step, at) in recipe.steps.iter().zip(1..) {
+            let content = StepContent {
+                text: step.text.to_string(),
+                working_time: step.working_time,
+                appliance: step.appliance.map(str::to_string),
+                appliance_time: step.appliance_time,
+                resting_time: step.resting_time,
+            };
+            lines.push(format!("  step {at} {} {content:?}", step.id));
+        }
+    }
+    lines.sort();
+    lines
+}
+
+/// What the database holds of the set, read back through the use cases of the two contexts and
+/// written as `lines_of_the_set` writes the set.
+async fn lines_read_back(
+    database: &Database,
+    station: StationId,
+    set: &ExampleData,
+) -> Vec<String> {
+    let (purchasing, recipes) = the_contexts(database, station);
+    let ports = purchasing.ports();
+    let unit = ports.unit;
+    let mut lines = Vec::new();
+    for supplier in list_suppliers(unit).await.expect("the suppliers") {
+        lines.push(format!(
+            "supplier {} {:?} {:?}",
+            supplier.id(),
+            supplier.name().value(),
+            supplier.note()
+        ));
+    }
+    for article in list_articles(unit).await.expect("the articles") {
+        lines.push(format!(
+            "article {} {:?} {} {:?} {:?}",
+            article.id(),
+            article.name().value(),
+            article.article_type().word(),
+            article.unit(),
+            article.piece_weight()
+        ));
+        let offers = ListOffersOfArticlePorts {
+            articles: unit,
+            offers: unit,
+            station_time: ports.station_time,
+        };
+        let offers = list_offers_of_article(offers, article.id())
+            .await
+            .expect("the offers")
+            .expect("an article kept");
+        for listed in offers {
+            let offer = listed.offer;
+            lines.push(format!(
+                "offer {} of {} from {} {:?} {:?} preferred {}",
+                offer.id(),
+                offer.article_id(),
+                offer.supplier_id(),
+                offer.pack().size(),
+                offer.pack().name().unwrap_or_default(),
+                offer.is_preferred()
+            ));
+            let prices = ListPurchasePricesOfOfferPorts {
+                offers: unit,
+                prices: unit,
+                station_time: ports.station_time,
+            };
+            let prices = list_purchase_prices_of_offer(prices, offer.id())
+                .await
+                .expect("the prices")
+                .expect("an offer kept");
+            for price in prices.prices {
+                lines.push(format!(
+                    "price {} of {} {} {:?}",
+                    price.id(),
+                    price.offer_id(),
+                    price.date(),
+                    price.amount()
+                ));
+            }
+        }
+    }
+    let ports = recipes.ports();
+    for category in list_categories(ports.unit).await.expect("the categories") {
+        lines.push(format!(
+            "category {} {:?} {} {}",
+            category.id(),
+            category.name().value(),
+            category.colour().name(),
+            category.icon().name()
+        ));
+    }
+    // Every recipe of the set, read by its identifier: one the set lacks fails the comparison of
+    // the identifiers held (`held_data`).
+    for of_the_set in &set.recipes {
+        let recipe = read_recipe(ports.recipe_reading, of_the_set.id.into())
+            .await
+            .expect("the recipe")
+            .expect("a recipe kept");
+        let category = recipe
+            .category_id
+            .map(|id| id.to_string())
+            .unwrap_or_default();
+        lines.push(format!(
+            "recipe {} {:?} in {category} yields {:?} {:?}",
+            recipe.id,
+            recipe.name.value(),
+            recipe.r#yield.quantity(),
+            recipe.r#yield.noun()
+        ));
+        // In the order the recipe answers them, each numbered by its place in it.
+        for (read, at) in recipe.components.iter().zip(1..) {
+            let component = read.component();
+            lines.push(match read {
+                ComponentRead::WithIngredient(_) => format!(
+                    "  {at} ingredient {} of {} {:?} {:?} loss {:?}",
+                    component.id(),
+                    component.article_id().expect("an article"),
+                    component.quantity(),
+                    component.note(),
+                    component.loss().map(|loss| loss.percentage())
+                ),
+                ComponentRead::WithNestedRecipe(_) => format!(
+                    "  {at} recipe {} of {} {:?}",
+                    component.id(),
+                    component.nested_recipe_id().expect("a recipe"),
+                    component.quantity()
+                ),
+            });
+        }
+        for (step, at) in recipe.steps.iter().zip(1..) {
+            lines.push(format!("  step {at} {} {:?}", step.id(), step.content()));
+        }
+    }
+    lines.sort();
+    lines
+}
+
+#[tokio::test]
+async fn ac1_an_empty_database_takes_the_set_its_objects_under_the_sets_identifiers() {
+    let (database, station) = a_fresh_station().await;
+    let set = example_data();
+
+    let loaded = load_example_data(database.database(), station, &set).await;
+
+    assert!(matches!(loaded, Ok(Loaded::Written)), "{loaded:?}");
+    assert_eq!(
+        lines_read_back(database.database(), station, &set).await,
+        lines_of_the_set(&set)
+    );
+    let held = database
+        .database()
+        .held_data()
+        .await
+        .expect("what it holds");
+    let ids: BTreeSet<String> = held.rows.iter().map(|row| row.id.clone()).collect();
+    let rows_by_table = |table: &str| held.rows.iter().filter(|row| row.table == table).count();
+    assert_eq!(
+        ids,
+        identifiers_of(&set),
+        "the identifiers held are not the set's"
+    );
+    assert_eq!(ids.len(), held.rows.len(), "an identifier in two tables");
+    assert_eq!(rows_by_table("recipe_step"), 16, "the steps of the set");
+    assert_eq!(
+        rows_by_table("recipe_component"),
+        39,
+        "the components of the set"
+    );
+    assert!(
+        set.recipes.iter().any(|recipe| recipe
+            .components
+            .iter()
+            .any(|component| matches!(component, ExampleComponent::Recipe(_)))),
+        "the set nests no recipe"
+    );
+}
+
+#[tokio::test]
+async fn ac4_every_entry_names_the_system_example_data_at_the_sets_today() {
+    let (database, station) = a_fresh_station().await;
+    let set = example_data();
+
+    load_example_data(database.database(), station, &set)
+        .await
+        .expect("every rule of the domain accepts the set");
+
+    let entries = database.recorded().await;
+    let system = Actor::System {
+        name: "example-data".to_string(),
+    };
+    assert_eq!(LOADER, "example-data");
+    assert!(!entries.is_empty(), "the load journals nothing");
+    let at_the_station = SystemStationTime::new(SystemClock);
+    for recorded in &entries {
+        let entry = &recorded.entry;
+        assert_eq!(entry.actor(), &system, "{}", entry.object_id());
+        assert_eq!(entry.station(), station);
+        assert_eq!(
+            at_the_station.at_the_station(entry.happened_at()).day,
+            set.today,
+            "an entry recorded at another day than the set's"
+        );
+    }
+    let journaled: BTreeSet<&str> = entries
+        .iter()
+        .map(|recorded| recorded.entry.object_id())
+        .collect();
+    let held = database
+        .database()
+        .held_data()
+        .await
+        .expect("what it holds");
+    for row in &held.rows {
+        assert!(
+            journaled.contains(row.id.as_str()),
+            "the {} {} has no entry: it was not written through a use case",
+            row.table,
+            row.id
+        );
+    }
+}
+
+#[tokio::test]
+async fn ac2_loaded_again_nothing_is_added_and_it_says_so() {
+    let (database, station) = a_fresh_station().await;
+    let set = example_data();
+    load_example_data(database.database(), station, &set)
+        .await
+        .expect("the first load");
+    let before = database.database().held_data().await.expect("before");
+
+    let again = load_example_data(database.database(), station, &set).await;
+
+    assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");
+    assert_eq!(
+        database.database().held_data().await.expect("after"),
+        before
+    );
+}
+
+#[tokio::test]
+async fn ac2_the_set_changed_by_a_person_is_still_the_set_and_nothing_is_added() {
+    let (database, station) = a_fresh_station().await;
+    let set = example_data();
+    load_example_data(database.database(), station, &set)
+        .await
+        .expect("the first load");
+    let (purchasing, _) = the_contexts(database.database(), station);
+    let first = set.suppliers[0].id;
+    let renamed = comptoir_purchasing::change_supplier(
+        comptoir_purchasing::ChangeSupplierPorts {
+            suppliers: purchasing.ports().unit,
+            writes: purchasing.ports().unit,
+        },
+        comptoir_purchasing::ChangeSupplierRequest {
+            id: first.into(),
+            change: comptoir_purchasing::SupplierChange {
+                name: Some("Fournisseur renommé exemple".to_string()),
+                note: None,
+            },
+            actor: Actor::Person,
+        },
+    )
+    .await;
+    assert!(matches!(renamed, Ok(Ok(_))), "{renamed:?}");
+    let before = database.database().held_data().await.expect("before");
+
+    let again = load_example_data(database.database(), station, &set).await;
+
+    assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");
+    assert_eq!(
+        database.database().held_data().await.expect("after"),
+        before
+    );
+}
+
+/// Creates a supplier of the example, not of the set, as the person at the station: other data.
+async fn a_supplier_of_a_person(database: &Database, station: StationId) -> SupplierId {
+    let (purchasing, _) = the_contexts(database, station);
+    let unit = purchasing.ports().unit;
+    let ports = CreateSupplierPorts {
+        suppliers: unit,
+        writes: unit,
+        ids: &UuidV7Generator,
+    };
+    let request = CreateSupplierRequest {
+        name: "Fournisseur hors du jeu exemple".to_string(),
+        note: None,
+        actor: Actor::Person,
+    };
+    let created = create_supplier(ports, request).await;
+    match created {
+        Ok(Ok(supplier)) => supplier.id(),
+        other => panic!("the supplier of the example: {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn ac3_a_database_holding_other_data_is_refused_saying_why_and_left_as_it_was() {
+    let (database, station) = a_fresh_station().await;
+    let supplier = a_supplier_of_a_person(database.database(), station).await;
+    let before = database.database().held_data().await.expect("before");
+
+    let refused = load_example_data(database.database(), station, &example_data()).await;
+
+    let Err(LoadFailure::OtherData(why)) = &refused else {
+        panic!("not refused as other data: {refused:?}");
+    };
+    assert_eq!(
+        why,
+        &format!("1 object(s) that are not of the set, the first the supplier {supplier}")
+    );
+    assert_eq!(
+        refused.expect_err("refused").to_string(),
+        format!(
+            "the database holds data other than the example data, 1 object(s) that are not of the set, the first the supplier {supplier}: nothing was written"
+        )
+    );
+    assert_eq!(
+        database.database().held_data().await.expect("after"),
+        before
+    );
+}
+
+#[tokio::test]
+async fn ac3_a_database_holding_the_set_and_more_is_refused() {
+    let (database, station) = a_fresh_station().await;
+    load_example_data(database.database(), station, &example_data())
+        .await
+        .expect("the first load");
+    let supplier = a_supplier_of_a_person(database.database(), station).await;
+    let before = database.database().held_data().await.expect("before");
+
+    let refused = load_example_data(database.database(), station, &example_data()).await;
+
+    let Err(LoadFailure::OtherData(why)) = &refused else {
+        panic!("not refused as other data: {refused:?}");
+    };
+    assert!(why.contains(&supplier.to_string()), "{why}");
+    assert_eq!(
+        database.database().held_data().await.expect("after"),
+        before
+    );
+}
+
+#[tokio::test]
+async fn ac3_a_database_holding_part_of_the_set_is_refused_naming_what_is_missing() {
+    let (database, station) = a_fresh_station().await;
+    let set = example_data();
+    let mut part = set.clone();
+    let last = part.recipes.pop().expect("a recipe");
+    load_example_data(database.database(), station, &part)
+        .await
+        .expect("part of the set");
+    let before = database.database().held_data().await.expect("before");
+
+    let refused = load_example_data(database.database(), station, &set).await;
+
+    let Err(LoadFailure::OtherData(why)) = &refused else {
+        panic!("not refused as other data: {refused:?}");
+    };
+    let missing = 1 + last.components.len() + last.steps.len();
+    assert!(
+        why.starts_with(&format!(
+            "part of the set alone, {missing} object(s) of it missing, the first "
+        )),
+        "{why}"
+    );
+    assert_eq!(
+        database.database().held_data().await.expect("after"),
+        before
+    );
+}
+
+#[tokio::test]
+async fn ac3_a_database_whose_journal_alone_holds_entries_is_refused() {
+    let (database, station) = a_fresh_station().await;
+    let supplier = a_supplier_of_a_person(database.database(), station).await;
+    let (purchasing, _) = the_contexts(database.database(), station);
+    let deleted = delete_supplier(
+        DeleteSupplierPorts {
+            writes: purchasing.ports().unit,
+        },
+        DeleteSupplierRequest {
+            id: supplier,
+            actor: Actor::Person,
+        },
+    )
+    .await;
+    assert!(matches!(deleted, Ok(Ok(()))), "{deleted:?}");
+
+    let refused = load_example_data(database.database(), station, &example_data()).await;
+
+    let Err(LoadFailure::OtherData(why)) = &refused else {
+        panic!("not refused as other data: {refused:?}");
+    };
+    assert_eq!(why, "2 entries of the change journal and no object");
+    assert_eq!(database.recorded().await.len(), 2);
+}
+
+#[tokio::test]
+async fn ac3_a_database_freshly_opened_with_its_row_of_station_alone_loads() {
+    let (database, station) = a_fresh_station().await;
+    assert_eq!(
+        database
+            .database()
+            .station(&UuidV7Generator)
+            .await
+            .expect("its station"),
+        station,
+        "the station made at its opening is not the one kept"
+    );
+    let held = database
+        .database()
+        .held_data()
+        .await
+        .expect("what it holds");
+    assert!(held.is_empty(), "{held:?}");
+
+    let loaded = load_example_data(database.database(), station, &example_data()).await;
+
+    assert!(matches!(loaded, Ok(Loaded::Written)), "{loaded:?}");
+}
+
+#[tokio::test]
+async fn ac4_a_set_a_rule_of_the_domain_refuses_stops_the_load_naming_the_object() {
+    let (database, station) = a_fresh_station().await;
+    let mut set = example_data();
+    // An example of a set the rules refuse: an article dosed in pieces whose piece weighs a
+    // volume.
+    let article = set
+        .articles
+        .iter_mut()
+        .find(|article| article.unit == Unit::Piece)
+        .expect("an article in pieces");
+    let id = article.id;
+    article.piece_weight = Some(comptoir_kernel::Quantity::of(
+        comptoir_kernel::Ratio::one(),
+        Unit::Litre,
+    ));
+
+    let refused = load_example_data(database.database(), station, &set).await;
+
+    let Err(LoadFailure::Refused { object, .. }) = &refused else {
+        panic!("not refused by a rule: {refused:?}");
+    };
+    assert_eq!(object, &format!("the article {id}"));
+}
+
+/// The loader's binary on `folder`, its status and what it wrote on its two outputs.
+fn the_loader_on(folder: &Path) -> (Option<i32>, String, String) {
+    let ran = Command::new(env!("CARGO_BIN_EXE_load-example-data"))
+        .arg(folder)
+        .output()
+        .expect("the loader runs");
+    (
+        ran.status.code(),
+        String::from_utf8_lossy(&ran.stdout).into_owned(),
+        String::from_utf8_lossy(&ran.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn the_loader_loads_into_the_folder_it_is_given_once_and_says_so() {
+    let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
+    let folder = temporary.path().join("données");
+    let shown = folder.display();
+
+    assert_eq!(
+        the_loader_on(&folder),
+        (
+            Some(0),
+            format!("The example data is loaded into {shown}.\n"),
+            String::new()
+        )
+    );
+    assert!(folder.join("comptoir.db").is_file());
+    assert_eq!(
+        the_loader_on(&folder),
+        (
+            Some(0),
+            format!("{shown} holds the example data already: nothing was added.\n"),
+            String::new()
+        )
+    );
+}
+
+#[test]
+fn the_loader_refuses_a_folder_named_by_a_relative_path_and_creates_nothing() {
+    let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
+    let ran = Command::new(env!("CARGO_BIN_EXE_load-example-data"))
+        .arg("données")
+        .current_dir(temporary.path())
+        .output()
+        .expect("the loader runs");
+
+    assert_eq!(ran.status.code(), Some(2));
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stderr),
+        "load-example-data: données is no absolute path, which would depend on where the loader runs\nusage: load-example-data <absolute path of a data folder>\n"
+    );
+    assert!(!temporary.path().join("données").exists());
+}
+
+#[tokio::test]
+async fn ac1_an_offer_preferred_though_added_after_another_is_the_preferred_one() {
+    let (database, station) = a_fresh_station().await;
+    let mut set = example_data();
+    // An example of a set whose preferred offer of an article is not the first one added, which
+    // the article would take as its preferred offer without a choice.
+    let article = set
+        .offers
+        .iter()
+        .find(|offer| {
+            set.offers
+                .iter()
+                .filter(|other| other.article_id == offer.article_id)
+                .count()
+                > 1
+        })
+        .expect("an article of two offers")
+        .article_id;
+    for offer in set
+        .offers
+        .iter_mut()
+        .filter(|offer| offer.article_id == article)
+    {
+        offer.is_preferred = !offer.is_preferred;
+    }
+    assert!(
+        !set.offers
+            .iter()
+            .find(|offer| offer.article_id == article)
+            .expect("an offer")
+            .is_preferred,
+        "the first offer of the article is still the preferred one"
+    );
+
+    load_example_data(database.database(), station, &set)
+        .await
+        .expect("the load");
+
+    assert_eq!(
+        lines_read_back(database.database(), station, &set).await,
+        lines_of_the_set(&set)
+    );
+}
+
+#[tokio::test]
+async fn ac3_a_database_at_an_older_schema_holding_data_is_refused_and_left_untouched() {
+    let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
+    let folder = temporary.path();
+    // A database of a version that knew every migration but the last, holding a supplier.
+    let older = sqlx::migrate::Migrator::with_migrations(
+        MIGRATIONS
+            .iter()
+            .take(MIGRATIONS.iter().count() - 1)
+            .cloned()
+            .collect(),
+    );
+    let database = Database::open_with(folder, &older)
+        .await
+        .expect("the older database");
+    let station = database
+        .station(&UuidV7Generator)
+        .await
+        .expect("its station");
+    a_supplier_of_a_person(&database, station).await;
+    database.close().await;
+    let files_before = files_of(folder);
+    let before = std::fs::read(folder.join("comptoir.db")).expect("the database file");
+
+    let refused = load_example_data_into(folder, Path::new("/nowhere"), &example_data()).await;
+
+    let known = MIGRATIONS
+        .iter()
+        .map(|m| m.version)
+        .max()
+        .expect("a migration");
+    let Err(LoadFailure::OtherSchema { found, known: said }) = &refused else {
+        panic!("not refused as another schema: {refused:?}");
+    };
+    assert_eq!((*found, *said), (known - 1, known));
+    assert_eq!(
+        std::fs::read(folder.join("comptoir.db")).expect("the database file"),
+        before,
+        "the database file changed"
+    );
+    assert_eq!(
+        files_of(folder),
+        files_before,
+        "a file was added or removed"
+    );
+}
+
+/// The names of the files of a folder, sorted.
+fn files_of(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .expect("the folder")
+        .map(|entry| {
+            entry
+                .expect("a file")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+#[tokio::test]
+async fn ac3_the_applications_own_folder_is_refused_whatever_it_holds_and_nothing_is_made() {
+    let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
+    let own = temporary.path().join("com.example.comptoir");
+
+    let refused = load_example_data_into(&own, &own, &example_data()).await;
+
+    assert!(
+        matches!(&refused, Err(LoadFailure::OwnFolder(folder)) if folder == &own),
+        "{refused:?}"
+    );
+    assert!(!own.exists(), "the folder was made");
+}
+
+#[tokio::test]
+async fn ac2_a_folder_holding_the_set_is_left_as_it_is_without_being_opened_for_writing() {
+    let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
+    let folder = temporary.path().join("data");
+    let own = Path::new("/nowhere");
+    let first = load_example_data_into(&folder, own, &example_data()).await;
+    assert!(matches!(first, Ok(Loaded::Written)), "{first:?}");
+    let before = std::fs::read(folder.join("comptoir.db")).expect("the database file");
+
+    let again = load_example_data_into(&folder, own, &example_data()).await;
+
+    assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");
+    assert_eq!(
+        std::fs::read(folder.join("comptoir.db")).expect("the database file"),
+        before
+    );
+}
+
+#[test]
+fn the_loader_refuses_the_applications_own_folder_with_the_status_1_saying_why() {
+    // The home of the run is a temporary folder: the application's own folder of data, found from
+    // it, is the one of an example, never the person's.
+    let home = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
+    let own = if cfg!(target_os = "macos") {
+        home.path().join("Library").join("Application Support")
+    } else {
+        home.path().join(".local").join("share")
+    }
+    .join(comptoir_lib::IDENTIFIER);
+    let ran = Command::new(env!("CARGO_BIN_EXE_load-example-data"))
+        .arg(&own)
+        .env("HOME", home.path())
+        .env_remove("XDG_DATA_HOME")
+        .output()
+        .expect("the loader runs");
+
+    assert_eq!(ran.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stderr),
+        format!(
+            "load-example-data: {0}: {0} is the application's own folder of data, which the example data never goes into\n",
+            own.display()
+        )
+    );
+    assert!(String::from_utf8_lossy(&ran.stdout).is_empty());
+    assert!(!own.exists(), "the folder was made");
+}

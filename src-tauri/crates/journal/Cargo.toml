@@ -1,0 +1,27 @@
+# The change journal: the entry, its actor and its station, and the write unit through which a use
+# case writes a change with its entries, all or nothing. Pure: no shell, no wire format, no I/O
+# (see tests/dependency_rules.rs); the adapters of its port are crates of their own.
+[package]
+name = "comptoir-journal"
+description = "The change journal of Comptoir and the write unit of a change with its entries"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+comptoir-kernel = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+serde_json = { workspace = true }
+
+[features]
+# The in-memory write unit, the clock and identifiers a test fixes, and the contract every
+# adapter of the write unit passes: for tests only.
+test-support = []
+
+[dev-dependencies]
+# The crate itself with its test support, for its own tests.
+comptoir-journal = { path = ".", features = ["test-support"] }
+# The time at the station a test fixes, for the day and the time of a change.
+comptoir-kernel = { workspace = true, features = ["test-support"] }

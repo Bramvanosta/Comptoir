@@ -1,0 +1,206 @@
+//! The wire types of the change journal, in the shape of the JSON of the routes they replace
+//! (`journal-schemas.ts` of the Node server, removed in CPT-05.9), but for the actor: there is no
+//! account, so an actor is told apart by its kind, the person at a station, an assistant on a
+//! station with the name it declared, or the system with its name; and the journal holds no
+//! secret, so a field is only its values.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use specta::Type;
+
+use super::reading::present;
+
+/// Which page of the journal is asked: the entries of one actor when `actor` is given, after the
+/// page whose `next` is given as `after`. Both are opaque: given back as a page gave them.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct JournalQuery {
+    /// The key of an actor, as a change or the actors give it in `actor.key`.
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub actor: Option<String>,
+    /// The mark of the next page, as a page gives it in `next`.
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub after: Option<String>,
+}
+
+/// A page of the journal: fifty changes at most, the latest first, today and yesterday at the
+/// station, which the changes are grouped under, and the mark of the next page, `null` on the last.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+pub struct JournalPage {
+    pub today: String,
+    pub yesterday: String,
+    pub changes: Vec<JournalChange>,
+    pub next: Option<String>,
+}
+
+/// One entry of the journal: when, by whom, what was done to which object, named as it was then,
+/// and its fields with their values. `day` and `time` (`14:12`) are those of the station when the
+/// change was made; `happenedAt` the instant, in UTC.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalChange {
+    pub id: String,
+    pub happened_at: String,
+    pub day: String,
+    pub time: String,
+    pub actor: JournalActor,
+    pub action: JournalAction,
+    pub object: JournalObject,
+    pub fields: Vec<JournalField>,
+}
+
+/// Who made a change, told apart by its kind, with the key that lists its changes alone. The
+/// person and an assistant act on a station, named by its identifier; the system is one actor on
+/// every station.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum JournalActor {
+    /// The person at a station, named as a change says it: `Ce poste`, `Autre poste 0002`.
+    #[serde(rename_all = "camelCase")]
+    Person {
+        key: String,
+        station: String,
+        name_shown: String,
+    },
+    /// An assistant on a station, with the name it declared, as it was then.
+    Assistant {
+        key: String,
+        name: String,
+        station: String,
+    },
+    /// The system, named after what acted.
+    System { key: String, name: String },
+}
+
+/// What happened to the object.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum JournalAction {
+    Created,
+    Changed,
+    Deleted,
+}
+
+/// The object of a change, with what names it as it was at the time of the change: itself when it
+/// has a name of its own, otherwise the objects it refers to; empty when nothing names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct JournalObject {
+    pub kind: String,
+    pub id: String,
+    pub names: Vec<JournalObjectName>,
+}
+
+/// An object and its name at the time of the change, `null` when no entry until then held it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct JournalObjectName {
+    pub kind: String,
+    pub id: String,
+    pub name: Option<String>,
+}
+
+/// A field with its values as the journal keeps them, in the JSON form of the field: none before
+/// for a created object, none after for a deleted one; a value may be `null`.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+pub struct JournalField {
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(type = JsonValue, optional)]
+    pub before: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(type = JsonValue, optional)]
+    pub after: Option<Value>,
+}
+
+/// A page of the journal as the Activité page shows it: its changes grouped by their day at the
+/// station, the latest first, the mark of the next page, `null` on the last, and, on a page asked
+/// after a mark that holds changes, how many it adds, written: `3 modifications de plus.`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownJournalPage {
+    pub days: Vec<ShownJournalDay>,
+    pub next: Option<String>,
+    pub added_shown: Option<String>,
+}
+
+/// The changes of one day at the station, in the order of the page, under the day written:
+/// `Aujourd'hui`, `Hier` or `28 nov. 2026`. `continued` when the day goes on from the last day of
+/// the page before, whose changes these follow: only the first day of a page can be.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownJournalDay {
+    pub heading_shown: String,
+    pub continued: bool,
+    pub changes: Vec<ShownJournalChange>,
+}
+
+/// One change as the page says it: who, the sentence of the catalog chosen by `said` and the
+/// action, the names it says, each written (`sans nom` for one no entry named), what changed,
+/// written whole (`Crème citron : 550 g devient 600 g.`), `null` when nothing is said of it, and
+/// its time at the station (`14:12`); `happenedAt` the instant, in UTC.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownJournalChange {
+    pub id: String,
+    pub happened_at: String,
+    pub time: String,
+    pub actor: JournalActor,
+    pub action: JournalAction,
+    pub said: JournalSaid,
+    pub names_shown: JournalNamesShown,
+    pub detail_shown: Option<String>,
+}
+
+/// Which sentences of the catalog say a change, by the kind of its object: `other` for a kind the
+/// journal does not tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum JournalSaid {
+    Article,
+    Supplier,
+    Offer,
+    PurchasePrice,
+    Recipe,
+    Component,
+    Step,
+    Category,
+    Other,
+}
+
+/// The names the sentence of a change says, as they were then, each written: the object itself,
+/// the article and the supplier it refers to, the recipe a component or a step belongs to, and
+/// what a component is (its article or the recipe it nests); `sans nom` for one no entry named.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct JournalNamesShown {
+    pub name: String,
+    pub article: String,
+    pub supplier: String,
+    pub recipe: String,
+    pub component: String,
+}
+
+/// Every actor of the journal once, the one whose latest entry was recorded last first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct JournalActors {
+    pub actors: Vec<JournalActor>,
+}
+
+/// A value of the journal as TypeScript reads it: any JSON. The answers carry `serde_json::Value`,
+/// whose own description specta refuses to export (its whole numbers may exceed a `number`); this
+/// type only describes it, and is never made. It derives `Serialize` only for `#[serde(untagged)]`,
+/// the attribute specta reads, which no derive but serde's may carry.
+#[derive(Serialize, Type)]
+#[serde(untagged)]
+#[expect(dead_code, reason = "the description of a value, never made")]
+pub enum JsonValue {
+    Null,
+    Boolean(bool),
+    // Any number: a `number` of TypeScript, which specta writes `number | null` for an `f64`.
+    Number(i32),
+    Text(String),
+    List(Vec<JsonValue>),
+    Object(BTreeMap<String, JsonValue>),
+}

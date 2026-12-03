@@ -1,0 +1,432 @@
+<title>Comptoir, directions visuelles</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Mockup of Q-412. J takes Toby's principle (a side navigation, recipe cards grouped by
+   category, a bar with a tick at the target, a large rate coloured by its state) with our
+   own type and palettes. A and C stay as the two reference points. Light theme only (Q-413). */
+:root {
+  color-scheme: light;
+  --chrome-bg: #eef0f2; --chrome-fg: #1c2126; --chrome-muted: #5b6570; --chrome-line: #cfd5db; --chrome-on: #1c2126; --chrome-on-fg: #ffffff;
+}
+[data-dir="a"] {
+  --bg: #f6f7f9; --surface: #ffffff; --fg: #18222d; --muted: #5d6b7a; --line: #dde2e8; --line-strong: #b9c2cc;
+  --accent: #1f4e8c; --accent-fg: #ffffff; --accent-soft: #e6eef8;
+  --good: #1e6b45; --warn: #8a5300; --warn-soft: #fbefd6; --bad: #a3271f; --bad-soft: #fbe6e3;
+  --c-mat: #1f4e8c; --c-lab: #5b8bc4; --c-nrg: #d08a1e; --c-shop: #7a8794;
+  --font: "IBM Plex Sans", system-ui, sans-serif; --font-display: "IBM Plex Sans", system-ui, sans-serif; --font-num: "IBM Plex Mono", ui-monospace, monospace;
+  --display-weight: 600; --display-track: 0; --radius: 4px; --row: 9px; --pad: 16px; --shadow: none; --label-case: uppercase; --label-track: .06em; --bar-h: 14px;
+}
+[data-dir="c"] {
+  --bg: #eef2e6; --surface: #fbfcf7; --fg: #33251f; --muted: #6f625a; --line: #d9dfcc; --line-strong: #b7c1a4;
+  --accent: #4f7a3a; --accent-fg: #ffffff; --accent-soft: #dfe9d2;
+  --good: #3d6a2c; --warn: #8a5a12; --warn-soft: #f6e8c6; --bad: #9c3b34; --bad-soft: #f5dfdb;
+  --c-mat: #4f7a3a; --c-lab: #8a5a3c; --c-nrg: #d9a441; --c-shop: #9aa58a;
+  --font: "Figtree", system-ui, sans-serif; --font-display: "Fraunces", Georgia, serif; --font-num: "Figtree", system-ui, sans-serif;
+  --display-weight: 600; --display-track: -.01em; --radius: 14px; --row: 13px; --pad: 22px; --shadow: 0 1px 2px rgba(51,37,31,.08); --label-case: none; --label-track: 0; --bar-h: 14px;
+}
+/* J. Carte, shared by its three palettes */
+[data-dir="j"] {
+  --accent-fg: #ffffff; --side-fg: #ffffff;
+  --good: #1f7a55; --warn: #9a5800; --warn-soft: #fbe9c8; --bad: #c2410c; --bad-soft: #fde3d3;
+  --font: "DM Sans", system-ui, sans-serif; --font-display: "Bricolage Grotesque", system-ui, sans-serif; --font-num: "DM Sans", system-ui, sans-serif;
+  --display-weight: 800; --display-track: -.02em; --radius: 14px; --row: 11px; --pad: 20px; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 16px -8px rgba(0,0,0,.12); --label-case: uppercase; --label-track: .05em; --bar-h: 26px;
+}
+/* Prune: plum and blush */
+[data-dir="j"][data-pal="1"] {
+  --bg: #fbf3f0; --surface: #ffffff; --fg: #2c1a2e; --muted: #75616f; --line: #ecdcd8; --line-strong: #cbb2b4;
+  --side: #3a1f3d; --accent: #3a1f3d; --accent-soft: #f3e1e4;
+  --c-mat: #3a1f3d; --c-lab: #d9577a; --c-nrg: #f0b23c; --c-shop: #b9a2b4;
+}
+/* Canard: teal and a cool white */
+[data-dir="j"][data-pal="2"] {
+  --bg: #f0f6f5; --surface: #ffffff; --fg: #10282e; --muted: #557077; --line: #d8e5e3; --line-strong: #a9c2c1;
+  --side: #0f3d4a; --accent: #0f3d4a; --accent-soft: #dcecea;
+  --c-mat: #0f3d4a; --c-lab: #ef7d57; --c-nrg: #f2c14e; --c-shop: #9fb8b8;
+}
+/* Encre: ink blue and lilac white */
+[data-dir="j"][data-pal="3"] {
+  --bg: #f5f4f9; --surface: #ffffff; --fg: #1a1d33; --muted: #5e6180; --line: #e0dfeb; --line-strong: #b9b8d0;
+  --side: #23264a; --accent: #23264a; --accent-soft: #e5e4f4;
+  --c-mat: #23264a; --c-lab: #ff7a59; --c-nrg: #f5c04a; --c-shop: #a9abc9;
+}
+
+html, body { background: var(--chrome-bg); color: var(--chrome-fg); }
+body { font: 14px/1.45 system-ui, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 16px; }
+.chooser { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; }
+.chooser h1 { font-size: 18px; margin: 0; }
+.chooser p { margin: 2px 0 0; color: var(--chrome-muted); max-width: 60ch; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--chrome-line); border-radius: 8px; overflow: hidden; background: #fff; }
+.seg button { font: inherit; border: 0; background: none; color: var(--chrome-fg); padding: 8px 14px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--chrome-line); }
+.seg button[aria-pressed="true"] { background: var(--chrome-on); color: var(--chrome-on-fg); }
+.seg button:focus-visible, .app button:focus-visible, .app a:focus-visible, .app input:focus-visible, .app select:focus-visible { outline: 2px solid var(--accent, #1f4e8c); outline-offset: 2px; }
+.groups { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+.note { color: var(--chrome-muted); margin: 0; }
+.note strong { color: var(--chrome-fg); }
+
+/* The application frame */
+.app { background: var(--bg); color: var(--fg); font-family: var(--font); border: 1px solid var(--chrome-line); border-radius: 10px; overflow: hidden; }
+.app * { box-sizing: border-box; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 10px var(--pad); background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 18px; }
+.nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; }
+.nav a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: var(--radius); font-weight: 500; display: inline-flex; gap: 6px; align-items: center; }
+.nav a[aria-current="page"] { color: var(--fg); background: var(--accent-soft); }
+.count { background: var(--accent); color: var(--accent-fg); border-radius: 99px; font-size: 11px; padding: 0 6px; font-family: var(--font-num); }
+.who { color: var(--muted); font-size: 13px; }
+.screen { padding: var(--pad); display: flex; flex-direction: column; gap: var(--pad); min-width: 0; }
+.head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; justify-content: space-between; }
+.app h2 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 26px; line-height: 1.15; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 2px 0 0; }
+.label { font-size: 12px; color: var(--muted); text-transform: var(--label-case); letter-spacing: var(--label-track); font-weight: 600; margin: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-weight: 600; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); padding: 7px 12px; border-radius: var(--radius); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.select { font: inherit; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); padding: 7px 10px; border-radius: var(--radius); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+.panel > header { padding: 10px var(--pad); border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+.panel > .body { padding: var(--pad); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: var(--row) 12px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+th { font-size: 12px; color: var(--muted); text-transform: var(--label-case); letter-spacing: var(--label-track); font-weight: 600; }
+td.name { white-space: normal; min-width: 180px; font-weight: 500; }
+.num { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius); white-space: nowrap; }
+[data-dir="c"] .tag, [data-dir="j"] .tag { border-radius: 99px; }
+.tag.warn { background: var(--warn-soft); color: var(--warn); }
+.tag.bad { background: var(--bad-soft); color: var(--bad); }
+.tag.quiet { background: var(--accent-soft); color: var(--fg); }
+.kind { color: var(--muted); font-size: 12px; font-weight: 400; display: block; }
+.under { color: var(--bad); font-weight: 600; }
+.attention td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+#home-table tr.group, #home-table td.c-bar { display: none; }
+
+/* Recipe page */
+.modes { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; }
+.modes span { padding: 7px 12px; font-weight: 600; color: var(--muted); background: var(--surface); }
+.modes span.on { background: var(--fg); color: var(--surface); }
+.cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--pad); align-items: start; }
+.stack { display: flex; flex-direction: column; gap: var(--pad); min-width: 0; }
+@media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.missing { background: var(--warn-soft); color: var(--warn); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; }
+.missing a { color: inherit; font-weight: 600; }
+.cell-in { font: inherit; font-family: var(--font-num); width: 76px; text-align: right; border: 1px solid var(--line-strong); border-radius: calc(var(--radius) / 2); padding: 4px 6px; background: var(--surface); color: var(--fg); }
+.ghost td { color: var(--muted); }
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 10px; padding: var(--row) var(--pad); border-bottom: 1px solid var(--line); }
+.steps li:last-child { border-bottom: 0; }
+.steps li::before { content: counter(s); font-family: var(--font-num); color: var(--muted); font-weight: 600; }
+.steps .times { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.chip { font-size: 12px; padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 99px; white-space: nowrap; font-family: var(--font-num); }
+[data-dir="a"] .chip { border-radius: var(--radius); }
+.chip.none { border-style: dashed; color: var(--muted); }
+.big { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
+[data-dir="a"] .big { font-family: var(--font-num); font-weight: 500; font-size: 34px; }
+.costhead { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: end; margin-top: 14px; }
+.bar { display: flex; height: var(--bar-h); border-radius: 99px; overflow: hidden; margin: 14px 0 6px; background: var(--line); gap: 2px; }
+[data-dir="a"] .bar { border-radius: var(--radius); gap: 0; }
+.bar i { display: block; height: 100%; }
+.parts { list-style: none; margin: 0; padding: 0; }
+.parts li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.parts li:last-child { border-bottom: 0; }
+.parts li.off { color: var(--muted); text-decoration: line-through; }
+.dot { width: 12px; height: 12px; border-radius: 4px; }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500; }
+.switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+.foot { color: var(--muted); font-size: 12px; margin: 0; }
+
+/* J. Carte: side navigation */
+.app[data-dir="j"] { display: grid; grid-template-columns: 208px minmax(0, 1fr); align-items: start; }
+[data-dir="j"] .top { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 4px; background: var(--side); color: var(--side-fg); border: 0; border-radius: 18px; margin: 10px 0 10px 10px; padding: 18px 10px; align-self: stretch; min-height: 420px; }
+[data-dir="j"] .brand { font-size: 22px; padding: 0 10px; }
+[data-dir="j"] .who { order: 1; color: var(--side-fg); opacity: .7; padding: 0 10px 14px; font-size: 12px; }
+[data-dir="j"] .nav { order: 2; flex-direction: column; flex: 0 0 auto; gap: 2px; }
+[data-dir="j"] .nav a { color: var(--side-fg); opacity: .78; padding: 9px 10px; border-radius: 10px; }
+[data-dir="j"] .nav a[aria-current="page"] { opacity: 1; background: rgba(255,255,255,.14); color: var(--side-fg); }
+[data-dir="j"] .count { background: var(--side-fg); color: var(--side); margin-left: auto; }
+[data-dir="j"] h2 { font-size: 34px; }
+[data-dir="j"] .btn, [data-dir="j"] .select { border-radius: 10px; padding: 9px 14px; }
+[data-dir="j"] .modes { border-radius: 10px; }
+[data-dir="j"] .panel > header .label { color: var(--fg); }
+@media (max-width: 760px) {
+  .app[data-dir="j"] { grid-template-columns: minmax(0, 1fr); }
+  [data-dir="j"] .top { flex-direction: row; flex-wrap: wrap; align-items: center; margin: 10px; min-height: 0; padding: 10px; }
+  [data-dir="j"] .who { display: none; }
+  [data-dir="j"] .nav { flex-direction: row; flex-wrap: wrap; flex: 1; }
+  [data-dir="j"] .count { margin-left: 0; }
+}
+
+/* J. Carte: the home list becomes cards grouped by category.
+   :where keeps the reset at the weight of one class, so the rules below win. */
+[data-dir="j"] #home-panel { background: none; border: 0; box-shadow: none; }
+[data-dir="j"] #home-panel .scroll { overflow: visible; }
+[data-dir="j"] #home-table thead { display: none; }
+.app:where([data-dir="j"]) :where(#home-table, #home-table tr, #home-table td) { display: block; }
+[data-dir="j"] #home-table td { padding: 0; border: 0; white-space: normal; min-width: 0; text-align: left; box-shadow: none; }
+[data-dir="j"] #home-table td.empty { display: none; }
+[data-dir="j"] #home-table tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 12px; }
+[data-dir="j"] #home-table tr.group { display: block; grid-column: 1 / -1; margin-top: 10px; }
+[data-dir="j"] #home-table tr.group:first-child { margin-top: 0; }
+[data-dir="j"] #home-table tr.group td { font-family: var(--font-display); font-weight: 800; font-size: 19px; letter-spacing: -.01em; display: flex; align-items: baseline; gap: 8px; }
+[data-dir="j"] #home-table tr.group small { font-family: var(--font); font-weight: 500; font-size: 12px; color: var(--muted); letter-spacing: 0; }
+[data-dir="j"] #home-table tr.card { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--state); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name name" "bar bar" "cost rate" "price rate" "margin rate" "state state"; column-gap: 10px; align-content: start; }
+[data-dir="j"] #home-table tr.is-good { --state: var(--good); }
+[data-dir="j"] #home-table tr.is-under { --state: var(--bad); }
+[data-dir="j"] #home-table tr.is-incomplete { --state: #e0a12b; }
+[data-dir="j"] #home-table tr.is-none { --state: var(--line-strong); }
+[data-dir="j"] #home-table .c-name { grid-area: name; font-family: var(--font-display); font-weight: 800; font-size: 17px; line-height: 1.15; letter-spacing: -.01em; }
+[data-dir="j"] #home-table .kind { font-family: var(--font); letter-spacing: 0; margin-top: 2px; }
+[data-dir="j"] #home-table td.c-bar { display: block; grid-area: bar; position: relative; height: 8px; border-radius: 99px; background: var(--state); margin: 10px 0 8px; }
+[data-dir="j"] #home-table td.c-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px 0 0 99px; background: var(--fg); opacity: .78; }
+[data-dir="j"] #home-table td.c-bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--fg); }
+[data-dir="j"] #home-table :is(.c-cost, .c-price, .c-margin) { display: flex; gap: 6px; font-size: 13px; color: var(--muted); }
+[data-dir="j"] #home-table :is(.c-cost, .c-price, .c-margin) span { color: var(--fg); font-weight: 700; }
+[data-dir="j"] #home-table :is(.c-cost, .c-price, .c-margin)::before { content: attr(data-label); }
+[data-dir="j"] #home-table .c-cost { grid-area: cost; }
+[data-dir="j"] #home-table .c-price { grid-area: price; }
+[data-dir="j"] #home-table .c-margin { grid-area: margin; }
+[data-dir="j"] #home-table .c-rate { grid-area: rate; align-self: end; text-align: right; font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1; letter-spacing: -.02em; color: var(--state); }
+[data-dir="j"] #home-table .c-rate::before { content: attr(data-label); display: block; font-family: var(--font); font-weight: 500; font-size: 11px; letter-spacing: 0; color: var(--muted); margin-bottom: 4px; }
+[data-dir="j"] #home-table .c-rate .under { color: inherit; font-weight: inherit; }
+[data-dir="j"] #home-table .c-state { grid-area: state; margin-top: 8px; }
+[data-dir="j"] #home-table .tag { white-space: normal; }
+</style>
+
+<div class="wrap">
+  <div class="chooser">
+    <div>
+      <h1>Comptoir, directions visuelles</h1>
+      <p>Une direction partie du principe de Toby, en trois palettes, et les deux repères A et C. Les données sont un exemple fictif.</p>
+    </div>
+    <div class="groups">
+      <div class="seg" role="group" aria-label="Direction">
+        <button type="button" id="dir-j1" data-set-dir="j" data-set-pal="1" aria-pressed="true">J. Carte, prune</button>
+        <button type="button" id="dir-j2" data-set-dir="j" data-set-pal="2" aria-pressed="false">J. Carte, canard</button>
+        <button type="button" id="dir-j3" data-set-dir="j" data-set-pal="3" aria-pressed="false">J. Carte, encre</button>
+        <button type="button" id="dir-a" data-set-dir="a" data-set-pal="0" aria-pressed="false">A. Registre</button>
+        <button type="button" id="dir-c" data-set-dir="c" data-set-pal="0" aria-pressed="false">C. Carnet</button>
+      </div>
+      <div class="seg" role="group" aria-label="Écran">
+        <button type="button" id="scr-home" data-set-screen="home" aria-pressed="true">Accueil</button>
+        <button type="button" id="scr-recipe" data-set-screen="recipe" aria-pressed="false">Fiche d'une recette</button>
+      </div>
+    </div>
+  </div>
+  <p class="note" id="pitch"></p>
+
+  <div class="app" id="app" data-dir="j" data-pal="1">
+    <div class="top">
+      <span class="brand">Comptoir</span>
+      <nav class="nav" aria-label="Navigation">
+        <a href="#" aria-current="page">Recettes</a>
+        <a href="#">Achats</a>
+        <a href="#">Rentabilité</a>
+        <a href="#">Activité <span class="count">1</span></a>
+      </nav>
+      <span class="who">Pâtisserie exemple</span>
+    </div>
+
+    <section class="screen" id="screen-home">
+      <div class="head">
+        <div>
+          <h2>Recettes</h2>
+          <p class="sub">7 recettes, 2 demandent ton attention</p>
+        </div>
+        <div class="tools">
+          <label class="label" for="home-channel">Canal</label>
+          <select class="select" id="home-channel"><option>Salon de thé</option><option>Commande</option><option>Marché</option><option>Événement</option></select>
+          <button type="button" class="btn primary" id="home-new">Nouvelle recette</button>
+        </div>
+      </div>
+      <div class="panel" id="home-panel">
+        <div class="scroll">
+          <table id="home-table">
+            <thead><tr><th>Recette</th><th class="num">Coût complet</th><th class="num">Prix TTC</th><th class="num">Marge</th><th class="num">Taux de marque</th><th>État</th></tr></thead>
+            <tbody id="home-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="foot">Exemple fictif. Marge et taux de marque sont calculés sur le prix hors taxes ; les taux de TVA de l'exemple sont inventés. Sur chaque carte, le trait marque l'objectif de 40 %.</p>
+    </section>
+
+    <section class="screen" id="screen-recipe" hidden>
+      <div class="head" id="recipe-head">
+        <div>
+          <p class="label">Recettes</p>
+          <h2>Tartelette citron meringuée</h2>
+          <p class="sub">Fournée de référence : 12 pièces</p>
+        </div>
+        <div class="tools">
+          <div class="modes" aria-label="Mode"><span>Fiche technique</span><span class="on">Édition</span></div>
+        </div>
+      </div>
+      <div class="cols">
+        <div class="stack">
+          <div class="panel">
+            <header><p class="label">Composants</p><span class="sub">Tape un nom, Entrée, la quantité, Entrée</span></header>
+            <div class="scroll">
+              <table>
+                <thead><tr><th>Composant</th><th class="num">Quantité</th><th class="num">Perte</th><th class="num">Coût</th></tr></thead>
+                <tbody>
+                  <tr><td class="name">Pâte sucrée<span class="kind">Recette</span></td><td class="num">360 g</td><td class="num">&nbsp;</td><td class="num">1,66 €</td></tr>
+                  <tr><td class="name">Crème citron<span class="kind">Recette</span></td><td class="num">600 g</td><td class="num">&nbsp;</td><td class="num">6,15 €</td></tr>
+                  <tr><td class="name">Meringue italienne<span class="kind">Recette</span></td><td class="num">300 g</td><td class="num">&nbsp;</td><td class="num">1,20 €</td></tr>
+                  <tr><td class="name">Beurre doux, pour les moules<span class="kind">Ingrédient</span></td><td class="num">20 g</td><td class="num">&nbsp;</td><td class="num">0,19 €</td></tr>
+                  <tr><td class="name">Citron vert, zestes<span class="kind">Ingrédient</span></td><td class="num">1 pièce</td><td class="num">60 %</td><td class="num"><span class="tag warn">Sans prix</span></td></tr>
+                  <tr class="ghost"><td class="name">Ajouter un composant…</td><td class="num"><input class="cell-in" id="new-qty" aria-label="Quantité" placeholder="0 g"></td><td class="num">&nbsp;</td><td class="num">&nbsp;</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <header><p class="label">Étapes</p><span class="sub">40 min de travail, 25 min de four, 2 h de repos</span></header>
+            <ol class="steps">
+              <li><span>Foncer les moules avec la pâte sucrée.</span><span class="times"><span class="chip">Travail 15 min</span></span></li>
+              <li><span>Cuire à blanc.</span><span class="times"><span class="chip">Four 25 min</span></span></li>
+              <li><span>Garnir de crème citron.</span><span class="times"><span class="chip">Travail 10 min</span></span></li>
+              <li><span>Laisser prendre au froid.</span><span class="times"><span class="chip">Repos 2 h</span></span></li>
+              <li><span>Pocher la meringue et la brûler au chalumeau.</span><span class="times"><span class="chip">Travail 15 min</span></span></li>
+              <li><span>Zester le citron vert au moment de servir.</span><span class="times"><span class="chip none">Sans temps</span></span></li>
+            </ol>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="panel" id="cost-panel">
+            <header><p class="label">Coût complet par pièce</p>
+              <label class="switch" for="labour"><input type="checkbox" id="labour" checked> Main d'oeuvre</label>
+            </header>
+            <div class="body">
+              <div class="missing"><span>Coût incomplet : 1 ingrédient sans prix.</span><a href="#">Compléter</a></div>
+              <div class="costhead"><span class="big" id="total"></span><span class="sub">hors coûts du canal</span></div>
+              <div class="bar" id="bar" role="img" aria-label="Répartition du coût"></div>
+              <ul class="parts" id="parts"></ul>
+            </div>
+          </div>
+          <div class="panel">
+            <header><p class="label">Par canal</p><span class="sub">Objectif : 40 %</span></header>
+            <div class="scroll">
+              <table>
+                <thead><tr><th>&nbsp;</th><th class="num">Salon de thé</th><th class="num">Commande</th><th class="num">Marché</th></tr></thead>
+                <tbody id="channels"></tbody>
+              </table>
+            </div>
+          </div>
+          <p class="foot">Exemple fictif : taux horaire cible 20 €, coût horaire de l'atelier 8,10 €, taux de TVA inventés.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+const pitches = {
+  j1: ["J. Carte, prune.", "Le principe de Toby : navigation sur le côté, une carte par recette, rangées par catégorie, une barre avec un trait à l'objectif, un grand taux coloré selon son état. Ici en prune et blush."],
+  j2: ["J. Carte, canard.", "La même direction en bleu canard sur un blanc froid, avec un corail pour la main d'oeuvre."],
+  j3: ["J. Carte, encre.", "La même direction en bleu encre sur un blanc lilas, avec un corail pour la main d'oeuvre."],
+  a0: ["A. Registre.", "Le repère dense : un tableau, des colonnes de chiffres."],
+  c0: ["C. Carnet.", "Le repère doux : papier pistache, formes arrondies."]
+};
+const TARGET = 0.40;
+const groups = [
+  { title: "À regarder", note: "2 recettes", items: [
+    { name: "Cookie chocolat noisette", kind: "Biscuits, fournée de 24 pièces", cost: "1,58 €", price: "2,50 €", margin: "0,69 €", rate: 0.304, state: "under", tag: ["bad", "Sous l'objectif de 40 %"] },
+    { name: "Tartelette citron meringuée", kind: "Tartes, fournée de 12 pièces", cost: "2,37 €", price: "5,50 €", margin: "2,63 €", rate: 0.526, state: "incomplete", tag: ["warn", "Coût incomplet : 1 ingrédient sans prix"] } ] },
+  { title: "Choux", note: "1 sur 1 à l'objectif", items: [
+    { name: "Paris-brest individuel", kind: "Fournée de 10 pièces", cost: "2,94 €", price: "6,20 €", margin: "2,70 €", rate: 0.479, state: "good" } ] },
+  { title: "Tartes et flans", note: "1 sur 1 à l'objectif", items: [
+    { name: "Flan vanille, la part", kind: "Fournée de 8 parts", cost: "1,42 €", price: "4,20 €", margin: "2,40 €", rate: 0.628, state: "good" } ] },
+  { title: "Biscuits", note: "1 sur 1 à l'objectif", items: [
+    { name: "Financier noisette", kind: "Fournée de 30 pièces", cost: "0,71 €", price: "2,00 €", margin: "1,11 €", rate: 0.610, state: "good" } ] },
+  { title: "Entremets", note: "1 sur 1 à l'objectif", items: [
+    { name: "Entremets framboise pistache", kind: "Fournée de 2 entremets de 6 parts", cost: "17,80 €", price: "38,00 €", margin: "16,75 €", rate: 0.485, state: "good" } ] },
+  { title: "Bases", note: "non vendues", items: [
+    { name: "Crème pâtissière vanille", kind: "Fournée de 1,8 kg, sert dans 3 recettes", cost: "6,90 € / kg", state: "none", tag: ["quiet", "Non vendue"] } ] }
+];
+const parts = [
+  { key: "mat", label: "Matière", value: 0.77, color: "--c-mat" },
+  { key: "lab", label: "Main d'oeuvre", value: 1.11, color: "--c-lab" },
+  { key: "nrg", label: "Énergie", value: 0.04, color: "--c-nrg" },
+  { key: "shop", label: "Part de l'atelier", value: 0.45, color: "--c-shop" }
+];
+const channels = [
+  { ttc: 5.50, vat: 0.10, extra: 0 },
+  { ttc: 4.80, vat: 0.055, extra: 0.28 },
+  { ttc: 4.50, vat: 0.055, extra: 0.28 }
+];
+const eur = n => n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+const pct = n => (n * 100).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
+const app = document.getElementById("app");
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+function renderHome() {
+  const body = document.getElementById("home-rows");
+  groups.forEach(g => {
+    const head = el("tr", "group"); const th = el("td", "", g.title); th.colSpan = 7; th.append(el("small", "", g.note)); head.append(th); body.append(head);
+    g.items.forEach(r => {
+      const tr = el("tr", "card is-" + r.state + (r.state === "under" || r.state === "incomplete" ? " attention" : ""));
+      const name = el("td", "name c-name", r.name); name.append(el("span", "kind", r.kind));
+      const cell = (cls, label, value) => { const td = el("td", "num " + cls + (value ? "" : " empty")); td.dataset.label = label; td.append(el("span", "", value || "")); return td; };
+      const rate = cell("c-rate", "Taux de marque", r.rate != null ? pct(r.rate) : ""); if (r.state === "under") rate.lastChild.className = "under";
+      const bar = el("td", "c-bar" + (r.rate != null ? "" : " empty"));
+      if (r.rate != null) { const cost = el("i"); cost.style.width = ((1 - r.rate) * 100) + "%"; const tick = el("b"); tick.style.left = ((1 - TARGET) * 100) + "%"; bar.append(cost, tick); }
+      const state = el("td", "c-state" + (r.tag ? "" : " empty")); if (r.tag) state.append(el("span", "tag " + r.tag[0], r.tag[1]));
+      tr.append(name, cell("c-cost", "Coût complet", r.cost), cell("c-price", "Prix TTC", r.price), cell("c-margin", "Marge", r.margin), rate, state, bar);
+      body.append(tr);
+    });
+  });
+}
+function renderCost() {
+  const withLabour = document.getElementById("labour").checked;
+  const shown = parts.filter(p => withLabour || p.key !== "lab");
+  const total = shown.reduce((s, p) => s + p.value, 0);
+  document.getElementById("total").textContent = eur(total);
+  const bar = document.getElementById("bar"); bar.replaceChildren();
+  shown.forEach(p => { const i = el("i"); i.style.width = (p.value / total * 100) + "%"; i.style.background = `var(${p.color})`; bar.append(i); });
+  const list = document.getElementById("parts"); list.replaceChildren();
+  parts.forEach(p => {
+    const li = el("li", !withLabour && p.key === "lab" ? "off" : "");
+    const dot = el("span", "dot"); dot.style.background = `var(${p.color})`;
+    li.append(dot, el("span", "", p.label), el("span", "num", eur(p.value)));
+    list.append(li);
+  });
+  const ht = c => c.ttc / (1 + c.vat);
+  const rows = [
+    ["Prix TTC", c => eur(c.ttc)],
+    ["Prix hors taxes", c => eur(ht(c))],
+    ["Emballage et forfait", c => eur(c.extra)],
+    ["Coût complet", c => eur(total + c.extra)],
+    ["Marge", c => eur(ht(c) - total - c.extra)],
+    ["Taux de marque", c => pct((ht(c) - total - c.extra) / ht(c))]
+  ];
+  const body = document.getElementById("channels"); body.replaceChildren();
+  rows.forEach(([label, fn], r) => {
+    const tr = el("tr"); tr.append(el("td", "", label));
+    channels.forEach(c => {
+      const td = el("td", "num", fn(c));
+      if (r === 5 && (ht(c) - total - c.extra) / ht(c) < TARGET) td.classList.add("under");
+      tr.append(td);
+    });
+    body.append(tr);
+  });
+}
+function setDir(d, pal) {
+  app.dataset.dir = d; app.dataset.pal = pal;
+  document.querySelectorAll("[data-set-dir]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.setDir === d && b.dataset.setPal === pal)));
+  const p = pitches[d + pal];
+  document.getElementById("pitch").replaceChildren(el("strong", "", p[0]), " " + p[1]);
+}
+function setScreen(s) {
+  document.getElementById("screen-home").hidden = s !== "home";
+  document.getElementById("screen-recipe").hidden = s !== "recipe";
+  document.querySelectorAll("[data-set-screen]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.setScreen === s)));
+}
+document.querySelectorAll("[data-set-dir]").forEach(b => b.addEventListener("click", () => setDir(b.dataset.setDir, b.dataset.setPal)));
+document.querySelectorAll("[data-set-screen]").forEach(b => b.addEventListener("click", () => setScreen(b.dataset.setScreen)));
+document.getElementById("labour").addEventListener("change", renderCost);
+app.querySelectorAll('a[href="#"]').forEach(a => a.addEventListener("click", e => e.preventDefault()));
+renderHome(); setDir("j", "1"); setScreen("home"); renderCost();
+</script>

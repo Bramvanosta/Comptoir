@@ -1,0 +1,132 @@
+import type {
+  ComponentOnItsPage,
+  MissingOfALine,
+  MissingOnItsPage,
+  RecipeCostOnItsPage,
+} from "../api/bindings.ts";
+
+type Named = { readonly id: string; readonly name: string };
+type Line = RecipeCostOnItsPage["lines"][number];
+
+/**
+ * The share of a line as the core writes it: in whole percent, then where its part of the bar
+ * starts and how wide it is, on a bar of 100. `["67 %", "0", "66.85"]`.
+ */
+export type LineShare = readonly [shown: string, drawnStart: string, drawnWidth: string];
+
+// The identifiers of the example articles a cost misses, the last digits their place.
+const EXAMPLE_ARTICLE_ID = "00000000-0000-4000-8000-000000006";
+
+/**
+ * An example material cost as the command `readRecipeCost` answers it, each value written by the
+ * core, valid as it is: complete, of the tart of the mockups, 0,77 € a piece and 9,24 € the batch
+ * of 12, a total that differs from the cost per unit so that a screen that shows one for the other
+ * fails.
+ * `aRecipeCost().of(TART).perUnit("0,77 €", "par pièce").missingAPrice("Citron vert").incomplete().build()`.
+ */
+export function aRecipeCost(): RecipeCostBuilder {
+  return new RecipeCostBuilder();
+}
+
+class RecipeCostBuilder {
+  #recipe: Named = {
+    id: "00000000-0000-4000-8000-0000000007a1",
+    name: "Tartelette citron meringuée",
+  };
+  #perUnitShown = "0,77 €";
+  #perShown = "par pièce";
+  #totalShown = "9,24 €";
+  #atLeastShown: string | null = null;
+  #isIncomplete = false;
+  #sharesShown = "";
+  #lines: readonly Line[] = [];
+  #missing: readonly MissingOnItsPage[] = [];
+
+  /** The recipe costed. */
+  of(recipe: Named): this {
+    this.#recipe = { id: recipe.id, name: recipe.name };
+    return this;
+  }
+
+  /** The cost per unit written, and the unit it is for: `0,77 €`, `par pièce`. */
+  perUnit(perUnitShown: string, perShown: string): this {
+    this.#perUnitShown = perUnitShown;
+    this.#perShown = perShown;
+    return this;
+  }
+
+  /** The cost of the batch written: `9,20 €`, `au moins 9,20 €`. */
+  totalling(totalShown: string): this {
+    this.#totalShown = totalShown;
+    return this;
+  }
+
+  /**
+   * The cost said incomplete, as the core says it when the cost misses something, with what it
+   * writes before the cost per unit: `au moins`.
+   */
+  incomplete(atLeastShown = "au moins"): this {
+    this.#isIncomplete = true;
+    this.#atLeastShown = atLeastShown;
+    return this;
+  }
+
+  /** The shares of the bar said for assistive technology: `Crème citron 67 %, Beurre doux 2 %`. */
+  sayingTheShares(sharesShown: string): this {
+    this.#sharesShown = sharesShown;
+    return this;
+  }
+
+  /** The line of a component priced, in the order given: its cost written and its share. */
+  withLine(component: ComponentOnItsPage, costShown: string, share: LineShare | null = null): this {
+    const [shown, drawnStart, drawnWidth] = share ?? [];
+    const line: Line = {
+      componentId: component.id,
+      outcome: "priced",
+      costShown,
+      share:
+        shown === undefined || drawnStart === undefined || drawnWidth === undefined
+          ? null
+          : { shown, drawnStart, drawnWidth },
+    };
+    this.#lines = [...this.#lines, line];
+    return this;
+  }
+
+  /** The line of a component without a cost, in the order given, with what it misses. */
+  withMissingLine(component: ComponentOnItsPage, misses: MissingOfALine = "price"): this {
+    this.#lines = [...this.#lines, { componentId: component.id, outcome: "missing", misses }];
+    return this;
+  }
+
+  /**
+   * An article the cost misses, its name or the article itself as a component names it, and what
+   * the core says of it: `aucun prix`, `poids d'un litre manquant (dans Crème citron)`.
+   */
+  missing(article: string | Named, saidShown: string): this {
+    this.#missing = [...this.#missing, { article: this.#articleNamed(article), saidShown }];
+    return this;
+  }
+
+  #articleNamed(article: string | Named): Named {
+    if (typeof article !== "string") {
+      return { id: article.id, name: article.name };
+    }
+    const id = `${EXAMPLE_ARTICLE_ID}${String(this.#missing.length).padStart(3, "0")}`;
+    return { id, name: article };
+  }
+
+  build(): RecipeCostOnItsPage {
+    return {
+      recipeId: this.#recipe.id,
+      totalShown: this.#totalShown,
+      perUnitShown: this.#perUnitShown,
+      atLeastShown: this.#atLeastShown,
+      perShown: this.#perShown,
+      isIncomplete: this.#isIncomplete,
+      sharesShown: this.#sharesShown,
+      lines: [...this.#lines],
+      missing: [...this.#missing],
+    };
+  }
+}

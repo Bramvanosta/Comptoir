@@ -1,0 +1,6 @@
+/* The tabs draw as the mockup's `.tabs` (segmented.css). A panel takes the focus after its tab, as
+   the pattern of the tabs wants, and shows it with the ring of every control. */
+.ui-keys-focus .ui-tab-panel:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}

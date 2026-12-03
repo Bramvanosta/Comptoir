@@ -1,0 +1,322 @@
+//! The import chosen in the application's menu, without a window: a stand-in of the dialogs
+//! answers the open dialog and records what the application says and whether it reloads the
+//! window. The native menu, dialogs and reload are checked once by a person (`evidence/21.2.md`,
+//! AC5).
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::Mutex;
+
+use comptoir_journal::StationId;
+use comptoir_journal::testing::FixedClock;
+use comptoir_journal::testing::contract::time;
+use comptoir_kernel::testing::FixedStationTime;
+use comptoir_lib::adapters::UuidV7Generator;
+use comptoir_lib::commands::create_article_inner;
+use comptoir_lib::import::{ImportDialogs, import_from_the_menu, reason_of};
+use comptoir_lib::purchasing::Purchasing;
+use comptoir_sqlite::{Database, ImportError, SchemaObject};
+use serde_json::json;
+use support::{NOW, OnSqlite, arguments};
+use tempfile::TempDir;
+
+/// The dialogs as a person would answer them: the open dialog gives `answer`.
+struct DialogsStandIn {
+    answer: Option<PathBuf>,
+    refused: Mutex<Vec<String>>,
+    reloads: Mutex<usize>,
+}
+
+impl DialogsStandIn {
+    fn answering(answer: Option<PathBuf>) -> Self {
+        Self {
+            answer,
+            refused: Mutex::new(Vec::new()),
+            reloads: Mutex::new(0),
+        }
+    }
+
+    fn refused(&self) -> Vec<String> {
+        self.refused.lock().expect("what was said").clone()
+    }
+
+    fn reloads(&self) -> usize {
+        *self.reloads.lock().expect("the reloads")
+    }
+}
+
+impl ImportDialogs for DialogsStandIn {
+    async fn ask_file(&self) -> Option<PathBuf> {
+        self.answer.clone()
+    }
+
+    async fn confirm_replacing(&self, asked: &str) -> bool {
+        panic!("an import into an empty station asks nothing: {asked}")
+    }
+
+    fn say_refused(&self, reason: &str) {
+        self.refused
+            .lock()
+            .expect("what was said")
+            .push(reason.to_string());
+    }
+
+    fn reload(&self) {
+        *self.reloads.lock().expect("the reloads") += 1;
+    }
+}
+
+/// An empty station as the application composes it: its database, the station it opened with, and
+/// Purchasing composed with it.
+struct EmptyStation {
+    database: Database,
+    station: StationId,
+    purchasing: Purchasing,
+    _folder: TempDir,
+}
+
+async fn an_empty_station() -> EmptyStation {
+    let folder = TempDir::new().expect("a data folder");
+    let database = Database::open(folder.path()).await.expect("the database");
+    let station = database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let purchasing = Purchasing::of_the_person_at_the_station(
+        &database,
+        station,
+        Arc::new(FixedClock::at(time(NOW))),
+        Arc::new(UuidV7Generator),
+        Arc::new(FixedStationTime::at(time(NOW), 1)),
+    );
+    EmptyStation {
+        database,
+        station,
+        purchasing,
+        _folder: folder,
+    }
+}
+
+/// An export of a station holding an article, and the station it names.
+async fn an_export(folder: &Path) -> (PathBuf, StationId) {
+    let exported = OnSqlite::new().await;
+    create_article_inner(
+        &exported.ports(),
+        arguments(json!({ "name": "Farine exemple", "type": "ingredient", "unit": "gram" })),
+    )
+    .await
+    .expect("the article");
+    let file = folder.join("Comptoir 2026-03-02.comptoir");
+    exported
+        .database
+        .export(&file, &FixedClock::at(time(NOW)), "1.2.3-exemple")
+        .await
+        .expect("the export");
+    let station = exported
+        .database
+        .kept_station()
+        .await
+        .expect("the station")
+        .expect("a station made");
+    (file, station)
+}
+
+/// The stations the entries of the database name, in their order.
+async fn stations_of_the_entries(database: &Database) -> Vec<String> {
+    sqlx::query_scalar("SELECT station_id FROM change_entry ORDER BY recording_number")
+        .fetch_all(database.pool())
+        .await
+        .expect("the entries")
+}
+
+#[tokio::test]
+async fn a_file_chosen_is_imported_the_window_reloaded_and_the_station_goes_on_as_the_files() {
+    let elsewhere = TempDir::new().expect("a folder");
+    let (file, exported_station) = an_export(elsewhere.path()).await;
+    let empty = an_empty_station().await;
+    assert_ne!(empty.station, exported_station);
+    let dialogs = DialogsStandIn::answering(Some(file));
+
+    import_from_the_menu(
+        &empty.database,
+        &dialogs,
+        &FixedStationTime::at(time(NOW), 1),
+    )
+    .await;
+
+    assert_eq!(dialogs.refused(), Vec::<String>::new());
+    assert_eq!(dialogs.reloads(), 1);
+    assert_eq!(
+        empty.database.kept_station().await.expect("the station"),
+        Some(exported_station)
+    );
+    create_article_inner(
+        &empty.purchasing.ports(),
+        arguments(json!({ "name": "Miel exemple", "type": "ingredient", "unit": "gram" })),
+    )
+    .await
+    .expect("an article written after the import, by Purchasing composed before it");
+    let station = exported_station.uuid().hyphenated().to_string();
+    assert_eq!(
+        stations_of_the_entries(&empty.database).await,
+        [station.clone(), station]
+    );
+}
+
+#[tokio::test]
+async fn an_open_dialog_cancelled_imports_and_says_nothing() {
+    let empty = an_empty_station().await;
+    let dialogs = DialogsStandIn::answering(None);
+
+    import_from_the_menu(
+        &empty.database,
+        &dialogs,
+        &FixedStationTime::at(time(NOW), 1),
+    )
+    .await;
+
+    assert_eq!(dialogs.refused(), Vec::<String>::new());
+    assert_eq!(dialogs.reloads(), 0);
+    assert_eq!(
+        empty.database.kept_station().await.expect("the station"),
+        Some(empty.station)
+    );
+}
+
+#[tokio::test]
+async fn a_file_refused_is_said_and_the_window_is_not_reloaded() {
+    let elsewhere = TempDir::new().expect("a folder");
+    let file = elsewhere.path().join("Notes exemple.comptoir");
+    std::fs::write(&file, "Example: a text file, no export.").expect("the file");
+    let empty = an_empty_station().await;
+    let dialogs = DialogsStandIn::answering(Some(file));
+
+    import_from_the_menu(
+        &empty.database,
+        &dialogs,
+        &FixedStationTime::at(time(NOW), 1),
+    )
+    .await;
+
+    assert_eq!(
+        dialogs.refused(),
+        [
+            "Ce fichier n'est pas un export de Comptoir : ce n'est pas une base SQLite.\n\n\
+          Tes données n'ont pas changé."
+        ]
+    );
+    assert_eq!(dialogs.reloads(), 0);
+    assert_eq!(
+        empty.database.kept_station().await.expect("the station"),
+        Some(empty.station)
+    );
+    assert_eq!(
+        stations_of_the_entries(&empty.database).await,
+        Vec::<String>::new()
+    );
+}
+
+/// What the dialog says of each refusal, each followed by what it left.
+#[test]
+fn each_refusal_says_which() {
+    let file = Path::new("/example/Comptoir 2026-03-02.comptoir");
+    let said = |error: ImportError| {
+        let reason = reason_of(&error, file);
+        reason
+            .strip_suffix("\n\nTes données n'ont pas changé.")
+            .unwrap_or_else(|| panic!("the reason does not end with what it left: {reason}"))
+            .to_string()
+    };
+    let not_found = std::io::Error::from(std::io::ErrorKind::NotFound);
+
+    assert_eq!(
+        said(ImportError::Unreadable(not_found)),
+        "Le fichier /example/Comptoir 2026-03-02.comptoir n'existe plus."
+    );
+    assert_eq!(
+        said(ImportError::NotAnExport),
+        "Ce fichier est une base SQLite, mais pas un export de Comptoir."
+    );
+    assert_eq!(
+        said(ImportError::NewerFormat { found: 2, known: 1 }),
+        "Ce fichier a été exporté par une version plus récente de Comptoir (format 2, cette \
+         version lit jusqu'au format 1). Mets Comptoir à jour pour l'importer."
+    );
+    assert_eq!(
+        said(ImportError::NewerSchema {
+            found: 14,
+            known: 11
+        }),
+        "Ce fichier a été exporté par une version plus récente de Comptoir (schéma 14, cette \
+         version connaît jusqu'au schéma 11). Mets Comptoir à jour pour l'importer."
+    );
+    assert_eq!(
+        said(ImportError::OtherMigration { version: 3 }),
+        "Ce fichier n'a pas été écrit par Comptoir : sa migration 3 n'est pas celle de \
+         l'application."
+    );
+    assert_eq!(
+        said(ImportError::NotCreatedByTheMigrations {
+            kind: SchemaObject::Trigger,
+            name: "exemple_vidage".to_string(),
+        }),
+        "Ce fichier contient un déclencheur «\u{202f}exemple_vidage\u{202f}» que Comptoir n'a \
+         pas créé."
+    );
+    assert_eq!(
+        said(ImportError::NotCreatedByTheMigrations {
+            kind: SchemaObject::View,
+            name: "exemple\nsur deux lignes".to_string(),
+        }),
+        "Ce fichier contient une vue «\u{202f}exemple sur deux lignes\u{202f}» que Comptoir n'a \
+         pas créée."
+    );
+    assert_eq!(
+        said(ImportError::Missing {
+            kind: SchemaObject::Index,
+            name: "offer_supplier".to_string(),
+        }),
+        "Il manque à ce fichier l'index «\u{202f}offer_supplier\u{202f}» que Comptoir crée."
+    );
+    assert_eq!(
+        said(ImportError::RowRefused {
+            table: "article".to_string(),
+            source: sqlx::Error::RowNotFound,
+        }),
+        "Une ligne de la table «\u{202f}article\u{202f}» de ce fichier ne respecte pas les \
+         règles de cette version de Comptoir."
+    );
+    assert_eq!(
+        said(ImportError::NotCreatedByTheMigrations {
+            kind: SchemaObject::Table,
+            name: "\n".to_string(),
+        }),
+        "Ce fichier contient une table sans nom que Comptoir n'a pas créée."
+    );
+    assert_eq!(
+        said(ImportError::StationNotAnIdentifier),
+        "L'identifiant du poste que nomme ce fichier n'est pas valide."
+    );
+    assert_eq!(
+        said(ImportError::NotAFile),
+        "/example/Comptoir 2026-03-02.comptoir n'est pas un fichier."
+    );
+    let meanwhile = "Des modifications ont été enregistrées sur ce poste pendant l'import, qui \
+                     s'est arrêté. Recommence-le pour les remplacer.";
+    assert_eq!(said(ImportError::StationHasData), meanwhile);
+    assert_eq!(said(ImportError::ChangedMeanwhile), meanwhile);
+    assert_eq!(
+        said(ImportError::NoStation),
+        "Ce poste n'a pas d'identifiant, que l'import garde. Redémarre Comptoir pour qu'il en \
+         ait un, puis recommence l'import."
+    );
+    assert_eq!(
+        said(ImportError::CopyNotKept(std::io::Error::from(
+            std::io::ErrorKind::StorageFull
+        ))),
+        "La copie de la base actuelle n'a pas pu être écrite à côté d'elle."
+    );
+}

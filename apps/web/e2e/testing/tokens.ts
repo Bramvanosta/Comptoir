@@ -1,0 +1,39 @@
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+
+const TOKENS_FILE = fileURLToPath(
+  new URL("../../../../packages/ui/src/tokens.css", import.meta.url),
+);
+const HEXADECIMAL_COLOUR = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/;
+const HEXADECIMAL = 16;
+
+/** The value the tokens file gives a token, as it is written there. */
+export async function tokenValue(name: string): Promise<string> {
+  const tokens = await readFile(TOKENS_FILE, "utf8");
+  // The whole name: `--fg` is not the end of `--side-fg`.
+  const [, value] = new RegExp(`(?<![\\w-])${name}:([^;]+);`).exec(tokens) ?? [];
+  if (value === undefined) {
+    throw new Error(`The tokens file holds no token ${name}.`);
+  }
+  return value.trim();
+}
+
+/** The colour of a token as a browser gives a computed colour: `rgb(251, 243, 240)`. */
+export async function tokenColour(name: string): Promise<string> {
+  const value = await tokenValue(name);
+  const [, ...channels] = HEXADECIMAL_COLOUR.exec(value) ?? [];
+  if (channels.length === 0) {
+    throw new Error(`The token ${name} is not a colour of six hexadecimal digits: ${value}.`);
+  }
+  return `rgb(${channels.map((channel) => Number.parseInt(channel, HEXADECIMAL)).join(", ")})`;
+}
+
+/** The families of a font token, in their order, without their quotes. */
+export async function tokenFamilies(name: string): Promise<readonly string[]> {
+  return familiesOf(await tokenValue(name));
+}
+
+/** The families of a font stack, as the tokens file or a browser writes it. */
+export function familiesOf(stack: string): readonly string[] {
+  return stack.split(",").map((family) => family.trim().replace(/^["']|["']$/g, ""));
+}

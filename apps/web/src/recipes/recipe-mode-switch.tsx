@@ -1,0 +1,60 @@
+import { TwoWaySwitch } from "@comptoir/ui";
+import { type ReactElement, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { generatePath, useLocation, useNavigate } from "react-router";
+import { Path } from "../routes/paths.ts";
+
+/** The two modes of the page of a recipe, each at its path. */
+export const RecipeMode = {
+  Sheet: Path.RecipeSheet,
+  Editing: Path.Recipe,
+} as const;
+export type RecipeMode = (typeof RecipeMode)[keyof typeof RecipeMode];
+
+/** What the switch leaves in the state of the location it opens, so that the next one takes the focus. */
+const SWITCHED = "switchedMode";
+
+function isSwitched(state: unknown): boolean {
+  return typeof state === "object" && state !== null && SWITCHED in state;
+}
+
+/**
+ * The mode switch of the page of a recipe (CPT-07.7): its technical sheet or its editing, each at
+ * its own path, so that a link opens either. Choosing the other mode opens its path; the switch of
+ * the mode opened then takes the focus back on the mode chosen, where the keyboard left it.
+ */
+export function RecipeModeSwitch({
+  recipeId,
+  mode,
+}: {
+  readonly recipeId: string;
+  readonly mode: RecipeMode;
+}): ReactElement {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const frame = useRef<HTMLDivElement>(null);
+  const wasSwitched = isSwitched(state);
+
+  useEffect(() => {
+    if (wasSwitched) {
+      frame.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+    }
+  }, [wasSwitched]);
+
+  return (
+    <div ref={frame} className="recipe-mode-switch">
+      <TwoWaySwitch
+        label={t("recipes.mode.label")}
+        options={[
+          { value: RecipeMode.Sheet, label: t("recipes.mode.sheet") },
+          { value: RecipeMode.Editing, label: t("recipes.mode.editing") },
+        ]}
+        value={mode}
+        onValueChange={(chosen) =>
+          navigate(generatePath(chosen, { id: recipeId }), { state: { [SWITCHED]: true } })
+        }
+      />
+    </div>
+  );
+}

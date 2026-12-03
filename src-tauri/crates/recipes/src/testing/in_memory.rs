@@ -1,0 +1,840 @@
+use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
+use comptoir_kernel::Name;
+
+use std::cmp::Ordering;
+
+use crate::{
+    Article, ArticleId, Category, CategoryAddition, CategoryDescription, CategoryId,
+    CategoryReading, CategoryReplacement, CategoryRepository, Component, ComponentContent,
+    ComponentDescription, ComponentHeldContent, ComponentId, Ingredient, IngredientReading,
+    Ingredients, ListedRecipe, NamedRecipe, NestedRecipe, Nesting, Recipe, RecipeAddition,
+    RecipeDescription, RecipeId, RecipeReading, RecipeReplacement, RecipeRepository, Step,
+    StepDescription, StepId, YieldDescription,
+};
+
+/// The stores of Recipes in memory, as the tables of the database will be: the recipes, the
+/// components and the steps each with its recipe, and the categories, in the order they were kept,
+/// behind one in-memory write unit of the journal, which reads them outside a unit too. They
+/// implement every port of the stores. What a test keeps before the unit is composed is given to
+/// `holding_recipe` and `holding_category`: once the unit holds them, they are written only
+/// through a unit.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InMemoryRecipes {
+    recipes: Vec<RecipeDescription>,
+    components: Vec<(RecipeId, ComponentDescription)>,
+    steps: Vec<(RecipeId, StepDescription)>,
+    categories: Vec<CategoryDescription>,
+}
+
+fn description_of_recipe(recipe: &Recipe) -> RecipeDescription {
+    RecipeDescription {
+        id: recipe.id(),
+        name: recipe.name().value().to_string(),
+        r#yield: YieldDescription {
+            quantity: recipe.r#yield().quantity().clone(),
+            noun: recipe.r#yield().noun().map(str::to_string),
+        },
+        category_id: recipe.category_id(),
+    }
+}
+
+fn description_of_category(category: &Category) -> CategoryDescription {
+    CategoryDescription {
+        id: category.id(),
+        name: category.name().value().to_string(),
+        colour: category.colour().name().to_string(),
+        icon: category.icon().name().to_string(),
+        position: category.position(),
+    }
+}
+
+fn description_of_component(component: &Component) -> ComponentDescription {
+    let (content, loss) = match component.content() {
+        ComponentHeldContent::Ingredient { article_id, loss } => (
+            ComponentContent::Ingredient {
+                article_id: *article_id,
+            },
+            loss.as_ref().map(|loss| loss.percentage().clone()),
+        ),
+        ComponentHeldContent::Recipe { nested_recipe_id } => (
+            ComponentContent::Recipe {
+                nested_recipe_id: *nested_recipe_id,
+            },
+            None,
+        ),
+    };
+    ComponentDescription {
+        id: component.id(),
+        content,
+        quantity: component.quantity().clone(),
+        note: component.note().map(str::to_string),
+        loss,
+        position: component.position(),
+    }
+}
+
+fn description_of_step(step: &Step) -> StepDescription {
+    StepDescription {
+        id: step.id(),
+        content: step.content(),
+        position: step.position(),
+    }
+}
+
+/// The recipes in an order a read promises none of: the first given last, so that it is neither
+/// the order they were reached or kept in nor its reverse, and what orders them is the use case.
+/// The recipes without their steps, as the port reads them expanded and listed with their
+/// components.
+fn without_their_steps(recipes: Vec<Recipe>) -> Vec<Recipe> {
+    recipes.into_iter().map(Recipe::without_steps).collect()
+}
+
+fn in_no_order_promised(mut recipes: Vec<Recipe>) -> Vec<Recipe> {
+    if !recipes.is_empty() {
+        recipes.rotate_left(1);
+    }
+    recipes
+}
+
+fn nested_recipe_of(recipe: &Recipe) -> NestedRecipe {
+    NestedRecipe {
+        id: recipe.id(),
+        name: recipe.name().clone(),
+        r#yield: recipe.r#yield().clone(),
+        category_id: recipe.category_id(),
+    }
+}
+
+/// The identifiers given, each once, in the order first given.
+fn each_once<Id: Copy + PartialEq>(ids: &[Id]) -> impl Iterator<Item = Id> {
+    let mut met: Vec<Id> = Vec::with_capacity(ids.len());
+    for &id in ids {
+        if !met.contains(&id) {
+            met.push(id);
+        }
+    }
+    met.into_iter()
+}
+
+fn failure(message: String) -> InMemoryFailure {
+    InMemoryFailure(message)
+}
+
+/// The failure of a read of a recipe a component nests and that is not kept.
+fn not_kept(id: RecipeId) -> InMemoryFailure {
+    failure(format!(
+        "a component is kept in memory without the recipe {id} it nests"
+    ))
+}
+
+impl InMemoryRecipes {
+    /// These stores with the recipe, its components and its steps kept, as if they had been
+    /// written: its steps from the last, so that the order they are kept in is not theirs.
+    pub fn holding_recipe(mut self, recipe: &Recipe) -> Self {
+        self.recipes.push(description_of_recipe(recipe));
+        let components = recipe.components().iter().map(description_of_component);
+        self.components
+            .extend(components.map(|component| (recipe.id(), component)));
+        let steps = recipe.steps().iter().rev().map(description_of_step);
+        self.steps.extend(steps.map(|step| (recipe.id(), step)));
+        self
+    }
+
+    /// The recipe with its components and its steps, as the domain reads it back, or the failure
+    /// of a row it refuses.
+    fn recipe(&self, description: &RecipeDescription) -> Result<Recipe, InMemoryFailure> {
+        let of_the_recipe = self
+            .components
+            .iter()
+            .filter(|(id, _)| *id == description.id);
+        let components: Vec<ComponentDescription> = of_the_recipe
+            .map(|(_, component)| component.clone())
+            .collect();
+        let steps: Vec<StepDescription> = self
+            .steps
+            .iter()
+            .filter(|(id, _)| *id == description.id)
+            .map(|(_, step)| step.clone())
+            .collect();
+        Recipe::of(description, &components, &steps).map_err(|refusal| {
+            failure(format!(
+                "the recipe {} is kept in memory refused: {}",
+                description.id, refusal.message
+            ))
+        })
+    }
+
+    fn find(&self, id: RecipeId) -> Result<Option<Recipe>, InMemoryFailure> {
+        let found = self.recipes.iter().find(|recipe| recipe.id == id);
+        found
+            .map(|description| self.recipe(description))
+            .transpose()
+    }
+
+    fn all(&self) -> Result<Vec<Recipe>, InMemoryFailure> {
+        let recipes = self.recipes.iter();
+        recipes
+            .map(|description| self.recipe(description))
+            .collect()
+    }
+
+    fn listed(&self) -> Result<Vec<ListedRecipe>, InMemoryFailure> {
+        let all = self.all()?;
+        Ok(all.iter().map(ListedRecipe::from).collect())
+    }
+
+    /// The recipe that has the identifier and every recipe it contains, each once, in the order
+    /// first reached; none when no recipe has the identifier. It fails when a component nests a
+    /// recipe that is not kept, as the adapter of the database does.
+    fn every_recipe_from(&self, id: RecipeId) -> Result<Vec<Recipe>, InMemoryFailure> {
+        let Some(first) = self.find(id)? else {
+            return Ok(Vec::new());
+        };
+        let mut reached: Vec<Recipe> = vec![first];
+        let mut index = 0;
+        while let Some(recipe) = reached.get(index) {
+            index += 1;
+            let nested_ids: Vec<RecipeId> = recipe
+                .components()
+                .iter()
+                .filter_map(Component::nested_recipe_id)
+                .collect();
+            for nested_id in nested_ids {
+                if !reached.iter().any(|recipe| recipe.id() == nested_id) {
+                    reached.push(self.nested_recipe(nested_id)?);
+                }
+            }
+        }
+        Ok(reached)
+    }
+
+    /// Every recipe; it fails when a component nests a recipe that is not kept, as the adapter of
+    /// the database does.
+    fn all_with_every_recipe_nested(&self) -> Result<Vec<Recipe>, InMemoryFailure> {
+        let all = self.all()?;
+        for recipe in &all {
+            let nested_ids = recipe
+                .components()
+                .iter()
+                .filter_map(Component::nested_recipe_id);
+            for nested_id in nested_ids {
+                if !all.iter().any(|one| one.id() == nested_id) {
+                    return Err(not_kept(nested_id));
+                }
+            }
+        }
+        Ok(all)
+    }
+
+    /// The recipe a component nests, with its components; it fails when it is not kept.
+    fn nested_recipe(&self, id: RecipeId) -> Result<Recipe, InMemoryFailure> {
+        self.find(id)?.ok_or_else(|| not_kept(id))
+    }
+
+    fn nestings_from(&self, id: RecipeId) -> Result<Vec<Nesting>, InMemoryFailure> {
+        let all = self.every_recipe_from(id)?;
+        let named = |recipe: &Recipe| NamedRecipe {
+            id: recipe.id(),
+            name: recipe.name().value().to_string(),
+        };
+        let mut nestings = Vec::new();
+        for holder in &all {
+            let nested_ids = holder
+                .components()
+                .iter()
+                .filter_map(Component::nested_recipe_id);
+            for nested_id in each_once(&nested_ids.collect::<Vec<_>>()) {
+                if let Some(nested) = all.iter().find(|recipe| recipe.id() == nested_id) {
+                    nestings.push(Nesting {
+                        holder: named(holder),
+                        nested: named(nested),
+                    });
+                }
+            }
+        }
+        Ok(nestings)
+    }
+
+    /// The recipes that have a component that answers the test, each once, in the order of their
+    /// names whatever the case of their letters.
+    fn named_having(
+        &self,
+        test: impl Fn(&Component) -> bool,
+    ) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
+        let mut having: Vec<Recipe> = self.all()?;
+        having.retain(|recipe| recipe.components().iter().any(&test));
+        having.sort_by(|first, second| Ordering::from(first.name().compare(second.name())));
+        let named = having.iter().map(|recipe| NamedRecipe {
+            id: recipe.id(),
+            name: recipe.name().value().to_string(),
+        });
+        Ok(named.collect())
+    }
+
+    fn holding(&self, id: RecipeId) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
+        self.named_having(|component| component.nested_recipe_id() == Some(id))
+    }
+
+    fn named(&self, name: &Name) -> Result<Option<ListedRecipe>, InMemoryFailure> {
+        let listed = self.listed()?;
+        Ok(listed
+            .into_iter()
+            .find(|recipe| recipe.name.is_same_as(name)))
+    }
+
+    fn nested(&self, id: RecipeId) -> Result<NestedRecipe, InMemoryFailure> {
+        self.nested_recipe(id)
+            .map(|recipe| nested_recipe_of(&recipe))
+    }
+
+    fn component_at(
+        &self,
+        recipe_id: RecipeId,
+        component_id: ComponentId,
+    ) -> Result<usize, InMemoryFailure> {
+        let at = self
+            .components
+            .iter()
+            .position(|(id, component)| *id == recipe_id && component.id == component_id);
+        at.ok_or_else(|| {
+            failure(format!(
+                "the recipe {recipe_id} has no component {component_id} in memory"
+            ))
+        })
+    }
+}
+
+impl InMemoryRecipes {
+    /// These stores with the category kept, as if it had been written.
+    pub fn holding_category(mut self, category: &Category) -> Self {
+        self.categories.push(description_of_category(category));
+        self
+    }
+
+    /// Every category, as the domain reads it back, in the order of their places, or the failure
+    /// of a row it refuses.
+    fn categories_in_order(&self) -> Result<Vec<Category>, InMemoryFailure> {
+        let mut categories = self
+            .categories
+            .iter()
+            .map(|description| {
+                Category::define(description).map_err(|refusal| {
+                    failure(format!(
+                        "the category {} is kept in memory refused: {}",
+                        description.id, refusal.message
+                    ))
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        categories.sort_by_key(Category::position);
+        Ok(categories)
+    }
+
+    fn category(&self, id: CategoryId) -> Result<Option<Category>, InMemoryFailure> {
+        let categories = self.categories_in_order()?;
+        Ok(categories.into_iter().find(|category| category.id() == id))
+    }
+
+    fn category_named(&self, name: &Name) -> Result<Option<Category>, InMemoryFailure> {
+        let categories = self.categories_in_order()?;
+        Ok(categories
+            .into_iter()
+            .find(|category| category.name().is_same_as(name)))
+    }
+
+    fn category_at(&self, id: CategoryId) -> Result<usize, InMemoryFailure> {
+        let at = self.categories.iter().position(|kept| kept.id == id);
+        at.ok_or_else(|| failure(format!("the category {id} is not kept in memory")))
+    }
+
+    /// As the unique constraint of the table: no two categories at one place.
+    fn each_category_at_its_own_place(&self) -> Result<(), InMemoryFailure> {
+        let mut positions: Vec<i64> = self
+            .categories
+            .iter()
+            .map(|category| category.position)
+            .collect();
+        positions.sort_unstable();
+        if positions.windows(2).any(|pair| pair[0] == pair[1]) {
+            return Err(failure(
+                "two categories are kept in memory at one place".to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// As the foreign key of the table: a recipe is in a category kept, or in none.
+    fn in_a_category_kept(&self, recipe: &Recipe) -> Result<(), InMemoryFailure> {
+        match recipe.category_id() {
+            Some(category_id) if self.category(category_id)?.is_none() => Err(failure(format!(
+                "the recipe {} is kept in memory in a category that is not kept",
+                recipe.id()
+            ))),
+            _ => Ok(()),
+        }
+    }
+
+    fn step_at(&self, recipe_id: RecipeId, step_id: StepId) -> Result<usize, InMemoryFailure> {
+        let at = self
+            .steps
+            .iter()
+            .position(|(id, step)| *id == recipe_id && step.id == step_id);
+        at.ok_or_else(|| {
+            failure(format!(
+                "the recipe {recipe_id} has no step {step_id} in memory"
+            ))
+        })
+    }
+
+    /// As the unique constraint of the table: no two steps of a recipe at one position.
+    fn each_step_at_its_own_position(&self, recipe_id: RecipeId) -> Result<(), InMemoryFailure> {
+        let mut positions: Vec<i64> = self
+            .steps
+            .iter()
+            .filter(|(id, _)| *id == recipe_id)
+            .map(|(_, step)| step.position)
+            .collect();
+        positions.sort_unstable();
+        if positions.windows(2).any(|pair| pair[0] == pair[1]) {
+            return Err(failure(format!(
+                "two steps of the recipe {recipe_id} are kept in memory at one position"
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// In memory the units run one after the other: reading inside one is reading alone.
+impl RecipeRepository for InMemoryRecipes {
+    type Error = InMemoryFailure;
+
+    async fn find_recipe_for_change(
+        &mut self,
+        id: RecipeId,
+    ) -> Result<Option<Recipe>, InMemoryFailure> {
+        self.find(id)
+    }
+
+    async fn nested_recipe_of_component_for_change(
+        &mut self,
+        id: RecipeId,
+    ) -> Result<NestedRecipe, InMemoryFailure> {
+        self.nested(id)
+    }
+
+    async fn find_nested_recipe_kept_from_deletion(
+        &mut self,
+        id: RecipeId,
+    ) -> Result<Option<NestedRecipe>, InMemoryFailure> {
+        Ok(self.find(id)?.as_ref().map(nested_recipe_of))
+    }
+
+    async fn nested_recipes_of_components_for_change(
+        &mut self,
+        ids: &[RecipeId],
+    ) -> Result<Vec<NestedRecipe>, InMemoryFailure> {
+        each_once(ids).map(|id| self.nested(id)).collect()
+    }
+
+    async fn nestings_below(&mut self, id: RecipeId) -> Result<Vec<Nesting>, InMemoryFailure> {
+        self.nestings_from(id)
+    }
+
+    async fn recipes_holding_for_change(
+        &mut self,
+        id: RecipeId,
+    ) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
+        self.holding(id)
+    }
+
+    async fn recipes_using_article(
+        &mut self,
+        id: ArticleId,
+    ) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
+        self.named_having(|component| component.article_id() == Some(id))
+    }
+
+    /// As the table: a name belongs to one recipe, then an identifier is never met twice.
+    async fn add_recipe(&mut self, recipe: &Recipe) -> Result<RecipeAddition, InMemoryFailure> {
+        self.in_a_category_kept(recipe)?;
+        if self.named(recipe.name())?.is_some() {
+            return Ok(RecipeAddition::NameAlreadyUsed);
+        }
+        if self.recipes.iter().any(|kept| kept.id == recipe.id()) {
+            let id = recipe.id();
+            return Err(failure(format!(
+                "the recipe {id} is already kept in memory"
+            )));
+        }
+        self.recipes.push(description_of_recipe(recipe));
+        Ok(RecipeAddition::Added)
+    }
+
+    async fn replace_recipe(
+        &mut self,
+        recipe: &Recipe,
+    ) -> Result<RecipeReplacement, InMemoryFailure> {
+        let Some(at) = self.recipes.iter().position(|kept| kept.id == recipe.id()) else {
+            return Ok(RecipeReplacement::UnknownRecipe);
+        };
+        self.in_a_category_kept(recipe)?;
+        let named = self.named(recipe.name())?;
+        if named.is_some_and(|same_name| same_name.id != recipe.id()) {
+            return Ok(RecipeReplacement::NameAlreadyUsed);
+        }
+        self.recipes[at] = description_of_recipe(recipe);
+        Ok(RecipeReplacement::Replaced)
+    }
+
+    /// As the table, whose foreign keys have no cascade: a recipe still referred to is a fault.
+    async fn remove_recipe(&mut self, id: RecipeId) -> Result<(), InMemoryFailure> {
+        let Some(at) = self.recipes.iter().position(|kept| kept.id == id) else {
+            return Err(failure(format!("the recipe {id} is not kept in memory")));
+        };
+        let has_components = self.components.iter().any(|(of, _)| *of == id);
+        if has_components || self.steps.iter().any(|(of, _)| *of == id) {
+            return Err(failure(format!(
+                "the recipe {id} is removed in memory with its components or its steps"
+            )));
+        }
+        if !self.holding(id)?.is_empty() {
+            return Err(failure(format!(
+                "the recipe {id} is removed in memory while another recipe holds it"
+            )));
+        }
+        self.recipes.remove(at);
+        Ok(())
+    }
+
+    /// As the table: a component belongs to a recipe kept, under an identifier no other has, at a
+    /// position no other component of its recipe has, and nests a recipe kept that is not its own.
+    async fn add_component(
+        &mut self,
+        recipe_id: RecipeId,
+        component: &Component,
+    ) -> Result<(), InMemoryFailure> {
+        if !self.recipes.iter().any(|recipe| recipe.id == recipe_id) {
+            let id = component.id();
+            return Err(failure(format!(
+                "the component {id} is added in memory to no recipe"
+            )));
+        }
+        if self
+            .components
+            .iter()
+            .any(|(_, kept)| kept.id == component.id())
+        {
+            let id = component.id();
+            return Err(failure(format!(
+                "the component {id} is already kept in memory"
+            )));
+        }
+        if let Some(nested_recipe_id) = component.nested_recipe_id() {
+            let id = component.id();
+            if nested_recipe_id == recipe_id {
+                return Err(failure(format!(
+                    "the component {id} nests in memory its own recipe"
+                )));
+            }
+            if self.find(nested_recipe_id)?.is_none() {
+                return Err(failure(format!(
+                    "the component {id} nests in memory a recipe that is not kept"
+                )));
+            }
+        }
+        let position_taken = self
+            .components
+            .iter()
+            .any(|(id, kept)| *id == recipe_id && kept.position == component.position());
+        if position_taken {
+            return Err(failure(format!(
+                "two components of the recipe {recipe_id} are kept in memory at one position"
+            )));
+        }
+        self.components
+            .push((recipe_id, description_of_component(component)));
+        Ok(())
+    }
+
+    /// Writes the quantity, the note and the loss alone, as the table does.
+    async fn replace_component(
+        &mut self,
+        recipe_id: RecipeId,
+        component: &Component,
+    ) -> Result<(), InMemoryFailure> {
+        let at = self.component_at(recipe_id, component.id())?;
+        let replacement = description_of_component(component);
+        let kept = &mut self.components[at].1;
+        kept.quantity = replacement.quantity;
+        kept.note = replacement.note;
+        kept.loss = replacement.loss;
+        Ok(())
+    }
+
+    async fn remove_component(
+        &mut self,
+        recipe_id: RecipeId,
+        component_id: ComponentId,
+    ) -> Result<(), InMemoryFailure> {
+        let at = self.component_at(recipe_id, component_id)?;
+        self.components.remove(at);
+        Ok(())
+    }
+
+    /// As the table: a step belongs to a recipe kept, under an identifier no other has, at a
+    /// position no other step of its recipe has.
+    async fn add_step(&mut self, recipe_id: RecipeId, step: &Step) -> Result<(), InMemoryFailure> {
+        let id = step.id();
+        if !self.recipes.iter().any(|recipe| recipe.id == recipe_id) {
+            return Err(failure(format!(
+                "the step {id} is added in memory to no recipe"
+            )));
+        }
+        if self.steps.iter().any(|(_, kept)| kept.id == id) {
+            return Err(failure(format!("the step {id} is already kept in memory")));
+        }
+        self.steps.push((recipe_id, description_of_step(step)));
+        self.each_step_at_its_own_position(recipe_id)
+    }
+
+    /// Writes the text and the times alone, as the table does.
+    async fn replace_step(
+        &mut self,
+        recipe_id: RecipeId,
+        step: &Step,
+    ) -> Result<(), InMemoryFailure> {
+        let at = self.step_at(recipe_id, step.id())?;
+        self.steps[at].1.content = step.content();
+        Ok(())
+    }
+
+    async fn remove_step(
+        &mut self,
+        recipe_id: RecipeId,
+        step_id: StepId,
+    ) -> Result<(), InMemoryFailure> {
+        let at = self.step_at(recipe_id, step_id)?;
+        self.steps.remove(at);
+        Ok(())
+    }
+
+    /// Writes the positions alone, all of them before the constraint is checked, as one statement
+    /// of the table does.
+    async fn reposition_steps(
+        &mut self,
+        recipe_id: RecipeId,
+        steps: &[Step],
+    ) -> Result<(), InMemoryFailure> {
+        for step in steps {
+            let at = self.step_at(recipe_id, step.id())?;
+            self.steps[at].1.position = step.position();
+        }
+        self.each_step_at_its_own_position(recipe_id)
+    }
+}
+
+/// In memory the units run one after the other: reading inside one is reading alone, and so the
+/// writes of the order follow each other.
+impl CategoryRepository for InMemoryRecipes {
+    type Error = InMemoryFailure;
+
+    async fn list_categories_for_change(&mut self) -> Result<Vec<Category>, InMemoryFailure> {
+        self.categories_in_order()
+    }
+
+    async fn find_category_for_change(
+        &mut self,
+        id: CategoryId,
+    ) -> Result<Option<Category>, InMemoryFailure> {
+        self.category(id)
+    }
+
+    async fn find_category_kept_from_deletion(
+        &mut self,
+        id: CategoryId,
+    ) -> Result<Option<Category>, InMemoryFailure> {
+        self.category(id)
+    }
+
+    /// As the table: a name belongs to one category, an identifier is never met twice, and a
+    /// place to one category.
+    async fn add_category(
+        &mut self,
+        category: &Category,
+    ) -> Result<CategoryAddition, InMemoryFailure> {
+        if self.category_named(category.name())?.is_some() {
+            return Ok(CategoryAddition::NameAlreadyUsed);
+        }
+        if self.categories.iter().any(|kept| kept.id == category.id()) {
+            let id = category.id();
+            return Err(failure(format!(
+                "the category {id} is already kept in memory"
+            )));
+        }
+        self.categories.push(description_of_category(category));
+        self.each_category_at_its_own_place()?;
+        Ok(CategoryAddition::Added)
+    }
+
+    /// As the table: the name, the colour and the icon alone are written, never the place.
+    async fn replace_category(
+        &mut self,
+        category: &Category,
+    ) -> Result<CategoryReplacement, InMemoryFailure> {
+        let Some(at) = self
+            .categories
+            .iter()
+            .position(|kept| kept.id == category.id())
+        else {
+            return Ok(CategoryReplacement::UnknownCategory);
+        };
+        let named = self.category_named(category.name())?;
+        if named.is_some_and(|same_name| same_name.id() != category.id()) {
+            return Ok(CategoryReplacement::NameAlreadyUsed);
+        }
+        let replacement = description_of_category(category);
+        let kept = &mut self.categories[at];
+        kept.name = replacement.name;
+        kept.colour = replacement.colour;
+        kept.icon = replacement.icon;
+        Ok(CategoryReplacement::Replaced)
+    }
+
+    /// Writes the places alone, all of them before the constraint is checked, as one statement of
+    /// the table does.
+    async fn reposition_categories(
+        &mut self,
+        categories: &[Category],
+    ) -> Result<(), InMemoryFailure> {
+        for category in categories {
+            let at = self.category_at(category.id())?;
+            self.categories[at].position = category.position();
+        }
+        self.each_category_at_its_own_place()
+    }
+}
+
+/// The categories as the units committed them, read outside any unit.
+impl CategoryReading for InMemoryWriteUnit<InMemoryRecipes> {
+    type Error = InMemoryFailure;
+
+    async fn list_categories(&self) -> Result<Vec<Category>, InMemoryFailure> {
+        self.stores().categories_in_order()
+    }
+
+    async fn find_category_by_name(
+        &self,
+        name: &Name,
+    ) -> Result<Option<Category>, InMemoryFailure> {
+        self.stores().category_named(name)
+    }
+}
+
+/// The recipes as the units committed them, read outside any unit.
+impl RecipeReading for InMemoryWriteUnit<InMemoryRecipes> {
+    type Error = InMemoryFailure;
+
+    async fn find_recipe(&self, id: RecipeId) -> Result<Option<Recipe>, InMemoryFailure> {
+        self.stores().find(id)
+    }
+
+    async fn find_recipe_by_name(
+        &self,
+        name: &Name,
+    ) -> Result<Option<ListedRecipe>, InMemoryFailure> {
+        self.stores().named(name)
+    }
+
+    async fn list_recipes(&self) -> Result<Vec<ListedRecipe>, InMemoryFailure> {
+        self.stores().listed()
+    }
+
+    async fn nested_recipes_of_components(
+        &self,
+        ids: &[RecipeId],
+    ) -> Result<Vec<NestedRecipe>, InMemoryFailure> {
+        let stores = self.stores();
+        each_once(ids).map(|id| stores.nested(id)).collect()
+    }
+
+    async fn find_recipe_and_every_recipe_below(
+        &self,
+        id: RecipeId,
+    ) -> Result<Vec<Recipe>, InMemoryFailure> {
+        self.stores()
+            .every_recipe_from(id)
+            .map(without_their_steps)
+            .map(in_no_order_promised)
+    }
+
+    async fn list_recipes_with_components(&self) -> Result<Vec<Recipe>, InMemoryFailure> {
+        let all = self.stores().all_with_every_recipe_nested();
+        all.map(without_their_steps).map(in_no_order_promised)
+    }
+
+    async fn recipes_holding(&self, id: RecipeId) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
+        self.stores().holding(id)
+    }
+}
+
+/// The articles of Purchasing as the recipes read them, inside a unit and outside any, as a test
+/// tells them: none until a test keeps one. It reads nothing of the stores it is given, where the
+/// app crate's reads the articles of Purchasing.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InMemoryIngredients {
+    articles: Vec<Article>,
+}
+
+impl InMemoryIngredients {
+    /// These articles, and this one too, in the place of the one that had its identifier.
+    pub fn holding_article(mut self, article: Article) -> Self {
+        self.articles.retain(|kept| kept.id != article.id);
+        self.articles.push(article);
+        self
+    }
+
+    fn find(&self, id: ArticleId) -> Option<&Article> {
+        self.articles.iter().find(|article| article.id == id)
+    }
+
+    fn of_component(&self, id: ArticleId) -> Result<&Article, InMemoryFailure> {
+        self.find(id).ok_or_else(|| {
+            failure(format!(
+                "a component is kept in memory without its article {id}"
+            ))
+        })
+    }
+}
+
+/// In memory the units run one after the other: nothing deletes an article meanwhile.
+impl<S> Ingredients<S> for InMemoryIngredients {
+    type Error = InMemoryFailure;
+
+    async fn find_article_kept_from_deletion(
+        &self,
+        _: &mut S,
+        id: ArticleId,
+    ) -> Result<Option<Article>, InMemoryFailure> {
+        Ok(self.find(id).cloned())
+    }
+
+    async fn article_of_component(
+        &self,
+        _: &mut S,
+        id: ArticleId,
+    ) -> Result<Article, InMemoryFailure> {
+        self.of_component(id).cloned()
+    }
+}
+
+impl IngredientReading for InMemoryIngredients {
+    type Error = InMemoryFailure;
+
+    async fn ingredients_of_components(
+        &self,
+        ids: &[ArticleId],
+    ) -> Result<Vec<Ingredient>, InMemoryFailure> {
+        let ingredients = each_once(ids).map(|id| self.of_component(id).map(Ingredient::from));
+        ingredients.collect()
+    }
+}

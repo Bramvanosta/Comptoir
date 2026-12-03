@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-recipe-cost"
+description = "Enables the read_recipe_cost command without any pre-configured scope."
+commands.allow = ["read_recipe_cost"]
+
+[[permission]]
+identifier = "deny-read-recipe-cost"
+description = "Denies the read_recipe_cost command without any pre-configured scope."
+commands.deny = ["read_recipe_cost"]

@@ -1,0 +1,509 @@
+import type { Page } from "@playwright/test";
+import { generatePath } from "react-router";
+import type { ComponentOnItsPage, Recipe, ShownRecipes } from "../api/bindings.ts";
+import { Path } from "../routes/paths.ts";
+import { aCategory } from "../testing/category-builder.ts";
+import {
+  answerCommand,
+  answerCommandOnceReleased,
+  callsHandedBackTo,
+  commandsCalledBy,
+  failCommand,
+} from "../testing/command-answers.ts";
+import { aRecipe, aStep } from "../testing/recipe-builder.ts";
+import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
+import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
+import { answerTheRecipes } from "../testing/recipes-answered.ts";
+import { aShownRecipe } from "../testing/shown-recipe-builder.ts";
+import { BARE_FIXTURE_PATH } from "../testing/stage/fixture-paths.ts";
+import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+
+// Examples, on the fictional tart of the mockup (m1.html, view 3, the menu "…"; the banner is
+// described under the mockup, not drawn): the core is the test's, in the stage, and the clock of the page is the test's, so that "however late" is an hour it runs.
+const MESSAGE = "An example of a message.";
+const AN_HOUR = 3_600_000;
+
+const TARTS = aCategory().build();
+const TART_ID = "00000000-0000-4000-8000-0000000007a1";
+const COPY_ID = "00000000-0000-4000-8000-0000000007a2";
+const BUTTER = {
+  id: "00000000-0000-4000-8000-0000000006a2",
+  name: "Beurre doux",
+  unit: "gram",
+} as const;
+const LIME = {
+  id: "00000000-0000-4000-8000-0000000006a3",
+  name: "Citron vert",
+  unit: "piece",
+} as const;
+const ROLL = aStep("01", "1", "Abaisser la pâte sucrée à 2,5 mm entre deux feuilles.", {
+  workingTime: ["15", "15 min"],
+});
+const FILL = aStep("02", "2", "Garnir chaque fond à ras bord de crème citron.");
+
+const tart = (): ReturnType<typeof aRecipe> =>
+  aRecipe()
+    .withId(TART_ID)
+    .inCategory(TARTS)
+    .withIngredient(BUTTER, ["20", "gram", "g"], { note: "pour les moules" })
+    .withIngredient(LIME, ["1", "piece", "pièce"], { lossValue: "60", canNudgeDown: false })
+    .counting("2");
+const TART = tart().withSteps([ROLL, FILL], "15 min de travail").build();
+const THE_TART: RecipePageHeld = {
+  recipe: TART,
+  cost: aRecipeCost().of(TART).build(),
+  categories: [TARTS],
+};
+/** The line of the tart at a place, from 0. */
+function lineAt(place: number): ComponentOnItsPage {
+  const line = TART.components[place];
+  if (line === undefined) {
+    throw new Error(`The tart has no line at ${place}.`);
+  }
+  return line;
+}
+const BUTTER_LINE = lineAt(0);
+const LIME_LINE = lineAt(1);
+
+const PATH_OF_THE_TART = generatePath(Path.Recipe, { id: TART_ID });
+
+// The tart as the list of the recipes shows it, alone in its category, then without it.
+const TART_TILE = aShownRecipe()
+  .withId(TART_ID)
+  .named("Tartelette citron meringuée")
+  .ofBatch("12 pièces")
+  .costing("0,77 €", "/ pièce")
+  .build();
+const WITH_THE_TART: ShownRecipes = {
+  lines: [{ category: TARTS, countShown: "1 recette", recipes: [TART_TILE] }],
+  count: 1,
+  countShown: "1 recette",
+  toCompleteShown: null,
+  keptShown: null,
+  chips: {
+    everyShown: "1",
+    toCompleteShown: "0",
+    categories: [{ category: TARTS, countShown: "1" }],
+  },
+};
+const WITHOUT_THE_TART: ShownRecipes = {
+  lines: [],
+  count: 0,
+  countShown: "0 recette",
+  toCompleteShown: null,
+  keptShown: null,
+  chips: {
+    everyShown: "0",
+    toCompleteShown: "0",
+    categories: [{ category: TARTS, countShown: "0" }],
+  },
+};
+
+async function openTheTart(page: Page, state: string): Promise<void> {
+  answerTheRecipePage(page, THE_TART);
+  await openScreen(page, {
+    screen: Screen.RecipeEditing,
+    state,
+    path: PATH_OF_THE_TART,
+  });
+}
+
+/** Takes the clock of the page in the hands of the test, stopped, before the page opens. */
+async function holdTheClock(page: Page): Promise<void> {
+  await page.clock.install();
+}
+
+const menuButton = (page: Page) => page.getByRole("button", { name: "Autres actions" });
+const entry = (page: Page, name: string) => page.getByRole("menuitem", { name });
+const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
+const undo = (page: Page) => page.getByRole("button", { name: "Annuler", exact: true });
+const close = (page: Page) => page.getByRole("button", { name: "Fermer", exact: true });
+const lines = (page: Page) =>
+  page.getByRole("region", { name: /^Composants/u }).getByRole("listitem");
+const binOfLine = (page: Page, name: string) =>
+  page.getByRole("button", { name: `Retirer ${name} de la recette` });
+const numbers = (page: Page) =>
+  page.getByRole("list", { name: "Étapes de la recette" }).locator(".recipe-step-number");
+const binOfStep = (page: Page, number: string) =>
+  page.getByRole("button", { name: `Supprimer l'étape ${number}`, exact: true });
+const removals = (page: Page, command: string) =>
+  commandsCalledBy(page).filter((called) => called === command);
+
+const answerTheLineRemoval = (page: Page, id: string) =>
+  answerCommand(page, { command: "removeComponent", arguments: [TART_ID, id], answer: null });
+
+test("CPT-07.12: the menu of the recipe sits on the right of its head, with Dupliquer and Supprimer la recette", async ({
+  page,
+}) => {
+  await openTheTart(page, "menu");
+
+  await menuButton(page).click();
+
+  await expect(page.getByRole("menu", { name: "Autres actions" }).getByRole("menuitem")).toHaveText(
+    ["Dupliquer", "Supprimer la recette"],
+  );
+  const head = await page.locator(".recipe-page-head").boundingBox();
+  const button = await menuButton(page).boundingBox();
+  expect((button?.x ?? 0) + (button?.width ?? 0)).toBeCloseTo(
+    (head?.x ?? 0) + (head?.width ?? 0),
+    0,
+  );
+  await keepScreen(page);
+});
+
+const NAME_OF_THE_COPY = "Tartelette citron meringuée (copie)";
+
+/** Answers the duplication of the tart with its copy, which has no line, and the page of the copy. */
+function answerTheCopy(page: Page): readonly unknown[] {
+  // What the command answers, the copy as a recipe is read: the page then reads it as it shows it.
+  const copy: Recipe = {
+    id: COPY_ID,
+    name: NAME_OF_THE_COPY,
+    yield: { value: { numerator: "12", denominator: "1" }, unit: "piece" },
+    yieldNoun: "pièces",
+    categoryId: TARTS.id,
+    components: [],
+    steps: [],
+    stepTotals: { workingTime: 0, applianceTimes: [], restingTime: 0 },
+  };
+  const duplicated = answerCommand(page, {
+    command: "duplicateRecipe",
+    arguments: [TART_ID],
+    answer: copy,
+  });
+  const ofTheCopy = aRecipe().withId(COPY_ID).named(NAME_OF_THE_COPY).inCategory(TARTS).build();
+  answerTheRecipePage(page, {
+    recipe: ofTheCopy,
+    cost: aRecipeCost().of(ofTheCopy).build(),
+    categories: [TARTS],
+  });
+  return duplicated;
+}
+
+test("CPT-07.12 AC1: Dupliquer opens the copy the core made, in editing, under the name it gave", async ({
+  page,
+}) => {
+  await openTheTart(page, "duplicated");
+  const duplicated = answerTheCopy(page);
+
+  await menuButton(page).click();
+  await entry(page, "Dupliquer").click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME_OF_THE_COPY);
+  await expect(page.getByRole("textbox", { name: "Nom de la recette" })).toHaveValue(
+    NAME_OF_THE_COPY,
+  );
+  expect(new URL(page.url()).pathname).toBe(generatePath(Path.Recipe, { id: COPY_ID }));
+  expect(duplicated).toHaveLength(1);
+});
+
+test("CPT-07.12 AC1, AC3: Dupliquer with a banner open sends its removal first, and the copy is made once the core answered it", async ({
+  page,
+}) => {
+  await openTheTart(page, "duplicated-after-a-removal");
+  const removed = answerCommandOnceReleased(page, {
+    command: "removeComponent",
+    arguments: [TART_ID, BUTTER_LINE.id],
+    answer: null,
+  });
+  answerTheCopy(page);
+
+  await binOfLine(page, "Beurre doux").click();
+  await menuButton(page).click();
+  await entry(page, "Dupliquer").click();
+
+  await expect.poll(() => removed.received.length).toBe(1);
+  expect(commandsCalledBy(page)).not.toContain("duplicate_recipe");
+  removed.release();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME_OF_THE_COPY);
+  await expect(lines(page).filter({ hasText: "Beurre doux" })).toHaveCount(0);
+  const called = commandsCalledBy(page);
+  expect(removals(page, "remove_component")).toHaveLength(1);
+  expect(called.indexOf("remove_component")).toBeLessThan(called.indexOf("duplicate_recipe"));
+  await expect(banner(page)).toHaveCount(0);
+});
+
+test("CPT-07.12 AC1: a duplication the core refuses is said under the head, and the recipe stays", async ({
+  page,
+}) => {
+  await openTheTart(page, "duplication-refused");
+  failCommand(page, {
+    command: "duplicateRecipe",
+    arguments: [TART_ID],
+    refusal: { kind: "database", message: MESSAGE },
+  });
+
+  await menuButton(page).click();
+  await entry(page, "Dupliquer").click();
+
+  await expect(page.locator(".recipe-page-said")).toHaveText(
+    "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+  );
+  expect(new URL(page.url()).pathname).toBe(PATH_OF_THE_TART);
+});
+
+test("CPT-07.12 AC2: a component whose bin is pressed is hidden and the banner shows; Annuler, however late, brings it back at its place, the focus on its bin, and nothing was sent", async ({
+  page,
+}) => {
+  await holdTheClock(page);
+  await openTheTart(page, "undo-banner");
+
+  await binOfLine(page, "Beurre doux").click();
+
+  await expect(lines(page)).toHaveCount(1);
+  await expect(banner(page)).toContainText("Composant retiré : Beurre doux.");
+  await keepScreen(page);
+
+  await page.clock.runFor(AN_HOUR);
+  await expect(banner(page)).toBeVisible();
+  await undo(page).focus();
+  await undo(page).press("Enter");
+
+  await expect(lines(page)).toHaveCount(2);
+  await expect(lines(page).first()).toContainText("Beurre doux");
+  await expect(binOfLine(page, "Beurre doux")).toBeFocused();
+  await expect(banner(page)).toHaveCount(0);
+  expect(commandsCalledBy(page)).not.toContain("remove_component");
+});
+
+test("CPT-07.12 AC2: a step whose bin is pressed is hidden and the banner shows; Annuler, however late, brings it back at its place, and nothing was sent", async ({
+  page,
+}) => {
+  await holdTheClock(page);
+  await openTheTart(page, "step-undone");
+
+  await binOfStep(page, "1").click();
+
+  await expect(numbers(page)).toHaveText(["2"]);
+  await expect(banner(page)).toContainText("Étape 1 supprimée.");
+
+  await page.clock.runFor(AN_HOUR);
+  await undo(page).click();
+
+  await expect(numbers(page)).toHaveText(["1", "2"]);
+  expect(commandsCalledBy(page)).not.toContain("remove_step");
+});
+
+test("CPT-07.12 AC3: a removal whose banner was closed is sent once, and the recipe and its cost are read again", async ({
+  page,
+}) => {
+  await openTheTart(page, "removal-sent");
+  answerTheLineRemoval(page, LIME_LINE.id);
+  const without = tart().counting("1").withSteps([ROLL, FILL], "15 min de travail").build();
+  answerCommand(page, {
+    command: "readRecipe",
+    arguments: [TART_ID],
+    answer: { ...without, components: [BUTTER_LINE] },
+  });
+
+  await binOfLine(page, "Citron vert").click();
+  await close(page).click();
+
+  await expect(page.getByRole("heading", { level: 2, name: "Composants 1" })).toBeVisible();
+  await expect(banner(page)).toHaveCount(0);
+  expect(removals(page, "remove_component")).toHaveLength(1);
+  expect(commandsCalledBy(page).slice(-3)).toEqual([
+    "remove_component",
+    "read_recipe",
+    "read_recipe_cost",
+  ]);
+});
+
+test("CPT-07.12 AC3: a page left inside the application with a banner open sends its removal once", async ({
+  page,
+}) => {
+  await openTheTart(page, "removal-sent-on-leaving");
+  const removed = answerCommandOnceReleased(page, {
+    command: "removeComponent",
+    arguments: [TART_ID, BUTTER_LINE.id],
+    answer: null,
+  });
+  answerTheRecipes(page, WITH_THE_TART);
+
+  await binOfLine(page, "Beurre doux").click();
+  await page.getByRole("link", { name: "Recettes" }).click();
+
+  await expect.poll(() => removed.received.length).toBe(1);
+  removed.release();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
+  await expect(banner(page)).toHaveCount(0);
+  expect(removals(page, "remove_component")).toHaveLength(1);
+});
+
+test("CPT-07.12 AC3: a removal outlives the frame, a bare screen opened with its banner sending it once", async ({
+  page,
+}) => {
+  await openTheTart(page, "removal-sent-on-a-bare-screen");
+  const removed = answerTheLineRemoval(page, BUTTER_LINE.id);
+
+  await binOfLine(page, "Beurre doux").click();
+  await expect(banner(page)).toBeVisible();
+  // A path opened inside the application without a link, as the router follows the history.
+  await page.evaluate((path) => {
+    window.history.pushState(null, "", path);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, BARE_FIXTURE_PATH);
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Exemple d'écran sans cadre");
+  await expect.poll(() => removed.length).toBe(1);
+  expect(removals(page, "remove_component")).toHaveLength(1);
+});
+
+test("CPT-07.12: an application that quits with a banner open sends nothing, and the thing stays", async ({
+  page,
+}) => {
+  await openTheTart(page, "removal-not-sent-on-quitting");
+
+  await binOfStep(page, "2").click();
+  await expect(banner(page)).toBeVisible();
+  // The page loaded again is the window opened again: what the closed one held is gone with it.
+  await page.reload();
+
+  await expect(numbers(page)).toHaveText(["1", "2"]);
+  expect(commandsCalledBy(page)).not.toContain("remove_step");
+});
+
+test("CPT-07.12 AC4: Supprimer la recette on a recipe others hold names them as the core joins them, and hides nothing", async ({
+  page,
+}) => {
+  await openTheTart(page, "deletion-kept");
+  answerCommand(page, {
+    command: "readRecipeUses",
+    arguments: [TART_ID],
+    answer: {
+      uses: [
+        { kind: "recipe", name: "Assortiment exemple" },
+        { kind: "recipe", name: "Plateau exemple" },
+      ],
+      usesShown: "« Assortiment exemple » et « Plateau exemple »",
+    },
+  });
+
+  await menuButton(page).click();
+  await entry(page, "Supprimer la recette").click();
+
+  await expect(page.getByRole("alert").filter({ hasText: "utilisée" })).toHaveText(
+    "Cette recette ne peut pas être supprimée tant qu'elle est utilisée dans « Assortiment exemple » et « Plateau exemple ».",
+  );
+  expect(new URL(page.url()).pathname).toBe(PATH_OF_THE_TART);
+  await expect(lines(page)).toHaveCount(2);
+  await expect(banner(page)).toHaveCount(0);
+  expect(commandsCalledBy(page)).not.toContain("delete_recipe");
+});
+
+test("CPT-07.12 AC4: Supprimer la recette on a recipe no other holds opens the list with the banner, the recipe hidden; Annuler brings it back and sends nothing", async ({
+  page,
+}) => {
+  await holdTheClock(page);
+  await openTheTart(page, "deletion-undone");
+  answerCommand(page, {
+    command: "readRecipeUses",
+    arguments: [TART_ID],
+    answer: { uses: [], usesShown: "" },
+  });
+  answerTheRecipes(page, WITH_THE_TART);
+
+  await menuButton(page).click();
+  await entry(page, "Supprimer la recette").click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
+  await expect(banner(page)).toContainText("Recette supprimée : Tartelette citron meringuée.");
+  await expect(page.getByRole("link", { name: /^Tartelette citron meringuée/u })).toHaveCount(0);
+
+  await page.clock.runFor(AN_HOUR);
+  await undo(page).focus();
+  await undo(page).press("Enter");
+
+  await expect(page.getByRole("link", { name: /^Tartelette citron meringuée/u })).toBeFocused();
+  expect(commandsCalledBy(page)).not.toContain("delete_recipe");
+});
+
+test("CPT-07.12 AC3, AC4: the deletion of a recipe is sent once its banner on the list is closed, and the list is read again", async ({
+  page,
+}) => {
+  await openTheTart(page, "deletion-sent");
+  answerCommand(page, {
+    command: "readRecipeUses",
+    arguments: [TART_ID],
+    answer: { uses: [], usesShown: "" },
+  });
+  answerTheRecipes(page, WITH_THE_TART);
+  const deleted = answerCommand(page, {
+    command: "deleteRecipe",
+    arguments: [TART_ID],
+    answer: null,
+  });
+
+  await menuButton(page).click();
+  await entry(page, "Supprimer la recette").click();
+  await expect(banner(page)).toBeVisible();
+  // The list's first read, asked as it opens under the banner, has its answer before the core's
+  // answer changes: else it reads the list without the tart before the deletion is sent.
+  await expect.poll(() => callsHandedBackTo(page, "list_recipes")).toBe(1);
+  answerTheRecipes(page, WITHOUT_THE_TART);
+  await close(page).click();
+
+  await expect(page.getByText("Aucune recette pour l'instant.")).toBeVisible();
+  await expect
+    .poll(() => commandsCalledBy(page).slice(-2))
+    .toEqual(["delete_recipe", "list_recipes"]);
+  expect(deleted).toHaveLength(1);
+});
+
+test("CPT-07.12 AC4: a deletion the core refuses once sent, since a recipe took the recipe meanwhile, shows it again and says why", async ({
+  page,
+}) => {
+  await openTheTart(page, "deletion-refused");
+  answerCommand(page, {
+    command: "readRecipeUses",
+    arguments: [TART_ID],
+    answer: { uses: [], usesShown: "" },
+  });
+  answerTheRecipes(page, WITH_THE_TART);
+  failCommand(page, {
+    command: "deleteRecipe",
+    arguments: [TART_ID],
+    refusal: {
+      kind: "recipe_in_use",
+      message: MESSAGE,
+      data: {
+        uses: [{ kind: "recipe", name: "Plateau exemple" }],
+        usesShown: "« Plateau exemple »",
+      },
+    },
+  });
+
+  await menuButton(page).click();
+  await entry(page, "Supprimer la recette").click();
+  await close(page).click();
+
+  await expect(page.getByRole("alert").filter({ hasText: "Plateau" })).toHaveText(
+    "La recette « Tartelette citron meringuée » n'a pas été supprimée. Elle est utilisée dans « Plateau exemple ».",
+  );
+  await expect(page.getByRole("link", { name: /^Tartelette citron meringuée/u })).toBeVisible();
+});
+
+test("CPT-07.12 AC5: a second removal shows its banner in place of the first, whose removal is then sent", async ({
+  page,
+}) => {
+  await openTheTart(page, "removal-replaced");
+  answerTheLineRemoval(page, BUTTER_LINE.id);
+  answerCommand(page, {
+    command: "readRecipe",
+    arguments: [TART_ID],
+    answer: {
+      ...tart().counting("1").withSteps([ROLL, FILL], "15 min de travail").build(),
+      components: [LIME_LINE],
+    },
+  });
+
+  await binOfLine(page, "Beurre doux").click();
+  await expect(banner(page)).toContainText("Beurre doux");
+  await binOfStep(page, "2").click();
+
+  await expect(banner(page)).toHaveCount(1);
+  await expect(banner(page)).toContainText("Étape 2 supprimée.");
+  await expect.poll(() => removals(page, "remove_component").length).toBe(1);
+  await expect(page.getByRole("heading", { level: 2, name: "Composants 1" })).toBeVisible();
+  expect(commandsCalledBy(page)).not.toContain("remove_step");
+});

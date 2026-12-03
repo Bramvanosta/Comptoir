@@ -1,0 +1,94 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,jsonc}",
+      "!docs",
+      "!apps/web/src/api/bindings.ts",
+      "!src-tauri/tests/snapshots"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noExplicitAny": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "lucide-react": "Import one icon at a time from `lucide-react/icons/<name>` (through packages/ui/src/icons.tsx for the components): the barrel and the dynamic imports bring every icon of Lucide into the page.",
+              "lucide-react/icons": "Import one icon at a time from `lucide-react/icons/<name>` (through packages/ui/src/icons.tsx for the components): the barrel and the dynamic imports bring every icon of Lucide into the page.",
+              "lucide-react/dynamic": "Import one icon at a time from `lucide-react/icons/<name>` (through packages/ui/src/icons.tsx for the components): the barrel and the dynamic imports bring every icon of Lucide into the page.",
+              "lucide-react/dynamicIconImports": "Import one icon at a time from `lucide-react/icons/<name>` (through packages/ui/src/icons.tsx for the components): the barrel and the dynamic imports bring every icon of Lucide into the page."
+            },
+            "patterns": [
+              {
+                "group": ["@base-ui/**"],
+                "message": "Base UI does not run on Safari 13.1 and left the workspace with CPT-23.14: the button, the field, the radio group, the tabs, the dialog, the popover, the menu, the select and the field that proposes are components of packages/ui, on its layer."
+              }
+            ]
+          }
+        }
+      },
+      "nursery": {
+        "noUnsafeTypeAssertion": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/ui/src/**/*.component.test.ts", "apps/web/src/**/*.component.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@playwright/test": {
+                    "importNames": ["test", "expect"],
+                    "message": "A component test takes `test` and `expect` from its harness, which checks every page it opens: src/harness/testing/gallery.ts and focus-ring.ts for a component of packages/ui, src/testing/stage.ts for a screen of apps/web. A page of Playwright's own `test` is checked by nothing."
+                  },
+                  "lucide-react": "Import one icon at a time from `lucide-react/icons/<name>` (through packages/ui/src/icons.tsx for the components): the barrel and the dynamic imports bring every icon of Lucide into the page.",
+                  "lucide-react/icons": "Import one icon at a time from `lucide-react/icons/<name>` (through packages/ui/src/icons.tsx for the components): the barrel and the dynamic imports bring every icon of Lucide into the page.",
+                  "lucide-react/dynamic": "Import one icon at a time from `lucide-react/icons/<name>` (through packages/ui/src/icons.tsx for the components): the barrel and the dynamic imports bring every icon of Lucide into the page.",
+                  "lucide-react/dynamicIconImports": "Import one icon at a time from `lucide-react/icons/<name>` (through packages/ui/src/icons.tsx for the components): the barrel and the dynamic imports bring every icon of Lucide into the page."
+                },
+                "patterns": [
+                  {
+                    "group": ["@base-ui/**"],
+                    "message": "Base UI does not run on Safari 13.1 and left the workspace with CPT-23.14: the button, the field, the radio group, the tabs, the dialog, the popover, the menu, the select and the field that proposes are components of packages/ui, on its layer."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noJsxLiterals": "error"
+          }
+        }
+      }
+    }
+  ]
+}

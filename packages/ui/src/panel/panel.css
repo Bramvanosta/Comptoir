@@ -1,0 +1,40 @@
+/* The mockup's `.panel`, its `header` and its `.body`. Nothing of it hides what overflows: the
+   focus ring of a control at its edge stays whole. */
+.ui-panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.ui-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--space-12) - var(--space-4)) calc(var(--pad) - var(--space-4));
+  border-bottom: 1px solid var(--line);
+}
+
+/* The gap between what the head holds, on a line and between lines, is half on each side of each,
+   the padding half a gap less: Safari 13.1 has no gap in a flex container. */
+.ui-panel > .ui-panel-header > * {
+  margin: var(--space-4);
+}
+
+.ui-panel-header .ui-label {
+  color: var(--fg);
+}
+
+.ui-panel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-14);
+  padding: var(--pad);
+}
+
+.ui-panel[data-flush] > .ui-panel-body {
+  display: block;
+  padding: 0;
+}

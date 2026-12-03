@@ -1,0 +1,49 @@
+{
+  "name": "comptoir",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=26.13.1 <27",
+    "pnpm": "12.21.0"
+  },
+  "browserslist": "safari >= 13.1",
+  "scripts": {
+    "check": "pnpm --silent check:format && pnpm --silent check:lint && pnpm --silent check:types && pnpm --silent check:test && pnpm --silent check:architecture && pnpm --silent check:tokens && pnpm --silent check:stylesheets && pnpm --silent check:scripts && pnpm --silent check:bundle && pnpm --silent check:rust",
+    "check:format": "sh scripts/quiet.sh biome format --reporter=concise .",
+    "check:lint": "sh scripts/quiet.sh biome lint --error-on-warnings --reporter=concise --diagnostic-level=warn .",
+    "check:types": "sh scripts/quiet.sh sh scripts/check-types.sh",
+    "check:test": "sh scripts/quiet.sh vitest run --reporter=agent",
+    "check:component": "sh scripts/quiet.sh sh scripts/check-component.sh compare",
+    "component:update": "sh scripts/quiet.sh sh scripts/check-component.sh update",
+    "component:native": "sh scripts/quiet.sh sh scripts/component-native.sh",
+    "check:e2e": "sh scripts/quiet.sh sh scripts/check-e2e.sh",
+    "check:architecture": "sh scripts/quiet.sh node packages/tooling/src/architecture/main.ts",
+    "check:tokens": "sh scripts/quiet.sh node packages/tooling/src/architecture/tokens-main.ts",
+    "check:stylesheets": "sh scripts/quiet.sh node packages/tooling/src/browser-support/stylesheets-main.ts",
+    "check:scripts": "sh scripts/quiet.sh node packages/tooling/src/browser-support/scripts-main.ts",
+    "check:bundle": "sh scripts/quiet.sh node packages/tooling/src/browser-support/bundle-main.ts",
+    "check:rust": "sh scripts/quiet.sh sh scripts/check-rust.sh",
+    "check:desktop": "sh scripts/quiet.sh sh scripts/check-desktop.sh",
+    "bindings": "sh scripts/quiet.sh sh scripts/bindings.sh",
+    "check:migrations": "sh scripts/quiet.sh sh scripts/check-migrations-unchanged.sh",
+    "check:audit": "sh scripts/quiet.sh pnpm audit --audit-level high",
+    "build:web": "sh scripts/quiet.sh pnpm --filter @comptoir/web run build",
+    "tauri": "tauri",
+    "example-data": "cargo run --quiet --locked --manifest-path src-tauri/Cargo.toml --no-default-features --features example-data --bin load-example-data --",
+    "icons": "sh scripts/quiet.sh sh scripts/icons.sh",
+    "e2e:browser": "sh scripts/quiet.sh pnpm --filter @comptoir/web exec playwright install chromium-headless-shell",
+    "gallery": "pnpm --filter @comptoir/ui run gallery",
+    "mockups:tokens": "node packages/tooling/src/architecture/write-mockup-tokens.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@comptoir/tsconfig": "workspace:*",
+    "@tauri-apps/cli": "2.12.6",
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}

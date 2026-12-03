@@ -1,0 +1,9 @@
+Diff in {root}/src-tauri/crates/kernel/src/clock.rs:5:
+     /// The time now.
+     fn now(&self) -> DateTime<Utc>;
+ }
+-pub fn  example( ) -> u8 { 1 }
++pub fn example() -> u8 {
++    1
++}
+ 

@@ -1,0 +1,38 @@
+# Purchasing: the articles, the suppliers, the offers and their purchase prices. Its domain and its
+# application, the use cases and the ports they write and read through; pure: no shell, no wire
+# format, no I/O (see tests/dependency_rules.rs). Its adapters are crates of their own.
+[package]
+name = "comptoir-purchasing"
+description = "The purchasing context of Comptoir: articles, suppliers, offers and purchase prices"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+comptoir-kernel = { workspace = true }
+# The write unit through which a use case writes, and the entries of the change journal it records.
+comptoir-journal = { workspace = true }
+uuid = { workspace = true }
+# The values of the fields of an entry of the change journal.
+serde_json = { workspace = true }
+# The units of a contract test started at the same time: for tests only.
+futures-util = { workspace = true, optional = true }
+
+[features]
+# The builders of an article, a supplier, an offer and a purchase price, valid by default and
+# changed by one call, and the stores of the articles, the suppliers, the offers and the purchase
+# prices in memory, written through the in-memory write unit of the journal, with the time at the
+# station a test fixes, and the contract suites of the articles and the suppliers that every
+# adapter of their ports passes: for tests only.
+test-support = [
+    "comptoir-journal/test-support",
+    "comptoir-kernel/test-support",
+    "dep:futures-util",
+]
+
+[dev-dependencies]
+# The crate itself with its test support, for its own tests.
+comptoir-purchasing = { path = ".", features = ["test-support"] }
+# The properties of the unit price.
+proptest = { workspace = true }

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- The tile without the macOS margin, for a favicon or the in-app mark: the body and the mark of icon.svg, the mark at 56 % of the tile. -->
+  <rect width="256" height="256" rx="57.6" fill="#3a1f3d"/>
+  <rect x="1.25" y="1.25" width="253.5" height="253.5" rx="56.4" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="2.5"/>
+  <g transform="translate(56.32 56.32) scale(4.48)"><path d="M8 4 h16 a2 2 0 0 1 2 2 v21 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 l-2.5 -2 l-2.5 2 V6 a2 2 0 0 1 2 -2 z" fill="#fbf3f0"/><rect x="10" y="8.5" width="12" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="13" width="8" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="17.5" width="10" height="2.4" rx="1.2" fill="#3a1f3d"/><rect x="10" y="21.2" width="12" height="3" rx="1.5" fill="#d9577a"/></g>
+</svg>

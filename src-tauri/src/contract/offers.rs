@@ -1,0 +1,130 @@
+//! The wire types of the offers, in the shape of the JSON of the routes of the TypeScript server
+//! they replaced (removed in CPT-06.20).
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use uuid::Uuid;
+
+use super::articles::{ArticleUnitPrice, Named, ShownUnitPrice};
+use super::quantity::{Quantity, Ratio, TypedQuantity};
+use super::reading::{given, present};
+
+/// The current price of an offer: the one of its purchase prices with the latest date up to today
+/// at the venue, the day it applies from and the amount of the pack in euros, excluding tax.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct CurrentPrice {
+    pub date: String,
+    pub amount: Ratio,
+}
+
+/// An offer: a supplier and a pack for one article. `packName` is `null` when the pack has no
+/// name, and `currentPrice` when the offer has no purchase price dated today or before.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Offer {
+    pub id: String,
+    pub supplier: Named,
+    pub pack_size: Quantity,
+    pub pack_name: Option<String>,
+    pub is_preferred: bool,
+    pub current_price: Option<CurrentPrice>,
+}
+
+/// An offer as the list of the offers of its article answers it: the offer, and the unit price
+/// the article has from it today at the venue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OfferWithItsUnitPrice {
+    pub id: String,
+    pub supplier: Named,
+    pub pack_size: Quantity,
+    pub pack_name: Option<String>,
+    pub is_preferred: bool,
+    pub current_price: Option<CurrentPrice>,
+    pub unit_price: ArticleUnitPrice,
+}
+
+/// The offers of one article, each with its unit price: the preferred one first, then by the name
+/// of the supplier whatever the case of its letters, then by the pack.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct OffersWithTheirUnitPrices {
+    pub offers: Vec<OfferWithItsUnitPrice>,
+}
+
+/// How the unit price of an offer compares with the one of the preferred offer: less, more, or the
+/// same once its difference is written to one decimal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum DifferenceWay {
+    Less,
+    More,
+    Same,
+}
+
+/// The difference of the unit price of an offer to the one of the preferred offer: its way, and
+/// its size in percent of the latter, written to one decimal without a sign (`5,3`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct OfferDifference {
+    pub way: DifferenceWay,
+    pub percent: String,
+}
+
+/// An offer as the page of its article shows it, every value written: its pack as a person names
+/// it (`plaque de 1 kg`, or its size alone, `500 g`) and the same at the start of a sentence
+/// (`Plaque de 1 kg`), the amount of its current price (`9,40 €`), `null` without one, the unit
+/// price the article has from it, and its difference to the preferred offer, `null` for the
+/// preferred offer itself, for an offer or a preferred offer without a unit price, and when the
+/// preferred offer costs nothing, which no percentage compares with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownOffer {
+    pub id: String,
+    pub supplier: Named,
+    pub is_preferred: bool,
+    pub pack: String,
+    pub pack_starting_a_sentence: String,
+    pub current_price: Option<String>,
+    pub unit_price: ShownUnitPrice,
+    pub difference: Option<OfferDifference>,
+}
+
+/// The offers of one article as its page shows them, in the order of their list: the preferred one
+/// first, then by the name of the supplier whatever the case of its letters, then by the pack.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct ShownOffers {
+    pub offers: Vec<ShownOffer>,
+}
+
+/// What adds an offer to an article: its supplier, which does not change afterwards, the quantity
+/// it is sold in as typed, above zero, in any unit, and what the pack is called as typed, if
+/// anything, empty for nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OfferAddition {
+    pub supplier_id: Uuid,
+    pub pack_size: TypedQuantity,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub pack_name: Option<String>,
+}
+
+/// What changes the pack of an offer: only the fields given change, as typed, and a name of the
+/// pack given as `null`, or empty, is removed. Which offer is the preferred one is not changed
+/// here.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OfferChange {
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = TypedQuantity, optional)]
+    pub pack_size: Option<TypedQuantity>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<String>, optional)]
+    pub pack_name: Option<Option<String>>,
+}
+
+/// What chooses the preferred offer of an article: one of its offers, which becomes it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PreferredOfferChoice {
+    pub offer_id: Uuid,
+}

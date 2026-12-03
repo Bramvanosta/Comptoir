@@ -1,0 +1,131 @@
+import { type ReactElement, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router";
+import { answerOrError, desktopApi } from "../api/desktop-client.ts";
+import { sent } from "../api/sent.ts";
+import { TYPE_SHOWN } from "../purchasing/article-types.ts";
+import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
+import { ComponentAdder } from "./component-adder.tsx";
+import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
+import { type BadgeShown, ComponentLine, nameOfComponent } from "./component-line.tsx";
+import type { Component, RecipeShown } from "./recipe-page.ts";
+
+/**
+ * The components of the recipe under their heading and its count, each a line in the order of
+ * the recipe, then the field that adds one. A line whose bin is pressed is hidden at once behind
+ * the banner of its removal, the focus on the heading, and its removal is sent once the banner
+ * closes: "Annuler" brings it back at its place, the focus on its bin when the banner had it. The
+ * count is the core's, read again after an addition or a removal sent; when that read fails, the
+ * section says so.
+ */
+export function ComponentLines({
+  shown,
+  isRecipeStale,
+  onChanged,
+  onAdded,
+  onRemoved,
+}: {
+  readonly shown: RecipeShown;
+  readonly isRecipeStale: boolean;
+  readonly onChanged: (component: Component) => Promise<void>;
+  readonly onAdded: (component: Component) => Promise<void>;
+  /** Forgets a component the core removed, and reads the recipe and its cost again. */
+  readonly onRemoved: (component: Component) => Promise<void>;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const { isHidden, removeLater } = usePendingRemovals();
+  const isDrawn = useIsDrawn();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const { recipe, cost } = shown;
+  const components = recipe.components.filter(({ id }) => !isHidden(id));
+
+  /** Sends the removal of a line its banner kept, and says why when it did not go through. */
+  async function send(component: Component): Promise<string | undefined> {
+    const removed = await sent(() =>
+      answerOrError(desktopApi.removeComponent(recipe.id, component.id)),
+    );
+    // A line the core no longer has is removed all the same.
+    if (
+      "data" in removed ||
+      ("failure" in removed && removed.failure.kind === "unknown_component")
+    ) {
+      // A removal sent once the page was left reads nothing again.
+      if (isDrawn.current) {
+        await onRemoved(component);
+      }
+      return undefined;
+    }
+    const why =
+      "isUnreachable" in removed ? t("recipes.page.unreachable") : t("recipes.page.changeFailed");
+    return t("recipes.page.notRemoved", { name: nameOfComponent(component), why });
+  }
+
+  function remove(component: Component): void {
+    removeLater({
+      id: component.id,
+      message: t("recipes.page.removed", { name: nameOfComponent(component) }),
+      page: pathname,
+      send: () => send(component),
+      focusWhenBack: () =>
+        list.current
+          ?.querySelector<HTMLElement>(`[data-component-remove="${component.id}"]`)
+          ?.focus(),
+      focusWhenSent: () => heading.current?.focus(),
+    });
+    heading.current?.focus();
+  }
+  /**
+   * What a component is, said under its name, and its badge, by what its line carries: the type
+   * of its article, or "Recette" and the category of the recipe it nests, no badge out of one.
+   */
+  function kindOf(component: Component): { readonly kind: string; readonly badge?: BadgeShown } {
+    if (component.kind === "ingredient") {
+      const { label, colour, icon } = TYPE_SHOWN[component.type];
+      return { kind: t(label), badge: { colour, icon } };
+    }
+    const category =
+      component.categoryId === null ? undefined : shown.categories.get(component.categoryId);
+    return category === undefined
+      ? { kind: t("recipes.page.nestedRecipe") }
+      : {
+          kind: t("recipes.page.nestedRecipeIn", { category: category.name }),
+          badge: { colour: CATEGORY_COLOUR[category.colour], icon: CATEGORY_ICON[category.icon] },
+        };
+  }
+
+  const lineOf = new Map(cost.lines.map((line) => [line.componentId, line]));
+  return (
+    <section className="component-lines" aria-labelledby="components-heading">
+      <h2 id="components-heading" className="recipe-page-heading" ref={heading} tabIndex={-1}>
+        <span className="recipe-page-heading-line">
+          <span>{t("recipes.page.components")} </span>
+          <small>{recipe.componentsShown}</small>
+        </span>
+      </h2>
+      {components.length === 0 ? (
+        <p className="component-lines-none">{t("recipes.page.noComponent")}</p>
+      ) : (
+        <ul className="component-lines-list" ref={list}>
+          {components.map((component) => (
+            <ComponentLine
+              key={component.id}
+              recipeId={recipe.id}
+              component={component}
+              costLine={lineOf.get(component.id)}
+              {...kindOf(component)}
+              onChanged={onChanged}
+              onRemove={remove}
+            />
+          ))}
+        </ul>
+      )}
+      <ComponentAdder shown={shown} onAdded={onAdded} />
+      {/* There before a failure, so that what it then says is announced. */}
+      <p className="recipe-page-refusal component-lines-status" role="status">
+        {isRecipeStale ? t("recipes.page.recipeStale") : ""}
+      </p>
+    </section>
+  );
+}

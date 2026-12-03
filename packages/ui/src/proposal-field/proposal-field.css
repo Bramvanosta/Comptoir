@@ -1,0 +1,113 @@
+/* The mockup's `.adder3`: a field that proposes, its proposals dropping under it, on the soft
+   accent, each an entry on the surface. */
+.ui-proposal-field {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ui-proposal-input {
+  padding: var(--space-10) var(--space-14);
+  border-color: var(--accent);
+  font-size: var(--text-16);
+}
+
+/* The mockup's `.drop`, over what follows the field, below what opens over the page. The list
+   scrolls inside it past a height, and the proposal the arrows are on is scrolled into view,
+   the window too, above what the page keeps clear at its foot (its `scroll-padding-bottom`, the
+   bar of a phone). */
+.ui-proposal-popup {
+  position: absolute;
+  top: calc(100% + var(--space-6));
+  right: 0;
+  left: 0;
+  z-index: calc(var(--layer-overlay) - 1);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-8);
+  padding: var(--space-10);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  box-shadow: var(--shadow-drop);
+  outline: 0;
+}
+
+.ui-proposal-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-6);
+  /* About six proposals, past which the list scrolls. */
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+/* The mockup's `.pick li`. */
+.ui-proposal {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-12);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  cursor: pointer;
+  outline: 0;
+}
+
+/* The mockup's `.pick li.on`: the proposal Enter chooses. */
+.ui-proposal[data-highlighted] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* The badge before the text, a gap apart. */
+.ui-proposal > .ui-badge {
+  margin-right: var(--space-10);
+}
+
+.ui-proposal-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The mockup's `.kind`. */
+.ui-proposal-detail {
+  color: var(--muted);
+  font-size: var(--text-12);
+}
+
+/* What could not be done, in the red of a refusal, on the surface: on the soft accent it would
+   not stand out enough. */
+.ui-proposal-notice {
+  margin: 0;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--bad);
+  font-weight: 600;
+}
+
+/* Said to assistive technology alone: the screen shows the list. */
+.ui-proposal-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A phone: what drops takes its place in the page, under the field, so that the page grows with
+   it and the window can scroll the proposal the arrows are on above what it keeps clear at its
+   foot (the bar of the navigation), where over the page it would hang past the end. */
+@media (max-width: 760px) {
+  .ui-proposal-popup {
+    position: static;
+    margin-top: var(--space-6);
+  }
+}

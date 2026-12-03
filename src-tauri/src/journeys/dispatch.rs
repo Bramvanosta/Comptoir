@@ -1,0 +1,270 @@
+//! A command of the interface to the `*_inner` operation its Tauri command calls, written to mirror
+//! that command: the same operation on the same ports, its answer and its error serialized as
+//! Tauri serializes them. The routes are one list, from which `routes!` writes the `match`,
+//! `SERVED` and `ARGUMENTS`; `tests/journeys_shell.rs` holds `SERVED` to the commands of the
+//! bindings and `ARGUMENTS` to the keys each call of the bindings sends, so a command added to the
+//! application and forgotten here, or an argument named otherwise, fails a test that names it.
+
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use super::Shell;
+use crate::commands::{
+    Printing, about_inner, add_component_on_its_page_inner, add_offer_inner,
+    add_purchase_price_inner, add_step_on_its_page_inner, change_article_on_its_page_inner,
+    change_category_inner, change_component_on_its_page_inner, change_offer_inner,
+    change_recipe_on_its_page_inner, change_step_on_its_page_inner, change_supplier_inner,
+    check_component_quantity_inner, choose_preferred_offer_inner, correct_purchase_price_inner,
+    create_article_inner, create_category_inner, create_recipe_inner, create_supplier_inner,
+    delete_article_inner, delete_offer_inner, delete_recipe_inner, delete_supplier_inner,
+    duplicate_recipe_inner, list_actors_inner, list_categories_inner,
+    list_component_proposals_inner, list_shown_articles_inner, list_shown_changes_inner,
+    list_shown_offers_of_article_inner, list_shown_purchase_prices_of_offer_inner,
+    list_shown_recipes_inner, list_shown_suppliers_inner, move_category_inner,
+    move_step_on_its_page_inner, nudge_component_quantity_inner, read_article_on_its_page_inner,
+    read_article_uses_inner, read_expanded_recipe_inner, read_recipe_cost_on_its_page_inner,
+    read_recipe_on_its_page_inner, read_recipe_uses_inner, read_shown_recipe_sheet_inner,
+    read_supplier_inner, read_unit_price_of_article_inner, remove_component_inner,
+    remove_purchase_price_inner, remove_step_on_its_page_inner,
+};
+use crate::contract::ErrorDto;
+use crate::profitability::CostsPorts;
+
+/// Why a call answered no value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Failure {
+    /// The operation answered its error, the one its Tauri command answers.
+    Answered(ErrorDto),
+    /// The shell has no command of that name.
+    UnknownCommand(String),
+    /// An argument is missing or cannot be read as the command's type: refused before the
+    /// operation runs, as Tauri refuses it, with why.
+    Unreadable(String),
+}
+
+/// Writes `SERVED`, `ARGUMENTS` and `dispatch` from one list of routes, so the commands the shell
+/// says it serves, and the arguments it says each takes, are the ones it matches and reads. A route
+/// names its command, the arguments of its Tauri command, which it reads into variables of those
+/// names, and the expression that answers with `answer`.
+macro_rules! routes {
+    ($shell:ident; $($name:literal ($($key:ident),*) => $route:expr;)*) => {
+        /// Every command the shell serves, in the order of its routes.
+        pub const SERVED: &[&str] = &[$($name),*];
+
+        /// The arguments of each command the shell serves, named as its Tauri command names them;
+        /// the interface sends each under `key_of` its name.
+        pub const ARGUMENTS: &[(&str, &[&str])] = &[$(($name, &[$(stringify!($key)),*])),*];
+
+        /// Runs the operation of `command` on the shell's ports with its `arguments`, the object
+        /// the interface gave `invoke`.
+        pub async fn dispatch(
+            $shell: &Shell,
+            command: &str,
+            arguments: Value,
+        ) -> Result<Value, Failure> {
+            match command {
+                $($name => {
+                    $(let $key = argument($name, &arguments, stringify!($key))?;)*
+                    $route
+                })*
+                _ => Err(Failure::UnknownCommand(command.to_string())),
+            }
+        }
+    };
+}
+
+// The actor of every write is the one the shell's Purchasing or Recipes is composed with, as the
+// application's.
+routes! { shell;
+    "about" () => answer(about_inner(&shell.database).await);
+    "list_articles" (filter) => {
+        answer(list_shown_articles_inner(&shell.purchasing.ports(), filter).await)
+    };
+    "read_article" (id) => {
+        answer(read_article_on_its_page_inner(&shell.purchasing.ports(), id).await)
+    };
+    "read_article_uses" (id) => {
+        answer(read_article_uses_inner(&shell.purchasing.ports(), id).await)
+    };
+    "create_article" (creation) => {
+        answer(create_article_inner(&shell.purchasing.ports(), creation).await)
+    };
+    "change_article" (id, change) => {
+        answer(change_article_on_its_page_inner(&shell.purchasing.ports(), id, change).await)
+    };
+    "delete_article" (id) => answer(delete_article_inner(&shell.purchasing.ports(), id).await);
+    "list_suppliers" () => answer(list_shown_suppliers_inner(&shell.purchasing.ports()).await);
+    "read_supplier" (id) => answer(read_supplier_inner(&shell.purchasing.ports(), id).await);
+    "create_supplier" (creation) => {
+        answer(create_supplier_inner(&shell.purchasing.ports(), creation).await)
+    };
+    "change_supplier" (id, change) => {
+        answer(change_supplier_inner(&shell.purchasing.ports(), id, change).await)
+    };
+    "delete_supplier" (id) => answer(delete_supplier_inner(&shell.purchasing.ports(), id).await);
+    "list_offers_of_article" (article_id) => {
+        answer(list_shown_offers_of_article_inner(&shell.purchasing.ports(), article_id).await)
+    };
+    "add_offer" (article_id, addition) => {
+        answer(add_offer_inner(&shell.purchasing.ports(), article_id, addition).await)
+    };
+    "choose_preferred_offer" (article_id, choice) => {
+        answer(choose_preferred_offer_inner(&shell.purchasing.ports(), article_id, choice).await)
+    };
+    "change_offer" (id, change) => {
+        answer(change_offer_inner(&shell.purchasing.ports(), id, change).await)
+    };
+    "delete_offer" (id) => answer(delete_offer_inner(&shell.purchasing.ports(), id).await);
+    "list_purchase_prices_of_offer" (offer_id) => {
+        answer(list_shown_purchase_prices_of_offer_inner(&shell.purchasing.ports(), offer_id).await)
+    };
+    "add_purchase_price" (offer_id, addition) => {
+        answer(add_purchase_price_inner(&shell.purchasing.ports(), offer_id, addition).await)
+    };
+    "correct_purchase_price" (id, correction) => {
+        answer(correct_purchase_price_inner(&shell.purchasing.ports(), id, correction).await)
+    };
+    "remove_purchase_price" (id) => {
+        answer(remove_purchase_price_inner(&shell.purchasing.ports(), id).await)
+    };
+    "read_unit_price_of_article" (article_id) => {
+        answer(read_unit_price_of_article_inner(&shell.purchasing.ports(), article_id).await)
+    };
+    "list_recipes" (filter) => {
+        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        answer(list_shown_recipes_inner(&CostsPorts::of(&purchasing, &recipes), filter).await)
+    };
+    "read_recipe" (id) => answer(read_recipe_on_its_page_inner(&shell.recipes.ports(), id).await);
+    "read_expanded_recipe" (id) => {
+        answer(read_expanded_recipe_inner(&shell.recipes.ports(), id).await)
+    };
+    "read_recipe_uses" (id) => answer(read_recipe_uses_inner(&shell.recipes.ports(), id).await);
+    "create_recipe" (creation) => {
+        answer(create_recipe_inner(&shell.recipes.ports(), creation).await)
+    };
+    "change_recipe" (id, change) => {
+        answer(change_recipe_on_its_page_inner(&shell.recipes.ports(), id, change).await)
+    };
+    "duplicate_recipe" (id) => answer(duplicate_recipe_inner(&shell.recipes.ports(), id).await);
+    "delete_recipe" (id) => answer(delete_recipe_inner(&shell.recipes.ports(), id).await);
+    "read_recipe_sheet" (id) => {
+        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        // The browser of the journeys prints the page itself.
+        let printing = Printing::Available;
+        answer(read_shown_recipe_sheet_inner(&recipes, purchasing.station_time, printing, id).await)
+    };
+    "add_component" (recipe_id, addition) => {
+        let ports = shell.recipes.ports();
+        answer(add_component_on_its_page_inner(&ports, recipe_id, addition).await)
+    };
+    "change_component" (recipe_id, id, change) => {
+        let ports = shell.recipes.ports();
+        answer(change_component_on_its_page_inner(&ports, recipe_id, id, change).await)
+    };
+    "check_component_quantity" (quantity) => answer(check_component_quantity_inner(quantity));
+    "nudge_component_quantity" (recipe_id, id, nudge) => {
+        let ports = shell.recipes.ports();
+        answer(nudge_component_quantity_inner(&ports, recipe_id, id, nudge).await)
+    };
+    "remove_component" (recipe_id, id) => {
+        answer(remove_component_inner(&shell.recipes.ports(), recipe_id, id).await)
+    };
+    "read_recipe_cost" (id) => {
+        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        let ports = CostsPorts::of(&purchasing, &recipes);
+        answer(read_recipe_cost_on_its_page_inner(&ports, id).await)
+    };
+    "list_component_proposals" (recipe_id, search) => {
+        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        let ports = CostsPorts::of(&purchasing, &recipes);
+        answer(list_component_proposals_inner(&ports, recipe_id, search).await)
+    };
+    "add_step" (recipe_id, addition) => {
+        answer(add_step_on_its_page_inner(&shell.recipes.ports(), recipe_id, addition).await)
+    };
+    "change_step" (recipe_id, id, change) => {
+        let ports = shell.recipes.ports();
+        answer(change_step_on_its_page_inner(&ports, recipe_id, id, change).await)
+    };
+    "move_step" (recipe_id, id, movement) => {
+        let ports = shell.recipes.ports();
+        answer(move_step_on_its_page_inner(&ports, recipe_id, id, movement).await)
+    };
+    "remove_step" (recipe_id, id) => {
+        let ports = shell.recipes.ports();
+        answer(remove_step_on_its_page_inner(&ports, recipe_id, id).await)
+    };
+    "list_categories" () => answer(list_categories_inner(&shell.recipes.ports()).await);
+    "create_category" (creation) => {
+        answer(create_category_inner(&shell.recipes.ports(), creation).await)
+    };
+    "change_category" (id, change) => {
+        answer(change_category_inner(&shell.recipes.ports(), id, change).await)
+    };
+    "move_category" (id, movement) => {
+        answer(move_category_inner(&shell.recipes.ports(), id, movement).await)
+    };
+    "list_changes" (query) => answer(match shell.journal.ports().await {
+        Ok(ports) => list_shown_changes_inner(&ports, query).await,
+        Err(failure) => Err(failure),
+    });
+    "list_actors" () => answer(match shell.journal.ports().await {
+        Ok(ports) => list_actors_inner(&ports).await,
+        Err(failure) => Err(failure),
+    });
+}
+
+/// The key the interface sends an argument under: its name in camel case, as Tauri renames the
+/// arguments of a command (`piece_weight` is sent as `pieceWeight`).
+pub fn key_of(argument: &str) -> String {
+    let mut words = argument.split('_');
+    let first = words.next().unwrap_or_default().to_string();
+    words.fold(first, |key, word| {
+        let mut letters = word.chars();
+        match letters.next() {
+            Some(initial) => format!("{key}{}{}", initial.to_uppercase(), letters.as_str()),
+            None => key,
+        }
+    })
+}
+
+/// The argument of a command, read from the object of its arguments as Tauri reads it: by its key,
+/// with serde, refused with why when it is missing or cannot be read.
+fn argument<T: DeserializeOwned>(
+    command: &str,
+    arguments: &Value,
+    argument: &str,
+) -> Result<T, Failure> {
+    let key = key_of(argument);
+    let Some(value) = arguments.get(&key) else {
+        return Err(Failure::Unreadable(format!(
+            "command {command} missing required key {key}"
+        )));
+    };
+    T::deserialize(value).map_err(|e| {
+        Failure::Unreadable(format!("invalid args `{key}` for command `{command}`: {e}"))
+    })
+}
+
+/// The answer of an operation as Tauri writes it: its value, or its error, through serde.
+fn answer<T: Serialize>(answered: Result<T, ErrorDto>) -> Result<Value, Failure> {
+    let value = answered.map_err(Failure::Answered)?;
+    Ok(serde_json::to_value(value).expect("a wire type is written as JSON"))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{Failure, argument};
+
+    #[test]
+    fn reads_an_argument_of_two_words_under_its_key_in_camel_case_as_tauri_sends_it() {
+        let arguments = json!({ "pieceWeight": "an example", "piece_weight": "another" });
+
+        let read: Result<String, Failure> = argument("an_example", &arguments, "piece_weight");
+
+        assert_eq!(read, Ok("an example".to_string()));
+    }
+}

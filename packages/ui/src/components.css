@@ -1,0 +1,20 @@
+/* The styles of every component of the package, in one entry. They read the tokens, which the
+   application brings with `tokens.css`. */
+@import "./label.css";
+@import "./segmented.css";
+@import "./popup.css";
+@import "./button/button.css";
+@import "./field/field.css";
+@import "./inline-field/inline-field.css";
+@import "./select/select.css";
+@import "./proposal-field/proposal-field.css";
+@import "./panel/panel.css";
+@import "./tag/tag.css";
+@import "./badge/badge.css";
+@import "./filter-chips/filter-chips.css";
+@import "./tabs/tabs.css";
+@import "./trigger/trigger.css";
+@import "./menu/menu.css";
+@import "./popover/popover.css";
+@import "./confirmation-dialog/confirmation-dialog.css";
+@import "./banner/banner.css";

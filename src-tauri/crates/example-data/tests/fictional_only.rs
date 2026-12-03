@@ -1,0 +1,82 @@
+//! The set is fictional: every e-mail it and its reference cases write is in `exemple.test`, and the
+//! venue and every supplier are named as examples. The cases of `fictional-only.test.ts`.
+
+use comptoir_example_data::{REFERENCE_CASES_FILE, example_data};
+
+const EXAMPLE_DOMAIN: &str = "exemple.test";
+const EXAMPLE_NAME: &str = " exemple";
+
+/// Every e-mail a text holds: a word around an `@`, a word ending at a space or a quote.
+fn e_mails_in(text: &str) -> Vec<&str> {
+    text.split(|c: char| c.is_whitespace() || c == '"')
+        .filter(|word| {
+            word.split_once('@')
+                .is_some_and(|(name, domain)| !name.is_empty() && !domain.is_empty())
+        })
+        .collect()
+}
+
+/// Whether an e-mail is in the example domain, or one of its subdomains.
+fn is_an_example(e_mail: &str) -> bool {
+    e_mail.rsplit_once('@').is_some_and(|(_, domain)| {
+        domain == EXAMPLE_DOMAIN || domain.ends_with(&format!(".{EXAMPLE_DOMAIN}"))
+    })
+}
+
+#[test]
+fn writes_every_e_mail_of_the_set_and_of_its_reference_cases_in_exemple_test() {
+    // Every text of the set, wherever it sits in it, as its debug form writes it, each between
+    // quotes.
+    let texts = [
+        format!("{:?}", example_data()),
+        REFERENCE_CASES_FILE.to_string(),
+    ];
+    let e_mails: Vec<&str> = texts.iter().flat_map(|text| e_mails_in(text)).collect();
+
+    assert_eq!(
+        e_mails
+            .into_iter()
+            .filter(|e_mail| !is_an_example(e_mail))
+            .collect::<Vec<_>>(),
+        Vec::<&str>::new()
+    );
+}
+
+#[test]
+fn reads_an_e_mail_wherever_a_text_of_the_set_writes_it() {
+    // Examples, written for the test: the reading the test above rests on.
+    let text = format!(
+        "{:?}",
+        (
+            "Écrire à commandes@fournisseur.exemple.test",
+            "x@fournisseur.invalid"
+        )
+    );
+
+    assert_eq!(
+        e_mails_in(&text),
+        [
+            "commandes@fournisseur.exemple.test",
+            "x@fournisseur.invalid"
+        ]
+    );
+    assert!(is_an_example("commandes@fournisseur.exemple.test"));
+    assert!(!is_an_example("x@fournisseur.invalid"));
+    assert!(!is_an_example("x@notexemple.test"));
+}
+
+#[test]
+fn names_every_supplier_and_the_venue_as_an_example() {
+    let data = example_data();
+    let names: Vec<&str> = std::iter::once(data.venue.name)
+        .chain(data.suppliers.iter().map(|supplier| supplier.name))
+        .collect();
+
+    assert_eq!(
+        names
+            .into_iter()
+            .filter(|name| !name.ends_with(EXAMPLE_NAME))
+            .collect::<Vec<_>>(),
+        Vec::<&str>::new()
+    );
+}

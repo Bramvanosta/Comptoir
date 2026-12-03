@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-unit-price-of-article"
+description = "Enables the read_unit_price_of_article command without any pre-configured scope."
+commands.allow = ["read_unit_price_of_article"]
+
+[[permission]]
+identifier = "deny-read-unit-price-of-article"
+description = "Denies the read_unit_price_of_article command without any pre-configured scope."
+commands.deny = ["read_unit_price_of_article"]

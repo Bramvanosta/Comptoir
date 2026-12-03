@@ -1,0 +1,188 @@
+//! "Exporter les données…", the item of the application's menu that exports the data: it asks
+//! where to write the file in the save dialog of the system, on a name made of the product and of
+//! the day at the station, runs the export of the database (`comptoir_sqlite`, `Database::export`)
+//! and says in a dialog that it is done or why it failed. The dialogs are a port, given by the
+//! desktop shell (`desktop.rs`) and by the tests (`tests/export.rs`); the clock and the time at
+//! the station are given too.
+
+use std::future::Future;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use comptoir_kernel::{CalendarDay, Clock, StationTime};
+use comptoir_sqlite::{Database, ExportError};
+
+/// The identifier of the item of the menu, which its event carries.
+pub const EXPORT_MENU_ITEM: &str = "export-data";
+
+/// The item of the menu.
+pub const EXPORT_MENU_LABEL: &str = "Exporter les données…";
+
+/// The extension of an export.
+pub const EXPORT_EXTENSION: &str = "comptoir";
+
+/// The title of the save dialog.
+pub const SAVE_DIALOG_TITLE: &str = "Exporter les données";
+
+/// The name of the kind of file the save dialog offers.
+pub const EXPORT_FILE_KIND: &str = concat!("Données de ", env!("COMPTOIR_PRODUCT_NAME"));
+
+/// The title of the dialog of an export done.
+pub const DONE_TITLE: &str = "Les données sont exportées.";
+
+/// The title of the dialog of an export that failed.
+pub const FAILED_TITLE: &str = "L'export des données a échoué.";
+
+/// The version of the application, which the file keeps.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The name the save dialog offers: the product name, the day at the station and the extension,
+/// for example `<product> 2026-12-02.comptoir`.
+pub fn suggested_file_name(today: CalendarDay) -> String {
+    format!("{} {today}.{EXPORT_EXTENSION}", crate::PRODUCT_NAME)
+}
+
+/// What the dialog at the end of an export says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExportSaid {
+    /// The file is written at its destination.
+    Done { destination: PathBuf },
+    /// The export failed, for this reason, which says what was left.
+    Failed { reason: String },
+}
+
+impl ExportSaid {
+    /// The title of the dialog.
+    pub fn title(&self) -> &'static str {
+        match self {
+            Self::Done { .. } => DONE_TITLE,
+            Self::Failed { .. } => FAILED_TITLE,
+        }
+    }
+
+    /// The text under the title.
+    pub fn message(&self) -> String {
+        match self {
+            Self::Done { destination } => {
+                format!("Le fichier est enregistré :\n{}", destination.display())
+            }
+            Self::Failed { reason } => reason.clone(),
+        }
+    }
+}
+
+/// The dialogs of an export: the save dialog of the system, and the dialog that says how it ended.
+pub trait ExportDialogs: Sync {
+    /// Asks where to write the file, offering `suggested` as its name: the path chosen, or nothing
+    /// when the person cancelled.
+    fn ask_destination(&self, suggested: &str) -> impl Future<Output = Option<PathBuf>> + Send;
+
+    /// Says how the export ended.
+    fn say(&self, said: &ExportSaid);
+}
+
+/// What an export reads from the machine.
+pub struct ExportPorts<'a> {
+    pub clock: &'a dyn Clock,
+    pub station_time: &'a dyn StationTime,
+}
+
+/// Asks where to write, then exports the database there and says how it ended. Cancelled, it
+/// writes and says nothing.
+pub async fn export_from_the_menu(
+    database: &Database,
+    dialogs: &impl ExportDialogs,
+    ports: ExportPorts<'_>,
+) {
+    let suggested = suggested_file_name(ports.station_time.today());
+    let Some(destination) = dialogs.ask_destination(&suggested).await else {
+        return;
+    };
+    let said = match exported(database, &destination, &ports).await {
+        Ok(()) => ExportSaid::Done { destination },
+        Err(reason) => ExportSaid::Failed { reason },
+    };
+    dialogs.say(&said);
+}
+
+async fn exported(
+    database: &Database,
+    destination: &Path,
+    ports: &ExportPorts<'_>,
+) -> Result<(), String> {
+    database
+        .export(destination, ports.clock, VERSION)
+        .await
+        .map_err(|e| {
+            // What the system said goes to the standard error alone; the dialog says it in its words.
+            eprintln!("the export to {} failed: {e}", destination.display());
+            reason_of(&e)
+        })
+}
+
+/// What a dialog adds when the export left nothing.
+const NOTHING_WRITTEN: &str = "Aucun fichier n'a été écrit.";
+
+/// Why an export failed, in the words of the interface, naming the folder of the destination.
+fn reason_of(error: &ExportError) -> String {
+    match error {
+        ExportError::NoFileName { destination } => format!(
+            "L'emplacement choisi ne nomme aucun fichier : {}.\n\n{NOTHING_WRITTEN}",
+            destination.display()
+        ),
+        ExportError::DatabaseFile { destination } => format!(
+            "{} est un fichier de tes données en usage : choisis un autre emplacement.\n\n\
+             {NOTHING_WRITTEN}",
+            destination.display()
+        ),
+        ExportError::Folder { folder, source } => {
+            format!(
+                "{}\n\n{NOTHING_WRITTEN}",
+                why_not_written(folder, source.kind())
+            )
+        }
+        ExportError::Copy(_) => format!("La copie de tes données a échoué.\n\n{NOTHING_WRITTEN}"),
+        ExportError::Stamp(_) => format!(
+            "La copie de tes données n'a pas pu être marquée comme un export.\n\n{NOTHING_WRITTEN}"
+        ),
+        ExportError::Rename {
+            destination,
+            source,
+        } => format!(
+            "{}\n\n{NOTHING_WRITTEN}",
+            why_not_written(folder_of(destination), source.kind())
+        ),
+        ExportError::Flush { destination, .. } => format!(
+            "Le fichier est écrit ({}), mais le système n'a pas confirmé qu'il est enregistré sur \
+             le disque : une coupure de courant pourrait le perdre. Exporte à nouveau pour en être \
+             sûr.",
+            destination.display()
+        ),
+    }
+}
+
+fn folder_of(destination: &Path) -> &Path {
+    match destination.parent() {
+        Some(folder) if !folder.as_os_str().is_empty() => folder,
+        _ => Path::new("."),
+    }
+}
+
+/// Why no file could be written in `folder`, by the kind of the system's error alone: its message
+/// would name the hidden temporary file.
+fn why_not_written(folder: &Path, kind: io::ErrorKind) -> String {
+    let folder = folder.display();
+    match kind {
+        io::ErrorKind::NotFound => format!("Le dossier {folder} n'existe plus."),
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => {
+            format!("Le système refuse d'écrire dans le dossier {folder}.")
+        }
+        io::ErrorKind::InvalidFilename => {
+            format!("Le nom du fichier est trop long pour le dossier {folder}.")
+        }
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => {
+            format!("Le disque du dossier {folder} est plein.")
+        }
+        _ => format!("Le fichier n'a pas pu être écrit dans le dossier {folder}."),
+    }
+}

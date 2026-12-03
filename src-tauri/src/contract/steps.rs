@@ -1,0 +1,72 @@
+//! The wire types of the steps of a recipe as its page shows them (CPT-07.9): every value written
+//! by the core, and what a person typed of a step sent as typed.
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+
+use super::reading::present;
+
+/// A time of a step as its page shows it: its minutes as the field holds them (`120`), and the
+/// time written (`2 h`, `15 min`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct TimeOfAStep {
+    pub value: String,
+    pub shown: String,
+}
+
+/// The appliance a step uses as its page shows it: its name as it is written, and its time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct ApplianceOfAStep {
+    pub name: String,
+    pub time: TimeOfAStep,
+}
+
+/// A step as the page of its recipe shows it: its number among the steps written (`3`), its text,
+/// and each time it has, `null` for one it does not have.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StepOnItsPage {
+    pub id: String,
+    pub number: String,
+    pub text: String,
+    pub working_time: Option<TimeOfAStep>,
+    pub appliance: Option<ApplianceOfAStep>,
+    pub resting_time: Option<TimeOfAStep>,
+}
+
+/// The steps of a recipe in their order, as its page shows them: what a move answers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct StepsOnItsPage {
+    pub steps: Vec<StepOnItsPage>,
+}
+
+/// What adds a step to a recipe from its page, after those it has: its text as it was typed, which
+/// may hold several lines, and no time yet.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct TypedStepAddition {
+    pub text: String,
+}
+
+/// What changes a step, each field as it was typed: only the fields given change. A time left
+/// blank removes it; an appliance is removed with its time, both left blank, and one of the two
+/// left blank alone is refused as missing.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TypedStepChange {
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub text: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub working_time: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub appliance: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub appliance_time: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub resting_time: Option<String>,
+}

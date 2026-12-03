@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-expanded-recipe"
+description = "Enables the read_expanded_recipe command without any pre-configured scope."
+commands.allow = ["read_expanded_recipe"]
+
+[[permission]]
+identifier = "deny-read-expanded-recipe"
+description = "Denies the read_expanded_recipe command without any pre-configured scope."
+commands.deny = ["read_expanded_recipe"]

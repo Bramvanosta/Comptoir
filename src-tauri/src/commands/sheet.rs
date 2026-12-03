@@ -1,0 +1,202 @@
+//! The technical sheet of a recipe (CPT-07.7): the recipe as the window reads it and prints it,
+//! its bases to prepare apart from what to weigh, its steps and the facts of its head written, and
+//! the day at the station, without a cost. The window alone reads it; the local MCP server reads a
+//! recipe through `read_recipe_inner`.
+
+use std::fmt::Display;
+
+use comptoir_kernel::{
+    StationTime, shown_count, shown_day, shown_quantity, shown_quantity_value, shown_unit,
+};
+use comptoir_recipes::{
+    ComponentRead, ComponentWithIngredient, ComponentWithNestedRecipe, RecipeAndWhatItHoldsReading,
+    RecipeWithComponents, read_recipe,
+};
+use uuid::Uuid;
+
+use super::recipes::{article_type_of, batch_shown, unknown_read};
+use super::steps::{step_totals_said, step_totals_shown, steps_on_its_page};
+use crate::contract::{
+    BaseOnASheet, ErrorDto, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet,
+};
+use crate::recipes::{RecipesPorts, RecipesUnit};
+
+/// Whether the window can print on the system it runs on.
+///
+/// On macOS, `window.print()` reaches Tauri's command `print` of the webview, which wry runs as a
+/// print operation of WKWebView, `printOperation(with:)`, only from macOS 11; before, it does
+/// nothing and says nothing. Elsewhere, and in the browser of the journeys, the page prints itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Printing {
+    Available,
+    Unavailable,
+}
+
+impl Printing {
+    /// Printing on the macOS of this version: from 11, or 10.16, which a macOS 11 or later says
+    /// to an application built against an older SDK.
+    #[must_use]
+    pub fn on_macos(major: isize, minor: isize) -> Self {
+        if (major, minor) >= (10, 16) {
+            Self::Available
+        } else {
+            Self::Unavailable
+        }
+    }
+}
+
+/// The technical sheet of the recipe that has the identifier, on the day it is at the station,
+/// saying whether it can be printed there.
+pub async fn read_shown_recipe_sheet_inner<U, I, R, S, E>(
+    ports: &RecipesPorts<'_, U, I, R, S>,
+    station_time: &dyn StationTime,
+    printing: Printing,
+    id: Uuid,
+) -> Result<ShownRecipeSheet, ErrorDto>
+where
+    U: RecipesUnit<E>,
+    S: RecipeAndWhatItHoldsReading<Error = E>,
+    E: Display,
+{
+    let read = read_recipe(&ports.recipe_reading, id.into())
+        .await
+        .map_err(ErrorDto::database)?;
+    let recipe = read.map_err(unknown_read)?;
+    Ok(sheet_of(
+        &recipe,
+        &shown_day(&station_time.today()),
+        printing,
+    ))
+}
+
+/// The sheet of a recipe read, its foot on the day written.
+fn sheet_of(
+    recipe: &RecipeWithComponents,
+    day_shown: &str,
+    printing: Printing,
+) -> ShownRecipeSheet {
+    let bases: Vec<BaseOnASheet> = recipe.components.iter().filter_map(base_of).collect();
+    let ingredients: Vec<IngredientOnASheet> =
+        recipe.components.iter().filter_map(ingredient_of).collect();
+    ShownRecipeSheet {
+        id: recipe.id.to_string(),
+        name: recipe.name.value().to_string(),
+        category_id: recipe.category_id.map(|id| id.to_string()),
+        batch_shown: batch_shown(&recipe.r#yield),
+        facts: std::iter::once(batch_fact(recipe))
+            .chain(step_totals_said(&recipe.steps))
+            .collect(),
+        bases_shown: shown_count(count_of(bases.len()), "recette", "recettes"),
+        bases,
+        ingredients_shown: shown_count(count_of(ingredients.len()), "ingrédient", "ingrédients"),
+        ingredients,
+        steps: steps_on_its_page(&recipe.steps),
+        step_totals: step_totals_shown(&recipe.steps),
+        day_shown: day_shown.to_string(),
+        print_available: printing == Printing::Available,
+    }
+}
+
+fn count_of(length: usize) -> u64 {
+    u64::try_from(length).expect("a count fits a u64")
+}
+
+/// The batch as the head of the printed sheet says it: its number apart, then the noun of a piece
+/// (`12` and `pièces`), or the word of its unit (`1,2` and `kg`).
+fn batch_fact(recipe: &RecipeWithComponents) -> FactOfASheet {
+    let quantity = recipe.r#yield.quantity();
+    FactOfASheet {
+        kind: FactKind::Batch,
+        value: shown_quantity_value(quantity.value()),
+        said: recipe
+            .r#yield
+            .noun()
+            .map_or_else(|| shown_unit(quantity).to_string(), str::to_string),
+    }
+}
+
+/// A name followed by the note of its component, when it has one.
+fn with_its_note(name: &str, note: Option<&str>) -> String {
+    match note {
+        Some(note) => format!("{name}, {note}"),
+        None => name.to_string(),
+    }
+}
+
+/// A component that nests a recipe, as the sheet lists it; none for an ingredient.
+fn base_of(read: &ComponentRead) -> Option<BaseOnASheet> {
+    let ComponentRead::WithNestedRecipe(ComponentWithNestedRecipe {
+        component,
+        nested_recipe,
+    }) = read
+    else {
+        return None;
+    };
+    Some(BaseOnASheet {
+        id: component.id().to_string(),
+        recipe_id: nested_recipe.id.to_string(),
+        category_id: nested_recipe.category_id.map(|id| id.to_string()),
+        name_shown: with_its_note(nested_recipe.name.value(), component.note()),
+        quantity_shown: shown_quantity(component.quantity()),
+    })
+}
+
+/// A component that is an ingredient, as the sheet lists it; none for a nested recipe.
+fn ingredient_of(read: &ComponentRead) -> Option<IngredientOnASheet> {
+    let ComponentRead::WithIngredient(ComponentWithIngredient {
+        component,
+        ingredient,
+    }) = read
+    else {
+        return None;
+    };
+    Some(IngredientOnASheet {
+        id: component.id().to_string(),
+        article_type: article_type_of(ingredient.r#type),
+        name_shown: with_its_note(&ingredient.name, component.note()),
+        quantity_shown: shown_quantity(component.quantity()),
+    })
+}
+
+/// The Tauri command of the sheet, its operation on the Recipes of the application and the time
+/// at the station Purchasing is composed with.
+#[cfg(feature = "desktop")]
+pub mod tauri_commands {
+    use tauri::State;
+    use uuid::Uuid;
+
+    use crate::contract::{ErrorDto, ShownRecipeSheet};
+    use crate::purchasing::Purchasing;
+    use crate::recipes::Recipes as RecipesOfTheStation;
+
+    /// The technical sheet of a recipe, every value written, on the day at the station.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn read_recipe_sheet(
+        purchasing: State<'_, Purchasing>,
+        recipes: State<'_, RecipesOfTheStation>,
+        id: Uuid,
+    ) -> Result<ShownRecipeSheet, ErrorDto> {
+        let purchasing = purchasing.ports();
+        super::read_shown_recipe_sheet_inner(
+            &recipes.ports(),
+            purchasing.station_time,
+            printing_of_this_system(),
+            id,
+        )
+        .await
+    }
+
+    /// Whether the window prints on the macOS it runs on, as `NSProcessInfo` gives its version.
+    #[cfg(target_os = "macos")]
+    fn printing_of_this_system() -> super::Printing {
+        let version = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
+        super::Printing::on_macos(version.majorVersion, version.minorVersion)
+    }
+
+    /// The webview of another system prints the page itself.
+    #[cfg(not(target_os = "macos"))]
+    fn printing_of_this_system() -> super::Printing {
+        super::Printing::Available
+    }
+}

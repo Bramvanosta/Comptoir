@@ -1,0 +1,145 @@
+import { Button, ButtonType, ButtonVariant, Field, FieldType } from "@comptoir/ui";
+import type { TFunction } from "i18next";
+import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { ErrorDto, PurchasePriceAddition } from "../api/bindings.ts";
+import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
+import { type Sent, sent } from "../api/sent.ts";
+import type { AddedPrice } from "./offer-prices.ts";
+
+/** Why a field of the form, or the form, was refused: said beside the field, or under the form. */
+type Refusal = { readonly date?: string; readonly amount?: string; readonly form?: string };
+
+/** Why the core refused a price, on its field, or for the form. */
+function refusalOf(
+  t: TFunction,
+  added: Exclude<Sent<unknown, ErrorDto>, { data: unknown }>,
+): Refusal {
+  if ("isUnreachable" in added) {
+    return { form: t("purchasing.article.unreachable") };
+  }
+  const { failure } = added;
+  if (failure.kind === "date_already_priced") {
+    return {
+      date: t("purchasing.article.prices.dateAlreadyPriced", { day: failure.data.day }),
+    };
+  }
+  if (failure.kind === "invalid_input") {
+    const field = refusedArgument(failure.data);
+    if (field === "date") {
+      return {
+        date:
+          failure.data.reason === "empty"
+            ? t("purchasing.article.prices.dateMissing")
+            : t("purchasing.article.prices.dateRefused"),
+      };
+    }
+    if (field === "amount") {
+      return {
+        amount:
+          failure.data.reason === "empty"
+            ? t("purchasing.article.prices.amountMissing")
+            : t("purchasing.article.prices.amountRefused"),
+      };
+    }
+  }
+  return { form: t("purchasing.article.changeFailed") };
+}
+
+/**
+ * The form that saves a dated price of the preferred offer: its day, today at the venue as the
+ * core says it until the person chooses another, and again once a price is saved; and its amount
+ * in euros as French writes it. Both are sent as they were typed: an amount the core
+ * does not read is said beside its field, a day it refuses, or that already has a price, beside
+ * the day. Once the core has the price, the amount is emptied.
+ */
+export function PriceAdditionForm({
+  offerId,
+  today,
+  send,
+}: {
+  readonly offerId: string;
+  /** Today at the venue, as the core answered it with the prices. */
+  readonly today: string;
+  /** Sends a change once those before it are answered, and tells the panel what it added. */
+  readonly send: (change: () => Promise<AddedPrice | undefined>) => Promise<void>;
+}): ReactElement {
+  const { t } = useTranslation();
+  // The day the person chose; until then, and once a price is saved, today as the core says it.
+  const [chosenDate, setChosenDate] = useState<string | undefined>(undefined);
+  const date = chosenDate ?? today;
+  const [amount, setAmount] = useState("");
+  const [refusal, setRefusal] = useState<Refusal>({});
+  const [isSending, setIsSending] = useState(false);
+  // Read at once by a second submission: the state above is only known at the next render.
+  const isUnderWay = useRef(false);
+  const dateInput = useRef<HTMLElement>(null);
+  const amountInput = useRef<HTMLElement>(null);
+
+  function refuse(refused: Refusal): void {
+    setRefusal(refused);
+    (refused.date === undefined ? amountInput : dateInput).current?.focus();
+  }
+
+  async function add(addition: PurchasePriceAddition) {
+    const added = await sent(() => answerOrError(desktopApi.addPurchasePrice(offerId, addition)));
+    if ("data" in added) {
+      setChosenDate(undefined);
+      setAmount("");
+      setRefusal({});
+      return added.data;
+    }
+    refuse(refusalOf(t, added));
+    return undefined;
+  }
+
+  async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (isUnderWay.current) {
+      return;
+    }
+    isUnderWay.current = true;
+    setIsSending(true);
+    await send(() => add({ date, amount }));
+    isUnderWay.current = false;
+    setIsSending(false);
+  }
+
+  return (
+    <form className="article-prices-form" noValidate onSubmit={submit}>
+      <Field
+        label={t("purchasing.article.prices.date")}
+        type={FieldType.Date}
+        value={date}
+        onValueChange={setChosenDate}
+        required
+        ref={dateInput}
+        {...(refusal.date === undefined ? {} : { error: refusal.date })}
+      />
+      <div className="article-prices-amount">
+        <Field
+          label={t("purchasing.article.prices.amount")}
+          type={FieldType.Decimal}
+          value={amount}
+          onValueChange={setAmount}
+          placeholder={t("purchasing.article.prices.amountPlaceholder")}
+          required
+          ref={amountInput}
+          {...(refusal.amount === undefined ? {} : { error: refusal.amount })}
+        />
+        <Button
+          type={ButtonType.Submit}
+          variant={ButtonVariant.Primary}
+          busy={isSending ? t("purchasing.article.prices.saving") : undefined}
+        >
+          {t("purchasing.article.prices.save")}
+        </Button>
+      </div>
+      {refusal.form === undefined ? null : (
+        <p className="article-page-refusal" role="alert">
+          {refusal.form}
+        </p>
+      )}
+    </form>
+  );
+}

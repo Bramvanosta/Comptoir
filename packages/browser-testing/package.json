@@ -1,0 +1,20 @@
+{
+  "name": "@comptoir/browser-testing",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./quiet-reporter": "./src/quiet-reporter.ts"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.0",
+    "vite": "8.3.6"
+  },
+  "devDependencies": {
+    "@comptoir/tsconfig": "workspace:*",
+    "@types/node": "26.6.6"
+  }
+}

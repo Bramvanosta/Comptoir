@@ -1,0 +1,7 @@
+# The Rust every build uses: contributors and CI (rustup reads this file) and, later, the release
+# build. mise.toml names the same version. No target: the release build installs its own in its
+# workflow. To bump: change it here and in mise.toml, in one commit.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

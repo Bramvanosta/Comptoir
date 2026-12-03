@@ -1,0 +1,28 @@
+    Checking comptoir-kernel v0.0.0 ({root}/src-tauri/crates/kernel)
+error: function `example` is never used
+  --> crates/kernel/src/clock.rs:10:8
+   |
+10 | pub fn example() -> u8 {
+   |        ^^^^^^^
+   |
+   = note: `-D dead-code` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[expect(dead_code)]` or `#[allow(dead_code)]`
+
+error: unneeded `return` statement
+  --> crates/kernel/src/clock.rs:12:5
+   |
+12 |     return value;
+   |     ^^^^^^^^^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#needless_return
+   = note: `-D clippy::needless-return` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::needless_return)]`
+help: remove `return`
+   |
+12 -     return value;
+12 +     value
+   |
+
+error: could not compile `comptoir-kernel` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `comptoir-kernel` (lib test) due to 2 previous errors

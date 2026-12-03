@@ -1,0 +1,136 @@
+//! The operations (`*_inner`) and their Tauri commands. An operation takes its ports and answers
+//! the wire types of `contract`, so every shell answers the same shape and the same failures; the
+//! command beside it, behind the feature `desktop`, only gives it the application's state.
+
+mod about;
+mod articles;
+mod categories;
+mod component_proposals;
+mod components;
+mod costs;
+mod input;
+mod journal;
+mod journal_said;
+mod offers;
+mod purchase_prices;
+mod recipe_list;
+mod recipes;
+mod sheet;
+mod steps;
+mod suppliers;
+mod unit_prices;
+
+pub use about::{StationSource, about_inner};
+pub use articles::{
+    change_article_inner, change_article_on_its_page_inner, create_article_inner,
+    delete_article_inner, list_articles_inner, list_shown_articles_inner, read_article_inner,
+    read_article_on_its_page_inner, read_article_uses_inner,
+};
+pub use categories::{
+    change_category_inner, create_category_inner, list_categories_inner,
+    list_recipes_by_category_inner, move_category_inner,
+};
+pub use component_proposals::{PROPOSALS_PER_KIND, list_component_proposals_inner};
+pub use components::{
+    add_component_inner, add_component_on_its_page_inner, change_component_inner,
+    change_component_on_its_page_inner, check_component_quantity_inner,
+    nudge_component_quantity_inner, remove_component_inner,
+};
+pub use costs::{
+    list_recipe_costs_inner, read_recipe_cost_inner, read_recipe_cost_on_its_page_inner,
+};
+pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inner};
+pub use offers::{
+    add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
+    list_offers_of_article_inner, list_shown_offers_of_article_inner,
+};
+pub use purchase_prices::{
+    add_purchase_price_inner, correct_purchase_price_inner, list_purchase_prices_of_offer_inner,
+    list_shown_purchase_prices_of_offer_inner, remove_purchase_price_inner,
+};
+pub use recipe_list::list_shown_recipes_inner;
+pub use recipes::{
+    change_recipe_inner, change_recipe_on_its_page_inner, create_recipe_inner, delete_recipe_inner,
+    duplicate_recipe_inner, list_recipes_inner, read_expanded_recipe_inner, read_recipe_inner,
+    read_recipe_on_its_page_inner, read_recipe_uses_inner,
+};
+pub use sheet::{Printing, read_shown_recipe_sheet_inner};
+pub use steps::{
+    add_step_inner, add_step_on_its_page_inner, change_step_inner, change_step_on_its_page_inner,
+    move_step_inner, move_step_on_its_page_inner, remove_step_inner, remove_step_on_its_page_inner,
+};
+pub use suppliers::{
+    change_supplier_inner, create_supplier_inner, delete_supplier_inner,
+    list_shown_suppliers_inner, list_suppliers_inner, read_supplier_inner,
+};
+pub use unit_prices::read_unit_price_of_article_inner;
+
+/// The commands of the interface, registered in the application (`desktop.rs`) and written as
+/// TypeScript by `tests/codegen.rs`. A command added here is also allowed to the window: its name
+/// in `COMMANDS` of `build.rs` and its `allow-` permission in `capabilities/default.json`.
+#[cfg(feature = "desktop")]
+pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
+    tauri_specta::Builder::<tauri::Wry>::new()
+        .commands(tauri_specta::collect_commands![
+            about::about,
+            articles::tauri_commands::list_articles,
+            articles::tauri_commands::read_article,
+            articles::tauri_commands::read_article_uses,
+            articles::tauri_commands::create_article,
+            articles::tauri_commands::change_article,
+            articles::tauri_commands::delete_article,
+            suppliers::tauri_commands::list_suppliers,
+            suppliers::tauri_commands::read_supplier,
+            suppliers::tauri_commands::create_supplier,
+            suppliers::tauri_commands::change_supplier,
+            suppliers::tauri_commands::delete_supplier,
+            offers::tauri_commands::list_offers_of_article,
+            offers::tauri_commands::add_offer,
+            offers::tauri_commands::choose_preferred_offer,
+            offers::tauri_commands::change_offer,
+            offers::tauri_commands::delete_offer,
+            purchase_prices::tauri_commands::list_purchase_prices_of_offer,
+            purchase_prices::tauri_commands::add_purchase_price,
+            purchase_prices::tauri_commands::correct_purchase_price,
+            purchase_prices::tauri_commands::remove_purchase_price,
+            unit_prices::tauri_commands::read_unit_price_of_article,
+            recipes::tauri_commands::list_recipes,
+            recipes::tauri_commands::read_recipe,
+            recipes::tauri_commands::read_expanded_recipe,
+            recipes::tauri_commands::read_recipe_uses,
+            recipes::tauri_commands::create_recipe,
+            recipes::tauri_commands::change_recipe,
+            recipes::tauri_commands::duplicate_recipe,
+            recipes::tauri_commands::delete_recipe,
+            sheet::tauri_commands::read_recipe_sheet,
+            components::tauri_commands::add_component,
+            components::tauri_commands::change_component,
+            components::tauri_commands::check_component_quantity,
+            components::tauri_commands::nudge_component_quantity,
+            components::tauri_commands::remove_component,
+            costs::tauri_commands::read_recipe_cost,
+            component_proposals::tauri_commands::list_component_proposals,
+            steps::tauri_commands::add_step,
+            steps::tauri_commands::change_step,
+            steps::tauri_commands::move_step,
+            steps::tauri_commands::remove_step,
+            categories::tauri_commands::list_categories,
+            categories::tauri_commands::create_category,
+            categories::tauri_commands::change_category,
+            categories::tauri_commands::move_category,
+            journal::tauri_commands::list_changes,
+            journal::tauri_commands::list_actors,
+        ])
+        // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
+        // than rejecting with an untyped value.
+        .error_handling(tauri_specta::ErrorHandlingMode::Result)
+        // One type per wire type, as the routes had: a command reads its arguments and answers
+        // its value, each type crossing in one direction only.
+        .disable_serde_phases()
+}
+
+/// Writes the TypeScript bindings of the commands to `path`.
+#[cfg(feature = "desktop")]
+pub fn export_bindings(path: &std::path::Path) -> Result<(), specta_typescript::Error> {
+    specta_builder().export(specta_typescript::Typescript::default(), path)
+}

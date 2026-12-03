@@ -1,0 +1,13 @@
+/* The mockup's popover of the category of a recipe (`.catmenu`), as wide, laid out as its
+   proposals (`.drop`) are: what the screen puts in it, one under the other. It is never wider
+   than the room the layer measures between its trigger and the edge of the window
+   (`--available-width`, set on the positioner, the room kept from the edge taken off), so that on
+   a phone what it says wraps rather than widening the page. */
+.ui-popover {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-8);
+  min-width: min(250px, var(--available-width));
+  max-width: var(--available-width);
+  padding: var(--space-10);
+}

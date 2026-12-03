@@ -1,0 +1,402 @@
+//! The namings of the journal (`journal_to_read::OBJECT_NAMINGS`) name the entries the contexts
+//! write, as they write them: the use cases of Purchasing and Recipes run in memory, their entries
+//! merged in the order they were recorded, then listed (CPT-09.4 AC3; the AC3 cases of the route
+//! tests of the journal). Examples of a fictional pastry shop.
+
+use std::sync::Arc;
+
+use chrono::DateTime;
+use comptoir_journal::testing::contract::example_station;
+use comptoir_journal::testing::{AdvancingClock, IdsInOrder, InMemoryWriteUnit, at_once};
+use comptoir_journal::{
+    Actor, ChangeEntry, ChangeRecorder, ChangesPage, ListChangesPorts, ListChangesRequest,
+    ObjectName, list_changes,
+};
+use comptoir_kernel::testing::FixedStationTime;
+use comptoir_kernel::{Amount, CalendarDay, IdGenerator, Quantity, Ratio, Unit};
+use comptoir_lib::journal_to_read::OBJECT_NAMINGS;
+use comptoir_purchasing::testing::InMemoryArticleUses;
+use comptoir_purchasing::testing::InMemoryPurchasing;
+use comptoir_purchasing::{
+    AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, ArticleChange,
+    ArticleType, ChangeArticlePorts, ChangeArticleRequest, ChangeSupplierPorts,
+    ChangeSupplierRequest, CreateArticlePorts, CreateArticleRequest, CreateSupplierPorts,
+    CreateSupplierRequest, SupplierChange, add_offer, add_purchase_price, change_article,
+    change_supplier, create_article, create_supplier,
+};
+use comptoir_recipes::testing::{InMemoryIngredients, InMemoryRecipes};
+use comptoir_recipes::{
+    AddComponentPorts, AddComponentRequest, AddNestedRecipePorts, AddNestedRecipeRequest,
+    AddStepPorts, AddStepRequest, CategoryChange, ChangeCategoryPorts, ChangeCategoryRequest,
+    ChangeRecipePorts, ChangeRecipeRequest, CreateCategoryPorts, CreateCategoryRequest,
+    CreateRecipePorts, CreateRecipeRequest, DeleteRecipePorts, DeleteRecipeRequest, RecipeChange,
+    StepContent, YieldDescription, add_component, add_nested_recipe, add_step, change_category,
+    change_recipe, create_category, create_recipe, delete_recipe,
+};
+use uuid::Uuid;
+
+/// Purchasing and Recipes in memory, each behind its unit, their entries timed by one clock and
+/// identified by one generator, so that they merge in the order they were recorded.
+struct Contexts {
+    purchasing: InMemoryWriteUnit<InMemoryPurchasing>,
+    recipes: InMemoryWriteUnit<InMemoryRecipes>,
+    ids: Arc<IdsInOrder>,
+    station_time: FixedStationTime,
+}
+
+fn contexts() -> Contexts {
+    let now = DateTime::parse_from_rfc3339("2026-03-02T08:30:00Z")
+        .expect("an example time")
+        .to_utc();
+    let clock = Arc::new(AdvancingClock::from(now));
+    let ids = Arc::new(IdsInOrder::default());
+    let recorder = ChangeRecorder::new(clock, ids.clone(), example_station());
+    Contexts {
+        purchasing: InMemoryWriteUnit::new(InMemoryPurchasing::default(), recorder.clone()),
+        recipes: InMemoryWriteUnit::new(InMemoryRecipes::default(), recorder),
+        ids,
+        station_time: FixedStationTime::at(now, 1),
+    }
+}
+
+fn person() -> Actor {
+    Actor::Person
+}
+
+fn done<T, R: std::fmt::Debug, E: std::fmt::Display>(result: Result<Result<T, R>, E>) -> T {
+    match result {
+        Ok(Ok(value)) => value,
+        Ok(Err(refusal)) => panic!("refused: {refusal:?}"),
+        Err(failure) => panic!("failed: {failure}"),
+    }
+}
+
+fn kilogram() -> YieldDescription {
+    YieldDescription {
+        quantity: Quantity::of(1, Unit::Kilogram),
+        noun: None,
+    }
+}
+
+fn named(kind: &str, id: impl Into<Uuid>, name: &str) -> ObjectName {
+    ObjectName {
+        kind: kind.to_string(),
+        id: id.into().to_string(),
+        name: Some(name.to_string()),
+    }
+}
+
+impl Contexts {
+    fn ids(&self) -> &dyn IdGenerator {
+        self.ids.as_ref()
+    }
+
+    /// The page of the journal of both contexts, their entries in the order they were recorded.
+    fn listed(&self) -> ChangesPage {
+        let mut entries: Vec<ChangeEntry> = self
+            .purchasing
+            .recorded()
+            .into_iter()
+            .chain(self.recipes.recorded())
+            .map(|recorded| recorded.entry)
+            .collect();
+        entries.sort_by_key(ChangeEntry::happened_at);
+        let recorder = ChangeRecorder::new(
+            Arc::new(AdvancingClock::from(DateTime::UNIX_EPOCH)),
+            Arc::new(IdsInOrder::default()),
+            example_station(),
+        );
+        let journal = InMemoryWriteUnit::new((), recorder).holding_entries(entries);
+        let ports = ListChangesPorts {
+            journal: &journal,
+            namings: OBJECT_NAMINGS,
+            station_time: &self.station_time,
+        };
+        at_once(list_changes(ports, ListChangesRequest::default()))
+            .unwrap_or_else(|e| panic!("{e}"))
+    }
+}
+
+/// The names of the entries of an object, the latest first.
+fn names_of(page: &ChangesPage, id: impl Into<Uuid>) -> Vec<Vec<ObjectName>> {
+    let id = id.into().to_string();
+    page.changes
+        .iter()
+        .filter(|change| change.entry.object_id() == id)
+        .map(|change| change.object_names.clone())
+        .collect()
+}
+
+#[test]
+fn ac3_names_a_category_by_its_name_then_a_component_made_of_a_nested_recipe_by_its_recipe_and_the_recipe_it_nests_and_a_step_by_its_recipe()
+ {
+    let c = contexts();
+    let category = done(at_once(create_category(
+        CreateCategoryPorts {
+            categories: &c.recipes,
+            writes: &c.recipes,
+            ids: c.ids(),
+        },
+        CreateCategoryRequest {
+            name: "Flans exemple".to_string(),
+            colour: "gold".to_string(),
+            icon: "citrus".to_string(),
+            actor: person(),
+        },
+    )));
+    let recipe = |name: &str| {
+        done(at_once(create_recipe(
+            CreateRecipePorts {
+                recipes: &c.recipes,
+                writes: &c.recipes,
+                ids: c.ids(),
+            },
+            CreateRecipeRequest {
+                name: name.to_string(),
+                r#yield: kilogram(),
+                actor: person(),
+            },
+        )))
+    };
+    let base = recipe("Pâte exemple");
+    let flan = recipe("Flan exemple");
+    let component = done(at_once(add_nested_recipe(
+        AddNestedRecipePorts {
+            writes: &c.recipes,
+            ids: c.ids(),
+        },
+        AddNestedRecipeRequest {
+            recipe_id: flan.id(),
+            nested_recipe_id: base.id(),
+            quantity: Quantity::of(300, Unit::Gram),
+            note: None,
+            actor: person(),
+        },
+    )));
+    let step = done(at_once(add_step(
+        AddStepPorts {
+            writes: &c.recipes,
+            ids: c.ids(),
+        },
+        AddStepRequest {
+            recipe_id: flan.id(),
+            content: StepContent {
+                text: "Cuire.".to_string(),
+                working_time: None,
+                appliance: None,
+                appliance_time: None,
+                resting_time: None,
+            },
+            actor: person(),
+        },
+    )));
+    done(at_once(change_category(
+        ChangeCategoryPorts {
+            categories: &c.recipes,
+            writes: &c.recipes,
+        },
+        ChangeCategoryRequest {
+            id: category.id(),
+            change: CategoryChange {
+                name: Some("Flans pâtissiers exemple".to_string()),
+                ..CategoryChange::default()
+            },
+            actor: person(),
+        },
+    )));
+    for (id, name) in [
+        (base.id(), "Pâte brisée exemple"),
+        (flan.id(), "Flan nature exemple"),
+    ] {
+        done(at_once(change_recipe(
+            ChangeRecipePorts {
+                recipes: &c.recipes,
+                writes: &c.recipes,
+            },
+            ChangeRecipeRequest {
+                id,
+                change: RecipeChange {
+                    name: Some(name.to_string()),
+                    ..RecipeChange::default()
+                },
+                actor: person(),
+            },
+        )));
+    }
+
+    let page = c.listed();
+
+    assert_eq!(
+        names_of(&page, category.id()),
+        [
+            vec![named("category", category.id(), "Flans pâtissiers exemple")],
+            vec![named("category", category.id(), "Flans exemple")],
+        ]
+    );
+    assert_eq!(
+        names_of(&page, component.component.id()),
+        [vec![
+            named("recipe", flan.id(), "Flan exemple"),
+            named("recipe", base.id(), "Pâte exemple"),
+        ]]
+    );
+    assert_eq!(
+        names_of(&page, step.id()),
+        [vec![named("recipe", flan.id(), "Flan exemple")]]
+    );
+}
+
+#[test]
+fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplier_and_recipe_had_then_after_the_article_is_renamed_and_the_recipe_deleted()
+ {
+    let c = contexts();
+    let sugar = done(at_once(create_article(
+        CreateArticlePorts {
+            articles: &c.purchasing,
+            writes: &c.purchasing,
+            ids: c.ids(),
+        },
+        CreateArticleRequest {
+            name: "Sucre exemple".to_string(),
+            article_type: ArticleType::Ingredient,
+            unit: Unit::Gram,
+            piece_weight: None,
+            litre_weight: None,
+            actor: person(),
+        },
+    )));
+    let mill = done(at_once(create_supplier(
+        CreateSupplierPorts {
+            suppliers: &c.purchasing,
+            writes: &c.purchasing,
+            ids: c.ids(),
+        },
+        CreateSupplierRequest {
+            name: "Moulin exemple".to_string(),
+            note: None,
+            actor: person(),
+        },
+    )));
+    let offer = done(at_once(add_offer(
+        AddOfferPorts {
+            writes: &c.purchasing,
+            ids: c.ids(),
+        },
+        AddOfferRequest {
+            article_id: sugar.id(),
+            supplier_id: mill.id(),
+            pack_size: Quantity::of(1, Unit::Kilogram),
+            pack_name: None,
+            actor: person(),
+        },
+    )))
+    .offer;
+    let price = done(at_once(add_purchase_price(
+        AddPurchasePricePorts {
+            writes: &c.purchasing,
+            ids: c.ids(),
+            station_time: &c.station_time,
+        },
+        AddPurchasePriceRequest {
+            offer_id: offer.id(),
+            date: CalendarDay::parse("2025-11-12").unwrap_or_else(|r| panic!("{}", r.message)),
+            amount: Amount::of_euros(Ratio::from(2)),
+            actor: person(),
+        },
+    )));
+    let tart = done(at_once(create_recipe(
+        CreateRecipePorts {
+            recipes: &c.recipes,
+            writes: &c.recipes,
+            ids: c.ids(),
+        },
+        CreateRecipeRequest {
+            name: "Tarte exemple".to_string(),
+            r#yield: kilogram(),
+            actor: person(),
+        },
+    )));
+    let sugar_in_recipes: comptoir_recipes::ArticleId = Uuid::from(sugar.id()).into();
+    let ingredients = InMemoryIngredients::default().holding_article(comptoir_recipes::Article {
+        id: sugar_in_recipes,
+        name: "Sucre exemple".to_string(),
+        r#type: comptoir_recipes::ArticleType::Ingredient,
+        unit: Unit::Gram,
+    });
+    let component = done(at_once(add_component(
+        AddComponentPorts {
+            writes: &c.recipes,
+            ingredients: &ingredients,
+            ids: c.ids(),
+        },
+        AddComponentRequest {
+            recipe_id: tart.id(),
+            article_id: sugar_in_recipes,
+            quantity: Quantity::of(250, Unit::Gram),
+            note: None,
+            loss: None,
+            actor: person(),
+        },
+    )));
+    done(at_once(change_article(
+        ChangeArticlePorts {
+            articles: &c.purchasing,
+            writes: &c.purchasing,
+            uses: &InMemoryArticleUses::default(),
+        },
+        ChangeArticleRequest {
+            id: sugar.id(),
+            change: ArticleChange {
+                name: Some("Sucre roux exemple".to_string()),
+                ..ArticleChange::default()
+            },
+            actor: person(),
+        },
+    )));
+    done(at_once(change_supplier(
+        ChangeSupplierPorts {
+            suppliers: &c.purchasing,
+            writes: &c.purchasing,
+        },
+        ChangeSupplierRequest {
+            id: mill.id(),
+            change: SupplierChange {
+                name: Some("Moulin du coin exemple".to_string()),
+                ..SupplierChange::default()
+            },
+            actor: person(),
+        },
+    )));
+    done(at_once(delete_recipe(
+        DeleteRecipePorts { writes: &c.recipes },
+        DeleteRecipeRequest {
+            id: tart.id(),
+            actor: person(),
+        },
+    )));
+
+    let page = c.listed();
+
+    let sugar_then = named("article", sugar.id(), "Sucre exemple");
+    let mill_then = named("supplier", mill.id(), "Moulin exemple");
+    let tart_then = named("recipe", tart.id(), "Tarte exemple");
+    let sugar_renamed = named("article", sugar.id(), "Sucre roux exemple");
+    assert_eq!(
+        [
+            names_of(&page, offer.id()),
+            names_of(&page, price.id()),
+            names_of(&page, component.component.id()),
+            names_of(&page, tart.id()),
+        ],
+        [
+            vec![vec![sugar_then.clone(), mill_then.clone()]],
+            vec![vec![sugar_then.clone(), mill_then]],
+            // Its deletion, after the article was renamed, then its addition.
+            vec![
+                vec![tart_then.clone(), sugar_renamed],
+                vec![tart_then.clone(), sugar_then],
+            ],
+            vec![vec![tart_then.clone()], vec![tart_then]],
+        ]
+    );
+}

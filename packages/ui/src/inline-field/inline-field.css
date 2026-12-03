@@ -1,0 +1,169 @@
+/* The mockup's `.editable`: a value with a dotted line under it, which is an input as wide as what
+   it holds. Its refusal follows it, on the line under it when the line is full, a gap under the
+   line: a margin under each of what it holds, taken back under the field, since Safari 13.1 has
+   no gap in a flex container. */
+.ui-inline-field {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: calc(0px - var(--space-2));
+}
+
+/* The input or the text area and a copy of what it holds, one over the other in one cell, as
+   `field-sizing: content` would size them, which no Safari of High Sierra has: the column is as
+   wide as the longest line of the copy, and no wider than the place of the field, and the control
+   is as wide as the column. The copy draws its text from its attribute, unseen: no text of the
+   page repeats the value. */
+.ui-inline-lines {
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+  max-width: 100%;
+}
+
+.ui-inline-lines > * {
+  grid-area: 1 / 1;
+}
+
+.ui-inline-input {
+  box-sizing: border-box;
+  /* As wide as the column, which it does not widen. */
+  width: 0;
+  min-width: 100%;
+  min-height: 24px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-bottom: 2px dotted var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+/* The copy has the padding and the border of the control, and its least width: a target a pointer
+   finds, whatever the field holds (WCAG 2.5.8). The copy of an input is on one line, of no height. */
+.ui-inline-copy {
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 0;
+  overflow: hidden;
+  padding: 0 var(--space-2);
+  border-bottom: 2px solid transparent;
+  visibility: hidden;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.ui-inline-copy::before {
+  content: attr(data-copy);
+}
+
+/* The copy of a text area wraps as the text area does, and makes the row, and the text area, as
+   high as its lines. */
+.ui-inline-copy[data-lines] {
+  height: auto;
+  overflow: visible;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.ui-inline-field > * {
+  margin-bottom: var(--space-2);
+}
+
+/* What follows the input as part of the value, a space apart. */
+.ui-inline-after {
+  margin-left: var(--space-4);
+}
+
+.ui-inline-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* A control that takes what is typed shows its ring however it was focused, as `:focus-visible`
+   has it. */
+.ui-inline-input:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+  border-bottom-color: transparent;
+}
+
+.ui-inline-input[aria-invalid] {
+  border-bottom: 2px solid var(--bad);
+}
+
+/* The title of a page: the mockup's `h2` of the recipe, which wraps in its column, its refusal
+   under it. */
+.ui-inline-field[data-size="title"] {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+}
+
+.ui-inline-field[data-size="title"] .ui-inline-input {
+  overflow: hidden;
+  resize: none;
+}
+
+.ui-inline-field[data-size="title"] .ui-inline-copy {
+  min-width: 4ch;
+}
+
+.ui-inline-field[data-size="title"] .ui-inline-input,
+.ui-inline-field[data-size="title"] .ui-inline-copy {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--text-32);
+  line-height: var(--leading-display);
+  letter-spacing: var(--font-display-tracking);
+}
+
+.ui-inline-field[data-size="body"] .ui-error {
+  margin-left: var(--space-8);
+}
+
+/* A text of several lines, as the note of a supplier: as wide as its place, as high as its lines,
+   its refusal under it. */
+.ui-inline-field[data-multiline] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+}
+
+.ui-inline-field[data-multiline] .ui-inline-input {
+  overflow: hidden;
+  resize: none;
+}
+
+.ui-inline-field[data-multiline] .ui-error {
+  margin-left: 0;
+}
+
+.ui-inline-field .ui-error {
+  font-family: var(--font);
+  font-size: var(--text-12);
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+/* Under a finger, on a phone, the input is at least as high and as wide as the token says. */
+@media (max-width: 760px) {
+  .ui-inline-input {
+    min-height: var(--touch-min);
+  }
+
+  .ui-inline-copy {
+    min-width: var(--touch-min);
+  }
+
+  .ui-inline-field[data-size="title"] .ui-inline-input,
+  .ui-inline-field[data-size="title"] .ui-inline-copy {
+    font-size: var(--text-26);
+  }
+}

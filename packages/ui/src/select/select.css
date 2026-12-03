@@ -1,0 +1,64 @@
+/* The mockup's `.select` is drawn as an input (field.css); here, what a select adds to it: the
+   value beside its chevron, and the list that drops under it, the mockup's `.menu`. */
+.ui-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The chevron after the value, a gap apart at least. */
+.ui-select > .ui-select-icon {
+  margin-left: var(--space-8);
+}
+
+/* The placeholder, as the one of an input. A select with neither a value nor a placeholder keeps
+   the height of a line of text: a space of no width. */
+.ui-select-value[data-placeholder] {
+  color: var(--muted);
+}
+
+.ui-select-value:empty::before {
+  content: "\200b";
+}
+
+/* While the list is open, the ring is drawn on the option the keyboard is on (popup.css), not on
+   the select that keeps the focus: one ring at a time, where the keys act. */
+.ui-input.ui-select[aria-expanded="true"] {
+  outline: 0;
+}
+
+.ui-select-icon {
+  display: grid;
+  flex: none;
+  color: var(--muted);
+}
+
+.ui-select svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* The list is a popup (popup.css), as wide as the select at least, and scrolls what does not fit
+   above or under it; the chosen option shows its check at its end, as in the mockup's menu of
+   categories. */
+.ui-select-popup {
+  min-width: max(var(--anchor-width), 210px);
+  max-height: var(--available-height);
+  overflow-y: auto;
+}
+
+.ui-select-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ui-select-option {
+  justify-content: space-between;
+}
+
+/* The check of the chosen option, a gap from its text at least. */
+.ui-select-option > .ui-select-icon {
+  margin-left: var(--space-9);
+}

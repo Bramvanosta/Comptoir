@@ -1,0 +1,353 @@
+//! The wire types of the articles, in the shape of the JSON of the routes of the TypeScript server
+//! they replaced (removed in CPT-06.20).
+
+use rmcp::schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use specta::Type;
+
+use super::quantity::{Dimension, Quantity, Ratio, TypedQuantity, Unit};
+use super::reading::{given, present};
+
+/// What an article is bought for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
+pub enum ArticleType {
+    Ingredient,
+    Packaging,
+    ResoldAsItIs,
+}
+
+/// An article. `pieceWeight` is what a piece of it weighs and `litreWeight` what a litre of it
+/// weighs, `null` when it is not known.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Article {
+    pub id: String,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub article_type: ArticleType,
+    pub unit: Unit,
+    pub piece_weight: Option<Quantity>,
+    pub litre_weight: Option<Quantity>,
+}
+
+/// An object by its identifier and its name as it is written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct Named {
+    pub id: String,
+    pub name: String,
+}
+
+/// The preferred offer of an article, as the list of the articles shows it: its supplier and its
+/// pack. `packName` is `null` when the pack has no name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PreferredOffer {
+    pub id: String,
+    pub supplier: Named,
+    pub pack_size: Quantity,
+    pub pack_name: Option<String>,
+}
+
+/// The word of a unit price that is one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum Priced {
+    Priced,
+}
+
+/// The word of a unit price that is none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum NotPriced {
+    NotPriced,
+}
+
+/// Why an article has no unit price, when nothing converts: no offer, or no price today.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum NoUnitPriceReason {
+    NoOffer,
+    NoPrice,
+}
+
+/// The word of an article whose pack does not convert to its unit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum PackDoesNotConvert {
+    PackDoesNotConvert,
+}
+
+/// The conversion an article lacks, from the dimension of the pack to the one of the article.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+pub struct MissingConversion {
+    pub from: Dimension,
+    pub to: Dimension,
+}
+
+/// The unit price of an article, or why it has none: told apart by `outcome`, then by `reason`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(untagged)]
+pub enum ArticleUnitPrice {
+    /// The exact amount in euros, excluding tax, of the reference quantity `per`, from the current
+    /// price of the offer `offerId`, which applies from `priceDate`.
+    #[serde(rename_all = "camelCase")]
+    Priced {
+        outcome: Priced,
+        amount: Ratio,
+        per: Quantity,
+        offer_id: String,
+        price_date: String,
+    },
+    /// No offer, or no price of the preferred offer dated today or before at the venue.
+    NotPriced {
+        outcome: NotPriced,
+        reason: NoUnitPriceReason,
+    },
+    /// The pack of the preferred offer does not convert to the unit of the article.
+    #[serde(rename_all = "camelCase")]
+    PackDoesNotConvert {
+        outcome: NotPriced,
+        reason: PackDoesNotConvert,
+        missing_conversion: MissingConversion,
+    },
+}
+
+/// An article as the list shows it: the article, how many offers it has, its preferred offer,
+/// `null` without an offer, and its unit price today at the venue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ListedArticle {
+    pub id: String,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub article_type: ArticleType,
+    pub unit: Unit,
+    pub piece_weight: Option<Quantity>,
+    pub litre_weight: Option<Quantity>,
+    pub offer_count: u32,
+    pub preferred_offer: Option<PreferredOffer>,
+    pub unit_price: ArticleUnitPrice,
+}
+
+/// Every article, sorted by its name whatever the case of its letters.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct Articles {
+    pub articles: Vec<ListedArticle>,
+}
+
+/// What the list of the articles keeps: the articles whose name holds `search`, whatever its
+/// accents, its ligatures and the case of its letters, empty for every name, and of `type`, `null`
+/// for every type.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct ArticleFilter {
+    pub search: String,
+    // Given, `null` or a type: never left out.
+    #[serde(rename = "type", deserialize_with = "Option::deserialize")]
+    #[specta(type = Option<ArticleType>)]
+    pub article_type: Option<ArticleType>,
+}
+
+/// The preferred offer of an article as its line in the list shows it: the name of its supplier,
+/// the name of its pack, `null` when it has none, and the size of its pack written (`1 kg`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownPreferredOffer {
+    pub supplier_name: String,
+    pub pack_name: Option<String>,
+    pub pack_size: String,
+}
+
+/// Why an article has no unit price, as its line in the list says it: no offer, no price, the
+/// weight of a piece or of a litre the pack needs to convert, or a pack that no weight converts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum NoUnitPriceKind {
+    NoOffer,
+    NoPrice,
+    MissingPieceWeight,
+    MissingLitreWeight,
+    PackDoesNotConvert,
+}
+
+/// The unit price of an article as its line in the list shows it, told apart by `outcome`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(untagged)]
+pub enum ShownUnitPrice {
+    /// The unit price for the reference quantity, written (`9,40 € / kg`), and the day its price
+    /// applies from, written (`12 nov. 2026`).
+    Priced {
+        outcome: Priced,
+        shown: String,
+        since: String,
+    },
+    /// The kind of the reason the article has no unit price.
+    NotPriced {
+        outcome: NotPriced,
+        reason: NoUnitPriceKind,
+    },
+}
+
+/// An article as its line in the list shows it: its name and its type, how many offers it has, as
+/// a number the screen decides by and written (`2 offres`), its preferred offer, `null` without an
+/// offer, and its unit price today at the venue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownArticle {
+    pub id: String,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub article_type: ArticleType,
+    pub offer_count: u32,
+    pub offers_shown: String,
+    pub preferred_offer: Option<ShownPreferredOffer>,
+    pub unit_price: ShownUnitPrice,
+}
+
+/// The list of the articles as a person reads it: the articles its filter keeps, in its order,
+/// those without a unit price first, then in the order of French; `count` the number of every
+/// article, whatever the filter keeps, and written (`9 articles`), `keptShown` the number of the
+/// articles kept written, and `withoutPriceShown` the number of every article without a unit
+/// price written (`1`), `null` when every article has one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownArticles {
+    pub articles: Vec<ShownArticle>,
+    pub count: u32,
+    pub count_shown: String,
+    pub kept_shown: String,
+    pub without_price_shown: Option<String>,
+}
+
+/// A weight of an article as its conversions show it: its value as a field holds it (`60`, `1,032`)
+/// and its unit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct ShownWeight {
+    pub value: String,
+    pub unit: Unit,
+}
+
+/// A conversion an article can hold: what a piece of it weighs, or what a litre of it weighs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum Conversion {
+    PieceWeight,
+    LitreWeight,
+}
+
+/// An article as its page shows it: its name, its type, its unit, the unit of its reference
+/// quantity (`kilogram` for an article in grams), which an offer is first given in, and its
+/// conversions written, what a piece of it weighs and what a litre of it weighs, `null` when it is
+/// not known; and the conversions its form shows, in their order: the weight of a piece unless the
+/// article is dosed by volume, the weight of a litre unless it is dosed in pieces, since no
+/// conversion links a volume and pieces, and a weight it holds whatever its unit, so that it can be
+/// seen and removed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ArticleOnItsPage {
+    pub id: String,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub article_type: ArticleType,
+    pub unit: Unit,
+    pub reference_unit: Unit,
+    pub piece_weight: Option<ShownWeight>,
+    pub litre_weight: Option<ShownWeight>,
+    pub conversions: Vec<Conversion>,
+}
+
+/// What creates an article: its name as typed, which the core trims and whose runs of spaces it
+/// makes one, and each weight as typed, a mass above zero, in grams or kilograms.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ArticleCreation {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub article_type: ArticleType,
+    pub unit: Unit,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = TypedQuantity, optional)]
+    pub piece_weight: Option<TypedQuantity>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = TypedQuantity, optional)]
+    pub litre_weight: Option<TypedQuantity>,
+}
+
+/// What changes an article: only the fields given change, the name and the weights as typed, and
+/// a weight given as `null` is removed.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ArticleChange {
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub name: Option<String>,
+    #[serde(rename = "type", default, deserialize_with = "present")]
+    #[specta(type = ArticleType, optional)]
+    pub article_type: Option<ArticleType>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = Unit, optional)]
+    pub unit: Option<Unit>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<TypedQuantity>, optional)]
+    pub piece_weight: Option<Option<TypedQuantity>>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<TypedQuantity>, optional)]
+    pub litre_weight: Option<Option<TypedQuantity>>,
+}
+
+/// What uses an article: one of its offers, or a recipe it is a component of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ArticleUseKind {
+    Offer,
+    Recipe,
+}
+
+/// One thing that uses an article, by its identifier and the name a person knows it by: an offer
+/// by its supplier and its pack as it is said (`Moulin exemple, sac, 25 kg`), a recipe by its name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct ArticleUse {
+    pub kind: ArticleUseKind,
+    pub id: String,
+    pub name: String,
+}
+
+/// What uses an article, as its deletion names it: its offers, then the recipes it is a component
+/// of, each once. Empty when nothing uses it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct ArticleUses {
+    pub uses: Vec<ArticleUse>,
+}
+
+/// The article that has the name, as it is written; absent when it was deleted while the refusal
+/// was written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct ArticleNameAlreadyUsed {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(type = Named, optional)]
+    pub article: Option<Named>,
+}
+
+/// The recipes that use an article as an ingredient, which a change to packaging is refused for:
+/// each use, and what French says of them, their names joined as it writes a list and the noun and
+/// the verb agreeing with their number (`la recette « Flan exemple » l'utilise`, `les recettes
+/// « Flan exemple » et « Tarte exemple » l'utilisent`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UsesAsAnIngredient {
+    pub uses: Vec<ArticleUse>,
+    pub recipes_using_it: String,
+}
+
+/// Every use of the article a refusal is about, which its message names three of at most, and
+/// all of them in a sentence as French writes a list: each offer by its supplier and its pack as
+/// the line of the offer writes it, each recipe by its name (`l'offre « Moulin exemple, sac de
+/// 25 kg » et la recette « Flan exemple »`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UsesOfAnArticle {
+    pub uses: Vec<ArticleUse>,
+    pub uses_shown: String,
+}

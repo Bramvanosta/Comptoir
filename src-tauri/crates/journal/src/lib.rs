@@ -1,0 +1,27 @@
+//! The change journal: who changed what and when, one entry per change of one object, with its
+//! actor, its station and the fields with their values before and after; how a context tells the
+//! changes of one kind of object (`Journaled`); the write unit, the port through which a use case
+//! writes a change with its entries, all or nothing; and its reading, the changes listed latest
+//! first with the names their objects had then, and the actors.
+
+mod application;
+mod domain;
+#[cfg(feature = "test-support")]
+pub mod testing;
+
+pub use application::journal_reading::{ChangeJournalReading, EntriesAsked, ValueAsked};
+pub use application::list_changes::{
+    CHANGES_PER_PAGE, ChangesPage, ListChangesPorts, ListChangesRequest, ListedChange, list_actors,
+    list_changes,
+};
+pub use application::write_unit::{ChangeRecorder, Entries, Outcome, WriteFailure, WriteUnit};
+pub use domain::actor::{Actor, ActorKind};
+pub use domain::actor_key::{ActorKey, ActorKeyOutcome};
+pub use domain::change_entry::{
+    ChangeAction, ChangeEntry, EntryOutcome, FieldChange, MAXIMUM_ACTOR_NAME_LENGTH,
+    MAXIMUM_FIELD_NAME_LENGTH, MAXIMUM_OBJECT_ID_LENGTH, MAXIMUM_OBJECT_KIND_LENGTH,
+    MAXIMUM_VALUE_DEPTH, ObjectChange, RecordedEntry,
+};
+pub use domain::journaled::{Journaled, journaled_quantity, journaled_ratio};
+pub use domain::object_naming::{KindNaming, ObjectName, ObjectNaming, ObjectNamings, Reference};
+pub use domain::station::StationId;

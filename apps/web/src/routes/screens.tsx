@@ -1,0 +1,37 @@
+import type { ReactElement } from "react";
+import { ActivityScreen } from "../activity/activity-screen.tsx";
+import { ArticlePageScreen } from "../purchasing/article-page-screen.tsx";
+import { PurchasingScreen } from "../purchasing/purchasing-screen.tsx";
+import { RecipePageScreen } from "../recipes/recipe-page-screen.tsx";
+import { RecipesListScreen } from "../recipes/recipes-list-screen.tsx";
+import { Area } from "./areas.ts";
+import { Path } from "./paths.ts";
+
+/**
+ * A screen of the application: its path, the area it belongs to if any, what it shows, and
+ * whether it is bare: shown without the frame of the application, as a printed page, it then
+ * renders its own single `main`.
+ */
+export type ApplicationScreen = {
+  readonly path: string;
+  readonly area?: Area;
+  readonly isBare?: boolean;
+  readonly element: ReactElement;
+};
+
+/**
+ * The screens of the application, each shown in the frame of the application unless it is bare. A
+ * screen is added here with its area, and the navigation shows the entry of that area from then
+ * on: nothing else changes in the navigation.
+ */
+export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
+  { path: Path.Home, area: Area.Recipes, element: <RecipesListScreen /> },
+  // One screen at the path of each mode of a recipe: the same element, so that the switch keeps it.
+  { path: Path.Recipe, area: Area.Recipes, element: <RecipePageScreen /> },
+  { path: Path.RecipeSheet, area: Area.Recipes, element: <RecipePageScreen /> },
+  // One screen at the path of each of its tabs: the same element, so that choosing a tab keeps it.
+  { path: Path.Purchasing, area: Area.Purchasing, element: <PurchasingScreen /> },
+  { path: Path.Suppliers, area: Area.Purchasing, element: <PurchasingScreen /> },
+  { path: Path.Article, area: Area.Purchasing, element: <ArticlePageScreen /> },
+  { path: Path.Activity, area: Area.Activity, element: <ActivityScreen /> },
+];

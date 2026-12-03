@@ -1,0 +1,190 @@
+import { fileURLToPath } from "node:url";
+import {
+  brokenAccessibilityRules,
+  checkAndKeepScreenIn,
+  failOnPolicyViolations,
+  nameOfScreen,
+  type ScreenState,
+  testOfABuiltPage,
+  waitForFonts,
+} from "@comptoir/browser-testing";
+import { expect, type Page } from "@playwright/test";
+import { Path } from "../routes/paths.ts";
+import { keepTheCommandsForTypedAnswers, standInForTheIpc } from "./command-answers.ts";
+import { AreaFixturePath, BARE_FIXTURE_PATH, FixturePath } from "./stage/fixture-paths.ts";
+
+const VITE_CONFIGURATION = fileURLToPath(new URL("../../vite.stage.config.ts", import.meta.url));
+
+/**
+ * Where the component tests of the screens keep their screenshots, `<screen>-<state>-light-<width>.png`:
+ * ignored by git, emptied when a run starts. Compared with nothing: the evidence of a ticket.
+ */
+export const SCREENSHOTS_FOLDER = fileURLToPath(
+  new URL("../../component-screenshots", import.meta.url),
+);
+
+/** The screens the stage shows, each by its name in a file and the path the application has it at. */
+export const Screen = {
+  RecipesList: { name: "recipes-list", path: Path.Home },
+  // The list of recipes in the window of the desktop application (CPT-18.1).
+  DesktopRecipes: { name: "desktop-recipes", path: Path.Home },
+  ArticlesList: { name: "articles-list", path: Path.Purchasing },
+  SuppliersList: { name: "suppliers-list", path: Path.Suppliers },
+  // The page of an article: a test opens it at the path of its article.
+  ArticleOffers: { name: "article-offers", path: Path.Article },
+  // The prices of the preferred offer, on the page of its article (CPT-06.8).
+  ArticlePrices: { name: "article-prices", path: Path.Article },
+  // At the path of one recipe, which the test gives.
+  RecipeEditing: { name: "recipe-editing", path: Path.Recipe },
+  // The technical sheet of one recipe (CPT-07.7), at the path the test gives.
+  RecipeSheet: { name: "recipe-sheet", path: Path.RecipeSheet },
+  ActivityList: { name: "activity-list", path: Path.Activity },
+  // An example of a path the application has no screen for.
+  NotFound: { name: "not-found", path: "/une-page-inconnue" },
+  // The frame of the application, on the fixture screen of an area (Recipes unless the test asks
+  // for the path of another): the stage alone shows them.
+  Shell: { name: "shell", path: AreaFixturePath.Recipes },
+  // A bare screen, without the frame: the stage alone shows it.
+  Bare: { name: "bare", path: BARE_FIXTURE_PATH },
+  // The fixtures of the stage, which break a rule on purpose: the stage alone shows them.
+  PlantedViolation: { name: "fixture", path: FixturePath.PlantedViolation },
+  PlantedInlineStyle: { name: "fixture", path: FixturePath.PlantedInlineStyle },
+  // A fixture that calls a command of the core, for the tests of the answers of the stage.
+  CommandCalled: { name: "fixture", path: FixturePath.CommandCalled },
+  // A fixture that calls a command of the core with arguments.
+  CommandWithArguments: { name: "fixture", path: FixturePath.CommandWithArguments },
+  // A fixture that calls `about` twice, then `listSuppliers`.
+  CommandsInTurn: { name: "fixture", path: FixturePath.CommandsInTurn },
+} as const;
+export type Screen = (typeof Screen)[keyof typeof Screen];
+
+/** A screen in the state a test brings it to, which names its screenshots. */
+export type ShownScreen = {
+  readonly screen: Screen;
+  readonly state: string;
+  /** The path asked, for a screen that shows at more than one: the path of the screen otherwise. */
+  readonly path?: string;
+  /**
+   * For a test that holds back the call the application starts with: the page shows nothing
+   * yet, so nothing is awaited or checked when it opens, and the test checks the screen with
+   * `checkScreen` once it has released the call.
+   */
+  readonly showsNothingYet?: boolean;
+  /**
+   * The screens of no area alone, without the screens of the areas, the fixtures the stage adds
+   * and those of the application: the navigation with no entry.
+   */
+  readonly withoutScreensOfAreas?: boolean;
+};
+
+// Where the stage is served for the tests of this process is known here alone, so that a test
+// opens a screen through `openScreen` and is checked.
+const { test: testOfTheStage, addressOfThePage } = testOfABuiltPage(VITE_CONFIGURATION);
+
+/**
+ * The calls of the commands of the core each page made that its test answered nothing to, by
+ * their name and their arguments, not reported yet.
+ */
+const unansweredCalls = new WeakMap<Page, string[]>();
+/** The screen each page was opened on, and its state. */
+const shownScreens = new WeakMap<Page, ScreenState>();
+
+/**
+ * The `test` of every component test of a screen: it serves the built stage under the policy of
+ * the page of the product, and its page records what the browser refuses under that policy (see
+ * `testOfABuiltPage`). The page has the global Tauri defines in its webview, whose `invoke` hands
+ * each command to the test, which answers it with the typed answers of command-answers.ts; a
+ * command it answered nothing to fails, and fails the test, with its name and its arguments.
+ */
+export const test = testOfTheStage.extend({
+  page: async ({ page }, use) => {
+    const unanswered: string[] = [];
+    unansweredCalls.set(page, unanswered);
+    await keepTheCommandsForTypedAnswers(page, (call) => unanswered.push(call));
+    // Runs in the page before its own scripts, as Tauri's own script does in its webview.
+    await standInForTheIpc(page);
+    await use(page);
+    failOnUnansweredCalls(page, "The test");
+  },
+});
+
+export { expect };
+
+function failOnUnansweredCalls(page: Page, subject: string): void {
+  const commands = unansweredCalls.get(page)?.splice(0) ?? [];
+  if (commands.length > 0) {
+    throw new Error(
+      [`${subject} calls a command of the core where the test gave no answer.`, ...commands].join(
+        "\n",
+      ),
+    );
+  }
+}
+
+function shownOn(page: Page): ScreenState {
+  const shown = shownScreens.get(page);
+  if (shown === undefined) {
+    throw new Error(
+      "A component test of a screen takes `test` from src/testing/stage.ts and opens its screen with `openScreen`.",
+    );
+  }
+  return shown;
+}
+
+/**
+ * Fails when the screen, as it is, was refused something by the policy of the page, called a
+ * command where the test gave no answer, or breaks an accessibility rule: with the directive and
+ * the blocked source, the command, or each rule, what it asks and each element that breaks it. For a screen an interaction has changed since it was opened.
+ */
+export async function checkScreen(page: Page): Promise<void> {
+  const subject = `The screen ${nameOfScreen(shownOn(page))}`;
+  // Read first: what the page was refused and the calls it made reach this process a moment
+  // after the page shows, and reading the rules gives them that moment.
+  const broken = await brokenAccessibilityRules(page);
+  failOnPolicyViolations(page, subject);
+  failOnUnansweredCalls(page, subject);
+  if (broken.length > 0) {
+    throw new Error([`${subject} breaks accessibility rules.`, ...broken].join("\n"));
+  }
+}
+
+/**
+ * Opens a screen on the stage, at its path in the application, once the test has said what the
+ * commands answer, and gives the page back once the screen shows, its fonts are loaded and it is
+ * checked (see `checkScreen`). The only way a component test opens a screen: the address of the
+ * stage is known here alone, so that nothing is rendered unchecked. Throws for a page that is not
+ * the one of the `test` of this file.
+ */
+export async function openScreen(page: Page, shown: ShownScreen): Promise<void> {
+  if (!unansweredCalls.has(page)) {
+    throw new Error(
+      "A component test of a screen takes `test` from src/testing/stage.ts, whose page records what its policy refuses and the calls nothing answers.",
+    );
+  }
+  shownScreens.set(page, { screen: shown.screen.name, state: shown.state });
+  if (shown.withoutScreensOfAreas === true) {
+    // Runs in the page before its own scripts: the stage reads it when it builds its screens.
+    await page.addInitScript(() => {
+      window.comptoirStageWithoutScreensOfAreas = true;
+    });
+  }
+  await page.goto(new URL(shown.path ?? shown.screen.path, addressOfThePage()).href);
+  if (shown.showsNothingYet === true) {
+    return;
+  }
+  await page.getByRole("main").waitFor();
+  await waitForFonts(page);
+  await checkScreen(page);
+}
+
+/**
+ * Checks the screen as it is (see `checkScreen`), at the widths of a computer and of a phone, and
+ * keeps it as the screenshots of its state, `<screen>-<state>-light-<width>.png`. The only way a
+ * component test takes a screenshot of a screen.
+ */
+export async function keepScreen(page: Page): Promise<void> {
+  const shown = shownOn(page);
+  await checkScreen(page);
+  await checkAndKeepScreenIn(SCREENSHOTS_FOLDER, page, shown);
+  failOnPolicyViolations(page, `The screen ${nameOfScreen(shown)}`);
+}

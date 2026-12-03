@@ -1,0 +1,126 @@
+import type { ReactElement } from "react";
+import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
+import { ButtonSize, ButtonVariant } from "../button/button.tsx";
+import type { Icon } from "../icons.tsx";
+
+/**
+ * How the control that opens a menu, a popover or a dialog looks: a button, a chip as the facts
+ * of a header are (the category of a recipe, which opens the choice of another), or a point of a
+ * curve (a price, which opens its correction).
+ */
+export const TriggerLook = { Button: "button", Chip: "chip", Point: "point" } as const;
+export type TriggerLook = (typeof TriggerLook)[keyof typeof TriggerLook];
+
+/** A trigger drawn as a button: its label, with an icon before it, or its icon alone. */
+export type ButtonTrigger = {
+  readonly look?: typeof TriggerLook.Button;
+  readonly label: string;
+  readonly icon?: Icon;
+  /** A trigger that shows its icon alone, as wide as it is high: the label names it, unseen. */
+  readonly isLabelHidden?: boolean;
+  readonly variant?: ButtonVariant;
+  readonly size?: ButtonSize;
+};
+
+/**
+ * A trigger drawn as a chip: its label, with the badge of what it names before it, and a detail
+ * after it, small and muted, as "par fournée" after the yield of a recipe.
+ */
+export type ChipTrigger = {
+  readonly look: typeof TriggerLook.Chip;
+  readonly label: string;
+  /**
+   * The name assistive technology hears, for a chip whose label alone does not say what it
+   * changes: "Catégorie : Tartes et flans" for a chip that shows "Tartes et flans".
+   */
+  readonly name?: string;
+  readonly detail?: string;
+  readonly badge?: { readonly colour: BadgeColour; readonly icon: Icon };
+};
+
+/** How a point of a curve is marked: on its line, the current one, or one that waits, open. */
+export const PointTone = { Past: "past", Current: "current", Waiting: "waiting" } as const;
+export type PointTone = (typeof PointTone)[keyof typeof PointTone];
+
+/**
+ * A trigger drawn as a point of a curve: a mark in the middle of a round target a finger finds,
+ * named by its label alone, unseen, since the curve labels the point to the eye.
+ */
+export type PointTrigger = {
+  readonly look: typeof TriggerLook.Point;
+  readonly label: string;
+  readonly tone?: PointTone;
+};
+
+/** What a menu, a popover or a dialog is opened by, as its owner describes it. */
+export type Trigger = ButtonTrigger | ChipTrigger | PointTrigger;
+
+/** The attributes that give the element of a trigger its look and, for an icon alone, its name. */
+export type TriggerAttributes = {
+  readonly className: string;
+  readonly "aria-label"?: string;
+  readonly "data-variant"?: ButtonVariant;
+  readonly "data-size"?: ButtonSize;
+  readonly "data-square"?: "";
+  readonly "data-badged"?: "";
+  readonly "data-tone"?: PointTone;
+};
+
+/**
+ * The look of a trigger, in the classes of the button and of the chip: the element is the button of
+ * the menu, the popover or the dialog, which handles the keyboard and the pointer, drawn as those
+ * components are.
+ */
+export function attributesOf(trigger: Trigger): TriggerAttributes {
+  if (trigger.look === TriggerLook.Point) {
+    return {
+      className: "ui-point ui-trigger",
+      "aria-label": trigger.label,
+      "data-tone": trigger.tone ?? PointTone.Past,
+    };
+  }
+  if (trigger.look === TriggerLook.Chip) {
+    return {
+      className: "ui-chip ui-trigger",
+      ...(trigger.name === undefined ? {} : { "aria-label": trigger.name }),
+      ...(trigger.badge === undefined ? {} : { "data-badged": "" }),
+    };
+  }
+  const isLabelHidden = trigger.isLabelHidden === true;
+  return {
+    className: "ui-button ui-trigger",
+    "data-variant": trigger.variant ?? ButtonVariant.Secondary,
+    "data-size": trigger.size ?? ButtonSize.Medium,
+    ...(isLabelHidden ? { "aria-label": trigger.label, "data-square": "" } : {}),
+  };
+}
+
+/** What a trigger shows: its icon or its badge, and its label unless it is hidden; a point its mark. */
+export function TriggerContent({ trigger }: { readonly trigger: Trigger }): ReactElement {
+  if (trigger.look === TriggerLook.Point) {
+    return <span className="ui-point-mark" aria-hidden="true" />;
+  }
+  if (trigger.look === TriggerLook.Chip) {
+    return (
+      <>
+        {trigger.badge === undefined ? null : (
+          <Badge colour={trigger.badge.colour} icon={trigger.badge.icon} size={BadgeSize.Small} />
+        )}
+        {trigger.label}
+        {trigger.detail === undefined ? null : (
+          <>
+            {" "}
+            <small className="ui-chip-detail">{trigger.detail}</small>
+          </>
+        )}
+      </>
+    );
+  }
+  const { icon: TriggerIcon, isLabelHidden = false, label } = trigger;
+  return (
+    <>
+      {TriggerIcon === undefined ? null : <TriggerIcon aria-hidden />}
+      {isLabelHidden ? null : label}
+    </>
+  );
+}

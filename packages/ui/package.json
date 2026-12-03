@@ -1,0 +1,43 @@
+{
+  "name": "@comptoir/ui",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./components.css": "./src/components.css",
+    "./tokens.css": "./src/tokens.css",
+    "./fonts.css": "./src/fonts.css"
+  },
+  "scripts": {
+    "gallery": "vite",
+    "build:gallery": "vite build --logLevel warn",
+    "component": "playwright test"
+  },
+  "dependencies": {
+    "@floating-ui/dom": "1.8.0",
+    "@fontsource-variable/bricolage-grotesque": "5.3.0",
+    "@fontsource-variable/dm-sans": "5.3.0",
+    "focus-trap": "8.2.6",
+    "lucide-react": "1.74.0",
+    "tabbable": "6.5.2"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@comptoir/browser-testing": "workspace:*",
+    "@comptoir/tooling": "workspace:*",
+    "@comptoir/tsconfig": "workspace:*",
+    "@playwright/test": "1.65.0",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.2.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.3.6"
+  }
+}

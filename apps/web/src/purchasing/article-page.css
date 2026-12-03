@@ -1,0 +1,258 @@
+/* The mockup's view 6, `.screen`: the head of the article, then its offers. A column is a grid of
+   one column, whose gap Safari 13.1 has; a row takes margins between what it holds, since Safari
+   13.1 has no gap in a flex container. */
+.article-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-16);
+  min-width: 0;
+}
+
+/* The mockup's `.head`: the title and the chips on the left, what acts on the article on the
+   right while they fit, half a gap on each side of each, the head drawn half a gap out on each
+   side. */
+.article-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  min-width: 0;
+  margin: calc(0px - var(--space-5)) calc(0px - var(--space-8));
+}
+
+.article-page-head > :nth-child(n) {
+  margin: var(--space-5) var(--space-8);
+}
+
+.article-page-facts {
+  display: grid;
+  flex: 1 1 320px;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-10);
+  min-width: 0;
+}
+
+/* The mockup's `.titleico`: the badge of the type beside the label and the name. */
+.article-page-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.article-page-title > :not(:first-child) {
+  margin-left: var(--space-14);
+}
+
+/* The name takes the width of what it holds, as the mockup's dotted line does. */
+.article-page-names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* The mockup's `.chips`, half a gap on each side of each, the row drawn half a gap out. */
+.article-page-chips {
+  display: flex;
+  flex-wrap: wrap;
+  margin: calc(0px - var(--space-4));
+}
+
+.article-page-chips > :nth-child(n) {
+  margin: var(--space-4);
+}
+
+/* A refusal said in what a chip opened, or under a form. */
+.article-page-refusal {
+  margin: 0;
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-s);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* The conversions of the article, in what its chip opens: each weight and its unit side by side. */
+.article-page-conversions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-14);
+  max-width: 340px;
+}
+
+.article-page-conversions-sentence {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-12);
+}
+
+.article-page-weight {
+  display: flex;
+  align-items: flex-end;
+}
+
+.article-page-weight > :not(:first-child) {
+  margin-left: var(--space-8);
+}
+
+.article-page-weight > .ui-field {
+  flex: 1;
+}
+
+/* The mockup's `.cols`: the offers on the left, the prices of the preferred offer beside them
+   (CPT-06.8); one column on a narrow window. */
+.article-page-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-16);
+}
+
+/* The mockup's `.stack` of the offers. */
+.article-page-offers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-16);
+  min-width: 0;
+}
+
+/* The mockup's `h3` and its `small`, on a line that holds its margins. */
+.article-page-offers-heading {
+  display: flow-root;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--text-18);
+  letter-spacing: var(--font-display-tracking);
+}
+
+/* The title and its `small` side by side while they fit, half a gap on each side of each, the line
+   drawn half a gap out on each side, inside the heading: its focus ring keeps the heading's box. */
+.article-page-offers-heading-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: calc(0px - var(--space-4));
+}
+
+.article-page-offers-heading-line > * {
+  margin: var(--space-4);
+}
+
+.article-page-offers-heading small {
+  color: var(--muted);
+  font-family: var(--font);
+  font-weight: 500;
+  font-size: var(--text-12);
+  letter-spacing: normal;
+}
+
+.ui-keys-focus .article-page-offers-heading:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.article-page-none {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The mockup's `.lines`. */
+.offer-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The mockup's `.line`: the badge, the supplier and its pack, the unit price, then the actions. */
+.offer-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-4) var(--space-12);
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+
+/* The mockup's `.line.on`: the preferred offer, framed. */
+.offer-line[data-preferred] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.ui-keys-focus .offer-line:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.offer-line-names {
+  min-width: 0;
+}
+
+.offer-line-names strong {
+  display: block;
+  font-weight: 700;
+}
+
+/* The mockup's `.kind`. */
+.offer-line-kind {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-12);
+}
+
+/* The mockup's `.qty`: the unit price in a pill. */
+.offer-line-price {
+  padding: var(--space-5) var(--space-12);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Why an offer has no unit price, its tag in place of the pill. */
+.offer-line-price[data-unpriced] {
+  padding: 0;
+  background: none;
+}
+
+.offer-line-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.offer-line-actions > :not(:first-child) {
+  margin-left: var(--space-8);
+}
+
+@media (max-width: 860px) {
+  .article-page-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  /* The mockup's line on a phone: the supplier and its pack beside the unit price, the actions
+     under them. */
+  .offer-line {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .offer-line > .ui-badge {
+    grid-row: span 2;
+  }
+
+  .offer-line-actions {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
+}
+

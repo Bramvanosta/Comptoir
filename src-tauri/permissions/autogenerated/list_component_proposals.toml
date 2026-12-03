@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-component-proposals"
+description = "Enables the list_component_proposals command without any pre-configured scope."
+commands.allow = ["list_component_proposals"]
+
+[[permission]]
+identifier = "deny-list-component-proposals"
+description = "Denies the list_component_proposals command without any pre-configured scope."
+commands.deny = ["list_component_proposals"]

@@ -1,0 +1,30 @@
+/* The small label above a control and at the head of a panel: the mockup's `.label`. */
+.ui-label {
+  margin: 0;
+  font-size: var(--text-12);
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* The word after the label of a field that may stay empty, "facultatif": in the colour of the
+   label, lighter, and in the case it is written, never upper-cased with the label (Q-904). */
+.ui-label-optional {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* What is said under a control: a hint, then the error that replaces nothing and adds its reason. */
+.ui-hint,
+.ui-error {
+  margin: 0;
+  font-size: var(--text-12);
+  color: var(--muted);
+}
+
+.ui-error {
+  font-weight: 600;
+  color: var(--bad);
+}

@@ -1,0 +1,361 @@
+import { PRODUCT_NAME } from "../product-name.ts";
+import {
+  type About,
+  type Article,
+  type ArticleChange,
+  type ArticleCreation,
+  type ArticleFilter,
+  type ArticleOnItsPage,
+  type Categories,
+  type Category,
+  type CategoryChange,
+  type CategoryCreation,
+  type CategoryMove,
+  commands,
+  type ComponentOnItsPage,
+  type ComponentAddition,
+  type ComponentChange,
+  type ComponentProposals,
+  type ErrorDto,
+  type InvalidInput,
+  type JournalActors,
+  type JournalQuery,
+  type Offer,
+  type OfferAddition,
+  type OffersWithTheirUnitPrices,
+  type PreferredOfferChoice,
+  type PurchasePrice,
+  type PurchasePriceAddition,
+  type PurchasePriceCorrection,
+  type QuantityNudge,
+  type Recipe,
+  type RecipeChange,
+  type RecipeCostOnItsPage,
+  type RecipeCreation,
+  type RecipeFilter,
+  type RecipeOnItsPage,
+  type RecipeUses,
+  type ShownArticles,
+  type ShownJournalPage,
+  type ShownOffers,
+  type ShownPurchasePrices,
+  type ShownRecipes,
+  type ShownRecipeSheet,
+  type ShownSuppliers,
+  type StepMove,
+  type StepOnItsPage,
+  type StepsOnItsPage,
+  type Supplier,
+  type SupplierChange,
+  type SupplierCreation,
+  type TypedQuantity,
+  type TypedStepAddition,
+  type TypedStepChange,
+} from "./bindings.ts";
+import type { Answer } from "./sent.ts";
+
+/**
+ * The kind of a call the core did not answer itself: Tauri refused it (a command the window is
+ * not allowed, an argument it could not read) or the page has no core to call, as in a browser.
+ */
+export const NOT_ANSWERED = "notAnswered";
+
+/**
+ * The message of a call not answered, the interface's own: what Tauri or the page said (a text in
+ * English, the name of a command, an error of JavaScript) never reaches a screen.
+ */
+export const NOT_ANSWERED_MESSAGE = `${PRODUCT_NAME} n'a pas pu répondre à cette demande.`;
+
+/** What kind of failure the core answered: a failure of its own, or a refusal of an operation. */
+export type ErrorKind = ErrorDto["kind"];
+
+/**
+ * What a call of the core met: the error the core answered, its kind telling apart the data it
+ * carries (the offers of a `supplier_in_use`, the article of an `article_name_already_used`), or
+ * a call not answered, with the interface's own message.
+ */
+export type CoreError =
+  | ErrorDto
+  | { readonly kind: typeof NOT_ANSWERED; readonly message: typeof NOT_ANSWERED_MESSAGE };
+
+/** The error of a call the core did not answer. */
+const NOT_ANSWERED_ERROR = { kind: NOT_ANSWERED, message: NOT_ANSWERED_MESSAGE } as const;
+
+/** A call of the core that failed, with the error it met, never a bare text. */
+export class CoreFailure extends Error {
+  readonly error: CoreError;
+
+  constructor(error: CoreError) {
+    super(error.message);
+    this.name = "CoreFailure";
+    this.error = error;
+  }
+}
+
+// Every kind the core answers, each once: a kind the core adds fails the type check here until it
+// is listed, so a failure of that kind is never taken for a call not answered.
+const KINDS_OF_THE_CORE = {
+  database: "database",
+  invalid_input: "invalid_input",
+  unknown_article: "unknown_article",
+  article_name_already_used: "article_name_already_used",
+  article_in_use: "article_in_use",
+  article_used_as_an_ingredient: "article_used_as_an_ingredient",
+  unknown_supplier: "unknown_supplier",
+  supplier_name_already_used: "supplier_name_already_used",
+  supplier_in_use: "supplier_in_use",
+  unknown_offer: "unknown_offer",
+  offer_is_preferred: "offer_is_preferred",
+  unknown_purchase_price: "unknown_purchase_price",
+  date_already_priced: "date_already_priced",
+  unknown_recipe: "unknown_recipe",
+  recipe_name_already_used: "recipe_name_already_used",
+  unknown_component: "unknown_component",
+  unknown_category: "unknown_category",
+  category_name_already_used: "category_name_already_used",
+  unknown_step: "unknown_step",
+  article_is_packaging: "article_is_packaging",
+  recipe_would_contain_itself: "recipe_would_contain_itself",
+  recipe_used_as_a_component: "recipe_used_as_a_component",
+  recipe_in_use: "recipe_in_use",
+} as const satisfies {
+  readonly [Kind in ErrorKind]: Kind;
+};
+const ERROR_KINDS: readonly ErrorKind[] = Object.values(KINDS_OF_THE_CORE);
+
+/** What a generated command gives back: its answer, or the error it met. */
+type Outcome<Data> =
+  | { readonly status: "ok"; readonly data: Data }
+  | { readonly status: "error"; readonly error: ErrorDto };
+
+/** Whether what a command rejected with is an error the core answers: a kind it has, and a message. */
+function isAnErrorOfTheCore(error: unknown): error is ErrorDto {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "kind" in error &&
+    ERROR_KINDS.some((kind) => kind === error.kind) &&
+    "message" in error &&
+    typeof error.message === "string"
+  );
+}
+
+/**
+ * The failure an error of a command stands for. The bindings type it as the error the core
+ * answers, but Tauri rejects with a bare text a call it refuses before the command runs: that is a
+ * call not answered, said with the interface's own message, as is an error of a kind the core does
+ * not answer.
+ */
+function failureOf(error: unknown): CoreFailure {
+  return new CoreFailure(isAnErrorOfTheCore(error) ? error : NOT_ANSWERED_ERROR);
+}
+
+/**
+ * What a generated command answered, or the failure it met, thrown as one `CoreFailure`. A command
+ * that throws met no answer of the core: the page has no core, or an error of JavaScript.
+ */
+async function answered<Data>(call: () => Promise<Outcome<Data>>): Promise<Data> {
+  let answer: Outcome<Data>;
+  try {
+    answer = await call();
+  } catch {
+    throw new CoreFailure(NOT_ANSWERED_ERROR);
+  }
+  if (answer.status === "error") {
+    throw failureOf(answer.error);
+  }
+  return answer.data;
+}
+
+/**
+ * What the core answered a call, or the error it answered, read from the `CoreFailure` the call
+ * rejected with; rejects as the call did when the core did not answer it. For a screen that says
+ * why a change was refused, and something else when the core was not reached.
+ */
+export async function answerOrError<Data>(call: Promise<Data>): Promise<Answer<Data, ErrorDto>> {
+  try {
+    return { data: await call };
+  } catch (failure) {
+    if (failure instanceof CoreFailure && failure.error.kind !== NOT_ANSWERED) {
+      return { error: failure.error };
+    }
+    throw failure;
+  }
+}
+
+/**
+ * The argument an `invalid_input` is about, as the screen names it: the first step of the path of
+ * its field, `amount` for `amount.numerator`, `pieceWeight` for `pieceWeight.value.denominator`.
+ */
+export function refusedArgument({ field }: InvalidInput): string {
+  return field.split(".", 1)[0] ?? field;
+}
+
+/**
+ * The calls of the desktop runtime, through the commands generated from the core
+ * (`./bindings.ts`, written by `pnpm bindings`): each answers what the command answered, or
+ * rejects with a `CoreFailure`. The browser runtime keeps its HTTP client (`./client.ts`).
+ */
+export const desktopApi = {
+  /** The version of the application and the identifier of the station. */
+  about: (): Promise<About> => answered(() => commands.about()),
+  /**
+   * A page of the change journal as the Activité page shows it, the latest change first, of one
+   * actor when the query names it, after the page whose mark it gives: its changes grouped by day
+   * and every text of them written by the core.
+   */
+  listChanges: (query: JournalQuery): Promise<ShownJournalPage> =>
+    answered(() => commands.listChanges(query)),
+  /** Every actor of the change journal once, the latest to act first. */
+  listActors: (): Promise<JournalActors> => answered(() => commands.listActors()),
+  /**
+   * The articles the filter keeps, in the order of the list, each with what its line shows
+   * written, and how many articles there are and how many have no unit price.
+   */
+  listArticles: (filter: ArticleFilter): Promise<ShownArticles> =>
+    answered(() => commands.listArticles(filter)),
+  /** Creates an article. */
+  createArticle: (creation: ArticleCreation): Promise<Article> =>
+    answered(() => commands.createArticle(creation)),
+  /** One article, as its page shows it, its conversions written. */
+  readArticle: (id: string): Promise<ArticleOnItsPage> => answered(() => commands.readArticle(id)),
+  /** Changes the fields given of an article, and answers it as its page shows it. */
+  changeArticle: (id: string, change: ArticleChange): Promise<ArticleOnItsPage> =>
+    answered(() => commands.changeArticle(id, change)),
+  /** Deletes an article that nothing uses. */
+  deleteArticle: (id: string): Promise<null> => answered(() => commands.deleteArticle(id)),
+  /** Every supplier, in the order of French, each with the number of its offers. */
+  listSuppliers: (): Promise<ShownSuppliers> => answered(() => commands.listSuppliers()),
+  /** Creates a supplier. */
+  createSupplier: (creation: SupplierCreation): Promise<Supplier> =>
+    answered(() => commands.createSupplier(creation)),
+  /** Changes the fields given of a supplier. */
+  changeSupplier: (id: string, change: SupplierChange): Promise<Supplier> =>
+    answered(() => commands.changeSupplier(id, change)),
+  /** Deletes a supplier that has no offer. */
+  deleteSupplier: (id: string): Promise<null> => answered(() => commands.deleteSupplier(id)),
+  /**
+   * The offers of an article as its page shows them, the preferred one first, each with its pack,
+   * its price, its unit price and its difference to the preferred one written.
+   */
+  listOffersOfArticle: (articleId: string): Promise<ShownOffers> =>
+    answered(() => commands.listOffersOfArticle(articleId)),
+  /** Adds an offer to an article. */
+  addOffer: (articleId: string, addition: OfferAddition): Promise<Offer> =>
+    answered(() => commands.addOffer(articleId, addition)),
+  /** Makes one of the offers of an article its preferred one, and answers its offers. */
+  choosePreferredOffer: (
+    articleId: string,
+    choice: PreferredOfferChoice,
+  ): Promise<OffersWithTheirUnitPrices> =>
+    answered(() => commands.choosePreferredOffer(articleId, choice)),
+  /** Deletes an offer with its prices. */
+  deleteOffer: (id: string): Promise<null> => answered(() => commands.deleteOffer(id)),
+  /**
+   * The purchase prices of an offer as the panel of the prices shows them, from the earliest, each
+   * with where it stands, its values written and what its point is drawn with, and today.
+   */
+  listPurchasePricesOfOffer: (offerId: string): Promise<ShownPurchasePrices> =>
+    answered(() => commands.listPurchasePricesOfOffer(offerId)),
+  /** Adds a dated purchase price to an offer. */
+  addPurchasePrice: (offerId: string, addition: PurchasePriceAddition): Promise<PurchasePrice> =>
+    answered(() => commands.addPurchasePrice(offerId, addition)),
+  /** Corrects the amount of a purchase price. */
+  correctPurchasePrice: (id: string, correction: PurchasePriceCorrection): Promise<PurchasePrice> =>
+    answered(() => commands.correctPurchasePrice(id, correction)),
+  /** Removes a purchase price. */
+  removePurchasePrice: (id: string): Promise<null> =>
+    answered(() => commands.removePurchasePrice(id)),
+  /**
+   * The recipes the filter keeps under their categories, each with its batch and its material
+   * cost per unit written, and the counts and the chips of the list, as the core writes them.
+   */
+  listRecipes: (filter: RecipeFilter): Promise<ShownRecipes> =>
+    answered(() => commands.listRecipes(filter)),
+  /** Creates a recipe by its name and its yield, without a component. */
+  createRecipe: (creation: RecipeCreation): Promise<Recipe> =>
+    answered(() => commands.createRecipe(creation)),
+  /** One recipe as its page shows it, its yield, its batch and its components written. */
+  readRecipe: (id: string): Promise<RecipeOnItsPage> => answered(() => commands.readRecipe(id)),
+  /** The technical sheet of a recipe, every value written, without a cost (CPT-07.7). */
+  readRecipeSheet: (id: string): Promise<ShownRecipeSheet> =>
+    answered(() => commands.readRecipeSheet(id)),
+  /** Changes the fields given of a recipe, and answers it as its page shows it. */
+  changeRecipe: (id: string, change: RecipeChange): Promise<RecipeOnItsPage> =>
+    answered(() => commands.changeRecipe(id, change)),
+  /**
+   * The recipes that hold a recipe as a component, each by its name, and their names joined as
+   * French writes a list, which keep it from a deletion.
+   */
+  readRecipeUses: (id: string): Promise<RecipeUses> => answered(() => commands.readRecipeUses(id)),
+  /** Makes a copy of a recipe, named by the core, and answers it. */
+  duplicateRecipe: (id: string): Promise<Recipe> => answered(() => commands.duplicateRecipe(id)),
+  /** Deletes a recipe that no other recipe holds, with its components and its steps. */
+  deleteRecipe: (id: string): Promise<null> => answered(() => commands.deleteRecipe(id)),
+  /**
+   * What the recipe may take as a component for the search: the articles with their unit price,
+   * then the recipes with their cost, each marked when the recipe already has it.
+   */
+  listComponentProposals: (recipeId: string, search: string): Promise<ComponentProposals> =>
+    answered(() => commands.listComponentProposals(recipeId, search)),
+  /**
+   * Judges a quantity typed for a component as an addition reads it, before anything is written
+   * for it: answers nothing when a component takes it, rejects with the refusal otherwise.
+   */
+  checkComponentQuantity: (quantity: TypedQuantity): Promise<null> =>
+    answered(() => commands.checkComponentQuantity(quantity)),
+  /**
+   * Adds an ingredient or a nested recipe to a recipe, after the components it has, and answers it
+   * as the page of the recipe shows it.
+   */
+  addComponent: (recipeId: string, addition: ComponentAddition): Promise<ComponentOnItsPage> =>
+    answered(() => commands.addComponent(recipeId, addition)),
+  /** Changes the fields given of a component of a recipe, and answers it as its line shows it. */
+  changeComponent: (
+    recipeId: string,
+    id: string,
+    change: ComponentChange,
+  ): Promise<ComponentOnItsPage> => answered(() => commands.changeComponent(recipeId, id, change)),
+  /**
+   * Moves the quantity of a component one nudge of its unit down or up, from the quantity it has
+   * then, and answers it as its line shows it.
+   */
+  nudgeComponentQuantity: (
+    recipeId: string,
+    id: string,
+    nudge: QuantityNudge,
+  ): Promise<ComponentOnItsPage> =>
+    answered(() => commands.nudgeComponentQuantity(recipeId, id, nudge)),
+  /** Removes a component of a recipe. */
+  removeComponent: (recipeId: string, id: string): Promise<null> =>
+    answered(() => commands.removeComponent(recipeId, id)),
+  /** The material cost of one recipe as its page shows it, every value written, with what it misses. */
+  readRecipeCost: (id: string): Promise<RecipeCostOnItsPage> =>
+    answered(() => commands.readRecipeCost(id)),
+  /** Every category, in its order. */
+  listCategories: (): Promise<Categories> => answered(() => commands.listCategories()),
+  /** Creates a category, last of the order. */
+  createCategory: (creation: CategoryCreation): Promise<Category> =>
+    answered(() => commands.createCategory(creation)),
+  /** Changes the fields given of a category. */
+  changeCategory: (id: string, change: CategoryChange): Promise<Category> =>
+    answered(() => commands.changeCategory(id, change)),
+  /** Moves a category to a place of the order, and answers every category in the new order. */
+  moveCategory: (id: string, movement: CategoryMove): Promise<Categories> =>
+    answered(() => commands.moveCategory(id, movement)),
+  /**
+   * Adds a step to a recipe, after those it has, its text as typed, and answers it as the page of
+   * its recipe shows it.
+   */
+  addStep: (recipeId: string, addition: TypedStepAddition): Promise<StepOnItsPage> =>
+    answered(() => commands.addStep(recipeId, addition)),
+  /** Changes the fields given of a step, each as typed, and answers it as its page shows it. */
+  changeStep: (recipeId: string, id: string, change: TypedStepChange): Promise<StepOnItsPage> =>
+    answered(() => commands.changeStep(recipeId, id, change)),
+  /** Moves a step to a place of the order, and answers every step in the new order. */
+  moveStep: (recipeId: string, id: string, movement: StepMove): Promise<StepsOnItsPage> =>
+    answered(() => commands.moveStep(recipeId, id, movement)),
+  /** Removes a step of a recipe, and answers the steps it keeps, numbered in their order. */
+  removeStep: (recipeId: string, id: string): Promise<StepsOnItsPage> =>
+    answered(() => commands.removeStep(recipeId, id)),
+};

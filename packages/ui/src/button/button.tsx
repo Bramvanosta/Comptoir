@@ -1,0 +1,125 @@
+import type { AriaAttributes, MouseEventHandler, ReactElement, ReactNode, Ref } from "react";
+import { useElementRef } from "../element-ref/element-ref.ts";
+import { SpinnerIcon } from "../icons.tsx";
+
+/**
+ * What a button weighs on its screen: the one action of the screen, another one, one that removes,
+ * or one that stands back on each line of a list, as the bin of a line (the mockup's `.iconbtn`).
+ */
+export const ButtonVariant = {
+  Secondary: "secondary",
+  Primary: "primary",
+  Danger: "danger",
+  Quiet: "quiet",
+} as const;
+export type ButtonVariant = (typeof ButtonVariant)[keyof typeof ButtonVariant];
+
+export const ButtonSize = { Medium: "medium", Small: "small" } as const;
+export type ButtonSize = (typeof ButtonSize)[keyof typeof ButtonSize];
+
+/** What a button does to the form it is in: nothing, unless it submits or resets it. */
+export const ButtonType = { Button: "button", Submit: "submit", Reset: "reset" } as const;
+export type ButtonType = (typeof ButtonType)[keyof typeof ButtonType];
+
+/** The attributes a screen may add to a component: those of ARIA and its own `data-*`. */
+export type AriaAndDataAttributes = AriaAttributes & {
+  readonly [attribute: `data-${string}`]: string | undefined;
+};
+
+/**
+ * The properties of a button, a closed list: nothing else reaches its element, neither a class
+ * nor a style, and it is never rendered as another element.
+ */
+export type ButtonProps = AriaAndDataAttributes & {
+  readonly variant?: ButtonVariant;
+  readonly size?: ButtonSize;
+  /** A button that holds an icon alone, as wide as it is high: it takes its name from `aria-label`. */
+  readonly isSquare?: boolean;
+  readonly type?: ButtonType;
+  readonly disabled?: boolean;
+  /**
+   * What the button is doing while its action is under way, as "Connexion en cours…": its
+   * presence makes the button busy (Q-909). A spinner turns in its middle while what it holds keeps
+   * its place unseen, so the button keeps its width; the text given is its name, and the button
+   * keeps the focus and cannot be pressed again.
+   */
+  readonly busy?: string | undefined;
+  readonly onClick?: MouseEventHandler<HTMLElement>;
+  /** What the button sends with its form, and the form it belongs to when it is outside it. */
+  readonly name?: string;
+  readonly value?: string;
+  readonly form?: string;
+  readonly children?: ReactNode;
+  readonly ref?: Ref<HTMLElement>;
+};
+
+const ARIA_OR_DATA = /^(aria|data)-/u;
+
+/** Of the properties a caller gave beside the named ones, those that are attributes of ARIA or `data-*`. */
+function ariaAndDataOf(given: AriaAndDataAttributes): AriaAndDataAttributes {
+  return Object.fromEntries(Object.entries(given).filter(([name]) => ARIA_OR_DATA.test(name)));
+}
+
+/**
+ * A button: its text, with an icon before it or an icon alone, as its children. It submits a form
+ * only with `type={ButtonType.Submit}`.
+ */
+export function Button({
+  variant = ButtonVariant.Secondary,
+  size = ButtonSize.Medium,
+  isSquare = false,
+  type = ButtonType.Button,
+  disabled = false,
+  busy,
+  onClick,
+  name,
+  value,
+  form,
+  children,
+  ref,
+  ...others
+}: ButtonProps): ReactElement {
+  const isBusy = busy !== undefined;
+  const element = useElementRef(ref);
+  return (
+    <button
+      {...ariaAndDataOf(others)}
+      {...(isBusy ? { "aria-label": busy, "aria-busy": true, "aria-disabled": true } : {})}
+      ref={element}
+      type={type}
+      // WebKit on macOS leaves a button out of Tab unless it says it takes the focus, with the
+      // setting "Keyboard navigation" off, which is its default: so it says so, as Base UI did.
+      tabIndex={0}
+      // Busy, it says it is disabled and keeps the focus, which a disabled element would lose: a
+      // press does nothing, and submits no form.
+      disabled={disabled && !isBusy}
+      onClick={(event) => {
+        if (isBusy) {
+          event.preventDefault();
+          return;
+        }
+        onClick?.(event);
+      }}
+      name={name}
+      value={value}
+      form={form}
+      className="ui-button"
+      data-variant={variant}
+      data-size={size}
+      data-square={isSquare ? "" : undefined}
+      data-disabled={disabled || isBusy ? "" : undefined}
+      data-busy={isBusy ? "" : undefined}
+    >
+      {isBusy ? (
+        <>
+          <span className="ui-button-held">{children}</span>
+          <span className="ui-button-spinner">
+            <SpinnerIcon />
+          </span>
+        </>
+      ) : (
+        children
+      )}
+    </button>
+  );
+}

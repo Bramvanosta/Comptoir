@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-offers-of-article"
+description = "Enables the list_offers_of_article command without any pre-configured scope."
+commands.allow = ["list_offers_of_article"]
+
+[[permission]]
+identifier = "deny-list-offers-of-article"
+description = "Denies the list_offers_of_article command without any pre-configured scope."
+commands.deny = ["list_offers_of_article"]

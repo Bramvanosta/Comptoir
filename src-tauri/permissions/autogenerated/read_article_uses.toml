@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-article-uses"
+description = "Enables the read_article_uses command without any pre-configured scope."
+commands.allow = ["read_article_uses"]
+
+[[permission]]
+identifier = "deny-read-article-uses"
+description = "Denies the read_article_uses command without any pre-configured scope."
+commands.deny = ["read_article_uses"]

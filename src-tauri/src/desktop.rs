@@ -1,0 +1,391 @@
+//! The desktop shell: Tauri, its plugins and the one window on the interface of `apps/web`.
+
+use std::future::Future;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use comptoir_sqlite::Database;
+use tauri::menu::{
+    AboutMetadata, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu as NativeSubmenu,
+};
+use tauri::webview::PageLoadEvent;
+use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+
+use crate::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use crate::export::{
+    EXPORT_EXTENSION, EXPORT_FILE_KIND, EXPORT_MENU_ITEM, ExportDialogs, ExportPorts, ExportSaid,
+    SAVE_DIALOG_TITLE, export_from_the_menu,
+};
+use crate::import::{
+    CANCEL_BUTTON, IMPORT_MENU_ITEM, ImportDialogs, OPEN_DIALOG_TITLE, OneImportAtATime,
+    REFUSED_TITLE, REPLACE_BUTTON, REPLACING_TITLE, import_from_the_menu,
+};
+use crate::journal::Journal;
+use crate::menu::{Behaviour, Entry, NativeItem, Submenu, menu_bar};
+use crate::purchasing::Purchasing;
+use crate::recipes::Recipes;
+use crate::startup::{self, Exit, OpenedData, QUIT_BUTTON, REFUSAL_TITLE, Refusal, RefusalDialog};
+
+/// The label of the window, as `tauri.conf.json` and the capabilities name it.
+const MAIN_WINDOW: &str = "main";
+
+/// The desktop application. A second launch brings the window of the first to the front. At
+/// start it opens the database in the folder of its data (`startup::data_folder`), then creates
+/// the window (`create: false` in `tauri.conf.json`), titled with the product name and shown once
+/// its page has loaded so it never opens blank; a database that cannot be opened is said in a
+/// native dialog and no window opens. The menu bar is the one `menu::menu_bar` describes, in
+/// French, the export and the import found by their ids.
+pub fn run() {
+    let commands = crate::commands::specta_builder();
+    tauri::Builder::default()
+        // First, as its documentation asks: the other plugins never start in a second instance.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(commands.invoke_handler())
+        .menu(menu)
+        .on_menu_event(|app, event| {
+            if event.id() == EXPORT_MENU_ITEM {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { export(app).await });
+            } else if event.id() == IMPORT_MENU_ITEM {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { import(app).await });
+            }
+        })
+        .on_page_load(|webview, payload| {
+            if payload.event() == PageLoadEvent::Finished {
+                let _ = webview.window().show();
+            }
+        })
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let folder = startup::data_folder(
+                startup::Build::CURRENT,
+                std::env::var_os(startup::DATA_FOLDER_VARIABLE),
+                &app.path().app_data_dir()?,
+            )?;
+            let opened = tauri::async_runtime::block_on(startup::open_data(
+                &folder,
+                &NativeDialog(handle.clone()),
+                AppExit(handle.clone()),
+            ));
+            let Some(OpenedData { database, station }) = opened else {
+                return Ok(());
+            };
+            let station_time = Arc::new(SystemStationTime::new(SystemClock));
+            app.manage(Purchasing::of_the_person_at_the_station(
+                &database,
+                station,
+                Arc::new(SystemClock),
+                Arc::new(UuidV7Generator),
+                station_time.clone(),
+            ));
+            app.manage(Recipes::of_the_person_at_the_station(
+                &database,
+                station,
+                Arc::new(SystemClock),
+                Arc::new(UuidV7Generator),
+            ));
+            app.manage(Journal::on(&database, station, station_time));
+            app.manage(database);
+            let mut window = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|window| window.label == MAIN_WINDOW)
+                .ok_or("tauri.conf.json declares no main window")?
+                .clone();
+            // The title is the product name, which the configuration writes once.
+            window.title = app.package_info().name.clone();
+            WebviewWindowBuilder::from_config(&handle, &window)?.build()?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("the desktop application runs");
+}
+
+/// The dialog of the plugin, an alert with the one button that quits.
+struct NativeDialog(AppHandle);
+
+impl RefusalDialog for NativeDialog {
+    fn show(&self, refusal: &Refusal, closed: Box<dyn FnOnce() + Send>) {
+        self.0
+            .dialog()
+            .message(&refusal.reason)
+            .title(REFUSAL_TITLE)
+            .kind(MessageDialogKind::Error)
+            .buttons(MessageDialogButtons::OkCustom(QUIT_BUTTON.to_string()))
+            .show(move |_| closed());
+    }
+}
+
+/// The end of the application through Tauri, which closes its plugins and its event loop.
+struct AppExit(AppHandle);
+
+impl Exit for AppExit {
+    fn exit(&self, code: i32) {
+        self.0.exit(code);
+    }
+}
+
+/// The menu bar `menu::menu_bar` describes, built with Tauri: a native item of the system with
+/// its behaviour and its shortcut, the application's own items with their ids.
+fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let menu = Menu::new(handle)?;
+    for submenu in menu_bar() {
+        menu.append(&native_submenu(handle, &submenu)?)?;
+    }
+    Ok(menu)
+}
+
+fn native_submenu(handle: &AppHandle, submenu: &Submenu) -> tauri::Result<NativeSubmenu<Wry>> {
+    let native = NativeSubmenu::with_id(handle, submenu.id, &submenu.title, true)?;
+    for entry in &submenu.entries {
+        let item: Box<dyn IsMenuItem<Wry>> = match entry {
+            Entry::Separator => Box::new(PredefinedMenuItem::separator(handle)?),
+            Entry::Item(item) => match item.behaviour {
+                Behaviour::Own => Box::new(MenuItem::with_id(
+                    handle,
+                    item.id,
+                    &item.title,
+                    true,
+                    None::<&str>,
+                )?),
+                Behaviour::Native(kind) => Box::new(native_item(handle, kind, &item.title)?),
+            },
+        };
+        native.append(item.as_ref())?;
+    }
+    Ok(native)
+}
+
+fn native_item(
+    handle: &AppHandle,
+    kind: NativeItem,
+    title: &str,
+) -> tauri::Result<PredefinedMenuItem<Wry>> {
+    let text = Some(title);
+    match kind {
+        NativeItem::About => {
+            let package = handle.package_info();
+            let metadata = AboutMetadata {
+                name: Some(package.name.clone()),
+                version: Some(package.version.to_string()),
+                ..Default::default()
+            };
+            PredefinedMenuItem::about(handle, text, Some(metadata))
+        }
+        NativeItem::Hide => PredefinedMenuItem::hide(handle, text),
+        NativeItem::HideOthers => PredefinedMenuItem::hide_others(handle, text),
+        NativeItem::ShowAll => PredefinedMenuItem::show_all(handle, text),
+        NativeItem::Quit => PredefinedMenuItem::quit(handle, text),
+        NativeItem::CloseWindow => PredefinedMenuItem::close_window(handle, text),
+        NativeItem::Undo => PredefinedMenuItem::undo(handle, text),
+        NativeItem::Redo => PredefinedMenuItem::redo(handle, text),
+        NativeItem::Cut => PredefinedMenuItem::cut(handle, text),
+        NativeItem::Copy => PredefinedMenuItem::copy(handle, text),
+        NativeItem::Paste => PredefinedMenuItem::paste(handle, text),
+        NativeItem::SelectAll => PredefinedMenuItem::select_all(handle, text),
+        NativeItem::Fullscreen => PredefinedMenuItem::fullscreen(handle, text),
+        NativeItem::Minimize => PredefinedMenuItem::minimize(handle, text),
+        NativeItem::Zoom => PredefinedMenuItem::maximize(handle, text),
+    }
+}
+
+/// The export chosen in the menu, on the database of the application. Before the database is open,
+/// or when it could not be, there is nothing to export.
+async fn export(app: AppHandle) {
+    let Some(database) = app.try_state::<Database>() else {
+        return;
+    };
+    let station_time = SystemStationTime::new(SystemClock);
+    let ports = ExportPorts {
+        clock: &SystemClock,
+        station_time: &station_time,
+    };
+    export_from_the_menu(database.inner(), &NativeExportDialogs(app.clone()), ports).await;
+}
+
+/// The dialogs of the plugin, attached to the window when it is open.
+struct NativeExportDialogs(AppHandle);
+
+impl ExportDialogs for NativeExportDialogs {
+    fn ask_destination(&self, suggested: &str) -> impl Future<Output = Option<PathBuf>> + Send {
+        let app = self.0.clone();
+        let suggested = suggested.to_string();
+        async move {
+            // The blocking form, off the main thread, where the dialog runs.
+            tauri::async_runtime::spawn_blocking(move || {
+                let mut dialog = app
+                    .dialog()
+                    .file()
+                    .set_title(SAVE_DIALOG_TITLE)
+                    .set_file_name(suggested)
+                    .add_filter(EXPORT_FILE_KIND, &[EXPORT_EXTENSION]);
+                if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                    dialog = dialog.set_parent(&window);
+                }
+                dialog.blocking_save_file()
+            })
+            .await
+            .ok()
+            .flatten()
+            .and_then(|path| path.into_path().ok())
+        }
+    }
+
+    fn say(&self, said: &ExportSaid) {
+        let kind = match said {
+            ExportSaid::Done { .. } => MessageDialogKind::Info,
+            ExportSaid::Failed { .. } => MessageDialogKind::Error,
+        };
+        let mut dialog = self
+            .0
+            .dialog()
+            .message(said.message())
+            .title(said.title())
+            .kind(kind);
+        if let Some(window) = self.0.get_webview_window(MAIN_WINDOW) {
+            dialog = dialog.parent(&window);
+        }
+        dialog.show(|_| {});
+    }
+}
+
+/// Whether the alert asking to replace the data was answered by a press on "Remplacer": any other
+/// outcome, the other button, a result rfd gives for no click, cancels.
+fn replacing_confirmed(pressed: &rfd::MessageDialogResult) -> bool {
+    matches!(pressed, rfd::MessageDialogResult::Custom(label) if label == REPLACE_BUTTON)
+}
+
+/// The import chosen in the menu, into the database of the application. Before the database is
+/// open, or when it could not be, there is nothing to import into.
+async fn import(app: AppHandle) {
+    let Some(database) = app.try_state::<Database>() else {
+        return;
+    };
+    let Some(_running) = IMPORTING.begun() else {
+        return;
+    };
+    let station_time = SystemStationTime::new(SystemClock);
+    import_from_the_menu(
+        database.inner(),
+        &NativeImportDialogs(app.clone()),
+        &station_time,
+    )
+    .await;
+}
+
+/// The import of the application, one at a time.
+static IMPORTING: OneImportAtATime = OneImportAtATime::new();
+
+/// The dialogs of the plugin, attached to the window when it is open, and the window itself; the
+/// confirmation through rfd itself (see `confirm_replacing`).
+struct NativeImportDialogs(AppHandle);
+
+impl ImportDialogs for NativeImportDialogs {
+    fn ask_file(&self) -> impl Future<Output = Option<PathBuf>> + Send {
+        let app = self.0.clone();
+        async move {
+            // The blocking form, off the main thread, where the dialog runs.
+            tauri::async_runtime::spawn_blocking(move || {
+                let mut dialog = app
+                    .dialog()
+                    .file()
+                    .set_title(OPEN_DIALOG_TITLE)
+                    .add_filter(EXPORT_FILE_KIND, &[EXPORT_EXTENSION]);
+                if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                    dialog = dialog.set_parent(&window);
+                }
+                dialog.blocking_pick_file()
+            })
+            .await
+            .ok()
+            .flatten()
+            .and_then(|path| path.into_path().ok())
+        }
+    }
+
+    /// Through rfd rather than the dialog plugin, which maps any outcome that is no click (a sheet
+    /// stopped, the result lost) to its second button, here "Remplacer": only a press on that
+    /// button confirms. "Annuler" is given first, the default button of an alert of macOS (Return).
+    /// The alert is made on the main thread and waited for on a thread of its own, as the plugin
+    /// does.
+    fn confirm_replacing(&self, asked: &str) -> impl Future<Output = bool> + Send {
+        let app = self.0.clone();
+        let asked = asked.to_string();
+        async move {
+            let (answer, answered) = tokio::sync::oneshot::channel();
+            let shown = app.clone().run_on_main_thread(move || {
+                let mut dialog = rfd::AsyncMessageDialog::new()
+                    .set_level(rfd::MessageLevel::Warning)
+                    .set_title(REPLACING_TITLE)
+                    .set_description(asked)
+                    .set_buttons(rfd::MessageButtons::OkCancelCustom(
+                        CANCEL_BUTTON.to_string(),
+                        REPLACE_BUTTON.to_string(),
+                    ));
+                if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                    dialog = dialog.set_parent(&window);
+                }
+                let pressed = dialog.show();
+                std::thread::spawn(move || {
+                    let _ = answer.send(tauri::async_runtime::block_on(pressed));
+                });
+            });
+            shown.is_ok()
+                && answered
+                    .await
+                    .is_ok_and(|pressed| replacing_confirmed(&pressed))
+        }
+    }
+
+    fn say_refused(&self, reason: &str) {
+        let mut dialog = self
+            .0
+            .dialog()
+            .message(reason)
+            .title(REFUSED_TITLE)
+            .kind(MessageDialogKind::Error);
+        if let Some(window) = self.0.get_webview_window(MAIN_WINDOW) {
+            dialog = dialog.parent(&window);
+        }
+        dialog.show(|_| {});
+    }
+
+    fn reload(&self) {
+        if let Some(window) = self.0.get_webview_window(MAIN_WINDOW) {
+            let _ = window.reload();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_press_on_remplacer_confirms_replacing_the_data() {
+        use rfd::MessageDialogResult::{Cancel, Custom, No, Ok, Yes};
+        assert!(replacing_confirmed(&Custom("Remplacer".to_string())));
+        for pressed in [
+            Custom("Annuler".to_string()),
+            Custom("Example: another label".to_string()),
+            Custom(String::new()),
+            Cancel,
+            Ok,
+            Yes,
+            No,
+        ] {
+            assert!(!replacing_confirmed(&pressed), "{pressed:?} confirms");
+        }
+    }
+}

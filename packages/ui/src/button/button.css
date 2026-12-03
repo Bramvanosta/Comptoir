@@ -1,0 +1,151 @@
+/* The mockup's `.btn`, with `.primary`, `.danger`, `.small` and `.square`. What a button holds is
+   in its middle: a button wider than its content, as wide as its form, centres it too (Q-906),
+   where the mockup left it on the left. */
+.ui-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  margin: 0;
+  padding: var(--space-9) var(--space-14);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ui-button svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+/* The icon before the text, a gap apart, unless it is the icon alone of a square button. A
+   margin, not a flex gap, which Safari 13.1 lacks: the text is no element a gap could be put
+   before. */
+.ui-button:not([data-square]) > svg,
+.ui-button:not([data-square]) > .ui-button-held > svg {
+  margin-right: var(--space-7);
+}
+
+.ui-button[data-variant="primary"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.ui-button[data-variant="danger"] {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+/* The mockup's `.iconbtn`: no frame, in the colour of what is said apart. */
+.ui-button[data-variant="quiet"] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.ui-button[data-size="small"] {
+  padding: var(--space-5) var(--space-10);
+  font-size: var(--text-13);
+}
+
+.ui-button[data-square] {
+  padding: var(--space-8);
+}
+
+/* The states the mockup does not draw, from its tokens, for a button that is not disabled: a
+   disabled one looks the same whatever the pointer does. A hover only where a pointer hovers: a
+   finger would leave it behind. */
+@media (hover: hover) {
+  .ui-button:not([data-disabled]):hover {
+    background: var(--bg);
+  }
+
+  .ui-button[data-variant="primary"]:not([data-disabled]):hover {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+  }
+}
+
+.ui-button:not([data-disabled]):active {
+  background: var(--accent-soft);
+}
+
+.ui-button[data-variant="primary"]:not([data-disabled]):active {
+  border-color: var(--fg);
+  background: var(--fg);
+}
+
+.ui-button[data-variant="danger"]:not([data-disabled]):active {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: var(--accent-fg);
+}
+
+.ui-keys-focus .ui-button:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.ui-button[data-disabled]:not([data-busy]) {
+  border-color: var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* A busy button (Q-909) looks as its variant does at rest, whatever the pointer does: what it
+   holds keeps its place, unseen, so the button keeps its width, and the spinner turns in its
+   middle, in the colour of its text. */
+.ui-button[data-busy] {
+  position: relative;
+  cursor: progress;
+}
+
+/* Laid out as the button lays out what it holds, so that it takes the same room. */
+.ui-button-held {
+  display: inline-flex;
+  align-items: center;
+  visibility: hidden;
+}
+
+.ui-button-spinner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+}
+
+.ui-button-spinner svg {
+  animation: ui-button-turn 0.8s linear infinite;
+}
+
+/* For a person who asks for less motion, the spinner turns slowly: still the sign that something
+   is under way, never a whirl. */
+@media (prefers-reduced-motion: reduce) {
+  .ui-button-spinner svg {
+    animation-duration: 3s;
+  }
+}
+
+@keyframes ui-button-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (max-width: 760px) {
+  .ui-button {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+}

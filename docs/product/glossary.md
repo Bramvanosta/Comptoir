@@ -1,0 +1,102 @@
+# Glossary
+
+The domain's words, one line each: the word of the code (English), the word of the interface (French), the definition and the words it is not. The code and the tickets use the English word, the screens the French one; a new word enters here first. It is the ubiquitous language of [`../rules/ddd.md`](../rules/ddd.md).
+
+Framed in lot 3 on 2026-11-30 (Q-301 to Q-316). A word marked "to confirm" is Claude's proposal, not yet used on a screen Bram has seen.
+
+## Recipes
+
+| Code | Interface | Definition | Is not |
+|---|---|---|---|
+| Recipe | recette | Ingredients, steps and a yield. It can be a component of another recipe, and it is sold or not | A separate "préparation": there is one notion (Q-302) |
+| Base | base | A recipe sold on no channel whose yield is a mass or a volume, a dough or a cream for example; the list of recipes shows its cost per kilogram or per litre, without a bar (Q-1101) | A category: the categories are the venue's own |
+| Component | composant | A line of a recipe: an ingredient or another recipe (a nested recipe), with a quantity, an optional note and, for an ingredient, an optional loss. The components of a recipe are in one order, a new one comes last, and the same ingredient may appear twice. The quantity of a nested recipe is in a unit of the dimension of its yield, and a recipe never contains itself, at any depth | Packaging, which belongs to a channel |
+| Step | étape | A text, which may hold several lines, and three optional times: a working time, the time of an appliance with the appliance's name, a resting time. The steps of a recipe are in one order | |
+| Working time | temps de travail | The time of hands on the product in a step. It gives the labour cost | Appliance time, resting time |
+| Resting time | temps de repos | Time without work nor appliance. Shown on the sheet, not costed | |
+| Time of an appliance | temps d'appareil | The time an appliance works in a step, given with the appliance's name. It gives the energy cost | Working time |
+| Yield | rendement | What the recipe really produces, above zero: a number of pieces, which then carries the noun of a piece ("parts", "entremets"), or a quantity, a mass or a volume, which carries none. It keeps its dimension while another recipe holds the recipe | The sum of its ingredients |
+| Reference batch | fournée de référence | The quantity of the yield. The times of the recipe are those of that batch (Q-305) | |
+| Loss | perte | An optional percentage of an ingredient lost in its preparation, at least 0 and below 100; 0 is no loss. A nested recipe has none: what a recipe loses is in its yield | Unsold pieces, which belong to the forecast |
+| Quantity bought | quantité achetée | The quantity of an ingredient to buy for a recipe: its quantity in the recipe divided by one minus its loss | The quantity in the recipe |
+| Reference case | cas de référence | A recipe of the example set whose cost is written by hand, line by line, to prove the computation | |
+| Category | catégorie | A group of recipes, with a name, a colour and an icon from fixed sets, and a place in one order of all categories. A recipe has one category or none | The family of an article |
+| Technical sheet | fiche technique | The printable view of a recipe: components, steps, times | |
+
+## Purchasing
+
+| Code | Interface | Definition | Is not |
+|---|---|---|---|
+| Article | article | Anything bought: an ingredient, a packaging, a product resold as it is | |
+| Type of article | type | Ingredient, packaging or resold as it is | A category, which sorts recipes |
+| Weight of a piece | poids d'une pièce | What one piece of an article weighs, a mass above zero; optional, whatever the unit the article is dosed in | |
+| Weight of a litre | poids d'un litre | What one litre of an article weighs, a mass above zero; optional | |
+| Use of an article | (shown as what it is) | What uses an article and so prevents its deletion: an offer, named by its supplier and its pack, or a recipe, named by its name, once however many of its components are the article. A recipe uses it as an ingredient, which also prevents the article from becoming packaging; an offer does not | |
+| Use of a recipe | (shown as what it is) | A recipe that holds the recipe as a component, named by its name, once however many of its components it is | |
+| Ingredient | ingrédient | An article used in a recipe. Any article that is not packaging can be one, an article resold as it is included, and an article does not become packaging while a recipe uses it | Packaging |
+| Packaging | emballage | An article used to sell a recipe on a channel: a box, a bag, a label | The "conditionnement" of an offer |
+| Supplier | fournisseur | Who sells articles: a name, which belongs to one supplier whatever the case of its letters, and an optional note | |
+| Offer | offre | A supplier, a pack and a price for one article. Its article and its supplier never change. An article may have several offers from one supplier | |
+| Preferred offer | offre retenue | The one offer of an article used for the computation. The first offer of an article is it; choosing another makes that one the only preferred offer; it is not deleted while the article has other offers | |
+| Pack | conditionnement | What an offer is sold in: a pack size and an optional name, such as "plaque" or "sac" | Packaging |
+| Pack size | (shown with the pack) | The quantity an offer is sold in, above zero, in any unit, whether or not it converts to the unit of the article | Packaging |
+| Purchase price | prix d'achat | The dated price of an offer: the amount of its pack, excluding tax, from a day on. An offer has one per day. Old prices are kept; a price typed by mistake is corrected or removed | |
+| Current price | prix actuel | The purchase price of an offer with the latest date up to today, today being the day at the venue: a price counts from its date only, so a price dated tomorrow waits and becomes the current price at midnight of the venue | |
+| Unit | unité | Gram, kilogram, millilitre, litre or piece | A dimension |
+| Dimension | (not shown) | What a unit measures: mass, volume or piece | A unit |
+| Quantity | quantité | An exact value in a unit | |
+| Amount | montant | An exact amount in euros, rounded only when shown, to the cent | |
+| Unit price | prix unitaire | An amount for a quantity, such as 9,40 € per kilogram. The unit price of an article is the current price of its preferred offer divided by its pack size, for the reference quantity of the article. An article has none when it has no offer, when its preferred offer has no price, or when the pack does not convert to its unit | The purchase price, which is the amount of the whole pack |
+| Reference quantity | (shown with a unit price: "par kg") | The quantity a unit price is given for: one kilogram for a mass, one litre for a volume, one piece for pieces. It applies to an article and to the yield of a recipe | The unit the article is dosed in |
+| Conversion | conversion | For one article, what a litre or a piece weighs: this much of one dimension for that much of another, used in both directions | |
+| Supplier report | rapport fournisseur | Comparison of offers for one article, evolution of a supplier's prices, list of what is bought from each supplier | Real spending, which comes with invoice reading |
+
+## Profitability
+
+| Code | Interface | Definition | Is not |
+|---|---|---|---|
+| Venue | établissement | The business Comptoir is used for. There is one | |
+| Fixed charge | charge fixe | A monthly cost that does not depend on what is made: rent, insurance, subscriptions, the energy not computed per step. Typed per month or per year, dated (Q-1010) | |
+| Name without an appliance | appareil inconnu | The name of an appliance a step holds that matches no appliance of the venue; it makes the recipe incomplete | |
+| Appliance | appareil | A main machine with its power and its utilisation, whose energy is computed per step | |
+| Utilisation | utilisation | The share of its rated power an appliance draws on average, 100 % by default (Q-1001) | |
+| Target hourly rate | taux horaire cible | What an hour of the pastry chef's work is valued at | A salary |
+| Production hours | heures de production | The hours of work planned per week, typed for the venue with the weeks worked per year; a month has the hours per week × the weeks worked / 12 (Q-1007) | |
+| Workshop hourly cost | coût horaire de l'atelier | Fixed charges of the month divided by the production hours of the month, carried by working time (Q-1002) | |
+| Channel | canal | A way of selling: tea room, order, market, event. It has its prices, a default VAT rate, its packaging, an optional flat amount per piece and its target margin rate (Q-1004) | |
+| Product | produit | What is sold on a channel: a recipe whose yield is in pieces or an article resold as it is | |
+| Selling price | prix de vente | The price of a product on a channel, typed including tax | |
+| VAT rate | taux de TVA | Per product and per channel: the default of the channel, which a product can change (Q-1005). The venue can be without VAT | |
+| Flat amount per piece | forfait par pièce | An optional amount a channel adds to the cost of each piece sold there, a payment commission for example | The fixed costs of a market |
+| Costs of a channel | coûts du canal | The packaging of a product on a channel and the flat amount of the channel, per piece | |
+| Material cost | coût matière | The cost of the components of a recipe at the latest price of their preferred offers | The full cost |
+| Cost per unit | coût par unité, to confirm (shown "0,77 € par pièce") | The material cost of a batch divided by its yield, for the reference quantity of the yield | The cost of the batch |
+| Incomplete cost | coût incomplet (shown "au moins") | A material cost that leaves out at least one missing item: its total is what the rest costs | |
+| Missing item | ce qui manque, to confirm ("à compléter") | An article a cost leaves out, with its reason (no offer, no price, a pack or a quantity that does not convert) and the path of nested recipes that leads to it | |
+| Labour cost | coût de main d'oeuvre | Working time at the target hourly rate. Optional in what is shown (Q-105) | |
+| Energy cost | coût d'énergie | Power of the appliance × duration of the step × its utilisation × price of the kWh | |
+| Share of the workshop | part de l'atelier | The working time of a recipe at the workshop hourly cost | |
+| Labour switch | interrupteur de main d'oeuvre | Removes labour from the full cost and the margin on every screen, remembered per account (Q-1006) | |
+| Full cost | coût de revient complet | Material, labour, energy, share of the workshop hourly cost and costs of the channel, per piece | "prix de revient", not used |
+| Margin | marge | Selling price excluding tax minus full cost, in euros | A percentage |
+| Margin rate | taux de marque | Margin divided by the selling price excluding tax | "taux de marge", on cost, not shown (Q-312) |
+| Target margin rate | objectif de taux de marque | The margin rate a channel aims at; under it the rate shows red, at it or above green (Q-1004, Q-1009) | |
+| To look at | à regarder | The recipes under the target of the channel chosen or whose cost is incomplete, on top of the list of recipes | |
+| Minimum price | prix minimum | The selling price that reaches the target margin rate | |
+
+## Station and journal
+
+| Code | Interface | Definition | Is not |
+|---|---|---|---|
+| Assistant | assistant | An AI assistant acting on the station through the local MCP server, named in the change journal as it declared itself | A person |
+| Client | (not shown) | The program of an assistant that starts the local MCP server on the station and declares the assistant's name | The assistant as a person sees it |
+| Actor | auteur | Who made a change in the journal: the person at the station, an assistant (kept with the name it declared), or the system, named after the command or the task that acted | |
+| Station | poste | One installation of Comptoir on a machine, named in each entry of the change journal by an identifier made at the first opening of its database and kept, so that a later synchronisation tells the entries of two stations apart | A person |
+| Change journal | journal des modifications | Who changed what and when, with the value before and after. One entry per change of one object, written with the change or not at all. The product only adds entries, and their table refuses that one is changed or removed, which guards against a bug or a careless hand, not against whoever holds the database file | |
+| Entry | modification | One line of the change journal: the actor, the station, the time, the kind and the identifier of the object, the action (created, changed, deleted), the fields changed and the recording number, the order in which the entries were recorded | |
+| Export | export | One file of the station's data, of its own extension, written where the person chooses: a copy of the whole database at its schema, plus a table naming its format, the version of the application that wrote it, the time and the station | A backup kept by the application; a report |
+| Import | import | Taking an export into a station: refused with its reason unless the file is an export of a known format and schema whose every row the current schema accepts; then every row is taken in one unit. Into a station without data, the station takes the identifier the file names, if it names one; onto a station that has data, the person is asked first, a copy of the database is kept beside it, the station's rows are replaced by the file's, never merged, and the station keeps its own identifier | Opening the file as the station's database |
+
+## Not used yet
+
+Words noted in the competitor analysis of 2026-11-30 and left out for now: "food cost", "coefficient", "formule", "carte", "mercuriale", "charges variables", "seuil de rentabilité". The last one enters with the forecast.

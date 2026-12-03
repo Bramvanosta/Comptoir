@@ -1,0 +1,27 @@
+{
+  "name": "@comptoir/tooling",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./build-target": "./src/browser-support/target.ts",
+    "./quiet-browserslist": "./src/browser-support/quiet-browserslist.ts"
+  },
+  "dependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@comptoir/web-api-support": "workspace:*",
+    "@mdn/browser-compat-data": "8.1.9",
+    "browserslist": "4.29.6",
+    "es-check": "9.9.0",
+    "fast-glob": "3.3.3",
+    "postcss": "8.5.33",
+    "typescript": "7.0.2",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@comptoir/tsconfig": "workspace:*",
+    "@types/node": "26.6.6",
+    "vitest": "5.1.0"
+  }
+}

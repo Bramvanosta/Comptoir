@@ -1,0 +1,148 @@
+use serde::Serialize;
+use specta::Type;
+
+use super::articles::{ArticleNameAlreadyUsed, UsesAsAnIngredient, UsesOfAnArticle};
+use super::categories::CategoryNameAlreadyUsed;
+use super::purchase_prices::DateAlreadyPriced;
+use super::reading::{InvalidInput, TypedRefusal};
+use super::recipes::{
+    RecipeNameAlreadyUsed, RecipeUses, RecipeWouldContainItself, UsesAsAComponent,
+};
+use super::suppliers::{SupplierInUse, SupplierNameAlreadyUsed};
+
+/// The one shape a failed operation answers, whatever the shell: its kind, which the interface
+/// tells apart without reading the message, a message the interface may show as it is, and, for a
+/// refusal that names something, its data, typed per kind. A refusal's kind is the code of the
+/// route it replaces, and its message that route's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ErrorDto {
+    /// The database refused a read or a write.
+    Database { message: String },
+    /// What the arguments hold is refused: the field it is about, as the route named it.
+    InvalidInput { message: String, data: InvalidInput },
+    /// No article has the identifier.
+    UnknownArticle { message: String },
+    /// Another article has the name, whatever the case of its letters.
+    ArticleNameAlreadyUsed {
+        message: String,
+        data: ArticleNameAlreadyUsed,
+    },
+    /// Something uses the article: it is kept.
+    ArticleInUse {
+        message: String,
+        data: UsesOfAnArticle,
+    },
+    /// The article would become packaging while recipes use it as an ingredient.
+    ArticleUsedAsAnIngredient {
+        message: String,
+        data: UsesAsAnIngredient,
+    },
+    /// No supplier has the identifier.
+    UnknownSupplier { message: String },
+    /// Another supplier has the name, whatever the case of its letters.
+    SupplierNameAlreadyUsed {
+        message: String,
+        data: SupplierNameAlreadyUsed,
+    },
+    /// The supplier has offers: it is kept.
+    SupplierInUse {
+        message: String,
+        data: SupplierInUse,
+    },
+    /// No offer has the identifier, or the article has no offer that has it.
+    UnknownOffer { message: String },
+    /// The offer is the preferred one of an article that has other offers: it is kept.
+    OfferIsPreferred { message: String },
+    /// No purchase price has the identifier.
+    UnknownPurchasePrice { message: String },
+    /// The offer already has a purchase price for the date: nothing is kept.
+    DateAlreadyPriced {
+        message: String,
+        data: DateAlreadyPriced,
+    },
+    /// No recipe has the identifier.
+    UnknownRecipe { message: String },
+    /// Another recipe has the name, whatever the case of its letters.
+    RecipeNameAlreadyUsed {
+        message: String,
+        data: RecipeNameAlreadyUsed,
+    },
+    /// The recipe has no component that has the identifier.
+    UnknownComponent { message: String },
+    /// No category has the identifier.
+    UnknownCategory { message: String },
+    /// Another category has the name, whatever the case of its letters.
+    CategoryNameAlreadyUsed {
+        message: String,
+        data: CategoryNameAlreadyUsed,
+    },
+    /// The recipe has no step that has the identifier, one of another recipe included.
+    UnknownStep { message: String },
+    /// The article is packaging, which belongs to the channels, not to the components of a recipe.
+    ArticleIsPackaging { message: String },
+    /// The recipe would contain itself: the path from it back to itself.
+    RecipeWouldContainItself {
+        message: String,
+        data: RecipeWouldContainItself,
+    },
+    /// The yield would change its dimension while other recipes hold the recipe: they are named,
+    /// and their names joined as French writes them.
+    RecipeUsedAsAComponent {
+        message: String,
+        data: UsesAsAComponent,
+    },
+    /// Other recipes hold the recipe as a component: it is kept, and they are named.
+    RecipeInUse { message: String, data: RecipeUses },
+}
+
+/// The message of a failure of the database, the interface's own: what SQLite said (a path, a
+/// query, a code) goes to the log, never to a screen.
+pub const DATABASE_MESSAGE: &str = concat!(
+    "Les données de ",
+    env!("COMPTOIR_PRODUCT_NAME"),
+    " n'ont pas pu être lues ou écrites."
+);
+
+impl ErrorDto {
+    /// A failure of the database: its own message, what the database said written to the log
+    /// (the error output of the application).
+    pub fn database(error: impl std::fmt::Display) -> Self {
+        eprintln!("comptoir: the database refused a request: {error}");
+        Self::Database {
+            message: DATABASE_MESSAGE.to_string(),
+        }
+    }
+
+    /// What the arguments hold refused, about `field`, with the message of a use case.
+    pub fn invalid_input(field: impl Into<String>, message: &str) -> Self {
+        Self::InvalidInput {
+            message: sentence_of(message),
+            data: InvalidInput {
+                field: field.into(),
+                reason: None,
+            },
+        }
+    }
+
+    /// A text a person typed refused, about `field`, why, with the message of the reading or of a
+    /// use case.
+    pub fn refused_as_typed(field: impl Into<String>, reason: TypedRefusal, message: &str) -> Self {
+        Self::InvalidInput {
+            message: sentence_of(message),
+            data: InvalidInput {
+                field: field.into(),
+                reason: Some(reason),
+            },
+        }
+    }
+}
+
+/// The message of a use case's refusal, one line without a capital nor a full stop, as a
+/// sentence, as the routes said it: `No article has the identifier ….`
+pub fn sentence_of(message: &str) -> String {
+    let mut characters = message.chars();
+    characters.next().map_or_else(String::new, |first| {
+        format!("{}{}.", first.to_uppercase(), characters.as_str())
+    })
+}

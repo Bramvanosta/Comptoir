@@ -1,0 +1,76 @@
+/* What a trigger adds to the button or the chip it is drawn as (button.css, filter-chips.css). */
+
+/* A chip that opens something, under the pointer and while what it opened is open: the soft
+   accent, as a filter chip has it under the pointer. The mockup does not draw it. */
+@media (hover: hover) {
+  .ui-chip.ui-trigger:hover {
+    background: var(--accent-soft);
+  }
+}
+
+.ui-chip.ui-trigger[data-popup-open] {
+  background: var(--accent-soft);
+}
+
+/* A button that opens something stays as pressed while what it opened is open. */
+.ui-button.ui-trigger[data-variant="secondary"][data-popup-open] {
+  background: var(--accent-soft);
+}
+
+/* The detail after the label of a chip: the mockup's `.chip small`. */
+.ui-chip-detail {
+  font-size: var(--text-12);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* A point of a curve: a round target of 40 pixels, which a finger finds on a phone, with the mark
+   of the point in its middle; the target shows under the pointer, while what it opened is open,
+   and with the focus ring. */
+.ui-point {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .ui-point:hover {
+    background: var(--accent-soft);
+  }
+}
+
+.ui-point[data-popup-open] {
+  background: var(--accent-soft);
+}
+
+.ui-keys-focus .ui-point:focus {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-offset));
+}
+
+/* The mark: dark, as the line it is on; the current one in the accent of the curve; one that
+   waits open. */
+.ui-point-mark {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--seg-1);
+}
+
+.ui-point[data-tone="current"] .ui-point-mark {
+  background: var(--seg-2);
+}
+
+.ui-point[data-tone="waiting"] .ui-point-mark {
+  border: 2px solid var(--seg-1);
+  background: var(--surface);
+}

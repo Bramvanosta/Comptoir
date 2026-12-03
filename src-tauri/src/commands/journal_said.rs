@@ -1,0 +1,404 @@
+//! How the Activité page says a change, written in French by the core: which sentences of the
+//! catalog say it, the names they say, `sans nom` for one no entry named, and what changed, its
+//! heading, its fields with their values before and after and its closing period, written whole.
+//! The journal keeps each value in the JSON form of its field; a value of another shape than its
+//! field's (a journal written by an earlier version) is said by nothing, never guessed. The words
+//! of the objects of every context meet here, as their names do in `journal_to_read`.
+
+use comptoir_journal::{ChangeAction, FieldChange, ObjectName};
+use comptoir_kernel::{
+    Amount, CalendarDay, Duration, QuantityWireForm, RatioWireForm, Unit, shown_amount, shown_day,
+    shown_minutes, shown_percentage, shown_quantity, shown_quantity_value,
+};
+use comptoir_purchasing::{
+    ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND, SUPPLIER_OBJECT_KIND,
+};
+use comptoir_recipes::{
+    CATEGORY_OBJECT_KIND, COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND, STEP_OBJECT_KIND,
+};
+use serde_json::Value;
+
+use crate::contract::{JournalNamesShown, JournalSaid};
+
+/// A name no entry until then held.
+const UNNAMED: &str = "sans nom";
+
+// What joins the parts of a detail. French puts a narrow space that never breaks before a colon
+// and inside quotation marks.
+const BETWEEN_FIELDS: &str = ", ";
+const BEFORE_A_COLON: &str = "\u{202F}:";
+const BECOMES: &str = "devient";
+const NOTHING: &str = "rien";
+
+/// The largest whole number the interface read exactly, which a value of the journal was said up
+/// to: `Number.MAX_SAFE_INTEGER`.
+const MOST_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+
+/// What a value of a field is, which says how it is written.
+#[derive(Clone, Copy)]
+enum Shape {
+    Text,
+    /// A text said between French quotation marks, as the text of a step.
+    Quoted,
+    /// The key of the type of an article, said by its name.
+    ArticleType,
+    /// The name of the unit an article is dosed in, said as a phrase.
+    DosedIn,
+    Quantity,
+    Amount,
+    /// The day a price applies from.
+    Day,
+    Percent,
+    Minutes,
+    YesOrNo,
+    WholeNumber,
+}
+
+/// A field a detail says: its shape, and its label unless its value says what it is.
+struct SaidField {
+    name: &'static str,
+    shape: Shape,
+    label: Option<&'static str>,
+}
+
+const fn unlabelled(name: &'static str, shape: Shape) -> SaidField {
+    SaidField {
+        name,
+        shape,
+        label: None,
+    }
+}
+
+const fn labelled(name: &'static str, shape: Shape, label: &'static str) -> SaidField {
+    SaidField {
+        name,
+        shape,
+        label: Some(label),
+    }
+}
+
+const NAME: SaidField = labelled("name", Shape::Text, "Nom");
+const NOTE: SaidField = labelled("note", Shape::Text, "Note");
+const YIELD: &str = "yield";
+const YIELD_NOUN: &str = "yieldNoun";
+const POSITION: &str = "position";
+
+/// A kind of object the journal tells: the sentences that say it, the fields its detail says in
+/// their order (a field left out, an identifier, the place of a component, the colour of a
+/// category, is said by the sentence or by nothing), and the field it is named by, which its
+/// sentence says when it is created or deleted.
+struct Kind {
+    kind: &'static str,
+    said: JournalSaid,
+    fields: &'static [SaidField],
+    named_by: Option<&'static str>,
+}
+
+static KINDS: [Kind; 8] = [
+    Kind {
+        kind: ARTICLE_OBJECT_KIND,
+        said: JournalSaid::Article,
+        fields: &[
+            NAME,
+            unlabelled("type", Shape::ArticleType),
+            unlabelled("unit", Shape::DosedIn),
+            labelled("pieceWeight", Shape::Quantity, "Poids d'une pi\u{E8}ce"),
+            labelled("litreWeight", Shape::Quantity, "Poids d'un litre"),
+        ],
+        named_by: Some("name"),
+    },
+    Kind {
+        kind: SUPPLIER_OBJECT_KIND,
+        said: JournalSaid::Supplier,
+        fields: &[NAME, NOTE],
+        named_by: Some("name"),
+    },
+    Kind {
+        kind: OFFER_OBJECT_KIND,
+        said: JournalSaid::Offer,
+        fields: &[
+            labelled("packSize", Shape::Quantity, "Conditionnement"),
+            labelled("packName", Shape::Text, "Nom du conditionnement"),
+            labelled("isPreferred", Shape::YesOrNo, "Retenue"),
+        ],
+        named_by: None,
+    },
+    Kind {
+        kind: PURCHASE_PRICE_OBJECT_KIND,
+        said: JournalSaid::PurchasePrice,
+        fields: &[
+            unlabelled("amount", Shape::Amount),
+            unlabelled("date", Shape::Day),
+        ],
+        named_by: None,
+    },
+    Kind {
+        kind: RECIPE_OBJECT_KIND,
+        said: JournalSaid::Recipe,
+        fields: &[
+            NAME,
+            labelled(YIELD, Shape::Quantity, "Rendement"),
+            labelled(YIELD_NOUN, Shape::Text, "Nom d'une pi\u{E8}ce"),
+        ],
+        named_by: Some("name"),
+    },
+    Kind {
+        kind: COMPONENT_OBJECT_KIND,
+        said: JournalSaid::Component,
+        fields: &[
+            unlabelled("quantity", Shape::Quantity),
+            labelled("loss", Shape::Percent, "Perte"),
+            NOTE,
+        ],
+        named_by: None,
+    },
+    Kind {
+        kind: STEP_OBJECT_KIND,
+        said: JournalSaid::Step,
+        fields: &[
+            unlabelled("text", Shape::Quoted),
+            labelled("workingTime", Shape::Minutes, "Travail"),
+            labelled("appliance", Shape::Text, "Appareil"),
+            labelled("applianceTime", Shape::Minutes, "Temps d'appareil"),
+            labelled("restingTime", Shape::Minutes, "Repos"),
+        ],
+        named_by: None,
+    },
+    Kind {
+        kind: CATEGORY_OBJECT_KIND,
+        said: JournalSaid::Category,
+        fields: &[NAME, labelled(POSITION, Shape::WholeNumber, "Place")],
+        named_by: Some("name"),
+    },
+];
+
+fn kind_of(kind: &str) -> Option<&'static Kind> {
+    KINDS.iter().find(|told| told.kind == kind)
+}
+
+/// Which sentences of the catalog say a change of an object of this kind.
+pub fn said_of(kind: &str) -> JournalSaid {
+    kind_of(kind).map_or(JournalSaid::Other, |told| told.said)
+}
+
+fn said_name(named: Option<&ObjectName>) -> String {
+    named
+        .and_then(|named| named.name.clone())
+        .unwrap_or_else(|| UNNAMED.to_string())
+}
+
+/// The names the sentence and the detail of a change say, read by the kind of what they name,
+/// `sans nom` for one no entry named. A component is named by its recipe, then by its article or
+/// the recipe it nests, which may be of the same kind: there alone the order of the names tells
+/// them apart.
+pub fn names_shown(kind: &str, names: &[ObjectName]) -> JournalNamesShown {
+    let of_kind = |kind: &str| said_name(names.iter().find(|named| named.kind == kind));
+    let recipe = names
+        .iter()
+        .position(|named| named.kind == RECIPE_OBJECT_KIND);
+    JournalNamesShown {
+        name: of_kind(kind),
+        article: of_kind(ARTICLE_OBJECT_KIND),
+        supplier: of_kind(SUPPLIER_OBJECT_KIND),
+        recipe: said_name(recipe.and_then(|place| names.get(place))),
+        component: said_name(
+            names
+                .iter()
+                .enumerate()
+                .find(|(place, _)| Some(*place) != recipe)
+                .map(|(_, named)| named),
+        ),
+    }
+}
+
+fn safe_integer(value: &Value) -> Option<i64> {
+    value
+        .as_i64()
+        .filter(|number| (-MOST_SAFE_INTEGER..=MOST_SAFE_INTEGER).contains(number))
+}
+
+fn ratio_of(value: &Value) -> Option<comptoir_kernel::Ratio> {
+    RatioWireForm {
+        numerator: value.get("numerator")?.as_str()?.to_string(),
+        denominator: value.get("denominator")?.as_str()?.to_string(),
+    }
+    .read()
+    .ok()
+}
+
+/// A quantity, in pieces with their noun when one is given: `24 financiers`.
+fn quantity_said(value: &Value, noun: Option<&Value>) -> Option<String> {
+    let quantity = QuantityWireForm {
+        value: RatioWireForm {
+            numerator: value.get("value")?.get("numerator")?.as_str()?.to_string(),
+            denominator: value
+                .get("value")?
+                .get("denominator")?
+                .as_str()?
+                .to_string(),
+        },
+        unit: value.get("unit")?.as_str()?.to_string(),
+    }
+    .read()
+    .ok()?;
+    match noun.and_then(Value::as_str) {
+        Some(noun) if quantity.unit() == Unit::Piece => {
+            Some(format!("{} {noun}", shown_quantity_value(quantity.value())))
+        }
+        _ => Some(shown_quantity(&quantity)),
+    }
+}
+
+fn text_said(shape: Shape, text: &str) -> Option<String> {
+    match shape {
+        Shape::Quoted => Some(format!("\u{AB}\u{202F}{text}\u{202F}\u{BB}")),
+        Shape::ArticleType => match text {
+            "ingredient" => Some("Ingr\u{E9}dient".to_string()),
+            "packaging" => Some("Emballage".to_string()),
+            "resold_as_it_is" => Some("Revendu tel quel".to_string()),
+            _ => None,
+        },
+        Shape::DosedIn => match text {
+            "gram" => Some("se dose en grammes".to_string()),
+            "kilogram" => Some("se dose en kilogrammes".to_string()),
+            "millilitre" => Some("se dose en millilitres".to_string()),
+            "litre" => Some("se dose en litres".to_string()),
+            "piece" => Some("se dose \u{E0} la pi\u{E8}ce".to_string()),
+            _ => None,
+        },
+        Shape::Day => CalendarDay::parse(text)
+            .ok()
+            .map(|day| format!("\u{E0} partir du {}", shown_day(&day))),
+        _ => Some(text.to_string()),
+    }
+}
+
+/// A value as the page says it, or nothing for a value of another shape, `null` among them. A
+/// quantity in pieces is said with the noun of a piece when one is given.
+fn value_said(shape: Shape, value: Option<&Value>, noun: Option<&Value>) -> Option<String> {
+    let value = value?;
+    match shape {
+        Shape::Quantity => quantity_said(value, noun),
+        Shape::Amount => ratio_of(value).map(|euros| shown_amount(&Amount::of_euros(euros))),
+        Shape::Percent => ratio_of(value).map(|percent| shown_percentage(&percent)),
+        Shape::Minutes => safe_integer(value)
+            .and_then(|minutes| Duration::of_minutes(minutes, "a time of the journal").ok())
+            .map(|duration| shown_minutes(&duration)),
+        Shape::WholeNumber => safe_integer(value).map(|number| number.to_string()),
+        Shape::YesOrNo => value
+            .as_bool()
+            .map(|yes| if yes { "oui" } else { "non" }.to_string()),
+        Shape::Text | Shape::Quoted | Shape::ArticleType | Shape::DosedIn | Shape::Day => {
+            text_said(shape, value.as_str()?)
+        }
+    }
+}
+
+fn told<'a>(fields: &'a [FieldChange], name: &str) -> Option<&'a FieldChange> {
+    fields.iter().find(|field| field.name() == name)
+}
+
+/// The value a field shows for its action: the one after, before for a deletion, or both.
+fn values_said(
+    said: &SaidField,
+    field: &FieldChange,
+    action: ChangeAction,
+    fields: &[FieldChange],
+) -> Option<String> {
+    let nouns = (said.name == YIELD)
+        .then(|| told(fields, YIELD_NOUN))
+        .flatten();
+    let before = value_said(
+        said.shape,
+        field.before(),
+        nouns.and_then(FieldChange::before),
+    );
+    let after = value_said(
+        said.shape,
+        field.after(),
+        nouns.and_then(FieldChange::after),
+    );
+    match action {
+        ChangeAction::Created => after,
+        ChangeAction::Deleted => before,
+        ChangeAction::Changed if before.is_none() && after.is_none() => None,
+        ChangeAction::Changed => Some(format!(
+            "{} {BECOMES} {}",
+            before.as_deref().unwrap_or(NOTHING),
+            after.as_deref().unwrap_or(NOTHING)
+        )),
+    }
+}
+
+/// What comes before the fields: a step by its place, a price by its supplier, a line of a recipe
+/// changed by what it is.
+fn heading_of(
+    kind: &Kind,
+    action: ChangeAction,
+    fields: &[FieldChange],
+    names: &JournalNamesShown,
+) -> Option<String> {
+    match kind.said {
+        JournalSaid::Step => {
+            let position = told(fields, POSITION)?;
+            let place = position
+                .after()
+                .filter(|after| !after.is_null())
+                .or(position.before())?;
+            Some(format!("\u{C9}tape {}", place.as_i64()?))
+        }
+        JournalSaid::PurchasePrice => Some(names.supplier.clone()),
+        JournalSaid::Component if action == ChangeAction::Changed => Some(names.component.clone()),
+        _ => None,
+    }
+}
+
+/// Whether a detail ends with a punctuation of its own, or a quotation closed, and so takes no
+/// period.
+fn ends_itself(detail: &str) -> bool {
+    detail.ends_with(['.', '!', '?', '\u{2026}', '\u{BB}'])
+}
+
+/// What changed, written whole: `Crème citron : 550 g devient 600 g.`; nothing when nothing is
+/// said of it, or of an object of a kind the journal does not tell.
+pub fn detail_shown(
+    kind: &str,
+    action: ChangeAction,
+    fields: &[FieldChange],
+    names: &JournalNamesShown,
+) -> Option<String> {
+    let kind = kind_of(kind)?;
+    let in_the_sentence = (action != ChangeAction::Changed)
+        .then_some(kind.named_by)
+        .flatten();
+    // A yield is told whole, with its noun, which says it: `24 financiers`.
+    let in_the_yield = told(fields, YIELD).map(|_| YIELD_NOUN);
+    let said: Vec<String> = kind
+        .fields
+        .iter()
+        .filter(|said| Some(said.name) != in_the_sentence && Some(said.name) != in_the_yield)
+        .filter_map(|said| {
+            let value = values_said(said, told(fields, said.name)?, action, fields)?;
+            Some(match said.label {
+                Some(label) => format!("{label}{BEFORE_A_COLON} {value}"),
+                None => value,
+            })
+        })
+        .collect();
+    let fields_said = said.join(BETWEEN_FIELDS);
+    let detail = match heading_of(kind, action, fields, names) {
+        Some(heading) if !fields_said.is_empty() => {
+            format!("{heading}{BEFORE_A_COLON} {fields_said}")
+        }
+        Some(heading) => heading,
+        None => fields_said,
+    };
+    if detail.is_empty() {
+        return None;
+    }
+    Some(if ends_itself(&detail) {
+        detail
+    } else {
+        format!("{detail}.")
+    })
+}

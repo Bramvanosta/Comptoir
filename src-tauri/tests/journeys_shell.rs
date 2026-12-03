@@ -1,0 +1,1501 @@
+//! The journeys' shell (`comptoir_lib::journeys`, binary `comptoir-journeys`): the commands it
+//! serves held to the Tauri commands, and its answers asked over the loopback, on SQLite, as the
+//! journeys ask them. Behind the features `desktop`, whose commands it compares, and `journeys`:
+//! `pnpm check:desktop` runs it.
+
+#![cfg(all(feature = "desktop", feature = "journeys"))]
+
+use std::net::{Ipv4Addr, SocketAddr};
+use std::path::Path;
+use std::process::Stdio;
+use std::sync::Arc;
+use std::time::Duration;
+
+use chrono::{DateTime, TimeDelta, Utc};
+use comptoir_kernel::{CalendarDay, Clock, StationTime};
+use comptoir_lib::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use comptoir_lib::commands::{
+    about_inner, add_purchase_price_inner, change_offer_inner, correct_purchase_price_inner,
+    create_article_inner, list_component_proposals_inner, list_offers_of_article_inner,
+    list_purchase_prices_of_offer_inner, list_shown_articles_inner,
+    list_shown_offers_of_article_inner, list_shown_purchase_prices_of_offer_inner,
+    list_shown_suppliers_inner, read_article_inner, read_article_on_its_page_inner,
+    read_article_uses_inner, read_expanded_recipe_inner, read_recipe_cost_on_its_page_inner,
+    read_recipe_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner, read_supplier_inner,
+    read_unit_price_of_article_inner,
+};
+use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
+use comptoir_lib::profitability::CostsPorts;
+use comptoir_sqlite::Database;
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::{TcpListener, TcpStream};
+
+/// The page of an example of a built interface.
+const PAGE: &str = "<!doctype html><title>An example of a page</title>";
+
+/// The calls of the bindings, as tauri-specta writes them from `specta_builder`: each command with
+/// the keys of the object of its arguments (`__TAURI_INVOKE("change_article", { id, change }, …)`,
+/// `undefined` for none).
+fn calls_of_the_bindings() -> Vec<(String, Vec<String>)> {
+    let folder = TempDir::new().expect("a temporary folder");
+    let path = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&path).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&path).expect("the generated bindings");
+    bindings
+        .split("__TAURI_INVOKE(\"")
+        .skip(1)
+        .filter_map(|rest| {
+            let (command, rest) = rest.split_once('"')?;
+            let arguments = rest.trim_start_matches(", ");
+            let keys = match arguments.strip_prefix('{') {
+                Some(object) => object
+                    .split('}')
+                    .next()?
+                    .split(',')
+                    .map(|key| key.trim().to_string())
+                    .collect(),
+                None => Vec::new(),
+            };
+            Some((command.to_string(), keys))
+        })
+        .collect()
+}
+
+/// The commands of the bindings.
+fn commands_of_the_bindings() -> Vec<String> {
+    calls_of_the_bindings()
+        .into_iter()
+        .map(|(command, _)| command)
+        .collect()
+}
+
+/// What `served` lacks of `commands`, and what it serves that no command is, one line each.
+fn differences(served: &[&str], commands: &[String]) -> Vec<String> {
+    let mut found: Vec<String> = commands
+        .iter()
+        .filter(|command| !served.contains(&command.as_str()))
+        .map(|command| {
+            format!("the command `{command}` is not served by src-tauri/src/journeys/dispatch.rs")
+        })
+        .collect();
+    found.extend(
+        served
+            .iter()
+            .filter(|route| !commands.iter().any(|command| command == *route))
+            .map(|route| {
+                format!("src-tauri/src/journeys/dispatch.rs serves `{route}`, which is no command")
+            }),
+    );
+    let mut sorted = served.to_vec();
+    sorted.sort_unstable();
+    sorted.dedup();
+    if sorted.len() != served.len() {
+        found.push("src-tauri/src/journeys/dispatch.rs has two routes of one command".to_string());
+    }
+    found
+}
+
+#[test]
+fn ac1_the_shell_serves_every_command_of_the_bindings_and_no_other() {
+    let commands = commands_of_the_bindings();
+    assert!(!commands.is_empty(), "the bindings name no command");
+
+    let found = differences(SERVED, &commands);
+
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+#[test]
+fn each_route_reads_the_arguments_the_bindings_send_under_their_keys() {
+    let calls = calls_of_the_bindings();
+    assert!(calls.iter().any(|(_, keys)| keys.len() == 2), "{calls:?}");
+
+    let read: Vec<(String, Vec<String>)> = ARGUMENTS
+        .iter()
+        .map(|(command, arguments)| {
+            let keys = arguments.iter().map(|argument| key_of(argument)).collect();
+            ((*command).to_string(), keys)
+        })
+        .collect();
+
+    assert_eq!(read, calls);
+}
+
+#[test]
+fn an_argument_is_sent_under_its_name_in_camel_case_as_tauri_renames_it() {
+    assert_eq!(
+        ["id", "piece_weight", "a_long_example_name"].map(key_of),
+        ["id", "pieceWeight", "aLongExampleName"]
+    );
+}
+
+#[test]
+fn ac1_a_command_the_shell_does_not_serve_fails_naming_it() {
+    let commands = ["about".to_string(), "add_article".to_string()];
+
+    assert_eq!(
+        differences(&["about", "an_example"], &commands),
+        [
+            "the command `add_article` is not served by src-tauri/src/journeys/dispatch.rs",
+            "src-tauri/src/journeys/dispatch.rs serves `an_example`, which is no command",
+        ]
+    );
+    assert_eq!(
+        differences(&["about", "about"], &commands[..1]),
+        ["src-tauri/src/journeys/dispatch.rs has two routes of one command"]
+    );
+}
+
+/// An answer of the shell: its status and its body.
+struct Answer {
+    status: u16,
+    body: String,
+}
+
+impl Answer {
+    fn json(&self) -> Value {
+        serde_json::from_str(&self.body).unwrap_or_else(|e| panic!("{e}: {}", self.body))
+    }
+}
+
+/// Asks the shell at `address` over the loopback, as a page it served does: its own address as the
+/// `Host`, a body of JSON, the connection closed after the answer.
+async fn ask(address: SocketAddr, method: &str, path: &str, body: &str) -> Answer {
+    let host = address.to_string();
+    let headers = [
+        ("Host", host.as_str()),
+        ("Content-Type", "application/json"),
+    ];
+    ask_with(address, method, path, &headers, body).await
+}
+
+/// Asks the shell at `address` over the loopback with these headers alone.
+async fn ask_with(
+    address: SocketAddr,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: &str,
+) -> Answer {
+    let mut stream = TcpStream::connect(address).await.expect("the shell");
+    let headers: String = headers
+        .iter()
+        .map(|(name, value)| format!("{name}: {value}\r\n"))
+        .collect();
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream
+        .write_all(request.as_bytes())
+        .await
+        .expect("the request");
+    let mut read = String::new();
+    stream.read_to_string(&mut read).await.expect("the answer");
+    let (head, body) = read.split_once("\r\n\r\n").expect("an answer of HTTP");
+    let status = head
+        .split(' ')
+        .nth(1)
+        .and_then(|status| status.parse().ok())
+        .expect("the status of the answer");
+    Answer {
+        status,
+        body: body.to_string(),
+    }
+}
+
+/// The shell on the database of `folder`, at the system's time, served in this process on a free
+/// port of the loopback.
+async fn shell_on(folder: &Path) -> (Arc<Shell>, SocketAddr) {
+    let database = Database::open(folder).await.expect("the database");
+    let station = database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let shell = Arc::new(Shell::new(database, station, None).expect("the shell"));
+    let web = folder.join("web");
+    std::fs::create_dir_all(&web).expect("the web folder");
+    std::fs::write(web.join("index.html"), PAGE).expect("the page");
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port of the loopback");
+    let address = listener.local_addr().expect("its address");
+    let router = journeys::router(Arc::clone(&shell), &web, address);
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    (shell, address)
+}
+
+#[tokio::test]
+async fn ac1_a_command_asked_over_the_loopback_answers_what_its_operation_answers() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+
+    let answer = ask(address, "POST", "/invoke/about", "{}").await;
+
+    let operation = about_inner(&shell.database).await.expect("the operation");
+    assert_eq!(answer.status, 200);
+    assert_eq!(
+        answer.json(),
+        serde_json::to_value(operation).expect("as JSON")
+    );
+}
+
+#[tokio::test]
+async fn ac2_a_refusal_asked_over_the_loopback_is_the_typed_error_of_the_command() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+    // The station's table gone, `about` meets the refusal of the database.
+    sqlx::query("DROP TABLE station")
+        .execute(shell.database.pool())
+        .await
+        .expect("the table dropped");
+
+    let answer = ask(address, "POST", "/invoke/about", "{}").await;
+
+    let error = about_inner(&shell.database)
+        .await
+        .expect_err("the refusal of the operation");
+    assert_eq!(answer.status, 422);
+    assert_eq!(answer.json(), serde_json::to_value(error).expect("as JSON"));
+}
+
+/// Asks a command of the shell with these arguments, as `invoke` gives them.
+async fn invoke(address: SocketAddr, command: &str, arguments: &Value) -> Answer {
+    ask(
+        address,
+        "POST",
+        &format!("/invoke/{command}"),
+        &arguments.to_string(),
+    )
+    .await
+}
+
+/// What an operation answers, as JSON.
+fn as_json<T: serde::Serialize, E: serde::Serialize>(answer: Result<T, E>) -> Value {
+    match answer {
+        Ok(value) => serde_json::to_value(value).expect("as JSON"),
+        Err(error) => serde_json::to_value(error).expect("as JSON"),
+    }
+}
+
+#[tokio::test]
+async fn cpt_06_16_ac5_each_command_of_the_articles_and_the_suppliers_asked_over_the_loopback_answers_as_its_operation_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+    let ports = shell.purchasing.ports();
+    let flour = json!({ "name": "Farine exemple T55", "type": "ingredient", "unit": "gram" });
+    let mill = json!({ "name": "Moulin exemple", "note": "Livre le mardi." });
+
+    let article = invoke(address, "create_article", &json!({ "creation": flour })).await;
+    let supplier = invoke(address, "create_supplier", &json!({ "creation": mill })).await;
+    let article_id = article.json()["id"]
+        .as_str()
+        .expect("an identifier")
+        .to_string();
+    let supplier_id = supplier.json()["id"]
+        .as_str()
+        .expect("an identifier")
+        .to_string();
+    let uuid = |text: &str| text.parse::<uuid::Uuid>().expect("an identifier");
+    let id_of = |id: &str| json!({ "id": id });
+
+    let mut answers = vec![
+        (
+            "create_article",
+            article,
+            as_json(read_article_inner(&ports, uuid(&article_id)).await),
+        ),
+        (
+            "create_supplier",
+            supplier,
+            as_json(read_supplier_inner(&ports, uuid(&supplier_id)).await),
+        ),
+        (
+            "list_articles",
+            invoke(
+                address,
+                "list_articles",
+                &json!({ "filter": { "search": "farine", "type": "ingredient" } }),
+            )
+            .await,
+            as_json(
+                list_shown_articles_inner(
+                    &ports,
+                    serde_json::from_value(json!({ "search": "farine", "type": "ingredient" }))
+                        .expect("a filter"),
+                )
+                .await,
+            ),
+        ),
+        (
+            "read_article",
+            invoke(address, "read_article", &id_of(&article_id)).await,
+            as_json(read_article_on_its_page_inner(&ports, uuid(&article_id)).await),
+        ),
+        (
+            "read_article_uses",
+            invoke(address, "read_article_uses", &id_of(&article_id)).await,
+            as_json(read_article_uses_inner(&ports, uuid(&article_id)).await),
+        ),
+        (
+            "list_suppliers",
+            invoke(address, "list_suppliers", &json!({})).await,
+            as_json(list_shown_suppliers_inner(&ports).await),
+        ),
+        (
+            "read_supplier",
+            invoke(address, "read_supplier", &id_of(&supplier_id)).await,
+            as_json(read_supplier_inner(&ports, uuid(&supplier_id)).await),
+        ),
+    ];
+    let change = json!({ "id": article_id, "change": { "name": "Farine exemple T65" } });
+    let changed_article = invoke(address, "change_article", &change).await;
+    answers.push((
+        "change_article",
+        changed_article,
+        as_json(read_article_on_its_page_inner(&ports, uuid(&article_id)).await),
+    ));
+    let change = json!({ "id": supplier_id, "change": { "note": null } });
+    let changed_supplier = invoke(address, "change_supplier", &change).await;
+    answers.push((
+        "change_supplier",
+        changed_supplier,
+        as_json(read_supplier_inner(&ports, uuid(&supplier_id)).await),
+    ));
+    answers.push((
+        "delete_article",
+        invoke(address, "delete_article", &id_of(&article_id)).await,
+        Value::Null,
+    ));
+    answers.push((
+        "delete_supplier",
+        invoke(address, "delete_supplier", &id_of(&supplier_id)).await,
+        Value::Null,
+    ));
+
+    for (command, answer, operation) in &answers {
+        assert_eq!(
+            (answer.status, answer.json()),
+            (200, operation.clone()),
+            "{command}"
+        );
+    }
+    assert_eq!(answers[7].2["name"], json!("Farine exemple T65"));
+    assert_eq!(answers[8].2["note"], Value::Null);
+    let gone = read_article_inner(&ports, uuid(&article_id)).await;
+    assert_eq!(as_json(gone)["kind"], json!("unknown_article"));
+    let gone = read_supplier_inner(&ports, uuid(&supplier_id)).await;
+    assert_eq!(as_json(gone)["kind"], json!("unknown_supplier"));
+    let actors: Vec<(String,)> =
+        sqlx::query_as("SELECT DISTINCT actor_kind FROM change_entry WHERE object_id IN (?, ?)")
+            .bind(&article_id)
+            .bind(&supplier_id)
+            .fetch_all(shell.database.pool())
+            .await
+            .expect("the entries");
+    assert_eq!(actors, [("person".to_string(),)]);
+}
+
+#[tokio::test]
+async fn cpt_06_16_ac5_a_refusal_that_carries_data_asked_over_the_loopback_has_the_kind_the_message_and_the_data_of_the_command()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+    let flour = json!({ "name": "Farine exemple T55", "type": "ingredient", "unit": "gram" });
+    let creation = json!({ "creation": flour });
+
+    let created = invoke(address, "create_article", &creation).await;
+    let refused = invoke(address, "create_article", &creation).await;
+
+    let operation = create_article_inner(
+        &shell.purchasing.ports(),
+        serde_json::from_value(flour).expect("the creation"),
+    )
+    .await;
+    let refusal = as_json(operation);
+    assert_eq!(created.status, 200);
+    assert_eq!((refused.status, refused.json()), (422, refusal.clone()));
+    assert_eq!(
+        (&refusal["kind"], &refusal["data"]["article"]["id"]),
+        (&json!("article_name_already_used"), &created.json()["id"])
+    );
+}
+
+#[tokio::test]
+async fn cpt_06_16_ac5_unreadable_arguments_asked_over_the_loopback_are_refused_as_bare_text_before_any_operation()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+
+    for (what, command, arguments, why) in [
+        (
+            "a property the creation does not know",
+            "create_article",
+            json!({ "creation": {
+                "name": "Farine exemple T55", "type": "ingredient", "unit": "gram", "colour": "white",
+            } }),
+            "invalid args `creation` for command `create_article`: unknown field `colour`",
+        ),
+        (
+            "no creation",
+            "create_supplier",
+            json!({}),
+            "command create_supplier missing required key creation",
+        ),
+        (
+            "an identifier that is none",
+            "read_article",
+            json!({ "id": "farine" }),
+            "invalid args `id` for command `read_article`: ",
+        ),
+        (
+            "a change without its identifier",
+            "change_supplier",
+            json!({ "change": { "name": "Moulin exemple" } }),
+            "command change_supplier missing required key id",
+        ),
+    ] {
+        let answer = invoke(address, command, &arguments).await;
+
+        assert_eq!(answer.status, 400, "{what}: {}", answer.body);
+        assert!(answer.body.starts_with(why), "{what}: {}", answer.body);
+        assert!(
+            serde_json::from_str::<Value>(&answer.body).is_err(),
+            "{what}: {}",
+            answer.body
+        );
+    }
+    let kept: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM change_entry")
+        .fetch_one(shell.database.pool())
+        .await
+        .expect("the entries");
+    assert_eq!(kept, (0,));
+}
+
+#[tokio::test]
+async fn cpt_06_17_ac4_each_command_of_the_offers_the_prices_and_the_unit_price_asked_over_the_loopback_answers_as_its_operation_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+    let ports = shell.purchasing.ports();
+    let uuid = |value: &Value| {
+        value
+            .as_str()
+            .and_then(|text| text.parse::<uuid::Uuid>().ok())
+            .expect("an identifier")
+    };
+    let flour = json!({ "name": "Farine exemple T55", "type": "ingredient", "unit": "gram" });
+    let article = invoke(address, "create_article", &json!({ "creation": flour })).await;
+    let article = article.json()["id"].clone();
+    let mut suppliers = Vec::new();
+    for name in ["Grossiste exemple", "Moulin exemple"] {
+        let created = invoke(
+            address,
+            "create_supplier",
+            &json!({ "creation": { "name": name } }),
+        )
+        .await;
+        suppliers.push(created.json()["id"].clone());
+    }
+    let kilogram = json!({ "value": "1", "unit": "kilogram" });
+    let of = |supplier: &Value| json!({ "supplierId": supplier, "packSize": kilogram });
+    let first = invoke(
+        address,
+        "add_offer",
+        &json!({ "articleId": article, "addition": of(&suppliers[0]) }),
+    )
+    .await;
+    let second = invoke(
+        address,
+        "add_offer",
+        &json!({ "articleId": article, "addition": of(&suppliers[1]) }),
+    )
+    .await;
+    let (first_id, second_id) = (first.json()["id"].clone(), second.json()["id"].clone());
+    // A change that changes nothing writes nothing and answers the offer as it is.
+    let unchanged = |offer: Value| {
+        let ports = &ports;
+        async move {
+            as_json(
+                change_offer_inner(
+                    ports,
+                    uuid(&offer),
+                    serde_json::from_value(json!({})).expect("a change"),
+                )
+                .await,
+            )
+        }
+    };
+    let (first_read, second_read) = (
+        unchanged(first_id.clone()).await,
+        unchanged(second_id.clone()).await,
+    );
+    let addition = json!({ "date": "2025-11-12", "amount": "89" });
+    let price = invoke(
+        address,
+        "add_purchase_price",
+        &json!({ "offerId": second_id, "addition": addition }),
+    )
+    .await;
+    let price_id = price.json()["id"].clone();
+    let prices = as_json(list_purchase_prices_of_offer_inner(&ports, uuid(&second_id)).await);
+
+    let mut answers = vec![
+        ("add_offer", first, first_read),
+        ("add_offer", second, second_read),
+        ("add_purchase_price", price, prices["prices"][0].clone()),
+        (
+            "list_offers_of_article",
+            invoke(
+                address,
+                "list_offers_of_article",
+                &json!({ "articleId": article }),
+            )
+            .await,
+            as_json(list_shown_offers_of_article_inner(&ports, uuid(&article)).await),
+        ),
+        (
+            "list_purchase_prices_of_offer",
+            invoke(
+                address,
+                "list_purchase_prices_of_offer",
+                &json!({ "offerId": second_id }),
+            )
+            .await,
+            as_json(list_shown_purchase_prices_of_offer_inner(&ports, uuid(&second_id)).await),
+        ),
+    ];
+    let choice = json!({ "articleId": article, "choice": { "offerId": second_id } });
+    let chosen = invoke(address, "choose_preferred_offer", &choice).await;
+    answers.push((
+        "choose_preferred_offer",
+        chosen,
+        as_json(list_offers_of_article_inner(&ports, uuid(&article)).await),
+    ));
+    answers.push((
+        "read_unit_price_of_article",
+        invoke(
+            address,
+            "read_unit_price_of_article",
+            &json!({ "articleId": article }),
+        )
+        .await,
+        as_json(read_unit_price_of_article_inner(&ports, uuid(&article)).await),
+    ));
+    let change = json!({ "id": first_id, "change": { "packName": "plaque" } });
+    let changed = invoke(address, "change_offer", &change).await;
+    answers.push(("change_offer", changed, unchanged(first_id.clone()).await));
+    let eighty_four_fifty = json!({ "amount": "84,50" });
+    let correction = json!({ "id": price_id, "correction": eighty_four_fifty });
+    let corrected = invoke(address, "correct_purchase_price", &correction).await;
+    // The same amount again writes nothing and answers the price as it is.
+    let again = correct_purchase_price_inner(
+        &ports,
+        uuid(&price_id),
+        serde_json::from_value(eighty_four_fifty).expect("a correction"),
+    )
+    .await;
+    answers.push(("correct_purchase_price", corrected, as_json(again)));
+    answers.push((
+        "remove_purchase_price",
+        invoke(address, "remove_purchase_price", &json!({ "id": price_id })).await,
+        Value::Null,
+    ));
+    answers.push((
+        "delete_offer",
+        invoke(address, "delete_offer", &json!({ "id": first_id })).await,
+        Value::Null,
+    ));
+
+    for (command, answer, operation) in &answers {
+        assert_eq!(
+            (answer.status, answer.json()),
+            (200, operation.clone()),
+            "{command}"
+        );
+    }
+    assert_eq!(answers[5].2["offers"][0]["id"], second_id);
+    assert_eq!(answers[7].2["packName"], json!("plaque"));
+    assert_eq!(answers[8].2["amount"]["denominator"], json!("2"));
+    let gone = as_json(list_purchase_prices_of_offer_inner(&ports, uuid(&first_id)).await);
+    assert_eq!(gone["kind"], json!("unknown_offer"));
+    let gone = as_json(list_purchase_prices_of_offer_inner(&ports, uuid(&second_id)).await);
+    assert_eq!(gone["prices"], json!([]));
+    let writes: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT actor_kind, object_kind, action FROM change_entry \
+         WHERE object_kind IN ('offer', 'purchase-price') ORDER BY recording_number",
+    )
+    .fetch_all(shell.database.pool())
+    .await
+    .expect("the entries");
+    let by_the_person =
+        |kind: &str, action: &str| ("person".to_string(), kind.to_string(), action.to_string());
+    assert_eq!(
+        writes,
+        [
+            by_the_person("offer", "created"),
+            by_the_person("offer", "created"),
+            by_the_person("purchase-price", "created"),
+            by_the_person("offer", "changed"),
+            by_the_person("offer", "changed"),
+            by_the_person("offer", "changed"),
+            by_the_person("purchase-price", "changed"),
+            by_the_person("purchase-price", "deleted"),
+            by_the_person("offer", "deleted"),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn cpt_06_17_ac4_a_second_price_for_a_date_asked_over_the_loopback_has_the_kind_the_message_and_the_date_of_the_command()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+    let flour = json!({ "name": "Farine exemple T55", "type": "ingredient", "unit": "gram" });
+    let article = invoke(address, "create_article", &json!({ "creation": flour })).await;
+    let mill = json!({ "creation": { "name": "Moulin exemple" } });
+    let supplier = invoke(address, "create_supplier", &mill).await;
+    let addition = json!({
+        "supplierId": supplier.json()["id"],
+        "packSize": { "value": "1", "unit": "kilogram" },
+    });
+    let offer = invoke(
+        address,
+        "add_offer",
+        &json!({ "articleId": article.json()["id"], "addition": addition }),
+    )
+    .await;
+    let offer_id = offer.json()["id"].clone();
+    let price = json!({ "date": "2025-11-12", "amount": "89" });
+    let arguments = json!({ "offerId": offer_id, "addition": price });
+
+    let added = invoke(address, "add_purchase_price", &arguments).await;
+    let refused = invoke(address, "add_purchase_price", &arguments).await;
+
+    let operation = add_purchase_price_inner(
+        &shell.purchasing.ports(),
+        serde_json::from_value(offer_id).expect("an identifier"),
+        serde_json::from_value(price).expect("the addition"),
+    )
+    .await;
+    let refusal = as_json(operation);
+    assert_eq!(added.status, 200, "{}", added.body);
+    assert_eq!((refused.status, refused.json()), (422, refusal.clone()));
+    assert_eq!(
+        (&refusal["kind"], &refusal["data"]),
+        (
+            &json!("date_already_priced"),
+            &json!({ "date": "2025-11-12", "day": "12 nov. 2025" })
+        )
+    );
+}
+
+#[tokio::test]
+async fn cpt_06_17_ac4_arguments_of_the_offers_the_types_refuse_asked_over_the_loopback_are_refused_as_bare_text_before_any_operation()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+    let article = "00000000-0000-4000-8000-0000000000c1";
+    let addition = json!({
+        "supplierId": "00000000-0000-4000-8000-0000000000c2",
+        "packSize": { "value": "1", "unit": "kilogram" },
+    });
+
+    for (what, command, arguments, why) in [
+        (
+            "the article under its name in Rust, not as the bindings send it",
+            "add_offer",
+            json!({ "article_id": article, "addition": addition }),
+            "command add_offer missing required key articleId",
+        ),
+        (
+            "its preference, which the article decides",
+            "add_offer",
+            json!({ "articleId": article, "addition": { "isPreferred": true } }),
+            "invalid args `addition` for command `add_offer`: unknown field `isPreferred`",
+        ),
+        (
+            "an offer chosen that is no identifier",
+            "choose_preferred_offer",
+            json!({ "articleId": article, "choice": { "offerId": "plaque" } }),
+            "invalid args `choice` for command `choose_preferred_offer`: ",
+        ),
+        (
+            "the date of a correction, which does not change",
+            "correct_purchase_price",
+            json!({ "id": article, "correction": { "date": "2025-11-12", "amount": "1" } }),
+            "invalid args `correction` for command `correct_purchase_price`: unknown field `date`",
+        ),
+    ] {
+        let answer = invoke(address, command, &arguments).await;
+
+        assert_eq!(answer.status, 400, "{what}: {}", answer.body);
+        assert!(answer.body.starts_with(why), "{what}: {}", answer.body);
+    }
+    let kept: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM change_entry")
+        .fetch_one(shell.database.pool())
+        .await
+        .expect("the entries");
+    assert_eq!(kept, (0,));
+}
+
+#[tokio::test]
+async fn a_command_the_shell_does_not_have_answers_a_bare_text_as_tauri_does() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (_shell, address) = shell_on(folder.path()).await;
+
+    let answer = ask(address, "POST", "/invoke/an_example", "{}").await;
+
+    assert_eq!(answer.status, 404);
+    assert_eq!(answer.body, "command an_example not found");
+}
+
+#[tokio::test]
+async fn every_other_path_answers_the_page_of_the_built_interface() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (_shell, address) = shell_on(folder.path()).await;
+
+    for path in ["/", "/index.html", "/an-example-of-a-screen"] {
+        let answer = ask(address, "GET", path, "").await;
+        assert_eq!((answer.status, answer.body.as_str()), (200, PAGE), "{path}");
+    }
+}
+
+#[tokio::test]
+async fn a_request_that_does_not_name_the_shells_own_address_is_refused() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (_shell, address) = shell_on(folder.path()).await;
+    let own = address.to_string();
+    let by_its_name = format!("localhost:{}", address.port());
+    let json = ("Content-Type", "application/json");
+
+    for (what, headers, status) in [
+        ("its own address", vec![("Host", own.as_str()), json], 200),
+        ("its name", vec![("Host", by_its_name.as_str()), json], 200),
+        (
+            "its own origin",
+            vec![
+                ("Host", own.as_str()),
+                ("Origin", &format!("http://{own}")),
+                json,
+            ],
+            200,
+        ),
+        ("another host", vec![("Host", "an-example.test"), json], 403),
+        ("no host", vec![json], 403),
+        (
+            "another origin",
+            vec![
+                ("Host", own.as_str()),
+                ("Origin", "http://an-example.test"),
+                json,
+            ],
+            403,
+        ),
+        (
+            "a text, as a form of another site posts it",
+            vec![("Host", own.as_str()), ("Content-Type", "text/plain")],
+            415,
+        ),
+        ("no type", vec![("Host", own.as_str())], 415),
+    ] {
+        let answer = ask_with(address, "POST", "/invoke/about", &headers, "{}").await;
+        assert_eq!(answer.status, status, "{what}: {}", answer.body);
+    }
+    let page = ask_with(address, "GET", "/", &[("Host", "an-example.test")], "").await;
+    assert_eq!(page.status, 403, "the page for another host");
+}
+
+fn day(text: &str) -> CalendarDay {
+    CalendarDay::parse(text).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// A clock that reads one instant, moved by `set`.
+#[derive(Clone)]
+struct At(Arc<std::sync::Mutex<DateTime<Utc>>>);
+
+impl At {
+    fn new(instant: &str) -> Self {
+        let instant = DateTime::parse_from_rfc3339(instant)
+            .expect("an instant")
+            .to_utc();
+        Self(Arc::new(std::sync::Mutex::new(instant)))
+    }
+
+    fn advance(&self, by: TimeDelta) {
+        *self.0.lock().expect("the clock") += by;
+    }
+}
+
+impl Clock for At {
+    fn now(&self) -> DateTime<Utc> {
+        *self.0.lock().expect("the clock")
+    }
+}
+
+#[test]
+fn ac3_started_with_a_day_the_clock_and_today_at_the_station_both_answer_that_day() {
+    // An example of a day, months away from the instant of the machine's clock.
+    let given = day("2027-03-28");
+    let clock = At::new("2026-12-02T23:30:00Z");
+
+    let time = ShellTime::starting(Some(given), clock.clone()).expect("the time of the shell");
+
+    let start = time.clock.now();
+    assert_eq!(time.station_time.at_the_station(start).day, given);
+    assert_eq!(time.station_time.today(), given);
+    // The clock runs on, still on that day an hour later.
+    clock.advance(TimeDelta::hours(1));
+    assert_eq!(time.clock.now() - start, TimeDelta::hours(1));
+    assert_eq!(
+        time.station_time.at_the_station(time.clock.now()).day,
+        given
+    );
+    assert_eq!(time.station_time.today(), given);
+}
+
+#[tokio::test]
+async fn ac3_the_shell_started_with_a_day_answers_it_and_without_one_the_systems() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let given = day("2027-03-28");
+
+    let database = Database::open(folder.path()).await.expect("the database");
+    let station = database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let with_a_day = Shell::new(database, station, Some(given)).expect("the shell");
+    assert_eq!(
+        with_a_day
+            .station_time
+            .at_the_station(with_a_day.clock.now())
+            .day,
+        given
+    );
+    assert_eq!(with_a_day.station_time.today(), given);
+
+    let without = Shell::new(with_a_day.database, station, None).expect("the shell");
+    let system = SystemStationTime::new(SystemClock);
+    let before = Utc::now();
+    let (now, today) = (without.clock.now(), without.station_time.today());
+    let after = Utc::now();
+    assert!(before <= now && now <= after, "{now} is not the system's");
+    assert!(
+        [
+            system.at_the_station(before).day,
+            system.at_the_station(after).day
+        ]
+        .contains(&today),
+        "{today:?} is not the system's"
+    );
+}
+
+/// The binary started on a data folder of `folder` with `--day`, serving the page of an example:
+/// the process and the address it writes.
+async fn binary_with_a_day(folder: &Path, day: &str) -> (tokio::process::Child, SocketAddr) {
+    let web = folder.join("web");
+    std::fs::create_dir_all(&web).expect("the web folder");
+    std::fs::write(web.join("index.html"), PAGE).expect("the page");
+    let mut shell = tokio::process::Command::new(env!("CARGO_BIN_EXE_comptoir-journeys"))
+        .arg("--data")
+        .arg(folder.join("data"))
+        .arg("--web")
+        .arg(&web)
+        .args(["--day", day])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .expect("the binary");
+    let mut output = BufReader::new(shell.stdout.take().expect("its output"));
+    let mut line = String::new();
+    tokio::time::timeout(Duration::from_secs(10), output.read_line(&mut line))
+        .await
+        .expect("the binary writes its address")
+        .expect("its address");
+    // The rest of its output read as it comes, so that nothing it writes later meets a closed pipe.
+    tokio::spawn(async move { tokio::io::copy(&mut output, &mut tokio::io::sink()).await });
+    let address: SocketAddr = line
+        .trim()
+        .strip_prefix("http://")
+        .and_then(|address| address.parse().ok())
+        .unwrap_or_else(|| panic!("no address: {line}"));
+    (shell, address)
+}
+
+#[tokio::test]
+async fn the_binary_serves_on_the_loopback_and_stops_when_its_input_closes() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (mut shell, address) = binary_with_a_day(folder.path(), "2027-03-28").await;
+
+    let answer = ask(address, "POST", "/invoke/about", "").await;
+
+    assert!(address.ip().is_loopback(), "{address}");
+    assert_eq!(answer.status, 200, "{}", answer.body);
+    assert!(
+        folder
+            .path()
+            .join("data")
+            .join(comptoir_sqlite::DATABASE_FILE)
+            .is_file()
+    );
+    drop(shell.stdin.take());
+    let status = tokio::time::timeout(Duration::from_secs(10), shell.wait())
+        .await
+        .expect("the binary stops once its input is closed")
+        .expect("its status");
+    assert!(status.success(), "{status}");
+}
+
+#[tokio::test]
+async fn cpt_06_17_ac4_the_binary_started_with_a_day_answers_that_day_as_today_of_the_prices_of_an_offer()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    // An example of a day, months away from the day of the machine.
+    let (_shell, address) = binary_with_a_day(folder.path(), "2027-03-28").await;
+    let id_in = |answer: Answer| {
+        assert_eq!(answer.status, 200, "{}", answer.body);
+        answer.json()["id"].clone()
+    };
+    let flour = json!({ "name": "Farine exemple T55", "type": "ingredient", "unit": "gram" });
+    let article = id_in(invoke(address, "create_article", &json!({ "creation": flour })).await);
+    let mill = json!({ "name": "Moulin exemple" });
+    let supplier = id_in(invoke(address, "create_supplier", &json!({ "creation": mill })).await);
+    let addition = json!({
+        "supplierId": supplier,
+        "packSize": { "value": "1", "unit": "kilogram" },
+    });
+    let offer = id_in(
+        invoke(
+            address,
+            "add_offer",
+            &json!({ "articleId": article, "addition": addition }),
+        )
+        .await,
+    );
+
+    let prices = invoke(
+        address,
+        "list_purchase_prices_of_offer",
+        &json!({ "offerId": offer }),
+    )
+    .await;
+
+    assert_eq!(
+        (prices.status, prices.json()),
+        (
+            200,
+            json!({ "prices": [], "today": "2027-03-28", "drawnToday": 20905 })
+        )
+    );
+}
+
+#[tokio::test]
+async fn cpt_07_21_ac4_each_command_of_the_recipes_and_the_components_asked_over_the_loopback_answers_as_its_operation_does_by_the_person_at_the_station()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+    let ports = shell.recipes.ports();
+    let uuid = |value: &Value| {
+        value
+            .as_str()
+            .and_then(|text| text.parse::<uuid::Uuid>().ok())
+            .expect("an identifier")
+    };
+    let typed = |value: &str, unit: &str| json!({ "value": value, "unit": unit });
+    let flour = json!({ "name": "Farine exemple T55", "type": "ingredient", "unit": "gram" });
+    let flour = invoke(address, "create_article", &json!({ "creation": flour })).await;
+    let flour = flour.json()["id"].clone();
+    let tart =
+        json!({ "name": "Tarte exemple", "yield": typed("8", "piece"), "yieldNoun": "parts" });
+    let created = invoke(address, "create_recipe", &json!({ "creation": tart })).await;
+    let tart = created.json()["id"].clone();
+    let pastry = json!({ "name": "Pâte exemple", "yield": typed("1", "kilogram") });
+    let pastry = invoke(address, "create_recipe", &json!({ "creation": pastry })).await;
+    let pastry = pastry.json()["id"].clone();
+    let of_flour = json!({ "articleId": flour, "quantity": typed("250", "gram") });
+    let added = invoke(
+        address,
+        "add_component",
+        &json!({ "recipeId": tart, "addition": of_flour }),
+    )
+    .await;
+    let component = added.json()["id"].clone();
+    let of_pastry = json!({ "recipeId": pastry, "quantity": typed("300", "gram") });
+    let nested = invoke(
+        address,
+        "add_component",
+        &json!({ "recipeId": tart, "addition": of_pastry }),
+    )
+    .await;
+    let change =
+        json!({ "recipeId": tart, "id": component, "change": { "note": "pour les moules" } });
+    let changed = invoke(address, "change_component", &change).await;
+    let nudge = |way: &str| json!({ "recipeId": tart, "id": component, "nudge": way });
+    let nudged_up = invoke(address, "nudge_component_quantity", &nudge("up")).await;
+    let nudged_down = invoke(address, "nudge_component_quantity", &nudge("down")).await;
+    let renamed = invoke(
+        address,
+        "change_recipe",
+        &json!({ "id": tart, "change": { "name": "Tarte fine exemple" } }),
+    )
+    .await;
+    // The page's answers are the operations' on its page; the tools keep the routes' JSON.
+    let read = as_json(read_recipe_on_its_page_inner(&ports, uuid(&tart)).await);
+    // The component as it was added, before its note, and one nudge of 10 g up after it.
+    let mut as_added = read["components"][0].clone();
+    as_added["note"] = Value::Null;
+    let mut a_nudge_up = read["components"][0].clone();
+    a_nudge_up["quantity"]["value"] = json!("260");
+
+    let mut answers = vec![
+        ("create_recipe", created, None),
+        ("add_component", added, Some(as_added)),
+        ("add_component", nested, Some(read["components"][1].clone())),
+        (
+            "change_component",
+            changed,
+            Some(read["components"][0].clone()),
+        ),
+        ("nudge_component_quantity", nudged_up, Some(a_nudge_up)),
+        (
+            "nudge_component_quantity",
+            nudged_down,
+            Some(read["components"][0].clone()),
+        ),
+        ("change_recipe", renamed, Some(read.clone())),
+        (
+            "read_recipe",
+            invoke(address, "read_recipe", &json!({ "id": tart })).await,
+            Some(read.clone()),
+        ),
+        (
+            "list_recipes",
+            invoke(
+                address,
+                "list_recipes",
+                &json!({ "filter": { "search": "tarte", "toComplete": false, "categoryId": null } }),
+            )
+            .await,
+            Some(as_json(
+                comptoir_lib::commands::list_shown_recipes_inner(
+                    &CostsPorts::of(&shell.purchasing.ports(), &ports),
+                    serde_json::from_value(
+                        json!({ "search": "tarte", "toComplete": false, "categoryId": null }),
+                    )
+                    .expect("a filter"),
+                )
+                .await,
+            )),
+        ),
+        (
+            "read_expanded_recipe",
+            invoke(address, "read_expanded_recipe", &json!({ "id": tart })).await,
+            Some(as_json(
+                read_expanded_recipe_inner(&ports, uuid(&tart)).await,
+            )),
+        ),
+        (
+            "read_recipe_uses",
+            invoke(address, "read_recipe_uses", &json!({ "id": pastry })).await,
+            Some(as_json(read_recipe_uses_inner(&ports, uuid(&pastry)).await)),
+        ),
+    ];
+    let copy = invoke(address, "duplicate_recipe", &json!({ "id": tart })).await;
+    let copy_read = as_json(read_recipe_inner(&ports, uuid(&copy.json()["id"])).await);
+    answers.push(("duplicate_recipe", copy, Some(copy_read)));
+    answers.push((
+        "remove_component",
+        invoke(
+            address,
+            "remove_component",
+            &json!({ "recipeId": tart, "id": component }),
+        )
+        .await,
+        Some(Value::Null),
+    ));
+    answers.push((
+        "check_component_quantity",
+        invoke(
+            address,
+            "check_component_quantity",
+            &json!({ "quantity": typed("250", "gram") }),
+        )
+        .await,
+        Some(Value::Null),
+    ));
+    let not_checked = invoke(
+        address,
+        "check_component_quantity",
+        &json!({ "quantity": typed("0", "gram") }),
+    )
+    .await;
+    let in_use = invoke(address, "delete_recipe", &json!({ "id": pastry })).await;
+    answers.push((
+        "delete_recipe",
+        invoke(address, "delete_recipe", &json!({ "id": tart })).await,
+        Some(Value::Null),
+    ));
+
+    for (command, answer, operation) in &answers {
+        let json = answer.json();
+        assert_eq!(
+            (answer.status, &json),
+            (200, operation.as_ref().unwrap_or(&json)),
+            "{command}"
+        );
+    }
+    assert_eq!(answers[0].1.json()["name"], json!("Tarte exemple"));
+    assert_eq!(read["components"][0]["note"], json!("pour les moules"));
+    assert_eq!(read["name"], json!("Tarte fine exemple"));
+    assert_eq!(
+        (in_use.status, in_use.json()["kind"].clone()),
+        (422, json!("recipe_in_use"))
+    );
+    assert_eq!(
+        (not_checked.status, not_checked.json()["data"].clone()),
+        (
+            422,
+            json!({ "field": "quantity", "reason": "not_above_zero" })
+        )
+    );
+    let gone = read_recipe_inner(&ports, uuid(&tart)).await;
+    assert_eq!(as_json(gone)["kind"], json!("unknown_recipe"));
+    let actors: Vec<(String,)> = sqlx::query_as(
+        "SELECT DISTINCT actor_kind FROM change_entry \
+         WHERE object_kind IN ('recipe', 'recipe-component')",
+    )
+    .fetch_all(shell.database.pool())
+    .await
+    .expect("the entries");
+    assert_eq!(actors, [("person".to_string(),)]);
+}
+
+/// An article of 1 kg packs from a supplier of its own, asked of the shell at `address`, and a
+/// recipe of 1 kg holding 500 g of it: the offer and the recipe.
+async fn a_dough_of_one_article(address: SocketAddr) -> (Value, Value) {
+    let id_in = |answer: Answer| {
+        assert_eq!(answer.status, 200, "{}", answer.body);
+        answer.json()["id"].clone()
+    };
+    let typed = |value: &str, unit: &str| json!({ "value": value, "unit": unit });
+    let butter = json!({ "name": "Beurre exemple", "type": "ingredient", "unit": "gram" });
+    let article = id_in(invoke(address, "create_article", &json!({ "creation": butter })).await);
+    let dairy = json!({ "name": "Laiterie exemple" });
+    let supplier = id_in(invoke(address, "create_supplier", &json!({ "creation": dairy })).await);
+    let addition =
+        json!({ "supplierId": supplier, "packSize": { "value": "1", "unit": "kilogram" } });
+    let offer = id_in(
+        invoke(
+            address,
+            "add_offer",
+            &json!({ "articleId": article, "addition": addition }),
+        )
+        .await,
+    );
+    let dough = json!({ "name": "Pâte exemple", "yield": typed("1", "kilogram") });
+    let dough = id_in(invoke(address, "create_recipe", &json!({ "creation": dough })).await);
+    let of_butter = json!({ "articleId": article, "quantity": typed("500", "gram") });
+    id_in(
+        invoke(
+            address,
+            "add_component",
+            &json!({ "recipeId": dough, "addition": of_butter }),
+        )
+        .await,
+    );
+    (offer, dough)
+}
+
+/// A price of the offer from a day, in whole euros, asked of the shell at `address`.
+async fn priced(address: SocketAddr, offer: &Value, date: &str, euros: &str) {
+    let addition = json!({ "date": date, "amount": euros });
+    let added = invoke(
+        address,
+        "add_purchase_price",
+        &json!({ "offerId": offer, "addition": addition }),
+    )
+    .await;
+    assert_eq!(added.status, 200, "{}", added.body);
+}
+
+#[tokio::test]
+async fn cpt_08_5_each_command_of_the_costs_asked_over_the_loopback_answers_as_its_operation_does()
+{
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+    let (offer, dough) = a_dough_of_one_article(address).await;
+    priced(address, &offer, "2025-11-12", "9").await;
+    let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+    let ports = CostsPorts::of(&purchasing, &recipes);
+    let dough_id = dough
+        .as_str()
+        .and_then(|text| text.parse::<uuid::Uuid>().ok())
+        .expect("an identifier");
+    let nothing = uuid::Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00b9);
+
+    let answers = [
+        (
+            "read_recipe_cost",
+            invoke(address, "read_recipe_cost", &json!({ "id": dough })).await,
+            200,
+            as_json(read_recipe_cost_on_its_page_inner(&ports, dough_id).await),
+        ),
+        (
+            "read_recipe_cost of no recipe",
+            invoke(address, "read_recipe_cost", &json!({ "id": nothing })).await,
+            422,
+            as_json(read_recipe_cost_on_its_page_inner(&ports, nothing).await),
+        ),
+    ];
+
+    for (command, answer, status, operation) in &answers {
+        assert_eq!(
+            (answer.status, &answer.json()),
+            (*status, operation),
+            "{command}"
+        );
+    }
+    assert_eq!(answers[1].1.json()["kind"], json!("unknown_recipe"));
+    assert_eq!(
+        answers[0].1.json()["totalShown"],
+        json!("4,50\u{A0}\u{20AC}")
+    );
+}
+
+#[tokio::test]
+async fn cpt_07_23_the_command_of_the_proposals_asked_over_the_loopback_answers_as_its_operation_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+    let (offer, dough) = a_dough_of_one_article(address).await;
+    priced(address, &offer, "2025-11-12", "9").await;
+    let tart = json!({ "name": "Tarte exemple", "yield": { "value": "1", "unit": "kilogram" } });
+    let tart = invoke(address, "create_recipe", &json!({ "creation": tart })).await;
+    assert_eq!(tart.status, 200, "{}", tart.body);
+    let tart = tart.json()["id"].clone();
+    let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+    let ports = CostsPorts::of(&purchasing, &recipes);
+    let tart_id = tart
+        .as_str()
+        .and_then(|text| text.parse::<uuid::Uuid>().ok())
+        .expect("an identifier");
+    let nothing = uuid::Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00b9);
+    let asked = |recipe: &Value, search: &str| json!({ "recipeId": recipe, "search": search });
+
+    let answers = [
+        (
+            "list_component_proposals",
+            invoke(
+                address,
+                "list_component_proposals",
+                &asked(&tart, "exemple"),
+            )
+            .await,
+            200,
+            as_json(list_component_proposals_inner(&ports, tart_id, "exemple".to_string()).await),
+        ),
+        (
+            "list_component_proposals of one letter",
+            invoke(address, "list_component_proposals", &asked(&tart, "e")).await,
+            422,
+            as_json(list_component_proposals_inner(&ports, tart_id, "e".to_string()).await),
+        ),
+        (
+            "list_component_proposals of no recipe",
+            invoke(
+                address,
+                "list_component_proposals",
+                &asked(&json!(nothing), "exemple"),
+            )
+            .await,
+            422,
+            as_json(list_component_proposals_inner(&ports, nothing, "exemple".to_string()).await),
+        ),
+    ];
+
+    for (command, answer, status, operation) in &answers {
+        assert_eq!(
+            (answer.status, &answer.json()),
+            (*status, operation),
+            "{command}"
+        );
+    }
+    let proposals = answers[0].1.json()["proposals"].clone();
+    assert_eq!(
+        (&proposals[0]["name"], &proposals[1]["id"]),
+        (&json!("Beurre exemple"), &dough)
+    );
+    assert_eq!(answers[1].1.json()["kind"], json!("invalid_input"));
+    assert_eq!(answers[2].1.json()["kind"], json!("unknown_recipe"));
+}
+
+#[tokio::test]
+async fn cpt_08_5_the_binary_started_with_a_day_costs_a_recipe_at_the_price_of_that_day_one_dated_the_day_after_waiting()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    // An example of a day, months away from the day of the machine.
+    let (_shell, address) = binary_with_a_day(folder.path(), "2027-03-28").await;
+    let (offer, dough) = a_dough_of_one_article(address).await;
+    priced(address, &offer, "2027-03-28", "9").await;
+    priced(address, &offer, "2027-03-29", "10").await;
+
+    let cost = invoke(address, "read_recipe_cost", &json!({ "id": dough })).await;
+
+    // 500 g at 9 € / kg, the price of that day: 4,50 €, 4,50 € a kilogram of a batch of 1 kg.
+    assert_eq!(cost.status, 200, "{}", cost.body);
+    let cost = cost.json();
+    assert_eq!(
+        (
+            &cost["totalShown"],
+            &cost["lines"][0]["costShown"],
+            &cost["perUnitShown"]
+        ),
+        (
+            &json!("4,50\u{A0}\u{20AC}"),
+            &json!("4,50\u{A0}\u{20AC}"),
+            &json!("4,50\u{A0}\u{20AC}")
+        )
+    );
+}
+
+#[tokio::test]
+async fn cpt_07_22_each_command_of_the_steps_and_the_categories_asked_over_the_loopback_answers_as_its_operation_does_by_the_person_at_the_station()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_on(folder.path()).await;
+    let ports = shell.recipes.ports();
+    let uuid = |value: &Value| {
+        value
+            .as_str()
+            .and_then(|text| text.parse::<uuid::Uuid>().ok())
+            .expect("an identifier")
+    };
+    let tart = json!({ "name": "Tarte exemple", "yield": { "value": "8", "unit": "piece" }, "yieldNoun": "parts" });
+    let tart = invoke(address, "create_recipe", &json!({ "creation": tart })).await;
+    let tart = tart.json()["id"].clone();
+    let step = |text: &str| json!({ "recipeId": tart, "addition": { "text": text } });
+    let first = invoke(address, "add_step", &step("Foncer.")).await;
+    let second = invoke(address, "add_step", &step("Cuire.")).await;
+    let (first_id, second_id) = (first.json()["id"].clone(), second.json()["id"].clone());
+    let changed = invoke(
+        address,
+        "change_step",
+        &json!({ "recipeId": tart, "id": second_id, "change": { "workingTime": "15" } }),
+    )
+    .await;
+    let moved = invoke(
+        address,
+        "move_step",
+        &json!({ "recipeId": tart, "id": second_id, "movement": { "position": 1 } }),
+    )
+    .await;
+    let read = as_json(read_recipe_on_its_page_inner(&ports, uuid(&tart)).await);
+    // The identifier of a step in upper case, read in lower case as the route read it.
+    let removed = invoke(
+        address,
+        "remove_step",
+        &json!({ "recipeId": tart, "id": first_id.as_str().expect("a text").to_uppercase() }),
+    )
+    .await;
+    let after_the_removal = as_json(read_recipe_on_its_page_inner(&ports, uuid(&tart)).await);
+    let category = |name: &str, colour: &str, icon: &str| json!({ "creation": { "name": name, "colour": colour, "icon": icon } });
+    let tarts = invoke(
+        address,
+        "create_category",
+        &category("Tartes exemple", "gold", "citrus"),
+    )
+    .await;
+    let bases = invoke(
+        address,
+        "create_category",
+        &category("Bases exemple", "lavender", "layers"),
+    )
+    .await;
+    let bases_id = bases.json()["id"].clone();
+    let renamed = invoke(
+        address,
+        "change_category",
+        &json!({ "id": bases_id, "change": { "icon": "egg" } }),
+    )
+    .await;
+    let category_moved = invoke(
+        address,
+        "move_category",
+        &json!({ "id": bases_id, "movement": { "position": 1 } }),
+    )
+    .await;
+    let put = invoke(
+        address,
+        "change_recipe",
+        &json!({ "id": tart, "change": { "categoryId": bases_id } }),
+    )
+    .await;
+    let categories = as_json(comptoir_lib::commands::list_categories_inner(&ports).await);
+    let by_category = as_json(comptoir_lib::commands::list_recipes_by_category_inner(&ports).await);
+
+    // A step answered numbered at its place then: the first added was 1, the second changed was 2.
+    let numbered = |step: &Value, number: &str| {
+        let mut step = step.clone();
+        step["number"] = json!(number);
+        step
+    };
+    let answers = [
+        ("add_step", first, numbered(&read["steps"][1], "1")),
+        ("change_step", changed, numbered(&read["steps"][0], "2")),
+        ("move_step", moved, json!({ "steps": read["steps"] })),
+        (
+            "remove_step",
+            removed,
+            json!({ "steps": after_the_removal["steps"] }),
+        ),
+        (
+            "create_category",
+            tarts,
+            categories["categories"][1].clone(),
+        ),
+        (
+            "change_category",
+            renamed,
+            categories["categories"][0].clone(),
+        ),
+        ("move_category", category_moved, categories.clone()),
+        (
+            "list_categories",
+            invoke(address, "list_categories", &json!({})).await,
+            categories.clone(),
+        ),
+    ];
+    for (command, answer, operation) in &answers {
+        assert_eq!(
+            (answer.status, &answer.json()),
+            (200, operation),
+            "{command}"
+        );
+    }
+    // The answers of the page (CPT-07.9): a time sent as typed, written, the steps numbered.
+    assert_eq!(
+        read["steps"][0]["workingTime"],
+        json!({ "value": "15", "shown": "15 min" })
+    );
+    assert_eq!(read["stepTotals"], json!("15 min de travail"));
+    assert_eq!(
+        after_the_removal["steps"],
+        json!([read["steps"][0].clone()]),
+        "the step named in upper case is removed"
+    );
+    assert_eq!(categories["categories"][0]["icon"], json!("egg"));
+    assert_eq!(put.json()["categoryId"], bases_id);
+    assert_eq!(by_category["categories"][0]["recipes"][0]["id"], tart);
+    let actors: Vec<(String,)> = sqlx::query_as(
+        "SELECT DISTINCT actor_kind FROM change_entry \
+         WHERE object_kind IN ('recipe', 'recipe-step', 'category')",
+    )
+    .fetch_all(shell.database.pool())
+    .await
+    .expect("the entries");
+    assert_eq!(actors, [("person".to_string(),)]);
+}

@@ -1,0 +1,18 @@
+/** The paths of the web application, each a French word a person can read, declared here alone. */
+export const Path = {
+  /** The home page, the list of recipes (CPT-07.5): the entry Recettes leads there. */
+  Home: "/",
+  /** The page of one recipe (CPT-07.6), which its tile in the list opens. */
+  Recipe: "/recettes/:id",
+  /** The technical sheet of one recipe (CPT-07.7), the other mode of its page. */
+  RecipeSheet: "/recettes/:id/fiche",
+  /** The screen of Purchasing on its tab Articles (CPT-06.5): the entry Achats leads there. */
+  Purchasing: "/achats",
+  /** The screen of Purchasing on its tab Fournisseurs (CPT-06.6). */
+  Suppliers: "/achats/fournisseurs",
+  /** The page of one article (CPT-06.7), which its line in the list opens. */
+  Article: "/achats/articles/:id",
+  /** The journal of changes (CPT-09.3): the entry Activité leads there. */
+  Activity: "/activite",
+} as const;
+export type Path = (typeof Path)[keyof typeof Path];

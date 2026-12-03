@@ -1,0 +1,35 @@
+# Recipes: a recipe, its yield, its components and their loss, its nesting, its steps and the
+# categories. Its domain and its application, the use cases and the ports they write and read
+# through. Pure: no shell, no wire format, no I/O, no store and no other context (see
+# tests/dependency_rules.rs); an article is known by its identifier and by what the port of the
+# ingredients answers of it.
+[package]
+name = "comptoir-recipes"
+description = "The recipes of Comptoir: a recipe, its yield, its components, its nesting, its steps and its categories"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+comptoir-kernel = { workspace = true }
+# The write unit through which a use case writes, and the entries of the change journal it records.
+comptoir-journal = { workspace = true }
+uuid = { workspace = true }
+# The values of the fields of an entry of the change journal.
+serde_json = { workspace = true }
+# The units of a contract test started at the same time: for tests only.
+futures-util = { workspace = true, optional = true }
+
+[features]
+# The builders of a recipe, of its components, of a step and of a category, valid by default and
+# changed by one call, the stores of the recipes and the articles of the ingredients in memory,
+# written through the in-memory write unit of the journal, and the contract suites of the recipes
+# and their components that every adapter of their ports passes: for tests only.
+test-support = ["comptoir-journal/test-support", "dep:futures-util"]
+
+[dev-dependencies]
+# The crate itself with its test support, for its own tests.
+comptoir-recipes = { path = ".", features = ["test-support"] }
+# The properties of the nesting (tests/nesting_properties.rs).
+proptest = { workspace = true }

@@ -1,0 +1,61 @@
+/* The mockup's `.field` and `.input`. A select is laid out as a field and its button drawn as an
+   input: both read these rules. */
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The mockup's gap of a field, as margins: the region an error is announced in is always there,
+   and takes no room while it is empty. */
+.ui-field > .ui-label {
+  margin-bottom: var(--space-4);
+}
+
+.ui-field .ui-hint,
+.ui-field .ui-error {
+  margin-top: var(--space-4);
+}
+
+.ui-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-9) var(--space-12);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+
+.ui-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* A field shows its ring however it was focused, as `:focus-visible` has it for a control that
+   takes what is typed; a select, drawn as a field, only when the focus came from the keys
+   (focus-ring/keys-focus.ts). */
+input.ui-input:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.ui-keys-focus .ui-select:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* The states the mockup does not draw, from its tokens. */
+.ui-input[data-invalid] {
+  border-color: var(--bad);
+}
+
+.ui-input[data-disabled] {
+  border-color: var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  cursor: not-allowed;
+}

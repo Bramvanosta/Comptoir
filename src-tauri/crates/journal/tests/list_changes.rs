@@ -1,0 +1,1061 @@
+//! The listing of the change journal and of its actors, on the journal of the write unit in memory
+//! (CPT-09.4). The cases of `list-changes.test.ts` and of the route tests of the journal (removed
+//! in CPT-05.9) that are not about HTTP or accounts. Examples of a fictional pastry shop: the
+//! person at the example station, an assistant on it, the system, the person at another station,
+//! and the objects they write.
+
+use std::cell::RefCell;
+use std::sync::Arc;
+
+use chrono::{DateTime, NaiveTime, Utc};
+use comptoir_journal::testing::contract::example_station;
+use comptoir_journal::testing::{
+    ChangeEntryBuilder, FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit, a_change_entry,
+    at_once,
+};
+use comptoir_journal::{
+    Actor, ActorKey, ActorKeyOutcome, CHANGES_PER_PAGE, ChangeAction, ChangeEntry,
+    ChangeJournalReading, ChangeRecorder, ChangesPage, EntriesAsked, FieldChange, KindNaming,
+    ListChangesPorts, ListChangesRequest, ObjectName, ObjectNaming, ObjectNamings, RecordedEntry,
+    Reference, StationId, ValueAsked, list_actors, list_changes,
+};
+use comptoir_kernel::CalendarDay;
+use comptoir_kernel::testing::FixedStationTime;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+fn other_station() -> StationId {
+    StationId::new(Uuid::from_u128(0x0193_0000_0000_7000_8000_0000_0000_0002))
+}
+
+const ASSISTANT_NAME: &str = "Assistant exemple";
+/// The name an assistant declared, holding the separator of a key.
+const NAME_WITH_A_COLON: &str = "Assistant: bureau exemple";
+
+fn assistant() -> Actor {
+    Actor::Assistant {
+        name: ASSISTANT_NAME.to_string(),
+    }
+}
+
+fn system() -> Actor {
+    Actor::System {
+        name: "import".to_string(),
+    }
+}
+
+/// Who acts, and on which station.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Who {
+    /// The person at the example station.
+    Person,
+    /// An assistant on the example station.
+    Assistant,
+    /// The system.
+    System,
+    /// The person at another station.
+    OtherPerson,
+    /// The same assistant on another station.
+    OtherAssistant,
+    /// An assistant on the example station whose name holds a colon.
+    ColonAssistant,
+}
+
+impl Who {
+    fn actor(self) -> Actor {
+        match self {
+            Self::Person | Self::OtherPerson => Actor::Person,
+            Self::Assistant | Self::OtherAssistant => assistant(),
+            Self::ColonAssistant => Actor::Assistant {
+                name: NAME_WITH_A_COLON.to_string(),
+            },
+            Self::System => system(),
+        }
+    }
+
+    fn station(self) -> StationId {
+        match self {
+            Self::OtherPerson | Self::OtherAssistant => other_station(),
+            _ => example_station(),
+        }
+    }
+
+    fn key(self) -> ActorKey {
+        ActorKey::of(&self.actor(), self.station())
+    }
+}
+
+// How the objects of the example are named, as the app crate composes it for the real ones.
+const NAMINGS: ObjectNamings = ObjectNamings(&[
+    KindNaming {
+        kind: "article",
+        naming: ObjectNaming::ItsField("name"),
+    },
+    KindNaming {
+        kind: "supplier",
+        naming: ObjectNaming::ItsField("name"),
+    },
+    KindNaming {
+        kind: "offer",
+        naming: ObjectNaming::TheObjectsItRefersTo(&[
+            Reference {
+                field: "articleId",
+                kind: "article",
+            },
+            Reference {
+                field: "supplierId",
+                kind: "supplier",
+            },
+        ]),
+    },
+    KindNaming {
+        kind: "purchase-price",
+        naming: ObjectNaming::TheObjectsItRefersTo(&[Reference {
+            field: "offerId",
+            kind: "offer",
+        }]),
+    },
+    KindNaming {
+        kind: "recipe",
+        naming: ObjectNaming::ItsField("name"),
+    },
+    KindNaming {
+        kind: "recipe-component",
+        naming: ObjectNaming::TheObjectsItRefersTo(&[
+            Reference {
+                field: "recipeId",
+                kind: "recipe",
+            },
+            Reference {
+                field: "articleId",
+                kind: "article",
+            },
+            Reference {
+                field: "nestedRecipeId",
+                kind: "recipe",
+            },
+        ]),
+    },
+]);
+
+fn time(text: &str) -> DateTime<Utc> {
+    DateTime::parse_from_rfc3339(text)
+        .expect("an example time")
+        .to_utc()
+}
+
+fn day(text: &str) -> CalendarDay {
+    CalendarDay::parse(text).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+fn id_of(prefix: u128, number: u128) -> String {
+    Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0000 + (prefix << 40) + number).to_string()
+}
+
+/// How many times the journal was read, by method.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Reads {
+    pages: usize,
+    values: usize,
+    actors: usize,
+}
+
+/// A journal in memory, its reads counted, and the station's time, the example venue one hour
+/// ahead of UTC on 2 December 2026 at 09:00.
+struct Opened {
+    unit: InMemoryWriteUnit<()>,
+    reads: RefCell<Reads>,
+    station_time: FixedStationTime,
+    recorded: usize,
+}
+
+impl ChangeJournalReading for Opened {
+    type Error = InMemoryFailure;
+
+    async fn latest_entries(
+        &self,
+        asked: EntriesAsked<'_>,
+    ) -> Result<Vec<RecordedEntry>, InMemoryFailure> {
+        self.reads.borrow_mut().pages += 1;
+        self.unit.latest_entries(asked).await
+    }
+
+    async fn entry_values_at(
+        &self,
+        asked: &[ValueAsked],
+    ) -> Result<Vec<Option<Value>>, InMemoryFailure> {
+        self.reads.borrow_mut().values += 1;
+        self.unit.entry_values_at(asked).await
+    }
+
+    async fn entry_actors(&self) -> Result<Vec<ActorKey>, InMemoryFailure> {
+        self.reads.borrow_mut().actors += 1;
+        self.unit.entry_actors().await
+    }
+}
+
+fn opened() -> Opened {
+    let now = time("2026-12-02T08:00:00Z");
+    let recorder = ChangeRecorder::new(
+        Arc::new(FixedClock::at(now)),
+        Arc::new(IdsInOrder::default()),
+        example_station(),
+    );
+    Opened {
+        unit: InMemoryWriteUnit::new((), recorder),
+        reads: RefCell::new(Reads::default()),
+        station_time: FixedStationTime::at(now, 1),
+        recorded: 0,
+    }
+}
+
+impl Opened {
+    /// Records one entry under a new identifier, by whom it names.
+    fn record(&mut self, who: Who, entry: ChangeEntryBuilder) -> ChangeEntry {
+        self.recorded += 1;
+        let entry = entry
+            .with_id(Uuid::from_u128(0xe000 + self.recorded as u128))
+            .by(&who.actor())
+            .on(who.station())
+            .build();
+        let _ = self.unit.clone().holding_entries([entry.clone()]);
+        entry
+    }
+
+    /// Records the example change of a recipe.
+    fn record_by(&mut self, who: Who) -> ChangeEntry {
+        self.record(who, a_change_entry())
+    }
+
+    fn list(&self, request: ListChangesRequest) -> ChangesPage {
+        self.list_with(NAMINGS, request)
+    }
+
+    fn list_with(&self, namings: ObjectNamings, request: ListChangesRequest) -> ChangesPage {
+        let ports = ListChangesPorts {
+            journal: self,
+            namings,
+            station_time: &self.station_time,
+        };
+        at_once(list_changes(ports, request)).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    fn reads(&self) -> Reads {
+        *self.reads.borrow()
+    }
+}
+
+fn first_page() -> ListChangesRequest {
+    ListChangesRequest::default()
+}
+
+fn ids_of(page: &ChangesPage) -> Vec<Uuid> {
+    page.changes
+        .iter()
+        .map(|change| change.entry.id())
+        .collect()
+}
+
+fn names_of(page: &ChangesPage) -> Vec<Vec<ObjectName>> {
+    page.changes
+        .iter()
+        .map(|change| change.object_names.clone())
+        .collect()
+}
+
+fn object(kind: &str, id: &str) -> (String, String) {
+    (kind.to_string(), id.to_string())
+}
+
+fn named(object: &(String, String), name: &str) -> ObjectName {
+    ObjectName {
+        kind: object.0.clone(),
+        id: object.1.clone(),
+        name: Some(name.to_string()),
+    }
+}
+
+fn of(object: &(String, String)) -> ChangeEntryBuilder {
+    a_change_entry().of_object(&object.0, &object.1)
+}
+
+fn created(name: &str, after: Value) -> FieldChange {
+    FieldChange::created(name, after)
+}
+
+fn changed(name: &str, before: Value, after: Value) -> FieldChange {
+    FieldChange::changed(name, before, after)
+}
+
+#[test]
+fn ac1_lists_the_entries_of_the_person_an_assistant_and_the_system_latest_first_fifty_at_a_time_with_a_mark_and_a_page_asked_again_after_new_entries_holds_the_same_entries()
+ {
+    let mut journal = opened();
+    let actors = [Who::Person, Who::Assistant, Who::System];
+    let recorded: Vec<ChangeEntry> = (0..CHANGES_PER_PAGE + 3)
+        .map(|number| journal.record_by(actors[number % actors.len()]))
+        .collect();
+    let latest_first: Vec<Uuid> = recorded.iter().rev().map(ChangeEntry::id).collect();
+
+    let first = journal.list(first_page());
+
+    assert_eq!(ids_of(&first), latest_first[..CHANGES_PER_PAGE]);
+    let first_actors: Vec<ActorKey> = first.changes[..3]
+        .iter()
+        .map(|change| change.actor.clone())
+        .collect();
+    assert_eq!(
+        first_actors,
+        [Who::Assistant.key(), Who::Person.key(), Who::System.key()]
+    );
+    let next = first.next.expect("the first page gives a mark of the next");
+    let second_before = journal.list(ListChangesRequest {
+        actor: None,
+        after: Some(next),
+    });
+
+    // Two entries recorded between the two pages come on no page after the first.
+    journal.record_by(Who::System);
+    journal.record_by(Who::System);
+    let second = journal.list(ListChangesRequest {
+        actor: None,
+        after: Some(next),
+    });
+
+    assert_eq!(ids_of(&second), latest_first[CHANGES_PER_PAGE..]);
+    assert_eq!(second.next, None);
+    assert_eq!(second, second_before);
+}
+
+/// CPT-23.10 AC2: a page asked after a mark tells the day at the station of the entry of the mark,
+/// the last of the page before, in the same read of the page and without listing it; a first page
+/// tells none, and neither does a page after a mark whose entry is not of the actor asked.
+#[test]
+fn tells_the_day_of_the_entry_a_page_follows_in_the_read_of_the_page() {
+    let mut journal = opened();
+    for _ in 0..2 {
+        journal.record(
+            Who::Person,
+            a_change_entry().at(time("2026-11-30T10:00:00Z")),
+        );
+    }
+    let by_the_assistant = journal.record(
+        Who::Assistant,
+        a_change_entry().at(time("2026-12-01T10:00:00Z")),
+    );
+    for _ in 0..CHANGES_PER_PAGE {
+        journal.record(
+            Who::Person,
+            a_change_entry().at(time("2026-12-02T07:00:00Z")),
+        );
+    }
+
+    let first = journal.list(first_page());
+    let second = journal.list(ListChangesRequest {
+        actor: None,
+        after: first.next,
+    });
+    let reads = journal.reads().pages;
+    let of_the_person = journal.list(ListChangesRequest {
+        actor: Some(Who::Person.key()),
+        after: Some(3),
+    });
+
+    assert_eq!(first.day_followed, None);
+    assert_eq!(
+        (second.day_followed, ids_of(&second)[0], reads),
+        (Some(day("2026-12-02")), by_the_assistant.id(), 2)
+    );
+    assert_eq!(
+        (of_the_person.day_followed, of_the_person.changes.len()),
+        (None, 2)
+    );
+}
+
+#[test]
+fn ac1_gives_no_mark_when_the_journal_holds_fifty_entries_exactly() {
+    let mut journal = opened();
+    for _ in 0..CHANGES_PER_PAGE {
+        journal.record_by(Who::Person);
+    }
+
+    let page = journal.list(first_page());
+
+    assert_eq!((page.changes.len(), page.next), (CHANGES_PER_PAGE, None));
+}
+
+#[test]
+fn ac1_lists_each_change_with_its_actor_its_action_its_object_named_then_and_its_fields_as_journaled_and_the_next_page_after_the_mark()
+ {
+    let mut journal = opened();
+    let butter = object("article", &id_of(0xb, 1));
+    let butter_creation = journal.record(
+        Who::Person,
+        of(&butter).creating([
+            created("name", json!("Beurre exemple")),
+            created("type", json!("ingredient")),
+        ]),
+    );
+    let by_the_assistant: Vec<ChangeEntry> = (0..49)
+        .map(|_| {
+            journal.record(
+                Who::Assistant,
+                of(&butter).changing([changed("type", json!("ingredient"), json!("resale"))]),
+            )
+        })
+        .collect();
+    let dairy = object("supplier", &id_of(0xc, 1));
+    let dairy_creation = journal.record(
+        Who::OtherPerson,
+        of(&dairy).creating([
+            created("name", json!("Laiterie exemple")),
+            created("note", Value::Null),
+        ]),
+    );
+    let latest = journal.record(
+        Who::Assistant,
+        of(&butter).changing([changed("type", json!("ingredient"), json!("resale"))]),
+    );
+
+    let first = journal.list(first_page());
+
+    let told: Vec<(ActorKey, ChangeAction, Vec<ObjectName>, Vec<FieldChange>)> = first.changes[..2]
+        .iter()
+        .map(|change| {
+            (
+                change.actor.clone(),
+                change.entry.action(),
+                change.object_names.clone(),
+                change.entry.fields().to_vec(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [
+            (
+                Who::Assistant.key(),
+                ChangeAction::Changed,
+                vec![named(&butter, "Beurre exemple")],
+                latest.fields().to_vec(),
+            ),
+            (
+                Who::OtherPerson.key(),
+                ChangeAction::Created,
+                vec![named(&dairy, "Laiterie exemple")],
+                vec![
+                    created("name", json!("Laiterie exemple")),
+                    created("note", Value::Null),
+                ],
+            ),
+        ]
+    );
+    assert_eq!(first.changes[0].entry, latest);
+    assert_eq!(first.changes[1].entry, dairy_creation);
+    let rest: Vec<Uuid> = by_the_assistant[1..]
+        .iter()
+        .rev()
+        .map(ChangeEntry::id)
+        .collect();
+    assert_eq!(ids_of(&first)[2..], rest);
+    assert!(
+        first.changes[2..]
+            .iter()
+            .all(|change| change.object_names == [named(&butter, "Beurre exemple")])
+    );
+    let second = journal.list(ListChangesRequest {
+        actor: None,
+        after: first.next,
+    });
+    assert_eq!(
+        ids_of(&second),
+        [by_the_assistant[0].id(), butter_creation.id()]
+    );
+    assert_eq!(
+        (second.changes[1].actor.clone(), second.next),
+        (Who::Person.key(), None)
+    );
+}
+
+#[test]
+fn ac2_lists_only_the_entries_of_the_actor_whose_key_is_given() {
+    for (who, actor) in [
+        ("the assistant", Who::Assistant),
+        (
+            "the person at the station the assistant acts on",
+            Who::Person,
+        ),
+        ("the person at another station", Who::OtherPerson),
+        ("the same assistant on another station", Who::OtherAssistant),
+        ("the system", Who::System),
+    ] {
+        let mut journal = opened();
+        let mut recorded_by = Vec::new();
+        for one in [
+            Who::Person,
+            Who::Assistant,
+            Who::OtherPerson,
+            Who::OtherAssistant,
+            Who::System,
+            Who::Assistant,
+            Who::Person,
+            Who::OtherAssistant,
+            Who::OtherPerson,
+            Who::System,
+        ] {
+            recorded_by.push((one, journal.record_by(one).id()));
+        }
+
+        let page = journal.list(ListChangesRequest {
+            actor: Some(actor.key()),
+            after: None,
+        });
+
+        let expected: Vec<Uuid> = recorded_by
+            .iter()
+            .rev()
+            .filter(|(by, _)| *by == actor)
+            .map(|(_, id)| *id)
+            .collect();
+        assert_eq!(ids_of(&page), expected, "the entries of {who}");
+    }
+}
+
+#[test]
+fn ac2_lists_each_actor_once_the_latest_to_act_first_in_one_read_whatever_the_number_of_entries() {
+    let mut journal = opened();
+    for who in [
+        Who::Person,
+        Who::Assistant,
+        Who::OtherPerson,
+        Who::System,
+        Who::OtherPerson,
+        Who::Assistant,
+        Who::Person,
+        Who::Assistant,
+    ] {
+        journal.record(
+            who,
+            a_change_entry().changing([changed("name", json!("Flan"), json!("Flan vanille"))]),
+        );
+    }
+
+    let actors = at_once(list_actors(&journal)).unwrap_or_else(|e| panic!("{e}"));
+
+    assert_eq!(
+        actors,
+        [
+            Who::Assistant.key(),
+            Who::Person.key(),
+            Who::OtherPerson.key(),
+            Who::System.key(),
+        ]
+    );
+    assert_eq!(
+        journal.reads(),
+        Reads {
+            pages: 0,
+            values: 0,
+            actors: 1
+        }
+    );
+}
+
+#[test]
+fn ac2_lists_each_actor_with_the_key_that_filters_by_it() {
+    let mut journal = opened();
+    let mut recorded_by = Vec::new();
+    for who in [
+        Who::System,
+        Who::OtherPerson,
+        Who::ColonAssistant,
+        Who::Assistant,
+        Who::Person,
+    ] {
+        recorded_by.push((who, journal.record_by(who).id()));
+    }
+    let station = example_station().uuid();
+    let other = other_station().uuid();
+
+    let actors = at_once(list_actors(&journal)).unwrap_or_else(|e| panic!("{e}"));
+
+    let keys: Vec<String> = actors.iter().map(ActorKey::to_string).collect();
+    assert_eq!(
+        keys,
+        [
+            format!("person:{station}"),
+            format!("assistant:{station}:{ASSISTANT_NAME}"),
+            format!("assistant:{station}:{NAME_WITH_A_COLON}"),
+            format!("person:{other}"),
+            "system:import".to_string(),
+        ]
+    );
+    for (key, (who, id)) in keys.iter().zip(recorded_by.iter().rev()) {
+        let actor = ActorKey::parse(key).unwrap_or_else(|refusal| panic!("{}", refusal.message));
+        assert_eq!(actor.actor(), who.actor(), "the actor of {key}");
+        let page = journal.list(ListChangesRequest {
+            actor: Some(actor),
+            after: None,
+        });
+        assert_eq!(ids_of(&page), [*id], "the entries listed by {key}");
+    }
+}
+
+#[test]
+fn refuses_a_key_whose_name_holds_a_character_no_name_of_an_actor_holds_or_whose_station_is_spelled_otherwise()
+ {
+    let station = example_station().uuid();
+    for (what, key) in [
+        ("the character U+0000", "system:\u{0}".to_string()),
+        (
+            "a line break",
+            format!("assistant:{station}:Assistant\nexemple"),
+        ),
+        (
+            "a zero width space",
+            "system:account\u{200B}:create".to_string(),
+        ),
+        (
+            "a name the journal would trim",
+            "system: import".to_string(),
+        ),
+        (
+            "a station in upper case",
+            "person:0193abcd-0000-7000-8000-00000000000a".to_uppercase(),
+        ),
+        (
+            "a station without its hyphens",
+            "person:0193abcd000070008000000000000a0a".to_string(),
+        ),
+        ("no name", format!("assistant:{station}:")),
+        (
+            "a name longer than the journal keeps",
+            format!("system:{}", "a".repeat(101)),
+        ),
+        ("another kind", format!("account:{station}")),
+    ] {
+        let refused = ActorKey::parse(&key).map_err(|refusal| refusal.outcome);
+
+        assert_eq!(refused, Err(ActorKeyOutcome::NamesNoActor), "{what}");
+    }
+    let kept =
+        ActorKey::parse("person:0193abcd-0000-7000-8000-00000000000a").map(|key| key.to_string());
+    assert_eq!(
+        kept,
+        Ok("person:0193abcd-0000-7000-8000-00000000000a".to_string()),
+        "the station in lower case with its hyphens"
+    );
+}
+
+#[test]
+fn lists_the_system_named_after_what_acted() {
+    let mut journal = opened();
+    let flour = object("article", &id_of(0xb, 2));
+    journal.record(
+        Who::System,
+        of(&flour).creating([created("name", json!("Farine exemple"))]),
+    );
+
+    let page = journal.list(first_page());
+
+    let [listed] = page.changes.as_slice() else {
+        panic!("one change is listed: {page:?}");
+    };
+    assert_eq!(
+        (
+            listed.actor.clone(),
+            listed.actor.to_string(),
+            listed.object_names.clone()
+        ),
+        (
+            ActorKey::System {
+                name: "import".to_string()
+            },
+            "system:import".to_string(),
+            vec![named(&flour, "Farine exemple")]
+        )
+    );
+}
+
+#[test]
+fn ac3_names_an_article_renamed_and_then_deleted_by_the_name_it_had_at_each_entry() {
+    let mut journal = opened();
+    let butter = object("article", &id_of(0xb, 1));
+    journal.record(
+        Who::Person,
+        of(&butter).creating([created("name", json!("Beurre exemple"))]),
+    );
+    journal.record(
+        Who::Person,
+        of(&butter).changing([changed("type", json!("ingredient"), json!("resale"))]),
+    );
+    journal.record(
+        Who::Person,
+        of(&butter).changing([changed(
+            "name",
+            json!("Beurre exemple"),
+            json!("Beurre doux exemple"),
+        )]),
+    );
+    journal.record(
+        Who::Person,
+        of(&butter).deleting([FieldChange::deleted("name", json!("Beurre doux exemple"))]),
+    );
+
+    let page = journal.list(first_page());
+
+    let expected: Vec<Vec<ObjectName>> = [
+        "Beurre doux exemple",
+        "Beurre doux exemple",
+        "Beurre exemple",
+        "Beurre exemple",
+    ]
+    .iter()
+    .map(|name| vec![named(&butter, name)])
+    .collect();
+    assert_eq!(names_of(&page), expected);
+}
+
+#[test]
+fn ac3_names_an_offer_a_price_and_a_component_by_the_objects_they_refer_to_with_the_names_those_had_at_the_entry_in_at_most_three_reads_of_the_names()
+ {
+    let mut journal = opened();
+    let butter = object("article", &id_of(0xb, 1));
+    let dairy = object("supplier", &id_of(0xc, 1));
+    let offer = object("offer", &id_of(0xd, 1));
+    let price = object("purchase-price", &id_of(0xf, 1));
+    let tart = object("recipe", &id_of(0xa, 1));
+    let component = object("recipe-component", &id_of(0xa, 2));
+    journal.record(
+        Who::Person,
+        of(&butter).creating([created("name", json!("Beurre exemple"))]),
+    );
+    journal.record(
+        Who::Person,
+        of(&dairy).creating([created("name", json!("Laiterie exemple"))]),
+    );
+    journal.record(
+        Who::Person,
+        of(&offer).creating([
+            created("articleId", json!(butter.1)),
+            created("supplierId", json!(dairy.1)),
+        ]),
+    );
+    journal.record(
+        Who::Person,
+        of(&price).creating([created("offerId", json!(offer.1))]),
+    );
+    journal.record(
+        Who::Person,
+        of(&tart).creating([created("name", json!("Tarte exemple"))]),
+    );
+    journal.record(
+        Who::Person,
+        of(&component).creating([
+            created("recipeId", json!(tart.1)),
+            created("articleId", json!(butter.1)),
+            created("nestedRecipeId", Value::Null),
+        ]),
+    );
+    // The changes hold no identifier of what names them: only the creations do.
+    journal.record(
+        Who::Assistant,
+        of(&price).changing([changed("amount", json!("9"), json!("10"))]),
+    );
+    journal.record(
+        Who::Assistant,
+        of(&component).changing([changed("note", Value::Null, json!("fondu"))]),
+    );
+    // Renamed after: the entries above keep the names of before.
+    journal.record(
+        Who::Person,
+        of(&dairy).changing([changed(
+            "name",
+            json!("Laiterie exemple"),
+            json!("Crèmerie exemple"),
+        )]),
+    );
+    journal.record(
+        Who::Person,
+        of(&tart).changing([changed(
+            "name",
+            json!("Tarte exemple"),
+            json!("Tarte fine exemple"),
+        )]),
+    );
+    journal.record(
+        Who::Person,
+        of(&butter).changing([changed(
+            "name",
+            json!("Beurre exemple"),
+            json!("Beurre doux exemple"),
+        )]),
+    );
+
+    let page = journal.list(ListChangesRequest {
+        actor: Some(Who::Assistant.key()),
+        after: None,
+    });
+
+    let butter_then = named(&butter, "Beurre exemple");
+    assert_eq!(
+        names_of(&page),
+        [
+            vec![named(&tart, "Tarte exemple"), butter_then.clone()],
+            vec![butter_then, named(&dairy, "Laiterie exemple")],
+        ]
+    );
+    assert_eq!(journal.reads().values, 3);
+}
+
+#[test]
+fn ac3_names_an_object_with_no_name_of_its_own_in_the_journal_by_nothing() {
+    let mut journal = opened();
+    let butter = object("article", &id_of(0xb, 1));
+    let step = object("recipe-step", &id_of(0xa, 3));
+    journal.record(
+        Who::Person,
+        of(&butter).changing([changed("type", json!("ingredient"), json!("resale"))]),
+    );
+    journal.record(
+        Who::Person,
+        of(&step).creating([created("text", json!("Cuire."))]),
+    );
+
+    let page = journal.list(first_page());
+
+    assert_eq!(
+        names_of(&page),
+        [
+            vec![],
+            vec![ObjectName {
+                kind: butter.0,
+                id: butter.1,
+                name: None
+            }]
+        ]
+    );
+}
+
+#[test]
+fn reads_the_page_and_the_names_in_a_bounded_number_of_reads_whatever_the_number_of_entries() {
+    let mut journal = opened();
+    for number in 1..=CHANGES_PER_PAGE {
+        let article = object("article", &id_of(0xb, number as u128));
+        journal.record(
+            Who::Person,
+            of(&article).creating([created("name", json!(format!("A{number}")))]),
+        );
+        journal.record(
+            Who::OtherPerson,
+            of(&article).changing([changed("type", json!("ingredient"), json!("resale"))]),
+        );
+    }
+
+    journal.list(first_page());
+
+    // The page, and one read of the names of the articles.
+    assert_eq!(
+        journal.reads(),
+        Reads {
+            pages: 1,
+            values: 1,
+            actors: 0
+        }
+    );
+}
+
+#[test]
+fn reads_a_page_of_fifty_entries_in_four_reads_whatever_objects_they_name_the_page_and_three_levels_of_names()
+ {
+    // A correction of a price holds no offer: it is named through the price's creation, then its
+    // offer, then its article and its supplier, three levels below the entry. Renames fill the
+    // page.
+    let mut journal = opened();
+    let salt = object("article", &id_of(0xb, 1));
+    let saline = object("supplier", &id_of(0xc, 1));
+    let offer = object("offer", &id_of(0xd, 1));
+    let price = object("purchase-price", &id_of(0xf, 1));
+    journal.record(
+        Who::Person,
+        of(&salt).creating([created("name", json!("Sel exemple"))]),
+    );
+    journal.record(
+        Who::Person,
+        of(&saline).creating([created("name", json!("Saline exemple"))]),
+    );
+    journal.record(
+        Who::Person,
+        of(&offer).creating([
+            created("articleId", json!(salt.1)),
+            created("supplierId", json!(saline.1)),
+        ]),
+    );
+    journal.record(
+        Who::Person,
+        of(&price).creating([created("offerId", json!(offer.1))]),
+    );
+    let mut name = "Sel exemple".to_string();
+    for number in 1..=50 {
+        let renamed = format!("Sel exemple {number}");
+        journal.record(
+            Who::Person,
+            of(&salt).changing([changed("name", json!(name), json!(renamed))]),
+        );
+        name = renamed;
+    }
+    journal.record(
+        Who::Person,
+        of(&price).changing([changed("amount", json!("1"), json!("3/2"))]),
+    );
+
+    let page = journal.list(first_page());
+
+    assert_eq!(
+        (page.changes.len(), journal.reads()),
+        (
+            50,
+            Reads {
+                pages: 1,
+                values: 3,
+                actors: 0
+            }
+        )
+    );
+    assert_eq!(
+        page.changes[0].object_names,
+        [
+            named(&salt, "Sel exemple 50"),
+            named(&saline, "Saline exemple")
+        ]
+    );
+}
+
+#[test]
+fn ac4_tells_each_change_by_its_day_and_its_time_at_the_station_and_the_page_by_today_and_yesterday_there_whatever_the_day_in_utc()
+ {
+    let mut journal = opened();
+    for instant in [
+        // 17:45 at the station on 1 December.
+        "2026-12-01T16:45:00Z",
+        // 23:30 at the station the day before today.
+        "2026-12-01T22:30:00Z",
+        // Still 1 December in UTC, already 00:30 on 2 December at the station.
+        "2026-12-01T23:30:00Z",
+        // 09:05 at the station.
+        "2026-12-02T08:05:00Z",
+    ] {
+        journal.record(Who::Person, a_change_entry().at(time(instant)));
+    }
+
+    let page = journal.list(first_page());
+
+    let hour = |h, m| NaiveTime::from_hms_opt(h, m, 0).expect("a time of the day");
+    let told: Vec<(CalendarDay, NaiveTime)> = page
+        .changes
+        .iter()
+        .map(|change| (change.at_the_station.day, change.at_the_station.time))
+        .collect();
+    assert_eq!(
+        (page.today, page.yesterday),
+        (day("2026-12-02"), day("2026-12-01"))
+    );
+    assert_eq!(
+        told,
+        [
+            (day("2026-12-02"), hour(9, 5)),
+            (day("2026-12-02"), hour(0, 30)),
+            (page.yesterday, hour(23, 30)),
+            (day("2026-12-01"), hour(17, 45)),
+        ]
+    );
+}
+
+#[test]
+fn ac4_tells_yesterday_across_the_turn_of_a_year_at_the_station() {
+    let mut journal = opened();
+    // 00:30 on 1 January 2027 at the station, still 31 December in UTC.
+    journal.station_time.set(time("2026-12-31T23:30:00Z"));
+    // The latest change was made the day before, at 18:00 at the station: today is not its day.
+    journal.record(
+        Who::Person,
+        a_change_entry().at(time("2026-12-31T17:00:00Z")),
+    );
+
+    let page = journal.list(first_page());
+
+    assert_eq!(
+        (
+            page.today,
+            page.yesterday,
+            page.changes[0].at_the_station.day
+        ),
+        (day("2027-01-01"), day("2026-12-31"), day("2026-12-31"))
+    );
+}
+
+#[test]
+#[should_panic(expected = "The namings of the journal refer deeper than 4 objects.")]
+fn a_naming_that_refers_deeper_than_four_objects_is_a_fault_of_the_composition() {
+    // Each kind is named by the next, five deep, as namings that loop would be.
+    const DEEP: ObjectNamings = ObjectNamings(&[
+        KindNaming {
+            kind: "first",
+            naming: ObjectNaming::TheObjectsItRefersTo(&[Reference {
+                field: "next",
+                kind: "second",
+            }]),
+        },
+        KindNaming {
+            kind: "second",
+            naming: ObjectNaming::TheObjectsItRefersTo(&[Reference {
+                field: "next",
+                kind: "third",
+            }]),
+        },
+        KindNaming {
+            kind: "third",
+            naming: ObjectNaming::TheObjectsItRefersTo(&[Reference {
+                field: "next",
+                kind: "fourth",
+            }]),
+        },
+        KindNaming {
+            kind: "fourth",
+            naming: ObjectNaming::TheObjectsItRefersTo(&[Reference {
+                field: "next",
+                kind: "fifth",
+            }]),
+        },
+        KindNaming {
+            kind: "fifth",
+            naming: ObjectNaming::ItsField("name"),
+        },
+    ]);
+    let mut journal = opened();
+    for (kind, next) in [
+        ("fifth", None),
+        ("fourth", Some("5")),
+        ("third", Some("4")),
+        ("second", Some("3")),
+        ("first", Some("2")),
+    ] {
+        let id = match kind {
+            "first" => "1",
+            "second" => "2",
+            "third" => "3",
+            "fourth" => "4",
+            _ => "5",
+        };
+        let field = match next {
+            Some(next) => created("next", json!(next)),
+            None => created("name", json!("Exemple")),
+        };
+        journal.record(
+            Who::Person,
+            a_change_entry().of_object(kind, id).creating([field]),
+        );
+    }
+
+    journal.list_with(DEEP, first_page());
+}

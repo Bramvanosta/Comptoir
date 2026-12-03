@@ -1,0 +1,202 @@
+//! The technical sheet of a recipe (CPT-07.7): what `read_shown_recipe_sheet_inner`, which the
+//! command of the window calls, answers. Examples, on a fictional tart that nests a fictional
+//! dough and holds the example flour and jam; every value is written by the core.
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod recipes_support;
+
+use comptoir_journal::testing::contract::time;
+use comptoir_kernel::testing::FixedStationTime;
+use comptoir_lib::commands::{Printing, add_step_inner, read_shown_recipe_sheet_inner};
+use recipes_support::{
+    FIRST_CREATED, FLOUR, InMemory, JAM, NOW, TART, arguments, id, id_of, typed, unknown_recipe,
+};
+use serde_json::{Value, json};
+
+/// The station in Paris, one hour ahead of UTC in winter, at the time of these tests: 2 March.
+fn at_the_station() -> FixedStationTime {
+    FixedStationTime::at(time(NOW), 1)
+}
+
+impl InMemory {
+    async fn sheet(&self, recipe: &str) -> Result<Value, Value> {
+        self.sheet_where(recipe, Printing::Available).await
+    }
+
+    async fn sheet_where(&self, recipe: &str, printing: Printing) -> Result<Value, Value> {
+        self.call(read_shown_recipe_sheet_inner(
+            &self.ports(),
+            &at_the_station(),
+            printing,
+            id_of(recipe),
+        ))
+        .await
+    }
+
+    async fn step(&self, recipe: &str, body: Value) {
+        let added = add_step_inner(&self.ports(), id_of(recipe), arguments(body)).await;
+        added.unwrap_or_else(|e| panic!("the step: {e:?}"));
+    }
+}
+
+/// The tart (4), which nests the dough (5) noted "pour le fond", then holds 250 g of flour noted
+/// "tamisée" and 1,2 kg of jam, with three steps that have every kind of time.
+async fn the_tart_and_its_dough() -> InMemory {
+    let station = InMemory::with_a_tart().await;
+    let dough = station
+        .recipe(json!({ "name": "Pâte exemple", "yield": typed("1,2", "kilogram") }))
+        .await;
+    assert_eq!(dough, id(FIRST_CREATED));
+    let tart = id(TART);
+    for component in [
+        json!({ "recipeId": dough, "quantity": typed("300", "gram"), "note": "pour le fond" }),
+        json!({ "articleId": id(FLOUR), "quantity": typed("250", "gram"), "note": "tamisée" }),
+        json!({ "articleId": id(JAM), "quantity": typed("1,2", "kilogram") }),
+    ] {
+        station.component(&tart, component).await;
+    }
+    station
+        .step(
+            &tart,
+            json!({ "text": "Foncer les cercles.", "workingTime": 40 }),
+        )
+        .await;
+    station
+        .step(
+            &tart,
+            json!({ "text": "Cuire à blanc.", "appliance": "Four exemple", "applianceTime": 25 }),
+        )
+        .await;
+    station
+        .step(
+            &tart,
+            json!({ "text": "Laisser prendre.", "restingTime": 120 }),
+        )
+        .await;
+    station
+}
+
+#[tokio::test]
+async fn cpt_07_7_ac1_the_sheet_lists_the_bases_apart_from_what_to_weigh_with_their_notes_counts_quantities_and_the_day()
+ {
+    let station = the_tart_and_its_dough().await;
+
+    let sheet = station.sheet(&id(TART)).await.expect("the sheet");
+
+    assert_eq!(sheet["name"], "Tarte exemple");
+    assert_eq!(sheet["categoryId"], Value::Null);
+    assert_eq!(sheet["batchShown"], "8 parts");
+    assert_eq!(
+        sheet["bases"],
+        json!([{
+            "id": sheet["bases"][0]["id"],
+            "recipeId": id(FIRST_CREATED),
+            "categoryId": null,
+            "nameShown": "Pâte exemple, pour le fond",
+            "quantityShown": "300 g",
+        }])
+    );
+    assert_eq!(sheet["basesShown"], "1 recette");
+    let ingredients: Vec<Value> = sheet["ingredients"]
+        .as_array()
+        .expect("the ingredients")
+        .iter()
+        .map(|line| json!([line["type"], line["nameShown"], line["quantityShown"]]))
+        .collect();
+    assert_eq!(
+        ingredients,
+        [
+            json!(["ingredient", "Farine exemple T55, tamisée", "250 g"]),
+            json!(["resold_as_it_is", "Confiture exemple", "1,2 kg"]),
+        ]
+    );
+    assert_eq!(sheet["ingredientsShown"], "2 ingrédients");
+    assert_eq!(sheet["dayShown"], "2 mars 2026");
+}
+
+#[tokio::test]
+async fn cpt_07_7_ac4_the_facts_of_the_printed_head_are_the_batch_then_each_total_of_the_times_its_value_apart()
+ {
+    let station = the_tart_and_its_dough().await;
+
+    let sheet = station.sheet(&id(TART)).await.expect("the sheet");
+
+    assert_eq!(
+        sheet["facts"],
+        json!([
+            { "kind": "batch", "value": "8", "said": "parts" },
+            { "kind": "working", "value": "40 min", "said": "de travail" },
+            { "kind": "appliance", "value": "25 min", "said": "de Four exemple" },
+            { "kind": "resting", "value": "2 h", "said": "de repos" },
+        ])
+    );
+    assert_eq!(
+        sheet["stepTotals"],
+        "40 min de travail, 25 min de Four exemple, 2 h de repos"
+    );
+    let numbers: Vec<&Value> = sheet["steps"]
+        .as_array()
+        .expect("the steps")
+        .iter()
+        .map(|step| &step["number"])
+        .collect();
+    assert_eq!(numbers, ["1", "2", "3"]);
+    assert_eq!(sheet["steps"][1]["appliance"]["time"]["shown"], "25 min");
+    assert!(sheet.get("cost").is_none(), "no cost on a sheet");
+}
+
+#[tokio::test]
+async fn cpt_07_7_a_recipe_without_component_nor_time_counts_none_and_says_its_batch_in_its_unit() {
+    let station = InMemory::with_a_tart().await;
+    let dough = station
+        .recipe(json!({ "name": "Pâte exemple", "yield": typed("1,2", "kilogram") }))
+        .await;
+
+    let sheet = station.sheet(&dough).await.expect("the sheet");
+
+    assert_eq!(
+        sheet["facts"],
+        json!([{ "kind": "batch", "value": "1,2", "said": "kg" }])
+    );
+    assert_eq!(sheet["basesShown"], "0 recette");
+    assert_eq!(sheet["ingredientsShown"], "0 ingrédient");
+    assert_eq!(sheet["bases"], json!([]));
+    assert_eq!(sheet["stepTotals"], Value::Null);
+    let tart = station.sheet(&id(TART)).await.expect("the sheet");
+    assert_eq!(
+        tart["facts"],
+        json!([{ "kind": "batch", "value": "8", "said": "parts" }])
+    );
+}
+
+#[tokio::test]
+async fn cpt_07_7_the_sheet_of_a_recipe_no_one_has_is_refused_unknown_recipe() {
+    let station = InMemory::new();
+
+    let refused = station.sheet(&id(0xb9)).await;
+
+    assert_eq!(refused, Err(unknown_recipe(0xb9)));
+}
+
+#[tokio::test]
+async fn cpt_07_7_the_sheet_says_whether_the_system_can_print_it() {
+    let station = InMemory::with_a_tart().await;
+
+    let printable = station.sheet(&id(TART)).await.expect("the sheet");
+    let unprintable = station
+        .sheet_where(&id(TART), Printing::Unavailable)
+        .await
+        .expect("the sheet");
+
+    assert_eq!(printable["printAvailable"], true);
+    assert_eq!(unprintable["printAvailable"], false);
+}
+
+#[test]
+fn cpt_07_7_a_mac_prints_its_webview_from_macos_11_or_the_10_16_it_says_to_an_older_build() {
+    assert_eq!(Printing::on_macos(10, 13), Printing::Unavailable);
+    assert_eq!(Printing::on_macos(10, 15), Printing::Unavailable);
+    assert_eq!(Printing::on_macos(10, 16), Printing::Available);
+    assert_eq!(Printing::on_macos(11, 0), Printing::Available);
+    assert_eq!(Printing::on_macos(26, 1), Printing::Available);
+}

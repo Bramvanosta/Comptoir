@@ -1,0 +1,72 @@
+/* What drops over the page from a control: the mockup's `.menu`, which draws the list of a select,
+   the menu of a recipe and the popover of its category. The positioner is placed through the
+   CSSOM, by the layer (layer/layer.ts); the popup is the frame, the items its entries. */
+.ui-popup-positioner {
+  z-index: var(--layer-overlay);
+  outline: 0;
+}
+
+.ui-popup {
+  box-sizing: border-box;
+  padding: var(--space-6);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: var(--text-14);
+  line-height: var(--leading);
+  outline: 0;
+}
+
+.ui-popup-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding: var(--space-9) var(--space-10);
+  border-radius: var(--radius-8);
+  font-weight: 600;
+  cursor: pointer;
+  outline: 0;
+  -webkit-user-select: none;
+}
+
+.ui-popup-item svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* The icon before the text of an entry, a gap apart. */
+.ui-popup-item > svg {
+  margin-right: var(--space-9);
+}
+
+/* The entry the keyboard or the pointer is on, in the soft accent, which stands out from the
+   frame where the mockup's hover of an entry (the background of the page) does not. */
+.ui-popup-item[data-highlighted] {
+  background: var(--accent-soft);
+}
+
+/* When the entries are walked with the keyboard, the focus ring, drawn inside the entry: a list
+   that scrolls would cut a ring drawn around it. An outline stays in forced colours, where the
+   background does not. */
+.ui-keys-focus .ui-popup-item:focus {
+  outline: var(--focus-ring);
+  outline-offset: calc(0px - var(--focus-ring-offset));
+}
+
+/* The option of a select the keyboard is on draws the same ring, though the focus stays on the
+   select (`aria-activedescendant`). A rule of its own: a browser that does not know a selector of
+   a list drops the whole rule. */
+.ui-popup-item[data-focus-visible] {
+  outline: var(--focus-ring);
+  outline-offset: calc(0px - var(--focus-ring-offset));
+}
+
+@media (max-width: 760px) {
+  .ui-popup-item {
+    min-height: var(--touch-min);
+  }
+}

@@ -1,0 +1,896 @@
+//! The tools of Recipes and of the material cost of the local MCP server, its real binary driven by
+//! rmcp's client on a throwaway data folder: what they read, what they write and with which actor,
+//! what they refuse, and what they are listed as. The data a test starts from is written before
+//! the binary starts, by the person at the station, through the operations the commands call.
+
+mod mcp_support;
+
+use std::path::Path;
+use std::sync::Arc;
+
+use comptoir_lib::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use comptoir_lib::commands::{
+    add_component_inner, add_offer_inner, add_purchase_price_inner, add_step_inner,
+    change_recipe_inner, create_article_inner, create_category_inner, create_recipe_inner,
+    create_supplier_inner, list_recipes_inner, read_recipe_cost_inner, read_recipe_inner,
+};
+use comptoir_lib::contract::{
+    ArticleCreation, ArticleType, CategoryColour, CategoryCreation, CategoryIcon,
+    ComponentAddition, OfferAddition, PurchasePriceAddition, RecipeChange, RecipeCreation,
+    StepAddition, SupplierCreation, TypedQuantity, Unit,
+};
+use comptoir_lib::profitability::CostsPorts;
+use comptoir_lib::purchasing::Purchasing;
+use comptoir_lib::recipes::Recipes;
+use comptoir_sqlite::Database;
+use mcp_support::{
+    CLIENT_NAME, RECIPES_TOOLS, actors_journaled, answered, called, client_on, closed,
+    entries_journaled, json_of, refusal_of, within, without_rounded,
+};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use uuid::Uuid;
+
+/// The database of `folder` as the application leaves it, with Purchasing and Recipes written by
+/// the person at its station, which the data of a test is written with.
+struct Station {
+    database: Database,
+    purchasing: Purchasing,
+    recipes: Recipes,
+}
+
+impl Station {
+    async fn opened(folder: &Path) -> Self {
+        let database = Database::open(folder).await.expect("the database opens");
+        let station = database
+            .station(&UuidV7Generator)
+            .await
+            .expect("the station is made");
+        let purchasing = Purchasing::of_the_person_at_the_station(
+            &database,
+            station,
+            Arc::new(SystemClock),
+            Arc::new(UuidV7Generator),
+            Arc::new(SystemStationTime::new(SystemClock)),
+        );
+        let recipes = Recipes::of_the_person_at_the_station(
+            &database,
+            station,
+            Arc::new(SystemClock),
+            Arc::new(UuidV7Generator),
+        );
+        Self {
+            database,
+            purchasing,
+            recipes,
+        }
+    }
+
+    async fn closed(self) {
+        drop((self.purchasing, self.recipes));
+        self.database.close().await;
+    }
+
+    /// An ingredient counted in kilograms.
+    async fn article(&self, name: &str) -> Uuid {
+        let article = create_article_inner(
+            &self.purchasing.ports(),
+            ArticleCreation {
+                name: name.to_string(),
+                article_type: ArticleType::Ingredient,
+                unit: Unit::Kilogram,
+                piece_weight: None,
+                litre_weight: None,
+            },
+        )
+        .await
+        .expect("the article is created");
+        id_of(&article.id)
+    }
+
+    /// An offer of 25 kg of the article, priced 9,40 € from 2020-01-01.
+    async fn priced(&self, article: Uuid) {
+        let supplier = create_supplier_inner(
+            &self.purchasing.ports(),
+            SupplierCreation {
+                name: "Fournisseur exemple".to_string(),
+                note: None,
+            },
+        )
+        .await
+        .expect("the supplier is created");
+        let offer = add_offer_inner(
+            &self.purchasing.ports(),
+            article,
+            OfferAddition {
+                supplier_id: id_of(&supplier.id),
+                pack_size: TypedQuantity {
+                    value: "25".to_string(),
+                    unit: Unit::Kilogram,
+                },
+                pack_name: None,
+            },
+        )
+        .await
+        .expect("the offer is added");
+        add_purchase_price_inner(
+            &self.purchasing.ports(),
+            id_of(&offer.id),
+            PurchasePriceAddition {
+                date: "2020-01-01".to_string(),
+                amount: "9,40".to_string(),
+            },
+        )
+        .await
+        .expect("the price is added");
+    }
+
+    async fn recipe(&self, name: &str, yielded: TypedQuantity, noun: Option<&str>) -> Uuid {
+        let recipe = create_recipe_inner(
+            &self.recipes.ports(),
+            RecipeCreation {
+                name: name.to_string(),
+                r#yield: yielded,
+                yield_noun: noun.map(str::to_string),
+            },
+        )
+        .await
+        .expect("the recipe is created");
+        id_of(&recipe.id)
+    }
+
+    async fn component(&self, recipe: Uuid, addition: ComponentAddition) {
+        add_component_inner(&self.recipes.ports(), recipe, addition)
+            .await
+            .expect("the component is added");
+    }
+
+    async fn read(&self, recipe: Uuid) -> Value {
+        json_of(
+            read_recipe_inner(&self.recipes.ports(), recipe)
+                .await
+                .expect("the recipe"),
+        )
+    }
+
+    async fn cost(&self, recipe: Uuid) -> Value {
+        let (purchasing, recipes) = (self.purchasing.ports(), self.recipes.ports());
+        let costs = CostsPorts::of(&purchasing, &recipes);
+        json_of(
+            read_recipe_cost_inner(&costs, recipe)
+                .await
+                .expect("the cost"),
+        )
+    }
+}
+
+fn quantity(value: &str, unit: Unit) -> TypedQuantity {
+    TypedQuantity {
+        value: value.to_string(),
+        unit,
+    }
+}
+
+fn id_of(text: &str) -> Uuid {
+    Uuid::parse_str(text).expect("an identifier")
+}
+
+fn of_article(article: Uuid, value: &str, unit: Unit) -> ComponentAddition {
+    ComponentAddition {
+        article_id: Some(article),
+        recipe_id: None,
+        quantity: quantity(value, unit),
+        note: None,
+        loss: None,
+    }
+}
+
+fn of_recipe(recipe: Uuid, value: &str, unit: Unit) -> ComponentAddition {
+    ComponentAddition {
+        article_id: None,
+        recipe_id: Some(recipe),
+        quantity: quantity(value, unit),
+        note: None,
+        loss: None,
+    }
+}
+
+fn named(id: Uuid, name: &str) -> Value {
+    json!({"id": id, "name": name})
+}
+
+#[tokio::test]
+async fn ac1_a_recipe_is_read_with_its_components_its_steps_its_material_cost_and_what_it_misses() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let station = Station::opened(folder.path()).await;
+    let flour = station.article("Farine exemple").await;
+    station.priced(flour).await;
+    let sugar = station.article("Sucre exemple").await;
+    let base = station
+        .recipe("Pâte exemple", quantity("1", Unit::Kilogram), None)
+        .await;
+    station
+        .component(base, of_article(flour, "1", Unit::Kilogram))
+        .await;
+    let tart = station
+        .recipe("Tarte exemple", quantity("8", Unit::Piece), Some("parts"))
+        .await;
+    station
+        .component(tart, of_recipe(base, "2", Unit::Kilogram))
+        .await;
+    station
+        .component(tart, of_article(sugar, "100", Unit::Gram))
+        .await;
+    for (text, working_time, appliance, appliance_time) in [
+        ("Étaler la pâte, un exemple.", Some(10), None, None),
+        ("Cuire, un exemple.", None, Some("four"), Some(30)),
+    ] {
+        add_step_inner(
+            &station.recipes.ports(),
+            tart,
+            StepAddition {
+                text: text.to_string(),
+                working_time,
+                appliance: appliance.map(str::to_string),
+                appliance_time,
+                resting_time: None,
+            },
+        )
+        .await
+        .expect("the step is added");
+    }
+    let expected = json!({"recipe": station.read(tart).await, "cost": station.cost(tart).await});
+    let mut expected_list = json_of(
+        list_recipes_inner(&station.recipes.ports())
+            .await
+            .expect("the recipes"),
+    );
+    expected_list["next"] = Value::Null;
+    station.closed().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let read = answered(&client, "read_recipe", json!({"id": tart})).await;
+    let listed = answered(&client, "list_recipes", json!({})).await;
+
+    assert_eq!(without_rounded(read.clone()), expected);
+    let recipe = &read["recipe"];
+    assert_eq!(recipe["components"][0]["kind"], "recipe");
+    assert_eq!(recipe["components"][0]["recipe"]["name"], "Pâte exemple");
+    assert_eq!(
+        recipe["components"][1]["ingredient"]["name"],
+        "Sucre exemple"
+    );
+    assert_eq!(recipe["steps"].as_array().map(Vec::len), Some(2));
+    assert_eq!(recipe["stepTotals"]["workingTime"], 10);
+    // 2 kg of the base, 1 kg of flour a kilogram, at 9,40 € the 25 kg: 0,752 €, an at least,
+    // the sugar having no price.
+    let cost = &read["cost"];
+    assert_eq!(
+        cost["total"],
+        json!({"numerator": "94", "denominator": "125", "rounded": "0,75"})
+    );
+    assert_eq!(cost["lines"][0]["kind"], "recipe");
+    assert_eq!(cost["lines"][1]["outcome"], "missing");
+    assert_eq!(
+        cost["missing"],
+        json!([{
+            "article": named(sugar, "Sucre exemple"),
+            "paths": [[named(tart, "Tarte exemple")]],
+            "reason": "no_offer",
+        }])
+    );
+    // The list holds both recipes, by name, without their components.
+    assert_eq!(without_rounded(listed), expected_list);
+    closed(client).await;
+}
+
+#[tokio::test]
+async fn ac2_a_recipe_created_with_components_and_steps_is_read_by_the_operations_journaled_as_the_assistant()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let station = Station::opened(folder.path()).await;
+    let flour = station.article("Farine exemple").await;
+    let category = create_category_inner(
+        &station.recipes.ports(),
+        CategoryCreation {
+            name: "Tartes exemple".to_string(),
+            colour: CategoryColour::Gold,
+            icon: CategoryIcon::CakeSlice,
+        },
+    )
+    .await
+    .expect("the category is created");
+    station.closed().await;
+    let seeded = actors_journaled(folder.path()).await.len();
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let categories = answered(&client, "list_categories", json!({})).await;
+    let base = answered(
+        &client,
+        "create_recipe",
+        json!({"name": "Pâte exemple", "yield": {"value": "1", "unit": "kilogram"}}),
+    )
+    .await;
+    let tart = answered(
+        &client,
+        "create_recipe",
+        json!({
+            "name": "Tarte exemple",
+            "yield": {"value": "8", "unit": "piece"},
+            "yieldNoun": "parts",
+        }),
+    )
+    .await;
+    let ingredient = answered(
+        &client,
+        "add_component",
+        json!({
+            "recipeId": tart["id"],
+            "articleId": flour,
+            "quantity": {"value": "0,25", "unit": "kilogram"},
+            "loss": "12,5",
+            "note": "Tamisée, un exemple.",
+        }),
+    )
+    .await;
+    answered(
+        &client,
+        "add_component",
+        json!({
+            "recipeId": tart["id"],
+            "nestedRecipeId": base["id"],
+            "quantity": {"value": "1,5", "unit": "kilogram"},
+        }),
+    )
+    .await;
+    let step = answered(
+        &client,
+        "add_step",
+        json!({"recipeId": tart["id"], "text": "Cuire, un exemple.", "appliance": "four", "applianceTime": 30}),
+    )
+    .await;
+    answered(
+        &client,
+        "add_step",
+        json!({"recipeId": tart["id"], "text": "Laisser reposer, un exemple.", "restingTime": 60}),
+    )
+    .await;
+    let changed = answered(
+        &client,
+        "change_recipe",
+        json!({
+            "id": tart["id"],
+            "yield": {"value": "10", "unit": "piece"},
+            "yieldNoun": "parts",
+            "categoryId": category.id,
+        }),
+    )
+    .await;
+    let component = answered(
+        &client,
+        "change_component",
+        json!({
+            "recipeId": tart["id"],
+            "id": ingredient["id"],
+            "quantity": {"value": "300", "unit": "gram"},
+            "note": null,
+            "loss": null,
+        }),
+    )
+    .await;
+    answered(
+        &client,
+        "change_step",
+        json!({"recipeId": tart["id"], "id": step["id"], "workingTime": 5}),
+    )
+    .await;
+    let read = answered(&client, "read_recipe", json!({"id": tart["id"]})).await;
+    closed(client).await;
+
+    assert_eq!(categories["categories"][0]["id"], category.id.as_str());
+    assert_eq!(
+        ingredient["loss"],
+        json!({"numerator": "25", "denominator": "2", "rounded": "12,50"})
+    );
+    assert_eq!(changed["categoryId"], category.id.as_str());
+    assert_eq!(component["note"], Value::Null);
+    assert_eq!(component["loss"], Value::Null);
+    let station = Station::opened(folder.path()).await;
+    let tart_id = id_of(tart["id"].as_str().expect("an identifier"));
+    let by_the_operations = station.read(tart_id).await;
+    assert_eq!(without_rounded(read["recipe"].clone()), by_the_operations);
+    assert_eq!(
+        by_the_operations["yield"],
+        json!({"value": {"numerator": "10", "denominator": "1"}, "unit": "piece"})
+    );
+    assert_eq!(by_the_operations["categoryId"], category.id.as_str());
+    assert_eq!(
+        by_the_operations["components"][0]["quantity"],
+        json!({"value": {"numerator": "300", "denominator": "1"}, "unit": "gram"})
+    );
+    assert_eq!(
+        by_the_operations["components"][1]["recipe"]["id"],
+        base["id"]
+    );
+    assert_eq!(
+        by_the_operations["steps"][0],
+        json!({
+            "id": step["id"],
+            "text": "Cuire, un exemple.",
+            "workingTime": 5,
+            "appliance": "four",
+            "applianceTime": 30,
+            "restingTime": null,
+        })
+    );
+    assert_eq!(
+        by_the_operations["steps"][1]["text"],
+        "Laisser reposer, un exemple."
+    );
+    station.closed().await;
+    let actors = actors_journaled(folder.path()).await;
+    let written = &actors[seeded..];
+    assert!(!written.is_empty());
+    assert!(
+        written
+            .iter()
+            .all(|actor| *actor == ("assistant".to_string(), Some(CLIENT_NAME.to_string()))),
+        "{written:?}"
+    );
+    let kinds: Vec<String> = entries_journaled(folder.path()).await[seeded..]
+        .iter()
+        .map(|(kind, action)| format!("{kind} {action}"))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "recipe created",
+            "recipe created",
+            "recipe-component created",
+            "recipe-component created",
+            "recipe-step created",
+            "recipe-step created",
+            "recipe changed",
+            "recipe-component changed",
+            "recipe-step changed",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn ac3_a_component_that_would_make_a_recipe_contain_itself_writes_nothing_and_names_the_path()
+{
+    let folder = TempDir::new().expect("a temporary folder");
+    let station = Station::opened(folder.path()).await;
+    let base = station
+        .recipe("Pâte exemple", quantity("1", Unit::Kilogram), None)
+        .await;
+    let filling = station
+        .recipe("Garniture exemple", quantity("1", Unit::Kilogram), None)
+        .await;
+    let tart = station
+        .recipe("Tarte exemple", quantity("1", Unit::Kilogram), None)
+        .await;
+    station
+        .component(tart, of_recipe(filling, "1", Unit::Kilogram))
+        .await;
+    station
+        .component(filling, of_recipe(base, "1", Unit::Kilogram))
+        .await;
+    let before = [
+        station.read(base).await,
+        station.read(filling).await,
+        station.read(tart).await,
+    ];
+    station.closed().await;
+    let journaled = entries_journaled(folder.path()).await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let answer = called(
+        &client,
+        "add_component",
+        json!({"recipeId": base, "nestedRecipeId": tart, "quantity": {"value": "1", "unit": "kilogram"}}),
+    )
+    .await;
+    let itself = called(
+        &client,
+        "add_component",
+        json!({"recipeId": base, "nestedRecipeId": base, "quantity": {"value": "1", "unit": "kilogram"}}),
+    )
+    .await;
+    closed(client).await;
+
+    let (refusal, _) = refusal_of(&answer);
+    assert_eq!(refusal["kind"], "recipe_would_contain_itself", "{refusal}");
+    assert_eq!(
+        refusal["data"]["path"],
+        json!([
+            named(base, "Pâte exemple"),
+            named(tart, "Tarte exemple"),
+            named(filling, "Garniture exemple"),
+            named(base, "Pâte exemple"),
+        ])
+    );
+    let (refusal, _) = refusal_of(&itself);
+    assert_eq!(refusal["kind"], "recipe_would_contain_itself", "{refusal}");
+    assert_eq!(
+        refusal["data"]["path"],
+        json!([named(base, "Pâte exemple"), named(base, "Pâte exemple")])
+    );
+    assert_eq!(entries_journaled(folder.path()).await, journaled);
+    let station = Station::opened(folder.path()).await;
+    let after = [
+        station.read(base).await,
+        station.read(filling).await,
+        station.read(tart).await,
+    ];
+    assert_eq!(after, before);
+    station.closed().await;
+}
+
+#[tokio::test]
+async fn a_refused_write_of_recipes_writes_nothing_and_names_its_field_or_its_rule() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let station = Station::opened(folder.path()).await;
+    let flour = station.article("Farine exemple").await;
+    let tart = station
+        .recipe("Tarte exemple", quantity("1", Unit::Kilogram), None)
+        .await;
+    let before = station.read(tart).await;
+    station.closed().await;
+    let journaled = entries_journaled(folder.path()).await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+    let kilogram = json!({"value": "1", "unit": "kilogram"});
+
+    // (tool, arguments, kind, field)
+    let cases = [
+        (
+            "add_component",
+            json!({"recipeId": tart, "articleId": flour, "nestedRecipeId": tart, "quantity": kilogram}),
+            "invalid_input",
+            Some("articleId"),
+        ),
+        (
+            "add_component",
+            json!({"recipeId": tart, "articleId": flour, "quantity": {"value": "douze", "unit": "gram"}}),
+            "invalid_input",
+            Some("quantity.value"),
+        ),
+        (
+            "add_component",
+            json!({"recipeId": tart, "articleId": flour, "quantity": kilogram, "loss": "beaucoup"}),
+            "invalid_input",
+            Some("loss"),
+        ),
+        (
+            "add_component",
+            json!({"recipeId": tart, "articleId": flour, "quantity": kilogram, "loss": "100"}),
+            "invalid_input",
+            Some("loss"),
+        ),
+        (
+            "add_component",
+            json!({"recipeId": tart, "articleId": flour, "quantity": {"value": "0", "unit": "gram"}}),
+            "invalid_input",
+            Some("quantity"),
+        ),
+        (
+            "add_component",
+            json!({"recipeId": tart, "articleId": Uuid::nil(), "quantity": kilogram}),
+            "unknown_article",
+            None,
+        ),
+        (
+            "create_recipe",
+            json!({"name": "Tarte EXEMPLE", "yield": kilogram}),
+            "recipe_name_already_used",
+            None,
+        ),
+        (
+            "create_recipe",
+            json!({"name": "Crème exemple", "yield": kilogram, "colour": "rouge"}),
+            "invalid_input",
+            Some("colour"),
+        ),
+        (
+            "change_recipe",
+            json!({"id": tart, "categoryId": Uuid::nil()}),
+            "unknown_category",
+            None,
+        ),
+        (
+            "change_recipe",
+            json!({"id": tart, "yieldNoun": "parts"}),
+            "invalid_input",
+            Some("yieldNoun"),
+        ),
+        (
+            "add_step",
+            json!({"recipeId": tart, "text": "Cuire, un exemple.", "workingTime": "dix"}),
+            "invalid_input",
+            Some("workingTime"),
+        ),
+        (
+            "add_step",
+            json!({"recipeId": tart, "text": "Cuire, un exemple.", "applianceTime": 30}),
+            "invalid_input",
+            Some("appliance"),
+        ),
+        (
+            "change_step",
+            json!({"recipeId": tart, "id": Uuid::nil(), "text": "Cuire, un exemple."}),
+            "unknown_step",
+            None,
+        ),
+        (
+            "change_component",
+            json!({"recipeId": tart, "id": "abc"}),
+            "invalid_input",
+            Some("id"),
+        ),
+        (
+            "read_recipe",
+            json!({"id": Uuid::nil()}),
+            "unknown_recipe",
+            None,
+        ),
+    ];
+    for (tool, arguments, kind, field) in cases {
+        let answer = called(&client, tool, arguments.clone()).await;
+        let (refusal, _) = refusal_of(&answer);
+        assert_eq!(refusal["kind"], kind, "{tool} {arguments}: {refusal}");
+        if let Some(field) = field {
+            assert_eq!(
+                refusal["data"]["field"], field,
+                "{tool} {arguments}: {refusal}"
+            );
+        }
+    }
+    closed(client).await;
+
+    assert_eq!(entries_journaled(folder.path()).await, journaled);
+    let station = Station::opened(folder.path()).await;
+    assert_eq!(station.read(tart).await, before);
+    station.closed().await;
+}
+
+#[tokio::test]
+async fn ac4_the_tools_of_recipes_have_a_title_and_their_hints_and_none_deletes() {
+    let folder = TempDir::new().expect("a temporary folder");
+    Station::opened(folder.path()).await.closed().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let tools = within("the tools are listed", client.list_all_tools())
+        .await
+        .expect("the tools are listed");
+    closed(client).await;
+
+    // (name, read only, destructive: changes an existing object)
+    let expected = [
+        ("add_component", false, false),
+        ("add_step", false, false),
+        ("change_component", false, true),
+        ("change_recipe", false, true),
+        ("change_step", false, true),
+        ("create_recipe", false, false),
+        ("list_categories", true, false),
+        ("list_recipes", true, false),
+        ("read_recipe", true, false),
+    ];
+    assert_eq!(expected.map(|(name, _, _)| name), RECIPES_TOOLS);
+    let mut listed = Vec::new();
+    for tool in tools
+        .iter()
+        .filter(|tool| RECIPES_TOOLS.contains(&tool.name.as_ref()))
+    {
+        let title = tool.title.as_deref().unwrap_or_default();
+        assert!(!title.is_empty(), "{} has a title", tool.name);
+        let annotations = tool.annotations.as_ref().expect("annotated");
+        assert_eq!(annotations.title.as_deref(), Some(title), "{}", tool.name);
+        assert_eq!(annotations.open_world_hint, Some(false), "{}", tool.name);
+        let read_only = annotations.read_only_hint.expect("readOnlyHint");
+        assert_eq!(
+            annotations.idempotent_hint,
+            Some(read_only),
+            "{}",
+            tool.name
+        );
+        listed.push((
+            tool.name.to_string(),
+            read_only,
+            annotations.destructive_hint.expect("destructiveHint"),
+        ));
+    }
+    listed.sort();
+    let expected: Vec<(String, bool, bool)> = expected
+        .iter()
+        .map(|(name, read_only, destructive)| (name.to_string(), *read_only, *destructive))
+        .collect();
+    assert_eq!(listed, expected);
+    assert!(
+        tools.iter().all(|tool| !tool.name.contains("delete")
+            && !tool.name.contains("remove")
+            && !tool.name.contains("duplicate")
+            && !tool
+                .description
+                .as_deref()
+                .unwrap_or_default()
+                .contains("Deletes")),
+        "no tool deletes"
+    );
+}
+
+#[tokio::test]
+async fn the_recipes_and_the_categories_are_read_in_pages_of_fifty() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let station = Station::opened(folder.path()).await;
+    let colours = [CategoryColour::Amber, CategoryColour::Gold];
+    for number in 1..=51 {
+        station
+            .recipe(
+                &format!("Recette exemple {number:02}"),
+                quantity("1", Unit::Kilogram),
+                None,
+            )
+            .await;
+        create_category_inner(
+            &station.recipes.ports(),
+            CategoryCreation {
+                name: format!("Catégorie exemple {number:02}"),
+                colour: colours[number % 2],
+                icon: CategoryIcon::Cookie,
+            },
+        )
+        .await
+        .expect("the category is created");
+    }
+    station.closed().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    for (tool, list, name) in [
+        ("list_recipes", "recipes", "Recette exemple"),
+        ("list_categories", "categories", "Catégorie exemple"),
+    ] {
+        let first = answered(&client, tool, json!({})).await;
+        let last = answered(&client, tool, json!({"after": first["next"]})).await;
+
+        let names = |page: &Value| -> Vec<String> {
+            page[list]
+                .as_array()
+                .expect("a list")
+                .iter()
+                .map(|object| object["name"].as_str().expect("a name").to_string())
+                .collect()
+        };
+        let expected: Vec<String> = (1..=50)
+            .map(|number| format!("{name} {number:02}"))
+            .collect();
+        assert_eq!(names(&first), expected, "{tool}");
+        assert_eq!(first["next"], "50", "{tool}");
+        assert_eq!(names(&last), [format!("{name} 51")], "{tool}");
+        assert_eq!(last["next"], Value::Null, "{tool}");
+    }
+    closed(client).await;
+}
+
+#[tokio::test]
+async fn a_field_given_null_is_cleared_and_one_left_out_is_kept() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let station = Station::opened(folder.path()).await;
+    let category = create_category_inner(
+        &station.recipes.ports(),
+        CategoryCreation {
+            name: "Tartes exemple".to_string(),
+            colour: CategoryColour::Rose,
+            icon: CategoryIcon::CakeSlice,
+        },
+    )
+    .await
+    .expect("the category is created");
+    let tart = station
+        .recipe("Tarte exemple", quantity("8", Unit::Piece), Some("parts"))
+        .await;
+    change_recipe_inner(
+        &station.recipes.ports(),
+        tart,
+        RecipeChange {
+            name: None,
+            r#yield: None,
+            yield_noun: None,
+            category_id: Some(Some(id_of(&category.id))),
+        },
+    )
+    .await
+    .expect("the tart is put in its category");
+    let step = add_step_inner(
+        &station.recipes.ports(),
+        tart,
+        StepAddition {
+            text: "Cuire, un exemple.".to_string(),
+            working_time: Some(10),
+            appliance: Some("four".to_string()),
+            appliance_time: Some(30),
+            resting_time: Some(60),
+        },
+    )
+    .await
+    .expect("the step is added");
+    station.closed().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let out_of_its_category = answered(
+        &client,
+        "change_recipe",
+        json!({"id": tart, "categoryId": null}),
+    )
+    .await;
+    let in_kilograms = answered(
+        &client,
+        "change_recipe",
+        json!({"id": tart, "yield": {"value": "1,2", "unit": "kilogram"}, "yieldNoun": null}),
+    )
+    .await;
+    let renamed = answered(
+        &client,
+        "change_recipe",
+        json!({"id": tart, "name": "Tarte exemple renommée"}),
+    )
+    .await;
+    let without_appliance = answered(
+        &client,
+        "change_step",
+        json!({"recipeId": tart, "id": step.id, "appliance": null, "applianceTime": null}),
+    )
+    .await;
+    let without_times = answered(
+        &client,
+        "change_step",
+        json!({"recipeId": tart, "id": step.id, "workingTime": null, "restingTime": null}),
+    )
+    .await;
+    let read = answered(&client, "read_recipe", json!({"id": tart})).await;
+    closed(client).await;
+
+    // Each change clears what it gives as null and keeps what it leaves out.
+    assert_eq!(out_of_its_category["categoryId"], Value::Null);
+    assert_eq!(out_of_its_category["yieldNoun"], "parts");
+    assert_eq!(in_kilograms["yieldNoun"], Value::Null);
+    assert_eq!(in_kilograms["name"], "Tarte exemple");
+    assert_eq!(renamed["yield"]["unit"], "kilogram");
+    assert_eq!(
+        without_appliance,
+        json!({
+            "id": step.id,
+            "text": "Cuire, un exemple.",
+            "workingTime": 10,
+            "appliance": null,
+            "applianceTime": null,
+            "restingTime": 60,
+        })
+    );
+    assert_eq!(without_times["workingTime"], Value::Null);
+    assert_eq!(without_times["restingTime"], Value::Null);
+    let station = Station::opened(folder.path()).await;
+    let by_the_operations = station.read(tart).await;
+    station.closed().await;
+    assert_eq!(without_rounded(read["recipe"].clone()), by_the_operations);
+    assert_eq!(renamed["name"], "Tarte exemple renommée");
+    assert_eq!(by_the_operations["name"], "Tarte exemple renommée");
+    assert_eq!(by_the_operations["categoryId"], Value::Null);
+    assert_eq!(by_the_operations["yieldNoun"], Value::Null);
+    assert_eq!(
+        by_the_operations["yield"],
+        json!({"value": {"numerator": "6", "denominator": "5"}, "unit": "kilogram"})
+    );
+    assert_eq!(
+        by_the_operations["steps"],
+        json!([{
+            "id": step.id,
+            "text": "Cuire, un exemple.",
+            "workingTime": null,
+            "appliance": null,
+            "applianceTime": null,
+            "restingTime": null,
+        }])
+    );
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-add-component"
+description = "Enables the add_component command without any pre-configured scope."
+commands.allow = ["add_component"]
+
+[[permission]]
+identifier = "deny-add-component"
+description = "Denies the add_component command without any pre-configured scope."
+commands.deny = ["add_component"]

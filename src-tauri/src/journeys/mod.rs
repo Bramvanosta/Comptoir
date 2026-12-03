@@ -1,0 +1,194 @@
+//! The journeys' shell, for the journeys alone (feature `journeys`, binary `comptoir-journeys`):
+//! the built interface and `POST /invoke/{command}` over HTTP on the loopback, each command calling
+//! the same `*_inner` operation as the Tauri command of its name, on the SQLite of a data folder it
+//! is given. The journeys run in a browser, where the interface's journeys runtime sends each call
+//! of `invoke` here (`apps/web/src/runtime/journeys-runtime.ts`), so they cross a process boundary
+//! into the real core and its database; only Tauri's IPC is left to the commands' own tests.
+//! Tauri's WebDriver does not reach a macOS application, hence this shell, after Ranch's
+//! `ranch-server`. Never shipped: no build of the release turns the feature on.
+
+mod dispatch;
+
+use std::net::SocketAddr;
+use std::path::Path;
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::{Path as Segment, Request, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::post;
+use comptoir_journal::StationId;
+use comptoir_kernel::{CalendarDay, Clock, StationTime};
+use comptoir_sqlite::Database;
+use tower_http::services::{ServeDir, ServeFile};
+
+use crate::adapters::{SystemClock, UuidV7Generator};
+use crate::journal::Journal;
+use crate::purchasing::Purchasing;
+use crate::recipes::Recipes;
+
+pub use crate::adapters::{DayWithoutNoon, ShellTime};
+pub use dispatch::{ARGUMENTS, Failure, SERVED, dispatch, key_of};
+
+/// What the operations of the shell are given: the database of its data folder, Purchasing,
+/// Recipes and the journal composed on it as the application composes them, and the time, the system's or that of
+/// the day it was started with.
+pub struct Shell {
+    pub database: Database,
+    pub purchasing: Purchasing,
+    pub recipes: Recipes,
+    pub journal: Journal,
+    pub clock: Arc<dyn Clock>,
+    pub station_time: Arc<dyn StationTime>,
+}
+
+impl Shell {
+    /// The shell on `database`, of `station`, at the system's time or, given a day, at that day:
+    /// its clock and today at the station both answer it (see `ShellTime`).
+    pub fn new(
+        database: Database,
+        station: StationId,
+        day: Option<CalendarDay>,
+    ) -> Result<Self, DayWithoutNoon> {
+        let ShellTime {
+            clock,
+            station_time,
+        } = ShellTime::starting(day, SystemClock)?;
+        let purchasing = Purchasing::of_the_person_at_the_station(
+            &database,
+            station,
+            Arc::clone(&clock),
+            Arc::new(UuidV7Generator),
+            Arc::clone(&station_time),
+        );
+        let recipes = Recipes::of_the_person_at_the_station(
+            &database,
+            station,
+            Arc::clone(&clock),
+            Arc::new(UuidV7Generator),
+        );
+        let journal = Journal::on(&database, station, Arc::clone(&station_time));
+        Ok(Self {
+            database,
+            purchasing,
+            recipes,
+            journal,
+            clock,
+            station_time,
+        })
+    }
+}
+
+/// The routes of the shell listening at `address`: `POST /invoke/{command}`, and every other path
+/// the built interface of `web`, its page for a path that is no file, so that a screen opens at
+/// its own address. A request is answered only when it names the shell's own address (see
+/// `Loopback`).
+pub fn router(shell: Arc<Shell>, web: &Path, address: SocketAddr) -> Router {
+    let page = ServeFile::new(web.join("index.html"));
+    Router::new()
+        .route("/invoke/{command}", post(invoke))
+        .fallback_service(ServeDir::new(web).fallback(page))
+        .layer(middleware::from_fn_with_state(
+            Arc::new(Loopback::of(address)),
+            only_from_the_loopback,
+        ))
+        .with_state(shell)
+}
+
+/// The names of the shell's own address, which a page it served sends: `127.0.0.1:<port>` and
+/// `localhost:<port>`, as a `Host`, and with `http://` as an `Origin`.
+struct Loopback {
+    hosts: [String; 2],
+    origins: [String; 2],
+}
+
+impl Loopback {
+    fn of(address: SocketAddr) -> Self {
+        let port = address.port();
+        let hosts = [format!("127.0.0.1:{port}"), format!("localhost:{port}")];
+        let origins = hosts.clone().map(|host| format!("http://{host}"));
+        Self { hosts, origins }
+    }
+}
+
+/// Refuses, with a `403`, a request whose `Host` is not the shell's own address (a page of another
+/// site that a name resolved to the loopback), or whose `Origin` is another site's (a page of
+/// another site that posts to the shell); and, with a `415`, a call of `invoke` that is not JSON, the
+/// one kind of request a page of another site could send without asking first.
+async fn only_from_the_loopback(
+    State(loopback): State<Arc<Loopback>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let headers = request.headers();
+    let named = |name, allowed: &[String]| {
+        headers
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| allowed.iter().any(|one| one == value))
+    };
+    if !named(header::HOST, &loopback.hosts) {
+        return (StatusCode::FORBIDDEN, "not the address of the shell").into_response();
+    }
+    if headers.contains_key(header::ORIGIN) && !named(header::ORIGIN, &loopback.origins) {
+        return (StatusCode::FORBIDDEN, "another origin than the shell's").into_response();
+    }
+    if request.uri().path().starts_with("/invoke/") && !is_json(headers) {
+        return (
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "a command is called with JSON",
+        )
+            .into_response();
+    }
+    next.run(request).await
+}
+
+/// Whether a request says its body is JSON: `application/json`, with or without parameters.
+fn is_json(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|media| media.trim().eq_ignore_ascii_case("application/json"))
+}
+
+/// A call of `invoke`: the body is the object of the arguments the interface gave it, as Tauri
+/// receives it (none for a command without arguments). The answer of the operation is the body
+/// of a `200`; its error, the `ErrorDto` the command answers, the body of a `422`, as JSON both.
+/// A call Tauri would refuse before any command runs (a command it does not have, arguments it
+/// cannot read) answers a bare text, as Tauri's IPC rejects with one.
+async fn invoke(
+    State(shell): State<Arc<Shell>>,
+    Segment(command): Segment<String>,
+    body: Bytes,
+) -> Response {
+    let arguments = if body.is_empty() {
+        serde_json::Value::Object(serde_json::Map::new())
+    } else {
+        match serde_json::from_slice(&body) {
+            Ok(arguments) => arguments,
+            Err(e) => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    format!("invalid args of the command {command}: {e}"),
+                )
+                    .into_response();
+            }
+        }
+    };
+    match dispatch(&shell, &command, arguments).await {
+        Ok(answer) => axum::Json(answer).into_response(),
+        Err(Failure::Answered(error)) => {
+            (StatusCode::UNPROCESSABLE_ENTITY, axum::Json(error)).into_response()
+        }
+        Err(Failure::UnknownCommand(command)) => (
+            StatusCode::NOT_FOUND,
+            format!("command {command} not found"),
+        )
+            .into_response(),
+        Err(Failure::Unreadable(why)) => (StatusCode::BAD_REQUEST, why).into_response(),
+    }
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-move-step"
+description = "Enables the move_step command without any pre-configured scope."
+commands.allow = ["move_step"]
+
+[[permission]]
+identifier = "deny-move-step"
+description = "Denies the move_step command without any pre-configured scope."
+commands.deny = ["move_step"]

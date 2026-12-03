@@ -1,0 +1,459 @@
+# Decisions
+
+Every decision Bram takes, dated. One section per date, one bullet per decision, with the question id when it came from a lot and Bram's words when they carry the reason. Never rewritten: a later decision supersedes an earlier one by citing it.
+
+## 2026-11-30
+
+- The project is built with the Paddock method, its workflow run by hand, so that it plugs in without conversion. Bram: "On va développer avec l'outil Paddock [...]."
+- Margins are the first feature, not the only one. Bram: "Pour l'instant c'est la seule fonctionnalité que j'ai en tête, mais il y en aura d'autres donc faut prévoir l'app comme ça. Pas juste pour les marges."
+- The costs must cover what the margin tool Bram tried leaves out. Bram: "manque coûts main d'oeuvre, électricité, charges loyer, etc". The competitor analysis behind it stays in the private archive (see "The public repository").
+- Working name: Comptoir. Ticket prefix: `CPT`, never changed. The folder of the repository keeps its name for now.
+- Stack: TypeScript, pnpm, React, Vitest, Playwright. The rest of the technical base (processes, storage, monorepo, CI, deployment) is framed in lot 2.
+- Autonomy: autonomous. Claude merges a ticket once every check passes and collects the human tests for the acceptance of the milestone.
+
+### Lot 1: course, scope and method
+
+Answered on the decision board, then two points settled in the conversation (Q-101 with Q-102, and the comment of Q-105).
+
+- Q-101: the first usable version is the recipe sheets at full cost; the forecast comes after, built on those costs.
+- Q-102: the first forecast is prepared outside the tool. Bram, asked which order to keep: "Dossier fait hors de l'outil". The order of Q-101 stands and no milestone carries a deadline.
+- Q-103: two accounts with the same rights, the pastry chef and Bram. One venue, no roles.
+- Q-104: a web application, usable on a computer, a tablet and a phone. The screens of figures are designed for the computer, the technical sheet for the tablet or the phone. No installed application.
+- Q-105: labour reaches a recipe through the working time of its steps, at the target hourly rate. Bram: "toujours en optionnel", which he made precise: typing a time on a step is never required, and the cost and the margin can be shown with or without labour. The global check of hours against a working week, which Claude recommended, is not kept.
+- Q-106: rent and the other fixed charges reach a recipe as an hourly cost of the workshop: the fixed charges of the month divided by the planned production hours, each recipe carrying its share for the time it takes.
+- Q-107: energy is computed per step for the main appliances (power of the appliance, duration of the step, price of the kWh); the rest goes into the fixed charges.
+- Q-108: a price and a margin per channel from the start. Bram: "oui, tout ce qui est embalage etc doit être traité aussi": the costs proper to a channel, packaging first, are counted.
+- Q-109: invoice reading comes in the milestone after the first; prices are typed by hand first. This supersedes its sorting "first" in the catalog discussion of the same day.
+- Q-110: the MCP connector reads and writes from the first milestone. Claude recommended reading first; Bram chose both.
+- Q-111: the product is not a till, not an accounting tool, not ordering from the table, not an automatic price for made-to-order cakes, not a stock kept in real time, not staff planning or payroll.
+
+### Lot 2: technical base
+
+Answered on the decision board on 2026-11-30, no point to discuss.
+
+- Q-201: the application runs on a server of Bram's (VPS), in a Docker image.
+- Q-202: one Node server serves the API, the web interface and the MCP connector.
+- Q-203: PostgreSQL. Bram: "dans docker". Claude recommended SQLite; Bram chose PostgreSQL, run as a container next to the application.
+- Q-204: tables, plus a journal of changes: who (either account or the assistant), what, when, the value before and after.
+- Q-205: a light ORM. Claude recommended typed SQL without an ORM; Bram chose the ORM. The library is presented in the PR that adds it.
+- Q-206: the interface is a React application built with Vite that calls the API; the server is a light HTTP framework with a published API contract. The interface and the connector are two clients of the same use cases.
+- Q-207: sign-in by e-mail and password. Claude recommended passkeys; Bram chose the password.
+- Q-208: the assistant signs in to the connector through OAuth, each person authorising their assistant from their account. What assistants accept is checked against their official documentation before building.
+- Q-209: a write by the assistant is applied at once, journaled and undoable, except deletions and bulk changes, which are validated in the application.
+- Q-210: no offline mode; a connection is required and the technical sheet prints.
+- Q-211: a pnpm workspace of applications and packages, without Turborepo at the start.
+- Q-212: plain CSS with design tokens.
+- Q-213: a private GitHub repository now, CI and deployment from the foundations: M0 ends on an empty page deployed at its real address, with React and Playwright installed and a first end-to-end test.
+
+### Lot 3: domain
+
+Answered on the decision board on 2026-11-30, no point to discuss. Bram followed every recommendation.
+
+- Q-301: three business contexts: Recipes (sheets, steps, yields), Purchasing (articles, suppliers, offers, prices), Profitability (charges, appliances, hourly rates, channels, selling prices, full cost and margin). Accounts and sign-in are a context apart. The forecast will be a fourth business context when its time comes.
+- Q-302: a preparation is a recipe like any other: one notion of recipe, which can enter another recipe and is sold or not.
+- Q-303: recipes nest without a depth limit; a recipe that contains itself, directly or not, is refused.
+- Q-304: a step holds a text, a working time and, when needed, an appliance with its duration and a resting time. Every time is optional. Working time gives labour, the appliance and its duration give energy, resting time is shown on the sheet and not costed.
+- Q-305: the times of a recipe are those of a reference batch, the one of its yield. The cost per piece is the cost of that batch.
+- Q-306: losses are the real yield of the recipe plus an optional loss percentage per ingredient. Unsold pieces belong to the forecast.
+- Q-307: an ingredient has several offers (a supplier, a packaging, a price); one is marked as the one used for the computation.
+- Q-308: every purchase price is dated and the old ones are kept, from the first milestone. The cost uses the latest price.
+- Q-309: the target hourly rate and the production hours per week are typed for the venue, with their date of change. No rate per recipe.
+- Q-310: the costs proper to a channel are packaging articles per recipe and per channel, bought and priced like ingredients, plus an optional flat amount per piece on the channel. The fixed costs of a market belong to the forecast.
+- Q-311: VAT is handled from the start: prices typed including tax, a rate per recipe and per channel, the margin computed excluding tax. The venue can be set without VAT. The tool receives the rates and decides none.
+- Q-312: the exact words: "marge" in euros, "taux de marque" as a percentage of the price excluding tax. The "taux de marge" on cost is not shown.
+- Q-313: resold articles are in the model from the start: a bought article can be sold as it is. What is sold is a recipe or an article.
+- Q-314: units are mass, volume and piece, with a conversion per ingredient when needed.
+- Q-315: the domain's words are in English in the code; the glossary gives the French word of the interface.
+- Q-316: the supplier report of the first milestone holds the comparison of offers for one ingredient, the evolution of a supplier's prices and the list of what is bought from each supplier. Real spending per supplier comes with invoice reading.
+
+### Lot 4: screens and mockups
+
+Answered on the decision board on 2026-11-30, no point to discuss.
+
+- Q-401: the screens of the first milestone are the nine proposed: sign-in, list of recipes, recipe page, articles and offers, suppliers and supplier report, channels, settings of the venue, Activity, account and connected assistants.
+- Q-402: navigation by moment of work: Recipes, Purchasing, Profitability, plus Activity.
+- Q-403: the home screen is the list of recipes, with what needs attention on top: recipes under their target margin rate and recipes whose cost is incomplete.
+- Q-404: the recipe page has two modes: the technical sheet to read, and editing with the cost beside it.
+- Q-405: the full cost is always shown broken down, with a switch for labour.
+- Q-406: channels are side by side on the recipe page; lists show one channel at a time, with a selector.
+- Q-407: an incomplete recipe shows its cost, marked incomplete, with the list of what is missing.
+- Q-408: a recipe is typed in a table, line by line at the keyboard, with a search of the article; an unknown article is created on the spot.
+- Q-409: the technical sheet goes to paper through the browser's print, with a layout made for paper and without the costs.
+- Q-410: mockups are HTML files in the repository, shown to Bram on a private page.
+- Q-411: Bram validates the screens.
+- Q-412: Bram chooses the visual direction on two or three directions mocked up on the home screen and the recipe page.
+- Q-413: a light theme only.
+- Q-414: a package of components of our own, on accessible unstyled primitives from a recognised library, presented in the PR that adds it.
+- Q-415: the texts of the interface are in French only, in a catalog of texts.
+- Q-416: the writes of the assistant are controlled on the Activity page: requests to validate on top, then the journal with undo.
+
+### Visual direction
+
+- Q-412, settled in the conversation on the mockups: direction J "Carte" in its plum palette. Bram: "J, prune". It takes Toby's principle (a side navigation, one card per recipe grouped by category, a bar with a tick at the target, a large margin rate coloured by its state) with our own type and colours. The reference is [`../mockups/directions.html`](../mockups/directions.html).
+
+### Lot 5: tests, evidence and definition of done
+
+Answered on the decision board on 2026-11-30, no point to discuss. Bram followed every recommendation.
+
+- Q-501: the cost computation is proven by readable reference cases computed by hand, fictional recipes whose expected cost is written line by line in a file Bram can check, plus property tests on general rules.
+- Q-502: the PostgreSQL adapters are tested against a real PostgreSQL, locally and in CI; domain and use cases stay in memory.
+- Q-503: four end-to-end journeys: signing in; creating a recipe and reading its full cost; changing a purchase price and seeing the cost of recipes change; the assistant writing through the connector, then the write undone in Activity. The paper layout is a screenshot, not a journey.
+- Q-504: screenshots are attached to every interface PR as evidence, at computer and phone sizes; a blocking comparison applies to the package of components only.
+- Q-505: the MCP connector is tested by a test MCP client calling each tool; a trial with a real assistant is a human test of the milestone's acceptance.
+- Q-506: CI blocks on `pnpm check` and the end-to-end journeys, on every PR. No coverage threshold.
+- Q-507: the security level is the minimum of an exposed service: passwords hashed by a recognised library, limited sign-in attempts, HTTPS everywhere, security headers, sessions that expire, a dependency audit in CI. No penetration test. This replaces, for Comptoir, the "personal tool" threat model copied from Paddock.
+- Q-508: accessibility is checked automatically on every screen, blocking.
+- Q-509: one fictional example data set, shared by the mockups, the journeys and development; the reference cases of the computation are part of it.
+- Q-510: a daily backup of the database off the server, kept thirty days, restored as a trial at every milestone acceptance. Where it is stored is chosen at the foundations.
+- Q-511: a ticket is done when its acceptance criteria hold, its named tests exist and were seen failing once, `pnpm check` and the journeys pass, screenshots are attached for an interface ticket, the words are those of the glossary, the docs it touches are up to date, and the deployed version answers after the merge.
+
+### Lot 6: split into tickets
+
+Answered on the decision board on 2026-11-30, no point to discuss.
+
+- Q-601: the first usable version is delivered in three slices, each usable and accepted by Bram, each with its tools for the assistant. They are the milestones M1 (sign-in, articles, offers, recipes and material cost), M2 (steps, labour, energy, charges, channels, full cost and margins) and M3 (supplier report, Activity with undo and validations). The first usable version is complete at the end of M3.
+- Q-602: after it, the forecast first (M4), then invoice reading (M5). This settles the order left open by Q-101 and Q-109.
+- Q-603: all the screens of a slice are mocked up and validated by Bram before its tickets are written. The foundations have no screen and start at once.
+- Q-604: Bram creates the GitHub repository himself and gives its address. Claude pushes nothing before. The name of the repository and the address of the application are not given yet.
+- Q-605: backups go to object storage at a hosting provider. The provider is presented in the ticket that plugs it in.
+
+### After the split
+
+Bram, in the conversation, once the tickets of M0 were written:
+
+- The GitHub repository is https://github.com/Bram-van-Osta/Comptoir.git (Q-604).
+- CI runs on the self-hosted runners of the previous repository.
+- Hosting is not decided yet. Bram: "on ne le décide pas encore, je veux une image docker en sortie sur github, je déciderai comment déployer plus tard [...]". This supersedes Q-201 (a VPS) and the deployment part of Q-213: M0 ends on a Docker image published on GitHub, not on a page at a real address. It also changes Q-511: a ticket is done when the image built from the merge starts and answers, since no deployed version exists yet. The backups of Q-510 and Q-605 wait for the deployment.
+
+The independent critique of the tickets (docs/framing.md, "After the split") was run the same day by an agent that did not write them. Its mechanical findings are fixed in the tickets; the points that are a choice are framing lot 7.
+
+### Lot 7: after the critique
+
+Answered on the decision board on 2026-11-30, no point to discuss. Bram followed every recommendation.
+
+- Q-701: the skeleton becomes `main`: Claude creates `main` from `setup/skeleton` and pushes it. Tickets start from there, each on its branch and its PR.
+- Q-702: the change of password and the removal of an assistant's access come in the first slice, M1, in a minimal account screen.
+- Q-703: the page where a person authorises their assistant is mocked up with the screens of the first slice. It is a tenth screen.
+- Q-704: in the third slice the assistant reads the supplier report and the journal of changes through the connector.
+- Q-705: a navigation entry appears with its first screen: Recipes and Purchasing in M1, Profitability in M2, Activity in M3.
+
+### Steps in the first slice
+
+- Bram, on the mockups of M1, 2026-11-30: "Sur la fiche recette, ne manque-t-il pas les étapes ?", then "Oui, en tranche 1". The steps of a recipe, with their text and their times, enter M1: they are typed with the recipe and read on the technical sheet. The labour and the energy computed from those times stay in M2. This changes the content of the slices of Q-601.
+
+### Mockups of M1
+
+- Bram validated the mockups of the first slice on 2026-11-30: "Validées". The reference is [`../mockups/m1.html`](../mockups/m1.html), in direction J, plum palette, with a colour and an icon per category of recipe and per type of article. What he asked for on the way is in [`product/screens.md`](product/screens.md), "Mockups of M1".
+- Kept with that validation, as announced to him before it: a recipe can be duplicated, and a deletion can be undone from a banner shown for a few seconds.
+- Settled by the mockups: a recipe card shows the material cost in M1; Purchasing has two tabs, Articles and Suppliers; a supplier is a name and a note; the list of recipes is grouped by category, one category per line, in tiles of one size, with filter chips; the technical sheet and its printed page put the quantities in a narrow column and the method in a wide one; the recipe page in editing has its components and its cost side by side, its steps across the full width, and its actions in a menu beside the mode switch.
+
+### Assumptions of the tickets of M1
+
+Bram, 2026-11-30, on the three assumptions the tickets of M1 made and on the reachability of the connector:
+
+- A forgotten password is recovered by e-mail, sent through Resend. Bram: "on peut envoyer un mail via Resend". This replaces the command on the server that CPT-04.4 proposed.
+- The loss on an ingredient: the quantity typed is what goes into the recipe, and the loss is added on top to find what is bought. Bram: "ok".
+- Sign-in: a password of twelve characters at least, five failed attempts then a pause of fifteen minutes, a session that ends after thirty days without use. Bram: "ok".
+- The application will be reached from the web through a tunnel, so Claude's hosted clients can reach the connector. Bram: "on sera dans un tunnel donc accessible depuis le web".
+- The two pages of the password recovery, added to the mockups of M1 (views 1 bis and 1 ter), are validated. Bram: "Ok pour les deux pages".
+- Where a password is chosen, its rules are listed under the field and each turns green once it is met. Bram: "on peut mettre des règles de sécurité qui deviennent verts quand ok ?". The three rules, proposed by Claude and confirmed by Bram ("Oui, ces trois"): twelve characters at least, not one of the most common passwords, the two entries alike. No rule on capitals, digits or symbols: length protects more, and such rules push people to predictable patterns.
+
+### Lot 8: after the critique of the tickets of M1
+
+Answered on the decision board on 2026-11-30, no point to discuss. Bram followed every recommendation.
+
+- Q-801: a list of the journal, read only, comes in the first slice: who, what, when, before, after. Undo and validations stay in M3. The entry Activité of the navigation appears with it (Q-705).
+- Q-802: a quantity in a unit that does not convert is accepted, and the cost is marked incomplete with what is missing, as for an ingredient without a price.
+- Q-803: a category of recipes is created on the spot, from the choice of a recipe's category: a name, a colour, an icon. Renaming and reordering happen in the same place.
+- Q-804: a price can be corrected or removed, journaled; an offer, an article or a supplier can be deleted as long as nothing uses it, and otherwise the tool says what uses it.
+- Q-805: recovering a password by e-mail removes every assistant of the account; changing one's password from the account screen removes none.
+- Q-806: after a new password is chosen through the recovery link, the person is signed in directly.
+
+Claude's calls on the same critique, announced to Bram before he answered and not objected to:
+
+- A deletion in the interface is sent to the server only when its banner closes, eight seconds later; the real undo, from the journal, stays in M3.
+- Packaging is not a component of a recipe: it belongs to the channels, in M2.
+- Failed sign-in attempts are counted for the pair of the e-mail and the address of origin, so that a third party cannot lock an account.
+- An assistant's access token lasts one hour and is renewed by a refresh token; an authorisation ends after thirty days without use.
+- The first real trial of the connector comes right after its endpoint, with Claude Code on the same machine.
+- The name of the venue and the public address of the application are configuration values in M1; the venue becomes an object in M2.
+- Claude's call on CPT-05.4, 2026-12-01, replacing "eight seconds later" above: while the undo of its banner is the only way back from a deletion (M1 and M2, until the undo from the journal in M3), the banner is not timed. It stays until "Annuler" is pressed, it is closed by its close button, the next removal replaces it, or the page is left; the deletion is sent then. A banner that closed by itself after eight seconds would take the only way back from a person who reads slowly or needs more time to reach it, which WCAG 2.2.1 (Timing Adjustable) refuses. The component keeps an optional time, for a later banner that is not the only way back; that time stops while the pointer is over the banner or the focus inside it.
+
+### Merging
+
+- Bram, 2026-11-30, on the first pull request: "tu peux merger dès que c'est vert. On merge en squash ok ?". A pull request is merged by squash, by Claude, as soon as its checks are green; this is the autonomy already decided, with its way of merging. Until CI exists (CPT-01.3), green means that `pnpm check` passes locally.
+- Claude's call on CPT-01.3, 2026-11-30, forced by a fact: GitHub gives neither branch protection nor rulesets to a private repository of the organisation's plan, so "CI blocks" (Q-506) cannot be enforced by GitHub. The gate is the job `check` plus the rule that only a green pull request is merged, kept by whoever merges, as Paddock does. A paid plan would let GitHub enforce it; that is Bram's to decide and blocks nothing.
+
+### Design tokens and the mockups
+
+- Claude's call on CPT-03.2, 2026-11-30, forced by a fact: a mockup is published as one self-contained file, so it cannot import a file of the repository as the ticket's AC3 said. A mockup carries a copy of `packages/ui/src/tokens.css` between two markers, written by `pnpm mockups:tokens`, and `pnpm check` fails when the copy differs or when the mockup declares a token outside it. The values come from `mockups/m1.html`, the screens Bram validated. The ticket's wording is corrected in the same pull request.
+
+### The first journaled writes
+
+- Claude's call on CPT-09.1, 2026-11-30: the two writes of an account that existed before the journal (its creation by the command, the replacement of a weaker password hash at sign-in) are journaled in the same ticket, as a third step, so that Q-204 ("every write is journaled") holds from the first day. Sessions and failed sign-in attempts are not objects of the journal: nobody edits them, and they would fill it with noise.
+
+### Lot 9: the look of the base components
+
+Answered on the decision board on 2026-12-01, with the screenshots of the components and of the sign-in screen. Bram followed every recommendation, with one retouch.
+
+- Q-901: the select stays redrawn, the same on every device.
+- Q-902: the states of the buttons the mockup does not draw (hover, pressed, disabled) are kept as derived from the palette.
+- Q-903: an invalid field keeps its red border and a short red message under it that says what to do; a hint is a small grey text under the field.
+- Q-904: a required field is not marked; an optional one carries "facultatif" beside its label.
+- Q-905: the border of the fields and of the secondary buttons is darkened to a contrast of 3 to 1 on white and on the background of the page (`--line-strong`: `#ab8386` instead of `#cbb2b4`); the mockup follows.
+- Q-906: the text of a button that takes the whole width is centred.
+- Q-907: a number written with a point followed by exactly three digits stays refused as ambiguous (confirms Claude's call on CPT-06.1).
+- Q-908: a purchase price counts from its date only: the current price of an offer is the latest one dated today or before, today read in the time zone of the venue; a price dated tomorrow waits. Claude's call with it: the time zone of the venue is a configuration value in M1, as its name is (an IANA name such as `Europe/Paris`), until the venue becomes an object in M2.
+- Q-909: the texts of the sign-in screen are kept; while the form is sent, the button shows a spinner, centred, instead of the text "Connexion en cours…" (its accessible name says the sign-in is under way).
+
+### Lot 10: the screens of M2
+
+Answered on the decision board on 2026-12-01, with the screenshots of `mockups/m2.html`. Bram followed every recommendation; the mockup already shows them.
+
+- Q-1001: an appliance has a utilisation, 100 % by default, lowered once it is known (60 % for an oven, for example); the energy of a step is power × duration × utilisation × price of the kWh.
+- Q-1002: the share of the workshop is carried by working time only, the same time as the labour; the production hours are hours of work.
+- Q-1003: a recipe carries the working time of the bases it contains, pro rata of what it takes of their batch; the page says where each minute comes from.
+- Q-1004: the target margin rate is set per channel, with the channel.
+- Q-1005: the VAT rate is a default on the channel that a product can change; the model stays one rate per product and per channel, and the tool decides no rate.
+- Q-1006: the labour switch applies to every screen and is remembered per account.
+- Q-1007: the venue also has its weeks worked per year; the production hours of a month are the hours per week × the weeks worked / 12 (30 h × 46 weeks give 115 h, for example), so the weeks of closure are carried by the hours worked.
+- Q-1008: a recipe with no working time at all is marked incomplete ("aucun temps de travail") and comes up in "À regarder"; a step without time does not count.
+- Q-1009: the margin rate has two colours, green at the target or above, red under it, plus the amber of an incomplete cost and the grey of a recipe not sold on the channel.
+- Q-1010: the fixed charges and the price of the kWh are dated too, with their history; the cost always uses the value of the day.
+
+### Mockups of M2
+
+- Bram validated the mockups of the second slice on 2026-12-01: "Oui, validée". The reference is [`../mockups/m2.html`](../mockups/m2.html), in direction J, plum palette, with the answers of lot 10. The tickets of M2 are written from it (Q-603).
+- Claude's calls on the independent critique of the tickets of M2, 2026-12-01, Bram can reverse them: a step keeps a name without an appliance when it matches none, so the steps and the tools of M1 keep working, and creating or renaming an appliance links the steps whose name matches; the name and the time zone of the configuration seed the venue and are required only while no venue exists; the preferences of an account (the labour switch, the channel chosen) are not journaled, as they change no object of the venue; removing a selling price removes the product's packaging and VAT rate on that channel. The choices that are Bram's are framing lot 11.
+- Settled by the mockups, beyond lot 10 (the list is in [`product/screens.md`](product/screens.md), "Mockups of M2"): Profitability opens on three tabs, Channels, Venue and Appliances; a tile of the list of recipes keeps its size and gains a bar, the full cost, the price including tax and the margin rate; a recipe to look at stays in its category too; a recipe is sold on a channel when it has a price there, and each channel is a card on its page; a price, a VAT rate and a packaging are changed on the recipe page and on the page of the channel; the minimum price is shown including tax, rounded up to the cent; an incomplete cost reads "au moins" and its margin rate "au plus"; the appliance of a step is chosen among those of the venue, and a name typed in M1 that matches none makes its recipe incomplete; a missing setting of the venue makes every recipe incomplete; a fixed charge is typed per month or per year; the name, the time zone and the VAT of the venue are on the Venue tab, so the venue becomes an object; an article resold as it is costs its purchase price plus the costs of the channel.
+
+### Lot 11: after the critique of the tickets of M2
+
+Answered on the decision board on 2026-12-01. Bram followed six recommendations out of seven; Q-1107 goes the other way, and CPT-13.6 carries it.
+
+- Q-1101: a base on the list of recipes is a recipe sold on no channel whose yield is a mass or a volume; it shows its cost per kilogram, without a bar. No setting is added, and a base given a price becomes a tile like the others.
+- Q-1102: in M2 only what counts in pieces is sold: a recipe whose yield is a mass or a volume, or an article dosed in grams, is refused on a channel with the rule named. The rule can be lifted later without breaking anything.
+- Q-1103: for a venue not subject to VAT, the screens hide everything about VAT: no VAT column, no price excluding tax, a minimum price without "TTC", and the default VAT rate of a channel is optional.
+- Q-1104: the list of recipes opens on the channel last chosen, remembered per account, or else the first created; without any channel, the tiles keep their cost and a note invites to create one.
+- Q-1105: emptying the price of a product on a channel takes it off that channel, with the undo banner; deleting a channel or an appliance waits for M3.
+- Q-1106: without labour, a missing target hourly rate no longer makes a cost incomplete; the cost without labour is complete when nothing else is missing.
+- Q-1107: a duplicated recipe takes the selling prices, the VAT rates of its own and the packaging of the original, on each channel (against Claude's recommendation, which was a copy sold nowhere). CPT-07.10 is unchanged, as M1 has no prices; CPT-13.6 extends the duplication once prices, rates and packaging exist.
+
+### Amounts and quantities written as text
+
+- Claude's call on CPT-06.1, 2026-12-01: an amount or a quantity written with a point followed by exactly three digits is refused as ambiguous rather than read as a decimal or as a thousand; the decimal separator of the application is the comma. Bram confirmed it in lot 9 (Q-907).
+
+### The ingredients of a recipe
+
+- Claude's call on CPT-07.1, 2026-12-01: any article that is not packaging can be a component of a recipe, an article resold as it is included, since the glossary defines an ingredient by its use and not by its type. The noun of a piece of a yield ("parts") has no interface word yet: it is chosen with the mockup of the recipe sheet. Bram can reverse it.
+- Claude's call on CPT-07.1, 2026-12-01, after the review of its pull request: an article does not become packaging while a recipe uses it as a component, since the recipe would then hold what it refuses to take; the change is refused with the recipes named, as a deletion names what uses the article, and the offers of the article do not prevent it. Bram can reverse it.
+
+### Nested recipes
+
+- Claude's call on CPT-07.2, 2026-12-01: the quantity of a nested recipe is in a unit of the dimension of that recipe's yield, and the yield of a recipe other recipes hold does not change dimension while they hold it. Bram can reverse it.
+- Claude's call on CPT-07.2, 2026-12-01, after the review of its pull request: the expanded read of a recipe answers each recipe once, the recipe read first then every recipe it contains, a nested recipe named by its identifier. It is no longer unbounded: its size is bounded by the number of recipes below the recipe read, never by the number of paths that lead to them. Bram can reverse it.
+
+### Categories of recipes
+
+- Claude's call on CPT-07.4, 2026-12-01: a category takes one of the five category colours of the palette, renamed by their colour (amber, gold, copper, rose, lavender) rather than after the example categories; the two other dots of the mockup's picker are the colours of the types of articles and stay theirs, so a category is never mistaken for a type. Its icon is one of the eight the mockup offers. Bram can reverse it.
+
+### The tabs of Purchasing
+
+- Claude's call on CPT-06.5, 2026-12-01: the tab Fournisseurs comes with the screen of the suppliers (CPT-06.6), as an entry of the navigation comes with the first screen of its area; until then the screen of Purchasing shows the articles without tabs, rather than a tab whose panel would be empty. Bram can reverse it.
+
+### The tile of an incomplete recipe
+
+- Claude's call on CPT-07.5, 2026-12-01: an incomplete recipe's tile shows, under its cost, a short visible line of what is missing ("1 ingrédient sans prix"), beside the corner badge the mockup draws, whose reason the mockup gave only on hover: a sighted person reads it without a mouse. Bram can reverse it.
+
+### The screen of the suppliers
+
+- Claude's call on CPT-06.6, 2026-12-02, where the screen leaves the mockup (view 7): the name and the note of the supplier selected are edited in place, each committed when the person presses Enter (Control or Command with Enter for the note) or leaves the field, without the mockup's "Enregistrer" button, as on the page of an article and of a recipe; the note is a text of several lines, as a supplier's note may hold line breaks, and a line of the list shows them; the panel of the supplier selected carries a button that deletes it, which the mockup does not draw, since a supplier without an offer can be deleted (Q-804). Bram can reverse it.
+
+### A desktop application
+
+Decided by Bram in the conversation of 2026-12-02, after a discussion of the options (Tauri, React Native, Electron; a core in Rust or in TypeScript). It replaces the choices of 2026-11-30 on the device, the accounts, the hosting, the processes, the database, the sign-in, the connector's sign-in and the offline use; [`options.md`](options.md) holds the new state.
+
+- Comptoir is a macOS application, offline, installed on one station. Several stations are planned: what is stored from the first version allows a later synchronisation.
+- The application is built with Tauri 2, on the model of Bram's application Ranch: the React interface stays, the core is rewritten in Rust (domain, use cases and adapters as crates), and the data is in SQLite on the station. Option A of the discussion, chosen over a core kept in TypeScript (in the webview or in a Node sidecar): a native mobile application, later and offline too, needs the same core on the device, and a Rust library can be embedded in it.
+- No account and no sign-in in the first version. The change journal keeps its actors: the person at the station, the system, an assistant.
+- The data is saved by a manual export, read back by an import.
+- The application is signed and notarized with Bram's Apple account, delivered as a DMG, and updated by signed updates, as Ranch is.
+- The assistant reaches the application through a local MCP server delivered with it, as Ranch's `ranch-mcp`, instead of a connector signed in by OAuth.
+- Later, a synchronisation server can be set in the application: the same core in a server mode, deployed by whoever runs it, so the application is distributed without running a service. Authentication exists only between the application and that server. No lock for now: the last write wins.
+- Later still, a native mobile application, offline, with the same core and the same synchronisation.
+- The TypeScript code already merged (contexts, server, web application) becomes the specification of the port: each context is ported with its tests rewritten in Rust, then its TypeScript code is removed. The screens and their tests stay.
+- Name and logo: a session of mockups, as was done for Ranch, before the first release.
+
+### Name and logo
+
+Decided by Bram on 2026-12-02 after the session of mockups (`mockups/brand.html`): the name stays Comptoir, and the logo is concept 4, "Le ticket": a counter receipt with lines of costs and the total in raspberry, on the plum tile, with its versions redrawn on the 32 px and 16 px grids. The bundle identifier is `com.bramvanosta.comptoir`, which Bram accepted with the plan of the desktop application. The search of the session found the name crowded (a known tea brand and restaurant software use the word); Bram keeps it.
+
+### Pushing to main
+
+Decided by Bram on 2026-12-02, to go faster: a ticket no longer goes through a pull request. It is checked locally (rebased on `origin/main`, `pnpm check` and the checks it touches, exit codes read), squashed into one commit and pushed to `main`; the review stays, run locally before the push. CI runs on every push to `main` as a safety net, and a red run is fixed before anything else. The repository is private on the free plan, so nothing protects `main`; the ruleset comes with the public repository.
+
+Decided by Bram on 2026-12-03: once the work is on the `main` of the new public repository, a change reaches `main` only through a pull request again, under the ruleset of Ranch (a pull request required, the checks of `ci.yml` passing, no force push, no deletion). Pushing to `main` directly ends there.
+
+Claude's call on 2026-12-03, applying the decision above in the new repository: a ticket is developed on its branch as before, checked locally, then opened as a pull request to `main`; Claude merges it by squash, with the commit title `CPT-NN.M: what changes`, once the jobs `check`, `component` and `desktop` of `ci.yml` passed, which the ruleset "Main" requires. This is the autonomy of 2026-11-30 and "Merging" with GitHub now enforcing the gate that the private repository could not ("Merging", Claude's call on CPT-01.3). [`engineering.md`](engineering.md), "Working on this repository", describes the flow.
+
+### The public repository
+
+Decided by Bram on 2026-12-02. Comptoir becomes public like Ranch and Retake, under the account `Bramvanosta` beside them, and only once the work is done: a README written for a stranger as clean as Ranch's, every private piece of content checked out of the repository, and nothing private left in the history (the framing among others). The macOS runner runs only for a release. Before that, CI leaves the self-hosted runners of the previous repository for GitHub's hosted ones, since a public repository would run the code of a fork's pull request on them.
+
+Decided by Bram on 2026-12-03: the public repository is a new one under his own account `Bramvanosta`, not the organisation `Bram-van-Osta`, and it starts from one fresh commit on `main`, without the history, as Ranch did. The current repository `Bram-van-Osta/Comptoir` is archived once the new one holds the work. Going public is the start of the release work (CPT-18.5 to CPT-18.8): CI and the release run there.
+
+Decided by Bram on 2026-12-03, answering the two questions left open by the decision above:
+
+- The public repository holds everything of the old repository except `framing/`, the decision board and its answers, which stays in the old private repository `Bram-van-Osta/Comptoir`. Bram archives that repository himself, later, with no date: it is not a step before going live. The decision log, the tickets and the analyses are public. [`framing.md`](framing.md) says where the board lives.
+- The licence is MIT, as Ranch: `LICENSE` ("Copyright (c) 2026 Bram van Osta"), `"license": "MIT"` in every `package.json` of the workspace, and `license = "MIT"` in the workspace of `src-tauri/Cargo.toml`, inherited by every crate.
+
+Claude's call on 2026-12-03, for the public repository: every job of `ci.yml` runs on GitHub's hosted runners (`ubuntu-24.04`) instead of the self-hosted runners of the previous repository, which belong to the old organisation and must never run the pull requests of a public repository, which may come from a fork. `ci.yml` runs on every pull request and every push to `main`, a new push to a pull request cancelling the run before it, as Ranch's. The names of its jobs, `check`, `component` and `desktop`, are the required status checks of the ruleset of `main` and stay stable. The steps Bram and Claude take to go live are in [`tickets/18-desktop-shell-release/public-repository.md`](tickets/18-desktop-shell-release/public-repository.md).
+
+Decided by Bram on 2026-12-03: the personal facts are removed from the repository before it is published, and the competitor analysis of 2026-11-30 stays in the private archive beside `framing/`, which supersedes "the analyses are public" for that one analysis.
+
+### No more Docker image
+
+Claude's call in CPT-18.9, 2026-12-02, following "A desktop application"; Bram can reverse it. Nothing is deployed from a merge any more, so Q-511 loses its last clause (the image built from the merge starts and answers): a ticket is done when its criteria hold, its named tests were seen failing, the checks are green, its screenshots are attached for an interface ticket, its words are those of the glossary and its docs are up to date. Q-507 becomes the security level of a desktop application, written in options.md ("Security level") and in docs/engineering.md ("Proportion"). CI runs on every push to `main` only, with the jobs `check`, `component` and `desktop`; the workflow that checked the titles of pull requests goes with them.
+
+### The menu bar in French
+
+Decided by Bram on 2026-12-02, asked when CPT-21.1 put "Exporter les données…" in Tauri's default menu, which is in English: the menu bar is entirely in French, built explicitly (Fichier, Édition, Présentation, Fenêtre, Aide), its items found by their ids (CPT-18.10).
+
+### The tickets of the port of M1
+
+Claude's calls on writing the tickets of M1 for the Rust core, 2026-12-02; Bram can reverse each.
+
+- A command keeps the shape of the route it replaces (its fields, the tags of its unions, a ratio as two texts), and a refusal crosses as the typed error of the commands with its kind (the route's code), its message and its data, so that a screen changes its calls and not its logic (CPT-06.16).
+- A write unit on SQLite begins with `BEGIN IMMEDIATE` under a busy timeout, so the units of the application and of the MCP server follow each other; the row and advisory locks of PostgreSQL are not ported, their contract tests becoming two units on two connections (CPT-06.14). SQLite defers no unique constraint, so a move of places never holds two rows on one place (CPT-07.20).
+- Until the venue is an object (CPT-12.5, M2), today at the venue is the day at the station in the system's time zone, behind a port of the station's time in the kernel, whose adapter on chrono's `Local` lives in the app crate alone, the feature `clock` named there only and the rest held clock-free by the dependency rules (CPT-06.13); the desktop frame shows no name of the venue, and the printed sheet has the date alone at its foot (CPT-07.7).
+- The journeys stay in Playwright and run on the Rust core through a shell for tests alone, `comptoir-journeys`, which serves the built interface and the commands over the loopback, never shipped, since Tauri's WebDriver does not reach a macOS application; the sign-in journey goes (CPT-05.7, CPT-05.10).
+- The example data becomes a Rust crate that only tests and tools use, its reference cases moving with it; its loader is a binary the release never builds, which loads into a folder it is given (CPT-05.8, CPT-05.2).
+- The TypeScript goes in the order the Node server composes it: the material cost with the proposals of a component and the example data, then Recipes, then Purchasing, then the server, PostgreSQL, the HTTP client and the sign-in (CPT-08.6, CPT-07.27, CPT-06.20, CPT-05.9). The kernel's TypeScript stays where the interface uses it.
+- On the Activité page the person at this station is said "Ce poste", with the badge "Poste", a default Bram validates on a mockup before CPT-09.6 starts (docs/questions.md); an actor's key is `person:<station>`, `assistant:<station>:<name>` or `system:<name>` (CPT-09.4, CPT-09.6).
+- The local MCP server uses rmcp 3.11.0, the latest release published two weeks before, where Ranch pins 1.6.0. Its tools take amounts and quantities as the decimal texts a person types and answer them rounded to the cent beside the exact ratio; a refusal is a result marked as an error with its kind; `destructiveHint` is true for a tool that changes an existing object, as the specification means it, where CPT-10.2 written for the web said false for every write. CPT-10.2 and CPT-10.3 are rewritten in their epic, and the trial with a real assistant moves to CPT-20.2, where Claude Desktop is configured by hand from the documentation.
+- The export is a SQLite file made by `VACUUM INTO` with a table of its format; the import rebuilds a database from the application's migrations and copies the rows it knows into it, refuses anything else, then copies those rows into the live database in one unit begun with `BEGIN IMMEDIATE` on a connection the checked file is attached to, never swapping the file, so nothing restarts and the MCP server need not stop; it replaces the station's data (never merges), after a confirmation and a copy kept when the station has data; a restore into an empty station adopts the file's station identifier, an import onto a station that has data keeps its own (CPT-21.2, CPT-21.3); in M1 both are items of the application's menu (epic 21).
+- An application that quits with the banner of an undo open sends nothing: the thing stays (CPT-07.12).
+
+### The supported Macs
+
+Decided by Bram on 2026-12-02. An Intel Mac on macOS 10.13 High Sierra must stay supported beside the Macs with Apple Silicon; Bram wants both supported, the Apple Silicon version on the latest techniques, and one interface for both if possible. It replaces "Apple Silicon only (`aarch64-apple-darwin`)" of epic 18, which held while the Macs with Apple Silicon were the only ones supported.
+
+- Comptoir runs on the Macs with Apple Silicon and on an Intel Mac on macOS 10.13 High Sierra. It is one application built universal (`universal-apple-darwin`), its `bundle.macOS.minimumSystemVersion` at 10.13. Rust builds `x86_64-apple-darwin` for macOS 10.12 and later since Rust 1.74, `aarch64-apple-darwin` for macOS 11 and later ([platform support](https://doc.rust-lang.org/rustc/platform-support/apple-darwin.html), [the announcement](https://blog.rust-lang.org/2023/09/25/Increasing-Apple-Version-Requirements/)); 10.13 is Tauri 2's default minimum.
+- One interface for both. Tauri draws it in the system's WKWebView ([webview versions](https://v2.tauri.app/reference/webview-versions/)), which gets no update of WebKit once Apple stops updating that macOS: on High Sierra it is the WebKit of Safari 13.1.2 (July 2020), when the Safari update is installed, and of Safari 11.1.2 otherwise. The interface's build targets the WebKit of Safari 13.1, the minimum the station must have; Safari 11.1.2 is not supported, so the Intel Mac must have the Safari 13.1.2 update. Vite's default target, `baseline-widely-available`, resolves to Safari 16.4, so the interface as built today is not guaranteed to run there. A mechanical check refuses the CSS and the JavaScript that target lacks (CPT-18.11).
+- What a newer macOS offers (native features, window materials) is used by the native shell when the running macOS has it, behind a check of the version, never by a second interface. Some Tauri APIs need a newer macOS (printing a webview needs macOS 11, for example): the shell offers them only where the system has them.
+- The assistant needs a macOS its client supports: Claude Desktop asks for macOS 13 or later ([Claude's help](https://support.claude.com/en/articles/10065433)), the ChatGPT app for macOS 14 or later ([OpenAI's help](https://help.openai.com/en/articles/9395554)). The assistant is not available on the High Sierra Mac; the application works there without it. ChatGPT on the web reaches only remote MCP servers over HTTPS ([OpenAI's help](https://help.openai.com/en/articles/12584461)), not the local `comptoir-mcp` (CPT-20.1): it reaches Comptoir with the synchronisation server ("The assistant from ChatGPT on the web" below).
+- The cost: the release builds both architectures, which doubles the minutes of its macOS runner; no runner of CI has macOS 10.13, so the interface on the Intel Mac is checked by hand, by Bram, at each release that changes the interface, as CPT-18.11 describes.
+
+### The assistant from ChatGPT on the web
+
+Decided by Bram on 2026-12-02, asked with "The supported Macs". ChatGPT on the web reaches only a remote MCP server over HTTPS ([OpenAI's help](https://help.openai.com/en/articles/12584461)), never the local `comptoir-mcp`; exposing the Mac through a tunnel or a relay would leave the threat model of a desktop application that opens no port.
+
+- The assistant from ChatGPT on the web comes with the synchronisation server (milestone S): that server, which already holds the data of the stations and is reached over HTTPS, serves a remote MCP endpoint with its own sign-in. Nothing of it is in M1, and no tunnel or relay to a station is built.
+- The local MCP server stays in M1 (epic 20): the assistant reaches a station through a desktop client on that Mac (Claude Desktop, CPT-20.2).
+- The remote endpoint reuses the tools of the local server (CPT-10.2, CPT-10.3), so that both serve the same tools; its sign-in, its actor and its security review are written with the epic of the synchronisation.
+
+### The interface on the WebKit of Safari 13.1
+
+Decided by Bram on 2026-12-02, answering the question that laid out what "The supported Macs" costs once CPT-18.11 was tried (a build for `safari13.1`, `es-check` on the bundle, the lint tools tried): "Garder High Sierra, chantier". The Intel Mac on High Sierra stays supported, with one interface for both Macs, built for the WebKit of Safari 13.1, and all the work that takes is done before the end of M1. It is epic 23, which replaces CPT-18.11 (canceled).
+
+What the trial found, and so what it costs:
+
+- `BigInt` (Safari 14) is syntax in the TypeScript kernel (`packages/kernel/src/ratio.ts`, `money.ts`, `quantity.ts`) and in about fifteen files of the web client that use a ratio or a `bigint` (`formatting/shown-numbers.ts`, `recipes/component-line.tsx`, `purchasing/offer-difference.ts` among them). It can be neither lowered nor polyfilled.
+- Base UI 1.x supports the browsers of "Baseline Widely Available" at the time of its last major ([its about page](https://base-ui.com/react/overview/about); its [`.browserslistrc`](https://github.com/mui/base-ui/blob/master/.browserslistrc) starts at Safari 16.4). Its bundle calls `WeakRef` (Safari 14.1, no faithful polyfill) to give the focus back, uses `Object.hasOwn` (15.4) and the `inert` attribute (15.5), which Safari 13.1 ignores.
+- Our own code: `String.prototype.isWellFormed`, `crypto.randomUUID` (the kernel), top-level await (`main.tsx`), `Intl.ListFormat` (14.1), `.at()`, `toSorted` and `toReversed`.
+- The CSS, about 200 findings: `gap` in flex containers (86), `:focus-visible` (33), the alignment values `start` and `end` in flex containers, `color-mix()`, `inset`, the range syntax of media queries, `:has()`, `dvh`, `:is()`, `field-sizing` (which no Safari of High Sierra has, and Safari only since 26.2), `overscroll-behavior`, `scrollbar-width`, `user-select` without its prefix, `border-inline-width`.
+- The tools: Biome's `useBaseline` reads only CSS against a Baseline year, never a browser list ([its rule](https://biomejs.dev/linter/rules/use-baseline/)); `stylelint-no-unsupported-browser-features` misses `inset` and `color-mix()` and sees a flex `gap` only beside `display: flex` in the same rule; `stylelint-browser-compat` is a beta that misses the flex `gap`; [`eslint-plugin-compat`](https://github.com/amilajack/eslint-plugin-compat) catches the globals and the statics, not the methods of an instance held by a variable; [`es-check`](https://github.com/yowainwright/es-check) reads the built JavaScript against a browserslist.
+
+Claude's calls on the work, 2026-12-02; Bram can reverse each.
+
+- **The target in one place, checked mechanically.** The target is the browserslist query `safari >= 13.1`, written once as `browserslist` in the root `package.json`; the Vite configurations derive `build.target` and `build.cssTarget` (`safari13.1`) from it ([Vite's build options](https://vite.dev/config/build-options): a browser version is accepted, the syntax lowered by Oxc, the CSS by Lightning CSS, and nothing polyfilled). Four checks hold it: the stylesheets by a check of `packages/tooling` built on PostCSS and [`@mdn/browser-compat-data`](https://github.com/mdn/browser-compat-data), which knows the context a feature needs (a `gap` is accepted only in a rule whose `display` is `grid`); the built-ins of JavaScript by a TypeScript project of the production code of the interface whose `lib` holds only what Safari 13.1 has (ES2019, the pieces of ES2020 and ES2021 it has, then the DOM) and whose `target` refuses a `BigInt` literal; the Web APIs by `eslint-plugin-compat`, run for that rule alone beside Biome; the built bundle by `es-check` against the browserslist. The checks land first with an allowlist of today's findings, which no later ticket may grow and each ticket of the epic shrinks; the allowlist is empty and removed at the end.
+- **The web client does no exact arithmetic.** Bram's rule below ("The interface only shows") makes it a rule; this is how it lands. Every amount, quantity, ratio, cost, share and difference a screen shows comes from the core already computed and already written, and a write sends what the person typed, as a text, for the core to read and refuse on its field, as the tools of the local MCP server already do (CPT-20.1). It supersedes, in "The tickets of the port of M1", "a ratio as two texts" in the shape of a command and "the kernel's TypeScript stays where the interface uses it": the exact ratio no longer crosses to the interface, and the TypeScript kernel leaves the web bundle. `packages/kernel` is then used only by the TypeScript contexts and the Node server, the specification of the port, and goes with them in CPT-05.9, as the port already plans for what the interface no longer imports.
+- **The CSS is written for Safari 13.1**, with the look unchanged on the recent Mac, proved by the screenshots of the component tests compared as they are: a flex `gap` becomes margins between the children or a grid, whose `gap` Safari 12 has; `inset` its four sides; the values `start` and `end` of the alignment of a flex container `flex-start` and `flex-end`; `:is()` and `:has()` plain selectors or a class the component sets; `:focus-visible` a `:focus` style that the component limits to the keyboard (the class it sets when focus came from a key); `dvh` a height the shell sets; `color-mix()` tokens of their own in `tokens.css`; the range syntax of media queries `min-width` and `max-width`; `user-select` with its `-webkit-` prefix; the logical borders their physical sides. `field-sizing` has no equivalent in Safari 13.1: the fields that grow with their text (`inline-field.css`, `recipe-page.css`) are sized by the component from a hidden copy of their text, on every Mac, so the look is the same on both. `overscroll-behavior` and `scrollbar-width` have none either; they are dropped, the page bouncing at its ends and the bar of a list drawn by the system, a difference of the recent Mac Bram sees in the screenshots.
+- **`overflow-wrap: anywhere` becomes `word-break: break-word`** (Claude's call, 2026-12-03, from the allowlist of CPT-23.1; Bram can reverse it). `anywhere` is Safari 15.4 (`@mdn/browser-compat-data`, `css.properties.overflow-wrap.anywhere`); four rules of `apps/web` use it so that a long name without a space breaks inside its column. `word-break: break-word` has been in Safari since version 3 and, as [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/word-break) says, has the effect of `overflow-wrap: anywhere` with `word-break: normal`; unlike `overflow-wrap: break-word`, which leaves the min-content width as it is ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-wrap)), it lowers it as `anywhere` does, so a grid or flex column keeps its width. The value is deprecated in the specification and kept by every browser for compatibility; CPT-23.17 rewrites the four rules with it.
+- **The full height of the window is `100vh`, which no script sets** (Claude's call, 2026-12-03, for CPT-23.17; Bram can reverse it). The call above had the shell set the height that replaces `dvh`. `dvh` differs from `vh` only where a bar of the browser comes and goes, which a window of the Mac never has, in Safari 13.1 or in the recent WebKit; a height measured by a script would come one layout late, which changes pixels elsewhere on the page (CPT-23.16). The shell and its navigation take `100vh`, and the screenshots are unchanged.
+- **`::-webkit-scrollbar { display: none; }` replaces `scrollbar-width: none` on the gallery strip** (Claude's call, 2026-12-03, for CPT-23.16; Bram can reverse it). WebKit has had `::-webkit-scrollbar` long before Safari 13.1, and the check of the stylesheets accepts it, so the strip of the gallery keeps no bar and its screenshot is unchanged, where the call above had the system draw the bar. It concerns the gallery of `packages/ui` alone.
+- **The runtime dependencies were read against Safari 13.1**, on their docs and their published files (2026-12-02). React 19 states no browser list since the requirements of React 18 (`Promise`, `Symbol`, `Object.assign`, [legacy docs](https://legacy.reactjs.org/docs/javascript-environment-requirements.html); the [upgrade guide of React 19](https://react.dev/blog/2024/04/25/react-19-upgrade-guide) adds none); its production build guards `queueMicrotask` and `reportError` and falls back from `MessageChannel`: kept. React Router states none ([its modes](https://reactrouter.com/start/modes)); `crypto.randomUUID` appears only in its server and session code: kept. lucide-react states none and uses nothing newer: kept. `@tauri-apps/api` is compiled for ES2019 ([its `tsconfig.json`](https://github.com/tauri-apps/tauri/blob/dev/packages/api/tsconfig.json)): kept. i18next 27 and react-i18next 18 target ES2020 and Safari 14 ([i18next's changelog](https://github.com/i18next/i18next/blob/master/CHANGELOG.md), [react-i18next's](https://github.com/i18next/react-i18next/blob/master/CHANGELOG.md)): Safari 13.1 parses ES2020 but for `BigInt`, which they do not use, and `Intl.ListFormat` is reached only by their `list` formatter, which the catalog does not use; they are kept outside their stated target, held by `es-check` on the bundle and by Bram's check, and the catalog moves to a module of its own if a release of theirs breaks it.
+- **The check of the bundle runs in `pnpm check`** (Claude's call, 2026-12-03, for CPT-23.18; Bram can reverse it). `pnpm check:bundle` builds the interface with Vite into `node_modules/.comptoir/bundle/` and reads it with `es-check` 9.9.0 and the check of the stylesheets; the build takes a few seconds, so it runs in `pnpm check` beside the checks of the sources, on a developer's machine as in CI, rather than in a step of CI alone. `es-check` finds a method of an instance only on a receiver it can see (`[a, b].at(-1)`, not `dishes.at(-1)`, as its README says of its inference of receivers): the type check of `apps/web/tsconfig.safari.json` holds our own code to the target, and what a dependency calls on a variable is left to Bram's check on the Intel Mac.
+- **Safari 13.1.2 is an assumption to verify on the Mac.** Tauri's [table of webview versions](https://v2.tauri.app/reference/webview-versions/) maps macOS 10.13.6 to the WebKit of Safari 11.1.2 and does not say that the Safari update replaces the system's WebKit; "The supported Macs" holds that it does. Bram's check (CPT-23.18) reads the version of WebKit the application's webview reports before anything else.
+
+### The interface only shows
+
+Decided by Bram on 2026-12-02, in his words: "Je suis pour bouger un max vers le cœur rust toute manière. L'interface doit juste afficher bêtement. Si on a des calculs, de l'affichage, c'est le cœur rust qui le fait. C'est une règle."
+
+- The interface shows what the core answers and computes nothing. Every computation is the core's: amounts, quantities, ratios, costs, shares, differences, sorting, comparisons, search. So is every value shown that derives from the data: a number, an amount, a percentage and a day written in French, a quantity with its unit and its plural, a list of names joined as French joins it, the names a refusal says. The interface keeps the layout, the interaction, and the static texts of its catalog (labels, headings, the sentences of a refusal by its kind).
+- A write sends what the person typed, as text; the core reads it and refuses it on its field.
+- It is held mechanically where it can be: the production code of `apps/web` and `packages/ui` imports nothing of `@comptoir/kernel`, and uses no `BigInt` and no `Intl` (CPT-23.2); the rule is in [`engineering.md`](engineering.md), "Architecture".
+
+### What replaces Base UI
+
+Decided by Bram on 2026-12-02, asked when the work above showed that Base UI does not run on Safari 13.1 ("on a besoin d'une lib tel que base ui ? On peut pas faire sans ? Ou une version légère ?"): "Version légère".
+
+- Base UI is used only inside `packages/ui`, in eleven files (tabs, alert dialog, autocomplete, field, popover, menu, button, radio and radio group, select, and its CSP provider), so the change stays inside that package. Safari 13.1 has no `<dialog>`, no `inert` and no Popover API, so the background of a dialog is hidden from screen readers by `aria-hidden` on its siblings.
+- Button, radio group, tabs and field are native elements with the roles, states and keyboard of the [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/). Dialog, popover, menu, select and autocomplete are written in `packages/ui`. Only the two hard parts are taken from small libraries, and only if their support of Safari 13.1 holds; otherwise they are written too.
+- What was found, 2026-12-02. None of the libraries states a version of Safari. [Floating UI](https://floating-ui.com/docs/autoUpdate) asks for `ResizeObserver` and `IntersectionObserver` to follow the reference, which Safari 13.1 has (13.1 and 12.1); `@floating-ui/dom` 1.8.0 (2026-07-11) and its `core` and `utils` use nothing newer, where `@floating-ui/react` calls `WeakRef` and uses `inert`. [focus-trap](https://github.com/focus-trap/focus-trap) and [tabbable](https://github.com/focus-trap/tabbable) say they focus on desktop browsers, Safari among them, and have dropped only Internet Explorer; their files are ES5, `checkVisibility` is called only where it exists, and focus-trap hides the siblings of the trap with `aria-hidden` when asked (`isolateSubtrees: 'aria-hidden'`, read in 8.2.5), which is what Safari 13.1 needs. The complete headless libraries were read too, and none fits: React Aria states no version ([its quality page](https://react-aria.adobe.com/quality)), Radix, Ariakit and Headless UI state none, Headless UI uses `inert`, Reach UI is no longer maintained ([its repository](https://github.com/reach/reach-ui)).
+- Claude's call on that finding; Bram can reverse it: their support holds, since what they state and what they ask is what Safari 13.1 has, their code was read, and the checks of the bundle and Bram's check on the Intel Mac hold them after. `@floating-ui/dom` positions the popups and `focus-trap` (with `tabbable`) holds the focus in a dialog and a menu, at the versions published two weeks before their ticket. Each component of `packages/ui` has its keyboard, takes the focus and gives it back, hides the background from screen readers where it is modal, and has component tests of each (CPT-23.11 to CPT-23.14).
+
+### The actors of the Activité page
+
+Decided by Bram on 2026-12-03, asked whether the default of the open question was kept ("Tu valides ce choix, ou tu veux d'abord voir la maquette ?"): "Ik go".
+
+- The person at this station is said "Ce poste", with the badge "Poste". No mockup of the actors is made before CPT-09.6: the ticket writes it on the mockup of CPT-09.3, the account replaced by the station.
+- Claude's call, the same day, for the other question of that mockup; Bram can reverse it: the person of another station, met after an import onto a station that has data (CPT-21.3) and later with the synchronisation, is said "Autre poste" followed by the last four characters of that station's identifier ("Autre poste 00b2", an example), with the badge "Poste", one chip per station. The four characters are in the name the line and the chip show, not in the badge: a badge is an icon alone, whose label only assistive technology hears (`aria-label`), and two other stations must show two chips one can tell apart.
+
+### focus-trap 8.2.6 taken before its two weeks
+
+Decided by Bram on 2026-12-03: "Et pourquoi attendre le 6 décembre ? Go maintenant on bloque rien je veux terminer ce mvp".
+
+- CPT-23.12 takes `focus-trap` 8.2.6 (2026-11-22) now rather than on 2026-12-06, when it would have been published two weeks. It is the release that stops the delayed return of the focus of a released trap from overriding a trap opened since, which the dialog and the popover need; its release notes are read as for any dependency.
+
+### The name of an appliance in the totals of the steps
+
+Claude's call, 2026-12-03, for CPT-07.9; Bram can reverse it.
+
+- The totals of the steps write each appliance as it was typed (`25 min de Four`), where the mockup writes it in lower case (`25 min de four`): lowering its case would break a proper name, such as the name of a brand of oven. The placeholder of the field suggests it in lower case (`four`).
+
+### What a removal waiting for its banner shows
+
+Bram, 2026-12-03, for CPT-07.12: Claude's proposal, kept as it was built.
+
+- While a removal waits for its banner, only what it removes is hidden: the line, the step or the tile. The count of the components, the numbers of the steps and their totals, the cost of the recipe and the counts of the list stay what the core last wrote, and change once the removal is sent and the core read again, since the screen computes and writes nothing (an example: with the second of three steps hidden, the steps show 1 and 3 until the removal is sent).
+- The banner lies over the bottom of the screen, beside the navigation on a computer and above its bar on a phone, which the mockup describes ("en bas") and does not draw. It says "Composant retiré : Beurre doux.", "Étape 2 supprimée." or "Recette supprimée : Flan exemple." (examples), with "Annuler" and a close button "Fermer".
+- A removal the core refuses or does not answer once sent shows its thing again, at its place, and says why where the banner was, naming it, until the next removal or the next page.
+- Supprimer la recette asks no question before it: the banner is its way back, as the mockup has it.
+
+### The technical sheet and its printed page
+
+Claude's calls, 2026-12-03, for CPT-07.7; Bram can reverse each.
+
+- The sheet reads its own command, `read_recipe_sheet`, so the capability of the window gains its permission `allow-read-recipe-sheet` beside `core:webview:allow-print`, where the ticket names the print alone. The foot of the printed page gives the day at the station, which `read_recipe` does not read; the sheet asks the core for it with every value it shows, and asks no cost.
+- The bases to prepare and what to weigh keep the order of the components of the recipe, on the screen and on paper, where the two views of the mockup list the bases in two different orders.
+- A base takes the badge of its category, as its line in editing does; the mockup draws the badge of the category Bases, which is the category of the bases of the example data.
+- The printed page is laid out in pages by the interface: WebKit, which prints the window, repeats on a next page neither the head of a table ([bug 17205](https://bugs.webkit.org/show_bug.cgi?id=17205), open) nor an element fixed in print, as a print of the page by the WebKit of macOS showed. The sheet is drawn out of sight at the width of its pages, its lines and steps measured once the fonts have loaded, and laid out in pages of 186 by 255 mm, each with its title (the head on the first, a band of the name on the next ones) and its foot. That size fits an A4 page as WebKit prints the window, without margins (Tauri gives WKWebView none) and shrunk by 1.25, and as Chromium prints it for the journeys; a page within the larger margins a print dialog may be set to could overflow. Bram checks the print of the window on a long recipe.
+- `Imprimer` shows only where the window can print, as the core says (`printAvailable` of the sheet): on macOS, `window.print()` reaches Tauri's command `print` of the webview, which needs `core:webview:allow-print` and runs `printOperation(with:)` of WKWebView, from macOS 11 alone; on the High Sierra Mac it would do nothing, so the button is not there. The core reads the version of macOS through `NSProcessInfo` (`objc2-foundation`, already built for Tauri).
+
+### The order of the milestones after M1
+
+Decided by Bram on 2026-12-03, on Claude's proposal of the same day. After M1 comes R1, the first signed release (the end of D0, CPT-18.5 to CPT-18.8, in the new public repository). Then, in this order:
+
+1. IA1, a recipe read from a photo of its sheet: the first use of AI inside the application (use 1 of the analysis of AI in the application, 2026-12-03), and the first real test of the application by the pastry chef. Choice A of that analysis is answered by it; choices B to F stay open until IA1 is written.
+2. The redesign of the interface on Prune A, mocked up by its own session.
+3. M2, full cost and margins.
+4. M3, suppliers and control of the assistant.
+5. M4, forecast, right after M3.
+6. AL, allergens and the printed dossier, a new milestone.
+7. IA, the other uses of AI in the application (steps from a text, steps rewritten, a recipe reviewed, the palette that reads a sentence, the panel Demander, allergens proposed).
+8. M5, invoice reading, on the same crate as the AI.
+9. S, synchronisation, with the remote MCP endpoint.
+10. Mobile.
+
+The ideas of the catalog outside any milestone (selling, production, the laboratory and compliance, costs, steering) come after, their order decided on their mockups.
+
+### AI in the application, choices B to F
+
+Decided by Bram on 2026-12-03, as recommended by the analysis of AI in the application of the same day (`docs/product/analyses/2026-12-03-ai-in-app.md`, on the branch of the redesign until it is merged), for IA1 and the uses after it:
+
+- B. Claude through Anthropic's API: its larger model for photos and PDFs, its small one for short texts, behind a port of the core so another provider can be plugged. The screens name no model.
+- C. Bram's own API key, typed once in the tab Assistant of the Réglages and kept in the macOS Keychain by the core; no relay.
+- D. Off until turned on in the Réglages, where what leaves the Mac is said, as each sheet says it; nothing is sent without a gesture of the person.
+- E. A write that started as a draft is journaled under the person at the station who confirmed it ("Ce poste"), its source noted in the detail of the entry ("depuis une photo"). The actor "assistant" stays the one of the MCP connector.
+- F. Mockups first: the screens of the use are mocked up in Prune A and validated by Bram before its tickets are written.

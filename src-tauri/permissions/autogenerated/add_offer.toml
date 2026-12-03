@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-add-offer"
+description = "Enables the add_offer command without any pre-configured scope."
+commands.allow = ["add_offer"]
+
+[[permission]]
+identifier = "deny-add-offer"
+description = "Denies the add_offer command without any pre-configured scope."
+commands.deny = ["add_offer"]
