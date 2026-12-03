@@ -52,6 +52,9 @@
     "allow-move-category",
     "allow-list-changes",
     "allow-list-actors",
+    "allow-read-assistant-settings",
+    "allow-save-assistant-key",
+    "allow-remove-assistant-key",
     "core:webview:allow-print"
   ]
 }

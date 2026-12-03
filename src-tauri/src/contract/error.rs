@@ -94,6 +94,12 @@ pub enum ErrorDto {
     },
     /// Other recipes hold the recipe as a component: it is kept, and they are named.
     RecipeInUse { message: String, data: RecipeUses },
+    /// The provider of the assistant refused its key: nothing is kept.
+    KeyRefused { message: String },
+    /// The provider of the assistant could not be reached: nothing is kept.
+    ProviderUnreachable { message: String },
+    /// The Keychain of macOS refused a read or a write of the key.
+    Keychain { message: String },
 }
 
 /// The message of a failure of the database, the interface's own: what SQLite said (a path, a
@@ -104,7 +110,19 @@ pub const DATABASE_MESSAGE: &str = concat!(
     " n'ont pas pu être lues ou écrites."
 );
 
+/// The message of a failure of the Keychain, the interface's own: what the system said goes to
+/// the log.
+pub const KEYCHAIN_MESSAGE: &str = "Le trousseau de macOS n'a pas pu être lu ou écrit.";
+
 impl ErrorDto {
+    /// A failure of the Keychain: its own message, what the system said written to the log.
+    pub fn keychain(error: impl std::fmt::Display) -> Self {
+        eprintln!("comptoir: the Keychain refused a request: {error}");
+        Self::Keychain {
+            message: KEYCHAIN_MESSAGE.to_string(),
+        }
+    }
+
     /// A failure of the database: its own message, what the database said written to the log
     /// (the error output of the application).
     pub fn database(error: impl std::fmt::Display) -> Self {

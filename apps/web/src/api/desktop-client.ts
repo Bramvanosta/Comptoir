@@ -1,6 +1,7 @@
 import { PRODUCT_NAME } from "../product-name.ts";
 import {
   type About,
+  type AssistantSettings,
   type Article,
   type ArticleChange,
   type ArticleCreation,
@@ -118,6 +119,9 @@ const KINDS_OF_THE_CORE = {
   recipe_would_contain_itself: "recipe_would_contain_itself",
   recipe_used_as_a_component: "recipe_used_as_a_component",
   recipe_in_use: "recipe_in_use",
+  key_refused: "key_refused",
+  provider_unreachable: "provider_unreachable",
+  keychain: "keychain",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };
@@ -208,6 +212,15 @@ export const desktopApi = {
     answered(() => commands.listChanges(query)),
   /** Every actor of the change journal once, the latest to act first. */
   listActors: (): Promise<JournalActors> => answered(() => commands.listActors()),
+  /** The settings of the assistant: whether a photo may be read, and the ending of the key kept. */
+  readAssistantSettings: (): Promise<AssistantSettings> =>
+    answered(() => commands.readAssistantSettings()),
+  /** Keeps the key typed in the Keychain once the provider accepts it. */
+  saveAssistantKey: (key: string): Promise<AssistantSettings> =>
+    answered(() => commands.saveAssistantKey(key)),
+  /** Removes the key kept, which turns the reading of a photo off. */
+  removeAssistantKey: (): Promise<AssistantSettings> =>
+    answered(() => commands.removeAssistantKey()),
   /**
    * The articles the filter keeps, in the order of the list, each with what its line shows
    * written, and how many articles there are and how many have no unit price.

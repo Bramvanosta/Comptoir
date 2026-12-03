@@ -4,6 +4,7 @@
 
 mod about;
 mod articles;
+mod assistant;
 mod categories;
 mod component_proposals;
 mod components;
@@ -25,6 +26,9 @@ pub use articles::{
     change_article_inner, change_article_on_its_page_inner, create_article_inner,
     delete_article_inner, list_articles_inner, list_shown_articles_inner, read_article_inner,
     read_article_on_its_page_inner, read_article_uses_inner,
+};
+pub use assistant::{
+    read_assistant_settings_inner, remove_assistant_key_inner, save_assistant_key_inner,
 };
 pub use categories::{
     change_category_inner, create_category_inner, list_categories_inner,
@@ -120,6 +124,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             categories::tauri_commands::move_category,
             journal::tauri_commands::list_changes,
             journal::tauri_commands::list_actors,
+            assistant::read_assistant_settings,
+            assistant::save_assistant_key,
+            assistant::remove_assistant_key,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.
