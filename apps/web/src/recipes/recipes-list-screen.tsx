@@ -5,9 +5,12 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
+  CameraIcon,
+  ChevronDownIcon,
   Field,
   type FilterChip,
   FilterChips,
+  Menu,
   PlusIcon,
   TriangleAlertIcon,
 } from "@comptoir/ui";
@@ -21,11 +24,15 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router";
+import { desktopApi } from "../api/desktop-client.ts";
 import { ListInvitation } from "../listing/list-invitation.tsx";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import type { LineOfRecipes, RecipeFilter, ShownRecipes } from "../api/bindings.ts";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
+import { Path } from "../routes/paths.ts";
 import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
+import { asksTheCreation } from "./creates-a-recipe.ts";
 import { useListedRecipes } from "./listed-recipes.ts";
 import { RecipeCreationForm } from "./recipe-creation-form.tsx";
 import { RecipeTile } from "./recipe-tile.tsx";
@@ -135,6 +142,87 @@ function useResultsOf({ keptShown, lines }: ShownRecipes): string {
   return lines.length === 0 ? t("recipes.list.noMatch") : keptShown;
 }
 
+/** The ways of the menu of Nouvelle recette. */
+const NewRecipeWay = { Empty: "empty", FromAPhoto: "from-a-photo" } as const;
+
+/**
+ * Whether the reading of a photo is on, as the core says it: off until it answers, and off when it
+ * does not, so that the button stays the one of today.
+ */
+function useReadingIsOn(): boolean {
+  const [isOn, setIsOn] = useState(false);
+  useEffect(() => {
+    let isShown = true;
+    desktopApi.readAssistantSettings().then(
+      (settings) => {
+        if (isShown) {
+          setIsOn(settings.on);
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      isShown = false;
+    };
+  }, []);
+  return isOn;
+}
+
+/**
+ * The button that creates a recipe, its gesture of today; while the reading of a photo is on, its
+ * arrow opens a menu of the two ways: an empty recipe (⌘N), or from a photo (⇧⌘N).
+ */
+function NewRecipeButton({
+  onCreate,
+  newRecipe,
+}: {
+  readonly onCreate: () => void;
+  readonly newRecipe: Ref<HTMLElement>;
+}): ReactElement {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const isReadingOn = useReadingIsOn();
+  return (
+    <div className="recipes-new" data-split={isReadingOn ? "" : undefined}>
+      <Button variant={ButtonVariant.Primary} onClick={onCreate} ref={newRecipe}>
+        <PlusIcon />
+        {t("recipes.list.newRecipe")}
+      </Button>
+      {isReadingOn ? (
+        <Menu
+          trigger={{
+            label: t("recipes.list.otherWays"),
+            icon: ChevronDownIcon,
+            isLabelHidden: true,
+            variant: ButtonVariant.Primary,
+          }}
+          items={[
+            {
+              value: NewRecipeWay.Empty,
+              label: t("recipes.list.emptyRecipe"),
+              icon: PlusIcon,
+              shortcut: "⌘N",
+            },
+            {
+              value: NewRecipeWay.FromAPhoto,
+              label: t("recipes.list.fromAPhoto"),
+              icon: CameraIcon,
+              shortcut: "⇧⌘N",
+            },
+          ]}
+          onChoose={(way) => {
+            if (way === NewRecipeWay.FromAPhoto) {
+              void navigate(Path.RecipeFromAPhoto);
+            } else {
+              onCreate();
+            }
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * The title, with how many recipes there are, the search and the button that creates a recipe;
  * the title alone with no recipe at all, which `summary` then is not given.
@@ -170,10 +258,7 @@ function RecipesHead({
               onValueChange={onSearch}
             />
           </div>
-          <Button variant={ButtonVariant.Primary} onClick={onCreate} ref={newRecipe}>
-            <PlusIcon />
-            {t("recipes.list.newRecipe")}
-          </Button>
+          <NewRecipeButton onCreate={onCreate} newRecipe={newRecipe} />
         </div>
       )}
     </div>
@@ -201,7 +286,9 @@ function ListedRecipes({
   readonly onReadAgain: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const [isCreating, setIsCreating] = useState(false);
+  // Opened by "Nouvelle recette" (⌘N) in the menu Fichier, the list shows the creation at once.
+  const { state } = useLocation();
+  const [isCreating, setIsCreating] = useState(() => asksTheCreation(state));
   const newRecipe = useRef<HTMLElement>(null);
   const summary = useSummaryOf(listed);
   const results = useResultsOf(listed);
@@ -323,9 +410,12 @@ function RecipesList({ onRetry }: { readonly onRetry: () => void }): ReactElemen
 export function RecipesListScreen(): ReactElement {
   // Each try mounts the list again, which asks the core again.
   const [tries, setTries] = useState(0);
+  // "Nouvelle recette" (⌘N) in the menu Fichier mounts it again too, on the creation.
+  const location = useLocation();
+  const opening = asksTheCreation(location.state) ? location.key : "";
   return (
     <div className="recipes">
-      <RecipesList key={tries} onRetry={() => setTries((count) => count + 1)} />
+      <RecipesList key={`${tries}${opening}`} onRetry={() => setTries((count) => count + 1)} />
     </div>
   );
 }

@@ -999,3 +999,65 @@ test("CPT-07.5 AC4: a search of spaces alone keeps every recipe and says nothing
   await expect(allTiles(page)).toHaveCount(10);
   await expect(page.getByRole("status")).toHaveText("");
 });
+
+const OTHER_WAYS = "Autres façons de créer une recette";
+
+test("CPT-24.8 AC1: with the reading of a photo off, Nouvelle recette is the button of today, with no menu", async ({
+  page,
+}) => {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  await openTheRecipes(page, "reading-off");
+
+  await expect(page.getByRole("button", { name: "Nouvelle recette" })).toBeVisible();
+  await expect(page.getByRole("button", { name: OTHER_WAYS })).toHaveCount(0);
+});
+
+test("CPT-24.8 AC1: with the reading of a photo on, the arrow of Nouvelle recette opens the menu of its two ways, and Depuis une photo… opens its screen", async ({
+  page,
+}) => {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  answerCommand(page, {
+    command: "readAssistantSettings",
+    arguments: [],
+    answer: { on: true, keyEnding: "7Qa2" },
+  });
+  answerCommand(page, { command: "readPhotoReading", arguments: [], answer: { state: "none" } });
+  await openTheRecipes(page, "new-recipe-menu");
+
+  await page.getByRole("button", { name: OTHER_WAYS }).click();
+
+  await expect(page.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo…⇧⌘N"]);
+  await keepScreen(page);
+  await page.getByRole("menuitem", { name: "Depuis une photo…" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Nouvelle recette depuis une photo",
+  );
+});
+
+test("CPT-24.8 AC1: Recette vide opens the creation of a recipe, as the button does", async ({
+  page,
+}) => {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  answerCommand(page, {
+    command: "readAssistantSettings",
+    arguments: [],
+    answer: { on: true, keyEnding: "7Qa2" },
+  });
+  await openTheRecipes(page, "empty-recipe");
+
+  await page.getByRole("button", { name: OTHER_WAYS }).click();
+  await page.getByRole("menuitem", { name: "Recette vide" }).click();
+
+  await expect(page.getByRole("button", { name: "Créer la recette" })).toBeVisible();
+});
+
+test("CPT-24.8: Nouvelle recette in the menu Fichier opens the list on the creation of a recipe", async ({
+  page,
+}) => {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  await openTheRecipes(page, "menu-new-recipe");
+
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("comptoir:new-recipe")));
+
+  await expect(page.getByRole("button", { name: "Créer la recette" })).toBeVisible();
+});

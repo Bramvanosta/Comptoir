@@ -58,6 +58,7 @@
     "allow-choose-recipe-photo",
     "allow-start-photo-reading",
     "allow-read-photo-reading",
+    "allow-read-reading-photo",
     "allow-cancel-photo-reading",
     "allow-create-recipe-from-draft",
     "core:webview:allow-print"

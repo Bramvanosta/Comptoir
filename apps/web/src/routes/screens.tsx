@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { ActivityScreen } from "../activity/activity-screen.tsx";
+import { RecipePhotoScreen } from "../photo/recipe-photo-screen.tsx";
 import { ArticlePageScreen } from "../purchasing/article-page-screen.tsx";
 import { PurchasingScreen } from "../purchasing/purchasing-screen.tsx";
 import { RecipePageScreen } from "../recipes/recipe-page-screen.tsx";
@@ -27,6 +28,7 @@ export type ApplicationScreen = {
  */
 export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   { path: Path.Home, area: Area.Recipes, element: <RecipesListScreen /> },
+  { path: Path.RecipeFromAPhoto, area: Area.Recipes, element: <RecipePhotoScreen /> },
   // One screen at the path of each mode of a recipe: the same element, so that the switch keeps it.
   { path: Path.Recipe, area: Area.Recipes, element: <RecipePageScreen /> },
   { path: Path.RecipeSheet, area: Area.Recipes, element: <RecipePageScreen /> },

@@ -8,8 +8,8 @@ use comptoir_lib::PRODUCT_NAME;
 use comptoir_lib::export::EXPORT_MENU_ITEM;
 use comptoir_lib::import::IMPORT_MENU_ITEM;
 use comptoir_lib::menu::{
-    APPLICATION_SUBMENU, Behaviour, FILES_SUBMENU, NativeItem, SETTINGS_MENU_ITEM, Submenu,
-    menu_bar,
+    APPLICATION_SUBMENU, Behaviour, FILES_SUBMENU, NEW_RECIPE_MENU_ITEM, NativeItem,
+    RECIPE_FROM_A_PHOTO_MENU_ITEM, SETTINGS_MENU_ITEM, Submenu, WINDOW_EVENTS, menu_bar,
 };
 
 /// The bar as titles: each submenu's title, then the titles of its items in order.
@@ -51,6 +51,8 @@ fn ac1_every_submenu_and_item_has_its_french_title() {
             (
                 "Fichier".to_string(),
                 owned(&[
+                    "Nouvelle recette",
+                    "Nouvelle recette depuis une photo…",
                     "Exporter les données…",
                     "Importer des données…",
                     "Fermer la fenêtre",
@@ -185,5 +187,42 @@ fn cpt_24_2_ac4_reglages_is_in_the_menu_of_the_application_under_command_comma()
     assert_eq!(
         found,
         vec![(APPLICATION_SUBMENU, Behaviour::Own, Some("CmdOrCtrl+,"))]
+    );
+}
+
+#[test]
+fn cpt_24_8_the_two_ways_of_a_new_recipe_are_in_fichier_and_sent_to_the_window() {
+    let bar = menu_bar();
+    let found: Vec<(&str, &str, Option<&str>)> = bar
+        .iter()
+        .flat_map(|submenu| {
+            submenu
+                .items()
+                .filter(|item| {
+                    item.id == NEW_RECIPE_MENU_ITEM || item.id == RECIPE_FROM_A_PHOTO_MENU_ITEM
+                })
+                .map(|item| (submenu.id, item.id, item.shortcut))
+        })
+        .collect();
+
+    assert_eq!(
+        found,
+        vec![
+            (FILES_SUBMENU, NEW_RECIPE_MENU_ITEM, Some("CmdOrCtrl+N")),
+            (
+                FILES_SUBMENU,
+                RECIPE_FROM_A_PHOTO_MENU_ITEM,
+                Some("Shift+CmdOrCtrl+N")
+            ),
+        ]
+    );
+    let sent: Vec<&str> = WINDOW_EVENTS.iter().map(|(_, event)| *event).collect();
+    assert_eq!(
+        sent,
+        vec![
+            "comptoir:open-settings",
+            "comptoir:new-recipe",
+            "comptoir:recipe-from-a-photo"
+        ]
     );
 }

@@ -26,9 +26,7 @@ use crate::import::{
     REFUSED_TITLE, REPLACE_BUTTON, REPLACING_TITLE, import_from_the_menu,
 };
 use crate::journal::Journal;
-use crate::menu::{
-    Behaviour, Entry, NativeItem, OPEN_SETTINGS_EVENT, SETTINGS_MENU_ITEM, Submenu, menu_bar,
-};
+use crate::menu::{Behaviour, Entry, NativeItem, Submenu, WINDOW_EVENTS, menu_bar};
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
 use crate::startup::{self, Exit, OpenedData, QUIT_BUTTON, REFUSAL_TITLE, Refusal, RefusalDialog};
@@ -63,13 +61,12 @@ pub fn run() {
             } else if event.id() == IMPORT_MENU_ITEM {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move { import(app).await });
-            } else if event.id() == SETTINGS_MENU_ITEM
+            } else if let Some((_, sent)) = WINDOW_EVENTS.iter().find(|(id, _)| event.id() == *id)
                 && let Some(window) = app.get_webview_window(MAIN_WINDOW)
             {
-                // The interface listens for the event and opens the Réglages in place.
-                let _ = window.eval(format!(
-                    "window.dispatchEvent(new CustomEvent({OPEN_SETTINGS_EVENT:?}))"
-                ));
+                // The interface listens for the event and opens the screen in place: the
+                // Réglages, the creation of a recipe or the screen of a photo.
+                let _ = window.eval(format!("window.dispatchEvent(new CustomEvent({sent:?}))"));
             }
         })
         .on_page_load(|webview, payload| {

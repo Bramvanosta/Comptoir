@@ -12,8 +12,8 @@ use comptoir_purchasing::ArticleReading;
 use comptoir_recipes::{ReadingFailure, RecipeReading, RecipeSheetReading};
 
 use super::recipe_draft::known_to_a_draft;
-use crate::contract::{ErrorDto, PhotoGiven, PhotoReading};
-use crate::photo_reading::{PhotoReadings, PhotoToRead};
+use crate::contract::{ErrorDto, PhotoGiven, PhotoReading, ReadingPhoto};
+use crate::photo_reading::{NamedPhoto, PhotoReadings, PhotoToRead};
 use crate::profitability::CostsPorts;
 
 /// The reading of a photo as the application composes it: the reading held, the preparation of a
@@ -52,14 +52,27 @@ where
     S: RecipeReading<Error = E>,
     E: Display,
 {
-    let photo = match photo {
-        PhotoGiven::Path { path } => PhotoToRead::Path(path.into()),
-        PhotoGiven::Bytes { base64 } => PhotoToRead::Bytes(
-            BASE64
-                .decode(base64.trim())
-                .map_err(|_| ErrorDto::invalid_input("photo", "the photo is not in base 64"))?,
-        ),
-    };
+    let photo =
+        match photo {
+            PhotoGiven::Path { path } => {
+                let path = std::path::PathBuf::from(path);
+                let name = path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned());
+                NamedPhoto {
+                    photo: PhotoToRead::Path(path),
+                    name,
+                }
+            }
+            PhotoGiven::Bytes { base64, name } => NamedPhoto {
+                photo: PhotoToRead::Bytes(BASE64.decode(base64.trim()).map_err(|_| {
+                    ErrorDto::invalid_input("photo", "the photo is not in base 64")
+                })?),
+                name: name
+                    .map(|name| name.trim().to_string())
+                    .filter(|name| !name.is_empty()),
+            },
+        };
     let kept = keys.read_key().await.map_err(ErrorDto::keychain)?;
     if kept.is_none() {
         return Ok(reader.readings.fail_at_once(ReadingFailure::KeyMissing));
@@ -78,6 +91,11 @@ pub fn read_photo_reading_inner<P, R>(reader: &PhotoReader<P, R>) -> PhotoReadin
     reader.readings.standing()
 }
 
+/// The photo of the reading held once made ready, to show beside it; none before.
+pub fn read_reading_photo_inner<P, R>(reader: &PhotoReader<P, R>) -> Option<ReadingPhoto> {
+    reader.readings.photo()
+}
+
 /// Cancels the reading held: it stands at none.
 pub fn cancel_photo_reading_inner<P, R>(reader: &PhotoReader<P, R>) -> PhotoReading {
     reader.readings.cancel()
@@ -94,7 +112,7 @@ pub mod tauri_commands {
     use crate::assistant::{ClaudeSheetReading, Keychain, SipsPreparation};
     use crate::commands::{DraftCreationPorts, create_recipe_from_draft_inner};
     use crate::contract::{
-        DraftCreation, ErrorDto, PhotoGiven, PhotoReading, RecipeCreatedFromDraft,
+        DraftCreation, ErrorDto, PhotoGiven, PhotoReading, ReadingPhoto, RecipeCreatedFromDraft,
     };
     use crate::profitability::CostsPorts;
     use crate::purchasing::Purchasing;
@@ -155,6 +173,15 @@ pub mod tauri_commands {
         reader: State<'_, DesktopPhotoReader>,
     ) -> Result<PhotoReading, ErrorDto> {
         Ok(super::read_photo_reading_inner(reader.inner()))
+    }
+
+    /// The photo of the reading held, made ready, to show beside it.
+    #[tauri::command]
+    #[specta::specta]
+    pub fn read_reading_photo(
+        reader: State<'_, DesktopPhotoReader>,
+    ) -> Result<Option<ReadingPhoto>, ErrorDto> {
+        Ok(super::read_reading_photo_inner(reader.inner()))
     }
 
     /// Cancels the reading of a photo.

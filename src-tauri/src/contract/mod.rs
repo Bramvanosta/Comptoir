@@ -57,7 +57,7 @@ pub use offers::{
     OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice, ShownOffer,
     ShownOffers,
 };
-pub use photo_reading::{PhotoGiven, PhotoReading, ReadingFailureKind};
+pub use photo_reading::{FailureShown, PhotoGiven, PhotoReading, ReadingFailureKind, ReadingPhoto};
 pub use purchase_prices::{
     DateAlreadyPriced, OfferPurchasePrices, PriceStanding, PurchasePrice, PurchasePriceAddition,
     PurchasePriceCorrection, ShownPurchasePrice, ShownPurchasePrices,

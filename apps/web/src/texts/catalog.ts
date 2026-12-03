@@ -60,6 +60,29 @@ export const catalog = {
       noneInvitation:
         "Crée la première\u202f: son nom et ce qu'elle donne, puis ses ingrédients sur sa page.",
       createFirst: "Créer la première recette",
+      // The menu of Nouvelle recette, while the reading of a photo is on (CPT-24.8).
+      otherWays: "Autres façons de créer une recette",
+      emptyRecipe: "Recette vide",
+      fromAPhoto: "Depuis une photo…",
+    },
+    // A new recipe from the photo of its sheet (CPT-24.8).
+    photo: {
+      title: "Nouvelle recette depuis une photo",
+      cancel: "Annuler",
+      drop: "Dépose la photo de la fiche",
+      dropHint: "Ou colle-la avec ⌘V. Une page par photo, en JPEG, PNG, HEIC ou WebP.",
+      choose: "Choisir une photo…",
+      airDrop: "Prise avec l'iPhone\u202f: envoie-la au Mac par AirDrop, puis dépose-la ici.",
+      leaves: `La photo et les noms de tes articles partent chez Anthropic pour la lecture. ${PRODUCT_NAME} ne garde pas la photo.`,
+      photo: "La photo de la fiche",
+      pasted: "Photo collée",
+      reading: "Lecture de la fiche…",
+      readingHint:
+        "Une demi-minute environ. Tu peux continuer ailleurs, le brouillon t'attend ici.",
+      retry: "Réessayer",
+      another: "Choisir une autre photo…",
+      read: "Fiche lue.",
+      unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
     },
     creation: {
       title: "Nouvelle recette",

@@ -98,6 +98,27 @@ pub const SETTINGS_MENU_ITEM: &str = "settings";
 /// The event the window is sent when "Réglages…" is chosen: the interface opens the Réglages.
 pub const OPEN_SETTINGS_EVENT: &str = "comptoir:open-settings";
 
+/// The id of "Nouvelle recette" in Fichier.
+pub const NEW_RECIPE_MENU_ITEM: &str = "new-recipe";
+
+/// The event the window is sent when "Nouvelle recette" is chosen: the list of recipes opens with
+/// the creation of a recipe.
+pub const NEW_RECIPE_EVENT: &str = "comptoir:new-recipe";
+
+/// The id of "Nouvelle recette depuis une photo…" in Fichier (CPT-24.8).
+pub const RECIPE_FROM_A_PHOTO_MENU_ITEM: &str = "recipe-from-a-photo";
+
+/// The event the window is sent when "Nouvelle recette depuis une photo…" is chosen: the screen of
+/// the photo opens.
+pub const RECIPE_FROM_A_PHOTO_EVENT: &str = "comptoir:recipe-from-a-photo";
+
+/// The items of the application whose choice the window is sent as an event, with that event.
+pub const WINDOW_EVENTS: [(&str, &str); 3] = [
+    (SETTINGS_MENU_ITEM, OPEN_SETTINGS_EVENT),
+    (NEW_RECIPE_MENU_ITEM, NEW_RECIPE_EVENT),
+    (RECIPE_FROM_A_PHOTO_MENU_ITEM, RECIPE_FROM_A_PHOTO_EVENT),
+];
+
 /// What a submenu holds, in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Entry {
@@ -150,6 +171,19 @@ pub fn menu_bar() -> Vec<Submenu> {
             FILES_SUBMENU,
             "Fichier",
             vec![
+                Entry::Item(Item {
+                    id: NEW_RECIPE_MENU_ITEM,
+                    title: "Nouvelle recette".to_string(),
+                    behaviour: Behaviour::Own,
+                    shortcut: Some("CmdOrCtrl+N"),
+                }),
+                Entry::Item(Item {
+                    id: RECIPE_FROM_A_PHOTO_MENU_ITEM,
+                    title: "Nouvelle recette depuis une photo…".to_string(),
+                    behaviour: Behaviour::Own,
+                    shortcut: Some("Shift+CmdOrCtrl+N"),
+                }),
+                Entry::Separator,
                 Entry::Item(Item {
                     id: EXPORT_MENU_ITEM,
                     title: EXPORT_MENU_LABEL.to_string(),

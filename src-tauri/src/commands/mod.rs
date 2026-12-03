@@ -53,7 +53,8 @@ pub use offers::{
 #[cfg(feature = "desktop")]
 pub use photo_reading::tauri_commands as photo_reading_commands;
 pub use photo_reading::{
-    PhotoReader, cancel_photo_reading_inner, read_photo_reading_inner, start_photo_reading_inner,
+    PhotoReader, cancel_photo_reading_inner, read_photo_reading_inner, read_reading_photo_inner,
+    start_photo_reading_inner,
 };
 pub use purchase_prices::{
     add_purchase_price_inner, correct_purchase_price_inner, list_purchase_prices_of_offer_inner,
@@ -141,6 +142,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             photo_reading::tauri_commands::choose_recipe_photo,
             photo_reading::tauri_commands::start_photo_reading,
             photo_reading::tauri_commands::read_photo_reading,
+            photo_reading::tauri_commands::read_reading_photo,
             photo_reading::tauri_commands::cancel_photo_reading,
             photo_reading::tauri_commands::create_recipe_from_draft,
         ])

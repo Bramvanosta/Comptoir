@@ -32,6 +32,7 @@ import {
   type PurchasePriceAddition,
   type PurchasePriceCorrection,
   type QuantityNudge,
+  type ReadingPhoto,
   type Recipe,
   type RecipeChange,
   type RecipeCostOnItsPage,
@@ -232,6 +233,8 @@ export const desktopApi = {
     answered(() => commands.startPhotoReading(photo)),
   /** Where the reading of a photo stands: none, reading, failed with why, or its draft. */
   readPhotoReading: (): Promise<PhotoReading> => answered(() => commands.readPhotoReading()),
+  /** The photo of the reading held, made ready as a JPEG, with the name of its file; none before. */
+  readReadingPhoto: (): Promise<ReadingPhoto | null> => answered(() => commands.readReadingPhoto()),
   /** Cancels the reading of a photo. */
   cancelPhotoReading: (): Promise<PhotoReading> => answered(() => commands.cancelPhotoReading()),
   /** Creates the recipe of a draft as the person kept it, all at once. */
