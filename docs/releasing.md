@@ -130,6 +130,12 @@ role for the certificate.
    - `APPLE_TEAM_ID`: the ten characters of the team id;
    - `APPLE_API_KEY`: the key id; `APPLE_API_ISSUER`: the issuer id;
    - `APPLE_API_KEY_P8`: the content of the `.p8`, `gh secret set APPLE_API_KEY_P8 --env release --repo Bramvanosta/Comptoir < AuthKey_<key id>.p8`.
+     A key pasted from elsewhere, a password manager for one, is accepted in these forms too:
+     surrounded by quotes or spaces, with literal `\n` (or `\r\n`) for its newlines, with CRLF,
+     on one line with its BEGIN and END lines run into the body, or the base64 body alone without
+     them. `scripts/apple-api-key.mjs` writes it back as a PKCS#8 PEM, its body wrapped at 64
+     columns, and stops the job before any notarization unless it reads as an EC P-256 key; its one
+     line says what is wrong and never any part of the value.
 4. Delete the `.p12` and the `.p8` from the disk once the secrets are set (the certificate stays in
    the login keychain; a lost key is revoked and a new one made). Then tag: `sign-macos` signs,
    notarizes and staples; each notarization adds a few minutes.
@@ -140,7 +146,8 @@ prompt by `codesign` and Apple-signed tools (its partition list `apple-tool:`, `
 `codesign:`, and `/usr/bin/codesign` trusted on import), every password reaches `security` on its standard input rather than
 its command line, the keychain's own password is random, and the keychain is deleted and the
 search list put back in a final step that always runs. The `.p8` is a `0600` file in a `0700`
-folder under `$RUNNER_TEMP`, removed with it. Notarization uses the App Store Connect key, whose
+folder under `$RUNNER_TEMP`, removed with it, written by `scripts/apple-api-key.mjs` from the
+environment of the step "Signing material" alone, never from a command line. Notarization uses the App Store Connect key, whose
 `.p8` goes to `notarytool` as a file: an Apple ID and its app-specific password, which would go on
 its command line, are not used.
 
@@ -270,7 +277,7 @@ records them, and are what the workflow relies on:
   secret, no variable and no environment, and no step is handed a token: the job's automatic
   `GITHUB_TOKEN` has `contents: read` alone, the read of a public repository. The jobs around it run this repository's
   scripts alone, on Node 24 that installs nothing: `scripts/set-version.mjs`,
-  `scripts/release-preflight.mjs`, `scripts/sign-macos.mjs`, `scripts/minisign.mjs` and
+  `scripts/release-preflight.mjs`, `scripts/apple-api-key.mjs`, `scripts/sign-macos.mjs`, `scripts/minisign.mjs` and
   `scripts/publish-update.mjs`, which import Node.js built-ins only, and the shell scripts `scripts/check-release-commit.sh`, `scripts/ci-keychain.sh` and
   `scripts/attach-release.sh`.
 - **The signing keys never share a runner with code from a dependency.** On a hosted runner every
