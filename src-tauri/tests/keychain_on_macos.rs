@@ -32,7 +32,10 @@ async fn ac5_a_key_kept_is_in_the_keychain_under_its_service_and_removed_from_it
     assert!(found.status.success(), "the item is in the Keychain");
     assert!(attributes.contains(&format!("\"svce\"<blob>=\"{service}\"")));
     assert!(attributes.contains("\"acct\"<blob>=\"anthropic\""));
-    assert!(!attributes.contains(KEY), "the attributes never hold the key");
+    assert!(
+        !attributes.contains(KEY),
+        "the attributes never hold the key"
+    );
     assert_eq!(read, Some(key));
     assert_eq!(keychain.read_key().await.expect("read"), None);
     keychain.remove_key().await.expect("removing none succeeds");
