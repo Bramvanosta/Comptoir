@@ -1,0 +1,13 @@
+<!-- @dsCard group="Overlays" height=120 width=700 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>UndoBanner</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa", style: { position: "relative", height: 120, background: "var(--bg)", "--size-sidebar": "0px" } }, h(P.UndoBanner, null, "Beurre doux 82 % retiré de la recette"));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>
