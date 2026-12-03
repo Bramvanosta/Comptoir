@@ -5,7 +5,18 @@
 // keychain or Apple service is ever reached. The fakes answer as a good release would; each check
 // is then shown to bite by making one fake answer otherwise.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -15,11 +26,13 @@ import {
   checkTauriConf,
   dmgName,
   hdiutil,
+  makeUpdateArchive,
   nestedCode,
   parseArgs,
   RELEASE_ENV,
   readTauriConf,
   signRelease,
+  updateArchiveName,
 } from "./sign-macos.mjs";
 
 const tmp = mkdtempSync(join(tmpdir(), "sign-macos-"));
@@ -85,7 +98,8 @@ if (argv[0] === "notarytool" && argv[1] === "submit") {
   const answer = { id: "sub-1", status: env.FAKE_NOTARY || "Accepted", message: "done" }
   if (env.FAKE_NOTARY === "no-id") { delete answer.id; answer.status = "Invalid" }
   console.log(JSON.stringify(answer))
-} else if (argv[0] === "notarytool" && argv[1] === "log") console.log("{ \\"issues\\": [] }")`,
+} else if (argv[0] === "notarytool" && argv[1] === "log") console.log("{ \\"issues\\": [] }")
+else if (argv[0] === "stapler" && argv[1] === "staple" && argv[2].endsWith(".app")) fs.writeFileSync(path.join(argv[2], "Contents", "stapled-ticket"), "ticket")`,
     hdiutil: `
 const n = Number(fs.existsSync(state + "/busy") ? fs.readFileSync(state + "/busy", "utf8") : 0)
 if (n < Number(env.FAKE_BUSY || 0)) { fs.writeFileSync(state + "/busy", String(n + 1)); console.error("hdiutil: create failed - Resource busy"); process.exit(1) }
@@ -409,12 +423,119 @@ test("the nested code: every Mach-O of Contents but the main executable; links s
   assert.throws(() => nestedCode(app), /Contents\/Frameworks\/X\.framework: a nested bundle/);
 });
 
-test("the arguments: --app, --out and --version required, --release a flag, anything else refused", () => {
+test("the arguments: --app, --out and --version required, --release and --updater-archive flags, anything else refused", () => {
   const ok = parseArgs(["--app", "/a/X.app", "--out", "/o", "--version", "0.1.0", "--release"]);
-  assert.deepEqual(ok, { release: true, app: "/a/X.app", out: "/o", version: "0.1.0" });
+  assert.deepEqual(ok, {
+    release: true,
+    updaterArchive: false,
+    app: "/a/X.app",
+    out: "/o",
+    version: "0.1.0",
+  });
+  assert.equal(
+    parseArgs(["--app", "/a/X.app", "--out", "/o", "--version", "1", "--updater-archive"])
+      .updaterArchive,
+    true,
+  );
   assert.throws(() => parseArgs(["--app", "/a/X.app", "--out", "/o"]), /needs --version/);
   assert.throws(
-    () => parseArgs(["--app", "/a/X.app", "--out", "/o", "--version", "1", "--updater-archive"]),
-    /unknown argument "--updater-archive"/,
+    () => parseArgs(["--app", "/a/X.app", "--out", "/o", "--version", "1", "--archive"]),
+    /unknown argument "--archive"/,
   );
 });
+
+const MACOS_TAR = { skip: process.platform !== "darwin" && "/usr/bin/tar is not macOS's" };
+/** The names an archive holds, and the archive unpacked in a fresh folder. */
+function unpack(archive) {
+  const names = spawnSync("/usr/bin/tar", ["-tzf", archive], { encoding: "utf8" })
+    .stdout.split("\n")
+    .filter(Boolean);
+  const x = fresh("archive-x");
+  assert.equal(spawnSync("/usr/bin/tar", ["-xzf", archive, "-C", x]).status, 0);
+  return { names, x };
+}
+
+test(
+  "AC2 the update archive: one application at its root, its links kept, no extended attribute, no AppleDouble file",
+  MACOS_TAR,
+  () => {
+    const dir = fresh("archive");
+    const app = fakeApp(dir);
+    symlinkSync("MacOS/salon", join(app, "Contents", "link"));
+    spawnSync("/usr/bin/xattr", [
+      "-w",
+      "com.example.test",
+      "x",
+      join(app, "Contents", "Info.plist"),
+    ]);
+    const out = fresh("archive-out");
+    const archive = makeUpdateArchive(app, out, PRODUCT);
+    assert.equal(archive, join(out, `${PRODUCT}.app.tar.gz`));
+    assert.equal(updateArchiveName(PRODUCT), `${PRODUCT}.app.tar.gz`);
+    const list = spawnSync("/usr/bin/tar", ["-tzvf", archive], { encoding: "utf8" }).stdout;
+    assert.match(list, new RegExp(`${APP.replace(".", "\\.")}/Contents/link -> MacOS/salon`));
+    assert.doesNotMatch(list, /\/\._|LIBARCHIVE\.xattr/);
+    // The updater drops the first component of every entry and swaps what is left in at the running
+    // application's path: one application holding everything, no `./` before it, nothing beside it.
+    const { names, x } = unpack(archive);
+    assert.ok(names.includes(`${APP}/Contents/Info.plist`), names.join(", "));
+    assert.deepEqual([...new Set(names.map((name) => name.split("/")[0]))], [APP]);
+    assert.equal(readlinkSync(join(x, APP, "Contents", "link")), "MacOS/salon");
+    assert.ok(lstatSync(join(x, APP, "Contents", "link")).isSymbolicLink());
+    const attrs = spawnSync("/usr/bin/xattr", [join(x, APP, "Contents", "Info.plist")], {
+      encoding: "utf8",
+    }).stdout;
+    // macOS adds com.apple.provenance itself on extraction; the archive's own attribute must not come back.
+    assert.doesNotMatch(attrs, /com\.example\.test/);
+  },
+);
+
+test("AC2 the update archive's command: /usr/bin/tar, no mac metadata, no xattrs, COPYFILE_DISABLE, the application alone", () => {
+  const dir = fresh("tar-argv");
+  const app = fakeApp(dir);
+  const fakes = fakeBin(dir, {
+    tar: `fs.writeFileSync(state + "/env.json", JSON.stringify(env.COPYFILE_DISABLE ?? null))`,
+  });
+  const archive = makeUpdateArchive(app, fresh("tar-out"), PRODUCT, {
+    env: { PATH: "" },
+    tar: join(fakes.bin, "tar"),
+  });
+  assert.deepEqual(fakes.calls()[0].argv, [
+    "--no-mac-metadata",
+    "--no-xattrs",
+    "-czf",
+    archive,
+    "-C",
+    dir,
+    APP,
+  ]);
+  assert.equal(JSON.parse(readFileSync(join(fakes.state, "env.json"), "utf8")), "1");
+  const src = readFileSync(join(import.meta.dirname, "sign-macos.mjs"), "utf8");
+  assert.match(src, /\{ env = process\.env, tar = "\/usr\/bin\/tar" \} = \{\}/);
+});
+
+test(
+  "AC2 a release with --updater-archive: the archive holds the application as it ships, stapled; without the flag, none",
+  MACOS_TAR,
+  () => {
+    const dir = fresh("release-archive");
+    const fakes = tools(dir);
+    const { archive, dmg } = sign(dir, releaseEnv(dir, fakes), { updaterArchive: true });
+    assert.equal(archive, join(dir, "out", `${PRODUCT}.app.tar.gz`));
+    assert.ok(existsSync(dmg));
+    const { names, x } = unpack(archive);
+    assert.ok(names.includes(`${APP}/Contents/stapled-ticket`), names.join(", "));
+    assert.equal(readFileSync(join(x, APP, "Contents", "MacOS", "salon"))[0], MACHO[0]);
+    const plain = fresh("release-plain");
+    const without = sign(plain, releaseEnv(plain, tools(plain)));
+    assert.equal(without.archive, null);
+    assert.ok(!existsSync(join(plain, "out", `${PRODUCT}.app.tar.gz`)));
+    const adhoc = fresh("adhoc-archive");
+    const a = sign(
+      adhoc,
+      { PATH: tools(adhoc).path("") },
+      { release: false, updaterArchive: true },
+    );
+    assert.ok(existsSync(a.archive));
+  },
+);

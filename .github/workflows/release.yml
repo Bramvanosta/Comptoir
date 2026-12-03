@@ -20,15 +20,20 @@
 #    keychain (scripts/ci-keychain.sh) and the App Store Connect key in a 0600 file; the
 #    application signed inside out, notarized and stapled, then the DMG made by hdiutil, signed,
 #    notarized and stapled, and Gatekeeper's verdict checked (scripts/sign-macos.mjs); without it,
-#    the application signed ad hoc and the DMG unsigned, said in a warning. The DMG's sha256 as the
+#    the application signed ad hoc and the DMG unsigned, said in a warning. With the updater set,
+#    <product>.app.tar.gz, the update archive, made by /usr/bin/tar from the stapled application
+#    (scripts/sign-macos.mjs --updater-archive) and signed with the updater key
+#    (scripts/minisign.mjs, which checks the key against the pubkey of tauri.conf.json and
+#    verifies its own signature). The files and their SHA256SUMS-macos.txt, whose sha256 is the
 #    job's output; the keychain and every key file removed in a last step that always runs.
-#  - attach: the DMG checked against the signing job's sha256, attached to the release with its
-#    SHA256SUMS-macos.txt (scripts/attach-release.sh, `gh release upload --clobber`), then a build
-#    provenance attestation of what ships.
-#  - publish: the release made public, as a pre-release for a tag with -rc.N.
+#  - attach: the files checked against the signing job's sums, attached to the release with their
+#    SHA256SUMS-macos.txt (scripts/attach-release.sh, `gh release upload --clobber`, except an
+#    update the feed already serves), then a build provenance attestation of what ships.
+#  - publish: the release made public, as a pre-release for a tag with -rc.N, then, with the
+#    updater set, the update published to the feed of the release `update-feed`
+#    (scripts/publish-update.mjs): rc.json for every tag, latest.json for a release.
 #
-# The update archive and its feed come with CPT-18.7. The release uses the job's own token, handed
-# only to the steps that call `gh`.
+# The release and the feed use the job's own token, handed only to the steps that call `gh`.
 # scripts/release-workflow.test.mjs and scripts/workflows.test.mjs hold this file to its rules.
 name: Release
 
@@ -61,6 +66,7 @@ jobs:
       prerelease: ${{ steps.version.outputs.prerelease }}
       product: ${{ steps.version.outputs.product }}
       signed: ${{ steps.configured.outputs.signed }}
+      updates: ${{ steps.configured.outputs.updates }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -90,6 +96,8 @@ jobs:
           HAS_APPLE_API_KEY: ${{ secrets.APPLE_API_KEY != '' }}
           HAS_APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER != '' }}
           HAS_APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 != '' }}
+          HAS_TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          HAS_TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
         run: node scripts/release-preflight.mjs --output "$GITHUB_OUTPUT"
       - name: Release notes
         env:
@@ -249,7 +257,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      sha256: ${{ steps.dmg.outputs.sha256 }}
+      sums: ${{ steps.files.outputs.sums }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -316,6 +324,7 @@ jobs:
       - name: Sign, notarize, the DMG
         env:
           SIGNED: ${{ needs.release.outputs.signed }}
+          UPDATES: ${{ needs.release.outputs.updates }}
           PRODUCT: ${{ needs.release.outputs.product }}
           VERSION: ${{ needs.release.outputs.version }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
@@ -327,6 +336,7 @@ jobs:
         run: |
           set -eu
           set -- --app "$RUNNER_TEMP/unsigned/$PRODUCT.app" --out "$RUNNER_TEMP/out" --version "$VERSION"
+          if [ "$UPDATES" = on ]; then set -- "$@" --updater-archive; fi
           if [ "$SIGNED" = true ]; then
             node scripts/sign-macos.mjs "$@" --release
           else
@@ -334,28 +344,55 @@ jobs:
             echo "::warning::An ad hoc build: the application is not signed with a Developer ID nor notarized, the DMG is unsigned (no Apple set)"
             node scripts/sign-macos.mjs "$@"
           fi
-      # The DMG alone, its sha256 for the job attach.
-      - name: Keep the DMG
-        id: dmg
+      # The updater key in a 0600 file for this one command, removed after it; minisign.mjs refuses
+      # a key other than the pubkey of tauri.conf.json, or a wrong password, before any .sig.
+      - name: Sign the update archive
+        if: needs.release.outputs.updates == 'on'
         env:
           PRODUCT: ${{ needs.release.outputs.product }}
           VERSION: ${{ needs.release.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           set -eu
-          F="${PRODUCT}_${VERSION}_universal.dmg"
+          umask 077
+          S="$RUNNER_TEMP/signing"
+          mkdir -p "$S"
+          K="$S/updater.key"
+          trap 'rm -f "$K"' EXIT
+          printf '%s\n' "$TAURI_SIGNING_PRIVATE_KEY" > "$K"
+          unset TAURI_SIGNING_PRIVATE_KEY
+          node scripts/minisign.mjs sign "$RUNNER_TEMP/out/$PRODUCT.app.tar.gz" --key-file "$K" --version "$VERSION"
+      # The DMG, and the update archive with its .sig when the updates are on: these files alone,
+      # with their sums, whose sha256 goes to the job attach.
+      - name: Keep the files
+        id: files
+        env:
+          PRODUCT: ${{ needs.release.outputs.product }}
+          VERSION: ${{ needs.release.outputs.version }}
+          UPDATES: ${{ needs.release.outputs.updates }}
+        run: |
+          set -eu
+          B="$RUNNER_TEMP/out"
           O="$RUNNER_TEMP/release"
-          if [ ! -f "$RUNNER_TEMP/out/$F" ]; then
-            echo "::error::$F was not made"
-            exit 1
-          fi
+          set -- "${PRODUCT}_${VERSION}_universal.dmg"
+          if [ "$UPDATES" = on ]; then set -- "$@" "$PRODUCT.app.tar.gz" "$PRODUCT.app.tar.gz.sig"; fi
           rm -rf "$O"
           mkdir -p "$O"
-          cp "$RUNNER_TEMP/out/$F" "$O/"
-          echo "sha256=$(shasum -a 256 "$O/$F" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - name: Upload the DMG
+          for f in "$@"; do
+            if [ ! -f "$B/$f" ]; then
+              echo "::error::$f was not made (updates: $UPDATES)"
+              exit 1
+            fi
+            cp "$B/$f" "$O/"
+          done
+          (cd "$O" && shasum -a 256 -- "$@" > SHA256SUMS-macos.txt)
+          cat "$O/SHA256SUMS-macos.txt"
+          echo "sums=$(shasum -a 256 "$O/SHA256SUMS-macos.txt" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Upload the files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: macos-dmg
+          name: macos-signed
           path: ${{ runner.temp }}/release
           if-no-files-found: error
           compression-level: 0
@@ -384,31 +421,50 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Download the DMG
+      # attach-release.sh checks a published archive with scripts/minisign.mjs.
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Download the files
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: macos-dmg
+          name: macos-signed
           path: ${{ runner.temp }}/release/macos
-      # The very file sign-macos made (its sha256), alone, before anything is attached.
-      - name: The signing job's DMG
+      # The very files sign-macos made: its sums (their sha256), listing exactly the files of the
+      # run, and each file against them, before anything is attached.
+      - name: The signing job's files
         env:
-          SHA256: ${{ needs.sign-macos.outputs.sha256 }}
+          SUMS: ${{ needs.sign-macos.outputs.sums }}
           PRODUCT: ${{ needs.release.outputs.product }}
           VERSION: ${{ needs.release.outputs.version }}
+          UPDATES: ${{ needs.release.outputs.updates }}
         run: |
           set -eu
           D="$RUNNER_TEMP/release/macos"
-          F="${PRODUCT}_${VERSION}_universal.dmg"
-          if ! printf '%s\n' "$SHA256" | grep -Eqx '[0-9a-f]{64}'; then
-            echo "::error::sign-macos gave no sha256 of its DMG"
+          S=SHA256SUMS-macos.txt
+          want="${PRODUCT}_${VERSION}_universal.dmg"
+          if [ "$UPDATES" = on ]; then
+            want=$(printf '%s\n%s\n%s' "$want" "$PRODUCT.app.tar.gz" "$PRODUCT.app.tar.gz.sig")
+          fi
+          if ! printf '%s\n' "$SUMS" | grep -Eqx '[0-9a-f]{64}'; then
+            echo "::error::sign-macos gave no sha256 of its sums"
             exit 1
           fi
-          found=$(ls -A "$D")
-          if [ "$found" != "$F" ]; then
-            echo "::error::expected $F alone from sign-macos, found: $(printf '%s' "$found" | tr '\n' ' ')"
+          found=$(ls -A "$D" | LC_ALL=C sort)
+          expected=$(printf '%s\n%s\n' "$want" "$S" | LC_ALL=C sort)
+          if [ "$found" != "$expected" ]; then
+            echo "::error::expected from sign-macos: $(printf '%s' "$expected" | tr '\n' ' '), found: $(printf '%s' "$found" | tr '\n' ' ')"
             exit 1
           fi
-          (cd "$D" && echo "$SHA256  $F" | shasum -a 256 -c)
+          (cd "$D" && echo "$SUMS  $S" | shasum -a 256 -c)
+          listed=$(sed -E 's/^[0-9a-f]{64}  //' "$D/$S" | LC_ALL=C sort)
+          if [ "$listed" != "$(printf '%s\n' "$want" | LC_ALL=C sort)" ]; then
+            echo "::error::$S does not list exactly the files of the run"
+            exit 1
+          fi
+          (cd "$D" && shasum -a 256 -c "$S")
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -426,6 +482,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -441,3 +506,25 @@ jobs:
           else
             gh release edit "$GITHUB_REF_NAME" --draft=false --latest
           fi
+      # Once the release is public, so that the feed points at files anyone can download: the one
+      # universal archive for both keys of macOS, its signature the .sig attached, which attach
+      # checked against the signing job's sums.
+      - name: Publish the updates
+        if: needs.release.outputs.updates == 'on'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PRODUCT: ${{ needs.release.outputs.product }}
+        run: |
+          set -eu
+          A="$PRODUCT.app.tar.gz"
+          S="$RUNNER_TEMP/updates"
+          rm -rf "$S"
+          mkdir -p "$S"
+          gh release download "$GITHUB_REF_NAME" --dir "$S" --pattern "$A.sig"
+          if [ ! -s "$S/$A.sig" ]; then
+            echo "::error::the updates are on, but the release holds no $A.sig"
+            exit 1
+          fi
+          node scripts/publish-update.mjs "$GITHUB_REF_NAME" --platforms darwin-aarch64,darwin-x86_64 \
+            --artifact "$S/$A" --signature "$S/$A.sig"
