@@ -14,8 +14,8 @@ use comptoir_purchasing::{
 use comptoir_recipes::{
     self as recipes, AddStepOutcome, ComponentAddingOutcome, ComponentOutcome, DraftLineOf,
     DraftLineOutcome, DraftLineToCreate, DraftOutcome, DraftToCreate, IngredientReading,
-    Ingredients, NestedRecipeAddingOutcome, RecipeDescription, RecipeNamed, RecipeOutcome,
-    RecipeReading, RecipeRepository, SheetAsRead, StepContent, YieldDescription,
+    Ingredients, NamesKnown, NestedRecipeAddingOutcome, RecipeDescription, RecipeNamed,
+    RecipeOutcome, RecipeReading, RecipeRepository, SheetAsRead, StepContent, YieldDescription,
     create_from_draft_in_a_unit, draft_of, list_recipes,
 };
 use uuid::Uuid;
@@ -37,6 +37,66 @@ use crate::contract::{
 use crate::profitability::CostsPorts;
 use crate::recipes::as_recipes_read_it;
 
+/// What a draft is matched to: the articles of the station that are not packaging, as Recipes
+/// reads them, and its recipes by their names.
+#[derive(Debug, Clone, Default)]
+pub struct KnownToADraft {
+    pub articles: Vec<recipes::Article>,
+    pub recipes: Vec<RecipeNamed>,
+}
+
+impl KnownToADraft {
+    /// The names the reading is told of, so that it writes them as the station does.
+    pub fn names(&self) -> NamesKnown {
+        NamesKnown {
+            articles: self
+                .articles
+                .iter()
+                .map(|article| article.name.clone())
+                .collect(),
+            recipes: self
+                .recipes
+                .iter()
+                .map(|recipe| recipe.name.clone())
+                .collect(),
+        }
+    }
+}
+
+/// The articles and the recipes a draft is matched to: two reads whatever their number, not one
+/// transaction.
+pub async fn known_to_a_draft<P, R, I, E>(
+    ports: &CostsPorts<'_, P, R, I>,
+) -> Result<KnownToADraft, ErrorDto>
+where
+    P: ArticleReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    E: Display,
+{
+    let articles = list_articles(ports.purchasing)
+        .await
+        .map_err(ErrorDto::database)?
+        .iter()
+        .filter(|article| article.article_type() != purchasing::ArticleType::Packaging)
+        .map(as_recipes_read_it)
+        .collect();
+    let recipes = list_recipes(ports.recipes)
+        .await
+        .map_err(ErrorDto::database)?
+        .into_iter()
+        .map(|recipe| RecipeNamed {
+            id: recipe.id,
+            name: recipe.name.value().to_string(),
+        })
+        .collect();
+    Ok(KnownToADraft { articles, recipes })
+}
+
+/// The draft of the sheet as the screen shows it, its names matched to what is known.
+pub fn draft_shown(sheet: &SheetAsRead, known: &KnownToADraft) -> RecipeDraft {
+    shown(&draft_of(sheet, &known.articles, &known.recipes))
+}
+
 /// The draft of the sheet, its names matched to the articles of the station that are not packaging
 /// and to its recipes. Two reads whatever the number of articles and recipes, not one transaction.
 pub async fn draft_of_a_sheet_inner<P, R, I, E>(
@@ -49,23 +109,7 @@ where
     I: IngredientReading<Error = E>,
     E: Display,
 {
-    let articles: Vec<recipes::Article> = list_articles(ports.purchasing)
-        .await
-        .map_err(ErrorDto::database)?
-        .iter()
-        .filter(|article| article.article_type() != purchasing::ArticleType::Packaging)
-        .map(as_recipes_read_it)
-        .collect();
-    let named: Vec<RecipeNamed> = list_recipes(ports.recipes)
-        .await
-        .map_err(ErrorDto::database)?
-        .into_iter()
-        .map(|recipe| RecipeNamed {
-            id: recipe.id,
-            name: recipe.name.value().to_string(),
-        })
-        .collect();
-    Ok(shown(&draft_of(sheet, &articles, &named)))
+    Ok(draft_shown(sheet, &known_to_a_draft(ports).await?))
 }
 
 /// The draft as the screen shows it.

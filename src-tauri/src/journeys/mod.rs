@@ -27,12 +27,16 @@ use comptoir_sqlite::Database;
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::adapters::{SystemClock, UuidV7Generator};
+use crate::commands::PhotoReader;
 use crate::journal::Journal;
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
 
 pub use crate::adapters::{DayWithoutNoon, ShellTime};
-pub use assistant::{JourneysKeyCheck, JourneysKeyStore, REFUSED_KEY_MARK};
+pub use assistant::{
+    JourneysKeyCheck, JourneysKeyStore, JourneysPreparation, JourneysSheetReading,
+    NOT_A_RECIPE_MARK, REFUSED_KEY_MARK, the_cake_of_the_mockup,
+};
 pub use dispatch::{ARGUMENTS, Failure, SERVED, dispatch, key_of};
 
 /// What the operations of the shell are given: the database of its data folder, Purchasing,
@@ -49,6 +53,8 @@ pub struct Shell {
     pub keys: JourneysKeyStore,
     /// The check of a key, without the provider.
     pub key_check: JourneysKeyCheck,
+    /// The reading of a photo, without `sips` nor the provider.
+    pub photos: PhotoReader<JourneysPreparation, JourneysSheetReading>,
 }
 
 impl Shell {
@@ -86,6 +92,7 @@ impl Shell {
             station_time,
             keys: JourneysKeyStore::default(),
             key_check: JourneysKeyCheck,
+            photos: PhotoReader::new(JourneysPreparation, JourneysSheetReading),
         })
     }
 }

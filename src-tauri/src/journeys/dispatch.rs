@@ -11,12 +11,13 @@ use serde_json::Value;
 
 use super::Shell;
 use crate::commands::{
-    Printing, about_inner, add_component_on_its_page_inner, add_offer_inner,
-    add_purchase_price_inner, add_step_on_its_page_inner, change_article_on_its_page_inner,
-    change_category_inner, change_component_on_its_page_inner, change_offer_inner,
-    change_recipe_on_its_page_inner, change_step_on_its_page_inner, change_supplier_inner,
-    check_component_quantity_inner, choose_preferred_offer_inner, correct_purchase_price_inner,
-    create_article_inner, create_category_inner, create_recipe_inner, create_supplier_inner,
+    DraftCreationPorts, Printing, about_inner, add_component_on_its_page_inner, add_offer_inner,
+    add_purchase_price_inner, add_step_on_its_page_inner, cancel_photo_reading_inner,
+    change_article_on_its_page_inner, change_category_inner, change_component_on_its_page_inner,
+    change_offer_inner, change_recipe_on_its_page_inner, change_step_on_its_page_inner,
+    change_supplier_inner, check_component_quantity_inner, choose_preferred_offer_inner,
+    correct_purchase_price_inner, create_article_inner, create_category_inner,
+    create_recipe_from_draft_inner, create_recipe_inner, create_supplier_inner,
     delete_article_inner, delete_offer_inner, delete_recipe_inner, delete_supplier_inner,
     duplicate_recipe_inner, list_actors_inner, list_categories_inner,
     list_component_proposals_inner, list_shown_articles_inner, list_shown_changes_inner,
@@ -24,13 +25,16 @@ use crate::commands::{
     list_shown_recipes_inner, list_shown_suppliers_inner, move_category_inner,
     move_step_on_its_page_inner, nudge_component_quantity_inner, read_article_on_its_page_inner,
     read_article_uses_inner, read_assistant_settings_inner, read_expanded_recipe_inner,
-    read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner,
-    read_shown_recipe_sheet_inner, read_supplier_inner, read_unit_price_of_article_inner,
-    remove_assistant_key_inner, remove_component_inner, remove_purchase_price_inner,
-    remove_step_on_its_page_inner, save_assistant_key_inner,
+    read_photo_reading_inner, read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner,
+    read_recipe_uses_inner, read_shown_recipe_sheet_inner, read_supplier_inner,
+    read_unit_price_of_article_inner, remove_assistant_key_inner, remove_component_inner,
+    remove_purchase_price_inner, remove_step_on_its_page_inner, save_assistant_key_inner,
+    start_photo_reading_inner,
 };
 use crate::contract::ErrorDto;
 use crate::profitability::CostsPorts;
+use crate::recipes::IngredientsOfPurchasing;
+use comptoir_journal::Source;
 
 /// Why a call answered no value.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -219,6 +223,27 @@ routes! { shell;
         answer(save_assistant_key_inner(&shell.keys, &shell.key_check, key).await)
     };
     "remove_assistant_key" () => answer(remove_assistant_key_inner(&shell.keys).await);
+    // The open panel is a person's: a journey gives its photo by its bytes.
+    "choose_recipe_photo" () => answer(Ok::<Option<String>, ErrorDto>(None));
+    "start_photo_reading" (photo) => {
+        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        let ports = CostsPorts::of(&purchasing, &recipes);
+        answer(start_photo_reading_inner(&shell.photos, &shell.keys, &ports, photo).await)
+    };
+    "read_photo_reading" () => answer(Ok::<_, ErrorDto>(read_photo_reading_inner(&shell.photos)));
+    "cancel_photo_reading" () => {
+        answer(Ok::<_, ErrorDto>(cancel_photo_reading_inner(&shell.photos)))
+    };
+    "create_recipe_from_draft" (draft) => {
+        let unit = shell.recipes.unit_from(Source::Photo);
+        let ports = DraftCreationPorts {
+            unit: &unit,
+            ingredients: &IngredientsOfPurchasing,
+            ids: shell.recipes.ids(),
+            actor: shell.recipes.actor(),
+        };
+        answer(create_recipe_from_draft_inner(&ports, draft).await)
+    };
 }
 
 /// The key the interface sends an argument under: its name in camel case, as Tauri renames the

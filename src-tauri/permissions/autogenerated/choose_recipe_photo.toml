@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-choose-recipe-photo"
+description = "Enables the choose_recipe_photo command without any pre-configured scope."
+commands.allow = ["choose_recipe_photo"]
+
+[[permission]]
+identifier = "deny-choose-recipe-photo"
+description = "Denies the choose_recipe_photo command without any pre-configured scope."
+commands.deny = ["choose_recipe_photo"]

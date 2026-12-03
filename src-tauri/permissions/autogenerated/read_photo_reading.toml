@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-photo-reading"
+description = "Enables the read_photo_reading command without any pre-configured scope."
+commands.allow = ["read_photo_reading"]
+
+[[permission]]
+identifier = "deny-read-photo-reading"
+description = "Denies the read_photo_reading command without any pre-configured scope."
+commands.deny = ["read_photo_reading"]

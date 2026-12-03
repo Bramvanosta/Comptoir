@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-create-recipe-from-draft"
+description = "Enables the create_recipe_from_draft command without any pre-configured scope."
+commands.allow = ["create_recipe_from_draft"]
+
+[[permission]]
+identifier = "deny-create-recipe-from-draft"
+description = "Denies the create_recipe_from_draft command without any pre-configured scope."
+commands.deny = ["create_recipe_from_draft"]

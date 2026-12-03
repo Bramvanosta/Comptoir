@@ -12,6 +12,7 @@ mod costs;
 mod error;
 mod journal;
 mod offers;
+mod photo_reading;
 mod purchase_prices;
 mod quantity;
 mod reading;
@@ -56,6 +57,7 @@ pub use offers::{
     OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice, ShownOffer,
     ShownOffers,
 };
+pub use photo_reading::{PhotoGiven, PhotoReading, ReadingFailureKind};
 pub use purchase_prices::{
     DateAlreadyPriced, OfferPurchasePrices, PriceStanding, PurchasePrice, PurchasePriceAddition,
     PurchasePriceCorrection, ShownPurchasePrice, ShownPurchasePrices,

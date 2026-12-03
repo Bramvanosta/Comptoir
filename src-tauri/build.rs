@@ -54,6 +54,11 @@ const COMMANDS: &[&str] = &[
     "read_assistant_settings",
     "save_assistant_key",
     "remove_assistant_key",
+    "choose_recipe_photo",
+    "start_photo_reading",
+    "read_photo_reading",
+    "cancel_photo_reading",
+    "create_recipe_from_draft",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

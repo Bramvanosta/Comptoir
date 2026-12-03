@@ -140,6 +140,16 @@ export const commands = {
 	saveAssistantKey: (key: string, options?: InvokeOptions) => typedError<AssistantSettings, ErrorDto>(__TAURI_INVOKE("save_assistant_key", { key }, options)),
 	/**  Removes the key: `remove_assistant_key_inner` on the Keychain. */
 	removeAssistantKey: (options?: InvokeOptions) => typedError<AssistantSettings, ErrorDto>(__TAURI_INVOKE("remove_assistant_key", undefined, options)),
+	/**  Opens the open panel of macOS on the images alone: the path of the file chosen, or none. */
+	chooseRecipePhoto: (options?: InvokeOptions) => typedError<string | null, ErrorDto>(__TAURI_INVOKE("choose_recipe_photo", undefined, options)),
+	/**  Starts the reading of a photo: `start_photo_reading_inner`. */
+	startPhotoReading: (photo: PhotoGiven, options?: InvokeOptions) => typedError<PhotoReading, ErrorDto>(__TAURI_INVOKE("start_photo_reading", { photo }, options)),
+	/**  Where the reading of a photo stands. */
+	readPhotoReading: (options?: InvokeOptions) => typedError<PhotoReading, ErrorDto>(__TAURI_INVOKE("read_photo_reading", undefined, options)),
+	/**  Cancels the reading of a photo. */
+	cancelPhotoReading: (options?: InvokeOptions) => typedError<PhotoReading, ErrorDto>(__TAURI_INVOKE("cancel_photo_reading", undefined, options)),
+	/**  Creates the recipe of a draft as the person kept it, in one unit from a photo. */
+	createRecipeFromDraft: (draft: DraftCreation, options?: InvokeOptions) => typedError<RecipeCreatedFromDraft, ErrorDto>(__TAURI_INVOKE("create_recipe_from_draft", { draft }, options)),
 };
 
 /* Types */
@@ -189,6 +199,12 @@ export type ArticleChange = {
 	unit?: Unit,
 	pieceWeight?: TypedQuantity | null,
 	litreWeight?: TypedQuantity | null,
+};
+
+/**  An article a draft created, by its identifier and its name. */
+export type ArticleCreatedFromDraft = {
+	id: string,
+	name: string,
 };
 
 /**
@@ -447,6 +463,95 @@ export type DifferenceWay = "less" | "more" | "same";
 
 /**  What a quantity measures: a mass, a volume or pieces. */
 export type Dimension = "mass" | "volume" | "piece";
+
+/**  The appliance of a step of the draft and its time in whole minutes. */
+export type DraftAppliance = {
+	name: string,
+	minutes: number,
+};
+
+/**
+ *  What a line of the draft is a quantity of: an article or a recipe of the station, by its
+ *  identifier and its name, an ingredient to create in the unit given, or nothing the core named.
+ */
+export type DraftContent = { kind: "article"; id: string; name: string } | { kind: "recipe"; id: string; name: string } | { kind: "new_ingredient"; name: string; unit: Unit } | { kind: "unknown" };
+
+/**
+ *  What creates a recipe from its draft, as the person kept it: its name, its yield, a decimal
+ *  text in a unit, the noun of a piece, its category, its lines and its steps, in their order. A
+ *  refusal names its field by its path, such as `lines.2.quantity.value`, the lines and the steps
+ *  counted from 0.
+ */
+export type DraftCreation = {
+	name: string,
+	yield: TypedQuantity,
+	yieldNoun?: string,
+	categoryId?: string,
+	lines: DraftLineCreation[],
+	steps: DraftStepCreation[],
+};
+
+/**
+ *  A line of a component of the draft: its text as written, what it is a quantity of, its
+ *  quantity as its field holds it, `null` when the core read none, the unit as written when the
+ *  core does not count in it, its note and why it is to review, `null` when it is not.
+ */
+export type DraftLine = {
+	written: string,
+	content: DraftContent,
+	quantity: QuantityOfALine | null,
+	unitWritten: string | null,
+	note: string | null,
+	toReview: ReviewReason | null,
+};
+
+/**
+ *  A line of a draft as the person kept it: what it is a quantity of, its quantity typed, a
+ *  decimal text in a unit, and its note. A line the person left is not sent.
+ */
+export type DraftLineCreation = {
+	content: DraftLineKept,
+	quantity: TypedQuantity,
+	note?: string,
+};
+
+/**
+ *  What a line of a draft kept is a quantity of: an article or a recipe of the station by its
+ *  identifier, or an ingredient to create under the name typed, dosed in the unit given.
+ */
+export type DraftLineKept = { kind: "article"; id: string } | { kind: "recipe"; id: string } | { kind: "new_ingredient"; name: string; unit: Unit };
+
+/**
+ *  A step of the draft, its time of work in whole minutes, `null` when the core read none, never
+ *  guessed.
+ */
+export type DraftStep = {
+	text: string,
+	workingMinutes: number | null,
+	appliance: DraftAppliance | null,
+};
+
+/**
+ *  A step of a draft as the person kept it: its text and its times typed, whole minutes, blank or
+ *  left out when the step has none.
+ */
+export type DraftStepCreation = {
+	text: string,
+	workingTime?: string,
+	appliance?: string,
+	applianceTime?: string,
+	restingTime?: string,
+};
+
+/**
+ *  The yield of the draft: as written, the quantity the core read, `null` when it read none, and
+ *  the noun of a piece.
+ */
+export type DraftYield = {
+	written: string | null,
+	quantity: QuantityOfALine | null,
+	noun: string | null,
+};
 
 /**
  *  The one shape a failed operation answers, whatever the shell: its kind, which the interface
@@ -850,6 +955,15 @@ export type OffersWithTheirUnitPrices = {
 /**  The word of an article whose pack does not convert to its unit. */
 export type PackDoesNotConvert = "pack_does_not_convert";
 
+/**
+ *  A photo given to read: by the path of a file the open panel answered, or by its bytes in base
+ *  64, for a photo dropped or pasted in the window.
+ */
+export type PhotoGiven = { kind: "path"; path: string } | { kind: "bytes"; base64: string };
+
+/**  Where the reading the core holds stands: none, reading, failed with why, or its draft. */
+export type PhotoReading = { state: "none" } | { state: "reading" } | { state: "failed"; reason: ReadingFailureKind } | { state: "drafted"; draft: RecipeDraft };
+
 /**  What chooses the preferred offer of an article: one of its offers, which becomes it. */
 export type PreferredOfferChoice = {
 	offerId: string,
@@ -928,6 +1042,13 @@ export type Ratio = {
 	numerator: string,
 	denominator: string,
 };
+
+/**
+ *  Why a reading failed: the reading is off (no key), the key refused, no credit left, the
+ *  provider unreachable or busy, a photo the station or the reading cannot make out, or a photo
+ *  of no recipe.
+ */
+export type ReadingFailureKind = "key_missing" | "key_refused" | "no_credit" | "provider_unreachable" | "provider_busy" | "photo_unreadable" | "not_a_recipe";
 
 /**  A recipe with its components in their order, its steps in their order and their totals. */
 export type Recipe = {
@@ -1011,6 +1132,17 @@ export type RecipeCostOnItsPage = {
 };
 
 /**
+ *  The recipe created from its draft: its identifier, the articles created with it, and what the
+ *  screen says of it (`Recette créée depuis la photo, avec 2 nouveaux articles sans prix : Graines
+ *  de pavot, Citron jaune.`).
+ */
+export type RecipeCreatedFromDraft = {
+	id: string,
+	articlesCreated: ArticleCreatedFromDraft[],
+	createdShown: string,
+};
+
+/**
  *  What creates a recipe, without a component, as a person typed it: its name, its yield, a
  *  decimal text in a unit, and `yieldNoun`, which names a piece of a yield in pieces.
  */
@@ -1018,6 +1150,20 @@ export type RecipeCreation = {
 	name: string,
 	yield: TypedQuantity,
 	yieldNoun?: string,
+};
+
+/**
+ *  A recipe as the core read it from a photo of its sheet, what the person checks before it is
+ *  created: its name, empty when none was read, its yield, its lines, its steps, and how many lines
+ *  are to review, counted and written (`2 lignes à revoir`), `null` written when none is.
+ */
+export type RecipeDraft = {
+	name: string,
+	yield: DraftYield,
+	lines: DraftLine[],
+	steps: DraftStep[],
+	linesToReview: number,
+	linesToReviewShown: string | null,
 };
 
 /**
@@ -1109,6 +1255,13 @@ export type RecipeUses = {
 export type RecipeWouldContainItself = {
 	path: Named[],
 };
+
+/**
+ *  Why a line of the draft is to review: a line read as illegible, a line without a quantity, a
+ *  unit the core does not count in (such as "sachet"), or pieces of an article dosed in another
+ *  dimension.
+ */
+export type ReviewReason = "illegible" | "no_quantity" | "unknown_unit" | "another_dimension";
 
 /**
  *  What a line weighs in the cost of its recipe: its share in whole percent written (`67 %`), and
