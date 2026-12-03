@@ -330,6 +330,8 @@ export const desktopApi = {
    */
   listComponentProposals: (recipeId: string, search: string): Promise<ComponentProposals> =>
     answered(() => commands.listComponentProposals(recipeId, search)),
+  listDraftProposals: (search: string): Promise<ComponentProposals> =>
+    answered(() => commands.listDraftProposals(search)),
   /**
    * Judges a quantity typed for a component as an addition reads it, before anything is written
    * for it: answers nothing when a component takes it, rejects with the refusal otherwise.

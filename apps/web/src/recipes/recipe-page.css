@@ -755,3 +755,26 @@
 .component-adder-actions > :nth-child(n) {
   margin: var(--space-4);
 }
+
+/* The mockup's banner of a recipe created from a photo (ia1.html, view 5): the banner of the
+   package on the soft green of what went well, its action a white button. */
+.recipe-page-created .ui-banner:not(:empty) {
+  background: var(--good-soft);
+  color: var(--fg);
+  box-shadow: none;
+}
+
+.recipe-page-created .ui-banner-action {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.recipe-page-created .ui-banner-close {
+  color: var(--fg);
+}
+
+.ui-keys-focus .recipe-page-created .ui-banner-action:focus,
+.ui-keys-focus .recipe-page-created .ui-banner-close:focus {
+  outline: var(--focus-ring);
+}

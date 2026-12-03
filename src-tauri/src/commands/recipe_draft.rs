@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use comptoir_journal::{Actor, Entries, Outcome, WriteUnit};
-use comptoir_kernel::{IdGenerator, Refusal, shown_count};
+use comptoir_kernel::{Duration, IdGenerator, Refusal, shown_count, shown_duration};
 use comptoir_purchasing::{
     self as purchasing, ArticleAddition, ArticleDescription, ArticleReading, ArticleRepository,
     create_article_in_a_unit, list_articles,
@@ -125,8 +125,31 @@ fn shown(draft: &recipes::RecipeDraft) -> RecipeDraft {
         lines: draft.lines.iter().map(line_shown).collect(),
         steps: draft.steps.iter().map(step_shown).collect(),
         lines_to_review: to_review,
-        lines_to_review_shown: (to_review > 0)
-            .then(|| shown_count(u64::from(to_review), "ligne à revoir", "lignes à revoir")),
+        lines_to_review_shown: to_review_shown(to_review),
+        to_review_left_shown: (0..=to_review).map(to_review_shown).collect(),
+    }
+}
+
+/// How many lines are to review, written, `None` when none is.
+fn to_review_shown(count: u32) -> Option<String> {
+    (count > 0).then(|| shown_count(u64::from(count), "ligne à revoir", "lignes à revoir"))
+}
+
+/// What the screen says to do of a line to review, by its reason.
+fn to_do_shown(line: &recipes::DraftLine, reason: recipes::ReviewReason) -> String {
+    match reason {
+        recipes::ReviewReason::Illegible => "Tape l'article, ou laisse la ligne.".to_string(),
+        recipes::ReviewReason::NoQuantity => {
+            "Aucune quantité lue\u{202F}: tape-la, ou laisse la ligne.".to_string()
+        }
+        recipes::ReviewReason::UnknownUnit => format!(
+            "Unité «\u{202F}{}\u{202F}» inconnue\u{202F}: tape la quantité, ou laisse la ligne.",
+            line.unit_written.as_deref().unwrap_or_default()
+        ),
+        recipes::ReviewReason::AnotherDimension => {
+            "L'article se dose dans une autre unité\u{202F}: tape la quantité, ou laisse la ligne."
+                .to_string()
+        }
     }
 }
 
@@ -148,10 +171,12 @@ fn line_shown(line: &recipes::DraftLine) -> DraftLine {
             },
             recipes::DraftContent::Unknown => DraftContent::Unknown,
         },
+        read_shown: format!("Lu «\u{202F}{}\u{202F}»", line.written),
         quantity: line.quantity.as_ref().map(quantity_of_a_line),
         unit_written: line.unit_written.clone(),
         note: line.note.clone(),
         to_review: line.to_review.map(Into::into),
+        to_review_shown: line.to_review.map(|reason| to_do_shown(line, reason)),
     }
 }
 
@@ -161,13 +186,21 @@ fn step_shown(step: &recipes::DraftStep) -> DraftStep {
     DraftStep {
         text: step.text.clone(),
         working_minutes: step.working_time.and_then(minutes),
+        working_shown: step.working_time.and_then(minutes).map(minutes_shown),
         appliance: step.appliance.as_ref().and_then(|(name, time)| {
             minutes(*time).map(|minutes| DraftAppliance {
                 name: name.clone(),
                 minutes,
+                time_shown: minutes_shown(minutes),
             })
         }),
     }
+}
+
+/// A time of a step in whole minutes as a recipe writes it (`45 min`, `1 h 30`).
+fn minutes_shown(minutes: u32) -> String {
+    Duration::of_minutes(i64::from(minutes), "a time of a step")
+        .map_or_else(|_| format!("{minutes} min"), |time| shown_duration(&time))
 }
 
 /// What creating a recipe from its draft goes through: the unit, composed with the source of its

@@ -186,3 +186,43 @@
     height: 160px;
   }
 }
+
+/* Once the draft shows: the line under the title, and the two actions of the head side by side. */
+.photo-subtitle {
+  margin: var(--space-4) 0 0;
+  color: var(--muted);
+  font-size: var(--text-13);
+}
+
+.photo-head-actions {
+  display: flex;
+}
+
+.photo-head .photo-head-actions > * + * {
+  margin-left: var(--space-8);
+}
+
+/* The mockup's `.photo .cap`: the name of the file, and "Changer de photo" at the end. */
+.photo-sheet figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.photo-change {
+  flex: none;
+  margin: 0 0 0 var(--space-10);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--side-fg);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ui-keys-focus .photo-change:focus {
+  outline: var(--focus-ring-on-side);
+  outline-offset: var(--focus-ring-offset);
+}

@@ -1,10 +1,12 @@
+import { Banner, BannerClosing } from "@comptoir/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useMatch, useParams } from "react-router";
+import { Link, useLocation, useMatch, useNavigate, useParams } from "react-router";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { Path } from "../routes/paths.ts";
 import { ComponentLines } from "./component-lines.tsx";
+import { createdFromAPhotoIn } from "./created-from-a-photo.ts";
 import { RecipeCostCard } from "./recipe-cost-card.tsx";
 import { RecipeHeader } from "./recipe-header.tsx";
 import { RecipeSheet } from "./recipe-sheet.tsx";
@@ -140,6 +142,32 @@ function RecipePageOf({
 }
 
 /**
+ * The banner of a recipe just created from a photo (CPT-24.9): what the core said of the creation,
+ * the articles created without a price named, and "Voir les articles", which opens Purchasing. It
+ * stays until it is closed; closed, the page forgets it, and opened again does not show it.
+ */
+function CreatedFromAPhoto({ said }: { readonly said: string }): ReactElement | null {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  return (
+    <div className="recipe-page-created">
+      <Banner
+        message={said}
+        action={t("recipes.page.createdFromAPhoto.articles")}
+        closeLabel={t("recipes.page.createdFromAPhoto.close")}
+        onClose={(closing) => {
+          void navigate(closing === BannerClosing.Acted ? Path.Purchasing : pathname, {
+            replace: closing !== BannerClosing.Acted,
+            state: null,
+          });
+        }}
+      />
+    </div>
+  );
+}
+
+/**
  * The page of a recipe in its two modes, each at its path: in editing (CPT-07.6), its name and its
  * yield changed in its head, its components changed on their lines, and its material cost beside
  * them, read again after each change; as its technical sheet (CPT-07.7), read and printed, without
@@ -153,8 +181,10 @@ export function RecipePageScreen(): ReactElement {
   // another page.
   const [tries, setTries] = useState(0);
   const retry = () => setTries((count) => count + 1);
+  const created = createdFromAPhotoIn(useLocation().state);
   return (
     <div className="recipe-page">
+      {created === undefined || isSheet ? null : <CreatedFromAPhoto said={created} />}
       {isSheet ? (
         <RecipeSheetOf key={`sheet-${id}-${tries}`} id={id} onRetry={retry} />
       ) : (

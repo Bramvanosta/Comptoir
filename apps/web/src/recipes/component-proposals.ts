@@ -48,10 +48,28 @@ export type Proposals = {
  * an earlier text that arrives after a later one is dropped.
  */
 export function useComponentProposals(recipeId: string, typed: string): Proposals {
+  return useProposalsOf(recipeId, typed, (search) =>
+    desktopApi.listComponentProposals(recipeId, search),
+  );
+}
+
+/**
+ * The proposals of a line of the draft of a recipe read from a photo (CPT-24.9), asked as those of
+ * a recipe are: every recipe may be nested in it, and none is in it yet.
+ */
+export function useDraftProposals(typed: string): Proposals {
+  return useProposalsOf("draft", typed, (search) => desktopApi.listDraftProposals(search));
+}
+
+function useProposalsOf(
+  atOnce: string,
+  typed: string,
+  list: (search: string) => Promise<ComponentProposals>,
+): Proposals {
   const search = typed.trim();
   const skip = search === "";
-  const asked = useAskedListing(() => askFor(recipeId, search), {
-    atOnce: recipeId,
+  const asked = useAskedListing(() => askFor(list, search), {
+    atOnce,
     resting: search,
     skip,
   });
@@ -83,8 +101,11 @@ function countedIn({
 }
 
 /** The proposals of the search, `NOT_SEARCHED` when the core refuses the search, nothing on a failure. */
-async function askFor(recipeId: string, search: string): Promise<Asked | undefined> {
-  const answered = await answerOrError(desktopApi.listComponentProposals(recipeId, search));
+async function askFor(
+  list: (search: string) => Promise<ComponentProposals>,
+  search: string,
+): Promise<Asked | undefined> {
+  const answered = await answerOrError(list(search));
   if (answered.error === undefined) {
     return answered.data;
   }

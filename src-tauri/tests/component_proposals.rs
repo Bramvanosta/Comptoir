@@ -11,7 +11,9 @@ use std::cell::Cell;
 
 use comptoir_journal::testing::at_once;
 use comptoir_kernel::{Amount, Quantity, Unit};
-use comptoir_lib::commands::{PROPOSALS_PER_KIND, list_component_proposals_inner};
+use comptoir_lib::commands::{
+    PROPOSALS_PER_KIND, list_component_proposals_inner, list_draft_proposals_inner,
+};
 use comptoir_lib::contract::{ComponentProposals, ErrorDto};
 use comptoir_lib::profitability::CostsPorts;
 use comptoir_purchasing::ArticleType;
@@ -345,6 +347,37 @@ fn cpt_07_11_ac2_never_proposes_the_recipe_itself_nor_a_recipe_that_holds_it_at_
             &proposals[1]["isInTheRecipe"]
         ),
         (&json!(true), &json!(false))
+    );
+}
+
+#[test]
+fn cpt_24_9_a_draft_is_proposed_every_recipe_and_ingredient_none_marked_as_in_it_and_no_packaging()
+{
+    let mut shop = Shop::new();
+    let sugar = shop.article("Sucre exemple 9");
+    shop.article_of_type("Boîte exemple 9", ArticleType::Packaging);
+    let base = shop.recipe("Base exemple 9", &[Of::Article(sugar)]);
+    let cream = shop.recipe("Crème exemple 9", &[Of::Recipe(base)]);
+    let station = shop.on_today();
+
+    let read = at_once(list_draft_proposals_inner(
+        &station.ports(),
+        "exemple 9".to_string(),
+    ))
+    .map(|proposals| serde_json::to_value(proposals).expect("JSON"))
+    .map_err(|error| serde_json::to_value(error).expect("JSON"));
+
+    assert_eq!(
+        kinds_and_ids(&read),
+        [ingredient(sugar), recipe(base), recipe(cream)]
+    );
+    let proposals = read.expect("proposals")["proposals"].clone();
+    assert!(
+        proposals
+            .as_array()
+            .expect("a list")
+            .iter()
+            .all(|proposal| proposal["isInTheRecipe"] == json!(false))
     );
 }
 

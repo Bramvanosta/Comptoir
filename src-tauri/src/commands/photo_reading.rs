@@ -101,6 +101,18 @@ pub fn cancel_photo_reading_inner<P, R>(reader: &PhotoReader<P, R>) -> PhotoRead
     reader.readings.cancel()
 }
 
+/// The answer of the creation of a recipe from its draft, the reading held forgotten once the
+/// recipe is created (CPT-24.9): the screen of the photo opened again starts from a new photo.
+pub fn forgotten_once_created<P, R, T, E>(
+    reader: &PhotoReader<P, R>,
+    created: Result<T, E>,
+) -> Result<T, E> {
+    if created.is_ok() {
+        reader.readings.cancel();
+    }
+    created
+}
+
 /// The Tauri commands of the reading of a photo, on the reader, the Keychain, Purchasing and
 /// Recipes of the application.
 #[cfg(feature = "desktop")]
@@ -198,6 +210,7 @@ pub mod tauri_commands {
     #[specta::specta]
     pub async fn create_recipe_from_draft(
         recipes: State<'_, Recipes>,
+        reader: State<'_, DesktopPhotoReader>,
         draft: DraftCreation,
     ) -> Result<RecipeCreatedFromDraft, ErrorDto> {
         let unit = recipes.unit_from(Source::Photo);
@@ -207,6 +220,7 @@ pub mod tauri_commands {
             ids: recipes.ids(),
             actor: recipes.actor(),
         };
-        create_recipe_from_draft_inner(&ports, draft).await
+        let created = create_recipe_from_draft_inner(&ports, draft).await;
+        super::forgotten_once_created(reader.inner(), created)
     }
 }

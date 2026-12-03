@@ -102,6 +102,8 @@ export const commands = {
 	readRecipeCost: (id: string, options?: InvokeOptions) => typedError<RecipeCostOnItsPage, ErrorDto>(__TAURI_INVOKE("read_recipe_cost", { id }, options)),
 	/**  What a recipe may take as a component, from a few letters of its name. */
 	listComponentProposals: (recipeId: string, search: string, options?: InvokeOptions) => typedError<ComponentProposals, ErrorDto>(__TAURI_INVOKE("list_component_proposals", { recipeId, search }, options)),
+	/**  What the draft of a recipe read from a photo may take for a line. */
+	listDraftProposals: (search: string, options?: InvokeOptions) => typedError<ComponentProposals, ErrorDto>(__TAURI_INVOKE("list_draft_proposals", { search }, options)),
 	/**
 	 *  Adds a step to a recipe, after those it has, its text as typed, and answers it as the page
 	 *  of its recipe shows it.
@@ -466,10 +468,11 @@ export type DifferenceWay = "less" | "more" | "same";
 /**  What a quantity measures: a mass, a volume or pieces. */
 export type Dimension = "mass" | "volume" | "piece";
 
-/**  The appliance of a step of the draft and its time in whole minutes. */
+/**  The appliance of a step of the draft and its time in whole minutes, and written (`45 min`). */
 export type DraftAppliance = {
 	name: string,
 	minutes: number,
+	timeShown: string,
 };
 
 /**
@@ -494,17 +497,20 @@ export type DraftCreation = {
 };
 
 /**
- *  A line of a component of the draft: its text as written, what it is a quantity of, its
- *  quantity as its field holds it, `null` when the core read none, the unit as written when the
- *  core does not count in it, its note and why it is to review, `null` when it is not.
+ *  A line of a component of the draft: its text as written, and as the screen quotes it (`Lu « 250 g
+ *  farine »`), what it is a quantity of, its quantity as its field holds it, `null` when the core
+ *  read none, the unit as written when the core does not count in it, its note, why it is to
+ *  review, `null` when it is not, and what the screen says to do of it then.
  */
 export type DraftLine = {
 	written: string,
+	readShown: string,
 	content: DraftContent,
 	quantity: QuantityOfALine | null,
 	unitWritten: string | null,
 	note: string | null,
 	toReview: ReviewReason | null,
+	toReviewShown: string | null,
 };
 
 /**
@@ -525,11 +531,12 @@ export type DraftLineKept = { kind: "article"; id: string } | { kind: "recipe"; 
 
 /**
  *  A step of the draft, its time of work in whole minutes, `null` when the core read none, never
- *  guessed.
+ *  guessed, and written (`10 min`).
  */
 export type DraftStep = {
 	text: string,
 	workingMinutes: number | null,
+	workingShown: string | null,
 	appliance: DraftAppliance | null,
 };
 
@@ -1176,7 +1183,9 @@ export type RecipeCreation = {
 /**
  *  A recipe as the core read it from a photo of its sheet, what the person checks before it is
  *  created: its name, empty when none was read, its yield, its lines, its steps, and how many lines
- *  are to review, counted and written (`2 lignes à revoir`), `null` written when none is.
+ *  are to review, counted and written (`2 lignes à revoir`), `null` written when none is. As the
+ *  person settles them, the screen says how many are left as `to_review_left_shown` writes them,
+ *  by their count: its item 1 is `1 ligne à revoir`, its item 0 `null`.
  */
 export type RecipeDraft = {
 	name: string,
@@ -1185,6 +1194,7 @@ export type RecipeDraft = {
 	steps: DraftStep[],
 	linesToReview: number,
 	linesToReviewShown: string | null,
+	toReviewLeftShown: (string | null)[],
 };
 
 /**

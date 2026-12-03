@@ -42,6 +42,7 @@
     "allow-remove-component",
     "allow-read-recipe-cost",
     "allow-list-component-proposals",
+    "allow-list-draft-proposals",
     "allow-add-step",
     "allow-change-step",
     "allow-move-step",

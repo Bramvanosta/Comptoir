@@ -12,8 +12,8 @@ use std::time::Duration;
 use comptoir_assistant::testing::InMemoryKeyStore;
 use comptoir_assistant::{PhotoPreparation, PhotoUnreadable, PreparedPhoto};
 use comptoir_lib::commands::{
-    PhotoReader, cancel_photo_reading_inner, read_photo_reading_inner, read_reading_photo_inner,
-    start_photo_reading_inner,
+    PhotoReader, cancel_photo_reading_inner, forgotten_once_created, read_photo_reading_inner,
+    read_reading_photo_inner, start_photo_reading_inner,
 };
 use comptoir_lib::contract::{ErrorDto, PhotoGiven, PhotoReading, ReadingFailureKind};
 use comptoir_lib::photo_reading::failure_shown;
@@ -196,6 +196,27 @@ async fn ac2_a_reading_cancelled_answers_none_and_its_answer_is_dropped() {
     tokio::time::sleep(Duration::from_millis(50)).await;
 
     assert_eq!(cancelled, PhotoReading::None);
+    assert_eq!(read_photo_reading_inner(&reader), PhotoReading::None);
+}
+
+#[tokio::test]
+async fn cpt_24_9_the_draft_is_forgotten_once_its_recipe_is_created_and_kept_after_a_refusal() {
+    let reader = reader();
+    start(&reader, &a_key(), a_photo()).await.expect("started");
+    until_asked(&reader, 1).await;
+    reader.reading.release();
+    once_ended(&reader).await;
+
+    let refused = forgotten_once_created(&reader, Err::<(), _>("refused"));
+    let held_after_the_refusal = read_photo_reading_inner(&reader);
+    let created = forgotten_once_created(&reader, Ok::<_, &str>("created"));
+
+    assert_eq!(refused, Err("refused"));
+    assert!(matches!(
+        held_after_the_refusal,
+        PhotoReading::Drafted { .. }
+    ));
+    assert_eq!(created, Ok("created"));
     assert_eq!(read_photo_reading_inner(&reader), PhotoReading::None);
 }
 

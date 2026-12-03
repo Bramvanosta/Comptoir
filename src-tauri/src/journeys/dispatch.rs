@@ -19,17 +19,18 @@ use crate::commands::{
     correct_purchase_price_inner, create_article_inner, create_category_inner,
     create_recipe_from_draft_inner, create_recipe_inner, create_supplier_inner,
     delete_article_inner, delete_offer_inner, delete_recipe_inner, delete_supplier_inner,
-    duplicate_recipe_inner, list_actors_inner, list_categories_inner,
-    list_component_proposals_inner, list_shown_articles_inner, list_shown_changes_inner,
-    list_shown_offers_of_article_inner, list_shown_purchase_prices_of_offer_inner,
-    list_shown_recipes_inner, list_shown_suppliers_inner, move_category_inner,
-    move_step_on_its_page_inner, nudge_component_quantity_inner, read_article_on_its_page_inner,
-    read_article_uses_inner, read_assistant_settings_inner, read_expanded_recipe_inner,
-    read_photo_reading_inner, read_reading_photo_inner, read_recipe_cost_on_its_page_inner,
-    read_recipe_on_its_page_inner, read_recipe_uses_inner, read_shown_recipe_sheet_inner,
-    read_supplier_inner, read_unit_price_of_article_inner, remove_assistant_key_inner,
-    remove_component_inner, remove_purchase_price_inner, remove_step_on_its_page_inner,
-    save_assistant_key_inner, start_photo_reading_inner,
+    duplicate_recipe_inner, forgotten_once_created, list_actors_inner, list_categories_inner,
+    list_component_proposals_inner, list_draft_proposals_inner, list_shown_articles_inner,
+    list_shown_changes_inner, list_shown_offers_of_article_inner,
+    list_shown_purchase_prices_of_offer_inner, list_shown_recipes_inner,
+    list_shown_suppliers_inner, move_category_inner, move_step_on_its_page_inner,
+    nudge_component_quantity_inner, read_article_on_its_page_inner, read_article_uses_inner,
+    read_assistant_settings_inner, read_expanded_recipe_inner, read_photo_reading_inner,
+    read_reading_photo_inner, read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner,
+    read_recipe_uses_inner, read_shown_recipe_sheet_inner, read_supplier_inner,
+    read_unit_price_of_article_inner, remove_assistant_key_inner, remove_component_inner,
+    remove_purchase_price_inner, remove_step_on_its_page_inner, save_assistant_key_inner,
+    start_photo_reading_inner,
 };
 use crate::contract::ErrorDto;
 use crate::profitability::CostsPorts;
@@ -185,6 +186,11 @@ routes! { shell;
         let ports = CostsPorts::of(&purchasing, &recipes);
         answer(list_component_proposals_inner(&ports, recipe_id, search).await)
     };
+    "list_draft_proposals" (search) => {
+        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        let ports = CostsPorts::of(&purchasing, &recipes);
+        answer(list_draft_proposals_inner(&ports, search).await)
+    };
     "add_step" (recipe_id, addition) => {
         answer(add_step_on_its_page_inner(&shell.recipes.ports(), recipe_id, addition).await)
     };
@@ -243,7 +249,8 @@ routes! { shell;
             ids: shell.recipes.ids(),
             actor: shell.recipes.actor(),
         };
-        answer(create_recipe_from_draft_inner(&ports, draft).await)
+        let created = create_recipe_from_draft_inner(&ports, draft).await;
+        answer(forgotten_once_created(&shell.photos, created))
     };
 }
 
