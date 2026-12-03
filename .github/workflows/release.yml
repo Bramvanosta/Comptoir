@@ -14,14 +14,21 @@
 #    universal application, unsigned, packed with /usr/bin/tar as
 #    <product>_<version>_universal.app.tar.gz, its sha256 as the job's output, uploaded as an
 #    artifact.
-#  - attach: the packed application checked against the build's sha256, attached to the release
-#    with its SHA256SUMS-macos.txt (scripts/attach-release.sh, `gh release upload --clobber`), then
-#    a build provenance attestation of what ships.
+#  - sign-macos: a fresh runner of the `release` environment that installs nothing and runs this
+#    repository's scripts and the system's tools only: the packed application checked against the
+#    build's sha256 before it is unpacked; with the Apple set, the certificate in a temporary
+#    keychain (scripts/ci-keychain.sh) and the App Store Connect key in a 0600 file; the
+#    application signed inside out, notarized and stapled, then the DMG made by hdiutil, signed,
+#    notarized and stapled, and Gatekeeper's verdict checked (scripts/sign-macos.mjs); without it,
+#    the application signed ad hoc and the DMG unsigned, said in a warning. The DMG's sha256 as the
+#    job's output; the keychain and every key file removed in a last step that always runs.
+#  - attach: the DMG checked against the signing job's sha256, attached to the release with its
+#    SHA256SUMS-macos.txt (scripts/attach-release.sh, `gh release upload --clobber`), then a build
+#    provenance attestation of what ships.
 #  - publish: the release made public, as a pre-release for a tag with -rc.N.
 #
-# The Developer ID signature, the notarization and the DMG come with CPT-18.6, on a fresh runner of
-# the `release` environment between the build and the attachment; the update archive and its feed
-# with CPT-18.7. The release uses the job's own token, handed only to the steps that call `gh`.
+# The update archive and its feed come with CPT-18.7. The release uses the job's own token, handed
+# only to the steps that call `gh`.
 # scripts/release-workflow.test.mjs and scripts/workflows.test.mjs hold this file to its rules.
 name: Release
 
@@ -53,6 +60,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
       product: ${{ steps.version.outputs.product }}
+      signed: ${{ steps.configured.outputs.signed }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,6 +81,7 @@ jobs:
         run: bash scripts/check-release-commit.sh "$GITHUB_SHA"
       # Presence only: no value of a secret reaches this job.
       - name: What is configured
+        id: configured
         env:
           HAS_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE != '' }}
           HAS_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD != '' }}
@@ -86,14 +95,20 @@ jobs:
         env:
           PRODUCT: ${{ steps.version.outputs.product }}
           VERSION: ${{ steps.version.outputs.version }}
+          SIGNED: ${{ steps.configured.outputs.signed }}
         run: |
           set -eu
+          if [ "$SIGNED" = true ]; then
+            trust="Signed with a Developer ID and notarized by Apple: macOS opens it without a warning."
+          else
+            trust="This build is not signed with a Developer ID nor notarized: macOS refuses to open it once downloaded. For a build you trust: \`xattr -dr com.apple.quarantine \"/Applications/$PRODUCT.app\"\`."
+          fi
           cat > notes.md <<EOF
           ## Install
 
-          Download \`${PRODUCT}_${VERSION}_universal.app.tar.gz\`, open it and move ${PRODUCT} into Applications: one universal application, for Apple Silicon and Intel, from macOS 10.13.
+          Download \`${PRODUCT}_${VERSION}_universal.dmg\`, open it and drag ${PRODUCT} onto Applications: one universal application, for Apple Silicon and Intel, from macOS 10.13.
 
-          This build is not signed with a Developer ID nor notarized: macOS refuses to open it once downloaded. For a build you trust: \`xattr -dr com.apple.quarantine "/Applications/$PRODUCT.app"\`.
+          $trust
 
           The file comes with its \`SHA256SUMS-macos.txt\` and a build provenance attestation: \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`.
           EOF
@@ -223,12 +238,143 @@ jobs:
           compression-level: 0
           retention-days: 3
 
-  attach:
+  sign-macos:
     needs: [release, build-macos]
+    # A fresh runner that installs nothing and runs this repository's scripts and the system's
+    # tools only: the signing keys never share a runner with the code of a dependency.
+    runs-on: macos-15
+    environment: release
+    # Two notarizations, each waited for.
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    outputs:
+      sha256: ${{ steps.dmg.outputs.sha256 }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Download the packed application
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-unsigned
+          path: ${{ runner.temp }}/artifact
+      # The very file build-macos packed (its sha256), alone, checked before it is unpacked and
+      # before any key is on the runner.
+      - name: The build job's application
+        env:
+          SHA256: ${{ needs.build-macos.outputs.sha256 }}
+          PRODUCT: ${{ needs.release.outputs.product }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -eu
+          D="$RUNNER_TEMP/artifact"
+          F="${PRODUCT}_${VERSION}_universal.app.tar.gz"
+          if ! printf '%s\n' "$SHA256" | grep -Eqx '[0-9a-f]{64}'; then
+            echo "::error::build-macos gave no sha256 of its application"
+            exit 1
+          fi
+          found=$(ls -A "$D")
+          if [ "$found" != "$F" ]; then
+            echo "::error::expected $F alone from build-macos, found: $(printf '%s' "$found" | tr '\n' ' ')"
+            exit 1
+          fi
+          (cd "$D" && echo "$SHA256  $F" | shasum -a 256 -c)
+          U="$RUNNER_TEMP/unsigned"
+          rm -rf "$U"
+          mkdir -p "$U"
+          /usr/bin/tar -xzf "$D/$F" -C "$U"
+      # The certificate into a temporary keychain, its key non-extractable; the App Store Connect
+      # key into a file only this user reads. Nothing without the Apple set.
+      - name: Signing material
+        id: material
+        env:
+          SIGNED: ${{ needs.release.outputs.signed }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          set -eu
+          umask 077
+          S="$RUNNER_TEMP/signing"
+          rm -rf "$S"
+          mkdir -p "$S"
+          if [ "$SIGNED" != true ]; then
+            echo "No Apple set: the application is signed ad hoc"
+            exit 0
+          fi
+          bash scripts/ci-keychain.sh import "$S" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$APPLE_API_KEY_P8" > "$S/AuthKey.p8"
+          echo "api_key_path=$S/AuthKey.p8" >> "$GITHUB_OUTPUT"
+      - name: Sign, notarize, the DMG
+        env:
+          SIGNED: ${{ needs.release.outputs.signed }}
+          PRODUCT: ${{ needs.release.outputs.product }}
+          VERSION: ${{ needs.release.outputs.version }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_PATH: ${{ steps.material.outputs.api_key_path }}
+          APPLE_KEYCHAIN: ${{ steps.material.outputs.keychain }}
+        run: |
+          set -eu
+          set -- --app "$RUNNER_TEMP/unsigned/$PRODUCT.app" --out "$RUNNER_TEMP/out" --version "$VERSION"
+          if [ "$SIGNED" = true ]; then
+            node scripts/sign-macos.mjs "$@" --release
+          else
+            unset APPLE_SIGNING_IDENTITY APPLE_TEAM_ID APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_PATH APPLE_KEYCHAIN
+            echo "::warning::An ad hoc build: the application is not signed with a Developer ID nor notarized, the DMG is unsigned (no Apple set)"
+            node scripts/sign-macos.mjs "$@"
+          fi
+      # The DMG alone, its sha256 for the job attach.
+      - name: Keep the DMG
+        id: dmg
+        env:
+          PRODUCT: ${{ needs.release.outputs.product }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -eu
+          F="${PRODUCT}_${VERSION}_universal.dmg"
+          O="$RUNNER_TEMP/release"
+          if [ ! -f "$RUNNER_TEMP/out/$F" ]; then
+            echo "::error::$F was not made"
+            exit 1
+          fi
+          rm -rf "$O"
+          mkdir -p "$O"
+          cp "$RUNNER_TEMP/out/$F" "$O/"
+          echo "sha256=$(shasum -a 256 "$O/$F" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Upload the DMG
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-dmg
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      # The files go even when security fails, and on a failed or cancelled run.
+      - name: Remove the signing material
+        if: always()
+        run: |
+          status=0
+          bash scripts/ci-keychain.sh delete "$RUNNER_TEMP/signing" || status=$?
+          rm -rf "$RUNNER_TEMP/signing"
+          exit "$status"
+
+  attach:
+    needs: [release, sign-macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    # The attestations' OIDC token is minted here, in a job that runs no build tool, never in the
-    # build job.
+    # The attestations' OIDC token is minted here, in a job that runs no build tool and holds no
+    # signing key, never in the jobs that do.
     permissions:
       contents: write
       id-token: write
@@ -238,28 +384,28 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Download the packed application
+      - name: Download the DMG
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: macos-unsigned
+          name: macos-dmg
           path: ${{ runner.temp }}/release/macos
-      # The very file build-macos packed (its sha256), alone, before anything is attached.
-      - name: The build job's application
+      # The very file sign-macos made (its sha256), alone, before anything is attached.
+      - name: The signing job's DMG
         env:
-          SHA256: ${{ needs.build-macos.outputs.sha256 }}
+          SHA256: ${{ needs.sign-macos.outputs.sha256 }}
           PRODUCT: ${{ needs.release.outputs.product }}
           VERSION: ${{ needs.release.outputs.version }}
         run: |
           set -eu
           D="$RUNNER_TEMP/release/macos"
-          F="${PRODUCT}_${VERSION}_universal.app.tar.gz"
+          F="${PRODUCT}_${VERSION}_universal.dmg"
           if ! printf '%s\n' "$SHA256" | grep -Eqx '[0-9a-f]{64}'; then
-            echo "::error::build-macos gave no sha256 of its application"
+            echo "::error::sign-macos gave no sha256 of its DMG"
             exit 1
           fi
           found=$(ls -A "$D")
           if [ "$found" != "$F" ]; then
-            echo "::error::expected $F alone from build-macos, found: $(printf '%s' "$found" | tr '\n' ' ')"
+            echo "::error::expected $F alone from sign-macos, found: $(printf '%s' "$found" | tr '\n' ' ')"
             exit 1
           fi
           (cd "$D" && echo "$SHA256  $F" | shasum -a 256 -c)

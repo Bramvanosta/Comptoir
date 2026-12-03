@@ -2,12 +2,15 @@
 //
 // .github/workflows/release.yml read as data and held to the rules of docs/releasing.md ("What the
 // workflow trusts"), after Ranch's: no secret, variable, token or environment where dependency
-// code runs, the secrets seen as present or not and only in the job `release`, the job token only
-// in the steps that call gh, Node 24 in the jobs that run this repository's scripts, the packed
-// application checked against the build's sha256 before it is attached. Each rule is a function of
-// the parsed workflow and comes with a mutation of the workflow it must catch, so a rule that stops
-// biting fails here too. Then the step scripts themselves, run in bash against stand-ins (gh,
-// plutil, lipo), never the real GitHub. The generic rules of every workflow (pinned actions,
+// code runs, the secrets seen as present or not in the job `release` and by value only in the
+// steps of the signing job that use them, the job token only in the steps that call gh, Node 24 in
+// the jobs that run this repository's scripts, a signing job that installs nothing and runs this
+// repository's signing scripts and the system's tools only, the build's sha256 checked before the
+// signing job unpacks it and the DMG's before it is attached, the signing material removed in a
+// last step that always runs. Each rule is a function of the parsed workflow and comes with a
+// mutation of the workflow it must catch, so a rule that stops biting fails here too. Then the
+// step scripts themselves, run in bash against stand-ins (gh, plutil, lipo, node, bash), never the
+// real GitHub, keychain or Apple. The generic rules of every workflow (pinned actions,
 // checkouts without credentials, no `${{ }}` inside a script) are workflows.test.mjs's.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -20,6 +23,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,7 +50,32 @@ const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const expr = (e) => `\${{ ${e} }}`;
 
 const BUILD = "build-macos";
-const JOBS = ["release", BUILD, "attach", "publish"];
+const SIGN = "sign-macos";
+const JOBS = ["release", BUILD, SIGN, "attach", "publish"];
+/** The only steps that hold a secret's value, and which ones: the signing job's. */
+const SECRET_STEPS = {
+  [`${SIGN} › Signing material`]: [
+    "APPLE_CERTIFICATE",
+    "APPLE_CERTIFICATE_PASSWORD",
+    "APPLE_SIGNING_IDENTITY",
+    "APPLE_API_KEY_P8",
+  ],
+  [`${SIGN} › Sign, notarize, the DMG`]: [
+    "APPLE_SIGNING_IDENTITY",
+    "APPLE_TEAM_ID",
+    "APPLE_API_KEY",
+    "APPLE_API_ISSUER",
+  ],
+};
+/** What the signing job may run: these scripts and the system's tools, nothing installed. */
+const SIGN_NODE = ["scripts/sign-macos.mjs"];
+const SIGN_BASH = ["scripts/ci-keychain.sh"];
+const SIGN_ACTIONS = [
+  "actions/checkout",
+  "actions/setup-node",
+  "actions/download-artifact",
+  "actions/upload-artifact",
+];
 /** Build or dependency code: what only the build job may run. */
 const BUILD_TOOL =
   /(?:^|[\s;|&(])(?:pnpm|npm|npx|corepack|cargo|rustup|rustc|brew|tauri|lipo|xcodebuild|make|curl|pip|pip3)\s/m;
@@ -59,11 +88,21 @@ const asData = (value) => JSON.stringify(value, (key, v) => (key === "name" ? un
 const PERMISSIONS = {
   release: { contents: "write", actions: "read" },
   [BUILD]: { contents: "read" },
+  [SIGN]: { contents: "read" },
   attach: { contents: "write", "id-token": "write", attestations: "write" },
   publish: { contents: "write" },
 };
 const CALLS_GH = /(?:^|[\s;|&($])gh\s/m;
 const SECRET_PRESENCE = /^\$\{\{ secrets\.([A-Z0-9_]+) != '' \}\}$/;
+const SECRET_VALUE = /^\$\{\{ secrets\.([A-Z0-9_]+) \}\}$/;
+/** The secrets a step binds by value, by the name of its env. */
+const secretsOf = (s) =>
+  Object.fromEntries(
+    Object.entries(s.env ?? {}).flatMap(([k, v]) => {
+      const m = SECRET_VALUE.exec(String(v));
+      return m ? [[k, m[1]]] : [];
+    }),
+  );
 const usesToken = (s) =>
   Object.values(s.env ?? {}).some((v) => /github\.token|secrets\.GITHUB_TOKEN/.test(String(v)));
 
@@ -115,41 +154,66 @@ const RULES = {
     return p;
   },
 
-  "environment: release on the job release alone": (wf) => {
+  "environment: release on the job release and the signing job alone": (wf) => {
     const got = Object.entries(wf.jobs)
       .filter(([, j]) => j.environment)
       .map(([k, j]) => `${k}:${JSON.stringify(j.environment)}`);
-    return JSON.stringify(got) === JSON.stringify(['release:"release"'])
+    return JSON.stringify(got) === JSON.stringify(['release:"release"', `${SIGN}:"release"`])
       ? []
       : [`environments: ${got}`];
   },
 
-  "a secret is read only as present or not, in a step's env of the job release": (wf) => {
-    const p = [];
-    if (READS_SECRET.test(asData(wf.env ?? {}))) p.push("workflow env");
-    for (const [name, j] of Object.entries(wf.jobs)) {
-      const { steps, ...rest } = j;
-      if (READS_SECRET.test(asData(rest))) p.push(`${name}: outside a step`);
-    }
-    for (const s of stepsOf(wf)) {
-      const { env, ...rest } = s;
-      if (READS_SECRET.test(asData(rest))) p.push(`${label(s)}: outside env`);
-      for (const [k, v] of Object.entries(env ?? {})) {
-        if (!READS_SECRET.test(String(v))) continue;
-        if (!SECRET_PRESENCE.test(String(v))) p.push(`${label(s)} ${k}: a value`);
-        if (s.job !== "release") p.push(`${label(s)} ${k}: outside the job release`);
+  "a secret only in a step's env: as present or not in the job release, by value in the signing job alone":
+    (wf) => {
+      const p = [];
+      if (READS_SECRET.test(asData(wf.env ?? {}))) p.push("workflow env");
+      for (const [name, j] of Object.entries(wf.jobs)) {
+        const { steps, ...rest } = j;
+        if (READS_SECRET.test(asData(rest))) p.push(`${name}: outside a step`);
       }
+      for (const s of stepsOf(wf)) {
+        const { env, ...rest } = s;
+        if (READS_SECRET.test(asData(rest))) p.push(`${label(s)}: outside env`);
+        for (const [k, v] of Object.entries(env ?? {})) {
+          if (!READS_SECRET.test(String(v))) continue;
+          if (SECRET_PRESENCE.test(String(v))) {
+            if (s.job !== "release") p.push(`${label(s)} ${k}: a presence outside the job release`);
+          } else if (SECRET_VALUE.test(String(v))) {
+            if (s.job !== SIGN) p.push(`${label(s)} ${k}: a value outside ${SIGN}`);
+          } else p.push(`${label(s)} ${k}: ${v}`);
+        }
+      }
+      if (/toJSON\(secrets\)/i.test(raw)) p.push("toJSON(secrets)");
+      return p;
+    },
+
+  "each secret's value only in the step that uses it": (wf) => {
+    const p = [];
+    const got = {};
+    for (const s of stepsOf(wf)) {
+      const bound = secretsOf(s);
+      if (Object.keys(bound).length) got[label(s)] = Object.values(bound).sort();
+      for (const k of Object.keys(bound))
+        if (!scriptOf(s).includes(k)) p.push(`${label(s)} binds ${k} and never reads it`);
     }
-    if (/toJSON\(secrets\)/i.test(raw)) p.push("toJSON(secrets)");
+    const want = Object.fromEntries(
+      Object.entries(SECRET_STEPS).map(([k, v]) => [k, [...v].sort()]),
+    );
+    const sorted = (o) => JSON.stringify(o, Object.keys(o).sort());
+    if (sorted(got) !== sorted(want)) p.push(`secrets by step: ${JSON.stringify(got)}`);
+    const apple = SETS.apple.names;
+    const used = [...new Set(Object.values(SECRET_STEPS).flat())].sort();
+    if (JSON.stringify(used) !== JSON.stringify([...apple].sort()))
+      p.push(`the Apple set and the secrets used differ: ${used}`);
     return p;
   },
 
-  "the job token only in the steps that call gh, never in the build job": (wf) => {
+  "the job token only in the steps that call gh, never in the build or signing job": (wf) => {
     const p = [];
     for (const s of stepsOf(wf)) {
       const gh = CALLS_GH.test(scriptOf(s));
       if (usesToken(s) !== gh) p.push(`${label(s)}: token ${usesToken(s)}, calls gh ${gh}`);
-      if (usesToken(s) && s.job === BUILD) p.push(`${label(s)}: token in ${BUILD}`);
+      if (usesToken(s) && [BUILD, SIGN].includes(s.job)) p.push(`${label(s)}: token in ${s.job}`);
     }
     for (const j of Object.values(wf.jobs))
       if (/github\.token/.test(JSON.stringify(j.env ?? {}))) p.push("a token in a job's env");
@@ -248,7 +312,8 @@ const RULES = {
       const want = {
         release: undefined,
         [BUILD]: "release",
-        attach: ["release", BUILD],
+        [SIGN]: ["release", BUILD],
+        attach: ["release", SIGN],
         publish: ["release", "attach"],
       };
       const got = Object.fromEntries(Object.entries(wf.jobs).map(([k, j]) => [k, j.needs]));
@@ -256,7 +321,7 @@ const RULES = {
       return p;
     },
 
-  "the attach job checks the build's sha256 before it attaches anything": (wf) => {
+  "the signing job checks the build's sha256 before it unpacks anything or holds a key": (wf) => {
     const p = [];
     const b = wf.jobs[BUILD];
     if (b?.outputs?.sha256 !== expr("steps.pack.outputs.sha256"))
@@ -266,8 +331,39 @@ const RULES = {
       !pack.includes(`echo "sha256=$(shasum -a 256 "$A/$F" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"`)
     )
       p.push(`${BUILD}: the sha256 is not the packed file's`);
-    const steps = wf.jobs.attach?.steps ?? [];
+    const steps = wf.jobs[SIGN]?.steps ?? [];
     const i = steps.findIndex((s) => s.env?.SHA256 === expr(`needs.${BUILD}.outputs.sha256`));
+    const run = steps[i]?.run ?? "";
+    const check = run.indexOf("shasum -a 256 -c");
+    const unpack = run.indexOf("/usr/bin/tar -xzf");
+    if (i < 0 || check < 0 || unpack < check || !/grep -Eqx '\[0-9a-f\]\{64\}'/.test(run))
+      p.push(`${SIGN}: no sha256 check before the unpack`);
+    const download = steps.findIndex((s) => s.uses?.startsWith("actions/download-artifact@"));
+    if (!(download >= 0 && download < i)) p.push(`${SIGN}: the check is not after the download`);
+    const before = steps.slice(0, i);
+    if (before.some((s) => /artifact|unsigned/.test(s.run ?? "")))
+      p.push(`${SIGN}: the artifact used before its check`);
+    if (before.some((s) => Object.keys(secretsOf(s)).length))
+      p.push(`${SIGN}: a key before the check`);
+    return p;
+  },
+
+  "the attach job checks the signing job's sha256 of the DMG before it attaches anything": (wf) => {
+    const p = [];
+    const sign = wf.jobs[SIGN];
+    if (sign?.outputs?.sha256 !== expr("steps.dmg.outputs.sha256"))
+      p.push(`${SIGN}: no sha256 output`);
+    const keep = sign?.steps.find((s) => s.id === "dmg")?.run ?? "";
+    if (
+      !keep.includes(
+        `echo "sha256=$(shasum -a 256 "$O/$F" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"`,
+      ) ||
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a line of the step's bash script
+      !keep.includes('F="${PRODUCT}_${VERSION}_universal.dmg"')
+    )
+      p.push(`${SIGN}: the sha256 is not the DMG's`);
+    const steps = wf.jobs.attach?.steps ?? [];
+    const i = steps.findIndex((s) => s.env?.SHA256 === expr(`needs.${SIGN}.outputs.sha256`));
     const run = steps[i]?.run ?? "";
     if (i < 0 || !run.includes("shasum -a 256 -c") || !/grep -Eqx '\[0-9a-f\]\{64\}'/.test(run))
       p.push("attach: no check of the sha256");
@@ -276,6 +372,40 @@ const RULES = {
     if (!(download >= 0 && download < i && i < attach))
       p.push("attach: the check is not between download and attach");
     return p;
+  },
+
+  "the signing job installs nothing and runs this repository's signing scripts and the system's tools only":
+    (wf) => {
+      const j = wf.jobs[SIGN];
+      if (!j) return [`no job ${SIGN}`];
+      const p = [];
+      if (j["runs-on"] !== "macos-15") p.push(`runs on ${j["runs-on"]}`);
+      for (const s of j.steps.map((x) => ({ job: SIGN, ...x }))) {
+        if (s.uses && !SIGN_ACTIONS.includes(s.uses.split("@")[0]))
+          p.push(`${label(s)}: uses ${s.uses}`);
+        const run = s.run ?? "";
+        if (BUILD_TOOL.test(run)) p.push(`${label(s)}: a build tool`);
+        for (const [, f] of run.matchAll(/\bnode (\S+)/g))
+          if (!SIGN_NODE.includes(f)) p.push(`${label(s)}: node ${f}`);
+        for (const [, f] of run.matchAll(/\bbash (\S+)/g))
+          if (!SIGN_BASH.includes(f)) p.push(`${label(s)}: bash ${f}`);
+        if (/\bnode\s+(?:-e|--eval|-p|--print|--input-type|--import|--require|-r)\b/.test(run))
+          p.push(`${label(s)}: inline node`);
+        if (/\/(?:unsigned|out|release)\/[^"\s]*\/(?:MacOS|bin)\//.test(run))
+          p.push(`${label(s)}: runs what it was handed`);
+      }
+      return p;
+    },
+
+  "the signing material is removed in a last step that always runs": (wf) => {
+    const last = wf.jobs[SIGN]?.steps.at(-1);
+    const run = last?.run ?? "";
+    return last?.if === "always()" &&
+      run.includes('bash scripts/ci-keychain.sh delete "$RUNNER_TEMP/signing" || status=$?') &&
+      run.includes('rm -rf "$RUNNER_TEMP/signing"') &&
+      !Object.keys(last.env ?? {}).length
+      ? []
+      : [`${SIGN}: the last step does not remove the signing material always`];
   },
 
   "attestations: the OIDC token in attach alone, minted after the files are attached, for what ships":
@@ -322,15 +452,19 @@ const MUTATIONS = {
       APPLE_SIGNING_IDENTITY: expr("vars.APPLE_SIGNING_IDENTITY"),
     };
   },
-  "environment: release on the job release alone": (wf) => {
+  "environment: release on the job release and the signing job alone": (wf) => {
     wf.jobs.publish.environment = "release";
   },
-  "a secret is read only as present or not, in a step's env of the job release": (wf) => {
-    step(wf, "attach", "Attach to the release").env.APPLE_API_KEY = expr(
-      "secrets.APPLE_API_KEY != ''",
-    );
+  "a secret only in a step's env: as present or not in the job release, by value in the signing job alone":
+    (wf) => {
+      step(wf, "attach", "Attach to the release").env.APPLE_API_KEY = expr(
+        "secrets.APPLE_API_KEY != ''",
+      );
+    },
+  "each secret's value only in the step that uses it": (wf) => {
+    step(wf, SIGN, "Keep the DMG").env.APPLE_API_KEY_P8 = expr("secrets.APPLE_API_KEY_P8");
   },
-  "the job token only in the steps that call gh, never in the build job": (wf) => {
+  "the job token only in the steps that call gh, never in the build or signing job": (wf) => {
     step(wf, "release", "Version").env = { GH_TOKEN: expr("github.token") };
   },
   "no build tool outside the build job": (wf) => {
@@ -355,9 +489,20 @@ const MUTATIONS = {
       const create = steps.splice(index(wf, "release", "Create the release (draft)"), 1)[0];
       steps.splice(index(wf, "release", "On main, with a green CI"), 0, create);
     },
-  "the attach job checks the build's sha256 before it attaches anything": (wf) => {
-    const s = step(wf, "attach", "The build job's application");
+  "the signing job checks the build's sha256 before it unpacks anything or holds a key": (wf) => {
+    const s = step(wf, SIGN, "The build job's application");
     s.run = s.run.replace(`(cd "$D" && echo "$SHA256  $F" | shasum -a 256 -c)`, "true");
+  },
+  "the attach job checks the signing job's sha256 of the DMG before it attaches anything": (wf) => {
+    const s = step(wf, "attach", "The signing job's DMG");
+    s.run = s.run.replace(`(cd "$D" && echo "$SHA256  $F" | shasum -a 256 -c)`, "true");
+  },
+  "the signing job installs nothing and runs this repository's signing scripts and the system's tools only":
+    (wf) => {
+      step(wf, SIGN, "Sign, notarize, the DMG").run += "\nnpx some-signer\n";
+    },
+  "the signing material is removed in a last step that always runs": (wf) => {
+    delete wf.jobs[SIGN].steps.at(-1).if;
   },
   "attestations: the OIDC token in attach alone, minted after the files are attached, for what ships":
     (wf) => {
@@ -379,7 +524,7 @@ describe("release.yml: its rules, each caught by its mutation", () => {
     assert.deepEqual(Object.keys(MUTATIONS).sort(), Object.keys(RULES).sort());
   });
 
-  test("the jobs are the four of this release, the signature, the DMG and the feed to come", () => {
+  test("the jobs are the five of this release, the update feed to come", () => {
     assert.deepEqual(Object.keys(WF.jobs), JOBS);
   });
 
@@ -398,14 +543,14 @@ describe("release.yml: its rules, each caught by its mutation", () => {
         },
       ],
       [
-        "a secret is read only as present or not, in a step's env of the job release",
+        "a secret only in a step's env: as present or not in the job release, by value in the signing job alone",
         (wf) => {
           step(wf, "release", "What is configured").env.HAS_APPLE_TEAM_ID =
             expr("secrets.APPLE_TEAM_ID");
         },
       ],
       [
-        "a secret is read only as present or not, in a step's env of the job release",
+        "a secret only in a step's env: as present or not in the job release, by value in the signing job alone",
         (wf) => {
           wf.jobs.release.env = { K: expr("secrets.APPLE_CERTIFICATE != ''") };
         },
@@ -451,7 +596,7 @@ describe("release.yml: its rules, each caught by its mutation", () => {
         },
       ],
       [
-        "a secret is read only as present or not, in a step's env of the job release",
+        "a secret only in a step's env: as present or not in the job release, by value in the signing job alone",
         (wf) => {
           step(wf, "attach", "Attach to the release").env.K = expr("secrets['APPLE_API_KEY']");
         },
@@ -491,6 +636,96 @@ describe("release.yml: its rules, each caught by its mutation", () => {
           s.run = s.run.replace(
             'if ! lipo "$f" -verify_arch x86_64 arm64; then',
             'if [ "$(lipo -archs "$f")" != "x86_64 arm64" ]; then',
+          );
+        },
+      ],
+      [
+        "each secret's value only in the step that uses it",
+        (wf) => {
+          wf.jobs[SIGN].steps.at(-1).env = { K: expr("secrets.APPLE_CERTIFICATE") };
+        },
+      ],
+      [
+        "each secret's value only in the step that uses it",
+        (wf) => {
+          delete step(wf, SIGN, "Sign, notarize, the DMG").env.APPLE_TEAM_ID;
+        },
+      ],
+      [
+        "a secret only in a step's env: as present or not in the job release, by value in the signing job alone",
+        (wf) => {
+          step(wf, "attach", "Attach to the release").env.K = expr("secrets.APPLE_TEAM_ID");
+        },
+      ],
+      [
+        "the job token only in the steps that call gh, never in the build or signing job",
+        (wf) => {
+          step(wf, SIGN, "Keep the DMG").env.GH_TOKEN = expr("github.token");
+          step(wf, SIGN, "Keep the DMG").run += "\ngh release view\n";
+        },
+      ],
+      ...[
+        (s) => {
+          s.uses = "example/signing-action@0123456789012345678901234567890123456789";
+        },
+        (s) => {
+          s.run += '\nnode -e "1"\n';
+        },
+        (s) => {
+          s.run += "\nnode scripts/set-version.mjs v0.1.0\n";
+        },
+        (s) => {
+          s.run += "\nbash scripts/attach-release.sh macos x\n";
+        },
+        (s) => {
+          s.run += '\n"$RUNNER_TEMP/unsigned/X.app/Contents/MacOS/x"\n';
+        },
+        (s) => {
+          s.run += "\nbrew install x\n";
+        },
+      ].map((change) => [
+        "the signing job installs nothing and runs this repository's signing scripts and the system's tools only",
+        (wf) => change(step(wf, SIGN, "Sign, notarize, the DMG")),
+      ]),
+      [
+        "the signing job installs nothing and runs this repository's signing scripts and the system's tools only",
+        (wf) => {
+          wf.jobs[SIGN]["runs-on"] = "ubuntu-24.04";
+        },
+      ],
+      [
+        "the signing job checks the build's sha256 before it unpacks anything or holds a key",
+        (wf) => {
+          const steps = wf.jobs[SIGN].steps;
+          const material = steps.splice(index(wf, SIGN, "Signing material"), 1)[0];
+          steps.splice(index(wf, SIGN, "The build job's application"), 0, material);
+        },
+      ],
+      [
+        "the signing job checks the build's sha256 before it unpacks anything or holds a key",
+        (wf) => {
+          const s = step(wf, SIGN, "The build job's application");
+          s.run = `/usr/bin/tar -xzf "$D/$F" -C "$U"\n${s.run}`;
+        },
+      ],
+      [
+        "the signing material is removed in a last step that always runs",
+        (wf) => {
+          wf.jobs[SIGN].steps.push({ name: "After", run: "true" });
+        },
+      ],
+      [
+        "the signing material is removed in a last step that always runs",
+        (wf) => {
+          const s = wf.jobs[SIGN].steps.at(-1);
+          s.run = s.run.replace('rm -rf "$RUNNER_TEMP/signing"\n', "");
+        },
+      ],
+      [
+        "the attach job checks the signing job's sha256 of the DMG before it attaches anything",
+        (wf) => {
+          step(wf, "attach", "The signing job's DMG").env.SHA256 = expr(
+            `needs.${BUILD}.outputs.sha256`,
           );
         },
       ],
@@ -540,6 +775,7 @@ describe("what the jobs around the build run: Node.js built-ins and this reposit
     assert.deepEqual([...entries].sort(), [
       "scripts/release-preflight.mjs",
       "scripts/set-version.mjs",
+      "scripts/sign-macos.mjs",
     ]);
     for (const e of entries) {
       const g = importGraph(join(REPO, e));
@@ -599,6 +835,7 @@ function runStep(s, env = {}, { bin, cwd = REPO } = {}) {
 // An example of an application, fictional.
 const PRODUCT = "Salon Exemple";
 const PACKED = `${PRODUCT}_0.1.0-rc.1_universal.app.tar.gz`;
+const DMG = `${PRODUCT}_0.1.0-rc.1_universal.dmg`;
 
 describe("release.yml's steps, run against stand-ins", () => {
   test("release › Version: the tag written in a copy of the checkout, its outputs for the jobs after", () => {
@@ -620,7 +857,14 @@ describe("release.yml's steps, run against stand-ins", () => {
     const ok = runStep(s, {}, { cwd: copy });
     assert.equal(ok.status, 0, ok.stderr);
     assert.deepEqual(ok.outputs, { version: "0.1.0-rc.1", prerelease: "true", product });
-    assert.deepEqual(Object.keys(WF.jobs.release.outputs), ["version", "prerelease", "product"]);
+    assert.deepEqual(Object.keys(WF.jobs.release.outputs), [
+      "version",
+      "prerelease",
+      "product",
+      "signed",
+    ]);
+    assert.equal(WF.jobs.release.outputs.signed, expr("steps.configured.outputs.signed"));
+    assert.equal(step(WF, "release", "What is configured").id, "configured");
     const bad = runStep(s, { GITHUB_REF_NAME: "v0.1.0-beta" }, { cwd: copy });
     assert.equal(bad.status, 1);
     assert.deepEqual(bad.outputs, {});
@@ -651,18 +895,37 @@ describe("release.yml's steps, run against stand-ins", () => {
     assert.deepEqual(partial.outputs, {});
   });
 
-  test("release › Release notes and Create the release (draft): created as a draft, edited by a re-run, stopped by a failure of gh", () => {
+  test("release › Release notes: the DMG, signed and notarized or how to open it unsigned", () => {
     const notes = step(WF, "release", "Release notes");
+    assert.equal(notes.env.SIGNED, expr("steps.configured.outputs.signed"));
+    const write = (signed) => {
+      const cwd = fresh("cwd");
+      const r = runStep(notes, { PRODUCT, VERSION: "0.1.0-rc.1", SIGNED: signed }, { cwd });
+      assert.equal(r.status, 0, r.stderr);
+      return readFileSync(join(cwd, "notes.md"), "utf8");
+    };
+    for (const signed of ["true", "false"]) {
+      const text = write(signed);
+      assert.match(text, new RegExp(`Download \`${DMG}\`, open it and drag ${PRODUCT} onto`));
+      assert.match(text, /gh attestation verify <file> --repo example\/salon/);
+      assert.doesNotMatch(text, /^ /m);
+      assert.doesNotMatch(text, /\.app\.tar\.gz/);
+    }
+    assert.match(write("true"), /Signed with a Developer ID and notarized by Apple/);
+    assert.doesNotMatch(write("true"), /xattr/);
+    const unsigned = write("false");
+    assert.match(unsigned, /not signed with a Developer ID nor notarized/);
+    assert.match(
+      unsigned,
+      new RegExp(`\`xattr -dr com\\.apple\\.quarantine "/Applications/${PRODUCT}\\.app"\``),
+    );
+  });
+
+  test("release › Create the release (draft): created as a draft, edited by a re-run, stopped by a failure of gh", () => {
     const create = step(WF, "release", "Create the release (draft)");
     const cwd = fresh("cwd");
     const env = { PRODUCT, VERSION: "0.1.0-rc.1", PRERELEASE: "true" };
-    const written = runStep(notes, env, { cwd });
-    assert.equal(written.status, 0, written.stderr);
-    const text = readFileSync(join(cwd, "notes.md"), "utf8");
-    assert.match(text, new RegExp(`Download \`${PACKED}\``));
-    assert.match(text, /not signed with a Developer ID nor notarized/);
-    assert.match(text, /gh attestation verify <file> --repo example\/salon/);
-    assert.doesNotMatch(text, /^ /m);
+    writeFileSync(join(cwd, "notes.md"), "notes");
     // A `gh` whose releases are FAKE_RELEASES, counted for the tag as the step's --jq asks;
     // FAKE_FAIL makes the list fail.
     const run = (releases, more = {}) => {
@@ -776,31 +1039,167 @@ else {
     assert.match(missing.stdout, /::error::the bundle holds no salon/);
   });
 
-  test("attach › The build job's application: the packed file with its sha256 passes; another sha256, none, or another file fails", () => {
-    const s = step(WF, "attach", "The build job's application");
-    const make = (files) => {
-      const temp = fresh("attach");
-      const d = join(temp, "release", "macos");
-      mkdirSync(d, { recursive: true });
-      for (const [name, content] of Object.entries(files)) writeFileSync(join(d, name), content);
-      return temp;
-    };
+  /** A folder of files, made under a fresh RUNNER_TEMP at `sub`. */
+  const runnerTemp = (sub, files) => {
+    const temp = fresh("runner");
+    const d = join(temp, sub);
+    mkdirSync(d, { recursive: true });
+    for (const [name, content] of Object.entries(files)) writeFileSync(join(d, name), content);
+    return temp;
+  };
+
+  test("sign-macos › The build job's application: the packed file with its sha256 is unpacked; another sha256, none, or another file stops before any unpack", () => {
+    const s = step(WF, SIGN, "The build job's application");
+    // A packed application, made by the system's tar as the build packs it.
+    const src = fresh("app");
+    mkdirSync(join(src, `${PRODUCT}.app`, "Contents"), { recursive: true });
+    writeFileSync(join(src, `${PRODUCT}.app`, "Contents", "Info.plist"), "plist");
+    const packed = join(fresh("packed"), PACKED);
+    const tar = spawnSync("tar", ["-czf", packed, "-C", src, `${PRODUCT}.app`]);
+    assert.equal(tar.status, 0);
+    const bytes = readFileSync(packed);
     const env = { PRODUCT, VERSION: "0.1.0-rc.1" };
-    const good = sha256("packed");
+    const good = sha256(bytes);
+    const ok = runStep(s, {
+      ...env,
+      SHA256: good,
+      RUNNER_TEMP: runnerTemp("artifact", { [PACKED]: bytes }),
+    });
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
     assert.equal(
-      runStep(s, { ...env, SHA256: good, RUNNER_TEMP: make({ [PACKED]: "packed" }) }).status,
+      readFileSync(join(ok.temp, "unsigned", `${PRODUCT}.app`, "Contents", "Info.plist"), "utf8"),
+      "plist",
+    );
+    for (const [sum, files] of [
+      ["0".repeat(64), { [PACKED]: bytes }],
+      ["", { [PACKED]: bytes }],
+      ["not-a-sum", { [PACKED]: bytes }],
+      [good, { [PACKED]: "swapped" }],
+      [good, { "Other_0.1.0-rc.1_universal.app.tar.gz": bytes }],
+      [good, { [PACKED]: bytes, "extra.txt": "x" }],
+      [good, {}],
+    ]) {
+      const r = runStep(s, { ...env, SHA256: sum, RUNNER_TEMP: runnerTemp("artifact", files) });
+      assert.notEqual(r.status, 0, `${sum} ${Object.keys(files)}`);
+      assert.ok(!existsSync(join(r.temp, "unsigned")), `unpacked: ${sum} ${Object.keys(files)}`);
+    }
+  });
+
+  test("sign-macos › Signing material: without the Apple set nothing is imported; with it the keychain and a 0600 .p8 in a 0700 folder", () => {
+    const s = step(WF, SIGN, "Signing material");
+    const fakes = fakeBin(fresh("fake-bash"), {
+      bash: 'console.log("keychain=/example/comptoir-signing.keychain-db")',
+    });
+    const off = runStep(s, { SIGNED: "false", APPLE_API_KEY_P8: "" }, { bin: fakes.bin });
+    assert.equal(off.status, 0, off.stderr);
+    assert.deepEqual(fakes.calls(), []);
+    assert.deepEqual(readdirSync(join(off.temp, "signing")), []);
+    assert.deepEqual(off.outputs, {});
+    const on = runStep(s, { SIGNED: "true", APPLE_API_KEY_P8: "p8-canary" }, { bin: fakes.bin });
+    assert.equal(on.status, 0, on.stderr);
+    assert.deepEqual(fakes.calls()[0].argv, [
+      "scripts/ci-keychain.sh",
+      "import",
+      join(on.temp, "signing"),
+    ]);
+    assert.deepEqual(on.outputs, {
+      keychain: "/example/comptoir-signing.keychain-db",
+      api_key_path: join(on.temp, "signing", "AuthKey.p8"),
+    });
+    assert.equal(readFileSync(on.outputs.api_key_path, "utf8"), "p8-canary\n");
+    assert.equal(statSync(on.outputs.api_key_path).mode & 0o777, 0o600);
+    assert.equal(statSync(join(on.temp, "signing")).mode & 0o777, 0o700);
+    assert.doesNotMatch(on.stdout + on.stderr, /canary/);
+  });
+
+  test("sign-macos › Sign, notarize, the DMG: --release with the Apple set; without it the APPLE_* values unset and a warning", () => {
+    const s = step(WF, SIGN, "Sign, notarize, the DMG");
+    const fakes = fakeBin(fresh("fake-node"), {
+      node: 'console.log(JSON.stringify(Object.keys(env).filter((k) => k.startsWith("APPLE_")).sort()))',
+    });
+    const apple = Object.fromEntries(
+      [
+        ...SECRET_STEPS[`${SIGN} › Sign, notarize, the DMG`],
+        "APPLE_KEYCHAIN",
+        "APPLE_API_KEY_PATH",
+      ].map((k) => [k, "x"]),
+    );
+    const base = { PRODUCT, VERSION: "0.1.0-rc.1", ...apple };
+    const on = runStep(s, { ...base, SIGNED: "true" }, { bin: fakes.bin });
+    assert.equal(on.status, 0, on.stderr);
+    const args = (temp) => [
+      "scripts/sign-macos.mjs",
+      "--app",
+      join(temp, "unsigned", `${PRODUCT}.app`),
+      "--out",
+      join(temp, "out"),
+      "--version",
+      "0.1.0-rc.1",
+    ];
+    assert.deepEqual(fakes.calls()[0].argv, [...args(on.temp), "--release"]);
+    assert.doesNotMatch(on.stdout, /::warning::/);
+    const off = runStep(s, { ...base, SIGNED: "false" }, { bin: fakes.bin });
+    assert.equal(off.status, 0, off.stderr);
+    assert.deepEqual(fakes.calls()[1].argv, args(off.temp));
+    assert.match(off.stdout, /::warning::An ad hoc build: .* the DMG is unsigned \(no Apple set\)/);
+    assert.match(off.stdout, /^\[\]$/m);
+  });
+
+  test("sign-macos › Keep the DMG: the DMG alone, its sha256 as the output; no DMG fails", () => {
+    const s = step(WF, SIGN, "Keep the DMG");
+    const env = { PRODUCT, VERSION: "0.1.0-rc.1" };
+    const ok = runStep(s, {
+      ...env,
+      RUNNER_TEMP: runnerTemp("out", { [DMG]: "a dmg", [`${PRODUCT}-notarize.zip`]: "zip" }),
+    });
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.deepEqual(readdirSync(join(ok.temp, "release")), [DMG]);
+    assert.deepEqual(ok.outputs, { sha256: sha256("a dmg") });
+    const none = runStep(s, { ...env, RUNNER_TEMP: runnerTemp("out", { [PACKED]: "x" }) });
+    assert.equal(none.status, 1);
+    assert.match(none.stdout, new RegExp(`::error::${DMG} was not made`));
+    assert.deepEqual(none.outputs, {});
+  });
+
+  test("sign-macos › Remove the signing material: the folder goes even when the delete fails, and the step fails then", () => {
+    const s = WF.jobs[SIGN].steps.at(-1);
+    assert.equal(s.name, "Remove the signing material");
+    for (const [fail, status] of [
+      ["", 0],
+      ["1", 1],
+    ]) {
+      const fakes = fakeBin(fresh("fake-bash"), { bash: "process.exit(env.FAKE_FAIL ? 1 : 0)" });
+      const temp = runnerTemp("signing", { "AuthKey.p8": "key", "x.keychain-db": "kc" });
+      const r = runStep(s, { RUNNER_TEMP: temp, FAKE_FAIL: fail }, { bin: fakes.bin });
+      assert.equal(r.status, status, r.stderr);
+      assert.deepEqual(fakes.calls()[0].argv, [
+        "scripts/ci-keychain.sh",
+        "delete",
+        join(temp, "signing"),
+      ]);
+      assert.ok(!existsSync(join(temp, "signing")));
+    }
+  });
+
+  test("attach › The signing job's DMG: the DMG with its sha256 passes; another sha256, none, or another file fails", () => {
+    const s = step(WF, "attach", "The signing job's DMG");
+    const env = { PRODUCT, VERSION: "0.1.0-rc.1" };
+    const good = sha256("dmg");
+    const sub = join("release", "macos");
+    assert.equal(
+      runStep(s, { ...env, SHA256: good, RUNNER_TEMP: runnerTemp(sub, { [DMG]: "dmg" }) }).status,
       0,
     );
     for (const [sum, files] of [
-      ["0".repeat(64), { [PACKED]: "packed" }],
-      ["", { [PACKED]: "packed" }],
-      ["not-a-sum", { [PACKED]: "packed" }],
-      [good, { [PACKED]: "swapped" }],
-      [good, { "Other_0.1.0-rc.1_universal.app.tar.gz": "packed" }],
-      [good, { [PACKED]: "packed", "extra.txt": "x" }],
+      ["0".repeat(64), { [DMG]: "dmg" }],
+      ["", { [DMG]: "dmg" }],
+      ["not-a-sum", { [DMG]: "dmg" }],
+      [good, { [DMG]: "swapped" }],
+      [good, { [PACKED]: "dmg" }],
+      [good, { [DMG]: "dmg", "extra.txt": "x" }],
       [good, {}],
     ]) {
-      const r = runStep(s, { ...env, SHA256: sum, RUNNER_TEMP: make(files) });
+      const r = runStep(s, { ...env, SHA256: sum, RUNNER_TEMP: runnerTemp(sub, files) });
       assert.notEqual(r.status, 0, `${sum} ${Object.keys(files)}`);
     }
   });
