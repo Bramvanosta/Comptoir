@@ -34,6 +34,8 @@ pub mod loss;
 pub mod name_of_a_copy;
 pub mod nesting;
 pub mod recipe;
+pub mod recipe_draft;
 pub mod recipe_yield;
+pub mod sheet_as_read;
 pub mod step;
 pub mod step_totals;

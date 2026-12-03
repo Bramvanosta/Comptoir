@@ -15,6 +15,7 @@ mod offers;
 mod purchase_prices;
 mod quantity;
 mod reading;
+mod recipe_draft;
 mod recipe_list;
 mod recipes;
 mod sheet;
@@ -62,6 +63,9 @@ pub use purchase_prices::{
 pub use quantity::{Dimension, Quantity, Ratio, TypedQuantity, Unit};
 pub use reading::{InvalidInput, TypedRefusal};
 pub(crate) use reading::{given, present};
+pub use recipe_draft::{
+    DraftAppliance, DraftContent, DraftLine, DraftStep, DraftYield, RecipeDraft, ReviewReason,
+};
 pub use recipe_list::{
     CategoryChip, LineOfRecipes, RecipeChips, RecipeFilter, ShownCostPerUnit, ShownRecipe,
     ShownRecipes,

@@ -26,7 +26,7 @@ use crate::purchasing::SqliteFailure;
 
 /// An article of Purchasing as a recipe reads it: its identifier, its name as it is written, its
 /// type and the unit it is dosed in.
-fn as_recipes_read_it(article: &comptoir_purchasing::Article) -> Article {
+pub(crate) fn as_recipes_read_it(article: &comptoir_purchasing::Article) -> Article {
     let r#type = match article.article_type() {
         comptoir_purchasing::ArticleType::Ingredient => ArticleType::Ingredient,
         comptoir_purchasing::ArticleType::Packaging => ArticleType::Packaging,
