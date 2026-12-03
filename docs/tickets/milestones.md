@@ -14,12 +14,12 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | to title |
 | Mobile | Mobile application | A native mobile application, offline, with the same core and the same synchronisation | to title |
 | R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8 |
-| IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | to title |
+| IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | 9, written in full (epic 24, CPT-24.1 to CPT-24.9) |
 | UI | Redesign on Prune A | The interface redesigned on Prune A, mocked up by its own session | to title |
 | AL | Allergens and printed dossier | The allergens of a recipe drawn from its ingredients, on the printed sheet and printed alone as a poster or labels | to title |
 | IA | AI in the application | The other uses of the analysis of 2026-12-03: steps from a text, steps rewritten, a recipe reviewed, the palette that reads a sentence, the panel Demander, allergens proposed | to title |
 
-The tickets of M0, M1 and M2 are written in full; the mockups of M1 were validated by Bram on 2026-11-30, those of M2 on 2026-12-01. Those of M3 are titled in the notes of their epic's README, and written once the screens of their slice are mocked up and validated (Q-603).
+The tickets of M0, M1, M2 and IA1 are written in full; the mockups of M1 were validated by Bram on 2026-11-30, those of M2 on 2026-12-01, those of IA1 on 2026-12-03. Those of M3 are titled in the notes of their epic's README, and written once the screens of their slice are mocked up and validated (Q-603).
 
 Where earlier documents say "M1" for the first usable version, it now means M1 to M3. The application became a desktop application on 2026-12-02 ([`../decisions.md`](../decisions.md), "A desktop application"): D0 comes before the rest of M1, and the tickets of M1 and M2 written for the web are rewritten for the port before they start, their acceptance criteria kept where the behaviour is the same.
 
@@ -52,6 +52,7 @@ The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisi
 | [21](21-export-and-import/README.md) | Export and import | M1 |
 | 22 | Synchronisation | S |
 | [23](23-interface-on-safari-13-1/README.md) | The interface on the WebKit of Safari 13.1 | M1 |
+| [24](24-recipe-from-a-photo/README.md) | A recipe from a photo | IA1 |
 
 Epic numbers are never reused. The forecast and invoice reading get their epics when M4 approaches.
 
@@ -83,6 +84,8 @@ The tickets of M1 were read by an independent agent on 2026-11-30 and rewritten 
 
 M2 opens with the venue as an object and its settings, CPT-12.5, CPT-12.1, CPT-12.2 and CPT-12.3; then the appliances and the times, CPT-11.2, CPT-11.5, CPT-11.3 and CPT-11.4; the channels, CPT-13.1 to CPT-13.4 and CPT-13.6; the example data and the computation, CPT-14.9, CPT-14.1, CPT-14.6 and CPT-14.2. The screens follow: CPT-14.8 (the preferences and the switch), CPT-12.6 (the entry Rentabilité), CPT-12.4, CPT-11.6, CPT-14.3, CPT-14.7, CPT-11.7, CPT-13.5 and CPT-14.4; then the tools, CPT-14.5 and CPT-14.11, and the journeys, CPT-14.10. The tickets of M2 were read by an independent agent on 2026-12-01 and rewritten on its findings; the points that are a choice were framing lot 11, decided on 2026-12-01: the tickets follow the answers, and CPT-13.6 was added for Q-1107.
 
+IA1 runs in this order, each ticket a branch stacked on the one before it, none merged before Bram has tested the flow on his Mac: CPT-24.1, CPT-24.2, CPT-24.3, CPT-24.4, CPT-24.5, CPT-24.6, CPT-24.7, CPT-24.8, CPT-24.9.
+
 ## Human tests collected for the acceptance of a milestone
 
 Autonomy is `autonomous`: Claude pushes a ticket to `main` once every local check passes, and the tests only a person can run are collected here, per milestone, for Bram to run at its acceptance.
@@ -108,3 +111,9 @@ M2:
 
 - CPT-14.1: read the reference case of the tart and redo its full cost and its margin on one channel with a calculator.
 - CPT-14.11: with the application reachable through the tunnel, ask a connected assistant for the margins of a recipe on every channel, have it change one selling price, then find the new margin on the recipe page and the entry on the Activity page.
+
+IA1:
+
+- CPT-24.1: paste his own key in the Réglages, see it accepted by its last four characters, and find it in Keychain Access.
+- CPT-24.3: the live run of the reading on the fictional sheet of the repository, with his key.
+- CPT-24.9: the pastry chef photographs a sheet of her own, sends it by AirDrop, drops it on "Nouvelle recette depuis une photo", corrects the draft and creates the recipe; then the recipe page and the Activité page.
