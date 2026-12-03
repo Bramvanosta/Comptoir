@@ -472,3 +472,15 @@ Claude's calls, 2026-12-03, for CPT-18.5; Bram can reverse each.
 - `scripts/check-release-commit.sh` stops with its own message when no run of `ci.yml` for the push of the commit to `main` exists after its wait.
 - The jobs `attach` and `publish` set up no Node, since they run no Node script, and `publish` checks nothing out. The release notes say how to install, that the build is unsigned and how to verify a file; there is no CHANGELOG to read them from (out of scope).
 - The scripts and their `node --test` suites sit in `scripts/`, as the ticket says, not in `packages/tooling`: the jobs around the build run them on a fresh Node 24 that installs nothing. `pnpm check:release` runs the suites, in `pnpm check` after `check:scripts`; the tests that read the workflows import `yaml` 2.9.1, already in the lockfile through `packages/tooling`, now also a development dependency of the root.
+
+### The signature, the notarization and the DMG
+
+Claude's calls, 2026-12-03, for CPT-18.6; Bram can reverse each.
+
+- The signing job is Ranch's `sign-macos` and its scripts are Ranch's `scripts/ci-keychain.sh` and `scripts/sign-macos.mjs`, without the updater archive (CPT-18.7): the keychain named `comptoir-signing.keychain-db`, the product name read from the `productName` of `tauri.conf.json`, never written, and an application handed under another name refused. A `tauri.conf.json` without a product name, with entitlements or with the hardened runtime off is refused before any tool runs.
+- In the signing job the packed application is checked against the build's sha256 and unpacked before the step that imports the certificate, where Ranch imports first: a swapped artifact stops the job before any key is on the runner.
+- The signing job's artifact is the DMG alone (`macos-dmg`), its sha256 the job's output, and `attach` checks the DMG against it as it checked the packed application, file alone and sha256; `SHA256SUMS-macos.txt` and the attestation then cover the DMG. The packed application `.app.tar.gz` no longer ships.
+- The job `release` gives `signed` to the jobs after it, and its notes say how to install the DMG and, by `signed`, either that the application is signed and notarized or how to open an ad hoc build.
+- The DMG is made by `hdiutil` as HFS+ and UDZO, as Ranch's, which High Sierra mounts; the hardened runtime and the secure timestamp are kept for an application whose minimum system is 10.13, since the systems before them ignore both.
+- The signing job's time limit is Ranch's, 150 minutes, for two notarizations each waited for up to two hours by `notarytool`; it is adjusted once measured.
+- A deviation from the ticket's Evidence, which named a run without the Apple set: Bram put the whole set in the environment `release` on 2026-12-03, so the first tag is signed, and the ad hoc path could only be run by removing secrets. It is covered by the tests of the steps and of `sign-macos.mjs`; the first tag proves the signed path (`tickets/18-desktop-shell-release/evidence/18.6.md`).
