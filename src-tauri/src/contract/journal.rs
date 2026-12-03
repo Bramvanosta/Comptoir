@@ -38,7 +38,8 @@ pub struct JournalPage {
 }
 
 /// One entry of the journal: when, by whom, what was done to which object, named as it was then,
-/// and its fields with their values. `day` and `time` (`14:12`) are those of the station when the
+/// its fields with their values, and where its write started, `null` for a write from nowhere
+/// else. `day` and `time` (`14:12`) are those of the station when the
 /// change was made; `happenedAt` the instant, in UTC.
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -51,6 +52,23 @@ pub struct JournalChange {
     pub action: JournalAction,
     pub object: JournalObject,
     pub fields: Vec<JournalField>,
+    pub source: Option<JournalSource>,
+}
+
+/// Where the write of an entry started: `photo` for a recipe created from a draft read from a
+/// photo of its sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum JournalSource {
+    Photo,
+}
+
+impl From<comptoir_journal::Source> for JournalSource {
+    fn from(source: comptoir_journal::Source) -> Self {
+        match source {
+            comptoir_journal::Source::Photo => Self::Photo,
+        }
+    }
 }
 
 /// Who made a change, told apart by its kind, with the key that lists its changes alone. The
@@ -139,7 +157,8 @@ pub struct ShownJournalDay {
 
 /// One change as the page says it: who, the sentence of the catalog chosen by `said` and the
 /// action, the names it says, each written (`sans nom` for one no entry named), what changed,
-/// written whole (`Crème citron : 550 g devient 600 g.`), `null` when nothing is said of it, and
+/// written whole (`Crème citron : 550 g devient 600 g.`), opened by where its write started
+/// (`Depuis une photo.`), `null` when nothing is said of it, and
 /// its time at the station (`14:12`); `happenedAt` the instant, in UTC.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]

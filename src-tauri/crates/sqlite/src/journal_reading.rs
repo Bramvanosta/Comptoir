@@ -8,7 +8,7 @@
 use chrono::DateTime;
 use comptoir_journal::{
     Actor, ActorKey, ChangeAction, ChangeEntry, ChangeJournalReading, EntriesAsked, FieldChange,
-    ObjectChange, RecordedEntry, StationId, ValueAsked,
+    ObjectChange, RecordedEntry, Source, StationId, ValueAsked,
 };
 use serde_json::{Value, json};
 
@@ -23,7 +23,7 @@ const ENTRY: &str = "entry of the change journal";
 /// name on every station, `?3` then null. The page is read backwards on the rowid.
 const LATEST_ENTRIES: &str = concat!(
     "SELECT recording_number, id, happened_at, station_id, actor_kind, actor_name, object_kind, ",
-    "object_id, action, fields FROM change_entry ",
+    "object_id, action, fields, source FROM change_entry ",
     "WHERE recording_number < ?1 ",
     "AND (?2 IS NULL OR (actor_kind = ?2 AND (?3 IS NULL OR station_id = ?3) ",
     "AND actor_name IS ?4)) ",
@@ -61,7 +61,7 @@ const ENTRY_ACTORS: &str = concat!(
 #[cfg(feature = "test-support")]
 pub(crate) const ALL_ENTRIES: &str = concat!(
     "SELECT recording_number, id, happened_at, station_id, actor_kind, actor_name, object_kind, ",
-    "object_id, action, fields FROM change_entry ORDER BY recording_number"
+    "object_id, action, fields, source FROM change_entry ORDER BY recording_number"
 );
 
 pub(crate) type EntryRow = (
@@ -75,6 +75,7 @@ pub(crate) type EntryRow = (
     String,
     String,
     String,
+    Option<String>,
 );
 
 /// The columns that filter by an actor: its kind, its station, its name.
@@ -111,6 +112,16 @@ fn action_of(id: &str, action: &str) -> Result<ChangeAction, sqlx::Error> {
     }
 }
 
+/// The source of a row, none when it holds none.
+fn source_of(id: &str, source: Option<&str>) -> Result<Option<Source>, sqlx::Error> {
+    source
+        .map(|word| {
+            Source::of_word(word)
+                .ok_or_else(|| corrupted(ENTRY, id, "its source is none the journal knows"))
+        })
+        .transpose()
+}
+
 /// The fields of a row, a JSON list of `{"name", "before"?, "after"?}`.
 fn fields_of(id: &str, fields: &str) -> Result<Vec<FieldChange>, sqlx::Error> {
     let unread = || corrupted(ENTRY, id, "its fields are not a list of named fields");
@@ -136,7 +147,7 @@ fn fields_of(id: &str, fields: &str) -> Result<Vec<FieldChange>, sqlx::Error> {
 pub(crate) fn recorded_of(row: EntryRow) -> Result<RecordedEntry, sqlx::Error> {
     let (recording_number, id, happened_at, station, actor_kind, actor_name, object_kind) =
         (row.0, row.1, row.2, row.3, row.4, row.5, row.6);
-    let (object_id, action, fields) = (row.7, row.8, row.9);
+    let (object_id, action, fields, source) = (row.7, row.8, row.9, row.10);
     let entry_id = id_of(ENTRY, &id)?;
     let station = StationId::new(id_of(ENTRY, &station)?);
     let happened_at = DateTime::parse_from_rfc3339(&happened_at)
@@ -149,8 +160,10 @@ pub(crate) fn recorded_of(row: EntryRow) -> Result<RecordedEntry, sqlx::Error> {
         fields: fields_of(&id, &fields)?,
     };
     let actor = actor_of(&id, &actor_kind, actor_name)?;
+    let source = source_of(&id, source.as_deref())?;
     let entry = ChangeEntry::of(entry_id, &actor, station, happened_at, change)
-        .map_err(|refusal| corrupted(ENTRY, &id, &refusal.message))?;
+        .map_err(|refusal| corrupted(ENTRY, &id, &refusal.message))?
+        .from_source(source);
     Ok(RecordedEntry {
         recording_number,
         entry,

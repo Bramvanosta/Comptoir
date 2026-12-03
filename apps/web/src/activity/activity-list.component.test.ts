@@ -421,6 +421,39 @@ test("CPT-23.10 AC4: a name no entry gave is shown as the core writes it, and a 
   ]);
 });
 
+test("CPT-24.5 AC3: the entries of a recipe created from a photo open their detail with Depuis une photo., as the core writes it, beside an entry from nowhere else", async ({
+  page,
+}) => {
+  const recipe = change(40)
+    .at("15:02")
+    .saying("recipe", "created", { name: "Cake citron pavot" })
+    .withDetail(`Depuis une photo. Rendement${NARROW}: 2 cakes.`)
+    .build();
+  const article = change(41)
+    .at("15:02")
+    .saying("article", "created", { name: "Graines de pavot" })
+    .withDetail("Depuis une photo.")
+    .build();
+  await openTheActivity(page, "from-a-photo", {
+    actors: [THIS_PERSON],
+    journal: pageOf([dayOf("Aujourd'hui", [recipe, article, COMPONENT_CHANGED])]),
+  });
+
+  expect(await linesSaid(page)).toEqual([
+    [
+      "Ce poste",
+      "Ce poste a créé la recette Cake citron pavotDepuis une photo. Rendement : 2 cakes.",
+      "15:02",
+    ],
+    ["Ce poste", "Ce poste a créé l'article Graines de pavotDepuis une photo.", "15:02"],
+    [
+      "Ce poste",
+      "Ce poste a modifié Tartelette citron meringuéeCrème citron : 550 g devient 600 g.",
+      "11:32",
+    ],
+  ]);
+});
+
 test("CPT-23.17 AC3: on a phone, a name of one long word, an article's or in a step's detail, breaks inside its line, which keeps its width", async ({
   page,
 }) => {

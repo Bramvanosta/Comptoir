@@ -684,7 +684,8 @@ async fn ac1_an_offer_preferred_though_added_after_another_is_the_preferred_one(
 async fn ac3_a_database_at_an_older_schema_holding_data_is_refused_and_left_untouched() {
     let temporary = TempDir::with_prefix("comptoir-example-data-").expect("a temporary folder");
     let folder = temporary.path();
-    // A database of a version that knew every migration but the last, holding a supplier.
+    // A database of a version that knew every migration but the last, holding a supplier, written
+    // by hand: the application of today journals in the columns of today's schema.
     let older = sqlx::migrate::Migrator::with_migrations(
         MIGRATIONS
             .iter()
@@ -695,11 +696,18 @@ async fn ac3_a_database_at_an_older_schema_holding_data_is_refused_and_left_unto
     let database = Database::open_with(folder, &older)
         .await
         .expect("the older database");
-    let station = database
+    database
         .station(&UuidV7Generator)
         .await
         .expect("its station");
-    a_supplier_of_a_person(&database, station).await;
+    sqlx::query(
+        "INSERT INTO supplier (id, name, folded_name, note) VALUES \
+         ('00000000-0000-4000-8000-0000000005a1', 'Fournisseur hors du jeu exemple', \
+         'fournisseur hors du jeu exemple', NULL)",
+    )
+    .execute(database.pool())
+    .await
+    .expect("a supplier");
     database.close().await;
     let files_before = files_of(folder);
     let before = std::fs::read(folder.join("comptoir.db")).expect("the database file");

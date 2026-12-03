@@ -20,7 +20,7 @@ pub use domain::actor_key::{ActorKey, ActorKeyOutcome};
 pub use domain::change_entry::{
     ChangeAction, ChangeEntry, EntryOutcome, FieldChange, MAXIMUM_ACTOR_NAME_LENGTH,
     MAXIMUM_FIELD_NAME_LENGTH, MAXIMUM_OBJECT_ID_LENGTH, MAXIMUM_OBJECT_KIND_LENGTH,
-    MAXIMUM_VALUE_DEPTH, ObjectChange, RecordedEntry,
+    MAXIMUM_VALUE_DEPTH, ObjectChange, RecordedEntry, Source,
 };
 pub use domain::journaled::{Journaled, journaled_quantity, journaled_ratio};
 pub use domain::object_naming::{KindNaming, ObjectName, ObjectNaming, ObjectNamings, Reference};

@@ -34,6 +34,30 @@ impl ChangeAction {
     }
 }
 
+/// Where a write started, beside its actor: a closed list, noted in the detail of its entries. A
+/// write that started as a draft read from a photo is the person's, from a photo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Photo,
+}
+
+impl Source {
+    /// The word the journal keeps for the source.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Photo => "photo",
+        }
+    }
+
+    /// The source of a word the journal keeps, none for a word outside the list.
+    pub fn of_word(word: &str) -> Option<Self> {
+        match word {
+            "photo" => Some(Self::Photo),
+            _ => None,
+        }
+    }
+}
+
 /// A field with its values: none before for a created object, none after for a deleted one. A
 /// value is the one its owner gives, kept as JSON and never interpreted by the journal.
 #[derive(Clone, Debug, PartialEq)]
@@ -173,6 +197,7 @@ pub struct ChangeEntry {
     object_id: String,
     action: ChangeAction,
     fields: Vec<FieldChange>,
+    source: Option<Source>,
 }
 
 /// An entry with its recording number, given by the journal when it is recorded: the order of
@@ -311,7 +336,20 @@ impl ChangeEntry {
             object_id,
             action,
             fields: kept,
+            source: None,
         })
+    }
+
+    /// The entry with the source its write started from, none for a write from nowhere else.
+    #[must_use]
+    pub fn from_source(mut self, source: Option<Source>) -> Self {
+        self.source = source;
+        self
+    }
+
+    /// Where the write started, none for an entry written before sources were kept.
+    pub fn source(&self) -> Option<Source> {
+        self.source
     }
 
     pub fn id(&self) -> Uuid {

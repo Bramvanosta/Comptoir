@@ -57,4 +57,5 @@ contract_cases!(
     a_unit_reads_what_a_unit_before_it_committed,
     the_entries_of_one_unit_share_one_time,
     every_actor_action_and_value_is_kept_as_recorded,
+    a_unit_composed_with_a_source_records_it_on_each_entry,
 );

@@ -17,7 +17,7 @@ use super::doubles::{AdvancingClock, FixedClock, IdsInOrder, SameIdEveryTime};
 use crate::application::write_unit::{ChangeRecorder, Entries, Outcome, WriteFailure, WriteUnit};
 use crate::domain::actor::Actor;
 use crate::domain::change_entry::RecordedEntry;
-use crate::domain::change_entry::{ChangeAction, EntryOutcome, FieldChange, ObjectChange};
+use crate::domain::change_entry::{ChangeAction, EntryOutcome, FieldChange, ObjectChange, Source};
 use crate::domain::station::StationId;
 
 /// An example object a unit writes: a note, by its identifier, with its text.
@@ -501,4 +501,34 @@ pub async fn every_actor_action_and_value_is_kept_as_recorded<H: WriteUnitHarnes
         })
         .collect();
     assert_eq!(told, expected);
+}
+
+/// A unit composed with a source records it on each of its entries, the person still their actor;
+/// a unit composed without one records none, as every entry written before sources were kept.
+pub async fn a_unit_composed_with_a_source_records_it_on_each_entry<H: WriteUnitHarness>() {
+    for source in [Some(Source::Photo), None] {
+        let recorder = ChangeRecorder::new(
+            Arc::new(FixedClock::at(time("2026-01-15T09:30:00Z"))),
+            Arc::new(IdsInOrder::default()),
+            example_station(),
+        );
+        let harness = H::new(match source {
+            Some(source) => recorder.from_source(source),
+            None => recorder,
+        })
+        .await;
+        let notes = [example_note("note-1"), example_note("note-2")];
+        expect_written(
+            write_notes(harness.unit(), &Actor::Person, &notes).await,
+            "the unit",
+        );
+
+        let told: Vec<(Actor, Option<Source>)> = harness
+            .recorded()
+            .await
+            .iter()
+            .map(|r| (r.entry.actor().clone(), r.entry.source()))
+            .collect();
+        assert_eq!(told, vec![(Actor::Person, source); 2], "from {source:?}");
+    }
 }
