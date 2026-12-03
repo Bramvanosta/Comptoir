@@ -46,7 +46,7 @@ tools only; the jobs that hold the token run no build tool
 | Job | Runner | Holds | Does |
 |---|---|---|---|
 | **release** | `ubuntu-24.04`, Node 24 | the `release` environment, whose secrets it sees only as set or not; `contents: write`, `actions: read` | the version from the tag (`scripts/set-version.mjs`); the commit on `main` with a green CI on `main` (`scripts/check-release-commit.sh`); what the environment holds, each set of secrets all or nothing (`scripts/release-preflight.mjs`: a partial set fails here, naming what is missing, before anything is built; an absent set is a warning that says what ships without it); the release created as a **draft**, a pre-release for `-rc.N`, or updated by a re-run. Its notes say how to install the DMG, whether the application is signed and notarized (and how to open it when it is not), and how to verify a file. It gives `signed=true` or `false` (the Apple set) and `updates=on` or `off` (the updater set) to the jobs after it. |
-| **build-macos** | `macos-15`, the Node of `.node-version` | no secret, no variable, no environment; the automatic `GITHUB_TOKEN` with `contents: read` alone, handed to no step | `pnpm install --frozen-lockfile` (no cache: every package fetched afresh), the Rust of `rust-toolchain.toml` with the targets `aarch64-apple-darwin` and `x86_64-apple-darwin`, the version, then the build in three steps, as Ranch's: `pnpm tauri build --target universal-apple-darwin --no-bundle -- --locked`, which builds every binary of the crate for both architectures but merges only the main one; `lipo -create` of `comptoir-mcp`, the other `[[bin]]` that needs no feature, into `target/universal-apple-darwin/release`, where the bundler may look for it; then `pnpm tauri bundle --target universal-apple-darwin --features desktop --bundles app`. One universal application, minimum macOS 10.13, unsigned. A step checks that every binary of `Contents/MacOS`, the main one first among them, holds both `x86_64` and `arm64` (`lipo -verify_arch`, whatever the order `lipo -archs` prints them in), and prints the minimum system version. The application is packed with `/usr/bin/tar` (its links and modes kept, no extended attribute) as `Comptoir_<version>_universal.app.tar.gz`, its sha256 given as the job's output, and uploaded as the artifact `macos-unsigned`, kept 3 days. |
+| **build-macos** | `macos-15`, the Node of `.node-version` | no secret, no variable, no environment; the automatic `GITHUB_TOKEN` with `contents: read` alone, handed to no step | `pnpm install --frozen-lockfile` (no cache: every package fetched afresh), the Rust of `rust-toolchain.toml` with the targets `aarch64-apple-darwin` and `x86_64-apple-darwin`, the version, then the build in three steps, as Ranch's: `pnpm tauri build --target universal-apple-darwin --no-bundle -- --locked`, which builds every binary of the crate for both architectures but merges only the main one; `lipo -create` of `comptoir-mcp`, the other `[[bin]]` that needs no feature, into `target/universal-apple-darwin/release`, where the bundler may look for it; then `pnpm tauri bundle --target universal-apple-darwin --features desktop --bundles app`. One universal application, minimum macOS 10.13, unsigned. A step checks that every binary of `Contents/MacOS`, the main one first among them, holds both `x86_64` and `arm64` (`lipo -verify_arch`, whatever the order `lipo -archs` prints them in), and prints the minimum system version. Another checks with `dyld_info -arch x86_64 -fixups` that no binary binds `SecTrustEvaluateWithError`, which macOS 10.13 lacks, at load, only lazily ([In the application](#in-the-application), "High Sierra"). The application is packed with `/usr/bin/tar` (its links and modes kept, no extended attribute) as `Comptoir_<version>_universal.app.tar.gz`, its sha256 given as the job's output, and uploaded as the artifact `macos-unsigned`, kept 3 days. |
 | **sign-macos** | a fresh `macos-15`, Node 24 | the `release` environment: the Apple set and the updater set, each secret's value only in the steps that use it (`APPLE_SIGNING_IDENTITY` in two: the import checks it, the signing uses it); `contents: read` | installs nothing: checkout, Node, the artifact, then `bash scripts/ci-keychain.sh`, `node scripts/sign-macos.mjs`, `node scripts/minisign.mjs` and the system's tools (`security`, `/usr/bin/openssl`, `codesign`, `xcrun`, `hdiutil`, `spctl`, `ditto`, `xattr`, `/usr/bin/tar`, `shasum`). Checks that the artifact holds the packed application alone and that it is the very file the build packed (its sha256) before it unpacks it and before any key is on the runner. With the Apple set: the certificate into a temporary keychain, its key non-extractable (`scripts/ci-keychain.sh`), the App Store Connect key into a `0600` file; then `scripts/sign-macos.mjs --release`: `codesign` inside out (`comptoir-mcp` when the bundle holds it, then the application; the Developer ID, the hardened runtime, a secure timestamp, no entitlements), the application notarized as a `ditto` zip with the App Store Connect key and stapled, the DMG made by `hdiutil` (HFS+, the application and a link to Applications), signed, notarized and stapled; then `codesign --verify --deep --strict`, Gatekeeper (`spctl`: accepted, `source=Notarized Developer ID`) for the application and the DMG, both tickets, and `APPLE_TEAM_ID` on every signature. Without the Apple set: the application signed ad hoc and an unsigned DMG, said in a warning. With the updater set, `sign-macos.mjs --updater-archive` makes `Comptoir.app.tar.gz` from the application as it ships (stapled, in a signed release) with `/usr/bin/tar` (one `Comptoir.app` at its root, its links kept, no extended attribute, no AppleDouble file), and the step *Sign the update archive* writes the updater key to a `0600` file for one command, `scripts/minisign.mjs sign`, which refuses a key other than the `pubkey` of `tauri.conf.json` or a wrong password before it writes `Comptoir.app.tar.gz.sig`, and verifies its own signature; the file is removed when the step ends, also on a failure. The files (the DMG, and the archive with its `.sig` when the updates are on) and their `SHA256SUMS-macos.txt` are uploaded as the artifact `macos-signed`, kept 3 days, the sha256 of the sums file as the job's output. The keychain and every key file are removed in a last step that always runs. |
 | **attach** | `ubuntu-24.04`, Node 24 | `contents: write`, and `id-token: write` with `attestations: write` for the attestation; no secret | checks that the sums file is the one the signing job made (its sha256), that the artifact holds exactly the files of the run (the DMG, and the archive with its `.sig` when the updates are on) and the sums, that the sums list exactly those files, and each file against them; then `scripts/attach-release.sh macos`: `SHA256SUMS-macos.txt` and `gh release upload --clobber`, except an update the feed already serves (*Re-runs*, below). Then a **build provenance attestation** of every file `SHA256SUMS-macos.txt` lists (`actions/attest-build-provenance`); the sums file itself is not attested. |
 | **publish** | `ubuntu-24.04`, Node 24 | `contents: write` | makes the release public: a pre-release for `-rc.N`, the latest release otherwise. A release already public is left as it is. Then, with the updater set, downloads `Comptoir.app.tar.gz.sig` from the release and publishes the update with `scripts/publish-update.mjs` ([Updates](#updates)). |
@@ -170,7 +170,7 @@ never on a command line. `minisign.mjs` checks the key against the `pubkey` of `
 ## Updates
 
 The application updates itself from GitHub releases, after Ranch's (its `docs/releasing.md`,
-"Auto-updates"); the updater inside the application is CPT-18.8. GitHub's
+"Auto-updates"); what the application does is [In the application](#in-the-application). GitHub's
 `releases/latest/download/...` skips pre-releases and the application has a pre-release channel,
 so the feeds live on one fixed release, **`update-feed`**, whose assets are replaced at every
 publication:
@@ -208,6 +208,38 @@ Intel Mac, both pointing at the one universal archive.
   works because the repository is public (`publish-update.mjs` itself goes through the API).
 - Replaying a publication by hand (an example; the release must be public):
   `GITHUB_TOKEN=$(gh auth token) GITHUB_REPOSITORY=Bramvanosta/Comptoir node scripts/publish-update.mjs v0.1.0-rc.1 --platforms darwin-aarch64,darwin-x86_64 --artifact Comptoir.app.tar.gz --signature Comptoir.app.tar.gz.sig`.
+
+### In the application
+
+Since CPT-18.8 (`src-tauri/src/updates/`, Tauri's updater plugin behind a port of the core):
+
+- **When.** At start, once the window is open, at most once a day by the clock of the station: the
+  day the feed last answered, an update or none, is kept in `last-update-check` in the folder of the
+  data. A feed out of reach is asked again at the next start. A development build never reads it.
+- **What is offered.** The feed's version when it is newer than the application's, compared as
+  semantic versions (`0.1.0-rc.2` after `0.1.0-rc.1`, `0.1.0` after both), in a native dialog: "Une
+  mise à jour est disponible", "Comptoir 0.1.0-rc.2 est prêt à être installé. L'application
+  redémarrera." (an example), the buttons "Plus tard", the default, and "Installer et redémarrer".
+  Nothing is downloaded or installed without a press on "Installer et redémarrer"; "Plus tard"
+  leaves it until the next day.
+- **The install.** Refused before any download when the application runs from its disk image or
+  from the read-only copy macOS makes of an application opened where it was downloaded (App
+  Translocation): "Pour être mis à jour, Comptoir doit être dans le dossier Applications." Then the
+  archive is downloaded, its signature verified against the `pubkey` of the build, and the
+  application replaced where it is; a failure says "La mise à jour n'a pas pu être installée." with
+  its reason, and the details go to the standard error. Once installed, the application quits and
+  a detached shell opens the same bundle once the old process is gone, so it comes back under its
+  Dock tile, at the new version, on the same data.
+- **High Sierra.** The updater's client trusts the roots of Mozilla's list built into the
+  application (`webpki-root-certs`), not the verifier of the system, which needs macOS 10.14. A new
+  root a download needs reaches the stations with the next release that updates that crate. The
+  verifier stays linked, its call bound lazily; the job `build-macos` fails a bundle that would bind
+  it at load, which would stop the application from starting on High Sierra.
+- **Limits.** The read of the feed times out after 30 seconds, the download after 10 minutes, and
+  no progress is shown while it downloads: D0 has no screen for it.
+- **The human test.** A real update between two signed versions, on Apple Silicon and on the Intel
+  Mac on High Sierra:
+  [`tickets/18-desktop-shell-release/evidence/18.8.md`](tickets/18-desktop-shell-release/evidence/18.8.md).
 
 ## GitHub settings, by hand
 
@@ -290,4 +322,5 @@ records them, and are what the workflow relies on:
   set, of [`tickets/18-desktop-shell-release/evidence/18.7.md`](tickets/18-desktop-shell-release/evidence/18.7.md):
   the archive made by `/usr/bin/tar` from the stapled application, signed with Bram's key and
   verified against the `pubkey` of the build, the release `update-feed` created and its `rc.json`
-  readable without credentials. A real update between two signed versions is CPT-18.8's.
+  readable without credentials; then a real update between two signed versions, of
+  [`tickets/18-desktop-shell-release/evidence/18.8.md`](tickets/18-desktop-shell-release/evidence/18.8.md).

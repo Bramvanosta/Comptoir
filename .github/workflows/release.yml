@@ -222,6 +222,32 @@ jobs:
               exit 1
             fi
           done
+      # High Sierra lacks what macOS 10.14 added: a binary whose x86_64 slice binds such a symbol
+      # at load does not start there. rustls-platform-verifier, linked through the updater, calls
+      # SecTrustEvaluateWithError; the updater's client never runs it (docs/decisions.md, "Updates
+      # inside the application"), which holds only while the call is bound lazily, at its first use.
+      - name: Check that High Sierra binds nothing it lacks at load
+        env:
+          PRODUCT: ${{ steps.version.outputs.product }}
+        run: |
+          set -eu
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/$PRODUCT.app"
+          NEWER_THAN_10_13="_SecTrustEvaluateWithError"
+          for f in "$APP"/Contents/MacOS/*; do
+            fixups=$(dyld_info -arch x86_64 -fixups "$f")
+            if ! printf '%s\n' "$fixups" | grep -q 'bind'; then
+              echo "::error::dyld_info read no bind of $(basename "$f") for x86_64"
+              exit 1
+            fi
+            for symbol in $NEWER_THAN_10_13; do
+              at_load=$(printf '%s\n' "$fixups" | awk -v s="$symbol" '$4 != "lazy-bind" && $NF ~ ("/" s "$")')
+              if [ -n "$at_load" ]; then
+                echo "::error::$(basename "$f") binds $symbol at load on x86_64: it would not start on macOS 10.13"
+                exit 1
+              fi
+            done
+            echo "$(basename "$f"): nothing newer than macOS 10.13 bound at load"
+          done
       # A tar keeps the application's links and modes, and no extended attribute.
       - name: Pack the application
         id: pack
