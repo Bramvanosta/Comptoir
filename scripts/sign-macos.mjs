@@ -2,11 +2,12 @@
 // The release: from the application the job `build-macos` made (universal, unsigned) to the DMG a
 // release ships, after Ranch's.
 //
-//   node scripts/sign-macos.mjs --app <dir>/<product>.app --out <dir> --version <version> [--release]
+//   node scripts/sign-macos.mjs --app <dir>/<product>.app --out <dir> --version <version>
+//     [--release] [--updater-archive]
 //
 // release.yml's job `sign-macos` runs it on a fresh runner that installs no dependency: its imports
 // are Node.js built-ins, nothing else (release-workflow.test.mjs walks them), and it runs only the
-// system's tools (codesign, xcrun, hdiutil, spctl, ditto, xattr). Nothing of the application it was
+// system's tools (codesign, xcrun, hdiutil, spctl, ditto, xattr, /usr/bin/tar). Nothing of the application it was
 // handed ever runs. The product name is the `productName` of src-tauri/tauri.conf.json, which it
 // reads and never writes.
 //
@@ -17,6 +18,10 @@
 //   the checks: codesign --verify --deep --strict, Gatekeeper (`source=Notarized Developer ID`) for
 //   the application and the DMG, both tickets, APPLE_TEAM_ID on every signature.
 // - Without it: signed ad hoc, and an unsigned DMG.
+// - `--updater-archive`: <product>.app.tar.gz, the archive Tauri's updater installs, made from the
+//   application as it ships (stapled, in a release) by /usr/bin/tar: its links kept, no extended
+//   attribute, no AppleDouble file, one <product>.app at its root. Its signature is
+//   scripts/minisign.mjs's, in a step of its own (CPT-18.7).
 //
 // The application is signed with what Tauri's own signing would give it, nothing more: no
 // entitlements (tauri.conf.json sets none), the hardened runtime, the identifier of each nested
@@ -59,6 +64,9 @@ export const readTauriConf = () =>
 
 /** The DMG's name, as Tauri names a universal one. */
 export const dmgName = (product, version) => `${product}_${version}_universal.dmg`;
+
+/** The update archive's name, as Tauri's bundler names it. */
+export const updateArchiveName = (product) => `${product}.app.tar.gz`;
 
 /** A tool of the system through PATH; throws with what it said unless `ok` accepts the result. */
 export function run(cmd, args, { env = process.env, ok = (r) => r.status === 0, input } = {}) {
@@ -238,6 +246,23 @@ export function notarize(s, file, staple, { env } = {}) {
   run("xcrun", ["stapler", "validate", staple], { env });
 }
 
+/** The updater's archive of the application: /usr/bin/tar, links kept, no extended attribute, no ._ file. */
+export function makeUpdateArchive(
+  app,
+  out,
+  product,
+  { env = process.env, tar = "/usr/bin/tar" } = {},
+) {
+  const archive = join(out, updateArchiveName(product));
+  rmSync(archive, { force: true });
+  run(
+    tar,
+    ["--no-mac-metadata", "--no-xattrs", "-czf", archive, "-C", dirname(app), basename(app)],
+    { env: { ...env, COPYFILE_DISABLE: "1" } },
+  );
+  return archive;
+}
+
 /**
  * The DMG: the application and a link to /Applications, made by hdiutil (not Tauri's
  * bundle_dmg.sh), HFS+ so that High Sierra mounts it.
@@ -313,8 +338,17 @@ export function releaseProblems(app, dmg, items, s, { env } = {}) {
   return problems;
 }
 
-/** The whole job; see the module comment. Returns `{ dmg }`. */
-export function signRelease({ app, out, version, release, env = process.env, retry, conf }) {
+/** The whole job; see the module comment. Returns `{ dmg, archive }`. */
+export function signRelease({
+  app,
+  out,
+  version,
+  release,
+  updaterArchive,
+  env = process.env,
+  retry,
+  conf,
+}) {
   const product = checkTauriConf(conf);
   const s = signer(release, env);
   if (!existsSync(join(app, "Contents", "Info.plist")))
@@ -336,6 +370,7 @@ export function signRelease({ app, out, version, release, env = process.env, ret
     rmSync(zip, { force: true });
     console.error("sign-macos: application notarized and stapled");
   }
+  const archive = updaterArchive ? makeUpdateArchive(app, out, product, { env }) : null;
   const dmg = makeDmg(app, out, product, version, s, { env, retry });
   if (release) {
     notarize(s, dmg, dmg, { env });
@@ -346,15 +381,16 @@ export function signRelease({ app, out, version, release, env = process.env, ret
   } else {
     console.error("sign-macos: an ad hoc build: not signed with a Developer ID, not notarized");
   }
-  return { dmg };
+  return { dmg, archive };
 }
 
 export function parseArgs(argv) {
-  const out = { release: false };
+  const out = { release: false, updaterArchive: false };
   const names = { "--app": "app", "--out": "out", "--version": "version" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--release") out.release = true;
+    else if (a === "--updater-archive") out.updaterArchive = true;
     else if (names[a] && argv[i + 1] && !argv[i + 1].startsWith("--")) out[names[a]] = argv[++i];
     else throw new SignError(`unknown argument "${a}"`);
   }

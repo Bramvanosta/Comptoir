@@ -6,8 +6,10 @@
 // steps of the signing job that use them, the job token only in the steps that call gh, Node 24 in
 // the jobs that run this repository's scripts, a signing job that installs nothing and runs this
 // repository's signing scripts and the system's tools only, the build's sha256 checked before the
-// signing job unpacks it and the DMG's before it is attached, the signing material removed in a
-// last step that always runs. Each rule is a function of the parsed workflow and comes with a
+// signing job unpacks it and the signing job's sums before its files are attached, the update
+// archive made and signed in the signing job alone and only with the updater set, its feed
+// published once the release is public, the signing material removed in a last step that always
+// runs. Each rule is a function of the parsed workflow and comes with a
 // mutation of the workflow it must catch, so a rule that stops biting fails here too. Then the
 // step scripts themselves, run in bash against stand-ins (gh, plutil, lipo, node, bash), never the
 // real GitHub, keychain or Apple. The generic rules of every workflow (pinned actions,
@@ -66,9 +68,15 @@ const SECRET_STEPS = {
     "APPLE_API_KEY",
     "APPLE_API_ISSUER",
   ],
+  [`${SIGN} › Sign the update archive`]: [
+    "TAURI_SIGNING_PRIVATE_KEY",
+    "TAURI_SIGNING_PRIVATE_KEY_PASSWORD",
+  ],
 };
+/** What a step runs only when the updater set is there. */
+const IF_UPDATES = "needs.release.outputs.updates == 'on'";
 /** What the signing job may run: these scripts and the system's tools, nothing installed. */
-const SIGN_NODE = ["scripts/sign-macos.mjs"];
+const SIGN_NODE = ["scripts/sign-macos.mjs", "scripts/minisign.mjs"];
 const SIGN_BASH = ["scripts/ci-keychain.sh"];
 const SIGN_ACTIONS = [
   "actions/checkout",
@@ -201,10 +209,10 @@ const RULES = {
     );
     const sorted = (o) => JSON.stringify(o, Object.keys(o).sort());
     if (sorted(got) !== sorted(want)) p.push(`secrets by step: ${JSON.stringify(got)}`);
-    const apple = SETS.apple.names;
+    const sets = Object.values(SETS).flatMap((set) => set.names);
     const used = [...new Set(Object.values(SECRET_STEPS).flat())].sort();
-    if (JSON.stringify(used) !== JSON.stringify([...apple].sort()))
-      p.push(`the Apple set and the secrets used differ: ${used}`);
+    if (JSON.stringify(used) !== JSON.stringify([...sets].sort()))
+      p.push(`the sets of the preflight and the secrets used differ: ${used}`);
     return p;
   },
 
@@ -232,7 +240,8 @@ const RULES = {
     for (const [name, j] of Object.entries(wf.jobs)) {
       const steps = j.steps ?? [];
       const setups = steps.filter((s) => s.uses?.startsWith("actions/setup-node@"));
-      const first = steps.findIndex((s) => /(?:^|[\s;|&(])node\s/m.test(s.run ?? ""));
+      // The step's script and the scripts it runs: attach-release.sh runs minisign.mjs.
+      const first = steps.findIndex((s) => /(?:^|[\s;|&(])node\s/m.test(scriptOf(s)));
       const want =
         name === BUILD
           ? { "node-version-file": ".node-version", "package-manager-cache": false }
@@ -348,31 +357,113 @@ const RULES = {
     return p;
   },
 
-  "the attach job checks the signing job's sha256 of the DMG before it attaches anything": (wf) => {
-    const p = [];
-    const sign = wf.jobs[SIGN];
-    if (sign?.outputs?.sha256 !== expr("steps.dmg.outputs.sha256"))
-      p.push(`${SIGN}: no sha256 output`);
-    const keep = sign?.steps.find((s) => s.id === "dmg")?.run ?? "";
-    if (
-      !keep.includes(
-        `echo "sha256=$(shasum -a 256 "$O/$F" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"`,
-      ) ||
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: a line of the step's bash script
-      !keep.includes('F="${PRODUCT}_${VERSION}_universal.dmg"')
-    )
-      p.push(`${SIGN}: the sha256 is not the DMG's`);
-    const steps = wf.jobs.attach?.steps ?? [];
-    const i = steps.findIndex((s) => s.env?.SHA256 === expr(`needs.${SIGN}.outputs.sha256`));
-    const run = steps[i]?.run ?? "";
-    if (i < 0 || !run.includes("shasum -a 256 -c") || !/grep -Eqx '\[0-9a-f\]\{64\}'/.test(run))
-      p.push("attach: no check of the sha256");
-    const download = steps.findIndex((s) => s.uses?.startsWith("actions/download-artifact@"));
-    const attach = index(wf, "attach", "Attach to the release");
-    if (!(download >= 0 && download < i && i < attach))
-      p.push("attach: the check is not between download and attach");
-    return p;
-  },
+  "the attach job checks the signing job's sums, and each file against them, before it attaches anything":
+    (wf) => {
+      const p = [];
+      const sign = wf.jobs[SIGN];
+      if (sign?.outputs?.sums !== expr("steps.files.outputs.sums"))
+        p.push(`${SIGN}: no sums output`);
+      const keep = sign?.steps.find((s) => s.id === "files")?.run ?? "";
+      if (
+        !keep.includes(`(cd "$O" && shasum -a 256 -- "$@" > SHA256SUMS-macos.txt)`) ||
+        !keep.includes(
+          `echo "sums=$(shasum -a 256 "$O/SHA256SUMS-macos.txt" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"`,
+        ) ||
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: a line of the step's bash script
+        !keep.includes('set -- "${PRODUCT}_${VERSION}_universal.dmg"')
+      )
+        p.push(`${SIGN}: the sums are not those of the files kept`);
+      const steps = wf.jobs.attach?.steps ?? [];
+      const i = steps.findIndex((s) => s.env?.SUMS === expr(`needs.${SIGN}.outputs.sums`));
+      const run = steps[i]?.run ?? "";
+      for (const line of [
+        `(cd "$D" && echo "$SUMS  $S" | shasum -a 256 -c)`,
+        `(cd "$D" && shasum -a 256 -c "$S")`,
+        `if [ "$found" != "$expected" ]; then`,
+        `listed=$(sed -E 's/^[0-9a-f]{64}  //' "$D/$S" | LC_ALL=C sort)`,
+      ])
+        if (!run.includes(line)) p.push(`attach: no \`${line}\``);
+      if (i < 0 || !/grep -Eqx '\[0-9a-f\]\{64\}'/.test(run))
+        p.push("attach: no check of the sums");
+      const download = steps.findIndex((s) => s.uses?.startsWith("actions/download-artifact@"));
+      const attach = index(wf, "attach", "Attach to the release");
+      if (!(download >= 0 && download < i && i < attach))
+        p.push("attach: the check is not between download and attach");
+      return p;
+    },
+
+  "the update archive: made and signed in the signing job alone, only with the updater set, its key in a 0600 file removed after":
+    (wf) => {
+      const p = [];
+      const steps = wf.jobs[SIGN]?.steps ?? [];
+      const at = (name) => steps.findIndex((s) => s.name === name);
+      const make = steps[at("Sign, notarize, the DMG")];
+      if (
+        make?.env?.UPDATES !== expr("needs.release.outputs.updates") ||
+        !(make.run ?? "").includes('if [ "$UPDATES" = on ]; then set -- "$@" --updater-archive; fi')
+      )
+        p.push("the archive is not made with the updater set");
+      const sign = steps[at("Sign the update archive")];
+      const run = sign?.run ?? "";
+      if (sign?.if !== IF_UPDATES) p.push(`the archive signed under if: ${sign?.if}`);
+      const trap = run.indexOf(`trap 'rm -f "$K"' EXIT`);
+      const write = run.indexOf(`printf '%s\\n' "$TAURI_SIGNING_PRIVATE_KEY" > "$K"`);
+      const unset = run.indexOf("unset TAURI_SIGNING_PRIVATE_KEY\n");
+      const node = run.indexOf(
+        'node scripts/minisign.mjs sign "$RUNNER_TEMP/out/$PRODUCT.app.tar.gz" --key-file "$K" --version "$VERSION"',
+      );
+      if (
+        !run.includes("umask 077") ||
+        !run.includes('S="$RUNNER_TEMP/signing"') ||
+        !run.includes('K="$S/updater.key"') ||
+        trap < 0 ||
+        write < trap ||
+        unset < write ||
+        node < unset
+      )
+        p.push("the key is not a 0600 file of the signing folder, removed after its one command");
+      if (!(at("Sign, notarize, the DMG") < at("Sign the update archive")))
+        p.push("the archive signed before it is made");
+      if (!(at("Sign the update archive") < at("Keep the files")))
+        p.push("the files kept before the archive is signed");
+      const keep = steps.find((s) => s.id === "files")?.run ?? "";
+      if (
+        !keep.includes(
+          'if [ "$UPDATES" = on ]; then set -- "$@" "$PRODUCT.app.tar.gz" "$PRODUCT.app.tar.gz.sig"; fi',
+        )
+      )
+        p.push("the archive and its .sig are not kept with the updater set");
+      for (const s of stepsOf(wf))
+        if (
+          s.job !== SIGN &&
+          /minisign\.mjs sign|--updater-archive|TAURI_SIGNING/.test(s.run ?? "")
+        )
+          p.push(`${label(s)}: makes or signs an update archive`);
+      return p;
+    },
+
+  "the updates: published by publish once the release is public, with the updater set, the .sig attached":
+    (wf) => {
+      const p = [];
+      const steps = wf.jobs.publish?.steps ?? [];
+      const release = steps.findIndex((s) => s.name === "Publish the release");
+      const updates = steps.findIndex((s) => s.name === "Publish the updates");
+      if (!(release >= 0 && release < updates)) p.push("the updates published before the release");
+      const s = steps[updates];
+      if (s?.if !== IF_UPDATES) p.push(`the updates published under if: ${s?.if}`);
+      const run = s?.run ?? "";
+      if (
+        !run.includes('gh release download "$GITHUB_REF_NAME" --dir "$S" --pattern "$A.sig"') ||
+        !run.includes(
+          'node scripts/publish-update.mjs "$GITHUB_REF_NAME" --platforms darwin-aarch64,darwin-x86_64 \\',
+        )
+      )
+        p.push("the update is not published from the .sig attached, for both keys of macOS");
+      for (const x of stepsOf(wf))
+        if (/publish-update\.mjs/.test(x.run ?? "") && label(x) !== "publish › Publish the updates")
+          p.push(`${label(x)}: publishes an update`);
+      return p;
+    },
 
   "the signing job installs nothing and runs this repository's signing scripts and the system's tools only":
     (wf) => {
@@ -462,7 +553,7 @@ const MUTATIONS = {
       );
     },
   "each secret's value only in the step that uses it": (wf) => {
-    step(wf, SIGN, "Keep the DMG").env.APPLE_API_KEY_P8 = expr("secrets.APPLE_API_KEY_P8");
+    step(wf, SIGN, "Keep the files").env.APPLE_API_KEY_P8 = expr("secrets.APPLE_API_KEY_P8");
   },
   "the job token only in the steps that call gh, never in the build or signing job": (wf) => {
     step(wf, "release", "Version").env = { GH_TOKEN: expr("github.token") };
@@ -493,10 +584,22 @@ const MUTATIONS = {
     const s = step(wf, SIGN, "The build job's application");
     s.run = s.run.replace(`(cd "$D" && echo "$SHA256  $F" | shasum -a 256 -c)`, "true");
   },
-  "the attach job checks the signing job's sha256 of the DMG before it attaches anything": (wf) => {
-    const s = step(wf, "attach", "The signing job's DMG");
-    s.run = s.run.replace(`(cd "$D" && echo "$SHA256  $F" | shasum -a 256 -c)`, "true");
-  },
+  "the attach job checks the signing job's sums, and each file against them, before it attaches anything":
+    (wf) => {
+      const s = step(wf, "attach", "The signing job's files");
+      s.run = s.run.replace(`(cd "$D" && shasum -a 256 -c "$S")`, "true");
+    },
+  "the update archive: made and signed in the signing job alone, only with the updater set, its key in a 0600 file removed after":
+    (wf) => {
+      const s = step(wf, SIGN, "Sign the update archive");
+      s.run = s.run.replace(`trap 'rm -f "$K"' EXIT\n`, "");
+    },
+  "the updates: published by publish once the release is public, with the updater set, the .sig attached":
+    (wf) => {
+      const steps = wf.jobs.publish.steps;
+      const updates = steps.splice(index(wf, "publish", "Publish the updates"), 1)[0];
+      steps.splice(index(wf, "publish", "Publish the release"), 0, updates);
+    },
   "the signing job installs nothing and runs this repository's signing scripts and the system's tools only":
     (wf) => {
       step(wf, SIGN, "Sign, notarize, the DMG").run += "\nnpx some-signer\n";
@@ -524,7 +627,7 @@ describe("release.yml: its rules, each caught by its mutation", () => {
     assert.deepEqual(Object.keys(MUTATIONS).sort(), Object.keys(RULES).sort());
   });
 
-  test("the jobs are the five of this release, the update feed to come", () => {
+  test("the jobs are the five of this release", () => {
     assert.deepEqual(Object.keys(WF.jobs), JOBS);
   });
 
@@ -660,8 +763,8 @@ describe("release.yml: its rules, each caught by its mutation", () => {
       [
         "the job token only in the steps that call gh, never in the build or signing job",
         (wf) => {
-          step(wf, SIGN, "Keep the DMG").env.GH_TOKEN = expr("github.token");
-          step(wf, SIGN, "Keep the DMG").run += "\ngh release view\n";
+          step(wf, SIGN, "Keep the files").env.GH_TOKEN = expr("github.token");
+          step(wf, SIGN, "Keep the files").run += "\ngh release view\n";
         },
       ],
       ...[
@@ -722,11 +825,93 @@ describe("release.yml: its rules, each caught by its mutation", () => {
         },
       ],
       [
-        "the attach job checks the signing job's sha256 of the DMG before it attaches anything",
+        "the attach job checks the signing job's sums, and each file against them, before it attaches anything",
         (wf) => {
-          step(wf, "attach", "The signing job's DMG").env.SHA256 = expr(
+          step(wf, "attach", "The signing job's files").env.SUMS = expr(
             `needs.${BUILD}.outputs.sha256`,
           );
+        },
+      ],
+      [
+        "the attach job checks the signing job's sums, and each file against them, before it attaches anything",
+        (wf) => {
+          const s = step(wf, "attach", "The signing job's files");
+          s.run = s.run.replace(`(cd "$D" && echo "$SUMS  $S" | shasum -a 256 -c)`, "true");
+        },
+      ],
+      [
+        "the attach job checks the signing job's sums, and each file against them, before it attaches anything",
+        (wf) => {
+          const s = step(wf, SIGN, "Keep the files");
+          s.run = s.run.replace(`shasum -a 256 -- "$@" > SHA256SUMS-macos.txt`, "true");
+        },
+      ],
+      ...[
+        (wf) => {
+          delete step(wf, SIGN, "Sign the update archive").if;
+        },
+        (wf) => {
+          const s = step(wf, SIGN, "Sign, notarize, the DMG");
+          s.run = s.run.replace(
+            'if [ "$UPDATES" = on ]; then set -- "$@" --updater-archive; fi\n',
+            "",
+          );
+        },
+        (wf) => {
+          const s = step(wf, SIGN, "Sign the update archive");
+          s.run = s.run.replace("umask 077\n", "");
+        },
+        (wf) => {
+          const s = step(wf, SIGN, "Sign the update archive");
+          s.run = s.run.replace("unset TAURI_SIGNING_PRIVATE_KEY\n", "");
+        },
+        (wf) => {
+          const steps = wf.jobs[SIGN].steps;
+          const sign = steps.splice(index(wf, SIGN, "Sign the update archive"), 1)[0];
+          steps.splice(index(wf, SIGN, "Upload the files"), 0, sign);
+        },
+        (wf) => {
+          const s = step(wf, SIGN, "Keep the files");
+          s.run = s.run.replace(' "$PRODUCT.app.tar.gz.sig"', "");
+        },
+        (wf) => {
+          step(wf, "attach", "Attach to the release").run +=
+            "\nnode scripts/minisign.mjs sign x --key-file k --version 1\n";
+        },
+      ].map((mutate) => [
+        "the update archive: made and signed in the signing job alone, only with the updater set, its key in a 0600 file removed after",
+        mutate,
+      ]),
+      ...[
+        (wf) => {
+          delete step(wf, "publish", "Publish the updates").if;
+        },
+        (wf) => {
+          const s = step(wf, "publish", "Publish the updates");
+          s.run = s.run.replace("darwin-aarch64,darwin-x86_64", "darwin-aarch64");
+        },
+        (wf) => {
+          step(wf, "attach", "Attach to the release").run +=
+            '\nnode scripts/publish-update.mjs "$GITHUB_REF_NAME"\n';
+        },
+      ].map((mutate) => [
+        "the updates: published by publish once the release is public, with the updater set, the .sig attached",
+        mutate,
+      ]),
+      [
+        "Node 24 in the jobs that run this repository's scripts, the build alone on .node-version",
+        (wf) => {
+          const steps = wf.jobs.attach.steps;
+          steps.splice(
+            steps.findIndex((s) => s.uses?.startsWith("actions/setup-node@")),
+            1,
+          );
+        },
+      ],
+      [
+        "each secret's value only in the step that uses it",
+        (wf) => {
+          delete step(wf, SIGN, "Sign the update archive").env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD;
         },
       ],
     ];
@@ -773,6 +958,8 @@ describe("what the jobs around the build run: Node.js built-ins and this reposit
       for (const [, f] of (s.run ?? "").matchAll(/\bnode "?(scripts\/[\w.-]+\.mjs)/g))
         entries.add(f);
     assert.deepEqual([...entries].sort(), [
+      "scripts/minisign.mjs",
+      "scripts/publish-update.mjs",
       "scripts/release-preflight.mjs",
       "scripts/set-version.mjs",
       "scripts/sign-macos.mjs",
@@ -836,6 +1023,7 @@ function runStep(s, env = {}, { bin, cwd = REPO } = {}) {
 const PRODUCT = "Salon Exemple";
 const PACKED = `${PRODUCT}_0.1.0-rc.1_universal.app.tar.gz`;
 const DMG = `${PRODUCT}_0.1.0-rc.1_universal.dmg`;
+const ARCHIVE = `${PRODUCT}.app.tar.gz`;
 
 describe("release.yml's steps, run against stand-ins", () => {
   test("release › Version: the tag written in a copy of the checkout, its outputs for the jobs after", () => {
@@ -862,8 +1050,10 @@ describe("release.yml's steps, run against stand-ins", () => {
       "prerelease",
       "product",
       "signed",
+      "updates",
     ]);
     assert.equal(WF.jobs.release.outputs.signed, expr("steps.configured.outputs.signed"));
+    assert.equal(WF.jobs.release.outputs.updates, expr("steps.configured.outputs.updates"));
     assert.equal(step(WF, "release", "What is configured").id, "configured");
     const bad = runStep(s, { GITHUB_REF_NAME: "v0.1.0-beta" }, { cwd: copy });
     assert.equal(bad.status, 1);
@@ -879,13 +1069,17 @@ describe("release.yml's steps, run against stand-ins", () => {
     const none = Object.fromEntries(Object.keys(s.env).map((k) => [k, "false"]));
     const off = runStep(s, none);
     assert.equal(off.status, 0, off.stderr);
-    assert.deepEqual(off.outputs, { signed: "false" });
+    assert.deepEqual(off.outputs, { signed: "false", updates: "off" });
     assert.match(
       off.stdout,
       /::warning::No APPLE_CERTIFICATE, .*: the macOS application is not signed/,
     );
+    assert.match(off.stdout, /::warning::No TAURI_SIGNING_PRIVATE_KEY, .*: no update archive/);
     const all = Object.fromEntries(names.map((x) => [`HAS_${x}`, "true"]));
-    assert.deepEqual(runStep(s, all).outputs, { signed: "true" });
+    assert.deepEqual(runStep(s, all).outputs, { signed: "true", updates: "on" });
+    const half = runStep(s, { ...all, HAS_TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "false" });
+    assert.equal(half.status, 1);
+    assert.match(half.stdout, /::error::the signature of the update archive .* or none/);
     const partial = runStep(s, { ...all, HAS_APPLE_API_KEY_P8: "false" });
     assert.equal(partial.status, 1);
     assert.match(
@@ -1112,7 +1306,7 @@ else {
     assert.doesNotMatch(on.stdout + on.stderr, /canary/);
   });
 
-  test("sign-macos › Sign, notarize, the DMG: --release with the Apple set; without it the APPLE_* values unset and a warning", () => {
+  test("sign-macos › Sign, notarize, the DMG: --release with the Apple set, --updater-archive with the updater set; without the Apple set the APPLE_* values unset and a warning", () => {
     const s = step(WF, SIGN, "Sign, notarize, the DMG");
     const fakes = fakeBin(fresh("fake-node"), {
       node: 'console.log(JSON.stringify(Object.keys(env).filter((k) => k.startsWith("APPLE_")).sort()))',
@@ -1125,8 +1319,6 @@ else {
       ].map((k) => [k, "x"]),
     );
     const base = { PRODUCT, VERSION: "0.1.0-rc.1", ...apple };
-    const on = runStep(s, { ...base, SIGNED: "true" }, { bin: fakes.bin });
-    assert.equal(on.status, 0, on.stderr);
     const args = (temp) => [
       "scripts/sign-macos.mjs",
       "--app",
@@ -1136,29 +1328,121 @@ else {
       "--version",
       "0.1.0-rc.1",
     ];
+    const on = runStep(s, { ...base, SIGNED: "true", UPDATES: "off" }, { bin: fakes.bin });
+    assert.equal(on.status, 0, on.stderr);
     assert.deepEqual(fakes.calls()[0].argv, [...args(on.temp), "--release"]);
     assert.doesNotMatch(on.stdout, /::warning::/);
-    const off = runStep(s, { ...base, SIGNED: "false" }, { bin: fakes.bin });
+    const off = runStep(s, { ...base, SIGNED: "false", UPDATES: "off" }, { bin: fakes.bin });
     assert.equal(off.status, 0, off.stderr);
     assert.deepEqual(fakes.calls()[1].argv, args(off.temp));
     assert.match(off.stdout, /::warning::An ad hoc build: .* the DMG is unsigned \(no Apple set\)/);
     assert.match(off.stdout, /^\[\]$/m);
+    const updates = runStep(s, { ...base, SIGNED: "true", UPDATES: "on" }, { bin: fakes.bin });
+    assert.equal(updates.status, 0, updates.stderr);
+    assert.deepEqual(fakes.calls()[2].argv, [
+      ...args(updates.temp),
+      "--updater-archive",
+      "--release",
+    ]);
+    const adhoc = runStep(s, { ...base, SIGNED: "false", UPDATES: "on" }, { bin: fakes.bin });
+    assert.deepEqual(fakes.calls()[3].argv, [...args(adhoc.temp), "--updater-archive"]);
   });
 
-  test("sign-macos › Keep the DMG: the DMG alone, its sha256 as the output; no DMG fails", () => {
-    const s = step(WF, SIGN, "Keep the DMG");
-    const env = { PRODUCT, VERSION: "0.1.0-rc.1" };
-    const ok = runStep(s, {
-      ...env,
-      RUNNER_TEMP: runnerTemp("out", { [DMG]: "a dmg", [`${PRODUCT}-notarize.zip`]: "zip" }),
+  test("sign-macos › Sign the update archive: the key in a 0600 file of the signing folder for one command, removed after, also when it fails", () => {
+    const s = step(WF, SIGN, "Sign the update archive");
+    assert.equal(s.if, IF_UPDATES);
+    // A `node` that records the key file it was given, its mode and content, and whether the key
+    // is still in its environment; FAKE_FAIL makes it fail.
+    const fakes = fakeBin(fresh("fake-node"), {
+      node: `
+const k = argv[argv.indexOf("--key-file") + 1]
+fs.writeFileSync(state + "/seen.json", JSON.stringify({ k, mode: fs.statSync(k).mode & 0o777, key: fs.readFileSync(k, "utf8"), inEnv: "TAURI_SIGNING_PRIVATE_KEY" in env, password: env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }))
+process.exit(env.FAKE_FAIL ? 1 : 0)`,
     });
-    assert.equal(ok.status, 0, ok.stderr);
-    assert.deepEqual(readdirSync(join(ok.temp, "release")), [DMG]);
-    assert.deepEqual(ok.outputs, { sha256: sha256("a dmg") });
-    const none = runStep(s, { ...env, RUNNER_TEMP: runnerTemp("out", { [PACKED]: "x" }) });
-    assert.equal(none.status, 1);
-    assert.match(none.stdout, new RegExp(`::error::${DMG} was not made`));
-    assert.deepEqual(none.outputs, {});
+    for (const fail of ["", "1"]) {
+      const temp = fresh("runner");
+      const r = runStep(
+        s,
+        {
+          RUNNER_TEMP: temp,
+          PRODUCT,
+          VERSION: "0.1.0-rc.1",
+          TAURI_SIGNING_PRIVATE_KEY: "key-canary",
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "password-canary",
+          FAKE_FAIL: fail,
+        },
+        { bin: fakes.bin },
+      );
+      assert.equal(r.status, fail ? 1 : 0, r.stderr);
+      const call = fakes.calls().at(-1).argv;
+      const key = join(temp, "signing", "updater.key");
+      assert.deepEqual(call, [
+        "scripts/minisign.mjs",
+        "sign",
+        join(temp, "out", `${PRODUCT}.app.tar.gz`),
+        "--key-file",
+        key,
+        "--version",
+        "0.1.0-rc.1",
+      ]);
+      const seen = JSON.parse(readFileSync(join(fakes.state, "seen.json"), "utf8"));
+      assert.deepEqual(seen, {
+        k: key,
+        mode: 0o600,
+        key: "key-canary\n",
+        inEnv: false,
+        password: "password-canary",
+      });
+      assert.ok(!existsSync(key), "the key file is removed");
+      assert.doesNotMatch(r.stdout + r.stderr, /canary/);
+    }
+  });
+
+  test("sign-macos › Keep the files: the DMG alone without the updater set, with the archive and its .sig with it, their sums, whose sha256 is the output; a file missing fails", () => {
+    const s = step(WF, SIGN, "Keep the files");
+    const env = { PRODUCT, VERSION: "0.1.0-rc.1" };
+    const made = {
+      [DMG]: "a dmg",
+      [ARCHIVE]: "an archive",
+      [`${ARCHIVE}.sig`]: "a sig",
+      [`${PRODUCT}-notarize.zip`]: "zip",
+    };
+    const off = runStep(s, { ...env, UPDATES: "off", RUNNER_TEMP: runnerTemp("out", made) });
+    assert.equal(off.status, 0, off.stderr);
+    assert.deepEqual(
+      readdirSync(join(off.temp, "release")).sort(),
+      [DMG, "SHA256SUMS-macos.txt"].sort(),
+    );
+    const offSums = readFileSync(join(off.temp, "release", "SHA256SUMS-macos.txt"), "utf8");
+    assert.equal(offSums, `${sha256("a dmg")}  ${DMG}\n`);
+    assert.deepEqual(off.outputs, { sums: sha256(offSums) });
+    const on = runStep(s, { ...env, UPDATES: "on", RUNNER_TEMP: runnerTemp("out", made) });
+    assert.equal(on.status, 0, on.stderr);
+    assert.deepEqual(
+      readdirSync(join(on.temp, "release")).sort(),
+      [DMG, ARCHIVE, `${ARCHIVE}.sig`, "SHA256SUMS-macos.txt"].sort(),
+    );
+    const onSums = readFileSync(join(on.temp, "release", "SHA256SUMS-macos.txt"), "utf8");
+    assert.equal(
+      onSums,
+      `${sha256("a dmg")}  ${DMG}\n${sha256("an archive")}  ${ARCHIVE}\n${sha256("a sig")}  ${ARCHIVE}.sig\n`,
+    );
+    assert.deepEqual(on.outputs, { sums: sha256(onSums) });
+    for (const [updates, files, missing] of [
+      ["off", { [PACKED]: "x" }, DMG],
+      ["on", { [DMG]: "d", [ARCHIVE]: "a" }, `${ARCHIVE}.sig`],
+      ["on", { [DMG]: "d", [`${ARCHIVE}.sig`]: "s" }, ARCHIVE],
+    ]) {
+      const r = runStep(s, { ...env, UPDATES: updates, RUNNER_TEMP: runnerTemp("out", files) });
+      assert.equal(r.status, 1, missing);
+      assert.match(
+        r.stdout,
+        new RegExp(
+          `::error::${missing.replace(/\./g, "\\.")} was not made \\(updates: ${updates}\\)`,
+        ),
+      );
+      assert.deepEqual(r.outputs, {});
+    }
   });
 
   test("sign-macos › Remove the signing material: the folder goes even when the delete fails, and the step fails then", () => {
@@ -1181,26 +1465,40 @@ else {
     }
   });
 
-  test("attach › The signing job's DMG: the DMG with its sha256 passes; another sha256, none, or another file fails", () => {
-    const s = step(WF, "attach", "The signing job's DMG");
+  test("attach › The signing job's files: the files of the run with their sums pass; another sum, a missing, swapped or extra file, or sums that list otherwise fail", () => {
+    const s = step(WF, "attach", "The signing job's files");
     const env = { PRODUCT, VERSION: "0.1.0-rc.1" };
-    const good = sha256("dmg");
     const sub = join("release", "macos");
-    assert.equal(
-      runStep(s, { ...env, SHA256: good, RUNNER_TEMP: runnerTemp(sub, { [DMG]: "dmg" }) }).status,
-      0,
-    );
-    for (const [sum, files] of [
-      ["0".repeat(64), { [DMG]: "dmg" }],
-      ["", { [DMG]: "dmg" }],
-      ["not-a-sum", { [DMG]: "dmg" }],
-      [good, { [DMG]: "swapped" }],
-      [good, { [PACKED]: "dmg" }],
-      [good, { [DMG]: "dmg", "extra.txt": "x" }],
-      [good, {}],
-    ]) {
-      const r = runStep(s, { ...env, SHA256: sum, RUNNER_TEMP: runnerTemp(sub, files) });
-      assert.notEqual(r.status, 0, `${sum} ${Object.keys(files)}`);
+    const sumsOf = (files) =>
+      Object.entries(files)
+        .map(([name, content]) => `${sha256(content)}  ${name}\n`)
+        .join("");
+    const check = (updates, files, sums = sumsOf(files), given = sha256(sums), extra = {}) =>
+      runStep(s, {
+        ...env,
+        UPDATES: updates,
+        SUMS: given,
+        RUNNER_TEMP: runnerTemp(sub, { ...files, "SHA256SUMS-macos.txt": sums, ...extra }),
+      });
+    const dmgOnly = { [DMG]: "dmg" };
+    const all = { [DMG]: "dmg", [ARCHIVE]: "archive", [`${ARCHIVE}.sig`]: "sig" };
+    assert.equal(check("off", dmgOnly).status, 0);
+    const ok = check("on", all);
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    const cases = [
+      ["off", dmgOnly, sumsOf(dmgOnly), "0".repeat(64)],
+      ["off", dmgOnly, sumsOf(dmgOnly), ""],
+      ["off", dmgOnly, sumsOf(dmgOnly), "not-a-sum"],
+      ["on", dmgOnly],
+      ["off", all],
+      ["on", { ...all, [ARCHIVE]: "swapped" }, sumsOf(all)],
+      ["off", dmgOnly, sumsOf(dmgOnly), undefined, { "extra.txt": "x" }],
+      ["off", { [PACKED]: "dmg" }],
+      ["on", all, sumsOf({ [DMG]: "dmg", [ARCHIVE]: "archive" })],
+    ];
+    for (const [updates, files, sums, given, extra] of cases) {
+      const r = check(updates, files, sums, given, extra);
+      assert.notEqual(r.status, 0, `${updates} ${Object.keys(files)} ${given}`);
     }
   });
 
@@ -1221,6 +1519,54 @@ else {
         edits.map((c) => c.argv),
         edit ? [edit] : [],
       );
+    }
+  });
+
+  test("publish › Publish the updates: the .sig attached downloaded, publish-update.mjs run for both keys of macOS; no .sig fails before it", () => {
+    const s = step(WF, "publish", "Publish the updates");
+    assert.equal(s.if, IF_UPDATES);
+    const run = (sig) => {
+      const fakes = fakeBin(fresh("fake-publish"), {
+        gh: `
+const dir = argv[argv.indexOf("--dir") + 1], name = argv[argv.indexOf("--pattern") + 1]
+if (env.FAKE_SIG !== undefined) fs.writeFileSync(path.join(dir, name), env.FAKE_SIG)`,
+        node: "",
+      });
+      const r = runStep(
+        s,
+        { PRODUCT, ...(sig === undefined ? {} : { FAKE_SIG: sig }) },
+        {
+          bin: fakes.bin,
+          cwd: fresh("cwd"),
+        },
+      );
+      return { ...r, calls: fakes.calls() };
+    };
+    const ok = run("a signature");
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    const u = join(ok.temp, "updates");
+    assert.deepEqual(
+      ok.calls.map((c) => [c.tool, ...c.argv]),
+      [
+        ["gh", "release", "download", "v0.1.0-rc.1", "--dir", u, "--pattern", `${ARCHIVE}.sig`],
+        [
+          "node",
+          "scripts/publish-update.mjs",
+          "v0.1.0-rc.1",
+          "--platforms",
+          "darwin-aarch64,darwin-x86_64",
+          "--artifact",
+          join(u, ARCHIVE),
+          "--signature",
+          join(u, `${ARCHIVE}.sig`),
+        ],
+      ],
+    );
+    for (const sig of [undefined, ""]) {
+      const r = run(sig);
+      assert.equal(r.status, 1);
+      assert.match(r.stdout, /::error::the updates are on, but the release holds no/);
+      assert.ok(!r.calls.some((c) => c.tool === "node"));
     }
   });
 
