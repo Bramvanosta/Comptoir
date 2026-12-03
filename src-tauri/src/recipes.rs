@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use comptoir_journal::{Actor, ChangeRecorder, StationId, WriteUnit};
+use comptoir_journal::{Actor, ChangeRecorder, Source, StationId, WriteUnit};
 use comptoir_kernel::{Clock, IdGenerator};
 use comptoir_purchasing::{ArticlesByIdentifier, ArticlesKeptFromDeletion};
 use comptoir_recipes::{
@@ -272,6 +272,22 @@ impl Recipes {
     }
 
     /// The ports the operations take.
+    /// A write unit of Recipes on the same database whose writes start from `source`, such as a
+    /// recipe created from a photo of its sheet (CPT-24.6): the actor stays the one of Recipes.
+    pub fn unit_from(&self, source: Source) -> SqliteWriteUnit {
+        self.unit.from_source(source)
+    }
+
+    /// The actor every write of Recipes is journaled with.
+    pub fn actor(&self) -> &Actor {
+        &self.actor
+    }
+
+    /// What gives the identifiers of the writes of Recipes.
+    pub fn ids(&self) -> &dyn IdGenerator {
+        self.ids.as_ref()
+    }
+
     pub fn ports(
         &self,
     ) -> RecipesPorts<

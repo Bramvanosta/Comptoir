@@ -50,6 +50,16 @@ impl SqliteWriteUnit {
         Self { pool, recorder }
     }
 
+    /// The unit on the same database whose writes start from `source`: each of its entries holds
+    /// it, as the composition of a command gives it.
+    #[must_use]
+    pub fn from_source(&self, source: Source) -> Self {
+        Self {
+            pool: self.pool.clone(),
+            recorder: self.recorder.clone().from_source(source),
+        }
+    }
+
     /// The pool the reads outside any unit go through.
     pub(crate) fn pool(&self) -> &SqlitePool {
         &self.pool

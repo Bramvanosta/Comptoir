@@ -39,7 +39,8 @@ use crate::contract::{
 use crate::recipes::{RecipesPorts, RecipesUnit};
 
 /// The longest noun of a piece of a yield read, a little above its longest, as a name is.
-const LONGEST_YIELD_NOUN_READ: usize = MAXIMUM_YIELD_NOUN_LENGTH + MARGIN_FOR_THE_SPACES_OF_A_NAME;
+pub(super) const LONGEST_YIELD_NOUN_READ: usize =
+    MAXIMUM_YIELD_NOUN_LENGTH + MARGIN_FOR_THE_SPACES_OF_A_NAME;
 
 /// Why a change that gives the noun of a piece without its yield is refused, as the route said it.
 const NOUN_WITHOUT_ITS_YIELD: &str = "the noun of a piece of a yield is given with the yield: a yield is given whole, in `yield` and `yieldNoun`";
@@ -398,7 +399,7 @@ pub(super) fn unknown_read(refusal: Refusal<ReadRecipeOutcome>) -> ErrorDto {
 /// name, its yield read, and the noun of a piece, each when it was given.
 /// Judges the name a person typed before the yield beside it is read, in the order of the fields
 /// of the form, so that a form is refused on its first field.
-fn name_judged(name: &str) -> Result<(), ErrorDto> {
+pub(super) fn name_judged(name: &str) -> Result<(), ErrorDto> {
     judged_recipe_name(name)
         .map(|_| ())
         .map_err(|refusal| name_refused("name", name, &refusal.message))
@@ -432,7 +433,7 @@ impl Typed {
 /// once trimmed, for a yield in pieces, longer than a noun is, or holding what a line never holds;
 /// without a reason when it was given for a yield that is not in pieces, which no text typed
 /// changes.
-fn noun_refused(typed: Option<&str>, message: &str) -> ErrorDto {
+pub(super) fn noun_refused(typed: Option<&str>, message: &str) -> ErrorDto {
     let reason = match optional_line_of(Some(typed.unwrap_or_default()), usize::MAX) {
         Ok(None) => Some(TypedRefusal::Empty),
         Ok(Some(line)) if length_of(&line) > MAXIMUM_YIELD_NOUN_LENGTH => {
@@ -447,7 +448,10 @@ fn noun_refused(typed: Option<&str>, message: &str) -> ErrorDto {
     }
 }
 
-fn name_already_used(message: String, existing: Option<&recipes::ListedRecipe>) -> ErrorDto {
+pub(super) fn name_already_used(
+    message: String,
+    existing: Option<&recipes::ListedRecipe>,
+) -> ErrorDto {
     ErrorDto::RecipeNameAlreadyUsed {
         message,
         data: RecipeNameAlreadyUsed {

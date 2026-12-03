@@ -33,10 +33,11 @@ use crate::contract::{
 use crate::recipes::{RecipesPorts, RecipesUnit};
 
 /// The longest text of a step read, a little above its longest, as a name is.
-const LONGEST_TEXT_READ: usize = MAXIMUM_STEP_TEXT_LENGTH + MARGIN_FOR_THE_SPACES_OF_A_NAME;
+pub(super) const LONGEST_TEXT_READ: usize =
+    MAXIMUM_STEP_TEXT_LENGTH + MARGIN_FOR_THE_SPACES_OF_A_NAME;
 
 /// The longest name of an appliance read: it is read as a name is.
-const LONGEST_APPLIANCE_READ: usize = LONGEST_NAME_READ;
+pub(super) const LONGEST_APPLIANCE_READ: usize = LONGEST_NAME_READ;
 
 /// Adds a step to the recipe `recipe_id`, after the steps it has, its creation journaled with the
 /// actor of the ports.
@@ -534,7 +535,7 @@ fn invalid(field: StepField, message: &str) -> ErrorDto {
 }
 
 /// The name of a field of a step in the arguments of a command.
-fn name_of(field: StepField) -> &'static str {
+pub(super) fn name_of(field: StepField) -> &'static str {
     match field {
         StepField::Text => "text",
         StepField::WorkingTime => "workingTime",

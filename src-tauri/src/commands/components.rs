@@ -28,7 +28,8 @@ use crate::contract::{
 use crate::recipes::{RecipesPorts, RecipesUnit};
 
 /// The longest note read, a little above its longest, as a name is.
-const LONGEST_NOTE_READ: usize = MAXIMUM_COMPONENT_NOTE_LENGTH + MARGIN_FOR_THE_SPACES_OF_A_NAME;
+pub(super) const LONGEST_NOTE_READ: usize =
+    MAXIMUM_COMPONENT_NOTE_LENGTH + MARGIN_FOR_THE_SPACES_OF_A_NAME;
 
 /// Why an addition that gives both an article and a recipe, or neither, is refused, as the route
 /// said it.

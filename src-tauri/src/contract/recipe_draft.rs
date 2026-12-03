@@ -2,10 +2,12 @@
 //! number written by the core, each line quoted as it was written, the lines to review with their
 //! reason.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
+use uuid::Uuid;
 
-use super::quantity::Unit;
+use super::quantity::{TypedQuantity, Unit};
+use super::reading::present;
 use super::recipes::QuantityOfALine;
 
 /// Why a line of the draft is to review: a line read as illegible, a line without a quantity, a
@@ -96,4 +98,84 @@ pub struct RecipeDraft {
     pub steps: Vec<DraftStep>,
     pub lines_to_review: u32,
     pub lines_to_review_shown: Option<String>,
+}
+
+/// What a line of a draft kept is a quantity of: an article or a recipe of the station by its
+/// identifier, or an ingredient to create under the name typed, dosed in the unit given.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DraftLineKept {
+    Article { id: Uuid },
+    Recipe { id: Uuid },
+    NewIngredient { name: String, unit: Unit },
+}
+
+/// A line of a draft as the person kept it: what it is a quantity of, its quantity typed, a
+/// decimal text in a unit, and its note. A line the person left is not sent.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DraftLineCreation {
+    pub content: DraftLineKept,
+    pub quantity: TypedQuantity,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub note: Option<String>,
+}
+
+/// A step of a draft as the person kept it: its text and its times typed, whole minutes, blank or
+/// left out when the step has none.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DraftStepCreation {
+    pub text: String,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub working_time: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub appliance: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub appliance_time: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub resting_time: Option<String>,
+}
+
+/// What creates a recipe from its draft, as the person kept it: its name, its yield, a decimal
+/// text in a unit, the noun of a piece, its category, its lines and its steps, in their order. A
+/// refusal names its field by its path, such as `lines.2.quantity.value`, the lines and the steps
+/// counted from 0.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DraftCreation {
+    pub name: String,
+    pub r#yield: TypedQuantity,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub yield_noun: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = Uuid, optional)]
+    pub category_id: Option<Uuid>,
+    pub lines: Vec<DraftLineCreation>,
+    pub steps: Vec<DraftStepCreation>,
+}
+
+/// An article a draft created, by its identifier and its name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ArticleCreatedFromDraft {
+    pub id: String,
+    pub name: String,
+}
+
+/// The recipe created from its draft: its identifier, the articles created with it, and what the
+/// screen says of it (`Recette créée depuis la photo, avec 2 nouveaux articles sans prix : Graines
+/// de pavot, Citron jaune.`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RecipeCreatedFromDraft {
+    pub id: String,
+    pub articles_created: Vec<ArticleCreatedFromDraft>,
+    pub created_shown: String,
 }
