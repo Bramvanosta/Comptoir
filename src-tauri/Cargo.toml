@@ -117,6 +117,10 @@ desktop = [
     "dep:tauri-specta",
     "dep:specta-typescript",
     "dep:objc2-foundation",
+    "dep:tauri-plugin-updater",
+    "dep:reqwest",
+    "dep:webpki-root-certs",
+    "dep:rustls",
 ]
 # The journeys' shell, `comptoir-journeys`: HTTP on the loopback, without Tauri. `pnpm check:desktop`
 # builds and tests it beside the desktop shell; no build of the release turns it on.
@@ -166,6 +170,23 @@ tauri-plugin-dialog = { version = "=2.8.4", optional = true }
 rfd = { version = "=0.17.2", optional = true, default-features = false }
 # A second launch brings the window of the first to the front instead of starting again.
 tauri-plugin-single-instance = { version = "=2.5.5", optional = true }
+# The updates of the application from its signed feed (`updates/shell.rs`): the feed read, the
+# archive downloaded, its signature verified against `plugins.updater.pubkey` and the application
+# replaced. Its Rust API alone, called by the start of the application: no permission of its own is
+# granted to the window. Its default features, rustls among them.
+tauri-plugin-updater = { version = "=2.14.1", optional = true }
+# The client the updater reads the feed with, which `updates/shell.rs` gives the roots of the
+# certificates it trusts: the version the plugin resolves, pinned as it is, and the TLS of rustls the
+# plugin already turns on, named here because `tls_certs_only` needs it.
+reqwest = { version = "=0.13.5", optional = true, default-features = false, features = ["rustls-no-provider"] }
+# The roots of Mozilla's list, which the updater's client trusts in place of the verifier of the
+# system: rustls-platform-verifier verifies through `SecTrustEvaluateWithError`, which macOS 10.13
+# lacks (macOS 10.14 and later), so the first update check on High Sierra would end the application.
+webpki-root-certs = { version = "=1.0.12", optional = true }
+# The provider of the cryptography of that client, ring's, which the plugin installs when it reads
+# the feed: installed by the client itself, so that it builds whatever ran before (`updates/shell.rs`).
+# The version and the features the plugin resolves.
+rustls = { version = "=0.23.46", optional = true, default-features = false, features = ["ring"] }
 # The wire types of the commands (contract/): what they write and read, and their TypeScript
 # description. Outside the feature `desktop`, so that the operations and their tests build without
 # Tauri. specta has no stable 2.0: its candidate is the one tauri-specta requires, pinned exactly
@@ -191,6 +212,9 @@ tokio = { workspace = true, features = ["rt", "macros", "io-std", "time", "sync"
 # The values of the change journal in the answers of its commands, and the arguments and the
 # answers of the commands as the journeys' shell and the MCP server read and write them.
 serde_json = { workspace = true }
+# The version of the application and of an update, compared as the feed and the configuration write
+# them (`updates`): the version Tauri and the updater already resolve, pinned as they resolve it.
+semver = { version = "=1.0.28", default-features = false, features = ["std"] }
 # The local MCP server (`comptoir-mcp`), over stdio: `server`, `transport-io` (its standard input
 # and output), `macros` (`#[tool]`) and `schemars` (the schema of a tool's input). 3.11.0 is the
 # latest release published two weeks before the ticket (decisions.md, "The tickets of the port of
@@ -205,8 +229,15 @@ serde_path_to_error = "=0.1.20"
 # print (`commands/sheet.rs`): the version wry and Tauri already build, pinned as they resolve it.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-foundation = { version = "=0.3.2", optional = true, default-features = false, features = ["std", "NSProcessInfo"] }
+# Whether the volume the application runs from is mounted read-only (`statfs`, `updates/app_bundle.rs`),
+# the disk image an update cannot replace: the version the lockfile already holds.
+libc = { version = "=0.2.191", default-features = false }
 
 [dev-dependencies]
+# The errors of a signature the updater plugin gives, built by the tests that tell them from a
+# download failed (`updates/shell.rs`): the versions the plugin resolves.
+minisign-verify = "=0.3.0"
+base64 = "=0.23.1"
 # The crate itself with its test support and the loader of the example data, for its tests alone.
 comptoir = { path = ".", default-features = false, features = ["test-support", "example-data"] }
 # The tests of the MCP server drive its real binary as a client would (`client`), started as a

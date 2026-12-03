@@ -301,6 +301,29 @@ const RULES = {
     return p;
   },
 
+  "High Sierra: the x86_64 slice of every binary binds nothing newer than macOS 10.13 at load, before the pack":
+    (wf) => {
+      const steps = wf.jobs[BUILD]?.steps ?? [];
+      const at = (name) => steps.findIndex((s) => s.name === name);
+      const check = at("Check that High Sierra binds nothing it lacks at load");
+      if (check < 0) return ["no check of what High Sierra lacks"];
+      const run = steps[check].run ?? "";
+      const p = [];
+      if (
+        check < at("Check that it is universal") ||
+        check > steps.findIndex((s) => s.id === "pack")
+      )
+        p.push("the check is not between the universal build's check and the pack");
+      for (const needed of [
+        'for f in "$APP"/Contents/MacOS/*; do',
+        'fixups=$(dyld_info -arch x86_64 -fixups "$f")',
+        'NEWER_THAN_10_13="_SecTrustEvaluateWithError"',
+        '$4 != "lazy-bind"',
+        "exit 1",
+      ])
+        if (!run.includes(needed)) p.push(`the check lacks ${needed}`);
+      return p;
+    },
   "the job release checks the tag, the commit and the secrets before it creates the release, and every job waits for it":
     (wf) => {
       const p = [];
@@ -574,6 +597,13 @@ const MUTATIONS = {
     const s = step(wf, BUILD, "Build the application");
     s.run = s.run.replace(" --target universal-apple-darwin", "");
   },
+  "High Sierra: the x86_64 slice of every binary binds nothing newer than macOS 10.13 at load, before the pack":
+    (wf) => {
+      wf.jobs[BUILD].steps.splice(
+        index(wf, BUILD, "Check that High Sierra binds nothing it lacks at load"),
+        1,
+      );
+    },
   "the job release checks the tag, the commit and the secrets before it creates the release, and every job waits for it":
     (wf) => {
       const steps = wf.jobs.release.steps;
@@ -1231,6 +1261,63 @@ else {
     const missing = run({ "salon-mcp": "x86_64 arm64" });
     assert.equal(missing.status, 1);
     assert.match(missing.stdout, /::error::the bundle holds no salon/);
+  });
+
+  test("build-macos › Check that High Sierra binds nothing it lacks at load: a lazy bind passes, a bind at load fails naming the binary and the symbol", () => {
+    const s = step(WF, BUILD, "Check that High Sierra binds nothing it lacks at load");
+    const line = (type, target) =>
+      `        __DATA          __la_symbol_ptr  0x100046010  ${type}  ${target}`;
+    // A `dyld_info` that prints the fixups of each binary of the bundle by its name, or fails.
+    const run = (binaries) => {
+      const cwd = fresh("checkout");
+      const macos = join(
+        cwd,
+        `src-tauri/target/universal-apple-darwin/release/bundle/macos/${PRODUCT}.app/Contents/MacOS`,
+      );
+      mkdirSync(macos, { recursive: true });
+      for (const name of Object.keys(binaries)) writeFileSync(join(macos, name), "");
+      const fakes = fakeBin(fresh("fake-mac"), {
+        dyld_info: `
+const fixups = JSON.parse(env.FAKE_FIXUPS)[path.basename(argv.at(-1))]
+if (fixups === null) process.exit(1)
+console.log([argv.at(-1) + " [x86_64]:", "    -fixups:", ...fixups].join("\\n"))`,
+      });
+      const r = runStep(
+        s,
+        { PRODUCT, FAKE_FIXUPS: JSON.stringify(binaries) },
+        { cwd, bin: fakes.bin },
+      );
+      return {
+        ...r,
+        dyld: fakes
+          .calls()
+          .filter((c) => c.tool === "dyld_info")
+          .map((c) => c.argv.slice(0, 3).join(" ")),
+      };
+    };
+    const stub = line("bind", "libSystem/dyld_stub_binder");
+    const ok = run({
+      salon: [stub, line("lazy-bind", "Security/_SecTrustEvaluateWithError")],
+      "salon-mcp": [stub],
+    });
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    assert.deepEqual(ok.dyld, ["-arch x86_64 -fixups", "-arch x86_64 -fixups"]);
+    assert.match(ok.stdout, /salon: nothing newer than macOS 10\.13 bound at load/);
+    const atLoad = run({
+      salon: [stub],
+      "salon-mcp": [stub, line("bind", "Security/_SecTrustEvaluateWithError")],
+    });
+    assert.equal(atLoad.status, 1);
+    assert.match(
+      atLoad.stdout,
+      /::error::salon-mcp binds _SecTrustEvaluateWithError at load on x86_64/,
+    );
+    const weak = run({ salon: [stub, line("weak-bind", "Security/_SecTrustEvaluateWithError")] });
+    assert.equal(weak.status, 1);
+    const nothing = run({ salon: [] });
+    assert.equal(nothing.status, 1);
+    assert.match(nothing.stdout, /::error::dyld_info read no bind of salon for x86_64/);
+    assert.equal(run({ salon: null }).status, 1);
   });
 
   /** A folder of files, made under a fresh RUNNER_TEMP at `sub`. */
