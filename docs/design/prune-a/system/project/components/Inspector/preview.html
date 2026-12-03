@@ -1,0 +1,13 @@
+<!-- @dsCard group="Frame" height=360 width=400 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Inspector</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa", style: { display: "flex", height: 360 } }, h(P.Inspector, null, h(P.InspectorHeader, { hue: "green", icon: "leaf", title: "Beurre doux 82 %", tags: ["Ingrédient", "En grammes", "6 recettes"] }), h(P.InspectorSection, { title: "Prix de l'offre retenue" }, h(P.Figure, { value: "9,40 €", unit: "/ kg" }))));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

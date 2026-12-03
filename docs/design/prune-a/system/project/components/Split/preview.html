@@ -1,0 +1,13 @@
+<!-- @dsCard group="Frame" height=120 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Split</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview" }, h("div", { className: "pa-preview-row" }, h("div", { style: { width: "100%", height: 88, display: "flex", border: "1px solid var(--line)", borderRadius: 10, overflow: "hidden" } }, h(P.Split, null, h(P.Content, { padding: "16px 24px" }, "Contenu"), h("aside", { className: "pa-inspector", style: { width: 200, padding: "16px 24px" } }, "Inspecteur")))));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

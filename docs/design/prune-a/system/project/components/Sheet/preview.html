@@ -1,0 +1,13 @@
+<!-- @dsCard group="Overlays" height=300 width=700 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Sheet</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa", style: { position: "relative", height: 300, background: "var(--bg)" } }, h(P.Sheet, { x: 120, width: 460, hue: "red", icon: "trash-2", title: "Supprimer Tartelette citron meringuée ?", text: "Ses 6 étapes et ses prix sur 3 canaux partent avec elle. Édition, Annuler la remet telle quelle." }, h(P.Actions, null, h(P.Button, null, "Annuler"), h(P.Button, { variant: "danger" }, "Supprimer"))));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

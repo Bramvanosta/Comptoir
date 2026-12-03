@@ -1,0 +1,13 @@
+<!-- @dsCard group="Inputs" height=100 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>FieldGrid</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview" }, h("div", { className: "pa-preview-row" }, h("div", { style: { width: 420 } }, h(P.FieldGrid, { columns: "1fr 1fr" }, h(P.Field, { label: "À partir du" }, h(P.TextField, { value: "30 nov. 2026", numeric: true })), h(P.Field, { label: "Nouveau prix HT" }, h(P.TextField, { placeholder: "0,00 €", align: "end" }))))));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

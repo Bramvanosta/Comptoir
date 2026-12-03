@@ -406,6 +406,53 @@ Decided by Bram on 2026-12-03: "Et pourquoi attendre le 6 décembre ? Go mainten
 
 - CPT-23.12 takes `focus-trap` 8.2.6 (2026-11-22) now rather than on 2026-12-06, when it would have been published two weeks. It is the release that stops the delayed return of the focus of a released trap from overriding a trap opened since, which the dialog and the popover need; its release notes are read as for any dependency.
 
+### Prune A for the macOS application
+
+Decided by Bram on 2026-12-03, asked which of the three Mac directions the design system is built on: "Pars sur A".
+
+- The macOS application takes the direction Prune A of [`design/mac-proposals/prune.html`](design/mac-proposals/prune.html): the Mac frame (a plum sidebar under the traffic lights, a unified toolbar, an inspector on the right), the system font for the interface and Bricolage Grotesque for titles and figures, the segmented controls drawn the Mac way. Prune B and Prune C are not kept.
+- Its screens are rebuilt from a design system of tokens and components rather than drawn screen by screen, Bram having found the hand-drawn mockups uneven in alignment and size: the design system "Comptoir, Prune A" and a canvas of its screens, both artifacts, their sources kept under `docs/design/prune-a/`. The tokens of `packages/ui` change only with the tickets of the slice that takes them, once Bram has validated the screens.
+
+### How a recipe or an article gets its icon
+
+Decided by Bram on 2026-12-03, asked whether the icon is found from the name by a lexicon and chosen by hand, or by AI as well: "Lexique + choix manuel".
+
+- The icon is a value of the recipe or the article, kept with it, out of the catalogue of the design system Prune A (99 icons in six groups, [`design/prune-a/build/pastry.mjs`](design/prune-a/build/pastry.mjs)). It is not guessed again at each display.
+- When a recipe or an article is created, its icon is suggested from its name by a lexicon of French keywords per icon, compared without accents, plurals or capitals; the first word of the name wins when several match, the icon of the category when none does. The core makes the match, as for any calculation (see "The interface only shows").
+- It is changed by hand: a click on the badge opens the grid of the catalogue, searched with the same keywords. No AI suggests the icon; the MCP connector can still write it like any other value.
+
+### What the assistant's connector adds
+
+Decided by Bram on 2026-12-03, asked how the assistant would import a recipe found elsewhere (a brioche asked of an assistant, then written into Comptoir), and which of four additions to the connector he wanted.
+
+- **A recipe in one write.** "Oui il faut du changement en lot ! On doit pas faire 20 écritures pour une recette complète". The connector gains writes in bulk: a whole recipe (its yield, category, components, with the articles they need, and steps) is written by one call rather than one call per component and per step. As Q-209 holds for bulk changes, it reaches the application as one request to validate on the Activity page (Q-416), which the person checks and accepts or refuses as a whole.
+- **A guided import.** "Oui c'est excellent ça". The server offers an MCP prompt to add a recipe, which leads the assistant to look for the articles that already exist before creating one, to ask the person for what is missing (a price, a weight), and to end with a summary of what it wrote.
+- **Every operation.** "On doit tout couvrir alors". The connector covers every operation the application offers, deletions, the order of steps and the categories included, so that what the assistant writes can be corrected through it; deletions stay validated in the application (Q-209).
+- **Questions asked by the server.** MCP elicitation, by which the server asks the person through the client, waits: "on le fera plus tard avec l'ouverture du MCP au serveur", with the remote endpoint of the synchronisation server ("The assistant from ChatGPT on the web"). Until then the assistant asks its questions in the conversation.
+- The tickets of the connector take these when they are written or rewritten; this entry changes no ticket by itself.
+
+### The technical sheet on paper, and the allergens
+
+Decided by Bram on 2026-12-03, looking at the printed sheets of Prune A (the Impression page of the Prune A canvas, `docs/design/prune-a/build/print.mjs`).
+
+- **Readability before one page.** "si c'est trop long tout le déroulé sur 1 page, on enlève cette contrainte, je préfère la lisibilité". The type of a printed sheet never shrinks to fit; a long method continues on the next page, and a step never breaks across two pages.
+- **Two layouts.** A dossier, "page de garde, tout bien séparé": a cover (category, name, yield, the times, a timeline of the method, what to prepare first, the allergens), then one page per group (the mise en place, the method on as many pages as it needs, the allergens). And a tight sheet "à imprimer et mettre dans un classeur": the mise en place in a narrow column, the method in a wide one, continued full width on a second page when it is long. Q-409 still holds: no cost on paper.
+- **Allergens on paper.** "il faudrait ajouter les allergènes dans le dossier complet et en PDF seul (à imprimer seul en grand ou petit en mode étiquette)". The fourteen allergens of the regulation, drawn from the ingredients of a recipe and of its bases, appear in the dossier and print on their own, as a poster or as a sheet of labels. Each has an icon of the catalogue (the group "Allergènes"). The catalog idea "Allergens per recipe" (sorted first on 2026-11-30) is therefore wanted; milestone AL carries it ("The order of the milestones after M1").
+
+### What leaves the Mac when a recipe's cost is asked about
+
+Decided by Bram on 2026-12-03, choice G of the proposal of AI inside the application ([`product/analyses/2026-12-03-ai-in-app.md`](product/analyses/2026-12-03-ai-in-app.md)), on the mockups of the panel "Demander": "ok pour G, comme tu recommandes".
+
+- When a question about one recipe is asked in the panel "Demander", its cost breakdown and the other suppliers' offers of its articles are sent with the question, so the answer speaks of the core's figures instead of guessing them. Only that recipe, only from that panel, and Réglages says so.
+- The margins, the charges and the journal never leave the Mac. The model still computes nothing: every figure shown is the core's.
+- This entry builds nothing by itself. Choice A was answered with "The order of the milestones after M1", choices B to F in "AI in the application, choices B to F".
+
+### Where the AI settings live
+
+Decided by Bram on 2026-12-03, asked whether the settings of the AI inside the application should be a pane of the proposed Réglages window: "Oui, un onglet Assistant dans les Réglages".
+
+- The AI settings (on or off, the Anthropic API key kept in the Keychain, the month's count and its cap, what leaves the Mac) sit in the Assistant tab of Réglages, under the MCP connector, not in a pane of their own. Drawn in the Prune A screens `Reglages-assistant` and `IA-reglages`.
+
 ### The name of an appliance in the totals of the steps
 
 Claude's call, 2026-12-03, for CPT-07.9; Bram can reverse it.
@@ -450,7 +497,7 @@ The ideas of the catalog outside any milestone (selling, production, the laborat
 
 ### AI in the application, choices B to F
 
-Decided by Bram on 2026-12-03, as recommended by the analysis of AI in the application of the same day (`docs/product/analyses/2026-12-03-ai-in-app.md`, on the branch of the redesign until it is merged), for IA1 and the uses after it:
+Decided by Bram on 2026-12-03, as recommended by the analysis of AI in the application of the same day ([`product/analyses/2026-12-03-ai-in-app.md`](product/analyses/2026-12-03-ai-in-app.md)), for IA1 and the uses after it:
 
 - B. Claude through Anthropic's API: its larger model for photos and PDFs, its small one for short texts, behind a port of the core so another provider can be plugged. The screens name no model.
 - C. Bram's own API key, typed once in the tab Assistant of the Réglages and kept in the macOS Keychain by the core; no relay.
