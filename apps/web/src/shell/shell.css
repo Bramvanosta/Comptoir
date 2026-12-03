@@ -47,6 +47,11 @@
   margin-top: var(--space-2);
 }
 
+/* The mockup's `.push`: Réglages at the foot of the navigation. */
+.shell-entry[data-area="settings"] {
+  margin-top: auto;
+}
+
 /* The mockup's `.side a`, its opacity of 0.78 mixed into its colour, so that the focus ring
    keeps its own. */
 .shell-entry a {
@@ -163,6 +168,10 @@
   .shell-entries > :not(:first-child) {
     margin-top: 0;
     margin-left: var(--space-2);
+  }
+
+  .shell-entries > .shell-entry[data-area="settings"] {
+    margin-top: 0;
   }
 
   .shell-entry {

@@ -1,0 +1,148 @@
+/* The mockup's `.screen` of the Réglages (ia1.html, views 1 and 1 bis): its parts one under the
+   other, a grid of one column, whose gap Safari 13.1 has. */
+.settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-16);
+  min-width: 0;
+  max-width: 720px;
+}
+
+/* The mockup's `.sub`. */
+.settings-subtitle {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+}
+
+.settings-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-16);
+}
+
+/* The mockup's `.setrow`: what a line says, then its control at the end. The gaps are margins:
+   Safari 13.1 has no gap in a flex container. */
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin: calc(-1 * var(--space-10)) 0 0 calc(-1 * var(--space-16));
+}
+
+.settings-row > * {
+  margin: var(--space-10) 0 0 var(--space-16);
+}
+
+.settings-said {
+  min-width: 0;
+}
+
+.settings-said > * {
+  display: block;
+}
+
+/* The mockup's `.kind`. */
+.settings-kind {
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-13);
+}
+
+/* The mockup's `.switch`: a track whose knob goes to the end once on. */
+.settings-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-switch-knob {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  margin-right: var(--space-10);
+  border-radius: 99px;
+  background: var(--line-strong);
+}
+
+.settings-switch-knob::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 99px;
+  background: var(--surface);
+}
+
+.settings-switch[aria-checked="true"] .settings-switch-knob {
+  background: var(--good);
+}
+
+.settings-switch[aria-checked="true"] .settings-switch-knob::after {
+  left: 19px;
+}
+
+/* The mockup's `.keyrow`: the field, then its button at the height of the input. */
+.settings-key-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin: calc(-1 * var(--space-8)) 0 0 calc(-1 * var(--space-8));
+}
+
+.settings-key-row > * {
+  margin: var(--space-8) 0 0 var(--space-8);
+}
+
+.settings-key-row > .ui-field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+/* The mockup's `.foot`. */
+.settings-foot {
+  margin: var(--space-8) 0 0;
+  color: var(--muted);
+  font-size: var(--text-12);
+}
+
+/* The mockup's `.okline`. */
+.settings-kept {
+  display: flex;
+  align-items: center;
+  color: var(--good);
+  font-weight: 600;
+}
+
+.settings-kept svg {
+  width: 18px;
+  height: 18px;
+  margin-right: var(--space-8);
+}
+
+.settings-tools > :not(:first-child) {
+  margin-left: var(--space-8);
+}
+
+/* The mockup's `.leaves`: what leaves the Mac, on the colour of the page. */
+.settings-leaves {
+  margin: 0;
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: var(--text-13);
+}
+
+.settings-leaves strong {
+  color: var(--fg);
+}

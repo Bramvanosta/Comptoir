@@ -57,6 +57,7 @@ export {
   PrinterIcon,
   ScaleIcon,
   ShoppingBasketIcon,
+  SlidersHorizontalIcon,
   SnowflakeIcon,
   TerminalIcon,
   Trash2Icon,

@@ -40,6 +40,7 @@ export const AreaFixturePath = {
   Recipes: "/fixture/recettes",
   Purchasing: "/fixture/achats",
   Activity: "/fixture/activite",
+  Settings: "/fixture/reglages",
 } as const;
 /** A fixture screen that is bare: shown without the frame. The stage alone has it. */
 export const BARE_FIXTURE_PATH = "/fixture/sans-cadre";

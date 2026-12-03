@@ -154,6 +154,11 @@ export const AREA_FIXTURES: readonly ApplicationScreen[] = [
       </>
     ),
   },
+  {
+    path: AreaFixturePath.Settings,
+    area: Area.Settings,
+    element: <h1>{"Exemple de réglages"}</h1>,
+  },
 ];
 
 /** A bare screen, which the stage adds too: no frame, its own `main`. */

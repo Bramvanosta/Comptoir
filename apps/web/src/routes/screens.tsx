@@ -4,6 +4,7 @@ import { ArticlePageScreen } from "../purchasing/article-page-screen.tsx";
 import { PurchasingScreen } from "../purchasing/purchasing-screen.tsx";
 import { RecipePageScreen } from "../recipes/recipe-page-screen.tsx";
 import { RecipesListScreen } from "../recipes/recipes-list-screen.tsx";
+import { SettingsScreen } from "../settings/settings-screen.tsx";
 import { Area } from "./areas.ts";
 import { Path } from "./paths.ts";
 
@@ -34,4 +35,5 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   { path: Path.Suppliers, area: Area.Purchasing, element: <PurchasingScreen /> },
   { path: Path.Article, area: Area.Purchasing, element: <ArticlePageScreen /> },
   { path: Path.Activity, area: Area.Activity, element: <ActivityScreen /> },
+  { path: Path.Settings, area: Area.Settings, element: <SettingsScreen /> },
 ];

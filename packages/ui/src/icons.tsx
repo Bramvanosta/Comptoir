@@ -34,6 +34,8 @@ export { default as LeafIcon } from "lucide-react/icons/leaf";
 export { default as MilkIcon } from "lucide-react/icons/milk";
 /** What lowers a quantity by a step. */
 export { default as MinusIcon } from "lucide-react/icons/minus";
+/** The entry Réglages of the navigation. */
+export { default as SlidersHorizontalIcon } from "lucide-react/icons/sliders-horizontal";
 /** The resting time, in a step of a recipe. */
 export { default as SnowflakeIcon } from "lucide-react/icons/snowflake";
 /** What turns in a busy button. */

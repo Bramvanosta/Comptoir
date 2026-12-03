@@ -7,7 +7,10 @@ use std::collections::HashSet;
 use comptoir_lib::PRODUCT_NAME;
 use comptoir_lib::export::EXPORT_MENU_ITEM;
 use comptoir_lib::import::IMPORT_MENU_ITEM;
-use comptoir_lib::menu::{Behaviour, FILES_SUBMENU, NativeItem, Submenu, menu_bar};
+use comptoir_lib::menu::{
+    APPLICATION_SUBMENU, Behaviour, FILES_SUBMENU, NativeItem, SETTINGS_MENU_ITEM, Submenu,
+    menu_bar,
+};
 
 /// The bar as titles: each submenu's title, then the titles of its items in order.
 fn titles(bar: &[Submenu]) -> Vec<(String, Vec<String>)> {
@@ -36,7 +39,14 @@ fn ac1_every_submenu_and_item_has_its_french_title() {
         vec![
             (
                 PRODUCT_NAME.to_string(),
-                owned(&[&about, &hide, "Masquer les autres", "Tout afficher", &quit]),
+                owned(&[
+                    &about,
+                    "Réglages…",
+                    &hide,
+                    "Masquer les autres",
+                    "Tout afficher",
+                    &quit,
+                ]),
             ),
             (
                 "Fichier".to_string(),
@@ -156,5 +166,24 @@ fn fenetre_and_aide_are_the_window_and_help_menus_of_the_system() {
     assert!(
         ids.contains(&WINDOW_SUBMENU) && ids.contains(&HELP_SUBMENU),
         "{ids:?}"
+    );
+}
+
+#[test]
+fn cpt_24_2_ac4_reglages_is_in_the_menu_of_the_application_under_command_comma() {
+    let bar = menu_bar();
+    let found: Vec<(&str, Behaviour, Option<&str>)> = bar
+        .iter()
+        .flat_map(|submenu| {
+            submenu
+                .items()
+                .filter(|item| item.id == SETTINGS_MENU_ITEM)
+                .map(|item| (submenu.id, item.behaviour, item.shortcut))
+        })
+        .collect();
+
+    assert_eq!(
+        found,
+        vec![(APPLICATION_SUBMENU, Behaviour::Own, Some("CmdOrCtrl+,"))]
     );
 }
