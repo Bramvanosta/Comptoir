@@ -16,7 +16,7 @@
 // checkouts without credentials, no `${{ }}` inside a script) are workflows.test.mjs's.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import {
   cpSync,
   existsSync,
@@ -76,7 +76,7 @@ const SECRET_STEPS = {
 /** What a step runs only when the updater set is there. */
 const IF_UPDATES = "needs.release.outputs.updates == 'on'";
 /** What the signing job may run: these scripts and the system's tools, nothing installed. */
-const SIGN_NODE = ["scripts/sign-macos.mjs", "scripts/minisign.mjs"];
+const SIGN_NODE = ["scripts/apple-api-key.mjs", "scripts/sign-macos.mjs", "scripts/minisign.mjs"];
 const SIGN_BASH = ["scripts/ci-keychain.sh"];
 const SIGN_ACTIONS = [
   "actions/checkout",
@@ -511,6 +511,20 @@ const RULES = {
       return p;
     },
 
+  "the App Store Connect key: written by apple-api-key.mjs from its step's environment, never by the shell or on a command line":
+    (wf) => {
+      const p = [];
+      const run = wf.jobs[SIGN]?.steps.find((s) => s.name === "Signing material")?.run ?? "";
+      const write = run.indexOf('node scripts/apple-api-key.mjs "$S/AuthKey.p8"\n');
+      const out = run.indexOf('echo "api_key_path=$S/AuthKey.p8" >> "$GITHUB_OUTPUT"');
+      if (write < 0 || out < write)
+        p.push("the .p8 is not written by scripts/apple-api-key.mjs before its path is given");
+      for (const s of stepsOf(wf))
+        if (/\$\{?APPLE_API_KEY_P8\b/.test(s.run ?? ""))
+          p.push(`${label(s)}: the shell expands APPLE_API_KEY_P8`);
+      return p;
+    },
+
   "the signing material is removed in a last step that always runs": (wf) => {
     const last = wf.jobs[SIGN]?.steps.at(-1);
     const run = last?.run ?? "";
@@ -634,6 +648,14 @@ const MUTATIONS = {
     (wf) => {
       step(wf, SIGN, "Sign, notarize, the DMG").run += "\nnpx some-signer\n";
     },
+  "the App Store Connect key: written by apple-api-key.mjs from its step's environment, never by the shell or on a command line":
+    (wf) => {
+      const s = step(wf, SIGN, "Signing material");
+      s.run = s.run.replace(
+        'node scripts/apple-api-key.mjs "$S/AuthKey.p8"',
+        `printf '%s\\n' "$APPLE_API_KEY_P8" > "$S/AuthKey.p8"`,
+      );
+    },
   "the signing material is removed in a last step that always runs": (wf) => {
     delete wf.jobs[SIGN].steps.at(-1).if;
   },
@@ -663,6 +685,30 @@ describe("release.yml: its rules, each caught by its mutation", () => {
 
   test("more mutations the build and secret rules catch", () => {
     const cases = [
+      ...[
+        (s) => {
+          s.run = s.run.replace('"$S/AuthKey.p8"\n', '"$S/AuthKey.p8" "$APPLE_API_KEY_P8"\n');
+        },
+        (s) => {
+          s.run = s.run.replace(
+            'node scripts/apple-api-key.mjs "$S/AuthKey.p8"',
+            `APPLE_API_KEY_P8="\${APPLE_API_KEY_P8}" node scripts/apple-api-key.mjs "$S/AuthKey.p8"`,
+          );
+        },
+        (s) => {
+          s.run = s.run.replace('node scripts/apple-api-key.mjs "$S/AuthKey.p8"\n', "");
+        },
+      ].map((change) => [
+        "the App Store Connect key: written by apple-api-key.mjs from its step's environment, never by the shell or on a command line",
+        (wf) => change(step(wf, SIGN, "Signing material")),
+      ]),
+      [
+        "the App Store Connect key: written by apple-api-key.mjs from its step's environment, never by the shell or on a command line",
+        (wf) => {
+          step(wf, SIGN, "Sign, notarize, the DMG").run +=
+            '\necho "$APPLE_API_KEY_P8" > "$APPLE_API_KEY_PATH"\n';
+        },
+      ],
       [
         "the build job holds no secret, no variable, no token, no environment",
         (wf) => {
@@ -988,6 +1034,7 @@ describe("what the jobs around the build run: Node.js built-ins and this reposit
       for (const [, f] of (s.run ?? "").matchAll(/\bnode "?(scripts\/[\w.-]+\.mjs)/g))
         entries.add(f);
     assert.deepEqual([...entries].sort(), [
+      "scripts/apple-api-key.mjs",
       "scripts/minisign.mjs",
       "scripts/publish-update.mjs",
       "scripts/release-preflight.mjs",
@@ -1366,7 +1413,7 @@ console.log([argv.at(-1) + " [x86_64]:", "    -fixups:", ...fixups].join("\\n"))
     }
   });
 
-  test("sign-macos › Signing material: without the Apple set nothing is imported; with it the keychain and a 0600 .p8 in a 0700 folder", () => {
+  test("sign-macos › Signing material: without the Apple set nothing is imported; with it the keychain and a 0600 .p8 in a 0700 folder, its key normalized and checked", () => {
     const s = step(WF, SIGN, "Signing material");
     const fakes = fakeBin(fresh("fake-bash"), {
       bash: 'console.log("keychain=/example/comptoir-signing.keychain-db")',
@@ -1376,7 +1423,13 @@ console.log([argv.at(-1) + " [x86_64]:", "    -fixups:", ...fixups].join("\\n"))
     assert.deepEqual(fakes.calls(), []);
     assert.deepEqual(readdirSync(join(off.temp, "signing")), []);
     assert.deepEqual(off.outputs, {});
-    const on = runStep(s, { SIGNED: "true", APPLE_API_KEY_P8: "p8-canary" }, { bin: fakes.bin });
+    // A throwaway P-256 key, as a password manager may paste it: literal \n, in quotes.
+    const pem = generateKeyPairSync("ec", {
+      namedCurve: "prime256v1",
+      privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    }).privateKey;
+    const pasted = `"${pem.trimEnd().replaceAll("\n", "\\n")}"`;
+    const on = runStep(s, { SIGNED: "true", APPLE_API_KEY_P8: pasted }, { bin: fakes.bin });
     assert.equal(on.status, 0, on.stderr);
     assert.deepEqual(fakes.calls()[0].argv, [
       "scripts/ci-keychain.sh",
@@ -1387,10 +1440,19 @@ console.log([argv.at(-1) + " [x86_64]:", "    -fixups:", ...fixups].join("\\n"))
       keychain: "/example/comptoir-signing.keychain-db",
       api_key_path: join(on.temp, "signing", "AuthKey.p8"),
     });
-    assert.equal(readFileSync(on.outputs.api_key_path, "utf8"), "p8-canary\n");
+    assert.equal(readFileSync(on.outputs.api_key_path, "utf8"), pem);
     assert.equal(statSync(on.outputs.api_key_path).mode & 0o777, 0o600);
     assert.equal(statSync(join(on.temp, "signing")).mode & 0o777, 0o700);
-    assert.doesNotMatch(on.stdout + on.stderr, /canary/);
+    assert.equal(on.stdout + on.stderr, "");
+    const bad = runStep(s, { SIGNED: "true", APPLE_API_KEY_P8: "p8-canary" }, { bin: fakes.bin });
+    assert.notEqual(bad.status, 0);
+    assert.equal(
+      bad.stderr,
+      "apple-api-key: APPLE_API_KEY_P8 has no PRIVATE KEY header and no valid base64 body\n",
+    );
+    assert.doesNotMatch(bad.stdout + bad.stderr, /canary/);
+    assert.equal(bad.outputs.api_key_path, undefined);
+    assert.ok(!existsSync(join(bad.temp, "signing", "AuthKey.p8")));
   });
 
   test("sign-macos › Sign, notarize, the DMG: --release with the Apple set, --updater-archive with the updater set; without the Apple set the APPLE_* values unset and a warning", () => {

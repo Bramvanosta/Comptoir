@@ -531,6 +531,7 @@ Claude's calls, 2026-12-03, for CPT-18.6; Bram can reverse each.
 - The DMG is made by `hdiutil` as HFS+ and UDZO, as Ranch's, which High Sierra mounts; the hardened runtime and the secure timestamp are kept for an application whose minimum system is 10.13, since the systems before them ignore both.
 - The signing job's time limit is Ranch's, 150 minutes, for two notarizations each waited for up to two hours by `notarytool`; it is adjusted once measured.
 - A deviation from the ticket's Evidence, which named a run without the Apple set: Bram put the whole set in the environment `release` on 2026-12-03, so the first tag is signed, and the ad hoc path could only be run by removing secrets. It is covered by the tests of the steps and of `sign-macos.mjs`; the first tag proves the signed path (`tickets/18-desktop-shell-release/evidence/18.6.md`).
+- Claude's call, 2026-12-03, after the first run of `v0.1.0-rc.1` failed at `notarytool` with `invalidAsn1`: the secret `APPLE_API_KEY_P8` was written as given, and a key pasted from a password manager is not always a clean PEM. `scripts/apple-api-key.mjs` now writes it, from the step's environment, normalized to a PKCS#8 PEM (quotes and spaces, literal `\n`, CRLF, one line, the body alone without its BEGIN and END lines) and checked with `crypto.createPrivateKey` as an EC P-256 key before any notarization; a refusal names what is wrong and nothing of the value. The secret is left as Bram pasted it.
 
 ### The signed update archive and its feed
 

@@ -345,7 +345,7 @@ jobs:
             exit 0
           fi
           bash scripts/ci-keychain.sh import "$S" >> "$GITHUB_OUTPUT"
-          printf '%s\n' "$APPLE_API_KEY_P8" > "$S/AuthKey.p8"
+          node scripts/apple-api-key.mjs "$S/AuthKey.p8"
           echo "api_key_path=$S/AuthKey.p8" >> "$GITHUB_OUTPUT"
       - name: Sign, notarize, the DMG
         env:
