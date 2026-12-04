@@ -593,6 +593,13 @@ Decided by Bram on 2026-12-03, after CPT-24.7: "Après avoir terminé cette stac
 - The tickets of milestone UI are written once IA1 is developed, and developed as a second stack of branches, its first based on the last branch of IA1 (`cpt-24.9`).
 - Neither stack is merged before R1; both are merged after it, IA1 first.
 
+### Tolerating a view of the icons
+
+Decided by Bram on 2026-12-04, asked whether to tolerate the view or to look further: "Tolérer cette vue seule".
+
+- The view `icon-grid-searched` of the gallery may differ from its reference by up to 48 pixels; every other view stays compared exactly, every channel of every pixel. Its runs in CI drew the left corners of the search field and of the highlighted tile in one of two ways, 19 to 33 pixels apart, whatever the branch; drawing the view in one paint once its search answered did not settle it, and the cause was not found.
+- Within the tolerance, an update leaves the reference as it is.
+
 ### The redesign on Prune A, lot 12
 
 Decided by Bram on 2026-12-04. Asked whether the Prune A reference counts as the validated mockup of milestone UI: "Oui". Then the open points of [`design/prune-a/redesign.md`](design/prune-a/redesign.md), section 7, asked one by one; each answer is Claude's recommendation except P-6.
