@@ -69,6 +69,7 @@ export {
   TruckIcon,
   UserIcon,
   WheatIcon,
+  XIcon,
 } from "./icons.tsx";
 export { Menu, type MenuItem, MenuItemTone, type MenuProps } from "./menu/menu.tsx";
 export { OverlayLayer, type OverlayLayerProps } from "./overlay-layer/overlay-layer.tsx";

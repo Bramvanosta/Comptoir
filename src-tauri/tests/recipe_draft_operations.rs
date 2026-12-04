@@ -100,11 +100,13 @@ fn ac1_a_line_the_search_answers_alone_is_that_article_in_the_quantity_read() {
         draft["lines"][0],
         json!({
             "written": "250 g farine",
+            "readShown": "Lu «\u{202F}250 g farine\u{202F}»",
             "content": { "kind": "article", "id": example_id(FLOUR).to_string(), "name": "Farine T55" },
             "quantity": grams("250"),
             "unitWritten": null,
             "note": null,
             "toReview": null,
+            "toReviewShown": null,
         })
     );
     assert_eq!(draft["name"], "Cake citron pavot");
@@ -185,6 +187,24 @@ fn ac3_the_lines_to_review_say_their_reason_and_are_counted() {
     assert_eq!(draft["lines"][0]["unitWritten"], "sachet");
     assert_eq!(draft["linesToReview"], 4);
     assert_eq!(draft["linesToReviewShown"], "4 lignes à revoir");
+    assert_eq!(
+        draft["lines"][0]["toReviewShown"],
+        "Unité «\u{202F}sachet\u{202F}» inconnue\u{202F}: tape la quantité, ou laisse la ligne."
+    );
+    assert_eq!(
+        draft["lines"][3]["toReviewShown"],
+        "Tape l'article, ou laisse la ligne."
+    );
+    assert_eq!(
+        draft["toReviewLeftShown"],
+        json!([
+            null,
+            "1 ligne à revoir",
+            "2 lignes à revoir",
+            "3 lignes à revoir",
+            "4 lignes à revoir"
+        ])
+    );
 }
 
 #[test]
@@ -209,9 +229,9 @@ fn ac4_the_yield_and_the_times_are_read_and_a_time_unread_is_left_empty() {
     assert_eq!(
         draft["steps"],
         json!([
-            { "text": "Blanchir les oeufs et le sucre.", "workingMinutes": 10, "appliance": null },
-            { "text": "Cuire.", "workingMinutes": null, "appliance": { "name": "Four ventilé", "minutes": 45 } },
-            { "text": "Laisser reposer.", "workingMinutes": null, "appliance": null },
+            { "text": "Blanchir les oeufs et le sucre.", "workingMinutes": 10, "workingShown": "10 min", "appliance": null },
+            { "text": "Cuire.", "workingMinutes": null, "workingShown": null, "appliance": { "name": "Four ventilé", "minutes": 45, "timeShown": "45 min" } },
+            { "text": "Laisser reposer.", "workingMinutes": null, "workingShown": null, "appliance": null },
         ])
     );
 }

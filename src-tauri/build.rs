@@ -41,6 +41,7 @@ const COMMANDS: &[&str] = &[
     "remove_component",
     "read_recipe_cost",
     "list_component_proposals",
+    "list_draft_proposals",
     "add_step",
     "change_step",
     "move_step",

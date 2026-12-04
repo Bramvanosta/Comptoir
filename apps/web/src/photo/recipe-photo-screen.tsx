@@ -3,6 +3,7 @@ import {
   BadgeColour,
   BadgeSize,
   Button,
+  ButtonType,
   ButtonVariant,
   CameraIcon,
   ImageIcon,
@@ -22,6 +23,7 @@ import { useNavigate } from "react-router";
 import type { PhotoGiven, PhotoReading } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { Path } from "../routes/paths.ts";
+import { RecipeDraftForm } from "./recipe-draft.tsx";
 import { addressOfJpeg, base64Of, carriesAFile, fileIn, transferOf } from "./photo-files.ts";
 import "./recipe-photo.css";
 
@@ -29,6 +31,9 @@ import "./recipe-photo.css";
 const ASKED_EVERY_MS = 1000;
 
 const NO_READING: PhotoReading = { state: "none" };
+
+/** The form of the draft, which the button of the head submits too. */
+const DRAFT_FORM = "recipe-draft";
 
 /** The photo of the reading, as the core made it ready: an address of the page and its name. */
 type ShownPhoto = { readonly address: string; readonly name: string | null };
@@ -111,9 +116,12 @@ function PhotoDrop({ onChoose }: { readonly onChoose: () => void }): ReactElemen
 function SheetPhoto({
   photo,
   isRead,
+  onChange,
 }: {
   readonly photo: ShownPhoto | undefined;
   readonly isRead: boolean;
+  /** Chooses another photo, once the draft shows. */
+  readonly onChange?: (() => void) | undefined;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -124,7 +132,14 @@ function SheetPhoto({
         <img src={photo.address} alt={t("recipes.photo.photo")} />
       )}
       {photo === undefined ? null : (
-        <figcaption>{photo.name ?? t("recipes.photo.pasted")}</figcaption>
+        <figcaption>
+          <span>{photo.name ?? t("recipes.photo.pasted")}</span>
+          {onChange === undefined ? null : (
+            <button type="button" className="photo-change" onClick={onChange}>
+              {t("recipes.photo.changePhoto")}
+            </button>
+          )}
+        </figcaption>
       )}
     </figure>
   );
@@ -137,7 +152,7 @@ function ReadingState({
   onRetry,
   onChoose,
 }: {
-  readonly reading: Exclude<PhotoReading, { state: "none" }>;
+  readonly reading: Extract<PhotoReading, { state: "reading" | "failed" }>;
   readonly canRetry: boolean;
   readonly onRetry: () => void;
   readonly onChoose: () => void;
@@ -152,27 +167,19 @@ function ReadingState({
       </>
     );
   }
-  if (reading.state === "failed") {
-    return (
-      <>
-        <p className="photo-failure">
-          <strong>{reading.shown.title}</strong> {reading.shown.hint}
-        </p>
-        <div className="photo-actions">
-          {canRetry ? (
-            <Button variant={ButtonVariant.Primary} onClick={onRetry}>
-              {t("recipes.photo.retry")}
-            </Button>
-          ) : null}
-          <Button onClick={onChoose}>{t("recipes.photo.another")}</Button>
-        </div>
-      </>
-    );
-  }
   return (
     <>
-      <h2>{t("recipes.photo.read")}</h2>
-      {reading.draft.linesToReviewShown === null ? null : <p>{reading.draft.linesToReviewShown}</p>}
+      <p className="photo-failure">
+        <strong>{reading.shown.title}</strong> {reading.shown.hint}
+      </p>
+      <div className="photo-actions">
+        {canRetry ? (
+          <Button variant={ButtonVariant.Primary} onClick={onRetry}>
+            {t("recipes.photo.retry")}
+          </Button>
+        ) : null}
+        <Button onClick={onChoose}>{t("recipes.photo.another")}</Button>
+      </div>
     </>
   );
 }
@@ -293,15 +300,22 @@ export function RecipePhotoScreen(): ReactElement {
     };
   }, []);
 
+  const isDrafted = reading?.state === "drafted";
   return (
     <div className="photo-screen">
       <div className="photo-head">
         <div>
           <p className="ui-label">{t("recipes.title")}</p>
           <h1>{t("recipes.photo.title")}</h1>
+          {isDrafted ? <p className="photo-subtitle">{t("recipes.photo.draft.subtitle")}</p> : null}
         </div>
-        <div>
+        <div className="photo-head-actions">
           <Button onClick={() => void cancel()}>{t("recipes.photo.cancel")}</Button>
+          {isDrafted ? (
+            <Button type={ButtonType.Submit} variant={ButtonVariant.Primary} form={DRAFT_FORM}>
+              {t("recipes.photo.draft.create")}
+            </Button>
+          ) : null}
         </div>
       </div>
       <p className="photo-unreachable" role="status">
@@ -311,21 +325,29 @@ export function RecipePhotoScreen(): ReactElement {
         <PhotoDrop onChoose={() => void choose()} />
       ) : (
         <div className="photo-reading">
-          <SheetPhoto photo={photo} isRead={reading.state !== "reading"} />
-          <Panel>
-            <div className="photo-state" role="status">
-              <ReadingState
-                reading={reading}
-                canRetry={given !== undefined}
-                onRetry={() => {
-                  if (given !== undefined) {
-                    void start(given);
-                  }
-                }}
-                onChoose={() => void choose()}
-              />
-            </div>
-          </Panel>
+          <SheetPhoto
+            photo={photo}
+            isRead={reading.state !== "reading"}
+            onChange={reading.state === "drafted" ? () => void choose() : undefined}
+          />
+          {reading.state === "drafted" ? (
+            <RecipeDraftForm id={DRAFT_FORM} draft={reading.draft} onCancel={() => void cancel()} />
+          ) : (
+            <Panel>
+              <div className="photo-state" role="status">
+                <ReadingState
+                  reading={reading}
+                  canRetry={given !== undefined}
+                  onRetry={() => {
+                    if (given !== undefined) {
+                      void start(given);
+                    }
+                  }}
+                  onChoose={() => void choose()}
+                />
+              </div>
+            </Panel>
+          )}
         </div>
       )}
     </div>

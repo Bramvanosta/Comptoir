@@ -36,7 +36,9 @@ pub use categories::{
     change_category_inner, create_category_inner, list_categories_inner,
     list_recipes_by_category_inner, move_category_inner,
 };
-pub use component_proposals::{PROPOSALS_PER_KIND, list_component_proposals_inner};
+pub use component_proposals::{
+    PROPOSALS_PER_KIND, list_component_proposals_inner, list_draft_proposals_inner,
+};
 pub use components::{
     add_component_inner, add_component_on_its_page_inner, change_component_inner,
     change_component_on_its_page_inner, check_component_quantity_inner,
@@ -53,8 +55,8 @@ pub use offers::{
 #[cfg(feature = "desktop")]
 pub use photo_reading::tauri_commands as photo_reading_commands;
 pub use photo_reading::{
-    PhotoReader, cancel_photo_reading_inner, read_photo_reading_inner, read_reading_photo_inner,
-    start_photo_reading_inner,
+    PhotoReader, cancel_photo_reading_inner, forgotten_once_created, read_photo_reading_inner,
+    read_reading_photo_inner, start_photo_reading_inner,
 };
 pub use purchase_prices::{
     add_purchase_price_inner, correct_purchase_price_inner, list_purchase_prices_of_offer_inner,
@@ -126,6 +128,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             components::tauri_commands::remove_component,
             costs::tauri_commands::read_recipe_cost,
             component_proposals::tauri_commands::list_component_proposals,
+            component_proposals::tauri_commands::list_draft_proposals,
             steps::tauri_commands::add_step,
             steps::tauri_commands::change_step,
             steps::tauri_commands::move_step,

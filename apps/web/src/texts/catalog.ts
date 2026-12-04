@@ -81,8 +81,53 @@ export const catalog = {
         "Une demi-minute environ. Tu peux continuer ailleurs, le brouillon t'attend ici.",
       retry: "Réessayer",
       another: "Choisir une autre photo…",
-      read: "Fiche lue.",
       unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
+      changePhoto: "Changer de photo",
+      // The draft of the recipe read, which the person checks before it is created (CPT-24.9).
+      draft: {
+        subtitle: "Relis avant de créer.",
+        create: "Créer la recette",
+        creating: "Création en cours…",
+        // The count of the lines to review, written by the core, ended as a sentence.
+        toReviewLeft: "{{left}}.",
+        toReviewHint: "Corrige-les ou laisse-les\u202f: une ligne laissée n'est pas ajoutée.",
+        name: "Nom",
+        category: "Catégorie",
+        noCategory: "Sans catégorie",
+        components: "Composants",
+        componentsHint: `Chaque ligne est rattachée par ${PRODUCT_NAME} à un article ou à une recette existante, par son nom. Un nom qu'il ne trouve pas devient un nouvel article, sans prix. Cliquer sur un nom le change pour un autre article ou une recette, comme dans l'ajout d'un composant.`,
+        // After the name of a line, its note as it was read: `Beurre doux, fondu`.
+        note: ", {{note}}",
+        newArticle: "Nouvel article",
+        illegible: "Ligne illisible",
+        change: "Changer l'article de la ligne {{name}}",
+        search: "Article ou recette de la ligne",
+        quantity: "Quantité de {{name}}",
+        leave: "Laisser",
+        leaveLine: "Laisser la ligne {{name}}",
+        takeBack: "Reprendre",
+        takeBackLine: "Reprendre la ligne {{name}}",
+        left: "Laissée\u202f: pas ajoutée.",
+        steps: "Étapes",
+        stepsHint:
+          "Les temps ne sont repris que s'ils sont écrits sur la fiche. Tout se corrige ici, ou plus tard sur la page de la recette.",
+        noTime: "Aucun temps",
+        // The unit after the quantity of a line, as the mockup writes it.
+        unit: {
+          gram: "g",
+          kilogram: "kg",
+          millilitre: "ml",
+          litre: "l",
+          piece: "pièces",
+        },
+        quantityMissing: "Tape la quantité, comme 250 ou 1,5.",
+        quantityRefused: "Tape une quantité au-dessus de zéro, comme 250 ou 1,5.",
+        contentRefused: "Choisis l'article ou la recette de cette ligne.",
+        noteRefused:
+          "La note lue sur cette ligne est trop longue\u202f: laisse la ligne, puis ajoute-la sur la page de la recette.",
+        stepRefused:
+          "Une étape lue n'est pas acceptée\u202f: crée la recette à la main, ou réessaie avec une autre photo.",
+      },
     },
     creation: {
       title: "Nouvelle recette",
@@ -323,6 +368,11 @@ export const catalog = {
       unreachable: `${PRODUCT_NAME} ne répond pas. Vérifie ta connexion à Internet, puis réessaie.`,
       changeFailed:
         "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+      // The banner of a recipe just created from a photo, its articles created named by the core.
+      createdFromAPhoto: {
+        articles: "Voir les articles",
+        close: "Fermer",
+      },
     },
   },
   purchasing: {

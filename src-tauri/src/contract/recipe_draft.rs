@@ -44,18 +44,21 @@ pub enum DraftContent {
     Unknown,
 }
 
-/// A line of a component of the draft: its text as written, what it is a quantity of, its
-/// quantity as its field holds it, `null` when the core read none, the unit as written when the
-/// core does not count in it, its note and why it is to review, `null` when it is not.
+/// A line of a component of the draft: its text as written, and as the screen quotes it (`Lu « 250 g
+/// farine »`), what it is a quantity of, its quantity as its field holds it, `null` when the core
+/// read none, the unit as written when the core does not count in it, its note, why it is to
+/// review, `null` when it is not, and what the screen says to do of it then.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DraftLine {
     pub written: String,
+    pub read_shown: String,
     pub content: DraftContent,
     pub quantity: Option<QuantityOfALine>,
     pub unit_written: Option<String>,
     pub note: Option<String>,
     pub to_review: Option<ReviewReason>,
+    pub to_review_shown: Option<String>,
 }
 
 /// The yield of the draft: as written, the quantity the core read, `null` when it read none, and
@@ -68,27 +71,31 @@ pub struct DraftYield {
     pub noun: Option<String>,
 }
 
-/// The appliance of a step of the draft and its time in whole minutes.
+/// The appliance of a step of the draft and its time in whole minutes, and written (`45 min`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DraftAppliance {
     pub name: String,
     pub minutes: u32,
+    pub time_shown: String,
 }
 
 /// A step of the draft, its time of work in whole minutes, `null` when the core read none, never
-/// guessed.
+/// guessed, and written (`10 min`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DraftStep {
     pub text: String,
     pub working_minutes: Option<u32>,
+    pub working_shown: Option<String>,
     pub appliance: Option<DraftAppliance>,
 }
 
 /// A recipe as the core read it from a photo of its sheet, what the person checks before it is
 /// created: its name, empty when none was read, its yield, its lines, its steps, and how many lines
-/// are to review, counted and written (`2 lignes à revoir`), `null` written when none is.
+/// are to review, counted and written (`2 lignes à revoir`), `null` written when none is. As the
+/// person settles them, the screen says how many are left as `to_review_left_shown` writes them,
+/// by their count: its item 1 is `1 ligne à revoir`, its item 0 `null`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RecipeDraft {
@@ -98,6 +105,7 @@ pub struct RecipeDraft {
     pub steps: Vec<DraftStep>,
     pub lines_to_review: u32,
     pub lines_to_review_shown: Option<String>,
+    pub to_review_left_shown: Vec<Option<String>>,
 }
 
 /// What a line of a draft kept is a quantity of: an article or a recipe of the station by its

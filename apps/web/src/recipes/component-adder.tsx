@@ -45,8 +45,8 @@ const isKept = (value: string): value is Kept => Object.values(Kept).some((kept)
 const CREATION_KEY = "creation";
 
 /** The badge of the recipes, which the mockup draws as the one of the bases. */
-const RECIPE_BADGE: BadgeShown = { colour: BadgeColour.CatLavender, icon: LayersIcon };
-const CREATION_BADGE: BadgeShown = { colour: BadgeColour.Incomplete, icon: PlusIcon };
+export const RECIPE_BADGE: BadgeShown = { colour: BadgeColour.CatLavender, icon: LayersIcon };
+export const CREATION_BADGE: BadgeShown = { colour: BadgeColour.Incomplete, icon: PlusIcon };
 
 function badgeOfChosen(chosen: Chosen, { categories }: RecipeShown): BadgeShown {
   if (chosen.kind === "creation") {
@@ -62,7 +62,7 @@ function badgeOfChosen(chosen: Chosen, { categories }: RecipeShown): BadgeShown 
 }
 
 /** What a proposal is, said under its name: its kind, its price or its cost, whether it is in. */
-function saidOf(t: TFunction, proposal: ComponentProposal): string {
+export function saidOf(t: TFunction, proposal: ComponentProposal): string {
   const said =
     proposal.kind === "ingredient"
       ? [

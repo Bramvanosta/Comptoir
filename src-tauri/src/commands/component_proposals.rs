@@ -57,6 +57,37 @@ where
     I: IngredientReading<Error = E>,
     E: Display,
 {
+    proposals_for(ports, Some(recipe_id), search).await
+}
+
+/// What the draft of a recipe read from a photo may take for a line, from a few letters of its
+/// name (CPT-24.9): as `list_component_proposals_inner` proposes them, for a recipe that does not
+/// exist yet, so that every recipe may be nested and none is held already.
+pub async fn list_draft_proposals_inner<P, R, I, E>(
+    ports: &CostsPorts<'_, P, R, I>,
+    search: String,
+) -> Result<ComponentProposals, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    E: Display,
+{
+    proposals_for(ports, None, search).await
+}
+
+/// The proposals for the recipe that has the identifier, or for a recipe not created yet.
+async fn proposals_for<P, R, I, E>(
+    ports: &CostsPorts<'_, P, R, I>,
+    recipe_id: Option<Uuid>,
+    search: String,
+) -> Result<ComponentProposals, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    E: Display,
+{
     judged(&search)?;
     let recipes = list_expanded_recipes(ReadRecipePorts {
         recipes: ports.recipes,
@@ -64,14 +95,20 @@ where
     })
     .await
     .map_err(ErrorDto::database)?;
-    let recipe = recipes
-        .iter()
-        .find(|recipe| Uuid::from(recipe.id) == recipe_id);
-    let nestable = recipes_nestable_in(recipe_id.into(), &recipes);
-    let (Some(recipe), Some(nestable)) = (recipe, nestable) else {
-        return Err(ErrorDto::UnknownRecipe {
-            message: sentence_of(&unknown_recipe_message(recipe_id.into())),
-        });
+    let (held, nestable) = match recipe_id {
+        Some(recipe_id) => {
+            let recipe = recipes
+                .iter()
+                .find(|recipe| Uuid::from(recipe.id) == recipe_id);
+            let nestable = recipes_nestable_in(recipe_id.into(), &recipes);
+            let (Some(recipe), Some(nestable)) = (recipe, nestable) else {
+                return Err(ErrorDto::UnknownRecipe {
+                    message: sentence_of(&unknown_recipe_message(recipe_id.into())),
+                });
+            };
+            (held_by(recipe), nestable)
+        }
+        None => (HashSet::new(), recipes.clone()),
     };
     let articles = list_articles_with_their_unit_prices(ReadUnitPricePorts {
         articles: ports.purchasing,
@@ -85,7 +122,7 @@ where
         &articles.iter().map(article_to_cost).collect::<Vec<_>>(),
     )
     .map_err(ErrorDto::database)?;
-    let (held, searched) = (held_by(recipe), folded_for_a_search(&search));
+    let searched = folded_for_a_search(&search);
     let ingredients = ingredient_proposals(&articles, &searched, &held);
     let recipes = recipe_proposals(nestable, &searched, &held, &costs);
     let (ingredients_counted, recipes_counted) = (counted(&ingredients), counted(&recipes));
@@ -266,5 +303,17 @@ pub mod tauri_commands {
             search,
         )
         .await
+    }
+
+    /// What the draft of a recipe read from a photo may take for a line.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn list_draft_proposals(
+        purchasing: State<'_, Purchasing>,
+        recipes: State<'_, Recipes>,
+        search: String,
+    ) -> Result<ComponentProposals, ErrorDto> {
+        let (purchasing, recipes) = (purchasing.ports(), recipes.ports());
+        super::list_draft_proposals_inner(&CostsPorts::of(&purchasing, &recipes), search).await
     }
 }
