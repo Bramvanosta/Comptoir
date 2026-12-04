@@ -940,13 +940,13 @@ export function forecast(EX) {
         ...(GRANTS.length ? [["row", "Aides", ...fin.map((f) => f.grant)]] : []), ["row", "Capacité d'autofinancement", ...fin.map((f) => f.caf)],
         ["total", "Ressources", ...fin.map(res)],
         ["total", "Trésorerie en fin d'année", ...closes],
-      ], ["46%", "18%", "18%", "18%"])),
+      ], ["46%", "18%", "18%", "18%"]),
+        // the terms of each loan under the plan, where its row is: a table of their own would push the page over
+        LOANS.length ? T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 8, lineHeight: 1.5 } }, ...LOANS.map((l) => T("div", {}, `${l.L.label} : ${eur(l.L.amount)}, ${l.L.rate ? `${pct0(l.L.rate)} sur` : "sans intérêt sur"} ${l.L.months / 12} ans, ${eur2(l.payment)} par mois.`))) : null),
       T("div", {}, h3("Investissements"), ptab(["", "Retenu", "Amorti"], [
         ...EX.invest.filter((r) => r[5]).map((r) => ["row", r[2], r[5], r[7] ? `${r[7]} ans` : ""]),
         ["total", "Total", INV_KEPT, ""],
-      ], ["60%", "22%", "18%"]),
-        T("div", { style: { height: 14 } }),
-        h3("Prêts"), LOANS.length ? ptab(["", "Montant", "Par mois"], LOANS.map((l) => ["row", `${l.L.label}, ${l.L.rate ? pct0(l.L.rate) : "sans intérêt"}, ${l.L.months / 12} ans`, l.L.amount, eur2(l.payment)]), ["60%", "22%", "18%"]) : T("div", {}, "Aucun prêt."))));
+      ], ["60%", "22%", "18%"]))));
   // the richer pages: the project, the sales, the charges, the scenarios
   const PJ = EX.project || {};
   const legend = (items) => T("div", { style: { display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 10.5, color: "#4a4450", marginTop: 6 } },
@@ -1064,7 +1064,7 @@ export function forecast(EX) {
     ["Prev2-pdf-resultat", "PDF, le compte de résultat", pIncome, "Les trois années et le seuil."],
     ["Prev2-pdf-tresorerie", "PDF, la trésorerie", pCash, "Les douze mois tiennent sur la largeur, c'est la raison du paysage ; la courbe du compte suit, sur sa page."],
     ["Prev2-pdf-tresorerie-courbe", "PDF, le compte en fin de mois", pCashCurve, "La suite de la trésorerie : la courbe du compte, en grand, avec son plus bas, son plus haut et la fin d'année."],
-    ["Prev2-pdf-financement", "PDF, le financement", pFinancing, "Le plan de financement, les investissements retenus et les prêts."],
+    ["Prev2-pdf-financement", "PDF, le financement", pFinancing, "Le plan de financement, avec sous lui les conditions de chaque prêt, et les investissements retenus."],
     ["Prev2-pdf-scenarios", "PDF, scénarios et sensibilité", pScenarios, "La base et chaque scénario côte à côte, une colonne et une ligne de la courbe chacun (pleine, tirets, pointillés), puis ce que deviennent le revenu et la trésorerie si les ventes varient de 20 % en dessous à 10 % au-dessus."],
   ];
 
