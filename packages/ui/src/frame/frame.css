@@ -298,12 +298,24 @@
   margin-left: var(--space-8);
 }
 
+/* Prune A's `.pa-tsep`: the strong line at half its strength, 4 points beyond the toolbar's gap of
+   8 on each side, 12 in all. */
 .ui-toolbar-separator {
   flex: none;
   width: 1px;
   height: 20px;
   margin: 0 var(--space-4);
-  background: var(--line);
+  background: var(--line-strong);
+  opacity: 0.5;
+}
+
+.ui-toolbar-actions > .ui-toolbar-separator {
+  margin-right: var(--space-4);
+  margin-left: var(--space-12);
+}
+
+.ui-toolbar-actions > .ui-toolbar-separator:first-child {
+  margin-left: var(--space-4);
 }
 
 /* A sheet drops from under the toolbar, centred on the main column rather than the window. */
