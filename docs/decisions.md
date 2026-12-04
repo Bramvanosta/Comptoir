@@ -593,6 +593,13 @@ Decided by Bram on 2026-12-03, after CPT-24.7: "Après avoir terminé cette stac
 - The tickets of milestone UI are written once IA1 is developed, and developed as a second stack of branches, its first based on the last branch of IA1 (`cpt-24.9`).
 - Neither stack is merged before R1; both are merged after it, IA1 first.
 
+### Tolerating a view of the icons
+
+Decided by Bram on 2026-12-04, asked whether to tolerate the view or to look further: "Tolérer cette vue seule".
+
+- The view `icon-grid-searched` of the gallery may differ from its reference by up to 48 pixels; every other view stays compared exactly, every channel of every pixel. Its runs in CI drew the left corners of the search field and of the highlighted tile in one of two ways, 19 to 33 pixels apart, whatever the branch; drawing the view in one paint once its search answered did not settle it, and the cause was not found.
+- Within the tolerance, an update leaves the reference as it is.
+
 ### The redesign on Prune A, lot 12
 
 Decided by Bram on 2026-12-04. Asked whether the Prune A reference counts as the validated mockup of milestone UI: "Oui". Then the open points of [`design/prune-a/redesign.md`](design/prune-a/redesign.md), section 7, asked one by one; each answer is Claude's recommendation except P-6.
@@ -725,6 +732,13 @@ Claude's calls, 2026-12-04, for CPT-25.16; Bram can reverse each.
 - The list not loaded is an `EmptyState` in an alert, its red badge, its title and "Réessayer", "Nouvelle recette" staying in the toolbar as drawn; `EmptyState` takes its sentence as optional for it.
 - The sheet of a new recipe is 480 wide, with the fields of before; Rendement, Unité and "Nom d'une pièce" share three equal columns, and the hint stays "Au pluriel, comme parts ou entremets.", shared with the page of a recipe, where the mockup says "Au pluriel". It opens empty each time.
 - What opens from a control of a `Sheet`, the list of a select, opens inside the sheet: outside it, the list was out of the sheet's hold on the focus, which refused a press on an option, and out of reach of assistive technology under the modal sheet.
+
+### A value edited in place, as Prune A draws it
+
+Decided by Bram on 2026-12-04, asked whether the dotted line kept under a value edited in place was planned: "Oui, retire-le et suis Prune A, je veux du iso maquette, s'il y a un décalage, je tranche".
+
+- A value edited in place (`InlineField`) and a text that opens a popover (`TriggerLook.Text`) are drawn as their text alone, as the mockups of Prune A draw them: no dotted line. Under the pointer the value shows a ground (`--track`), focused it shows the ring; a text that opens a popover takes the colour of the title under the pointer. A refusal keeps its red line under the value.
+- Every screen is drawn as its mockup. A difference a ticket cannot avoid is put to Bram, who decides it; it is not a Claude's call.
 
 ### The recipe page and its inspector
 

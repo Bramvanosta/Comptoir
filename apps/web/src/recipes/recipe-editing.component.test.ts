@@ -727,7 +727,7 @@ test("CPT-07.6 AC2: an empty note and a missing loss show nothing until their li
   const curdNote = noteField(page, "Crème citron");
   const butterLoss = lineOf(page, "Beurre doux").locator(".component-line-loss");
 
-  await expect(curdNote).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
+  await expect(curdNote).toHaveCSS("width", "24px");
   await expect(butterLoss).toHaveCSS("opacity", "0");
   await expect(lineOf(page, "Citron vert").locator(".component-line-loss")).toHaveCSS(
     "opacity",
@@ -738,7 +738,7 @@ test("CPT-07.6 AC2: an empty note and a missing loss show nothing until their li
   await expect(butterLoss).toHaveCSS("opacity", "1");
   await lineOf(page, "Crème citron").hover();
   await expect(curdNote).toHaveAttribute("placeholder", "ajouter une note");
-  await expect(curdNote).not.toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
+  await expect(curdNote).not.toHaveCSS("width", "24px");
   await lossField(page, "Beurre doux").focus();
   await keepScreen(page);
 });

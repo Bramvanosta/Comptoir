@@ -49,7 +49,7 @@ function copyOf(typed: string, placeholder: string | undefined, isTextArea: bool
 }
 
 /**
- * A value edited where it is shown: the mockup's `.editable`, a text with a dotted line under it
+ * A value edited where it is shown: its text alone, as Prune A draws it, a ground under the pointer,
  * that is an input. Enter or leaving the field commits what was typed, Escape puts the value kept
  * back. A refusal is said beside it, tied to the input as its description, in a region that is
  * always there and announces it politely when it appears. A title is a text area of one line that

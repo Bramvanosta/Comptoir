@@ -39,7 +39,7 @@
   min-width: 0;
 }
 
-/* The name takes the width of what it holds, as the mockup's dotted line does. */
+/* The name takes the width of what it holds, as a value edited in place does. */
 .article-page-names {
   display: flex;
   flex: 1;

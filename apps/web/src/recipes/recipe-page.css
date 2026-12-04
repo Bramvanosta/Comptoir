@@ -466,7 +466,6 @@
 
 .component-lines .ui-row:not(:hover, :focus-within) .component-line-name .ui-inline-input:placeholder-shown {
   width: 24px;
-  border-bottom-color: transparent;
 }
 
 /* The copy that sizes the note (packages/ui, inline-field.css), as narrow as the note unseen. */
