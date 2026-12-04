@@ -56,6 +56,8 @@ const APPLICATION = `/* What the application keeps of its own. */
   /* the focus ring of every control, its gap, and the ring of a control on the side colour */
   --focus-ring: 2px solid var(--focus); --focus-ring-offset: 2px;
   --focus-ring-on-side: 2px solid var(--side-fg);
+  /* the font of a key of the catalogue, written as code */
+  --font-mono: ui-monospace, Menlo, monospace;
   /* the weight and the tracking of every title and figure in Bricolage Grotesque */
   --font-display-weight: 800; --font-display-tracking: -.02em;
   /* the layer of what opens over the page, above anything a screen stacks with a z-index of its own */

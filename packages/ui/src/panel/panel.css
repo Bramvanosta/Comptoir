@@ -1,11 +1,11 @@
-/* The mockup's `.panel`, its `header` and its `.body`. Nothing of it hides what overflows: the
+/* Prune A's `Panel`: a block of settings or figures on the surface, padded 20 points, with a head
+   when it has a title or actions. Nothing of it hides what overflows: the
    focus ring of a control at its edge stays whole. */
 .ui-panel {
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: var(--radius-12);
+  border-radius: var(--radius-10);
   background: var(--surface);
-  box-shadow: var(--shadow-float);
 }
 
 .ui-panel-header {
@@ -31,7 +31,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--space-16);
-  padding: var(--space-24);
+  padding: var(--space-20);
 }
 
 .ui-panel[data-flush] > .ui-panel-body {

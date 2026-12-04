@@ -3,6 +3,7 @@ import type { Interaction, ViewName } from "./view.ts";
 import { BADGE_VIEWS } from "./views/badge.tsx";
 import { BANNER_VIEWS } from "./views/banner.tsx";
 import { BUTTON_VIEWS } from "./views/button.tsx";
+import { CONTENT_VIEWS } from "./views/content.tsx";
 import { DIALOG_VIEWS } from "./views/confirmation-dialog.tsx";
 import { FIELD_VIEWS } from "./views/field.tsx";
 import { INLINE_FIELD_VIEWS } from "./views/inline-field.tsx";
@@ -60,6 +61,7 @@ export const VIEWS: readonly View[] = [
   ...MARK_VIEWS,
   ...INPUT_VIEWS,
   STEPPER_FIXTURE,
+  ...CONTENT_VIEWS,
   ...FILTER_CHIPS_VIEWS,
   ...TABS_VIEWS,
   ...TWO_WAY_SWITCH_VIEWS,

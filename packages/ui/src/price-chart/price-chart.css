@@ -1,0 +1,31 @@
+/* Prune A's `PriceChart`: the steps in raspberry, the axis a hairline, the texts in the caption. */
+.ui-price-chart {
+  display: block;
+  overflow: visible;
+}
+
+.ui-price-chart line {
+  stroke: var(--line);
+}
+
+.ui-price-chart path {
+  fill: none;
+  stroke: var(--raspberry);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+}
+
+.ui-price-chart circle {
+  fill: var(--raspberry);
+}
+
+.ui-price-chart text {
+  fill: var(--muted);
+  font-family: var(--font-ui);
+  font-size: var(--micro-size);
+}
+
+.ui-price-chart .ui-price-chart-value {
+  fill: var(--fg);
+  font-weight: 600;
+}

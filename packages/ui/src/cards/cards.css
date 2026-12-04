@@ -1,0 +1,203 @@
+/* Prune A's `CardGrid`, `RecipeCard` and `EmptyState`. */
+.ui-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-cards[data-columns="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ui-cards[data-columns="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ui-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--surface);
+}
+
+/* What the card is in, a link or the card itself, lays its content out. */
+.ui-card > * {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: var(--space-16);
+  color: inherit;
+  text-decoration: none;
+}
+
+.ui-card > .ui-card-name {
+  flex: none;
+}
+
+.ui-card::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  content: "";
+}
+
+.ui-card[data-colour="amber"]::before {
+  background: var(--hue-amber);
+}
+
+.ui-card[data-colour="gold"]::before {
+  background: var(--hue-gold);
+}
+
+.ui-card[data-colour="copper"]::before {
+  background: var(--hue-copper);
+}
+
+.ui-card[data-colour="rose"]::before {
+  background: var(--hue-rose);
+}
+
+.ui-card[data-colour="lavender"]::before {
+  background: var(--hue-lavender);
+}
+
+.ui-card[data-colour="green"]::before {
+  background: var(--hue-green);
+}
+
+.ui-card[data-colour="blue"]::before {
+  background: var(--hue-blue);
+}
+
+.ui-card[data-colour="slate"]::before {
+  background: var(--hue-slate);
+}
+
+.ui-card[data-colour="grey"]::before {
+  background: var(--hue-grey);
+}
+
+.ui-card[data-colour="signal"]::before {
+  background: var(--hue-signal);
+}
+
+.ui-card[data-colour="red"]::before {
+  background: var(--hue-red);
+}
+
+.ui-card-name {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  overflow: hidden;
+  font-size: var(--body-size);
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.ui-card-name > .ui-badge {
+  margin-right: var(--space-10);
+}
+
+.ui-card-name-text {
+  max-height: 36px;
+  overflow: hidden;
+}
+
+.ui-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 20px;
+  margin-top: var(--space-6);
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+
+.ui-card-cost {
+  display: flex;
+  align-items: baseline;
+  margin-top: var(--space-8);
+  white-space: nowrap;
+}
+
+.ui-card-cost > b {
+  margin-right: var(--space-6);
+  font-family: var(--figure-m-family);
+  font-size: var(--figure-m-size);
+  font-weight: var(--figure-m-weight);
+  line-height: var(--figure-m-leading);
+  letter-spacing: var(--figure-m-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-card-cost > span {
+  color: var(--muted);
+}
+
+.ui-card-foot {
+  min-height: 16px;
+  margin-top: var(--space-12);
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 16px;
+}
+
+.ui-card-foot[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.ui-empty {
+  max-width: 640px;
+  margin: var(--space-40) auto 0;
+  text-align: center;
+}
+
+.ui-empty-marks {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--space-24);
+}
+
+.ui-empty-marks > * + * {
+  margin-left: var(--space-10);
+}
+
+.ui-empty-title {
+  margin: 0 0 var(--space-8);
+  font-family: var(--title-empty-family);
+  font-size: var(--title-empty-size);
+  font-weight: var(--title-empty-weight);
+  line-height: var(--title-empty-leading);
+  letter-spacing: var(--title-empty-tracking);
+}
+
+.ui-empty-text {
+  max-width: 46ch;
+  margin: 0 auto;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+/* The actions, then the steps to follow, under the sentence. */
+.ui-empty-text + * {
+  margin-top: var(--space-24);
+}
+
+.ui-empty-text + * + * {
+  margin-top: var(--space-32);
+}
+
+.ui-empty > .ui-list {
+  text-align: left;
+}

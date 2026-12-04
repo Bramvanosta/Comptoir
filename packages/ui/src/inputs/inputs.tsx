@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useId } from "react";
+import { type KeyboardEvent, type ReactElement, type ReactNode, useId } from "react";
 import { Button, ButtonSize, ButtonVariant } from "../button/button.tsx";
 import { MinusIcon, PlusIcon, SearchIcon } from "../icons.tsx";
 import { Kbd } from "../marks/marks.tsx";
@@ -11,6 +11,15 @@ export type SearchFieldProps = {
   readonly onValueChange?: (value: string) => void;
   /** The keys that reach the field, as the Mac writes them: "⌘F". */
   readonly shortcut?: string;
+  /**
+   * The list the field drives while it keeps the focus (the pattern of a combobox): its id, the id
+   * of its highlighted option, and the keys that move and choose it.
+   */
+  readonly listbox?: {
+    readonly id: string;
+    readonly activeOption: string | undefined;
+    readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+  };
 };
 
 /** Prune A's `SearchField`: a field that searches, its glass before it and its shortcut after it. */
@@ -20,6 +29,7 @@ export function SearchField({
   defaultValue,
   onValueChange,
   shortcut,
+  listbox,
 }: SearchFieldProps): ReactElement {
   return (
     <span className="ui-search" data-shortcut={shortcut === undefined ? undefined : ""}>
@@ -34,6 +44,16 @@ export function SearchField({
         {...(value === undefined ? {} : { value })}
         {...(defaultValue === undefined ? {} : { defaultValue })}
         onChange={(event) => onValueChange?.(event.target.value)}
+        {...(listbox === undefined
+          ? {}
+          : {
+              role: "combobox",
+              "aria-expanded": true,
+              "aria-autocomplete": "list" as const,
+              "aria-controls": listbox.id,
+              "aria-activedescendant": listbox.activeOption,
+              onKeyDown: listbox.onKeyDown,
+            })}
       />
       {shortcut === undefined ? null : <Kbd>{shortcut}</Kbd>}
     </span>
