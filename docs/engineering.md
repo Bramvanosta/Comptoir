@@ -709,21 +709,20 @@ CPT-23.11, hence a rule on the last radio that uses `:last-of-type`. The menu, t
 confirmation render in a portal whose container is `OverlayLayer`, which a screen places
 inside its `main` (the select too since CPT-23.13; the list of the field that proposes is
 rendered in place, CPT-23.14). What opens over the page
-(the dialog's backdrop and viewport, the positioner of a menu, a popover or the list of a
+(the sheet's cover and viewport, the positioner of a menu, a popover or the list of a
 select) takes the z-index of the token `--layer-overlay` and no other; a screen that stacks
 something of its own (a sticky header, proposals under a field) gives it a z-index below
 that token, never one of its own above it; their frame and entries are `popup.css`, shared with the
-select. A dialog of confirmation that is destructive puts the focus on its cancel. The
-banner takes a clock (`now()`) and an optional time: without one it stays until its action
-or its close button is pressed (the banner of a deletion, whose undo is the only way back,
-WCAG 2.2.1); with one, its time stops while the pointer is over it or the focus inside it.
-It tells its owner `expired`, `acted` or `dismissed` once, and whether the focus was
-inside it (`hadFocus`); its owner places it and, told `hadFocus`, moves the focus to an
-element of its own, since the banner's content leaves with its closing. A timed component is tested by
-driving the page's time with Playwright's `page.clock`: install it before opening the view,
-pause it well ahead after the load, then `runFor`. The test of a gallery view is titled
+select. A dialog of confirmation is a `Sheet` (CPT-25.5); a destructive one puts the focus on
+its cancel. The undo banner keeps no time (P-17): it stays until its action or its close
+button is pressed (its undo is the only way back, WCAG 2.2.1). It tells its owner `acted` or
+`dismissed` once, and whether the focus was inside it (`hadFocus`); its owner places it and,
+told `hadFocus`, moves the focus to an element of its own, since the banner's content leaves
+with its closing. A component that must keep no time is tested by driving the page's time
+with Playwright's `page.clock`: install it before opening the view, pause it well ahead after
+the load, then `runFor`. The test of a gallery view is titled
 after the ticket that brought its component. Tokens added: `--tint` and `--shade` (what a
-colour of the palette is mixed with), `--backdrop` (under a dialog), `--focus-ring-on-side`
+colour of the palette is mixed with), `--focus-ring-on-side`
 (a focus ring on the navigation's colour), `--layer-overlay` (the z-index of what opens
 over the page).
 

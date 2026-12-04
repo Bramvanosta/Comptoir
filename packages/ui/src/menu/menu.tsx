@@ -1,4 +1,5 @@
 import {
+  Fragment,
   type KeyboardEvent,
   type ReactElement,
   useEffect,
@@ -162,42 +163,52 @@ export function Menu({ trigger, items, onChoose }: MenuProps): ReactElement {
                 className="ui-popup ui-menu"
               >
                 {items.map(
-                  ({ value, label, icon: ItemIcon, tone = MenuItemTone.Plain, shortcut }) => (
-                    <div
-                      key={value}
-                      ref={(element) => {
-                        if (element === null) {
-                          entries.current.delete(value);
-                        } else {
-                          entries.current.set(value, element);
+                  (
+                    { value, label, icon: ItemIcon, tone = MenuItemTone.Plain, shortcut },
+                    index,
+                  ) => (
+                    <Fragment key={value}>
+                      {/* What removes comes last, after a separator, as a menu of macOS has it. */}
+                      {tone === MenuItemTone.Danger &&
+                      index > 0 &&
+                      items[index - 1]?.tone !== MenuItemTone.Danger ? (
+                        <hr className="ui-menu-separator" />
+                      ) : null}
+                      <div
+                        ref={(element) => {
+                          if (element === null) {
+                            entries.current.delete(value);
+                          } else {
+                            entries.current.set(value, element);
+                          }
+                        }}
+                        role="menuitem"
+                        tabIndex={-1}
+                        className="ui-popup-item"
+                        data-tone={tone}
+                        data-highlighted={focused?.value === value ? "" : undefined}
+                        data-focus-visible={
+                          focused?.value === value && focused.isByKeyboard ? "" : undefined
                         }
-                      }}
-                      role="menuitem"
-                      tabIndex={-1}
-                      className="ui-popup-item"
-                      data-tone={tone}
-                      data-highlighted={focused?.value === value ? "" : undefined}
-                      data-focus-visible={
-                        focused?.value === value && focused.isByKeyboard ? "" : undefined
-                      }
-                      onFocus={() => setFocused({ value, isByKeyboard: isByKeyboard.current })}
-                      onPointerMove={(event) => {
-                        if (event.currentTarget !== document.activeElement) {
-                          isByKeyboard.current = false;
-                          event.currentTarget.focus();
-                        }
-                      }}
-                      onKeyDown={(event) => onEntryKey(event, value)}
-                      onClick={() => choose(value)}
-                    >
-                      {ItemIcon === undefined ? null : <ItemIcon aria-hidden />}
-                      {label}
-                      {shortcut === undefined ? null : (
-                        <kbd className="ui-menu-shortcut" aria-hidden>
-                          {shortcut}
-                        </kbd>
-                      )}
-                    </div>
+                        onFocus={() => setFocused({ value, isByKeyboard: isByKeyboard.current })}
+                        onPointerMove={(event) => {
+                          if (event.currentTarget !== document.activeElement) {
+                            isByKeyboard.current = false;
+                            event.currentTarget.focus();
+                          }
+                        }}
+                        onKeyDown={(event) => onEntryKey(event, value)}
+                        onClick={() => choose(value)}
+                      >
+                        {ItemIcon === undefined ? null : <ItemIcon aria-hidden />}
+                        {label}
+                        {shortcut === undefined ? null : (
+                          <kbd className="ui-menu-shortcut" aria-hidden>
+                            {shortcut}
+                          </kbd>
+                        )}
+                      </div>
+                    </Fragment>
                   ),
                 )}
               </div>

@@ -17,6 +17,7 @@ import { MENU_VIEWS } from "./views/menu.tsx";
 import { PANEL_VIEWS } from "./views/panel.tsx";
 import { POPOVER_VIEWS } from "./views/popover.tsx";
 import { PROPOSAL_FIELD_VIEWS } from "./views/proposal-field.tsx";
+import { SHEET_VIEWS } from "./views/sheet.tsx";
 import { SELECT_VIEWS } from "./views/select.tsx";
 import { TABS_VIEWS } from "./views/tabs.tsx";
 import { TAG_VIEWS } from "./views/tag.tsx";
@@ -69,6 +70,7 @@ export const VIEWS: readonly View[] = [
   ...MENU_VIEWS,
   ...POPOVER_VIEWS,
   ...DIALOG_VIEWS,
+  ...SHEET_VIEWS,
   ...BANNER_VIEWS,
   ...FIXTURE_VIEWS,
   ...LAYER_VIEWS,

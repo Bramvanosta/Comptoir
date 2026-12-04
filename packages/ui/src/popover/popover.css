@@ -1,13 +1,17 @@
-/* The mockup's popover of the category of a recipe (`.catmenu`), as wide, laid out as its
+/* Prune A's popover (`pop` of its screens): the surface, a radius of 12, the shadow of a sheet,
+   padded 16. The mockup's popover of the category of a recipe (`.catmenu`), as wide, laid out as its
    proposals (`.drop`) are: what the screen puts in it, one under the other. It is never wider
    than the room the layer measures between its trigger and the edge of the window
    (`--available-width`, set on the positioner, the room kept from the edge taken off), so that what
    it says wraps rather than widening the page. */
-.ui-popover {
+.ui-popup.ui-popover {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--space-8);
+  padding: var(--space-16);
+  border-color: var(--line);
+  border-radius: var(--radius-12);
+  box-shadow: var(--shadow-sheet);
   min-width: min(250px, var(--available-width));
   max-width: var(--available-width);
-  padding: var(--space-10);
 }

@@ -1,0 +1,96 @@
+/* Prune A's `Sheet`: attached to the window under its toolbar, square on top and rounded below,
+   its shadow the sheet's. It is centred in the window; nothing dims the page. */
+
+/* Over the whole window, drawn as nothing: what a press beside the sheet lands on. */
+.ui-sheet-cover {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--layer-overlay);
+}
+
+.ui-sheet-viewport {
+  position: fixed;
+  top: var(--size-toolbar);
+  right: 0;
+  left: 0;
+  z-index: var(--layer-overlay);
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--space-24);
+  pointer-events: none;
+}
+
+.ui-sheet {
+  box-sizing: border-box;
+  width: 480px;
+  max-width: 100%;
+  padding: var(--space-24);
+  border-radius: 0 0 var(--radius-12) var(--radius-12);
+  background: var(--surface);
+  box-shadow: var(--shadow-sheet);
+  color: var(--fg);
+  outline: 0;
+  pointer-events: auto;
+}
+
+.ui-sheet[data-width="460"] {
+  width: 460px;
+}
+
+.ui-sheet[data-width="640"] {
+  width: 640px;
+}
+
+.ui-sheet-head {
+  display: flex;
+  align-items: flex-start;
+}
+
+.ui-sheet-head > .ui-badge {
+  margin-right: var(--space-16);
+}
+
+.ui-sheet-title {
+  margin: 0 0 var(--space-6);
+  font-family: var(--title-window-family);
+  font-size: var(--title-window-size);
+  font-weight: var(--title-window-weight);
+  line-height: var(--title-window-leading);
+  letter-spacing: var(--title-window-tracking);
+}
+
+.ui-sheet-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--body-size);
+  line-height: 20px;
+}
+
+.ui-sheet-part {
+  margin-top: var(--space-20);
+}
+
+.ui-sheet-part[data-divided] {
+  padding-top: var(--space-16);
+  border-top: 1px solid var(--line);
+}
+
+.ui-sheet-part-label {
+  margin-bottom: var(--space-10);
+}
+
+/* The cancel first, the action last, at the end: the gaps are margins, Safari 13.1 has no gap in
+   a flex container. */
+.ui-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin: var(--space-24) calc(0px - var(--space-8)) calc(0px - var(--space-8)) 0;
+}
+
+.ui-sheet-actions > * {
+  margin: 0 var(--space-8) var(--space-8) 0;
+}

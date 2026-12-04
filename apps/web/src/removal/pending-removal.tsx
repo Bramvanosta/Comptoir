@@ -1,4 +1,4 @@
-import { Banner, BannerClosing } from "@comptoir/ui";
+import { BannerClosing, UndoBanner } from "@comptoir/ui";
 import {
   createContext,
   type ReactElement,
@@ -265,7 +265,7 @@ export function PendingRemovalsBanner({
             </p>
           )}
           {shown === undefined ? null : (
-            <Banner
+            <UndoBanner
               key={shown.key}
               message={shown.removal.message}
               action={t("removal.undo")}
