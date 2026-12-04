@@ -30,20 +30,21 @@ The tickets are only titled until M4 approaches (Q-603). Then they are written i
 - **CPT-27.6 The result over three years.** The income statement as an accountant reads it, the contributions at the given rate, what is left against the net pay aimed for and the target hourly rate, the break-even with and without pay, the self-financing capacity. Years 2 and 3 follow a growth on the year before and the dated charges. Depends on CPT-27.3 to CPT-27.5.
 - **CPT-27.7 The cash plan and the financing plan.** The three years month by month: the start in the first month, the aid in its month, the sales, the costs, the staff, the charges paid in their month, the contributions, the loan payments and the drawings. The lowest point, the highest and each year end. With VAT, the VAT paid each month or quarter. The financing plan, year by year. Depends on CPT-27.6.
 - **CPT-27.8 Scenarios and sensitivity.** A scenario is a copy of the base with what it changes. The person keeps as many as they want, each compared with the base line by line, each change removable. What the pay and the cash become if sales vary by 10 and 20 %. Depends on CPT-27.6.
-- **CPT-27.9 The area Prévisionnel and its summary.** The fifth area of the sidebar, the first forecast with the status and the contributions, the summary of the first year. Mockups `Previsionnel-vide`, `Previsionnel-synthese`.
-- **CPT-27.10 The screens of the sales.** The list of the sales, a sale of each way, a new sale. Mockups `Previsionnel-ventes`, `Previsionnel-ventes-montant`, `Previsionnel-ventes-rdv`, `Previsionnel-ventes-volumes`, `Previsionnel-ventes-volumes-montant`, `Previsionnel-vente-nouvelle`.
-- **CPT-27.11 The screens of the year and the charges.** Mockups `Previsionnel-annee`, `Previsionnel-charges`, `Previsionnel-charges-personnel`.
-- **CPT-27.12 The screens of the investments, the financing, the cash plan and the three years.** Mockups `Previsionnel-investissements`, `Previsionnel-financement`, `Previsionnel-tresorerie`, `Previsionnel-trois-ans`.
-- **CPT-27.13 The screen of the scenarios.** The scenario picked in the toolbar of every screen, compared with the base. Mockup `Previsionnel-scenario`.
-- **CPT-27.14 The Excel workbook.** For the accountant, every figure of the dossier: a summary, the assumptions with their notes, the income statement, a cash sheet for each year, the financing plan, the break-even, the depreciation and the loans. It opens ready to read: no gridlines, a tinted head and tinted totals, the values the person typed in blue, red for trouble. Mockups `Previsionnel-export` and the `Previsionnel-xl-…`.
-- **CPT-27.15 The PDF dossier.** For the bank, in A4 landscape:
+- **CPT-27.9 An incomplete cost in the forecast.** A sale whose cost lacks a price (an article with no offer in one of its recipes, or among the products of its channel) does not stop the forecast: it is computed without it and says so. The costs read "au moins", the margin, the result and what is left "au plus", in the warn tone, and the break-even can only be higher. The summary names what is missing with "Donner un prix", the sale reads "Coût incomplet" in Ventes, and the export stays possible, its sheet saying what is missing and the dossier and the workbook saying it in a note. Depends on CPT-27.6. Mockups `Previsionnel-incomplet`, `Previsionnel-ventes-incomplet`, `Previsionnel-export-incomplet`.
+- **CPT-27.10 The area Prévisionnel and its summary.** The fifth area of the sidebar, the first forecast with the status and the contributions, the summary of the first year. Mockups `Previsionnel-vide`, `Previsionnel-synthese`.
+- **CPT-27.11 The screens of the sales.** The list of the sales, a sale of each way, a new sale. Mockups `Previsionnel-ventes`, `Previsionnel-ventes-montant`, `Previsionnel-ventes-rdv`, `Previsionnel-ventes-volumes`, `Previsionnel-ventes-volumes-montant`, `Previsionnel-vente-nouvelle`.
+- **CPT-27.12 The screens of the year and the charges.** Mockups `Previsionnel-annee`, `Previsionnel-charges`, `Previsionnel-charges-personnel`.
+- **CPT-27.13 The screens of the investments, the financing, the cash plan and the three years.** Mockups `Previsionnel-investissements`, `Previsionnel-financement`, `Previsionnel-tresorerie`, `Previsionnel-trois-ans`.
+- **CPT-27.14 The screen of the scenarios.** The scenario picked in the toolbar of every screen, compared with the base. Mockup `Previsionnel-scenario`.
+- **CPT-27.15 The Excel workbook.** For the accountant, every figure of the dossier: a summary, the assumptions with their notes, the income statement, a cash sheet for each year, the financing plan, the break-even, the depreciation and the loans. It opens ready to read: no gridlines, a tinted head and tinted totals, the values the person typed in blue, red for trouble. Mockups `Previsionnel-export` and the `Previsionnel-xl-…`.
+- **CPT-27.16 The PDF dossier.** For the bank, in A4 landscape:
   - thirteen pages before any page that goes on, written in the third person, the venue's logo and colour from Établissement;
   - one sentence to retain on each page, computed by the core;
   - nothing ever runs past a page, and red only for trouble, so it reads the same in black and white.
 
   Mockups `Previsionnel-export-pdf` and the `Previsionnel-pdf-…`, `Previsionnel-pdf-debord` and `Previsionnel-pdf-debord-suite` for what goes on.
-- **CPT-27.16 The forecast for the assistant and in the export of the data.** The tools of the local MCP server read the forecast and write its sales, charges and scenarios; the export and the import of the data carry it.
-- **CPT-27.17 The AI in the forecast.** Milestone IA, on what epic 24 brings and the palette of CPT-28.5. Four uses:
+- **CPT-27.17 The forecast for the assistant and in the export of the data.** The tools of the local MCP server read the forecast and write its sales, charges and scenarios; the export and the import of the data carry it.
+- **CPT-27.18 The AI in the forecast.** Milestone IA, on what epic 24 brings and the palette of CPT-28.5. Four uses:
   - a forecast made in a spreadsheet becomes a draft, each value keeping its cell as source and what does not hold flagged;
   - "Relire" gives remarks, not corrections;
   - the export proposes the presentation text of the dossier;
@@ -51,12 +52,11 @@ The tickets are only titled until M4 approaches (Q-603). Then they are written i
 
   Mockups `Previsionnel-ia-import`, `Previsionnel-ia-relire`, `Previsionnel-ia-texte`, `Previsionnel-ia-demander`.
 
-The order: the core (CPT-27.1 to CPT-27.8), the screens (CPT-27.9 to CPT-27.13), the two exports (CPT-27.14, CPT-27.15), the assistant (CPT-27.16), and the AI with milestone IA (CPT-27.17).
+The order: the core (CPT-27.1 to CPT-27.8), the incomplete cost (CPT-27.9), the screens (CPT-27.10 to CPT-27.14), the two exports (CPT-27.15, CPT-27.16), the assistant (CPT-27.17), and the AI with milestone IA (CPT-27.18).
 
 To settle before the tickets are written:
 
-- **The library of the Excel workbook.** Chosen and checked when CPT-27.14 is written.
-- **How the PDF dossier is drawn.** In the webview or by a library of the core, chosen with the printing of the technical sheet (epic 26) when CPT-27.15 is written.
-- **An incomplete cost.** The decision of 2026-12-04 keeps it, but the redrawn mockups do not show it: a sale whose recipe has no price yet. Its range and its screen are for Bram to decide.
+- **The library of the Excel workbook.** Chosen and checked when CPT-27.15 is written.
+- **How the PDF dossier is drawn.** In the webview or by a library of the core, chosen with the printing of the technical sheet (epic 26) when CPT-27.16 is written.
 
 Left out of M4: real sales entered or imported and compared with the forecast, importing the till's sales history, the link with a till, and real cash tracking ([`../../product/catalog.md`](../../product/catalog.md), sorted later).

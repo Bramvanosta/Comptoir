@@ -75,6 +75,8 @@ export const EXAMPLE = {
   // the other scenarios beside the base, after the prudent one
   more: [{ name: "Ambitieux", f: 1.15, amounts: {} }],
   empty: { recipes: "16 sur 17", channels: "4 canaux, 14 prix" },
+  // the recipe of 16 sur 17 left incomplete: a sale whose cost lacks an article with no price
+  incomplete: { sale: "orders", the: "les commandes de fêtes", of: "des commandes de fêtes", recipe: "l'entremets framboise pistache", article: "Purée de framboise", theArticle: "la purée de framboise" },
   // what the person writes for the bank, fictional
   project: { place: "un local de 40 m² en centre-ville, exemple", opening: "février 2027", status: "entreprise individuelle, micro-entreprise", activity: "salon de thé et pâtisserie, marché, commandes, brunchs et ateliers",
     text: ["Un salon de thé et une pâtisserie de quartier, ouverts du mercredi au dimanche, avec une vitrine qui change chaque semaine.",
@@ -225,17 +227,22 @@ export function forecast(EX) {
         ready("Tes cotisations et ta rémunération", "un taux et un montant net à donner", "", true, "Les donner"))) });
 
   // ---------- 2. the summary of the first year ----------
-  const statement = () => X("Lines", {},
+  const INC = EX.incomplete, INC_SALE = INC && EX.sales.find((s) => s.key === INC.sale);
+  const atMost = (inc, text) => (inc ? `au plus ${text}` : text);
+  const up = (t) => t[0].toUpperCase() + t.slice(1);
+  const incWhat = () => `${up(INC.the)} suivent les produits du canal ${INC_SALE.channel}, dont ${INC.recipe} ; ${INC.theArticle} n'a pas de prix. Leur coût est compté sans elle.`;
+  const missing = () => X("Line", { swatch: "warn", label: INC.article, detail: "aucune offre, donc aucun prix" }, B("Donner un prix", { size: "small" }));
+  const statement = (inc) => X("Lines", {},
     X("Line", { label: "Chiffre d'affaires", detail: `${EX.sales.length} ventes sur ${OPENM} mois ouverts`, value: eur(CA1) }),
-    X("Line", { swatch: "seg-1", label: "Matière, emballages et énergie", detail: "au coût des recettes, invendus compris", value: neg(MAT1) }),
+    X("Line", { swatch: "seg-1", label: "Matière, emballages et énergie", detail: inc ? `sans ${INC.theArticle} ${INC.of}` : "au coût des recettes, invendus compris", value: inc ? `au moins ${neg(MAT1)}` : neg(MAT1), ...(inc ? { valueTone: "warn" } : {}) }),
     X("Line", { swatch: "seg-3", label: "Frais des canaux", detail: ["emplacements", ...EX.shares.map((sh) => `${lower(sh.label)} ${pct0(sh.rate)}`)].join(", "), value: neg(FEES1) }),
-    X("Line", { label: "Marge sur coûts variables", detail: pct(MARGIN1 / CA1) + " du chiffre d'affaires", value: eur(MARGIN1), total: true }),
+    X("Line", { label: "Marge sur coûts variables", detail: atMost(inc, pct(MARGIN1 / CA1)) + " du chiffre d'affaires", value: atMost(inc, eur(MARGIN1)), total: true }),
     X("Line", { swatch: "seg-4", label: "Charges fixes et annuelles", detail: "celles de l'établissement, " + EX.yearly.map((y) => y[0]).join(", "), value: neg(FIX1 + YEARLY1) }),
     ...(STAFF1 ? [X("Line", { swatch: "seg-4", label: "Personnel", detail: staffNames + ", cotisations comprises", value: neg(STAFF1) })] : []),
     X("Line", { swatch: "seg-4", label: "Démarrage, amortissements, intérêts", detail: `${eur(Y1.investKept)} d'investissements${LOANS.some((l) => l.L.rate) ? ", les intérêts" : ""}`, value: neg(Y1.startCharge + AMORT1 + INT1) }),
-    X("Line", { label: "Résultat avant cotisations", value: eur(RESULT1), total: true }),
+    X("Line", { label: "Résultat avant cotisations", value: atMost(inc, eur(RESULT1)), total: true }),
     X("Line", { swatch: "seg-2", label: "Cotisations", detail: `${pct0(EX.contrib)} du chiffre d'affaires, le taux que tu as donné`, value: neg(CONTRIB1) }),
-    X("Line", { label: "Ce qui te reste", detail: `${eur(NETM)} par mois en moyenne`, value: eur(NET1), total: true, ...(NETM < EX.pay ? { valueTone: "warn" } : {}) }));
+    X("Line", { label: inc ? "Ce qui te reste, au plus" : "Ce qui te reste", detail: `${eur(NETM)} par mois en moyenne`, value: eur(NET1), total: true, ...(inc || NETM < EX.pay ? { valueTone: "warn" } : {}) }));
   const ruler = ({ value, fill, marks, max, tone }) => {
     const at = (v) => Math.min(100, (v / max) * 100) + "%";
     return T("div", { style: { position: "relative", padding: "30px 0 26px" } },
@@ -247,12 +254,12 @@ export function forecast(EX) {
         T("span", { className: "pa-num", style: { position: "absolute", top: 52, left: at(v), transform: k === 0 ? "translateX(-50%)" : "translateX(-70%)", fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" } }, text)]));
   };
   const max = Math.ceil(Math.max(CA1, BEPAY) * 1.15 / 10000) * 10000;
-  const breakEven = () => sec("Seuil de rentabilité", "chiffre d'affaires sur l'année", X("Panel", {},
-    ruler({ value: `${eur(CA1)} prévus`, fill: CA1, max, tone: CA1 >= BEPAY ? "good" : "warn", marks: [[BE0, `${eur(BE0)} sans te verser`], [BEPAY, `${eur(BEPAY)} pour ${eur(EX.pay)} net par mois`]] }),
-    T("div", { style: { marginTop: 8 } }, X("Text", { tone: "muted", size: "small" }, CA1 >= BEPAY ? `Au-dessus du seuil de ${eur(CA1 - BEPAY)} sur l'année.` : `Il manque ${eur(BEPAY - CA1)} de ventes sur l'année pour te verser ${eur(EX.pay)} par mois.`))));
-  const salesTable = () => X("Table", {
+  const breakEven = (inc) => sec("Seuil de rentabilité", "chiffre d'affaires sur l'année", X("Panel", {},
+    ruler({ value: `${eur(CA1)} prévus`, fill: CA1, max, tone: inc ? "warn" : CA1 >= BEPAY ? "good" : "warn", marks: [[BE0, `${inc ? "au moins " : ""}${eur(BE0)} sans te verser`], [BEPAY, `${inc ? "au moins " : ""}${eur(BEPAY)} pour ${eur(EX.pay)} net par mois`]] }),
+    T("div", { style: { marginTop: 8 } }, X("Text", { tone: "muted", size: "small" }, inc ? `Le seuil attend le coût de ${INC.recipe} : sans lui, il ne peut qu'être plus haut.` : CA1 >= BEPAY ? `Au-dessus du seuil de ${eur(CA1 - BEPAY)} sur l'année.` : `Il manque ${eur(BEPAY - CA1)} de ventes sur l'année pour te verser ${eur(EX.pay)} par mois.`))));
+  const salesTable = (inc) => X("Table", {
     columns: ["Vente", { label: "Chiffre d'affaires", align: "end" }, { label: "Coûts variables", align: "end" }, { label: "Marge", align: "end" }],
-    rows: EX.sales.map((s) => { const ca = Y1.sale(s.key), v = Y1.saleCost(s.key); return { cells: [{ name: { hue: s.hue, icon: s.icon, title: s.name, subtitle: KIND[s.kind] } }, { text: eur(ca) }, { text: eur(v) }, { figure: ca ? pct((ca - v) / ca, 0) : "–", tone: "good" }] }; }) });
+    rows: EX.sales.map((s) => { const ca = Y1.sale(s.key), v = Y1.saleCost(s.key); return { cells: [{ name: { hue: s.hue, icon: s.icon, title: s.name, subtitle: KIND[s.kind] } }, { text: eur(ca) }, { text: eur(v) }, inc && s.key === INC.sale ? { figure: `au plus ${pct((ca - v) / ca, 0)}`, tone: "warn" } : { figure: ca ? pct((ca - v) / ca, 0) : "–", tone: "good" }] }; }) });
   const hoursSec = () => EX.hours ? isec("Le temps de travail", "le mois le plus chargé",
     X("Figure", { value: `${Math.round(BUSY.hours)} h`, unit: `en ${MONTH[BUSY.i]}, sur ${EX.hours} h`, size: "medium" }),
     T("div", { style: { margin: "12px 0 8px" } }, X("MarginBar", { value: Math.min(BUSY.hours, EX.hours), max: EX.hours, tone: "signal", label: `${Math.round(BUSY.hours)} h de travail sur ${EX.hours} h` })),
@@ -261,27 +268,32 @@ export function forecast(EX) {
   const FIRM_SRC = ["Contrat", "Devis", "Mesuré"];
   const FIX_ALL = sumOf(EX.fixed.map((r) => r.kept)) + sumOf(EX.invest.map((r) => r[5])) / 12;
   const FIRM = sumOf(EX.fixed.filter((r) => FIRM_SRC.includes(r.status)).map((r) => r.kept)) + sumOf(EX.invest.filter((r) => FIRM_SRC.includes(r[6])).map((r) => r[5])) / 12;
-  const restsOn = () => isec("Sur quoi il repose", EX.asOf, X("Lines", {},
+  const restsOn = (inc) => isec("Sur quoi il repose", EX.asOf, X("Lines", {},
+    inc ? X("Line", { label: "Coûts", detail: `${EX.empty.recipes} recettes au coût complet`, value: "1 manque", valueTone: "warn" }) :
     X("Line", { label: "Coûts", detail: EX.costsDetail || "au coût complet des recettes", value: EX.costsValue || "à jour", ...(EX.costsValue ? { valueTone: "warn" } : {}) }),
     X("Line", { label: "Statut", detail: "sans TVA, Établissement", value: "franchise" }),
     X("Line", { label: "Ventes mesurées", detail: "sur tes ventes passées", value: pct(MEASURED / CA1, 0) }),
     X("Line", { label: "Dépenses sur devis ou contrat", detail: "charges et investissements", value: pct(FIRM / FIX_ALL, 0), ...(FIRM / FIX_ALL < 0.5 ? { valueTone: "warn" } : {}) }),
     X("Line", { label: "Jours d'ouverture", detail: closedText, value: `${OPEN} jours` })));
-  const scrSummary = (over) => screen({ side: side("synth"), over,
-    toolbar: bar(`Synthèse ${Y}`, "La première année, scénario de base", B("Relire", { icon: "shield-check", ...(over ? { pressed: true } : {}) }), ...tools()),
-    content: [sec("La première année", "en euros, sans TVA", X("Panel", {}, statement())), breakEven(), sec("Par vente", "", salesTable())],
+  // with an incomplete cost the figures are bounds: the costs at least, the margin and what is left at most
+  const incCallout = (compact) => X("Callout", { tone: "warn", compact: true, ...(compact ? {} : { title: `Au plus ${eur(NETM)} par mois pour toi` }) }, T("div", { style: { display: "flex", alignItems: "center", gap: 12 } },
+    T("p", { style: { flex: 1 } }, incWhat()), B("Donner un prix", { size: "small" })));
+  const scrSummary = (over, inc) => screen({ side: side("synth"), over,
+    toolbar: bar(`Synthèse ${Y}`, `La première année, scénario de base${inc ? ", 1 coût incomplet" : ""}`, B("Relire", { icon: "shield-check", ...(over ? { pressed: true } : {}) }), ...tools()),
+    content: [...(inc ? [incCallout()] : []), sec("La première année", "en euros, sans TVA", X("Panel", {}, statement(inc))), breakEven(inc), sec("Par vente", "", salesTable(inc))],
     inspector: [
-      isec("Ce qui te reste", "par mois en moyenne",
-        X("Figure", { value: eur(NETM) }),
+      isec("Ce qui te reste", inc ? "par mois en moyenne, incomplet" : "par mois en moyenne",
+        X("Figure", { value: eur(NETM), ...(inc ? { unit: "au plus" } : {}) }),
+        inc ? T("div", { style: { marginTop: 10 } }, X("Lines", {}, missing())) :
         T("div", { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 10 } }, X("Rate", { tone: NETM >= EX.pay ? "good" : "warn" }, NETM >= EX.pay ? `${eur(NETM - EX.pay)} au-dessus` : `${eur(EX.pay - NETM)} sous l'objectif`), X("Text", { tone: "muted", size: "small" }, `objectif ${eur(EX.pay)} net`)),
-        T("p", { className: "pa-isec-text" }, `${EX.hours ? `Soit ${eur2(NETM / EX.hours)} de l'heure sur ${EX.hours} h. ` : ""}Les amortissements sont comptés, ils ne sortent pas du compte.`)),
-      hoursSec(), restsOn(),
+        T("p", { className: "pa-isec-text" }, inc ? `Comparé à l'objectif de ${eur(EX.pay)} net une fois le prix donné.` : `${EX.hours ? `Soit ${eur2(NETM / EX.hours)} de l'heure sur ${EX.hours} h. ` : ""}Les amortissements sont comptés, ils ne sortent pas du compte.`)),
+      hoursSec(), restsOn(inc),
     ] });
 
   // ---------- 3. the sales ----------
-  const salesList = (selKey, over) => X("List", {},
+  const salesList = (selKey, over, inc) => X("List", {},
     ...EX.sales.map((s) => (over && over.key === s.key ? over : s)).map((s) => X("ListRow", { hue: s.hue, icon: s.icon, title: s.name, subtitle: subtitle(s), ...(s.key === selKey ? { selected: true } : {}) },
-      X("Tag", { tone: "outline" }, KIND[s.kind]), tnum(eur(Y1.sale(s.key)), { style: { minWidth: 76, textAlign: "right", fontWeight: 600 } }))),
+      inc && s.key === INC.sale ? X("Tag", { tone: "warn" }, "Coût incomplet") : X("Tag", { tone: "outline" }, KIND[s.kind]), tnum(eur(Y1.sale(s.key)), { style: { minWidth: 76, textAlign: "right", fontWeight: 600 } }))),
     X("ListAddRow", { icon: "plus" }, "Ajouter une vente"));
   const salesBar = () => bar("Ventes", `${eur(CA1)} prévus sur ${Y}`, ...tools());
   const FREQ = EX.sales.find((s) => s.kind === "freq");
@@ -297,24 +309,25 @@ export function forecast(EX) {
         T("div", { style: { marginTop: 10 } }, B("Changer le panier", { size: "small" }))),
       note(FREQ.note, FREQ.source),
     ] });
-  const AM = EX.sales.find((s) => s.key === EX.selectedAmount);
+  const AMS = EX.sales.find((s) => s.key === EX.selectedAmount);
   const shareBars = (shares) => T("div", { style: { display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 4, alignItems: "end", height: 96 } },
     ...shares.map((v, i) => T("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: 4 } },
       T("i", { style: { width: 12, height: Math.max(2, (v / Math.max(...shares)) * 70), background: v ? "var(--seg-1)" : "var(--track)", borderRadius: 3 } }),
       T("span", { style: { fontSize: 10, color: "var(--muted)" } }, MONTHS[i].slice(0, 1).toUpperCase()))));
   const monthGrid = (vals, fmt, focus) => X("FieldGrid", { columns: "repeat(6, 1fr)" }, ...vals.map((v, i) => field(mon(i), tf(v ? fmt(v) : "", { align: "end", numeric: true, ...(i === focus ? { focused: true } : {}) }))));
   const pctCell = (v) => String(Math.round(v * 100));
-  const scrSalesAmount = () => screen({ side: side("ventes"), toolbar: salesBar(),
-    content: [sec("Ce que tu penses vendre", "chacune à sa façon", salesList(AM.key))],
+  const scrSalesAmount = (inc) => { const AM = inc ? INC_SALE : AMS; return screen({ side: side("ventes"), toolbar: salesBar(),
+    content: [sec("Ce que tu penses vendre", "chacune à sa façon", salesList(AM.key, null, inc))],
     inspector: [
       X("InspectorHeader", { hue: AM.hue, icon: AM.icon, title: AM.name, subtitle: `Montant sur l'année, canal ${AM.channel}` }),
       isec("Sur l'année", AM.what, X("FieldGrid", { columns: "1fr 1fr" }, field(String(Y), tf(eur(AM.year), { align: "end", numeric: true, focused: true })), field(`${Y - 1}, pour mémoire`, tf(AM.last ? eur(AM.last.amount) : "", { align: "end", numeric: true })))),
       isec("Réparti par mois", "en % de l'année", monthGrid(AM.share, pctCell),
         T("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10 } }, X("Text", { tone: "muted", size: "small" }, `total ${pct(sumOf(AM.share), 0)}`), ...(AM.last && AM.last.share ? [B(`Reprendre ${Y - 1}`, { size: "small" })] : []))),
-      isec("Son coût", "", X("Lines", {}, X("Line", { label: "Coûts variables", detail: `d'après les produits du canal ${AM.channel}`, value: pct(AM.ratio, 0) }),
+      isec("Son coût", inc ? "incomplet" : "", X("Lines", {}, X("Line", { label: "Coûts variables", detail: inc ? `d'après les produits du canal ${AM.channel}, sans ${INC.theArticle}` : `d'après les produits du canal ${AM.channel}`, value: inc ? `au moins ${pct(AM.ratio, 0)}` : pct(AM.ratio, 0), ...(inc ? { valueTone: "warn" } : {}) }),
+        ...(inc ? [missing()] : []),
         X("Line", { label: "Travail", detail: "pour 100 € vendus", value: `${String(AM.hoursPer100).replace(".", ",")} h` }))),
       note(AM.note, AM.source),
-    ] });
+    ] }); };
   const MEET = EX.sales.find((s) => s.kind === "meet" && s.helper) || EX.sales.find((s) => s.kind === "meet");
   const scrSalesMeet = () => screen({ side: side("ventes"), toolbar: salesBar(),
     content: [sec("Ce que tu penses vendre", "chacune à sa façon", salesList(MEET.key))],
@@ -578,8 +591,10 @@ export function forecast(EX) {
     const P1 = PJ.activity ? PJ.activity[0].toUpperCase() + PJ.activity.slice(1) : EX.venue;
     return `${P1}${PJ.place ? `, dans ${PJ.place.replace(/, exemple$/, "")}` : ""}${PJ.opening ? `, ouverture en ${PJ.opening}` : ""}. ${EX.sales.length} façons de vendre, dont ${lower(EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key))[0].name)} pour ${pct(Math.max(...EX.sales.map((x) => Y1.sale(x.key))) / CA1, 0)} du chiffre d'affaires. ${eur(CA1)} la première année, ${pct(MEASURED / CA1, 0)} mesurés sur l'an passé ; une rémunération de ${eur(NETM)} par mois, ${eur(P[2].net / 12)} la troisième année.`;
   };
-  const exportSheet = (pdf, ai) => X("Sheet", { x: 466, width: 540, icon: "download", title: "Exporter le prévisionnel", text: pdf ? "Un dossier PDF en A4 paysage, pour une banque, une mairie ou un partenaire : les chiffres et les hypothèses écrites." : "Un classeur Excel, une feuille par partie, pour ton comptable." },
+  const exportSheet = (pdf, ai, inc) => X("Sheet", { x: 466, width: 540, icon: "download", title: "Exporter le prévisionnel", text: pdf ? "Un dossier PDF en A4 paysage, pour une banque, une mairie ou un partenaire : les chiffres et les hypothèses écrites." : "Un classeur Excel, une feuille par partie, pour ton comptable." },
     X("SheetPart", {}, X("Segmented", { items: ["Classeur Excel", "Dossier PDF"], selected: pdf ? 1 : 0, label: "Format" })),
+    ...(inc ? [X("SheetPart", {}, X("Callout", { tone: "warn", compact: true, title: "Un coût manque" }, T("div", { style: { display: "flex", alignItems: "center", gap: 12 } },
+      T("p", { style: { flex: 1 } }, `${up(INC.the)} sont comptées sans ${INC.theArticle}, qui n'a pas de prix. ${pdf ? "Le dossier" : "Le classeur"} le dit en note de ${pdf ? "la couverture" : "la synthèse"} et de chaque chiffre qu'il touche.`), B("Donner un prix", { size: "small" }))))] : []),
     ...(pdf ? [headPart()] : []),
     ...(pdf && ai ? [X("SheetPart", { divided: true, label: "Ta présentation" },
       T("div", { style: { padding: "10px 12px", borderRadius: 8, background: "var(--hue-lavender-soft, var(--surface-sunken))", border: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: 8 } },
@@ -603,7 +618,7 @@ export function forecast(EX) {
       check(false, "Coûts complets des recettes", "le détail de chaque recette"))),
     ...(pdf ? [] : [X("SheetPart", { divided: true, label: "Les scénarios" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } }, check(true, "Base"), ...SCS.map((sc) => check(true, sc.name))))]),
     X("Actions", {}, B("Annuler"), B("Exporter…", { variant: "primary" })));
-  const scrExport = (pdf, ai) => screen({ side: side("ans"), over: exportSheet(pdf, ai), toolbar: threeBar(), content: [sec("Année par année", "en euros", threeTable(false))], inspector: null });
+  const scrExport = (pdf, ai, inc) => screen({ side: side("ans"), over: exportSheet(pdf, ai, inc), toolbar: threeBar(), content: [sec("Année par année", "en euros", threeTable(false))], inspector: null });
 
   // ---------- 12. the exported workbook, sheet by sheet ----------
   // A spreadsheet drawn plainly, as the file opens: the column letters, the row numbers, the tabs of the sheets.
@@ -1270,6 +1285,9 @@ export function forecast(EX) {
       ["Previsionnel-scenario", "Un scénario prudent", scrScenario, "Les scénarios restent : une copie de la base avec ce qu'elle change, ici moins de clients et moins d'événements, comparée ligne à ligne."],
       ["Previsionnel-export", "Exporter le prévisionnel", () => scrExport(false), "L'export suit le dossier d'une banque : compte de résultat sur 3 ans, plan de trésorerie, plan de financement, seuil et hypothèses avec leurs notes."],
       ["Previsionnel-export-pdf", "Exporter le dossier PDF", () => scrExport(true, false), "Le même export, au format PDF : un dossier en A4 paysage pour la banque, ses pages au choix. L'Excel reste pour le comptable."],
+      ...(INC ? [["Previsionnel-incomplet", "Un coût manque", () => scrSummary(null, true), "Une vente dont une recette n'a pas de prix : ici les commandes de fêtes, dont le coût suit les produits du canal Commande, et l'entremets framboise pistache sans prix de purée de framboise. Le prévisionnel ne bloque pas : il compte sans elle et le dit. Les coûts sont « au moins », la marge, le résultat et ce qui te reste « au plus », en orange ; le seuil ne peut qu'être plus haut. « Donner un prix » en haut et dans l'inspecteur."],
+        ["Previsionnel-ventes-incomplet", "Une vente au coût incomplet", () => scrSalesAmount(true), "Dans Ventes, la vente porte « Coût incomplet » à la place de sa façon ; son inspecteur dit ce qui manque, avec « Donner un prix »."],
+        ["Previsionnel-export-incomplet", "Exporter avec un coût incomplet", () => scrExport(true, false, true), "L'export reste possible : la feuille dit ce qui manque, avec « Donner un prix », et le dossier comme le classeur le disent en note."]] : []),
       ["Previsionnel-ia-import", "IA : un prévisionnel depuis un classeur", () => scrEmpty(importSheet()), "Usage 1 de l'assistant dans le prévisionnel. « Depuis un classeur… » sur le prévisionnel vide : un classeur Excel ou Numbers devient un brouillon.\n\nÀ gauche le classeur, à droite ce qui en est lu et ce qui ne tient pas : un total qui ne fait pas la somme de ses lignes, une échéance tapée à la main, des ventes un mois fermé, une charge déjà comptée dans les recettes. Chaque point a son geste ; une croix garde la valeur du classeur.\n\nLes formules ne sont pas reprises : Comptoir recalcule tout. Chaque valeur garde sa cellule comme source.\n\nCe qui part : le classeur. Environ 5 centimes."],
       ["Previsionnel-ia-relire", "IA : relire le prévisionnel", () => scrSummary(reviewSheet()), "Usage 2. « Relire » dans la barre : des remarques, pas des corrections. Une note qui contredit son chiffre, une charge encore à estimer, une grosse vente sur une estimation, une hausse sans note.\n\nChaque remarque ouvre le geste habituel ; une croix l'ignore. L'IA ne juge pas si le projet est bon."],
       ["Previsionnel-ia-texte", "IA : proposer la présentation", () => scrExport(true, true), "Usage 3. Dans l'export PDF, « Proposer un texte » écrit la présentation de la page 2 d'après la fiche Établissement et les hypothèses. Ses chiffres viennent de Comptoir. Une autre proposition, ou garder le sien.\n\nL'en-tête du dossier : le logo et la couleur de la fiche Établissement."],
