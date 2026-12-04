@@ -616,6 +616,20 @@ Decided by Bram on 2026-12-04: "M2 : je valide les maquettes boissons. M3 : je v
 - The point left in epic 16: a single price change asked by the assistant is not a request. It is applied at once, as Q-209 says, and sits in the journal. The requests keep the deletion, the bulk change of 6 prices and the recipe written in one call, all three covered by Q-209 and "A recipe in one write". `Activite-demandes` now shows three requests and the price in the journal.
 - R1 is done (Bram, the same day).
 
+### The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5
+
+Decided by Bram on 2026-12-04, on Claude's recommendations of the same day: "Pour M4, ok pour tes 2 suggestions. Je pense que tout impression PDF (étiquettes, fiches) devrait aussi passer par cet outil pour mieux maîtriser, non ? AL : OK. M5 : OK."
+
+- **The Excel workbook** of the forecast is written by the core with `rust_xlsxwriter`, so the local MCP server can export it too. The version is chosen when CPT-27.15 is written.
+- **Every PDF is made in the core with Typst** (`typst` and `typst-pdf`, as a library): the dossier of the forecast, the technical sheet, the poster of the allergens and the labels. Typst lays out the pages, repeats the head of a table and places a label to the tenth of a millimetre, on every Mac, High Sierra included, where WebKit prints nothing before macOS 11 and repeats no table head. The application prints the PDF through the system's print sheet or saves it. The engine is built as its own crate from its first line. This replaces the webview print planned for CPT-07.7 ("Printing" in options.md and the calls on CPT-07.7 above), which is rewritten before it starts; the screens and the layouts drawn stay.
+- **AL, the label.** An article has an optional name for the label (a variant of its name, "farine de blé" for "Farine T55"), its name by default. The values per 100 g use the weight of one baked piece, or of the whole cake, typed on the recipe after weighing it once; until it is typed, the values are incomplete. The research of the same day on the rules (Regulation (EU) 1169/2011 and the Code de la consommation, R412-11 to R412-14) is taken as the frame:
+  - sold loose, packed at the customer's request or prepacked for direct sale, a product shows its name and its allergens on it or next to it; the poster of the fourteen allergens alone does not do it, and serves the tea room as the written notice of R412-14;
+  - a craftsman selling his own products is very likely exempt from the nutrition declaration (Annex V, point 19, no figure given); the values printed are voluntary and then follow its order and rounding;
+  - the product label of AL serves direct sale; a product prepacked for any other sale needs the net quantity, the date, the storage and the operator's address, left out of AL;
+  - "peut contenir" is voluntary and must not mislead; the text of the product label is at least 1.2 mm high (x-height);
+  - the articles of the regulation are checked on EUR-Lex and Légifrance before CPT-26.8 and CPT-26.12 are written.
+- **M5.** The mockups are validated. The price kept from an invoice follows the venue: including VAT for a venue without VAT, which cannot recover it, excluding VAT otherwise. A photo from the iPhone arrives as in IA1, by AirDrop then a drop on the window; the menu loses the capture from the iPhone. The files of the invoices are kept beside the database and carried by the export of the data, as the proof of each price.
+
 ### The forecast, redrawn from a spreadsheet
 
 Decided by Bram on 2026-12-04, after comparing the proposed mockups of M4 with a forecast he had made in a spreadsheet (charges, investments and turnover in two workbooks, kept private). He followed Claude's ten recommendations and gave his status: no VAT (franchise). The forecast was redrawn in `screens-m4-next.mjs`, shown on the canvas page "En cours" until he confirmed it.

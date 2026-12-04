@@ -6,13 +6,13 @@ Milestone: M5, invoice reading.
 
 ## Notes
 
-The screens are mocked up on the Prune A canvas, page "Jalons suivants", milestone M5, built from [`../../design/prune-a/build/screens-m5.mjs`](../../design/prune-a/build/screens-m5.mjs). Bram validates them before the tickets are written (Q-603). Invoices are a third entry of Achats, "Factures", after Articles and Fournisseurs.
+The screens are mocked up on the Prune A canvas, page "Jalons suivants", milestone M5, built from [`../../design/prune-a/build/screens-m5.mjs`](../../design/prune-a/build/screens-m5.mjs). Bram validated them on 2026-12-04; the tickets are written in full when M5 approaches (Q-603). Invoices are a third entry of Achats, "Factures", after Articles and Fournisseurs.
 
 The reading stands on what epic 24 brings for the recipe from a photo: the port of the AI in the core and its adapter for Anthropic's API, the key in the Keychain, the source of an entry of the journal, and what leaves the Mac said before it leaves. An invoice sends the file and the names of the articles and suppliers, never a cost or a margin.
 
-The tickets, only titled until the mockups are validated:
+The tickets, only titled until M5 approaches:
 
-- **CPT-29.1 Invoices in the core.** An invoice holds its supplier, its number, its date, its amount and its lines. Each line is linked to an offer, linked to an article to create, or left (a delivery charge). The file stays on the Mac beside the database. Stored, journaled, read and written through the commands. Depends on epic 6.
+- **CPT-29.1 Invoices in the core.** An invoice holds its supplier, its number, its date, its amount and its lines. Each line is linked to an offer, linked to an article to create, or left (a delivery charge). The file stays on the Mac beside the database; the price it gives follows the VAT of the venue. Stored, journaled, read and written through the commands. Depends on epic 6.
 - **CPT-29.2 Reading an invoice.** A PDF or a photo read behind the AI port into a supplier, a number, a date, an amount and lines (the label as printed, a quantity, a unit price). A file waits while the Mac is offline and is read when the network comes back. Depends on CPT-24.3.
 - **CPT-29.3 The lines matched by the core.** The supplier is found by name. A line is matched to an offer by the labels already confirmed for that supplier, then by the article's name. The price is converted to the pack of the offer. A line with no match asks to be linked or to create its article with its first offer. The total of the lines is checked against the invoice's amount. Depends on CPT-29.1 and CPT-29.2.
 - **CPT-29.4 The prices recorded.** On confirmation, in one write unit: each price as a dated price of its offer from the invoice's date, the articles to create with their first offer, and the label of each line kept for the next invoice. The offer retained never moves. The whole invoice undoes at once. Depends on CPT-29.3.
@@ -25,10 +25,10 @@ The tickets, only titled until the mockups are validated:
 
 The order: the core (CPT-29.1 to CPT-29.5), the screens (CPT-29.6 to CPT-29.9), the assistant and the export last (CPT-29.10).
 
-To settle before the tickets are written:
+Settled on 2026-12-04 ([`../../decisions.md`](../../decisions.md), "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5"):
 
-- **Prices excluding or including VAT.** A venue without VAT cannot recover the VAT it pays, so its cost is the price including VAT; a venue with VAT counts it excluding VAT. The mockups read every invoice excluding VAT.
-- **A photo from the iPhone.** The mockups offer "Prendre une photo avec l'iPhone" and "Numériser avec l'iPhone" in the menu. IA1 chose AirDrop then a drop on the window, and left the capture inside the application out.
-- **The files of the invoices.** Where they are kept, and whether the export of the data carries them (they can weigh a few megabytes each).
+- **VAT.** The price kept follows the venue: including VAT for a venue without VAT, excluding VAT otherwise.
+- **A photo from the iPhone.** By AirDrop then a drop on the window, as in IA1; the menu holds "Choisir un fichier…" alone.
+- **The files.** Kept beside the database and carried by the export of the data, as the proof of each price.
 
 Left out of M5: the invoices sent by e-mail and read from the mailbox, the delivery notes, the payment of the invoices, and the accounting export.

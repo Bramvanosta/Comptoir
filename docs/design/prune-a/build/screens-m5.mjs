@@ -33,7 +33,7 @@ const facTable = X("Table", { columns: ["Facture", "Date", { label: "Lignes", al
 const facToolbar = X("Toolbar", { title: "Factures", subtitle: "Novembre, 10 factures, 1 à relire" },
   X("PopUpButton", { value: "Tous les fournisseurs" }), X("SearchField", { placeholder: "Chercher une facture", shortcut: "⌘F", width: 200 }), B("Lire une facture…", { variant: "primary", icon: "receipt" }));
 const scrFac = (over) => screen({ side: side("ach", "fac"), toolbar: facToolbar, content: facTable, over });
-const readMenu = X("ContextMenu", { x: 1000, y: 46, items: [{ label: "Choisir un fichier…", shortcut: "⌘O", highlighted: true }, "-", { label: "Prendre une photo avec l'iPhone" }, { label: "Numériser avec l'iPhone" }] });
+// "Lire une facture…" opens the file panel at once: a photo from the iPhone comes by AirDrop, then a drop (decisions.md, 2026-12-04)
 
 // a drop on the window: the list under a veil, two files under the pointer
 const docGlyph = (size, color) => T("span", { style: { display: "flex", color } }, glyph("doc", size));
@@ -179,9 +179,9 @@ const scrSpend = () => screen({ side: side("ach", "sup"),
       X("Line", { label: "Le reste", detail: "2 articles et la livraison", value: "59,10 €" }))),
   ] });
 
-const M = (key, title, build) => [key, "Factures", title + ", proposé", build, "M5"];
+const M = (key, title, build) => [key, "Factures", title + "", build, "M5"];
 export const SCREENS_M5 = [
-  M("M5-factures", "Factures, lire une facture", () => scrFac(readMenu)),
+  M("M5-factures", "Les factures, une à relire", () => scrFac()),
   M("M5-deposer", "Déposer une facture sur la fenêtre", () => scrFac(drop)),
   M("M5-ouvrir", "Choisir le fichier", () => scrFac(openInvoices)),
   M("M5-lecture", "La facture lue, ligne par ligne", () => readPage(-1, fileInspector)),

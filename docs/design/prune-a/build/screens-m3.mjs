@@ -247,17 +247,17 @@ const scrUndoBlocked = () => scr({ nav: "act", pill: 1, toolbar: actTb("1 demand
   ] });
 
 export const SCREENS_M3 = [
-  ["Rapport-fournisseur", "Achats", "Rapport fournisseur, proposé sous Achats", scrReport, "M3"],
+  ["Rapport-fournisseur", "Achats", "Rapport fournisseur, sous Achats", scrReport, "M3"],
   ["Rapport-un-fournisseur", "Achats", "Un fournisseur : ce qui s'achète et ses prix", scrSupplier, "M3"],
   ["Rapport-prix-inchanges", "Achats", "Un fournisseur sans prix changé", scrSupplierFlat, "M3"],
   ["Article-comparer-offres", "Achats", "Comparer les offres d'un article", scrCompare, "M3"],
-  ["Article-hausse", "Achats", "Une hausse et les recettes touchées, proposé", scrRise, "M3"],
+  ["Article-hausse", "Achats", "Une hausse et les recettes touchées", scrRise, "M3"],
   ["Activite-demandes", "Activité", "Trois demandes à valider, le compteur", scrRequests, "M3"],
   ["Activite-demande-suppression", "Activité", "Demande de suppression", scrReqDelete, "M3"],
   ["Activite-demande-lot", "Activité", "Demande de changement en lot", scrReqBulk, "M3"],
   ["Activite-demande-recette", "Activité", "Demande de création d'une recette", scrReqRecipe, "M3"],
-  ["Activite-demande-refusee", "Activité", "Demande refusée, proposé", scrReqRefused, "M3"],
-  ["Activite-annuler", "Activité", "Annuler un changement, proposé", scrUndoAsk, "M3"],
-  ["Activite-annule", "Activité", "Changement annulé, proposé", scrUndone, "M3"],
-  ["Activite-plus-annulable", "Activité", "Changement qui ne s'annule plus, proposé", scrUndoBlocked, "M3"],
+  ["Activite-demande-refusee", "Activité", "Demande refusée", scrReqRefused, "M3"],
+  ["Activite-annuler", "Activité", "Annuler un changement", scrUndoAsk, "M3"],
+  ["Activite-annule", "Activité", "Changement annulé", scrUndone, "M3"],
+  ["Activite-plus-annulable", "Activité", "Changement qui ne s'annule plus", scrUndoBlocked, "M3"],
 ];

@@ -317,7 +317,7 @@ export const SCREENS_M2 = [
   ["Recettes-marge-marche", "Recettes", "Liste, marge sur Marché", scrMarche, "M2"],
   ["Recettes-sans-canal", "Recettes", "Liste, aucun canal", scrNoChannel, "M2"],
   ["Recette-sans-main-oeuvre", "Recettes", "Édition, sans main d'oeuvre", scrNoLabour, "M2"],
-  ["Recette-donner-un-prix", "Recettes", "Donner un prix sur un canal, proposé", scrGive, "M2"],
+  ["Recette-donner-un-prix", "Recettes", "Donner un prix sur un canal", scrGive, "M2"],
   ["Recette-copie-vendue", "Recettes", "Copie d'une recette vendue", scrCopy, "M2"],
   ["Recette-reglage-manquant", "Recettes", "Coût incomplet, prix du kWh manquant", scrNoKwh, "M2"],
   ["Recette-etape-appareil", "Recettes", "Étape, choisir l'appareil", scrStepChoose, "M2"],

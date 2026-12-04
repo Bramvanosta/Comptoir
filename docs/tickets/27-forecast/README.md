@@ -54,9 +54,6 @@ The tickets are only titled until M4 approaches (Q-603). Then they are written i
 
 The order: the core (CPT-27.1 to CPT-27.8), the incomplete cost (CPT-27.9), the screens (CPT-27.10 to CPT-27.14), the two exports (CPT-27.15, CPT-27.16), the assistant (CPT-27.17), and the AI with milestone IA (CPT-27.18).
 
-To settle before the tickets are written:
-
-- **The library of the Excel workbook.** Chosen and checked when CPT-27.15 is written.
-- **How the PDF dossier is drawn.** In the webview or by a library of the core, chosen with the printing of the technical sheet (epic 26) when CPT-27.16 is written.
+Settled on 2026-12-04 ([`../../decisions.md`](../../decisions.md), "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5"): the workbook is written by the core with `rust_xlsxwriter`; the dossier is a PDF made by the Typst engine of the core, the one the technical sheet brings in M1 (CPT-07.7).
 
 Left out of M4: real sales entered or imported and compared with the forecast, importing the till's sales history, the link with a till, and real cash tracking ([`../../product/catalog.md`](../../product/catalog.md), sorted later).

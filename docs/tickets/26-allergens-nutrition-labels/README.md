@@ -31,11 +31,12 @@ The tickets are only titled until AL approaches (Q-603). Then they are written i
 
 The order: the article first (CPT-26.1 to CPT-26.4), then the recipe in the core (CPT-26.5, CPT-26.6, CPT-26.8), its screens (CPT-26.7, CPT-26.9), the printing (CPT-26.10 to CPT-26.13), and the assistant and the export last (CPT-26.14).
 
-To settle before the tickets are written:
+Settled on 2026-12-04 ([`../../decisions.md`](../../decisions.md), "The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5"):
 
-- **The name of an article on a label.** The list of ingredients needs a name such as "farine de blé" where the article is "Farine T55". It could be a field of the article, or its name by default.
-- **The weight after baking.** The values per 100 g need it. It could be the weight of the yield (12 pieces of 100 g), or a loss typed on the recipe.
-- **What the regulation asks of a label.** The legal mentions for prepacked and non-prepacked food, checked against the official texts before CPT-26.8 and CPT-26.12 are written.
+- **The name on a label.** An optional name for the label on the article, a variant of its name, its name by default.
+- **The weight after baking.** The weight of one baked piece, or of the whole cake, typed on the recipe after weighing it once; until then the values per 100 g are incomplete.
+- **The rules.** The frame is in the decision: the name and the allergens shown on or next to each product sold, the poster as the notice of the tea room, the nutrition values voluntary for a craftsman selling his own products, the product label for direct sale, text at least 1.2 mm high. The articles are checked on EUR-Lex and Légifrance before CPT-26.8 and CPT-26.12 are written.
+- **The printing.** The poster and the labels are PDFs made by the Typst engine of the core (CPT-07.7), placed to the tenth of a millimetre.
 
 Left out of AL:
 

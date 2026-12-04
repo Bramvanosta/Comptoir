@@ -113,13 +113,13 @@ const printPoster = printSheet(0, posterMini, [
 
 const A_ = "Allergènes et valeurs";
 export const SCREENS_AL = [
-  ["AL-article", A_, "Les allergènes et les valeurs d'un article, proposé", () => scrArticle({ nav: "ach", item: "art" }), "AL"],
-  ["AL-article-modifier", A_, "Modifier les allergènes et les valeurs d'un article, proposé", () => scrArticle({ nav: "ach", item: "art" }, artEdit), "AL"],
-  ["AL-fiche", A_, "Sur la fiche technique, les allergènes et les valeurs, proposé", () => onSheet(), "AL"],
-  ["AL-detail-allergenes", A_, "Le détail des allergènes, par composant, proposé", () => onSheet(algDetail), "AL"],
-  ["AL-detail-valeurs", A_, "Le détail des valeurs, par composant, proposé", () => onSheet(detail), "AL"],
-  ["AL-etiquette", A_, "L'onglet Étiquette, proposé", () => onLabelTab(), "AL"],
-  ["AL-imprimer-affiche", A_, "Imprimer l'affiche des allergènes, proposé", () => onLabelTab(printPoster), "AL"],
-  ["AL-imprimer-vitrine", A_, "Imprimer les étiquettes vitrine, 8 par feuille, proposé", () => onLabelTab(printWindow), "AL"],
-  ["AL-imprimer-produit", A_, "Imprimer les étiquettes produit, 21 par feuille, proposé", () => onLabelTab(printProduct), "AL"],
+  ["AL-article", A_, "Les allergènes et les valeurs d'un article", () => scrArticle({ nav: "ach", item: "art" }), "AL"],
+  ["AL-article-modifier", A_, "Modifier les allergènes et les valeurs d'un article", () => scrArticle({ nav: "ach", item: "art" }, artEdit), "AL"],
+  ["AL-fiche", A_, "Sur la fiche technique, les allergènes et les valeurs", () => onSheet(), "AL"],
+  ["AL-detail-allergenes", A_, "Le détail des allergènes, par composant", () => onSheet(algDetail), "AL"],
+  ["AL-detail-valeurs", A_, "Le détail des valeurs, par composant", () => onSheet(detail), "AL"],
+  ["AL-etiquette", A_, "L'onglet Étiquette", () => onLabelTab(), "AL"],
+  ["AL-imprimer-affiche", A_, "Imprimer l'affiche des allergènes", () => onLabelTab(printPoster), "AL"],
+  ["AL-imprimer-vitrine", A_, "Imprimer les étiquettes vitrine, 8 par feuille", () => onLabelTab(printWindow), "AL"],
+  ["AL-imprimer-produit", A_, "Imprimer les étiquettes produit, 21 par feuille", () => onLabelTab(printProduct), "AL"],
 ];
