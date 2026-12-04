@@ -20,7 +20,7 @@
   }
   function Badge(p) {
     var s = num(p.size, 32);
-    return h("span", { className: cx("pa-badge", "pa-hue-" + (p.hue || "slate")), style: { width: s, height: s, borderRadius: Math.round(s * 0.28) }, role: p.label ? "img" : undefined, "aria-label": p.label },
+    return h("span", { className: cx("pa-badge", "pa-hue-" + (p.hue || "slate")), style: { width: s, height: s, borderRadius: yes(p.round) ? s / 2 : Math.round(s * 0.28) }, role: p.label ? "img" : undefined, "aria-label": p.label },
       h(Icon, { name: p.icon || "package", size: Math.round(s * 0.56) }));
   }
   function Kbd(p) { return h("kbd", { className: "pa-kbd" }, p.children); }
@@ -66,7 +66,7 @@
       h(Icon, { name: "search", size: 15 }), h("span", null, p.value || p.placeholder), p.shortcut ? h(Kbd, null, p.shortcut) : null);
   }
   function PopUpButton(p) {
-    return h("button", { type: "button", className: "pa-pop", style: p.width ? { width: p.width } : undefined, "aria-haspopup": "listbox" },
+    return h("button", { type: "button", className: cx("pa-pop", yes(p.fill) && "is-fill"), style: p.width ? { width: p.width } : undefined, "aria-haspopup": "listbox" },
       h("span", null, p.icon ? h(Icon, { name: p.icon, size: 15 }) : null, p.label ? h("em", null, p.label) : null, p.value),
       h(Icon, { name: "chevrons-up-down", size: 13 }));
   }
@@ -87,7 +87,7 @@
   }
   function Chip(p) {
     return h("button", { type: "button", className: cx("pa-chip", p.hue && "has-badge", yes(p.selected) && "is-on"), "aria-pressed": yes(p.selected) ? "true" : "false" },
-      p.hue ? h(Badge, { hue: p.hue, icon: p.icon, size: 22 }) : null, p.children, p.count != null ? h("small", null, p.count) : null);
+      p.hue ? h(Badge, { hue: p.hue, icon: p.icon, size: 22, round: true }) : null, p.children, p.count != null ? h("small", null, p.count) : null);
   }
 
   /* ---------- the window ---------- */
