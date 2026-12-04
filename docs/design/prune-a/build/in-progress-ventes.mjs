@@ -497,17 +497,22 @@ const scrDash = (over, look) => screen({ side: side("dash"), over,
     sec("Par carnet", "janvier à novembre", X("Table", { columns: ["Carnet", end("2026"), end("2025"), end("Évolution"), end("Panier moyen")],
       rows: DASH_BOOKS.map((b) => ({ cells: [{ name: { hue: b[0], icon: b[1], title: b[2] } }, { text: b[3] }, { text: b[4], tone: "muted" }, { rate: b[5], tone: "good" }, { text: b[6], numeric: false }] })) })),
   ],
+  // one inspector, the assistant's: it reads the month, then lists what it spots and the prices to look at again;
+  // "Voir" or a price opens the detail in the same inspector (Encours-V-x-regarder)
   inspector: look || [
     isec("Le mois lu", "Assistant exemple", T("div", { style: { display: "flex", gap: 10, alignItems: "flex-start" } }, X("Badge", { hue: "blue", icon: "bot", size: 28 }),
-      X("Text", {}, "Novembre est ton meilleur mois : + 12 % sur novembre 2025, porté par les commandes. Les marchés tiennent, sauf sous la pluie : 431,60 € le 7 nov., 641,00 € au sec le 14.")),
-      gap(10, small("Comptoir calcule les chiffres ; l'assistant les lit."))),
+      X("Text", {}, "Ton meilleur mois : + 12 % sur novembre 2025, porté par les commandes. Les marchés baissent sous la pluie."))),
+    isec("À regarder", "4 points", X("List", {},
+      X("ListRow", { hue: "signal", icon: "coins", badgeSize: 28, title: "Espèces", subtitle: "3e mois d'écart de suite" }, B("Voir", { size: "small" })),
+      X("ListRow", { hue: "signal", icon: "receipt", badgeSize: 28, title: "Grossiste exemple", subtitle: "3 fois l'habitude" }, B("Voir", { size: "small" })),
+      X("ListRow", { hue: "gold", icon: "tartelette", badgeSize: 28, title: "Tartelette, marché", subtitle: "vendue en entier" }, B("5,50 € ?", { size: "small" })),
+      X("ListRow", { hue: "gold", icon: "flan", badgeSize: 28, title: "Flan, la part", subtitle: "marge sous 35 %", subtitleTone: "warn" }, B("4,20 € ?", { size: "small" })))),
     isec("Face au prévisionnel", "janvier à novembre", X("Lines", {},
       X("Line", { label: "Prévu", value: "98 000,00 €" }),
       X("Line", { label: "Réel", detail: "+ 3 %", detailTone: "good", value: "101 029,40 €" }))),
     isec("Ce qui bouge", "face à 2025", X("Lines", {},
       X("Line", { label: "Number cake", detail: "14 commandes, 6 en 2025", detailTone: "good", value: "+ 133 %" }),
-      X("Line", { label: "Panier moyen au salon", detail: "10,80 € en 2025", detailTone: "good", value: "+ 6 %" }),
-      X("Line", { label: "Flan vanille au marché", detail: "61 % vendus, 78 % en 2025", detailTone: "warn", value: "− 17 points", valueTone: "warn" }))),
+      X("Line", { label: "Panier moyen au salon", detail: "10,80 € en 2025", detailTone: "good", value: "+ 6 %" }))),
   ] });
 
 // ---------- The ideas Bram kept on 2026-12-04, part of the milestone ----------
@@ -564,14 +569,18 @@ const scrSpendProposed = () => screen({ side: side("cpt", "depenses"),
   ] });
 
 // what the assistant spots, and the prices to look at again: Comptoir computes, the assistant points and explains
+// one point opened from "À regarder": the price of the tartelette at the market, the figures by Comptoir, the reading by the assistant
+// at 5,00 € and a full cost of 2,90 €, the margin is 42 %; at 5,50 €, 47 %
 const dashLook = [
-  isec("À regarder", "repéré par l'assistant", X("List", {},
-    X("ListRow", { hue: "signal", icon: "coins", badgeSize: 28, title: "Espèces", subtitle: "3e mois d'écart de suite" }, B("Voir", { size: "small" })),
-    X("ListRow", { hue: "signal", icon: "receipt", badgeSize: 28, title: "Grossiste exemple", subtitle: "335,96 €, 3 fois l'habitude" }, B("Voir", { size: "small" })))),
-  isec("Prix à revoir", "", X("List", {},
-    X("ListRow", { hue: "gold", icon: "tartelette", badgeSize: 28, title: "Tartelette, marché", subtitle: "toujours vendue en entier" }, B("5,50 € ?", { size: "small" })),
-    X("ListRow", { hue: "gold", icon: "flan", badgeSize: 28, title: "Flan, la part", subtitle: "marge 28 %, sous 35 %", subtitleTone: "warn" }, B("4,20 € ?", { size: "small" }))),
-    gap(10, small("Rien ne change sans toi."))),
+  X("InspectorHeader", { hue: "gold", icon: "tartelette", title: "Tartelette, marché", subtitle: "Prix à revoir, 1 sur 4 à regarder" }),
+  isec("Pourquoi", "Assistant exemple", T("div", { style: { display: "flex", gap: 10, alignItems: "flex-start" } }, X("Badge", { hue: "blue", icon: "bot", size: 28 }),
+    X("Text", {}, "Vendue en entier à chacun de tes 6 derniers marchés, souvent avant midi. À 5,50 €, elle reste sous le prix des commandes."))),
+  isec("Les chiffres", "calculés par Comptoir", X("Lines", {},
+    X("Line", { label: "Prix au marché", value: "5,00 €" }),
+    X("Line", { label: "Coût complet", value: "2,90 €" }),
+    X("Line", { label: "Marge", detail: "à 5,50 € : 47 %", detailTone: "good", value: "42 %" }),
+    X("Line", { label: "Prix en commande", value: "5,50 €" }))),
+  isec("Le prix au marché", "rien ne change sans toi", X("Actions", { align: "start" }, B("Garder 5,00 €"), B("Passer à 5,50 €", { variant: "primary" }))),
 ];
 
 export const SALES_BLOCK = {
@@ -579,8 +588,8 @@ export const SALES_BLOCK = {
   title: "Ventes et comptes, jalon V",
   intro: "Le jalon V, après la synchronisation et avant le mobile. Comptoir garde chaque vente de chaque carnet (la caisse du salon, les commandes, les marchés), avec la précision que tu as ; les paiements et les dépenses ; il les relie au relevé de banque et aux espèces comptées, et dit ce qui manque avant d'envoyer le mois au comptable. Il n'encaisse rien (la caisse, c'est SumUp), ne fait ni devis ni facture (l'outil de ton comptable) et ne tient pas les comptes. Le tableau de bord réunit les chiffres ; l'assistant lit, propose et explique, Comptoir calcule chaque chiffre. Tout passe aussi par MCP. Commente un écran pour dire ce que tu gardes.",
   rows: [
-    ["Encours-V-tableau", "Le tableau de bord", scrDash, "Toutes les données en un endroit : l'année face à la précédente, mois par mois et carnet par carnet, le réel face au prévisionnel, le panier moyen, ce qui monte et ce qui baisse. L'assistant lit le mois ; Comptoir calcule chaque chiffre. Filtré par année, par année de comparaison et par carnet."],
-    ["Encours-V-x-regarder", "Ce que l'assistant repère", () => scrDash(null, dashLook), "Dans le tableau de bord : ce qui sort de l'habitude (un écart d'espèces qui revient, une dépense trois fois plus grosse) et les prix à revoir (un produit toujours vendu en entier, une marge sous l'objectif). Comptoir calcule le prix minimum ; l'assistant repère et explique."],
+    ["Encours-V-tableau", "Le tableau de bord", scrDash, "Toutes les données en un endroit : l'année face à la précédente, mois par mois et carnet par carnet, le réel face au prévisionnel, le panier moyen, ce qui monte et ce qui baisse. Le panneau est celui de l'assistant : il lit le mois et liste ce qui est à regarder ; Comptoir calcule chaque chiffre. Filtré par année, par année de comparaison et par carnet."],
+    ["Encours-V-x-regarder", "Un point à regarder, ouvert", () => scrDash(null, dashLook), "Le tableau de bord n'a qu'un panneau, celui de l'assistant : le mois lu, puis « À regarder », qui réunit ce qui sort de l'habitude (un écart d'espèces qui revient, une dépense trois fois plus grosse) et les prix à revoir (un produit toujours vendu en entier, une marge sous l'objectif). Un point s'ouvre dans ce même panneau : pourquoi, les chiffres de Comptoir, et le choix, qui reste le tien."],
     ["Encours-V-x-question", "Une question en une phrase", () => scrDash(askSales), "⌘K, une question sur les ventes : l'assistant comprend la phrase, Comptoir trouve les chiffres et les compare à l'an passé. La même question passe par MCP depuis l'assistant."],
     ["Encours-V-mois", "Le mois et ce qui manque", () => scrMonth(), "Le mois réunit les trois carnets, les paiements attendus et ceux retrouvés sur le relevé et dans la caisse. « Ce qui manque » liste ce qui empêche un mois complet ; rien ne bloque. Un doublon possible (un ticket de caisse qui paie une commande) est proposé, pas décidé. La précision des ventes nourrit le prévisionnel (M4, source « mesuré »)."],
     ["Encours-V-export", "Exporter le mois", () => scrMonth(exportSheet), "L'export pour le comptable : ventes, TVA collectée par taux, dépenses avec la TVA déductible, banque et espèces. Les points ouverts partent dans une note. Clôturer un mois le fige ; une correction va dans le mois en cours."],
