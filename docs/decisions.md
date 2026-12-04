@@ -573,7 +573,7 @@ Decided by Bram on 2026-12-04, in a comment on the mockups of the milestone Mobi
 
 Decided by Bram on 2026-12-04, on proposals drawn apart the same day. The nutrition values join the allergens in milestone AL: they are no longer an idea for later. The screens are in `docs/design/prune-a/build/screens-al.mjs` and replace the earlier tab "Allergènes":
 
-- An article has its allergens and its values per 100 g, typed on the article.
+- An article has its allergens and its values per 100 g, shown together in the table of the articles and its inspector, and typed together in one sheet, "Modifier…".
 - A recipe's allergens and values are drawn from its components. They show in the narrow column of the technical sheet, the allergens as tags and a piece's values in four lines. Each has a "Détail…" that opens a sheet: the allergens with the component that brings each, what the recipe does not contain and each component's allergens; the values per 100 g and per piece, and what each component brings.
 - A third tab beside "Fiche technique" and "Édition", "Étiquette", keeps every detail: the allergens, the values table, what is still to type, and the product label as it prints.
 - "Imprimer…" there offers three formats: the poster of the allergens (A4), the window labels (8 to an A4 sheet) and the product labels with ingredients and values (21 to an A4 sheet). A sheet of labels mixes recipes: the tab's recipe first, others added, each with its number of labels.

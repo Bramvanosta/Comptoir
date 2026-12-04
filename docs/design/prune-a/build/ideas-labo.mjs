@@ -58,22 +58,6 @@ const ARTA = [
   ["Lait entier", "blue", "milk", "Ingrédient", ["lait"], []],
   ["Citron vert", "green", "citron", "Ingrédient", null, []],
 ];
-const algTable = X("Table", { columns: ["Article", "Allergènes"], rows: ARTA.map((a) => ({
-  ...(a[0] === "Chocolat noir 64 %" ? { selected: true } : {}), ...(a[4] === null ? { flagged: true } : {}),
-  cells: [{ name: { hue: a[1], icon: a[2], title: a[0], subtitle: a[3] } },
-    a[4] === null ? { rate: "Pas saisis", tone: "warn" } : a[4].length ? { text: a[4].map((k) => A[k].name).join(", ") + (a[5].length ? ", traces de " + a[5].map((k) => A[k].name.toLowerCase()).join(", ") : ""), numeric: false } : { text: "aucun", tone: "muted", numeric: false }],
-})) });
-const scrArticle = (nav = { side: side("ach", "art") }) => screen({ ...nav,
-  toolbar: bar("Articles", "15 articles, 1 sans allergènes saisis", X("PopUpButton", { value: "Ingrédients" }), X("SearchField", { placeholder: "Chercher un article", shortcut: "⌘F" }), B("Nouvel article", { variant: "primary", icon: "plus" })),
-  content: algTable,
-  inspector: [
-    X("InspectorHeader", { hue: "copper", icon: "chocolat", title: "Chocolat noir 64 %", tags: ["Ingrédient", "En grammes", "3 recettes"] }),
-    isec("Allergènes", "2 sur 14", chips(["soja", "lait"])),
-    isec("Traces possibles", "1", row(6, X("Chip", { hue: "amber", icon: "nut", selected: true }, "Fruits à coque"), B("Ajouter", { size: "small", icon: "plus" }))),
-    isec("D'après", "", X("Lines", {},
-      X("Line", { label: "Étiquette du fournisseur", detail: "Chocolatier exemple, sac de 5 kg", value: "2 déc. 2026" })),
-      X("Actions", {}, B("Enregistrer", { variant: "primary" }))),
-  ] });
 
 // which component brings each allergen: print.mjs, "allergens" of the tartelette
 const FROM = [["gluten", "Pâte sucrée", "farine T55"], ["oeufs", "Pâte sucrée, crème citron, meringue italienne", "oeufs entiers liquides"], ["lait", "Crème citron, beurre pour les moules", "beurre doux 82 %"], ["fruits-a-coque", "Pâte sucrée", "poudre d'amande"]];
@@ -452,20 +436,35 @@ const scrLoss = () => screen({ side: side("labo", "pertes"),
 const NUT = [["Beurre doux 82 %", "gold", "beurre", "745"], ["Crème liquide 35 %", "blue", "creme", "337"], ["Farine T55", "slate", "farine", "349"],
   ["Sucre semoule", "slate", "sucre", "400"], ["Oeufs entiers liquides", "amber", "egg", "140"], ["Poudre d'amande", "copper", "amande", "612"],
   ["Pistache émondée", "green", "pistache", "598"], ["Chocolat noir 64 %", "copper", "chocolat", "565"], ["Lait entier", "blue", "milk", "65"], ["Citron vert", "green", "citron", null]];
-const nutTable = X("Table", { columns: ["Article", { label: "Pour 100 g", align: "end" }], rows: NUT.map((a) => ({
-  ...(a[0] === "Chocolat noir 64 %" ? { selected: true } : {}), ...(a[3] === null ? { flagged: true } : {}),
-  cells: [{ name: { hue: a[1], icon: a[2], title: a[0], subtitle: "Ingrédient" } }, a[3] === null ? { rate: "Pas saisies", tone: "warn" } : { text: a[3] + " kcal", numeric: true }],
-})) });
 const per100 = (rows) => X("Lines", {}, rows.map(([l, d, v]) => X("Line", { label: l, ...(d ? { detail: d } : {}), value: v })));
-const scrNutArticle = (nav = { side: side("ach", "art") }) => screen({ ...nav,
-  toolbar: bar("Articles", "15 articles, 1 sans valeurs saisies", X("PopUpButton", { value: "Ingrédients" }), X("SearchField", { placeholder: "Chercher un article", shortcut: "⌘F" }), B("Nouvel article", { variant: "primary", icon: "plus" })),
-  content: nutTable,
+// one table and one inspector: an article's allergens and its values side by side, typed together in one sheet
+const artTable = X("Table", { columns: ["Article", "Allergènes", { label: "Pour 100 g", align: "end" }], rows: ARTA.map((a, i) => ({
+  ...(a[0] === "Chocolat noir 64 %" ? { selected: true } : {}), ...(a[4] === null ? { flagged: true } : {}),
+  cells: [{ name: { hue: a[1], icon: a[2], title: a[0], subtitle: a[3] } },
+    a[4] === null ? { rate: "Pas saisis", tone: "warn" } : a[4].length ? { text: a[4].map((k) => A[k].name).join(", ") + (a[5].length ? ", traces de " + a[5].map((k) => A[k].name.toLowerCase()).join(", ") : ""), numeric: false } : { text: "aucun", tone: "muted", numeric: false },
+    NUT[i][3] === null ? { text: "", numeric: true } : { text: NUT[i][3] + " kcal", numeric: true }],
+})) });
+const scrArticle = (nav = { side: side("ach", "art") }, over) => screen({ ...nav, over,
+  toolbar: bar("Articles", "15 articles, 1 à compléter", X("PopUpButton", { value: "Ingrédients" }), X("SearchField", { placeholder: "Chercher un article", shortcut: "⌘F" }), B("Nouvel article", { variant: "primary", icon: "plus" })),
+  content: artTable,
   inspector: [
     X("InspectorHeader", { hue: "copper", icon: "chocolat", title: "Chocolat noir 64 %", tags: ["Ingrédient", "En grammes", "3 recettes"] }),
-    isec("Valeurs pour 100 g", "", X("Figure", { value: "565", unit: "kcal" }), mt(12, per100([["Matières grasses", "dont saturées 25 g", "41 g"], ["Glucides", "dont sucres 34 g", "38 g"], ["Protéines", "", "8,1 g"], ["Sel", "", "0,02 g"]]))),
+    isec("Allergènes", "2 sur 14", row(6, ...["soja", "lait"].map((k) => X("Tag", { icon: A[k].icon }, A[k].name)), X("Tag", { tone: "outline", icon: A["fruits-a-coque"].icon }, "traces de fruits à coque"))),
+    isec("Valeurs pour 100 g", "", per100([["Énergie", "", "565 kcal"], ["Matières grasses", "dont saturées 25 g", "41 g"], ["Glucides", "dont sucres 34 g", "38 g"], ["Protéines", "", "8,1 g"], ["Sel", "", "0,02 g"]])),
     isec("D'après", "", X("Lines", {}, X("Line", { label: "Étiquette du fournisseur", detail: "Chocolatier exemple, sac de 5 kg", value: "2 déc. 2026" })),
-      X("Actions", {}, B("Lire l'étiquette…", { icon: "camera" }), B("Modifier"))),
+      X("Actions", {}, B("Modifier…"))),
   ] });
+// "Modifier…": the allergens, the traces and the values per 100 g, in one sheet
+const VAL = [["Énergie", "565 kcal"], ["Matières grasses", "41 g"], ["dont saturées", "25 g"], ["Glucides", "38 g"], ["dont sucres", "34 g"], ["Protéines", "8,1 g"], ["Sel", "0,02 g"]];
+const artEdit = X("Sheet", { x: 290, width: 940, hue: "copper", icon: "chocolat", title: "Chocolat noir 64 %", text: "Les allergènes et les valeurs pour 100 g, d'après l'étiquette du fournisseur." },
+  X("SheetPart", {}, T("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) 280px", gap: 32, alignItems: "start" } },
+    T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
+      field("Allergènes", chips(["soja", "lait"])),
+      field("Traces possibles", row(6, X("Chip", { hue: "amber", icon: "nut", selected: true }, "Fruits à coque"), B("Ajouter", { size: "small", icon: "plus" })))),
+    T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, T("span", { className: "pa-label" }, "Valeurs pour 100 g"),
+      ...VAL.map(([l, v]) => T("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) 104px", alignItems: "center", gap: 12 } },
+        T("span", { style: { fontSize: 13, ...(l.startsWith("dont") ? { paddingLeft: 12, color: "var(--muted)" } : {}) } }, l), tf(v, { numeric: true, align: "end" })))))),
+  X("Actions", {}, B("Annuler"), B("Enregistrer", { variant: "primary" })));
 
 export const IDEAS_LABO = [
   ["Labo-etiquettes", "Étiquettes", "Les étiquettes des produits, idée", scrLabels, "Labo et conformité"],
@@ -483,4 +482,4 @@ export const IDEAS_LABO = [
   ["Labo-pertes", "Pertes et invendus", "Les invendus par jour et par marché, idée", scrLoss, "Labo et conformité"],
   ["Labo-douchette", "Douchette", "Scanner les lots à la réception, idée", scrScan, "Labo et conformité"],
 ];
-export { posterMini, paperBox, INK, FROM, compAlg, A, ALG, algTags, scrArticle, scrNutArticle };
+export { posterMini, paperBox, INK, FROM, compAlg, A, ALG, algTags, scrArticle, artEdit };

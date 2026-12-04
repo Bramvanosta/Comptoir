@@ -4,7 +4,7 @@
 // "Imprimer…" there offers the poster, the window labels and the product labels. Rows: [key, area, title, build, milestone].
 // Example data: the tartelette of the reference, 12 pieces of 100 g.
 import { X, T, B, screen, sec, isec, field, tf, COMP, STEPS, recipeActions } from "./screens.mjs";
-import { posterMini, paperBox, INK, FROM, compAlg, A, ALG, algTags, scrArticle, scrNutArticle } from "./ideas-labo.mjs";
+import { posterMini, paperBox, INK, FROM, compAlg, A, ALG, algTags, scrArticle, artEdit } from "./ideas-labo.mjs";
 
 const ALLERGENS = [["wheat", "Gluten"], ["egg", "Oeufs"], ["milk", "Lait"], ["nut", "Fruits à coque"]];
 const tags = () => T("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, ALLERGENS.map(([i, n]) => X("Tag", { icon: i }, n)));
@@ -113,8 +113,8 @@ const printPoster = printSheet(0, posterMini, [
 
 const A_ = "Allergènes et valeurs";
 export const SCREENS_AL = [
-  ["AL-article-allergenes", A_, "Les allergènes d'un article, proposé", () => scrArticle({ nav: "ach", item: "art" }), "AL"],
-  ["AL-article-valeurs", A_, "Les valeurs d'un article pour 100 g, proposé", () => scrNutArticle({ nav: "ach", item: "art" }), "AL"],
+  ["AL-article", A_, "Les allergènes et les valeurs d'un article, proposé", () => scrArticle({ nav: "ach", item: "art" }), "AL"],
+  ["AL-article-modifier", A_, "Modifier les allergènes et les valeurs d'un article, proposé", () => scrArticle({ nav: "ach", item: "art" }, artEdit), "AL"],
   ["AL-fiche", A_, "Sur la fiche technique, les allergènes et les valeurs, proposé", () => onSheet(), "AL"],
   ["AL-detail-allergenes", A_, "Le détail des allergènes, par composant, proposé", () => onSheet(algDetail), "AL"],
   ["AL-detail-valeurs", A_, "Le détail des valeurs, par composant, proposé", () => onSheet(detail), "AL"],
