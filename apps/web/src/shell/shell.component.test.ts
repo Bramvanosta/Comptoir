@@ -252,3 +252,43 @@ test("CPT-24.2 AC4: the event of Réglages… (⌘,) in the menu opens the Régl
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Réglages");
   await checkScreen(page);
 });
+
+test("CPT-25.26 AC1: with the system in dark, the frame takes the dark values, and the light ones once light is forced", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openScreen(page, { screen: Screen.Shell, state: "appearances" });
+
+  const colours = () =>
+    page.evaluate(() => {
+      const navigation = document.querySelector('nav[aria-label="Navigation"]');
+      return {
+        ground: getComputedStyle(document.body).backgroundColor,
+        text: getComputedStyle(document.body).color,
+        sidebar: navigation === null ? "" : getComputedStyle(navigation).backgroundColor,
+        scheme: getComputedStyle(document.documentElement).colorScheme,
+      };
+    });
+  const forced = async (theme: "light" | "dark" | null) => {
+    await page.evaluate((chosen) => {
+      if (chosen === null) {
+        document.documentElement.removeAttribute("data-theme");
+      } else {
+        document.documentElement.setAttribute("data-theme", chosen);
+      }
+    }, theme);
+    return colours();
+  };
+  const ofTheSystem = await colours();
+  expect(ofTheSystem.scheme).toBe("dark");
+  // The dark values are those the gallery's references draw under `[data-theme="dark"]`.
+  expect(await forced("dark")).toEqual(ofTheSystem);
+  const light = await forced("light");
+  expect(light.scheme).toBe("light");
+  expect(light.ground).not.toBe(ofTheSystem.ground);
+  expect(light.text).not.toBe(ofTheSystem.text);
+  expect(light.sidebar).not.toBe(ofTheSystem.sidebar);
+  await page.emulateMedia({ colorScheme: "light" });
+  expect(await forced(null)).toEqual(light);
+  await keepScreen(page);
+});

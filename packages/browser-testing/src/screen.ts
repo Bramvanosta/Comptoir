@@ -3,15 +3,19 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { brokenAccessibilityRules } from "./accessibility.ts";
 
-// The one theme so far.
-const THEME = "light";
+// The appearances of the window, the system's light then its dark (docs/decisions.md, "The redesign
+// on Prune A, lot 12", P-1): every screen is checked and kept in both.
+const THEMES = ["light", "dark"] as const;
 
 // The window of the Mac application at its default size; a Mac application has no phone layout
 // (docs/decisions.md, "The redesign on Prune A, lot 12", P-12). The height only sets what is seen
 // without scrolling: the screenshot takes the whole page.
 const VIEWPORTS = [{ width: 1280, height: 800 }] as const;
 
-/** A screen as a test shows it: `home` and `empty` give the files `home-empty-light-*.png`. */
+/**
+ * A screen as a test shows it: `home` and `empty` give the files `home-empty-light-*.png` and
+ * `home-empty-dark-*.png`.
+ */
 export interface ScreenState {
   readonly screen: string;
   readonly state: string;
@@ -51,12 +55,13 @@ async function requireWidth(page: Page, asked: number, shown: ScreenState): Prom
 
 /**
  * Checks the accessibility of the page as it is and keeps it as screenshots, whole, at the width
- * of the window, `<screen>-<state>-<theme>-<width>.png` in the folder, then gives
- * the page back at the size it had. It fails if the page does not have the asked width when the
- * rules are checked or once the screenshot is taken. A screen that breaks a rule at a width fails
- * with each rule and each element, and leaves no screenshot. The journeys and the component tests
- * of the screens both keep their screens through this, so that none is kept unchecked and all are
- * named the same way.
+ * of the window, `<screen>-<state>-<theme>-<width>.png` in the folder, in the system's light then in
+ * its dark (`prefers-color-scheme`), then gives the page back at the size and in the appearance it
+ * had. It fails if the page does not have the asked width when the rules are checked or once the
+ * screenshot is taken. A screen that breaks a rule in an appearance at a width fails with each rule
+ * and each element, and leaves no screenshot. The journeys and the component tests of the screens
+ * both keep their screens through this, so that none is kept unchecked and all are named the same
+ * way.
  */
 export async function checkAndKeepScreenIn(
   folder: string,
@@ -64,22 +69,28 @@ export async function checkAndKeepScreenIn(
   shown: ScreenState,
 ): Promise<void> {
   const sizeBefore = page.viewportSize();
-  await page.emulateMedia({ colorScheme: THEME });
+  const themeBefore = await page.evaluate(() =>
+    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+  );
   const screenshots: Screenshot[] = [];
   const failures: string[] = [];
-  for (const viewport of VIEWPORTS) {
-    await page.setViewportSize(viewport);
-    await requireWidth(page, viewport.width, shown);
-    const broken = await brokenAccessibilityRules(page);
-    if (broken.length > 0) {
-      failures.push(`At the width ${viewport.width}:`, ...broken);
+  for (const theme of THEMES) {
+    await page.emulateMedia({ colorScheme: theme });
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await requireWidth(page, viewport.width, shown);
+      const broken = await brokenAccessibilityRules(page);
+      if (broken.length > 0) {
+        failures.push(`In ${theme}, at the width ${viewport.width}:`, ...broken);
+      }
+      screenshots.push({
+        file: join(folder, `${nameOfScreen(shown)}-${theme}-${viewport.width}.png`),
+        image: await page.screenshot({ fullPage: true }),
+      });
+      await requireWidth(page, viewport.width, shown);
     }
-    screenshots.push({
-      file: join(folder, `${nameOfScreen(shown)}-${THEME}-${viewport.width}.png`),
-      image: await page.screenshot({ fullPage: true }),
-    });
-    await requireWidth(page, viewport.width, shown);
   }
+  await page.emulateMedia({ colorScheme: themeBefore });
   if (sizeBefore !== null) {
     await page.setViewportSize(sizeBefore);
   }

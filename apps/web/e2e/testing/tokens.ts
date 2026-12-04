@@ -18,9 +18,28 @@ export async function tokenValue(name: string): Promise<string> {
   return value.trim();
 }
 
+/** The value the tokens file gives a token in the dark appearance, forced by `[data-theme="dark"]`. */
+export async function darkTokenValue(name: string): Promise<string> {
+  const tokens = await readFile(TOKENS_FILE, "utf8");
+  const [, dark] = /\n\[data-theme="dark"\] \{\n([^}]*)\}/.exec(tokens) ?? [];
+  const [, value] = new RegExp(`(?<![\\w-])${name}:([^;]+);`).exec(dark ?? "") ?? [];
+  if (value === undefined) {
+    throw new Error(`The tokens file holds no token ${name} in the dark appearance.`);
+  }
+  return value.trim();
+}
+
 /** The colour of a token as a browser gives a computed colour: `rgb(251, 243, 240)`. */
 export async function tokenColour(name: string): Promise<string> {
-  const value = await tokenValue(name);
+  return colourOf(name, await tokenValue(name));
+}
+
+/** The colour of a token in the dark appearance, as a browser gives a computed colour. */
+export async function darkTokenColour(name: string): Promise<string> {
+  return colourOf(name, await darkTokenValue(name));
+}
+
+function colourOf(name: string, value: string): string {
   const [, ...channels] = HEXADECIMAL_COLOUR.exec(value) ?? [];
   if (channels.length === 0) {
     throw new Error(`The token ${name} is not a colour of six hexadecimal digits: ${value}.`);

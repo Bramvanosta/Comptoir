@@ -50,11 +50,17 @@ describe("the tokens written from Prune A", () => {
 
   it("CPT-25.1 AC1: hold the light values on the root and the dark ones under the dark theme", () => {
     expect(css).toContain(
-      ":root {\n  color-scheme: light;\n  --bg: #fbf4f1;\n  --status-online: #1f7a55;",
+      ':root, [data-theme="light"] {\n  color-scheme: light;\n  --bg: #fbf4f1;\n  --status-online: #1f7a55;',
     );
     expect(css).toContain('[data-theme="dark"] {\n  color-scheme: dark;\n  --bg: #1b1220;\n');
     expect(css).not.toContain(
       "--status-online: #1f7a55;\n  --shadow-menu: 0 1px 2px rgba(0,0,0,.2);\n}\n:root",
+    );
+  });
+
+  it("CPT-25.26 AC1: take the dark values on a screen whose system is in dark, unless the light theme is forced", () => {
+    expect(css).toContain(
+      '@media screen and (prefers-color-scheme: dark) {\n  :root:not([data-theme="light"]) {\n    color-scheme: dark;\n    --bg: #1b1220;\n  }\n}',
     );
   });
 

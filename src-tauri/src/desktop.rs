@@ -9,14 +9,17 @@ use tauri::menu::{
     AboutMetadata, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu as NativeSubmenu,
 };
 use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
+use tauri::window::Color;
+use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use crate::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use crate::appearance::{AppearanceFile, Theme, appearance_is_choosable_on_macos, theme_of};
 use crate::assistant::{
     ClaudeKeyCheck, ClaudeSheetReading, Keychain, SipsPreparation, keychain_service,
 };
 use crate::commands::photo_reading_commands::DesktopPhotoReader;
+use crate::contract::Appearance;
 use crate::export::{
     EXPORT_EXTENSION, EXPORT_FILE_KIND, EXPORT_MENU_ITEM, ExportDialogs, ExportPorts, ExportSaid,
     SAVE_DIALOG_TITLE, export_from_the_menu,
@@ -38,7 +41,9 @@ pub(crate) const MAIN_WINDOW: &str = "main";
 /// start it opens the database in the folder of its data (`startup::data_folder`), then creates
 /// the window (`create: false` in `tauri.conf.json`), titled with the product name and shown once
 /// its page has loaded so it never opens blank; a database that cannot be opened is said in a
-/// native dialog and no window opens. The menu bar is the one `menu::menu_bar` describes, in
+/// native dialog and no window opens. The appearance kept in that folder is applied to the
+/// application before the window is made, its ground following the theme then and whenever the
+/// theme changes (`crate::appearance`). The menu bar is the one `menu::menu_bar` describes, in
 /// French, the export and the import found by their ids. Once the window is made, the feed of the
 /// updates is read at most once a day and an update found offered in a native dialog
 /// (`updates::check_for_an_update_at_start`).
@@ -71,6 +76,12 @@ pub fn run() {
                 // The interface listens for the event and opens the screen in place: the
                 // Réglages, the creation of a recipe or the screen of a photo.
                 let _ = window.eval(format!("window.dispatchEvent(new CustomEvent({sent:?}))"));
+            }
+        })
+        .on_window_event(|window, event| {
+            // The ground before the page draws follows the theme, the system's included.
+            if let WindowEvent::ThemeChanged(theme) = event {
+                let _ = window.set_background_color(Some(ground_of(*theme)));
             }
         })
         .on_page_load(|webview, payload| {
@@ -128,12 +139,76 @@ pub fn run() {
                 .clone();
             // The title is the product name, which the configuration writes once.
             window.title = app.package_info().name.clone();
-            WebviewWindowBuilder::from_config(&handle, &window)?.build()?;
+            let theme = theme_of(
+                AppearanceFile::in_folder(&folder).read(),
+                appearance_is_choosable_here(),
+            );
+            handle.set_theme(theme.map(tauri_theme));
+            window.theme = theme.map(tauri_theme);
+            let built = WebviewWindowBuilder::from_config(&handle, &window)?.build()?;
+            follow_the_ground(&built);
             crate::updates::check_for_an_update_at_start(handle, folder);
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("the desktop application runs");
+}
+
+/// Whether the appearance may be chosen on the macOS the application runs on, as `NSProcessInfo`
+/// gives its version.
+#[cfg(target_os = "macos")]
+pub(crate) fn appearance_is_choosable_here() -> bool {
+    let version = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
+    appearance_is_choosable_on_macos(version.majorVersion, version.minorVersion)
+}
+
+/// Another system has a dark appearance of its own.
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn appearance_is_choosable_here() -> bool {
+    true
+}
+
+/// Applies the appearance chosen to the application, app-wide on macOS: its windows, its dialogs and
+/// its menus, and the `prefers-color-scheme` of the page. Where it cannot be chosen, nothing changes.
+pub(crate) fn apply_appearance(app: &AppHandle, chosen: Appearance) {
+    let theme = theme_of(chosen, appearance_is_choosable_here());
+    app.set_theme(theme.map(tauri_theme));
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        match theme {
+            Some(held) => {
+                let _ = window.set_background_color(Some(ground_of_theme(held)));
+            }
+            // The system's theme, once the window follows it again, comes with `ThemeChanged`.
+            None => follow_the_ground(&window),
+        }
+    }
+}
+
+/// Sets the ground of the window from the theme it is drawn in now.
+fn follow_the_ground(window: &WebviewWindow) {
+    if let Ok(theme) = window.theme() {
+        let _ = window.set_background_color(Some(ground_of(theme)));
+    }
+}
+
+fn tauri_theme(theme: Theme) -> tauri::Theme {
+    match theme {
+        Theme::Light => tauri::Theme::Light,
+        Theme::Dark => tauri::Theme::Dark,
+    }
+}
+
+/// The ground of the window in a theme of Tauri, light for any it may add.
+fn ground_of(theme: tauri::Theme) -> Color {
+    match theme {
+        tauri::Theme::Dark => ground_of_theme(Theme::Dark),
+        _ => ground_of_theme(Theme::Light),
+    }
+}
+
+fn ground_of_theme(theme: Theme) -> Color {
+    let (red, green, blue) = theme.ground_channels();
+    Color(red, green, blue, 255)
 }
 
 /// The dialog of the plugin, an alert with the one button that quits.

@@ -923,3 +923,13 @@ Claude's calls, 2026-12-04, for CPT-25.23; Bram can reverse each. Where the scre
 ### The gaps of the redesign follow the recommendation
 
 Decided by Bram on 2026-12-04: "Pour le moment on va suivre ta reco et je les relirai lors de la recette complète pour potentiellement revenir dessus mais il me faut les screenshots des 2 pour chaque point dans un artefact dédié stp. Et tous les futurs seront traités de la même manière". A gap between a screen of milestone UI and its Prune A mockup is no longer asked of Bram: the ticket follows Claude's recommendation and adds the gap to the registry `tickets/25-interface-on-prune-a/gaps.md`, with the mockup and the screenshot of what was built. A page shows each gap with both images side by side, republished as the registry grows, and Bram reviews every gap at the acceptance of the milestone, where he may reverse any. A recommendation that calls for work (a field the core does not carry, a word of the lexicon) is done in the ticket it names. This replaces, for the redesign, the rule that every gap goes to Bram.
+
+### The dark appearance
+
+Claude's calls, 2026-12-04, for CPT-25.26; Bram can reverse each.
+
+- The dark values apply on a screen alone (`@media screen and (prefers-color-scheme: dark)`): the printed sheet stays on the light values in a Mac in dark. `color-scheme: light dark` is said by the page (`index.html`), each theme then naming its own.
+- The setting is kept as one word in the file `appearance` of the folder of the data, as `last-update-check` and `last-export.json` are, and applied app-wide at start with `AppHandle::set_theme`, before the window is made, so the window never opens in the other appearance. The ground of the window follows the theme at start and on every `ThemeChanged`.
+- The commands `read_appearance` (the appearance chosen, and whether it may be chosen on this Mac) and `choose_appearance` (applied at once, then kept) are given to the main window until the window Réglages (CPT-25.28) takes them. A choice that cannot be written still applies until the application quits, said by the new kind of error `preference_not_kept`.
+- On macOS 10.13 the setting answers `choosable: false` and whatever was kept is not applied: the window follows the system, which is light there.
+- Every screen is checked by axe and kept in light then in dark by the one function that keeps screens (`checkAndKeepScreenIn`), for the journeys and the component tests alike.

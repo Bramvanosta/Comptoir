@@ -1,8 +1,9 @@
 /* The design tokens of Comptoir, Prune A (docs/decisions.md, "Prune A for the macOS application").
    Written by `pnpm tokens:write` from docs/design/prune-a/system/project/tokens.json, never by hand: `pnpm check` compares them.
    The only stylesheet that holds a literal colour, font or radius: `pnpm check` refuses one anywhere else.
-   The dark values apply under [data-theme="dark"] alone until the dark appearance (CPT-25.26). */
-:root {
+   The dark values apply on a screen when the system is in dark (prefers-color-scheme), unless [data-theme="light"] forces
+   the light ones, and under [data-theme="dark"], which the gallery and the tests use to force them; paper stays light. */
+:root, [data-theme="light"] {
   color-scheme: light;
   --bg: #fbf4f1;
   --surface: #ffffff;
@@ -81,6 +82,75 @@
   --shadow-menu: 0 0 0 0.5px rgba(0, 0, 0, 0.25), 0 12px 34px rgba(0, 0, 0, 0.24);
   --shadow-sheet: 0 0 0 1px rgba(44, 26, 46, 0.12), 0 24px 70px rgba(30, 10, 40, 0.35);
   --shadow-float: 0 14px 34px rgba(30, 10, 40, 0.35);
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #1b1220;
+    --surface: #251a29;
+    --surface-sunken: #211625;
+    --line: #35273a;
+    --line-strong: #7d6680;
+    --fg: #f5ecf1;
+    --muted: #b5a2b1;
+    --faint: #94808f;
+    --accent: #ecc6da;
+    --on-accent: #2a1730;
+    --on-accent-fixed: #ffffff;
+    --selected: #34213b;
+    --focus: #ecc6da;
+    --side: #120a14;
+    --side-fg: #ffffff;
+    --side-muted: rgba(255, 255, 255, 0.72);
+    --side-selected: rgba(255, 255, 255, 0.09);
+    --side-raised: rgba(255, 255, 255, 0.07);
+    --raspberry: #f27ea4;
+    --raspberry-on-side: #c23d65;
+    --good: #6fd6a6;
+    --good-soft: #17342a;
+    --warn: #f1b862;
+    --warn-soft: #392a12;
+    --bad: #ff9368;
+    --bad-soft: #3e2119;
+    --seg-1: #c99bc4;
+    --seg-2: #f27ea4;
+    --seg-3: #f0b23c;
+    --seg-4: #7d6a7b;
+    --track: rgba(255, 255, 255, 0.07);
+    --track-thumb: rgba(255, 255, 255, 0.16);
+    --track-on-soft: rgba(255, 255, 255, 0.1);
+    --menu: rgba(46, 40, 48, 0.88);
+    --menu-fg: #f2f2f4;
+    --menu-muted: #a1a1a6;
+    --menu-highlight: #0a68d8;
+    --menu-line: rgba(255, 255, 255, 0.12);
+    --status-online: #5fd39b;
+    --hue-amber-soft: #644428;
+    --hue-amber-ink: #eec281;
+    --hue-gold-soft: #614d1f;
+    --hue-gold-ink: #e8d170;
+    --hue-copper-soft: #58392e;
+    --hue-copper-ink: #d9af8b;
+    --hue-rose-soft: #612d43;
+    --hue-rose-ink: #e89aaf;
+    --hue-lavender-soft: #46395d;
+    --hue-lavender-ink: #b9aedf;
+    --hue-green-soft: #324542;
+    --hue-green-ink: #95c3ae;
+    --hue-blue-soft: #373d5f;
+    --hue-blue-ink: #9fb6e2;
+    --hue-slate-soft: #41344a;
+    --hue-slate-ink: #afa6bc;
+    --hue-grey-soft: #463f48;
+    --hue-grey-ink: #b9b9b9;
+    --hue-signal-soft: #634728;
+    --hue-signal-ink: #ecc780;
+    --hue-red-soft: #59261d;
+    --hue-red-ink: #da8d6d;
+    --shadow-control: 0 0.5px 1px rgba(0, 0, 0, 0.3);
+    --shadow-thumb: 0 0 0 0.5px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-sheet: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 24px 70px rgba(0, 0, 0, 0.6);
+  }
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -266,6 +336,12 @@
   --font-display-weight: 800; --font-display-tracking: -.02em;
   /* the layer of what opens over the page, above anything a screen stacks with a z-index of its own */
   --layer-overlay: 1000;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent-hover: #ceacbf;
+    --on-bad: var(--on-accent);
+  }
 }
 [data-theme="dark"] {
   --accent-hover: #ceacbf;
