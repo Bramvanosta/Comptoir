@@ -115,4 +115,5 @@ Bram, 2026-11-30: "L'assistance par IA sera au coeur." and "le côté MCP est cr
 | MCP connector giving an AI assistant access to the product's data, reading and writing from the first milestone (Q-110) | idea | first | Bram, 2026-11-30 |
 | AI assistance across the product: for each feature, what AI can add; to frame | idea | first | Catalog discussion |
 | Reading of supplier invoices (see Suppliers and purchases) | idea | later (milestone after the first, Q-109) | Competitor analysis |
+| Reading of a product's or a supplier's label into its article: composition, allergens and traces, brand and net weight, nutrition values (mockup `IA-etiquette`) | idea | later | Bram, 2026-12-04 |
 | Analysis of the history of markets (see Selling) | idea | later | Catalog discussion |
