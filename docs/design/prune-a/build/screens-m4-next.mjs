@@ -357,7 +357,7 @@ export function forecast(EX) {
     X("Icon", { name: k[0], size: 16 }), T("div", { className: "pa-row-text" }, T("b", {}, k[1]), T("small", {}, k[2])));
   const NS = EX.newSale || { name: "Goûter des enfants", channel: "Salon de thé", icon: "tasse-the", formula: "Goûter exemple", formulaCost: "2,10 € par personne", price: "8,00 €", dates: "2", people: "10" };
   const newSale = X("Sheet", { x: 456, width: 620, title: "Ajouter une vente", text: "Elle se prévoit comme elle se vend." },
-    X("SheetPart", {}, X("FieldGrid", { columns: "1.4fr 1fr" }, field("Nom", tf(NS.name, { focused: true })), field("Canal", X("PopUpButton", { icon: NS.icon, value: NS.channel })))),
+    X("SheetPart", {}, X("FieldGrid", { columns: "1.4fr 1fr" }, field("Nom", tf(NS.name, { focused: true })), field("Canal", X("PopUpButton", { icon: NS.icon, value: NS.channel, fill: true })))),
     X("SheetPart", { divided: true, label: "Comment elle se prévoit" },
       T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } }, KINDS.map((k, i) => kind(k, i === 2))),
       T("div", { style: { marginTop: 16 } }, X("FieldGrid", { columns: "1.3fr 0.9fr 0.8fr 0.8fr" },
@@ -421,7 +421,7 @@ export function forecast(EX) {
   ];
   const staffInspector = () => [
     X("InspectorHeader", { hue: "copper", icon: SP.icon, title: SP.label, subtitle: "Personnel, à l'heure" }),
-    isec("Le coût", "cotisations comprises", X("FieldGrid", { columns: "1fr 1fr" }, field("De l'heure", tf(eur2(SP.rate), { align: "end", numeric: true })), field("Source", X("PopUpButton", { value: SP.status || "À estimer" })))),
+    isec("Le coût", "cotisations comprises", X("FieldGrid", { columns: "1fr 1fr" }, field("De l'heure", tf(eur2(SP.rate), { align: "end", numeric: true })), field("Source", X("PopUpButton", { value: SP.status || "À estimer", fill: true })))),
     isec("Les heures", "par mois", X("FieldGrid", { columns: "repeat(6, 1fr)" }, ...SP.hours.map((h, i) => field(mon(i), tf(h ? String(h) : "", { align: "end", numeric: true, ...(i === 6 ? { focused: true } : {}) })))),
       T("div", { style: { marginTop: 12 } }, X("Lines", {}, X("Line", { label: "Sur l'année", detail: `${sumOf(SP.hours)} h`, value: eur(sumOf(SP.hours) * SP.rate), total: true })))),
     note(SP.note),
@@ -429,11 +429,11 @@ export function forecast(EX) {
   const chargeInspector = () => [
       X("InspectorHeader", { hue: "slate", icon: SEL.icon, title: SEL.label, subtitle: "Charge de chaque mois" }),
       isec("Le montant", "par mois", X("FieldGrid", { columns: "1fr 1fr" }, field("Basse", tf(eur(SEL.low), { align: "end", numeric: true })), field("Haute", tf(eur(SEL.high), { align: "end", numeric: true }))),
-        T("div", { style: { marginTop: 12 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Retenu", tf(eur(SEL.kept), { align: "end", numeric: true, focused: true })), field("Source", X("PopUpButton", { value: SEL.status }))))),
+        T("div", { style: { marginTop: 12 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Retenu", tf(eur(SEL.kept), { align: "end", numeric: true, focused: true })), field("Source", X("PopUpButton", { value: SEL.status, fill: true }))))),
       // a dated change: from a month on, the charge takes another amount; added here, read again in "Sur 3 ans"
       isec("Dans le temps", "si le montant change", ...(FC && SEL.label === FC.label ? [
         T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, alignItems: "end" } },
-          field("À partir de", X("PopUpButton", { value: `févr. ${Y + FC.year - 1}` })),
+          field("À partir de", X("PopUpButton", { value: `févr. ${Y + FC.year - 1}`, fill: true })),
           field("Montant", tf(eur(FC.to), { align: "end", numeric: true })),
           X("IconButton", { icon: "trash-2", label: "Retirer ce changement" })),
         T("p", { className: "pa-isec-text" }, `${eur(FC.from)} jusque-là, ${FC.text}.`)] : []),
@@ -458,7 +458,7 @@ export function forecast(EX) {
     inspector: [
       X("InspectorHeader", { hue: HUE[SI[0]] || "slate", icon: SI[1], title: SI[2], subtitle: SI[0] }),
       isec("Le montant", "", X("FieldGrid", { columns: "1fr 1fr" }, field("Basse", tf(eur(SI[3]), { align: "end", numeric: true })), field("Haute", tf(eur(SI[4]), { align: "end", numeric: true }))),
-        T("div", { style: { marginTop: 12 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Retenu", tf(eur(SI[5]), { align: "end", numeric: true, focused: true })), field("Source", X("PopUpButton", { value: SI[6] }))))),
+        T("div", { style: { marginTop: 12 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Retenu", tf(eur(SI[5]), { align: "end", numeric: true, focused: true })), field("Source", X("PopUpButton", { value: SI[6], fill: true }))))),
       isec("Amortissement", "", X("FieldGrid", { columns: "1fr 1fr" }, field("Sur", tf(`${SI[7]} ans`, { align: "end", numeric: true })), field("Par an", T("div", { className: "pa-num", style: { height: 28, display: "flex", alignItems: "center", justifyContent: "flex-end", fontWeight: 600 } }, eur(SI[5] / SI[7])))),
         T("p", { className: "pa-isec-text" }, "Compté dans le résultat, pas dans la trésorerie. Laisse vide pour ne pas l'amortir.")),
       note(EX.investNote),
