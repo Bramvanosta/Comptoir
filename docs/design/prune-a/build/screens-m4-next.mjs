@@ -459,7 +459,7 @@ export function forecast(EX) {
       X("InspectorHeader", { hue: HUE[SI[0]] || "slate", icon: SI[1], title: SI[2], subtitle: SI[0] }),
       isec("Le montant", "", X("FieldGrid", { columns: "1fr 1fr" }, field("Basse", tf(eur(SI[3]), { align: "end", numeric: true })), field("Haute", tf(eur(SI[4]), { align: "end", numeric: true }))),
         T("div", { style: { marginTop: 12 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Retenu", tf(eur(SI[5]), { align: "end", numeric: true, focused: true })), field("Source", X("PopUpButton", { value: SI[6], fill: true }))))),
-      isec("Amortissement", "", X("FieldGrid", { columns: "1fr 1fr" }, field("Sur", tf(`${SI[7]} ans`, { align: "end", numeric: true })), field("Par an", T("div", { className: "pa-num", style: { height: 28, display: "flex", alignItems: "center", justifyContent: "flex-end", fontWeight: 600 } }, eur(SI[5] / SI[7])))),
+      isec("Amortissement", "", X("FieldGrid", { columns: "1fr 1fr" }, field("Sur", tf(`${SI[7]} ans`, { align: "end", numeric: true })), field("Par an", T("div", { className: "pa-num", style: { height: 28, display: "flex", alignItems: "center", fontWeight: 600 } }, eur(SI[5] / SI[7])))),
         T("p", { className: "pa-isec-text" }, "Compté dans le résultat, pas dans la trésorerie. Laisse vide pour ne pas l'amortir.")),
       note(EX.investNote),
     ] });
