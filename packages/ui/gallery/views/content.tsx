@@ -1,5 +1,5 @@
 import { CATALOGUE } from "@comptoir/icons";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useCallback, useState } from "react";
 import {
   BadgeColour,
   BotIcon,
@@ -179,6 +179,32 @@ function searchIcons(typed: string): Promise<readonly IconChoice[]> {
     CATALOGUE.filter((entry) =>
       words.every((word) => entry.keywords.some((keyword) => keyword.startsWith(word))),
     ).map(({ key, name, hue }) => ({ key, name, hue })),
+  );
+}
+
+/**
+ * The search of the icons as its reference draws it: hidden until the search has answered, then
+ * drawn whole at once. Shown at once, the field is drawn before the grid comes, which is drawn in a
+ * second paint over the first, and Chromium does not always smooth the rounded corners at the
+ * edge of the part redrawn as it does in a paint of the whole: the view differed by a few pixels
+ * from one run to the next.
+ */
+function IconSearchDrawnWhole(): ReactElement {
+  const [hasAnswered, setHasAnswered] = useState(false);
+  const search = useCallback(async (typed: string) => {
+    const icons = await searchIcons(typed);
+    setHasAnswered(true);
+    return icons;
+  }, []);
+  return (
+    <div className="content is-wide" style={hasAnswered ? undefined : { visibility: "hidden" }}>
+      <IconSearch
+        label="Chercher une icône"
+        gridLabel="Icônes"
+        search={search}
+        onChoose={nothing}
+      />
+    </div>
   );
 }
 
@@ -660,16 +686,7 @@ export const CONTENT_VIEWS: readonly View[] = [
     ...SHOWN,
     component: "icon-grid",
     state: "searched",
-    render: () => (
-      <div className="content is-wide">
-        <IconSearch
-          label="Chercher une icône"
-          gridLabel="Icônes"
-          search={searchIcons}
-          onChoose={nothing}
-        />
-      </div>
-    ),
+    render: () => <IconSearchDrawnWhole />,
   },
   {
     isFixture: true,
