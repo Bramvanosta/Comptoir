@@ -289,12 +289,12 @@ const tillTable = T("div", { className: "pa-list" }, T("table", { className: "pa
   T("tbody", {}, ...TILL.map((r) => T("tr", { className: r[4] ? undefined : "is-flagged" },
     T("td", { style: { padding: "8px 16px" } }, T("span", { className: "pa-num", style: { fontWeight: 500 } }, r[0])),
     T("td", { className: "is-end", style: { padding: "8px 16px" } }, num(String(r[1]))),
-    T("td", { style: { padding: "6px 16px" } }, X("PopUpButton", { icon: r[4] ? (r[2] ? r[3] : "x") : "triangle-alert", value: r[4] || "Choisir un produit", width: "100%" })))),
+    T("td", { style: { padding: "6px 16px" } }, X("PopUpButton", { icon: r[4] ? (r[2] ? r[3] : "x") : "triangle-alert", value: r[4] || "Choisir un produit" })))),
     T("tr", {}, T("td", { colSpan: 3, style: { padding: "9px 16px" } }, X("Text", { tone: "muted", size: "small" }, "Et 25 articles déjà reliés"))))));
 const tillSheet = X("Sheet", { x: 304, width: 640, hue: "slate", icon: "receipt-euro", title: "Importer les ventes de la caisse", text: "Caisse exemple, mai 2027, 1 486 tickets." },
   X("SheetPart", {}, X("FieldGrid", { columns: "1fr 1fr" },
-    field("Terminal du salon", X("PopUpButton", { icon: "coffee", value: "Salon de thé", width: "100%" })),
-    field("Terminal mobile", X("PopUpButton", { icon: "store", value: "Marché", width: "100%" })))),
+    field("Terminal du salon", X("PopUpButton", { icon: "coffee", value: "Salon de thé" })),
+    field("Terminal mobile", X("PopUpButton", { icon: "store", value: "Marché" })))),
   X("SheetPart", { divided: true, label: "Articles de la caisse, 1 à relier" }, tillTable),
   X("Actions", {}, B("Annuler"), B("Importer 4 592 €", { variant: "primary" })));
 const scrTill = () => scrSalesMonth(tillSheet);

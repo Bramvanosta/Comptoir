@@ -94,8 +94,8 @@ const tartCards = CHAN.map((c, i) => chanCard(c, FULL[i]));
 const giveSheet = X("Sheet", { x: 476, width: 560, hue: "lavender", icon: "calendar", title: "Vendre sur Événement", text: "Tartelette citron meringuée, objectif 40 %" },
   X("SheetPart", {}, X("FieldGrid", { columns: "1fr 1fr" },
     field("Prix de vente TTC", tf("7,50 €", { focused: true, align: "end", numeric: true })),
-    field("TVA", X("PopUpButton", { value: "10 %, celle du canal", width: "100%" })),
-    field("Emballage", X("PopUpButton", { icon: "boite", value: "Boîte à tartelette", width: "100%" })),
+    field("TVA", X("PopUpButton", { value: "10 %, celle du canal" })),
+    field("Emballage", X("PopUpButton", { icon: "boite", value: "Boîte à tartelette" })),
     field("Par pièce", tf("1", { align: "end", numeric: true })))),
   X("SheetPart", { divided: true }, X("Lines", {},
     X("Line", { label: "Prix hors taxes", value: "6,82 €", tight: true }),
@@ -143,8 +143,8 @@ const editor = (number, text, appliance, minutes, extra, warn) => X("StepRow", {
   X("FieldGrid", { columns: "0.8fr 2fr 0.8fr" },
     field("Travail", tf("", { placeholder: "min", align: "end" })),
     field("Appareil et durée", T("div", { style: { display: "flex", gap: 6 } },
-      warn ? T("div", { style: { flex: 1, minWidth: 0, "--line-strong": "var(--warn)" } }, X("PopUpButton", { icon: "triangle-alert", value: appliance, width: "100%" }))
-        : T("div", { style: { flex: 1, minWidth: 0 } }, X("PopUpButton", { icon: "flame", value: appliance, width: "100%" })),
+      warn ? T("div", { style: { flex: 1, minWidth: 0, "--line-strong": "var(--warn)" } }, X("PopUpButton", { icon: "triangle-alert", value: appliance }))
+        : T("div", { style: { flex: 1, minWidth: 0 } }, X("PopUpButton", { icon: "flame", value: appliance })),
       tf(minutes, { align: "end", numeric: true, width: 76 }))),
     field("Repos", tf("", { placeholder: "min", align: "end" }))),
   extra);
@@ -202,7 +202,7 @@ const scrStepCreate = () => entPage(X("StepRow", { number: 3, text: ENT_STEPS[2]
 const venueContent = [
   sec("L'établissement", "", X("Panel", {}, X("FieldGrid", {},
     field("Nom", tf("Pâtisserie exemple")),
-    field("Fuseau horaire", X("PopUpButton", { icon: "globe", value: "Europe/Paris, heure de Paris", width: "100%" })),
+    field("Fuseau horaire", X("PopUpButton", { icon: "globe", value: "Europe/Paris, heure de Paris" })),
     field("TVA", T("div", {}, X("Segmented", { items: ["Assujettie à la TVA", "Sans TVA"], label: "TVA" })))))),
   sec("Le travail", "", X("Panel", {}, figureHead("Taux horaire cible", "20,00 €", "de l'heure", "rose", "hand"),
     T("div", { style: { marginTop: 16 } }, X("Lines", {}, X("Line", { label: "20,00 € de l'heure", value: "depuis le 1er nov. 2026" }), X("Line", { label: "18,00 € de l'heure", value: "du 1er sept. au 31 oct.", valueTone: "muted" })))),
@@ -273,7 +273,7 @@ const sellPop = pop(256, 268, 440,
   popHead("Vendre sur Commande"),
   T("div", { style: { margin: "0 -6px" } }, prop("blue", "cup-soda", "Limonade 33 cl", "Revendu tel quel, 1,10 € la pièce", null, true)),
   T("div", { style: { borderTop: "1px solid var(--line)", paddingTop: 12, display: "flex", flexDirection: "column", gap: 12 } },
-    X("FieldGrid", { columns: "1fr 1fr" }, field("Prix de vente TTC", tf("3,50 €", { focused: true, align: "end", numeric: true })), field("TVA", X("PopUpButton", { value: "5,5 %, celle du canal", width: "100%" }))),
+    X("FieldGrid", { columns: "1fr 1fr" }, field("Prix de vente TTC", tf("3,50 €", { focused: true, align: "end", numeric: true })), field("TVA", X("PopUpButton", { value: "5,5 %, celle du canal" }))),
     X("Lines", {}, X("Line", { label: "Coût complet", detail: "son prix d'achat, sans main d'oeuvre ni atelier", value: "1,10 €", tight: true })),
     X("Actions", {}, B("Annuler"), B("Vendre sur Commande", { variant: "primary" }))));
 const scrSellArticle = () => screen({ nav: "ren", item: "chan", toolbar: chanBar(CHANS, 1),
