@@ -27,6 +27,7 @@
     "allow-remove-purchase-price",
     "allow-read-unit-price-of-article",
     "allow-list-recipes",
+    "allow-read-sidebar",
     "allow-read-recipe",
     "allow-read-expanded-recipe",
     "allow-read-recipe-uses",

@@ -654,3 +654,12 @@ Claude's calls, 2026-12-04, for CPT-25.9; Bram can reverse each.
 - The icon is changed through the field `icon` of `change_recipe`, as for an article, rather than by a command of its own: one change is one entry of the journal. A new name or a new category keeps the icon.
 - A copy keeps the icon of its original rather than the one its name suggests: the name of a copy is that of its original with a number, and an icon chosen by hand would otherwise be lost. A recipe from a draft takes the one its name suggests, or its category's.
 - The migration (0015) adds the column, null for the recipes kept before it; the application gives each its icon as it opens the database after its migrations and as an import brings an export to the current schema, without a journal entry.
+
+### The counts of the sidebar
+
+Claude's calls, 2026-12-04, for CPT-25.10; Bram can reverse each.
+
+- `read_sidebar` answers every category, in its order, a category without a recipe included with `0`, so that one just created can be reached from the sidebar; the chips of the list of recipes keep only the categories that hold a recipe. The recipes in no category have no entry.
+- "À compléter" is always answered, `0` for none; whether the sidebar shows it then is the screen's choice (CPT-25.16).
+- A count is a number alone, written as the chips write theirs (`12`), without its noun: the sidebar puts it beside the name of its entry.
+- The read reuses the reads of the lists (the recipes with their material costs, the articles, the suppliers) rather than counting in SQL: the counts are those the lists show, "À compléter" depending on the costs. The interface is to ask it again after each write, from the screens of the sidebar.

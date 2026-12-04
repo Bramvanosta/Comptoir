@@ -20,6 +20,7 @@ mod recipe_draft;
 mod recipe_list;
 mod recipes;
 mod sheet;
+mod sidebar;
 mod steps;
 mod suppliers;
 
@@ -84,6 +85,7 @@ pub use recipes::{
     StepTotals, Steps, UsesAsAComponent,
 };
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};
+pub use sidebar::{PurchasingInTheSidebar, RecipesInTheSidebar, Sidebar};
 pub use steps::{
     ApplianceOfAStep, StepOnItsPage, StepsOnItsPage, TimeOfAStep, TypedStepAddition,
     TypedStepChange,
