@@ -3,7 +3,7 @@
 // its technical sheet with a detail for each; a third tab, "Étiquette", with every detail and the label as it prints;
 // "Imprimer…" there offers the poster, the window labels and the product labels. Rows: [key, area, title, build, milestone].
 // Example data: the tartelette of the reference, 12 pieces of 100 g.
-import { X, T, B, screen, sec, field, tf, COMP, STEPS, recipeActions } from "./screens.mjs";
+import { X, T, B, screen, sec, isec, field, tf, COMP, STEPS, recipeActions } from "./screens.mjs";
 import { posterMini, paperBox, INK, FROM, compAlg, A, ALG, algTags, scrArticle, scrNutArticle } from "./ideas-labo.mjs";
 
 const ALLERGENS = [["wheat", "Gluten"], ["egg", "Oeufs"], ["milk", "Lait"], ["nut", "Fruits à coque"]];
@@ -59,15 +59,19 @@ const label = T("div", { style: { width: 236, padding: "14px 14px", boxSizing: "
   T("span", { style: { color: "#6b5868" } }, "Pâtisserie exemple. À consommer dans les 2 jours."));
 const LABEL_W = 236;
 const labelTabBar = () => toolbar([X("Segmented", { items: ["Fiche technique", "Édition", "Étiquette"], selected: 2, label: "Vue" }), X("ToolbarSeparator"), B("Imprimer…", { icon: "printer" }), X("IconButton", { icon: "ellipsis", label: "Plus", variant: "default" })]);
-// the tab keeps every detail, as first drawn: allergens, the values, what is missing, and the label as it prints
+// the tab keeps every detail, laid out as the other screens of a recipe: what it contains and its values in the content,
+// the label as it prints and what is missing in the inspector
 const onLabelTab = (over) => screen({ nav: "rec", item: "tar", over, toolbar: labelTabBar(),
-  content: T("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) " + LABEL_W + "px", gap: 32, alignItems: "start" } },
-    T("div", { style: { display: "flex", flexDirection: "column", gap: 32 } },
-      sec("Allergènes", "4 sur 14, tirés des composants", tags()),
-      sec("Valeurs", "tirées des composants, cuisson comprise", X("Table", { columns: ["", { label: "Pour 100 g", align: "end" }, { label: "Une pièce", align: "end" }], rows: [
-        ["Énergie", "384 kcal", "384 kcal"], ["Matières grasses", "20 g", "20 g"], ["Glucides", "46 g", "46 g"], ["dont sucres", "31 g", "31 g"], ["Protéines", "5,2 g", "5,2 g"], ["Sel", "0,15 g", "0,15 g"]].map((r) => ({ cells: [{ text: r[0] }, { text: r[1], numeric: true }, { text: r[2], numeric: true }] })) })),
-      sec("À compléter", "1", X("Lines", {}, X("Line", { swatch: "warn", label: "Citron vert", detail: "allergènes et valeurs pas saisis" }, B("Saisir", { size: "small" }))))),
-    T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, T("span", { className: "pa-label" }, "L'étiquette, aperçu"), label)) });
+  content: [
+    sec("Allergènes", "4 sur 14, tirés des composants", X("List", {}, FROM.map(([k, from, via]) => X("ListRow", { hue: "amber", icon: A[k].icon, title: A[k].name, subtitle: from + ", par " + via })))),
+    sec("Valeurs", "tirées des composants, cuisson comprise", X("Table", { columns: ["", { label: "Pour 100 g", align: "end" }, { label: "Une pièce", align: "end" }], rows: [
+      ["Énergie", "384 kcal", "384 kcal"], ["Matières grasses", "20 g", "20 g"], ["Glucides", "46 g", "46 g"], ["dont sucres", "31 g", "31 g"], ["Protéines", "5,2 g", "5,2 g"], ["Sel", "0,15 g", "0,15 g"]].map((r) => ({ cells: [{ text: r[0] }, { text: r[1], numeric: true }, { text: r[2], numeric: true }] })) })),
+  ],
+  inspector: [
+    isec("Étiquette produit", "70 × 42 mm", label),
+    isec("Incomplet", "", X("Lines", {}, X("Line", { swatch: "warn", label: "Citron vert", detail: "allergènes et valeurs pas saisis" }, B("Saisir", { size: "small" })))),
+    isec("Ne contient pas", "10", T("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, ALG.filter(([k]) => !FROM.some(([f]) => f === k)).map(([, ic, n]) => X("Tag", { tone: "outline", icon: ic }, n)))),
+  ] });
 
 // 2b, 2c. "Imprimer…" offers the three: the poster, the window labels (8 to an A4 sheet), the product labels (21 to a sheet).
 // A sheet of labels mixes recipes: the recipe of the tab comes first, others are added, each with its number of labels.
