@@ -13,6 +13,7 @@ const NAV_V = [{ id: "cmd", label: "Commandes", count: 9 }, { id: "marches", lab
 const NAV_C = [{ id: "mois", label: "Le mois" }, { id: "banque", label: "Banque", count: 3 }, { id: "especes", label: "Espèces" }, { id: "depenses", label: "Dépenses", count: 23 }];
 const navV = () => {
   const nav = NAV(true).map((g) => ({ ...g }));
+  nav.unshift({ id: "dash", label: "Tableau de bord", icon: "house" });
   nav.splice(nav.length - 1, 0, { id: "ven", label: "Ventes", icon: "hand-platter", items: NAV_V }, { id: "cpt", label: "Comptes", icon: "euro", items: NAV_C });
   return nav;
 };
@@ -149,7 +150,6 @@ const bookTable = T("div", { className: "pa-list" }, T("table", { className: "pa
     T("tr", {}, T("td", { colSpan: 3, style: { padding: "9px 16px" } }, small("Et 81 autres ventes, toutes lues"))))));
 // per product, counted from the sales: 40 × 5,00 + 25 × 3,80 + 60 × 1,60 + 52 × 2,20 + 22 × 3,00 = 571,40 €
 // nothing as bare text on the background: rows in a list, totals in a card
-const totalCard = (...lines) => gap(12, X("Panel", {}, X("Lines", {}, ...lines)));
 const totalRow = (title, value) => X("ListRow", { title, subtitle: "égal à l'encaissé", subtitleTone: "good" }, T("b", { className: "pa-num", style: { width: 76, textAlign: "right" } }, value));
 const byProduct = X("List", {}, ...SPLIT.map((r) => X("ListRow", { hue: r[0], icon: r[1], badgeSize: 28, title: r[2], subtitle: `${r[4]} sur ${r[3]} apportés` }, qty(r[5]), T("b", { className: "pa-num", style: { width: 76, textAlign: "right" } }, r[6]))),
   totalRow("Total des 84 ventes", "571,40 €"));
@@ -287,18 +287,18 @@ const scrCash = () => screen({ side: side("cpt", "especes"),
   toolbar: bar("Espèces", "Novembre, compté le 30 nov., 20,00 € d'écart", X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Compter la caisse", { variant: "primary", icon: "coins" })),
   // drawn like a market read: what came in and went out, one row each, in a list; the count below it
   content: [
-    sec("Entré et sorti", "de la caisse au relevé", T("div", {}, X("List", {},
+    sec("Entré et sorti", "de la caisse au relevé", X("List", {},
       X("ListRow", { hue: "slate", icon: "coins", badgeSize: 28, title: "Fond de caisse", subtitle: "au 1er nov.", value: "150,00 €" }),
       X("ListRow", { hue: "green", icon: "store", badgeSize: 28, title: "Salon de thé", subtitle: "export de la caisse", value: "+ 1 238,60 €" }),
       X("ListRow", { hue: "green", icon: "store", badgeSize: 28, title: "Marchés", subtitle: "4 saisis", value: "+ 682,00 €" }),
       // the cash spending in one row: each one stays in Dépenses, where it is marked "espèces"
       X("ListRow", { hue: "slate", icon: "receipt", badgeSize: 28, title: "Dépenses en espèces", subtitle: "3 dépenses, le détail est dans Dépenses", value: "− 36,00 €" }),
       ...[["9 nov.", "9 nov."], ["16 nov.", "17 nov."], ["23 nov.", "24 nov."]].map(([d, f]) =>
-        X("ListRow", { hue: "slate", icon: "euro", badgeSize: 28, title: "Remis à la banque, " + d, subtitle: "retrouvé sur le relevé le " + f, subtitleTone: "good", value: "− 500,00 €" }))),
-      totalCard(
-        X("Line", { label: "Attendu au 30 nov.", value: "534,60 €" }),
-        X("Line", { label: "Compté au 30 nov.", value: "514,60 €" }),
-        X("Line", { label: "Écart", value: "− 20,00 €", valueTone: "warn", total: true })))),
+        X("ListRow", { hue: "slate", icon: "euro", badgeSize: 28, title: "Remis à la banque, " + d, subtitle: "retrouvé sur le relevé le " + f, subtitleTone: "good", value: "− 500,00 €" })),
+      // the count closes the list, as the total of a market closes its products
+      X("ListRow", { title: "Attendu au 30 nov.", subtitle: "fond, entrées et sorties" }, T("b", { className: "pa-num" }, "534,60 €")),
+      X("ListRow", { title: "Compté au 30 nov.", subtitle: "à la fermeture" }, T("b", { className: "pa-num" }, "514,60 €")),
+      X("ListRow", { title: "Écart", subtitle: "à expliquer", subtitleTone: "warn", flagged: true }, T("b", { className: "pa-num pa-warn" }, "− 20,00 €")))),
   ],
   inspector: [
     isec("L'écart", "", X("Figure", { value: "− 20,00 €" }),
@@ -409,11 +409,61 @@ const scrClients = () => screen({ side: side("ven", "clients"),
       gap(8, small("D'accord pour être enregistré, le 12 sept. 2026."))),
   ] });
 
+// ---------- Tableau de bord: all the data, the year against the year before ----------
+// 2026 to November: 101 029,40 € = salon 62 140,00 + commandes 20 310,00 + marchés 18 579,40; 2025 to November: 90 750,00 €
+const Y26 = [7120, 7480, 8260, 8940, 9610, 9880, 10420, 8150, 9730, 10260, 11179.4, null];
+const Y25 = [6410, 6720, 7350, 7980, 8540, 8910, 9260, 7640, 8820, 9140, 9980, 12460];
+const MON = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const tile = (label, value, change, tone, was) => X("Panel", {}, T("div", { style: { display: "flex", flexDirection: "column", gap: 4 } },
+  small(label), T("b", { className: "pa-num", style: { fontSize: 20, fontWeight: 650 } }, value),
+  T("div", { style: { display: "flex", gap: 8, alignItems: "center", whiteSpace: "nowrap" } }, X("Rate", { tone }, change), small(was))));
+const yearChart = () => {
+  const top = 12500, h = 110;
+  const bar = (v, style) => T("i", { style: { width: 10, height: v ? (v / top) * h : 0, borderRadius: "3px 3px 0 0", ...style } });
+  return X("Panel", {}, T("div", {},
+    T("div", { style: { display: "flex", gap: 16, fontSize: 11.5, marginBottom: 10 }, className: "pa-muted" },
+      T("span", {}, T("i", { style: { display: "inline-block", width: 10, height: 10, borderRadius: 2, background: "var(--accent)", marginRight: 6 } }), "2026"),
+      T("span", {}, T("i", { style: { display: "inline-block", width: 10, height: 10, borderRadius: 2, background: "var(--hue-grey-soft)", boxShadow: "inset 0 0 0 1.5px var(--hue-grey)", marginRight: 6 } }), "2025")),
+    T("div", { style: { display: "grid", gridTemplateColumns: "repeat(12, 1fr)", alignItems: "end", height: h, borderBottom: "1px solid var(--line)" } },
+      ...MON.map((_, i) => T("div", { style: { display: "flex", justifyContent: "center", alignItems: "flex-end", gap: 3, height: "100%" } },
+        bar(Y25[i], { background: "var(--hue-grey-soft)", boxShadow: "inset 0 0 0 1.5px var(--hue-grey)" }), bar(Y26[i], { background: "var(--accent)" })))),
+    T("div", { style: { display: "grid", gridTemplateColumns: "repeat(12, 1fr)", fontSize: 11, textAlign: "center", marginTop: 6 }, className: "pa-muted" }, ...MON.map((m) => T("span", {}, m)))));
+};
+const DASH_BOOKS = [
+  ["copper", "receipt-euro", "Salon de thé", "62 140,00 €", "55 980,00 €", "+ 11 %", "11,40 € le ticket"],
+  ["blue", "shopping-bag", "Commandes", "20 310,00 €", "16 450,00 €", "+ 23 %", "162,00 € la commande"],
+  ["green", "store", "Marchés", "18 579,40 €", "18 320,00 €", "+ 1 %", "6,80 € la vente"],
+];
+const scrDash = () => screen({ side: side("dash"),
+  toolbar: bar("Tableau de bord", "De janvier à novembre, face à 2025", X("PopUpButton", { value: "2026" }), X("PopUpButton", { value: "Face à 2025" }), X("PopUpButton", { value: "Tous les carnets" })),
+  content: [
+    T("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginBottom: 8 } },
+      tile("Ventes, janvier à novembre", "101 029,40 €", "+ 11 %", "good", "2025 : 90 750 €"),
+      tile("Novembre", "11 179,40 €", "+ 12 %", "good", "2025 : 9 980 €"),
+      tile("Marge sur coût complet", "37 %", "+ 2 points", "good", "2025 : 35 %")),
+    sec("Ventes par mois", "TTC", yearChart()),
+    sec("Par carnet", "janvier à novembre", X("Table", { columns: ["Carnet", end("2026"), end("2025"), end("Évolution"), end("Panier moyen")],
+      rows: DASH_BOOKS.map((b) => ({ cells: [{ name: { hue: b[0], icon: b[1], title: b[2] } }, { text: b[3] }, { text: b[4], tone: "muted" }, { rate: b[5], tone: "good" }, { text: b[6], numeric: false }] })) })),
+  ],
+  inspector: [
+    isec("Le mois lu", "Assistant exemple", T("div", { style: { display: "flex", gap: 10, alignItems: "flex-start" } }, X("Badge", { hue: "blue", icon: "bot", size: 28 }),
+      X("Text", {}, "Novembre est ton meilleur mois : + 12 % sur novembre 2025, porté par les commandes. Les marchés tiennent, sauf sous la pluie : 431,60 € le 7 nov., 641,00 € au sec le 14.")),
+      gap(10, small("Comptoir calcule les chiffres ; l'assistant les lit."))),
+    isec("Face au prévisionnel", "janvier à novembre", X("Lines", {},
+      X("Line", { label: "Prévu", value: "98 000,00 €" }),
+      X("Line", { label: "Réel", detail: "+ 3 %", detailTone: "good", value: "101 029,40 €" }))),
+    isec("Ce qui bouge", "face à 2025", X("Lines", {},
+      X("Line", { label: "Number cake", detail: "14 commandes, 6 en 2025", detailTone: "good", value: "+ 133 %" }),
+      X("Line", { label: "Panier moyen au salon", detail: "10,80 € en 2025", detailTone: "good", value: "+ 6 %" }),
+      X("Line", { label: "Flan vanille au marché", detail: "61 % vendus, 78 % en 2025", detailTone: "warn", value: "− 17 points", valueTone: "warn" }))),
+  ] });
+
 export const SALES_BLOCK = {
   id: "ventes",
   title: "Ventes et comptes, jalon V",
   intro: "Le jalon V, après la synchronisation et avant le mobile. Comptoir garde chaque vente de chaque carnet (la caisse du salon, les commandes, les marchés), avec la précision que tu as ; les paiements et les dépenses ; il les relie au relevé de banque et aux espèces comptées, et dit ce qui manque avant d'envoyer le mois au comptable. Il n'encaisse rien (la caisse, c'est SumUp), ne fait ni devis ni facture (l'outil de ton comptable) et ne tient pas les comptes. Commente un écran pour dire ce que tu gardes.",
   rows: [
+    ["Encours-V-tableau", "Le tableau de bord", scrDash, "Toutes les données en un endroit : l'année face à la précédente, mois par mois et carnet par carnet, le réel face au prévisionnel, le panier moyen, ce qui monte et ce qui baisse. L'assistant lit le mois ; Comptoir calcule chaque chiffre. Filtré par année, par année de comparaison et par carnet."],
     ["Encours-V-mois", "Le mois et ce qui manque", () => scrMonth(), "Le mois réunit les trois carnets, les paiements attendus et ceux retrouvés sur le relevé et dans la caisse. « Ce qui manque » liste ce qui empêche un mois complet ; rien ne bloque. Un doublon possible (un ticket de caisse qui paie une commande) est proposé, pas décidé. La précision des ventes nourrit le prévisionnel (M4, source « mesuré »)."],
     ["Encours-V-export", "Exporter le mois", () => scrMonth(exportSheet), "L'export pour le comptable : ventes, TVA collectée par taux, dépenses avec la TVA déductible, banque et espèces. Les points ouverts partent dans une note. Clôturer un mois le fige ; une correction va dans le mois en cours."],
     ["Encours-V-marche-saisie", "Saisir un marché", () => scrMarkets(entrySheet), "Ce qui a été apporté d'abord, pour savoir ce qui reste. Puis ce qui s'est vendu, comme tu l'as : une photo du carnet, une phrase, ou pièce par pièce. Rien n'est obligatoire ; un marché peut n'avoir qu'un total. Jamais sur le téléphone au marché : tout se fait ici, après."],
