@@ -22,7 +22,8 @@ const REC = [
   ["Meringue italienne", "bas", "600 g", "4,00 €", "kg", 2], ["Crème pâtissière vanille", "bas", "1,8 kg", "4,10 €", "kg", 2],
 ];
 const pct = (m) => m.toFixed(1).replace(".", ",") + " %";
-const tone = (m, t) => (m >= t ? "good" : m >= t - 5 ? "warn" : "bad");
+// Q-1009: green at the target or above, red under it; amber is only for an incomplete cost.
+const tone = (m, t) => (m >= t ? "good" : "bad");
 
 // ---------- the frame ----------
 const NAV = (pill = true) => [
@@ -557,8 +558,7 @@ const look = (name, on, bg, fg) => T("div", { style: { display: "flex", flexDire
     T("div", { style: { width: 20, background: "#3a1840" } }), T("div", { style: { flex: 1, padding: 6, display: "flex", flexDirection: "column", gap: 4 } }, T("i", { style: { height: 5, width: "70%", borderRadius: 3, background: fg } }), T("i", { style: { height: 5, width: "45%", borderRadius: 3, background: fg } }))),
   T("span", { style: { fontWeight: on ? 600 : 400 } }, name));
 const PANES = {
-  "Général": [sgroup(srow("Nom de l'établissement", null, tf("Pâtisserie exemple", { width: 220 })),
-    srow("Apparence", null, T("div", { style: { display: "flex", gap: 14, padding: "4px 0" } }, look("Automatique", true, "linear-gradient(90deg, #fbf4f1 50%, #1b1220 50%)", "#c9b8c9"), look("Clair", false, "#fbf4f1", "#d9cbd6"), look("Sombre", false, "#1b1220", "#4a3a4e"))))],
+  "Général": [sgroup(srow("Apparence", null, T("div", { style: { display: "flex", gap: 14, padding: "4px 0" } }, look("Automatique", true, "linear-gradient(90deg, #fbf4f1 50%, #1b1220 50%)", "#c9b8c9"), look("Clair", false, "#fbf4f1", "#d9cbd6"), look("Sombre", false, "#1b1220", "#4a3a4e"))))],
   "Données": [sgroup(srow("Dossier des données", "~/Library/Application Support/Comptoir", B("Afficher dans le Finder", { size: "small" }))),
     sgroup(srow("Dernier export", "1er déc. 2026 à 18:04, Comptoir 2026-12-01.comptoir", B("Exporter…", { size: "small" })),
       srow("Importer", "Remplace les données de ce poste", B("Importer…", { size: "small" })))],

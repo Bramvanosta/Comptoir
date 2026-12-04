@@ -28,7 +28,7 @@ const movedTable = (rows, withSupplier = true) => X("Table", {
     ...(withSupplier ? [{ offer: m[3] }] : []),
     { price: m[6], unit: m[7], since: `${m[5]} avant le ${m[8]}` },
     { figure: m[9], ...(m[9][0] === "-" ? { tone: "good" } : {}) },
-    m[11] ? { rate: `${m[10]}, dont ${m[11]} sous l'objectif`, tone: "warn" } : { text: String(m[10]) },
+    m[11] ? { rate: `${m[10]}, dont ${m[11]} sous l'objectif`, tone: "bad" } : { text: String(m[10]) },
   ] })) });
 
 // what is bought from each supplier: name, note, preferred offers, other offers, prices changed, last price

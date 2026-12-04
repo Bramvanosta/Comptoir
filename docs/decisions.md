@@ -606,4 +606,4 @@ Claude's calls, 2026-12-04, when Bram asked to rewrite the tickets of M2 at once
 - A component on demand is set from the right-click of its row, which the mockup does not draw; the table "Ce qu'il y a dans une tasse" shows under a category whose recipes all yield one cup.
 - The splits: CPT-11.8, CPT-11.9 and CPT-11.10, CPT-12.7 to CPT-12.9, CPT-13.7 to CPT-13.11 and CPT-14.12 were split by layer from the tickets written for the web, as the port of M1 was; CPT-14.13 and CPT-14.14 are the drinks.
 
-Left to Bram: the mockups draw a margin rate within 5 points under its target in amber where Q-1009 says red, and the tickets follow Q-1009; the Réglages mockup also has "Nom de l'établissement", which the tickets keep on Établissement only.
+Decided by Bram the same day on the two points left to him: "Rouge comme Q-1009, et le nom seulement sur Établissement". A margin rate under its target is red however close it is, amber staying for an incomplete cost, and the mockups now draw it so; the name of the venue is typed on Établissement alone, and the Réglages lose "Nom de l'établissement".
