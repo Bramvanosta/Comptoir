@@ -70,7 +70,7 @@ test("CPT-08.3 AC2 and AC3: a newer price saved on the preferred offer of the bu
     "recipes-list-journey-price-changed",
     "recipe-editing-journey-price-changed",
   ]) {
-    for (const width of [1280, 390]) {
+    for (const width of [1280]) {
       const screenshot = await readFile(`${SCREENSHOTS_FOLDER}/${file}-light-${width}.png`);
       expect(widthOfPng(screenshot), `${file}-light-${width}.png`).toBe(width);
     }

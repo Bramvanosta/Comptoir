@@ -454,44 +454,6 @@ test("CPT-07.11 AC5: a kind chosen in the chips shows its proposals alone, each 
   ]);
 });
 
-test("CPT-07.11 AC3: on a phone, the proposal the arrows are on stays in view, above the bar of the navigation", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openTheTart(page, "proposals-on-a-phone");
-  const many = Array.from({ length: 8 }, (_, index) =>
-    anIngredientProposal()
-      .withId(`00000000-0000-4000-8000-0000000006c${index}`)
-      .named(`Citron exemple ${index + 1}`)
-      .build(),
-  );
-  answerTheProposals(page, "cit", {
-    proposals: many,
-    everyShown: "8",
-    recipesShown: "0",
-    ingredientsShown: "8",
-    proposalsShown: "8 propositions",
-  });
-
-  await field(page).scrollIntoViewIfNeeded();
-  await field(page).pressSequentially("cit");
-  await expect(options(page)).toHaveCount(9);
-  // From the field, the up arrow reaches the last proposal: the creation, at the foot of the list.
-  await field(page).press("ArrowUp");
-
-  const last = options(page).last();
-  await expect(last).toHaveAttribute("data-highlighted");
-  await expect(field(page)).toBeFocused();
-  const bar = await page.getByRole("navigation").boundingBox();
-  await expect
-    .poll(async () => {
-      const box = await last.boundingBox();
-      // Within a pixel: the browser places boxes at fractions of a pixel.
-      return box !== null && bar !== null && box.y >= 0 && box.y + box.height <= bar.y + 1;
-    })
-    .toBe(true);
-});
-
 test("CPT-07.11 AC3: while the proposals of the text now typed are awaited, Enter never chooses a proposal of an earlier text", async ({
   page,
 }) => {

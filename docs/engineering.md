@@ -515,14 +515,11 @@ its cases on SQLite in `tests/component_proposals_on_sqlite.rs`. On the recipe p
 the components (`apps/web/src/recipes/component-adder.tsx`) is `ProposalField` of
 `packages/ui`, the combobox with a list of the Authoring Practices on the layer of `packages/ui`
 since CPT-23.14 (Base UI's Autocomplete until then): the list is rendered in place after the
-field, the one popup of the layer not portaled, so that Tab reaches the chips next and a phone
-gives it its place in the page. The focus stays in the field while the
+field, the one popup of the layer not portaled, so that Tab reaches the chips next. The focus stays in the field while the
 arrows walk the proposals, the one they are on scrolled into view; the down arrow opens a closed
 list, Escape closes it and then empties the field; the chips of the kinds are inside what drops,
 reached with Tab, and Escape there gives the focus back to the field; a polite region says how
-many proposals there are and that the chips follow. What drops lies over the page on a computer
-and takes its place in the page on a phone, so the window can scroll the proposal the arrows are
-on above the bar of the navigation. The proposals are asked once the typing rests (the screen's `REST_BEFORE_ASKING`, 250 ms, in `apps/web/src/listing/asked-listing.ts`), a late
+many proposals there are and that the chips follow. What drops lies over the page. The proposals are asked once the typing rests (the screen's `REST_BEFORE_ASKING`, 250 ms, in `apps/web/src/listing/asked-listing.ts`), a late
 answer dropped, and while those of the text now typed are awaited, Enter creates that text and
 never chooses a proposal of an earlier one. The texts are the mockup's ("Créer l'article « X »",
 the chips Tout, Mes recettes, Ingrédients); the proposals come ingredients first, then recipes,
@@ -734,10 +731,9 @@ Component tests are the files `*.component.test.ts` of `packages/ui`, run by Pla
 against the built gallery, served under the policy of the page. A test opens a view with
 `openView()` of `src/harness/testing/gallery.ts` and in no other way: it checks the
 accessibility of the page (the rules of the journeys, none disabled) and what the policy
-refused before the test gets the view, and again after an interaction; each view is also
-opened at 390 pixels wide, where a control is at least 40 pixels wide and high, unless
-it declares that it shows no control (`holdsNoControl`, which the first test holds to
-what the view shows). A view no test
+refused before the test gets the view, and again after an interaction; a view declares whether
+it shows no control (`holdsNoControl`, which the first test holds to what the view shows).
+A view no test
 opens fails a full run whose tests all passed (a run is full when nothing follows
 `playwright test` on its command line). The reporter and the accessibility check are shared with the
 journeys in `packages/browser-testing`.
@@ -809,8 +805,9 @@ the global itself in an init script, each a line a review sees. The screens are 
 with no reference, which stays for the components: the two kinds are told apart by their
 package (`packages/ui` compared, `apps/web` not). `pnpm check:component` runs both in the
 container, `pnpm component:native` both on the machine, `pnpm component:update` the
-components alone. The screenshots, `<screen>-<state>-light-<width>.png` at 1280 and 390
-in `apps/web/component-screenshots/` (ignored), are the evidence of a ticket: CI keeps
+components alone. The screenshots, `<screen>-<state>-light-<width>.png` at 1280, the
+window's default width (a Mac application has no phone layout since CPT-25.1, decisions.md,
+"The redesign on Prune A, lot 12", P-12), in `apps/web/component-screenshots/` (ignored), are the evidence of a ticket: CI keeps
 those of the container as the artifact `component-screenshots` on every run, and fails
 the job when the check passed and the folder holds no file. The stage's own checks are
 held by tests on fixture screens that the stage alone shows, at paths the application
@@ -838,11 +835,7 @@ Achats, Activité), icons and paths are declared once in `apps/web/src/shell/nav
 entry shows once a screen of its area is in the table, so a screen ticket adds its line and
 nothing in the navigation. The current entry is the area of the matched screen, marked
 `aria-current="page"`. The stage adds one fixture screen per area (`AREA_FIXTURES`, at
-`/fixture/<area>`, never shipped). On a phone (760 px or less) the `nav` is a bar fixed
-under the content, hidden when it has no entry: `main` keeps a bottom padding equal to the
-bar and its gap (`--shell-bar-space`), as the scroll padding of the page does, and
-anything else a screen fixes stays under `--layer-overlay`, as the bar does. The page does not
-declare `viewport-fit=cover` yet, so the safe-area insets are zero until it does.
+`/fixture/<area>`, never shipped). Anything a screen fixes stays under `--layer-overlay`.
 
 The Activité screen (CPT-09.3). `/activite` is `ActivityScreen` (`apps/web/src/activity/`) on
 `list_changes` and `list_actors`: a chip per actor, a stale read of an earlier chip dropped, more
@@ -908,7 +901,7 @@ level that proves it (docs/rules/testing.md).
   `pnpm check`, which therefore builds it. CI's job `check` runs the journeys after the Rust is
   set up. A journey opens pages with
   `applicationAddress()` and keeps each screen through `checkAndKeepScreen()` of `apps/web/e2e/testing/screen.ts`, the only way to
-  take a screenshot: at the widths 1280 and 390 it runs axe (WCAG 2.0, 2.1 and 2.2 at A
+  take a screenshot: at the width 1280 it runs axe (WCAG 2.0, 2.1 and 2.2 at A
   and AA, plus best practices, no rule disabled), then writes
   `<screen>-<state>-<theme>-<width>.png` under `apps/web/e2e/screenshots/`. A broken
   rule fails the journey with the rule, its help text and each element, and leaves no

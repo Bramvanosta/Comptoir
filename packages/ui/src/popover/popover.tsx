@@ -22,7 +22,7 @@ export type PopoverProps = {
 
 // Under its trigger, aligned on its left edge, at the gap of the mockup's `.menu`, moved from the
 // corner of the page (see `Anchoring`), five pixels from the edge of the window: where Base UI
-// kept it, which the screens of the category and of the yield on a phone were drawn with.
+// kept it, which the screens of the category and of the yield were drawn with.
 const UNDER_AT_THE_START = {
   side: Side.Bottom,
   align: Align.Start,

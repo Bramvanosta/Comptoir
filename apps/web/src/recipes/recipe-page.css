@@ -42,20 +42,6 @@
   margin-top: var(--space-10);
 }
 
-/* On a phone, as the mockup's `.tools.top` there: the menu on a row of its own, on the left. */
-@media (max-width: 760px) {
-  .recipe-page-facts {
-    flex-basis: 100%;
-  }
-
-  .recipe-page-tools {
-    flex-basis: 100%;
-    justify-content: flex-start;
-    margin-top: var(--space-10);
-    margin-left: 0;
-  }
-}
-
 /* The mockup's `.titleico`. */
 .recipe-page-title {
   display: flex;
@@ -64,7 +50,7 @@
 }
 
 .recipe-page-title > :not(:first-child) {
-  margin-left: var(--space-14);
+  margin-left: var(--space-16);
 }
 
 .recipe-page-name {
@@ -131,7 +117,7 @@
 
 .category-picker-handle[data-dragged] {
   cursor: grabbing;
-  background: var(--accent-soft);
+  background: var(--selected);
 }
 
 .ui-keys-focus .category-picker-handle:focus {
@@ -149,7 +135,7 @@
   flex: 1;
   min-width: 0;
   align-items: center;
-  padding: var(--space-9) var(--space-10);
+  padding: var(--space-10) var(--space-10);
   border: 0;
   border-radius: var(--radius-8);
   background: none;
@@ -161,7 +147,7 @@
 }
 
 .category-picker-choice:hover {
-  background: var(--accent-soft);
+  background: var(--selected);
 }
 
 .ui-keys-focus .category-picker-choice:focus {
@@ -173,7 +159,7 @@
    breaks, and the name keeps its width, as `overflow-wrap: anywhere` would. */
 .category-picker-name {
   min-width: 0;
-  margin-left: var(--space-9);
+  margin-left: var(--space-10);
   word-break: break-word;
 }
 
@@ -184,7 +170,7 @@
   width: 16px;
   height: 16px;
   margin-left: auto;
-  padding-left: var(--space-9);
+  padding-left: var(--space-10);
 }
 
 /* What a choice that did not go through says, under the list and inside its block: the region
@@ -273,39 +259,23 @@
 }
 
 .category-creation-swatch[data-colour="cat-amber"] {
-  background: var(--cat-amber);
+  background: var(--hue-amber);
 }
 
 .category-creation-swatch[data-colour="cat-gold"] {
-  background: var(--cat-gold);
+  background: var(--hue-gold);
 }
 
 .category-creation-swatch[data-colour="cat-copper"] {
-  background: var(--cat-copper);
+  background: var(--hue-copper);
 }
 
 .category-creation-swatch[data-colour="cat-rose"] {
-  background: var(--cat-rose);
+  background: var(--hue-rose);
 }
 
 .category-creation-swatch[data-colour="cat-lavender"] {
-  background: var(--cat-lavender);
-}
-
-@media (max-width: 760px) {
-  .category-picker-choice {
-    min-height: var(--touch-min);
-  }
-
-  .category-picker-handle {
-    width: var(--touch-min);
-    min-height: var(--touch-min);
-  }
-
-  .category-creation-option {
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
-  }
+  background: var(--hue-lavender);
 }
 
 /* The form of the yield, in its popover: the fields one under the other, the button last. */
@@ -343,7 +313,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-20);
+  font-size: var(--title-inspector-size);
   letter-spacing: -0.01em;
 }
 
@@ -362,9 +332,9 @@
 
 .recipe-page-heading small {
   color: var(--muted);
-  font-family: var(--font);
+  font-family: var(--font-ui);
   font-weight: 500;
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   letter-spacing: 0;
 }
 
@@ -410,7 +380,7 @@
   gap: var(--space-4) var(--space-12);
   padding: var(--space-10) var(--space-12);
   border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--surface);
 }
 
@@ -450,7 +420,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   color: var(--muted);
 }
 
@@ -495,36 +465,6 @@
   grid-area: bin;
 }
 
-@media (max-width: 860px) {
-  .recipe-page-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* On a phone, a line on two rows, as the mockup draws it: the name and the bin, then the
-   quantity and the amount. */
-@media (max-width: 760px) {
-  .component-line {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      "badge what bin"
-      "badge quantity amount";
-    row-gap: var(--space-8);
-  }
-
-  .component-line-badge {
-    align-self: flex-start;
-  }
-
-  .component-line-quantity {
-    justify-self: start;
-  }
-
-  .component-line-amount {
-    min-width: 0;
-  }
-}
-
 .component-line-kind .ui-inline-field {
   margin-left: var(--space-4);
 }
@@ -567,11 +507,11 @@
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--space-12);
   min-width: 0;
-  padding: var(--pad);
+  padding: var(--space-24);
   border: 1px solid var(--line);
-  border-radius: var(--radius-20);
+  border-radius: var(--radius-12);
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-float);
 }
 
 /* The mockup's `.costline`, half a gap on each side of each, the line drawn half a gap out on each
@@ -597,16 +537,16 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-48);
+  font-size: var(--figure-xl-size);
   line-height: 1;
   letter-spacing: var(--font-display-tracking);
   font-variant-numeric: tabular-nums;
 }
 
 .recipe-cost-per-unit small {
-  font-family: var(--font);
+  font-family: var(--font-ui);
   font-weight: 500;
-  font-size: var(--text-14);
+  font-size: var(--body-size);
   letter-spacing: 0;
   color: var(--muted);
 }
@@ -617,7 +557,7 @@
   width: 100%;
   height: 30px;
   overflow: hidden;
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
 }
 
 .recipe-cost-bar rect {
@@ -681,7 +621,7 @@
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--space-4);
   padding: var(--space-10) var(--space-12);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--warn-soft);
   color: var(--warn);
 }
@@ -709,7 +649,7 @@
 
 .component-adder-said {
   color: var(--muted);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
 }
 
 .component-adder-refusal {
@@ -725,7 +665,7 @@
   row-gap: var(--space-10);
   padding: var(--space-12);
   border: 1px solid var(--accent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-12);
   background: var(--surface);
 }
 

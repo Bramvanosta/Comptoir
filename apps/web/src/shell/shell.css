@@ -17,8 +17,8 @@
   flex-direction: column;
   height: calc(100vh - 2 * var(--space-10));
   margin: var(--space-10) 0 var(--space-10) var(--space-10);
-  padding: var(--space-18) var(--space-10);
-  border-radius: var(--radius-18);
+  padding: var(--space-20) var(--space-10);
+  border-radius: var(--radius-12);
   background: var(--side);
   color: var(--side-fg);
 }
@@ -29,7 +29,7 @@
   padding: 0 var(--space-10);
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-22);
+  font-size: var(--figure-l-size);
   letter-spacing: var(--font-display-tracking);
 }
 
@@ -57,15 +57,15 @@
 .shell-entry a {
   display: flex;
   align-items: center;
-  padding: var(--space-9) var(--space-10);
-  border-radius: var(--radius-s);
-  color: var(--side-fg-muted);
+  padding: var(--space-10) var(--space-10);
+  border-radius: var(--radius-10);
+  color: var(--side-muted);
   font-weight: 500;
   text-decoration: none;
 }
 
 .shell-entry a[aria-current="page"] {
-  background: var(--side-soft);
+  background: var(--side-selected);
   color: var(--side-fg);
 }
 
@@ -84,7 +84,7 @@
 /* The mockup's `.screen`. The skip link brings the focus here: the screen itself is no control. */
 .shell-content {
   min-width: 0;
-  padding: var(--pad);
+  padding: var(--space-24);
 }
 
 .shell-content:focus {
@@ -99,10 +99,10 @@
   left: var(--space-10);
   z-index: calc(var(--layer-overlay) - 1);
   padding: var(--space-10) var(--space-12);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--surface);
   color: var(--fg);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-float);
 }
 
 .shell-skip:not(:focus) {
@@ -117,97 +117,6 @@
 .ui-keys-focus .shell-skip:focus {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
-}
-
-/* A phone, 760 pixels or less (the mockup's width, which a media query cannot read from a token):
-   the navigation is a bar fixed under the content, the entries in one row, without the name of
-   the product. The screen keeps a space under it as high as the bar and its gap
-   to the bottom of the window, so the bar hides none of it, and the window scrolls a control the
-   focus reaches above the bar. The insets keep the bar clear of the rounded corners and the home
-   indicator of a phone. The space is kept on the root element, where `revealInWindow` of
-   packages/ui reads it, under the class the shell sets there while it shows (Safari 13.1 has no
-   `:has()`). */
-@media (max-width: 760px) {
-  html.shell-root {
-    --shell-bar-space: calc(
-      var(--touch-min) + 2 * var(--space-8) + var(--space-10) + env(safe-area-inset-bottom, 0px)
-    );
-    scroll-padding-bottom: var(--shell-bar-space);
-  }
-
-  .shell {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .shell-navigation {
-    position: fixed;
-    top: auto;
-    right: max(var(--space-10), env(safe-area-inset-right, 0px));
-    bottom: calc(var(--space-10) + env(safe-area-inset-bottom, 0px));
-    left: max(var(--space-10), env(safe-area-inset-left, 0px));
-    z-index: calc(var(--layer-overlay) - 1);
-    height: auto;
-    margin: 0;
-    padding: var(--space-8);
-    border-radius: var(--radius-16);
-  }
-
-  .shell-product {
-    display: none;
-  }
-
-  /* Until a screen of an area exists, the bar would have nothing to show. */
-  .shell-navigation[data-empty] {
-    display: none;
-  }
-
-  .shell-entries {
-    flex-direction: row;
-  }
-
-  .shell-entries > :not(:first-child) {
-    margin-top: 0;
-    margin-left: var(--space-2);
-  }
-
-  .shell-entries > .shell-entry[data-area="settings"] {
-    margin-top: 0;
-  }
-
-  .shell-entry {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .shell-entry a {
-    box-sizing: border-box;
-    justify-content: center;
-    height: var(--touch-min);
-    min-width: var(--touch-min);
-    white-space: nowrap;
-  }
-
-  /* The mockup's `.screen` on a phone. */
-  .shell-content {
-    padding: var(--pad-phone);
-    padding-bottom: calc(var(--pad-phone) + var(--shell-bar-space));
-  }
-}
-
-/* A narrow phone: four entries side by side leave no room for an icon beside its text, so the
-   icon goes above it, in the same height. */
-@media (max-width: 480px) {
-  .shell-entry a {
-    flex-direction: column;
-    padding: 0 var(--space-4);
-    font-size: var(--text-12);
-    line-height: var(--leading-display);
-  }
-
-  .shell-entry svg {
-    margin-right: 0;
-    margin-bottom: var(--space-2);
-  }
 }
 
 /* On paper, the screen alone: neither the navigation nor the link that skips it, and no margin

@@ -1,12 +1,5 @@
 import { OverlayLayer } from "@comptoir/ui";
-import {
-  type MouseEvent,
-  type ReactElement,
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import { type MouseEvent, type ReactElement, type ReactNode, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { PendingRemovalsBanner } from "../removal/pending-removal.tsx";
@@ -35,12 +28,6 @@ export const NEW_RECIPE_EVENT = "comptoir:new-recipe";
  * Fichier, `RECIPE_FROM_A_PHOTO_EVENT` of `src-tauri/src/menu.rs`: the screen of the photo opens.
  */
 export const RECIPE_FROM_A_PHOTO_EVENT = "comptoir:recipe-from-a-photo";
-
-/**
- * The class of the root element while the shell shows: on a phone, the root keeps clear the
- * height of the bar of the navigation (shell.css), where `revealInWindow` reads it.
- */
-const SHELL_ROOT_CLASS = "shell-root";
 
 export type ShellProps = {
   /** The screens of the application, which say which entries show and which one is current. */
@@ -81,12 +68,6 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
       }
     };
   }, [navigate]);
-
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.classList.add(SHELL_ROOT_CLASS);
-    return () => root.classList.remove(SHELL_ROOT_CLASS);
-  }, []);
 
   function skipToContent(event: MouseEvent<HTMLAnchorElement>): void {
     event.preventDefault();

@@ -71,7 +71,7 @@ test("CPT-08.3 AC1 and AC3: a recipe created with 200 g of butter at 9,40 € pe
     "recipe-editing-journey",
     "recipes-list-journey",
   ]) {
-    for (const width of [1280, 390]) {
+    for (const width of [1280]) {
       const screenshot = await readFile(`${SCREENSHOTS_FOLDER}/${file}-light-${width}.png`);
       expect(widthOfPng(screenshot), `${file}-light-${width}.png`).toBe(width);
     }

@@ -1,10 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
-/** A window as wide as the phone of the screenshots. */
-export const SCREENSHOT_PHONE = { width: 390, height: 844 };
-
-/** A name of one word, wider than any column of a phone: an example. */
-export const ONE_LONG_WORD = "Exempledunnomsansaucunespacequidepasselalargeurduneligneduntelephone";
+/** A name of one word, wider than any column of the window: an example. */
+export const ONE_LONG_WORD =
+  "Exempledunnomsansaucunespacequidepasselalargeurdetouteslescolonnesdelafenetreetmemelalargeurdelafenetreentieresurunecrandordinateurportablecommesurunecrandebureau";
 
 /** The box of a text: its size, and whether what it holds goes past it. */
 export type TextBox = {

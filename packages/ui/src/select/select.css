@@ -60,5 +60,5 @@
 
 /* The check of the chosen option, a gap from its text at least. */
 .ui-select-option > .ui-select-icon {
-  margin-left: var(--space-9);
+  margin-left: var(--space-10);
 }

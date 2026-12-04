@@ -12,18 +12,18 @@
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--space-12);
   min-width: 0;
-  padding: var(--pad);
+  padding: var(--space-24);
   border: 1px solid var(--line);
-  border-radius: var(--radius-20);
+  border-radius: var(--radius-12);
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-float);
 }
 
 /* The mockup's `.label`. */
 .article-prices-heading {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -34,7 +34,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-48);
+  font-size: var(--figure-xl-size);
   line-height: 1;
   letter-spacing: var(--font-display-tracking);
   font-variant-numeric: tabular-nums;
@@ -51,7 +51,7 @@
 .article-prices-foot {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
 }
 
 /* The mockup's `.chart`, as wide as the panel; a curve of more points than the panel holds keeps
@@ -90,8 +90,8 @@
 
 .price-curve text {
   fill: var(--muted);
-  font-family: var(--font);
-  font-size: var(--text-11);
+  font-family: var(--font-ui);
+  font-size: var(--micro-size);
   text-anchor: middle;
 }
 

@@ -12,13 +12,13 @@
   display: inline-flex;
   align-items: center;
   margin: 0;
-  padding: var(--space-5) var(--space-12);
+  padding: var(--space-6) var(--space-12);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--fg);
   font: inherit;
-  font-size: var(--text-13);
+  font-size: var(--body-size);
   font-weight: 600;
   cursor: pointer;
 }
@@ -33,12 +33,12 @@
 
 /* The badge before the label and what follows it, a gap apart. */
 .ui-chip > .ui-badge {
-  margin-right: var(--space-7);
+  margin-right: var(--space-6);
 }
 
 .ui-chip > .ui-chip-count,
 .ui-chip > .ui-chip-detail {
-  margin-left: var(--space-7);
+  margin-left: var(--space-6);
 }
 
 /* The mockup's `small`, at the size the browser gives it. */
@@ -53,7 +53,7 @@
    button would not change. */
 @media (hover: hover) {
   .ui-chip[data-unchecked]:hover {
-    background: var(--accent-soft);
+    background: var(--selected);
   }
 }
 
@@ -72,11 +72,4 @@
 .ui-keys-focus .ui-chip:focus {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
-}
-
-@media (max-width: 760px) {
-  .ui-chip {
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
-  }
 }

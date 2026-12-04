@@ -32,7 +32,7 @@
   z-index: var(--layer-overlay);
   display: grid;
   place-items: center;
-  padding: var(--pad);
+  padding: var(--space-24);
 }
 
 .ui-dialog {
@@ -42,11 +42,11 @@
   row-gap: var(--space-8);
   width: 100%;
   max-width: 420px;
-  padding: var(--pad);
+  padding: var(--space-24);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-12);
   background: var(--surface);
-  box-shadow: var(--shadow-drop);
+  box-shadow: var(--shadow-menu);
   color: var(--fg);
   outline: 0;
 }
@@ -56,8 +56,8 @@
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
   letter-spacing: var(--font-display-tracking);
-  font-size: var(--text-20);
-  line-height: var(--leading-display);
+  font-size: var(--title-inspector-size);
+  line-height: 1.1;
 }
 
 .ui-dialog-sentence {

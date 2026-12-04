@@ -13,7 +13,7 @@
 .ui-segment {
   box-sizing: border-box;
   margin: 0;
-  padding: var(--space-8) var(--space-14);
+  padding: var(--space-8) var(--space-16);
   border: 1px solid var(--line-strong);
   border-right-width: 0;
   border-left-width: 0;
@@ -28,19 +28,19 @@
 
 .ui-segment:first-of-type {
   border-left-width: 1px;
-  border-radius: var(--radius-s) 0 0 var(--radius-s);
+  border-radius: var(--radius-10) 0 0 var(--radius-10);
 }
 
 .ui-segment:last-of-type {
   border-right-width: 1px;
-  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  border-radius: 0 var(--radius-10) var(--radius-10) 0;
 }
 
 /* A hover only where a pointer hovers, and on an option that is not chosen. The mockup does not
    draw it: the soft accent, as the filter chips have it. */
 @media (hover: hover) {
   .ui-segment:not([data-active], [data-checked]):hover {
-    background: var(--accent-soft);
+    background: var(--selected);
     color: var(--fg);
   }
 }
@@ -54,11 +54,4 @@
 .ui-keys-focus .ui-segment:focus {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
-}
-
-@media (max-width: 760px) {
-  .ui-segment {
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
-  }
 }

@@ -182,7 +182,7 @@ export async function openScreen(page: Page, shown: ShownScreen): Promise<void> 
 }
 
 /**
- * Checks the screen as it is (see `checkScreen`), at the widths of a computer and of a phone, and
+ * Checks the screen as it is (see `checkScreen`), at the width of the window, and
  * keeps it as the screenshots of its state, `<screen>-<state>-light-<width>.png`. The only way a
  * component test takes a screenshot of a screen.
  */

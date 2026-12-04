@@ -20,8 +20,6 @@ import { aSupplier } from "../testing/supplier-builder.ts";
 // the stage.
 const MESSAGE = "An example of a message.";
 const BUTTER = anArticle().build();
-// The width of a small phone, narrower than the 390 pixels the screenshots are taken at.
-const PHONE = { width: 375, height: 812 };
 // The identifier of the one price a preferred offer of a case is given: its current price.
 const ITS_PRICE = "00000000-0000-4000-8000-0000000007c0";
 
@@ -237,28 +235,6 @@ test("CPT-06.7 AC1: a change to packaging the core refuses, since recipes use th
   );
   await expect(chip(page, "Ingrédient")).toBeVisible();
   await keepScreen(page);
-});
-
-test("CPT-06.7 AC1: on a phone, the choice of the type holds its refusal within the width of the page", async ({
-  page,
-}) => {
-  await page.setViewportSize(PHONE);
-  await openTheArticle(page, "type-refused-phone", { article: BUTTER });
-  refusing(page, { type: "packaging" }, USED_AS_AN_INGREDIENT);
-
-  await chip(page, "Ingrédient").click();
-  await page.getByRole("button", { name: "Emballage" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
-
-  // How far the page reaches past the window, once the popover has taken its place again: the
-  // library places it anew a frame after what it holds grows.
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      ),
-    )
-    .toBeLessThanOrEqual(0);
 });
 
 test("CPT-06.7 AC1: a change that does not reach the core says so in the choice of the type", async ({

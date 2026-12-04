@@ -53,7 +53,7 @@ function copyOf(typed: string, placeholder: string | undefined, isTextArea: bool
  * that is an input. Enter or leaving the field commits what was typed, Escape puts the value kept
  * back. A refusal is said beside it, tied to the input as its description, in a region that is
  * always there and announces it politely when it appears. A title is a text area of one line that
- * grows with what it holds, so that a long name wraps on a phone; Enter commits it too. A field of
+ * grows with what it holds, so that a long name wraps; Enter commits it too. A field of
  * several lines is a text area where Enter writes a line break: Control or Command with Enter, or
  * leaving the field, commits it. The input or the text area grows and shrinks with what it holds,
  * sized by a hidden copy of it in the same place (`copyOf`).

@@ -1,14 +1,14 @@
 /* The mockup's `.tag`, with `.warn`, `.quiet` and `.good`. */
 .ui-tag {
   display: inline-block;
-  padding: var(--space-2) var(--space-9);
+  padding: var(--space-2) var(--space-10);
   border-radius: var(--radius-pill);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   font-weight: 600;
 }
 
 .ui-tag[data-tone="quiet"] {
-  background: var(--accent-soft);
+  background: var(--selected);
   color: var(--fg);
 }
 

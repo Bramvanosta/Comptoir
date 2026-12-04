@@ -10,7 +10,7 @@ import { findLiterals, TOKENS_FILE } from "./tokens-only.ts";
 // Examples, on a fictional case.
 const STYLESHEET = "apps/web/src/page.css";
 const TOKENS = ":root {\n  --bg: #fbf3f0;\n  --radius: 14px;\n}\n";
-const MOCKUP = "mockups/m1.html";
+const MOCKUP = "mockups/m3.html";
 const WRITTEN_BEFORE = new Date("2026-01-05T09:00:00Z");
 
 const mockupCarrying = (tokens: string) =>
@@ -469,14 +469,14 @@ describe("the command", () => {
     const root = await aWorkspace()
       .withFile(TOKENS_FILE, TOKENS)
       .withFile(MOCKUP, damaged)
-      .withFile("mockups/m2.html", "<style>\n.app { color: var(--bg); }\n</style>\n")
+      .withFile("mockups/m4.html", "<style>\n.app { color: var(--bg); }\n</style>\n")
       .write();
 
     expect(await runIn(root, WRITE, signal)).toEqual({
       code: 1,
       output: [
         `${MOCKUP}: the tokens cannot be written in this mockup: it lacks the comment "${BLOCK_END}" after the one that starts its copy of ${TOKENS_FILE}`,
-        `mockups/m2.html: the tokens cannot be written in this mockup: it lacks the comments "${BLOCK_START}" and "${BLOCK_END}" around its copy of ${TOKENS_FILE}`,
+        `mockups/m4.html: the tokens cannot be written in this mockup: it lacks the comments "${BLOCK_START}" and "${BLOCK_END}" around its copy of ${TOKENS_FILE}`,
         "",
       ].join("\n"),
     });

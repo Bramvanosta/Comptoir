@@ -14,8 +14,8 @@
    1.4.3). Its focus ring, drawn inside, takes the colour of its text, which stands out from it. */
 .ui-popup-item[data-tone="danger"][data-highlighted] {
   background: var(--bad);
-  color: var(--accent-fg);
-  outline-color: var(--accent-fg);
+  color: var(--on-accent);
+  outline-color: var(--on-accent);
 }
 
 /* The mockup's `.newmenu small`: the keys of an entry, at its end, muted. */

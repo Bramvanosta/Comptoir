@@ -37,7 +37,8 @@
     "icons": "sh scripts/quiet.sh sh scripts/icons.sh",
     "e2e:browser": "sh scripts/quiet.sh pnpm --filter @comptoir/web exec playwright install chromium-headless-shell",
     "gallery": "pnpm --filter @comptoir/ui run gallery",
-    "mockups:tokens": "node packages/tooling/src/architecture/write-mockup-tokens.ts"
+    "mockups:tokens": "node packages/tooling/src/architecture/write-mockup-tokens.ts",
+    "tokens:write": "node packages/tooling/src/architecture/write-tokens.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

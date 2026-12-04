@@ -1,5 +1,6 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { findUndeclaredProperties } from "./declared-properties.ts";
 import { CheckFault } from "./fault.ts";
 import {
   ARCHIVED_MOCKUPS,
@@ -9,12 +10,15 @@ import {
   withTokens,
 } from "./mockup-tokens.ts";
 import { BUILD_OUTPUT, INSTALLED_PACKAGES, listWorkspaceFiles } from "./source-files.ts";
+import { PRUNE_TOKENS_SOURCE, readPruneTokens, tokensCss } from "./prune-tokens.ts";
 import { type Finding, findLiterals, TOKENS_FILE } from "./tokens-only.ts";
 
 const STYLESHEET = /\.css$/;
 // What a build would take as a stylesheet, some with no dependency to add, and the check would not read.
 const UNREAD_STYLESHEET = /\.(?:pcss|postcss|scss|sass|less|styl|stylus)$/;
 const MOCKUP = /\.html$/;
+// A test reads a token, which declares nothing.
+const SCRIPT = /(?<!\.test)\.tsx?$/;
 
 async function readEach(root: string, files: readonly string[]): Promise<Map<string, string>> {
   const texts = await Promise.all(files.map((file) => readFile(join(root, file), "utf8")));
@@ -62,16 +66,51 @@ async function findDifferingMockups(root: string): Promise<readonly Finding[]> {
   );
 }
 
+/** The tokens file when it is not what Prune A's tokens write. */
+async function findStaleTokens(root: string): Promise<readonly Finding[]> {
+  const tokens = await readPruneTokens(root);
+  if (tokens === undefined || (await readTokens(root)) === tokensCss(tokens)) {
+    return [];
+  }
+  return [
+    {
+      file: TOKENS_FILE,
+      line: 1,
+      message: `this file is not what ${PRUNE_TOKENS_SOURCE} writes: run \`pnpm tokens:write\``,
+    },
+  ];
+}
+
 /**
  * Every stylesheet of the repository at `root` that is not a `.css` file, every literal colour,
- * font or radius of a stylesheet other than the tokens, and every mockup whose copy of the
- * tokens differs from them.
+ * font or radius of a stylesheet other than the tokens, every custom property read and declared
+ * nowhere, the tokens file when Prune A's tokens write another, and every mockup whose copy of
+ * the tokens differs from them.
  */
 export async function checkTokens(root: string): Promise<readonly Finding[]> {
   const unread = await findUnreadStylesheets(root);
-  const stylesheets = await listStylesheets(root, STYLESHEET);
-  const literals = findLiterals(await readEach(root, stylesheets));
-  return [...unread, ...literals, ...(await findDifferingMockups(root))];
+  const stylesheets = await readEach(root, await listStylesheets(root, STYLESHEET));
+  const scripts = await readEach(root, await listStylesheets(root, SCRIPT));
+  const literals = findLiterals(stylesheets);
+  const undeclared = findUndeclaredProperties(stylesheets, scripts);
+  return [
+    ...unread,
+    ...literals,
+    ...undeclared,
+    ...(await findStaleTokens(root)),
+    ...(await findDifferingMockups(root)),
+  ];
+}
+
+/** Writes the tokens file from Prune A's tokens. */
+export async function writeTokens(root: string): Promise<void> {
+  const tokens = await readPruneTokens(root);
+  if (tokens === undefined) {
+    throw new CheckFault(
+      `${PRUNE_TOKENS_SOURCE}: this file is missing, and the tokens are written from it`,
+    );
+  }
+  await writeFile(join(root, TOKENS_FILE), tokensCss(tokens));
 }
 
 /**

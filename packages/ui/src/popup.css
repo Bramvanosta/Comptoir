@@ -16,13 +16,13 @@
   box-sizing: border-box;
   padding: var(--space-6);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-float);
   color: var(--fg);
-  font-family: var(--font);
-  font-size: var(--text-14);
-  line-height: var(--leading);
+  font-family: var(--font-ui);
+  font-size: var(--body-size);
+  line-height: 1.45;
   outline: 0;
 }
 
@@ -30,7 +30,7 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  padding: var(--space-9) var(--space-10);
+  padding: var(--space-10) var(--space-10);
   border-radius: var(--radius-8);
   font-weight: 600;
   cursor: pointer;
@@ -46,13 +46,13 @@
 
 /* The icon before the text of an entry, a gap apart. */
 .ui-popup-item > svg {
-  margin-right: var(--space-9);
+  margin-right: var(--space-10);
 }
 
 /* The entry the keyboard or the pointer is on, in the soft accent, which stands out from the
    frame where the mockup's hover of an entry (the background of the page) does not. */
 .ui-popup-item[data-highlighted] {
-  background: var(--accent-soft);
+  background: var(--selected);
 }
 
 /* When the entries are walked with the keyboard, the focus ring, drawn inside the entry: a list
@@ -69,10 +69,4 @@
 .ui-popup-item[data-focus-visible] {
   outline: var(--focus-ring);
   outline-offset: calc(0px - var(--focus-ring-offset));
-}
-
-@media (max-width: 760px) {
-  .ui-popup-item {
-    min-height: var(--touch-min);
-  }
 }

@@ -28,8 +28,7 @@ function paddingOf(style: CSSStyleDeclaration, side: "top" | "bottom"): number {
 
 /**
  * Scrolls the window just enough for the element to be seen whole between what the page keeps
- * clear at its top and its foot (the `scroll-padding` of its root: the bar of the navigation on a
- * phone), rounded out to whole pixels; the window as `scrollIntoView` with `block: "nearest"`
+ * clear at its top and its foot (the `scroll-padding` of its root), rounded out to whole pixels; the window as `scrollIntoView` with `block: "nearest"`
  * would scroll it, which Safari 13.1 does not read.
  */
 export function revealInWindow(element: HTMLElement | null | undefined): void {

@@ -15,7 +15,7 @@ test("CPT-03.1 AC1: the page shows the name of the product", async ({ page }) =>
   await expect(page.getByRole("navigation").getByText("Comptoir", { exact: true })).toBeVisible();
 });
 
-test("CPT-07.24 AC2: on an empty station, the frame of the desktop shows, and the list of recipes invites to create the first one, accessible and kept at both widths", async ({
+test("CPT-07.24 AC2: on an empty station, the frame of the desktop shows, and the list of recipes invites to create the first one, accessible and kept at the width of the window", async ({
   page,
 }) => {
   await page.goto(applicationAddress());
@@ -30,21 +30,21 @@ test("CPT-07.24 AC2: on an empty station, the frame of the desktop shows, and th
   await expect(page.getByRole("alert")).toHaveCount(0);
   await checkAndKeepScreen(page, { screen: "recipes-list", state: "empty" });
 
-  for (const width of [1280, 390]) {
+  for (const width of [1280]) {
     const file = `recipes-list-empty-light-${width}.png`;
     const screenshot = await readFile(`${SCREENSHOTS_FOLDER}/${file}`);
     expect(widthOfPng(screenshot), file).toBe(width);
   }
 });
 
-test("CPT-03.2 AC1: the background, the text and the title of the page are those of the tokens, in fonts the page loads itself", async ({
+test("CPT-03.2 AC1: the background, the text and the title of the page are those of the tokens, the text in the system font and the title in a font the page loads itself", async ({
   page,
 }) => {
   await page.goto(applicationAddress());
 
   const title = page.getByRole("heading", { level: 1 });
   const body = page.locator("body");
-  const [bodyFont = ""] = await tokenFamilies("--font");
+  const [bodyFont = ""] = await tokenFamilies("--font-ui");
   const [titleFont = ""] = await tokenFamilies("--font-display");
   await expect(body).toHaveCSS("background-color", await tokenColour("--bg"));
   await expect(body).toHaveCSS("color", await tokenColour("--fg"));
@@ -53,10 +53,12 @@ test("CPT-03.2 AC1: the background, the text and the title of the page are those
   const titleStack = await title.evaluate((element) => getComputedStyle(element).fontFamily);
   expect(familiesOf(titleStack)).toEqual(await tokenFamilies("--font-display"));
   const bodyStack = await body.evaluate((element) => getComputedStyle(element).fontFamily);
-  expect(familiesOf(bodyStack)).toEqual(await tokenFamilies("--font"));
+  expect(familiesOf(bodyStack)).toEqual(await tokenFamilies("--font-ui"));
 
-  // A browser fetches a font only for a text that needs it: both are asked for, as a text would,
-  // through the policy of the page, whatever the screen shows.
+  // The text is set in the system font, which the page does not load (Prune A). A browser fetches
+  // a font only for a text that needs it: the title's is asked for, as a text would, through the
+  // policy of the page, whatever the screen shows.
+  expect(bodyFont).toBe("-apple-system");
   const loaded = await page.evaluate(
     async (families) => {
       await Promise.allSettled(families.map((family) => document.fonts.load(`1em "${family}"`)));
@@ -65,7 +67,7 @@ test("CPT-03.2 AC1: the background, the text and the title of the page are those
         .map((face) => face.family.replace(/^["']|["']$/g, ""))
         .sort();
     },
-    [bodyFont, titleFont],
+    [titleFont],
   );
-  expect(loaded).toEqual([bodyFont, titleFont].sort());
+  expect(loaded).toEqual([titleFont]);
 });
