@@ -862,6 +862,8 @@ async fn a_copy_asked_while_a_creation_of_its_name_holds_the_lock_takes_the_next
             let request = CreateRecipeRequest {
                 name: "TARTE exemple 52 (Copie)".to_string(),
                 r#yield: eight_parts(),
+                category_id: None,
+                icon: None,
                 actor: an_actor(),
             };
             create_recipe(ports, request).await

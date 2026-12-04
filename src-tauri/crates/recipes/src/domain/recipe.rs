@@ -1,4 +1,4 @@
-use super::category::CategoryId;
+use super::category::{CategoryIcon, CategoryId};
 use super::component::{
     Component, ComponentChange, ComponentContent, ComponentDescription, ComponentField,
     ComponentId, ComponentOutcome,
@@ -6,6 +6,7 @@ use super::component::{
 use super::ingredient::{Article, ArticleType};
 use super::recipe_yield::{Yield, YieldOutcome};
 use super::step::{Step, StepChange, StepContent, StepDescription, StepField, StepId, StepOutcome};
+use comptoir_icons::suggested_for;
 use comptoir_kernel::{Name, NameOutcome, Quantity, Ratio, Refusal};
 use uuid::Uuid;
 
@@ -21,6 +22,7 @@ pub enum RecipeField {
     Yield,
     YieldNoun,
     CategoryId,
+    Icon,
 }
 
 /// Why a recipe is refused, each about one field.
@@ -32,6 +34,8 @@ pub enum RecipeOutcome {
     InvalidYield,
     /// `invalid_yield_noun`, about the noun of a piece of the yield.
     InvalidYieldNoun,
+    /// `invalid_icon`, about the icon: neither `layers` nor a key of the catalogue of the icons.
+    InvalidIcon,
 }
 
 impl RecipeOutcome {
@@ -41,6 +45,7 @@ impl RecipeOutcome {
             Self::InvalidName => RecipeField::Name,
             Self::InvalidYield => RecipeField::Yield,
             Self::InvalidYieldNoun => RecipeField::YieldNoun,
+            Self::InvalidIcon => RecipeField::Icon,
         }
     }
 }
@@ -151,6 +156,29 @@ pub struct RecipeDescription {
     pub r#yield: YieldDescription,
     /// The category the recipe is in, by its identifier; none when it is in none.
     pub category_id: Option<CategoryId>,
+    /// The key of its icon, `layers` or one of the catalogue of the icons; none for the icon its
+    /// name suggests, or else `category_icon`.
+    pub icon: Option<String>,
+    /// The icon of its category, which it takes when it is given none and its name suggests none;
+    /// none when it is in none, and it then takes the chef's hat.
+    pub category_icon: Option<CategoryIcon>,
+}
+
+/// The icon of a recipe given none, whose name suggests none and which is in no category.
+pub const ICON_OF_A_RECIPE: &str = "chef-hat";
+
+/// The icon a recipe given none takes: the one its name suggests, or else its category's, or the
+/// chef's hat when it is in none.
+pub fn icon_suggested_for_a_recipe(
+    name: &str,
+    category_icon: Option<CategoryIcon>,
+) -> CategoryIcon {
+    suggested_for(name)
+        .and_then(|key| CategoryIcon::of(key.as_str()))
+        .or(category_icon)
+        .unwrap_or_else(|| {
+            CategoryIcon::of(ICON_OF_A_RECIPE).expect("the chef's hat is in the catalogue")
+        })
 }
 
 /// What a person changes of a recipe: only the fields given change. A yield is given whole, its
@@ -161,6 +189,8 @@ pub struct RecipeChange {
     pub name: Option<String>,
     pub r#yield: Option<YieldDescription>,
     pub category_id: Option<Option<CategoryId>>,
+    /// The key of its icon, `layers` or one of the catalogue of the icons.
+    pub icon: Option<String>,
 }
 
 /// A recipe once changed, with the fields whose value differs.
@@ -203,6 +233,7 @@ pub struct NestedRecipe {
     pub name: Name,
     pub r#yield: Yield,
     pub category_id: Option<CategoryId>,
+    pub icon: CategoryIcon,
 }
 
 impl PartialEq for NestedRecipe {
@@ -211,6 +242,7 @@ impl PartialEq for NestedRecipe {
             && self.name.value() == other.name.value()
             && self.r#yield == other.r#yield
             && self.category_id == other.category_id
+            && self.icon == other.icon
     }
 }
 
@@ -394,6 +426,7 @@ pub struct Recipe {
     name: Name,
     r#yield: Yield,
     category_id: Option<CategoryId>,
+    icon: CategoryIcon,
     components: Vec<Component>,
     steps: Vec<Step>,
 }
@@ -404,6 +437,7 @@ impl PartialEq for Recipe {
             && self.name.value() == other.name.value()
             && self.r#yield == other.r#yield
             && self.category_id == other.category_id
+            && self.icon == other.icon
             && self.components == other.components
             && self.steps == other.steps
     }
@@ -413,7 +447,8 @@ impl Eq for Recipe {}
 
 impl Recipe {
     /// The recipe a description defines, without a component and without a step, or the refusal
-    /// of its name, then of its yield.
+    /// of its name, then of its yield, then of its icon. Given no icon, it takes the one its name
+    /// suggests, or its category's, or the chef's hat when it is in none.
     pub fn define(description: &RecipeDescription) -> Result<Self, Refusal<RecipeOutcome>> {
         let name = judged_recipe_name(&description.name)?;
         let YieldDescription { quantity, noun } = &description.r#yield;
@@ -423,11 +458,20 @@ impl Recipe {
                 YieldOutcome::InvalidYieldNoun => RecipeOutcome::InvalidYieldNoun,
             })
         })?;
+        let icon = match &description.icon {
+            Some(key) => CategoryIcon::of(key).ok_or_else(|| Refusal {
+                outcome: RecipeOutcome::InvalidIcon,
+                message: "the icon of a recipe is `layers` or a key of the catalogue of the icons"
+                    .to_string(),
+            })?,
+            None => icon_suggested_for_a_recipe(name.value(), description.category_icon),
+        };
         Ok(Self {
             id: description.id,
             name,
             r#yield,
             category_id: description.category_id,
+            icon,
             components: Vec::new(),
             steps: Vec::new(),
         })
@@ -481,6 +525,11 @@ impl Recipe {
         self.category_id
     }
 
+    /// Its icon: `layers` or a key of the catalogue of the icons.
+    pub fn icon(&self) -> CategoryIcon {
+        self.icon
+    }
+
     /// The components in their order, the one of their positions.
     pub fn components(&self) -> &[Component] {
         &self.components
@@ -501,10 +550,10 @@ impl Recipe {
         }
     }
 
-    /// This recipe with the name, the yield and the category a change gives, and which of its
-    /// fields differ: none when every field given has the value it had, and the recipe is then
-    /// this one. Its components and its steps stay as they are. Whether the category exists is
-    /// asked beside the recipe.
+    /// This recipe with the name, the yield, the category and the icon a change gives, and which
+    /// of its fields differ: none when every field given has the value it had, and the recipe is
+    /// then this one. Its components and its steps stay as they are; a new name or a new category
+    /// keeps the icon. Whether the category exists is asked beside the recipe.
     pub fn changed_by(
         &self,
         change: &RecipeChange,
@@ -520,12 +569,20 @@ impl Recipe {
                 noun: self.r#yield.noun().map(str::to_string),
             }),
             category_id: change.category_id.unwrap_or(self.category_id),
+            icon: Some(
+                change
+                    .icon
+                    .clone()
+                    .unwrap_or_else(|| self.icon.name().to_string()),
+            ),
+            category_icon: None,
         })?;
         let changed_fields: Vec<RecipeField> = [
             (self.name.value() != defined.name.value()).then_some(RecipeField::Name),
             (!self.r#yield.has_same_quantity_as(&defined.r#yield)).then_some(RecipeField::Yield),
             (self.r#yield.noun() != defined.r#yield.noun()).then_some(RecipeField::YieldNoun),
             (self.category_id != defined.category_id).then_some(RecipeField::CategoryId),
+            (self.icon != defined.icon).then_some(RecipeField::Icon),
         ]
         .into_iter()
         .flatten()
@@ -546,7 +603,7 @@ impl Recipe {
     }
 
     /// The copy of this recipe, a recipe of its own: under the identifier and the name given, with
-    /// its yield, its category, its components and its steps, each under an identifier `new_id`
+    /// its yield, its category, its icon, its components and its steps, each under an identifier `new_id`
     /// gives, the components first, then the steps, each in its order.
     pub fn copied_as(&self, id: RecipeId, name: Name, mut new_id: impl FnMut() -> Uuid) -> Self {
         let components = self
@@ -564,6 +621,7 @@ impl Recipe {
             name,
             r#yield: self.r#yield.clone(),
             category_id: self.category_id,
+            icon: self.icon,
             components,
             steps,
         }

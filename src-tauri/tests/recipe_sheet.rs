@@ -92,6 +92,7 @@ async fn cpt_07_7_ac1_the_sheet_lists_the_bases_apart_from_what_to_weigh_with_th
             "id": sheet["bases"][0]["id"],
             "recipeId": id(FIRST_CREATED),
             "categoryId": null,
+            "icon": "pot-pate",
             "nameShown": "Pâte exemple, pour le fond",
             "quantityShown": "300 g",
         }])

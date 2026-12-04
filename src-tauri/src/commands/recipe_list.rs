@@ -188,6 +188,7 @@ fn shown_recipe(listed: &RecipeOfTheList) -> ShownRecipe {
     ShownRecipe {
         id: recipe.id.to_string(),
         name: recipe.name.value().to_string(),
+        icon: recipe.icon.name().to_string(),
         batch_shown: batch_shown(&recipe.r#yield),
         cost: listed.cost.map(cost_per_unit_shown),
     }
@@ -257,6 +258,7 @@ mod tests {
             r#yield: Yield::define(Quantity::of(12, Unit::Piece), Some("pi\u{E8}ces"))
                 .expect("an example yield"),
             category_id: None,
+            icon: comptoir_recipes::CategoryIcon::of("tartelette").expect("an icon"),
         }
     }
 

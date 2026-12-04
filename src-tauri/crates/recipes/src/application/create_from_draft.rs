@@ -6,6 +6,7 @@
 use comptoir_journal::Entries;
 use comptoir_kernel::{IdGenerator, Quantity, Refusal};
 
+use super::category_ports::CategoryRepository;
 use super::ingredient_ports::Ingredients;
 use super::recipe_ports::{RecipeAddition, RecipeRepository};
 use super::recipe_writes::{
@@ -78,12 +79,25 @@ pub async fn create_from_draft_in_a_unit<S, I>(
     ingredients: &I,
     ids: &dyn IdGenerator,
     draft: &DraftToCreate,
-) -> Result<Result<Recipe, Refusal<DraftOutcome>>, S::Error>
+) -> Result<Result<Recipe, Refusal<DraftOutcome>>, <S as RecipeRepository>::Error>
 where
-    S: RecipeRepository,
-    I: Ingredients<S, Error = S::Error>,
+    S: RecipeRepository + CategoryRepository<Error = <S as RecipeRepository>::Error>,
+    I: Ingredients<S, Error = <S as RecipeRepository>::Error>,
 {
-    let recipe = match Recipe::define(&draft.recipe) {
+    // The category the draft is put in gives the recipe its icon when its name suggests none; one
+    // no longer kept gives none, and the foreign key refuses the recipe as before.
+    let category_icon = match draft.recipe.category_id {
+        Some(id) => stores
+            .find_category_kept_from_deletion(id)
+            .await?
+            .map(|category| category.icon()),
+        None => None,
+    };
+    let description = RecipeDescription {
+        category_icon,
+        ..draft.recipe.clone()
+    };
+    let recipe = match Recipe::define(&description) {
         Ok(recipe) => recipe,
         Err(refusal) => {
             return Ok(refused(

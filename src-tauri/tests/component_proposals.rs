@@ -279,6 +279,7 @@ fn cpt_07_11_ac1_proposes_for_a_few_letters_the_ingredients_with_their_unit_pric
                     "yield": one_kilogram(),
                     "yieldNoun": null,
                     "categoryId": null,
+                    "icon": "creme",
                     "costPerUnit": { "amount": ratio("8", "25"), "per": one_kilogram() },
                     "costIsComplete": true,
                     "costPerUnitShown": "0,32\u{a0}€ / kg",

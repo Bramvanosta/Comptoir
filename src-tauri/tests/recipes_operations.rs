@@ -15,9 +15,9 @@ use comptoir_journal::testing::at_once;
 use comptoir_journal::{ActorKind, ChangeAction};
 use comptoir_kernel::{Amount, Quantity, Ratio, Unit};
 use comptoir_lib::commands::{
-    change_recipe_inner, change_recipe_on_its_page_inner, create_recipe_inner, list_recipes_inner,
-    list_shown_recipes_inner, read_expanded_recipe_inner, read_recipe_inner,
-    read_recipe_on_its_page_inner, read_recipe_uses_inner,
+    change_recipe_inner, change_recipe_on_its_page_inner, create_category_inner,
+    create_recipe_inner, list_recipes_inner, list_shown_recipes_inner, read_expanded_recipe_inner,
+    read_recipe_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner,
 };
 use comptoir_lib::contract::{RecipeChange, RecipeCreation, RecipeFilter};
 use comptoir_purchasing::testing::{a_purchase_price, a_supplier, an_article, an_offer};
@@ -336,6 +336,7 @@ async fn cpt_07_1_ac1_and_cpt_07_21_ac4_creates_a_recipe_answers_it_without_a_co
         "yield": twelve,
         "yieldNoun": "entremets",
         "categoryId": null,
+        "icon": "flan",
     });
     let answered = with(
         with(flan.clone(), json!({ "components": [] })),
@@ -362,6 +363,7 @@ async fn cpt_07_1_ac1_and_cpt_07_21_ac4_creates_a_recipe_answers_it_without_a_co
                 json!({ "name": "yield", "after": twelve }),
                 json!({ "name": "yieldNoun", "after": "entremets" }),
                 json!({ "name": "categoryId", "after": null }),
+                json!({ "name": "icon", "after": "flan" }),
             ],
         })
     );
@@ -433,6 +435,7 @@ async fn renames_a_recipe_and_sets_its_yield_answers_it_with_its_components_and_
             "id": id(TART),
             "name": "Tarte aux pommes exemple",
             "categoryId": null,
+            "icon": "tarte",
             "components": [{
                 "id": id(FIRST_CREATED),
                 "kind": "ingredient",
@@ -872,6 +875,7 @@ async fn reads_a_recipe_with_its_ingredients_from_purchasing_and_its_nested_reci
                                 "name": "Pâte sucrée exemple",
                                 "yield": quantity_over("6", "5", "kilogram"),
                                 "yieldNoun": null,
+                                "icon": "pot-pate",
                             },
                             "quantity": quantity("300", "gram"),
                             "note": null,
@@ -1457,6 +1461,7 @@ async fn cpt_23_8_ac1_reads_the_recipe_as_its_page_shows_it_its_yield_and_batch_
             "yieldNoun": "parts",
             "batchShown": "8 parts",
             "categoryId": null,
+            "icon": "tarte",
             "componentsShown": "2",
             "components": [
                 {
@@ -1477,6 +1482,7 @@ async fn cpt_23_8_ac1_reads_the_recipe_as_its_page_shows_it_its_yield_and_batch_
                         "name": "Pâte exemple",
                         "yield": quantity_over("6", "5", "kilogram"),
                         "yieldNoun": null,
+                        "icon": "pot-pate",
                     },
                     "quantity": { "value": "0,3", "unit": "kilogram", "unitShown": "kg" },
                     "canNudgeDown": true,
@@ -1665,4 +1671,220 @@ async fn cpt_23_9_refuses_a_form_on_its_first_field_an_empty_name_before_an_empt
         ]
     );
     assert_eq!(station.entry_count(), entries);
+}
+
+/// The example category of the tarts, its icon the citrus: the identifier 4, before any recipe.
+async fn with_the_tarts_category() -> (InMemory, String) {
+    let station = InMemory::new();
+    let category = station
+        .call(create_category_inner(
+            &station.ports(),
+            arguments(json!({ "name": "Tartes exemple", "colour": "gold", "icon": "citrus" })),
+        ))
+        .await
+        .expect("the category");
+    let id = category["id"].as_str().expect("an identifier").to_string();
+    (station, id)
+}
+
+#[tokio::test]
+async fn cpt_25_9_ac1_a_recipe_created_in_a_category_takes_the_icon_its_name_suggests_or_else_its_categorys_or_else_the_chefs_hat()
+ {
+    let (station, category) = with_the_tarts_category().await;
+
+    let suggested = station
+        .call(create_recipe_inner(
+            &station.ports(),
+            arguments(json!({
+                "name": "Tartelette citron",
+                "yield": typed("12", "piece"),
+                "yieldNoun": "pièces",
+                "categoryId": category,
+            })),
+        ))
+        .await
+        .expect("the tartelette");
+    let of_its_category = station
+        .call(create_recipe_inner(
+            &station.ports(),
+            arguments(json!({
+                "name": "Exemple 42",
+                "yield": typed("1", "kilogram"),
+                "categoryId": category,
+            })),
+        ))
+        .await
+        .expect("a recipe whose name suggests nothing");
+    let in_none = station
+        .call(create_recipe_inner(
+            &station.ports(),
+            arguments(json!({ "name": "Exemple 43", "yield": typed("1", "kilogram") })),
+        ))
+        .await
+        .expect("a recipe in no category");
+    let given = station
+        .call(create_recipe_inner(
+            &station.ports(),
+            arguments(json!({
+                "name": "Tartelette exemple",
+                "yield": typed("1", "kilogram"),
+                "icon": "macaron",
+            })),
+        ))
+        .await
+        .expect("a recipe given its icon");
+
+    assert_eq!(suggested["icon"], "tartelette");
+    assert_eq!(suggested["categoryId"], json!(category));
+    assert_eq!(of_its_category["icon"], "citrus");
+    assert_eq!(in_none["icon"], "chef-hat");
+    assert_eq!(given["icon"], "macaron");
+    let read = station.read(suggested["id"].as_str().expect("an id")).await;
+    assert_eq!(read["icon"], "tartelette");
+    assert_eq!(
+        station.writes()[1].fields.last(),
+        Some(&json!({ "name": "icon", "after": "tartelette" }))
+    );
+}
+
+#[tokio::test]
+async fn cpt_25_9_ac1_refuses_a_creation_in_a_category_no_one_has_or_with_an_icon_outside_the_catalogue_and_keeps_nothing()
+ {
+    let station = InMemory::new();
+    let entries = station.entry_count();
+
+    let unknown_category = station
+        .call(create_recipe_inner(
+            &station.ports(),
+            arguments(with(a_tart(), json!({ "categoryId": id(UNKNOWN) }))),
+        ))
+        .await;
+    let outside = station
+        .call(create_recipe_inner(
+            &station.ports(),
+            arguments(with(a_tart(), json!({ "icon": "Tartelette" }))),
+        ))
+        .await;
+
+    assert_eq!(
+        unknown_category.expect_err("a refusal")["kind"],
+        "unknown_category"
+    );
+    assert_eq!(
+        outside,
+        Err(invalid(
+            "icon",
+            "The icon of a recipe is `layers` or a key of the catalogue of the icons."
+        ))
+    );
+    assert_eq!(listed_ids(&station).await, Vec::<Value>::new());
+    assert_eq!(station.entry_count(), entries);
+}
+
+#[tokio::test]
+async fn cpt_25_9_ac2_an_icon_changed_is_answered_by_the_list_the_recipe_its_uses_as_a_component_and_the_page_and_journaled()
+ {
+    let station = InMemory::with_a_tart().await;
+    let holder = station
+        .recipe(with(a_tart(), json!({ "name": "Entremets exemple" })))
+        .await;
+    station
+        .call(comptoir_lib::commands::add_component_inner(
+            &station.ports(),
+            id_of(&holder),
+            arguments(json!({ "recipeId": id(TART), "quantity": typed("2", "piece") })),
+        ))
+        .await
+        .expect("the tart in the entremets");
+
+    let changed = station
+        .call(change_recipe_inner(
+            &station.ports(),
+            id_of(&id(TART)),
+            arguments(json!({ "icon": "macaron" })),
+        ))
+        .await
+        .expect("the icon changed");
+    let refused = station
+        .call(change_recipe_inner(
+            &station.ports(),
+            id_of(&id(TART)),
+            arguments(json!({ "icon": "exemple" })),
+        ))
+        .await;
+
+    assert_eq!(changed["icon"], "macaron");
+    assert_eq!(
+        refused,
+        Err(invalid(
+            "icon",
+            "The icon of a recipe is `layers` or a key of the catalogue of the icons."
+        ))
+    );
+    let listed = json_of(
+        list_recipes_inner(&station.ports())
+            .await
+            .expect("the list"),
+    );
+    let tart_listed = listed["recipes"]
+        .as_array()
+        .expect("the recipes")
+        .iter()
+        .find(|recipe| recipe["id"] == json!(id(TART)))
+        .expect("the tart listed")
+        .clone();
+    assert_eq!(tart_listed["icon"], "macaron");
+    assert_eq!(station.read(&id(TART)).await["icon"], "macaron");
+    let held = station.read(&holder).await;
+    assert_eq!(held["components"][0]["recipe"]["icon"], "macaron");
+    let page = json_of(
+        read_recipe_on_its_page_inner(&station.ports(), id_of(&holder))
+            .await
+            .expect("the page"),
+    );
+    assert_eq!(page["components"][0]["recipe"]["icon"], "macaron");
+    assert_eq!(page["icon"], "entremets");
+    assert_eq!(
+        station.writes().last(),
+        Some(&Write {
+            actor: ActorKind::Person,
+            object_kind: "recipe".to_string(),
+            object_id: id(TART),
+            action: ChangeAction::Changed,
+            fields: vec![json!({ "name": "icon", "before": "tarte", "after": "macaron" })],
+        })
+    );
+}
+
+#[tokio::test]
+async fn a_new_name_or_a_new_category_keeps_the_icon_and_a_copy_keeps_the_icon_of_its_original() {
+    let (station, category) = with_the_tarts_category().await;
+    let tart = station.recipe(a_tart()).await;
+    station
+        .call(change_recipe_inner(
+            &station.ports(),
+            id_of(&tart),
+            arguments(json!({ "icon": "macaron" })),
+        ))
+        .await
+        .expect("the icon changed");
+
+    let renamed = station
+        .call(change_recipe_inner(
+            &station.ports(),
+            id_of(&tart),
+            arguments(json!({ "name": "Flan exemple", "categoryId": category })),
+        ))
+        .await
+        .expect("renamed and put in the category");
+    let copy = station
+        .call(comptoir_lib::commands::duplicate_recipe_inner(
+            &station.ports(),
+            id_of(&tart),
+        ))
+        .await
+        .expect("the copy");
+
+    assert_eq!(renamed["icon"], "macaron");
+    assert_eq!(copy["icon"], "macaron");
 }

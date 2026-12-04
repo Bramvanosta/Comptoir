@@ -2,7 +2,7 @@ use std::future::Future;
 
 use comptoir_kernel::Name;
 
-use crate::domain::category::CategoryId;
+use crate::domain::category::{CategoryIcon, CategoryId};
 use crate::domain::component::{Component, ComponentId};
 use crate::domain::ingredient::ArticleId;
 use crate::domain::nesting::{NamedRecipe, Nesting};
@@ -25,7 +25,7 @@ pub enum RecipeReplacement {
     UnknownRecipe,
 }
 
-/// A recipe as it is listed beside the others: its name, its yield and its category, without its
+/// A recipe as it is listed beside the others: its name, its yield, its category and its icon, without its
 /// components. Equal to another when every field is, its name compared as written.
 #[derive(Debug, Clone)]
 pub struct ListedRecipe {
@@ -34,6 +34,7 @@ pub struct ListedRecipe {
     pub r#yield: Yield,
     /// The category the recipe is in, by its identifier; none when it is in none.
     pub category_id: Option<CategoryId>,
+    pub icon: CategoryIcon,
 }
 
 impl PartialEq for ListedRecipe {
@@ -42,6 +43,7 @@ impl PartialEq for ListedRecipe {
             && self.name.value() == other.name.value()
             && self.r#yield == other.r#yield
             && self.category_id == other.category_id
+            && self.icon == other.icon
     }
 }
 
@@ -54,6 +56,7 @@ impl From<&Recipe> for ListedRecipe {
             name: recipe.name().clone(),
             r#yield: recipe.r#yield().clone(),
             category_id: recipe.category_id(),
+            icon: recipe.icon(),
         }
     }
 }

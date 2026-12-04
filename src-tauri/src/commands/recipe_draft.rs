@@ -12,11 +12,11 @@ use comptoir_purchasing::{
     create_article_in_a_unit, list_articles,
 };
 use comptoir_recipes::{
-    self as recipes, AddStepOutcome, ComponentAddingOutcome, ComponentOutcome, DraftLineOf,
-    DraftLineOutcome, DraftLineToCreate, DraftOutcome, DraftToCreate, IngredientReading,
-    Ingredients, NamesKnown, NestedRecipeAddingOutcome, RecipeDescription, RecipeNamed,
-    RecipeOutcome, RecipeReading, RecipeRepository, SheetAsRead, StepContent, YieldDescription,
-    create_from_draft_in_a_unit, draft_of, list_recipes,
+    self as recipes, AddStepOutcome, CategoryRepository, ComponentAddingOutcome, ComponentOutcome,
+    DraftLineOf, DraftLineOutcome, DraftLineToCreate, DraftOutcome, DraftToCreate,
+    IngredientReading, Ingredients, NamesKnown, NestedRecipeAddingOutcome, RecipeDescription,
+    RecipeNamed, RecipeOutcome, RecipeReading, RecipeRepository, SheetAsRead, StepContent,
+    YieldDescription, create_from_draft_in_a_unit, draft_of, list_recipes,
 };
 use uuid::Uuid;
 
@@ -232,7 +232,8 @@ pub async fn create_recipe_from_draft_inner<U, I, E>(
 ) -> Result<RecipeCreatedFromDraft, ErrorDto>
 where
     U: WriteUnit<Error = E> + ArticleReading<Error = E>,
-    U::Stores: ArticleRepository<Error = E> + RecipeRepository<Error = E>,
+    U::Stores:
+        ArticleRepository<Error = E> + RecipeRepository<Error = E> + CategoryRepository<Error = E>,
     I: Ingredients<U::Stores, Error = E>,
     E: Display + std::error::Error + Send + Sync + 'static,
 {
@@ -253,6 +254,8 @@ where
                 noun: draft.yield_noun.clone(),
             },
             category_id: draft.category_id.map(Into::into),
+            icon: None,
+            category_icon: None,
         },
         lines,
         steps,
@@ -452,6 +455,9 @@ fn draft_refused(
         }
         DraftOutcome::Recipe(RecipeOutcome::InvalidYieldNoun) => {
             noun_refused(draft.yield_noun.as_deref(), message)
+        }
+        DraftOutcome::Recipe(RecipeOutcome::InvalidIcon) => {
+            ErrorDto::invalid_input("icon", message)
         }
         DraftOutcome::NameAlreadyUsed => name_already_used(sentence_of(message), None),
         DraftOutcome::Line { index, outcome } => {

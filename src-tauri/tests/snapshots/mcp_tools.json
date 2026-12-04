@@ -524,7 +524,7 @@
         "readOnlyHint": false,
         "title": "Change a recipe"
       },
-      "description": "Changes the fields given of a recipe: its name, its yield given whole with `yieldNoun` (a recipe nested in others keeps the dimension of its yield), its category (`categoryId`, null takes it out of its category). Answers the recipe as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
+      "description": "Changes the fields given of a recipe: its name, its yield given whole with `yieldNoun` (a recipe nested in others keeps the dimension of its yield), its category (`categoryId`, null takes it out of its category), its icon. Answers the recipe as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "QuantityInput": {
@@ -567,6 +567,10 @@
               "string",
               "null"
             ]
+          },
+          "icon": {
+            "description": "The key of its icon, `layers` or one of the catalogue of the icons, as a recipe read gives it (`tartelette`, `chou`).",
+            "type": "string"
           },
           "id": {
             "description": "The identifier of the recipe, as a tool gave it.",
@@ -865,7 +869,7 @@
         "readOnlyHint": false,
         "title": "Create a recipe"
       },
-      "description": "Creates a recipe without a component, its name unique whatever the case of its letters, with its yield, a quantity above zero whose value is a decimal text, and the name of a piece of a yield in pieces. Components are added by `add_component`, steps by `add_step`. Answers the recipe. Kept in the change journal with your name.",
+      "description": "Creates a recipe without a component, its name unique whatever the case of its letters, with its yield, a quantity above zero whose value is a decimal text, and the name of a piece of a yield in pieces, in a category or in none. Its icon is the one its name suggests unless one is given, or else its category's. Components are added by `add_component`, steps by `add_step`. Answers the recipe. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "QuantityInput": {
@@ -901,6 +905,15 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "categoryId": {
+            "description": "The identifier of the category the recipe is created in, as a tool gave it; left out for none.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "icon": {
+            "description": "The key of its icon, `layers` or one of the catalogue of the icons, as a recipe read gives it (`tartelette`, `chou`); left out for the icon its name suggests, or else its category's.",
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },

@@ -108,7 +108,8 @@ async fn kept_under_a_free_name<S: RecipeRepository>(
     }
 }
 
-/// The copy of the original as its row is kept: its name, its yield and its category alone.
+/// The copy of the original as its row is kept: its name, its yield, its category and its icon
+/// alone.
 ///
 /// # Panics
 ///
@@ -123,6 +124,8 @@ fn without_components(original: &Recipe, copy_id: RecipeId, name: &Name) -> Reci
             noun: original.r#yield().noun().map(str::to_string),
         },
         category_id: original.category_id(),
+        icon: Some(original.icon().name().to_string()),
+        category_icon: None,
     };
     Recipe::define(&description).unwrap_or_else(|refusal| {
         panic!(

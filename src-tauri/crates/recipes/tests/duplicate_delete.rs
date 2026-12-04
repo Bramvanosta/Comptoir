@@ -411,6 +411,7 @@ fn cpt_07_10_ac1_makes_a_copy_named_after_the_recipe_with_copie_in_its_category_
                     FieldChange::created("yield", kept("8", "piece")),
                     FieldChange::created("yieldNoun", json!("parts")),
                     FieldChange::created("categoryId", the_id(category_id())),
+                    FieldChange::created("icon", json!("tarte")),
                 ],
             ),
             component(
@@ -691,6 +692,7 @@ fn cpt_07_10_ac3_deletes_a_recipe_no_recipe_holds_with_its_components_and_its_st
                     FieldChange::deleted("yield", kept("8", "piece")),
                     FieldChange::deleted("yieldNoun", json!("parts")),
                     FieldChange::deleted("categoryId", the_id(category_id())),
+                    FieldChange::deleted("icon", json!("tarte")),
                 ],
             ),
         ]

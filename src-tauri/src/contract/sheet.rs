@@ -37,6 +37,8 @@ pub struct BaseOnASheet {
     pub id: String,
     pub recipe_id: String,
     pub category_id: Option<String>,
+    /// The key of its icon, `layers` or one of the catalogue of the icons.
+    pub icon: String,
     pub name_shown: String,
     pub quantity_shown: String,
 }
@@ -68,6 +70,8 @@ pub struct ShownRecipeSheet {
     pub id: String,
     pub name: String,
     pub category_id: Option<String>,
+    /// The key of its icon, `layers` or one of the catalogue of the icons.
+    pub icon: String,
     pub batch_shown: String,
     pub facts: Vec<FactOfASheet>,
     pub bases: Vec<BaseOnASheet>,

@@ -163,6 +163,7 @@ function answerTheCopy(page: Page): readonly unknown[] {
     yield: { value: { numerator: "12", denominator: "1" }, unit: "piece" },
     yieldNoun: "pièces",
     categoryId: TARTS.id,
+    icon: "tarte",
     components: [],
     steps: [],
     stepTotals: { workingTime: 0, applianceTimes: [], restingTime: 0 },

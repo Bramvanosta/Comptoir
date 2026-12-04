@@ -18,9 +18,10 @@ mod steps;
 
 use comptoir_kernel::{Name, Quantity, QuantityWireForm, RatioWireForm};
 use comptoir_recipes::{
-    ArticleId, CategoryId, ComponentDescription, ListedRecipe, NamedRecipe, NestedRecipe, Nesting,
-    Recipe, RecipeAddition, RecipeDescription, RecipeId, RecipeReading, RecipeReplacement,
-    RecipeRepository, Step, StepDescription, StepId, YieldDescription,
+    ArticleId, CategoryIcon, CategoryId, ComponentDescription, ListedRecipe, NamedRecipe,
+    NestedRecipe, Nesting, Recipe, RecipeAddition, RecipeDescription, RecipeId, RecipeReading,
+    RecipeReplacement, RecipeRepository, Step, StepDescription, StepId, YieldDescription,
+    icon_suggested_for_a_recipe,
 };
 use serde_json::Value;
 use sqlx::sqlite::SqliteRow;
@@ -37,7 +38,7 @@ macro_rules! select_recipes {
     ($rest:literal) => {
         concat!(
             "SELECT r.id, r.name, r.yield_numerator, r.yield_denominator, r.yield_unit, ",
-            "r.yield_noun, r.category_id FROM recipe AS r ",
+            "r.yield_noun, r.category_id, r.icon FROM recipe AS r ",
             $rest
         )
     };
@@ -49,7 +50,7 @@ macro_rules! select_recipes_with_components {
     ($rest:literal) => {
         concat!(
             "SELECT r.id, r.name, r.yield_numerator, r.yield_denominator, r.yield_unit, ",
-            "r.yield_noun, r.category_id, c.id, c.article_id, c.nested_recipe_id, c.position, ",
+            "r.yield_noun, r.category_id, r.icon, c.id, c.article_id, c.nested_recipe_id, c.position, ",
             "c.quantity_numerator, c.quantity_denominator, c.quantity_unit, c.note, ",
             "c.loss_numerator, c.loss_denominator ",
             "FROM recipe AS r LEFT JOIN recipe_component AS c ON c.recipe_id = r.id ",
@@ -80,6 +81,7 @@ type RecipeRow = (
     String,
     Option<String>,
     Option<String>,
+    Option<String>,
 );
 
 /// A nesting: the identifier and the name of the recipe that holds, then of the one it holds, each
@@ -101,9 +103,9 @@ fn with_component_row(row: SqliteRow) -> Result<RecipeWithComponentRow, sqlx::Er
         row.try_get(4)?,
         row.try_get(5)?,
         row.try_get(6)?,
+        row.try_get(7)?,
     );
     let component = (
-        row.try_get(7)?,
         row.try_get(8)?,
         row.try_get(9)?,
         row.try_get(10)?,
@@ -113,6 +115,7 @@ fn with_component_row(row: SqliteRow) -> Result<RecipeWithComponentRow, sqlx::Er
         row.try_get(14)?,
         row.try_get(15)?,
         row.try_get(16)?,
+        row.try_get(17)?,
     );
     Ok((recipe, component))
 }
@@ -134,7 +137,7 @@ fn quantity_columns(quantity: &Quantity) -> (String, String, &'static str) {
 
 /// What a recipe row describes: its identifier first, so that no failure repeats the text of one.
 fn description_of(row: RecipeRow) -> Result<RecipeDescription, sqlx::Error> {
-    let (id, name, numerator, denominator, unit, noun, category_id) = row;
+    let (id, name, numerator, denominator, unit, noun, category_id, icon) = row;
     let id: RecipeId = id_of("recipe", &id)?.into();
     let category_id = category_id
         .map(|category_id| {
@@ -161,6 +164,8 @@ fn description_of(row: RecipeRow) -> Result<RecipeDescription, sqlx::Error> {
         name,
         r#yield: YieldDescription { quantity, noun },
         category_id,
+        icon,
+        category_icon: None,
     })
 }
 
@@ -236,6 +241,7 @@ fn nested_recipe_of(recipe: &Recipe) -> NestedRecipe {
         name: recipe.name().clone(),
         r#yield: recipe.r#yield().clone(),
         category_id: recipe.category_id(),
+        icon: recipe.icon(),
     }
 }
 
@@ -516,7 +522,7 @@ impl RecipeRepository for SqliteStores {
         let (numerator, denominator, unit) = quantity_columns(recipe.r#yield().quantity());
         let done = sqlx::query(
             "INSERT INTO recipe (id, name, folded_name, yield_numerator, yield_denominator, \
-             yield_unit, yield_noun, category_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
+             yield_unit, yield_noun, category_id, icon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT (folded_name) DO NOTHING",
         )
         .bind(recipe.id().to_string())
@@ -527,6 +533,7 @@ impl RecipeRepository for SqliteStores {
         .bind(unit)
         .bind(recipe.r#yield().noun())
         .bind(recipe.category_id().map(|id| id.to_string()))
+        .bind(recipe.icon().name())
         .execute(self.connection())
         .await?;
         Ok(if done.rows_affected() == 1 {
@@ -546,7 +553,8 @@ impl RecipeRepository for SqliteStores {
         let (numerator, denominator, unit) = quantity_columns(recipe.r#yield().quantity());
         let done = sqlx::query(
             "UPDATE recipe SET name = ?, folded_name = ?, yield_numerator = ?, \
-             yield_denominator = ?, yield_unit = ?, yield_noun = ?, category_id = ? WHERE id = ? \
+             yield_denominator = ?, yield_unit = ?, yield_noun = ?, category_id = ?, icon = ? \
+             WHERE id = ? \
              AND NOT EXISTS (SELECT 1 FROM recipe AS other WHERE other.folded_name = ? \
              AND other.id <> ?)",
         )
@@ -557,6 +565,7 @@ impl RecipeRepository for SqliteStores {
         .bind(unit)
         .bind(recipe.r#yield().noun())
         .bind(recipe.category_id().map(|id| id.to_string()))
+        .bind(recipe.icon().name())
         .bind(&id)
         .bind(recipe.name().folded())
         .bind(&id)
@@ -641,4 +650,41 @@ async fn recipe_exists(stores: &mut SqliteStores, id: &str) -> Result<bool, sqlx
         .fetch_one(stores.connection())
         .await?;
     Ok(exists)
+}
+
+/// Gives each recipe kept without an icon, one kept before its column (migration 15), the icon its
+/// name suggests, or its category's, or the chef's hat, in one unit: run as the database opens
+/// after its migrations and as an import brings an export to the current schema. Changes nothing of
+/// a recipe that has one, and journals nothing: no person changed the recipe. Does nothing when the
+/// table has no such column, as under the migrations of a test.
+pub(crate) async fn give_each_recipe_its_icon(
+    connection: &mut SqliteConnection,
+) -> Result<(), sqlx::Error> {
+    use sqlx::Connection;
+
+    let mut unit = connection.begin().await?;
+    let has_the_column: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('recipe') WHERE name = 'icon')",
+    )
+    .fetch_one(&mut *unit)
+    .await?;
+    if !has_the_column {
+        return Ok(());
+    }
+    let without: Vec<(String, String, Option<String>)> = sqlx::query_as(
+        "SELECT r.id, r.name, c.icon FROM recipe AS r \
+         LEFT JOIN category AS c ON c.id = r.category_id WHERE r.icon IS NULL",
+    )
+    .fetch_all(&mut *unit)
+    .await?;
+    for (id, name, category_icon) in without {
+        let category_icon = category_icon.as_deref().and_then(CategoryIcon::of);
+        let icon = icon_suggested_for_a_recipe(&name, category_icon);
+        sqlx::query("UPDATE recipe SET icon = ? WHERE id = ?")
+            .bind(icon.name())
+            .bind(&id)
+            .execute(&mut *unit)
+            .await?;
+    }
+    unit.commit().await
 }

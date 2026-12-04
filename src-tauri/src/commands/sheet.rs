@@ -82,6 +82,7 @@ fn sheet_of(
         id: recipe.id.to_string(),
         name: recipe.name.value().to_string(),
         category_id: recipe.category_id.map(|id| id.to_string()),
+        icon: recipe.icon.name().to_string(),
         batch_shown: batch_shown(&recipe.r#yield),
         facts: std::iter::once(batch_fact(recipe))
             .chain(step_totals_said(&recipe.steps))
@@ -136,6 +137,7 @@ fn base_of(read: &ComponentRead) -> Option<BaseOnASheet> {
         id: component.id().to_string(),
         recipe_id: nested_recipe.id.to_string(),
         category_id: nested_recipe.category_id.map(|id| id.to_string()),
+        icon: nested_recipe.icon.name().to_string(),
         name_shown: with_its_note(nested_recipe.name.value(), component.note()),
         quantity_shown: shown_quantity(component.quantity()),
     })

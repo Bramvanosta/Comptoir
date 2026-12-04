@@ -20,6 +20,8 @@ pub enum ChangeRecipeOutcome {
     /// `invalid_yield_noun`: the noun of a piece is missing for pieces, given otherwise, or not
     /// one line of 1 to 40 characters.
     InvalidYieldNoun,
+    /// `invalid_icon`: the icon is neither `layers` nor a key of the catalogue of the icons.
+    InvalidIcon,
     /// `name_already_used`: another recipe has the name, whatever the case of its letters; it is
     /// given when it could be read once the unit had ended, boxed as it is far larger than the
     /// other refusals.
@@ -41,6 +43,7 @@ impl ChangeRecipeOutcome {
             Self::InvalidName => Some(RecipeField::Name),
             Self::InvalidYield => Some(RecipeField::Yield),
             Self::InvalidYieldNoun => Some(RecipeField::YieldNoun),
+            Self::InvalidIcon => Some(RecipeField::Icon),
             Self::NameAlreadyUsed { .. }
             | Self::RecipeUsedAsAComponent { .. }
             | Self::UnknownRecipe
@@ -55,6 +58,7 @@ impl From<RecipeOutcome> for ChangeRecipeOutcome {
             RecipeOutcome::InvalidName => Self::InvalidName,
             RecipeOutcome::InvalidYield => Self::InvalidYield,
             RecipeOutcome::InvalidYieldNoun => Self::InvalidYieldNoun,
+            RecipeOutcome::InvalidIcon => Self::InvalidIcon,
         }
     }
 }
@@ -85,7 +89,7 @@ enum Changing {
     NameTaken(Name),
 }
 
-/// Renames a recipe, sets its yield, puts it in a category or out of one, and records in the change
+/// Renames a recipe, sets its yield, puts it in a category or out of one, changes its icon, and records in the change
 /// journal the fields whose value differs, each with its value before and after, both as one unit.
 /// The value before is read inside the unit, the recipe read for a change first, so that two
 /// changes made at the same time follow each other. A change that gives every field the value it

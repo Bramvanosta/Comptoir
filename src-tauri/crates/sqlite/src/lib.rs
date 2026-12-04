@@ -328,6 +328,7 @@ async fn prepare(pool: &SqlitePool, path: &Path, migrations: &Migrator) -> Resul
     migrations.run(pool).await.map_err(OpenError::Migration)?;
     let mut connection = pool.acquire().await?;
     purchasing::give_each_article_its_icon(&mut connection).await?;
+    recipes::give_each_recipe_its_icon(&mut connection).await?;
     Ok(())
 }
 

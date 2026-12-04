@@ -11,7 +11,9 @@ type Named = { readonly id: string; readonly name: string };
 /** An article as a component names it: its identifier, its name and the unit it is dosed in. */
 export type ArticleOfAComponent = Named & { readonly unit: Unit };
 /** A recipe as a component nests it: its identifier, its name and its yield. */
-export type NestedRecipe = Named & Pick<NestedByTheCore, "yield" | "yieldNoun">;
+export type NestedRecipe = Named &
+  Pick<NestedByTheCore, "yield" | "yieldNoun"> &
+  Partial<Pick<NestedByTheCore, "icon">>;
 
 /**
  * The quantity of a line as the core writes it: its value, its unit and the unit written for that
@@ -55,6 +57,7 @@ class RecipeBuilder {
     yieldNoun: "pièces",
     batchShown: "12 pièces",
     categoryId: null,
+    icon: "tarte",
     componentsShown: "0",
     components: [],
     steps: [],
@@ -114,6 +117,7 @@ class RecipeBuilder {
         name: recipe.name,
         yield: recipe.yield,
         yieldNoun: recipe.yieldNoun,
+        icon: recipe.icon ?? "chef-hat",
       },
       categoryId: extras.category?.id ?? null,
       quantity: lineQuantity(quantity),

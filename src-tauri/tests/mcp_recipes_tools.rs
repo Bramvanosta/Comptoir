@@ -133,6 +133,8 @@ impl Station {
                 name: name.to_string(),
                 r#yield: yielded,
                 yield_noun: noun.map(str::to_string),
+                category_id: None,
+                icon: None,
             },
         )
         .await
@@ -799,6 +801,7 @@ async fn a_field_given_null_is_cleared_and_one_left_out_is_kept() {
             r#yield: None,
             yield_noun: None,
             category_id: Some(Some(id_of(&category.id))),
+            icon: None,
         },
     )
     .await
@@ -894,4 +897,74 @@ async fn a_field_given_null_is_cleared_and_one_left_out_is_kept() {
             "restingTime": null,
         }])
     );
+}
+
+#[tokio::test]
+async fn cpt_25_9_ac4_an_assistant_creates_a_recipe_in_a_category_and_changes_its_icon_and_a_key_outside_the_catalogue_is_refused()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let station = Station::opened(folder.path()).await;
+    let category = create_category_inner(
+        &station.recipes.ports(),
+        CategoryCreation {
+            name: "Tartes exemple".to_string(),
+            colour: CategoryColour::Gold,
+            icon: "citrus".to_string(),
+        },
+    )
+    .await
+    .expect("the category is created");
+    station.closed().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+    let kilogram = json!({"value": "1", "unit": "kilogram"});
+
+    let suggested = answered(
+        &client,
+        "create_recipe",
+        json!({"name": "Tartelette citron", "yield": kilogram, "categoryId": category.id}),
+    )
+    .await;
+    let of_its_category = answered(
+        &client,
+        "create_recipe",
+        json!({"name": "Exemple 42", "yield": kilogram, "categoryId": category.id}),
+    )
+    .await;
+    let given = answered(
+        &client,
+        "create_recipe",
+        json!({"name": "Exemple 43", "yield": kilogram, "icon": "macaron"}),
+    )
+    .await;
+    let changed = answered(
+        &client,
+        "change_recipe",
+        json!({"id": suggested["id"], "icon": "chou"}),
+    )
+    .await;
+    let read = answered(&client, "read_recipe", json!({"id": suggested["id"]})).await;
+    let refused_creation = called(
+        &client,
+        "create_recipe",
+        json!({"name": "Exemple 44", "yield": kilogram, "icon": "exemple"}),
+    )
+    .await;
+    let refused_change = called(
+        &client,
+        "change_recipe",
+        json!({"id": suggested["id"], "icon": "Chou"}),
+    )
+    .await;
+    closed(client).await;
+
+    assert_eq!(suggested["icon"], "tartelette");
+    assert_eq!(of_its_category["icon"], "citrus");
+    assert_eq!(given["icon"], "macaron");
+    assert_eq!(changed["icon"], "chou");
+    assert_eq!(read["recipe"]["icon"], "chou");
+    for answer in [&refused_creation, &refused_change] {
+        let (refusal, _) = refusal_of(answer);
+        assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+        assert_eq!(refusal["data"]["field"], "icon", "{refusal}");
+    }
 }

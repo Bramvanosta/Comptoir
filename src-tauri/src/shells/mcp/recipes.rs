@@ -44,6 +44,16 @@ pub struct RecipeCreationInput {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "String")]
     pub yield_noun: Option<String>,
+    /// The identifier of the category the recipe is created in, as a tool gave it; left out for
+    /// none.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub category_id: Option<Uuid>,
+    /// The key of its icon, `layers` or one of the catalogue of the icons, as a recipe read gives
+    /// it (`tartelette`, `chou`); left out for the icon its name suggests, or else its category's.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub icon: Option<String>,
 }
 
 /// A change of a recipe: only the fields given change.
@@ -70,6 +80,11 @@ pub struct RecipeChangeInput {
     #[serde(default, deserialize_with = "given")]
     #[schemars(with = "Option<String>", extend("format" = "uuid"))]
     pub category_id: Option<Option<Uuid>>,
+    /// The key of its icon, `layers` or one of the catalogue of the icons, as a recipe read gives
+    /// it (`tartelette`, `chou`).
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub icon: Option<String>,
 }
 
 /// A new component of a recipe: an ingredient by `articleId` or a nested recipe by
@@ -311,7 +326,7 @@ impl ComptoirMcp {
         name = "create_recipe",
         input_schema = input_schema_of::<RecipeCreationInput>(),
         title = "Create a recipe",
-        description = "Creates a recipe without a component, its name unique whatever the case of its letters, with its yield, a quantity above zero whose value is a decimal text, and the name of a piece of a yield in pieces. Components are added by `add_component`, steps by `add_step`. Answers the recipe. Kept in the change journal with your name.",
+        description = "Creates a recipe without a component, its name unique whatever the case of its letters, with its yield, a quantity above zero whose value is a decimal text, and the name of a piece of a yield in pieces, in a category or in none. Its icon is the one its name suggests unless one is given, or else its category's. Components are added by `add_component`, steps by `add_step`. Answers the recipe. Kept in the change journal with your name.",
         annotations(
             title = "Create a recipe",
             read_only_hint = false,
@@ -332,6 +347,8 @@ impl ComptoirMcp {
             r#yield: input.recipe_yield,
             name: input.name,
             yield_noun: input.yield_noun,
+            category_id: input.category_id,
+            icon: input.icon,
         };
         answer_of(create_recipe_inner(&self.recipes().ports(), creation).await)
     }
@@ -341,7 +358,7 @@ impl ComptoirMcp {
         name = "change_recipe",
         input_schema = input_schema_of::<RecipeChangeInput>(),
         title = "Change a recipe",
-        description = "Changes the fields given of a recipe: its name, its yield given whole with `yieldNoun` (a recipe nested in others keeps the dimension of its yield), its category (`categoryId`, null takes it out of its category). Answers the recipe as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
+        description = "Changes the fields given of a recipe: its name, its yield given whole with `yieldNoun` (a recipe nested in others keeps the dimension of its yield), its category (`categoryId`, null takes it out of its category), its icon. Answers the recipe as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
         annotations(
             title = "Change a recipe",
             read_only_hint = false,
@@ -363,6 +380,7 @@ impl ComptoirMcp {
             name: input.name,
             yield_noun: input.yield_noun,
             category_id: input.category_id,
+            icon: input.icon,
         };
         answer_of(change_recipe_inner(&self.recipes().ports(), input.id, change).await)
     }

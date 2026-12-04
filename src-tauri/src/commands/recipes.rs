@@ -176,6 +176,8 @@ where
             quantity,
             noun: creation.yield_noun,
         },
+        category_id: creation.category_id.map(Into::into),
+        icon: creation.icon,
         actor: ports.actor.clone(),
     };
     let create_ports = CreateRecipePorts {
@@ -194,6 +196,8 @@ where
             CreateRecipeOutcome::InvalidYieldNoun => {
                 typed.refused(RecipeField::YieldNoun, &refusal.message)
             }
+            CreateRecipeOutcome::InvalidIcon => typed.refused(RecipeField::Icon, &refusal.message),
+            CreateRecipeOutcome::UnknownCategory => ErrorDto::UnknownCategory { message },
             CreateRecipeOutcome::NameAlreadyUsed { existing } => {
                 name_already_used(message, existing.as_deref())
             }
@@ -205,6 +209,7 @@ where
         name: recipe.name().clone(),
         r#yield: recipe.r#yield().clone(),
         category_id: recipe.category_id(),
+        icon: recipe.icon(),
         components: Vec::new(),
         steps: recipe.steps().to_vec(),
     }))
@@ -284,6 +289,7 @@ where
             category_id: change
                 .category_id
                 .map(|category_id| category_id.map(Into::into)),
+            icon: change.icon,
         },
         actor: ports.actor.clone(),
     };
@@ -302,6 +308,7 @@ where
             ChangeRecipeOutcome::InvalidYieldNoun => {
                 typed.refused(RecipeField::YieldNoun, &refusal.message)
             }
+            ChangeRecipeOutcome::InvalidIcon => typed.refused(RecipeField::Icon, &refusal.message),
             ChangeRecipeOutcome::NameAlreadyUsed { existing } => {
                 name_already_used(message, existing.as_deref())
             }
@@ -425,6 +432,7 @@ impl Typed {
             },
             RecipeField::YieldNoun => noun_refused(self.noun.as_deref(), message),
             RecipeField::CategoryId => ErrorDto::invalid_input("categoryId", message),
+            RecipeField::Icon => ErrorDto::invalid_input("icon", message),
         }
     }
 }
@@ -485,6 +493,7 @@ pub(super) fn listed_recipe_of(recipe: &recipes::ListedRecipe) -> ListedRecipe {
         r#yield: Quantity::of(recipe.r#yield.quantity()),
         yield_noun: recipe.r#yield.noun().map(str::to_string),
         category_id: recipe.category_id.map(|id| id.to_string()),
+        icon: recipe.icon.name().to_string(),
     }
 }
 
@@ -496,6 +505,7 @@ fn recipe_of(recipe: &RecipeWithComponents) -> Recipe {
         r#yield: Quantity::of(recipe.r#yield.quantity()),
         yield_noun: recipe.r#yield.noun().map(str::to_string),
         category_id: recipe.category_id.map(|id| id.to_string()),
+        icon: recipe.icon.name().to_string(),
         components: recipe.components.iter().map(component_of).collect(),
         steps: recipe.steps.iter().map(step_of).collect(),
         step_totals: step_totals(&recipe.steps),
@@ -523,6 +533,7 @@ fn recipe_on_its_page(recipe: &RecipeWithComponents) -> RecipeOnItsPage {
         yield_noun: recipe.r#yield.noun().map(str::to_string),
         batch_shown: batch_shown(&recipe.r#yield),
         category_id: recipe.category_id.map(|id| id.to_string()),
+        icon: recipe.icon.name().to_string(),
         components_shown: shown_number(
             u64::try_from(recipe.components.len()).expect("a count fits a u64"),
         ),
@@ -578,6 +589,7 @@ pub(super) fn component_on_its_page(read: &ComponentRead) -> ComponentOnItsPage 
                 name: nested_recipe.name.value().to_string(),
                 r#yield: Quantity::of(nested_recipe.r#yield.quantity()),
                 yield_noun: nested_recipe.r#yield.noun().map(str::to_string),
+                icon: nested_recipe.icon.name().to_string(),
             },
             category_id: nested_recipe.category_id.map(|id| id.to_string()),
             quantity: quantity_of_a_line(component.quantity()),
@@ -640,6 +652,7 @@ pub(super) fn nested_component_of(read: &ComponentWithNestedRecipe) -> RecipeCom
             name: nested_recipe.name.value().to_string(),
             r#yield: Quantity::of(nested_recipe.r#yield.quantity()),
             yield_noun: nested_recipe.r#yield.noun().map(str::to_string),
+            icon: nested_recipe.icon.name().to_string(),
         },
     }
 }
