@@ -990,21 +990,20 @@ export function forecast(EX) {
       [...EX.sales.map((s) => ["row", s.name, ...Y1.rows.map((r) => r.per[s.key].ca), Y1.sale(s.key)]), ["total", "Chiffre d'affaires", ...Y1.rows.map((r) => r.ca), CA1]],
       ["17%", ...MONTHS.map(() => "6.2%"), "8.6%"])));
   const pCharges = () => page(7, "Les charges",
-    T("div", { style: { display: "grid", gridTemplateColumns: "1.15fr 1fr", gap: 32 } },
-      T("div", {}, h3("Chaque mois et chaque année"), ptab(["", "Fourchette", "Par mois", "Par an", "Source"], [
+    T("div", { style: { display: "grid", gridTemplateColumns: "1.25fr 1fr", gap: 36 } },
+      T("div", {}, h3("Chaque mois et chaque année"), ptab(["", "Fourchette", "Mois", "An", "Source"], [
         ...EX.fixed.map((r) => ["row", r.label, r.low === r.high ? "" : `${n0(r.low)} à ${n0(r.high)}`, r.kept, 12 * r.kept, r.status]),
         ...EX.yearly.map(([t, v, m]) => ["row", `${t}, en ${MONTH[m]}`, "", "", v, ""]),
         ["total", "Total", "", sumOf(EX.fixed.map((r) => r.kept)), FIX1 + YEARLY1, ""],
-      ], ["38%", "17%", "14%", "14%", "17%"]),
+      ], ["40%", "19%", "13%", "13%", "15%"]),
         FC ? T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, `${FC.label} à ${eur(FC.to)} par mois dès février ${Y + FC.year - 1}, ${FC.text}.`) : null),
       T("div", {}, h3("Le personnel"), STAFF.length || HELPERS.length ? ptab(["", "Coût", "Par an"], [
         ...STAFF.map((p) => ["row", `${p.label}, ${sumOf(p.hours)} h`, `${eur2(p.rate)} de l'heure`, sumOf(p.hours) * p.rate]),
         ...HELPERS.map((s) => ["row", s.helper.label, `${eur(s.helper.cost)} par date`, sumOf(s.dates.map((d, i) => (EX.season[i] ? d : 0))) * s.helper.cost]),
-      ], ["50%", "28%", "22%"]) : T("div", { style: { fontSize: 12 } }, "Aucun."),
+      ], ["44%", "34%", "22%"]) : T("div", { style: { fontSize: 12 } }, "Aucun."),
         T("div", { style: { height: 12 } }), h3("En part des ventes"), ptab(["", "Taux", "Sur"], EX.shares.map((sh) => ["row", sh.label, pct0(sh.rate), sh.on === "all" ? "toutes les ventes" : sh.text]), ["40%", "18%", "42%"]),
-        T("div", { style: { height: 12 } }), h3("Au démarrage, cotisations et rémunération"), ptab(["", "Montant"], [
-          ...EX.start.map(([t, v, k]) => ["row", t, v || "à estimer"]),
-          ["row", "Cotisations, sur le chiffre d'affaires", pct0(EX.contrib)], ["row", "Rémunération visée, net par mois", EX.pay]], ["70%", "30%"]))));
+        T("div", { style: { height: 12 } }), h3("Au démarrage"), ptab(["", "Montant"], EX.start.map(([t, v]) => ["row", t, v || "à estimer"]), ["72%", "28%"])
+)));
   const sens = [0.8, 0.9, 1, 1.1].map((f) => { const y = f === 1 ? Y1 : year(EX, { f }); return [f, y.sum("ca"), y.sum("net") / 12, Math.min(...y.rows.map((r) => r.close))]; });
   const pScenarios = () => page(11, "Scénarios et sensibilité",
     T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 } },
