@@ -1,0 +1,55 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Comptoir, Prune A</title>
+__FONT__
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); overflow: hidden; }
+  .cover { position: relative; height: 288px; overflow: hidden; }
+  .art { position: absolute; top: 0; left: 480px; width: 480px; height: 288px; overflow: hidden; }
+  .art svg { display: block; width: 480px; height: 288px; }
+  .slab { fill: var(--seg-1); rx: var(--radius-10); }
+  .rasp { fill: var(--seg-2); rx: var(--radius-10); }
+  .gold { fill: var(--hue-gold); rx: var(--radius-10); }
+  .tint { fill: var(--hue-lavender-soft); rx: var(--radius-10); }
+  .tile { fill: var(--surface); rx: var(--radius-6); }
+  .s1 { fill: var(--hue-gold); } .s2 { fill: var(--hue-amber); } .s3 { fill: var(--hue-rose); }
+  .close { fill: var(--traffic-close); } .min { fill: var(--traffic-minimise); } .zoom { fill: var(--traffic-zoom); }
+  .words { position: absolute; left: var(--space-24); bottom: var(--space-24); max-width: 440px; }
+  .name { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 76px; line-height: .95; letter-spacing: -0.03em; color: var(--fg); }
+  .tag { margin: var(--space-12) 0 0 3px; font-size: 14px; line-height: 20px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      seg-1 (plum, the sidebar) 96×264 bled off the top; seg-2 (raspberry) 152×104; hue-gold 104×104; hue-lavender-soft (the tint, paper under the cards) 272×88: about a third of 960×288
+  arrangement the Mac window itself: one tall slab at the left with the traffic lights on it, the content as a flush modular grid at its right, gutters space-16
+  pattern     tiles, from "Recipe cards go four to a row, space-16 apart" and a dense, modular interface: six surface tiles with radius-6, each with a 3-point stripe of a category hue, and the three traffic-light discs
+  scales      sides in space-8 multiples; gutters space-16; corners radius-10 for blocks, radius-6 for tiles; discs of 12 (the traffic lights)
+-->
+<rect class="slab" x="16" y="-16" width="96" height="264" rx="10"/>
+<circle class="close" cx="36" cy="24" r="6"/><circle class="min" cx="56" cy="24" r="6"/><circle class="zoom" cx="76" cy="24" r="6"/>
+<rect class="rasp" x="128" y="32" width="152" height="104" rx="10"/>
+<rect class="gold" x="296" y="32" width="104" height="104" rx="10"/>
+<rect class="tint" x="128" y="152" width="272" height="96" rx="10"/>
+<rect class="tile" x="144" y="168" width="72" height="28" rx="6"/><rect class="s1" x="152" y="168" width="56" height="3" rx="1.5"/>
+<rect class="tile" x="228" y="168" width="72" height="28" rx="6"/><rect class="s2" x="236" y="168" width="56" height="3" rx="1.5"/>
+<rect class="tile" x="312" y="168" width="72" height="28" rx="6"/><rect class="s3" x="320" y="168" width="56" height="3" rx="1.5"/>
+<rect class="tile" x="144" y="208" width="72" height="28" rx="6"/><rect class="s2" x="152" y="208" width="56" height="3" rx="1.5"/>
+<rect class="tile" x="228" y="208" width="72" height="28" rx="6"/><rect class="s3" x="236" y="208" width="56" height="3" rx="1.5"/>
+<rect class="tile" x="312" y="208" width="72" height="28" rx="6"/><rect class="s1" x="320" y="208" width="56" height="3" rx="1.5"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Comptoir, Prune A</h1>
+<p class="tag">Une application Mac aux couleurs de Comptoir.</p>
+</div>
+</div>
+</body>
+</html>
