@@ -607,3 +607,20 @@ Claude's calls, 2026-12-04, when Bram asked to rewrite the tickets of M2 at once
 - The splits: CPT-11.8, CPT-11.9 and CPT-11.10, CPT-12.7 to CPT-12.9, CPT-13.7 to CPT-13.11 and CPT-14.12 were split by layer from the tickets written for the web, as the port of M1 was; CPT-14.13 and CPT-14.14 are the drinks.
 
 Decided by Bram the same day on the two points left to him: "Rouge comme Q-1009, et le nom seulement sur Établissement". A margin rate under its target is red however close it is, amber staying for an incomplete cost, and the mockups now draw it so; the name of the venue is typed on Établissement alone, and the Réglages lose "Nom de l'établissement".
+
+### The forecast, redrawn from a spreadsheet
+
+Decided by Bram on 2026-12-04, after comparing the proposed mockups of M4 with a forecast he had made in a spreadsheet (charges, investments and turnover in two workbooks, kept private). He followed Claude's ten recommendations and gave his status: no VAT (franchise). The forecast is redrawn in `docs/design/prune-a/build/screens-m4-next.mjs`, shown on the canvas page "En cours" until he confirms it; then it replaces `screens-m4.mjs` and epic 27 is rewritten to match.
+
+1. Each sale is forecast the way it is sold, chosen per sale: visitors a day times an average basket (the basket made of products, so its cost and time come from the recipes), pieces per product, gatherings (dates times participants times a price, a formula of recipes for the cost), or an amount over the year spread by month (what sells without a fixed product: weddings, private events).
+2. The calendar replaces the share of the typical month: the days open each month (a month closed, half days counted) and the season, which sets the visitors a day.
+3. Gatherings and amounts over the year as in 1; an amount's cost follows the products of its channel.
+4. Investments are a list by category: a low and a high estimate, the amount kept, a status, a note and an optional depreciation period. Depreciation counts in the result, not in the cash plan.
+5. Charges: those of the venue, those of each year paid in their month, those in a share of sales (the card payment fee), and those of the start (deposit, starting stock, setting up). A dated charge changes its amount (a rent that rises).
+6. The person gives a contribution rate, on turnover or on their pay as their status says, and the net pay they aim for. The screens show the result, the contributions and what is left, against that aim and the target hourly rate. The tool decides no rate.
+7. Three years: the first month by month, the next two by a change in % and the dated charges.
+8. VAT follows the venue's setting: without VAT nothing says "hors taxes"; with VAT the cash plan shows the VAT paid each month or quarter.
+9. A loan has an amount, a rate and a duration; the schedule is computed, the interest in the result, the capital in the cash plan, beside the person's own contribution.
+10. Every assumption may carry a note saying where it comes from, carried into the export.
+
+The typical month gives way to a summary of the first year; the scenarios, the incomplete cost and the Excel export stay, the export following a bank's file (income statement over three years, cash plan, financing plan, break-even, assumptions with their notes).

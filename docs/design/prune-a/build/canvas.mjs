@@ -7,6 +7,7 @@ import { SCREENS, COMPARED_SCREENS, AI_SCREENS, X, T } from "./screens.mjs";
 import { REFERENCE } from "./reference.mjs";
 import { IDEAS, FAMILIES } from "./ideas.mjs";
 import { PROPOSALS } from "./proposals.mjs";
+import { IN_PROGRESS } from "./in-progress.mjs";
 import { CATALOGUE } from "./pastry.mjs";
 import { PRINT_CSS, FILES as PRINT_FILES, paginated } from "./print.mjs";
 
@@ -295,10 +296,28 @@ if (PROPOSALS.length) {
   });
 }
 
+// ---------- page "En cours": screens being redrawn with Bram, each block with its note, before they replace a milestone's ----------
+if (IN_PROGRESS.length) {
+  const pg = "en-cours", NOTE = 520, PAIR = W + GAP + NOTE + 2 * GAP;
+  let y = 0;
+  for (const block of IN_PROGRESS) {
+    notes[`encours-${block.id}-title`] = { x: 0, y, text: block.title, kind: "title1", page: pg, maxW: 2 * PAIR };
+    notes[`encours-${block.id}-intro`] = { x: 0, y: y + TITLE - 40, w: 2 * PAIR - 2 * GAP, page: pg, fill: "orange", size: "m", text: block.intro };
+    y += TITLE + 200;
+    block.rows.forEach(([file, title, build, note], i) => {
+      const x = (i % 2) * PAIR;
+      add(`${file}.dc.html`, page(title, build(), "light"), { x, y, w: W, h: H, title, page: pg, radius: 12 });
+      notes[`encours-${file}`] = { x: x + W + GAP, y, w: NOTE, page: pg, fill: "gray", size: "s", text: note };
+      if (i % 2 === 1 || i === block.rows.length - 1) y += H + ROW + 80;
+    });
+    y += TITLE;
+  }
+}
+
 writeFileSync(`${project}/canvas.json`, JSON.stringify({
   v: 3, createdOnFiles: { v: 1, at: now }, title: "Comptoir, Prune A, les écrans",
-  launch: { view: "canvas", page: PROPOSALS.length ? "propositions" : "jalons" },
-  pages: [...(PROPOSALS.length ? [{ id: "propositions", name: "À discuter" }] : []), { id: "ia", name: "IA" }, { id: "clair", name: "A, clair" }, { id: "sombre", name: "A, sombre" }, { id: "icones", name: "Icônes" }, { id: "jalons", name: "Jalons suivants" }, { id: "idees", name: "Idées futures" }, { id: "impression", name: "Impression" }, { id: "historique", name: "Historique" }],
+  launch: { view: "canvas", page: IN_PROGRESS.length ? "en-cours" : PROPOSALS.length ? "propositions" : "jalons" },
+  pages: [...(IN_PROGRESS.length ? [{ id: "en-cours", name: "En cours" }] : []), ...(PROPOSALS.length ? [{ id: "propositions", name: "À discuter" }] : []), { id: "ia", name: "IA" }, { id: "clair", name: "A, clair" }, { id: "sombre", name: "A, sombre" }, { id: "icones", name: "Icônes" }, { id: "jalons", name: "Jalons suivants" }, { id: "idees", name: "Idées futures" }, { id: "impression", name: "Impression" }, { id: "historique", name: "Historique" }],
   boards, order, notes,
   designSystems: [{ title: "Comptoir, Prune A", namespace: "prune", artifact: dsUrl, version: dsVersion || null, copiedAt: now }],
 }, null, 2) + "\n");
