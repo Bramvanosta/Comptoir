@@ -95,7 +95,7 @@ gathers `ideas-vente.mjs`, `ideas-labo.mjs` and `ideas-pilotage.mjs`, each title
 viewer's second page (`idees.html`) and the canvas page "Idées futures", never the reference.
 
 Screens being redrawn with Bram are drawn apart too, in `in-progress.mjs`: the canvas page "En cours" shows them, each with its note,
-until he confirms them and they replace a milestone's screens (the forecast of M4, `screens-m4-next.mjs`, since 2026-12-04).
+until he confirms them and they replace a milestone's screens (the forecast of M4 was the last, confirmed on 2026-12-04).
 
 ## Using this system
 

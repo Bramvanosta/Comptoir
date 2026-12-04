@@ -1,32 +1,62 @@
 # 27 Forecast
 
-The forecast built on the costs of M1 to M3: the volumes a person expects to sell, per product, channel and month, priced at the selling prices of the channels and costed with the costs the application computes. What is left after the fixed charges is what pays the person, read against the target hourly rate over the production hours. A typical month, the year month by month, the cash plan, the scenarios and the Excel export ([`../../product/catalog.md`](../../product/catalog.md), "Forecast and steering").
+The forecast of a venue over three years, built on the costs of M1 to M3: each sale forecast the way it is sold, on the days the venue is open, its costs coming from the recipes; the charges, the staff, the investments and their financing; the contributions and what is left to pay the person, against the net pay they aim for. The income statement, the cash plan and the financing plan over three years, the scenarios, an Excel workbook for the accountant and a PDF dossier for the bank ([`../../product/catalog.md`](../../product/catalog.md), "Forecast and steering"; [`../../decisions.md`](../../decisions.md), "The forecast, redrawn from a spreadsheet").
 
 Milestone: M4, forecast.
 
 ## Notes
 
-The screens are mocked up on the Prune A canvas, page "Jalons suivants", milestone M4, built from [`../../design/prune-a/build/screens-m4.mjs`](../../design/prune-a/build/screens-m4.mjs); Bram validates them before the tickets are written (Q-603). The forecast is a fifth area of the sidebar, "Prévisionnel", with Mois type, Volumes, L'année, Trésorerie and Scénarios.
+The mockups were redrawn from a forecast made in a spreadsheet and validated by Bram on 2026-12-04: the page "Jalons suivants" of the Prune A canvas, milestone M4, built from [`../../design/prune-a/build/screens-m4.mjs`](../../design/prune-a/build/screens-m4.mjs). The example is fictional, in a venue without VAT. The forecast is a fifth area of the sidebar, "Prévisionnel", with Synthèse, Ventes, L'année, Charges, Investissements, Financement, Trésorerie, Sur 3 ans and Scénarios.
 
-The tickets, only titled until then:
+The tickets are only titled until M4 approaches (Q-603). Then they are written in full, one file each:
 
-- **CPT-27.1 The forecast in the core.** A new context: a forecast holds the volumes per product, channel and typical month, the months of the year as a share of the typical month, the starting cash, the investments and the drawings. Stored, journaled, read and written through the commands.
-- **CPT-27.2 The typical month and the break-even.** Computed by the core from the volumes: turnover, variable costs (material, packaging, energy, flat amounts of the channels), the margin on variable costs, the fixed charges, what is left to pay the person, the hours of work needed against the production hours, and the break-even. Depends on CPT-27.1 and epic 14.
-- **CPT-27.3 An incomplete cost in the forecast.** A product whose cost is incomplete gives a range, "au moins" and "au plus", names what is missing and leaves the break-even waiting; "Donner un prix" from there. Mockup `Previsionnel-incomplet`.
-- **CPT-27.4 The year month by month.** Each month a share of the typical month, by season, a month closed or a channel absent shown as such. Depends on CPT-27.2.
-- **CPT-27.5 The cash plan.** The account at the start and the end of each month, with the investments and the drawings; the months that go below zero said on top. Depends on CPT-27.4.
-- **CPT-27.6 Scenarios.** A scenario is a copy of the base with what it changes (a price from a date, a selling price, a volume); compared with the base, line by line, and each change removable. Depends on CPT-27.2.
-- **CPT-27.7 The screens of the typical month and the volumes.** The area Prévisionnel and its first forecast; the typical month with the break-even; the volumes per product and channel, with what a product brings and what to produce. Mockups `Previsionnel-vide`, `Previsionnel`, `Previsionnel-volumes`.
-- **CPT-27.8 The screens of the year and the cash plan.** Mockups `Previsionnel-annee`, `Previsionnel-tresorerie`.
-- **CPT-27.9 The screens of the scenarios.** The scenario picked in the toolbar of every screen, a new scenario, a scenario compared with the base. Mockups `Previsionnel-scenario`, `Previsionnel-scenario-nouveau`.
-- **CPT-27.10 The export of the forecast.** An Excel workbook, one sheet per part, for the accountant or the bank. Mockup `Previsionnel-export`.
-- **CPT-27.11 The forecast for the assistant and in the export of the data.** The tools of the local MCP server read the forecast and write its volumes and scenarios; the export and the import of the data carry it.
+- **CPT-27.1 The forecast in the core.** A new context: the forecast of the venue over three years, holding its sales, its calendar, its charges and staff, its investments and financing, the contribution rate and the net pay aimed for. Every value carries its source (measured, contract, quote, survey, estimated, to estimate) and may carry a note. Stored, journaled, read and written through the commands.
+- **CPT-27.2 The sales, each the way it is sold.** Four ways, chosen per sale:
+  - visitors a day by season times an average basket made of products;
+  - pieces per product, at the prices of the channel; a market forecast product by product or as one amount per market, switched at any time;
+  - gatherings: dates, participants in winter and in summer, a price, a formula of recipes for the cost, a helper paid at each date;
+  - an amount over the year, spread by month or by last year's spread.
 
-The order: the core (CPT-27.1, CPT-27.2, CPT-27.3), then the year, the cash plan and the scenarios (CPT-27.4 to CPT-27.6), their screens (CPT-27.7 to CPT-27.9), the Excel export (CPT-27.10), and the assistant last (CPT-27.11).
+  The costs come from the recipes; an amount's cost follows the products of its channel. A sale may carry last year's figure. Depends on CPT-27.1 and epic 14.
+- **CPT-27.3 The calendar and the year month by month.** The days open each month, half days counted and a month closed, and the season that sets the visitors a day; each sale and what is left, month by month. Depends on CPT-27.2.
+- **CPT-27.4 The charges and the staff.** A charge has a low and a high estimate, the amount kept, its source and a note. A charge changes its amount from a date. Its kind decides when it is paid:
+  - those of the venue, each month;
+  - those of each year, in their month;
+  - those in a share of sales, a rate on some sales or on all;
+  - those of the start: deposit, starting stock, setting up.
+
+  Staff: a person paid by the hour (an hourly cost with its contributions, hours for each month) or a helper paid at each date of a gathering, a line of its own. Depends on CPT-27.1.
+- **CPT-27.5 The investments and their financing.** Investments by category, with a range, the amount kept, a status and a depreciation period; the depreciation of each year. The needs at the start, then what pays them: the person's own contribution, each loan with its rate, duration and deferral and its schedule computed, each aid in its month. Depends on CPT-27.1.
+- **CPT-27.6 The result over three years.** The income statement as an accountant reads it, the contributions at the given rate, what is left against the net pay aimed for and the target hourly rate, the break-even with and without pay, the self-financing capacity. Years 2 and 3 follow a growth on the year before and the dated charges. Depends on CPT-27.3 to CPT-27.5.
+- **CPT-27.7 The cash plan and the financing plan.** The three years month by month: the start in the first month, the aid in its month, the sales, the costs, the staff, the charges paid in their month, the contributions, the loan payments and the drawings. The lowest point, the highest and each year end. With VAT, the VAT paid each month or quarter. The financing plan, year by year. Depends on CPT-27.6.
+- **CPT-27.8 Scenarios and sensitivity.** A scenario is a copy of the base with what it changes. The person keeps as many as they want, each compared with the base line by line, each change removable. What the pay and the cash become if sales vary by 10 and 20 %. Depends on CPT-27.6.
+- **CPT-27.9 The area Prévisionnel and its summary.** The fifth area of the sidebar, the first forecast with the status and the contributions, the summary of the first year. Mockups `Previsionnel-vide`, `Previsionnel-synthese`.
+- **CPT-27.10 The screens of the sales.** The list of the sales, a sale of each way, a new sale. Mockups `Previsionnel-ventes`, `Previsionnel-ventes-montant`, `Previsionnel-ventes-rdv`, `Previsionnel-ventes-volumes`, `Previsionnel-ventes-volumes-montant`, `Previsionnel-vente-nouvelle`.
+- **CPT-27.11 The screens of the year and the charges.** Mockups `Previsionnel-annee`, `Previsionnel-charges`, `Previsionnel-charges-personnel`.
+- **CPT-27.12 The screens of the investments, the financing, the cash plan and the three years.** Mockups `Previsionnel-investissements`, `Previsionnel-financement`, `Previsionnel-tresorerie`, `Previsionnel-trois-ans`.
+- **CPT-27.13 The screen of the scenarios.** The scenario picked in the toolbar of every screen, compared with the base. Mockup `Previsionnel-scenario`.
+- **CPT-27.14 The Excel workbook.** For the accountant, every figure of the dossier: a summary, the assumptions with their notes, the income statement, a cash sheet for each year, the financing plan, the break-even, the depreciation and the loans. It opens ready to read: no gridlines, a tinted head and tinted totals, the values the person typed in blue, red for trouble. Mockups `Previsionnel-export` and the `Previsionnel-xl-…`.
+- **CPT-27.15 The PDF dossier.** For the bank, in A4 landscape:
+  - thirteen pages before any page that goes on, written in the third person, the venue's logo and colour from Établissement;
+  - one sentence to retain on each page, computed by the core;
+  - nothing ever runs past a page, and red only for trouble, so it reads the same in black and white.
+
+  Mockups `Previsionnel-export-pdf` and the `Previsionnel-pdf-…`, `Previsionnel-pdf-debord` and `Previsionnel-pdf-debord-suite` for what goes on.
+- **CPT-27.16 The forecast for the assistant and in the export of the data.** The tools of the local MCP server read the forecast and write its sales, charges and scenarios; the export and the import of the data carry it.
+- **CPT-27.17 The AI in the forecast.** Milestone IA, on what epic 24 brings and the palette of CPT-28.5. Four uses:
+  - a forecast made in a spreadsheet becomes a draft, each value keeping its cell as source and what does not hold flagged;
+  - "Relire" gives remarks, not corrections;
+  - the export proposes the presentation text of the dossier;
+  - a sentence in the palette becomes a scenario, with what it gives computed before it is created.
+
+  Mockups `Previsionnel-ia-import`, `Previsionnel-ia-relire`, `Previsionnel-ia-texte`, `Previsionnel-ia-demander`.
+
+The order: the core (CPT-27.1 to CPT-27.8), the screens (CPT-27.9 to CPT-27.13), the two exports (CPT-27.14, CPT-27.15), the assistant (CPT-27.16), and the AI with milestone IA (CPT-27.17).
 
 To settle before the tickets are written:
 
-- **The library of the Excel workbook.** Chosen and checked when CPT-27.10 is written.
-- **The VAT.** The mockups count in euros excluding VAT; the cash plan may need the VAT paid and collected.
+- **The library of the Excel workbook.** Chosen and checked when CPT-27.14 is written.
+- **How the PDF dossier is drawn.** In the webview or by a library of the core, chosen with the printing of the technical sheet (epic 26) when CPT-27.15 is written.
+- **An incomplete cost.** The decision of 2026-12-04 keeps it, but the redrawn mockups do not show it: a sale whose recipe has no price yet. Its range and its screen are for Bram to decide.
 
-Left out of M4: real sales entered or imported and compared with the forecast, the link with a till, and real cash tracking ([`../../product/catalog.md`](../../product/catalog.md), sorted later).
+Left out of M4: real sales entered or imported and compared with the forecast, importing the till's sales history, the link with a till, and real cash tracking ([`../../product/catalog.md`](../../product/catalog.md), sorted later).
