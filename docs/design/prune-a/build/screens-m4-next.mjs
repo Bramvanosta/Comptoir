@@ -19,21 +19,34 @@ export const EXAMPLE = {
   days: [0, 20, 22, 21, 24, 25, 26, 26, 24, 22, 20, 21],
   season: [null, "h", "h", "h", "e", "e", "e", "e", "e", "h", "h", "h"],
   sales: [
-    { key: "salon", kind: "freq", name: "Salon de thé", hue: "copper", icon: "tasse-the", channel: "Salon de thé", card: true, freq: { h: 12, e: 18 }, basket: 7.8, cost: 2.0, minutes: 3,
+    { key: "salon", kind: "freq", name: "Salon de thé", hue: "copper", icon: "tasse-the", channel: "Salon de thé", freq: { h: 12, e: 18 }, basket: 7.8, cost: 2.0, minutes: 3,
       basketLines: [["1 boisson chaude", "moyenne de la carte des boissons", "0,42 €"], ["1 pâtisserie", "moyenne de la vitrine", "1,58 €"]], note: "Hypothèse prudente, d'après un sondage exemple" },
-    { key: "market", kind: "volumes", name: "Marché du samedi", hue: "green", icon: "store", channel: "Marché", card: false, perMonth: [0, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4], unit: "marché",
+    { key: "market", kind: "volumes", name: "Marché du samedi", hue: "green", icon: "store", channel: "Marché", perMonth: [0, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4], unit: "marché",
       pieces: [["Tartelette citron", 24, 4.8], ["Cookie chocolat noisette", 40, 2.1], ["Financier noisette", 46, 1.5], ["Flan vanille", 20, 4.3]], cost: 78.6, fee: 54.5, hours: 4.5 },
-    { key: "orders", kind: "amount", name: "Commandes de fêtes", hue: "blue", icon: "gift", channel: "Commande", card: true, year: 3600, share: [0, 0.04, 0.06, 0.14, 0.14, 0.08, 0.04, 0.02, 0.04, 0.06, 0.08, 0.30], ratio: 0.3, hoursPer100: 1 },
-    { key: "brunch", kind: "meet", name: "Brunch du dimanche", hue: "lavender", icon: "egg-fried", channel: "Salon de thé", card: true, price: 25, cost: 7.9, people: { h: 14, e: 26 }, dates: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], hours: 6 },
-    { key: "workshop", kind: "meet", name: "Ateliers pâtisserie", hue: "rose", icon: "fouet", channel: "Événement", card: true, price: 30, cost: 6, people: { h: 6, e: 6 }, dates: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0], hours: 3 },
-    { key: "events", kind: "amount", name: "Événements privés", hue: "lavender", icon: "party-popper", channel: "Événement", card: true, year: 4000, share: [0, 0, 0, 0, 0.15, 0.25, 0.2, 0.15, 0.25, 0, 0, 0], ratio: 0.32, hoursPer100: 1.2,
+    { key: "orders", kind: "amount", name: "Commandes de fêtes", hue: "blue", icon: "gift", channel: "Commande", year: 3600, share: [0, 0.04, 0.06, 0.14, 0.14, 0.08, 0.04, 0.02, 0.04, 0.06, 0.08, 0.30], ratio: 0.3, hoursPer100: 1 },
+    { key: "brunch", kind: "meet", name: "Brunch du dimanche", hue: "lavender", icon: "egg-fried", channel: "Salon de thé", price: 25, cost: 7.9, people: { h: 14, e: 26 }, dates: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], hours: 6, helper: { cost: 70, label: "Extra du brunch", text: "une personne en salle, 5 h" } },
+    { key: "workshop", kind: "meet", name: "Ateliers pâtisserie", hue: "rose", icon: "fouet", channel: "Événement", price: 30, cost: 6, people: { h: 6, e: 6 }, dates: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0], hours: 3 },
+    { key: "events", kind: "amount", name: "Événements privés", hue: "lavender", icon: "party-popper", channel: "Événement", year: 4000, share: [0, 0, 0, 0, 0.15, 0.25, 0.2, 0.15, 0.25, 0, 0, 0], ratio: 0.32, hoursPer100: 1.2,
       what: "mariages, anniversaires, entreprises", note: "Comme l'an passé, à confirmer" },
   ],
   selectedAmount: "events",
-  fixed: [["key-round", "Loyer", 400, "Bail exemple"], ["zap", "Électricité et eau", 180, "Estimation"], ["shield-check", "Assurances", 170, "Devis"], ["receipt", "Comptable, caisse, banque", 190, ""], ["ellipsis", "5 autres", 140, ""]],
+  // each charge: the range found, the amount kept and where it comes from, like an investment
+  fixed: [
+    { icon: "key-round", label: "Loyer", low: 400, high: 400, kept: 400, status: "Contrat", note: "Bail exemple" },
+    { icon: "zap", label: "Électricité et eau", low: 120, high: 240, kept: 180, status: "À estimer", note: "D'après un local voisin" },
+    { icon: "shield-check", label: "Assurances", low: 150, high: 190, kept: 170, status: "Devis", note: "Deux devis exemple" },
+    { icon: "receipt", label: "Comptable, caisse, banque", low: 160, high: 220, kept: 190, status: "Devis", note: "" },
+    { icon: "ellipsis", label: "5 autres", low: 100, high: 180, kept: 140, status: "À estimer", note: "" },
+  ],
   fixedChange: { label: "Loyer", from: 400, to: 650, year: 3, text: "la troisième année du bail" },
   yearly: [["CFE", 600, 11, "tax"], ["Contrôle des extincteurs", 60, 2]],
-  cardRate: 0.0175, cardText: "salon, commandes, rendez-vous", cardNote: "Contrat exemple",
+  // the charges that follow the sales: a rate on some of them, or on all
+  shares: [
+    { icon: "receipt-euro", label: "Carte bancaire", rate: 0.0175, on: ["salon", "orders", "brunch", "workshop", "events"], text: "salon, commandes, rendez-vous", note: "Contrat exemple" },
+    { icon: "package", label: "Emballages et hygiène", rate: 0.01, on: "all", text: "hors recettes, toutes les ventes", note: "Estimation" },
+  ],
+  // the people paid: hours by month at an hourly cost with its contributions; a helper per gathering sits on the sale
+  staff: [{ icon: "user", label: "Renfort d'été", text: "un saisonnier, 15 h par semaine", hours: [0, 0, 0, 0, 0, 0, 65, 65, 0, 0, 0, 0], rate: 17.5, status: "À estimer", note: "Coût horaire exemple, cotisations comprises" }],
   start: [["Dépôt de garantie", 800, "cash", "Rendu en fin de bail"], ["Stock de départ", 600, "cash", ""], ["Frais de création", 250, "charge", ""]],
   invest: [
     ["Aménagement", "house", "Peinture et électricité", 1500, 4000, 1800, "Devis", 10],
@@ -47,7 +60,13 @@ export const EXAMPLE = {
     ["Informatique", "cpu", "Ordinateur portable", 400, 1200, 500, "Déjà là en partie", 3],
   ],
   investSelected: 2, investNote: "Moulin intégré, devis exemple du 12 nov.",
-  own: 8000, loan: { amount: 10000, rate: 0.04, months: 60 },
+  own: 8000,
+  // loans start their payments the month after opening, or after a deferral; aids come in cash in their month
+  loans: [
+    { icon: "coins", label: "Emprunt bancaire", amount: 10000, rate: 0.04, months: 60, defer: 0, note: "Proposition exemple" },
+    { icon: "hand", label: "Prêt d'honneur", amount: 4000, rate: 0, months: 48, defer: 6, note: "Sans intérêt, à ton nom, réseau d'accompagnement exemple" },
+  ],
+  grants: [{ icon: "gift", label: "Aide à la création", amount: 1500, month: 3, note: "Aide régionale exemple" }],
   contrib: 0.13, pay: 1500, hours: 115,
   growth: [["+ 8 %", 1.08], ["+ 12 %", 1.12]],
   prudent: { name: "Prudent", f: 0.8, amounts: { events: 3000 } },
@@ -65,11 +84,22 @@ function saleMonth(EX, s, i, f, amounts) {
   const d = se ? s.dates[i] : 0, p = d * s.people[se || "h"] * f;
   return { ca: p * s.price, mat: p * s.cost, fee: 0, hours: d * s.hours };
 }
-function year(EX, { f = 1, amounts = {}, startBalance = 0, loanLeft, first = true, rentRise = 0 } = {}) {
-  const L = EX.loan, m = L ? L.rate / 12 : 0;
-  const payment = L ? (L.amount * m) / (1 - Math.pow(1 + m, -L.months)) : 0;
-  let left = loanLeft ?? (L ? L.amount : 0);
-  const fixedM = sumOf(EX.fixed.map((r) => r[2]));
+// a loan month by month from the opening month (0): payments start the month after, or after its deferral
+export function schedule(L) {
+  const m = L.rate / 12, n = L.months, wait = 1 + (L.defer || 0);
+  const payment = m ? (L.amount * m) / (1 - Math.pow(1 + m, -n)) : L.amount / n;
+  const months = []; let left = L.amount;
+  for (let g = 0; g < wait + n; g++) {
+    const interest = g >= wait ? left * m : 0, capital = g >= wait ? payment - interest : 0;
+    left -= capital; months.push({ interest, capital, left: Math.max(0, left) });
+  }
+  return { L, payment, months, wait };
+}
+const onSale = (sh, key) => sh.on === "all" || sh.on.includes(key);
+function year(EX, { f = 1, amounts = {}, startBalance = 0, k = 0, rentRise = 0 } = {}) {
+  const first = k === 0;
+  const loans = (EX.loans || []).map(schedule);
+  const fixedM = sumOf(EX.fixed.map((r) => r.kept));
   const yearlyM = sumOf(EX.yearly.map((y) => y[1])) / 12;
   const startCharge = sumOf(EX.start.filter((s) => s[2] === "charge").map((s) => s[1]));
   const startCash = sumOf(EX.start.map((s) => s[1]));
@@ -78,28 +108,30 @@ function year(EX, { f = 1, amounts = {}, startBalance = 0, loanLeft, first = tru
   const rows = MONTHS.map((_, i) => {
     const per = Object.fromEntries(EX.sales.map((s) => [s.key, saleMonth(EX, s, i, f, amounts)]));
     const ca = sumOf(Object.values(per).map((p) => p.ca));
-    const card = EX.cardRate * sumOf(EX.sales.filter((s) => s.card).map((s) => per[s.key].ca));
-    const mat = sumOf(Object.values(per).map((p) => p.mat)), fees = sumOf(Object.values(per).map((p) => p.fee)) + card;
+    const shares = sumOf(EX.shares.map((sh) => sh.rate * sumOf(EX.sales.filter((s) => onSale(sh, s.key)).map((s) => per[s.key].ca))));
+    const mat = sumOf(Object.values(per).map((p) => p.mat)), fees = sumOf(Object.values(per).map((p) => p.fee)) + shares;
     const variable = mat + fees;
-    let interest = 0, capital = 0;
-    if (L && left > 0.01 && (!first || i >= 1)) { interest = left * m; capital = payment - interest; left -= capital; }
+    const due = loans.map((l) => l.months[12 * k + i] || { interest: 0, capital: 0 });
+    const interest = sumOf(due.map((d) => d.interest)), capital = sumOf(due.map((d) => d.capital));
+    const staff = sumOf((EX.staff || []).map((p) => p.hours[i] * p.rate)) + sumOf(EX.sales.filter((s) => s.helper && EX.season[i]).map((s) => s.dates[i] * s.helper.cost));
     const fixed = fixedM + (i >= 1 ? rentRise : 0);
     const start = first && i === 0 ? startCharge : 0;
-    const result = ca - variable - fixed - yearlyM - start - amort - interest;
+    const result = ca - variable - fixed - staff - yearlyM - start - amort - interest;
     const contrib = ca * EX.contrib, net = result - contrib;
     const hours = sumOf(Object.values(per).map((p) => p.hours));
     const yearlyPaid = sumOf(EX.yearly.filter((y) => y[2] === i).map((y) => y[1]));
     const draw = first && i === 0 ? 0 : EX.pay;
-    const startFlows = first && i === 0 ? EX.own + (L ? L.amount : 0) - investKept - startCash : 0;
-    const cashOut = variable + fixed + yearlyPaid + contrib + interest + capital + draw;
-    return { i, per, ca, card, mat, fees, variable, fixed, yearly: yearlyM, start, amort, interest, capital, result, contrib, net, hours, yearlyPaid, draw, startFlows, cashIn: ca, cashOut, clients: sumOf(Object.values(per).map((p) => p.clients || 0)) };
+    const startFlows = first && i === 0 ? EX.own + sumOf(loans.map((l) => l.L.amount)) - investKept - startCash : 0;
+    const grant = first ? sumOf((EX.grants || []).filter((g) => g.month === i).map((g) => g.amount)) : 0;
+    const cashOut = variable + fixed + staff + yearlyPaid + contrib + interest + capital + draw;
+    return { i, per, ca, shares, mat, fees, variable, fixed, staff, yearly: yearlyM, start, amort, interest, capital, result, contrib, net, hours, yearlyPaid, draw, startFlows, grant, cashIn: ca, cashOut, clients: sumOf(Object.values(per).map((p) => p.clients || 0)) };
   });
   let bal = startBalance;
-  for (const r of rows) { r.open = bal; bal += r.startFlows + r.cashIn - r.cashOut; r.close = bal; }
-  const sum = (k) => sumOf(rows.map((r) => r[k]));
+  for (const r of rows) { r.open = bal; bal += r.startFlows + r.grant + r.cashIn - r.cashOut; r.close = bal; }
+  const sum = (key) => sumOf(rows.map((r) => r[key]));
   const sale = (key) => sumOf(rows.map((r) => r.per[key].ca));
-  const saleCost = (key) => sumOf(rows.map((r) => r.per[key].mat + r.per[key].fee)) + (EX.sales.find((s) => s.key === key).card ? EX.cardRate * sale(key) : 0);
-  return { rows, sum, sale, saleCost, loanLeft: left, close: bal, payment, investKept, startCash, startCharge };
+  const saleCost = (key) => sumOf(rows.map((r) => r.per[key].mat + r.per[key].fee)) + sumOf(EX.shares.filter((sh) => onSale(sh, key)).map((sh) => sh.rate)) * sale(key);
+  return { rows, sum, sale, saleCost, loans, close: bal, investKept, startCash, startCharge };
 }
 
 // ---------- formatting ----------
@@ -115,16 +147,16 @@ const mon = (i) => MONTHS[i].replace(".", "");
 
 export function forecast(EX) {
   const Y1 = year(EX);
-  const Y2 = year(EX, { f: EX.growth[0][1], startBalance: Y1.close, loanLeft: Y1.loanLeft, first: false });
+  const Y2 = year(EX, { f: EX.growth[0][1], startBalance: Y1.close, k: 1 });
   const rise = EX.fixedChange && EX.fixedChange.year === 3 ? EX.fixedChange.to - EX.fixedChange.from : 0;
-  const Y3 = year(EX, { f: EX.growth[1][1], startBalance: Y2.close, loanLeft: Y2.loanLeft, first: false, rentRise: rise });
+  const Y3 = year(EX, { f: EX.growth[1][1], startBalance: Y2.close, k: 2, rentRise: rise });
   const PR = year(EX, { f: EX.prudent.f, amounts: EX.prudent.amounts || {} });
   const Y = EX.year;
   const CA1 = Y1.sum("ca"), VAR1 = Y1.sum("variable"), MAT1 = Y1.sum("mat"), FEES1 = Y1.sum("fees");
   const MARGIN1 = CA1 - VAR1;
-  const FIX1 = Y1.sum("fixed"), YEARLY1 = Y1.sum("yearly"), AMORT1 = Y1.sum("amort"), INT1 = Y1.sum("interest");
+  const FIX1 = Y1.sum("fixed"), STAFF1 = Y1.sum("staff"), YEARLY1 = Y1.sum("yearly"), AMORT1 = Y1.sum("amort"), INT1 = Y1.sum("interest");
   const RESULT1 = Y1.sum("result"), CONTRIB1 = Y1.sum("contrib"), NET1 = Y1.sum("net"), NETM = NET1 / 12;
-  const CHARGES1 = FIX1 + YEARLY1 + Y1.startCharge + AMORT1 + INT1;
+  const CHARGES1 = FIX1 + STAFF1 + YEARLY1 + Y1.startCharge + AMORT1 + INT1;
   const RATE = MARGIN1 / CA1 - EX.contrib;
   const BE0 = CHARGES1 / RATE, BEPAY = (CHARGES1 + 12 * EX.pay) / RATE;
   const low = (y) => y.rows.reduce((a, r) => (r.close < a.close ? r : a));
@@ -133,9 +165,15 @@ export function forecast(EX) {
   const OPEN = sumOf(EX.days), OPENM = EX.days.filter((d) => d).length;
   const closed = EX.days.map((d, i) => (d ? null : MONTH[i])).filter(Boolean);
   const closedText = closed.length ? `${closed.join(", ")} fermé` : "ouvert toute l'année";
+  const LOANS = Y1.loans, GRANTS = EX.grants || [], STAFF = EX.staff || [], HELPERS = EX.sales.filter((s) => s.helper);
+  const LOAN_SUM = sumOf(LOANS.map((l) => l.L.amount)), GRANT_SUM = sumOf(GRANTS.map((g) => g.amount));
+  const lower = (t) => t[0].toLowerCase() + t.slice(1);
+  const firstDue = (l) => `${MONTH[l.wait % 12]} ${Y + Math.floor(l.wait / 12)}`;
+  const loanDetail = (l) => `${l.L.rate ? pct0(l.L.rate) : "sans intérêt"} sur ${l.L.months / 12} ans, ${eur(l.payment)} par mois${l.wait > 1 ? ` dès ${firstDue(l)}` : ""}`;
+  const staffNames = [...STAFF.map((p) => lower(p.label)), ...HELPERS.map((s) => lower(s.helper.label))].join(", ");
 
   // ---------- the frame ----------
-  const ITEMS = [{ id: "synth", label: "Synthèse" }, { id: "ventes", label: "Ventes", count: EX.sales.length }, { id: "annee", label: "L'année" }, { id: "charges", label: "Charges" }, { id: "invest", label: "Investissements", count: EX.invest.length }, { id: "treso", label: "Trésorerie" }, { id: "ans", label: "Sur 3 ans" }, { id: "scen", label: "Scénarios", count: 1 }];
+  const ITEMS = [{ id: "synth", label: "Synthèse" }, { id: "ventes", label: "Ventes", count: EX.sales.length }, { id: "annee", label: "L'année" }, { id: "charges", label: "Charges" }, { id: "invest", label: "Investissements", count: EX.invest.length }, { id: "fin", label: "Financement" }, { id: "treso", label: "Trésorerie" }, { id: "ans", label: "Sur 3 ans" }, { id: "scen", label: "Scénarios", count: 1 }];
   const navNext = (empty) => { const nav = NAV(true).map((g) => ({ ...g })); nav.splice(nav.length - 1, 0, { id: "prev", label: "Prévisionnel", icon: "coins", items: empty ? [] : ITEMS }); return nav; };
   const side = (item, empty) => X("Sidebar", { venue: EX.venue, current: "prev", ...(item ? { currentItem: item } : {}), nav: navNext(empty), status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" });
   const bar = (title, subtitle, ...actions) => X("Toolbar", { title, subtitle }, ...actions);
@@ -163,7 +201,7 @@ export function forecast(EX) {
       X("List", {},
         ready("Recettes au coût complet", EX.empty.recipes, "", true, "Voir la recette incomplète"),
         ready("Canaux et prix de vente", EX.empty.channels, "prêt"),
-        ready("Charges fixes", `${eur(sumOf(EX.fixed.map((r) => r[2])))} par mois`, "prêt"),
+        ready("Charges fixes", `${eur(sumOf(EX.fixed.map((r) => r.kept)))} par mois`, "prêt"),
         ready("Sans TVA", "franchise en base, dans Établissement", "prêt"),
         ready("Tes cotisations et ta rémunération", "un taux et un montant net à donner", "", true, "Les donner"))) });
 
@@ -171,10 +209,11 @@ export function forecast(EX) {
   const statement = () => X("Lines", {},
     X("Line", { label: "Chiffre d'affaires", detail: `${EX.sales.length} ventes sur ${OPENM} mois ouverts`, value: eur(CA1) }),
     X("Line", { swatch: "seg-1", label: "Matière, emballages et énergie", detail: "au coût des recettes, invendus compris", value: neg(MAT1) }),
-    X("Line", { swatch: "seg-3", label: "Frais des canaux", detail: `emplacements, forfaits, carte ${pct0(EX.cardRate)}`, value: neg(FEES1) }),
+    X("Line", { swatch: "seg-3", label: "Frais des canaux", detail: ["emplacements", ...EX.shares.map((sh) => `${lower(sh.label)} ${pct0(sh.rate)}`)].join(", "), value: neg(FEES1) }),
     X("Line", { label: "Marge sur coûts variables", detail: pct(MARGIN1 / CA1) + " du chiffre d'affaires", value: eur(MARGIN1), total: true }),
     X("Line", { swatch: "seg-4", label: "Charges fixes et annuelles", detail: "celles de l'établissement, " + EX.yearly.map((y) => y[0]).join(", "), value: neg(FIX1 + YEARLY1) }),
-    X("Line", { swatch: "seg-4", label: "Démarrage, amortissements, intérêts", detail: `${eur(Y1.investKept)} d'investissements${EX.loan ? ", l'emprunt" : ""}`, value: neg(Y1.startCharge + AMORT1 + INT1) }),
+    ...(STAFF1 ? [X("Line", { swatch: "seg-4", label: "Personnel", detail: staffNames + ", cotisations comprises", value: neg(STAFF1) })] : []),
+    X("Line", { swatch: "seg-4", label: "Démarrage, amortissements, intérêts", detail: `${eur(Y1.investKept)} d'investissements${LOANS.some((l) => l.L.rate) ? ", les intérêts" : ""}`, value: neg(Y1.startCharge + AMORT1 + INT1) }),
     X("Line", { label: "Résultat avant cotisations", value: eur(RESULT1), total: true }),
     X("Line", { swatch: "seg-2", label: "Cotisations", detail: `${pct0(EX.contrib)} du chiffre d'affaires, le taux que tu as donné`, value: neg(CONTRIB1) }),
     X("Line", { label: "Ce qui te reste", detail: `${eur(NETM)} par mois en moyenne`, value: eur(NET1), total: true, ...(NETM < EX.pay ? { valueTone: "warn" } : {}) }));
@@ -283,34 +322,52 @@ export function forecast(EX) {
       ...EX.sales.map((s) => yRow(s.name, "", Y1.rows.map((r) => r.per[s.key].ca))),
       yRow("Chiffre d'affaires", "", col("ca"), { total: true }),
       yRow("Coûts variables", "", col("variable").map((v) => -v)),
+      ...(STAFF1 ? [yRow("Personnel", "", col("staff").map((v) => -v))] : []),
       yRow("Charges", "et amortissements", Y1.rows.map((r) => -(r.fixed + r.yearly + r.start + r.amort + r.interest))),
       yRow("Cotisations", pct0(EX.contrib) + " du chiffre", col("contrib").map((v) => -v)),
       yRow("Ce qui te reste", "objectif " + eur(EX.pay), col("net"), { total: true, redBelow: true }),
     ]))] });
 
   // ---------- 5. the charges ----------
-  const chargeTable = (rows) => X("Table", { columns: ["Charge", "Quand", { label: "Montant", align: "end" }, "Note"],
-    rows: rows.map((r) => ({ ...(r.selected ? { selected: true } : {}), cells: [{ name: { hue: r.hue || "slate", icon: r.icon, title: r.title, ...(r.sub ? { subtitle: r.sub } : {}) } }, { text: r.when, tone: "muted" }, { text: r.value, ...(r.warn ? { tone: "warn" } : {}) }, { text: r.note || "", tone: "muted" }] })) });
+  const chargeTable = (rows, add) => X("Table", { columns: ["Charge", { label: "Fourchette", align: "end" }, { label: "Retenu", align: "end" }, "Note"],
+    rows: rows.map((r) => ({ ...(r.selected ? { selected: true } : {}), cells: [{ name: { hue: r.hue || "slate", icon: r.icon, title: r.title, ...(r.sub ? { subtitle: r.sub } : {}) } }, { text: r.range || "", tone: "muted" }, { text: r.value, ...(r.warn ? { tone: "warn" } : {}) }, { text: r.note || "", tone: "muted" }] })), ...(add ? { add } : {}) });
   const FC = EX.fixedChange;
-  const scrCharges = () => screen({ side: side("charges"),
-    toolbar: bar("Charges", `${eur(FIX1 + YEARLY1)} par an, hors démarrage`, ...tools()),
-    content: [
-      sec("Chaque mois", "celles de l'établissement", chargeTable(EX.fixed.map((r, k) => ({ icon: r[0], title: r[1], when: "chaque mois", value: eur(r[2]), note: r[3], warn: r[4], selected: FC && r[1] === FC.label, sub: FC && r[1] === FC.label ? `${eur(FC.to)} dès févr. ${Y + FC.year - 1}` : r[5] })))),
-      sec("Chaque année", "payées dans leur mois", chargeTable(EX.yearly.map(([t, v, m]) => ({ icon: "calendar", title: t, when: `en ${MONTH[m]}`, value: eur(v) })))),
-      sec("En part des ventes", "", chargeTable([{ hue: "blue", icon: "receipt-euro", title: "Carte bancaire", sub: EX.cardText, when: "à chaque vente", value: pct0(EX.cardRate), note: EX.cardNote }])),
-      sec("Au démarrage", `en ${MONTH[0]} ${Y}`, chargeTable(EX.start.map(([t, v, k, n]) => ({ hue: "amber", icon: k === "cash" ? "package" : "file-text", title: t, when: k === "cash" ? "trésorerie seulement" : "charge de l'année 1", value: v ? eur(v) : "à estimer", warn: !v, note: n })))),
+  const SEL = EX.fixed.find((r) => FC && r.label === FC.label) || EX.fixed[0];
+  const rangeOf = (r) => (r.low === r.high ? "" : `${n0(r.low)} à ${eur(r.high)}`);
+  const monthsOf = (arr) => { const on = arr.map((v, i) => (v ? MONTH[i] : null)).filter(Boolean); return on.length > 2 ? `de ${on[0]} à ${on[on.length - 1]}` : on.join(" et "); };
+  const SP = STAFF[0];
+  const scrCharges = (down) => screen({ side: side("charges"),
+    toolbar: bar("Charges", `${eur(FIX1 + STAFF1 + YEARLY1)} par an, hors démarrage`, ...tools()),
+    content: down ? chargesLower(true) : [
+      sec("Chaque mois", "celles de l'établissement", chargeTable(EX.fixed.map((r) => ({ icon: r.icon, title: r.label, sub: FC && r.label === FC.label ? `${lower(r.status)}, ${eur(FC.to)} dès févr. ${Y + FC.year - 1}` : lower(r.status), range: rangeOf(r), value: r.kept ? eur(r.kept) : "à estimer", warn: r.status === "À estimer", note: r.note, selected: r === SEL })))),
+      sec("Chaque année", "payées dans leur mois", chargeTable(EX.yearly.map(([t, v, m]) => ({ icon: "calendar", title: t, sub: `en ${MONTH[m]}`, value: eur(v) })))),
+      ...chargesLower(false),
     ],
-    inspector: [
-      ...(FC ? [X("InspectorHeader", { hue: "slate", icon: "key-round", title: FC.label, subtitle: "Charge fixe de l'établissement" }),
-        isec("Le montant", "par mois", X("Lines", {},
-          X("Line", { label: `Depuis janv. ${Y}`, value: eur(FC.from) }),
-          X("Line", { label: `Dès févr. ${Y + FC.year - 1}`, detail: FC.text, before: eur(FC.from), value: eur(FC.to) })))] : []),
-      isec("Toi", "", X("Lines", {},
-        X("Line", { label: "Cotisations", detail: "sur le chiffre d'affaires", value: pct0(EX.contrib) }),
-        X("Line", { label: "Rémunération visée", detail: "net par mois", value: eur(EX.pay) }),
-        X("Line", { label: "Prélèvements", detail: `dès février ${Y}`, value: eur(EX.pay) })),
-        T("p", { className: "pa-isec-text" }, "Comptoir ne décide aucun taux : celui-ci vient de toi ou de ton comptable.")),
-    ] });
+    inspector: down && SP ? staffInspector() : chargeInspector() });
+  const chargesLower = (sel) => [
+      sec("Le personnel", "cotisations comprises", chargeTable([
+        ...STAFF.map((p) => ({ hue: "copper", icon: p.icon, title: p.label, sub: `${p.text}, ${monthsOf(p.hours)}`, value: `${eur2(p.rate)} de l'heure`, selected: sel && p === SP })),
+        ...HELPERS.map((s) => ({ hue: s.hue, icon: s.icon, title: s.helper.label, sub: `${s.helper.text}, à chaque date`, value: `${eur(s.helper.cost)} par date` })),
+      ], "Ajouter une personne")),
+      sec("En part des ventes", "", chargeTable(EX.shares.map((sh) => ({ hue: "blue", icon: sh.icon, title: sh.label, sub: sh.text, value: pct0(sh.rate), note: sh.note })))),
+      sec("Au démarrage", `en ${MONTH[0]} ${Y}`, chargeTable(EX.start.map(([t, v, k, n]) => ({ hue: "amber", icon: k === "cash" ? "package" : "file-text", title: t, sub: k === "cash" ? "trésorerie seulement" : "charge de l'année 1", value: v ? eur(v) : "à estimer", warn: !v, note: n })))),
+  ];
+  const staffInspector = () => [
+    X("InspectorHeader", { hue: "copper", icon: SP.icon, title: SP.label, subtitle: "Personnel, à l'heure" }),
+    isec("Le coût", "cotisations comprises", X("FieldGrid", { columns: "1fr 1fr" }, field("De l'heure", tf(eur2(SP.rate), { align: "end", numeric: true })), field("Statut", X("PopUpButton", { value: SP.status || "À estimer" })))),
+    isec("Les heures", "par mois", X("FieldGrid", { columns: "repeat(6, 1fr)" }, ...SP.hours.map((h, i) => field(mon(i), tf(h ? String(h) : "", { align: "end", numeric: true, ...(i === 6 ? { focused: true } : {}) })))),
+      T("div", { style: { marginTop: 12 } }, X("Lines", {}, X("Line", { label: "Sur l'année", detail: `${sumOf(SP.hours)} h`, value: eur(sumOf(SP.hours) * SP.rate), total: true })))),
+    note(SP.note),
+  ];
+  const chargeInspector = () => [
+      X("InspectorHeader", { hue: "slate", icon: SEL.icon, title: SEL.label, subtitle: "Charge de chaque mois" }),
+      isec("Le montant", "par mois", X("FieldGrid", { columns: "1fr 1fr" }, field("Basse", tf(eur(SEL.low), { align: "end", numeric: true })), field("Haute", tf(eur(SEL.high), { align: "end", numeric: true }))),
+        T("div", { style: { marginTop: 12 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Retenu", tf(eur(SEL.kept), { align: "end", numeric: true, focused: true })), field("Statut", X("PopUpButton", { value: SEL.status }))))),
+      ...(FC && SEL.label === FC.label ? [isec("Dans le temps", "", X("Lines", {},
+        X("Line", { label: `Depuis janv. ${Y}`, value: eur(FC.from) }),
+        X("Line", { label: `Dès févr. ${Y + FC.year - 1}`, detail: FC.text, before: eur(FC.from), value: eur(FC.to) })))] : []),
+      note(SEL.note),
+    ];
 
   // ---------- 6. the investments ----------
   const HUE = { Matériel: "copper", Aménagement: "slate", Vaisselle: "rose", Informatique: "blue" };
@@ -325,13 +382,6 @@ export function forecast(EX) {
         columns: ["Poste", { label: "Fourchette", align: "end" }, { label: "Retenu", align: "end" }, { label: "Amorti", align: "end" }],
         rows: EX.invest.map((r, i) => ({ ...(i === EX.investSelected ? { selected: true } : {}), cells: [{ name: { hue: HUE[r[0]] || "slate", icon: r[1], title: r[2], subtitle: `${r[0]}, ${r[6].toLowerCase()}` } }, { text: `${n0(r[3])} à ${eur(r[4])}`, tone: "muted" }, r[6] === "À estimer" ? { text: r[5] ? eur(r[5]) : "–", tone: "warn" } : { text: r[5] ? eur(r[5]) : "–" }, { text: r[7] ? `${r[7]} ans` : "–", tone: "muted" }] })),
         add: "Ajouter un investissement" })),
-      sec("Comment tu le finances", "", X("Panel", {}, X("Lines", {},
-        X("Line", { label: "Investissements", detail: "ceux retenus", value: eur(INV_KEPT) }),
-        X("Line", { label: "Démarrage", detail: EX.start.map((s) => s[0].toLowerCase()).join(", "), value: eur(Y1.startCash) }),
-        X("Line", { label: "Besoins", value: eur(NEEDS), total: true }),
-        X("Line", { swatch: "seg-1", label: "Apport", detail: EX.ownDetail || "le tien", value: eur(EX.own) }),
-        ...(EX.loan ? [X("Line", { swatch: "seg-3", label: "Emprunt", detail: `${pct0(EX.loan.rate)} sur ${EX.loan.months / 12} ans, ${eur2(Y1.payment)} par mois`, value: eur(EX.loan.amount) })] : [X("Line", { swatch: "seg-3", label: "Emprunt", detail: "aucun", value: "0 €" })]),
-        X("Line", { label: "Reste sur le compte au départ", value: eur(EX.own + (EX.loan ? EX.loan.amount : 0) - NEEDS), total: true })))),
     ],
     inspector: [
       X("InspectorHeader", { hue: HUE[SI[0]] || "slate", icon: SI[1], title: SI[2], subtitle: SI[0] }),
@@ -342,7 +392,36 @@ export function forecast(EX) {
       note(EX.investNote),
     ] });
 
-  // ---------- 7. the cash plan ----------
+  // ---------- 7. the financing ----------
+  const SL = LOANS[EX.loanSelected ?? LOANS.length - 1];
+  const START_LEFT = EX.own + LOAN_SUM - NEEDS;
+  const scrFinancing = () => screen({ side: side("fin"),
+    toolbar: bar("Financement", `${eur(NEEDS)} de besoins au départ`, ...tools()),
+    content: [
+      sec("Ce qui le paie", "apport, prêts et aides", X("List", {},
+        X("ListRow", { hue: "green", icon: "user", title: "Apport", subtitle: EX.ownDetail || "le tien" }, tnum(eur(EX.own), { style: { fontWeight: 600 } })),
+        ...LOANS.map((l) => X("ListRow", { hue: "blue", icon: l.L.icon, title: l.L.label, subtitle: loanDetail(l), ...(l === SL ? { selected: true } : {}) }, tnum(eur(l.L.amount), { style: { fontWeight: 600 } }))),
+        ...GRANTS.map((g) => X("ListRow", { hue: "lavender", icon: g.icon, title: g.label, subtitle: `versée en ${MONTH[g.month]}, rien à rembourser` }, tnum(eur(g.amount), { style: { fontWeight: 600 } }))),
+        X("ListAddRow", { icon: "plus" }, "Ajouter un prêt ou une aide"))),
+      sec("Au départ", "", X("Panel", {}, X("Lines", {},
+        X("Line", { label: "Apport et prêts", value: eur(EX.own + LOAN_SUM) }),
+        X("Line", { label: "Investissements", detail: "ceux retenus", value: neg(INV_KEPT) }),
+        X("Line", { label: "Démarrage", detail: EX.start.map((s) => s[0].toLowerCase()).join(", "), value: neg(Y1.startCash) }),
+        X("Line", { label: "Reste sur le compte au départ", value: eur(START_LEFT), total: true, ...(START_LEFT < 0 ? { valueTone: "bad" } : {}) }),
+        ...GRANTS.map((g) => X("Line", { label: g.label, detail: `versée en ${MONTH[g.month]}`, value: "+ " + eur(g.amount) }))))),
+    ],
+    inspector: SL ? [
+      X("InspectorHeader", { hue: "blue", icon: SL.L.icon, title: SL.L.label, subtitle: SL.L.rate ? "Prêt avec intérêts" : "Prêt sans intérêt" }),
+      isec("Le prêt", "", X("FieldGrid", { columns: "1fr 1fr" }, field("Montant", tf(eur(SL.L.amount), { align: "end", numeric: true })), field("Taux", tf(pct0(SL.L.rate), { align: "end", numeric: true }))),
+        T("div", { style: { marginTop: 12 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Durée", tf(`${SL.L.months} mois`, { align: "end", numeric: true })), field("Différé", tf(`${SL.L.defer || 0} mois`, { align: "end", numeric: true, focused: true }))))),
+      isec("Ce qu'il coûte", "", X("Lines", {},
+        X("Line", { label: "Par mois", detail: `dès ${firstDue(SL)}`, value: eur2(SL.payment) }),
+        X("Line", { label: "Intérêts sur la durée", value: eur(sumOf(SL.months.map((m) => m.interest))) })),
+        T("p", { className: "pa-isec-text" }, "Le capital remboursé sort du compte sans être une charge ; seuls les intérêts entrent dans le résultat.")),
+      note(SL.L.note),
+    ] : [isec("Un prêt ou une aide", "", T("p", { className: "pa-isec-text" }, "Un emprunt bancaire, un prêt d'honneur ou une aide à la création s'ajoute ici, avec son montant, son taux, sa durée et son différé."))] });
+
+  // ---------- 8. the cash plan ----------
   const scrCash = () => screen({ side: side("treso"),
     toolbar: bar(`Trésorerie ${Y}`, "Ce qui reste sur le compte à chaque fin de mois", ...tools()),
     content: [
@@ -350,25 +429,28 @@ export function forecast(EX) {
         T("p", {}, LOW.close < 0 ? `Au plus bas, ${eur(LOW.close)}. Les mois d'hiver ne couvrent pas tes ${eur(EX.pay)} de prélèvement.` : `Les mois d'hiver ne couvrent pas tes ${eur(EX.pay)} de prélèvement ; l'été les rattrape.`)),
       sec("Mois par mois", "en euros", yTable("Le compte", [
         yRow("Début du mois", "", col("open"), { redBelow: true }),
-        yRow("Démarrage", EX.loan ? "apport, emprunt, achats" : "apport, achats", col("startFlows")),
+        yRow("Démarrage", LOANS.length ? "apport, prêts, achats" : "apport, achats", col("startFlows")),
+        ...(GRANTS.length ? [yRow("Aides", "", col("grant"))] : []),
         yRow("Ventes encaissées", "", col("cashIn")),
         yRow("Coûts variables", "", col("variable").map((v) => -v)),
+        ...(STAFF1 ? [yRow("Personnel", "", col("staff").map((v) => -v))] : []),
         yRow("Charges payées", "", Y1.rows.map((r) => -(r.fixed + r.yearlyPaid))),
         yRow("Cotisations", "", col("contrib").map((v) => -v)),
-        ...(EX.loan ? [yRow("Emprunt", "échéance", Y1.rows.map((r) => -(r.interest + r.capital)))] : []),
+        ...(LOANS.length ? [yRow("Prêts", "échéances", Y1.rows.map((r) => -(r.interest + r.capital)))] : []),
         yRow("Tes prélèvements", "", col("draw").map((v) => -v)),
         yRow("Fin du mois", "", col("close"), { total: true, redBelow: true }),
       ])),
     ],
     inspector: null });
 
-  // ---------- 8. three years ----------
+  // ---------- 9. three years ----------
   const YEARS = [[String(Y), Y1], [String(Y + 1), Y2], [String(Y + 2), Y3]];
   const y3Row = (lab, f, opts = {}) => ({ cells: [{ text: lab }, ...YEARS.map(([, y]) => (opts.figure ? { figure: eur(f(y)), tone: f(y) >= EX.pay ? "good" : "warn" } : { text: eur(f(y)), ...(opts.red && f(y) < 0 ? { tone: "bad" } : {}) }))] });
   const threeTable = (all) => X("Table", { columns: ["", ...YEARS.map(([y]) => ({ label: y, align: "end" }))],
     rows: all ? [
       y3Row("Chiffre d'affaires", (y) => y.sum("ca")),
       y3Row("Coûts variables", (y) => -y.sum("variable")),
+      ...(STAFF1 ? [y3Row("Personnel", (y) => -y.sum("staff"))] : []),
       y3Row("Charges fixes, annuelles, démarrage", (y) => -(y.sum("fixed") + y.sum("yearly") + y.sum("start"))),
       y3Row("Amortissements", (y) => -y.sum("amort")),
       y3Row("Intérêts", (y) => -y.sum("interest")),
@@ -388,7 +470,7 @@ export function forecast(EX) {
     ],
     inspector: null });
 
-  // ---------- 9. a scenario ----------
+  // ---------- 10. a scenario ----------
   const cmp = (lab, a, b, better = 1) => { const d = b - a; return { cells: [{ text: lab }, { text: eur(a) }, { text: eur(b) }, { text: Math.round(d) === 0 ? "aucun" : (d > 0 ? "+ " : "− ") + eur(Math.abs(d)), tone: Math.round(d) === 0 ? "muted" : d * better > 0 ? "good" : "bad" }] }; };
   const PRM = PR.sum("net") / 12;
   const changes = [
@@ -409,7 +491,7 @@ export function forecast(EX) {
         T("p", { className: "pa-isec-text" }, "Avec les mêmes prélèvements. Le scénario dit combien baisser, ou combien emprunter de plus.")),
     ] });
 
-  // ---------- 10. the export ----------
+  // ---------- 11. the export ----------
   const box = (on) => T("span", { style: { width: 16, height: 16, flex: "none", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", ...(on ? { background: "var(--accent)", color: "var(--on-accent)" } : { border: "1px solid var(--line-strong)", background: "var(--surface)" }) } }, on ? X("Icon", { name: "check", size: 12, strokeWidth: 3 }) : null);
   const check = (on, text, sub) => T("div", { style: { display: "flex", alignItems: "flex-start", gap: 10, padding: "6px 0" } }, T("span", { style: { paddingTop: 1 } }, box(on)), T("div", { className: "pa-row-text" }, T("b", { style: { fontWeight: 500 } }, text), sub ? T("small", {}, sub) : null));
   const exportSheet = X("Sheet", { x: 466, width: 540, icon: "download", title: "Exporter le prévisionnel", text: "Un classeur Excel, une feuille par partie, pour ton comptable ou ta banque." },
@@ -417,16 +499,16 @@ export function forecast(EX) {
       check(true, "Synthèse"), check(true, "Hypothèses et leurs notes", "ventes, calendrier, charges"),
       check(true, "Compte de résultat", "3 ans"), check(true, "Plan de trésorerie", `les 12 mois de ${Y}`),
       check(true, "Plan de financement", "3 ans"), check(true, "Seuil de rentabilité"),
-      check(true, "Investissements et amortissements"), check(true, "Emprunt", "l'échéancier"),
+      check(true, "Investissements et amortissements"), check(true, "Prêts", "les échéanciers"),
       check(false, "Coûts complets des recettes", "le détail de chaque recette"))),
     X("SheetPart", { divided: true, label: "Les scénarios" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } }, check(true, "Base"), check(true, EX.prudent.name))),
     X("Actions", {}, B("Annuler"), B("Exporter…", { variant: "primary" })));
   const scrExport = () => screen({ side: side("ans"), over: exportSheet, toolbar: threeBar(), content: [sec("Année par année", "en euros", threeTable(false))], inspector: null });
 
-  // ---------- 11. the exported workbook, sheet by sheet ----------
+  // ---------- 12. the exported workbook, sheet by sheet ----------
   // A spreadsheet drawn plainly, as the file opens: the column letters, the row numbers, the tabs of the sheets.
   const FILE = `Prévisionnel ${Y}, ${EX.venue}.xlsx`;
-  const TABS = ["Synthèse", "Hypothèses", "Compte de résultat", "Trésorerie", "Plan de financement", "Seuil", "Investissements", "Emprunt"];
+  const TABS = ["Synthèse", "Hypothèses", "Compte de résultat", "Trésorerie", "Plan de financement", "Seuil", "Investissements", "Prêts"];
   const fx = (v) => (typeof v === "number" ? (Math.round(v) === 0 ? "–" : (Math.round(v) < 0 ? "−" : "") + n0(v)) : v);
   const LETTERS = "ABCDEFGHIJKLMNOP";
   // rows: [kind, ...cells]; kind: title, sub, head, row, total, section, note, gap
@@ -464,7 +546,7 @@ export function forecast(EX) {
     const taxes = sumOf(EX.yearly.filter(isTax).map((t) => t[1]));
     const external = y.sum("fixed") + y.sum("yearly") - taxes + y.sum("start") + y.sum("fees");
     const caf = y.sum("result") - y.sum("contrib") + y.sum("amort");
-    return { ca: y.sum("ca"), mat: y.sum("mat"), external, taxes, contrib: y.sum("contrib"), amort: y.sum("amort"), interest: y.sum("interest"), result: y.sum("result"), net: y.sum("net"), caf, capital: y.sum("capital"), draw: y.sum("draw"), close: y.close, months };
+    return { ca: y.sum("ca"), mat: y.sum("mat"), external, staff: y.sum("staff"), taxes, contrib: y.sum("contrib"), amort: y.sum("amort"), interest: y.sum("interest"), result: y.sum("result"), net: y.sum("net"), caf, capital: y.sum("capital"), draw: y.sum("draw"), close: y.close, months };
   };
   const P = [per(Y1), per(Y2), per(Y3)];
   const yrs = [String(Y), String(Y + 1), String(Y + 2)];
@@ -485,7 +567,8 @@ export function forecast(EX) {
     ["row", "Investissements", INV_KEPT],
     ["row", "Dépôt, stock, frais de création", Y1.startCash],
     ["row", "Apport", EX.own],
-    ["row", "Emprunt", EX.loan ? EX.loan.amount : 0, "", "", EX.loan ? `${pct0(EX.loan.rate)} sur ${EX.loan.months / 12} ans` : ""],
+    ...(LOANS.length ? LOANS.map((l) => ["row", l.L.label, l.L.amount, "", "", loanDetail(l)]) : [["row", "Emprunt", 0]]),
+    ...GRANTS.map((g) => ["row", g.label, g.amount, "", "", `versée en ${MONTH[g.month]}`]),
     ["gap"],
     ["head", "Seuil de rentabilité", String(Y), "", "", ""],
     ["row", "Sans te verser", BE0, "", "", "chiffre d'affaires sur l'année"],
@@ -511,6 +594,11 @@ export function forecast(EX) {
     ["head", "Hypothèse", "Valeur", "Unité", "Note"],
     ["section", "Calendrier"], ["row", "Jours ouverts", OPEN, "jours", closedText],
     ...hyp,
+    ["section", "Charges"],
+    ...EX.fixed.map((r) => ["row", r.label, eur(r.kept), r.low === r.high ? "par mois" : `par mois, de ${n0(r.low)} à ${eur(r.high)}`, [r.status, r.note].filter(Boolean).join(", ")]),
+    ...STAFF.map((p) => ["row", p.label, eur2(p.rate), `de l'heure, ${sumOf(p.hours)} h sur l'année`, p.note || ""]),
+    ...HELPERS.map((s) => ["row", s.helper.label, eur(s.helper.cost), "par date", s.helper.text]),
+    ...EX.shares.map((sh) => ["row", sh.label, pct0(sh.rate), sh.on === "all" ? "de toutes les ventes" : "de certaines ventes", sh.note || ""]),
     ["section", "Toi"], ["row", "Cotisations", pct0(EX.contrib), "du chiffre d'affaires", "le taux que tu as donné"], ["row", "Rémunération visée", eur(EX.pay), "net par mois"],
   ], "D9", (EX.sales[0].note || ""));
 
@@ -524,6 +612,7 @@ export function forecast(EX) {
     ["total", "Marge brute", ...P.flatMap((p, i) => [p.ca - p.mat, share(p.ca - p.mat, i)])],
     ["row", "Charges externes", ...P.flatMap((p, i) => [-p.external, share(p.external, i)])],
     ["row", "Impôts et taxes", ...P.flatMap((p, i) => [-p.taxes, share(p.taxes, i)])],
+    ...(STAFF1 ? [["row", "Charges de personnel", ...P.flatMap((p, i) => [-p.staff, share(p.staff, i)])]] : []),
     ["row", "Cotisations de l'exploitant", ...P.flatMap((p, i) => [-p.contrib, share(p.contrib, i)])],
     ["total", "Excédent brut d'exploitation", ...P.flatMap((p, i) => [p.caf + p.interest, share(p.caf + p.interest, i)])],
     ["row", "Dotations aux amortissements", ...P.flatMap((p, i) => [-p.amort, share(p.amort, i)])],
@@ -536,8 +625,8 @@ export function forecast(EX) {
   ], "B9", "=SOMME(B4:B" + (3 + EX.sales.length) + ")");
 
   const cashRows = [
-    ["Début du mois", (r) => r.open], ["Démarrage", (r) => r.startFlows], ["Ventes encaissées", (r) => r.cashIn], ["Coûts variables", (r) => -r.variable],
-    ["Charges payées", (r) => -(r.fixed + r.yearlyPaid)], ["Cotisations", (r) => -r.contrib], ...(EX.loan ? [["Échéance d'emprunt", (r) => -(r.interest + r.capital)]] : []),
+    ["Début du mois", (r) => r.open], ["Démarrage", (r) => r.startFlows], ...(GRANTS.length ? [["Aides", (r) => r.grant]] : []), ["Ventes encaissées", (r) => r.cashIn], ["Coûts variables", (r) => -r.variable],
+    ...(STAFF1 ? [["Personnel", (r) => -r.staff]] : []), ["Charges payées", (r) => -(r.fixed + r.yearlyPaid)], ["Cotisations", (r) => -r.contrib], ...(LOANS.length ? [["Échéances des prêts", (r) => -(r.interest + r.capital)]] : []),
     ["Prélèvements", (r) => -r.draw]];
   const xCash = () => xl("Trésorerie", [170, ...MONTHS.map(() => 70), 84], [
     ["title", `Plan de trésorerie ${Y}`],
@@ -545,15 +634,15 @@ export function forecast(EX) {
     ["head", "", ...MONTHS, "Total"],
     ...cashRows.map(([l, f], k) => ["row", l, ...Y1.rows.map(f), k === 0 ? "" : sumOf(Y1.rows.map(f))]),
     ["total", "Fin du mois", ...Y1.rows.map((r) => r.close), ""],
-  ], "N13", "=M13");
+  ], "N" + (cashRows.length + 4), "=M" + (cashRows.length + 4));
 
   const cashStart = sumOf(EX.start.filter((s) => s[2] === "cash").map((s) => s[1]));
   const fin = [
-    { inv: INV_KEPT, start: cashStart, cap: P[0].capital, draw: P[0].draw, own: EX.own, loan: EX.loan ? EX.loan.amount : 0, caf: P[0].caf },
-    { inv: 0, start: 0, cap: P[1].capital, draw: P[1].draw, own: 0, loan: 0, caf: P[1].caf },
-    { inv: 0, start: 0, cap: P[2].capital, draw: P[2].draw, own: 0, loan: 0, caf: P[2].caf },
+    { inv: INV_KEPT, start: cashStart, cap: P[0].capital, draw: P[0].draw, own: EX.own, loans: LOANS.map((l) => l.L.amount), grant: GRANT_SUM, caf: P[0].caf },
+    { inv: 0, start: 0, cap: P[1].capital, draw: P[1].draw, own: 0, loans: LOANS.map(() => 0), grant: 0, caf: P[1].caf },
+    { inv: 0, start: 0, cap: P[2].capital, draw: P[2].draw, own: 0, loans: LOANS.map(() => 0), grant: 0, caf: P[2].caf },
   ];
-  const need = (f) => f.inv + f.start + f.cap + f.draw, res = (f) => f.own + f.loan + f.caf;
+  const need = (f) => f.inv + f.start + f.cap + f.draw, res = (f) => f.own + sumOf(f.loans) + f.grant + f.caf;
   let acc = 0;
   const closes = fin.map((f) => (acc += res(f) - need(f)));
   const xFinancing = () => xl("Plan de financement", [320, 120, 120, 120], [
@@ -562,19 +651,20 @@ export function forecast(EX) {
     ["head", "Besoins", ...yrs],
     ["row", "Investissements", ...fin.map((f) => f.inv)],
     ["row", "Dépôt de garantie et stock de départ", ...fin.map((f) => f.start)],
-    ["row", "Remboursement de l'emprunt", ...fin.map((f) => f.cap)],
+    ["row", "Remboursement des prêts", ...fin.map((f) => f.cap)],
     ["row", "Prélèvements", ...fin.map((f) => f.draw)],
     ["total", "Total des besoins", ...fin.map(need)],
     ["gap"],
     ["head", "Ressources", ...yrs],
     ["row", "Apport", ...fin.map((f) => f.own)],
-    ["row", "Emprunt", ...fin.map((f) => f.loan)],
+    ...(LOANS.length ? LOANS.map((l, k) => ["row", l.L.label, ...fin.map((f) => f.loans[k])]) : [["row", "Emprunt", 0, 0, 0]]),
+    ...(GRANTS.length ? [["row", GRANTS.length > 1 ? "Aides" : GRANTS[0].label, ...fin.map((f) => f.grant)]] : []),
     ["row", "Capacité d'autofinancement", ...fin.map((f) => f.caf)],
     ["total", "Total des ressources", ...fin.map(res)],
     ["gap"],
     ["total", "Variation de trésorerie", ...fin.map((f) => res(f) - need(f))],
     ["row", "Trésorerie en fin d'année", ...closes],
-  ], "B17", "=B16");
+  ], "B4", "=Investissements!C" + (EX.invest.length + 4));
 
   let cum = 0;
   const reach = Y1.rows.find((r) => (cum += r.ca) >= BE0);
@@ -599,22 +689,22 @@ export function forecast(EX) {
     ["total", "Total", INV_LOW, INV_KEPT, "", AMORT1, AMORT1, AMORT1, INV_KEPT - 3 * AMORT1],
   ], "F4", "=C4/5");
 
-  const schedule = [];
-  if (EX.loan) {
-    let left = EX.loan.amount; const m = EX.loan.rate / 12;
-    for (let yr = 0; yr * 12 < EX.loan.months + 1; yr++) {
-      let int = 0, cap = 0, n = 0;
-      for (let k = 0; k < 12; k++) { const idx = yr * 12 + k - 1; if (idx < 0 || idx >= EX.loan.months) continue; const i = left * m; int += i; cap += Y1.payment - i; left -= Y1.payment - i; n++; }
-      if (n) schedule.push(["row", String(Y + yr), n, int + cap, int, cap, Math.max(0, left)]);
+  const loanRows = LOANS.flatMap((l) => {
+    const out = [["section", l.L.label, "", "", "", "", "", loanDetail(l)]];
+    for (let yr = 0; yr * 12 < l.months.length; yr++) {
+      const part = l.months.slice(yr * 12, yr * 12 + 12), n = part.filter((m) => m.capital).length;
+      if (n) out.push(["row", String(Y + yr), n, sumOf(part.map((m) => m.interest + m.capital)), sumOf(part.map((m) => m.interest)), sumOf(part.map((m) => m.capital)), part[part.length - 1].left]);
     }
-  }
-  const xLoan = () => xl("Emprunt", [140, 90, 120, 110, 110, 130], [
-    ["title", "Emprunt"],
-    ["sub", EX.loan ? `${eur(EX.loan.amount)} à ${pct0(EX.loan.rate)} sur ${EX.loan.months / 12} ans, ${eur2(Y1.payment)} par mois dès février ${Y}.` : "Aucun emprunt."],
-    ["head", "Année", "Échéances", "Payé", "Intérêts", "Capital", "Restant dû"],
-    ...schedule,
-    ...(schedule.length ? [["total", "Total", sumOf(schedule.map((s) => s[2])), sumOf(schedule.map((s) => s[3])), sumOf(schedule.map((s) => s[4])), sumOf(schedule.map((s) => s[5])), ""]] : []),
-  ], "C4", "=12*" + eur2(Y1.payment).replace(" €", ""));
+    out.push(["total", "Total", sumOf(out.slice(1).map((r) => r[2])), sumOf(out.slice(1).map((r) => r[3])), sumOf(out.slice(1).map((r) => r[4])), sumOf(out.slice(1).map((r) => r[5])), ""], ["gap"]);
+    return out;
+  });
+  const xLoan = () => xl("Prêts", [160, 90, 120, 110, 110, 130, 300], [
+    ["title", "Prêts"],
+    ["sub", LOANS.length ? "Chaque prêt année par année : échéances, intérêts, capital et restant dû." : "Aucun prêt."],
+    ["head", "Année", "Échéances", "Payé", "Intérêts", "Capital", "Restant dû", ""],
+    ...loanRows,
+    ...GRANTS.map((g) => ["note", `${g.label} : ${eur(g.amount)} versés en ${MONTH[g.month]} ${Y}, rien à rembourser.`]),
+  ], "C6", LOANS.length ? "=12*" + eur2(LOANS[0].payment).replace(" €", "") : "");
   const SHEETS = [
     ["Prev2-xl-synthese", "Export, la synthèse", xSummary, "La première feuille, pour qui lit vite : les trois années, le démarrage, le seuil et les scénarios. Le nom du fichier dit l'année et l'établissement."],
     ["Prev2-xl-hypotheses", "Export, les hypothèses", xHyp, "Choix 10 : chaque hypothèse avec sa valeur, son unité et sa note, vente par vente. C'est la feuille que la banque questionne."],
@@ -623,7 +713,7 @@ export function forecast(EX) {
     ["Prev2-xl-financement", "Export, le plan de financement", xFinancing, "Ce qui manquait aux maquettes : les besoins (investissements, dépôt, stock, remboursement, prélèvements) et les ressources (apport, emprunt, capacité d'autofinancement) sur trois ans."],
     ["Prev2-xl-seuil", "Export, le seuil de rentabilité", xBreakEven, "Le calcul du seuil, ligne à ligne, et le mois où il est atteint."],
     ["Prev2-xl-investissements", "Export, les amortissements", xInvest, "Chaque investissement, sa durée et sa dotation de chaque année."],
-    ["Prev2-xl-emprunt", "Export, l'échéancier", xLoan, "L'emprunt année par année : intérêts, capital et restant dû."],
+    ["Prev2-xl-emprunt", "Export, les prêts", xLoan, "Chaque prêt année par année (l'emprunt bancaire, le prêt d'honneur et son différé) : intérêts, capital et restant dû. Les aides en note."],
   ];
 
   return {
@@ -635,9 +725,11 @@ export function forecast(EX) {
       ["Prev2-ventes-montant", "Une vente en montant sur l'année", scrSalesAmount, "Choix 3 : ce qui se vend sans produit fixé (mariages, entreprises) est un montant sur l'année, réparti par mois ; son coût suit les produits de son canal."],
       ["Prev2-vente-nouvelle", "Ajouter une vente", () => scrSales(newSale), "Les quatre façons : fréquentation × panier, volumes par produit, rendez-vous (dates × participants × prix, avec une formule de recettes pour le coût), montant sur l'année."],
       ["Prev2-annee", "L'année mois par mois", scrYear, "Choix 2 : le calendrier remplace le % du mois type. Les jours ouverts de chaque mois (un mois fermé, les demi-journées comptées), la saison qui donne la fréquentation, puis chaque vente et ce qui te reste, mois par mois."],
-      ["Prev2-charges", "Les charges", scrCharges, "Choix 5 : les charges de l'établissement, celles de chaque année payées dans leur mois, celles en part des ventes (carte bancaire), celles du démarrage. Une charge datée change de montant (le loyer). Choix 6 : tes cotisations et ta rémunération visée, des montants que tu donnes."],
-      ["Prev2-investissements", "Investissements et financement", scrInvest, "Choix 4 et 9 : chaque poste avec sa fourchette, le montant retenu, son statut et sa durée d'amortissement ; puis les besoins, l'apport et l'emprunt (montant, taux, durée, échéance calculée)."],
-      ["Prev2-tresorerie", "Plan de trésorerie", scrCash, "Le démarrage le premier mois (apport, emprunt, achats, dépôt), puis chaque mois : ventes, coûts, charges payées dans leur mois, cotisations, échéance et prélèvements. Sans TVA, pas de ligne de TVA ; un établissement qui la paie aurait la TVA versée (choix 8)."],
+      ["Prev2-charges", "Les charges", () => scrCharges(false), "Choix 5 : les charges de l'établissement, celles de chaque année payées dans leur mois, le personnel, celles en part des ventes, celles du démarrage. Comme un investissement, chaque charge a sa fourchette, le montant retenu et son statut (devis, contrat, à estimer). Le personnel : des heures par mois à un coût horaire cotisations comprises, ou un extra à chaque date d'un rendez-vous. En part des ventes : un taux sur certaines ventes (la carte) ou sur toutes (emballages et hygiène hors recettes). Une charge datée change de montant (le loyer)."],
+      ["Prev2-charges-personnel", "Le personnel et les parts des ventes", () => scrCharges(true), "La même page plus bas. Une personne payée à l'heure : son coût horaire cotisations comprises et ses heures de chaque mois, ici un renfort l'été. L'extra d'un rendez-vous se paie à chaque date. Les parts des ventes : la carte sur certaines ventes, les emballages et l'hygiène sur toutes."],
+      ["Prev2-investissements", "Investissements", scrInvest, "Choix 4 : chaque poste avec sa fourchette, le montant retenu, son statut et sa durée d'amortissement."],
+      ["Prev2-financement", "Financement", scrFinancing, "Choix 9 : les besoins au départ, puis ce qui les paie : l'apport, chaque prêt (emprunt bancaire, prêt d'honneur, avec son taux, sa durée et son différé) et chaque aide, versée dans son mois. Le reste sur le compte au départ."],
+      ["Prev2-tresorerie", "Plan de trésorerie", scrCash, "Le démarrage le premier mois (apport, prêts, achats, dépôt), l'aide dans son mois, puis chaque mois : ventes, coûts, personnel, charges payées dans leur mois, cotisations, échéances et prélèvements. Sans TVA, pas de ligne de TVA ; un établissement qui la paie aurait la TVA versée (choix 8)."],
       ["Prev2-trois-ans", "Sur 3 ans", scr3Years, "Choix 7 : trois années, la première mois par mois, les suivantes par une évolution en % et les charges datées. C'est ce que demande une banque."],
       ["Prev2-scenario", "Un scénario prudent", scrScenario, "Les scénarios restent : une copie de la base avec ce qu'elle change, ici moins de clients et moins d'événements, comparée ligne à ligne."],
       ["Prev2-export", "Exporter le prévisionnel", scrExport, "L'export suit le dossier d'une banque : compte de résultat sur 3 ans, plan de trésorerie, plan de financement, seuil et hypothèses avec leurs notes."],
