@@ -1,11 +1,11 @@
 import {
-  Badge,
-  BadgeSize,
   Button,
-  ButtonSize,
   ButtonType,
   ButtonVariant,
   Field,
+  type IconChoice,
+  iconOfKey,
+  LayersIcon,
 } from "@comptoir/ui";
 import { type KeyboardEvent, type ReactElement, type SubmitEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,8 +15,7 @@ import {
   CATEGORY_COLOURS,
   CATEGORY_ICONS,
   type CategoryColour,
-  categoryIcon,
-  type OfferedCategoryIcon,
+  type CategoryIcon,
 } from "./category-shown.ts";
 import type { CategoryCreationBody } from "./use-category-picker.ts";
 
@@ -24,10 +23,10 @@ import type { CategoryCreationBody } from "./use-category-picker.ts";
 type TypedCategory = {
   readonly name: string;
   readonly colour: CategoryColour;
-  readonly icon: OfferedCategoryIcon;
+  readonly icon: CategoryIcon;
 };
 
-/** The first of a set: a list the API describes is never empty, and the form starts on it. */
+/** The first of the colours: the set the API describes is never empty, and the form starts on it. */
 function firstOf<Value>(values: readonly Value[], fallback: Value): Value {
   return values[0] ?? fallback;
 }
@@ -43,8 +42,8 @@ function ColourChoice({
   const { t } = useTranslation();
   const name = useId();
   return (
-    <fieldset className="category-creation-choices">
-      <legend className="ui-label">{t("recipes.category.colour")}</legend>
+    <fieldset className="category-creation-choices" data-swatches="">
+      <legend className="visually-hidden">{t("recipes.category.colour")}</legend>
       {CATEGORY_COLOURS.map((colour) => (
         <span key={colour} className="category-creation-option">
           <input
@@ -62,45 +61,52 @@ function ColourChoice({
   );
 }
 
-/** The icons offered, each drawn on a badge of the colour chosen, chosen as a radio button. */
-function IconChoice({
+/**
+ * The icons of the catalogue offered, each a tile chosen as a radio button: the one chosen filled
+ * with the colour chosen, the others muted on the sunken surface.
+ */
+function IconChoices({
   colour,
   chosen,
   onChosen,
 }: {
   readonly colour: CategoryColour;
-  readonly chosen: OfferedCategoryIcon;
-  readonly onChosen: (icon: OfferedCategoryIcon) => void;
+  readonly chosen: CategoryIcon;
+  readonly onChosen: (icon: CategoryIcon) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const name = useId();
   return (
-    <fieldset className="category-creation-choices">
-      <legend className="ui-label">{t("recipes.category.icon")}</legend>
-      {CATEGORY_ICONS.map((icon) => (
-        <span key={icon} className="category-creation-option">
-          <input
-            type="radio"
-            name={name}
-            value={icon}
-            checked={icon === chosen}
-            onChange={() => onChosen(icon)}
-            aria-label={t(`recipes.category.icons.${icon}`)}
-          />
-          <Badge
-            colour={CATEGORY_COLOUR[colour]}
-            icon={categoryIcon(icon)}
-            size={BadgeSize.Medium}
-          />
-        </span>
-      ))}
+    <fieldset className="category-creation-choices" data-icons="">
+      <legend className="visually-hidden">{t("recipes.category.icon")}</legend>
+      {CATEGORY_ICONS.map(({ key, name: iconName }: IconChoice) => {
+        const Drawn = iconOfKey(key, LayersIcon);
+        return (
+          <span key={key} className="category-creation-option">
+            <input
+              type="radio"
+              name={name}
+              value={key}
+              checked={key === chosen}
+              onChange={() => onChosen(key)}
+              aria-label={iconName}
+            />
+            <span
+              className="category-creation-icon"
+              data-colour={key === chosen ? CATEGORY_COLOUR[colour] : undefined}
+            >
+              <Drawn aria-hidden />
+            </span>
+          </span>
+        );
+      })}
     </fieldset>
   );
 }
 
 /**
- * The form of a new category, under the list of the popover: its name, its colour and its icon,
- * the first of each set of the domain chosen to begin with. The name is sent as typed, and the
+ * The form of a new category, under the list of the popover: its name, its colour among the eight
+ * hues and its icon among those of the catalogue offered, the first of each chosen to begin with. The name is sent as typed, and the
  * core's refusal (no name, or a name another category has) is said beside it. Escape in a name being typed keeps it, and the popover stays open.
  */
 export function CategoryCreation({
@@ -112,8 +118,8 @@ export function CategoryCreation({
   const { t } = useTranslation();
   const [typed, setTyped] = useState<TypedCategory>({
     name: "",
-    colour: firstOf(CATEGORY_COLOURS, "amber"),
-    icon: firstOf(CATEGORY_ICONS, "cake-slice"),
+    colour: firstOf(CATEGORY_COLOURS, "gold"),
+    icon: CATEGORY_ICONS[0]?.key ?? "tartelette",
   });
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const [isSending, setIsSending] = useState(false);
@@ -151,7 +157,7 @@ export function CategoryCreation({
         {...(refusal === undefined ? {} : { error: refusal })}
       />
       <ColourChoice chosen={typed.colour} onChosen={(colour) => setTyped({ ...typed, colour })} />
-      <IconChoice
+      <IconChoices
         colour={typed.colour}
         chosen={typed.icon}
         onChosen={(icon) => setTyped({ ...typed, icon })}
@@ -159,7 +165,6 @@ export function CategoryCreation({
       <Button
         type={ButtonType.Submit}
         variant={ButtonVariant.Primary}
-        size={ButtonSize.Small}
         busy={isSending ? t("recipes.category.creating") : undefined}
       >
         {t("recipes.category.create")}

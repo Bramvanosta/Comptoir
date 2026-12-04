@@ -62,7 +62,7 @@ const nameField = (page: Page) => page.getByRole("textbox", { name: "Nom de la r
 const yieldChip = (page: Page) => page.getByRole("button", { name: /par fournée$/u });
 const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
 
-test("CPT-07.6 AC1, CPT-25.17 AC1: the toolbar shows the recipe's icon, its name edited in place, and under it its category and its batch; the sidebar shows its category current", async ({
+test("CPT-07.6 AC1, CPT-25.17 AC1, CPT-25.18 AC3: the toolbar shows the recipe's icon, its name edited in place, under it its batch, and the chip of its category; the sidebar shows its category current", async ({
   page,
 }) => {
   await openTheTart(page, "head");
@@ -74,11 +74,14 @@ test("CPT-07.6 AC1, CPT-25.17 AC1: the toolbar shows the recipe's icon, its name
   await expect(toolbar.getByRole("textbox", { name: "Nom de la recette" })).toHaveValue(
     "Tartelette citron meringuée",
   );
-  await expect(toolbar.locator("p")).toHaveText("Tartes et flans, 12 pièces par fournée");
+  await expect(toolbar.locator("p")).toHaveText("12 pièces par fournée");
+  await expect(
+    toolbar.getByRole("button", { name: "Catégorie\u202f: Tartes et flans" }),
+  ).toHaveText("Tartes et flans");
   await expect(yieldChip(page)).toHaveText("12 pièces par fournée");
   await expect(yieldChip(page)).toHaveAccessibleName("Rendement : 12 pièces par fournée");
   // The recipe's own icon, in the hue of its category.
-  await expect(toolbar.locator(".ui-badge")).toHaveAttribute("data-colour", "gold");
+  await expect(toolbar.locator("> .ui-badge")).toHaveAttribute("data-colour", "gold");
   await expect(toolbar.getByRole("button", { name: "Précédent" })).toBeVisible();
   const recipes = page.getByRole("navigation").getByRole("link", { name: /^Recettes/u });
   await expect(recipes).not.toHaveAttribute("aria-current", "page");
@@ -89,7 +92,9 @@ test("CPT-07.6 AC1, CPT-25.17 AC1: the toolbar shows the recipe's icon, its name
   await expect(page.getByRole("navigation").getByText("À compléter")).toHaveCount(0);
 });
 
-test("CPT-07.6 AC1: a recipe in no category says so in its subtitle", async ({ page }) => {
+test("CPT-07.6 AC1: a recipe in no category says so in the chip of its category", async ({
+  page,
+}) => {
   const loose = aRecipe().withId(TART_ID).build();
   await openTheTart(page, "without-category", {
     recipe: loose,
@@ -623,8 +628,11 @@ const THE_FULL_TART: RecipePageHeld = {
 
 const grams = (value: string): ComponentChange => ({ quantity: { value, unit: "gram" } });
 
+/** The lines of the components, without the row that adds one, last. */
 const lines = (page: Page) =>
-  page.getByRole("region", { name: /^Composants/u }).getByRole("listitem");
+  page
+    .getByRole("region", { name: /^Composants/u })
+    .locator("li.ui-row:not([data-add], [data-sunken])");
 const lineOf = (page: Page, name: string) => lines(page).filter({ hasText: name });
 /** The arguments of the change of a line of the tart. */
 const changeOf = (

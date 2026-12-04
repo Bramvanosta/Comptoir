@@ -179,6 +179,7 @@ const answerTheTonkaCreated = (page: Page, unit: "gram" | "piece") =>
 const answerTheCost = (page: Page, cost: RecipePageHeld["cost"]) =>
   answerCommand(page, { command: "readRecipeCost", arguments: [TART_ID], answer: cost });
 
+/** Opens the tart, then its adder, from the row at rest. */
 async function openTheTart(page: Page, state: string): Promise<void> {
   answerTheRecipePage(page, THE_TART);
   await openScreen(page, {
@@ -186,14 +187,21 @@ async function openTheTart(page: Page, state: string): Promise<void> {
     state,
     path: generatePath(Path.Recipe, { id: TART_ID }),
   });
+  await addRow(page).click();
+  await expect(field(page)).toBeFocused();
 }
 
 const field = (page: Page) =>
   page.getByRole("combobox", { name: "Ajouter un article ou une recette" });
 const options = (page: Page) =>
   page.getByRole("listbox", { name: "Propositions" }).getByRole("option");
+/** The lines of the components, without the row that adds one, last. */
 const lines = (page: Page) =>
-  page.getByRole("region", { name: /^Composants/u }).getByRole("listitem");
+  page
+    .getByRole("region", { name: /^Composants/u })
+    .locator("li.ui-row:not([data-add], [data-sunken])");
+const addRow = (page: Page) =>
+  page.getByRole("button", { name: /^Ajouter un article ou une recette/u });
 const costCard = (page: Page) => page.getByRole("region", { name: "Coût matière" });
 const quantityOf = (page: Page, name: string) =>
   page.getByRole("textbox", { name: `Quantité de ${name} à ajouter` });
@@ -216,10 +224,10 @@ test("CPT-07.11 AC3: a name typed, Enter, a quantity and Enter add the line last
   await field(page).pressSequentially("cit");
 
   await expect(options(page)).toHaveText([
-    "Citron jaune Ingrédient, 3,20 € / kg",
-    "Citron vert Ingrédient, sans prix, déjà dans la recette",
-    "Crème citron Recette, 10,25 € / kg, déjà dans la recette",
-    "Créer l'article « cit » Un nouvel ingrédient",
+    "Citron jaune Ingrédient 3,20 € / kg",
+    "Citron vert Ingrédient, déjà dans la recette sans prix",
+    "Crème citron Recette, déjà dans la recette 10,25 € / kg",
+    "Créer l'article « cit » Un nouvel ingrédient, en grammes",
   ]);
   // The typing rests before the proposals are asked: one call for the three letters, and none
   // for "ci", which no answer was given to.
@@ -370,8 +378,8 @@ test("CPT-07.11 AC3: an answer asked for an earlier text that arrives after a la
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
   expect(later).toHaveLength(1);
   await expect(options(page)).toHaveText([
-    "Citron jaune Ingrédient, 3,20 € / kg",
-    "Créer l'article « cit » Un nouvel ingrédient",
+    "Citron jaune Ingrédient 3,20 € / kg",
+    "Créer l'article « cit » Un nouvel ingrédient, en grammes",
   ]);
 });
 
@@ -387,7 +395,9 @@ test("CPT-07.11 AC4: a name that matches nothing is created as an ingredient dos
   answerTheCost(page, THE_TART.cost);
 
   await field(page).pressSequentially("Fève tonka");
-  await expect(options(page)).toHaveText(["Créer l'article « Fève tonka » Un nouvel ingrédient"]);
+  await expect(options(page)).toHaveText([
+    "Créer l'article « Fève tonka » Un nouvel ingrédient, en grammes⏎",
+  ]);
   await field(page).press("Enter");
   await expect(page.getByRole("combobox", { name: "Unité de Fève tonka" })).toHaveText("Gramme");
   const quantity = page.getByRole("textbox", { name: "Quantité de Fève tonka à ajouter" });
@@ -442,12 +452,12 @@ test("CPT-07.11 AC5: a kind chosen in the chips shows its proposals alone, each 
 
   await field(page).pressSequentially("cit");
   const chips = page.getByRole("radiogroup", { name: "Type de composant" }).getByRole("radio");
-  await expect(chips).toHaveText(["Tout3", "Mes recettes1", "Ingrédients2"]);
+  await expect(chips).toHaveText(["Tout3", "Ingrédients2", "Mes recettes1"]);
   await chips.filter({ hasText: "Mes recettes" }).click();
 
   await expect(options(page)).toHaveText([
-    "Crème citron Recette, 10,25 € / kg, déjà dans la recette",
-    "Créer l'article « cit » Un nouvel ingrédient",
+    "Crème citron Recette, déjà dans la recette 10,25 € / kg",
+    "Créer l'article « cit » Un nouvel ingrédient, en grammes",
   ]);
   // CPT-23.14 AC4: the chip has the focus, so no proposal is active, as Base UI drew it.
   await expect(page.locator("[role=option][data-highlighted]")).toHaveCount(0);
@@ -455,9 +465,9 @@ test("CPT-07.11 AC5: a kind chosen in the chips shows its proposals alone, each 
   await keepScreen(page);
   await chips.filter({ hasText: "Ingrédients" }).click();
   await expect(options(page)).toHaveText([
-    "Citron jaune Ingrédient, 3,20 € / kg",
-    "Citron vert Ingrédient, sans prix, déjà dans la recette",
-    "Créer l'article « cit » Un nouvel ingrédient",
+    "Citron jaune Ingrédient 3,20 € / kg",
+    "Citron vert Ingrédient, déjà dans la recette sans prix",
+    "Créer l'article « cit » Un nouvel ingrédient, en grammes",
   ]);
 });
 
@@ -502,7 +512,9 @@ test("CPT-07.11 AC3: one letter, which the core does not search, proposes nothin
   await expect(page.getByText("Les propositions n'ont pas pu être chargées.")).toHaveCount(0);
   await field(page).pressSequentially("i");
   await expect.poll(() => asked.length).toBe(1);
-  await expect(options(page)).toHaveText(["Créer l'article « ci » Un nouvel ingrédient"]);
+  await expect(options(page)).toHaveText([
+    "Créer l'article « ci » Un nouvel ingrédient, en grammes⏎",
+  ]);
 });
 
 test("CPT-07.26: the field takes no more than the longest search the core reads", async ({
@@ -529,8 +541,8 @@ test("CPT-07.26: the search is asked trimmed, the spaces around it not counted",
   await field(page).pressSequentially("  cit ");
 
   await expect(options(page)).toHaveText([
-    "Citron jaune Ingrédient, 3,20 € / kg",
-    "Créer l'article « cit » Un nouvel ingrédient",
+    "Citron jaune Ingrédient 3,20 € / kg",
+    "Créer l'article « cit » Un nouvel ingrédient, en grammes",
   ]);
   expect(asked).toEqual([[TART_ID, "cit"]]);
 });
@@ -766,13 +778,13 @@ test("CPT-23.9 AC5, AC6: the proposals say the prices and costs the core wrote, 
   await field(page).pressSequentially("cit");
 
   await expect(options(page)).toHaveText([
-    "Citron jaune Ingrédient, 3,20 € / kg",
-    "Crème citron Recette, 10,25 € / kg, déjà dans la recette",
-    "Crème citron vert Recette, au moins 4,10 € / kg",
-    "Créer l'article « cit » Un nouvel ingrédient",
+    "Citron jaune Ingrédient 3,20 € / kg",
+    "Crème citron Recette, déjà dans la recette 10,25 € / kg",
+    "Crème citron vert Recette au moins 4,10 € / kg",
+    "Créer l'article « cit » Un nouvel ingrédient, en grammes",
   ]);
   const chips = page.getByRole("radiogroup", { name: "Type de composant" }).getByRole("radio");
-  await expect(chips).toHaveText(["Tout3", "Mes recettes2", "Ingrédients1"]);
+  await expect(chips).toHaveText(["Tout3", "Ingrédients1", "Mes recettes2"]);
   await expect(page.getByText("3 propositions. Tab mène aux types, pour filtrer.")).toBeAttached();
 });
 
@@ -848,4 +860,145 @@ test("CPT-23.14 AC1: proposals that arrive after the focus left the field do not
 
   await expect(page.getByRole("listbox", { name: "Propositions" })).toHaveCount(0);
   await expect(field(page)).toHaveAttribute("aria-expanded", "false");
+});
+
+/** The badge of a proposal: its hue and the key of its icon. */
+async function badgeOf(page: Page, index: number): Promise<[string | null, string | null]> {
+  const badge = options(page).nth(index).locator(".ui-badge");
+  return [
+    await badge.getAttribute("data-colour"),
+    await badge.locator("svg").getAttribute("data-icon"),
+  ];
+}
+
+test("CPT-25.18 AC1: the row at rest opens the field, whose proposals show their icons, their kinds and their prices under the chips and above the keys, and Return adds the one chosen", async ({
+  page,
+}) => {
+  answerTheRecipePage(page, THE_TART);
+  await openScreen(page, {
+    screen: Screen.RecipeEditing,
+    state: "adder",
+    path: generatePath(Path.Recipe, { id: TART_ID }),
+  });
+  answerTheProposals(page, "cit", PROPOSED_FOR_CIT);
+
+  // At rest, the last row of the list, its keys shown.
+  await expect(addRow(page)).toHaveText("Ajouter un article ou une recette⇧⌘A");
+  await expect(field(page)).toHaveCount(0);
+  await addRow(page).click();
+  await expect(field(page)).toBeFocused();
+  await field(page).pressSequentially("cit");
+
+  await expect(options(page)).toHaveText([
+    "Citron jaune Ingrédient 3,20 € / kg",
+    "Citron vert Ingrédient, déjà dans la recette sans prix",
+    "Crème citron Recette, déjà dans la recette 10,25 € / kg",
+    "Créer l'article « cit » Un nouvel ingrédient, en grammes",
+  ]);
+  // Each its own icon: an article's in the hue the catalogue gives it, a recipe's in the hue of
+  // its category.
+  expect(await badgeOf(page, 0)).toEqual(["gold", "citron"]);
+  expect(await badgeOf(page, 2)).toEqual(["lavender", "creme"]);
+  await expect(options(page).last().locator(".ui-badge")).toHaveCount(0);
+  await expect(
+    page.getByRole("radiogroup", { name: "Type de composant" }).getByRole("radio"),
+  ).toHaveText(["Tout3", "Ingrédients2", "Mes recettes1"]);
+  await expect(page.locator(".ui-proposal-hints")).toHaveText(
+    "↑ ↓ pour choisir ⏎ pour doser ⇥ pour les types",
+  );
+  await expect(options(page).first()).toHaveAttribute("data-highlighted");
+  await keepScreen(page);
+
+  const withTheLemon = tartWith().withIngredient(LEMON, ["50", "gram", "g"]).counting("3").build();
+  const sent = answerTheAddition(page, ofTheArticle(LEMON.id, "50", "gram"), withTheLemon);
+  answerTheCost(page, THE_TART.cost);
+  await field(page).press("Enter");
+  await quantityOf(page, LEMON.name).fill("50");
+  await quantityOf(page, LEMON.name).press("Enter");
+
+  await expect(lines(page)).toHaveCount(3);
+  await expect(lines(page).last()).toContainText("Citron jaune");
+  expect(sent).toHaveLength(1);
+  // Escape on the field left empty puts the row back at rest, the focus on it.
+  await expect(field(page)).toBeFocused();
+  await field(page).press("Escape");
+  await expect(addRow(page)).toBeFocused();
+});
+
+test("CPT-25.18 AC1: the focus leaving the field left empty puts the row back at rest", async ({
+  page,
+}) => {
+  await openTheTart(page, "adder-left");
+
+  await field(page).press("Shift+Tab");
+
+  await expect(field(page)).toHaveCount(0);
+  await expect(addRow(page)).toBeVisible();
+});
+
+// A name the core proposes nothing for, as the mockup types it.
+const CANDIED = {
+  id: "00000000-0000-4000-8000-0000000006b1",
+  name: "Citron confit",
+  unit: "gram",
+} as const;
+
+test("CPT-25.18 AC2: the row that doses a new article shows its badge, its name, its quantity and its unit, then Annuler and Ajouter, as drawn", async ({
+  page,
+}) => {
+  await openTheTart(page, "adder-dose");
+  answerTheProposals(page, "Citron confit", NONE);
+
+  await field(page).pressSequentially("Citron confit");
+  await expect(options(page)).toHaveCount(1);
+  await field(page).press("Enter");
+  await quantityOf(page, CANDIED.name).fill("40");
+
+  const dosing = page.getByRole("form", { name: "Ajouter Citron confit" });
+  await expect(dosing.getByRole("button")).toHaveText(["Annuler", "Ajouter"]);
+  await expect(dosing.locator(".ui-badge")).toHaveAttribute("data-colour", "green");
+  await keepScreen(page);
+});
+
+test("CPT-25.18 AC2: a name that matches nothing offers its creation alone, then the row asks its quantity and its unit, and Ajouter adds the new article", async ({
+  page,
+}) => {
+  await openTheTart(page, "adder-create");
+  answerTheProposals(page, "Citron confit", NONE);
+  answerTheQuantityChecked(page, "40", "gram");
+  const created = answerCommand(page, {
+    command: "createArticle",
+    arguments: [{ name: CANDIED.name, type: "ingredient", unit: "gram" }],
+    answer: {
+      ...CANDIED,
+      type: "ingredient",
+      icon: "citron",
+      pieceWeight: null,
+      litreWeight: null,
+    },
+  });
+  const withIt = tartWith().withIngredient(CANDIED, ["40", "gram", "g"]).counting("3").build();
+  const sent = answerTheAddition(page, ofTheArticle(CANDIED.id, "40", "gram"), withIt);
+  answerTheCost(page, THE_TART.cost);
+
+  await field(page).pressSequentially("Citron confit");
+
+  await expect(page.locator(".ui-proposal-heading")).toHaveText("Aucune proposition");
+  await expect(options(page)).toHaveText([
+    "Créer l'article « Citron confit » Un nouvel ingrédient, en grammes⏎",
+  ]);
+  await expect(page.getByRole("radiogroup", { name: "Type de composant" })).toHaveCount(0);
+  await keepScreen(page);
+  await field(page).press("Enter");
+
+  const dosing = page.getByRole("form", { name: "Ajouter Citron confit" });
+  await expect(dosing).toContainText("Citron confitUn nouvel ingrédient");
+  await expect(quantityOf(page, CANDIED.name)).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Unité de Citron confit" })).toHaveText("Gramme");
+  await quantityOf(page, CANDIED.name).fill("40");
+  await dosing.getByRole("button", { name: "Ajouter", exact: true }).click();
+
+  await expect(lines(page).last()).toContainText("Citron confit");
+  expect(created).toHaveLength(1);
+  expect(sent).toHaveLength(1);
 });

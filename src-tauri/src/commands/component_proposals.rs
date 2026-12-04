@@ -198,6 +198,7 @@ fn ingredient_proposals(
                 id: id.to_string(),
                 name: article.name().value().to_string(),
                 article_type: article.article_type().into(),
+                icon: article.icon().as_str().to_string(),
                 unit: article.unit().into(),
                 unit_price: unit_price_of(&read.unit_price),
                 unit_price_shown: read.unit_price.as_ref().ok().map(|priced| {

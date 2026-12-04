@@ -739,3 +739,11 @@ Claude's calls, 2026-12-04, for CPT-25.17; Bram can reverse each.
 - The adder of a step is the last row of the list, its keys ⇧⌘E shown; the keys of the menu of the recipe (⌘D, ⌘⌫) are shown before the menus that bind them (P-4, as ⌘F in CPT-25.16). The menu of the recipe has no icons and no tone of danger, as drawn.
 - The banner of a component removed says "Beurre doux retiré de la recette" (for example), the words of the mockup (P-21).
 - A `Figure` writes a space between its value and its unit, so that its text reads "0,77 € par pièce"; nothing changes to the eye.
+
+### The adder and the category of a recipe
+
+Claude's calls, 2026-12-04, for CPT-25.18; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- A proposal of an ingredient answers the key of its article's icon (`icon` of `IngredientProposal`), as a proposal of a recipe already did: the adder draws the icon of each article (redesign, section 5).
+- The badge of an article proposed is its icon in the hue the catalogue gives that icon, its type's for a key this version does not draw; a recipe proposed has its own icon in the hue of its category, grey in none, as its line on the page has. `packages/ui` gives the hue of a key (`hueOfIcon`) and the icons of a group of the catalogue (`iconsOfTheGroup`).
+- `ProposalField` takes Prune A's look for both its screens, the adder and the line of a draft read from a photo: a value and keys at the end of a proposal, a bare icon in place of a badge, a line above the list and the hints of the keys at its foot.

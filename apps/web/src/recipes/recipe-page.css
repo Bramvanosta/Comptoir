@@ -8,20 +8,43 @@
   min-width: 0;
 }
 
-/* The mockup's `.catmenu`: the categories one under the other, each a choice as wide as the
-   popover, its badge, its name, and a check after the recipe's. */
+/* Prune A's popover of the category (`catPop`), 340 wide: its title, `popHead`. */
+.category-picker-title {
+  width: 308px;
+  max-width: 100%;
+  margin: 0 0 var(--space-4);
+  font-family: var(--title-section-family);
+  font-weight: var(--title-section-weight);
+  font-size: var(--title-section-size);
+  line-height: var(--title-section-leading);
+  letter-spacing: var(--title-section-tracking);
+}
+
+/* The categories one under the other, 2 points apart, reaching 8 points into the padding of the
+   popover on each side, as drawn. */
 .category-picker-list {
   display: flex;
   flex-direction: column;
-  margin: 0;
+  margin: 0 calc(0px - var(--space-8));
   padding: 0;
   list-style: none;
 }
 
-/* A row: the handle, the choice or the name typed in its place, the button that renames. */
+/* A row, `catRow`: the handle, the choice or the name typed in its place, the button that
+   renames; the recipe's in the soft accent. */
 .category-picker-row {
   display: flex;
   align-items: center;
+  padding: 0 var(--space-8) 0 var(--space-4);
+  border-radius: var(--radius-8);
+}
+
+.category-picker-row + .category-picker-row {
+  margin-top: var(--space-2);
+}
+
+.category-picker-row[data-current] {
+  background: var(--selected);
 }
 
 .category-picker-row > :not(:first-child) {
@@ -32,16 +55,16 @@
 .category-picker-renaming {
   flex: 1;
   min-width: 0;
-  padding: var(--space-6) var(--space-10);
+  padding: var(--space-4) var(--space-6);
 }
 
-/* The mockup's `.grip` of a step: muted, the pointer grabbing it. */
+/* The grip of a step: muted, the pointer grabbing it. */
 .category-picker-handle {
   box-sizing: border-box;
   display: grid;
   place-items: center;
   flex: none;
-  width: 24px;
+  width: 20px;
   height: 32px;
   padding: 0;
   border: 0;
@@ -62,8 +85,8 @@
 }
 
 .category-picker-handle svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 .category-picker-choice {
@@ -72,7 +95,7 @@
   flex: 1;
   min-width: 0;
   align-items: center;
-  padding: var(--space-10) var(--space-10);
+  padding: var(--space-6);
   border: 0;
   border-radius: var(--radius-8);
   background: none;
@@ -83,7 +106,7 @@
   cursor: pointer;
 }
 
-.category-picker-choice:hover {
+.category-picker-row:not([data-current]) .category-picker-choice:hover {
   background: var(--selected);
 }
 
@@ -118,38 +141,48 @@
   color: var(--bad);
 }
 
-/* The mockup's `.newcat`: under the list, after a line, the name, the colours, the icons, then
-   the button. */
+/* The new category, under the list after a hairline: its name, the hues, the icons, then "Créer"
+   at the end, 12 points apart. As wide as the title, so that the icons wrap rather than widening
+   the popover. */
 .category-creation {
+  width: 308px;
+  max-width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-8);
-  padding: var(--space-10) var(--space-6) var(--space-4);
+  row-gap: var(--space-12);
+  padding-top: var(--space-12);
   border-top: 1px solid var(--line);
 }
 
 .category-creation > .ui-button {
-  justify-self: start;
+  justify-self: end;
 }
 
-/* The mockup's `.dots`: the options of a set side by side, wrapping, a gap after each, on its
-   right and under it, which the set takes back on its right and under it; never on its left or
-   above it, where the legend is. */
+/* The options of a set side by side, wrapping, a gap after each, on its right and under it, which
+   the set takes back on its right and under it. */
 .category-creation-choices {
   display: flex;
   flex-wrap: wrap;
-  margin: 0 calc(0px - var(--space-8)) calc(0px - var(--space-8)) 0;
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: 0;
 }
 
-.category-creation-choices > .category-creation-option {
-  margin: 0 var(--space-8) var(--space-8) 0;
+.category-creation-choices[data-swatches] {
+  margin: 0 calc(0px - var(--space-10)) calc(0px - var(--space-10)) 0;
 }
 
-.category-creation-choices > legend {
-  margin-bottom: var(--space-6);
-  padding: 0;
+.category-creation-choices[data-swatches] > .category-creation-option {
+  margin: 0 var(--space-10) var(--space-10) 0;
+}
+
+.category-creation-choices[data-icons] {
+  margin: 0 calc(0px - var(--space-6)) calc(0px - var(--space-6)) 0;
+}
+
+.category-creation-choices[data-icons] > .category-creation-option {
+  margin: 0 var(--space-6) var(--space-6) 0;
 }
 
 /* An option: its radio button lies unseen over what draws it, so that a press anywhere on the
@@ -158,8 +191,6 @@
   position: relative;
   display: grid;
   place-items: center;
-  min-width: 28px;
-  min-height: 28px;
 }
 
 .category-creation-option > input {
@@ -175,44 +206,110 @@
   cursor: pointer;
 }
 
-/* What draws an option follows its radio button: the button chosen or focused from the keys marks
-   it. */
-.category-creation-option > input:checked ~ * {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
-}
-
 .ui-keys-focus .category-creation-option > input:focus ~ * {
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
-/* The mockup's `.dot`: a round of the colour of the category. */
+/* A hue, `swatch`: a round of 20, the one chosen ringed in its hue past a ring of the surface. */
 .category-creation-swatch {
   display: block;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: var(--radius-pill);
+  background: var(--swatch);
+}
+
+.category-creation-option > input:checked ~ .category-creation-swatch {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--swatch);
 }
 
 .category-creation-swatch[data-colour="amber"] {
-  background: var(--hue-amber);
+  --swatch: var(--hue-amber);
 }
 
 .category-creation-swatch[data-colour="gold"] {
-  background: var(--hue-gold);
+  --swatch: var(--hue-gold);
 }
 
 .category-creation-swatch[data-colour="copper"] {
-  background: var(--hue-copper);
+  --swatch: var(--hue-copper);
 }
 
 .category-creation-swatch[data-colour="rose"] {
-  background: var(--hue-rose);
+  --swatch: var(--hue-rose);
 }
 
 .category-creation-swatch[data-colour="lavender"] {
+  --swatch: var(--hue-lavender);
+}
+
+.category-creation-swatch[data-colour="green"] {
+  --swatch: var(--hue-green);
+}
+
+.category-creation-swatch[data-colour="blue"] {
+  --swatch: var(--hue-blue);
+}
+
+.category-creation-swatch[data-colour="slate"] {
+  --swatch: var(--hue-slate);
+}
+
+/* An icon of the catalogue, a tile of 30 with its icon at 18, its radius 6 where it draws 7: muted on the sunken surface, the one
+   chosen filled with the hue chosen. */
+.category-creation-icon {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-6);
+  background: var(--surface-sunken);
+  color: var(--muted);
+}
+
+.category-creation-icon > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.category-creation-icon[data-colour] {
+  color: var(--on-accent-fixed);
+}
+
+.category-creation-icon[data-colour="amber"] {
+  background: var(--hue-amber);
+}
+
+.category-creation-icon[data-colour="gold"] {
+  background: var(--hue-gold);
+}
+
+.category-creation-icon[data-colour="copper"] {
+  background: var(--hue-copper);
+}
+
+.category-creation-icon[data-colour="rose"] {
+  background: var(--hue-rose);
+}
+
+.category-creation-icon[data-colour="lavender"] {
   background: var(--hue-lavender);
+}
+
+.category-creation-icon[data-colour="green"] {
+  background: var(--hue-green);
+}
+
+.category-creation-icon[data-colour="blue"] {
+  background: var(--hue-blue);
+}
+
+.category-creation-icon[data-colour="slate"] {
+  background: var(--hue-slate);
 }
 
 /* The form of the yield, in its popover: the fields one under the other, the button last. */
@@ -512,9 +609,65 @@
   margin-left: 20px;
 }
 
-/* The mockup's `.kind`, and what is chosen beside its badge. */
+/* The list of the components lets the proposals of its last row drop over what follows it: its
+   rows keep the rounded corners the list no longer cuts, at the radius inside its border. */
+.component-lines .ui-list {
+  overflow: visible;
+}
+
+.component-lines .ui-list > .ui-row:first-child {
+  border-top-left-radius: var(--radius-8);
+  border-top-right-radius: var(--radius-8);
+}
+
+.component-lines .ui-list > .ui-row:last-child {
+  border-bottom-right-radius: var(--radius-8);
+  border-bottom-left-radius: var(--radius-8);
+}
+
+/* The row that searches what to add (Prune A's `scrAdder`): the glass, then the field, as wide as
+   the row leaves it. */
+.component-adder-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+.component-adder-glass {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: var(--space-12);
+  color: var(--muted);
+}
+
+.component-adder-search > .ui-proposal-field {
+  flex: 1;
+}
+
+/* The row that doses what is chosen (`scrAdderNew`), on one line: its badge, its name and what it
+   is, the quantity 72 wide, the unit, then "Annuler" and "Ajouter"; what was refused under them.
+   The gaps are margins: Safari 13.1 has no gap in a flex container. */
+.component-adder-dosing {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+
+.component-adder-dosing > * + * {
+  margin-left: var(--space-12);
+}
+
+.component-adder-dosing > .ui-badge {
+  flex: none;
+}
+
 .component-adder-what {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
@@ -524,48 +677,31 @@
   font-size: var(--caption-size);
 }
 
-.component-adder-refusal {
-  margin: 0;
+.component-adder-quantity {
+  flex: none;
+  width: 72px;
+}
+
+.component-adder-quantity .ui-input {
+  text-align: end;
+}
+
+.component-adder-unit {
+  flex: none;
+  min-width: 64px;
+}
+
+/* Its own rule: the button's margin would otherwise win over the gap above. */
+.component-adder-dosing > .ui-button {
+  flex: none;
+  margin-left: var(--space-12);
+}
+
+.component-adder-dosing > .component-adder-refusal {
+  flex-basis: 100%;
+  margin: var(--space-8) 0 0;
   font-weight: 600;
   color: var(--bad);
-}
-
-/* What is chosen, its quantity and its unit, then the buttons, in the place of the field. */
-.component-adder-dosing {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-10);
-  padding: var(--space-12);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-12);
-  background: var(--surface);
-}
-
-.component-adder-chosen {
-  display: flex;
-  align-items: center;
-  margin: 0;
-}
-
-.component-adder-chosen > :not(:first-child) {
-  margin-left: var(--space-10);
-}
-
-.component-adder-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-10);
-}
-
-/* The buttons, half a gap on each side of each, the row drawn half a gap out on each side. */
-.component-adder-actions {
-  display: flex;
-  flex-wrap: wrap;
-  margin: calc(0px - var(--space-4));
-}
-
-.component-adder-actions > :nth-child(n) {
-  margin: var(--space-4);
 }
 
 /* The mockup's banner of a recipe created from a photo (ia1.html, view 5): the banner of the

@@ -2,6 +2,7 @@ import { Popover, TriggerLook } from "@comptoir/ui";
 import { type ReactElement, type Ref, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CategoryCreation } from "./category-creation.tsx";
+import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
 import { CategoryRow, type CategoryRowActions, Step } from "./category-row.tsx";
 import type { Category } from "./listed-recipes.ts";
 import { placeAtHeight } from "./place-at-height.ts";
@@ -67,9 +68,10 @@ function CategoryList({
 }
 
 /**
- * The category of a recipe in the subtitle of its page, which opens the choice of another: the categories in
- * their order, the recipe's marked and focused, each renamed in place and moved by its handle,
- * then the form of a new category, which becomes the recipe's. A choice closes the popover, the
+ * The chip of the category of a recipe in the toolbar of its page, its badge and its name, which
+ * opens the choice of another under its title: the categories in their order, the recipe's marked
+ * and focused, each renamed in place and moved by its handle, then the form of a new category,
+ * which becomes the recipe's. A choice closes the popover, the
  * focus back on the category. A refusal is said in the popover, which stays open; a move is said too.
  */
 export function CategoryPicker(props: PickerProps): ReactElement {
@@ -80,6 +82,10 @@ export function CategoryPicker(props: PickerProps): ReactElement {
   const picker = useCategoryPicker(props);
   const current = categories.find(({ id }) => id === recipe.categoryId);
   const shown = current === undefined ? t("recipes.list.withoutCategory") : current.name;
+  const badge =
+    current === undefined
+      ? {}
+      : { badge: { colour: CATEGORY_COLOUR[current.colour], icon: categoryIcon(current.icon) } };
 
   const actions: CategoryRowActions = {
     onChosen: picker.choose,
@@ -105,15 +111,20 @@ export function CategoryPicker(props: PickerProps): ReactElement {
   return (
     <Popover
       trigger={{
-        look: TriggerLook.Text,
+        look: TriggerLook.Chip,
         label: shown,
         name: t("recipes.category.chip", { name: shown }),
+        ...badge,
       }}
       label={t("recipes.category.title")}
       open={picker.isOpen}
       onOpenChange={picker.openOrClose}
       initialFocus={firstChoice}
     >
+      {/* The dialog is named by it already: shown to the eye alone. */}
+      <p className="category-picker-title" aria-hidden="true">
+        {t("recipes.category.title")}
+      </p>
       <CategoryList
         recipe={recipe}
         categories={categories}

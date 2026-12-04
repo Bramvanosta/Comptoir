@@ -4,6 +4,7 @@ import {
   iconOfKey,
   InlineField,
   Popover,
+  ToolbarSeparator,
   TriggerLook,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
@@ -119,9 +120,9 @@ function YieldOfTheRecipe({
 
 /**
  * The toolbar of the page (P-15): back and forward, the recipe's own icon in the hue of its
- * category, grey in none, its name edited in place, and under it its category, which opens the
- * choice of another, and its batch, which opens the form of its yield; on the right, the mode
- * switch and the menu of the recipe, which says why what it was asked did not go through.
+ * category, grey in none, its name edited in place, and under it its batch, which opens the form
+ * of its yield; on the right, the chip of its category, which opens the choice of another, the
+ * mode switch and the menu of the recipe, which says why what it was asked did not go through.
  */
 export function RecipeHeader({
   recipe,
@@ -137,29 +138,24 @@ export function RecipeHeader({
   readonly onCategoriesChanged: (categories: readonly Category[]) => void;
   readonly onSaid: (said: string | undefined) => void;
 }): ReactElement {
-  const { t } = useTranslation();
   const category = categories.find(({ id }) => id === recipe.categoryId);
   return (
     <ScreenToolbar
       title={<RecipeName recipe={recipe} onChanged={onChanged} />}
-      subtitle={
-        <>
-          <CategoryPicker
-            recipe={recipe}
-            categories={categories}
-            onChanged={onChanged}
-            onCategoriesChanged={onCategoriesChanged}
-          />
-          {t("recipes.page.factsSeparator")}
-          <YieldOfTheRecipe recipe={recipe} onChanged={onChanged} />
-        </>
-      }
+      subtitle={<YieldOfTheRecipe recipe={recipe} onChanged={onChanged} />}
       isReachedFromAList
       badge={{
         colour: category === undefined ? BadgeColour.Grey : CATEGORY_COLOUR[category.colour],
         icon: iconOfKey(recipe.icon, ChefHatIcon),
       }}
     >
+      <CategoryPicker
+        recipe={recipe}
+        categories={categories}
+        onChanged={onChanged}
+        onCategoriesChanged={onCategoriesChanged}
+      />
+      <ToolbarSeparator />
       <RecipeModeSwitch recipeId={recipe.id} mode={RecipeMode.Editing} />
       <RecipeMenu recipe={recipe} onSaid={onSaid} />
     </ScreenToolbar>

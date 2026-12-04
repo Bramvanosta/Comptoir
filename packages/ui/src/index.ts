@@ -57,6 +57,7 @@ export {
   type WindowProps,
 } from "./frame/frame.tsx";
 export {
+  hueOfIcon,
   type IconChoice,
   IconColumns,
   IconGrid,
@@ -64,6 +65,7 @@ export {
   IconSearch,
   type IconSearchProps,
   IconTile,
+  iconsOfTheGroup,
 } from "./icon-grid/icon-grid.tsx";
 export {
   ArrowRightIcon,

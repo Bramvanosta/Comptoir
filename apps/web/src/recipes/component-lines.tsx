@@ -13,7 +13,7 @@ import type { Component, RecipeShown } from "./recipe-page.ts";
 
 /**
  * The components of the recipe under their heading and its count, a `List` of their rows in the
- * order of the recipe, then the field that adds one. A line whose bin is pressed is hidden at once behind
+ * order of the recipe, the row that adds one last. A line whose bin is pressed is hidden at once behind
  * the banner of its removal, the focus on the heading, and its removal is sent once the banner
  * closes: "Annuler" brings it back at its place, the focus on its bin when the banner had it. The
  * count is the core's, read again after an addition or a removal sent; when that read fails, the
@@ -109,24 +109,23 @@ export function ComponentLines({
       </h2>
       {components.length === 0 ? (
         <p className="component-lines-none">{t("recipes.page.noComponent")}</p>
-      ) : (
-        <div ref={list}>
-          <List label={t("recipes.page.components")}>
-            {components.map((component) => (
-              <ComponentLine
-                key={component.id}
-                recipeId={recipe.id}
-                component={component}
-                costLine={lineOf.get(component.id)}
-                {...kindOf(component)}
-                onChanged={onChanged}
-                onRemove={remove}
-              />
-            ))}
-          </List>
-        </div>
-      )}
-      <ComponentAdder shown={shown} onAdded={onAdded} />
+      ) : null}
+      <div ref={list}>
+        <List label={t("recipes.page.components")}>
+          {components.map((component) => (
+            <ComponentLine
+              key={component.id}
+              recipeId={recipe.id}
+              component={component}
+              costLine={lineOf.get(component.id)}
+              {...kindOf(component)}
+              onChanged={onChanged}
+              onRemove={remove}
+            />
+          ))}
+          <ComponentAdder shown={shown} onAdded={onAdded} />
+        </List>
+      </div>
       {/* There before a failure, so that what it then says is announced. */}
       <p className="recipe-page-refusal component-lines-status" role="status">
         {isRecipeStale ? t("recipes.page.recipeStale") : ""}

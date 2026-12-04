@@ -275,16 +275,6 @@ export const catalog = {
         blue: "Bleu",
         slate: "Ardoise",
       },
-      icons: {
-        "cake-slice": "Part de gâteau",
-        cookie: "Biscuit",
-        citrus: "Agrume",
-        croissant: "Croissant",
-        layers: "Couches",
-        candy: "Bonbon",
-        egg: "Œuf",
-        milk: "Lait",
-      },
       unknown: "Cette catégorie n'existe plus\u202f: recharge la page pour voir les autres.",
     },
     page: {
@@ -294,8 +284,6 @@ export const catalog = {
       // The yield in the subtitle, which opens its form: `12 pièces par fournée`.
       batch: "{{batch}} par fournée",
       batchName: "Rendement\u202f: {{batch}} par fournée",
-      // Between the category and the yield in the subtitle: `Tartes et flans, 12 pièces par fournée`.
-      factsSeparator: ", ",
       inspector: "Inspecteur de la recette",
       yieldTitle: "Rendement de la recette",
       // The dimension the yield of a recipe keeps while other recipes hold it.
@@ -382,7 +370,17 @@ export const catalog = {
         inTheRecipe: "déjà dans la recette",
         create: "Créer l'article «\u202f{{name}}\u202f»",
         newIngredient: "Un nouvel ingrédient",
-        newIngredientDosed: "Un nouvel ingrédient, dosé dans l'unité choisie",
+        // What its creation says it is: an ingredient dosed in grams until another unit is chosen.
+        newIngredientInGrams: "Un nouvel ingrédient, en grammes",
+        // Above the creation of the name typed, when the core proposes nothing for it.
+        none: "Aucune proposition",
+        // The keys of the adder, shown before the menu that binds them (P-4).
+        keys: "⇧⌘A",
+        // The key that chooses the creation when it is alone.
+        chooseKeys: "⏎",
+        hintWalk: "↑ ↓ pour choisir",
+        hintDose: "⏎ pour doser",
+        hintKinds: "⇥ pour les types",
         // Said politely when the list shows, the proposals counted by the core (`3 propositions`):
         // the chips that filter it come after the field.
         count: "{{proposals}}. Tab mène aux types, pour filtrer.",
