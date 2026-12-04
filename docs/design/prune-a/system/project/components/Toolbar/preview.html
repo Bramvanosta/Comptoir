@@ -1,0 +1,13 @@
+<!-- @dsCard group="Frame" height=200 width=1048 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Toolbar</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview pa-preview-col" }, h("div", { className: "pa-main", style: { border: "1px solid var(--line)", borderRadius: 10 } }, h(P.Toolbar, { title: "Recettes", subtitle: "17 recettes, 2 à regarder" }, h(P.PopUpButton, { label: "Marge sur", value: "Salon de thé" }), h(P.SearchField, { placeholder: "Chercher une recette", shortcut: "⌘F" }), h(P.Button, { variant: "primary", icon: "plus" }, "Nouvelle recette"))), h("div", { className: "pa-main", style: { border: "1px solid var(--line)", borderRadius: 10 } }, h(P.Toolbar, { history: true, title: "Tartelette citron meringuée", subtitle: "Tartes et flans, 12 pièces par fournée, vendue sur 3 canaux", hue: "gold" }, h(P.Segmented, { items: ["Fiche technique", "Édition"], selected: 1 }), h(P.ToolbarSeparator), h(P.Button, { pressed: true, icon: "hand" }, "Main d'oeuvre"), h(P.IconButton, { icon: "ellipsis", label: "Plus", variant: "default" }))));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

@@ -10,6 +10,12 @@
 // Prints `version=`, `prerelease=` (true when the tag has `-rc.N`) and `product=`, the product
 // name tauri.conf.json alone writes (CPT-18.2), as lines for $GITHUB_OUTPUT. Any other tag stops
 // with a message and writes nothing. Node.js built-ins only: the release job installs nothing.
+//
+// A pre-release also follows the pre-release channel of the updates (CPT-18.7): the endpoint of
+// `plugins.updater` in tauri.conf.json, `.../releases/download/update-feed/latest.json` (stable
+// tags only), becomes `.../update-feed/rc.json` (every tag), so a pre-release is offered the next
+// one and a release never is offered a pre-release. Both are assets of the release `update-feed`
+// (scripts/publish-update.mjs). A stable tag leaves the endpoint as it is.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const TAG = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-rc\.[1-9]\d*)?$/;
@@ -59,8 +65,23 @@ const edits = [
     new RegExp(`^(\\[\\[package\\]\\]\\nname = "${escaped}"\\nversion = ")[^"]*(")`, "m"),
   ],
 ].map(([path, text, pattern]) => [path, replaced(path, text, pattern, `$1${version}$2`)]);
+
+const STABLE_FEED = "/releases/download/update-feed/latest.json";
+const RC_FEED = "/releases/download/update-feed/rc.json";
+const prerelease = version.includes("-");
+if (prerelease) {
+  const at = edits.findIndex(([path]) => path === "src-tauri/tauri.conf.json");
+  const [path, text] = edits[at];
+  if (text.split(STABLE_FEED).length !== 2)
+    fail(`${path} does not hold the endpoint ${STABLE_FEED} once; has its layout changed?`);
+  const switched = text.replace(STABLE_FEED, RC_FEED);
+  const endpoints = JSON.parse(switched).plugins?.updater?.endpoints ?? [];
+  if (!endpoints.some((url) => url.endsWith(RC_FEED)))
+    fail(`${path}: the endpoint ${STABLE_FEED} is not one of plugins.updater.endpoints`);
+  edits[at] = [path, switched];
+}
 for (const [path, text] of edits) writeFileSync(path, text);
 
 console.log(`version=${version}`);
-console.log(`prerelease=${version.includes("-")}`);
+console.log(`prerelease=${prerelease}`);
 console.log(`product=${product}`);
