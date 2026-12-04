@@ -608,20 +608,38 @@ export function forecast(EX) {
   // ---------- 12. the exported workbook, sheet by sheet ----------
   // A spreadsheet drawn plainly, as the file opens: the column letters, the row numbers, the tabs of the sheets.
   const FILE = `Prévisionnel ${Y}, ${EX.venue}.xlsx`;
-  const TABS = ["Synthèse", "Hypothèses", "Compte de résultat", "Trésorerie", "Plan de financement", "Seuil", "Investissements", "Prêts"];
+  const TABS = ["Synthèse", "Hypothèses", "Compte de résultat", `Trésorerie ${EX.year}`, `Trésorerie ${EX.year + 1}`, `Trésorerie ${EX.year + 2}`, "Plan de financement", "Seuil", "Investissements", "Prêts"];
   const fx = (v) => (typeof v === "number" ? (Math.round(v) === 0 ? "–" : (Math.round(v) < 0 ? "−" : "") + n0(v)) : v);
   const LETTERS = "ABCDEFGHIJKLMNOP";
   // rows: [kind, ...cells]; kind: title, sub, head, row, total, section, note, gap
-  const xl = (tab, widths, rows, cell = "A1", formula = "") => {
+  // Drawn as a designed workbook: no gridlines in the sheet, only the rules of its tables; a band for the head, a tinted total,
+  // the figures right-aligned under a right-aligned head; what is typed (the hypotheses) in blue, what is computed in black,
+  // as finance sheets do; a figure that tells of trouble under zero in red with its minus sign; text that has room spills over.
+  const xl = (tab, widths, rows, cell = "A1", formula = "", opts = {}) => {
     const grid = "40px " + widths.map((w) => w + "px").join(" ") + " 1fr";
-    const lineStyle = (kind) => ({ title: { fontWeight: 700, fontSize: 17 }, sub: { color: "#6b6670" }, head: { background: "#efe7ec", fontWeight: 700, color: "#3d2338" }, section: { fontWeight: 700, color: "#3d2338", borderBottom: "1px solid #b9a9b4" }, total: { fontWeight: 700, borderTop: "1px solid #3d2338" }, note: { color: "#6b6670", fontStyle: "italic" } }[kind] || {});
-    const cellEl = (v, j, kind, r) => T("div", { style: { padding: "0 6px", height: 22, lineHeight: "22px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", borderRight: "1px solid #e3e1e4", borderBottom: "1px solid #e3e1e4", textAlign: j > 0 && (typeof v === "number" || /^[−–+]? ?[\d ]*\d(,\d+)?( %| €| ans)?$|^–$/.test(String(v))) ? "right" : "left", fontVariantNumeric: "tabular-nums", ...lineStyle(kind), ...(["title", "sub", "note"].includes(kind) && j === 0 ? { overflow: "visible", textOverflow: "clip", position: "relative", zIndex: 1 } : {}), ...(r === 0 && j === 0 ? { outline: "2px solid #1d7a46", outlineOffset: -2 } : {}) } }, v === undefined || v === null ? "" : fx(v));
+    const INKX = "#3d2338", RULE = "#ebe6ea";
+    const isFig = (v) => typeof v === "number" || /^[−–+]? ?[\d ]*\d(,\d+)?( %| €| ans)?$|^–$/.test(String(v));
+    const figCol = widths.map((_, j) => j > 0 && rows.some(([k, ...c]) => (k === "row" || k === "total") && c[j] !== undefined && c[j] !== "" && isFig(c[j])));
+    const lineStyle = (kind) => ({ title: { fontWeight: 700, fontSize: 17, color: INKX }, sub: { color: "#6b6670" },
+      head: { background: "#efe7ec", fontWeight: 700, color: INKX, borderBottom: `1.5px solid ${INKX}` },
+      section: { fontWeight: 700, color: INKX, background: "#f8f4f7", borderBottom: `1px solid ${RULE}` },
+      row: { borderBottom: `1px solid ${RULE}` }, total: { fontWeight: 700, background: "#f8f4f7", borderTop: `1px solid ${INKX}`, borderBottom: `1px solid ${RULE}` },
+      note: { color: "#6b6670", fontStyle: "italic" } }[kind] || {});
+    const cellEl = (v, j, kind, r, cells) => {
+      const spill = !isFig(v) && cells.slice(j + 1).every((c) => c === undefined || c === null || c === "");
+      const watch = typeof v === "number" && Math.round(v) < 0 && (WATCH.has(cells[0]) || (opts.watchCols || []).includes(j));
+      return T("div", { style: { padding: "0 8px", height: 22, lineHeight: "22px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+        textAlign: j > 0 && (figCol[j] && (kind === "head" || isFig(v))) ? "right" : "left", fontVariantNumeric: "tabular-nums", ...lineStyle(kind),
+        ...(kind === "row" && (opts.inputs || []).includes(j) && v !== "" && v !== undefined ? { color: "#1f4fb4" } : {}),
+        ...(watch ? { color: BAD } : {}),
+        ...(spill && v ? { overflow: "visible", textOverflow: "clip", position: "relative", zIndex: 1 } : {}),
+        ...(r === 0 && j === 0 ? { outline: "2px solid #1d7a46", outlineOffset: -2 } : {}) } }, v === undefined || v === null ? "" : fx(v)); };
     const body = rows.map((r, i) => {
       const [kind, ...cells] = r;
       const full = widths.map((_, j) => cells[j]);
-      return [T("div", { style: { background: "#f3f2f4", color: "#7a7680", fontSize: 11, textAlign: "center", height: 22, lineHeight: "22px", borderRight: "1px solid #d5d3d7", borderBottom: "1px solid #e3e1e4" } }, String(i + 1)), ...full.map((v, j) => cellEl(v, j, kind, i)), T("div", { style: { borderBottom: "1px solid #e3e1e4" } })];
+      return [T("div", { style: { background: "#f3f2f4", color: "#7a7680", fontSize: 11, textAlign: "center", height: 22, lineHeight: "22px", borderRight: "1px solid #d5d3d7" } }, String(i + 1)), ...full.map((v, j) => cellEl(v, j, kind, i, full)), T("div")];
     }).flat();
-    const filler = Array.from({ length: Math.max(0, 30 - rows.length) }, (_, k) => [T("div", { style: { background: "#f3f2f4", color: "#7a7680", fontSize: 11, textAlign: "center", height: 22, lineHeight: "22px", borderRight: "1px solid #d5d3d7", borderBottom: "1px solid #e3e1e4" } }, String(rows.length + k + 1)), ...widths.map(() => T("div", { style: { height: 22, borderRight: "1px solid #e3e1e4", borderBottom: "1px solid #e3e1e4" } })), T("div", { style: { borderBottom: "1px solid #e3e1e4" } })]).flat();
+    const filler = Array.from({ length: Math.max(0, 30 - rows.length) }, (_, k) => [T("div", { style: { background: "#f3f2f4", color: "#7a7680", fontSize: 11, textAlign: "center", height: 22, lineHeight: "22px", borderRight: "1px solid #d5d3d7" } }, String(rows.length + k + 1)), ...widths.map(() => T("div", { style: { height: 22 } })), T("div")]).flat();
     return T("div", { className: "pa", style: { width: 1280, height: 800, background: "#fff", display: "flex", flexDirection: "column", fontSize: 12.5, color: "#1f1b22", overflow: "hidden", fontFamily: "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif" } },
       T("div", { style: { height: 38, flex: "none", display: "flex", alignItems: "center", padding: "0 14px", gap: 8, background: "#ecebee", borderBottom: "1px solid #d5d3d7" } },
         ...["#ff5f57", "#febc2e", "#28c840"].map((c) => T("i", { style: { width: 12, height: 12, borderRadius: 6, background: c } })),
@@ -700,7 +718,7 @@ export function forecast(EX) {
     ...HELPERS.map((s) => ["row", s.helper.label, eur(s.helper.cost), "par date", "", s.helper.text]),
     ...EX.shares.map((sh) => ["row", sh.label, pct0(sh.rate), sh.on === "all" ? "de toutes les ventes" : "de certaines ventes", "", sh.note || ""]),
     ["section", "L'exploitant"], ["row", "Cotisations", pct0(EX.contrib), "du chiffre d'affaires", "", "le taux donné"], ["row", "Rémunération visée", eur(EX.pay), "net par mois"],
-  ], "E6", (EX.sales[0].source || ""));
+  ], "E6", (EX.sales[0].source || ""), { inputs: [1] });
 
   const xIncome = () => xl("Compte de résultat", [300, 110, 70, 110, 70, 110, 70], [
     ["title", "Compte de résultat"],
@@ -728,12 +746,12 @@ export function forecast(EX) {
     ["Début du mois", (r) => r.open], ["Démarrage", (r) => r.startFlows], ...(GRANTS.length ? [["Aides", (r) => r.grant]] : []), ["Ventes encaissées", (r) => r.cashIn], ["Coûts variables", (r) => -r.variable],
     ...(STAFF1 ? [["Personnel", (r) => -r.staff]] : []), ["Charges payées", (r) => -(r.fixed + r.yearlyPaid)], ["Cotisations", (r) => -r.contrib], ...(LOANS.length ? [["Échéances des prêts", (r) => -(r.interest + r.capital)]] : []),
     ["Prélèvements", (r) => -r.draw]];
-  const xCash = () => xl("Trésorerie", [170, ...MONTHS.map(() => 70), 84], [
-    ["title", `Plan de trésorerie ${Y}`],
-    ["sub", "En euros, mois par mois. Les charges de l'année sont payées dans leur mois."],
+  const xCash = (y, k) => () => xl(`Trésorerie ${Y + k}`, [170, ...MONTHS.map(() => 70), 84], [
+    ["title", `Plan de trésorerie ${Y + k}`],
+    ["sub", k ? `En euros, mois par mois. Le compte part de la fin ${Y + k - 1} ; les ventes ${EX.growth[k - 1][0]} sur l'année d'avant.` : "En euros, mois par mois. Les charges de l'année sont payées dans leur mois."],
     ["head", "", ...MONTHS, "Total"],
-    ...cashRows.map(([l, f], k) => ["row", l, ...Y1.rows.map(f), k === 0 ? "" : sumOf(Y1.rows.map(f))]),
-    ["total", "Fin du mois", ...Y1.rows.map((r) => r.close), ""],
+    ...cashRows.map(([l, f], j) => ["row", l, ...y.rows.map(f), j === 0 ? "" : sumOf(y.rows.map(f))]),
+    ["total", "Fin du mois", ...y.rows.map((r) => r.close), ""],
   ], "N" + (cashRows.length + 4), "=M" + (cashRows.length + 4));
 
   const cashStart = sumOf(EX.start.filter((s) => s[2] === "cash").map((s) => s[1]));
@@ -809,7 +827,8 @@ export function forecast(EX) {
     ["Prev2-xl-synthese", "Export, la synthèse", xSummary, "La première feuille, pour qui lit vite : les trois années, le démarrage, le seuil et les scénarios. Le nom du fichier dit l'année et l'établissement."],
     ["Prev2-xl-hypotheses", "Export, les hypothèses", xHyp, "Choix 10 : chaque hypothèse avec sa valeur, son unité et sa note, vente par vente. C'est la feuille que la banque questionne."],
     ["Prev2-xl-resultat", "Export, le compte de résultat", xIncome, "Les trois années dans la forme qu'attend un comptable : marge brute, charges externes, impôts et taxes, cotisations, excédent brut, amortissements, résultat, capacité d'autofinancement. Chaque chiffre en part du chiffre d'affaires."],
-    ["Prev2-xl-tresorerie", "Export, le plan de trésorerie", xCash, "Les douze mois de la première année, comme l'écran Trésorerie, avec un total par ligne."],
+    ["Prev2-xl-tresorerie", "Export, le plan de trésorerie", xCash(Y1, 0), "Les douze mois de la première année, comme l'écran Trésorerie, avec un total par ligne."],
+    ["Prev2-xl-tresorerie-2", "Export, la trésorerie de l'année 2", xCash(Y2, 1), "Une feuille par année, la même forme : les trois années mois par mois, pour la banque qui les demande."],
     ["Prev2-xl-financement", "Export, le plan de financement", xFinancing, "Ce qui manquait aux maquettes : les besoins (investissements, dépôt, stock, remboursement, prélèvements) et les ressources (apport, emprunt, capacité d'autofinancement) sur trois ans."],
     ["Prev2-xl-seuil", "Export, le seuil de rentabilité", xBreakEven, "Le calcul du seuil, ligne à ligne, et le mois où il est atteint."],
     ["Prev2-xl-investissements", "Export, les amortissements", xInvest, "Chaque investissement, sa durée et sa dotation de chaque année."],
@@ -819,7 +838,7 @@ export function forecast(EX) {
   // ---------- 13. the dossier in PDF, for the bank ----------
   // A4 landscape pages, as a PDF viewer shows them: the twelve months and the three years fit across; the
   // assumptions are written out as sentences, each with its source.
-  const PW = 1123, PH = 794, PAGES = 12;
+  const PW = 1123, PH = 794, PAGES = 13;
   // The venue's logo and colour, from Établissement. The colour is dark enough to print as a dark grey, and
   // nothing says a thing by colour alone: a black and white print reads the same.
   const BR = EX.brand || {};
@@ -829,15 +848,16 @@ export function forecast(EX) {
     BR.icon ? X("Icon", { name: BR.icon, size: Math.round(size * 0.5) }) : MARK);
   const disp = { fontFamily: "var(--font-display)", fontWeight: 800, letterSpacing: "-0.02em", color: INK };
   const LEAD = {};
-  const EXTRA = { pages: 0, lead: null };
+  // offset: pages added before this one by parts that went on; total: pages added in the whole dossier
+  const EXTRA = { offset: 0, total: 0, lead: null };
   const page = (n, title, ...body) => T("div", { className: "pa", style: { width: 1280, height: 800, background: "#52565b", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" } },
     T("div", { style: { width: PW, height: PH - 20, transform: "scale(0.99)", background: "#fff", boxShadow: "0 4px 18px rgba(0,0,0,.35)", boxSizing: "border-box", padding: "34px 54px 28px", display: "flex", flexDirection: "column", color: INK, fontSize: 13.5, lineHeight: 1.5 } },
       T("div", { style: { display: "flex", alignItems: "center", gap: 10, paddingBottom: 10, marginBottom: 18, borderBottom: `2px solid ${ACC}` } },
         logo(26), T("b", { style: { fontSize: 13 } }, EX.venue), T("span", { style: { flex: 1 } }), T("span", { style: { fontSize: 12, color: SOFT } }, `Dossier prévisionnel ${Y} à ${Y + 2}`)),
-      T("div", { style: { display: "flex", alignItems: "baseline", gap: 14, marginBottom: LEAD[n] && !title.endsWith("(suite)") ? 8 : 18 } }, T("span", { style: { ...disp, fontSize: 15, color: ACC } }, String(n).padStart(2, "0")), T("span", { style: { ...disp, fontSize: 27 } }, title)),
+      T("div", { style: { display: "flex", alignItems: "baseline", gap: 14, marginBottom: LEAD[n] && !title.endsWith("(suite)") ? 8 : 18 } }, T("span", { style: { ...disp, fontSize: 15, color: ACC } }, String(n + EXTRA.offset).padStart(2, "0")), T("span", { style: { ...disp, fontSize: 27 } }, title)),
       LEAD[n] && !title.endsWith("(suite)") ? T("div", { style: { fontSize: 16, lineHeight: 1.45, color: INK, borderLeft: `4px solid ${ACC}`, padding: "2px 0 2px 14px", marginBottom: 20, maxWidth: 860 } }, EXTRA.lead || LEAD[n]) : null,
       T("div", { style: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: 18 } }, ...body),
-      T("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 11, color: SOFT, paddingTop: 8 } }, T("span", {}, `Établi ${EX.asOf.replace("au ", "le ")}, scénario de base, sans TVA`), T("span", {}, `${n} sur ${PAGES + EXTRA.pages}`))));
+      T("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 11, color: SOFT, paddingTop: 8 } }, T("span", {}, `Établi ${EX.asOf.replace("au ", "le ")}, scénario de base, sans TVA`), T("span", {}, `${n + EXTRA.offset} sur ${PAGES + EXTRA.total}`))));
   const cellS = (j, kind) => ({ padding: "6px 10px", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", ...(kind === "total" ? { fontWeight: 700, borderTop: `1.5px solid ${INK}` } : { borderTop: "1px solid #e6e1e5" }), ...(kind === "sub" ? { color: SOFT } : {}) });
   // rows: [kind, label, ...values]; kind: row, total, sub
   const isNum = (c) => typeof c === "number" || /^[−–+-]? ?[\d ]*\d(,\d+)?( %| €| ans)?$|^–$/.test(String(c));
@@ -951,7 +971,15 @@ export function forecast(EX) {
       kpi("Au plus bas", eur(LOW.close), `fin ${MONTH[LOW.i]} ${Y}`),
       kpi("Au plus haut", eur(Y1.rows[TOP].close), `fin ${MONTH[TOP]} ${Y}`),
       kpi("En fin d'année", eur(Y1.close), `après ${eur(sumOf(Y1.rows.map((r) => r.draw)))} de prélèvements`)));
-  const pFinancing = () => page(11, "Financement",
+  // the two following years, month by month but in brief: what comes in, what goes out, the account at the end of each month
+  const flows = (y) => { const cols = y.rows.map((r) => cashRows.slice(1).map(([, f]) => f(r)));
+    return [["row", "Encaissements", ...cols.map((c) => sumOf(c.filter((v) => v > 0))), sumOf(cols.flat().filter((v) => v > 0))],
+      ["row", "Décaissements", ...cols.map((c) => sumOf(c.filter((v) => v < 0))), sumOf(cols.flat().filter((v) => v < 0))],
+      ["total", "Fin du mois", ...y.rows.map((r) => r.close), ""]]; };
+  const pCashNext = () => page(11, `Trésorerie ${Y + 1} et ${Y + 2}`,
+    ...[Y2, Y3].map((y, k) => T("div", {}, h3(String(Y + 1 + k)), ptab(["", ...MONTHS, "Total"], flows(y), true))),
+    T("div", { style: { fontSize: 11.5, color: "#4a4450" } }, "Le détail de chaque ligne, mois par mois, est dans le classeur Excel, une feuille par année."));
+  const pFinancing = () => page(12, "Financement",
     T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 } },
       T("div", {}, h3("Plan de financement"), ptab(["", ...yrs], [
         ["row", "Investissements", ...fin.map((f) => f.inv)], ["row", "Dépôt et stock", ...fin.map((f) => f.start)],
@@ -987,7 +1015,7 @@ export function forecast(EX) {
   const cashCurve = (h = 150, series = [["", Y1]]) => {
     const w = 1000, vs = series.map(([, y]) => y.rows.map((r) => r.close)), all = vs.flat(), one = vs.length === 1;
     const lo = Math.min(0, ...all), hi = Math.max(...all) || 1, rowH = 19, H = h + (one ? 0 : 8 + vs.length * rowH);
-    const L = one ? 40 : 120, x = (i) => L + (i / 11) * (w - 90 - L), y = (val) => 22 + (1 - (val - lo) / (hi - lo)) * (h - 42);
+    const L = one ? 40 : Math.max(120, ...series.map(([name]) => 64 + String(name).length * 7.2)), x = (i) => L + (i / 11) * (w - 90 - L), y = (val) => 22 + (1 - (val - lo) / (hi - lo)) * (h - 42);
     const fig = (val) => (val < 0 ? "−" : "") + n0(val);
     // the names at the end of the lines, at least 15 apart so they never overlap
     const ends = vs.map((v) => y(v[11])), order = ends.map((_, i) => i).sort((a, b) => ends[a] - ends[b]);
@@ -998,7 +1026,8 @@ export function forecast(EX) {
         T("polyline", { points: v.map((val, i) => `${x(i)},${y(val)}`).join(" "), fill: "none", stroke: ACC, strokeWidth: s ? 2 : 3, strokeDasharray: DASH[s] }),
         ...v.map((val, k) => T("circle", { cx: x(k), cy: y(val), r: s ? 3 : 3.5, fill: s || val < 0 ? "#fff" : ACC, stroke: ACC, strokeWidth: 2 })),
         ...(one ? v.map((val, k) => T("text", { x: x(k), y: y(val) - 9, textAnchor: "middle", fontSize: 12, fill: val < 0 ? BAD : INK }, fig(val))) : []),
-        series[s][0] ? T("text", { x: x(11) + 12, y: ends[s] + 4, fontSize: 12, fontWeight: 700, fill: INK }, series[s][0]) : null]),
+        // one line: its name at its end; several: the legend under the months names them, whatever their length
+        one && series[s][0] ? T("text", { x: x(11) + 12, y: ends[s] + 4, fontSize: 12, fontWeight: 700, fill: INK }, series[s][0]) : null]),
       ...MONTHS.map((m, k) => T("text", { x: x(k), y: h - 4, textAnchor: "middle", fontSize: 11.5, fill: SOFT }, m)),
       ...(one ? [] : vs.flatMap((v, s) => { const ry = h + 8 + s * rowH + 13; return [
         T("line", { x1: 0, x2: w, y1: ry - 14, y2: ry - 14, stroke: "#e4dde2" }),
@@ -1022,8 +1051,8 @@ export function forecast(EX) {
         ["total", "Total", "", "", CA1, "100 %", pct(MARGIN1 / CA1, 0), ""]]));
   // what does not fit goes on: a part that does not fit moves to the next page, under the title and "(suite)"; a
   // table longer than what is left breaks between two rows, its head repeated, its total on the last part. The heights
-  // are those of the page: a heading 26, a table head 29, a row 31.5, 18 between two parts, and 40 kept free above the foot
-  const ROOM = (lead) => (lead ? 480 : 540);
+  // are those of the page: a heading 26, a table head 29, a row 31.5, 18 between two parts, and 20 kept free above the foot
+  const ROOM = (lead) => (lead ? 515 : 575);
   const paginate = (n, title, parts) => {
     const pages = [[]]; let used = 0, budget = ROOM(LEAD[n]);
     const turn = () => { pages.push([]); used = 0; budget = ROOM(false); };
@@ -1034,16 +1063,17 @@ export function forecast(EX) {
       while (rows.length) {
         const room = budget - used - (pages.at(-1).length ? 18 : 0) - 26 - 29, fit = Math.floor(room / 31.5);
         const all = rows.length + (part.total ? 1 : 0) <= fit;
-        if (!all && fit < 3 && pages.at(-1).length) { turn(); continue; }
-        const take = all ? rows : rows.slice(0, fit), last = take.length === rows.length;
+        // a table that would keep less than half of itself here, and fits whole on the next page, goes there whole
+        const whole = Math.floor((ROOM(false) - 26 - 29) / 31.5) >= rows.length + (part.total ? 1 : 0);
+        if (!all && pages.at(-1).length && (fit < 3 || (whole && fit < Math.ceil(rows.length / 2)))) { turn(); continue; }
+        // never fewer than three rows carried over alone
+        const keep = all ? rows.length : Math.max(1, Math.min(fit, rows.length - 3));
+        const take = rows.slice(0, keep), last = take.length === rows.length;
         put(T("div", {}, h3(first ? part.title : `${part.title}, suite`), ptab(part.head, [...take, ...(last && part.total ? [part.total] : [])], part.oneLine)), 26 + 29 + 31.5 * (take.length + (last && part.total ? 1 : 0)));
         rows = rows.slice(take.length); first = false;
       }
     }
-    EXTRA.pages = pages.length - 1;
-    const out = pages.map((body, i) => page(n + i, i ? `${title} (suite)` : title, ...body));
-    EXTRA.pages = 0;
-    return out;
+    return pages.map((body, i) => page(n + i, i ? `${title} (suite)` : title, ...body));
   };
   const SALES_LIST = EX.sales.map((s) => ({ name: s.name, months: Y1.rows.map((r) => r.per[s.key].ca), ca: Y1.sale(s.key), m: Y1.sale(s.key) - Y1.saleCost(s.key) }));
   const salesMonthParts = (list) => {
@@ -1062,66 +1092,100 @@ export function forecast(EX) {
         rows: list.map((x) => ["row", x.name, ...x.months, x.ca]), total: ["total", "Chiffre d'affaires", ...monthsTotal, list.reduce((t, x) => t + x.ca, 0)] },
     ];
   };
-  const pSalesMonths = () => paginate(4, "Les ventes, mois par mois", salesMonthParts(SALES_LIST))[0];
+  const pSalesMonths = () => paginate(4, "Les ventes, mois par mois", salesMonthParts(SALES_LIST));
   // an example that does not fit: twelve sales, six more drawn from the first six, to show the page going on
   const MORE_SALES = ["Goûters d'anniversaire", "Plateaux pour les bureaux", "Glaces de l'été", "Livraisons à vélo", "Cours en visio", "Coffrets de fin d'année"]
     .map((name, i) => { const b = SALES_LIST[i], f = [0.35, 0.22, 0.4, 0.3, 0.25, 0.45][i]; return { name, months: b.months.map((v) => Math.round(v * f)), ca: Math.round(b.ca * f), m: Math.round(b.m * f) }; });
   const pOverflow = (i) => () => { const all = [...SALES_LIST, ...MORE_SALES], ca = all.reduce((t, x) => t + x.ca, 0), m = all.reduce((t, x) => t + x.m, 0);
     EXTRA.lead = `${eur(m)} de marge sur ${eur(ca)} de ventes, soit ${pct(m / ca, 0)}, en douze ventes.`;
-    const out = paginate(4, "Les ventes, mois par mois", salesMonthParts(all))[i]; EXTRA.lead = null; return out; };
-  const pCharges = () => page(7, "Les charges",
-    T("div", { style: { display: "grid", gridTemplateColumns: "1.25fr 1fr", gap: 36 } },
-      T("div", {}, h3("Chaque mois et chaque année"), ptab(["", "Fourchette", "Mois", "An", "Source"], [
-        ...EX.fixed.map((r) => ["row", r.label, r.low === r.high ? "" : `${n0(r.low)} à ${n0(r.high)}`, r.kept, 12 * r.kept, r.status]),
-        ...EX.yearly.map(([t, v, m]) => ["row", `${t}, en ${MONTH[m]}`, "", "", v, ""]),
-        ["total", "Total", "", sumOf(EX.fixed.map((r) => r.kept)), FIX1 + YEARLY1, ""],
-      ]),
-        FC ? T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, `${FC.label} à ${eur(FC.to)} par mois dès février ${Y + FC.year - 1}, ${FC.text}.`) : null),
-      T("div", {}, h3("Le personnel"), STAFF.length || HELPERS.length ? ptab(["", "Coût", "Par an"], [
+    EXTRA.total = 1; const out = paginate(4, "Les ventes, mois par mois", salesMonthParts(all))[i]; EXTRA.lead = null; EXTRA.total = 0; return out; };
+  // the charges go on to a second page when their table is longer than the page: its head repeated, the total at the end
+  const pCharges = () => {
+    const rows = [...EX.fixed.map((r) => ["row", r.label, r.low === r.high ? "" : `${n0(r.low)} à ${n0(r.high)}`, r.kept, 12 * r.kept, r.status]),
+      ...EX.yearly.map(([t, v, m]) => ["row", `${t}, en ${MONTH[m]}`, "", "", v, ""])];
+    const total = ["total", "Total", "", sumOf(EX.fixed.map((r) => r.kept)), FIX1 + YEARLY1, ""];
+    const fc = FC ? T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, `${FC.label} à ${eur(FC.to)} par mois dès février ${Y + FC.year - 1}, ${FC.text}.`) : null;
+    const room = Math.floor((ROOM(LEAD[7]) - 26 - 29 - (FC ? 24 : 0)) / 31.5), fit = Math.min(room - 1, rows.length - 3);
+    const head = ["", "Fourchette", "Mois", "An", "Source"];
+    const right = T("div", {}, h3("Le personnel"), STAFF.length || HELPERS.length ? ptab(["", "Coût", "Par an"], [
         ...STAFF.map((p) => ["row", `${p.label}, ${sumOf(p.hours)} h`, `${eur2(p.rate)} de l'heure`, sumOf(p.hours) * p.rate]),
         ...HELPERS.map((s) => ["row", s.helper.label, `${eur(s.helper.cost)} par date`, sumOf(s.dates.map((d, i) => (EX.season[i] ? d : 0))) * s.helper.cost]),
       ]) : T("div", { style: { fontSize: 12 } }, "Aucun."),
         T("div", { style: { height: 12 } }), h3("En part des ventes"), ptab(["", "Taux", "Sur"], EX.shares.map((sh) => ["row", sh.label, pct0(sh.rate), sh.on === "all" ? "toutes les ventes" : sh.text])),
-        T("div", { style: { height: 12 } }), h3("Au démarrage"), ptab(["", "Montant"], EX.start.map(([t, v]) => ["row", t, v || "à estimer"]))
-)));
+        T("div", { style: { height: 12 } }), h3("Au démarrage"), ptab(["", "Montant"], EX.start.map(([t, v]) => ["row", t, v || "à estimer"])));
+    const grid = (...cols) => T("div", { style: { display: "grid", gridTemplateColumns: "1.25fr 1fr", gap: 36 } }, ...cols);
+    if (rows.length + 1 <= room) return page(7, "Les charges", grid(T("div", {}, h3("Chaque mois et chaque année"), ptab(head, [...rows, total]), fc), right));
+    return [page(7, "Les charges", grid(T("div", {}, h3("Chaque mois et chaque année"), ptab(head, rows.slice(0, fit))), right)),
+      page(8, "Les charges (suite)", grid(T("div", {}, h3("Chaque mois et chaque année, suite"), ptab(head, [...rows.slice(fit), total]), fc), T("div")))];
+  };
   const sens = [0.8, 0.9, 1, 1.1].map((f) => { const y = f === 1 ? Y1 : year(EX, { f }); return [f, y.sum("ca"), y.sum("net") / 12, Math.min(...y.rows.map((r) => r.close))]; });
-  const pScenarios = () => page(12, "Scénarios et sensibilité",
-    T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 } },
+  // the two tables, then the curve; the curve goes on to the next page when the tables leave it too little room
+  const pScenarios = () => {
+    const headLines = Math.max(1, ...SCS.map((sc) => Math.ceil(sc.name.length / 11)));
+    const tables = T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 } },
       T("div", {}, h3(SCS.length > 1 ? "La base et les scénarios" : `Base et ${lower(SCS[0].name)}`), ptab(["", "Base", ...SCS.map((sc) => sc.name)], [
         ["row", "Chiffre d'affaires", CA1, ...SCS.map((sc) => sc.Y.sum("ca"))], ["row", "Coûts variables", -VAR1, ...SCS.map((sc) => -sc.Y.sum("variable"))], ["row", "Cotisations", -CONTRIB1, ...SCS.map((sc) => -sc.Y.sum("contrib"))],
         ["total", "Rémunération par mois", NETM, ...SCS.map((sc) => sc.Y.sum("net") / 12)], ["row", "Trésorerie au plus bas", LOW.close, ...SCS.map((sc) => sc.low.close)]], true),
         T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, ...SCS.map((sc) => T("div", {}, `${sc.name} : ${scWhat(sc)}.`)))),
       T("div", {}, h3("Si les ventes varient"), ptab(["Ventes", "Chiffre d'affaires", "Rémunération par mois", "Trésorerie au plus bas"],
         sens.map(([f, ca, nm, lo]) => [f === 1 ? "total" : "row", f === 1 ? "Base" : (f > 1 ? "+ " : "− ") + Math.round(Math.abs(f - 1) * 100) + " %", ca, nm, lo])),
-        T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, "Clients, volumes, participants et montants varient ensemble ; les charges restent les mêmes."))),
-    T("div", {}, h3(SCS.length > 1 ? "Le compte en fin de mois, scénario par scénario" : `Le compte en fin de mois, base et ${lower(SCS[0].name)}`), cashCurve(SCS.length > 1 ? 150 : 190, [["Base", Y1], ...SCS.map((sc) => [sc.name, sc.Y])])));
+        T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, "Clients, volumes, participants et montants varient ensemble ; les charges restent les mêmes.")));
+    // the base and at least one scenario: always the rows of figures under the curve
+    const h = 150, curveH = 26 + h + 8 + (SCS.length + 1) * 19;
+    return paginate(13, "Scénarios et sensibilité", [
+      { h: Math.max(26 + 11 + headLines * 18 + 5 * 31.5 + SCS.length * 18 + 6, 26 + 47 + 4 * 31.5 + 40), el: tables },
+      { h: curveH, el: T("div", {}, h3(SCS.length > 1 ? "Le compte en fin de mois, scénario par scénario" : `Le compte en fin de mois, base et ${lower(SCS[0].name)}`), cashCurve(h, [["Base", Y1], ...SCS.map((sc) => [sc.name, sc.Y])])) },
+    ]);
+  };
   const firmCount = EX.fixed.filter((r) => FIRM_SRC.includes(r.status)).length;
   const src = (k) => EX.sales.filter((s) => s.source === k).length;
   Object.assign(LEAD, {
-    3: `${EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key))[0].name} fait ${pct(Math.max(...EX.sales.map((s) => Y1.sale(s.key))) / CA1, 0)} du chiffre d'affaires ; ${pct(MEASURED / CA1, 0)} des ventes sont mesurées sur l'an passé.`,
+    3: `${EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key))[0].name} fait ${pct(Math.max(...EX.sales.map((s) => Y1.sale(s.key))) / CA1, 0)} du chiffre d'affaires${MEASURED ? ` ; ${pct(MEASURED / CA1, 0)} des ventes sont mesurées sur l'an passé` : ""}.`,
     4: `${eur(MARGIN1)} de marge sur ${eur(CA1)} de ventes, soit ${pct(MARGIN1 / CA1, 0)} ; mai à septembre font ${pct(sumOf(Y1.rows.slice(4, 9).map((r) => r.ca)) / CA1, 0)} de l'année.`,
-    5: `Chaque chiffre dit d'où il vient : ${src("Mesuré")} ventes mesurées, ${src("Sondage")} d'après un sondage, ${src("Estimé")} estimées.`,
+    5: (() => { const parts = [[src("Mesuré"), "mesurée", "mesurées"], [src("Sondage"), "d'après un sondage", "d'après un sondage"], [src("Estimé"), "estimée", "estimées"]].filter(([k]) => k);
+      return parts.length ? `Chaque chiffre dit d'où il vient : ${parts.map(([k, one, many]) => `${k} vente${k > 1 ? "s" : ""} ${k > 1 ? many : one}`).join(", ")}.` : "Chaque vente dit comment elle est calculée ; leurs sources restent à donner."; })(),
     6: `${OPEN} jours ouverts sur l'année ; cotisations à ${pct0(EX.contrib)} du chiffre d'affaires et ${eur(EX.pay)} de rémunération visée par mois.`,
     7: `${eur(sumOf(EX.fixed.map((r) => r.kept)))} de charges chaque mois, dont ${firmCount} sur ${EX.fixed.length} sur devis ou contrat.`,
     8: `${eur(NETM)} de rémunération par mois la première année, ${eur(P[2].net / 12)} la troisième ; sans rémunération, le seuil est ${reach ? `atteint fin ${MONTH[reach.i]}` : "pas atteint la première année"}.`,
     9: LOW.close < 0 ? `Le compte passe sous zéro fin ${MONTH[LOW.i]} (${eur(LOW.close)}) : il faut ${eur(-LOW.close)} de plus au départ.` : `Le compte ne passe jamais sous zéro ; au plus bas, ${eur(LOW.close)} fin ${MONTH[LOW.i]}.`,
+    11: (() => { const lows = [Y2, Y3].map((y, k) => { const lo = y.rows.reduce((b, r, i) => (r.close < y.rows[b].close ? i : b), 0); return [y.rows[lo].close, lo, Y + 1 + k]; }).sort((a, b) => a[0] - b[0])[0];
+      return `${eur(Y2.close)} sur le compte fin ${Y + 1}, ${eur(Y3.close)} fin ${Y + 2} ; au plus bas, ${eur(lows[0])} fin ${MONTH[lows[1]]} ${lows[2]}.`; })(),
     10: `De ${eur(LOW.close)} au plus bas à ${eur(Y1.rows[TOP].close)} au plus haut : les mois d'été remontent le compte, l'hiver le fait redescendre.`,
-    11: `${eur(NEEDS)} de besoins au départ, couverts par ${eur(EX.own)} d'apport${LOAN_SUM ? ` et ${eur(LOAN_SUM)} de prêts` : ""}${GRANT_SUM ? `, puis ${eur(GRANT_SUM)} d'aide` : ""}.`,
-    12: (() => { const neg = sens.filter(([f, , , lo]) => lo < 0).map(([f]) => f); return neg.length ? `La trésorerie tient jusqu'à ${pct(1 - Math.max(...neg) - 0.1, 0)} de ventes en moins ; à ${pct(1 - Math.max(...neg), 0)} de moins, elle passe sous zéro.` : "Même avec 20 % de ventes en moins, la trésorerie reste au-dessus de zéro."; })(),
+    12: `${eur(NEEDS)} de besoins au départ, couverts par ${eur(EX.own)} d'apport${LOAN_SUM ? ` et ${eur(LOAN_SUM)} de prêts` : ""}${GRANT_SUM ? `, puis ${eur(GRANT_SUM)} d'aide` : ""}.`,
+    13: (() => {
+      if (LOW.close < 0) { const up = sens.find(([f]) => f > 1); return `Le compte passe sous zéro dès la base ; ${up && up[3] >= 0 ? "10 % de ventes en plus le gardent au-dessus" : "même 10 % de ventes en plus ne suffisent pas"}.`; }
+      const drop = sens.filter(([f, , , lo]) => f < 1 && lo < 0).map(([f]) => f);
+      if (!drop.length) return "Même avec 20 % de ventes en moins, la trésorerie reste au-dessus de zéro.";
+      const first = Math.round((1 - Math.max(...drop)) * 100);
+      return first > 10 ? `La trésorerie tient avec 10 % de ventes en moins ; à ${first} % de moins, elle passe sous zéro.` : `Avec ${first} % de ventes en moins, la trésorerie passe déjà sous zéro.`; })(),
   });
+  const DEMO = [
+    ["Prev2-pdf-debord", "PDF, quand ça ne tient pas", pOverflow(0), "Un exemple à douze ventes. Ce qui ne tient pas continue sur la page suivante : une partie entière passe à la suite, un tableau trop long se coupe entre deux lignes, son en-tête répété et son total à la fin. Aucun texte ne rétrécit, une ligne ne se coupe jamais."],
+    ["Prev2-pdf-debord-suite", "PDF, la page suivante", pOverflow(1), "La suite porte le titre de la page et « (suite) », sans la phrase d'en-tête ; le dossier compte une page de plus."],
+  ];
+  // a page may give several when a part goes on: each comes out as its own board, numbered in the run of the dossier
+  const expandPdf = (list) => {
+    const run = () => { const out = []; let off = 0;
+      for (const [k, t, fn, note] of list) {
+        EXTRA.offset = off; const r = fn(), all = Array.isArray(r) ? r : [r];
+        all.forEach((el, i) => out.push([i ? `${k}-suite${i > 1 ? i : ""}` : k, i ? `${t}, suite` : t, () => el, i ? "Ce qui ne tenait pas sur la page précédente." : note]));
+        off += all.length - 1;
+      }
+      EXTRA.offset = 0; return { out, added: off }; };
+    EXTRA.total = run().added; const { out } = run(); EXTRA.total = 0; return out;
+  };
   const PDF = [
-    ["Prev2-pdf-couverture", "PDF, la couverture", pCover, "Le dossier pour la banque, en A4 paysage, douze pages : la couverture dit l'essentiel en quatre chiffres, et sur quoi il repose (la part mesurée)."],
+    ["Prev2-pdf-couverture", "PDF, la couverture", pCover, "Le dossier pour la banque, en A4 paysage, treize pages : la couverture dit l'essentiel en quatre chiffres, et sur quoi il repose (la part mesurée)."],
     ["Prev2-pdf-projet", "PDF, le projet", pProject, "La présentation que la personne écrit à l'export, ce qu'il faut savoir du projet, et le chiffre d'affaires de chaque mois par vente."],
     ["Prev2-pdf-ventes", "PDF, les ventes", pSales, "Chaque vente : comment elle se prévoit, son hypothèse, sa part, sa marge et sa source."],
     ["Prev2-pdf-ventes-mois", "PDF, les ventes mois par mois", pSalesMonths, "La suite des ventes : ce que chacune rapporte et ce qu'il en reste, puis chaque mois."],
-    ["Prev2-pdf-debord", "PDF, quand ça ne tient pas", pOverflow(0), "Un exemple à douze ventes. Ce qui ne tient pas continue sur la page suivante : une partie entière passe à la suite, un tableau trop long se coupe entre deux lignes, son en-tête répété et son total à la fin. Aucun texte ne rétrécit, une ligne ne se coupe jamais."],
-    ["Prev2-pdf-debord-suite", "PDF, la page suivante", pOverflow(1), "La suite porte le titre de la page et « (suite) », sans la phrase d'en-tête ; le dossier compte une page de plus."],
     ["Prev2-pdf-hypotheses", "PDF, les hypothèses", pAssumptions, "Les hypothèses écrites en phrases, chacune avec sa source et sa note : ce que la banque lit pour croire les chiffres."],
     ["Prev2-pdf-hypotheses-charges", "PDF, les hypothèses du calendrier et des charges", pAssumptions2, "La suite des hypothèses : le calendrier, les charges, le personnel, les parts des ventes, les cotisations et les années 2 et 3."],
     ["Prev2-pdf-charges", "PDF, les charges", pCharges, "Chaque charge avec sa fourchette, son montant et sa source ; le personnel, les parts des ventes, le démarrage, les cotisations et la rémunération."],
     ["Prev2-pdf-resultat", "PDF, le compte de résultat", pIncome, "Les trois années et le seuil."],
     ["Prev2-pdf-tresorerie", "PDF, la trésorerie", pCash, "Les douze mois tiennent sur la largeur, c'est la raison du paysage ; la courbe du compte suit, sur sa page."],
     ["Prev2-pdf-tresorerie-courbe", "PDF, le compte en fin de mois", pCashCurve, "La suite de la trésorerie : la courbe du compte, en grand, avec son plus bas, son plus haut et la fin d'année."],
+    ["Prev2-pdf-tresorerie-suivantes", "PDF, la trésorerie des années 2 et 3", pCashNext, "Les deux années suivantes, mois par mois, en bref : ce qui entre, ce qui sort et le compte en fin de mois. Le détail ligne à ligne est dans l'Excel, une feuille par année."],
     ["Prev2-pdf-financement", "PDF, le financement", pFinancing, "Le plan de financement, avec sous lui les conditions de chaque prêt, et les investissements retenus."],
     ["Prev2-pdf-scenarios", "PDF, scénarios et sensibilité", pScenarios, "La base et chaque scénario côte à côte, une colonne et une ligne de la courbe chacun (pleine, tirets, pointillés), puis ce que deviennent le revenu et la trésorerie si les ventes varient de 20 % en dessous à 10 % au-dessus."],
   ];
@@ -1211,7 +1275,9 @@ export function forecast(EX) {
       ["Prev2-ia-texte", "IA : proposer la présentation", () => scrExport(true, true), "Usage 3. Dans l'export PDF, « Proposer un texte » écrit la présentation de la page 2 d'après la fiche Établissement et les hypothèses. Ses chiffres viennent de Comptoir. Une autre proposition, ou garder le sien.\n\nL'en-tête du dossier : le logo et la couleur de la fiche Établissement."],
       ...(AMEET ? [["Prev2-ia-demander", "IA : demander un scénario", () => scrScenario(askPalette()), "Usage 4. ⌘K, une phrase : elle devient un scénario, à côté de la base. La première ligne dit ce qui va se faire et ce que ça donne, calculé par Comptoir ; ⏎ crée le scénario par la même commande qu'à la main, ⌘Z le défait.\n\nCe qui part : la phrase et le nom des ventes. Une fraction de centime."]] : []),
       ...SHEETS,
-      ...PDF,
+      ...expandPdf(PDF),
+      // shown with the example only: a case of its own, not a page of the dossier
+      ...(EX === EXAMPLE ? DEMO : []),
     ],
   };
 }
