@@ -2,13 +2,24 @@ import { Button, ButtonType, ButtonVariant, Field, FieldType } from "@comptoir/u
 import type { TFunction } from "i18next";
 import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ErrorDto, PurchasePriceAddition } from "../api/bindings.ts";
+import type { ErrorDto, PurchasePriceAddition, TypedRefusal } from "../api/bindings.ts";
 import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
 import type { AddedPrice } from "./offer-prices.ts";
 
 /** Why a field of the form, or the form, was refused: said beside the field, or under the form. */
 type Refusal = { readonly date?: string; readonly amount?: string; readonly form?: string };
+
+/** What is said beside the day the core refused: left empty, not read as a day, or out of range. */
+function dateRefusal(t: TFunction, reason: TypedRefusal | null | undefined): string {
+  if (reason === "empty") {
+    return t("purchasing.article.prices.dateMissing");
+  }
+  if (reason === "not_a_day") {
+    return t("purchasing.article.prices.dateUnread");
+  }
+  return t("purchasing.article.prices.dateRefused");
+}
 
 /** Why the core refused a price, on its field, or for the form. */
 function refusalOf(
@@ -27,12 +38,7 @@ function refusalOf(
   if (failure.kind === "invalid_input") {
     const field = refusedArgument(failure.data);
     if (field === "date") {
-      return {
-        date:
-          failure.data.reason === "empty"
-            ? t("purchasing.article.prices.dateMissing")
-            : t("purchasing.article.prices.dateRefused"),
-      };
+      return { date: dateRefusal(t, failure.data.reason) };
     }
     if (field === "amount") {
       return {
@@ -47,8 +53,9 @@ function refusalOf(
 }
 
 /**
- * The form that saves a dated price of the preferred offer: its day, today at the venue as the
- * core says it until the person chooses another, and again once a price is saved; and its amount
+ * The form that saves a dated price of the preferred offer: its day, typed as text (the WebKit of
+ * Safari 13.1 has no field of a date on the Mac), today at the venue as the core writes it
+ * (`30 nov. 2026`) until the person types another, and again once a price is saved; and its amount
  * in euros as French writes it. Both are sent as they were typed: an amount the core
  * does not read is said beside its field, a day it refuses, or that already has a price, beside
  * the day. Once the core has the price, the amount is emptied.
@@ -59,7 +66,7 @@ export function PriceAdditionForm({
   send,
 }: {
   readonly offerId: string;
-  /** Today at the venue, as the core answered it with the prices. */
+  /** Today at the venue, written as the core answered it with the prices: `30 nov. 2026`. */
   readonly today: string;
   /** Sends a change once those before it are answered, and tells the panel what it added. */
   readonly send: (change: () => Promise<AddedPrice | undefined>) => Promise<void>;
@@ -109,7 +116,7 @@ export function PriceAdditionForm({
     <form className="article-prices-form" noValidate onSubmit={submit}>
       <Field
         label={t("purchasing.article.prices.date")}
-        type={FieldType.Date}
+        type={FieldType.Text}
         value={date}
         onValueChange={setChosenDate}
         required

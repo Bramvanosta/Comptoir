@@ -280,7 +280,7 @@ async fn cpt_23_6_refuses_a_day_left_empty_as_empty_on_the_date() {
         Err(refused_as(
             "date",
             "empty",
-            "A date is a day of the calendar written as the year, the month and the day, such as 2026-11-12."
+            "A day is written as French writes it, such as 30 nov. 2026, 30 novembre 2026, 30/11/2026 or 30/11, or as the year, the month and the day, such as 2026-11-30."
         ))
     );
 }
@@ -288,26 +288,7 @@ async fn cpt_23_6_refuses_a_day_left_empty_as_empty_on_the_date() {
 #[tokio::test]
 async fn answers_the_addition_of_a_price_the_domain_refuses_as_an_invalid_input_with_the_field_it_is_about_and_keeps_nothing()
  {
-    let shape = "A date is a day of the calendar written as the year, the month and the day, such as 2026-11-12.";
     for (what, body, field, message) in [
-        (
-            "a date with a time",
-            with(of_november(), json!({ "date": "2025-11-12T00:00:00Z" })),
-            "date",
-            shape,
-        ),
-        (
-            "a date written the French way",
-            with(of_november(), json!({ "date": "12/11/2025" })),
-            "date",
-            shape,
-        ),
-        (
-            "a date the calendar does not have",
-            with(of_november(), json!({ "date": "2026-02-30" })),
-            "date",
-            shape,
-        ),
         (
             "a date before 2000",
             with(of_november(), json!({ "date": "1999-12-31" })),
@@ -335,6 +316,72 @@ async fn answers_the_addition_of_a_price_the_domain_refuses_as_an_invalid_input_
             station.entries().len(),
             ENTRIES_OF_WHAT_IS_ARRANGED,
             "{what}"
+        );
+    }
+}
+
+/// CPT-25.12 AC1: each form of a day typed in French saves the price on the day meant, which its
+/// point on the curve shows; without a year, this year at the venue (2026).
+#[tokio::test]
+async fn cpt_25_12_ac1_a_day_typed_in_french_saves_the_price_on_the_day_meant() {
+    for (typed, meant, day) in [
+        ("12 nov. 2025", "2025-11-12", "12 nov. 2025"),
+        ("12 novembre 2025", "2025-11-12", "12 nov. 2025"),
+        ("12/11/2025", "2025-11-12", "12 nov. 2025"),
+        ("1/3", "2026-03-01", "1 mars 2026"),
+        ("1er mars", "2026-03-01", "1 mars 2026"),
+        ("3 mars", "2026-03-03", "3 mars 2026"),
+        ("2025-11-12", "2025-11-12", "12 nov. 2025"),
+    ] {
+        let station = with_offers().await;
+
+        let price = added(&station, OFFER, json!({ "date": typed, "amount": "9,40" }))
+            .await
+            .unwrap_or_else(|refusal| panic!("{typed}: {refusal}"));
+
+        assert_eq!(price["date"], json!(meant), "{typed}");
+        let shown = as_json(
+            list_shown_purchase_prices_of_offer_inner(&station.ports(), id_of(OFFER)).await,
+        )
+        .expect("the prices shown");
+        assert_eq!(shown["prices"][0]["day"], json!(day), "{typed}");
+        assert_eq!(shown["todayShown"], json!("2 mars 2026"), "{typed}");
+    }
+}
+
+/// CPT-25.12 AC2: a text no day is read from is refused on the field of the day, as a text that
+/// is not a day, and nothing is written.
+#[tokio::test]
+async fn cpt_25_12_ac2_a_text_no_day_is_read_from_is_refused_on_the_day_and_nothing_is_written() {
+    for typed in [
+        "31 nov.",
+        "demain",
+        "2026-02-30",
+        "2025-11-12T00:00:00Z",
+        "12/11/25",
+    ] {
+        let station = with_offers().await;
+
+        let addition = added(&station, OFFER, json!({ "date": typed, "amount": "9,40" })).await;
+
+        assert_eq!(
+            addition,
+            Err(refused_as(
+                "date",
+                "not_a_day",
+                "A day is written as French writes it, such as 30 nov. 2026, 30 novembre 2026, 30/11/2026 or 30/11, or as the year, the month and the day, such as 2026-11-30."
+            )),
+            "{typed}"
+        );
+        assert_eq!(
+            listed(&station, OFFER).await,
+            Ok(no_prices(TODAY)),
+            "{typed}"
+        );
+        assert_eq!(
+            station.entries().len(),
+            ENTRIES_OF_WHAT_IS_ARRANGED,
+            "{typed}"
         );
     }
 }
@@ -1099,6 +1146,7 @@ async fn cpt_23_5_ac2_answers_each_price_from_the_earliest_with_its_standing_its
             ],
             "today": TODAY,
             "drawnToday": 20_514,
+            "todayShown": "2 mars 2026",
         })
     );
 }

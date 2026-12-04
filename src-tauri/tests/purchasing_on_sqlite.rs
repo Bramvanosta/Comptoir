@@ -1103,11 +1103,15 @@ async fn cpt_06_4_ac1_ac3_adds_a_price_of_12_november_then_one_of_2_october_refu
         }))
     );
     assert_eq!(kind_of(&unknown), json!("unknown_offer"));
-    for refused in [not_a_day, too_late] {
+    // A text no day is read from says why (CPT-25.12); a day read but too late keeps no reason.
+    for (refused, data) in [
+        (not_a_day, json!({ "field": "date", "reason": "not_a_day" })),
+        (too_late, json!({ "field": "date" })),
+    ] {
         let refused = refused.expect_err("an invalid date");
         assert_eq!(
             (&refused["kind"], &refused["data"]),
-            (&json!("invalid_input"), &json!({ "field": "date" }))
+            (&json!("invalid_input"), &data)
         );
     }
 }

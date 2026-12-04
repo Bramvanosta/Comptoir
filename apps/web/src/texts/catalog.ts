@@ -588,6 +588,7 @@ export const catalog = {
         dateMissing: "Choisis le jour à partir duquel le prix compte.",
         dateRefused:
           "Choisis un jour entre le 1 janv. 2000 et demain : un prix s'enregistre le jour où il compte, ou la veille.",
+        dateUnread: "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
         dateAlreadyPriced: "Le {{day}} a déjà un prix : corrige-le depuis son point sur la courbe.",
         amountMissing: "Écris le montant du prix, comme 9,40.",
         amountRefused:

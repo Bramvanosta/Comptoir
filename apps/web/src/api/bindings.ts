@@ -1040,8 +1040,10 @@ export type PurchasePrice = {
 };
 
 /**
- *  What adds a purchase price to an offer: the day it applies from, 2000-01-01 or later and the
- *  day after today at the venue at the latest, one price per day, and the amount of the pack in
+ *  What adds a purchase price to an offer: the day it applies from, as typed in French
+ *  (`30 nov. 2026`, `30 novembre 2026`, `30/11/2026`, `30/11`, `30 nov.`, without a year this
+ *  year at the venue) or as the wire writes it (`2026-11-30`), 2000-01-01 or later and the day
+ *  after today at the venue at the latest, one price per day, and the amount of the pack in
  *  euros as typed, zero or more, such as `9,40`.
  */
 export type PurchasePriceAddition = {
@@ -1502,11 +1504,13 @@ export type ShownPurchasePrice = {
 /**
  *  The purchase prices of one offer as the panel of the prices shows them, from the earliest to the
  *  latest, a price that waits included; `today`, the day at the venue the standings are read for,
- *  as a field of a date holds it (`2026-11-30`), and the same as a number of days to draw with.
+ *  as the wire writes it (`2026-11-30`), the same written as the field of the day of a price holds
+ *  it (`30 nov. 2026`), and as a number of days to draw with.
  */
 export type ShownPurchasePrices = {
 	prices: ShownPurchasePrice[],
 	today: string,
+	todayShown: string,
 	drawnToday: number,
 };
 
@@ -1726,7 +1730,9 @@ export type TypedQuantity = {
  */
 export type TypedRefusal = "empty" | "too_long" | "not_one_line" | "not_a_number" | "ambiguous" | "not_above_zero" | "below_zero" | "not_below_a_hundred" | "not_a_mass" | "not_a_duration" | 
 /**  A key of the assistant holding a space, a line break or an invisible character. */
-"not_one_word";
+"not_one_word" | 
+/**  A text no day is read from, in French or as the wire writes it. */
+"not_a_day";
 
 /**
  *  What adds a step to a recipe from its page, after those it has: its text as it was typed, which

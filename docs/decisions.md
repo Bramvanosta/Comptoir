@@ -672,3 +672,12 @@ Claude's calls, 2026-12-04, for CPT-25.11; Bram can reverse each.
 - `JournalActors` gives each actor as `{ actor, countShown, hue }`, the actor as a change says it, rather than adding the count and the hue to `JournalActor`: a change says its actor without a count.
 - The hue of a badge follows the kind of the actor: `slate` for the person of any station (P-20), `blue` for an assistant, `grey` for the system, as the table of the badges of Prune A gives them.
 - The port of the journal answers each actor with its count in the same read (`ActorWithItsEntries`), one `GROUP BY` on SQLite. The Activité page keeps its chips without a count until its screen (CPT-25.22).
+
+### A day typed in French
+
+Claude's calls, 2026-12-04, for CPT-25.12; Bram can reverse each.
+
+- The kernel reads a day typed in French (`typed_day`): `30 nov. 2026`, `30 novembre 2026`, `30/11/2026`, `30/11`, `30 nov.`, with or without the full stop of an abbreviation, `1er` for the first, whatever the accents and the case of its letters, `fév.`, `févr.` and `février` alike. A day without its year is of this year at the venue. A year is written with four digits: `30/11/26` is refused rather than guessed.
+- The form of the wire, `2026-11-30`, is still read, so the assistant's tools and every caller that sends it keep working.
+- A text no day is read from is refused on the field of the day with the reason `not_a_day` and the sentence "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11."; a day read but out of range keeps its sentence of before.
+- The prices of an offer answer `todayShown` (`30 nov. 2026`), which the field of the day holds, beside `today` as the wire writes it.

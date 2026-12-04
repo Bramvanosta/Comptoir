@@ -22,6 +22,7 @@ mod station_time;
 #[cfg(feature = "test-support")]
 pub mod testing;
 mod text_order;
+mod typed_day;
 mod unit_price;
 mod wire_form;
 
@@ -51,5 +52,6 @@ pub use shown::{
 };
 pub use station_time::{StationTime, TimeAtTheStation};
 pub use text_order::compare_texts;
+pub use typed_day::typed_day;
 pub use unit_price::{UnitPrice, UnitPriceDefinitionOutcome};
 pub use wire_form::{MOST_DIGITS_OF_A_WIRE_FORM, QuantityWireForm, RatioWireForm, WireFormOutcome};

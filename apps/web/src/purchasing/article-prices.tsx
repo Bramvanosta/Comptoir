@@ -113,7 +113,7 @@ export function ArticlePrices({
         {read.status === PageStatus.Shown ? (
           <>
             <PricesShown offer={offer} read={read} changes={changes} />
-            <PriceAdditionForm offerId={offer.id} today={read.today} send={add} />
+            <PriceAdditionForm offerId={offer.id} today={read.todayShown} send={add} />
           </>
         ) : null}
         {notice === undefined ? null : (

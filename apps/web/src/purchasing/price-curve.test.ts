@@ -136,7 +136,7 @@ describe("the curve of the prices of an offer", () => {
           drawn(2, "current", 20_404, 8900),
           drawn(3, "waiting", 20_515, 50_050),
         ])
-        .on("2026-03-02", 20_514)
+        .on("2026-03-02", 20_514, "2 mars 2026")
         .build(),
     );
 
