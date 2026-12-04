@@ -20,7 +20,7 @@ export const EXAMPLE = {
   season: [null, "h", "h", "h", "e", "e", "e", "e", "e", "h", "h", "h"],
   sales: [
     { key: "salon", kind: "freq", name: "Salon de thé", hue: "copper", icon: "tasse-the", channel: "Salon de thé", freq: { h: 12, e: 18 }, basket: 7.8, cost: 2.0, minutes: 3, source: "Sondage",
-      basketLines: [["1 boisson chaude", "moyenne des boissons", 3.2, 0.42], ["1 pâtisserie", "moyenne de la vitrine", 4.6, 1.58]], note: "Hypothèse prudente, d'après un sondage exemple" },
+      basketLines: [["1 boisson chaude", "moyenne des boissons", 3.2, 0.42], ["1 pâtisserie", "moyenne de la vitrine", 4.6, 1.58]], note: "Hypothèse prudente, d'après un sondage exemple auprès de 80 passants du quartier. L'été compte la terrasse ; à revoir après trois mois d'ouverture" },
     { key: "market", kind: "volumes", name: "Marché du samedi", hue: "green", icon: "store", channel: "Marché", perMonth: [0, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4], unit: "marché",
       pieces: [["Tartelette citron", 24, 4.8], ["Cookie chocolat noisette", 40, 2.1], ["Financier noisette", 46, 1.5], ["Flan vanille", 20, 4.3]], cost: 78.6, fee: 54.5, hours: 4.5, source: "Estimé", note: "D'après deux marchés d'essai" },
     { key: "orders", kind: "amount", name: "Commandes de fêtes", hue: "blue", icon: "gift", channel: "Commande", year: 3600, share: [0, 0.04, 0.06, 0.14, 0.14, 0.08, 0.04, 0.02, 0.04, 0.06, 0.08, 0.30], ratio: 0.3, hoursPer100: 1, source: "Mesuré", last: { amount: 3600 } },
@@ -199,9 +199,11 @@ export function forecast(EX) {
     const w = when(s.dates);
     return `${w === "chaque mois ouvert" ? "Chaque mois" : `${Math.max(...s.dates)} par mois ${w}`}, ${ppl}, à ${eur(s.price)}`;
   };
+  // a text over several lines: the context of an assumption is worth more than a word
+  const area = (text, hint) => T("div", { style: { minHeight: 76, padding: "8px 10px", border: "1px solid var(--line-strong)", borderRadius: 8, background: "var(--surface)", fontSize: 13, lineHeight: 1.45, whiteSpace: "pre-wrap", color: text ? "var(--fg)" : "var(--muted)" } }, text || hint);
   // every assumption says where it comes from (its source) and why (its note); both go to the export
   const note = (text, source) => isec(source ? "D'où ça vient" : "Note", "", ...(source ? [T("div", { style: { marginBottom: 10 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Source", X("PopUpButton", { value: source }))))] : []),
-    tf(text || "", { width: "100%" }), X("Text", { tone: "muted", size: "small" }, "Reprise dans l'export, avec l'hypothèse."));
+    area(text, "D'où vient ce chiffre, ce qui pourrait le faire bouger, ce qu'il reste à vérifier."), X("Text", { tone: "muted", size: "small" }, "Reprise dans l'export, avec l'hypothèse."));
 
   // ---------- 1. the first forecast ----------
   const ready = (title, sub, value, warn, action) => X("ListRow", { icon: warn ? "triangle-alert" : "circle-check", title, subtitle: sub, ...(warn ? { subtitleTone: "warn" } : {}) },
