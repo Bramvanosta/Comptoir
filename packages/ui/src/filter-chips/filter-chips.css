@@ -39,7 +39,7 @@
    it (decided by Bram, 2026-12-04). */
 .ui-chip > .ui-badge {
   margin-right: var(--space-8);
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
 }
 
 .ui-chip > .ui-chip-count,
