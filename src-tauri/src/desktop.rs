@@ -41,7 +41,9 @@ pub(crate) const MAIN_WINDOW: &str = "main";
 /// the window (`create: false` in `tauri.conf.json`), titled with the product name and shown once
 /// its page has loaded so it never opens blank; a database that cannot be opened is said in a
 /// native dialog and no window opens. The menu bar is the one `menu::menu_bar` describes, in
-/// French, the export and the import found by their ids.
+/// French, the export and the import found by their ids. Once the window is made, the feed of the
+/// updates is read at most once a day and an update found offered in a native dialog
+/// (`updates::check_for_an_update_at_start`).
 pub fn run() {
     let commands = crate::commands::specta_builder();
     tauri::Builder::default()
@@ -54,6 +56,8 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        // Its Rust API alone, called at start (`updates::check_for_an_update_at_start`).
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(commands.invoke_handler())
         .menu(menu)
         .on_menu_event(|app, event| {
@@ -128,6 +132,7 @@ pub fn run() {
             // The title is the product name, which the configuration writes once.
             window.title = app.package_info().name.clone();
             WebviewWindowBuilder::from_config(&handle, &window)?.build()?;
+            crate::updates::check_for_an_update_at_start(handle, folder);
             Ok(())
         })
         .run(tauri::generate_context!())

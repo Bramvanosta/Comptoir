@@ -51,8 +51,17 @@
       }
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVDQzExMEM3ODA1OTExMUUKUldRZUVWbUF4eERCWEpyOHRuQ3ZKam5LSFRwd1gxWFo3aXgxQ3lMK3FWRlBVNWNRUmtDQWNLc08K",
+      "endpoints": [
+        "https://github.com/Bramvanosta/Comptoir/releases/download/update-feed/latest.json"
+      ]
+    }
+  },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": false,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

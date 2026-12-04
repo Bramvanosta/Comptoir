@@ -14,14 +14,26 @@
 #    universal application, unsigned, packed with /usr/bin/tar as
 #    <product>_<version>_universal.app.tar.gz, its sha256 as the job's output, uploaded as an
 #    artifact.
-#  - attach: the packed application checked against the build's sha256, attached to the release
-#    with its SHA256SUMS-macos.txt (scripts/attach-release.sh, `gh release upload --clobber`), then
-#    a build provenance attestation of what ships.
-#  - publish: the release made public, as a pre-release for a tag with -rc.N.
+#  - sign-macos: a fresh runner of the `release` environment that installs nothing and runs this
+#    repository's scripts and the system's tools only: the packed application checked against the
+#    build's sha256 before it is unpacked; with the Apple set, the certificate in a temporary
+#    keychain (scripts/ci-keychain.sh) and the App Store Connect key in a 0600 file; the
+#    application signed inside out, notarized and stapled, then the DMG made by hdiutil, signed,
+#    notarized and stapled, and Gatekeeper's verdict checked (scripts/sign-macos.mjs); without it,
+#    the application signed ad hoc and the DMG unsigned, said in a warning. With the updater set,
+#    <product>.app.tar.gz, the update archive, made by /usr/bin/tar from the stapled application
+#    (scripts/sign-macos.mjs --updater-archive) and signed with the updater key
+#    (scripts/minisign.mjs, which checks the key against the pubkey of tauri.conf.json and
+#    verifies its own signature). The files and their SHA256SUMS-macos.txt, whose sha256 is the
+#    job's output; the keychain and every key file removed in a last step that always runs.
+#  - attach: the files checked against the signing job's sums, attached to the release with their
+#    SHA256SUMS-macos.txt (scripts/attach-release.sh, `gh release upload --clobber`, except an
+#    update the feed already serves), then a build provenance attestation of what ships.
+#  - publish: the release made public, as a pre-release for a tag with -rc.N, then, with the
+#    updater set, the update published to the feed of the release `update-feed`
+#    (scripts/publish-update.mjs): rc.json for every tag, latest.json for a release.
 #
-# The Developer ID signature, the notarization and the DMG come with CPT-18.6, on a fresh runner of
-# the `release` environment between the build and the attachment; the update archive and its feed
-# with CPT-18.7. The release uses the job's own token, handed only to the steps that call `gh`.
+# The release and the feed use the job's own token, handed only to the steps that call `gh`.
 # scripts/release-workflow.test.mjs and scripts/workflows.test.mjs hold this file to its rules.
 name: Release
 
@@ -53,6 +65,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
       product: ${{ steps.version.outputs.product }}
+      signed: ${{ steps.configured.outputs.signed }}
+      updates: ${{ steps.configured.outputs.updates }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,6 +87,7 @@ jobs:
         run: bash scripts/check-release-commit.sh "$GITHUB_SHA"
       # Presence only: no value of a secret reaches this job.
       - name: What is configured
+        id: configured
         env:
           HAS_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE != '' }}
           HAS_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD != '' }}
@@ -81,19 +96,27 @@ jobs:
           HAS_APPLE_API_KEY: ${{ secrets.APPLE_API_KEY != '' }}
           HAS_APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER != '' }}
           HAS_APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 != '' }}
+          HAS_TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          HAS_TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
         run: node scripts/release-preflight.mjs --output "$GITHUB_OUTPUT"
       - name: Release notes
         env:
           PRODUCT: ${{ steps.version.outputs.product }}
           VERSION: ${{ steps.version.outputs.version }}
+          SIGNED: ${{ steps.configured.outputs.signed }}
         run: |
           set -eu
+          if [ "$SIGNED" = true ]; then
+            trust="Signed with a Developer ID and notarized by Apple: macOS opens it without a warning."
+          else
+            trust="This build is not signed with a Developer ID nor notarized: macOS refuses to open it once downloaded. For a build you trust: \`xattr -dr com.apple.quarantine \"/Applications/$PRODUCT.app\"\`."
+          fi
           cat > notes.md <<EOF
           ## Install
 
-          Download \`${PRODUCT}_${VERSION}_universal.app.tar.gz\`, open it and move ${PRODUCT} into Applications: one universal application, for Apple Silicon and Intel, from macOS 10.13.
+          Download \`${PRODUCT}_${VERSION}_universal.dmg\`, open it and drag ${PRODUCT} onto Applications: one universal application, for Apple Silicon and Intel, from macOS 10.13.
 
-          This build is not signed with a Developer ID nor notarized: macOS refuses to open it once downloaded. For a build you trust: \`xattr -dr com.apple.quarantine "/Applications/$PRODUCT.app"\`.
+          $trust
 
           The file comes with its \`SHA256SUMS-macos.txt\` and a build provenance attestation: \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`.
           EOF
@@ -166,13 +189,14 @@ jobs:
       # every binary of the crate for both architectures but merges only the main one into
       # target/universal-apple-darwin, and the bundler may then look there for `comptoir-mcp`, a
       # [[bin]] that needs no feature. So the build without the bundle, the merge of that binary
-      # with lipo, then the bundle. `tauri bundle` does not read the default features from the
-      # build: it is given `desktop`, which the main binary requires. `-- --locked`: cargo builds
-      # exactly Cargo.lock, as CI did.
+      # with lipo, then the bundle. Neither command reads the default features of the crate when
+      # it picks the main binary: without `--features desktop`, which `comptoir` requires, the
+      # build takes `comptoir-mcp` as the main binary, merges it and renames it `comptoir`. So
+      # both are given `desktop`. `-- --locked`: cargo builds exactly Cargo.lock, as CI did.
       - name: Build the application
         run: |
           set -eu
-          pnpm tauri build --target universal-apple-darwin --no-bundle -- --locked
+          pnpm tauri build --target universal-apple-darwin --no-bundle --features desktop -- --locked
           T=src-tauri/target
           lipo -create -output "$T/universal-apple-darwin/release/comptoir-mcp" \
             "$T/aarch64-apple-darwin/release/comptoir-mcp" \
@@ -199,6 +223,59 @@ jobs:
               exit 1
             fi
           done
+      # Each binary of the bundle, for each architecture, is the one cargo built under its name: the
+      # main binary is the application, not another binary of the crate renamed (v0.1.0-rc.2
+      # shipped the MCP server as `comptoir`). Nothing signs in this job, so the slices are the
+      # bytes cargo wrote.
+      - name: Check that each binary is the one cargo built
+        env:
+          PRODUCT: ${{ steps.version.outputs.product }}
+        run: |
+          set -eu
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/$PRODUCT.app"
+          SLICE="$RUNNER_TEMP/slice"
+          for f in "$APP"/Contents/MacOS/*; do
+            name=$(basename "$f")
+            for arch in arm64 x86_64; do
+              case "$arch" in
+                arm64) triple=aarch64-apple-darwin ;;
+                x86_64) triple=x86_64-apple-darwin ;;
+              esac
+              lipo "$f" -thin "$arch" -output "$SLICE"
+              if ! cmp -s "$SLICE" "src-tauri/target/$triple/release/$name"; then
+                echo "::error::$name for $arch is not the $name cargo built for $triple"
+                exit 1
+              fi
+            done
+            echo "$name: the $name cargo built, for arm64 and x86_64"
+          done
+          rm -f "$SLICE"
+      # High Sierra lacks what macOS 10.14 added: a binary whose x86_64 slice binds such a symbol
+      # at load does not start there. rustls-platform-verifier, linked through the updater, calls
+      # SecTrustEvaluateWithError; the updater's client never runs it (docs/decisions.md, "Updates
+      # inside the application"), which holds only while the call is bound lazily, at its first use.
+      - name: Check that High Sierra binds nothing it lacks at load
+        env:
+          PRODUCT: ${{ steps.version.outputs.product }}
+        run: |
+          set -eu
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/$PRODUCT.app"
+          NEWER_THAN_10_13="_SecTrustEvaluateWithError"
+          for f in "$APP"/Contents/MacOS/*; do
+            fixups=$(dyld_info -arch x86_64 -fixups "$f")
+            if ! printf '%s\n' "$fixups" | grep -q 'bind'; then
+              echo "::error::dyld_info read no bind of $(basename "$f") for x86_64"
+              exit 1
+            fi
+            for symbol in $NEWER_THAN_10_13; do
+              at_load=$(printf '%s\n' "$fixups" | awk -v s="$symbol" '$4 != "lazy-bind" && $NF ~ ("/" s "$")')
+              if [ -n "$at_load" ]; then
+                echo "::error::$(basename "$f") binds $symbol at load on x86_64: it would not start on macOS 10.13"
+                exit 1
+              fi
+            done
+            echo "$(basename "$f"): nothing newer than macOS 10.13 bound at load"
+          done
       # A tar keeps the application's links and modes, and no extended attribute.
       - name: Pack the application
         id: pack
@@ -223,27 +300,35 @@ jobs:
           compression-level: 0
           retention-days: 3
 
-  attach:
+  sign-macos:
     needs: [release, build-macos]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    # The attestations' OIDC token is minted here, in a job that runs no build tool, never in the
-    # build job.
+    # A fresh runner that installs nothing and runs this repository's scripts and the system's
+    # tools only: the signing keys never share a runner with the code of a dependency.
+    runs-on: macos-15
+    environment: release
+    # Two notarizations, each waited for.
+    timeout-minutes: 150
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
+      contents: read
+    outputs:
+      sums: ${{ steps.files.outputs.sums }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
       - name: Download the packed application
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: macos-unsigned
-          path: ${{ runner.temp }}/release/macos
-      # The very file build-macos packed (its sha256), alone, before anything is attached.
+          path: ${{ runner.temp }}/artifact
+      # The very file build-macos packed (its sha256), alone, checked before it is unpacked and
+      # before any key is on the runner.
       - name: The build job's application
         env:
           SHA256: ${{ needs.build-macos.outputs.sha256 }}
@@ -251,7 +336,7 @@ jobs:
           VERSION: ${{ needs.release.outputs.version }}
         run: |
           set -eu
-          D="$RUNNER_TEMP/release/macos"
+          D="$RUNNER_TEMP/artifact"
           F="${PRODUCT}_${VERSION}_universal.app.tar.gz"
           if ! printf '%s\n' "$SHA256" | grep -Eqx '[0-9a-f]{64}'; then
             echo "::error::build-macos gave no sha256 of its application"
@@ -263,6 +348,177 @@ jobs:
             exit 1
           fi
           (cd "$D" && echo "$SHA256  $F" | shasum -a 256 -c)
+          U="$RUNNER_TEMP/unsigned"
+          rm -rf "$U"
+          mkdir -p "$U"
+          /usr/bin/tar -xzf "$D/$F" -C "$U"
+      # The certificate into a temporary keychain, its key non-extractable; the App Store Connect
+      # key into a file only this user reads. Nothing without the Apple set.
+      - name: Signing material
+        id: material
+        env:
+          SIGNED: ${{ needs.release.outputs.signed }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          set -eu
+          umask 077
+          S="$RUNNER_TEMP/signing"
+          rm -rf "$S"
+          mkdir -p "$S"
+          if [ "$SIGNED" != true ]; then
+            echo "No Apple set: the application is signed ad hoc"
+            exit 0
+          fi
+          bash scripts/ci-keychain.sh import "$S" >> "$GITHUB_OUTPUT"
+          node scripts/apple-api-key.mjs "$S/AuthKey.p8"
+          echo "api_key_path=$S/AuthKey.p8" >> "$GITHUB_OUTPUT"
+      - name: Sign, notarize, the DMG
+        env:
+          SIGNED: ${{ needs.release.outputs.signed }}
+          UPDATES: ${{ needs.release.outputs.updates }}
+          PRODUCT: ${{ needs.release.outputs.product }}
+          VERSION: ${{ needs.release.outputs.version }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_PATH: ${{ steps.material.outputs.api_key_path }}
+          APPLE_KEYCHAIN: ${{ steps.material.outputs.keychain }}
+        run: |
+          set -eu
+          set -- --app "$RUNNER_TEMP/unsigned/$PRODUCT.app" --out "$RUNNER_TEMP/out" --version "$VERSION"
+          if [ "$UPDATES" = on ]; then set -- "$@" --updater-archive; fi
+          if [ "$SIGNED" = true ]; then
+            node scripts/sign-macos.mjs "$@" --release
+          else
+            unset APPLE_SIGNING_IDENTITY APPLE_TEAM_ID APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_PATH APPLE_KEYCHAIN
+            echo "::warning::An ad hoc build: the application is not signed with a Developer ID nor notarized, the DMG is unsigned (no Apple set)"
+            node scripts/sign-macos.mjs "$@"
+          fi
+      # The updater key in a 0600 file for this one command, removed after it; minisign.mjs refuses
+      # a key other than the pubkey of tauri.conf.json, or a wrong password, before any .sig.
+      - name: Sign the update archive
+        if: needs.release.outputs.updates == 'on'
+        env:
+          PRODUCT: ${{ needs.release.outputs.product }}
+          VERSION: ${{ needs.release.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -eu
+          umask 077
+          S="$RUNNER_TEMP/signing"
+          mkdir -p "$S"
+          K="$S/updater.key"
+          trap 'rm -f "$K"' EXIT
+          printf '%s\n' "$TAURI_SIGNING_PRIVATE_KEY" > "$K"
+          unset TAURI_SIGNING_PRIVATE_KEY
+          node scripts/minisign.mjs sign "$RUNNER_TEMP/out/$PRODUCT.app.tar.gz" --key-file "$K" --version "$VERSION"
+      # The DMG, and the update archive with its .sig when the updates are on: these files alone,
+      # with their sums, whose sha256 goes to the job attach.
+      - name: Keep the files
+        id: files
+        env:
+          PRODUCT: ${{ needs.release.outputs.product }}
+          VERSION: ${{ needs.release.outputs.version }}
+          UPDATES: ${{ needs.release.outputs.updates }}
+        run: |
+          set -eu
+          B="$RUNNER_TEMP/out"
+          O="$RUNNER_TEMP/release"
+          set -- "${PRODUCT}_${VERSION}_universal.dmg"
+          if [ "$UPDATES" = on ]; then set -- "$@" "$PRODUCT.app.tar.gz" "$PRODUCT.app.tar.gz.sig"; fi
+          rm -rf "$O"
+          mkdir -p "$O"
+          for f in "$@"; do
+            if [ ! -f "$B/$f" ]; then
+              echo "::error::$f was not made (updates: $UPDATES)"
+              exit 1
+            fi
+            cp "$B/$f" "$O/"
+          done
+          (cd "$O" && shasum -a 256 -- "$@" > SHA256SUMS-macos.txt)
+          cat "$O/SHA256SUMS-macos.txt"
+          echo "sums=$(shasum -a 256 "$O/SHA256SUMS-macos.txt" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Upload the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-signed
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      # The files go even when security fails, and on a failed or cancelled run.
+      - name: Remove the signing material
+        if: always()
+        run: |
+          status=0
+          bash scripts/ci-keychain.sh delete "$RUNNER_TEMP/signing" || status=$?
+          rm -rf "$RUNNER_TEMP/signing"
+          exit "$status"
+
+  attach:
+    needs: [release, sign-macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # The attestations' OIDC token is minted here, in a job that runs no build tool and holds no
+    # signing key, never in the jobs that do.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # attach-release.sh checks a published archive with scripts/minisign.mjs.
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Download the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-signed
+          path: ${{ runner.temp }}/release/macos
+      # The very files sign-macos made: its sums (their sha256), listing exactly the files of the
+      # run, and each file against them, before anything is attached.
+      - name: The signing job's files
+        env:
+          SUMS: ${{ needs.sign-macos.outputs.sums }}
+          PRODUCT: ${{ needs.release.outputs.product }}
+          VERSION: ${{ needs.release.outputs.version }}
+          UPDATES: ${{ needs.release.outputs.updates }}
+        run: |
+          set -eu
+          D="$RUNNER_TEMP/release/macos"
+          S=SHA256SUMS-macos.txt
+          want="${PRODUCT}_${VERSION}_universal.dmg"
+          if [ "$UPDATES" = on ]; then
+            want=$(printf '%s\n%s\n%s' "$want" "$PRODUCT.app.tar.gz" "$PRODUCT.app.tar.gz.sig")
+          fi
+          if ! printf '%s\n' "$SUMS" | grep -Eqx '[0-9a-f]{64}'; then
+            echo "::error::sign-macos gave no sha256 of its sums"
+            exit 1
+          fi
+          found=$(ls -A "$D" | LC_ALL=C sort)
+          expected=$(printf '%s\n%s\n' "$want" "$S" | LC_ALL=C sort)
+          if [ "$found" != "$expected" ]; then
+            echo "::error::expected from sign-macos: $(printf '%s' "$expected" | tr '\n' ' '), found: $(printf '%s' "$found" | tr '\n' ' ')"
+            exit 1
+          fi
+          (cd "$D" && echo "$SUMS  $S" | shasum -a 256 -c)
+          listed=$(sed -E 's/^[0-9a-f]{64}  //' "$D/$S" | LC_ALL=C sort)
+          if [ "$listed" != "$(printf '%s\n' "$want" | LC_ALL=C sort)" ]; then
+            echo "::error::$S does not list exactly the files of the run"
+            exit 1
+          fi
+          (cd "$D" && shasum -a 256 -c "$S")
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -280,6 +536,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -295,3 +560,25 @@ jobs:
           else
             gh release edit "$GITHUB_REF_NAME" --draft=false --latest
           fi
+      # Once the release is public, so that the feed points at files anyone can download: the one
+      # universal archive for both keys of macOS, its signature the .sig attached, which attach
+      # checked against the signing job's sums.
+      - name: Publish the updates
+        if: needs.release.outputs.updates == 'on'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PRODUCT: ${{ needs.release.outputs.product }}
+        run: |
+          set -eu
+          A="$PRODUCT.app.tar.gz"
+          S="$RUNNER_TEMP/updates"
+          rm -rf "$S"
+          mkdir -p "$S"
+          gh release download "$GITHUB_REF_NAME" --dir "$S" --pattern "$A.sig"
+          if [ ! -s "$S/$A.sig" ]; then
+            echo "::error::the updates are on, but the release holds no $A.sig"
+            exit 1
+          fi
+          node scripts/publish-update.mjs "$GITHUB_REF_NAME" --platforms darwin-aarch64,darwin-x86_64 \
+            --artifact "$S/$A" --signature "$S/$A.sig"

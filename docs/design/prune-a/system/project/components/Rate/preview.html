@@ -1,0 +1,13 @@
+<!-- @dsCard group="Marks" height=70 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Rate</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview" }, h("div", { className: "pa-preview-row" }, h(P.Rate, { tone: "good" }, "52,1 %"), h(P.Rate, { tone: "warn" }, "incomplet"), h(P.Rate, { tone: "bad" }, "31,2 %"), h(P.Rate, null, "6 offres"), h(P.Rate, { tone: "good" }, "Retenue")));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<!-- @dsCard group="Content" height=120 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>CardGrid</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview", style: { width: 520 } }, h(P.CardGrid, { columns: 2 }, h(P.RecipeCard, { hue: "amber", name: "Sablé breton", batch: "40 pièces", cost: "0,38 €", unit: "pièce", rate: "64,8 %", tone: "good", margin: 64.8, target: 40 }), h(P.RecipeCard, { hue: "copper", name: "Paris-brest individuel", batch: "10 pièces", cost: "2,88 €", unit: "pièce", rate: "31,2 %", tone: "bad", margin: 31.2, target: 40 })));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

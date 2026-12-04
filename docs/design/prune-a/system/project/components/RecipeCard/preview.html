@@ -1,0 +1,13 @@
+<!-- @dsCard group="Content" height=200 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>RecipeCard</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview", style: { width: 780 } }, h(P.CardGrid, { columns: 3 }, h(P.RecipeCard, { hue: "gold", icon: "tartelette", name: "Tartelette citron meringuée", batch: "12 pièces", cost: "3,74 €", unit: "pièce", rate: "40,3 %", tone: "good", margin: 40.3, target: 40 }), h(P.RecipeCard, { hue: "rose", name: "Entremets framboise pistache", batch: "2 entremets", cost: "21,40 €", unit: "entremets", rate: "incomplet", tone: "warn", foot: "Au moins : la purée de framboise n'a pas de prix", footTone: "warn" }), h(P.RecipeCard, { hue: "lavender", name: "Pâte sucrée", batch: "1,2 kg", cost: "4,61 €", unit: "kg", foot: "Sert dans 3 recettes" })));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>
