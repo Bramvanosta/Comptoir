@@ -904,6 +904,28 @@ Claude's calls, 2026-12-04, for CPT-25.21; Bram can reverse each. Where the scre
 - A point of the chart sends its amount with "Enregistrer" or Enter and closes once the core kept it; leaving it puts a refused amount back.
 - The sheet of a new article sends its first offer only when a supplier is chosen; a pack or a price typed without one is refused on the supplier before anything is sent. The unit of the pack is the unit the article is dosed in until another is chosen.
 
+### Suppliers and Activité on Prune A
+
+Claude's calls, 2026-12-04, for CPT-25.22; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- Fournisseurs is a screen of its own at its path, split (`isSplit`): its list in its `Content`, the supplier selected in its `Inspector`. It reads `read_sidebar` once the suppliers are listed and again when their number changes, and gives Achats its sub-entries, Articles and Fournisseurs with their counts, Fournisseurs current; a count of `0` is not shown. The screen of the articles keeps its tabs, the tab Fournisseurs leading to that screen, until its own ticket (CPT-25.20).
+- `ListRow` takes `onSelect`: the whole row is then a button, `aria-current` on the one selected, which holds no control of its own; and `isWrapped`, a title and a subtitle that wrap and keep a line break rather than end in an ellipsis, as a long word broke in a line before (CPT-23.17) and as a note keeps its lines (CPT-06.6). `EventRow` takes `isWrapped`, the moment of its time (`dateTime`, a `time` element) and an `id` that a script may focus; a row's badge takes a `label` for assistive technology ("Poste", "Assistant", "Système").
+- `JournalActors` writes every entry counted (`countShown`), the count of the chip Tout, the sum the core makes of its actors' counts.
+- A sentence of the journal is said by the catalog up to its object, then the name of its object, which `EventRow` draws bold: the object of each kind of change is named by the screen (`said-change.ts`), its name written by the core.
+
+### A recipe from a photo on Prune A
+
+Claude's calls, 2026-12-04, for CPT-25.23; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- The sheet of a recipe from a photo keeps its own address, `/recettes/depuis-une-photo`: the list of recipes is the screen there too, the sheet open over it, so that the menu Fichier (⇧⌘N), the history and the tests reach it as before. Annuler and Escape cancel the reading and go back to the list.
+- `Sheet` of `packages/ui` may draw no trigger: an owner opens it from a control of the page (`opener`), which takes the focus back, as "Nouvelle recette" does once its menu opened a sheet; a sheet longer than the window scrolls inside; a sheet 980 wide (`SheetWidth.Wide`) holds a photo beside what was read. `Menu` gives its button to its owner (`triggerRef`) and draws a separator before an entry that asks it (`isSeparated`).
+- A line of a draft answers the key of its icon: an article's own, a recipe's own with its category, and for a new ingredient the icon the core will give the article once created, the one its name suggests or the wheat of an ingredient. A name typed in the proposals of a line keeps the wheat, its icon unknown until the core creates it, as in the adder.
+- A quantity of a line is edited in place (`InlineField`) and kept when Enter is pressed or the focus leaves it, as every value edited in place; the count of the lines to review follows it then.
+
+### The gaps of the redesign follow the recommendation
+
+Decided by Bram on 2026-12-04: "Pour le moment on va suivre ta reco et je les relirai lors de la recette complète pour potentiellement revenir dessus mais il me faut les screenshots des 2 pour chaque point dans un artefact dédié stp. Et tous les futurs seront traités de la même manière". A gap between a screen of milestone UI and its Prune A mockup is no longer asked of Bram: the ticket follows Claude's recommendation and adds the gap to the registry `tickets/25-interface-on-prune-a/gaps.md`, with the mockup and the screenshot of what was built. A page shows each gap with both images side by side, republished as the registry grows, and Bram reviews every gap at the acceptance of the milestone, where he may reverse any. A recommendation that calls for work (a field the core does not carry, a word of the lexicon) is done in the ticket it names. This replaces, for the redesign, the rule that every gap goes to Bram.
+
 ### The icon chosen by hand
 
 Claude's calls, 2026-12-04, for CPT-25.24; Bram can reverse each. Where the screens differ from what Prune A draws, the gaps are listed in evidence/25.24.md, not decided here.

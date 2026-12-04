@@ -300,7 +300,7 @@ async fn ac2_an_export_of_the_first_schema_is_brought_to_the_current_one_and_rea
             },
             "countShown": "16",
             "hue": "slate",
-        }] })
+        }], "countShown": "16" })
     );
     assert_eq!(
         station.database.kept_station().await.expect("the station"),

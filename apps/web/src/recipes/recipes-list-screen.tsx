@@ -3,9 +3,7 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  CameraIcon,
   CardGrid,
-  ChevronDownIcon,
   EmptyState,
   Menu,
   PlusIcon,
@@ -20,6 +18,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router";
 import type { RecipesInTheSidebar, ShownRecipes } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
+import { RecipePhotoSheet } from "../photo/recipe-photo-sheet.tsx";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { Area } from "../routes/areas.ts";
 import { Path } from "../routes/paths.ts";
@@ -89,48 +88,49 @@ type Creation = {
 };
 
 /**
- * "Nouvelle recette", which opens its sheet; while the reading of a photo is on, its arrow opens a
- * menu of the two ways: an empty recipe (⌘N), or from a photo (⇧⌘N).
+ * "Nouvelle recette", which opens its sheet; while the reading of a photo is on, it opens Prune A's
+ * context menu of its ways instead: an empty recipe (⌘N), then, after a separator, from a photo
+ * (⇧⌘N), whose sheet shows over the list at its own address. Each sheet gives the focus back to
+ * the button once it closes.
  */
 function NewRecipeButton({ creation }: { readonly creation: Creation }): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const isReadingOn = useReadingIsOn();
+  const isFromAPhoto = useLocation().pathname === Path.RecipeFromAPhoto;
+  const opener = useRef<HTMLElement>(null);
+  if (!isReadingOn && !isFromAPhoto) {
+    return <RecipeCreationSheet {...creation} />;
+  }
   return (
-    <div className="recipes-new" data-split={isReadingOn ? "" : undefined}>
-      <RecipeCreationSheet {...creation} />
-      {isReadingOn ? (
-        <Menu
-          trigger={{
-            label: t("recipes.list.otherWays"),
-            icon: ChevronDownIcon,
-            isLabelHidden: true,
-            variant: ButtonVariant.Primary,
-          }}
-          items={[
-            {
-              value: NewRecipeWay.Empty,
-              label: t("recipes.list.emptyRecipe"),
-              icon: PlusIcon,
-              shortcut: "⌘N",
-            },
-            {
-              value: NewRecipeWay.FromAPhoto,
-              label: t("recipes.list.fromAPhoto"),
-              icon: CameraIcon,
-              shortcut: "⇧⌘N",
-            },
-          ]}
-          onChoose={(way) => {
-            if (way === NewRecipeWay.FromAPhoto) {
-              void navigate(Path.RecipeFromAPhoto);
-            } else {
-              creation.onOpenChange(true);
-            }
-          }}
-        />
-      ) : null}
-    </div>
+    <>
+      <Menu
+        trigger={{
+          label: t("recipes.list.newRecipe"),
+          icon: PlusIcon,
+          variant: ButtonVariant.Primary,
+        }}
+        items={[
+          { value: NewRecipeWay.Empty, label: t("recipes.list.emptyRecipe"), shortcut: "⌘N" },
+          {
+            value: NewRecipeWay.FromAPhoto,
+            label: t("recipes.list.fromAPhoto"),
+            shortcut: "⇧⌘N",
+            isSeparated: true,
+          },
+        ]}
+        onChoose={(way) => {
+          if (way === NewRecipeWay.FromAPhoto) {
+            void navigate(Path.RecipeFromAPhoto);
+          } else {
+            creation.onOpenChange(true);
+          }
+        }}
+        triggerRef={opener}
+      />
+      <RecipeCreationSheet {...creation} opener={opener} />
+      {isFromAPhoto ? <RecipePhotoSheet opener={opener} /> : null}
+    </>
   );
 }
 
@@ -380,7 +380,7 @@ function RecipesList({ onRetry }: { readonly onRetry: () => void }): ReactElemen
  * category last, each recipe a card with its icon, its batch and its material cost per unit. The
  * sub-entries of Recettes in the sidebar keep "À compléter" or one category, a search keeps the
  * names that hold a text, and a recipe is created in a sheet by its name and its yield, which opens
- * its page.
+ * its page, or from the photo of its sheet in a sheet of its own, at its own address.
  */
 export function RecipesListScreen(): ReactElement {
   // Each try mounts the list again, which asks the core again.

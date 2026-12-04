@@ -1,97 +1,34 @@
-/* The mockup's draft to check (ia1.html, view 4): the lines to review counted, the fields of the
-   recipe, its lines and its steps, the actions at the end. Grids of one column, whose gap Safari
-   13.1 has; the gaps of a flex container are margins. */
-.draft {
+/* Prune A's sheet of a recipe read from a photo (`IA-recette-photo`): the photo at the start, 280
+   wide, and 28 apart what was read beside it, its parts 16 apart. Grids, whose gap Safari 13.1
+   has; the gaps of a flex container are margins. */
+.draft-columns {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  column-gap: var(--space-28);
+  align-items: start;
+}
+
+.draft-read {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--space-16);
   min-width: 0;
 }
 
-.draft h2 {
-  margin: var(--space-8) 0 var(--space-10);
-  font-size: var(--title-window-size);
-}
-
-/* The mockup's `.warnbar`. */
-.draft-to-review {
-  display: flex;
-  align-items: flex-start;
-  margin: 0;
-  padding: var(--space-10) var(--space-16);
-  border-radius: var(--radius-10);
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-
-.draft-to-review svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin-right: var(--space-10);
-}
-
-/* The name over the width; the yield, its unit and the noun of a piece in a row under it once the
-   page is wide. */
+/* The name over two columns and the category over one, as Prune A's `FieldGrid` of the sheet. */
 .draft-fields {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   column-gap: var(--space-12);
-  row-gap: var(--space-12);
   align-items: start;
 }
 
-.draft-category {
-  max-width: 300px;
+/* "Composants, 6" and "Étapes, 3", Prune A's `.pa-label` 8 above what they name. */
+.draft-part {
+  margin-bottom: var(--space-8);
 }
 
-.draft-lines,
-.draft-steps {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-8);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The mockup's `.dline`: the badge, what the line is, its quantity and its action. */
-.draft-line {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  column-gap: var(--space-12);
-  align-items: center;
-  padding: var(--space-10) var(--space-16);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-10);
-  background: var(--surface);
-}
-
-.draft-line[data-review] {
-  border-color: var(--warn);
-  border-left-width: 4px;
-  background: var(--warn-soft);
-}
-
-.draft-line[data-left] .draft-line-name,
-.draft-line[data-left] .draft-line-quantity {
-  opacity: 0.55;
-  text-decoration: line-through;
-}
-
-.draft-line p {
-  margin: 0;
-}
-
-.draft-line-name > * + * {
-  margin-left: var(--space-6);
-}
-
-.draft-line-name > span:first-of-type {
-  margin-left: 0;
-}
-
-/* The name is a button that changes what the line is, drawn as the name. */
+/* The name of a line is a button that changes what the line is, drawn as the name. */
 .draft-line-change {
   margin: 0;
   padding: 0;
@@ -108,7 +45,7 @@
 }
 
 @media (hover: hover) {
-  .draft-line-change:enabled:hover strong {
+  .draft-line-change:enabled:hover {
     text-decoration: underline;
   }
 }
@@ -118,28 +55,41 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-.draft-line-read {
-  color: var(--muted);
-  font-size: var(--caption-size);
+.draft-line-note {
+  font-weight: 400;
 }
 
-.draft-line[data-review] .draft-line-read {
-  color: var(--warn);
+/* A line left: struck through and dimmed, as its quantity. */
+.draft-line-name[data-left],
+s.draft-line-quantity {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.draft-line-quantity {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .draft-line-refusal,
 .draft-refusal {
   color: var(--bad);
-  font-size: var(--body-size);
+}
+
+.draft-line-refusal {
+  display: block;
 }
 
 .draft-refusal {
   margin: 0;
 }
 
+/* The field of a line that searches what it is, in the place of its name. */
 .draft-line-search {
   display: flex;
+  flex: 1 1 auto;
   align-items: flex-start;
+  min-width: 0;
 }
 
 .draft-line-search > :first-child {
@@ -148,81 +98,9 @@
   margin-right: var(--space-8);
 }
 
-.draft-line-quantity {
-  display: flex;
-  align-items: center;
-}
-
-.draft-line-quantity .ui-field {
-  width: 76px;
-}
-
-.draft-line-quantity input {
-  text-align: right;
-}
-
-.draft-line-unit {
-  min-width: 48px;
-  margin-left: var(--space-6);
-  color: var(--muted);
-  font-size: var(--body-size);
-}
-
-.draft-hint {
-  margin: var(--space-10) 0 0;
-  color: var(--muted);
-  font-size: var(--caption-size);
-}
-
-/* The mockup's `.step`: its number, its text and the pills of its times. */
-.draft-step {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--space-12);
-  padding: var(--space-12) var(--space-16);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-10);
-  background: var(--surface);
-}
-
-.draft-step p {
-  margin: 0;
-}
-
-.draft-step-number {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-pill);
-  background: var(--selected);
-  font-weight: 700;
-  font-size: var(--caption-size);
-}
-
-.draft-step-pills {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: var(--space-6);
-}
-
-.draft-step-pills > * {
-  margin: var(--space-2) var(--space-6) 0 0;
-}
-
-/* The mockup's `.foot`: what is left to review, then the actions, at the end. */
-.draft-foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-}
-
-.draft .draft-foot > * {
-  margin-left: var(--space-8);
-}
-
+/* What is left to review, before the actions. */
 .draft-foot-count {
+  align-self: center;
   color: var(--muted);
   font-size: var(--caption-size);
 }

@@ -10,7 +10,6 @@ import type {
   Unit,
 } from "../api/bindings.ts";
 import { REST_BEFORE_ASKING } from "../listing/asked-listing.ts";
-import { aCategory } from "../testing/category-builder.ts";
 import {
   answerCommand,
   answerCommandOnceReleased,
@@ -28,139 +27,30 @@ import {
   keptOf,
   NO_FILTER,
 } from "../testing/recipes-answered.ts";
-import { aShownRecipe } from "../testing/shown-recipe-builder.ts";
+import {
+  BASES,
+  BASES_LINE,
+  BISCUITS,
+  BISCUITS_LINE,
+  CATEGORIES,
+  CHOUX,
+  CHOUX_LINE,
+  CUSTARD,
+  FLAN,
+  LEMON_CURD,
+  OF_THE_MOCKUP,
+  PARIS_BREST,
+  PASTRY,
+  PER_KILOGRAM,
+  recipe,
+  TART,
+  TARTS,
+} from "../testing/recipes-of-the-mockup.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional recipes of the mockup (m1.html, view 2, and Prune A's Recettes): the
 // core is the test's, in the stage, and answers the list as it writes it.
 const MESSAGE = "An example of a message.";
-
-const category = (number: number) =>
-  aCategory().withId(`00000000-0000-4000-8000-0000000005c${number}`);
-const TARTS = category(1).named("Tartes et flans").coloured("gold").withIcon("citrus").build();
-const BISCUITS = category(2).named("Biscuits").coloured("amber").withIcon("cookie").build();
-const CHOUX = category(3).named("Choux").coloured("copper").withIcon("croissant").build();
-const ENTREMETS = category(4).named("Entremets").coloured("rose").withIcon("cake-slice").build();
-const BASES = category(5).named("Bases").coloured("lavender").withIcon("layers").build();
-const CATEGORIES = [TARTS, BISCUITS, CHOUX, ENTREMETS, BASES];
-
-const recipe = (number: number) =>
-  aShownRecipe().withId(`00000000-0000-4000-8000-0000000007${String(number).padStart(2, "0")}`);
-const PER_PIECE = "/ pièce";
-const PER_KILOGRAM = "/ kg";
-
-// The recipes of the mockup, each with its icon, its batch and its material cost per unit as the
-// core writes them.
-const TART = recipe(1)
-  .named("Tartelette citron meringuée")
-  .withIcon("tartelette")
-  .ofBatch("12 pièces")
-  .costing("0,77 €", PER_PIECE)
-  .missing("1 ingrédient sans prix")
-  .build();
-const FLAN = recipe(2)
-  .named("Flan vanille")
-  .withIcon("flan")
-  .ofBatch("8 parts")
-  .costing("0,62 €", PER_PIECE)
-  .build();
-const COOKIE = recipe(3)
-  .named("Cookie chocolat noisette")
-  .withIcon("cookie")
-  .ofBatch("24 pièces")
-  .costing("0,41 €", PER_PIECE)
-  .build();
-const FINANCIER = recipe(4)
-  .named("Financier noisette")
-  .withIcon("financier")
-  .ofBatch("30 pièces")
-  .costing("0,28 €", PER_PIECE)
-  .build();
-const PARIS_BREST = recipe(5)
-  .named("Paris-brest individuel")
-  .withIcon("paris-brest")
-  .ofBatch("10 pièces")
-  .costing("0,98 €", PER_PIECE)
-  .build();
-const ENTREMETS_CAKE = recipe(6)
-  .named("Entremets framboise pistache")
-  .withIcon("entremets")
-  .ofBatch("2 entremets")
-  .costing("9,40 €", PER_PIECE)
-  .build();
-const PASTRY = recipe(7)
-  .named("Pâte sucrée")
-  .withIcon("layers")
-  .ofBatch("1,2 kg")
-  .costing("4,61 €", PER_KILOGRAM)
-  .build();
-const LEMON_CURD = recipe(8)
-  .named("Crème citron")
-  .withIcon("citron")
-  .ofBatch("1,5 kg")
-  .costing("10,25 €", PER_KILOGRAM)
-  .build();
-const MERINGUE = recipe(9)
-  .named("Meringue italienne")
-  .withIcon("meringue")
-  .ofBatch("600 g")
-  .costing("4,00 €", PER_KILOGRAM)
-  .build();
-const CUSTARD = recipe(10)
-  .named("Crème pâtissière vanille")
-  .withIcon("creme")
-  .ofBatch("1,8 kg")
-  .costing("4,10 €", PER_KILOGRAM)
-  .build();
-
-// The lines of the mockup as the core orders and writes them: the categories in their order, each
-// line's recipes in the order of French.
-const TARTS_LINE: LineOfRecipes = {
-  category: TARTS,
-  countShown: "2 recettes",
-  recipes: [FLAN, TART],
-};
-const BISCUITS_LINE: LineOfRecipes = {
-  category: BISCUITS,
-  countShown: "2 recettes",
-  recipes: [COOKIE, FINANCIER],
-};
-const CHOUX_LINE: LineOfRecipes = {
-  category: CHOUX,
-  countShown: "1 recette",
-  recipes: [PARIS_BREST],
-};
-const BASES_LINE: LineOfRecipes = {
-  category: BASES,
-  countShown: "4 recettes",
-  recipes: [LEMON_CURD, CUSTARD, MERINGUE, PASTRY],
-};
-
-// The list of the mockup as the core writes it with no filter.
-const OF_THE_MOCKUP: ShownRecipes = {
-  lines: [
-    TARTS_LINE,
-    BISCUITS_LINE,
-    CHOUX_LINE,
-    { category: ENTREMETS, countShown: "1 recette", recipes: [ENTREMETS_CAKE] },
-    BASES_LINE,
-  ],
-  count: 10,
-  countShown: "10 recettes",
-  toCompleteShown: "1",
-  keptShown: null,
-  chips: {
-    everyShown: "10",
-    toCompleteShown: "1",
-    categories: [
-      { category: TARTS, countShown: "2" },
-      { category: BISCUITS, countShown: "2" },
-      { category: CHOUX, countShown: "1" },
-      { category: ENTREMETS, countShown: "1" },
-      { category: BASES, countShown: "4" },
-    ],
-  },
-};
 
 // The line of the tartlet alone, the one recipe to complete.
 const TART_TO_COMPLETE: LineOfRecipes = {
@@ -1159,7 +1049,16 @@ test("CPT-07.5 AC4: a search of spaces alone keeps every recipe and says nothing
   await expect(page.getByRole("status")).toHaveText("");
 });
 
-const OTHER_WAYS = "Autres façons de créer une recette";
+const NEW_RECIPE_BUTTON = "Nouvelle recette";
+
+/** Answers the settings of the assistant with the reading of a photo on, from now on. */
+function answerTheReadingOn(page: Page): void {
+  answerCommand(page, {
+    command: "readAssistantSettings",
+    arguments: [],
+    answer: { on: true, keyEnding: "7Qa2" },
+  });
+}
 
 test("CPT-24.8 AC1: with the reading of a photo off, Nouvelle recette is the button of today, with no menu", async ({
   page,
@@ -1167,47 +1066,49 @@ test("CPT-24.8 AC1: with the reading of a photo off, Nouvelle recette is the but
   answerTheRecipes(page, OF_THE_MOCKUP);
   await openTheRecipes(page, "reading-off");
 
-  await expect(page.getByRole("button", { name: "Nouvelle recette" })).toBeVisible();
-  await expect(page.getByRole("button", { name: OTHER_WAYS })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: NEW_RECIPE_BUTTON })).toHaveAttribute(
+    "aria-haspopup",
+    "dialog",
+  );
 });
 
-test("CPT-24.8 AC1: with the reading of a photo on, the arrow of Nouvelle recette opens the menu of its two ways, and Depuis une photo… opens its screen", async ({
+test("CPT-24.8 AC1, CPT-25.23 AC1: with the reading of a photo on, Nouvelle recette opens Prune A's context menu of its ways, the photo after a separator, and Depuis une photo… opens its sheet over the list", async ({
   page,
 }) => {
   answerTheRecipes(page, OF_THE_MOCKUP);
-  answerCommand(page, {
-    command: "readAssistantSettings",
-    arguments: [],
-    answer: { on: true, keyEnding: "7Qa2" },
-  });
+  answerTheReadingOn(page);
   answerCommand(page, { command: "readPhotoReading", arguments: [], answer: { state: "none" } });
   await openTheRecipes(page, "new-recipe-menu");
 
-  await page.getByRole("button", { name: OTHER_WAYS }).click();
+  await page.getByRole("button", { name: NEW_RECIPE_BUTTON }).click();
 
-  await expect(page.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo…⇧⌘N"]);
+  const menu = page.getByRole("menu", { name: NEW_RECIPE_BUTTON });
+  await expect(menu.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo…⇧⌘N"]);
+  await expect(menu.getByRole("separator")).toHaveCount(1);
+  const fromAPhoto = menu.getByRole("menuitem", { name: "Depuis une photo…" });
+  await fromAPhoto.hover();
+  await expect(fromAPhoto).toHaveAttribute("data-highlighted", "");
   await keepScreen(page);
-  await page.getByRole("menuitem", { name: "Depuis une photo…" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
-    "Nouvelle recette depuis une photo",
-  );
+  await fromAPhoto.click();
+  await expect(
+    page.getByRole("dialog", { name: "Nouvelle recette depuis une photo" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/recettes\/depuis-une-photo$/u);
 });
 
 test("CPT-24.8 AC1: Recette vide opens the creation of a recipe, as the button does", async ({
   page,
 }) => {
   answerTheRecipes(page, OF_THE_MOCKUP);
-  answerCommand(page, {
-    command: "readAssistantSettings",
-    arguments: [],
-    answer: { on: true, keyEnding: "7Qa2" },
-  });
+  answerTheReadingOn(page);
   await openTheRecipes(page, "empty-recipe");
 
-  await page.getByRole("button", { name: OTHER_WAYS }).click();
+  await page.getByRole("button", { name: NEW_RECIPE_BUTTON }).click();
   await page.getByRole("menuitem", { name: "Recette vide" }).click();
 
   await expect(sheet(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: NEW_RECIPE_BUTTON })).toBeFocused();
 });
 
 test("CPT-24.8: Nouvelle recette in the menu Fichier opens the list on the creation of a recipe", async ({

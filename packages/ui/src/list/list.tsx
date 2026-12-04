@@ -12,7 +12,21 @@ export type RowBadge = {
   readonly colour: BadgeColour;
   readonly icon: Icon;
   readonly size?: BadgeSize;
+  /** What the badge means, for one that says what the text of the row does not: "Assistant". */
+  readonly label?: string;
 };
+
+/** The badge of a row, at its size, named when it says something of its own. */
+function RowBadgeShown({ badge }: { readonly badge: RowBadge }): ReactElement {
+  return (
+    <Badge
+      colour={badge.colour}
+      icon={badge.icon}
+      size={badge.size ?? BadgeSize.Medium}
+      {...(badge.label === undefined ? {} : { label: badge.label })}
+    />
+  );
+}
 
 const toneOf = (tone: RowTone): string | undefined => (tone === RowTone.Plain ? undefined : tone);
 
@@ -51,7 +65,19 @@ export type ListRowProps = {
   readonly isFlagged?: boolean;
   /** Aligned to the top, for a row whose text wraps. */
   readonly isTop?: boolean;
-  /** Controls before the value: a tag, a small button. */
+  /**
+   * A title and a subtitle that wrap rather than end in an ellipsis: a long word breaks inside the
+   * row, and a line break typed in a note is kept.
+   */
+  readonly isWrapped?: boolean;
+  /**
+   * What chooses the object of the row, to open it in the inspector: the whole row is then a
+   * button, `aria-current` on the one selected, and holds no control of its own.
+   */
+  readonly onSelect?: () => void;
+  /** The button of a row that selects, for a screen that brings the focus to it. */
+  readonly selectRef?: Ref<HTMLButtonElement>;
+  /** Controls before the value: a tag, a small button; a mark alone in a row that selects. */
   readonly children?: ReactNode;
   /**
    * The row, for an owner that gives it the focus once its object changed: the row is then a
@@ -60,7 +86,10 @@ export type ListRowProps = {
   readonly ref?: Ref<HTMLLIElement>;
 };
 
-/** Prune A's `ListRow`: a badge, a title and its subtitle, controls, and a value at the end. */
+/**
+ * Prune A's `ListRow`: a badge, a title and its subtitle, controls, and a value at the end. A row
+ * that selects is a button as wide as the row.
+ */
 export function ListRow({
   title,
   subtitle,
@@ -73,9 +102,30 @@ export function ListRow({
   isSelected = false,
   isFlagged = false,
   isTop = false,
+  isWrapped = false,
+  onSelect,
+  selectRef,
   children,
   ref,
 }: ListRowProps): ReactElement {
+  const parts = (
+    <>
+      {number === undefined ? null : <span className="ui-row-number">{number}</span>}
+      {badge === undefined ? null : <RowBadgeShown badge={badge} />}
+      <RowText
+        title={title}
+        subtitle={subtitle}
+        subtitleTone={subtitleTone}
+        isWrapped={isWrapped}
+      />
+      {children === undefined ? null : <span className="ui-row-end">{children}</span>}
+      {value === undefined ? null : (
+        <span className={isFigure ? "ui-row-figure" : "ui-row-value"} data-tone={toneOf(valueTone)}>
+          {value}
+        </span>
+      )}
+    </>
+  );
   return (
     <li
       ref={ref}
@@ -84,17 +134,21 @@ export function ListRow({
       data-selected={isSelected ? "" : undefined}
       data-flagged={isFlagged ? "" : undefined}
       data-top={isTop ? "" : undefined}
+      data-selects={onSelect === undefined ? undefined : ""}
     >
-      {number === undefined ? null : <span className="ui-row-number">{number}</span>}
-      {badge === undefined ? null : (
-        <Badge colour={badge.colour} icon={badge.icon} size={badge.size ?? BadgeSize.Medium} />
-      )}
-      <RowText title={title} subtitle={subtitle} subtitleTone={subtitleTone} />
-      {children === undefined ? null : <div className="ui-row-end">{children}</div>}
-      {value === undefined ? null : (
-        <span className={isFigure ? "ui-row-figure" : "ui-row-value"} data-tone={toneOf(valueTone)}>
-          {value}
-        </span>
+      {onSelect === undefined ? (
+        parts
+      ) : (
+        <button
+          type="button"
+          className="ui-row-select"
+          data-icon-holder=""
+          aria-current={isSelected ? "true" : undefined}
+          onClick={onSelect}
+          ref={selectRef}
+        >
+          {parts}
+        </button>
       )}
     </li>
   );
@@ -105,13 +159,15 @@ export function RowText({
   title,
   subtitle,
   subtitleTone = RowTone.Plain,
+  isWrapped = false,
 }: {
   readonly title: ReactNode;
   readonly subtitle?: ReactNode;
   readonly subtitleTone?: RowTone;
+  readonly isWrapped?: boolean;
 }): ReactElement {
   return (
-    <span className="ui-row-text">
+    <span className="ui-row-text" data-wrapped={isWrapped ? "" : undefined}>
       <b>{title}</b>
       {subtitle === undefined ? null : <small data-tone={toneOf(subtitleTone)}>{subtitle}</small>}
     </span>
@@ -163,7 +219,16 @@ export type EventRowProps = {
   readonly detail?: ReactNode;
   /** When, as the core writes it: "14:02". */
   readonly time: string;
+  /** The moment itself, machine-readable, which the time is written from: "2026-12-04T14:02:00Z". */
+  readonly dateTime?: string;
   readonly isSelected?: boolean;
+  /** A sentence and a detail that wrap rather than end in an ellipsis: a long word breaks. */
+  readonly isWrapped?: boolean;
+  /**
+   * The id of a row the screen may bring the focus to, the first of those it adds: the row then
+   * takes the focus from a script, never from Tab.
+   */
+  readonly id?: string;
   readonly children?: ReactNode;
 };
 
@@ -175,12 +240,19 @@ export function EventRow({
   object,
   detail,
   time,
+  dateTime,
   isSelected = false,
+  isWrapped = false,
+  id,
   children,
 }: EventRowProps): ReactElement {
   return (
-    <li className="ui-row" data-selected={isSelected ? "" : undefined}>
-      <Badge colour={badge.colour} icon={badge.icon} size={badge.size ?? BadgeSize.Medium} />
+    <li
+      className="ui-row"
+      data-selected={isSelected ? "" : undefined}
+      {...(id === undefined ? {} : { id, tabIndex: -1 })}
+    >
+      <RowBadgeShown badge={badge} />
       <RowText
         title={
           <>
@@ -190,9 +262,16 @@ export function EventRow({
           </>
         }
         subtitle={detail}
+        isWrapped={isWrapped}
       />
       {children}
-      <span className="ui-row-time">{time}</span>
+      {dateTime === undefined ? (
+        <span className="ui-row-time">{time}</span>
+      ) : (
+        <time className="ui-row-time" dateTime={dateTime}>
+          {time}
+        </time>
+      )}
     </li>
   );
 }

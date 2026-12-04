@@ -47,6 +47,38 @@
   background: var(--surface-sunken);
 }
 
+/* A row that selects its object: the whole row is its button, which takes the padding of the row
+   and its parts. */
+.ui-row[data-selects] {
+  padding: 0;
+}
+
+.ui-row-select {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--size-row);
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.ui-row-select > * + * {
+  margin-left: var(--space-12);
+}
+
+.ui-keys-focus .ui-row-select:focus {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-offset) - 2px);
+}
+
 .ui-row-number {
   display: flex;
   flex: none;
@@ -88,6 +120,15 @@
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A text that wraps: a long word breaks inside the row (`overflow-wrap: anywhere` as Safari 13.1
+   has it), and a line break written in a note is kept. */
+.ui-row-text[data-wrapped] > b,
+.ui-row-text[data-wrapped] > small {
+  overflow: visible;
+  white-space: pre-line;
+  word-break: break-word;
 }
 
 .ui-row-text > small[data-tone="warn"],

@@ -76,8 +76,7 @@ export const catalog = {
       search: "Chercher une recette",
       noMatch: "Aucune recette ne correspond.",
       newRecipe: "Nouvelle recette",
-      // The menu of Nouvelle recette, while the reading of a photo is on (CPT-24.8).
-      otherWays: "Autres façons de créer une recette",
+      // The menu of Nouvelle recette, while the reading of a photo is on (CPT-24.8, CPT-25.23).
       emptyRecipe: "Recette vide",
       fromAPhoto: "Depuis une photo…",
       // The first launch, with no recipe at all.
@@ -121,23 +120,22 @@ export const catalog = {
         name: "Nom",
         category: "Catégorie",
         noCategory: "Sans catégorie",
-        components: "Composants",
-        componentsHint: `Chaque ligne est rattachée par ${PRODUCT_NAME} à un article ou à une recette existante, par son nom. Un nom qu'il ne trouve pas devient un nouvel article, sans prix. Cliquer sur un nom le change pour un autre article ou une recette, comme dans l'ajout d'un composant.`,
+        // The labels of the parts of the draft, with how many lines and steps it holds.
+        components: "Composants, {{count}}",
         // After the name of a line, its note as it was read: `Beurre doux, fondu`.
         note: ", {{note}}",
-        newArticle: "Nouvel article",
+        newArticle: "à créer",
         illegible: "Ligne illisible",
         change: "Changer l'article de la ligne {{name}}",
         search: "Article ou recette de la ligne",
         quantity: "Quantité de {{name}}",
-        leave: "Laisser",
         leaveLine: "Laisser la ligne {{name}}",
         takeBack: "Reprendre",
         takeBackLine: "Reprendre la ligne {{name}}",
         left: "Laissée\u202f: pas ajoutée.",
-        steps: "Étapes",
-        stepsHint:
-          "Les temps ne sont repris que s'ils sont écrits sur la fiche. Tout se corrige ici, ou plus tard sur la page de la recette.",
+        steps: "Étapes, {{count}}",
+        // Between the times of a step, a time of work and one of an appliance.
+        timesSeparator: ", ",
         noTime: "Aucun temps",
         // The unit after the quantity of a line, as the mockup writes it.
         unit: {
@@ -429,19 +427,22 @@ export const catalog = {
     },
     suppliers: {
       title: "Fournisseurs",
-      footnote:
-        "Un fournisseur est un nom et une note. Ce qui s'achète chez chacun forme le rapport fournisseur.",
       loadFailed: "Les fournisseurs n'ont pas pu être chargés.",
       newSupplier: "Nouveau fournisseur",
-      none: "Aucun fournisseur pour l'instant.",
-      noneInvitation: "Crée le premier\u202f: son nom, et une note si tu veux.",
-      createFirst: "Créer le premier fournisseur",
+      none: "Aucun fournisseur",
+      empty: {
+        title: "Pas encore de fournisseur",
+        text: "Son nom, et une note si tu veux.",
+      },
+      withoutNote: "Sans note",
+      inspector: "Fournisseur choisi",
+      theSupplier: "Le fournisseur",
       name: "Nom",
       nameOfTheSupplier: "Nom du fournisseur",
       note: "Note",
       noteOfTheSupplier: "Note du fournisseur",
       noNote: "Aucune note",
-      optional: "facultatif",
+      optionalNote: "Facultative",
       create: "Créer le fournisseur",
       creating: "Création en cours…",
       cancel: "Annuler",
@@ -734,7 +735,8 @@ export const catalog = {
     subtitle: "Ce qui a changé, du plus récent au plus ancien",
     chips: "Auteur",
     all: "Tout",
-    none: "Rien n'a encore changé.",
+    none: "Rien n'a encore changé",
+    noneSubtitle: "Aucune modification",
     noneExplanation:
       "Chaque création, modification ou suppression s'écrira ici, avec son auteur et l'heure.",
     loadFailed: "L'activité n'a pas pu être chargée.",
@@ -747,47 +749,48 @@ export const catalog = {
       assistant: "Assistant",
       system: "Système",
     },
-    // What an actor did, after its name, by kind of object and action.
+    // What an actor did, after its name and before the name of its object, by kind of object and
+    // action (`said-change.ts` gives the object).
     said: {
       article: {
-        created: "a créé l'article {{name}}",
-        changed: "a modifié l'article {{name}}",
-        deleted: "a supprimé l'article {{name}}",
+        created: "a créé l'article",
+        changed: "a modifié l'article",
+        deleted: "a supprimé l'article",
       },
       supplier: {
-        created: "a créé le fournisseur {{name}}",
-        changed: "a modifié le fournisseur {{name}}",
-        deleted: "a supprimé le fournisseur {{name}}",
+        created: "a créé le fournisseur",
+        changed: "a modifié le fournisseur",
+        deleted: "a supprimé le fournisseur",
       },
       offer: {
-        created: "a ajouté une offre de {{supplier}} à {{article}}",
-        changed: "a modifié l'offre de {{supplier}} pour {{article}}",
-        deleted: "a supprimé l'offre de {{supplier}} pour {{article}}",
+        created: "a ajouté une offre de {{supplier}} à",
+        changed: "a modifié l'offre de {{supplier}} pour",
+        deleted: "a supprimé l'offre de {{supplier}} pour",
       },
       purchasePrice: {
-        created: "a ajouté un prix à {{article}}",
-        changed: "a corrigé un prix de {{article}}",
-        deleted: "a supprimé un prix de {{article}}",
+        created: "a ajouté un prix à",
+        changed: "a corrigé un prix de",
+        deleted: "a supprimé un prix de",
       },
       recipe: {
-        created: "a créé la recette {{name}}",
-        changed: "a modifié la recette {{name}}",
-        deleted: "a supprimé la recette {{name}}",
+        created: "a créé la recette",
+        changed: "a modifié la recette",
+        deleted: "a supprimé la recette",
       },
       component: {
-        created: "a ajouté {{component}} à {{recipe}}",
-        changed: "a modifié {{recipe}}",
-        deleted: "a retiré {{component}} de {{recipe}}",
+        created: "a ajouté {{component}} à",
+        changed: "a modifié",
+        deleted: "a retiré {{component}} de",
       },
       step: {
-        created: "a ajouté une étape à {{recipe}}",
-        changed: "a modifié une étape de {{recipe}}",
-        deleted: "a supprimé une étape de {{recipe}}",
+        created: "a ajouté une étape à",
+        changed: "a modifié une étape de",
+        deleted: "a supprimé une étape de",
       },
       category: {
-        created: "a créé la catégorie {{name}}",
-        changed: "a modifié la catégorie {{name}}",
-        deleted: "a supprimé la catégorie {{name}}",
+        created: "a créé la catégorie",
+        changed: "a modifié la catégorie",
+        deleted: "a supprimé la catégorie",
       },
       other: {
         created: "a créé un objet",

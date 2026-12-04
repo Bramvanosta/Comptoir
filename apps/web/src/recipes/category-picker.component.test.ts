@@ -72,12 +72,13 @@ const answerTheCost = (page: Page) =>
 
 /**
  * What the core's search of the icons proposes for each name a test types for a new category: the
- * entremets for "Entremets", nothing for the others, whose grid keeps the first of its group.
+ * entremets for "Entremets", the croissant for "Viennoiseries", nothing for "biscuits", whose grid
+ * keeps the first of its group.
  */
 const PROPOSED_FOR_A_NAME: readonly (readonly [string, readonly FoundIcon[]])[] = [
   ["Entremets", [{ key: "entremets", name: "Entremets" }]],
   ["biscuits", []],
-  ["Viennoiseries", []],
+  ["Viennoiseries", [{ key: "croissant", name: "Croissant" }]],
 ];
 
 async function openTheTart(page: Page, state: string, held = THE_TART): Promise<void> {
@@ -939,7 +940,7 @@ const VIENNOISERIES = aCategory()
   .withId("00000000-0000-4000-8000-0000000005c6")
   .named("Viennoiseries")
   .coloured("amber")
-  .withIcon("madeleine")
+  .withIcon("croissant")
   .build();
 
 /**
@@ -973,7 +974,7 @@ test("CPT-25.18 AC3: a category created with one of the eight hues and an icon o
   await openTheTart(page, "category-new");
   const creation = answerTheCreation(
     page,
-    { name: "Viennoiseries", colour: "amber", icon: "madeleine" },
+    { name: "Viennoiseries", colour: "amber", icon: "croissant" },
     VIENNOISERIES,
   );
   const withIt = [...CATEGORIES, VIENNOISERIES];
@@ -990,9 +991,9 @@ test("CPT-25.18 AC3: a category created with one of the eight hues and an icon o
   await expect(icons).toHaveCount(8);
   await newName(page).fill("Viennoiseries");
   await popover(page).getByRole("radio", { name: "Ambre" }).check();
-  // The core proposes nothing for the name: the grid keeps the first eight of its group.
-  await expect(icons.first()).toHaveAccessibleName("Tartelette");
-  await popover(page).getByRole("radio", { name: "Madeleine" }).check();
+  // The core proposes the croissant for the name: first in the grid, and chosen.
+  await expect(icons.first()).toHaveAccessibleName("Croissant");
+  await expect(icons.first()).toBeChecked();
   // The icon chosen is filled with the hue chosen.
   await expect(popover(page).locator(".category-creation-icon[data-colour]")).toHaveAttribute(
     "data-colour",
@@ -1006,7 +1007,7 @@ test("CPT-25.18 AC3: a category created with one of the eight hues and an icon o
   expect(choice).toHaveLength(1);
   const chipBadge = categoryChip(page, "Viennoiseries").locator(".ui-badge");
   await expect(chipBadge).toHaveAttribute("data-colour", "amber");
-  await expect(chipBadge.locator("svg")).toHaveAttribute("data-icon", "madeleine");
+  await expect(chipBadge.locator("svg")).toHaveAttribute("data-icon", "croissant");
   await expect(sidebarEntry(page, "Viennoiseries")).toHaveAttribute("aria-current", "page");
 });
 

@@ -107,3 +107,9 @@ fn cpt_25_24_a_name_proposes_its_icon_then_those_of_its_words_then_those_it_find
     assert_eq!(proposed("tartel"), ["tartelette"]);
     assert_eq!(proposed("").len(), 171);
 }
+
+#[test]
+fn an_icon_answers_to_the_words_the_catalogue_adds_to_its_name() {
+    assert_eq!(suggested("Graines de pavot"), Some("nut"));
+    assert_eq!(suggested("Viennoiseries"), Some("croissant"));
+}

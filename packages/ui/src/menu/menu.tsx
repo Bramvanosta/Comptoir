@@ -2,6 +2,8 @@ import {
   Fragment,
   type KeyboardEvent,
   type ReactElement,
+  type Ref,
+  useCallback,
   useEffect,
   useEffectEvent,
   useId,
@@ -9,6 +11,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useElementRef } from "../element-ref/element-ref.ts";
 import type { Icon } from "../icons.tsx";
 import { Align, Side, useLayer } from "../layer/layer.ts";
 import { useOverlayContainer } from "../overlay-layer/overlay-layer.tsx";
@@ -27,12 +30,16 @@ export type MenuItem = {
   readonly tone?: MenuItemTone;
   /** The keys that choose the same from the keyboard, as macOS writes them (`⇧⌘N`), after it. */
   readonly shortcut?: string;
+  /** Drawn after a separator, apart from the entries before it: another kind of action. */
+  readonly isSeparated?: boolean;
 };
 
 export type MenuProps = {
   readonly trigger: Trigger;
   readonly items: readonly MenuItem[];
   readonly onChoose: (value: string) => void;
+  /** The button of the menu, for what an entry opens and gives the focus back to once closed. */
+  readonly triggerRef?: Ref<HTMLElement>;
 };
 
 // The menu drops under its trigger, aligned on its right edge, at the gap of the mockup's `.menu`.
@@ -54,7 +61,7 @@ type Focused = { readonly value: string; readonly isByKeyboard: boolean };
  * press outside close it without choosing. Closed, the focus is back on the trigger. Assistive
  * technology hears a menu of items, named by the trigger.
  */
-export function Menu({ trigger, items, onChoose }: MenuProps): ReactElement {
+export function Menu({ trigger, items, onChoose, triggerRef }: MenuProps): ReactElement {
   const [opened, setOpened] = useState<From | undefined>(undefined);
   const [focused, setFocused] = useState<Focused | undefined>(undefined);
   // Whether what moves the focus next is a key, so that the entry draws its ring (Safari 13.1 has
@@ -79,6 +86,15 @@ export function Menu({ trigger, items, onChoose }: MenuProps): ReactElement {
   const menuId = `${id}menu`;
   const entries = useRef(new Map<string, HTMLElement>());
   const values = items.map(({ value }) => value);
+  const giveTheTrigger = useElementRef(triggerRef);
+  const holdTheTrigger = layer.trigger;
+  const triggerOf = useCallback(
+    (element: HTMLElement | null) => {
+      holdTheTrigger(element);
+      giveTheTrigger(element);
+    },
+    [holdTheTrigger, giveTheTrigger],
+  );
 
   // Opened, the focus goes to the entry the key asked, once the entries are in the page: once per
   // opening, not again when the owner gives new entries.
@@ -129,7 +145,7 @@ export function Menu({ trigger, items, onChoose }: MenuProps): ReactElement {
   return (
     <>
       <button
-        ref={layer.trigger}
+        ref={triggerOf}
         type="button"
         id={triggerId}
         {...attributesOf(trigger)}
@@ -164,14 +180,22 @@ export function Menu({ trigger, items, onChoose }: MenuProps): ReactElement {
               >
                 {items.map(
                   (
-                    { value, label, icon: ItemIcon, tone = MenuItemTone.Plain, shortcut },
+                    {
+                      value,
+                      label,
+                      icon: ItemIcon,
+                      tone = MenuItemTone.Plain,
+                      shortcut,
+                      isSeparated = false,
+                    },
                     index,
                   ) => (
                     <Fragment key={value}>
                       {/* What removes comes last, after a separator, as a menu of macOS has it. */}
-                      {tone === MenuItemTone.Danger &&
-                      index > 0 &&
-                      items[index - 1]?.tone !== MenuItemTone.Danger ? (
+                      {index > 0 &&
+                      (isSeparated ||
+                        (tone === MenuItemTone.Danger &&
+                          items[index - 1]?.tone !== MenuItemTone.Danger)) ? (
                         <hr className="ui-menu-separator" />
                       ) : null}
                       <div

@@ -519,8 +519,11 @@ export type DraftAppliance = {
 /**
  *  What a line of the draft is a quantity of: an article or a recipe of the station, by its
  *  identifier and its name, an ingredient to create in the unit given, or nothing the core named.
+ *  Each but the last with the key of its icon in the catalogue: an article's own, a recipe's own
+ *  with its category, whose hue its badge takes, and the one a new ingredient will have once
+ *  created, suggested by its name.
  */
-export type DraftContent = { kind: "article"; id: string; name: string } | { kind: "recipe"; id: string; name: string } | { kind: "new_ingredient"; name: string; unit: Unit } | { kind: "unknown" };
+export type DraftContent = { kind: "article"; id: string; name: string; icon: string } | { kind: "recipe"; id: string; name: string; icon: string; categoryId: string | null } | { kind: "new_ingredient"; name: string; unit: Unit; icon: string } | { kind: "unknown" };
 
 /**
  *  What creates a recipe from its draft, as the person kept it: its name, its yield, a decimal
@@ -855,10 +858,12 @@ export type JournalActor =
 
 /**
  *  Every actor of the journal once, the one whose latest entry was recorded last first, each with
- *  its count and its hue.
+ *  its count and its hue; and the number of every entry, written (`9`), the count of the chip that
+ *  keeps every actor.
  */
 export type JournalActors = {
 	actors: CountedActor[],
+	countShown: string,
 };
 
 /**
