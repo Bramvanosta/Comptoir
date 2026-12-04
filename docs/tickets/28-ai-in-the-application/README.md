@@ -6,9 +6,9 @@ Milestone: IA, AI in the application.
 
 ## Notes
 
-The screens are mocked up on the Prune A canvas, page "IA", built from the `AI_SCREENS` of [`../../design/prune-a/build/screens.mjs`](../../design/prune-a/build/screens.mjs); Bram validates them before the tickets are written (choice F, Q-603). Epic 24 brings what every use stands on: the port of the AI in the core and its adapter for Anthropic's API, the tab Assistant of the Réglages with the key in the Keychain, the month's count and its cap, and the source of an entry of the journal. Every use here is off until the AI is turned on, sends nothing without a gesture of the person, says what leaves the Mac and what it costs, and writes only through the commands a person uses by hand, journaled under "Ce poste" with its source (choice E). The model computes no figure: every cost, margin and rate shown is the core's.
+The screens are mocked up on the Prune A canvas, page "IA", built from the `AI_SCREENS` of [`../../design/prune-a/build/screens.mjs`](../../design/prune-a/build/screens.mjs); Bram validated them on 2026-12-04 (choice F); the tickets are written in full when IA approaches (Q-603). Epic 24 brings what every use stands on: the port of the AI in the core and its adapter for Anthropic's API, the tab Assistant of the Réglages with the key in the Keychain, the month's count and its cap, and the source of an entry of the journal. Every use here is off until the AI is turned on, sends nothing without a gesture of the person, says what leaves the Mac and what it costs, and writes only through the commands a person uses by hand, journaled under "Ce poste" with its source (choice E). The model computes no figure: every cost, margin and rate shown is the core's.
 
-The tickets, only titled until then:
+The tickets, only titled until IA approaches:
 
 - **CPT-28.1 Steps from a text.** A text typed fast or dictated becomes steps with their times; a time not said stays to add, never invented, and an appliance not known stays to link. Mockup `IA-etapes`.
 - **CPT-28.2 Steps rewritten.** The steps typed fast, rewritten as sentences of a technical sheet, the old text struck through below; times, appliances and rests unchanged, and ⌘Z brings the old text back. Mockup `IA-reecrire`.

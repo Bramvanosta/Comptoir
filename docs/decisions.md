@@ -608,6 +608,14 @@ Claude's calls, 2026-12-04, when Bram asked to rewrite the tickets of M2 at once
 
 Decided by Bram the same day on the two points left to him: "Rouge comme Q-1009, et le nom seulement sur Établissement". A margin rate under its target is red however close it is, amber staying for an incomplete cost, and the mockups now draw it so; the name of the venue is typed on Établissement alone, and the Réglages lose "Nom de l'établissement".
 
+### The mockups of the drinks, M3 and IA validated
+
+Decided by Bram on 2026-12-04: "M2 : je valide les maquettes boissons. M3 : je valide les maquettes. AI : je valide les maquettes."
+
+- The drinks of M2 (`Boissons`, `Boisson-tasse`), the screens of M3 (`screens-m3.mjs`) and those of IA (the page "IA" of the canvas) are validated. The tickets of M3 and IA stay titled in their epic until the milestone approaches (Q-603).
+- The point left in epic 16: a single price change asked by the assistant is not a request. It is applied at once, as Q-209 says, and sits in the journal. The requests keep the deletion, the bulk change of 6 prices and the recipe written in one call, all three covered by Q-209 and "A recipe in one write". `Activite-demandes` now shows three requests and the price in the journal.
+- R1 is done (Bram, the same day).
+
 ### The forecast, redrawn from a spreadsheet
 
 Decided by Bram on 2026-12-04, after comparing the proposed mockups of M4 with a forecast he had made in a spreadsheet (charges, investments and turnover in two workbooks, kept private). He followed Claude's ten recommendations and gave his status: no VAT (franchise). The forecast was redrawn in `screens-m4-next.mjs`, shown on the canvas page "En cours" until he confirmed it.

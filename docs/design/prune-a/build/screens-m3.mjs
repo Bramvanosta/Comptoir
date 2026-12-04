@@ -5,7 +5,7 @@ import { X, T, NAV, screen, B, sec, isec, label, ev } from "./screens.mjs";
 // ---------- the frame of M3: Achats gains its report, Activité counts the requests waiting ----------
 const navM3 = (pill) => NAV(true).map((g) => g.id === "ach" ? { ...g, items: [...g.items, { id: "rap", label: "Rapport" }] } : g.id === "act" ? { ...g, pill } : g);
 const side = (current, item, pill) => X("Sidebar", { venue: "Pâtisserie exemple", current, ...(item ? { currentItem: item } : {}), nav: navM3(pill), status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" });
-const scr = ({ nav, item, pill = 4, toolbar, content, inspector, over }) => screen({ side: side(nav, item, pill), toolbar, content, inspector, over });
+const scr = ({ nav, item, pill = 3, toolbar, content, inspector, over }) => screen({ side: side(nav, item, pill), toolbar, content, inspector, over });
 const grid = (cols, ...kids) => T("div", { style: { display: "grid", gridTemplateColumns: cols, gap: 16, alignItems: "start" } }, ...kids);
 const truck = (title, subtitle) => ({ name: { hue: "slate", icon: "truck", title, ...(subtitle ? { subtitle } : {}) } });
 
@@ -140,7 +140,6 @@ const scrRise = () => scr({ nav: "ach", item: "art",
 // ---------- Activité: the requests to validate ----------
 const actTb = (sub) => X("Toolbar", { title: "Activité", subtitle: sub }, X("Segmented", { items: ["Tout", "Ce poste", "Assistant exemple", "Système"], label: "Qui" }), X("SearchField", { placeholder: "Chercher", shortcut: "⌘F", width: 160 }));
 const REQ = {
-  farine: ["propose de changer le prix de", "Farine T55", "Minoterie exemple, sac de 25 kg : 0,92 € devient 0,98 € le kg, à partir du 1er déc. Demandé à 14:20."],
   del: ["demande de supprimer la recette", "Tarte fine aux pommes", "8 parts par fournée, vendue sur 2 canaux. Demandé à 15:40."],
   bulk: ["propose de changer 6 prix de", "Grossiste exemple", "Sucre semoule, oeufs entiers liquides, poudre d'amande et 3 autres, à partir du 1er déc. Demandé à 15:52."],
   recipe: ["propose de créer la recette", "Tarte amandine", "7 composants dont 2 nouveaux articles, 4 étapes. Demandé à 16:05."],
@@ -151,16 +150,18 @@ const req = (k, on) => {
   return on ? T("div", { style: { background: "var(--selected)" } }, row) : row;
 };
 const waiting = (keys, on) => sec("À valider", String(keys.length), X("List", { accent: true }, keys.map((k) => req(k, k === on))));
+// a single price is applied at once (Q-209): it is in the journal, not among the requests
 const today = (...extra) => sec("Aujourd'hui", "", X("List", {}, ...extra,
+  ev("blue", "bot", "Assistant exemple", "a ajouté un prix à", "Farine T55", "Minoterie exemple, sac de 25 kg : 0,92 € devient 0,98 € le kg, à partir du 1er déc.", "14:20"),
   ev("blue", "bot", "Assistant exemple", "a ajouté un prix à", "Beurre doux 82 %", "Laiterie exemple, plaque de 1 kg : 9,10 € devient 9,40 €.", "14:12"),
   ev("blue", "bot", "Assistant exemple", "a créé la recette", "Financier noisette", "8 composants, 5 étapes.", "14:10"),
   ev("slate", "user", "Ce poste", "a modifié", "Tartelette citron meringuée", "Crème citron : 550 g devient 600 g.", "11:32")));
-const ALL = ["farine", "del", "bulk", "recipe"];
+const ALL = ["del", "bulk", "recipe"];
 
-const scrRequests = () => scr({ nav: "act", toolbar: actTb("4 demandes à valider"), content: [waiting(ALL), today()] });
+const scrRequests = () => scr({ nav: "act", toolbar: actTb("3 demandes à valider"), content: [waiting(ALL), today()] });
 
 const decide = (...buttons) => X("Actions", {}, ...buttons);
-const scrReqDelete = () => scr({ nav: "act", toolbar: actTb("4 demandes à valider"), content: [waiting(ALL, "del"), today()],
+const scrReqDelete = () => scr({ nav: "act", toolbar: actTb("3 demandes à valider"), content: [waiting(ALL, "del"), today()],
   inspector: [
     X("InspectorHeader", { hue: "gold", icon: "tarte", title: "Tarte fine aux pommes", subtitle: "Suppression demandée par Assistant exemple à 15:40" }),
     isec("Ce qui part avec elle", "", X("Lines", {},
@@ -173,7 +174,7 @@ const scrReqDelete = () => scr({ nav: "act", toolbar: actTb("4 demandes à valid
   ] });
 
 const BULK = [["Sucre semoule", "sucre", "slate", "sac de 10 kg", "1,35 €", "1,41 €"], ["Oeufs entiers liquides", "egg", "amber", "bidon de 2 kg", "4,60 €", "4,75 €"], ["Poudre d'amande", "amande", "copper", "sac de 1 kg", "11,20 €", "11,90 €"], ["Pistache émondée", "pistache", "green", "sachet de 1 kg", "32,50 €", "33,80 €"], ["Thé vert en vrac", "the", "green", "sachet de 1 kg", "38,00 €", "39,50 €"], ["Beurre doux 82 %", "beurre", "gold", "carton de 10 kg, pas retenue", "8,90 €", "9,05 €"]];
-const scrReqBulk = () => scr({ nav: "act", toolbar: actTb("4 demandes à valider"), content: [waiting(ALL, "bulk"), today()],
+const scrReqBulk = () => scr({ nav: "act", toolbar: actTb("3 demandes à valider"), content: [waiting(ALL, "bulk"), today()],
   inspector: [
     X("InspectorHeader", { hue: "slate", icon: "truck", title: "6 prix de Grossiste exemple", subtitle: "Proposés par Assistant exemple à 15:52, à partir du 1er déc." }),
     isec("Les prix", "6, le kg", X("Lines", {}, BULK.map((b) => X("Line", { label: b[0], detail: b[3], before: b[4], value: b[5], tight: true })))),
@@ -184,7 +185,7 @@ const scrReqBulk = () => scr({ nav: "act", toolbar: actTb("4 demandes à valider
   ] });
 
 const NEWREC = [["Pâte sucrée", "rouleau", "lavender", "Recette, base", "360 g"], ["Beurre doux 82 %", "beurre", "gold", "Ingrédient", "120 g"], ["Sucre semoule", "sucre", "slate", "Ingrédient", "120 g"], ["Poudre d'amande", "amande", "copper", "Ingrédient", "120 g"], ["Oeufs entiers liquides", "egg", "amber", "Ingrédient", "100 g"], ["Poire au sirop", "poire", "green", "Nouvel article, sans offre", "400 g", true], ["Amandes effilées", "amande", "copper", "Nouvel article, sans offre", "30 g", true]];
-const scrReqRecipe = () => scr({ nav: "act", toolbar: actTb("4 demandes à valider"), content: [waiting(ALL, "recipe"), today()],
+const scrReqRecipe = () => scr({ nav: "act", toolbar: actTb("3 demandes à valider"), content: [waiting(ALL, "recipe"), today()],
   inspector: [
     X("InspectorHeader", { hue: "gold", icon: "tarte", title: "Tarte amandine", subtitle: "Proposée par Assistant exemple à 16:05", tags: ["Tartes et flans", "8 parts"] }),
     isec("Composants", "7, dont 2 nouveaux articles", X("List", {}, NEWREC.map((c) => X("ListRow", { hue: c[2], icon: c[1], badgeSize: 28, title: c[0], subtitle: c[3], value: c[4], ...(c[5] ? { subtitleTone: "warn" } : {}) })))),
@@ -198,8 +199,8 @@ const scrReqRecipe = () => scr({ nav: "act", toolbar: actTb("4 demandes à valid
 
 // a request refused: it leaves the list and stays in the journal (proposed)
 const refusedEv = ev("slate", "user", "Ce poste", "a refusé de supprimer", "Tarte fine aux pommes", "Demandé par Assistant exemple à 15:40. Rien n'a changé.", "15:44", true);
-const scrReqRefused = () => scr({ nav: "act", pill: 3, toolbar: actTb("3 demandes à valider"),
-  content: [waiting(["farine", "bulk", "recipe"]), today(refusedEv)],
+const scrReqRefused = () => scr({ nav: "act", pill: 2, toolbar: actTb("2 demandes à valider"),
+  content: [waiting(["bulk", "recipe"]), today(refusedEv)],
   inspector: [
     X("InspectorHeader", { hue: "gold", icon: "tarte", title: "Tarte fine aux pommes", subtitle: "Suppression refusée par ce poste à 15:44" }),
     isec("La demande", "", X("Lines", {},
@@ -224,17 +225,17 @@ const todayWith = (first, butter) => sec("Aujourd'hui", "", X("List", {}, first,
 const undoSheet = X("Sheet", { x: 526, width: 460, hue: "blue", icon: "history", title: "Annuler ce changement ?", text: "Le prix de 9,40 € du 12 nov. est retiré : 9,10 € redevient le prix actuel de Beurre doux 82 %. 6 recettes changent de coût." },
   X("Actions", {}, B("Garder"), B("Annuler le changement", { variant: "primary" })));
 const scrUndoAsk = () => scr({ nav: "act", pill: 1, toolbar: actTb("1 demande à valider"),
-  content: [waiting(["farine"]), todayWith(null, butterEv(true))],
+  content: [waiting(["bulk"]), todayWith(null, butterEv(true))],
   inspector: butterInspector("Ajouté par Assistant exemple aujourd'hui à 14:12", "9,10 €", "9,40 €", BUTTER_UNDO.map((l) => [l[0], l[1], l[3], l[2]]), X("Actions", {}, B("Annuler ce changement"))),
   over: undoSheet });
 const scrUndone = () => scr({ nav: "act", pill: 1, toolbar: actTb("1 demande à valider"),
-  content: [waiting(["farine"]), todayWith(ev("slate", "user", "Ce poste", "a annulé un changement de", "Beurre doux 82 %", "Le prix de 9,40 € est retiré, 9,10 € redevient le prix actuel.", "14:31", true), butterEv(false, "Annulé"))],
+  content: [waiting(["bulk"]), todayWith(ev("slate", "user", "Ce poste", "a annulé un changement de", "Beurre doux 82 %", "Le prix de 9,40 € est retiré, 9,10 € redevient le prix actuel.", "14:31", true), butterEv(false, "Annulé"))],
   inspector: butterInspector("Annulé par ce poste aujourd'hui à 14:31", "9,40 €", "9,10 €", BUTTER_UNDO, X("Actions", {}, B("Rétablir le changement"))),
   over: X("UndoBanner", { icon: "history", action: "Rétablir", shortcut: "⇧⌘Z" }, "Changement de Assistant exemple annulé") });
 
 // an entry that can no longer be undone: the same value changed since (proposed)
 const scrUndoBlocked = () => scr({ nav: "act", pill: 1, toolbar: actTb("1 demande à valider"),
-  content: [waiting(["farine"]), sec("Aujourd'hui", "", X("List", {},
+  content: [waiting(["bulk"]), sec("Aujourd'hui", "", X("List", {},
     ev("slate", "user", "Ce poste", "a modifié", "Tartelette citron meringuée", "Crème citron : 600 g devient 650 g.", "15:02"),
     ev("blue", "bot", "Assistant exemple", "a ajouté un prix à", "Beurre doux 82 %", "Laiterie exemple, plaque de 1 kg : 9,10 € devient 9,40 €.", "14:12"),
     ev("slate", "user", "Ce poste", "a modifié", "Tartelette citron meringuée", "Crème citron : 550 g devient 600 g.", "11:32", true)))],
@@ -251,7 +252,7 @@ export const SCREENS_M3 = [
   ["Rapport-prix-inchanges", "Achats", "Un fournisseur sans prix changé", scrSupplierFlat, "M3"],
   ["Article-comparer-offres", "Achats", "Comparer les offres d'un article", scrCompare, "M3"],
   ["Article-hausse", "Achats", "Une hausse et les recettes touchées, proposé", scrRise, "M3"],
-  ["Activite-demandes", "Activité", "Quatre demandes à valider, le compteur", scrRequests, "M3"],
+  ["Activite-demandes", "Activité", "Trois demandes à valider, le compteur", scrRequests, "M3"],
   ["Activite-demande-suppression", "Activité", "Demande de suppression", scrReqDelete, "M3"],
   ["Activite-demande-lot", "Activité", "Demande de changement en lot", scrReqBulk, "M3"],
   ["Activite-demande-recette", "Activité", "Demande de création d'une recette", scrReqRecipe, "M3"],
