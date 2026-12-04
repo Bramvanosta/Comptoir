@@ -72,6 +72,8 @@ export const EXAMPLE = {
   // each year against the one before
   growth: [["+ 8 %", 1.08], ["+ 5 %", 1.05]],
   prudent: { name: "Prudent", f: 0.8, amounts: { events: 3000 } },
+  // the other scenarios beside the base, after the prudent one
+  more: [{ name: "Ambitieux", f: 1.15, amounts: {} }],
   empty: { recipes: "16 sur 17", channels: "4 canaux, 14 prix" },
   // what the person writes for the bank, fictional
   project: { place: "un local de 40 m² en centre-ville, exemple", opening: "février 2027", status: "entreprise individuelle, micro-entreprise", activity: "salon de thé et pâtisserie, marché, commandes, brunchs et ateliers",
@@ -171,6 +173,9 @@ export function forecast(EX) {
   const BE0 = CHARGES1 / RATE, BEPAY = (CHARGES1 + 12 * EX.pay) / RATE;
   const low = (y) => y.rows.reduce((a, r) => (r.close < a.close ? r : a));
   const LOW = low(Y1), PR_LOW = low(PR);
+  // every scenario beside the base, the prudent one first
+  const SCS = [EX.prudent, ...(EX.more || [])].map((sc, i) => { const yr = i ? year(EX, { f: sc.f, amounts: sc.amounts || {} }) : PR; return { ...sc, Y: yr, low: low(yr) }; });
+  const scWhat = (sc) => [sc.f !== 1 ? `toutes les ventes à ${pct(sc.f, 0)}` : "", ...Object.entries(sc.amounts || {}).map(([k, v]) => `${lower(EX.sales.find((x) => x.key === k).name)} à ${eur(v)}`)].filter(Boolean).join(", ");
   const BUSY = Y1.rows.reduce((a, r) => (r.hours > a.hours ? r : a));
   const OPEN = sumOf(EX.days), OPENM = EX.days.filter((d) => d).length;
   const closed = EX.days.map((d, i) => (d ? null : MONTH[i])).filter(Boolean);
@@ -183,7 +188,7 @@ export function forecast(EX) {
   const staffNames = [...STAFF.map((p) => lower(p.label)), ...HELPERS.map((s) => lower(s.helper.label))].join(", ");
 
   // ---------- the frame ----------
-  const ITEMS = [{ id: "synth", label: "Synthèse" }, { id: "ventes", label: "Ventes", count: EX.sales.length }, { id: "annee", label: "L'année" }, { id: "charges", label: "Charges" }, { id: "invest", label: "Investissements", count: EX.invest.length }, { id: "fin", label: "Financement" }, { id: "treso", label: "Trésorerie" }, { id: "ans", label: "Sur 3 ans" }, { id: "scen", label: "Scénarios", count: 1 }];
+  const ITEMS = [{ id: "synth", label: "Synthèse" }, { id: "ventes", label: "Ventes", count: EX.sales.length }, { id: "annee", label: "L'année" }, { id: "charges", label: "Charges" }, { id: "invest", label: "Investissements", count: EX.invest.length }, { id: "fin", label: "Financement" }, { id: "treso", label: "Trésorerie" }, { id: "ans", label: "Sur 3 ans" }, { id: "scen", label: "Scénarios", count: 1 + (EX.more || []).length }];
   const navNext = (empty) => { const nav = NAV(true).map((g) => ({ ...g })); nav.splice(nav.length - 1, 0, { id: "prev", label: "Prévisionnel", icon: "coins", items: empty ? [] : ITEMS }); return nav; };
   const side = (item, empty) => X("Sidebar", { venue: EX.venue, current: "prev", ...(item ? { currentItem: item } : {}), nav: navNext(empty), status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" });
   const bar = (title, subtitle, ...actions) => X("Toolbar", { title, subtitle }, ...actions);
@@ -550,7 +555,7 @@ export function forecast(EX) {
     ...Object.entries(EX.prudent.amounts || {}).map(([k, v]) => { const s = EX.sales.find((x) => x.key === k); return X("ListRow", { hue: s.hue, icon: s.icon, title: s.name, subtitle: "montant sur l'année" }, X("Change", { before: eur(s.year), after: eur(v), tone: v > s.year ? "good" : "bad" }), X("IconButton", { icon: "trash-2", label: "Retirer ce changement" })); }),
   ];
   const scrScenario = (over) => screen({ side: side("scen"), over,
-    toolbar: bar("Scénarios", "1 scénario à côté de la base", X("Segmented", { items: ["Base", EX.prudent.name], selected: 1, label: "Scénario" }), X("ToolbarSeparator"), B("Nouveau scénario", { icon: "plus" })),
+    toolbar: bar("Scénarios", `${SCS.length} scénario${SCS.length > 1 ? "s" : ""} à côté de la base`, X("Segmented", { items: ["Base", ...SCS.map((sc) => sc.name)], selected: 1, label: "Scénario" }), X("ToolbarSeparator"), B("Nouveau scénario", { icon: "plus" })),
     content: [
       sec("Ce qui change", `${changes.length} changement${changes.length > 1 ? "s" : ""}`, X("List", {}, ...changes, X("ListAddRow", {}, "Ajouter un changement"))),
       sec("Comparé à la base", "la première année", X("Table", { columns: ["", { label: "Base", align: "end" }, { label: EX.prudent.name, align: "end" }, { label: "Écart", align: "end" }],
@@ -589,14 +594,14 @@ export function forecast(EX) {
       check(true, "Les ventes", "une par une, puis mois par mois"), check(true, "Hypothèses", "écrites, avec leurs sources"),
       check(true, "Les charges", "fourchettes et sources"), check(true, "Compte de résultat et seuil", "3 ans"),
       check(true, "Plan de trésorerie", `les 12 mois de ${Y}`), check(true, "Financement", "plan, investissements, prêts"),
-      check(true, "Scénarios et sensibilité", `base, ${EX.prudent.name.toLowerCase()}, ventes ± 10 et 20 %`))) :
+      check(true, "Scénarios et sensibilité", `base, ${SCS.map((sc) => lower(sc.name)).join(", ")}, ventes ± 10 et 20 %`))) :
     X("SheetPart", { divided: true, label: "Les parties" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } },
       check(true, "Synthèse"), check(true, "Hypothèses et leurs notes", "ventes, calendrier, charges"),
       check(true, "Compte de résultat", "3 ans"), check(true, "Plan de trésorerie", `les 12 mois de ${Y}`),
       check(true, "Plan de financement", "3 ans"), check(true, "Seuil de rentabilité"),
       check(true, "Investissements et amortissements"), check(true, "Prêts", "les échéanciers"),
       check(false, "Coûts complets des recettes", "le détail de chaque recette"))),
-    ...(pdf ? [] : [X("SheetPart", { divided: true, label: "Les scénarios" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } }, check(true, "Base"), check(true, EX.prudent.name)))]),
+    ...(pdf ? [] : [X("SheetPart", { divided: true, label: "Les scénarios" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } }, check(true, "Base"), ...SCS.map((sc) => check(true, sc.name))))]),
     X("Actions", {}, B("Annuler"), B("Exporter…", { variant: "primary" })));
   const scrExport = (pdf, ai) => screen({ side: side("ans"), over: exportSheet(pdf, ai), toolbar: threeBar(), content: [sec("Année par année", "en euros", threeTable(false))], inspector: null });
 
@@ -669,10 +674,10 @@ export function forecast(EX) {
     ["row", "Sans rémunération", BE0, "", "", "chiffre d'affaires sur l'année"],
     ["row", `Avec ${eur(EX.pay)} de rémunération par mois`, BEPAY],
     ["gap"],
-    ["head", "Les scénarios", "Base", EX.prudent.name, "", ""],
-    ["row", "Chiffre d'affaires", CA1, PR.sum("ca")],
-    ["row", "Résultat après cotisations", NET1, PR.sum("net")],
-    ["row", "Trésorerie au plus bas", LOW.close, PR_LOW.close],
+    ["head", "Les scénarios", "Base", ...SCS.map((sc) => sc.name), ...Array(Math.max(0, 3 - SCS.length)).fill("")],
+    ["row", "Chiffre d'affaires", CA1, ...SCS.map((sc) => sc.Y.sum("ca"))],
+    ["row", "Résultat après cotisations", NET1, ...SCS.map((sc) => sc.Y.sum("net"))],
+    ["row", "Trésorerie au plus bas", LOW.close, ...SCS.map((sc) => sc.low.close)],
   ]);
 
   const hyp = [];
@@ -954,18 +959,31 @@ export function forecast(EX) {
         T("i", { style: { height: (r.ca / top) * (h - 24), background: ACC } })))),
       T("div", { style: { display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 12, fontSize: 11.5, color: SOFT, textAlign: "center", marginTop: 4 } }, ...MONTHS.map((m) => T("span", {}, m))));
   };
+  // solid for the base, then dashed, then dotted: the lines read apart in black and white
+  const DASH = [undefined, "7 5", "2 4", "10 4 2 4"];
+  // one line: its figures above its points. Several: no figure on the lines, where they would cross;
+  // a row of figures per line under the months instead, its stroke drawn before its name
   const cashCurve = (h = 150, series = [["", Y1]]) => {
-    const w = 1000, vs = series.map(([, y]) => y.rows.map((r) => r.close)), all = vs.flat();
-    const lo = Math.min(0, ...all), hi = Math.max(...all) || 1;
-    const x = (i) => 40 + (i / 11) * (w - 130), y = (val) => 22 + (1 - (val - lo) / (hi - lo)) * (h - 42);
-    return T("svg", { width: "100%", viewBox: `0 0 ${w} ${h}`, style: { display: "block" } },
-      T("line", { x1: 40, x2: w - 90, y1: y(0), y2: y(0), stroke: SOFT, strokeDasharray: "2 3" }), T("text", { x: 34, y: y(0) + 4, fontSize: 11, fill: SOFT, textAnchor: "end" }, "0"),
+    const w = 1000, vs = series.map(([, y]) => y.rows.map((r) => r.close)), all = vs.flat(), one = vs.length === 1;
+    const lo = Math.min(0, ...all), hi = Math.max(...all) || 1, rowH = 19, H = h + (one ? 0 : 8 + vs.length * rowH);
+    const L = one ? 40 : 120, x = (i) => L + (i / 11) * (w - 90 - L), y = (val) => 22 + (1 - (val - lo) / (hi - lo)) * (h - 42);
+    const fig = (val) => (val < 0 ? "−" : "") + n0(val);
+    // the names at the end of the lines, at least 15 apart so they never overlap
+    const ends = vs.map((v) => y(v[11])), order = ends.map((_, i) => i).sort((a, b) => ends[a] - ends[b]);
+    order.forEach((i, k) => { if (k && ends[i] < ends[order[k - 1]] + 15) ends[i] = ends[order[k - 1]] + 15; });
+    return T("svg", { width: "100%", viewBox: `0 0 ${w} ${H}`, style: { display: "block" } },
+      T("line", { x1: L, x2: w - 90, y1: y(0), y2: y(0), stroke: SOFT, strokeDasharray: "2 3" }), T("text", { x: L - 6, y: y(0) + 4, fontSize: 11, fill: SOFT, textAnchor: "end" }, "0"),
       ...vs.flatMap((v, s) => [
-        T("polyline", { points: v.map((val, i) => `${x(i)},${y(val)}`).join(" "), fill: "none", stroke: ACC, strokeWidth: s ? 2 : 3, strokeDasharray: s ? "7 5" : undefined }),
+        T("polyline", { points: v.map((val, i) => `${x(i)},${y(val)}`).join(" "), fill: "none", stroke: ACC, strokeWidth: s ? 2 : 3, strokeDasharray: DASH[s] }),
         ...v.map((val, k) => T("circle", { cx: x(k), cy: y(val), r: s ? 3 : 3.5, fill: s || val < 0 ? "#fff" : ACC, stroke: ACC, strokeWidth: 2 })),
-        ...(vs.length === 1 || s === 0 ? v.map((val, k) => T("text", { x: x(k), y: y(val) - 9, textAnchor: "middle", fontSize: 12, fill: INK }, (val < 0 ? "−" : "") + n0(val))) : []),
-        series[s][0] ? T("text", { x: x(11) + 12, y: y(v[11]) + 4, fontSize: 12, fontWeight: 700, fill: INK }, series[s][0]) : null]),
-      ...MONTHS.map((m, k) => T("text", { x: x(k), y: h - 4, textAnchor: "middle", fontSize: 11.5, fill: SOFT }, m)));
+        ...(one ? v.map((val, k) => T("text", { x: x(k), y: y(val) - 9, textAnchor: "middle", fontSize: 12, fill: INK }, fig(val))) : []),
+        series[s][0] ? T("text", { x: x(11) + 12, y: ends[s] + 4, fontSize: 12, fontWeight: 700, fill: INK }, series[s][0]) : null]),
+      ...MONTHS.map((m, k) => T("text", { x: x(k), y: h - 4, textAnchor: "middle", fontSize: 11.5, fill: SOFT }, m)),
+      ...(one ? [] : vs.flatMap((v, s) => { const ry = h + 8 + s * rowH + 13; return [
+        T("line", { x1: 0, x2: w, y1: ry - 14, y2: ry - 14, stroke: "#e4dde2" }),
+        ...v.map((val, k) => T("text", { x: x(k), y: ry, textAnchor: "middle", fontSize: 11.5, fontWeight: s ? 400 : 700, fill: INK }, fig(val))),
+        T("line", { x1: 0, x2: 22, y1: ry - 4, y2: ry - 4, stroke: ACC, strokeWidth: s ? 2 : 3, strokeDasharray: DASH[s] }),
+        T("text", { x: 28, y: ry, fontSize: 11.5, fontWeight: 700, fill: INK }, series[s][0])]; })));
   };
   const facts = (rows) => T("div", { style: { display: "grid", gridTemplateColumns: "auto 1fr", gap: "7px 16px", fontSize: 13.5, background: TINT, padding: "14px 18px", alignSelf: "start" } }, ...rows.flatMap(([a, b]) => [T("span", { style: { color: SOFT } }, a), T("b", { style: { fontWeight: 600 } }, b)]));
   const pProject = () => page(2, "Le projet",
@@ -1013,14 +1031,14 @@ export function forecast(EX) {
   const sens = [0.8, 0.9, 1, 1.1].map((f) => { const y = f === 1 ? Y1 : year(EX, { f }); return [f, y.sum("ca"), y.sum("net") / 12, Math.min(...y.rows.map((r) => r.close))]; });
   const pScenarios = () => page(12, "Scénarios et sensibilité",
     T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 } },
-      T("div", {}, h3(`Base et ${EX.prudent.name.toLowerCase()}`), ptab(["", "Base", EX.prudent.name], [
-        ["row", "Chiffre d'affaires", CA1, PR.sum("ca")], ["row", "Coûts variables", -VAR1, -PR.sum("variable")], ["row", "Cotisations", -CONTRIB1, -PR.sum("contrib")],
-        ["total", "Rémunération par mois", NETM, PR.sum("net") / 12], ["row", "Trésorerie au plus bas", LOW.close, PR_LOW.close]], ["50%", "25%", "25%"]),
-        T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, `${EX.prudent.name} : ${[EX.prudent.f !== 1 ? `toutes les ventes à ${pct(EX.prudent.f, 0)}` : "", ...Object.entries(EX.prudent.amounts || {}).map(([k, v]) => `${lower(EX.sales.find((x) => x.key === k).name)} à ${eur(v)}`)].filter(Boolean).join(", ")}.`)),
+      T("div", {}, h3(SCS.length > 1 ? "La base et les scénarios" : `Base et ${lower(SCS[0].name)}`), ptab(["", "Base", ...SCS.map((sc) => sc.name)], [
+        ["row", "Chiffre d'affaires", CA1, ...SCS.map((sc) => sc.Y.sum("ca"))], ["row", "Coûts variables", -VAR1, ...SCS.map((sc) => -sc.Y.sum("variable"))], ["row", "Cotisations", -CONTRIB1, ...SCS.map((sc) => -sc.Y.sum("contrib"))],
+        ["total", "Rémunération par mois", NETM, ...SCS.map((sc) => sc.Y.sum("net") / 12)], ["row", "Trésorerie au plus bas", LOW.close, ...SCS.map((sc) => sc.low.close)]], [`${100 - 17 * (SCS.length + 1)}%`, ...Array(SCS.length + 1).fill("17%")], true),
+        T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, ...SCS.map((sc) => T("div", {}, `${sc.name} : ${scWhat(sc)}.`)))),
       T("div", {}, h3("Si les ventes varient"), ptab(["Ventes", "Chiffre d'affaires", "Rémunération par mois", "Trésorerie au plus bas"],
         sens.map(([f, ca, nm, lo]) => [f === 1 ? "total" : "row", f === 1 ? "Base" : (f > 1 ? "+ " : "− ") + Math.round(Math.abs(f - 1) * 100) + " %", ca, nm, lo]), ["22%", "26%", "26%", "26%"]),
         T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, "Clients, volumes, participants et montants varient ensemble ; les charges restent les mêmes."))),
-    T("div", {}, h3(`Le compte en fin de mois, base et ${EX.prudent.name.toLowerCase()}`), cashCurve(190, [["Base", Y1], [EX.prudent.name, PR]])));
+    T("div", {}, h3(SCS.length > 1 ? "Le compte en fin de mois, scénario par scénario" : `Le compte en fin de mois, base et ${lower(SCS[0].name)}`), cashCurve(SCS.length > 1 ? 150 : 190, [["Base", Y1], ...SCS.map((sc) => [sc.name, sc.Y])])));
   const firmCount = EX.fixed.filter((r) => FIRM_SRC.includes(r.status)).length;
   const src = (k) => EX.sales.filter((s) => s.source === k).length;
   Object.assign(LEAD, {
@@ -1047,7 +1065,7 @@ export function forecast(EX) {
     ["Prev2-pdf-tresorerie", "PDF, la trésorerie", pCash, "Les douze mois tiennent sur la largeur, c'est la raison du paysage ; la courbe du compte suit, sur sa page."],
     ["Prev2-pdf-tresorerie-courbe", "PDF, le compte en fin de mois", pCashCurve, "La suite de la trésorerie : la courbe du compte, en grand, avec son plus bas, son plus haut et la fin d'année."],
     ["Prev2-pdf-financement", "PDF, le financement", pFinancing, "Le plan de financement, les investissements retenus et les prêts."],
-    ["Prev2-pdf-scenarios", "PDF, scénarios et sensibilité", pScenarios, "La base et le scénario prudent côte à côte, puis ce que deviennent le revenu et la trésorerie si les ventes varient de 20 % en dessous à 10 % au-dessus."],
+    ["Prev2-pdf-scenarios", "PDF, scénarios et sensibilité", pScenarios, "La base et chaque scénario côte à côte, une colonne et une ligne de la courbe chacun (pleine, tirets, pointillés), puis ce que deviennent le revenu et la trésorerie si les ventes varient de 20 % en dessous à 10 % au-dessus."],
   ];
 
   // ---------- 14. the assistant in the forecast ----------
@@ -1106,7 +1124,7 @@ export function forecast(EX) {
   const askPalette = () => X("CommandPalette", { query: `et si je fais deux ${lower(AMEET.name).split(" ")[0]}s par mois ?`, hints: ["⏎ pour créer le scénario", "⌘Z pour l'annuler"], groups: [
     { title: "Ce que j'ai compris", items: [{ icon: "sparkles", label: `Nouveau scénario : ${AMEET.name}, 2 dates par mois`, detail: `${eur(NETM)} → ${eur(ASKED.sum("net") / 12)} par mois`, shortcut: "⏎", highlighted: true }] },
     { title: "Ventes", items: [{ hue: AMEET.hue, icon: AMEET.icon, label: AMEET.name, detail: "Ouvrir" }] },
-    { title: "Scénarios", items: [{ icon: "trending-up", label: EX.prudent.name, detail: "Ouvrir" }] },
+    { title: "Scénarios", items: SCS.map((sc) => ({ icon: "trending-up", label: sc.name, detail: "Ouvrir" })) },
   ] });
 
   return {
