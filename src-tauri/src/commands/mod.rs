@@ -19,6 +19,7 @@ mod purchase_prices;
 mod recipe_draft;
 mod recipe_list;
 mod recipes;
+mod search;
 mod sheet;
 mod sidebar;
 mod steps;
@@ -75,6 +76,7 @@ pub use recipes::{
     duplicate_recipe_inner, list_recipes_inner, read_expanded_recipe_inner, read_recipe_inner,
     read_recipe_on_its_page_inner, read_recipe_uses_inner,
 };
+pub use search::search_everything_inner;
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
 pub use sidebar::read_sidebar_inner;
 pub use steps::{
@@ -121,6 +123,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             exports::tauri_commands::start_export,
             exports::tauri_commands::start_import,
             exports::tauri_commands::read_last_export,
+            search::tauri_commands::search_everything,
             recipes::tauri_commands::read_recipe,
             recipes::tauri_commands::read_expanded_recipe,
             recipes::tauri_commands::read_recipe_uses,
