@@ -775,3 +775,5 @@ Decided by Bram on 2026-12-04, asked about the nine gaps of CPT-25.18 with each 
 - The row of the current category keeps its pencil beside its check, so that it can be renamed.
 - The grid of icons shows every icon of the group until the core's search of the icons proposes eight (CPT-25.24).
 - Escape or leaving the field empty puts the adder's row back at rest; ⇧⌘A is shown and bound with the menus (P-4).
+
+Decided by Bram on the same day, asked whether a square badge in a pill chip stays as the mockup draws it: "Rond dans les puces". The badge of a chip is a circle; everywhere else it keeps its square, as the Prune A mockup now draws it (`Chip`, its badge `round`, on design/idea-nutrition).
