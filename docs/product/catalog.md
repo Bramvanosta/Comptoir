@@ -95,6 +95,7 @@ Set aside on 2026-11-30 "pour le moment", to discuss again. Bram on stock: "la m
 |---|---|---|---|
 | Allergens per recipe, drawn from its ingredients, shown in the printed dossier and printed alone as a poster or labels | in milestone AL (decisions.md, "The order of the milestones after M1") | first | Catalog discussion; decisions.md, "The technical sheet on paper, and the allergens" |
 | Labels for takeaway and grocery (ingredients, allergens, use-by date, weight) | idea | later | Catalog discussion |
+| Nutrition values of an article per 100 g (energy, fat, saturates, carbohydrates, sugars, protein, salt), read from its label or typed, and a recipe's drawn from its components as its allergens are; for the labels above | idea | later, prepared for when AL sets the article's allergens | Bram, 2026-12-04 |
 | Hygiene of the laboratory: temperature records, cleaning plan, traceability of lots | idea | later | Catalog discussion |
 | Label printer driven by the tool, for the labels above; to make precise | idea | later | Bram, 2026-11-30 |
 | Temperature probe feeding the temperature records without manual entry; to make precise | idea | later | Bram, 2026-11-30 |
@@ -115,4 +116,5 @@ Bram, 2026-11-30: "L'assistance par IA sera au coeur." and "le côté MCP est cr
 | MCP connector giving an AI assistant access to the product's data, reading and writing from the first milestone (Q-110) | idea | first | Bram, 2026-11-30 |
 | AI assistance across the product: for each feature, what AI can add; to frame | idea | first | Catalog discussion |
 | Reading of supplier invoices (see Suppliers and purchases) | idea | later (milestone after the first, Q-109) | Competitor analysis |
+| Reading of a product's or a supplier's label into its article: composition, allergens and traces, brand and net weight, nutrition values (mockup `IA-etiquette`) | idea | later | Bram, 2026-12-04 |
 | Analysis of the history of markets (see Selling) | idea | later | Catalog discussion |
