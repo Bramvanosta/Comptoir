@@ -15,7 +15,7 @@ const SNAME = { h: "Hiver", e: "Été" };
 
 // ---------- the fictional example ----------
 export const EXAMPLE = {
-  venue: "Pâtisserie exemple", year: 2027, asOf: "au 4 déc. 2026",
+  venue: "Pâtisserie exemple", brand: { color: "#5b2350", icon: "cupcake" }, year: 2027, asOf: "au 4 déc. 2026",
   days: [0, 20, 22, 21, 24, 25, 26, 26, 24, 22, 20, 21],
   season: [null, "h", "h", "h", "e", "e", "e", "e", "e", "h", "h", "h"],
   sales: [
@@ -77,7 +77,7 @@ export const EXAMPLE = {
   project: { place: "un local de 40 m² en centre-ville, exemple", opening: "février 2027", status: "entreprise individuelle, micro-entreprise", activity: "salon de thé et pâtisserie, marché, commandes, brunchs et ateliers",
     text: ["Un salon de thé et une pâtisserie de quartier, ouverts du mercredi au dimanche, avec une vitrine qui change chaque semaine.",
       "Le marché du samedi fait connaître la maison avant l'ouverture ; les commandes de fêtes, le brunch du dimanche et les ateliers remplissent les jours calmes.",
-      "Ce dossier est un exemple fictif : les chiffres montrent ce que Comptoir calcule."] },
+      "Ce dossier est un exemple fictif : tous les chiffres en sont inventés."] },
 };
 
 // ---------- the computation ----------
@@ -206,10 +206,10 @@ export function forecast(EX) {
   // ---------- 1. the first forecast ----------
   const ready = (title, sub, value, warn, action) => X("ListRow", { icon: warn ? "triangle-alert" : "circle-check", title, subtitle: sub, ...(warn ? { subtitleTone: "warn" } : {}) },
     action ? B(action, { size: "small" }) : X("Rate", { tone: "good" }, value));
-  const scrEmpty = () => screen({ side: side(null, true),
+  const scrEmpty = (over) => screen({ side: side(null, true), over,
     toolbar: bar("Prévisionnel", "Aucun prévisionnel"),
     content: X("EmptyState", { marks: EX.sales.slice(0, 4).map((s) => ({ hue: s.hue, icon: s.icon })), title: "Pas encore de prévisionnel", text: "Il part des coûts de tes recettes, de tes canaux et de tes charges. Tu ajoutes ce que tu penses vendre, tes investissements et ce que tu veux te verser." },
-      X("Actions", {}, B(`Commencer le prévisionnel ${Y}`, { variant: "primary", icon: "plus" })),
+      X("Actions", {}, B("Depuis un classeur…", { icon: "file-text" }), B(`Commencer le prévisionnel ${Y}`, { variant: "primary", icon: "plus" })),
       X("List", {},
         ready("Recettes au coût complet", EX.empty.recipes, "", true, "Voir la recette incomplète"),
         ready("Canaux et prix de vente", EX.empty.channels, "prêt"),
@@ -260,8 +260,8 @@ export function forecast(EX) {
     X("Line", { label: "Ventes mesurées", detail: "sur tes ventes passées", value: pct(MEASURED / CA1, 0) }),
     X("Line", { label: "Dépenses sur devis ou contrat", detail: "charges et investissements", value: pct(FIRM / FIX_ALL, 0), ...(FIRM / FIX_ALL < 0.5 ? { valueTone: "warn" } : {}) }),
     X("Line", { label: "Jours d'ouverture", detail: closedText, value: `${OPEN} jours` })));
-  const scrSummary = () => screen({ side: side("synth"),
-    toolbar: bar(`Synthèse ${Y}`, "La première année, scénario de base", ...tools()),
+  const scrSummary = (over) => screen({ side: side("synth"), over,
+    toolbar: bar(`Synthèse ${Y}`, "La première année, scénario de base", B("Relire", { icon: "shield-check", ...(over ? { pressed: true } : {}) }), ...tools()),
     content: [sec("La première année", "en euros, sans TVA", X("Panel", {}, statement())), breakEven(), sec("Par vente", "", salesTable())],
     inspector: [
       isec("Ce qui te reste", "par mois en moyenne",
@@ -547,7 +547,7 @@ export function forecast(EX) {
     ...(EX.prudent.f !== 1 ? [X("ListRow", { hue: EX.sales[0].hue, icon: "trending-up", title: "Toutes les ventes", subtitle: "clients, volumes, participants" }, X("Change", { before: "100 %", after: pct(EX.prudent.f, 0), tone: EX.prudent.f > 1 ? "good" : "bad" }), X("IconButton", { icon: "trash-2", label: "Retirer ce changement" }))] : []),
     ...Object.entries(EX.prudent.amounts || {}).map(([k, v]) => { const s = EX.sales.find((x) => x.key === k); return X("ListRow", { hue: s.hue, icon: s.icon, title: s.name, subtitle: "montant sur l'année" }, X("Change", { before: eur(s.year), after: eur(v), tone: v > s.year ? "good" : "bad" }), X("IconButton", { icon: "trash-2", label: "Retirer ce changement" })); }),
   ];
-  const scrScenario = () => screen({ side: side("scen"),
+  const scrScenario = (over) => screen({ side: side("scen"), over,
     toolbar: bar("Scénarios", "1 scénario à côté de la base", X("Segmented", { items: ["Base", EX.prudent.name], selected: 1, label: "Scénario" }), X("ToolbarSeparator"), B("Nouveau scénario", { icon: "plus" })),
     content: [
       sec("Ce qui change", `${changes.length} changement${changes.length > 1 ? "s" : ""}`, X("List", {}, ...changes, X("ListAddRow", {}, "Ajouter un changement"))),
@@ -564,9 +564,24 @@ export function forecast(EX) {
   // ---------- 11. the export ----------
   const box = (on) => T("span", { style: { width: 16, height: 16, flex: "none", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", ...(on ? { background: "var(--accent)", color: "var(--on-accent)" } : { border: "1px solid var(--line-strong)", background: "var(--surface)" }) } }, on ? X("Icon", { name: "check", size: 12, strokeWidth: 3 }) : null);
   const check = (on, text, sub) => T("div", { style: { display: "flex", alignItems: "flex-start", gap: 10, padding: "6px 0" } }, T("span", { style: { paddingTop: 1 } }, box(on)), T("div", { className: "pa-row-text" }, T("b", { style: { fontWeight: 500 } }, text), sub ? T("small", {}, sub) : null));
-  const exportSheet = (pdf) => X("Sheet", { x: 466, width: 540, icon: "download", title: "Exporter le prévisionnel", text: pdf ? "Un dossier PDF en A4 paysage, pour ta banque : les chiffres et les hypothèses écrites." : "Un classeur Excel, une feuille par partie, pour ton comptable." },
+  const headPart = () => X("SheetPart", { divided: true, label: "L'en-tête" }, T("div", { style: { display: "flex", alignItems: "center", gap: 12 } },
+    logo(36), T("div", { className: "pa-row-text", style: { flex: 1 } }, T("b", { style: { fontWeight: 500 } }, EX.venue), T("small", {}, "Le logo et la couleur de ta fiche Établissement")),
+    T("span", { style: { width: 22, height: 22, borderRadius: 6, background: (EX.brand || {}).color || "#5b2350" } }), B("Changer…", { size: "small" })));
+  const proposed = () => {
+    const P1 = PJ.activity ? PJ.activity[0].toUpperCase() + PJ.activity.slice(1) : EX.venue;
+    return `${P1}${PJ.place ? `, dans ${PJ.place.replace(/, exemple$/, "")}` : ""}${PJ.opening ? `, ouverture en ${PJ.opening}` : ""}. ${EX.sales.length} façons de vendre, dont ${lower(EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key))[0].name)} pour ${pct(Math.max(...EX.sales.map((x) => Y1.sale(x.key))) / CA1, 0)} du chiffre d'affaires. ${eur(CA1)} la première année, ${pct(MEASURED / CA1, 0)} mesurés sur l'an passé ; une rémunération de ${eur(NETM)} par mois, ${eur(P[2].net / 12)} la troisième année.`;
+  };
+  const exportSheet = (pdf, ai) => X("Sheet", { x: 466, width: 540, icon: "download", title: "Exporter le prévisionnel", text: pdf ? "Un dossier PDF en A4 paysage, pour une banque, une mairie ou un partenaire : les chiffres et les hypothèses écrites." : "Un classeur Excel, une feuille par partie, pour ton comptable." },
     X("SheetPart", {}, X("Segmented", { items: ["Classeur Excel", "Dossier PDF"], selected: pdf ? 1 : 0, label: "Format" })),
-    ...(pdf ? [X("SheetPart", { divided: true, label: "Ta présentation" }, T("div", { style: { minHeight: 64, padding: "8px 10px", border: "1px solid var(--line-strong)", borderRadius: 8, background: "var(--surface)", fontSize: 13, color: (EX.project || {}).text ? "var(--fg)" : "var(--muted)" } }, (EX.project || {}).text ? EX.project.text[0] : "Ce que tu fais, pour qui, où, et pourquoi ça marchera."), X("Text", { tone: "muted", size: "small" }, "Reprise en page 2 du dossier."))] : []),
+    ...(pdf ? [headPart()] : []),
+    ...(pdf && ai ? [X("SheetPart", { divided: true, label: "Ta présentation" },
+      T("div", { style: { padding: "10px 12px", borderRadius: 8, background: "var(--hue-lavender-soft, var(--surface-sunken))", border: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: 8 } },
+        T("div", { style: { display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600 } }, X("Icon", { name: "sparkles", size: 14 }), "Proposition, à relire"),
+        T("div", { style: { fontSize: 13, lineHeight: 1.5 } }, proposed()),
+        T("div", { style: { display: "flex", gap: 8 } }, B("Utiliser ce texte", { size: "small", variant: "primary" }), B("Une autre", { size: "small" }), B("Garder le mien", { size: "small" }))),
+      X("Text", { tone: "muted", size: "small" }, "Écrite d'après ta fiche Établissement et tes hypothèses ; ses chiffres viennent de Comptoir. Part chez Anthropic : ce résumé, pas tes recettes. Moins d'un centime."))] : []),
+    ...(pdf && !ai ? [X("SheetPart", { divided: true, label: "Ta présentation" }, T("div", { style: { minHeight: 64, padding: "8px 10px", border: "1px solid var(--line-strong)", borderRadius: 8, background: "var(--surface)", fontSize: 13, color: (EX.project || {}).text ? "var(--fg)" : "var(--muted)" } }, (EX.project || {}).text ? EX.project.text[0] : "Ce que tu fais, pour qui, où, et pourquoi ça marchera."), T("div", { style: { display: "flex", alignItems: "center", gap: 10 } }, X("Text", { tone: "muted", size: "small" }, "Reprise en page 2 du dossier."), T("span", { style: { flex: 1 } }), B("Proposer un texte", { size: "small", icon: "sparkles" })))] : []),
+    pdf && ai ? X("SheetPart", { divided: true, label: "Les pages" }, T("div", { style: { display: "flex", alignItems: "center", gap: 10 } }, X("Text", {}, "Les 9 pages"), T("span", { style: { flex: 1 } }), B("Choisir…", { size: "small" }))) :
     pdf ? X("SheetPart", { divided: true, label: "Les pages" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } },
       check(true, "Couverture", "les chiffres clés"), check(true, "Le projet", "ta présentation"),
       check(true, "Les ventes", "une par une, mois par mois"), check(true, "Hypothèses", "écrites, avec leurs sources"),
@@ -581,7 +596,7 @@ export function forecast(EX) {
       check(false, "Coûts complets des recettes", "le détail de chaque recette"))),
     ...(pdf ? [] : [X("SheetPart", { divided: true, label: "Les scénarios" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } }, check(true, "Base"), check(true, EX.prudent.name)))]),
     X("Actions", {}, B("Annuler"), B("Exporter…", { variant: "primary" })));
-  const scrExport = (pdf) => screen({ side: side("ans"), over: exportSheet(pdf), toolbar: threeBar(), content: [sec("Année par année", "en euros", threeTable(false))], inspector: null });
+  const scrExport = (pdf, ai) => screen({ side: side("ans"), over: exportSheet(pdf, ai), toolbar: threeBar(), content: [sec("Année par année", "en euros", threeTable(false))], inspector: null });
 
   // ---------- 12. the exported workbook, sheet by sheet ----------
   // A spreadsheet drawn plainly, as the file opens: the column letters, the row numbers, the tabs of the sheets.
@@ -632,11 +647,11 @@ export function forecast(EX) {
 
   const xSummary = () => xl("Synthèse", [300, 130, 130, 130, 320], [
     ["title", `Prévisionnel ${Y} à ${Y + 2}, ${EX.venue}`],
-    ["sub", `Fait avec Comptoir ${EX.asOf.replace("au ", "le ")}, scénario de base. Sans TVA (franchise en base).`],
+    ["sub", `Établi ${EX.asOf.replace("au ", "le ")}, scénario de base. Sans TVA (franchise en base).`],
     ["gap"],
     ["head", "En bref", ...yrs, "Lecture"],
     ["row", "Chiffre d'affaires", ...P.map((p) => p.ca), `${EX.sales.length} ventes, ${OPENM} mois ouverts la première année`],
-    ["row", "Résultat après cotisations", ...P.map((p) => p.net), "ce qui reste pour toi"],
+    ["row", "Résultat après cotisations", ...P.map((p) => p.net), "la rémunération de l'exploitant"],
     ["row", "Par mois", ...P.map((p) => p.net / 12), `objectif ${eur(EX.pay)} net`],
     ["row", "Capacité d'autofinancement", ...P.map((p) => p.caf), "résultat et amortissements"],
     ["row", "Trésorerie en fin d'année", ...P.map((p) => p.close), ""],
@@ -649,8 +664,8 @@ export function forecast(EX) {
     ...GRANTS.map((g) => ["row", g.label, g.amount, "", "", `versée en ${MONTH[g.month]}`]),
     ["gap"],
     ["head", "Seuil de rentabilité", String(Y), "", "", ""],
-    ["row", "Sans te verser", BE0, "", "", "chiffre d'affaires sur l'année"],
-    ["row", `Pour te verser ${eur(EX.pay)} par mois`, BEPAY],
+    ["row", "Sans rémunération", BE0, "", "", "chiffre d'affaires sur l'année"],
+    ["row", `Avec ${eur(EX.pay)} de rémunération par mois`, BEPAY],
     ["gap"],
     ["head", "Les scénarios", "Base", EX.prudent.name, "", ""],
     ["row", "Chiffre d'affaires", CA1, PR.sum("ca")],
@@ -677,7 +692,7 @@ export function forecast(EX) {
     ...STAFF.map((p) => ["row", p.label, eur2(p.rate), `de l'heure, ${sumOf(p.hours)} h sur l'année`, p.status || "", p.note || ""]),
     ...HELPERS.map((s) => ["row", s.helper.label, eur(s.helper.cost), "par date", "", s.helper.text]),
     ...EX.shares.map((sh) => ["row", sh.label, pct0(sh.rate), sh.on === "all" ? "de toutes les ventes" : "de certaines ventes", "", sh.note || ""]),
-    ["section", "Toi"], ["row", "Cotisations", pct0(EX.contrib), "du chiffre d'affaires", "", "le taux que tu as donné"], ["row", "Rémunération visée", eur(EX.pay), "net par mois"],
+    ["section", "L'exploitant"], ["row", "Cotisations", pct0(EX.contrib), "du chiffre d'affaires", "", "le taux donné"], ["row", "Rémunération visée", eur(EX.pay), "net par mois"],
   ], "E6", (EX.sales[0].source || ""));
 
   const xIncome = () => xl("Compte de résultat", [300, 110, 70, 110, 70, 110, 70], [
@@ -699,7 +714,7 @@ export function forecast(EX) {
     ["total", "Résultat de l'exercice", ...P.flatMap((p, i) => [p.net, share(p.net, i)])],
     ["gap"],
     ["row", "Capacité d'autofinancement", ...P.flatMap((p) => [p.caf, ""])],
-    ["note", "Les cotisations suivent le taux que tu as donné ; l'impôt sur le revenu n'est pas compté."],
+    ["note", "Les cotisations suivent le taux donné ; l'impôt sur le revenu n'est pas compté."],
   ], "B9", "=SOMME(B4:B" + (3 + EX.sales.length) + ")");
 
   const cashRows = [
@@ -725,7 +740,7 @@ export function forecast(EX) {
   const closes = fin.map((f) => (acc += res(f) - need(f)));
   const xFinancing = () => xl("Plan de financement", [320, 120, 120, 120], [
     ["title", "Plan de financement"],
-    ["sub", "Ce dont tu as besoin et ce qui le paie, année par année."],
+    ["sub", "Les besoins et ce qui les paie, année par année."],
     ["head", "Besoins", ...yrs],
     ["row", "Investissements", ...fin.map((f) => f.inv)],
     ["row", "Dépôt de garantie et stock de départ", ...fin.map((f) => f.start)],
@@ -748,15 +763,15 @@ export function forecast(EX) {
   const reach = Y1.rows.find((r) => (cum += r.ca) >= BE0);
   const xBreakEven = () => xl("Seuil", [340, 130, 380], [
     ["title", `Seuil de rentabilité ${Y}`],
-    ["sub", "Le chiffre d'affaires qui couvre les charges, puis ta rémunération."],
+    ["sub", "Le chiffre d'affaires qui couvre les charges, puis la rémunération visée."],
     ["head", "", "Montant", "Lecture"],
     ["row", "Chiffre d'affaires prévu", CA1],
     ["row", "Coûts variables", -VAR1, pct(VAR1 / CA1) + " du chiffre d'affaires"],
     ["row", "Taux de marge, cotisations déduites", pct(RATE), "ce qui reste de chaque euro vendu"],
     ["row", "Charges fixes, amortissements, intérêts", -CHARGES1],
-    ["total", "Seuil sans te verser", BE0, reach ? `atteint fin ${MONTH[reach.i]}` : "pas atteint dans l'année"],
+    ["total", "Seuil sans rémunération", BE0, reach ? `atteint fin ${MONTH[reach.i]}` : "pas atteint dans l'année"],
     ["row", `Rémunération visée, ${eur(EX.pay)} par mois`, -12 * EX.pay],
-    ["total", "Seuil pour te verser ta rémunération", BEPAY, CA1 >= BEPAY ? `dépassé de ${eur(CA1 - BEPAY)}` : `il manque ${eur(BEPAY - CA1)}`],
+    ["total", "Seuil avec la rémunération visée", BEPAY, CA1 >= BEPAY ? `dépassé de ${eur(CA1 - BEPAY)}` : `il manque ${eur(BEPAY - CA1)}`],
   ], "B8", "=B7/B6");
 
   const xInvest = () => xl("Investissements", [320, 100, 100, 60, 100, 100, 100, 110], [
@@ -798,24 +813,35 @@ export function forecast(EX) {
   // A4 landscape pages, as a PDF viewer shows them: the twelve months and the three years fit across; the
   // assumptions are written out as sentences, each with its source.
   const PW = 1123, PH = 794, PAGES = 9;
-  const disp = { fontFamily: "var(--font-display)", fontWeight: 800, letterSpacing: "-0.02em", color: "#2b1a2a" };
+  // The venue's logo and colour, from Établissement. The colour is dark enough to print as a dark grey, and
+  // nothing says a thing by colour alone: a black and white print reads the same.
+  const BR = EX.brand || {};
+  const ACC = BR.color || "#5b2350", TINT = BR.tint || "#f4edf2", INK = "#241c27", SOFT = "#5d5563";
+  const MARK = BR.mark || EX.venue.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  const logo = (size, inverse) => T("span", { style: { width: size, height: size, flex: "none", borderRadius: size / 2, display: "inline-flex", alignItems: "center", justifyContent: "center", background: inverse ? "#fff" : ACC, color: inverse ? ACC : "#fff", fontFamily: "var(--font-display)", fontWeight: 800, fontSize: size * 0.36, letterSpacing: "-0.02em" } },
+    BR.icon ? X("Icon", { name: BR.icon, size: Math.round(size * 0.5) }) : MARK);
+  const disp = { fontFamily: "var(--font-display)", fontWeight: 800, letterSpacing: "-0.02em", color: INK };
+  const LEAD = {};
   const page = (n, title, ...body) => T("div", { className: "pa", style: { width: 1280, height: 800, background: "#52565b", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" } },
-    T("div", { style: { width: PW, height: PH - 20, transform: "scale(0.99)", background: "#fff", boxShadow: "0 4px 18px rgba(0,0,0,.35)", boxSizing: "border-box", padding: "40px 56px 34px", display: "flex", flexDirection: "column", color: "#2b2530", fontSize: 12.5, lineHeight: 1.45 } },
-      n > 1 ? T("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 10.5, color: "#7a7380", borderBottom: "1px solid #e4dde2", paddingBottom: 8, marginBottom: 18 } }, T("span", {}, `${EX.venue}, prévisionnel ${Y} à ${Y + 2}`), T("span", {}, "Scénario de base, sans TVA")) : null,
-      n > 1 ? T("div", { style: { ...disp, fontSize: 24, marginBottom: 16 } }, title) : null,
-      T("div", { style: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: 16 } }, ...body),
-      T("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 10.5, color: "#7a7380", borderTop: "1px solid #e4dde2", paddingTop: 8 } }, T("span", {}, `Fait avec Comptoir ${EX.asOf.replace("au ", "le ")}`), T("span", {}, `${n} sur ${PAGES}`))));
-  const cellS = (j, kind) => ({ padding: "4px 8px", textAlign: j === 0 ? "left" : "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", ...(kind === "total" ? { fontWeight: 700, borderTop: "1px solid #2b1a2a" } : { borderTop: "1px solid #eee8ec" }), ...(kind === "sub" ? { color: "#7a7380" } : {}) });
+    T("div", { style: { width: PW, height: PH - 20, transform: "scale(0.99)", background: "#fff", boxShadow: "0 4px 18px rgba(0,0,0,.35)", boxSizing: "border-box", padding: "34px 54px 28px", display: "flex", flexDirection: "column", color: INK, fontSize: 13.5, lineHeight: 1.5 } },
+      T("div", { style: { display: "flex", alignItems: "center", gap: 10, paddingBottom: 10, marginBottom: 18, borderBottom: `2px solid ${ACC}` } },
+        logo(26), T("b", { style: { fontSize: 13 } }, EX.venue), T("span", { style: { flex: 1 } }), T("span", { style: { fontSize: 12, color: SOFT } }, `Dossier prévisionnel ${Y} à ${Y + 2}`)),
+      T("div", { style: { display: "flex", alignItems: "baseline", gap: 14, marginBottom: LEAD[n] ? 8 : 18 } }, T("span", { style: { ...disp, fontSize: 15, color: ACC } }, String(n).padStart(2, "0")), T("span", { style: { ...disp, fontSize: 27 } }, title)),
+      LEAD[n] ? T("div", { style: { fontSize: 16, lineHeight: 1.45, color: INK, borderLeft: `4px solid ${ACC}`, padding: "2px 0 2px 14px", marginBottom: 20, maxWidth: 860 } }, LEAD[n]) : null,
+      T("div", { style: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: 18 } }, ...body),
+      T("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 11, color: SOFT, paddingTop: 8 } }, T("span", {}, `Établi ${EX.asOf.replace("au ", "le ")}, scénario de base, sans TVA`), T("span", {}, `${n} sur ${PAGES}`))));
+  const cellS = (j, kind) => ({ padding: "6px 10px", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", ...(kind === "total" ? { fontWeight: 700, borderTop: `1.5px solid ${INK}` } : { borderTop: "1px solid #e6e1e5" }), ...(kind === "sub" ? { color: SOFT } : {}) });
   // rows: [kind, label, ...values]; kind: row, total, sub
   const isNum = (c) => typeof c === "number" || /^[−–+-]? ?[\d ]*\d(,\d+)?( %| €| ans)?$|^–$/.test(String(c));
-  const ptab = (head, rows, widths) => { const right = head.map((_, j) => j > 0 && rows.every((r) => r[j + 1] === "" || r[j + 1] == null || isNum(r[j + 1]))); return T("table", { style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 11.5 } },
+  const ptab = (head, rows, widths) => { const right = head.map((_, j) => j > 0 && rows.every((r) => r[j + 1] === "" || r[j + 1] == null || isNum(r[j + 1]))); return T("table", { style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 12.5 } },
     T("colgroup", {}, ...widths.map((w) => T("col", { style: { width: w } }))),
-    T("thead", {}, T("tr", {}, ...head.map((h, j) => T("th", { style: { padding: "5px 8px", textAlign: right[j] ? "right" : "left", background: "#f4eef2", color: "#4a2a45", fontWeight: 700 } }, h)))),
+    T("thead", {}, T("tr", {}, ...head.map((h, j) => T("th", { style: { padding: "5px 8px", textAlign: right[j] ? "right" : "left", background: TINT, color: INK, fontWeight: 700, borderBottom: `1.5px solid ${ACC}` } }, h)))),
     T("tbody", {}, ...rows.map(([kind, ...cells]) => T("tr", {}, ...cells.map((c, j) => T("td", { style: { ...cellS(j, kind), textAlign: right[j] ? "right" : "left", ...(right[j] ? {} : { whiteSpace: "normal" }) } }, j === 0 ? c : fx(c))))))); };
-  const chip = (src) => T("span", { style: { display: "inline-block", fontSize: 10, fontWeight: 700, padding: "1px 7px", borderRadius: 9, marginLeft: 6, verticalAlign: "1px", ...(src === "Mesuré" || src === "Contrat" || src === "Devis" ? { background: "#e2f1e7", color: "#1f6b3c" } : { background: "#fbefd9", color: "#8a5a07" }) } }, src);
-  const kpi = (label, value, sub) => T("div", { style: { flex: 1, padding: "14px 16px", border: "1px solid #e4dde2", borderRadius: 10 } },
-    T("div", { style: { fontSize: 11, color: "#7a7380" } }, label), T("div", { style: { ...disp, fontSize: 26, margin: "4px 0 2px" } }, value), T("div", { style: { fontSize: 11, color: "#7a7380" } }, sub));
-  const h3 = (t) => T("div", { style: { ...disp, fontSize: 15, margin: "0 0 4px" } }, t);
+  // a source: a filled tag when it is firm, an outlined one when it is estimated, so it reads in black and white too
+  const chip = (src) => T("span", { style: { display: "inline-block", fontSize: 10.5, fontWeight: 700, padding: "0 7px", borderRadius: 4, marginLeft: 8, verticalAlign: "1px", ...(FIRM_SRC.includes(src) ? { background: ACC, color: "#fff", border: `1px solid ${ACC}` } : { color: ACC, border: `1px solid ${ACC}` }) } }, src);
+  const kpi = (label, value, sub) => T("div", { style: { flex: 1, padding: "12px 16px", borderTop: `3px solid ${ACC}`, background: TINT } },
+    T("div", { style: { fontSize: 12, color: SOFT } }, label), T("div", { style: { ...disp, fontSize: 28, margin: "2px 0" } }, value), T("div", { style: { fontSize: 12, color: SOFT } }, sub));
+  const h3 = (t) => T("div", { style: { ...disp, fontSize: 16, margin: "0 0 6px" } }, t);
   const topMonth = (arr) => MONTH[arr.indexOf(Math.max(...arr))];
   const sentence = (s) => {
     const ca = eur(Y1.sale(s.key));
@@ -824,21 +850,34 @@ export function forecast(EX) {
     if (s.kind === "amount") return `${eur(s.year)} sur l'année${s.last ? ` (${eur(s.last.amount)} en ${Y - 1})` : ""}, surtout en ${topMonth(s.share)}.`;
     return `${sumOf(s.dates.map((d, i) => (EX.season[i] ? d : 0)))} dates, ${s.people.h === s.people.e ? `${s.people.h} personnes` : `${s.people.h} personnes l'hiver, ${s.people.e} l'été`}, à ${eur(s.price)} : ${ca} sur l'année.`;
   };
-  const para = (title, text, src, nt) => T("div", { style: { breakInside: "avoid", marginBottom: 10 } }, T("b", {}, title), src ? chip(src) : null, T("div", {}, text, nt ? T("span", { style: { color: "#7a7380" } }, ` ${nt}.`) : null));
+  const para = (title, text, src, nt) => T("div", { style: { breakInside: "avoid", marginBottom: 12 } }, T("b", {}, title), src ? chip(src) : null, T("div", {}, String(text).replace(/(\d) (?=[\d%€])/g, "$1\u00a0"), nt ? T("i", { style: { color: SOFT } }, ` ${nt}.`) : null));
 
-  const pCover = () => page(1, "", T("div", { style: { flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 26 } },
-    T("div", {}, T("div", { style: { fontSize: 13, color: "#7a7380", textTransform: "uppercase", letterSpacing: "0.08em" } }, "Dossier prévisionnel"),
-      T("div", { style: { ...disp, fontSize: 44, lineHeight: 1.05, margin: "8px 0" } }, EX.venue), T("div", { style: { fontSize: 16, color: "#4a4450" } }, `${Y} à ${Y + 2}, la première année mois par mois. Sans TVA, franchise en base.`)),
-    T("div", { style: { display: "flex", gap: 14 } },
-      kpi(`Chiffre d'affaires ${Y}`, eur(CA1), `${EX.sales.length} ventes, ${OPEN} jours ouverts`),
-      kpi("Ce qui reste par mois", eur(NETM), `après cotisations, objectif ${eur(EX.pay)}`),
-      kpi("Besoins au départ", eur(NEEDS), `apport ${eur(EX.own)}, prêts ${eur(LOAN_SUM)}`),
-      kpi("Trésorerie au plus bas", eur(LOW.close), `fin ${MONTH[LOW.i]} ${Y}`)),
-    T("div", { style: { display: "flex", gap: 30, fontSize: 12.5, color: "#4a4450" } },
-      T("span", {}, `Ventes mesurées sur l'an passé : ${pct(MEASURED / CA1, 0)} du chiffre d'affaires`),
-      T("span", {}, `Dépenses sur devis ou contrat : ${pct(FIRM / FIX_ALL, 0)}`),
-      T("span", {}, `Seuil de rentabilité : ${eur(BE0)}, ${eur(BEPAY)} avec ta rémunération`))));
-  const pAssumptions = () => page(4, "Les hypothèses", T("div", { style: { columnCount: 2, columnGap: 40, fontSize: 12 } },
+  const pCover = () => T("div", { className: "pa", style: { width: 1280, height: 800, background: "#52565b", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" } },
+    T("div", { style: { width: PW, height: PH - 20, transform: "scale(0.99)", background: "#fff", boxShadow: "0 4px 18px rgba(0,0,0,.35)", display: "grid", gridTemplateColumns: "400px 1fr", color: INK, fontSize: 13.5 } },
+      T("div", { style: { background: ACC, color: "#fff", padding: "48px 40px 34px", display: "flex", flexDirection: "column" } },
+        T("div", { style: { width: 96, height: 96, borderRadius: 48, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", color: ACC } }, BR.icon ? X("Icon", { name: BR.icon, size: 48 }) : T("span", { style: { ...disp, color: ACC, fontSize: 36 } }, MARK)),
+        T("div", { style: { flex: 1 } }),
+        T("div", { style: { fontSize: 13, textTransform: "uppercase", letterSpacing: "0.1em", opacity: 0.85 } }, "Dossier prévisionnel"),
+        T("div", { style: { ...disp, color: "#fff", fontSize: 44, lineHeight: 1.05, margin: "10px 0 14px" } }, EX.venue),
+        T("div", { style: { fontSize: 16, lineHeight: 1.45 } }, `${Y} à ${Y + 2}`, T("br"), PJ.activity ? lower(PJ.activity[0].toUpperCase() + PJ.activity.slice(1)).replace(/^./, (c) => c.toUpperCase()) : EX.sales.map((s) => lower(s.name)).join(", ")),
+        T("div", { style: { fontSize: 12, marginTop: 26, opacity: 0.85 } }, `Établi ${EX.asOf.replace("au ", "le ")}`)),
+      T("div", { style: { padding: "48px 48px 34px", display: "flex", flexDirection: "column", gap: 16 } },
+        T("div", { style: { ...disp, fontSize: 18 } }, "L'essentiel"),
+        T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 } },
+          kpi(`Chiffre d'affaires ${Y}`, eur(CA1), `${EX.sales.length} ventes, ${OPEN} jours ouverts`),
+          kpi("Rémunération, par mois", eur(NETM), `après cotisations, ${eur(EX.pay)} visés`),
+          kpi("Besoins au départ", eur(NEEDS), `apport ${eur(EX.own)}${LOAN_SUM ? `, prêts ${eur(LOAN_SUM)}` : ""}`),
+          kpi("Trésorerie au plus bas", eur(LOW.close), `fin ${MONTH[LOW.i]} ${Y}`)),
+        T("div", { style: { ...disp, fontSize: 18, marginTop: 10 } }, "Sur quoi il repose"),
+        T("div", { style: { display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 18px", fontSize: 14 } },
+          T("b", {}, pct(MEASURED / CA1, 0)), T("span", {}, "des ventes mesurées sur l'an passé"),
+          T("b", {}, pct(FIRM / FIX_ALL, 0)), T("span", {}, "des dépenses sur devis ou contrat"),
+          T("b", {}, eur(BE0)), T("span", {}, `de seuil de rentabilité, ${eur(BEPAY)} avec la rémunération visée`)),
+        T("div", { style: { ...disp, fontSize: 18, marginTop: 10 } }, "Sur trois ans"),
+        ptab(["", ...yrs], [["row", "Chiffre d'affaires", ...P.map((p) => p.ca)], ["row", "Rémunération, par mois", ...P.map((p) => p.net / 12)], ["row", "Trésorerie en fin d'année", ...P.map((p) => p.close)]], ["40%", "20%", "20%", "20%"]),
+        T("div", { style: { flex: 1 } }),
+        T("div", { style: { fontSize: 12, color: SOFT, borderTop: "1px solid #e6e1e5", paddingTop: 10 } }, "Sommaire : le projet, les ventes, les hypothèses, les charges, le compte de résultat, la trésorerie, le financement, les scénarios."))));
+  const pAssumptions = () => page(4, "Les hypothèses", T("div", { style: { columnCount: 2, columnGap: 48, fontSize: 13 } },
     h3("Les ventes"),
     ...EX.sales.map((s) => para(s.name, sentence(s), s.source, s.note)),
     T("div", { style: { breakInside: "avoid" } }, h3("Le calendrier"), para("Jours ouverts", `${OPEN} jours sur l'année, ${closedText}. L'hiver de ${MONTH[EX.season.indexOf("h", 1)]} à ${MONTH[EX.season.indexOf("e") - 1]} et d'${MONTH[EX.season.lastIndexOf("e", 11) + 1]} à ${MONTH[11]}, l'été de ${MONTH[EX.season.indexOf("e")]} à ${MONTH[EX.season.lastIndexOf("e")]}.`)),
@@ -864,16 +903,15 @@ export function forecast(EX) {
       ["row", "Capacité d'autofinancement", ...P.map((p) => p.caf)],
     ], ["46%", "18%", "18%", "18%"]),
     T("div", { style: { display: "flex", gap: 14 } },
-      kpi("Seuil sans te verser", eur(BE0), reach ? `atteint fin ${MONTH[reach.i]} ${Y}` : "pas atteint dans l'année"),
+      kpi("Seuil sans rémunération", eur(BE0), reach ? `atteint fin ${MONTH[reach.i]} ${Y}` : "pas atteint dans l'année"),
       kpi(`Seuil avec ${eur(EX.pay)} par mois`, eur(BEPAY), CA1 >= BEPAY ? `dépassé de ${eur(CA1 - BEPAY)}` : `il manque ${eur(BEPAY - CA1)}`),
       kpi("Taux de marge", pct(RATE), "cotisations déduites")));
   const pCash = () => page(7, `Plan de trésorerie ${Y}`,
     ptab(["", ...MONTHS, "Total"], [
-      ...cashRows.map(([l, f], k) => ["row", l, ...Y1.rows.map(f), k === 0 ? "" : sumOf(Y1.rows.map(f))]),
+      ...cashRows.slice(1).map(([l, f]) => ["row", l, ...Y1.rows.map(f), sumOf(Y1.rows.map(f))]),
       ["total", "Fin du mois", ...Y1.rows.map((r) => r.close), ""],
     ], ["15%", ...MONTHS.map(() => "6.4%"), "8.2%"]),
-    T("div", {}, h3("Le compte en fin de mois"), cashCurve()),
-    T("div", { style: { fontSize: 12, color: "#4a4450" } }, `Au plus bas fin ${MONTH[LOW.i]} : ${eur(LOW.close)}. Les charges de l'année sont payées dans leur mois ; les amortissements ne sortent pas du compte.`));
+    T("div", {}, h3("Le compte en fin de mois"), cashCurve(130)));
   const pFinancing = () => page(8, "Financement",
     T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 } },
       T("div", {}, h3("Plan de financement"), ptab(["", ...yrs], [
@@ -895,29 +933,31 @@ export function forecast(EX) {
   const PJ = EX.project || {};
   const legend = (items) => T("div", { style: { display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 10.5, color: "#4a4450", marginTop: 6 } },
     ...items.map(([hue, label]) => T("span", { style: { display: "inline-flex", alignItems: "center", gap: 5 } }, T("i", { style: { width: 9, height: 9, borderRadius: 2, background: `var(--hue-${hue})` } }), label)));
-  const caChart = (h = 170) => {
+  const caChart = (h = 190) => {
     const top = Math.max(...Y1.rows.map((r) => r.ca)) || 1;
-    return T("div", {}, T("div", { style: { display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 10, alignItems: "end", height: h, borderBottom: "1px solid #2b1a2a" } },
-      ...Y1.rows.map((r) => T("div", { style: { display: "flex", flexDirection: "column-reverse", height: "100%", justifyContent: "flex-start" } },
-        ...EX.sales.map((s) => T("i", { style: { height: (r.per[s.key].ca / top) * (h - 18), background: `var(--hue-${s.hue})` } })),
-        T("span", { style: { fontSize: 9.5, color: "#4a4450", textAlign: "center", fontVariantNumeric: "tabular-nums", marginBottom: 2 } }, r.ca ? n0(r.ca) : "")))),
-      T("div", { style: { display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 10, fontSize: 10, color: "#7a7380", textAlign: "center", marginTop: 3 } }, ...MONTHS.map((m) => T("span", {}, m))),
-      legend(EX.sales.map((s) => [s.hue, s.name])));
+    return T("div", {}, T("div", { style: { display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 12, alignItems: "end", height: h, borderBottom: `1.5px solid ${INK}` } },
+      ...Y1.rows.map((r) => T("div", { style: { display: "flex", flexDirection: "column", justifyContent: "flex-end", height: "100%" } },
+        T("span", { style: { fontSize: 11.5, color: INK, textAlign: "center", fontVariantNumeric: "tabular-nums", marginBottom: 3 } }, r.ca ? n0(r.ca) : "fermé"),
+        T("i", { style: { height: (r.ca / top) * (h - 24), background: ACC } })))),
+      T("div", { style: { display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 12, fontSize: 11.5, color: SOFT, textAlign: "center", marginTop: 4 } }, ...MONTHS.map((m) => T("span", {}, m))));
   };
-  const cashCurve = (w = 1000, h = 150) => {
-    const v = Y1.rows.map((r) => r.close), lo = Math.min(0, ...v), hi = Math.max(...v) || 1;
-    const x = (i) => 30 + ((i - 1) / 11) * (w - 60), y = (val) => 24 + (1 - (val - lo) / (hi - lo)) * (h - 44);
+  const cashCurve = (h = 150, series = [["", Y1]]) => {
+    const w = 1000, vs = series.map(([, y]) => y.rows.map((r) => r.close)), all = vs.flat();
+    const lo = Math.min(0, ...all), hi = Math.max(...all) || 1;
+    const x = (i) => 40 + (i / 11) * (w - 130), y = (val) => 22 + (1 - (val - lo) / (hi - lo)) * (h - 42);
     return T("svg", { width: "100%", viewBox: `0 0 ${w} ${h}`, style: { display: "block" } },
-      T("line", { x1: 30, x2: w - 30, y1: y(0), y2: y(0), stroke: "#b9a9b4", strokeDasharray: "4 4" }),
-      T("polyline", { points: v.map((val, i) => `${x(i + 1)},${y(val)}`).join(" "), fill: "none", stroke: "#4a2a45", strokeWidth: 2.5 }),
-      ...v.map((val, k) => T("g", {}, T("circle", { cx: x(k + 1), cy: y(val), r: 3.5, fill: val < 0 ? "#b4412f" : "#4a2a45" }),
-        T("text", { x: x(k + 1), y: y(val) - 8, textAnchor: "middle", fontSize: 10.5, fill: "#4a4450" }, n0(val)),
-        T("text", { x: x(k + 1), y: h - 4, textAnchor: "middle", fontSize: 10, fill: "#7a7380" }, MONTHS[k]))));
+      T("line", { x1: 40, x2: w - 90, y1: y(0), y2: y(0), stroke: SOFT, strokeDasharray: "2 3" }), T("text", { x: 34, y: y(0) + 4, fontSize: 11, fill: SOFT, textAnchor: "end" }, "0"),
+      ...vs.flatMap((v, s) => [
+        T("polyline", { points: v.map((val, i) => `${x(i)},${y(val)}`).join(" "), fill: "none", stroke: ACC, strokeWidth: s ? 2 : 3, strokeDasharray: s ? "7 5" : undefined }),
+        ...v.map((val, k) => T("circle", { cx: x(k), cy: y(val), r: s ? 3 : 3.5, fill: s || val < 0 ? "#fff" : ACC, stroke: ACC, strokeWidth: 2 })),
+        ...(vs.length === 1 || s === 0 ? v.map((val, k) => T("text", { x: x(k), y: y(val) - 9, textAnchor: "middle", fontSize: 12, fill: INK }, (val < 0 ? "−" : "") + n0(val))) : []),
+        series[s][0] ? T("text", { x: x(11) + 12, y: y(v[11]) + 4, fontSize: 12, fontWeight: 700, fill: INK }, series[s][0]) : null]),
+      ...MONTHS.map((m, k) => T("text", { x: x(k), y: h - 4, textAnchor: "middle", fontSize: 11.5, fill: SOFT }, m)));
   };
-  const facts = (rows) => T("div", { style: { display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 16px", fontSize: 12 } }, ...rows.flatMap(([a, b]) => [T("span", { style: { color: "#7a7380" } }, a), T("span", {}, b)]));
+  const facts = (rows) => T("div", { style: { display: "grid", gridTemplateColumns: "auto 1fr", gap: "7px 16px", fontSize: 13.5, background: TINT, padding: "14px 18px", alignSelf: "start" } }, ...rows.flatMap(([a, b]) => [T("span", { style: { color: SOFT } }, a), T("b", { style: { fontWeight: 600 } }, b)]));
   const pProject = () => page(2, "Le projet",
-    T("div", { style: { display: "grid", gridTemplateColumns: "1.5fr 1fr", gap: 40 } },
-      T("div", { style: { fontSize: 12.5 } }, ...(PJ.text ? PJ.text.map((t) => T("p", { style: { margin: "0 0 8px" } }, t)) : [T("p", { style: { color: "#9b8f98", fontStyle: "italic", margin: 0 } }, "La présentation que tu écris à l'export : ce que tu fais, pour qui, où, et pourquoi ça marchera.")])),
+    T("div", { style: { display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 40 } },
+      T("div", { style: { fontSize: 15, lineHeight: 1.55 } }, ...(PJ.text ? PJ.text.map((t) => T("p", { style: { margin: "0 0 8px" } }, t)) : [T("p", { style: { color: "#9b8f98", fontStyle: "italic", margin: 0 } }, "La présentation, écrite à l'export : ce que tu fais, pour qui, où, et pourquoi ça marchera.")])),
       facts([
         ["Activité", PJ.activity || EX.sales.map((s) => lower(s.name)).join(", ")], ["Lieu", PJ.place || "à donner"], ["Ouverture", PJ.opening || `${MONTH[EX.days.findIndex((d) => d)]} ${Y}`],
         ["Statut", PJ.status || "à donner"], ["TVA", "franchise en base, sans TVA"], ["Jours ouverts", `${OPEN} par an, ${closedText}`],
@@ -928,9 +968,16 @@ export function forecast(EX) {
     ptab(["Vente", "Comment", "Hypothèse", "Chiffre d'affaires", "Part", "Marge", "Source"],
       [...EX.sales.map((s) => { const ca = Y1.sale(s.key), v = Y1.saleCost(s.key); return ["row", s.name, KIND[s.kind], subtitle(s), ca, pct(ca / CA1, 0), ca ? pct((ca - v) / ca, 0) : "–", s.source || ""]; }),
         ["total", "Total", "", "", CA1, "100 %", pct(MARGIN1 / CA1, 0), ""]], ["17%", "14%", "33%", "11%", "6%", "7%", "12%"]),
-    T("div", {}, h3("Mois par mois"), ptab(["", ...MONTHS, "Total"],
-      [...EX.sales.map((s) => ["row", s.name, ...Y1.rows.map((r) => r.per[s.key].ca), Y1.sale(s.key)]), ["total", "Chiffre d'affaires", ...Y1.rows.map((r) => r.ca), CA1]],
-      ["17%", ...MONTHS.map((m) => "6.2%"), "8.6%"])));
+    T("div", {}, h3("Ce que rapporte chaque vente, et ce qu'il en reste"), T("div", { style: { display: "grid", gridTemplateColumns: "170px 1fr", gap: "9px 14px", alignItems: "center" } },
+      ...EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key)).flatMap((s) => {
+        const ca = Y1.sale(s.key), m = ca - Y1.saleCost(s.key), top = Math.max(...EX.sales.map((x) => Y1.sale(x.key))) || 1;
+        return [T("span", { style: { fontSize: 13 } }, s.name), T("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
+          T("div", { style: { width: `${(ca / top) * 78}%`, height: 18, display: "flex", border: `1.5px solid ${ACC}`, boxSizing: "border-box" } }, T("i", { style: { width: `${ca ? (m / ca) * 100 : 0}%`, background: ACC } })),
+          T("span", { style: { fontSize: 12.5, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" } }, `${eur(ca)}, dont ${eur(m)} de marge`))];
+      })),
+      T("div", { style: { display: "flex", gap: 18, fontSize: 11.5, color: SOFT, marginTop: 8, paddingLeft: 184 } },
+        T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, background: ACC, marginRight: 6 } }), "la marge"),
+        T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, border: `1.5px solid ${ACC}`, boxSizing: "border-box", marginRight: 6 } }), "les ingrédients et les parts des ventes"))));
   const pCharges = () => page(5, "Les charges",
     T("div", { style: { display: "grid", gridTemplateColumns: "1.15fr 1fr", gap: 32 } },
       T("div", {}, h3("Chaque mois et chaque année"), ptab(["", "Fourchette", "Par mois", "Par an", "Source"], [
@@ -944,19 +991,31 @@ export function forecast(EX) {
         ...HELPERS.map((s) => ["row", s.helper.label, `${eur(s.helper.cost)} par date`, sumOf(s.dates.map((d, i) => (EX.season[i] ? d : 0))) * s.helper.cost]),
       ], ["50%", "28%", "22%"]) : T("div", { style: { fontSize: 12 } }, "Aucun."),
         T("div", { style: { height: 12 } }), h3("En part des ventes"), ptab(["", "Taux", "Sur"], EX.shares.map((sh) => ["row", sh.label, pct0(sh.rate), sh.on === "all" ? "toutes les ventes" : sh.text]), ["40%", "18%", "42%"]),
-        T("div", { style: { height: 12 } }), h3("Au démarrage et toi"), ptab(["", "Montant"], [
-          ...EX.start.map(([t, v, k]) => ["row", `${t}${k === "cash" ? "" : ", charge de l'année 1"}`, v || "à estimer"]),
+        T("div", { style: { height: 12 } }), h3("Au démarrage, cotisations et rémunération"), ptab(["", "Montant"], [
+          ...EX.start.map(([t, v, k]) => ["row", t, v || "à estimer"]),
           ["row", "Cotisations, sur le chiffre d'affaires", pct0(EX.contrib)], ["row", "Rémunération visée, net par mois", EX.pay]], ["70%", "30%"]))));
   const sens = [0.8, 0.9, 1, 1.1].map((f) => { const y = f === 1 ? Y1 : year(EX, { f }); return [f, y.sum("ca"), y.sum("net") / 12, Math.min(...y.rows.map((r) => r.close))]; });
   const pScenarios = () => page(9, "Scénarios et sensibilité",
     T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 } },
       T("div", {}, h3(`Base et ${EX.prudent.name.toLowerCase()}`), ptab(["", "Base", EX.prudent.name], [
         ["row", "Chiffre d'affaires", CA1, PR.sum("ca")], ["row", "Coûts variables", -VAR1, -PR.sum("variable")], ["row", "Cotisations", -CONTRIB1, -PR.sum("contrib")],
-        ["total", "Ce qui reste par mois", NETM, PR.sum("net") / 12], ["row", "Trésorerie au plus bas", LOW.close, PR_LOW.close]], ["50%", "25%", "25%"]),
+        ["total", "Rémunération par mois", NETM, PR.sum("net") / 12], ["row", "Trésorerie au plus bas", LOW.close, PR_LOW.close]], ["50%", "25%", "25%"]),
         T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, `${EX.prudent.name} : ${[EX.prudent.f !== 1 ? `toutes les ventes à ${pct(EX.prudent.f, 0)}` : "", ...Object.entries(EX.prudent.amounts || {}).map(([k, v]) => `${lower(EX.sales.find((x) => x.key === k).name)} à ${eur(v)}`)].filter(Boolean).join(", ")}.`)),
-      T("div", {}, h3("Si les ventes varient"), ptab(["Ventes", "Chiffre d'affaires", "Par mois pour toi", "Trésorerie au plus bas"],
+      T("div", {}, h3("Si les ventes varient"), ptab(["Ventes", "Chiffre d'affaires", "Rémunération par mois", "Trésorerie au plus bas"],
         sens.map(([f, ca, nm, lo]) => [f === 1 ? "total" : "row", f === 1 ? "Base" : (f > 1 ? "+ " : "− ") + Math.round(Math.abs(f - 1) * 100) + " %", ca, nm, lo]), ["22%", "26%", "26%", "26%"]),
-        T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, "Clients, volumes, participants et montants varient ensemble ; les charges restent les mêmes."))));
+        T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, "Clients, volumes, participants et montants varient ensemble ; les charges restent les mêmes."))),
+    T("div", {}, h3(`Le compte en fin de mois, base et ${EX.prudent.name.toLowerCase()}`), cashCurve(190, [["Base", Y1], [EX.prudent.name, PR]])));
+  const firmCount = EX.fixed.filter((r) => FIRM_SRC.includes(r.status)).length;
+  const src = (k) => EX.sales.filter((s) => s.source === k).length;
+  Object.assign(LEAD, {
+    3: `${EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key))[0].name} fait ${pct(Math.max(...EX.sales.map((s) => Y1.sale(s.key))) / CA1, 0)} du chiffre d'affaires ; ${pct(MEASURED / CA1, 0)} des ventes sont mesurées sur l'an passé.`,
+    4: `Chaque chiffre dit d'où il vient : ${src("Mesuré")} ventes mesurées, ${src("Sondage")} d'après un sondage, ${src("Estimé")} estimées.`,
+    5: `${eur(sumOf(EX.fixed.map((r) => r.kept)))} de charges chaque mois, dont ${firmCount} sur ${EX.fixed.length} sur devis ou contrat.`,
+    6: `${eur(NETM)} de rémunération par mois la première année, ${eur(P[2].net / 12)} la troisième ; sans rémunération, le seuil est ${reach ? `atteint fin ${MONTH[reach.i]}` : "pas atteint la première année"}.`,
+    7: LOW.close < 0 ? `Le compte passe sous zéro fin ${MONTH[LOW.i]} (${eur(LOW.close)}) : il faut ${eur(-LOW.close)} de plus au départ.` : `Le compte ne passe jamais sous zéro ; au plus bas, ${eur(LOW.close)} fin ${MONTH[LOW.i]}.`,
+    8: `${eur(NEEDS)} de besoins au départ, couverts par ${eur(EX.own)} d'apport${LOAN_SUM ? ` et ${eur(LOAN_SUM)} de prêts` : ""}${GRANT_SUM ? `, puis ${eur(GRANT_SUM)} d'aide` : ""}.`,
+    9: (() => { const neg = sens.filter(([f, , , lo]) => lo < 0).map(([f]) => f); return neg.length ? `La trésorerie tient jusqu'à ${pct(1 - Math.max(...neg) - 0.1, 0)} de ventes en moins ; à ${pct(1 - Math.max(...neg), 0)} de moins, elle passe sous zéro.` : "Même avec 20 % de ventes en moins, la trésorerie reste au-dessus de zéro."; })(),
+  });
   const PDF = [
     ["Prev2-pdf-couverture", "PDF, la couverture", pCover, "Le dossier pour la banque, en A4 paysage, neuf pages : la couverture dit l'essentiel en quatre chiffres, et sur quoi il repose (la part mesurée)."],
     ["Prev2-pdf-projet", "PDF, le projet", pProject, "La présentation que la personne écrit à l'export, ce qu'il faut savoir du projet, et le chiffre d'affaires de chaque mois par vente."],
@@ -968,6 +1027,65 @@ export function forecast(EX) {
     ["Prev2-pdf-financement", "PDF, le financement", pFinancing, "Le plan de financement, les investissements retenus et les prêts."],
     ["Prev2-pdf-scenarios", "PDF, scénarios et sensibilité", pScenarios, "La base et le scénario prudent côte à côte, puis ce que deviennent le revenu et la trésorerie si les ventes varient de 20 % en dessous à 10 % au-dessus."],
   ];
+
+  // ---------- 14. the assistant in the forecast ----------
+  // Four uses (epic 28 rules): nothing leaves the Mac without a gesture, and the sheet says what leaves and what it
+  // costs; the model reads and proposes, Comptoir computes every figure; what is kept goes through the usual commands.
+  const AIX = 232 + 34, AIW = 980;
+  const xlMini = (file, rows, tabs) => T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, T("div", { className: "pa-label" }, file),
+    T("div", { style: { border: "1px solid var(--line)", borderRadius: 8, overflow: "hidden", background: "#fff", color: "#1d1d1f", fontSize: 11.5 } },
+      T("table", { style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed" } },
+        T("thead", {}, T("tr", {}, ...["", "A", "B", "C"].map((c, j) => T("th", { style: { width: j === 0 ? 22 : j === 1 ? "52%" : "auto", background: "#f1f1f3", color: "#6e6e73", fontWeight: 500, padding: "3px 6px", borderRight: "1px solid #e3e3e6", borderBottom: "1px solid #e3e3e6", textAlign: "center" } }, c)))),
+        T("tbody", {}, ...rows.map(([a, b, c, warn], i) => T("tr", {}, T("td", { style: { background: "#f1f1f3", color: "#6e6e73", textAlign: "center", borderRight: "1px solid #e3e3e6", padding: "3px 0" } }, i + 1),
+          ...[a, b, c].map((v, j) => T("td", { style: { padding: "3px 6px", borderRight: "1px solid #ececef", borderBottom: "1px solid #ececef", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textAlign: j === 1 ? "right" : "left", fontWeight: i === 0 ? 700 : 400, ...(warn && j === 1 ? { background: "#fdf0d8", boxShadow: "inset 0 0 0 1.5px #d08a12" } : {}) } }, v)))))),
+      T("div", { style: { display: "flex", gap: 2, padding: "4px 6px", background: "#f1f1f3", borderTop: "1px solid #e3e3e6", fontSize: 11 } }, ...tabs.map((t, k) => T("span", { style: { padding: "2px 8px", borderRadius: 4, ...(k === 0 ? { background: "#fff", fontWeight: 600 } : { color: "#6e6e73" }) } }, t)))));
+  const read = (icon, title, sub, n) => X("ListRow", { icon, badgeSize: 28, title: `${title}, ${sub}` }, X("Rate", { tone: "good" }, n));
+  const flag = (icon, title, sub, fix) => X("ListRow", { icon, badgeSize: 28, title, subtitle: sub, subtitleTone: "warn" }, B(fix, { size: "small" }), X("IconButton", { icon: "x", label: "Garder comme dans le classeur" }));
+  const L0 = LOANS[0], FIXY = FIX1 + YEARLY1;
+  const importSheet = () => X("Sheet", { x: AIX, width: AIW, hue: "lavender", icon: "file-text", title: "Nouveau prévisionnel depuis un classeur", text: "Relis avant de créer. Le classeur part chez Anthropic, environ 5 centimes ; ses formules ne sont pas reprises, Comptoir recalcule tout." },
+    X("SheetPart", {}, T("div", { style: { display: "grid", gridTemplateColumns: "300px minmax(0, 1fr)", gap: 28, alignItems: "start" } },
+      xlMini("previsionnel-exemple.xlsx", [
+        ["Hypothèses", "", ""], ["Salon, clients par jour", "12 / 18", "hiver / été"], ["Panier moyen", "7,80", ""], ["Marché, pièces", "130", "4 par mois"],
+        ["Loyer", "400", "par mois"], ["Électricité", "180", "par mois"], ["Emballages", "2 %", "des ventes"], ["Total des charges", n0(FIXY - 200), "par an", true],
+        ...(L0 ? [["Emprunt", n0(L0.L.amount), "4 %, 60 mois"], ["Échéance", "190", "par mois", true]] : []), ["Ventes de janvier", "1 650", "", true]], ["Hypothèses", "Trésorerie", "Résultat"]),
+      T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
+        T("div", {}, T("div", { className: "pa-label", style: { marginBottom: 8 } }, "Ce que j'ai lu"), X("List", {},
+          read("store", "Ventes", "chacune à sa façon", `${EX.sales.length}`),
+          read("receipt", "Charges", "fixes, annuelles et en part des ventes", `${EX.fixed.length + EX.yearly.length + EX.shares.length}`),
+          read("package", "Investissements", "avec leur durée", `${EX.invest.length}`),
+          read("coins", "Apport, prêts et aides", "avec taux et durée", `${1 + LOANS.length + GRANTS.length}`))),
+        T("div", {}, T("div", { className: "pa-label", style: { marginBottom: 8 } }, "À regarder, 4"), X("List", {},
+          flag("receipt", "Total des charges", `Le classeur écrit ${eur(FIXY - 200)}, ses lignes font ${eur(FIXY)}`, "Garder les lignes"),
+          ...(L0 ? [flag("coins", L0.L.label, `190 € tapés à la main, ${eur2(L0.payment)} calculés`, "Garder le calcul")] : []),
+          flag("calendar", "Ventes de janvier", "1 650 € de ventes un mois où tu es fermé", "Laisser fermé"),
+          flag("package", "Emballages, 2 % des ventes", "Déjà dans le coût de tes recettes", "Ne pas compter"))),
+        X("Text", { tone: "muted", size: "small" }, "Chaque valeur garde sa cellule comme source ; ce qui manque reste « à estimer ».")))),
+    X("Actions", {}, B("Annuler"), B("Créer le brouillon", { variant: "primary" })));
+
+  // the review: remarks found in the forecast, each with its usual gesture; none changes a figure by itself
+  const remark = (icon, title, sub, fix) => X("ListRow", { icon, badgeSize: 28, title, subtitle: sub, subtitleTone: "warn" }, B(fix, { size: "small" }), X("IconButton", { icon: "x", label: "Ignorer" }));
+  const EST = EX.fixed.find((r) => r.status === "À estimer" && r.low !== r.high);
+  const AGAIN = EX.sales.find((x) => x.kind === "amount" && x.last && /an pass/.test(x.note || "") && x.last.amount !== x.year);
+  const BIG = EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key))[0];
+  const remarks = [
+    AGAIN && remark(AGAIN.icon, AGAIN.name, `La note dit « ${lower(AGAIN.note)} » : ${eur(AGAIN.last.amount)} l'an passé, ${eur(AGAIN.year)} prévus`, `Mettre ${eur(AGAIN.last.amount)}`),
+    EST && remark(EST.icon, EST.label, `Encore à estimer, de ${eur(EST.low)} à ${eur(EST.high)} ; ${eur(EST.kept)} retenus`, "Ajouter un devis"),
+    BIG && BIG.source !== "Mesuré" && remark(BIG.icon, BIG.name, `${pct(Y1.sale(BIG.key) / CA1, 0)} du chiffre d'affaires, sur un${BIG.source === "Sondage" ? " sondage" : "e estimation"}`, "Voir le scénario prudent"),
+    remark("trending-up", `Ventes ${EX.growth[0][0]} en ${Y + 1}`, "Sans note : le lecteur du dossier demandera pourquoi", "Ajouter une note"),
+  ].filter(Boolean);
+  const reviewSheet = () => X("Sheet", { x: AIX, width: AIW, hue: "lavender", icon: "shield-check", title: "Relire le prévisionnel", text: `${remarks.length} remarques. Des remarques, pas des corrections : aucun chiffre ne change sans toi.` },
+    X("SheetPart", {}, X("List", {}, ...remarks)),
+    X("SheetPart", { divided: true }, X("Text", { tone: "muted", size: "small" }, "Part chez Anthropic : les hypothèses, leurs sources et leurs notes, et les totaux calculés par Comptoir. Pas tes recettes ni tes fournisseurs. Environ 2 centimes.")),
+    X("Actions", {}, B("Fermer"), B("Relire à nouveau")));
+
+  // ask: a sentence becomes a scenario; Comptoir computes what it gives
+  const AMEET = EX.sales.find((x) => x.kind === "meet");
+  const ASKED = AMEET && year({ ...EX, sales: EX.sales.map((x) => (x === AMEET ? { ...x, dates: x.dates.map((d) => (d ? 2 * d : 0)) } : x)) });
+  const askPalette = () => X("CommandPalette", { query: `et si je fais deux ${lower(AMEET.name).split(" ")[0]}s par mois ?`, hints: ["⏎ pour créer le scénario", "⌘Z pour l'annuler"], groups: [
+    { title: "Ce que j'ai compris", items: [{ icon: "sparkles", label: `Nouveau scénario : ${AMEET.name}, 2 dates par mois`, detail: `${eur(NETM)} → ${eur(ASKED.sum("net") / 12)} par mois`, shortcut: "⏎", highlighted: true }] },
+    { title: "Ventes", items: [{ hue: AMEET.hue, icon: AMEET.icon, label: AMEET.name, detail: "Ouvrir" }] },
+    { title: "Scénarios", items: [{ icon: "trending-up", label: EX.prudent.name, detail: "Ouvrir" }] },
+  ] });
 
   return {
     figures: { Y1, Y2, Y3, PR, CA1, NET1, NETM, BE0, BEPAY, LOW, PR_LOW, BUSY, NEEDS },
@@ -989,7 +1107,11 @@ export function forecast(EX) {
       ["Prev2-trois-ans", "Sur 3 ans", scr3Years, "Choix 7 : trois années, la première mois par mois, les suivantes par une évolution en % et les charges datées. C'est ce que demande une banque."],
       ["Prev2-scenario", "Un scénario prudent", scrScenario, "Les scénarios restent : une copie de la base avec ce qu'elle change, ici moins de clients et moins d'événements, comparée ligne à ligne."],
       ["Prev2-export", "Exporter le prévisionnel", () => scrExport(false), "L'export suit le dossier d'une banque : compte de résultat sur 3 ans, plan de trésorerie, plan de financement, seuil et hypothèses avec leurs notes."],
-      ["Prev2-export-pdf", "Exporter le dossier PDF", () => scrExport(true), "Le même export, au format PDF : un dossier en A4 paysage pour la banque, ses pages au choix. L'Excel reste pour le comptable."],
+      ["Prev2-export-pdf", "Exporter le dossier PDF", () => scrExport(true, false), "Le même export, au format PDF : un dossier en A4 paysage pour la banque, ses pages au choix. L'Excel reste pour le comptable."],
+      ["Prev2-ia-import", "IA : un prévisionnel depuis un classeur", () => scrEmpty(importSheet()), "Usage 1 de l'assistant dans le prévisionnel. « Depuis un classeur… » sur le prévisionnel vide : un classeur Excel ou Numbers devient un brouillon.\n\nÀ gauche le classeur, à droite ce qui en est lu et ce qui ne tient pas : un total qui ne fait pas la somme de ses lignes, une échéance tapée à la main, des ventes un mois fermé, une charge déjà comptée dans les recettes. Chaque point a son geste ; une croix garde la valeur du classeur.\n\nLes formules ne sont pas reprises : Comptoir recalcule tout. Chaque valeur garde sa cellule comme source.\n\nCe qui part : le classeur. Environ 5 centimes."],
+      ["Prev2-ia-relire", "IA : relire le prévisionnel", () => scrSummary(reviewSheet()), "Usage 2. « Relire » dans la barre : des remarques, pas des corrections. Une note qui contredit son chiffre, une charge encore à estimer, une grosse vente sur une estimation, une hausse sans note.\n\nChaque remarque ouvre le geste habituel ; une croix l'ignore. L'IA ne juge pas si le projet est bon."],
+      ["Prev2-ia-texte", "IA : proposer la présentation", () => scrExport(true, true), "Usage 3. Dans l'export PDF, « Proposer un texte » écrit la présentation de la page 2 d'après la fiche Établissement et les hypothèses. Ses chiffres viennent de Comptoir. Une autre proposition, ou garder le sien.\n\nL'en-tête du dossier : le logo et la couleur de la fiche Établissement."],
+      ...(AMEET ? [["Prev2-ia-demander", "IA : demander un scénario", () => scrScenario(askPalette()), "Usage 4. ⌘K, une phrase : elle devient un scénario, à côté de la base. La première ligne dit ce qui va se faire et ce que ça donne, calculé par Comptoir ; ⏎ crée le scénario par la même commande qu'à la main, ⌘Z le défait.\n\nCe qui part : la phrase et le nom des ventes. Une fraction de centime."]] : []),
       ...SHEETS,
       ...PDF,
     ],
