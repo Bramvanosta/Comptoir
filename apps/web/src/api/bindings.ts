@@ -167,6 +167,12 @@ export type About = {
 	station: string,
 };
 
+/**
+ *  The hue of the badge of an actor: `slate` for the person at any station, the station's name
+ *  telling two apart, `blue` for an assistant, `grey` for the system.
+ */
+export type ActorHue = "slate" | "blue" | "grey";
+
 /**  The appliance a step uses as its page shows it: its name as it is written, and its time. */
 export type ApplianceOfAStep = {
 	name: string,
@@ -450,6 +456,13 @@ export type CostLineOnItsPage = PricedLineOnItsPage | MissingLineOnItsPage;
 export type CostUnitPrice = {
 	amount: Ratio,
 	per: Quantity,
+};
+
+/**  An actor of the journal with the number of its changes written (`5`) and the hue of its badge. */
+export type CountedActor = {
+	actor: JournalActor,
+	countShown: string,
+	hue: ActorHue,
 };
 
 /**
@@ -780,9 +793,12 @@ export type JournalActor =
 /**  The system, named after what acted. */
 { kind: "system"; key: string; name: string };
 
-/**  Every actor of the journal once, the one whose latest entry was recorded last first. */
+/**
+ *  Every actor of the journal once, the one whose latest entry was recorded last first, each with
+ *  its count and its hue.
+ */
 export type JournalActors = {
-	actors: JournalActor[],
+	actors: CountedActor[],
 };
 
 /**

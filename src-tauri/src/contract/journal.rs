@@ -201,10 +201,30 @@ pub struct JournalNamesShown {
     pub component: String,
 }
 
-/// Every actor of the journal once, the one whose latest entry was recorded last first.
+/// Every actor of the journal once, the one whose latest entry was recorded last first, each with
+/// its count and its hue.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct JournalActors {
-    pub actors: Vec<JournalActor>,
+    pub actors: Vec<CountedActor>,
+}
+
+/// An actor of the journal with the number of its changes written (`5`) and the hue of its badge.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CountedActor {
+    pub actor: JournalActor,
+    pub count_shown: String,
+    pub hue: ActorHue,
+}
+
+/// The hue of the badge of an actor: `slate` for the person at any station, the station's name
+/// telling two apart, `blue` for an assistant, `grey` for the system.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ActorHue {
+    Slate,
+    Blue,
+    Grey,
 }
 
 /// A value of the journal as TypeScript reads it: any JSON. The answers carry `serde_json::Value`,
