@@ -13,6 +13,7 @@ mod input;
 mod journal;
 mod journal_said;
 mod offers;
+mod photo_reading;
 mod purchase_prices;
 mod recipe_draft;
 mod recipe_list;
@@ -49,12 +50,18 @@ pub use offers::{
     add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
     list_offers_of_article_inner, list_shown_offers_of_article_inner,
 };
+#[cfg(feature = "desktop")]
+pub use photo_reading::tauri_commands as photo_reading_commands;
+pub use photo_reading::{
+    PhotoReader, cancel_photo_reading_inner, read_photo_reading_inner, start_photo_reading_inner,
+};
 pub use purchase_prices::{
     add_purchase_price_inner, correct_purchase_price_inner, list_purchase_prices_of_offer_inner,
     list_shown_purchase_prices_of_offer_inner, remove_purchase_price_inner,
 };
 pub use recipe_draft::{
-    DraftCreationPorts, create_recipe_from_draft_inner, draft_of_a_sheet_inner,
+    DraftCreationPorts, KnownToADraft, create_recipe_from_draft_inner, draft_of_a_sheet_inner,
+    draft_shown, known_to_a_draft,
 };
 pub use recipe_list::list_shown_recipes_inner;
 pub use recipes::{
@@ -131,6 +138,11 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             assistant::read_assistant_settings,
             assistant::save_assistant_key,
             assistant::remove_assistant_key,
+            photo_reading::tauri_commands::choose_recipe_photo,
+            photo_reading::tauri_commands::start_photo_reading,
+            photo_reading::tauri_commands::read_photo_reading,
+            photo_reading::tauri_commands::cancel_photo_reading,
+            photo_reading::tauri_commands::create_recipe_from_draft,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

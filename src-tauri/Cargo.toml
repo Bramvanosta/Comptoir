@@ -158,6 +158,9 @@ comptoir-profitability = { workspace = true }
 comptoir-assistant = { workspace = true }
 # The client of Anthropic's API the assistant's adapters call.
 claude-api = { workspace = true }
+# The bytes of a photo dropped or pasted in the window, sent by the interface in base 64: the
+# version `claude-api` already builds, so that one is built.
+base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
 # The time of the machine, for the system clock (`Utc::now`), and the time zone of its system,
 # for the time at the station (`Local`): the feature `clock`, which turns on `now` and reads the
 # zone with `iana-time-zone`. This crate alone names it: tests/dependency_rules.rs holds the kernel,

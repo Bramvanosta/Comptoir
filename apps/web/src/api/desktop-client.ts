@@ -17,6 +17,7 @@ import {
   type ComponentAddition,
   type ComponentChange,
   type ComponentProposals,
+  type DraftCreation,
   type ErrorDto,
   type InvalidInput,
   type JournalActors,
@@ -24,6 +25,8 @@ import {
   type Offer,
   type OfferAddition,
   type OffersWithTheirUnitPrices,
+  type PhotoGiven,
+  type PhotoReading,
   type PreferredOfferChoice,
   type PurchasePrice,
   type PurchasePriceAddition,
@@ -32,6 +35,7 @@ import {
   type Recipe,
   type RecipeChange,
   type RecipeCostOnItsPage,
+  type RecipeCreatedFromDraft,
   type RecipeCreation,
   type RecipeFilter,
   type RecipeOnItsPage,
@@ -221,6 +225,18 @@ export const desktopApi = {
   /** Removes the key kept, which turns the reading of a photo off. */
   removeAssistantKey: (): Promise<AssistantSettings> =>
     answered(() => commands.removeAssistantKey()),
+  /** Opens the open panel of macOS on the images alone: the path of the file chosen, or none. */
+  chooseRecipePhoto: (): Promise<string | null> => answered(() => commands.chooseRecipePhoto()),
+  /** Starts the reading of a photo, by its path or its bytes, in the place of the one held. */
+  startPhotoReading: (photo: PhotoGiven): Promise<PhotoReading> =>
+    answered(() => commands.startPhotoReading(photo)),
+  /** Where the reading of a photo stands: none, reading, failed with why, or its draft. */
+  readPhotoReading: (): Promise<PhotoReading> => answered(() => commands.readPhotoReading()),
+  /** Cancels the reading of a photo. */
+  cancelPhotoReading: (): Promise<PhotoReading> => answered(() => commands.cancelPhotoReading()),
+  /** Creates the recipe of a draft as the person kept it, all at once. */
+  createRecipeFromDraft: (draft: DraftCreation): Promise<RecipeCreatedFromDraft> =>
+    answered(() => commands.createRecipeFromDraft(draft)),
   /**
    * The articles the filter keeps, in the order of the list, each with what its line shows
    * written, and how many articles there are and how many have no unit price.

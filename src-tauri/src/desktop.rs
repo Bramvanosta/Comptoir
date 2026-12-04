@@ -13,7 +13,10 @@ use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use crate::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
-use crate::assistant::{ClaudeKeyCheck, Keychain, keychain_service};
+use crate::assistant::{
+    ClaudeKeyCheck, ClaudeSheetReading, Keychain, SipsPreparation, keychain_service,
+};
+use crate::commands::photo_reading_commands::DesktopPhotoReader;
 use crate::export::{
     EXPORT_EXTENSION, EXPORT_FILE_KIND, EXPORT_MENU_ITEM, ExportDialogs, ExportPorts, ExportSaid,
     SAVE_DIALOG_TITLE, export_from_the_menu,
@@ -31,7 +34,7 @@ use crate::recipes::Recipes;
 use crate::startup::{self, Exit, OpenedData, QUIT_BUTTON, REFUSAL_TITLE, Refusal, RefusalDialog};
 
 /// The label of the window, as `tauri.conf.json` and the capabilities name it.
-const MAIN_WINDOW: &str = "main";
+pub(crate) const MAIN_WINDOW: &str = "main";
 
 /// The desktop application. A second launch brings the window of the first to the front. At
 /// start it opens the database in the folder of its data (`startup::data_folder`), then creates
@@ -110,6 +113,13 @@ pub fn run() {
             app.manage(Journal::on(&database, station, station_time));
             app.manage(Keychain::under(keychain_service()));
             app.manage(ClaudeKeyCheck::on(claude_api::ANTHROPIC_API));
+            app.manage(DesktopPhotoReader::new(
+                SipsPreparation,
+                ClaudeSheetReading::on(
+                    claude_api::ANTHROPIC_API,
+                    Keychain::under(keychain_service()),
+                ),
+            ));
             app.manage(database);
             let mut window = app
                 .config()
