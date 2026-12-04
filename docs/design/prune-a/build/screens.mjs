@@ -810,6 +810,27 @@ const allergenSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "lavender", 
     allergen("slate", "sucre", "Sucre semoule", []))),
   X("Actions", {}, B("Annuler"), B("Enregistrer", { variant: "primary" })));
 
+// a supplier's label read into the article: what it holds, its allergens and traces, its pack, its values
+const labelPhoto = T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, label("etiquette-chocolat.jpg"),
+  T("div", { style: { padding: "16px 18px", borderRadius: 10, border: "1px solid var(--line)", background: "#f7f1e8", color: "#2a1d14", fontSize: 11.5, lineHeight: "16px", transform: "rotate(-0.8deg)", display: "flex", flexDirection: "column", gap: 8 } },
+    T("b", { style: { fontSize: 14, letterSpacing: ".02em" } }, "CHOCOLAT NOIR 64 % CACAO"), T("span", {}, "Pistoles de couverture, sac de 5 kg. Chocolatier exemple."),
+    T("span", {}, T("b", {}, "Ingrédients : "), "fèves de cacao, sucre, beurre de cacao, matière grasse de ", T("b", {}, "lait"), ", émulsifiant : lécithine de ", T("b", {}, "soja"), ", extrait naturel de vanille. Peut contenir des traces de ", T("b", {}, "fruits à coque"), "."),
+    T("span", {}, "Valeurs nutritionnelles pour 100 g : énergie 2 350 kJ / 565 kcal ; matières grasses 41 g dont acides gras saturés 25 g ; glucides 38 g dont sucres 34 g ; protéines 8,1 g ; sel 0,02 g."),
+    T("span", { style: { opacity: 0.7 } }, "À conserver entre 14 et 18 °C. Lot 2611-B.")));
+const readChip = (icon, name) => X("Chip", { hue: "amber", icon, selected: true }, name);
+const labelSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "copper", icon: "chocolat", title: "Lire l'étiquette", text: "Chocolat noir 64 %. Relis avant d'enregistrer." },
+  X("SheetPart", {}, T("div", { style: { display: "grid", gridTemplateColumns: "300px minmax(0, 1fr)", gap: 28, alignItems: "start" } }, labelPhoto,
+    T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
+      field("Composition", X("Text", {}, "Fèves de cacao, sucre, beurre de cacao, matière grasse de lait, lécithine de soja, extrait naturel de vanille.")),
+      X("FieldGrid", { columns: "1fr 1fr" },
+        field("Allergènes", T("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, readChip("bean", "Soja"), readChip("milk", "Lait"))),
+        field("Traces possibles", T("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, readChip("nut", "Fruits à coque")))),
+      X("FieldGrid", { columns: "2fr 1fr" }, field("Marque", tf("Chocolatier exemple")), field("Poids net", tf("5 kg", { numeric: true }))),
+      T("div", {}, T("div", { className: "pa-label", style: { marginBottom: 8 } }, "Pour 100 g"), X("Lines", {},
+        X("Line", { label: "Énergie", value: "565 kcal" }), X("Line", { label: "Matières grasses", detail: "dont saturées 25 g", value: "41 g" }),
+        X("Line", { label: "Glucides", detail: "dont sucres 34 g", value: "38 g" }), X("Line", { label: "Protéines", value: "8,1 g" }), X("Line", { label: "Sel", value: "0,02 g" })))))),
+  X("Actions", {}, B("Annuler"), B("Enregistrer sur l'article", { variant: "primary" })));
+
 const askToolbar = X("Toolbar", { history: true, title: "Tartelette citron meringuée", subtitle: "Tartes et flans, 12 pièces par fournée, vendue sur 3 canaux", hue: "gold", icon: "tartelette" },
   B("Demander", { icon: "sparkles", pressed: true }), ...recipeActions(1));
 const askField = (q) => tf(q, { focused: true, width: "100%" });
@@ -851,6 +872,7 @@ export const AI_SCREENS = [
   ["IA-relire", "Relire une recette", () => scrPage(reviewSheet), "Dans le menu Plus d'une recette, « Relire ».\n\nDes points, pas des réécritures : une étape sans temps, un repos sans temps, une perte qui semble oubliée, une faute. Chacun a son correctif, fait par la commande habituelle ; une croix l'ignore.\n\nL'IA ne juge ni le coût ni la marge.", 1280, 800],
   ["IA-reecrire", "Réécrire les étapes", () => scrPage(rewriteSheet), "Les étapes tapées vite, réécrites en phrases de fiche technique. L'ancien texte reste barré dessous.\n\nLes temps, appareils et repos ne bougent pas : seul le texte change. ⌘Z remet l'ancien.", 1280, 800],
   ["IA-allergenes", "Allergènes proposés", () => scrArt(allergenSheet), "Depuis Articles, pour les articles sans allergènes saisis. La liste est celle des 14 allergènes réglementaires.\n\nUne proposition, jamais une vérité : l'étiquette du fournisseur fait foi. « À vérifier » quand le produit varie selon la marque.\n\nLes recettes en héritent par le cœur, pas par l'IA.", 1280, 800],
+  ["IA-etiquette", "Lire une étiquette", () => scrArt(labelSheet), "Depuis un article, « Lire l'étiquette… » : une photo de l'étiquette du produit ou du fournisseur.\n\nCe qu'elle dit remplit l'article : la composition, les allergènes et les traces (gras sur l'étiquette, donc lus sans deviner), la marque et le poids net, les valeurs pour 100 g. Rien n'est enregistré sans ta relecture, et l'étiquette reste la source citée dans « D'après ».\n\nLes valeurs nutritionnelles sont gardées sans servir encore : aucun jalon ne les affiche.", 1280, 800],
   ["IA-demander-remplacer", "Demander : remplacer un ingrédient", () => scrAsk(askReplace), "« Demander » ouvre un panneau à la place du coût, sur une recette.\n\nUne question, une réponse courte et une proposition. Le coût après remplacement est calculé par Comptoir, pas par l'IA.\n\nRemplacer dans la recette, ou créer une variante qui garde l'originale.", 1280, 800],
   ["IA-demander-cout", "Demander : le coût", () => scrAsk(askCost), "L'IA ne calcule rien : elle reçoit les chiffres du cœur (la décomposition, les offres des autres fournisseurs) et dit où regarder.\n\nChaque piste a son geste : retenir l'offre moins chère, essayer une fournée de 24 en variante. Les chiffres affichés viennent tous de Comptoir.\n\nCe qui part du Mac pour ces questions : la recette et ses coûts. Ça se dit dans les Réglages.", 1280, 800],
 ];
