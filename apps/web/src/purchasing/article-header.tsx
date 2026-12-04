@@ -1,6 +1,6 @@
 import { Badge, BadgeSize, Button, ButtonVariant, Popover, Tag, TriggerLook } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
@@ -97,17 +97,20 @@ function TypeChip({
  * The head of the inspector of an article, Prune A's `InspectorHeader`: the badge of its icon, its
  * name changed where it is shown, and its tags: its type and its unit, which open the choice of
  * another type and the conversions of the article, then how many recipes use it, as the core writes
- * it, once read.
+ * it, once read; and its menu "…" at the end.
  */
 export function ArticleHeader({
   article,
   recipesShown,
+  menu,
   onChanged,
   onConversionsChanged,
 }: {
   readonly article: Article;
   /** How many recipes use the article, written: `6 recettes`; nothing while read, or for none. */
   readonly recipesShown: string | undefined;
+  /** The menu "…" of the article, at the end of the head. */
+  readonly menu: ReactNode;
   readonly onChanged: (article: Article) => void;
   /** The article once its conversions changed, which change the unit prices of its offers. */
   readonly onConversionsChanged: (article: Article) => void;
@@ -124,6 +127,7 @@ export function ArticleHeader({
           {recipesShown === undefined ? null : <Tag>{recipesShown}</Tag>}
         </div>
       </div>
+      <div className="article-inspector-menu">{menu}</div>
     </header>
   );
 }

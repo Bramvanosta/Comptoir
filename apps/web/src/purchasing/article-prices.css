@@ -23,12 +23,20 @@
   margin: 0;
 }
 
-/* What a point opens: its amount, then its removal. */
+/* What a point opens, 300 wide as drawn: its title, its amount, then its removal at the start and
+   "Enregistrer" at the end. */
 .price-curve-point {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
   row-gap: var(--space-12);
+  width: 268px;
+  max-width: 100%;
+}
+
+.price-curve-point-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 /* The form of a new price: the day and the amount side by side, then the button. */
@@ -39,4 +47,8 @@
 /* The amount, a figure, at the end of its field, as Prune A aligns it. */
 .article-prices-form .ui-field + .ui-field .ui-input {
   text-align: right;
+}
+
+.price-curve-point > .article-popover-title {
+  margin-bottom: 0;
 }

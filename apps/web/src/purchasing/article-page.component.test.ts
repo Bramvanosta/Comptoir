@@ -4,9 +4,22 @@ import { anArticle } from "../testing/article-builder.ts";
 import {
   type ArticleHeld,
   answerTheArticle,
+  answerTheInspector,
   answerTheSidebarOfPurchasing,
   rowOf,
 } from "../testing/article-page-answered.ts";
+import {
+  OF_THE_MOCKUP as ARTICLES_OF_THE_MOCKUP,
+  article,
+  BUTTER_ROW,
+  countsOf,
+  LIME,
+  listing,
+  listingTheSuppliersOfTheMockup,
+  MOCKUP_COUNTS,
+  openTheArticles,
+  RECIPES_OF_THE_BUTTER,
+} from "../testing/articles-of-the-mockup.ts";
 import {
   answerCommand,
   answerCommandOnceReleased,
@@ -284,7 +297,7 @@ const EGG_HELD: ArticleHeld = {
   prices: EGG_PRICES,
 };
 const pieceWeight = (page: Page) =>
-  page.getByRole("textbox", { name: "Poids d'une pièce (facultatif)" });
+  page.getByRole("textbox", { name: "Poids d'une pièce", exact: true });
 
 test("CPT-06.7 AC1: the weight of a piece typed in the conversions is sent, and shown again once the page is reopened", async ({
   page,
@@ -352,7 +365,7 @@ test("CPT-06.7 AC1: the conversions show the weights as the article holds them, 
   });
 
   await chip(page, "En litres").click();
-  const litreWeight = page.getByRole("textbox", { name: "Poids d'un litre (facultatif)" });
+  const litreWeight = page.getByRole("textbox", { name: "Poids d'un litre", exact: true });
   await expect(litreWeight).toHaveValue("1,032");
   await expect(page.getByRole("radio", { name: "kg" })).toBeChecked();
   await expect(pieceWeight(page)).toHaveCount(0);
@@ -612,7 +625,7 @@ const listingTheSuppliers = (page: Page) =>
     answer: { suppliers: SUPPLIERS, countShown: "3 fournisseurs" },
   });
 const supplierSelect = (page: Page) => page.getByRole("combobox", { name: "Fournisseur" });
-const packSize = (page: Page) => page.getByRole("textbox", { name: "Taille du conditionnement" });
+const packSize = (page: Page) => page.getByRole("textbox", { name: "Taille", exact: true });
 
 test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as a line", async ({
   page,
@@ -646,8 +659,8 @@ test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await packSize(page).fill("10");
   // The pack is in kilograms unless said otherwise: the unit an article in grams is priced in.
-  await expect(page.getByRole("combobox", { name: "Unité" })).toHaveText("Kilogramme");
-  await page.getByRole("textbox", { name: "Nom du conditionnement (facultatif)" }).fill(" carton ");
+  await expect(page.getByRole("combobox", { name: "Unité" })).toHaveText("kg");
+  await page.getByRole("textbox", { name: "Conditionnement", exact: true }).fill(" carton ");
   await keepScreen(page);
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
 
@@ -683,7 +696,7 @@ async function addTheCarton(page: Page): Promise<void> {
   await supplierSelect(page).click();
   await page.getByRole("option", { name: "Grossiste exemple" }).click();
   await packSize(page).fill("10");
-  await page.getByRole("textbox", { name: "Nom du conditionnement (facultatif)" }).fill("carton");
+  await page.getByRole("textbox", { name: "Conditionnement", exact: true }).fill("carton");
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
 }
 
@@ -1036,17 +1049,161 @@ test("CPT-06.7 AC4: the deletion of the preferred offer of an article with other
   await keepScreen(page);
 });
 
-test("CPT-06.7 AC4: the deletion of an article something uses is refused, and the page names every offer as its line says it and every recipe by its name", async ({
+// The states of an article on the screen of the mockup (Prune A, CPT-25.21): its fifteen
+// articles, the butter selected with its two offers, its three prices and its six recipes.
+
+/** Opens Articles at the butter of the mockup, as its screenshots take it. */
+async function openTheButterOfTheMockup(page: Page, state: string): Promise<void> {
+  listing(page, ARTICLES_OF_THE_MOCKUP, MOCKUP_COUNTS);
+  listingTheSuppliersOfTheMockup(page);
+  await openTheArticles(page, state, BUTTER_ROW);
+}
+
+const menuButton = (page: Page) => page.getByRole("button", { name: "Autres actions" });
+const deleteEntry = (page: Page) => page.getByRole("menuitem", { name: "Supprimer l'article" });
+const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
+const rowsOfTheTable = (page: Page) =>
+  page.getByRole("table", { name: "Articles" }).locator("tbody tr td:first-child b");
+
+test("CPT-25.21 AC1: the conversions open from the tag En grammes in a popover, each weight with its unit, as in the mockup", async ({
   page,
 }) => {
-  const inPieces = aShownOffer()
-    .withId("00000000-0000-4000-8000-0000000007b5")
-    .from("Primeur exemple")
-    .inAPack("20 pièces", "20 pièces")
-    .withoutAPrice()
-    .notPreferred()
-    .build();
-  await openTheArticle(page, "article-in-use", { ...OF_THE_MOCKUP, offers: [DAIRY, inPieces] });
+  await openTheButterOfTheMockup(page, "conversions");
+
+  await chip(page, "En grammes").click();
+  const conversions = page.getByRole("dialog", { name: "Conversions de l'article" });
+  await expect(conversions.getByText("Conversions de l'article")).toBeVisible();
+  await expect(pieceWeight(page)).toBeFocused();
+  await expect(
+    page.getByRole("textbox", { name: "Poids d'un litre", exact: true }),
+  ).toHaveAttribute("placeholder", "facultatif");
+  await pieceWeight(page).fill("250");
+  await expect(conversions.getByRole("radio")).toHaveText(["g", "kg", "g", "kg"]);
+  await expect(conversions.getByRole("button")).toHaveText(["Annuler", "Enregistrer"]);
+  await keepScreen(page);
+
+  // "Annuler" closes it, and sends nothing.
+  await conversions.getByRole("button", { name: "Annuler" }).click();
+  await expect(conversions).toHaveCount(0);
+  await expect(chip(page, "En grammes")).toBeFocused();
+  expect(commandsCalledBy(page)).not.toContain("change_article");
+});
+
+test("CPT-25.21 AC1: an offer is added in the last row of the offers, as in the mockup", async ({
+  page,
+}) => {
+  await openTheButterOfTheMockup(page, "offer");
+
+  await page.getByRole("button", { name: "Ajouter une offre" }).click();
+  const form = page.getByRole("form", { name: "Nouvelle offre" });
+  await expect(offerLines(page).last()).toContainText("Nouvelle offre");
+  await expect(supplierSelect(page)).toBeFocused();
+  await supplierSelect(page).click();
+  await page.getByRole("option", { name: "Primeur exemple" }).click();
+  await packSize(page).fill("250");
+  await form.getByRole("combobox", { name: "Unité" }).click();
+  await page.getByRole("option", { name: "g", exact: true }).click();
+  await form.getByRole("textbox", { name: "Conditionnement", exact: true }).fill("plaquette");
+  await expect(form.getByText("Comme plaque, sac ou carton.")).toBeVisible();
+  await expect(form.getByRole("combobox")).toHaveText(["Primeur exemple", "g"]);
+  await expect(form.getByRole("button")).toHaveText(["Annuler", "Ajouter l'offre"]);
+  await keepScreen(page);
+});
+
+test("CPT-25.21 AC3: an article recipes use is kept, and a sheet names them as links; nothing is deleted", async ({
+  page,
+}) => {
+  await openTheButterOfTheMockup(page, "deletion-refused");
+
+  await menuButton(page).click();
+  await deleteEntry(page).click();
+
+  const sheet = page.getByRole("alertdialog", {
+    name: "Beurre doux 82 % ne peut pas être supprimé",
+  });
+  await expect(sheet).toHaveAccessibleDescription("Ces 6 recettes l'utilisent.");
+  await expect(sheet.getByRole("link")).toHaveText(RECIPES_OF_THE_BUTTER);
+  await expect(sheet.getByRole("link").first()).toHaveAttribute(
+    "href",
+    "/recettes/00000000-0000-4000-8000-00000000b000",
+  );
+  await expect(sheet.getByRole("button", { name: "OK" })).toBeFocused();
+  await keepScreen(page);
+
+  await sheet.getByRole("button", { name: "OK" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(menuButton(page)).toBeFocused();
+  expect(commandsCalledBy(page)).not.toContain("delete_article");
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${BUTTER.id}$`, "u"));
+});
+
+test("CPT-25.21 AC3: an article only its offers use is kept, and the sheet says to delete them first", async ({
+  page,
+}) => {
+  await openTheArticle(page, "deletion-offers", {
+    ...OF_THE_MOCKUP,
+    uses: {
+      uses: [{ kind: "offer", id: DAIRY.id, name: "Laiterie exemple" }],
+      recipesShown: "0 recette",
+    },
+  });
+
+  await menuButton(page).click();
+  await deleteEntry(page).click();
+
+  const sheet = page.getByRole("alertdialog", {
+    name: "Beurre doux 82 % ne peut pas être supprimé",
+  });
+  await expect(sheet).toHaveAccessibleDescription("Ses offres l'utilisent : supprime-les d'abord.");
+  await expect(sheet.getByRole("link")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  expect(commandsCalledBy(page)).not.toContain("delete_article");
+});
+
+test("CPT-25.21 AC3: an article nothing uses leaves at once, the banner offering Annuler, and is deleted once the banner closes", async ({
+  page,
+}) => {
+  await openTheButterOfTheMockup(page, "deletion");
+  await rowsOfTheTable(page).getByText("Citron vert", { exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${LIME.id}$`, "u"));
+
+  await menuButton(page).click();
+  await deleteEntry(page).click();
+
+  // Hidden at once, Articles open on its first article; nothing is sent yet.
+  await expect(page).toHaveURL(/\/achats$/u);
+  await expect(banner(page)).toContainText("Article supprimé : Citron vert.");
+  await expect(rowsOfTheTable(page)).toHaveCount(ARTICLES_OF_THE_MOCKUP.length - 1);
+  await expect(rowsOfTheTable(page).first()).toHaveText("Beurre doux 82 %");
+  expect(commandsCalledBy(page)).not.toContain("delete_article");
+
+  // "Annuler" brings it back, and sends nothing.
+  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect(rowsOfTheTable(page)).toHaveCount(ARTICLES_OF_THE_MOCKUP.length);
+  expect(commandsCalledBy(page)).not.toContain("delete_article");
+
+  // Deleted again, and sent once its banner closes; the list is read again without it.
+  await rowsOfTheTable(page).getByText("Citron vert", { exact: true }).click();
+  await menuButton(page).click();
+  await deleteEntry(page).click();
+  const deleted = answerCommand(page, {
+    command: "deleteArticle",
+    arguments: [LIME.id],
+    answer: null,
+  });
+  listing(page, ARTICLES_OF_THE_MOCKUP.slice(1), countsOf(14, 0));
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+
+  await expect.poll(() => deleted.length).toBe(1);
+  await expect(page.getByText("14 articles", { exact: true })).toBeVisible();
+  await expect(rowsOfTheTable(page)).toHaveCount(ARTICLES_OF_THE_MOCKUP.length - 1);
+});
+
+test("CPT-25.21 AC3: a deletion the core refuses once sent brings the article back and says why", async ({
+  page,
+}) => {
+  await openTheArticle(page, "deletion-refused-later", { article: BUTTER });
   failCommand(page, {
     command: "deleteArticle",
     arguments: [BUTTER.id],
@@ -1054,58 +1211,214 @@ test("CPT-06.7 AC4: the deletion of an article something uses is refused, and th
       kind: "article_in_use",
       message: MESSAGE,
       data: {
-        // As the core names them: an offer by its supplier and its pack as Purchasing says it.
         uses: [
-          { kind: "offer", id: DAIRY.id, name: "Laiterie exemple, plaque, 1 kg" },
-          { kind: "offer", id: inPieces.id, name: "Primeur exemple, 20 pieces" },
           { kind: "recipe", id: "00000000-0000-4000-8000-0000000007c2", name: "Tarte exemple" },
         ],
-        // As the core writes them: each offer as its line says it, joined as French joins them.
-        usesShown:
-          "l'offre «\u202fLaiterie exemple, plaque de 1 kg\u202f», l'offre «\u202fPrimeur exemple, 20 pièces\u202f» et la recette «\u202fTarte exemple\u202f»",
+        usesShown: "la recette « Tarte exemple »",
       },
     },
   });
 
-  await page.getByRole("button", { name: "Supprimer l'article" }).click();
-  await expect(dialog(page)).toHaveAccessibleDescription(
-    "L'article « Beurre doux 82 % » sera supprimé.",
-  );
-  await dialog(page).getByRole("button", { name: "Supprimer l'article" }).click();
+  await menuButton(page).click();
+  await deleteEntry(page).click();
+  await expect(banner(page)).toContainText("Article supprimé : Beurre doux 82 %.");
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
-  await expect(page.getByRole("alert")).toHaveText(
-    "Cet article ne peut pas être supprimé tant que quelque chose l'utilise : l'offre « Laiterie exemple, plaque de 1 kg », l'offre « Primeur exemple, 20 pièces » et la recette « Tarte exemple ».",
+  await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimé" })).toHaveText(
+    "L'article « Beurre doux 82 % » n'a pas été supprimé. Cet article ne peut pas être supprimé tant que quelque chose l'utilise : la recette « Tarte exemple ».",
   );
-  await expect(page).toHaveURL(new RegExp(`/achats/articles/${BUTTER.id}$`, "u"));
+  await expect(rowsOfTheTable(page)).toHaveText(["Beurre doux 82 %"]);
+});
+
+// The sheet of a new article (CPT-25.21, P-18), on the screen of the mockup.
+const NEW_ID = "00000000-0000-4000-8000-00000000a0f0";
+const DAIRY_ID = DAIRY.supplier.id;
+const sheetOfANewArticle = (page: Page) => page.getByRole("dialog", { name: "Nouvel article" });
+const inTheSheet = (page: Page, name: string) =>
+  sheetOfANewArticle(page).getByRole("textbox", { name, exact: true });
+
+/** Types the cream of the mockup in the sheet, with its first offer: a pot of 1 kg at 4,80 €. */
+async function typeTheCream(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Nouvel article" }).click();
+  await expect(inTheSheet(page, "Nom")).toBeFocused();
+  await inTheSheet(page, "Nom").fill("Crème fraîche épaisse");
+  const sheet = sheetOfANewArticle(page);
+  await sheet.getByRole("combobox", { name: "Fournisseur" }).click();
+  await page.getByRole("option", { name: "Laiterie exemple" }).click();
+  await inTheSheet(page, "Taille").fill("1");
+  await sheet.getByRole("combobox", { name: "Unité" }).click();
+  await page.getByRole("option", { name: "kg", exact: true }).click();
+  await inTheSheet(page, "Conditionnement").fill("pot");
+  await inTheSheet(page, "Prix HT").fill("4,80");
+}
+
+/** An ingredient in grams the core created, as it answers it. */
+const createdNamed = (name: string) =>
+  ({
+    id: NEW_ID,
+    name,
+    type: "ingredient",
+    unit: "gram",
+    icon: "creme",
+    pieceWeight: null,
+    litreWeight: null,
+  }) as const;
+
+/** The cream with its first offer, as the sheet sends it. */
+const THE_CREAM = {
+  name: "Crème fraîche épaisse",
+  type: "ingredient",
+  unit: "gram",
+  firstOffer: {
+    supplierId: DAIRY_ID,
+    packSize: { value: "1", unit: "kilogram" },
+    packName: "pot",
+    amount: "4,80",
+  },
+} as const;
+
+test("CPT-25.21 AC1: Nouvel article opens a sheet with its name, its type, its unit and an optional first offer, as in the mockup", async ({
+  page,
+}) => {
+  await openTheButterOfTheMockup(page, "new");
+
+  await typeTheCream(page);
+  const sheet = sheetOfANewArticle(page);
+  await expect(sheet).toHaveAccessibleDescription(
+    "Un ingrédient, un emballage ou un article revendu tel quel. Sa première offre peut attendre.",
+  );
+  await expect(sheet.getByRole("radiogroup", { name: "Type" }).getByRole("radio")).toHaveText([
+    "Ingrédient",
+    "Emballage",
+    "Revendu tel quel",
+  ]);
+  await expect(sheet.getByRole("radio", { name: "Ingrédient" })).toBeChecked();
+  await expect(sheet.getByRole("radiogroup", { name: "Se dose en" }).getByRole("radio")).toHaveText(
+    ["Grammes", "Pièces", "Litres"],
+  );
+  await expect(sheet.getByRole("radio", { name: "Grammes" })).toBeChecked();
+  await expect(sheet.getByRole("group", { name: "Première offre, facultative" })).toBeVisible();
+  await inTheSheet(page, "Nom").focus();
   await keepScreen(page);
 });
 
-test("CPT-06.7 AC4: an article nothing uses is deleted after a confirmation, and the list of the articles opens", async ({
+test("CPT-25.21 AC2: Créer l'article with a first offer has the core create both, and selects the row of the article", async ({
   page,
 }) => {
-  await openTheArticle(page, "article-deletion", { article: BUTTER });
-  const deleted = answerCommand(page, {
-    command: "deleteArticle",
-    arguments: [BUTTER.id],
-    answer: null,
+  await openTheButterOfTheMockup(page, "new-created");
+  answerTheInspector(page, { article: anArticle().withId(NEW_ID).named(THE_CREAM.name).build() });
+  const created = answerCommand(page, {
+    command: "createArticle",
+    arguments: [THE_CREAM],
+    answer: createdNamed(THE_CREAM.name),
   });
-  answerCommand(page, {
-    command: "listArticles",
-    arguments: [{ search: "", type: null }],
-    answer: {
-      articles: [],
-      count: 0,
-      countShown: "0 article",
-      keptShown: "0 article",
-      withoutPriceShown: null,
+  const creamRow = article(15)
+    .withId(NEW_ID)
+    .named(THE_CREAM.name)
+    .offeredBy("Laiterie exemple", "1 kg", "pot")
+    .pricedAt("4,80 € / kg", "30 nov. 2026")
+    .build();
+  listing(page, [...ARTICLES_OF_THE_MOCKUP, creamRow], countsOf(16, 1));
+
+  await typeTheCream(page);
+  await sheetOfANewArticle(page).getByRole("button", { name: "Créer l'article" }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${NEW_ID}$`, "u"));
+  await expect(sheetOfANewArticle(page)).toHaveCount(0);
+  expect(created).toHaveLength(1);
+  await expect(
+    page.getByRole("row").filter({ has: page.getByText(THE_CREAM.name, { exact: true }) }),
+  ).toHaveAttribute("aria-current", "true");
+});
+
+test("CPT-25.21 AC2: an article without an offer is created alone, the supplier left on Aucun", async ({
+  page,
+}) => {
+  await openTheButterOfTheMockup(page, "new-alone");
+  answerTheInspector(page, { article: anArticle().withId(NEW_ID).named("Sel fin").build() });
+  const created = answerCommand(page, {
+    command: "createArticle",
+    arguments: [{ name: "Sel fin", type: "ingredient", unit: "gram" }],
+    answer: createdNamed("Sel fin"),
+  });
+
+  await page.getByRole("button", { name: "Nouvel article" }).click();
+  await expect(sheetOfANewArticle(page).getByRole("combobox", { name: "Fournisseur" })).toHaveText(
+    "Aucun",
+  );
+  await inTheSheet(page, "Nom").fill("Sel fin");
+  await sheetOfANewArticle(page).getByRole("button", { name: "Créer l'article" }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${NEW_ID}$`, "u"));
+  expect(created).toHaveLength(1);
+});
+
+test("CPT-25.21 AC2: a field of the first offer the core refuses is said on it, which takes the focus, and nothing is created", async ({
+  page,
+}) => {
+  await openTheButterOfTheMockup(page, "new-refused");
+  const refusedAmount = failCommand(page, {
+    command: "createArticle",
+    arguments: [THE_CREAM],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "amount", reason: "ambiguous" },
     },
   });
 
-  await page.getByRole("button", { name: "Supprimer l'article" }).click();
-  await expect(dialog(page).getByRole("button", { name: "Annuler" })).toBeFocused();
-  await dialog(page).getByRole("button", { name: "Supprimer l'article" }).click();
+  await typeTheCream(page);
+  await sheetOfANewArticle(page).getByRole("button", { name: "Créer l'article" }).click();
 
-  await expect(page).toHaveURL(/\/achats$/u);
-  await expect(page.getByText("Pas encore d'article")).toBeVisible();
-  expect(deleted).toHaveLength(1);
+  await expect(inTheSheet(page, "Prix HT")).toHaveAccessibleDescription(
+    "Une virgule avant les centimes, comme 9,40.",
+  );
+  await expect(inTheSheet(page, "Prix HT")).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${BUTTER.id}$`, "u"));
+  expect(refusedAmount).toHaveLength(1);
+
+  // A size refused, then a supplier no one has any more, each on its field.
+  failCommand(page, {
+    command: "createArticle",
+    arguments: [THE_CREAM],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "packSize.value", reason: "not_a_number" },
+    },
+  });
+  await sheetOfANewArticle(page).getByRole("button", { name: "Créer l'article" }).click();
+  await expect(inTheSheet(page, "Taille")).toHaveAccessibleDescription(
+    "Écris une taille plus grande que zéro, comme 10 ou 2,5.",
+  );
+  await expect(inTheSheet(page, "Taille")).toBeFocused();
+
+  failCommand(page, {
+    command: "createArticle",
+    arguments: [THE_CREAM],
+    refusal: { kind: "unknown_supplier", message: MESSAGE },
+  });
+  await sheetOfANewArticle(page).getByRole("button", { name: "Créer l'article" }).click();
+  const supplier = sheetOfANewArticle(page).getByRole("combobox", { name: "Fournisseur" });
+  await expect(supplier).toHaveAccessibleDescription(
+    "Ce fournisseur n'existe plus. Choisis-en un autre.",
+  );
+  await expect(supplier).toBeFocused();
+  await expect(sheetOfANewArticle(page)).toBeVisible();
+});
+
+test("CPT-25.21 AC2: a pack typed without a supplier is refused on the supplier, and nothing is sent", async ({
+  page,
+}) => {
+  await openTheButterOfTheMockup(page, "new-without-supplier");
+
+  await page.getByRole("button", { name: "Nouvel article" }).click();
+  await inTheSheet(page, "Nom").fill("Sel fin");
+  await inTheSheet(page, "Prix HT").fill("1,20");
+  await sheetOfANewArticle(page).getByRole("button", { name: "Créer l'article" }).click();
+
+  const supplier = sheetOfANewArticle(page).getByRole("combobox", { name: "Fournisseur" });
+  await expect(supplier).toHaveAccessibleDescription("Choisis le fournisseur de l'offre.");
+  await expect(supplier).toBeFocused();
+  expect(commandsCalledBy(page)).not.toContain("create_article");
 });

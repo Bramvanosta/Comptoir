@@ -41,9 +41,15 @@
   margin: 0 var(--space-6) var(--space-6) 0;
 }
 
-/* Prune A's `.pa-isec`, and the deletion of the article after the last. */
-.article-inspector-section,
-.article-inspector-foot {
+/* The menu "…" of the article, at the end of its head, on the line of its name. */
+.article-inspector-menu {
+  flex: none;
+  align-self: flex-start;
+  margin-left: var(--space-8);
+}
+
+/* Prune A's `.pa-isec`. */
+.article-inspector-section {
   min-width: 0;
   padding-top: var(--space-24);
   border-top: 1px solid var(--line);
@@ -88,6 +94,10 @@
   justify-content: flex-start;
 }
 
+.article-inspector-actions > :not(:first-child) {
+  margin-left: var(--space-8);
+}
+
 /* A refusal said in what a tag opened, or under a form. */
 .article-page-refusal {
   margin: 0;
@@ -101,29 +111,110 @@
   margin-top: var(--space-12);
 }
 
-/* The conversions of the article, in what its tag opens: each weight and its unit side by side. */
-.article-page-conversions {
+/* The title of what a tag or a point opens, Prune A's `.pa-head b`: 12 points above what follows,
+   with the popover's own gap. */
+.article-popover-title {
+  margin: 0 0 var(--space-4);
+  font-family: var(--title-section-family);
+  font-weight: var(--title-section-weight);
+  font-size: var(--title-section-size);
+  line-height: var(--title-section-leading);
+  letter-spacing: var(--title-section-tracking);
+}
+
+/* A figure typed, at the end of its field, as Prune A aligns it. */
+.article-figure-field .ui-input,
+.article-conversions-weight .ui-input {
+  text-align: right;
+}
+
+/* The conversions of the article, in what its tag opens, 300 wide as drawn: each weight and the
+   small segmented control of its unit side by side. */
+.article-conversions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-16);
-  max-width: 340px;
+  row-gap: var(--space-12);
+  width: 268px;
+  max-width: 100%;
 }
 
-.article-page-conversions-sentence {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--caption-size);
-}
-
-.article-page-weight {
+.article-conversions-weight {
   display: flex;
   align-items: flex-end;
 }
 
-.article-page-weight > :not(:first-child) {
-  margin-left: var(--space-8);
+.article-conversions-weight > .ui-field {
+  flex: 1;
 }
 
-.article-page-weight > .ui-field {
+.article-conversions-weight > .ui-segmented {
+  flex: none;
+  margin: 0 0 var(--space-4) var(--space-8);
+}
+
+.article-conversions > .article-inspector-actions {
+  margin-top: var(--space-12);
+}
+
+/* The form of a new offer, the last row of the offers: one part under the other, 12 apart. */
+.offer-addition {
+  display: grid;
   flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-12);
+  min-width: 0;
+}
+
+.offer-addition > .ui-label,
+.offer-addition > .ui-hint {
+  margin: 0;
+}
+
+/* The size, the unit and the name of the pack side by side, in the widths of the mockup. */
+.offer-addition-pack {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.7fr) minmax(0, 1.2fr);
+  column-gap: var(--space-12);
+  align-items: start;
+}
+
+.offer-addition > .article-inspector-actions {
+  margin-top: var(--space-8);
+}
+
+/* The sheet of a new article: the type and the unit side by side under the name, then its first
+   offer in one line, in the widths of the mockup with the size and the unit of the pack. */
+.article-creation-kind {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: var(--space-12);
+}
+
+.article-creation-kind > * + * {
+  margin-left: var(--space-24);
+}
+
+.article-creation-offer {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.2fr) minmax(0, 0.5fr) minmax(0, 0.5fr) minmax(0, 1fr)
+    minmax(0, 0.7fr);
+  column-gap: var(--space-12);
+  align-items: start;
+}
+
+/* The recipes in the sheet of a deletion refused, as Prune A draws its tight lines: each name a
+   link in the colour of the text, its chevron at the end. */
+.article-deletion-uses .ui-line a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.article-deletion-uses .ui-line a:hover {
+  text-decoration: underline;
+}
+
+.article-deletion-uses .ui-line svg {
+  width: 14px;
+  height: 14px;
 }
