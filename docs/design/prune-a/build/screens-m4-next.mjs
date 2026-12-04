@@ -899,7 +899,9 @@ export function forecast(EX) {
     para("En part des ventes", EX.shares.map((sh) => `${lower(sh.label)} ${pct0(sh.rate)} ${sh.on === "all" ? "de toutes les ventes" : `(${sh.text})`}`).join(", ") + "."),
     para("Cotisations et rémunération", `Cotisations à ${pct0(EX.contrib)} du chiffre d'affaires, le taux donné. Rémunération visée de ${eur(EX.pay)} net par mois, prélevée dès février.`),
     para("Les années 2 et 3", `Ventes ${EX.growth[0][0]} en ${Y + 1}, ${EX.growth[1][0]} en ${Y + 2}, chaque année sur la précédente.`)]));
+  // the statement on the left, the break-even figures stacked on its right: under it they went past the foot
   const pIncome = () => page(8, "Compte de résultat et seuil",
+    T("div", { style: { display: "grid", gridTemplateColumns: "1fr 300px", gap: 32, alignItems: "start" } },
     ptab(["", ...yrs], [
       ["row", "Chiffre d'affaires", ...P.map((p) => p.ca)],
       ["row", "Achats consommés", ...P.map((p) => -p.mat)],
@@ -914,10 +916,10 @@ export function forecast(EX) {
       ["sub", "Par mois", ...P.map((p) => p.net / 12)],
       ["row", "Capacité d'autofinancement", ...P.map((p) => p.caf)],
     ], ["46%", "18%", "18%", "18%"]),
-    T("div", { style: { display: "flex", gap: 14 } },
+    T("div", { style: { display: "flex", flexDirection: "column", gap: 14 } },
       kpi("Seuil sans rémunération", eur(BE0), reach ? `atteint fin ${MONTH[reach.i]} ${Y}` : "pas atteint dans l'année"),
       kpi(`Seuil avec ${eur(EX.pay)} par mois`, eur(BEPAY), CA1 >= BEPAY ? `dépassé de ${eur(CA1 - BEPAY)}` : `il manque ${eur(BEPAY - CA1)}`),
-      kpi("Taux de marge", pct(RATE), "cotisations déduites")));
+      kpi("Taux de marge", pct(RATE), "cotisations déduites"))));
   const pCash = () => page(9, `Plan de trésorerie ${Y}`,
     ptab(["", ...MONTHS, "Total"], [
       ...cashRows.slice(1).map(([l, f]) => ["row", l, ...Y1.rows.map(f), sumOf(Y1.rows.map(f))]),
