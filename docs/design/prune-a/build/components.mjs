@@ -92,7 +92,7 @@ Lays \`Field\`s on a grid, \`space-12\` apart. \`columns\`: a CSS track list ("1
 A quantity with minus and plus, in a pill, for a component of a recipe. \`value\`: the quantity with its unit ("600 g").
 `, preview: box(`h(P.Stepper, { value: "600 g" }), h(P.Stepper, { value: "1 pièce" })`) },
   { name: "Chip", group: "Inputs", height: 70, readme: `
-A filter chip: a pill with an optional badge and a count. \`selected\` fills it with \`accent\`. \`hue\`, \`icon\`, \`count\`; the child is the label. In Prune A the sidebar filters, so chips are rare; keep them for a filter the sidebar does not hold.
+A filter chip: a pill with an optional badge, round so its curve follows the pill's, and a count. \`selected\` fills it with \`accent\`. \`hue\`, \`icon\`, \`count\`; the child is the label. In Prune A the sidebar filters, so chips are rare; keep them for a filter the sidebar does not hold.
 `, preview: box(`h(P.Chip, { selected: true, count: 17 }, "Toutes"), h(P.Chip, { hue: "signal", icon: "triangle-alert", count: 2 }, "À regarder"), h(P.Chip, { hue: "gold", icon: "tarte", count: 4 }, "Tartes et flans")`) },
 
   // ---------------- Marks ----------------
@@ -100,7 +100,7 @@ A filter chip: a pill with an optional badge and a count. \`selected\` fills it 
 A Lucide icon, as the application's (packages/ui), stroke 1.75, \`currentColor\`. \`name\` (one of \`Prune.iconNames\`), \`size\` (16 by default), \`label\` (only when the icon alone carries meaning). Areas: \`book-open\`, \`shopping-basket\`, \`trending-up\`, \`history\`. Categories: \`citrus\`, \`cookie\`, \`egg\`, \`cake-slice\`, \`layers\`. Types: \`leaf\`, \`package\`, \`coffee\`.
 `, preview: `h("div", { className: "pa pa-preview pa-preview-row", style: { color: "var(--fg)" } }, window.Prune.iconNames.map(function (n) { return h("span", { key: n, title: n }, h(P.Icon, { name: n, size: 20 })); }))` },
   { name: "Badge", group: "Marks", height: 90, readme: `
-A coloured square with an icon: what a thing is (a category, a type of article, a channel, an actor). \`hue\` (a hue of the palette), \`icon\`, \`size\` (32 in a row, 24 in a head, 44 to 48 for the object of an inspector or a sheet), \`label\` when it stands alone.
+A coloured square with an icon: what a thing is (a category, a type of article, a channel, an actor). \`hue\` (a hue of the palette), \`icon\`, \`size\` (32 in a row, 24 in a head, 44 to 48 for the object of an inspector or a sheet), \`label\` when it stands alone, \`round\` inside a pill (a Chip draws it so).
 
 | What | hue | icon |
 | --- | --- | --- |

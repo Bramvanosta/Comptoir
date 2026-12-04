@@ -81,10 +81,17 @@ never shrinks to fit: readability first (decisions.md, 2026-12-03).
 
 ## The viewer
 
-`viewer.mjs` renders every screen of `SCREENS` with the components, once, into one standalone page:
+`viewer.mjs` renders every screen of the reference (`REFERENCE` in `reference.mjs`: M1 in `screens.mjs`, each
+later milestone ahead of its tickets in `screens-<milestone>.mjs`, a title saying "proposé" where no doc
+specifies it yet) with the components, once, into one standalone page, milestone by milestone:
 each screen in a 1280 by 800 window on a Mac desk under the menu bar of CPT-18.10, in light or dark,
 with hover motion and scrolling panes. It is published as a private artifact, "Comptoir, les écrans", and
-republished whenever a screen changes, so it always shows the whole reference.
+republished whenever a screen changes, so it always shows the whole reference. `node shot.mjs <dir> [dark]
+<key>...` takes a screen's picture, to check it.
+
+The ideas of `docs/product/catalog.md` that no milestone carries yet are drawn apart, to judge them: `ideas.mjs`
+gathers `ideas-vente.mjs`, `ideas-labo.mjs` and `ideas-pilotage.mjs`, each title ending in "idée". They make the
+viewer's second page (`idees.html`) and the canvas page "Idées futures", never the reference.
 
 ## Using this system
 
