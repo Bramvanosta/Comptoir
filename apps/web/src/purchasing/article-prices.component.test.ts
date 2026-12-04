@@ -76,12 +76,9 @@ const curve = (page: Page) =>
  */
 async function pointsOf(page: Page) {
   const labelled = await curve(page)
-    .locator("svg g[data-standing]")
+    .locator("svg.ui-price-chart g")
     .evaluateAll((points) =>
-      points.map((point) => ({
-        labels: [...point.querySelectorAll("text")].map((text) => text.textContent),
-        standing: point.getAttribute("data-standing"),
-      })),
+      points.map((point) => [...point.querySelectorAll("text")].map((text) => text.textContent)),
     );
   const places = await curve(page)
     .locator("foreignObject")
@@ -89,19 +86,17 @@ async function pointsOf(page: Page) {
       targets.map((target) => ({
         x: Number(target.getAttribute("x")) + Number(target.getAttribute("width")) / 2,
         y: Number(target.getAttribute("y")) + Number(target.getAttribute("height")) / 2,
+        standing: target.querySelector("[data-tone]")?.getAttribute("data-tone") ?? null,
       })),
     );
-  return labelled.map((point, place) => ({
-    ...point,
-    ...(places[place] ?? { x: Number.NaN, y: Number.NaN }),
+  return labelled.map((labels, place) => ({
+    labels,
+    ...(places[place] ?? { x: Number.NaN, y: Number.NaN, standing: null }),
   }));
 }
 
-/** The current price, large, as a paragraph of its own. */
-const currentPrice = (page: Page) =>
-  panel(page)
-    .getByRole("paragraph")
-    .filter({ hasText: /^\d+,\d{2}\s€$/u });
+/** The current price, large: the figure of the unit price, its amount. */
+const currentPrice = (page: Page) => panel(page).locator(".ui-figure > b");
 
 /** The prices the text alternative of the curve lists, in its order. */
 const listedPrices = (page: Page): Locator => curve(page).getByRole("listitem");
@@ -112,7 +107,9 @@ test("CPT-06.8 AC1: a preferred offer with three dated prices shows the current 
   await openThePrices(page, "default", OF_THE_MOCKUP);
 
   await expect(currentPrice(page)).toHaveText("9,40\u00a0€");
-  await expect(panel(page).getByText("Plaque de 1 kg, depuis le 12 nov. 2026")).toBeVisible();
+  await expect(
+    panel(page).getByText("Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026"),
+  ).toBeVisible();
   await expect(listedPrices(page)).toHaveText([
     "8,95 € le 4 sept. 2026",
     "9,10 € le 2 oct. 2026",
@@ -130,9 +127,6 @@ test("CPT-06.8 AC1: a preferred offer with three dated prices shows the current 
   const [first, second, third] = points;
   expect(third?.y).toBeLessThan(second?.y ?? 0);
   expect(second?.y).toBeLessThan(first?.y ?? 0);
-  await expect(page.getByText("Les anciens prix sont gardés", { exact: false })).toContainText(
-    "depuis sa pastille « En grammes ».",
-  );
   await keepScreen(page);
 });
 
@@ -154,7 +148,9 @@ test("CPT-06.8 AC1: the current price is the one the core says, not the latest: 
   });
 
   await expect(currentPrice(page)).toHaveText("9,40\u00a0€");
-  await expect(panel(page).getByText("Plaque de 1 kg, depuis le 12 nov. 2026")).toBeVisible();
+  await expect(
+    panel(page).getByText("Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026"),
+  ).toBeVisible();
   await expect(panel(page).getByText("Puis 9,60 € à partir du 1 déc. 2026.")).toBeVisible();
   await expect(listedPrices(page).last()).toHaveText("9,60 € le 1 déc. 2026, en attente");
   expect((await pointsOf(page)).map(({ standing }) => standing)).toEqual([
@@ -163,18 +159,16 @@ test("CPT-06.8 AC1: the current price is the one the core says, not the latest: 
     "current",
     "waiting",
   ]);
-  await expect(curve(page).locator('path[data-standing="waiting"]')).toHaveCount(1);
   await keepScreen(page);
 });
 
-test("CPT-06.8 AC1: one price alone is a point and no line", async ({ page }) => {
+test("CPT-06.8 AC1: one price alone is one point", async ({ page }) => {
   await openThePrices(page, "one", {
     ...OF_THE_MOCKUP,
     prices: thePricesOfAnOffer().listing([SHOWN.ofNovember]).build(),
   });
 
   await expect(listedPrices(page)).toHaveText(["9,40 € le 12 nov. 2026, prix actuel"]);
-  await expect(curve(page).locator("path")).toHaveCount(0);
   expect(await pointsOf(page)).toHaveLength(1);
 });
 
@@ -238,11 +232,28 @@ const AMOUNT_REFUSED =
   "Écris un montant de zéro ou plus, avec une virgule avant les centimes, comme 9,40.";
 const UNREACHABLE = "Comptoir ne répond pas. Vérifie ta connexion à Internet, puis réessaie.";
 
-const dateField = (page: Page) => panel(page).getByLabel("Date", { exact: true });
+const dateField = (page: Page) => panel(page).getByLabel("À partir du", { exact: true });
 const amountField = (page: Page) => panel(page).getByRole("textbox", { name: "Nouveau prix" });
+/** What the inspector says of a change, to assistive technology. */
+const said = (page: Page) =>
+  page.getByRole("region", { name: "Inspecteur de l'article" }).getByRole("status");
 const point = (page: Page, name: string) => curve(page).getByRole("button", { name });
 /** What a point opened: its price, to correct or remove. */
 const opened = (page: Page, name: string) => page.getByRole("dialog", { name });
+
+/**
+ * Answers the offers the inspector reads again once the current price changed, from now on: the
+ * plaque of the dairy at this price from this day, as its unit price; returns the reads.
+ */
+function offersFollowing(page: Page, amount: string, since: string) {
+  return answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [BUTTER.id],
+    answer: {
+      offers: [aShownOffer().pricedAt(amount).unitPricedAt(`${amount} / kg`, since).build()],
+    },
+  });
+}
 
 /** Answers the prices the panel reads again after a change, from now on; returns the reads. */
 function answerThePrices(page: Page, prices: ReturnType<typeof thePricesOfAnOffer>) {
@@ -275,7 +286,8 @@ const correcting = (page: Page, typed: string, corrected: PurchasePrice) =>
 test("CPT-06.8 AC2: a date and an amount saved with the form become the current price, on the curve, and the offers follow", async ({
   page,
 }) => {
-  const offerReads = await openThePrices(page, "saved", OF_THE_MOCKUP);
+  await openThePrices(page, "saved", OF_THE_MOCKUP);
+  const offersRead = offersFollowing(page, "9,60\u00a0€", "30 nov. 2026");
   const ofToday = aPrice(NEW_PRICE, "2026-11-30", 960);
   const added = adding(page, { date: "30 nov. 2026", amount: " 9,60 " }, ofToday);
   answerThePrices(
@@ -287,7 +299,6 @@ test("CPT-06.8 AC2: a date and an amount saved with the form become the current 
       OF_TODAY_SHOWN,
     ]),
   );
-  const readsBefore = offerReads.length;
 
   // Today at the venue, as the core answered it, is the day by default.
   await expect(dateField(page)).toHaveValue("30 nov. 2026");
@@ -295,15 +306,15 @@ test("CPT-06.8 AC2: a date and an amount saved with the form become the current 
   await panel(page).getByRole("button", { name: "Enregistrer" }).click();
 
   await expect(currentPrice(page)).toHaveText("9,60\u00a0€");
-  await expect(panel(page).getByText("Plaque de 1 kg, depuis le 30 nov. 2026")).toBeVisible();
+  await expect(
+    panel(page).getByText("Laiterie exemple, plaque de 1 kg, depuis le 30 nov. 2026"),
+  ).toBeVisible();
   await expect(listedPrices(page).last()).toHaveText("9,60 € le 30 nov. 2026, prix actuel");
-  await expect(page.getByRole("status")).toHaveText(
-    "Le prix de 9,60 € du 30 nov. 2026 est enregistré.",
-  );
+  await expect(said(page)).toHaveText("Le prix de 9,60 € du 30 nov. 2026 est enregistré.");
   await expect(amountField(page)).toHaveValue("");
   expect(added).toHaveLength(1);
   // The current price changed: the line of the offer and its unit price are read again.
-  expect(offerReads.length).toBe(readsBefore + 1);
+  expect(offersRead).toHaveLength(1);
   await keepScreen(page);
 });
 
@@ -459,9 +470,7 @@ test("CPT-06.8 AC3: a point opened with the keyboard corrects the amount of its 
   await amount.press("Enter");
 
   await expect(listedPrices(page).nth(1)).toHaveText("9,20 € le 2 oct. 2026");
-  await expect(page.getByRole("status")).toHaveText(
-    "Le prix du 2 oct. 2026 est maintenant de 9,20 €.",
-  );
+  await expect(said(page)).toHaveText("Le prix du 2 oct. 2026 est maintenant de 9,20 €.");
   await keepScreen(page);
   expect(sent).toHaveLength(1);
   expect(offerReads.length).toBe(readsBefore);
@@ -538,7 +547,7 @@ test("CPT-06.8 AC3: a price corrected after it was removed elsewhere leaves the 
     "8,95 € le 4 sept. 2026",
     "9,40 € le 12 nov. 2026, prix actuel",
   ]);
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(said(page)).toHaveText(
     "Le prix du 2 oct. 2026 n'existe plus\u202f: il a été supprimé entre-temps.",
   );
   await expect(page.getByRole("heading", { name: "Prix de l'offre retenue" })).toBeFocused();
@@ -625,9 +634,7 @@ test("CPT-06.8: the changes are sent one after the other, and a price saved twic
   expect(calls()).toEqual(["add_purchase_price"]);
   added.release();
 
-  await expect(page.getByRole("status")).toHaveText(
-    "Le prix du 2 oct. 2026 est maintenant de 9,20 €.",
-  );
+  await expect(said(page)).toHaveText("Le prix du 2 oct. 2026 est maintenant de 9,20 €.");
   const prices = "list_purchase_prices_of_offer";
   expect(calls()).toEqual(["add_purchase_price", prices, "correct_purchase_price", prices]);
   expect(added.received).toHaveLength(1);
@@ -661,9 +668,7 @@ test("CPT-06.8 AC2: an amount of zero is saved, and the day goes back to today, 
   await amountField(page).fill("0");
   await amountField(page).press("Enter");
 
-  await expect(page.getByRole("status")).toHaveText(
-    "Le prix de 0,00 € du 20 nov. 2026 est enregistré.",
-  );
+  await expect(said(page)).toHaveText("Le prix de 0,00 € du 20 nov. 2026 est enregistré.");
   expect(added).toHaveLength(1);
   // The day the core answered with the prices read again, which turned to the next day.
   await expect(dateField(page)).toHaveValue("1 déc. 2026");
@@ -672,7 +677,8 @@ test("CPT-06.8 AC2: an amount of zero is saved, and the day goes back to today, 
 test("CPT-06.8 AC3: the current price removed from its point, after a confirmation, leaves the curve; the earlier one is current and the offers follow", async ({
   page,
 }) => {
-  const offerReads = await openThePrices(page, "removed", OF_THE_MOCKUP);
+  await openThePrices(page, "removed", OF_THE_MOCKUP);
+  const offersRead = offersFollowing(page, "9,10\u00a0€", "2 oct. 2026");
   const removed = answerCommand(page, {
     command: "removePurchasePrice",
     arguments: [ofNovember.id],
@@ -682,7 +688,6 @@ test("CPT-06.8 AC3: the current price removed from its point, after a confirmati
     page,
     thePricesOfAnOffer().listing([SHOWN.ofSeptember, standing(SHOWN.ofOctober, "current")]),
   );
-  const readsBefore = offerReads.length;
 
   await point(page, "9,40 € le 12 nov. 2026, prix actuel").click();
   await opened(page, "9,40 € le 12 nov. 2026, prix actuel")
@@ -700,9 +705,9 @@ test("CPT-06.8 AC3: the current price removed from its point, after a confirmati
   ]);
   await expect(currentPrice(page)).toHaveText("9,10\u00a0€");
   await expect(page.getByRole("heading", { name: "Prix de l'offre retenue" })).toBeFocused();
-  await expect(page.getByRole("status")).toHaveText("Le prix du 12 nov. 2026 est supprimé.");
+  await expect(said(page)).toHaveText("Le prix du 12 nov. 2026 est supprimé.");
   expect(removed).toHaveLength(1);
-  expect(offerReads.length).toBe(readsBefore + 1);
+  expect(offersRead).toHaveLength(1);
 });
 
 test("CPT-23.12: a point opened closes on Escape, the focus back on the point; a press beside the confirmation of its removal leaves both open", async ({

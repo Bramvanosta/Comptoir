@@ -1192,7 +1192,7 @@ test("CPT-07.6 AC4, CPT-25.17 AC2: an incomplete recipe has its line without a p
   answerTheArticle(page, { article: anArticle().withId(milk.id).named(milk.name).build() });
   await missing.getByRole("button", { name: "Donner un prix à Lait entier" }).click();
   await expect(page).toHaveURL(new RegExp(`/achats/articles/${milk.id}$`, "u"));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Lait entier");
+  await expect(page.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue("Lait entier");
 });
 
 test("CPT-23.8: a line says what it misses as the core answers it, a price or a conversion", async ({

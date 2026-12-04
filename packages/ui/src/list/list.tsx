@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, Ref } from "react";
 import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
 import { ArrowRightIcon, type Icon, PlusIcon, TriangleAlertIcon } from "../icons.tsx";
 import { Kbd } from "../marks/marks.tsx";
@@ -53,6 +53,11 @@ export type ListRowProps = {
   readonly isTop?: boolean;
   /** Controls before the value: a tag, a small button. */
   readonly children?: ReactNode;
+  /**
+   * The row, for an owner that gives it the focus once its object changed: the row is then a
+   * target of the focus that the keyboard does not stop on.
+   */
+  readonly ref?: Ref<HTMLLIElement>;
 };
 
 /** Prune A's `ListRow`: a badge, a title and its subtitle, controls, and a value at the end. */
@@ -69,9 +74,12 @@ export function ListRow({
   isFlagged = false,
   isTop = false,
   children,
+  ref,
 }: ListRowProps): ReactElement {
   return (
     <li
+      ref={ref}
+      tabIndex={ref === undefined ? undefined : -1}
       className="ui-row"
       data-selected={isSelected ? "" : undefined}
       data-flagged={isFlagged ? "" : undefined}

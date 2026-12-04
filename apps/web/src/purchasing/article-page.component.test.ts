@@ -1,7 +1,12 @@
 import type { Page } from "@playwright/test";
 import type { ArticleOnItsPage as Article, ArticleChange, ErrorDto } from "../api/bindings.ts";
 import { anArticle } from "../testing/article-builder.ts";
-import { type ArticleHeld, answerTheArticle } from "../testing/article-page-answered.ts";
+import {
+  type ArticleHeld,
+  answerTheArticle,
+  answerTheSidebarOfPurchasing,
+  rowOf,
+} from "../testing/article-page-answered.ts";
 import {
   answerCommand,
   answerCommandOnceReleased,
@@ -78,21 +83,25 @@ const offerLines = (page: Page) =>
 const descriptionOf = (page: Page, line: number) =>
   offerLines(page)
     .nth(line)
-    .locator("span", { hasText: " de " })
-    .last()
+    .locator(".ui-row-text small")
     .evaluate((element) => element.textContent);
+/** What the inspector says of a change, to assistive technology. */
+const said = (page: Page) =>
+  page.getByRole("region", { name: "Inspecteur de l'article" }).getByRole("status");
 
 test("CPT-06.7 AC1: the head shows the badge of the type, the name, and the chips of the type and of the unit", async ({
   page,
 }) => {
   await openTheArticle(page, "head", { article: BUTTER });
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Beurre doux 82 %");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Articles");
   await expect(nameField(page)).toHaveValue("Beurre doux 82 %");
-  await expect(page.getByText("Achats, articles")).toBeVisible();
   await expect(chip(page, "Ingrédient")).toBeVisible();
   await expect(chip(page, "En grammes")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Achats" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: /^Articles/u })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 });
 
 test("CPT-06.7 AC1: a name changed in the head is sent, shown, and shown again once the page is reopened", async ({
@@ -106,7 +115,6 @@ test("CPT-06.7 AC1: a name changed in the head is sent, shown, and shown again o
   await nameField(page).fill("  Beurre doux AOP ");
   await nameField(page).press("Enter");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Beurre doux AOP");
   await expect(nameField(page)).toHaveValue("Beurre doux AOP");
   // Leaving the field after Enter sends nothing more.
   await nameField(page).blur();
@@ -163,7 +171,6 @@ test("CPT-06.7 AC1: a name the core did not keep is sent again by Enter, never b
   const kept = changing(page, { name: "Beurre doux AOP" }, { ...BUTTER, name: "Beurre doux AOP" });
   await nameField(page).press("Enter");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Beurre doux AOP");
   expect(kept).toHaveLength(1);
 });
 
@@ -311,11 +318,11 @@ test("CPT-06.7 AC1: the weight of a piece typed in the conversions is sent, and 
 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(sent).toHaveLength(1);
-  await expect(page.getByRole("status")).toHaveText(
-    "Les conversions de l'article sont enregistrées.",
-  );
+  await expect(said(page)).toHaveText("Les conversions de l'article sont enregistrées.");
   // The weight changes the unit prices, which the offers are read again for.
-  await expect(offerLines(page)).toContainText(["0,36 € / pièce"]);
+  await expect(
+    page.getByRole("region", { name: "Prix de l'offre retenue" }).locator(".ui-figure"),
+  ).toHaveText("0,36 € / pièce");
   expect(reads).toHaveLength(1);
   expect(readAgain).toHaveLength(1);
 
@@ -387,9 +394,26 @@ test("CPT-06.7: an article the core does not know says so, with the way back to 
   const unknown = { kind: "unknown_article", message: MESSAGE } as const;
   failCommand(page, { command: "readArticle", arguments: [BUTTER.id], refusal: unknown });
   failCommand(page, { command: "listOffersOfArticle", arguments: [BUTTER.id], refusal: unknown });
+  failCommand(page, { command: "readArticleUses", arguments: [BUTTER.id], refusal: unknown });
+  // The list holds another article: the butter has gone.
+  const flour = rowOf({
+    article: anArticle().withId("00000000-0000-4000-8000-0000000007a2").named("Farine T55").build(),
+  });
+  answerCommand(page, {
+    command: "listArticles",
+    arguments: [{ search: "", type: null }],
+    answer: {
+      articles: [flour],
+      count: 1,
+      countShown: "1 article",
+      keptShown: "1 article",
+      withoutPriceShown: "1",
+    },
+  });
+  answerTheSidebarOfPurchasing(page, { articlesShown: "1", suppliersShown: "0" });
   await openThePageOf(page, "unknown", BUTTER);
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Article introuvable");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Article introuvable");
   await expect(page.getByRole("link", { name: "Revenir aux articles" })).toHaveAttribute(
     "href",
     "/achats",
@@ -465,10 +489,8 @@ const PLAQUETTE_PRICES = itsPriceAlone(
 );
 const notPreferred = { isPreferred: false };
 const preferred = { isPreferred: true };
-// The frame of the preferred offer, the mockup's `.line.on`.
-const FRAME = /inset/u;
 
-test("CPT-06.7 AC2: the preferred offer is framed, and the other shows its unit price and its difference in percent, as in the mockup", async ({
+test("CPT-06.7 AC2: the preferred offer is selected, and the other shows its unit price and its difference in percent, as in the mockup", async ({
   page,
 }) => {
   await openTheArticle(page, "default", OF_THE_MOCKUP);
@@ -478,14 +500,12 @@ test("CPT-06.7 AC2: the preferred offer is framed, and the other shows its unit 
   const [preferred, other] = [offerLines(page).nth(0), offerLines(page).nth(1)];
   await expect(preferred).toContainText("Laiterie exemple");
   await expect(preferred).toContainText("Plaque de 1 kg à 9,40 €");
-  await expect(preferred).toContainText("9,40 € / kg");
   await expect(preferred).toContainText("Retenue");
-  await expect(preferred).toHaveCSS("box-shadow", FRAME);
+  await expect(preferred).toHaveAttribute("data-selected", "");
   await expect(other).toContainText("Grossiste exemple");
   expect(await descriptionOf(page, 1)).toBe("Carton de 10 kg à 89,00\u00a0€, 5,3\u00a0% de moins");
-  await expect(other).toContainText("8,90 € / kg");
   await expect(other).not.toContainText("Retenue");
-  await expect(other).toHaveCSS("box-shadow", "none");
+  await expect(other).not.toHaveAttribute("data-selected");
   await expect(
     other.getByRole("button", { name: "Retenir l'offre Grossiste exemple, carton de 10 kg" }),
   ).toBeVisible();
@@ -525,7 +545,6 @@ test("CPT-06.7 AC2: an offer dearer than the preferred one says how much more, a
   });
 
   await expect(offerLines(page).nth(1)).toContainText("500 g à 4,94 €, 5,1 % de plus");
-  await expect(offerLines(page).nth(1)).toContainText("9,88 € / kg");
   await expect(offerLines(page).nth(2)).toContainText("Bloc de 2 kg");
   await expect(offerLines(page).nth(2)).toContainText("Aucun prix");
   await expect(offerLines(page).nth(3)).toContainText("Lot de 20 pièces à 15,00 €");
@@ -575,7 +594,6 @@ test("CPT-06.7 AC2: when the preferred offer costs nothing, the other offers sho
     prices: itsPriceAlone(["0,00\u00a0€", "0,00"], ["12 nov. 2026", "12 nov."], [20_769, 0]),
   });
 
-  await expect(offerLines(page).nth(0)).toContainText("0,00 € / kg");
   expect(await descriptionOf(page, 1)).toBe("Carton de 10 kg à 89,00\u00a0€");
 });
 
@@ -637,9 +655,7 @@ test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as
   await expect(offerLines(page).nth(1)).toContainText("Carton de 10 kg à 89,00 €, 5,3 % de moins");
   await expect(packSize(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ajouter une offre" })).toBeFocused();
-  await expect(page.getByRole("status")).toHaveText(
-    "L'offre Grossiste exemple, carton de 10 kg est ajoutée.",
-  );
+  await expect(said(page)).toHaveText("L'offre Grossiste exemple, carton de 10 kg est ajoutée.");
   expect(sent).toHaveLength(1);
   expect(readAgain).toHaveLength(1);
 });
@@ -685,7 +701,7 @@ test("CPT-23.5: an offer added is said by its supplier when the offers cannot be
 
   await addTheCarton(page);
 
-  await expect(page.getByRole("status")).toHaveText("L'offre de Grossiste exemple est ajoutée.");
+  await expect(said(page)).toHaveText("L'offre de Grossiste exemple est ajoutée.");
   await expect(
     page.getByText("Les offres n'ont pas pu être relues. Recharge la page."),
   ).toBeVisible();
@@ -733,13 +749,11 @@ test("CPT-23.5: an offer added is said by its supplier when a choice made meanwh
   await page
     .getByRole("button", { name: "Retenir l'offre Crémerie exemple, plaquette de 500 g" })
     .click();
-  await expect(page.getByRole("status")).toHaveText(
-    "L'offre Crémerie exemple, plaquette de 500 g est retenue.",
-  );
+  await expect(said(page)).toHaveText("L'offre Crémerie exemple, plaquette de 500 g est retenue.");
   readAfterTheAddition.release();
   await readAfterTheAddition.handedBack();
 
-  await expect(page.getByRole("status")).toHaveText("L'offre de Grossiste exemple est ajoutée.");
+  await expect(said(page)).toHaveText("L'offre de Grossiste exemple est ajoutée.");
   // The read the choice superseded is not shown: the offers are those read after the choice.
   await expect(offerLines(page).nth(0)).toContainText("Crémerie exemple");
   await expect(offerLines(page)).toHaveCount(3);
@@ -835,7 +849,7 @@ test("CPT-06.7 AC3 and CPT-23.6 AC4: a pack size the core refuses as no number a
   expect(refused).toHaveLength(1);
 });
 
-test("CPT-06.7 AC3: when another offer is made the preferred one, the frame moves to it and the offers are read again with their unit prices", async ({
+test("CPT-06.7 AC3: when another offer is made the preferred one, the selection moves to it and the offers are read again with their unit prices", async ({
   page,
 }) => {
   const third = plaquette().build();
@@ -870,14 +884,12 @@ test("CPT-06.7 AC3: when another offer is made the preferred one, the frame move
 
   await expect(offerLines(page).nth(0)).toContainText("Crémerie exemple");
   await expect(offerLines(page).nth(0)).toContainText("Retenue");
-  await expect(offerLines(page).nth(0)).toHaveCSS("box-shadow", FRAME);
+  await expect(offerLines(page).nth(0)).toHaveAttribute("data-selected", "");
   await expect(offerLines(page).nth(0)).toBeFocused();
   await expect(offerLines(page).nth(1)).toContainText("Laiterie exemple");
-  await expect(offerLines(page).nth(1)).toHaveCSS("box-shadow", "none");
+  await expect(offerLines(page).nth(1)).not.toHaveAttribute("data-selected");
   await expect(offerLines(page).nth(1)).toContainText("Plaque de 1 kg à 9,40 €, 4,9 % de moins");
-  await expect(page.getByRole("status")).toHaveText(
-    "L'offre Crémerie exemple, plaquette de 500 g est retenue.",
-  );
+  await expect(said(page)).toHaveText("L'offre Crémerie exemple, plaquette de 500 g est retenue.");
   expect(chosen).toHaveLength(1);
   expect(reads).toHaveLength(1);
   expect(readAgain).toHaveLength(1);
@@ -948,9 +960,7 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
 
   await expect(offerLines(page).nth(0)).toContainText("Crémerie exemple");
   await expect(offerLines(page).nth(0)).toContainText("Retenue");
-  await expect(page.getByRole("status")).toHaveText(
-    "L'offre Crémerie exemple, plaquette de 500 g est retenue.",
-  );
+  await expect(said(page)).toHaveText("L'offre Crémerie exemple, plaquette de 500 g est retenue.");
 });
 
 const dialog = (page: Page) => page.getByRole("alertdialog");
@@ -979,7 +989,7 @@ test("CPT-06.7 AC4: an offer that is not the preferred one is deleted after a co
 
   await expect(offerLines(page)).toHaveCount(1);
   await expect(offerLines(page)).toContainText(["Laiterie exemple"]);
-  await expect(page.getByRole("status")).toHaveText("L'offre a été supprimée.");
+  await expect(said(page)).toHaveText("L'offre a été supprimée.");
   expect(deleted).toHaveLength(1);
   expect(readAgain).toHaveLength(1);
 });
@@ -1096,6 +1106,6 @@ test("CPT-06.7 AC4: an article nothing uses is deleted after a confirmation, and
   await dialog(page).getByRole("button", { name: "Supprimer l'article" }).click();
 
   await expect(page).toHaveURL(/\/achats$/u);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Achats");
+  await expect(page.getByText("Pas encore d'article")).toBeVisible();
   expect(deleted).toHaveLength(1);
 });

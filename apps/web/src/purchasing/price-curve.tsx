@@ -4,6 +4,7 @@ import {
   FieldType,
   InlineField,
   Popover,
+  PriceChart,
   Trash2Icon,
   TriggerLook,
 } from "@comptoir/ui";
@@ -11,14 +12,7 @@ import type { TFunction } from "i18next";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { OfferPrices, PurchasePrice } from "./offer-prices.ts";
-import { CURVE_HEIGHT, CURVE_WIDTH, type CurvePoint, curveOf } from "./price-curve.ts";
-
-// Above a point, the baseline of the label of its amount, clear of its round target; the baseline
-// of the labels of the days.
-const ABOVE_A_POINT = 25;
-const LINE_OF_THE_DAYS = CURVE_HEIGHT - 6;
-// The side of the round target of a point, which a finger finds: the button of `TriggerLook.Point`.
-const TARGET = 40;
+import { CHART_HEIGHT, CHART_WIDTH, chartOf } from "./price-curve.ts";
 
 /** A price as a point of the curve and its text alternative name it: `9,40 € le 12 nov. 2026`. */
 export function pointName(t: TFunction, price: PurchasePrice): string {
@@ -84,51 +78,11 @@ function PriceOfThePoint({
   );
 }
 
-/** The labels of a point, for the eye: its amount above it, its day under the curve. */
-function Labels({ point }: { readonly point: CurvePoint }): ReactElement {
-  const { price, x, y } = point;
-  return (
-    <g data-standing={price.standing}>
-      <text x={x} y={y - ABOVE_A_POINT}>
-        {price.amount}
-      </text>
-      <text x={x} y={LINE_OF_THE_DAYS}>
-        {price.dayOfTheYear}
-      </text>
-    </g>
-  );
-}
-
-/** A point of the curve: a button named by its price, which opens it to correct or remove it. */
-function Point({
-  point,
-  changes,
-}: {
-  readonly point: CurvePoint;
-  readonly changes: PriceChanges;
-}): ReactElement {
-  const { t } = useTranslation();
-  const { price, x, y } = point;
-  const name = pointName(t, price);
-  return (
-    <foreignObject x={x - TARGET / 2} y={y - TARGET / 2} width={TARGET} height={TARGET}>
-      <Popover
-        trigger={{ look: TriggerLook.Point, label: name, tone: price.standing }}
-        label={name}
-      >
-        <PriceOfThePoint price={price} changes={changes} />
-      </Popover>
-    </foreignObject>
-  );
-}
-
 /**
- * The curve of the prices of the preferred offer, as the mockup draws it: the steps of the
- * prices in time, each point labelled with its amount and its day, the current one marked, one
- * that waits drawn open on a dashed step; each point a button that opens its price. Drawn as SVG,
- * whose places are attributes: the policy of the page refuses a style. Two drawings lie one on the
- * other: the steps and the labels, which assistive technology does not read, and the points over
- * them. The text alternative of the figure lists every price, from the earliest.
+ * The chart of the prices of the preferred offer, Prune A's `PriceChart`: the steps of the prices
+ * in time, each labelled with its amount and its day, the last ending in its dot; each point a
+ * button over its step that opens its price. The text alternative of the figure lists every price,
+ * from the earliest.
  */
 export function PriceCurve({
   read,
@@ -136,40 +90,49 @@ export function PriceCurve({
 }: {
   readonly read: OfferPrices;
   readonly changes: PriceChanges;
-}): ReactElement {
+}): ReactElement | null {
   const { t } = useTranslation();
-  const curve = curveOf(read);
-  const drawing = {
-    viewBox: `0 0 ${curve.width} ${CURVE_HEIGHT}`,
-    width: curve.width,
-    height: CURVE_HEIGHT,
-    "data-wide": curve.width > CURVE_WIDTH ? "" : undefined,
-  };
+  const chart = chartOf(read);
+  if (chart === undefined) {
+    return null;
+  }
+  const [first, ...others] = chart.points.map((point) => {
+    const { price } = point;
+    const name = pointName(t, price);
+    return {
+      day: point.day,
+      value: point.value,
+      text: price.amount,
+      date: price.dayOfTheYear,
+      action: (
+        <Popover
+          trigger={{ look: TriggerLook.Point, label: name, tone: price.standing }}
+          label={name}
+        >
+          <PriceOfThePoint price={price} changes={changes} />
+        </Popover>
+      ),
+    };
+  });
+  if (first === undefined) {
+    return null;
+  }
   return (
     <figure className="price-curve" aria-label={t("purchasing.article.prices.curve")}>
-      <div className="price-curve-drawing">
-        <svg {...drawing} aria-hidden="true">
-          {curve.counted === undefined ? null : (
-            <path className="price-curve-line" d={curve.counted} />
-          )}
-          {curve.waiting === undefined ? null : (
-            <path className="price-curve-line" data-standing="waiting" d={curve.waiting} />
-          )}
-          {curve.points.map((point) => (
-            <Labels key={point.price.id} point={point} />
-          ))}
-        </svg>
-        <svg {...drawing} className="price-curve-points">
-          <title>{t("purchasing.article.prices.points")}</title>
-          {curve.points.map((point) => (
-            <Point key={point.price.id} point={point} changes={changes} />
-          ))}
-        </svg>
-      </div>
+      <PriceChart
+        label={t("purchasing.article.prices.chart")}
+        actionsLabel={t("purchasing.article.prices.points")}
+        points={[first, ...others]}
+        min={chart.min}
+        max={chart.max}
+        days={chart.days}
+        width={CHART_WIDTH}
+        height={CHART_HEIGHT}
+      />
       <figcaption className="visually-hidden">
         {t("purchasing.article.prices.listed")}
         <ul>
-          {curve.points.map(({ price }) => (
+          {chart.points.map(({ price }) => (
             <li key={price.id}>{pointName(t, price)}</li>
           ))}
         </ul>

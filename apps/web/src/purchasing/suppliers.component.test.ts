@@ -6,6 +6,7 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
+import { answerTheSidebarOfPurchasing } from "../testing/article-page-answered.ts";
 import { quantityOf } from "../testing/quantities.ts";
 import { isWiderThanTheWindow, ONE_LONG_WORD, textBoxOf } from "../testing/long-word.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
@@ -51,9 +52,16 @@ const answerOf = (suppliers: readonly ShownSupplier[]) => ({
   countShown: `${suppliers.length} ${suppliers.length >= 2 ? "fournisseurs" : "fournisseur"}`,
 });
 
-/** Answers the list of the suppliers with these, from now on. */
+/**
+ * Answers the list of the suppliers with these, from now on, and the sidebar with how many
+ * suppliers and articles the core counts.
+ */
 function listing(page: Page, suppliers: readonly ShownSupplier[]): void {
   answerCommand(page, { command: "listSuppliers", arguments: [], answer: answerOf(suppliers) });
+  answerTheSidebarOfPurchasing(page, {
+    articlesShown: "15",
+    suppliersShown: `${suppliers.length}`,
+  });
 }
 
 /** Holds the list of the suppliers, these, until the test releases it, from now on. */
@@ -78,7 +86,6 @@ async function expectLinesOf(note: Locator, shownLines: readonly string[]): Prom
 const panelOf = (page: Page, name: string) => page.getByRole("heading", { level: 2, name });
 const nameField = (page: Page) => page.getByRole("textbox", { name: "Nom du fournisseur" });
 const noteField = (page: Page) => page.getByRole("textbox", { name: "Note du fournisseur" });
-const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 const dialog = (page: Page) => page.getByRole("alertdialog");
 
 test("CPT-06.6 AC1: each supplier shows its name, its note on its lines and the number of its offers, in the order of the names in French, as in the mockup", async ({
@@ -88,8 +95,10 @@ test("CPT-06.6 AC1: each supplier shows its name, its note on its lines and the 
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Achats");
   await expect(page.getByText("7 fournisseurs")).toBeVisible();
-  await expect(tab(page, "Fournisseurs")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("link", { name: "Achats" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: /^Fournisseurs/u })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await expect(names(page)).toHaveText([
     "Chocolatier exemple",
     "Emballages exemple",
@@ -168,7 +177,7 @@ test("CPT-23.17 AC3: in the window, a supplier named and noted by one long word 
   expect(await isWiderThanTheWindow(page)).toBe(false);
 });
 
-test("CPT-06.6: the tabs of Purchasing are paths: Fournisseurs opens from Articles by its tab and by the arrows, and the back button comes back", async ({
+test("CPT-25.20: Articles and Fournisseurs are the sub-entries of Achats in the sidebar, with their counts, the screen shown current, and the back button comes back", async ({
   page,
 }) => {
   answerCommand(page, {
@@ -182,27 +191,20 @@ test("CPT-06.6: the tabs of Purchasing are paths: Fournisseurs opens from Articl
       withoutPriceShown: null,
     },
   });
-  await openTheSuppliers(page, "tabs", OF_THE_MOCKUP, "/achats");
-  await expect(tab(page, "Articles")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("Aucun article pour l'instant.")).toBeVisible();
+  await openTheSuppliers(page, "sub-entries");
+  const entry = (name: string) => page.getByRole("link", { name: new RegExp(`^${name}`, "u") });
+  await expect(entry("Fournisseurs")).toHaveAttribute("aria-current", "page");
+  await expect(entry("Fournisseurs")).toHaveText(`Fournisseurs${OF_THE_MOCKUP.length}`);
+  await expect(entry("Articles")).toHaveText("Articles15");
 
-  await tab(page, "Fournisseurs").click();
-  await expect(page).toHaveURL(/\/achats\/fournisseurs$/u);
-  await expect(names(page)).toHaveCount(OF_THE_MOCKUP.length);
-
-  // The arrows choose a tab and keep the focus on it.
-  await tab(page, "Fournisseurs").press("ArrowLeft");
+  await entry("Articles").click();
   await expect(page).toHaveURL(/\/achats$/u);
-  await expect(tab(page, "Articles")).toBeFocused();
-  await expect(tab(page, "Articles")).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("ArrowRight");
-  await expect(page).toHaveURL(/\/achats\/fournisseurs$/u);
-  await expect(tab(page, "Fournisseurs")).toBeFocused();
+  await expect(page.getByText("Pas encore d'article")).toBeVisible();
+  await expect(entry("Articles")).toHaveAttribute("aria-current", "page");
 
   await page.goBack();
-  await expect(page).toHaveURL(/\/achats$/u);
-  await expect(tab(page, "Articles")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("link", { name: "Achats" })).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/\/achats\/fournisseurs$/u);
+  await expect(entry("Fournisseurs")).toHaveAttribute("aria-current", "page");
 });
 
 test("CPT-06.6 AC2: a supplier created with a name and a note is listed in its place and selected, its line focused", async ({

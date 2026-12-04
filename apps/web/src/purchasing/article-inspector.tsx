@@ -1,0 +1,164 @@
+import { Inspector } from "@comptoir/ui";
+import { type ReactElement, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
+import { desktopApi } from "../api/desktop-client.ts";
+import { useAskedListing } from "../listing/asked-listing.ts";
+import { ListingFailure } from "../listing/listing-failure.tsx";
+import { Path } from "../routes/paths.ts";
+import { ArticleDeletion } from "./article-deletion.tsx";
+import { ArticleHeader } from "./article-header.tsx";
+import { ArticleOffers } from "./article-offers.tsx";
+import {
+  type ArticlePageState,
+  type Offer,
+  PageStatus,
+  ReadAgain,
+  useArticlePage,
+} from "./article-page.ts";
+import { ArticlePrices } from "./article-prices.tsx";
+import { ArticleUsesShown } from "./article-uses.tsx";
+
+/**
+ * The article the core answered, in the inspector: its head, the prices of its preferred offer,
+ * its offers, the recipes it serves in, and its deletion last.
+ */
+function ShownArticle({
+  id,
+  state,
+  onListChanged,
+}: {
+  readonly id: string;
+  readonly state: ArticlePageState;
+  /** Reads the list again, once what its row shows may have changed. */
+  readonly onListChanged: () => void;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const [notice, setNotice] = useState<string | undefined>(undefined);
+  // What changed, said by the status region of the inspector (WCAG 4.1.3).
+  const [said, setSaid] = useState("");
+  const uses = useAskedListing(() => desktopApi.readArticleUses(id));
+  const { page, showArticle, readOffersAgain } = state;
+  if (page.status !== PageStatus.Shown) {
+    return null;
+  }
+  const preferred = page.offers.find(({ isPreferred }) => isPreferred);
+  // The tag of the recipes, only once a recipe uses the article.
+  const usesARecipe = uses.listed?.uses.some(({ kind }) => kind === "recipe") === true;
+
+  /** Reads the offers again; answers them when this read is the one the inspector shows. */
+  async function readAgain(): Promise<readonly Offer[] | undefined> {
+    const read = await readOffersAgain();
+    onListChanged();
+    if (read.outcome !== ReadAgain.Superseded) {
+      setNotice(
+        read.outcome === ReadAgain.Read ? undefined : t("purchasing.article.readAgainFailed"),
+      );
+    }
+    return read.outcome === ReadAgain.Read ? read.offers : undefined;
+  }
+
+  return (
+    <div className="article-inspector">
+      <ArticleHeader
+        article={page.article}
+        recipesShown={usesARecipe ? uses.listed?.recipesShown : undefined}
+        onChanged={(article) => {
+          showArticle(article);
+          onListChanged();
+        }}
+        onConversionsChanged={(article) => {
+          showArticle(article);
+          setSaid(t("purchasing.article.conversionsSaved"));
+          void readAgain();
+        }}
+      />
+      {notice === undefined ? null : (
+        <p className="article-page-refusal" role="alert">
+          {notice}
+        </p>
+      )}
+      {preferred === undefined ? null : (
+        <ArticlePrices
+          key={preferred.id}
+          offer={preferred}
+          onPricesChanged={readAgain}
+          onSaid={setSaid}
+        />
+      )}
+      <ArticleOffers
+        article={page.article}
+        offers={page.offers}
+        onChanged={readAgain}
+        onSaid={setSaid}
+      />
+      <ArticleUsesShown uses={uses.listed} hasFailed={uses.hasFailed} />
+      <div className="article-inspector-foot">
+        <ArticleDeletion article={page.article} onRefused={setNotice} onDeleted={onListChanged} />
+      </div>
+      <p className="visually-hidden" role="status">
+        {said}
+      </p>
+    </div>
+  );
+}
+
+/** The article once asked: nothing while it loads, the article, or why not and a new try. */
+function InspectedArticle({
+  id,
+  onRetry,
+  onListChanged,
+}: {
+  readonly id: string;
+  readonly onRetry: () => void;
+  readonly onListChanged: () => void;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const state = useArticlePage(id);
+  const { page } = state;
+  if (page.status === PageStatus.Shown) {
+    return <ShownArticle id={id} state={state} onListChanged={onListChanged} />;
+  }
+  if (page.status === PageStatus.Unknown) {
+    return (
+      <div className="article-inspector">
+        <h2 className="article-inspector-heading">{t("purchasing.article.unknown")}</h2>
+        <p>
+          <Link to={Path.Purchasing}>{t("purchasing.article.backToArticles")}</Link>
+        </p>
+      </div>
+    );
+  }
+  return page.status === PageStatus.Failed ? (
+    <ListingFailure message={t("purchasing.article.loadFailed")} onRetry={onRetry} />
+  ) : null;
+}
+
+/**
+ * The inspector of Articles (CPT-06.7, CPT-25.20), in place of the page an article had: the
+ * article of the row selected, its name changed where it is shown, its type and its conversions
+ * from their tags, the prices of its preferred offer with their chart and the form of a new price,
+ * its offers, which are added, chosen and deleted there, the recipes it serves in, and its
+ * deletion. A change that the row of the article shows reads the list again.
+ */
+export function ArticleInspector({
+  id,
+  onListChanged,
+}: {
+  readonly id: string;
+  readonly onListChanged: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  // Each try mounts the article again, which asks the core again.
+  const [tries, setTries] = useState(0);
+  return (
+    <Inspector label={t("purchasing.articles.inspector")}>
+      <InspectedArticle
+        key={`${id} ${tries}`}
+        id={id}
+        onRetry={() => setTries((count) => count + 1)}
+        onListChanged={onListChanged}
+      />
+    </Inspector>
+  );
+}

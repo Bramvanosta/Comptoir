@@ -1,4 +1,12 @@
-import { Button, ButtonType, ButtonVariant, Field, FieldType } from "@comptoir/ui";
+import {
+  Button,
+  ButtonType,
+  ButtonVariant,
+  Field,
+  FieldGrid,
+  FieldGridColumns,
+  FieldType,
+} from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -114,16 +122,16 @@ export function PriceAdditionForm({
 
   return (
     <form className="article-prices-form" noValidate onSubmit={submit}>
-      <Field
-        label={t("purchasing.article.prices.date")}
-        type={FieldType.Text}
-        value={date}
-        onValueChange={setChosenDate}
-        required
-        ref={dateInput}
-        {...(refusal.date === undefined ? {} : { error: refusal.date })}
-      />
-      <div className="article-prices-amount">
+      <FieldGrid columns={FieldGridColumns.Two}>
+        <Field
+          label={t("purchasing.article.prices.date")}
+          type={FieldType.Text}
+          value={date}
+          onValueChange={setChosenDate}
+          required
+          ref={dateInput}
+          {...(refusal.date === undefined ? {} : { error: refusal.date })}
+        />
         <Field
           label={t("purchasing.article.prices.amount")}
           type={FieldType.Decimal}
@@ -134,6 +142,8 @@ export function PriceAdditionForm({
           ref={amountInput}
           {...(refusal.amount === undefined ? {} : { error: refusal.amount })}
         />
+      </FieldGrid>
+      <div className="article-inspector-actions">
         <Button
           type={ButtonType.Submit}
           variant={ButtonVariant.Primary}

@@ -321,10 +321,12 @@ export type ArticleUseKind = "offer" | "recipe";
 
 /**
  *  What uses an article, as its deletion names it: its offers, then the recipes it is a component
- *  of, each once. Empty when nothing uses it.
+ *  of, each once. Empty when nothing uses it. And how many recipes use it, written (`6 recettes`,
+ *  `0 recette`), as the inspector of the article says it.
  */
 export type ArticleUses = {
 	uses: ArticleUse[],
+	recipesShown: string,
 };
 
 /**
@@ -1672,11 +1674,13 @@ export type ShownSuppliers = {
 export type ShownUnitPrice = 
 /**
  *  The unit price for the reference quantity, written (`9,40 € / kg`), and the day its price
- *  applies from, written (`12 nov. 2026`).
+ *  applies from, written (`12 nov. 2026`); the same apart, as a table or a figure draws them:
+ *  its amount (`9,40 €`), the word of its reference unit (`kg`), and its day as a line writes it
+ *  beside the price, without its year when it is of this year at the venue (`12 nov.`).
  */
-({ outcome: Priced; shown: string; since: string }) & { reason?: never } | 
+({ outcome: Priced; shown: string; since: string; amountShown: string; referenceUnitShown: string; sinceBeside: string }) & { reason?: never } | 
 /**  The kind of the reason the article has no unit price. */
-({ outcome: NotPriced; reason: NoUnitPriceKind }) & { shown?: never; since?: never };
+({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never };
 
 /**
  *  A weight of an article as its conversions show it: its value as a field holds it (`60`, `1,032`)

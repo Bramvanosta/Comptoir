@@ -11,11 +11,11 @@ export const Path = {
   Recipe: "/recettes/:id",
   /** The technical sheet of one recipe (CPT-07.7), the other mode of its page. */
   RecipeSheet: "/recettes/:id/fiche",
-  /** The screen of Purchasing on its tab Articles (CPT-06.5): the entry Achats leads there. */
+  /** Articles (CPT-06.5, CPT-25.20), the first sub-entry of Achats: the entry Achats leads there. */
   Purchasing: "/achats",
-  /** The screen of Purchasing on its tab Fournisseurs (CPT-06.6). */
+  /** Fournisseurs (CPT-06.6), the second sub-entry of Achats. */
   Suppliers: "/achats/fournisseurs",
-  /** The page of one article (CPT-06.7), which its line in the list opens. */
+  /** Articles with one article selected and in the inspector (CPT-25.20), which its row opens. */
   Article: "/achats/articles/:id",
   /** The journal of changes (CPT-09.3): the entry Activité leads there. */
   Activity: "/activite",

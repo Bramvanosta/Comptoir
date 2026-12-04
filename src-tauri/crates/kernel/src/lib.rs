@@ -46,9 +46,10 @@ pub use said::{said_identifier, said_in_use, said_used_by};
 pub use shown::{
     AT_LEAST, DrawnPart, drawn_bar, joined_in_french, listed_in_french, share_for_drawing,
     shown_amount, shown_amount_per_reference_unit, shown_amount_value, shown_by_reference_unit,
-    shown_count, shown_day, shown_day_of_the_year, shown_duration, shown_minutes, shown_number,
-    shown_per_reference_unit, shown_percent, shown_percentage, shown_quantity,
-    shown_quantity_value, shown_share, shown_unit, shown_unit_price, shown_unit_price_amount,
+    shown_count, shown_day, shown_day_beside, shown_day_of_the_year, shown_duration, shown_minutes,
+    shown_number, shown_per_reference_unit, shown_percent, shown_percentage, shown_quantity,
+    shown_quantity_value, shown_reference_unit, shown_share, shown_unit, shown_unit_price,
+    shown_unit_price_amount,
 };
 pub use station_time::{StationTime, TimeAtTheStation};
 pub use text_order::compare_texts;
