@@ -255,27 +255,28 @@ const scrCash = () => screen({ side: side("cpt", "especes"),
 
 // ---------- Dépenses: each with its category, its VAT and its bank line ----------
 // The proofs are a setting, off by default; off, nothing mentions them (decisions.md, "Sales and accounts, milestone V").
-// [date, who, category, amount TTC, VAT, paid: true on the statement, "cash" from the till, false not yet]
-// A cash expense has no bank line: it leaves the till, and the cash screen counts it out.
+// [date, who, category, amount TTC, VAT, how it was paid, found: true on the statement, "cash" from the till, false not yet]
+// A cash expense has no bank line: it leaves the till, and the cash screen counts it out in one row.
 const SPEND = [
-  ["28 nov.", "Laiterie exemple", "Achats", "161,20 €", "8,40 €", true],
-  ["26 nov.", "Minoterie exemple", "Achats", "101,28 €", "5,28 €", true],
-  ["24 nov.", "Grossiste exemple", "Achats", "335,96 €", "17,51 €", true],
-  ["21 nov.", "Placier exemple", "Emplacement", "12,00 €", "", "cash"],
-  ["12 nov.", "Électricité exemple", "Énergie", "142,30 €", "23,72 €", true],
-  ["5 nov.", "Bailleur exemple", "Loyer", "680,00 €", "", true],
-  ["3 nov.", "Emballages exemple", "Emballages", "30,66 €", "5,11 €", false],
+  ["28 nov.", "Laiterie exemple", "Achats", "161,20 €", "8,40 €", "CB", true],
+  ["26 nov.", "Minoterie exemple", "Achats", "101,28 €", "5,28 €", "Virement", true],
+  ["24 nov.", "Grossiste exemple", "Achats", "335,96 €", "17,51 €", "CB", true],
+  ["21 nov.", "Placier exemple", "Emplacement", "12,00 €", "", "Espèces", "cash"],
+  ["12 nov.", "Électricité exemple", "Énergie", "142,30 €", "23,72 €", "Prélèvement", true],
+  ["5 nov.", "Bailleur exemple", "Loyer", "680,00 €", "", "Virement", true],
+  ["3 nov.", "Emballages exemple", "Emballages", "30,66 €", "5,11 €", "Chèque", false],
 ];
 const scrSpend = () => screen({ side: side("cpt", "depenses"),
   toolbar: bar("Dépenses", "Novembre, 23 dépenses, 4 286,50 € TTC", X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Lire une facture…", { icon: "receipt" }), B("Nouvelle dépense", { variant: "primary", icon: "plus" })),
-  content: X("Table", { columns: ["Dépense", end("TTC"), end("TVA"), "Payée"],
-    rows: SPEND.map((s, i) => ({ ...(i === 4 ? { selected: true } : {}), cells: [{ name: { hue: "slate", icon: "receipt", title: s[1], subtitle: `${s[0]}, ${s[2].toLowerCase()}` } }, { text: s[3] }, s[4] ? { text: s[4] } : "", s[5] === "cash" ? { rate: "espèces", tone: "good" } : s[5] ? { rate: "relevé", tone: "good" } : { text: "à venir", tone: "muted", numeric: false }] })),
+  content: X("Table", { columns: ["Dépense", end("TTC"), end("TVA"), "Réglée", "Relevé"],
+    rows: SPEND.map((s, i) => ({ ...(i === 4 ? { selected: true } : {}), cells: [{ name: { hue: "slate", icon: "receipt", title: s[1], subtitle: `${s[0]}, ${s[2].toLowerCase()}` } }, { text: s[3] }, s[4] ? { text: s[4] } : "", { text: s[5], numeric: false },
+      s[6] === "cash" ? { text: "caisse", tone: "muted", numeric: false } : s[6] ? { rate: "associée", tone: "good" } : { text: "pas encore débité", tone: "muted", numeric: false }] })),
     add: "Nouvelle dépense" }),
   inspector: [
     X("InspectorHeader", { hue: "slate", icon: "receipt", title: "Électricité exemple", subtitle: "Prélevé le 12 nov., 142,30 € TTC" }),
     isec("Dépense", "", X("FieldGrid", { columns: "1fr 1fr" },
       field("Catégorie", X("PopUpButton", { fill: true, value: "Énergie" })), field("TVA", tf("23,72 €", { align: "end", numeric: true })),
-      field("Payée", X("PopUpButton", { fill: true, value: "Par la banque" }))),
+      field("Réglée", X("PopUpButton", { fill: true, value: "Prélèvement" }))),
       gap(12, field("Note", tf("Abonnement et consommation d'octobre")))),
     isec("Le relevé", "", X("Lines", {}, X("Line", { label: "PRLV ELECTRICITE EXEMPLE", detail: "12 nov.", detailTone: "good", value: "− 142,30 €" }))),
   ] });
@@ -352,7 +353,7 @@ export const SALES_BLOCK = {
     ["Encours-V-caisse", "Importer l'export de la caisse", scrTill, "L'export de SumUp, un mois ou plus, en CSV ; son API plus tard si elle le permet. Chaque article de la caisse est relié une fois à un produit. Un solde de commande payé à la caisse est rattaché à sa commande, pour ne pas compter deux fois."],
     ["Encours-V-banque", "Associer le relevé", scrBank, "Toutes les lignes de tous les relevés importés (CSV, OFX ou PDF, aucune connexion à la banque), filtrées par mois et par « à associer ». Chaque ligne garde sa source : le relevé d'où elle vient, en aperçu, la ligne marquée. Chaque ligne est associée à ce qui l'explique : les versements SumUp aux ventes carte (frais déduits), les virements aux commandes, les prélèvements aux dépenses, les versements d'espèces à la caisse. Ce qui reste est proposé, jamais associé seul."],
     ["Encours-V-especes", "Les espèces", scrCash, "Du fond de caisse au compte : ce qui est entré (caisse, marchés), ce qui est sorti (les dépenses payées en espèces en une ligne, chaque remise à la banque), ce qui devrait rester, ce qui a été compté. Un écart s'explique par une note."],
-    ["Encours-V-depenses", "Les dépenses", scrSpend, "Chaque dépense avec sa catégorie, sa TVA et comment elle est payée : par la banque, retrouvée sur le relevé, ou en espèces, sortie de la caisse. Chaque dépense reste ici ; l'écran Espèces n'en montre que le total. Les factures lues en M5 deviennent des dépenses. Les justificatifs sont une option des réglages, désactivée par défaut : désactivée, aucun écran ne les mentionne, celui-ci compris."],
+    ["Encours-V-depenses", "Les dépenses", scrSpend, "Chaque dépense avec sa catégorie, sa TVA et comment elle est réglée : CB, virement, prélèvement ou chèque, retrouvés sur le relevé (un chèque pas encore débité attend), ou espèces, sorties de la caisse. Chaque dépense reste ici ; l'écran Espèces n'en montre que le total. Les factures lues en M5 deviennent des dépenses. Les justificatifs sont une option des réglages, désactivée par défaut : désactivée, aucun écran ne les mentionne, celui-ci compris."],
     ["Encours-V-commande", "Une commande et ses paiements", scrOrder, "La commande ne fait plus de devis : son numéro et celui de la facture viennent de l'outil du comptable. Les paiements sont notés, pas encaissés, et retrouvés sur le relevé ou dans la caisse."],
     ["Encours-V-clients", "Clients et points", scrClients, "Un fichier client simple : ses commandes, ses points, son contact et son accord pour être enregistré. Les points s'ajoutent à la main dès le début, par une carte sans contact plus tard."],
   ],
