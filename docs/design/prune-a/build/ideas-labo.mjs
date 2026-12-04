@@ -476,10 +476,49 @@ const scrLoss = () => screen({ side: side("labo", "pertes"),
       X("Line", { label: "Invendues", detail: "comptées à la fin du marché", value: "21" }))),
   ] });
 
+// ---------- nutrition values: an article's per 100 g, a recipe's drawn from its components ----------
+// [name, hue, icon, kcal per 100 g, or null when not typed]
+const NUT = [["Beurre doux 82 %", "gold", "beurre", "745"], ["Crème liquide 35 %", "blue", "creme", "337"], ["Farine T55", "slate", "farine", "349"],
+  ["Sucre semoule", "slate", "sucre", "400"], ["Oeufs entiers liquides", "amber", "egg", "140"], ["Poudre d'amande", "copper", "amande", "612"],
+  ["Pistache émondée", "green", "pistache", "598"], ["Chocolat noir 64 %", "copper", "chocolat", "565"], ["Lait entier", "blue", "milk", "65"], ["Citron vert", "green", "citron", null]];
+const nutTable = X("Table", { columns: ["Article", { label: "Pour 100 g", align: "end" }], rows: NUT.map((a) => ({
+  ...(a[0] === "Chocolat noir 64 %" ? { selected: true } : {}), ...(a[3] === null ? { flagged: true } : {}),
+  cells: [{ name: { hue: a[1], icon: a[2], title: a[0], subtitle: "Ingrédient" } }, a[3] === null ? { rate: "Pas saisies", tone: "warn" } : { text: a[3] + " kcal", numeric: true }],
+})) });
+const per100 = (rows) => X("Lines", {}, rows.map(([l, d, v]) => X("Line", { label: l, ...(d ? { detail: d } : {}), value: v })));
+const scrNutArticle = () => screen({ side: side("ach", "art"),
+  toolbar: bar("Articles", "15 articles, 1 sans valeurs saisies", X("PopUpButton", { value: "Ingrédients" }), X("SearchField", { placeholder: "Chercher un article", shortcut: "⌘F" }), B("Nouvel article", { variant: "primary", icon: "plus" })),
+  content: nutTable,
+  inspector: [
+    X("InspectorHeader", { hue: "copper", icon: "chocolat", title: "Chocolat noir 64 %", tags: ["Ingrédient", "En grammes", "3 recettes"] }),
+    isec("Valeurs pour 100 g", "", X("Figure", { value: "565", unit: "kcal" }), mt(12, per100([["Matières grasses", "dont saturées 25 g", "41 g"], ["Glucides", "dont sucres 34 g", "38 g"], ["Protéines", "", "8,1 g"], ["Sel", "", "0,02 g"]]))),
+    isec("D'après", "", X("Lines", {}, X("Line", { label: "Étiquette du fournisseur", detail: "Chocolatier exemple, sac de 5 kg", value: "2 déc. 2026" })),
+      X("Actions", {}, B("Lire l'étiquette…", { icon: "camera" }), B("Modifier"))),
+  ] });
+
+const nutToolbar = X("Toolbar", { history: true, title: "Tartelette citron meringuée", subtitle: "Tartes et flans, 12 pièces de 85 g par fournée", hue: "gold", icon: "tartelette" },
+  X("Segmented", { items: ["Fiche technique", "Édition", "Allergènes", "Valeurs"], selected: 3, label: "Vue" }), X("ToolbarSeparator"), B("Imprimer", { icon: "printer" }), X("IconButton", { icon: "ellipsis", label: "Plus", variant: "default" }));
+// what each component brings to one batch: [name, kind, hue, icon, kcal, or null]
+const NUTC = [["Pâte sucrée", "Base, 360 g", "lavender", "rouleau", "1 710 kcal"], ["Crème citron", "Base, 420 g", "lavender", "citron", "1 290 kcal"],
+  ["Meringue italienne", "Base, 240 g", "lavender", "meringue", "820 kcal"], ["Beurre doux, pour les moules", "Ingrédient, 10 g", "gold", "beurre", "75 kcal"], ["Citron vert, zestes", "Ingrédient, 2 pièces", "green", "citron", null]];
+const scrNutRecipe = () => screen({ side: side("rec", "tar"), toolbar: nutToolbar,
+  content: [
+    sec("Pour 100 g", "tirées des composants, cuisson comprise", per100([["Énergie", "", "380 kcal"], ["Matières grasses", "dont saturées 11 g", "19 g"], ["Glucides", "dont sucres 31 g", "46 g"], ["Protéines", "", "5,2 g"], ["Sel", "", "0,15 g"]])),
+    sec("Par composant", "5, dont 1 à compléter", X("List", {}, NUTC.map((c) => X("ListRow", { hue: c[2], icon: c[3], badgeSize: 28, title: c[0], subtitle: c[1], ...(c[4] === null ? { subtitleTone: "warn", flagged: true } : {}) },
+      c[4] === null ? B("Saisir", { size: "small" }) : X("Rate", {}, c[4]))))),
+  ],
+  inspector: [
+    isec("Une pièce", "85 g", X("Figure", { value: "323", unit: "kcal" }), mt(12, per100([["Matières grasses", "", "16 g"], ["Sucres", "", "26 g"], ["Sel", "", "0,13 g"]]))),
+    isec("Incomplet", "", X("Lines", {}, X("Line", { swatch: "warn", label: "Citron vert", detail: "valeurs pas saisies, comptées à zéro" }, B("Saisir", { size: "small" })))),
+    isec("Sur papier", "", T("div", { style: { display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" } }, B("Imprimer des étiquettes…", { icon: "sticker" }))),
+  ] });
+
 export const IDEAS_LABO = [
   ["Labo-allergenes-article", "Allergènes", "Les allergènes d'un article, idée", scrArticle, "Labo et conformité"],
   ["Labo-allergenes-recette", "Allergènes", "Les allergènes d'une recette, tirés de ses composants, idée", scrRecipe, "Labo et conformité"],
   ["Labo-allergenes-imprimer", "Allergènes", "Imprimer l'affiche ou les étiquettes, idée", scrAlgPrint, "Labo et conformité"],
+  ["Labo-nutrition-article", "Valeurs nutritionnelles", "Les valeurs d'un article pour 100 g, idée", scrNutArticle, "Labo et conformité"],
+  ["Labo-nutrition-recette", "Valeurs nutritionnelles", "Les valeurs d'une recette, tirées de ses composants, idée", scrNutRecipe, "Labo et conformité"],
   ["Labo-etiquettes", "Étiquettes", "Les étiquettes des produits, idée", scrLabels, "Labo et conformité"],
   ["Labo-etiquette-composer", "Étiquettes", "Une étiquette tirée d'une recette, idée", scrLabelEdit, "Labo et conformité"],
   ["Labo-etiquettes-imprimer", "Étiquettes", "Imprimer sur l'imprimante d'étiquettes, idée", scrLabelPrint, "Labo et conformité"],
