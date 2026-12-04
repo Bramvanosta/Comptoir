@@ -47,15 +47,14 @@ const TODO = [
   ["green", "store", "Marché du samedi 28 nov., pas saisi", "208,68 € de carte sur le relevé l'attendent", "Saisir"],
   ["signal", "coins", "Espèces : 20,00 € de moins que prévu", "Compté 550,60 €, attendu 570,60 €", "Expliquer"],
   ["signal", "euro", "Virement de 64,00 € du 18 nov.", "Aucune commande en face", "Associer"],
-  ["signal", "receipt", "2 dépenses sans justificatif", "Électricité exemple, Grossiste exemple", "Ajouter"],
   ["blue", "shopping-bag", "Ticket de caisse du 21 nov., 203,00 €", "Le solde de la commande Client exemple ?", "C'est le même"],
 ];
-const monthBar = () => bar("Novembre 2026", "11 179,40 € de ventes, 5 points à régler", X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Exporter pour le comptable…", { variant: "primary", icon: "download" }));
+const monthBar = () => bar("Novembre 2026", "11 179,40 € de ventes, 4 points à régler", X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Exporter pour le comptable…", { variant: "primary", icon: "download" }));
 const monthInspector = [
   isec("Novembre", "TTC", X("Figure", { value: "11 179,40 €", unit: "de ventes" }),
     gap(16, X("Lines", {},
       X("Line", { swatch: "seg-1", label: "Dont TVA collectée", detail: "5,5 %, 10 % et 20 %", value: "812,36 €" }),
-      X("Line", { swatch: "seg-2", label: "Dépenses", detail: "23, dont 2 sans justificatif", value: "4 286,50 €" })))),
+      X("Line", { swatch: "seg-2", label: "Dépenses", detail: "23 dépenses", value: "4 286,50 €" })))),
   isec("Rapproché", "", X("Lines", {},
     X("Line", { label: "Banque", detail: "61 lignes sur 64", value: "3 à associer", valueTone: "warn" }),
     X("Line", { label: "Espèces", detail: "compté le 30 nov.", value: "− 20,00 €", valueTone: "warn" }),
@@ -68,7 +67,7 @@ const monthInspector = [
 ];
 const scrMonth = (over) => screen({ side: side("cpt", "mois"), toolbar: monthBar(), over,
   content: [
-    sec("Ce qui manque", "5", X("List", {}, TODO.map((t, i) => X("ListRow", { hue: t[0], icon: t[1], badgeSize: 28, title: t[2], subtitle: t[3], flagged: i < 4 }, B(t[4], { size: "small" }))))),
+    sec("Ce qui manque", "4", X("List", {}, TODO.map((t, i) => X("ListRow", { hue: t[0], icon: t[1], badgeSize: 28, title: t[2], subtitle: t[3], flagged: i < 3 }, B(t[4], { size: "small" }))))),
     sec("Les carnets", "ventes TTC", X("Table", { columns: ["Carnet", end("Ventes"), end("État", "120px")],
       rows: BOOKS.map((b) => ({ cells: [{ name: { hue: b[0], icon: b[1], title: b[2], subtitle: b[3] } }, { text: b[4] }, b[5]] })) })),
     sec("Les paiements", "attendu, puis retrouvé", X("Table", { columns: ["Moyen", end("Attendu"), end("Retrouvé", "180px")],
@@ -82,9 +81,8 @@ const exportSheet = X("Sheet", { x: 330, width: 620, hue: "slate", icon: "downlo
     X("Line", { label: "Les ventes", detail: "par jour, par carnet et par moyen de paiement", value: "Excel" }),
     X("Line", { label: "La TVA collectée", detail: "par taux", value: "Excel" }),
     X("Line", { label: "Les dépenses", detail: "avec la TVA déductible", value: "Excel" }),
-    X("Line", { label: "Les justificatifs", detail: "factures et photos des carnets", value: "21 fichiers" }),
     X("Line", { label: "La banque et les espèces", detail: "chaque ligne avec ce qui l'explique", value: "Excel" }))),
-  X("SheetPart", { divided: true }, X("Callout", { tone: "warn", icon: "triangle-alert", title: "5 points ouverts", compact: true }, "L'export reste possible : une note les nomme pour ton comptable.")),
+  X("SheetPart", { divided: true }, X("Callout", { tone: "warn", icon: "triangle-alert", title: "4 points ouverts", compact: true }, "L'export reste possible : une note les nomme pour ton comptable.")),
   X("SheetPart", { divided: true }, X("FieldGrid", { columns: "auto 1fr", align: "center" },
     field("Clôturer novembre", X("Segmented", { items: ["Après l'export", "Pas encore"], selected: 1, label: "Clôturer" })),
     small("Un mois clôturé ne change plus ; une correction va dans le mois en cours."))),
@@ -200,7 +198,7 @@ const scrTill = () => screen({ side: side("ven", "salon"),
 const BANK = [
   ["2 nov.", "SUMUP PAYOUT", "+ 241,80 €", "Ventes carte du 1er nov.", "salon, 246,11 € moins 1,75 %", true],
   ["9 nov.", "VERSEMENT ESPECES", "+ 500,00 €", "Espèces remises", "caisse du salon", true],
-  ["12 nov.", "PRLV ELECTRICITE EXEMPLE", "− 142,30 €", "Dépense, énergie", "sans justificatif", "warn"],
+  ["12 nov.", "PRLV ELECTRICITE EXEMPLE", "− 142,30 €", "Dépense, énergie", "Électricité exemple", true],
   ["18 nov.", "VIR M FAMILLE EXEMPLE", "+ 64,00 €", null, "aucune commande de ce montant", false],
   ["24 nov.", "CB GROSSISTE EXEMPLE", "− 335,96 €", "Facture GR-55102", "Achats, lue le 24 nov.", true],
   ["27 nov.", "VIR CLIENT EXEMPLE", "+ 87,00 €", "Commande Client exemple", "acompte de 30 %", true],
@@ -250,28 +248,28 @@ const scrCash = () => screen({ side: side("cpt", "especes"),
     isec("Marché du 28 nov.", "pas encore saisi", small("Ses espèces ne sont pas encore dans l'attendu ; l'écart changera une fois saisi."), gap(8, X("Actions", { align: "start" }, B("Saisir", { size: "small" })))),
   ] });
 
-// ---------- Dépenses: each with its proof and its bank line ----------
-// [date, who, category, amount TTC, VAT, proof, bank]
+// ---------- Dépenses: each with its category, its VAT and its bank line ----------
+// The proofs are a setting, off by default; off, nothing mentions them (decisions.md, "Sales and accounts, milestone V").
+// [date, who, category, amount TTC, VAT, bank]
 const SPEND = [
-  ["28 nov.", "Laiterie exemple", "Achats", "161,20 €", "8,40 €", "Facture EX-2041", true],
-  ["26 nov.", "Minoterie exemple", "Achats", "101,28 €", "5,28 €", "Facture MX-7713", true],
-  ["24 nov.", "Grossiste exemple", "Achats", "335,96 €", "17,51 €", "Facture GR-55102", true],
-  ["15 nov.", "Grossiste exemple", "Achats", "38,90 €", "", null, true],
-  ["12 nov.", "Électricité exemple", "Énergie", "142,30 €", "23,72 €", null, true],
-  ["5 nov.", "Bailleur exemple", "Loyer", "680,00 €", "", "Bail", true],
-  ["3 nov.", "Emballages exemple", "Emballages", "30,66 €", "5,11 €", "Facture EM-1207", false],
+  ["28 nov.", "Laiterie exemple", "Achats", "161,20 €", "8,40 €", true],
+  ["26 nov.", "Minoterie exemple", "Achats", "101,28 €", "5,28 €", true],
+  ["24 nov.", "Grossiste exemple", "Achats", "335,96 €", "17,51 €", true],
+  ["15 nov.", "Grossiste exemple", "Achats", "38,90 €", "", true],
+  ["12 nov.", "Électricité exemple", "Énergie", "142,30 €", "23,72 €", true],
+  ["5 nov.", "Bailleur exemple", "Loyer", "680,00 €", "", true],
+  ["3 nov.", "Emballages exemple", "Emballages", "30,66 €", "5,11 €", false],
 ];
 const scrSpend = () => screen({ side: side("cpt", "depenses"),
-  toolbar: bar("Dépenses", "Novembre, 23 dépenses, 4 286,50 € TTC, 2 sans justificatif", X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Lire une facture…", { icon: "receipt" }), B("Nouvelle dépense", { variant: "primary", icon: "plus" })),
-  content: X("Table", { columns: ["Dépense", end("TTC"), end("TVA"), "Justificatif", "Banque"],
-    rows: SPEND.map((s, i) => ({ ...(s[5] ? {} : { flagged: true }), ...(i === 4 ? { selected: true } : {}), cells: [{ name: { hue: "slate", icon: "receipt", title: s[1], subtitle: `${s[0]}, ${s[2].toLowerCase()}` } }, { text: s[3] }, s[4] ? { text: s[4] } : "", s[5] ? { text: s[5].replace("Facture ", ""), numeric: false } : { rate: "manque", tone: "warn" }, s[6] ? { rate: "associée", tone: "good" } : { text: "à venir", tone: "muted", numeric: false }] })),
+  toolbar: bar("Dépenses", "Novembre, 23 dépenses, 4 286,50 € TTC", X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Lire une facture…", { icon: "receipt" }), B("Nouvelle dépense", { variant: "primary", icon: "plus" })),
+  content: X("Table", { columns: ["Dépense", end("TTC"), end("TVA"), "Banque"],
+    rows: SPEND.map((s, i) => ({ ...(i === 4 ? { selected: true } : {}), cells: [{ name: { hue: "slate", icon: "receipt", title: s[1], subtitle: `${s[0]}, ${s[2].toLowerCase()}` } }, { text: s[3] }, s[4] ? { text: s[4] } : "", s[5] ? { rate: "associée", tone: "good" } : { text: "à venir", tone: "muted", numeric: false }] })),
     add: "Nouvelle dépense" }),
   inspector: [
     X("InspectorHeader", { hue: "slate", icon: "receipt", title: "Électricité exemple", subtitle: "Prélevé le 12 nov., 142,30 € TTC" }),
-    isec("Justificatif", "manque", T("div", { style: { height: 120, borderRadius: 10, border: "2px dashed var(--line-strong)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6 } },
-      X("Icon", { name: "file-text", size: 20 }), small("Dépose la facture, PDF ou photo"))),
     isec("Dépense", "", X("FieldGrid", { columns: "1fr 1fr" },
-      field("Catégorie", X("PopUpButton", { fill: true, value: "Énergie" })), field("TVA", tf("23,72 €", { align: "end", numeric: true })))),
+      field("Catégorie", X("PopUpButton", { fill: true, value: "Énergie" })), field("TVA", tf("23,72 €", { align: "end", numeric: true }))),
+      gap(12, field("Note", tf("Abonnement et consommation d'octobre")))),
     isec("Le relevé", "", X("Lines", {}, X("Line", { label: "PRLV ELECTRICITE EXEMPLE", detail: "12 nov.", detailTone: "good", value: "− 142,30 €" }))),
   ] });
 
@@ -340,14 +338,14 @@ export const SALES_BLOCK = {
   intro: "Le jalon V, après la synchronisation et avant le mobile. Comptoir garde chaque vente de chaque carnet (la caisse du salon, les commandes, les marchés), avec la précision que tu as ; les paiements et les dépenses ; il les relie au relevé de banque et aux espèces comptées, et dit ce qui manque avant d'envoyer le mois au comptable. Il n'encaisse rien (la caisse, c'est SumUp), ne fait ni devis ni facture (l'outil de ton comptable) et ne tient pas les comptes. Commente un écran pour dire ce que tu gardes.",
   rows: [
     ["Encours-V-mois", "Le mois et ce qui manque", () => scrMonth(), "Le mois réunit les trois carnets, les paiements attendus et ceux retrouvés sur le relevé et dans la caisse. « Ce qui manque » liste ce qui empêche un mois complet ; rien ne bloque. Un doublon possible (un ticket de caisse qui paie une commande) est proposé, pas décidé. La précision des ventes nourrit le prévisionnel (M4, source « mesuré »)."],
-    ["Encours-V-export", "Exporter le mois", () => scrMonth(exportSheet), "L'export pour le comptable : ventes, TVA collectée par taux, dépenses avec la TVA déductible, justificatifs, banque et espèces. Les points ouverts partent dans une note. Clôturer un mois le fige ; une correction va dans le mois en cours."],
+    ["Encours-V-export", "Exporter le mois", () => scrMonth(exportSheet), "L'export pour le comptable : ventes, TVA collectée par taux, dépenses avec la TVA déductible, banque et espèces. Les points ouverts partent dans une note. Clôturer un mois le fige ; une correction va dans le mois en cours."],
     ["Encours-V-marche-saisie", "Saisir un marché", () => scrMarkets(entrySheet), "Ce qui a été apporté d'abord, pour savoir ce qui reste. Puis ce qui s'est vendu, comme tu l'as : une photo du carnet, une phrase, ou pièce par pièce. Rien n'est obligatoire ; un marché peut n'avoir qu'un total. Jamais sur le téléphone au marché : tout se fait ici, après."],
     ["Encours-V-marche-phrase", "Un marché lu dans une phrase", () => scrReading("phrase"), "L'assistant retrouve la carte chez SumUp, répartit le reste sur ce qui a été apporté aux prix du canal Marché, et pose ses questions. Chaque ligne dit si elle vient de ta phrase ou d'une estimation ; Comptoir calcule chaque chiffre."],
-    ["Encours-V-marche-photo", "Un marché lu sur la photo du carnet", () => scrReading("photo"), "La même lecture depuis une photo du carnet, arrivée par AirDrop comme dans IA1. La photo est gardée comme justificatif."],
+    ["Encours-V-marche-photo", "Un marché lu sur la photo du carnet", () => scrReading("photo"), "La même lecture depuis une photo du carnet, arrivée par AirDrop comme dans IA1. La photo est gardée avec le marché."],
     ["Encours-V-caisse", "Importer l'export de la caisse", scrTill, "L'export de SumUp, un mois ou plus, en CSV ; son API plus tard si elle le permet. Chaque article de la caisse est relié une fois à un produit. Un solde de commande payé à la caisse est rattaché à sa commande, pour ne pas compter deux fois."],
     ["Encours-V-banque", "Associer le relevé", scrBank, "Le relevé importé en CSV ou OFX, aucune connexion à la banque. Chaque ligne est associée à ce qui l'explique : les versements SumUp aux ventes carte (frais déduits), les virements aux commandes, les prélèvements aux dépenses, les versements d'espèces à la caisse. Ce qui reste est proposé, jamais associé seul."],
     ["Encours-V-especes", "Les espèces", scrCash, "Du fond de caisse au compte : ce qui est entré (caisse, marchés), ce qui est parti à la banque, ce qui devrait rester, ce qui a été compté. Un écart s'explique par une note."],
-    ["Encours-V-depenses", "Les dépenses", scrSpend, "Chaque dépense avec sa catégorie, sa TVA, son justificatif et sa ligne de banque. Les factures lues en M5 deviennent des dépenses ; un prélèvement sans facture attend la sienne."],
+    ["Encours-V-depenses", "Les dépenses", scrSpend, "Chaque dépense avec sa catégorie, sa TVA et sa ligne de banque. Les factures lues en M5 deviennent des dépenses. Les justificatifs sont une option des réglages, désactivée par défaut : désactivée, aucun écran ne les mentionne, celui-ci compris."],
     ["Encours-V-commande", "Une commande et ses paiements", scrOrder, "La commande ne fait plus de devis : son numéro et celui de la facture viennent de l'outil du comptable. Les paiements sont notés, pas encaissés, et retrouvés sur le relevé ou dans la caisse."],
     ["Encours-V-clients", "Clients et points", scrClients, "Un fichier client simple : ses commandes, ses points, son contact et son accord pour être enregistré. Les points s'ajoutent à la main dès le début, par une carte sans contact plus tard."],
   ],

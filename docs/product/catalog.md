@@ -63,7 +63,7 @@ What Bram said on 2026-11-30, which explains the sorting:
 | Entry or import of real sales, compared with the forecast: the till imported, the orders, the markets entered after them at any precision | in milestone V (decisions.md, "Sales and accounts, milestone V") | later | Catalog discussion |
 | Link with a till ("caisse"): its export imported, its API later; SumUp probably | in milestone V (decisions.md, "Sales and accounts, milestone V") | later | Catalog discussion |
 | Real cash tracking: the bank statement and the cash tied to the sales and the spending, what is missing for complete accounts | in milestone V (decisions.md, "Sales and accounts, milestone V") | later | Catalog discussion |
-| Spending with its proof, its VAT and its bank line; the month exported to the accountant | in milestone V (decisions.md, "Sales and accounts, milestone V") | | Bram, 2026-12-04 |
+| Spending with its VAT and its bank line, its proof as a setting off by default; the month exported to the accountant | in milestone V (decisions.md, "Sales and accounts, milestone V") | | Bram, 2026-12-04 |
 
 ## Selling
 
