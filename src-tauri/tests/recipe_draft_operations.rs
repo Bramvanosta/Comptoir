@@ -93,7 +93,7 @@ fn grams(value: &str) -> Value {
 }
 
 #[test]
-fn ac1_a_line_the_search_answers_alone_is_that_article_in_the_quantity_read() {
+fn ac1_a_line_the_search_answers_alone_is_that_article_in_the_quantity_read_with_its_icon() {
     let draft = drafted(vec![line("250 g farine", "250", "g", "farine")], vec![]);
 
     assert_eq!(
@@ -101,7 +101,12 @@ fn ac1_a_line_the_search_answers_alone_is_that_article_in_the_quantity_read() {
         json!({
             "written": "250 g farine",
             "readShown": "Lu «\u{202F}250 g farine\u{202F}»",
-            "content": { "kind": "article", "id": example_id(FLOUR).to_string(), "name": "Farine T55" },
+            "content": {
+                "kind": "article",
+                "id": example_id(FLOUR).to_string(),
+                "name": "Farine T55",
+                "icon": "farine",
+            },
             "quantity": grams("250"),
             "unitWritten": null,
             "note": null,
@@ -115,7 +120,7 @@ fn ac1_a_line_the_search_answers_alone_is_that_article_in_the_quantity_read() {
 }
 
 #[test]
-fn a_line_named_as_a_recipe_is_that_recipe_and_a_packaging_is_never_matched() {
+fn a_line_named_as_a_recipe_is_that_recipe_with_its_icon_and_a_packaging_is_never_matched() {
     let draft = drafted(
         vec![
             line("300 g crème citron", "300", "g", "creme citron"),
@@ -126,16 +131,23 @@ fn a_line_named_as_a_recipe_is_that_recipe_and_a_packaging_is_never_matched() {
 
     assert_eq!(
         draft["lines"][0]["content"],
-        json!({ "kind": "recipe", "id": example_id(LEMON_CURD).to_string(), "name": "Crème citron" })
+        json!({
+            "kind": "recipe",
+            "id": example_id(LEMON_CURD).to_string(),
+            "name": "Crème citron",
+            "icon": "creme",
+            "categoryId": null,
+        })
     );
     assert_eq!(
         draft["lines"][1]["content"],
-        json!({ "kind": "new_ingredient", "name": "boîte à cake", "unit": "piece" })
+        json!({ "kind": "new_ingredient", "name": "boîte à cake", "unit": "piece", "icon": "boite" })
     );
 }
 
 #[test]
-fn ac2_a_line_of_nothing_known_is_a_new_ingredient_in_the_unit_read() {
+fn ac2_a_line_of_nothing_known_is_a_new_ingredient_in_the_unit_read_with_the_icon_its_name_suggests()
+ {
     let draft = drafted(
         vec![
             line("20 g graines de pavot", "20", "g", "graines de pavot"),
@@ -149,9 +161,9 @@ fn ac2_a_line_of_nothing_known_is_a_new_ingredient_in_the_unit_read() {
     assert_eq!(
         contents,
         vec![
-            &json!({ "kind": "new_ingredient", "name": "graines de pavot", "unit": "gram" }),
-            &json!({ "kind": "new_ingredient", "name": "lait entier", "unit": "millilitre" }),
-            &json!({ "kind": "new_ingredient", "name": "citrons jaunes", "unit": "piece" }),
+            &json!({ "kind": "new_ingredient", "name": "graines de pavot", "unit": "gram", "icon": "nut" }),
+            &json!({ "kind": "new_ingredient", "name": "lait entier", "unit": "millilitre", "icon": "milk" }),
+            &json!({ "kind": "new_ingredient", "name": "citrons jaunes", "unit": "piece", "icon": "citron" }),
         ]
     );
     assert_eq!(

@@ -101,13 +101,6 @@ const EXPORT: SearchResult = {
   detail: null,
   colour: null,
 };
-const NEW_CATEGORY: SearchResult = {
-  found: { kind: "action", action: "new_category", keysShown: null },
-  icon: "plus",
-  name: "Nouvelle catégorie",
-  detail: null,
-  colour: null,
-};
 
 // What the core answers for "tar", as the mockup draws it.
 const FOUND_FOR_TAR: SearchResults = {
@@ -123,12 +116,6 @@ const FOUND_FOR_TAR: SearchResults = {
           detail: "3,74 € / pièce",
           colour: "gold",
         },
-      ],
-    },
-    {
-      group: "categories",
-      title: "Catégories",
-      results: [
         {
           found: { kind: "category", id: TARTS.id },
           icon: "citrus",
@@ -171,7 +158,7 @@ const FOUND_FOR_NOTHING: SearchResults = {
         },
       ],
     },
-    { group: "actions", title: "Commandes", results: [NEW_RECIPE, NEW_CATEGORY, EXPORT, SETTINGS] },
+    { group: "actions", title: "Commandes", results: [NEW_RECIPE, EXPORT, SETTINGS] },
   ],
 };
 
@@ -241,7 +228,6 @@ test("CPT-25.25 AC2: the text typed shows the groups of the core and their detai
   expect(asked).toEqual([["tar"]]);
   await expect(palette(page).getByRole("group")).toHaveText([
     /^Recettes/u,
-    /^Catégories/u,
     /^Articles/u,
     /^Commandes/u,
   ]);

@@ -71,6 +71,7 @@ export {
   IconSearch,
   type IconSearchProps,
   IconTile,
+  iconChoiceOf,
   iconsOfTheGroup,
 } from "./icon-grid/icon-grid.tsx";
 export {
@@ -228,10 +229,12 @@ export {
 } from "./tabs/tabs.tsx";
 export { Tag, type TagProps, TagTone } from "./tag/tag.tsx";
 export {
+  type BadgeTrigger,
   type ButtonTrigger,
   type ChipTrigger,
   PointTone,
   type PointTrigger,
+  type TagTrigger,
   type TextTrigger,
   type Trigger,
   TriggerLook,

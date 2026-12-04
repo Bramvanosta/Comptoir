@@ -113,3 +113,52 @@
   outline: var(--focus-ring);
   outline-offset: 0;
 }
+
+/* A tag that opens something: the tag of its header, a ring under the pointer, with the focus
+   ring, and while what it opened is open. */
+.ui-tag-trigger {
+  margin: 0;
+  border: 0;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .ui-tag-trigger:hover {
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+}
+
+.ui-tag-trigger[data-popup-open] {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.ui-keys-focus .ui-tag-trigger:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* A badge that opens something: the badge of its object as it is drawn, a ring under the pointer,
+   with the focus ring, and while what it opened is open, as a tag that opens something. */
+.ui-badge-trigger {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .ui-badge-trigger:hover {
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+}
+
+.ui-badge-trigger[data-popup-open] {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.ui-keys-focus .ui-badge-trigger:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}

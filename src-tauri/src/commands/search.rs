@@ -35,7 +35,7 @@ struct ActionListed {
     keys: Option<&'static str>,
 }
 
-const ACTIONS: [ActionListed; 7] = [
+const ACTIONS: [ActionListed; 6] = [
     ActionListed {
         action: PaletteAction::NewRecipe,
         name: "Nouvelle recette",
@@ -47,12 +47,6 @@ const ACTIONS: [ActionListed; 7] = [
         name: "Nouvel article",
         icon: "plus",
         keys: Some("⇧⌘N"),
-    },
-    ActionListed {
-        action: PaletteAction::NewCategory,
-        name: "Nouvelle catégorie",
-        icon: "plus",
-        keys: None,
     },
     ActionListed {
         action: PaletteAction::NewSupplier,
@@ -112,7 +106,7 @@ where
             ]),
         });
     }
-    let recipes_found = matching(
+    let recipes_found: Vec<SearchResult> = matching(
         &searched,
         every
             .recipes
@@ -123,7 +117,7 @@ where
     .into_iter()
     .map(recipe_result)
     .collect();
-    let categories_found = matching(
+    let categories_found: Vec<SearchResult> = matching(
         &searched,
         every
             .categories
@@ -168,8 +162,10 @@ where
     .collect();
     Ok(SearchResults {
         groups: kept_groups([
-            (ResultGroup::Recipes, recipes_found),
-            (ResultGroup::Categories, categories_found),
+            (
+                ResultGroup::Recipes,
+                [recipes_found, categories_found].concat(),
+            ),
             (ResultGroup::Articles, articles_found),
             (ResultGroup::Actions, actions_found),
         ]),
@@ -260,7 +256,6 @@ fn kept_groups<const N: usize>(
 fn title_of(group: ResultGroup) -> &'static str {
     match group {
         ResultGroup::Recipes => "Recettes",
-        ResultGroup::Categories => "Catégories",
         ResultGroup::Articles => "Articles",
         ResultGroup::Actions => "Commandes",
     }

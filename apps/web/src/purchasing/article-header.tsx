@@ -1,14 +1,15 @@
-import { Button, ButtonVariant, Popover, TriggerLook } from "@comptoir/ui";
+import { BadgeSize, Button, ButtonVariant, Popover, Tag, TriggerLook } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
-import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
+import { IconPicker } from "../recipes/icon-picker.tsx";
 import { ArticleConversions } from "./article-conversions.tsx";
 import { type ArticleChangeNotDone, ArticleName } from "./article-name.tsx";
 import type { Article } from "./article-page.ts";
 import { ARTICLE_TYPES, type ArticleType, TYPE_SHOWN } from "./article-types.ts";
+import { badgeOfArticle } from "./articles-table.tsx";
 
 /** What is said in the choice of the type when the core refused it, or did not answer. */
 function refusalOfAType(t: TFunction, failed: ArticleChangeNotDone): string {
@@ -23,7 +24,7 @@ function refusalOfAType(t: TFunction, failed: ArticleChangeNotDone): string {
 }
 
 /**
- * The chip of the type of the article, which opens the choice of another: the type it has is
+ * The tag of the type of the article, which opens the choice of another: the type it has is
  * pressed, another is sent at once. A change to packaging the core refuses, since a recipe uses the
  * article as an ingredient, is said in the choice with the recipes named.
  */
@@ -63,11 +64,7 @@ function TypeChip({
 
   return (
     <Popover
-      trigger={{
-        look: TriggerLook.Chip,
-        label: t(shown.label),
-        badge: { colour: shown.colour, icon: shown.icon },
-      }}
+      trigger={{ look: TriggerLook.Tag, label: t(shown.label) }}
       label={t("purchasing.article.typeTitle")}
       open={isOpen}
       onOpenChange={open}
@@ -98,45 +95,75 @@ function TypeChip({
 }
 
 /**
- * The head of the page of an article: the toolbar with the badge of its type, its name and what
- * acts on the whole article; then its name changed where it is shown and the chips of its type and
- * of its unit, which open the choice of another type and the conversions of the article.
+ * The badge of the icon of the article, which opens the grid of the catalogue to choose another,
+ * written by the core; a refusal is said in the grid.
  */
-export function ArticleHeader({
+function ArticleIcon({
   article,
   onChanged,
-  onConversionsChanged,
-  actions,
 }: {
   readonly article: Article;
   readonly onChanged: (article: Article) => void;
-  /** The article once its conversions changed, which change the unit prices of its offers. */
-  readonly onConversionsChanged: (article: Article) => void;
-  readonly actions: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
-  const shown = TYPE_SHOWN[article.type];
+
+  async function choose(icon: string): Promise<string | undefined> {
+    const changed = await sent(() => answerOrError(desktopApi.changeArticle(article.id, { icon })));
+    if ("data" in changed) {
+      onChanged(changed.data);
+      return undefined;
+    }
+    return "isUnreachable" in changed
+      ? t("purchasing.article.unreachable")
+      : t("purchasing.article.changeFailed");
+  }
+
   return (
-    <header className="article-page-head">
-      <ScreenToolbar
-        title={article.name}
-        subtitle={t("purchasing.article.where")}
-        isReachedFromAList
-        badge={{ colour: shown.colour, icon: shown.icon }}
-      >
-        {actions}
-      </ScreenToolbar>
-      <div className="article-page-facts">
-        <div className="article-page-title">
-          <div className="article-page-names">
-            <ArticleName article={article} onChanged={onChanged} />
-          </div>
-        </div>
-        <div className="article-page-chips">
+    <IconPicker
+      icon={article.icon}
+      name={article.name}
+      badge={badgeOfArticle(article)}
+      size={BadgeSize.Large}
+      title={t("icons.ofTheArticle")}
+      onChoose={choose}
+    />
+  );
+}
+
+/**
+ * The head of the inspector of an article, Prune A's `InspectorHeader`: the badge of its icon,
+ * which opens the grid of the catalogue, its name changed where it is shown, and its tags: its
+ * type and its unit, which open the choice of another type and the conversions of the article,
+ * then how many recipes use it, as the core writes it, once read; and its menu "…" at the end.
+ */
+export function ArticleHeader({
+  article,
+  recipesShown,
+  menu,
+  onChanged,
+  onConversionsChanged,
+}: {
+  readonly article: Article;
+  /** How many recipes use the article, written: `6 recettes`; nothing while read, or for none. */
+  readonly recipesShown: string | undefined;
+  /** The menu "…" of the article, at the end of the head. */
+  readonly menu: ReactNode;
+  readonly onChanged: (article: Article) => void;
+  /** The article once its conversions changed, which change the unit prices of its offers. */
+  readonly onConversionsChanged: (article: Article) => void;
+}): ReactElement {
+  return (
+    <header className="article-inspector-head">
+      <ArticleIcon article={article} onChanged={onChanged} />
+      <div className="article-inspector-names">
+        <ArticleName article={article} onChanged={onChanged} />
+        <div className="article-inspector-tags">
           <TypeChip article={article} onChanged={onChanged} />
           <ArticleConversions article={article} onChanged={onConversionsChanged} />
+          {recipesShown === undefined ? null : <Tag>{recipesShown}</Tag>}
         </div>
       </div>
+      <div className="article-inspector-menu">{menu}</div>
     </header>
   );
 }

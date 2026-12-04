@@ -21,12 +21,6 @@ import { CATEGORY_COLOUR } from "../recipes/category-shown.ts";
 import { CREATES_A_RECIPE } from "../recipes/creates-a-recipe.ts";
 import { HomeParameter, Path } from "../routes/paths.ts";
 
-/**
- * The commands of the core that the interface has no screen to run from anywhere yet: the palette
- * leaves them out. A category is created from the category of a recipe alone.
- */
-const NOT_RUN_HERE: ReadonlySet<PaletteAction> = new Set(["new_category"]);
-
 /** What a result opens or runs, as the key the palette gives back when it is chosen. */
 function keyOf({ found }: SearchResult): string {
   return found.kind === "action" ? `action:${found.action}` : `${found.kind}:${found.id}`;
@@ -68,15 +62,13 @@ function resultOf(result: SearchResult, open: string): PaletteResult {
   }
 }
 
-/** The groups of the core as the palette shows them, the commands it does not run left out. */
+/** The groups of the core as the palette shows them. */
 function groupsOf(answered: SearchResults | undefined, open: string): readonly PaletteGroup[] {
   return (answered?.groups ?? [])
     .map((group) => ({
       key: group.group,
       title: group.title,
-      results: group.results
-        .filter(({ found }) => found.kind !== "action" || !NOT_RUN_HERE.has(found.action))
-        .map((result) => resultOf(result, open)),
+      results: group.results.map((result) => resultOf(result, open)),
     }))
     .filter((group) => group.results.length > 0);
 }
@@ -133,8 +125,6 @@ async function run(
         () => "done",
         () => "importFailed",
       );
-    case "new_category":
-      return "done";
   }
 }
 

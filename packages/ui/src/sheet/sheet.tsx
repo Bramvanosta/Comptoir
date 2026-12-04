@@ -1,4 +1,11 @@
-import { type ReactElement, type ReactNode, type RefObject, useId, useState } from "react";
+import {
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
 import type { Icon } from "../icons.tsx";
@@ -6,8 +13,16 @@ import { useLayer } from "../layer/layer.ts";
 import { OverlayLayer, useOverlayContainer } from "../overlay-layer/overlay-layer.tsx";
 import { attributesOf, type Trigger, TriggerContent } from "../trigger/trigger.tsx";
 
-/** How wide a sheet is: a question asked, a short form, a form of several parts. */
-export const SheetWidth = { Confirmation: "460", Short: "480", Form: "640" } as const;
+/**
+ * How wide a sheet is: a question asked, a short form, a form of several parts, or what is read
+ * beside what it was read from, as a recipe beside the photo of its sheet.
+ */
+export const SheetWidth = {
+  Confirmation: "460",
+  Short: "480",
+  Form: "640",
+  Wide: "980",
+} as const;
 export type SheetWidth = (typeof SheetWidth)[keyof typeof SheetWidth];
 
 /** What a sheet is to assistive technology: a dialog, or the alert dialog of a question. */
@@ -15,7 +30,16 @@ export const SheetRole = { Dialog: "dialog", AlertDialog: "alertdialog" } as con
 export type SheetRole = (typeof SheetRole)[keyof typeof SheetRole];
 
 export type SheetProps = {
-  readonly trigger: Trigger;
+  /**
+   * The button that opens the sheet; none for a sheet its owner opens from elsewhere, an entry of a
+   * menu.
+   */
+  readonly trigger?: Trigger;
+  /**
+   * The control of the page that opens a sheet without a trigger, which takes the focus back once
+   * it closes; without it, what had the focus when the sheet opened takes it back.
+   */
+  readonly opener?: RefObject<HTMLElement | null>;
   /** The title of the sheet, which names it: "Nouveau fournisseur". */
   readonly title: string;
   /** What the sheet is for, in a sentence under its title, which describes it. */
@@ -40,10 +64,13 @@ export type SheetProps = {
  * the page is hidden from assistive technology and does not scroll, and a press beside it does
  * nothing. Escape closes it, the focus back on its trigger. A macOS sheet dims nothing: neither
  * does this one. What opens from a control of the sheet, the list of a select, opens inside it,
- * where its focus and its presses are kept and assistive technology reaches it.
+ * where its focus and its presses are kept and assistive technology reaches it. A sheet opened
+ * from a control of the page draws no trigger: its owner opens it, and the focus goes back to that
+ * control.
  */
 export function Sheet({
   trigger,
+  opener,
   title,
   text,
   badge,
@@ -66,22 +93,37 @@ export function Sheet({
   const sheetId = `${id}sheet`;
   const titleId = `${id}title`;
   const textId = `${id}text`;
+  const holdTrigger = layer.trigger;
+  // Without a trigger, the opener takes the focus back once the sheet closes, or else what had the
+  // focus when it opened.
+  useLayoutEffect(() => {
+    if (trigger !== undefined || !isOpen) {
+      return;
+    }
+    if (opener !== undefined) {
+      holdTrigger(opener.current);
+    } else if (document.activeElement instanceof HTMLElement) {
+      holdTrigger(document.activeElement);
+    }
+  }, [trigger, opener, isOpen, holdTrigger]);
   return (
     <>
-      <button
-        ref={layer.trigger}
-        type="button"
-        {...attributesOf(trigger)}
-        // Without it, WebKit on macOS leaves a button out of Tab (see button.tsx).
-        tabIndex={0}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? sheetId : undefined}
-        data-popup-open={isOpen ? "" : undefined}
-        onClick={() => change(true)}
-      >
-        <TriggerContent trigger={trigger} />
-      </button>
+      {trigger === undefined ? null : (
+        <button
+          ref={layer.trigger}
+          type="button"
+          {...attributesOf(trigger)}
+          // Without it, WebKit on macOS leaves a button out of Tab (see button.tsx).
+          tabIndex={0}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? sheetId : undefined}
+          data-popup-open={isOpen ? "" : undefined}
+          onClick={() => change(true)}
+        >
+          <TriggerContent trigger={trigger} />
+        </button>
+      )}
       {isOpen
         ? createPortal(
             <>

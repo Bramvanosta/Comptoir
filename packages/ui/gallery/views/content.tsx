@@ -192,6 +192,7 @@ function SearchedIcons(): ReactElement {
         gridLabel="Icônes"
         search={searchIcons}
         onChoose={setChosen}
+        nothingFound="Aucune icône ne correspond."
       />
       <p className="asked" role="status">
         {chosen}
@@ -317,6 +318,35 @@ export const CONTENT_VIEWS: readonly View[] = [
               <Button variant={ButtonVariant.Primary}>Ajouter</Button>
             </FieldGrid>
           </ListFormRow>
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "list",
+    state: "selects",
+    render: () => (
+      <div className="content">
+        <List label="Fournisseurs">
+          <ListRow
+            badge={{ colour: BadgeColour.Slate, icon: TruckIcon }}
+            title="Grossiste exemple"
+            subtitle="Livraison le mardi et le vendredi"
+            isSelected
+            onSelect={nothing}
+          >
+            <Rate>6 offres</Rate>
+          </ListRow>
+          <ListRow
+            badge={{ colour: BadgeColour.Slate, icon: TruckIcon }}
+            title="Laiterie exemple"
+            subtitle={"Minimum de commande : 60 €\nCommande avant midi la veille"}
+            isWrapped
+            onSelect={nothing}
+          >
+            <Rate>3 offres</Rate>
+          </ListRow>
         </List>
       </div>
     ),
@@ -667,6 +697,8 @@ export const CONTENT_VIEWS: readonly View[] = [
           gridLabel="Icônes"
           search={searchIcons}
           onChoose={nothing}
+          current="tarte"
+          nothingFound="Aucune icône ne correspond."
         />
       </div>
     ),

@@ -1,0 +1,72 @@
+import type { SidebarSubEntry } from "@comptoir/ui";
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import type { PurchasingInTheSidebar } from "../api/bindings.ts";
+import { desktopApi } from "../api/desktop-client.ts";
+import { useAskedListing } from "../listing/asked-listing.ts";
+import { Area } from "../routes/areas.ts";
+import { Path } from "../routes/paths.ts";
+import { useSubEntriesInTheSidebar } from "../shell/sidebar-sub-entries.tsx";
+
+/** The sub-entries of Achats: its two screens. */
+export const PurchasingSubEntry = { Articles: "articles", Suppliers: "suppliers" } as const;
+export type PurchasingSubEntry = (typeof PurchasingSubEntry)[keyof typeof PurchasingSubEntry];
+
+// What the core writes of a count of nothing: the sidebar then shows none, as Prune A draws a
+// station without data.
+const NONE = "0";
+
+/** A count as the sidebar shows it: none for nothing. */
+const countOf = (shown: string) => (shown === NONE ? {} : { count: shown });
+
+/** The sub-entries of Achats, Articles then Fournisseurs, with their counts as the core writes them. */
+function subEntriesOf(
+  purchasing: PurchasingInTheSidebar,
+  labels: Readonly<Record<PurchasingSubEntry, string>>,
+): readonly SidebarSubEntry[] {
+  return [
+    {
+      id: PurchasingSubEntry.Articles,
+      label: labels.articles,
+      href: Path.Purchasing,
+      ...countOf(purchasing.articlesShown),
+    },
+    {
+      id: PurchasingSubEntry.Suppliers,
+      label: labels.suppliers,
+      href: Path.Suppliers,
+      ...countOf(purchasing.suppliersShown),
+    },
+  ];
+}
+
+/**
+ * Gives the sidebar the sub-entries of Achats as the core counts them, the screen shown current:
+ * read once `isAsked`, once its screen answered, and again when `counted` changes, what the
+ * screen knows of the counts.
+ */
+export function usePurchasingInTheSidebar(
+  current: PurchasingSubEntry,
+  { isAsked, counted }: { readonly isAsked: boolean; readonly counted: string },
+): void {
+  const { t } = useTranslation();
+  const articles = t("purchasing.tabs.articles");
+  const suppliers = t("purchasing.tabs.suppliers");
+  const sidebar = useAskedListing(() => desktopApi.readSidebar(), {
+    skip: !isAsked,
+    atOnce: counted,
+  });
+  const purchasing = sidebar.listed?.purchasing;
+  const given = useMemo(
+    () =>
+      purchasing === undefined
+        ? undefined
+        : {
+            area: Area.Purchasing,
+            subEntries: subEntriesOf(purchasing, { articles, suppliers }),
+            current,
+          },
+    [purchasing, articles, suppliers, current],
+  );
+  useSubEntriesInTheSidebar(given);
+}

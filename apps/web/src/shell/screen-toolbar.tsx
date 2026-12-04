@@ -8,7 +8,8 @@ export type ScreenToolbarProps = {
   readonly subtitle?: ReactNode;
   /** A page reached from a list, a recipe or an article: back and forward before its title. */
   readonly isReachedFromAList?: boolean;
-  readonly badge?: { readonly colour: BadgeColour; readonly icon: Icon };
+  /** The object's badge, or the control drawn as it that changes its icon. */
+  readonly badge?: { readonly colour: BadgeColour; readonly icon: Icon } | ReactElement;
   /** The actions of the screen, from the least to the most important. */
   readonly children?: ReactNode;
 };

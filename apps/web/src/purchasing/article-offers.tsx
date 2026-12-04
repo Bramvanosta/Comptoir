@@ -1,4 +1,4 @@
-import { Button, PlusIcon } from "@comptoir/ui";
+import { Button, ButtonSize, List, PlusIcon } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -40,10 +40,10 @@ async function deletionOf(t: TFunction, offer: Offer): Promise<string | undefine
 }
 
 /**
- * The offers of the article as lines, the preferred one first and framed, each other with its
- * unit price and its difference to the preferred one; the button that adds an offer, and its form.
- * Making an offer the preferred one moves the frame to it and the focus to its line; a refusal is
- * said under the lines.
+ * The offers of the article in the inspector, "Offres" and how many: rows of Prune A's `List`, the
+ * preferred one first and selected, each other with its difference to the preferred one; the
+ * button that adds an offer, and its form, the last row of the list. Making an offer the preferred one moves the selection
+ * to it and the focus to its row; a refusal is said under the rows.
  */
 export function ArticleOffers({
   article,
@@ -108,17 +108,15 @@ export function ArticleOffers({
   }
 
   return (
-    <section className="article-page-offers" aria-labelledby={headingId}>
-      <h2 id={headingId} className="article-page-offers-heading" ref={heading} tabIndex={-1}>
-        <span className="article-page-offers-heading-line">
-          <span>{t("purchasing.article.offers")} </span>
-          <small>{t("purchasing.article.offersNote")}</small>
-        </span>
+    <section className="article-inspector-section" aria-labelledby={headingId}>
+      <h2 id={headingId} className="article-inspector-heading" ref={heading} tabIndex={-1}>
+        {t("purchasing.article.offers")}
+        {offers.length === 0 ? null : <small> {offers.length}</small>}
       </h2>
-      {offers.length === 0 ? (
-        <p className="article-page-none">{t("purchasing.article.noOffer")}</p>
+      {offers.length === 0 && !isAdding ? (
+        <p className="article-inspector-none">{t("purchasing.article.noOffer")}</p>
       ) : (
-        <ul className="offer-lines">
+        <List label={t("purchasing.article.offers")}>
           {offers.map((offer) => (
             <OfferLine
               key={offer.id}
@@ -135,42 +133,43 @@ export function ArticleOffers({
               }}
             />
           ))}
-        </ul>
+          {isAdding ? (
+            <OfferAdditionForm
+              article={article}
+              onAdded={async (added) => {
+                setIsAdding(false);
+                // The offer added is named as the core writes it once the offers are read again;
+                // when that read failed or a later one superseded it, by its supplier alone: the
+                // addition is said either way, so that it is not made twice.
+                const shown = (await onChanged())?.find(({ id }) => id === added.id);
+                onSaid(
+                  shown === undefined
+                    ? t("purchasing.article.addedOfSupplier", { supplier: added.supplier.name })
+                    : t("purchasing.article.added", {
+                        offer: t("purchasing.articles.offer", {
+                          supplier: shown.supplier.name,
+                          pack: shown.pack,
+                        }),
+                      }),
+                );
+                setAdditionsClosed((count) => count + 1);
+              }}
+              onCancel={() => {
+                setIsAdding(false);
+                setAdditionsClosed((count) => count + 1);
+              }}
+            />
+          ) : null}
+        </List>
       )}
       {refusal === undefined ? null : (
         <p className="article-page-refusal" role="alert">
           {refusal}
         </p>
       )}
-      {isAdding ? (
-        <OfferAdditionForm
-          article={article}
-          onAdded={async (added) => {
-            setIsAdding(false);
-            // The offer added is named as the core writes it once the offers are read again; when
-            // that read failed or a later one superseded it, by its supplier alone: the addition
-            // is said either way, so that it is not made twice.
-            const shown = (await onChanged())?.find(({ id }) => id === added.id);
-            onSaid(
-              shown === undefined
-                ? t("purchasing.article.addedOfSupplier", { supplier: added.supplier.name })
-                : t("purchasing.article.added", {
-                    offer: t("purchasing.articles.offer", {
-                      supplier: shown.supplier.name,
-                      pack: shown.pack,
-                    }),
-                  }),
-            );
-            setAdditionsClosed((count) => count + 1);
-          }}
-          onCancel={() => {
-            setIsAdding(false);
-            setAdditionsClosed((count) => count + 1);
-          }}
-        />
-      ) : (
-        <div>
-          <Button onClick={() => setIsAdding(true)} ref={addition}>
+      {isAdding ? null : (
+        <div className="article-inspector-actions" data-start="">
+          <Button size={ButtonSize.Small} onClick={() => setIsAdding(true)} ref={addition}>
             <PlusIcon />
             {t("purchasing.article.addOffer")}
           </Button>

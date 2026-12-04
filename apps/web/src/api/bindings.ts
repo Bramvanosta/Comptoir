@@ -70,6 +70,8 @@ export const commands = {
 	readLastExport: (options?: InvokeOptions) => typedError<LastExportShown | null, ErrorDto>(__TAURI_INVOKE("read_last_export", undefined, options)),
 	/**  The results of "Aller à…" for a text, grouped and written. */
 	searchEverything: (text: string, options?: InvokeOptions) => typedError<SearchResults, ErrorDto>(__TAURI_INVOKE("search_everything", { text }, options)),
+	/**  The icons of the catalogue a text finds, eight at most. */
+	searchIcons: (text: string, options?: InvokeOptions) => typedError<FoundIcons, ErrorDto>(__TAURI_INVOKE("search_icons", { text }, options)),
 	/**  One recipe as its page shows it, its yield, its batch and its components written. */
 	readRecipe: (id: string, options?: InvokeOptions) => typedError<RecipeOnItsPage, ErrorDto>(__TAURI_INVOKE("read_recipe", { id }, options)),
 	/**  One recipe expanded, with every recipe it contains. */
@@ -321,10 +323,12 @@ export type ArticleUseKind = "offer" | "recipe";
 
 /**
  *  What uses an article, as its deletion names it: its offers, then the recipes it is a component
- *  of, each once. Empty when nothing uses it.
+ *  of, each once. Empty when nothing uses it. And how many recipes use it, written (`6 recettes`,
+ *  `0 recette`), as the inspector of the article says it.
  */
 export type ArticleUses = {
 	uses: ArticleUse[],
+	recipesShown: string,
 };
 
 /**
@@ -515,8 +519,11 @@ export type DraftAppliance = {
 /**
  *  What a line of the draft is a quantity of: an article or a recipe of the station, by its
  *  identifier and its name, an ingredient to create in the unit given, or nothing the core named.
+ *  Each but the last with the key of its icon in the catalogue: an article's own, a recipe's own
+ *  with its category, whose hue its badge takes, and the one a new ingredient will have once
+ *  created, suggested by its name.
  */
-export type DraftContent = { kind: "article"; id: string; name: string } | { kind: "recipe"; id: string; name: string } | { kind: "new_ingredient"; name: string; unit: Unit } | { kind: "unknown" };
+export type DraftContent = { kind: "article"; id: string; name: string; icon: string } | { kind: "recipe"; id: string; name: string; icon: string; categoryId: string | null } | { kind: "new_ingredient"; name: string; unit: Unit; icon: string } | { kind: "unknown" };
 
 /**
  *  What creates a recipe from its draft, as the person kept it: its name, its yield, a decimal
@@ -726,6 +733,19 @@ export type FirstOfferCreation = {
  */
 export type Found = { kind: "recipe"; id: string } | { kind: "category"; id: string } | { kind: "article"; id: string } | { kind: "action"; action: PaletteAction; keysShown: string | null };
 
+/**  An icon of the catalogue a search found: its key and its name in French. */
+export type FoundIcon = {
+	/**  The key of the icon, as the catalogue writes it: `croissant`. */
+	key: string,
+	/**  Its name in French, as the grid shows it: `Croissant`. */
+	name: string,
+};
+
+/**  The icons a search proposes, in the order the grid shows them. */
+export type FoundIcons = {
+	icons: FoundIcon[],
+};
+
 /**  A group with its title (`Recettes`) and its results, in their order. */
 export type GroupOfResults = {
 	group: ResultGroup,
@@ -838,10 +858,12 @@ export type JournalActor =
 
 /**
  *  Every actor of the journal once, the one whose latest entry was recorded last first, each with
- *  its count and its hue.
+ *  its count and its hue; and the number of every entry, written (`9`), the count of the chip that
+ *  keeps every actor.
  */
 export type JournalActors = {
 	actors: CountedActor[],
+	countShown: string,
 };
 
 /**
@@ -1053,7 +1075,7 @@ export type OffersWithTheirUnitPrices = {
 export type PackDoesNotConvert = "pack_does_not_convert";
 
 /**  An action "Aller à…" runs, which the interface does as its button or its menu item does. */
-export type PaletteAction = "new_recipe" | "new_article" | "new_category" | "new_supplier" | "export" | "import" | "settings";
+export type PaletteAction = "new_recipe" | "new_article" | "new_supplier" | "export" | "import" | "settings";
 
 /**
  *  A photo given to read: by the path of a file the open panel answered, or by its bytes in base
@@ -1398,8 +1420,11 @@ export type RecipesInTheSidebar = {
 	categories: CategoryChip[],
 };
 
-/**  A group of results, in the order the search answers them. */
-export type ResultGroup = "recipes" | "categories" | "articles" | "actions";
+/**
+ *  A group of results, in the order the search answers them; the categories found are in the
+ *  group of the recipes, after them, as Prune A draws them.
+ */
+export type ResultGroup = "recipes" | "articles" | "actions";
 
 /**
  *  Why a line of the draft is to review: a line read as illegible, a line without a quantity, a
@@ -1675,11 +1700,13 @@ export type ShownSuppliers = {
 export type ShownUnitPrice = 
 /**
  *  The unit price for the reference quantity, written (`9,40 € / kg`), and the day its price
- *  applies from, written (`12 nov. 2026`).
+ *  applies from, written (`12 nov. 2026`); the same apart, as a table or a figure draws them:
+ *  its amount (`9,40 €`), the word of its reference unit (`kg`), and its day as a line writes it
+ *  beside the price, without its year when it is of this year at the venue (`12 nov.`).
  */
-({ outcome: Priced; shown: string; since: string }) & { reason?: never } | 
+({ outcome: Priced; shown: string; since: string; amountShown: string; referenceUnitShown: string; sinceBeside: string }) & { reason?: never } | 
 /**  The kind of the reason the article has no unit price. */
-({ outcome: NotPriced; reason: NoUnitPriceKind }) & { shown?: never; since?: never };
+({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never };
 
 /**
  *  A weight of an article as its conversions show it: its value as a field holds it (`60`, `1,032`)

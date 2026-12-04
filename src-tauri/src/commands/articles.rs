@@ -6,8 +6,9 @@ use std::fmt::Display;
 
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
-    Dimension, Refusal, joined_in_french, listed_in_french, shown_amount_per_reference_unit,
-    shown_count, shown_day, shown_number, shown_quantity, shown_quantity_value,
+    CalendarDay, Dimension, Refusal, joined_in_french, listed_in_french,
+    shown_amount_per_reference_unit, shown_count, shown_day, shown_day_beside, shown_number,
+    shown_quantity, shown_quantity_value, shown_reference_unit, shown_unit_price_amount,
 };
 use comptoir_purchasing::{
     self as purchasing, AddOfferOutcome, ArticleUses as UsesPort, ArticleUsesReading,
@@ -74,6 +75,7 @@ where
         search: filter.search,
         article_type: filter.article_type.map(Into::into),
     };
+    let today = ports.station_time.today();
     let list = list_the_articles_kept(
         ReadUnitPricePorts {
             articles: ports.unit,
@@ -85,7 +87,11 @@ where
     .await
     .map_err(ErrorDto::database)?;
     Ok(ShownArticles {
-        articles: list.kept.iter().map(shown_article).collect(),
+        articles: list
+            .kept
+            .iter()
+            .map(|listed| shown_article(listed, &today))
+            .collect(),
         count: counted(list.count),
         count_shown: articles_shown(list.count),
         kept_shown: articles_shown(list.kept.len()),
@@ -105,7 +111,7 @@ fn articles_shown(count: usize) -> String {
 }
 
 /// An article as its line in the list shows it.
-fn shown_article(listed: &ArticleWithItsUnitPrice) -> ShownArticle {
+fn shown_article(listed: &ArticleWithItsUnitPrice, today: &CalendarDay) -> ShownArticle {
     ShownArticle {
         id: listed.article.id().to_string(),
         name: listed.article.name().value().to_string(),
@@ -121,7 +127,7 @@ fn shown_article(listed: &ArticleWithItsUnitPrice) -> ShownArticle {
                 pack_name: preferred.offer.pack().name().map(str::to_string),
                 pack_size: shown_quantity(preferred.offer.pack().size()),
             }),
-        unit_price: shown_unit_price_of(&listed.unit_price),
+        unit_price: shown_unit_price_of(&listed.unit_price, today),
     }
 }
 
@@ -129,13 +135,19 @@ fn shown_article(listed: &ArticleWithItsUnitPrice) -> ShownArticle {
 /// of its price, written, or the kind of the reason it has none. A pack that does not convert
 /// lacks the weight of a piece when a mass meets pieces, of a litre when a mass meets a volume,
 /// and no weight converts a volume and pieces.
-pub(super) fn shown_unit_price_of(unit_price: &purchasing::ArticleUnitPrice) -> ShownUnitPrice {
+pub(super) fn shown_unit_price_of(
+    unit_price: &purchasing::ArticleUnitPrice,
+    today: &CalendarDay,
+) -> ShownUnitPrice {
     let reason = match unit_price {
         Ok(priced) => {
             return ShownUnitPrice::Priced {
                 outcome: Priced::Priced,
                 shown: shown_amount_per_reference_unit(&priced.amount, priced.per.unit()),
                 since: shown_day(priced.price.date()),
+                amount_shown: shown_unit_price_amount(&priced.amount),
+                reference_unit_shown: shown_reference_unit(priced.per.unit()).to_string(),
+                since_beside: shown_day_beside(priced.price.date(), today),
             };
         }
         Err(NoUnitPriceReason::NoOffer) => NoUnitPriceKind::NoOffer,
@@ -209,8 +221,13 @@ where
         .await
         .map_err(ErrorDto::database)?
         .map_err(unknown)?;
+    let recipes = found
+        .iter()
+        .filter(|used| matches!(used, purchasing::ArticleUse::Recipe { .. }))
+        .count();
     Ok(ArticleUses {
         uses: found.iter().map(article_use).collect(),
+        recipes_shown: shown_count(counted(recipes).into(), "recette", "recettes"),
     })
 }
 

@@ -104,20 +104,33 @@
 }
 
 /* The title of a page: the mockup's `h2` of the recipe, which wraps in its column, its refusal
-   under it. */
-.ui-inline-field[data-size="title"] {
+   under it; the title of the object of an inspector, Prune A's `InspectorHeader`, the same a size
+   smaller. */
+.ui-inline-field[data-size="title"],
+.ui-inline-field[data-size="inspector"] {
   display: flex;
   flex-direction: column;
   align-items: start;
 }
 
-.ui-inline-field[data-size="title"] .ui-inline-input {
+.ui-inline-field[data-size="title"] .ui-inline-input,
+.ui-inline-field[data-size="inspector"] .ui-inline-input {
   overflow: hidden;
   resize: none;
 }
 
-.ui-inline-field[data-size="title"] .ui-inline-copy {
+.ui-inline-field[data-size="title"] .ui-inline-copy,
+.ui-inline-field[data-size="inspector"] .ui-inline-copy {
   min-width: 4ch;
+}
+
+.ui-inline-field[data-size="inspector"] .ui-inline-input,
+.ui-inline-field[data-size="inspector"] .ui-inline-copy {
+  font-family: var(--title-inspector-family);
+  font-weight: var(--title-inspector-weight);
+  font-size: var(--title-inspector-size);
+  line-height: var(--title-inspector-leading);
+  letter-spacing: var(--title-inspector-tracking);
 }
 
 .ui-inline-field[data-size="title"] .ui-inline-input,

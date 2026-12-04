@@ -814,9 +814,9 @@ Claude's calls, 2026-12-04, for CPT-25.14; Bram can reverse each.
 
 Claude's calls, 2026-12-04, for CPT-25.15; Bram can reverse each.
 
-- `search_everything` answers four groups, in this order: Recettes, Catégories, Articles, Actions, each kept only with a result. A name is found when it holds the text anywhere, whatever its accents, its ligatures and its capitals, as the searches of the lists find it; the names that start with the text come first, then the others, each part in the order of French. A group of recipes, of categories or of articles keeps its first six; every action found is kept.
+- `search_everything` answers three groups, in this order: Recettes (the categories found after the recipes, as Prune A draws them, since 2026-12-04: "The gaps of the redesign follow the recommendation"), Articles, Actions, each kept only with a result. A name is found when it holds the text anywhere, whatever its accents, its ligatures and its capitals, as the searches of the lists find it; the names that start with the text come first, then the others, each part in the order of French. A group of recipes, of categories or of articles keeps its first six; every action found is kept.
 - The detail of a recipe is its material cost per unit (`3,74 € / pièce`), preceded by `au moins` when it misses something; of a category, `catégorie, 4 recettes`; of an article, its unit price (`0,28 € / pièce`), or `sans prix`. An action has no detail but its keys (`⌘N`), `null` when it has none.
-- The actions are those that need no page open: Nouvelle recette (⌘N), Nouvel article (⇧⌘N), Nouvelle catégorie, Nouveau fournisseur, Exporter les données…, Importer des données…, Réglages… (⌘,). "Saisir un nouveau prix", which the mockup shows, needs an article: it is left to the menus of an article (CPT-25.27). A result says what it opens or runs (`found`: a recipe, a category or an article by its identifier, or an action by its key); the interface does it.
+- The actions are those that need no page open: Nouvelle recette (⌘N), Nouvel article (⇧⌘N), Nouveau fournisseur, Exporter les données…, Importer des données…, Réglages… (⌘,); Nouvelle catégorie is not among them, no screen creating a category but from a recipe (since 2026-12-04, as above). "Saisir un nouveau prix", which the mockup shows, needs an article: it is left to the menus of an article (CPT-25.27). A result says what it opens or runs (`found`: a recipe, a category or an article by its identifier, or an action by its key); the interface does it.
 - An empty text answers the five recipes changed last, read from the journal (the latest entries of the kind `recipe`, each recipe once, those deleted left out), the latest first, then every action. A change of a component or of a step does not count: their entries name the component or the step, not its recipe.
 
 ### The list of recipes
@@ -880,6 +880,63 @@ Decided by Bram on 2026-12-04, asked about the nine gaps of CPT-25.18 with each 
 - Escape or leaving the field empty puts the adder's row back at rest; ⇧⌘A is shown and bound with the menus (P-4).
 
 Decided by Bram on the same day, asked whether a square badge in a pill chip stays as the mockup draws it: "Rond dans les puces". The badge of a chip is a circle; everywhere else it keeps its square, as the Prune A mockup now draws it (`Chip`, its badge `round`, on design/idea-nutrition).
+
+### Articles and their inspector
+
+Claude's calls, 2026-12-04, for CPT-25.20; Bram can reverse each.
+
+- The unit price of an article and of an offer is also written apart, as a table or a figure draws it: its amount (`amountShown`, `9,40 €`), the word of its reference unit (`referenceUnitShown`, `kg`) and its day as a line writes it beside a price (`sinceBeside`), without its year when it is of the year of today at the venue (`12 nov.`), whole otherwise (`8 sept. 2025`). The interface joins them and computes nothing (kernel `shown_reference_unit`, `shown_day_beside`).
+- `read_article_uses` also answers how many recipes use the article, written (`recipesShown`, `6 recettes`), which the inspector says; the interface reads it beside the article and its offers.
+- Articles is one element at `/achats` and at `/achats/articles/:id`: a row chosen, by the pointer or the arrows, replaces the address, so the back button leaves Articles rather than walking the rows. An address that names an article the list does not hold, one just created, reads the list again once.
+- A change in the inspector that the row of the article shows (its name, its type, its offers, its prices, its deletion) reads the list again; the inspector is keyed by the article, so another row reads its article afresh.
+- The sub-entries of Achats are given to the sidebar by each of its two screens, which reads `read_sidebar` once its own list answered and again when its count changes; Fournisseurs keeps its screen without the tabs, which the sidebar replaces.
+- A point of `PriceChart` that carries an action draws it over the drawing, a button in a target of 40 points whose mark shows under the pointer, with the focus and while open: the drawing stays an image, its controls apart and named (`actionsLabel`).
+
+### The states of an article and its new sheet
+
+Claude's calls, 2026-12-04, for CPT-25.21; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- "Supprimer l'article" first reads what uses the article (`read_article_uses`): recipes or offers keep it, said in the sheet; otherwise the article is hidden behind its banner and Articles opens at `/achats`, the deletion sent once the banner closes, is replaced or Articles is left, as a recipe is (CPT-07.12). A deletion the core refuses once sent brings the article back, the banner saying why.
+- The sentence of the sheet takes its form from the number of recipes listed (`Cette recette l'utilise.`, `Ces 6 recettes l'utilisent.`), the count itself the core's (`recipesShown`).
+- A `Sheet` of `packages/ui` may have no trigger, for a sheet opened from an entry of a menu: the focus goes back to what had it when the sheet opened.
+- A `Field` of `packages/ui` takes what its value is counted in after it (`after`, "€"), drawn at its end and not part of the value, which the core reads without it.
+- The amount of a price is refused with the mockup's sentence ("Une virgule avant les centimes, comme 9,40.") when the core says it is ambiguous, in the new price, in the correction of a point and in the first offer of a new article; any other refusal keeps its sentence.
+- A point of the chart sends its amount with "Enregistrer" or Enter and closes once the core kept it; leaving it puts a refused amount back.
+- The sheet of a new article sends its first offer only when a supplier is chosen; a pack or a price typed without one is refused on the supplier before anything is sent. The unit of the pack is the unit the article is dosed in until another is chosen.
+
+### Suppliers and Activité on Prune A
+
+Claude's calls, 2026-12-04, for CPT-25.22; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- Fournisseurs is a screen of its own at its path, split (`isSplit`): its list in its `Content`, the supplier selected in its `Inspector`. It reads `read_sidebar` once the suppliers are listed and again when their number changes, and gives Achats its sub-entries, Articles and Fournisseurs with their counts, Fournisseurs current; a count of `0` is not shown. The screen of the articles keeps its tabs, the tab Fournisseurs leading to that screen, until its own ticket (CPT-25.20).
+- `ListRow` takes `onSelect`: the whole row is then a button, `aria-current` on the one selected, which holds no control of its own; and `isWrapped`, a title and a subtitle that wrap and keep a line break rather than end in an ellipsis, as a long word broke in a line before (CPT-23.17) and as a note keeps its lines (CPT-06.6). `EventRow` takes `isWrapped`, the moment of its time (`dateTime`, a `time` element) and an `id` that a script may focus; a row's badge takes a `label` for assistive technology ("Poste", "Assistant", "Système").
+- `JournalActors` writes every entry counted (`countShown`), the count of the chip Tout, the sum the core makes of its actors' counts.
+- A sentence of the journal is said by the catalog up to its object, then the name of its object, which `EventRow` draws bold: the object of each kind of change is named by the screen (`said-change.ts`), its name written by the core.
+
+### A recipe from a photo on Prune A
+
+Claude's calls, 2026-12-04, for CPT-25.23; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- The sheet of a recipe from a photo keeps its own address, `/recettes/depuis-une-photo`: the list of recipes is the screen there too, the sheet open over it, so that the menu Fichier (⇧⌘N), the history and the tests reach it as before. Annuler and Escape cancel the reading and go back to the list.
+- `Sheet` of `packages/ui` may draw no trigger: an owner opens it from a control of the page (`opener`), which takes the focus back, as "Nouvelle recette" does once its menu opened a sheet; a sheet longer than the window scrolls inside; a sheet 980 wide (`SheetWidth.Wide`) holds a photo beside what was read. `Menu` gives its button to its owner (`triggerRef`) and draws a separator before an entry that asks it (`isSeparated`).
+- A line of a draft answers the key of its icon: an article's own, a recipe's own with its category, and for a new ingredient the icon the core will give the article once created, the one its name suggests or the wheat of an ingredient. A name typed in the proposals of a line keeps the wheat, its icon unknown until the core creates it, as in the adder.
+- A quantity of a line is edited in place (`InlineField`) and kept when Enter is pressed or the focus leaves it, as every value edited in place; the count of the lines to review follows it then.
+
+### The gaps of the redesign follow the recommendation
+
+Decided by Bram on 2026-12-04: "Pour le moment on va suivre ta reco et je les relirai lors de la recette complète pour potentiellement revenir dessus mais il me faut les screenshots des 2 pour chaque point dans un artefact dédié stp. Et tous les futurs seront traités de la même manière". A gap between a screen of milestone UI and its Prune A mockup is no longer asked of Bram: the ticket follows Claude's recommendation and adds the gap to the registry `tickets/25-interface-on-prune-a/gaps.md`, with the mockup and the screenshot of what was built. A page shows each gap with both images side by side, republished as the registry grows, and Bram reviews every gap at the acceptance of the milestone, where he may reverse any. A recommendation that calls for work (a field the core does not carry, a word of the lexicon) is done in the ticket it names. This replaces, for the redesign, the rule that every gap goes to Bram.
+
+### The icon chosen by hand
+
+Claude's calls, 2026-12-04, for CPT-25.24; Bram can reverse each. Where the screens differ from what Prune A draws, the gaps are listed in evidence/25.24.md, not decided here.
+
+- The core's search of the catalogue is a command of its own, `search_icons`, which answers the first eight icons `comptoir-icons::proposed` gives a text, each by its key and its French name: the icon the text suggests as a name, then those of whom a word of it is a keyword, in the order of its words, then those a search of the whole text finds; an empty text answers the first eight of the catalogue. The interface draws each in the hue the catalogue gives it and leaves out a key this version does not draw.
+- While nothing is typed the grid asks the search with the object's name, the first icons of the catalogue after its own up to eight; the form of a new category asks it with the name typed, the first icons of its group after them up to eight, the first eight of its group while no name is typed. A new category takes the first icon offered until one is chosen by hand, and again the first when the one chosen is no longer offered.
+- The icon the object has is marked in the grid (`aria-current`, the selected ground) and highlighted when the search answers it.
+- The icon chosen is written through the field `icon` of `change_recipe` and `change_article`, as decided for CPT-25.7 and CPT-25.9: no command of its own. The icon the object already has, chosen again, sends nothing.
+- `packages/ui` gains a trigger drawn as a badge (`TriggerLook.Badge`), its square and its icon, named by its owner (`Icône : Tartelette`), and the `Toolbar` takes such a control in place of its badge. `iconChoiceOf` gives an icon of the catalogue by its key, with its name and its hue.
+- The popover of the icon is one component of the web application (`apps/web/src/recipes/icon-picker.tsx`), which the head of the inspector of an article uses too: it holds `IconSearch` of CPT-25.4, the field keeping the focus, the arrows moving the tile highlighted and Return choosing it.
+- A search that answers no icon, or that the core does not answer, says "Aucune icône ne correspond." in the grid's place; a choice the core refuses or does not answer is said in the popover, which stays open.
 
 ### "Aller à…", its palette
 

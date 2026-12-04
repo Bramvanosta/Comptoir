@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
-  JournalActor,
+  JournalActors,
   JournalQuery,
   ShownJournalDay,
   ShownJournalPage,
@@ -49,10 +49,12 @@ function askForPage(chip: string, after?: string): Promise<ShownJournalPage> {
   return desktopApi.listChanges(query);
 }
 
-/** The actors of the journal, the latest to act first; rejects when the core failed. */
-export async function askForActors(): Promise<readonly JournalActor[]> {
-  const { actors } = await desktopApi.listActors();
-  return actors.map(({ actor }) => actor);
+/**
+ * The actors of the journal, the latest to act first, each with its count and its hue, and every
+ * change counted; rejects when the core failed.
+ */
+export function askForActors(): Promise<JournalActors> {
+  return desktopApi.listActors();
 }
 
 /**

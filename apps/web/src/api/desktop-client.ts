@@ -7,6 +7,7 @@ import {
   type ArticleCreation,
   type ArticleFilter,
   type ArticleOnItsPage,
+  type ArticleUses,
   type Categories,
   type Category,
   type CategoryChange,
@@ -19,6 +20,7 @@ import {
   type ComponentProposals,
   type DraftCreation,
   type ErrorDto,
+  type FoundIcons,
   type InvalidInput,
   type JournalActors,
   type JournalQuery,
@@ -253,6 +255,9 @@ export const desktopApi = {
     answered(() => commands.createArticle(creation)),
   /** One article, as its page shows it, its conversions written. */
   readArticle: (id: string): Promise<ArticleOnItsPage> => answered(() => commands.readArticle(id)),
+  /** What uses an article, and how many recipes do, written, as its inspector says it. */
+  readArticleUses: (id: string): Promise<ArticleUses> =>
+    answered(() => commands.readArticleUses(id)),
   /** Changes the fields given of an article, and answers it as its page shows it. */
   changeArticle: (id: string, change: ArticleChange): Promise<ArticleOnItsPage> =>
     answered(() => commands.changeArticle(id, change)),
@@ -316,6 +321,11 @@ export const desktopApi = {
    * started: the dialogs that follow are the shell's, which reloads the window once it is done.
    */
   startImport: (): Promise<null> => answered(() => commands.startImport()),
+  /**
+   * The icons of the catalogue the core's search finds for a text, eight at most, in the order the
+   * grid shows them: the first of the catalogue for an empty text.
+   */
+  searchIcons: (text: string): Promise<FoundIcons> => answered(() => commands.searchIcons(text)),
   /**
    * Starts the export of the data into a file, as the item of the menu does, and answers once it
    * is started: the dialogs that follow are the shell's.

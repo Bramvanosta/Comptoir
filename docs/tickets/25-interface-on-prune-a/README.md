@@ -12,4 +12,6 @@ The tickets the core needs are in this epic, since a ticket's milestone is its e
 
 Every stylesheet holds the rules of epic 23 from its first line: no entry is added to the allowlist of the check of the stylesheets. The native shell (the title bar, the menus, the Réglages window) is not seen by the journeys: it is held by Rust tests on its description and checked once on the Mac.
 
+Every gap between a screen and its mockup follows Claude's recommendation and is entered in [`gaps.md`](gaps.md), with the mockup and the screenshot of what was built, for Bram to review at the acceptance (decisions.md, "The gaps of the redesign follow the recommendation").
+
 The order is in [`../milestones.md`](../milestones.md). Each ticket is one branch stacked on the one before it, the first on `cpt-24.9`; none is merged before R1 (decisions.md, "When IA1 and the redesign are merged").

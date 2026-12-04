@@ -1,18 +1,21 @@
 import {
-  Badge,
   BadgeColour,
-  BadgeSize,
   Button,
-  ButtonType,
+  ButtonSize,
   ButtonVariant,
   CameraIcon,
   ImageIcon,
   Panel,
+  Sheet,
+  SheetActions,
+  SheetPart,
+  SheetWidth,
   SpinnerIcon,
 } from "@comptoir/ui";
 import {
   type ReactElement,
   type ReactNode,
+  type RefObject,
   useEffect,
   useEffectEvent,
   useRef,
@@ -23,7 +26,6 @@ import { useNavigate } from "react-router";
 import type { PhotoGiven, PhotoReading } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { Path } from "../routes/paths.ts";
-import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { addressOfJpeg, base64Of, carriesAFile, fileIn, transferOf } from "./photo-files.ts";
 import { RecipeDraftForm } from "./recipe-draft.tsx";
 import "./recipe-photo.css";
@@ -33,8 +35,8 @@ const ASKED_EVERY_MS = 1000;
 
 const NO_READING: PhotoReading = { state: "none" };
 
-/** The form of the draft, which the button of the head submits too. */
-const DRAFT_FORM = "recipe-draft";
+/** The badge of the sheet: the camera, in the lavender of Prune A's sheet of a photo. */
+const PHOTO_BADGE = { colour: BadgeColour.Lavender, icon: CameraIcon } as const;
 
 /** The photo of the reading, as the core made it ready: an address of the page and its name. */
 type ShownPhoto = { readonly address: string; readonly name: string | null };
@@ -99,8 +101,7 @@ function PhotoDrop({ onChoose }: { readonly onChoose: () => void }): ReactElemen
   return (
     <>
       <div className="photo-drop">
-        <Badge colour={BadgeColour.CatLavender} icon={CameraIcon} size={BadgeSize.Large} />
-        <h2>{t("recipes.photo.drop")}</h2>
+        <h3>{t("recipes.photo.drop")}</h3>
         <p>{t("recipes.photo.dropHint")}</p>
         <Button variant={ButtonVariant.Primary} onClick={onChoose}>
           <ImageIcon />
@@ -113,7 +114,10 @@ function PhotoDrop({ onChoose }: { readonly onChoose: () => void }): ReactElemen
   );
 }
 
-/** The photo of the sheet, dimmed while it is read, with the name of its file. */
+/**
+ * The photo of the sheet, as Prune A draws the paper beside what is read: the name of its file
+ * above it, with "Changer de photo" once the draft shows, and the photo dimmed while it is read.
+ */
 function SheetPhoto({
   photo,
   isRead,
@@ -127,21 +131,19 @@ function SheetPhoto({
   const { t } = useTranslation();
   return (
     <figure className="photo-sheet" data-dim={isRead ? undefined : ""}>
-      {photo === undefined ? (
-        <div className="photo-sheet-blank" />
-      ) : (
-        <img src={photo.address} alt={t("recipes.photo.photo")} />
-      )}
       {photo === undefined ? null : (
         <figcaption>
-          <span>{photo.name ?? t("recipes.photo.pasted")}</span>
+          <span className="ui-label">{photo.name ?? t("recipes.photo.pasted")}</span>
           {onChange === undefined ? null : (
-            <button type="button" className="photo-change" onClick={onChange}>
+            <Button variant={ButtonVariant.Plain} size={ButtonSize.Small} onClick={onChange}>
               {t("recipes.photo.changePhoto")}
-            </button>
+            </Button>
           )}
         </figcaption>
       )}
+      <div className="photo-sheet-paper">
+        {photo === undefined ? null : <img src={photo.address} alt={t("recipes.photo.photo")} />}
+      </div>
     </figure>
   );
 }
@@ -163,7 +165,7 @@ function ReadingState({
     return (
       <>
         <SpinnerIcon className="photo-spinner" />
-        <h2>{t("recipes.photo.reading")}</h2>
+        <h3>{t("recipes.photo.reading")}</h3>
         <p>{t("recipes.photo.readingHint")}</p>
       </>
     );
@@ -186,13 +188,20 @@ function ReadingState({
 }
 
 /**
- * A new recipe from the photo of its sheet (CPT-24.8): the photo is dropped, pasted (⌘V) or chosen
- * in the open panel, and the core reads it off the thread of the window, the screen asking where it
- * stands every second. Beside the photo, the reading under way, or why it failed in the core's
- * words, with a new try or another photo. A reading started is held by the core: the screen opened
- * again shows where it stands. Annuler cancels it and goes back to the list of recipes.
+ * A new recipe from the photo of its sheet (CPT-24.8), in a sheet over the list of recipes, as
+ * Prune A draws it: the photo is dropped, pasted (⌘V) or chosen in the open panel, and the core
+ * reads it off the thread of the window, the sheet asking where it stands every second. Beside the
+ * photo, the reading under way, or why it failed in the core's words, with a new try or another
+ * photo; then the draft to check (CPT-24.9). A reading started is held by the core: the sheet
+ * opened again shows where it stands. Annuler, or Escape, cancels it and goes back to the list of
+ * recipes, the focus on what opened the sheet.
  */
-export function RecipePhotoScreen(): ReactElement {
+export function RecipePhotoSheet({
+  opener,
+}: {
+  /** "Nouvelle recette", whose menu opens the sheet and which takes the focus back. */
+  readonly opener: RefObject<HTMLElement | null>;
+}): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [reading, setReading] = useState<PhotoReading | undefined>(undefined);
@@ -277,7 +286,7 @@ export function RecipePhotoScreen(): ReactElement {
     return () => document.removeEventListener("paste", pasted);
   }, []);
 
-  // A photo dropped anywhere in the window while the screen shows: the window takes the drag of a
+  // A photo dropped anywhere in the window while the sheet shows: the window takes the drag of a
   // file, so that the drop is its own and not the opening of the file.
   const onDrop = useEffectEvent((event: Event) => {
     const file = fileIn(transferOf(event));
@@ -301,52 +310,69 @@ export function RecipePhotoScreen(): ReactElement {
     };
   }, []);
 
+  const unreachable = (
+    <p className="photo-unreachable" role="status">
+      {isUnreachable ? t("recipes.photo.unreachable") : ""}
+    </p>
+  );
+  const cancelButton = <Button onClick={() => void cancel()}>{t("recipes.photo.cancel")}</Button>;
   const isDrafted = reading?.state === "drafted";
   return (
-    <div className="photo-screen">
-      <ScreenToolbar
-        title={t("recipes.photo.title")}
-        subtitle={isDrafted ? t("recipes.photo.draft.subtitle") : t("recipes.title")}
-      >
-        <Button onClick={() => void cancel()}>{t("recipes.photo.cancel")}</Button>
-        {isDrafted ? (
-          <Button type={ButtonType.Submit} variant={ButtonVariant.Primary} form={DRAFT_FORM}>
-            {t("recipes.photo.draft.create")}
-          </Button>
-        ) : null}
-      </ScreenToolbar>
-      <p className="photo-unreachable" role="status">
-        {isUnreachable ? t("recipes.photo.unreachable") : ""}
-      </p>
-      {reading === undefined ? null : reading.state === "none" ? (
-        <PhotoDrop onChoose={() => void choose()} />
+    <Sheet
+      opener={opener}
+      open
+      onOpenChange={(isOpen) => {
+        if (!isOpen) {
+          void cancel();
+        }
+      }}
+      title={t("recipes.photo.title")}
+      {...(isDrafted ? { text: t("recipes.photo.draft.subtitle") } : {})}
+      badge={PHOTO_BADGE}
+      width={SheetWidth.Wide}
+    >
+      {reading === undefined ? (
+        <SheetActions>{cancelButton}</SheetActions>
+      ) : reading.state === "none" ? (
+        <>
+          <SheetPart>
+            {unreachable}
+            <PhotoDrop onChoose={() => void choose()} />
+          </SheetPart>
+          <SheetActions>{cancelButton}</SheetActions>
+        </>
+      ) : reading.state === "drafted" ? (
+        <RecipeDraftForm
+          draft={reading.draft}
+          photo={<SheetPhoto photo={photo} isRead onChange={() => void choose()} />}
+          above={unreachable}
+          onCancel={() => void cancel()}
+        />
       ) : (
-        <div className="photo-reading">
-          <SheetPhoto
-            photo={photo}
-            isRead={reading.state !== "reading"}
-            onChange={reading.state === "drafted" ? () => void choose() : undefined}
-          />
-          {reading.state === "drafted" ? (
-            <RecipeDraftForm id={DRAFT_FORM} draft={reading.draft} onCancel={() => void cancel()} />
-          ) : (
-            <Panel>
-              <div className="photo-state" role="status">
-                <ReadingState
-                  reading={reading}
-                  canRetry={given !== undefined}
-                  onRetry={() => {
-                    if (given !== undefined) {
-                      void start(given);
-                    }
-                  }}
-                  onChoose={() => void choose()}
-                />
-              </div>
-            </Panel>
-          )}
-        </div>
+        <>
+          <SheetPart>
+            {unreachable}
+            <div className="photo-reading">
+              <SheetPhoto photo={photo} isRead={reading.state !== "reading"} />
+              <Panel>
+                <div className="photo-state" role="status">
+                  <ReadingState
+                    reading={reading}
+                    canRetry={given !== undefined}
+                    onRetry={() => {
+                      if (given !== undefined) {
+                        void start(given);
+                      }
+                    }}
+                    onChoose={() => void choose()}
+                  />
+                </div>
+              </Panel>
+            </div>
+          </SheetPart>
+          <SheetActions>{cancelButton}</SheetActions>
+        </>
       )}
-    </div>
+    </Sheet>
   );
 }

@@ -122,17 +122,16 @@ async fn cpt_25_15_ac1_tarte_answers_the_recipe_the_category_and_the_article_gro
         [
             (
                 "Recettes".to_string(),
-                vec![(
-                    "Tartelette citron meringuée".to_string(),
-                    json!("au moins 0,77\u{a0}€ / pièce")
-                )]
-            ),
-            (
-                "Catégories".to_string(),
-                vec![(
-                    "Tartes et flans".to_string(),
-                    json!("catégorie, 2 recettes")
-                )]
+                vec![
+                    (
+                        "Tartelette citron meringuée".to_string(),
+                        json!("au moins 0,77\u{a0}€ / pièce")
+                    ),
+                    (
+                        "Tartes et flans".to_string(),
+                        json!("catégorie, 2 recettes")
+                    )
+                ]
             ),
             (
                 "Articles".to_string(),
@@ -147,12 +146,13 @@ async fn cpt_25_15_ac1_tarte_answers_the_recipe_the_category_and_the_article_gro
     let first = |index: usize| groups[index]["results"][0].clone();
     assert_eq!(first(0)["found"]["kind"], "recipe");
     assert_eq!(first(0)["icon"], "tartelette");
-    assert_eq!(first(1)["found"]["kind"], "category");
-    assert_eq!(first(1)["icon"], "citrus");
-    assert_eq!(first(2)["found"]["kind"], "article");
-    assert_eq!(first(2)["icon"], "boite");
+    let category = groups[0]["results"][1].clone();
+    assert_eq!(category["found"]["kind"], "category");
+    assert_eq!(category["icon"], "citrus");
+    assert_eq!(first(1)["found"]["kind"], "article");
+    assert_eq!(first(1)["icon"], "boite");
     assert!(
-        first(2)["found"]["id"]
+        first(1)["found"]["id"]
             .as_str()
             .is_some_and(|id| Uuid::parse_str(id).is_ok()),
         "an article found is opened by its identifier"
@@ -167,10 +167,11 @@ async fn cpt_25_25_a_recipe_and_a_category_found_carry_the_colour_of_the_categor
     let results = searched(&data, "tarte").await;
 
     let groups = results["groups"].as_array().expect("the groups");
-    let colours: Vec<Value> = groups
-        .iter()
-        .map(|group| group["results"][0]["colour"].clone())
-        .collect();
+    let colours = [
+        groups[0]["results"][0]["colour"].clone(),
+        groups[0]["results"][1]["colour"].clone(),
+        groups[1]["results"][0]["colour"].clone(),
+    ];
     assert_eq!(colours[0], colours[1]);
     assert!(
         colours[0].is_string(),
@@ -226,7 +227,6 @@ async fn cpt_25_15_ac2_an_empty_text_answers_the_recipes_changed_last_and_the_ac
         [
             "Nouvelle recette",
             "Nouvel article",
-            "Nouvelle catégorie",
             "Nouveau fournisseur",
             "Exporter les données…",
             "Importer des données…",

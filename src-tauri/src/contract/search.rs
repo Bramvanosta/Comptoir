@@ -5,12 +5,12 @@ use specta::Type;
 
 use super::CategoryColour;
 
-/// A group of results, in the order the search answers them.
+/// A group of results, in the order the search answers them; the categories found are in the
+/// group of the recipes, after them, as Prune A draws them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum ResultGroup {
     Recipes,
-    Categories,
     Articles,
     Actions,
 }
@@ -21,7 +21,6 @@ pub enum ResultGroup {
 pub enum PaletteAction {
     NewRecipe,
     NewArticle,
-    NewCategory,
     NewSupplier,
     Export,
     Import,
