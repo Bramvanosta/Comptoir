@@ -271,7 +271,7 @@ const RULES = {
     if (
       JSON.stringify(builds) !==
       JSON.stringify([
-        "pnpm tauri build --target universal-apple-darwin --no-bundle -- --locked",
+        "pnpm tauri build --target universal-apple-darwin --no-bundle --features desktop -- --locked",
         "pnpm tauri bundle --target universal-apple-darwin --features desktop --bundles app",
       ])
     )
@@ -300,6 +300,29 @@ const RULES = {
       p.push("no check of the two architectures of every binary, in any order, before the pack");
     return p;
   },
+
+  "each binary of the bundle, for both architectures, is the one cargo built under its name, before the pack":
+    (wf) => {
+      const steps = wf.jobs[BUILD]?.steps ?? [];
+      const at = (name) => steps.findIndex((s) => s.name === name);
+      const check = at("Check that each binary is the one cargo built");
+      if (check < 0) return ["no check that each binary is the one cargo built"];
+      const run = steps[check].run ?? "";
+      const p = [];
+      if (
+        check < at("Check that it is universal") ||
+        check > steps.findIndex((s) => s.id === "pack")
+      )
+        p.push("the check is not between the universal build's check and the pack");
+      for (const needed of [
+        'for f in "$APP"/Contents/MacOS/*; do',
+        "for arch in arm64 x86_64; do",
+        'lipo "$f" -thin "$arch" -output "$SLICE"',
+        'if ! cmp -s "$SLICE" "src-tauri/target/$triple/release/$name"; then',
+      ])
+        if (!run.includes(needed)) p.push(`the check lacks ${needed}`);
+      return p;
+    },
 
   "High Sierra: the x86_64 slice of every binary binds nothing newer than macOS 10.13 at load, before the pack":
     (wf) => {
@@ -611,6 +634,13 @@ const MUTATIONS = {
     const s = step(wf, BUILD, "Build the application");
     s.run = s.run.replace(" --target universal-apple-darwin", "");
   },
+  "each binary of the bundle, for both architectures, is the one cargo built under its name, before the pack":
+    (wf) => {
+      wf.jobs[BUILD].steps.splice(
+        index(wf, BUILD, "Check that each binary is the one cargo built"),
+        1,
+      );
+    },
   "High Sierra: the x86_64 slice of every binary binds nothing newer than macOS 10.13 at load, before the pack":
     (wf) => {
       wf.jobs[BUILD].steps.splice(
@@ -805,6 +835,21 @@ describe("release.yml: its rules, each caught by its mutation", () => {
         (wf) => {
           const s = step(wf, BUILD, "Build the application");
           s.run = s.run.replace(/lipo -create[\s\S]*?comptoir-mcp"\n/, "");
+        },
+      ],
+      [
+        "the build: universal, the application bundle alone, Cargo.lock exactly, every package afresh",
+        (wf) => {
+          // The build without `desktop` takes comptoir-mcp as the main binary.
+          const s = step(wf, BUILD, "Build the application");
+          s.run = s.run.replace("--no-bundle --features desktop", "--no-bundle");
+        },
+      ],
+      [
+        "each binary of the bundle, for both architectures, is the one cargo built under its name, before the pack",
+        (wf) => {
+          const s = step(wf, BUILD, "Check that each binary is the one cargo built");
+          s.run = s.run.replace("for arch in arm64 x86_64; do", "for arch in arm64; do");
         },
       ],
       [
@@ -1308,6 +1353,60 @@ else {
     const missing = run({ "salon-mcp": "x86_64 arm64" });
     assert.equal(missing.status, 1);
     assert.match(missing.stdout, /::error::the bundle holds no salon/);
+  });
+
+  test("build-macos › Check that each binary is the one cargo built: the slices cargo wrote pass; another binary under the main one's name fails naming it", () => {
+    const s = step(WF, BUILD, "Check that each binary is the one cargo built");
+    // `bundled` gives, for each binary of the bundle, the bytes of its slice for each
+    // architecture; `built`, the bytes cargo wrote for each triple under each name. A `lipo`
+    // that writes the slice it is asked for.
+    const run = (bundled, built) => {
+      const cwd = fresh("checkout");
+      const macos = join(
+        cwd,
+        `src-tauri/target/universal-apple-darwin/release/bundle/macos/${PRODUCT}.app/Contents/MacOS`,
+      );
+      mkdirSync(macos, { recursive: true });
+      for (const name of Object.keys(bundled)) writeFileSync(join(macos, name), "");
+      for (const [triple, files] of Object.entries(built)) {
+        const dir = join(cwd, `src-tauri/target/${triple}/release`);
+        mkdirSync(dir, { recursive: true });
+        for (const [name, bytes] of Object.entries(files)) writeFileSync(join(dir, name), bytes);
+      }
+      const fakes = fakeBin(fresh("fake-mac"), {
+        lipo: `
+const [file, thin, arch, output, out] = argv
+if (thin !== "-thin" || output !== "-output") process.exit(2)
+fs.writeFileSync(out, JSON.parse(env.FAKE_SLICES)[path.basename(file)][arch])`,
+      });
+      return runStep(s, { PRODUCT, FAKE_SLICES: JSON.stringify(bundled) }, { cwd, bin: fakes.bin });
+    };
+    const built = {
+      "aarch64-apple-darwin": { salon: "app arm64", "salon-mcp": "mcp arm64" },
+      "x86_64-apple-darwin": { salon: "app x86_64", "salon-mcp": "mcp x86_64" },
+    };
+    const ok = run(
+      {
+        salon: { arm64: "app arm64", x86_64: "app x86_64" },
+        "salon-mcp": { arm64: "mcp arm64", x86_64: "mcp x86_64" },
+      },
+      built,
+    );
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    assert.match(ok.stdout, /salon: the salon cargo built, for arm64 and x86_64\n/);
+    assert.match(ok.stdout, /salon-mcp: the salon-mcp cargo built, for arm64 and x86_64\n/);
+    for (const [bundled, named] of [
+      // The MCP server under the application's name, as v0.1.0-rc.2 shipped it.
+      [{ salon: { arm64: "mcp arm64", x86_64: "mcp x86_64" } }, "salon for arm64"],
+      [{ salon: { arm64: "app arm64", x86_64: "mcp x86_64" } }, "salon for x86_64"],
+      [{ salon: { arm64: "app x86_64", x86_64: "app arm64" } }, "salon for arm64"],
+    ]) {
+      const r = run(bundled, built);
+      assert.equal(r.status, 1, JSON.stringify(bundled));
+      assert.match(r.stdout, new RegExp(`::error::${named} is not the salon cargo built`));
+    }
+    const missing = run({ "salon-other": { arm64: "x", x86_64: "x" } }, built);
+    assert.equal(missing.status, 1);
   });
 
   test("build-macos › Check that High Sierra binds nothing it lacks at load: a lazy bind passes, a bind at load fails naming the binary and the symbol", () => {
