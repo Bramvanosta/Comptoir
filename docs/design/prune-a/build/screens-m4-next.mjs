@@ -32,7 +32,7 @@ export const EXAMPLE = {
   selectedAmount: "events",
   fixed: [["key-round", "Loyer", 400, "Bail exemple"], ["zap", "Électricité et eau", 180, "Estimation"], ["shield-check", "Assurances", 170, "Devis"], ["receipt", "Comptable, caisse, banque", 190, ""], ["ellipsis", "5 autres", 140, ""]],
   fixedChange: { label: "Loyer", from: 400, to: 650, year: 3, text: "la troisième année du bail" },
-  yearly: [["CFE", 600, 11], ["Contrôle des extincteurs", 60, 2]],
+  yearly: [["CFE", 600, 11, "tax"], ["Contrôle des extincteurs", 60, 2]],
   cardRate: 0.0175, cardText: "salon, commandes, rendez-vous", cardNote: "Contrat exemple",
   start: [["Dépôt de garantie", 800, "cash", "Rendu en fin de bail"], ["Stock de départ", 600, "cash", ""], ["Frais de création", 250, "charge", ""]],
   invest: [
@@ -414,12 +414,217 @@ export function forecast(EX) {
   const check = (on, text, sub) => T("div", { style: { display: "flex", alignItems: "flex-start", gap: 10, padding: "6px 0" } }, T("span", { style: { paddingTop: 1 } }, box(on)), T("div", { className: "pa-row-text" }, T("b", { style: { fontWeight: 500 } }, text), sub ? T("small", {}, sub) : null));
   const exportSheet = X("Sheet", { x: 466, width: 540, icon: "download", title: "Exporter le prévisionnel", text: "Un classeur Excel, une feuille par partie, pour ton comptable ou ta banque." },
     X("SheetPart", { label: "Les parties" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } },
-      check(true, "Compte de résultat", "3 ans, la première mois par mois"), check(true, "Plan de trésorerie", `les 12 mois de ${Y}`),
-      check(true, "Plan de financement", "investissements, apport, emprunt"), check(true, "Seuil de rentabilité"),
-      check(true, "Hypothèses et leurs notes", "ventes, calendrier, charges"), check(false, "Coûts complets des recettes", "le détail de chaque recette"))),
+      check(true, "Synthèse"), check(true, "Hypothèses et leurs notes", "ventes, calendrier, charges"),
+      check(true, "Compte de résultat", "3 ans"), check(true, "Plan de trésorerie", `les 12 mois de ${Y}`),
+      check(true, "Plan de financement", "3 ans"), check(true, "Seuil de rentabilité"),
+      check(true, "Investissements et amortissements"), check(true, "Emprunt", "l'échéancier"),
+      check(false, "Coûts complets des recettes", "le détail de chaque recette"))),
     X("SheetPart", { divided: true, label: "Les scénarios" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } }, check(true, "Base"), check(true, EX.prudent.name))),
     X("Actions", {}, B("Annuler"), B("Exporter…", { variant: "primary" })));
   const scrExport = () => screen({ side: side("ans"), over: exportSheet, toolbar: threeBar(), content: [sec("Année par année", "en euros", threeTable(false))], inspector: null });
+
+  // ---------- 11. the exported workbook, sheet by sheet ----------
+  // A spreadsheet drawn plainly, as the file opens: the column letters, the row numbers, the tabs of the sheets.
+  const FILE = `Prévisionnel ${Y}, ${EX.venue}.xlsx`;
+  const TABS = ["Synthèse", "Hypothèses", "Compte de résultat", "Trésorerie", "Plan de financement", "Seuil", "Investissements", "Emprunt"];
+  const fx = (v) => (typeof v === "number" ? (Math.round(v) === 0 ? "–" : (Math.round(v) < 0 ? "−" : "") + n0(v)) : v);
+  const LETTERS = "ABCDEFGHIJKLMNOP";
+  // rows: [kind, ...cells]; kind: title, sub, head, row, total, section, note, gap
+  const xl = (tab, widths, rows, cell = "A1", formula = "") => {
+    const grid = "40px " + widths.map((w) => w + "px").join(" ") + " 1fr";
+    const lineStyle = (kind) => ({ title: { fontWeight: 700, fontSize: 17 }, sub: { color: "#6b6670" }, head: { background: "#efe7ec", fontWeight: 700, color: "#3d2338" }, section: { fontWeight: 700, color: "#3d2338", borderBottom: "1px solid #b9a9b4" }, total: { fontWeight: 700, borderTop: "1px solid #3d2338" }, note: { color: "#6b6670", fontStyle: "italic" } }[kind] || {});
+    const cellEl = (v, j, kind, r) => T("div", { style: { padding: "0 6px", height: 22, lineHeight: "22px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", borderRight: "1px solid #e3e1e4", borderBottom: "1px solid #e3e1e4", textAlign: j > 0 && (typeof v === "number" || /^[−–+]? ?[\d ]*\d(,\d+)?( %| €| ans)?$|^–$/.test(String(v))) ? "right" : "left", fontVariantNumeric: "tabular-nums", ...lineStyle(kind), ...(["title", "sub", "note"].includes(kind) && j === 0 ? { overflow: "visible", textOverflow: "clip", position: "relative", zIndex: 1 } : {}), ...(r === 0 && j === 0 ? { outline: "2px solid #1d7a46", outlineOffset: -2 } : {}) } }, v === undefined || v === null ? "" : fx(v));
+    const body = rows.map((r, i) => {
+      const [kind, ...cells] = r;
+      const full = widths.map((_, j) => cells[j]);
+      return [T("div", { style: { background: "#f3f2f4", color: "#7a7680", fontSize: 11, textAlign: "center", height: 22, lineHeight: "22px", borderRight: "1px solid #d5d3d7", borderBottom: "1px solid #e3e1e4" } }, String(i + 1)), ...full.map((v, j) => cellEl(v, j, kind, i)), T("div", { style: { borderBottom: "1px solid #e3e1e4" } })];
+    }).flat();
+    const filler = Array.from({ length: Math.max(0, 30 - rows.length) }, (_, k) => [T("div", { style: { background: "#f3f2f4", color: "#7a7680", fontSize: 11, textAlign: "center", height: 22, lineHeight: "22px", borderRight: "1px solid #d5d3d7", borderBottom: "1px solid #e3e1e4" } }, String(rows.length + k + 1)), ...widths.map(() => T("div", { style: { height: 22, borderRight: "1px solid #e3e1e4", borderBottom: "1px solid #e3e1e4" } })), T("div", { style: { borderBottom: "1px solid #e3e1e4" } })]).flat();
+    return T("div", { className: "pa", style: { width: 1280, height: 800, background: "#fff", display: "flex", flexDirection: "column", fontSize: 12.5, color: "#1f1b22", overflow: "hidden", fontFamily: "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif" } },
+      T("div", { style: { height: 38, flex: "none", display: "flex", alignItems: "center", padding: "0 14px", gap: 8, background: "#ecebee", borderBottom: "1px solid #d5d3d7" } },
+        ...["#ff5f57", "#febc2e", "#28c840"].map((c) => T("i", { style: { width: 12, height: 12, borderRadius: 6, background: c } })),
+        T("span", { style: { flex: 1, textAlign: "center", fontWeight: 600, color: "#3a363d" } }, FILE), T("span", { style: { width: 52 } })),
+      T("div", { style: { height: 30, flex: "none", display: "flex", alignItems: "center", gap: 10, padding: "0 10px", borderBottom: "1px solid #d5d3d7", color: "#3a363d" } },
+        T("span", { style: { width: 60, padding: "2px 6px", border: "1px solid #d5d3d7", borderRadius: 4, background: "#fff" } }, cell),
+        T("i", { style: { fontStyle: "italic", color: "#7a7680" } }, "fx"), T("span", {}, formula || (rows[0] ? String(rows[0][1]) : ""))),
+      T("div", { style: { flex: 1, overflow: "hidden" } },
+        T("div", { style: { display: "grid", gridTemplateColumns: grid } },
+          T("div", { style: { background: "#f3f2f4", height: 22, borderRight: "1px solid #d5d3d7", borderBottom: "1px solid #d5d3d7" } }),
+          ...widths.map((_, j) => T("div", { style: { background: "#f3f2f4", color: "#7a7680", fontSize: 11, textAlign: "center", height: 22, lineHeight: "22px", borderRight: "1px solid #d5d3d7", borderBottom: "1px solid #d5d3d7" } }, LETTERS[j])),
+          T("div", { style: { background: "#f3f2f4", borderBottom: "1px solid #d5d3d7" } }),
+          ...body, ...filler)),
+      T("div", { style: { height: 30, flex: "none", display: "flex", alignItems: "stretch", gap: 2, padding: "0 10px", background: "#f3f2f4", borderTop: "1px solid #d5d3d7", fontSize: 12 } },
+        ...TABS.map((t) => T("span", { style: { display: "flex", alignItems: "center", padding: "0 12px", ...(t === tab ? { background: "#fff", fontWeight: 700, color: "#3d2338", borderBottom: "2px solid #3d2338" } : { color: "#5a5660" }) } }, t))));
+  };
+
+  // the yearly figures, in the order of an income statement
+  const isTax = (y) => y[3] === "tax";
+  const per = (y) => {
+    const months = y.rows.length;
+    const taxes = sumOf(EX.yearly.filter(isTax).map((t) => t[1]));
+    const external = y.sum("fixed") + y.sum("yearly") - taxes + y.sum("start") + y.sum("fees");
+    const caf = y.sum("result") - y.sum("contrib") + y.sum("amort");
+    return { ca: y.sum("ca"), mat: y.sum("mat"), external, taxes, contrib: y.sum("contrib"), amort: y.sum("amort"), interest: y.sum("interest"), result: y.sum("result"), net: y.sum("net"), caf, capital: y.sum("capital"), draw: y.sum("draw"), close: y.close, months };
+  };
+  const P = [per(Y1), per(Y2), per(Y3)];
+  const yrs = [String(Y), String(Y + 1), String(Y + 2)];
+  const share = (v, i) => pct(v / P[i].ca, 1);
+
+  const xSummary = () => xl("Synthèse", [300, 130, 130, 130, 320], [
+    ["title", `Prévisionnel ${Y} à ${Y + 2}, ${EX.venue}`],
+    ["sub", `Fait avec Comptoir ${EX.asOf.replace("au ", "le ")}, scénario de base. Sans TVA (franchise en base).`],
+    ["gap"],
+    ["head", "En bref", ...yrs, "Lecture"],
+    ["row", "Chiffre d'affaires", ...P.map((p) => p.ca), `${EX.sales.length} ventes, ${OPENM} mois ouverts la première année`],
+    ["row", "Résultat après cotisations", ...P.map((p) => p.net), "ce qui reste pour toi"],
+    ["row", "Par mois", ...P.map((p) => p.net / 12), `objectif ${eur(EX.pay)} net`],
+    ["row", "Capacité d'autofinancement", ...P.map((p) => p.caf), "résultat et amortissements"],
+    ["row", "Trésorerie en fin d'année", ...P.map((p) => p.close), ""],
+    ["gap"],
+    ["head", "Le démarrage", "Montant", "", "", ""],
+    ["row", "Investissements", INV_KEPT],
+    ["row", "Dépôt, stock, frais de création", Y1.startCash],
+    ["row", "Apport", EX.own],
+    ["row", "Emprunt", EX.loan ? EX.loan.amount : 0, "", "", EX.loan ? `${pct0(EX.loan.rate)} sur ${EX.loan.months / 12} ans` : ""],
+    ["gap"],
+    ["head", "Seuil de rentabilité", String(Y), "", "", ""],
+    ["row", "Sans te verser", BE0, "", "", "chiffre d'affaires sur l'année"],
+    ["row", `Pour te verser ${eur(EX.pay)} par mois`, BEPAY],
+    ["gap"],
+    ["head", "Les scénarios", "Base", EX.prudent.name, "", ""],
+    ["row", "Chiffre d'affaires", CA1, PR.sum("ca")],
+    ["row", "Résultat après cotisations", NET1, PR.sum("net")],
+    ["row", "Trésorerie au plus bas", LOW.close, PR_LOW.close],
+  ]);
+
+  const hyp = [];
+  for (const s of EX.sales) {
+    hyp.push(["section", s.name, "", "", KIND[s.kind]]);
+    if (s.kind === "freq") hyp.push(["row", "Clients par jour, hiver", s.freq.h, "clients", s.note || ""], ["row", "Clients par jour, été", s.freq.e, "clients"], ["row", "Panier moyen", eur2(s.basket), "par client"], ["row", "Coût du panier", eur2(s.cost), "d'après les recettes"]);
+    if (s.kind === "volumes") hyp.push(["row", `${s.unit[0].toUpperCase() + s.unit.slice(1)}s par mois`, Math.max(...s.perMonth), "", "fermé en janvier"], ...s.pieces.map((p) => ["row", p[0], p[1], `pièces à ${eur2(p[2])}`]));
+    if (s.kind === "amount") hyp.push(["row", "Montant sur l'année", eur(s.year), "réparti par mois", s.note || ""], ["row", "Coûts variables", pct(s.ratio, 0), "du montant"]);
+    if (s.kind === "meet") hyp.push(["row", "Prix par personne", eur2(s.price), ""], ["row", "Participants, hiver et été", `${s.people.h} et ${s.people.e}`, "par date"], ["row", "Dates", sumOf(s.dates), "sur l'année"]);
+  }
+  const xHyp = () => xl("Hypothèses", [300, 120, 150, 420], [
+    ["title", "Hypothèses"],
+    ["sub", "Chaque valeur avec sa note : d'où elle vient."],
+    ["head", "Hypothèse", "Valeur", "Unité", "Note"],
+    ["section", "Calendrier"], ["row", "Jours ouverts", OPEN, "jours", closedText],
+    ...hyp,
+    ["section", "Toi"], ["row", "Cotisations", pct0(EX.contrib), "du chiffre d'affaires", "le taux que tu as donné"], ["row", "Rémunération visée", eur(EX.pay), "net par mois"],
+  ], "D9", (EX.sales[0].note || ""));
+
+  const xIncome = () => xl("Compte de résultat", [300, 110, 70, 110, 70, 110, 70], [
+    ["title", "Compte de résultat"],
+    ["sub", "En euros, sans TVA. Les années 2 et 3 : " + EX.growth.map((g) => g[0]).join(" puis ") + " de clients et de volumes."],
+    ["head", "", yrs[0], "%", yrs[1], "%", yrs[2], "%"],
+    ...EX.sales.map((s) => ["row", s.name, ...[Y1, Y2, Y3].flatMap((y, i) => [y.sale(s.key), share(y.sale(s.key), i)])]),
+    ["total", "Chiffre d'affaires", ...P.flatMap((p) => [p.ca, "100 %"])],
+    ["row", "Achats consommés", ...P.flatMap((p, i) => [-p.mat, share(p.mat, i)])],
+    ["total", "Marge brute", ...P.flatMap((p, i) => [p.ca - p.mat, share(p.ca - p.mat, i)])],
+    ["row", "Charges externes", ...P.flatMap((p, i) => [-p.external, share(p.external, i)])],
+    ["row", "Impôts et taxes", ...P.flatMap((p, i) => [-p.taxes, share(p.taxes, i)])],
+    ["row", "Cotisations de l'exploitant", ...P.flatMap((p, i) => [-p.contrib, share(p.contrib, i)])],
+    ["total", "Excédent brut d'exploitation", ...P.flatMap((p, i) => [p.caf + p.interest, share(p.caf + p.interest, i)])],
+    ["row", "Dotations aux amortissements", ...P.flatMap((p, i) => [-p.amort, share(p.amort, i)])],
+    ["total", "Résultat d'exploitation", ...P.flatMap((p, i) => [p.net + p.interest, share(p.net + p.interest, i)])],
+    ["row", "Charges financières", ...P.flatMap((p, i) => [-p.interest, share(p.interest, i)])],
+    ["total", "Résultat de l'exercice", ...P.flatMap((p, i) => [p.net, share(p.net, i)])],
+    ["gap"],
+    ["row", "Capacité d'autofinancement", ...P.flatMap((p) => [p.caf, ""])],
+    ["note", "Les cotisations suivent le taux que tu as donné ; l'impôt sur le revenu n'est pas compté."],
+  ], "B9", "=SOMME(B4:B" + (3 + EX.sales.length) + ")");
+
+  const cashRows = [
+    ["Début du mois", (r) => r.open], ["Démarrage", (r) => r.startFlows], ["Ventes encaissées", (r) => r.cashIn], ["Coûts variables", (r) => -r.variable],
+    ["Charges payées", (r) => -(r.fixed + r.yearlyPaid)], ["Cotisations", (r) => -r.contrib], ...(EX.loan ? [["Échéance d'emprunt", (r) => -(r.interest + r.capital)]] : []),
+    ["Prélèvements", (r) => -r.draw]];
+  const xCash = () => xl("Trésorerie", [170, ...MONTHS.map(() => 70), 84], [
+    ["title", `Plan de trésorerie ${Y}`],
+    ["sub", "En euros, mois par mois. Les charges de l'année sont payées dans leur mois."],
+    ["head", "", ...MONTHS, "Total"],
+    ...cashRows.map(([l, f], k) => ["row", l, ...Y1.rows.map(f), k === 0 ? "" : sumOf(Y1.rows.map(f))]),
+    ["total", "Fin du mois", ...Y1.rows.map((r) => r.close), ""],
+  ], "N13", "=M13");
+
+  const cashStart = sumOf(EX.start.filter((s) => s[2] === "cash").map((s) => s[1]));
+  const fin = [
+    { inv: INV_KEPT, start: cashStart, cap: P[0].capital, draw: P[0].draw, own: EX.own, loan: EX.loan ? EX.loan.amount : 0, caf: P[0].caf },
+    { inv: 0, start: 0, cap: P[1].capital, draw: P[1].draw, own: 0, loan: 0, caf: P[1].caf },
+    { inv: 0, start: 0, cap: P[2].capital, draw: P[2].draw, own: 0, loan: 0, caf: P[2].caf },
+  ];
+  const need = (f) => f.inv + f.start + f.cap + f.draw, res = (f) => f.own + f.loan + f.caf;
+  let acc = 0;
+  const closes = fin.map((f) => (acc += res(f) - need(f)));
+  const xFinancing = () => xl("Plan de financement", [320, 120, 120, 120], [
+    ["title", "Plan de financement"],
+    ["sub", "Ce dont tu as besoin et ce qui le paie, année par année."],
+    ["head", "Besoins", ...yrs],
+    ["row", "Investissements", ...fin.map((f) => f.inv)],
+    ["row", "Dépôt de garantie et stock de départ", ...fin.map((f) => f.start)],
+    ["row", "Remboursement de l'emprunt", ...fin.map((f) => f.cap)],
+    ["row", "Prélèvements", ...fin.map((f) => f.draw)],
+    ["total", "Total des besoins", ...fin.map(need)],
+    ["gap"],
+    ["head", "Ressources", ...yrs],
+    ["row", "Apport", ...fin.map((f) => f.own)],
+    ["row", "Emprunt", ...fin.map((f) => f.loan)],
+    ["row", "Capacité d'autofinancement", ...fin.map((f) => f.caf)],
+    ["total", "Total des ressources", ...fin.map(res)],
+    ["gap"],
+    ["total", "Variation de trésorerie", ...fin.map((f) => res(f) - need(f))],
+    ["row", "Trésorerie en fin d'année", ...closes],
+  ], "B17", "=B16");
+
+  let cum = 0;
+  const reach = Y1.rows.find((r) => (cum += r.ca) >= BE0);
+  const xBreakEven = () => xl("Seuil", [340, 130, 380], [
+    ["title", `Seuil de rentabilité ${Y}`],
+    ["sub", "Le chiffre d'affaires qui couvre les charges, puis ta rémunération."],
+    ["head", "", "Montant", "Lecture"],
+    ["row", "Chiffre d'affaires prévu", CA1],
+    ["row", "Coûts variables", -VAR1, pct(VAR1 / CA1) + " du chiffre d'affaires"],
+    ["row", "Taux de marge, cotisations déduites", pct(RATE), "ce qui reste de chaque euro vendu"],
+    ["row", "Charges fixes, amortissements, intérêts", -CHARGES1],
+    ["total", "Seuil sans te verser", BE0, reach ? `atteint fin ${MONTH[reach.i]}` : "pas atteint dans l'année"],
+    ["row", `Rémunération visée, ${eur(EX.pay)} par mois`, -12 * EX.pay],
+    ["total", "Seuil pour te verser ta rémunération", BEPAY, CA1 >= BEPAY ? `dépassé de ${eur(CA1 - BEPAY)}` : `il manque ${eur(BEPAY - CA1)}`],
+  ], "B8", "=B7/B6");
+
+  const xInvest = () => xl("Investissements", [320, 100, 100, 60, 100, 100, 100, 110], [
+    ["title", "Investissements et amortissements"],
+    ["sub", "Le montant retenu de chaque poste, amorti en ligne droite à partir de janvier."],
+    ["head", "Poste", "Basse", "Retenu", "Durée", yrs[0], yrs[1], yrs[2], "Reste à amortir"],
+    ...EX.invest.map((r) => { const d = r[7] && r[5] ? r[5] / r[7] : 0; return ["row", `${r[2]} (${r[0].toLowerCase()})`, r[3], r[5], r[7] ? `${r[7]} ans` : "", d, d, d, r[5] - 3 * d]; }),
+    ["total", "Total", INV_LOW, INV_KEPT, "", AMORT1, AMORT1, AMORT1, INV_KEPT - 3 * AMORT1],
+  ], "F4", "=C4/5");
+
+  const schedule = [];
+  if (EX.loan) {
+    let left = EX.loan.amount; const m = EX.loan.rate / 12;
+    for (let yr = 0; yr * 12 < EX.loan.months + 1; yr++) {
+      let int = 0, cap = 0, n = 0;
+      for (let k = 0; k < 12; k++) { const idx = yr * 12 + k - 1; if (idx < 0 || idx >= EX.loan.months) continue; const i = left * m; int += i; cap += Y1.payment - i; left -= Y1.payment - i; n++; }
+      if (n) schedule.push(["row", String(Y + yr), n, int + cap, int, cap, Math.max(0, left)]);
+    }
+  }
+  const xLoan = () => xl("Emprunt", [140, 90, 120, 110, 110, 130], [
+    ["title", "Emprunt"],
+    ["sub", EX.loan ? `${eur(EX.loan.amount)} à ${pct0(EX.loan.rate)} sur ${EX.loan.months / 12} ans, ${eur2(Y1.payment)} par mois dès février ${Y}.` : "Aucun emprunt."],
+    ["head", "Année", "Échéances", "Payé", "Intérêts", "Capital", "Restant dû"],
+    ...schedule,
+    ...(schedule.length ? [["total", "Total", sumOf(schedule.map((s) => s[2])), sumOf(schedule.map((s) => s[3])), sumOf(schedule.map((s) => s[4])), sumOf(schedule.map((s) => s[5])), ""]] : []),
+  ], "C4", "=12*" + eur2(Y1.payment).replace(" €", ""));
+  const SHEETS = [
+    ["Prev2-xl-synthese", "Export, la synthèse", xSummary, "La première feuille, pour qui lit vite : les trois années, le démarrage, le seuil et les scénarios. Le nom du fichier dit l'année et l'établissement."],
+    ["Prev2-xl-hypotheses", "Export, les hypothèses", xHyp, "Choix 10 : chaque hypothèse avec sa valeur, son unité et sa note, vente par vente. C'est la feuille que la banque questionne."],
+    ["Prev2-xl-resultat", "Export, le compte de résultat", xIncome, "Les trois années dans la forme qu'attend un comptable : marge brute, charges externes, impôts et taxes, cotisations, excédent brut, amortissements, résultat, capacité d'autofinancement. Chaque chiffre en part du chiffre d'affaires."],
+    ["Prev2-xl-tresorerie", "Export, le plan de trésorerie", xCash, "Les douze mois de la première année, comme l'écran Trésorerie, avec un total par ligne."],
+    ["Prev2-xl-financement", "Export, le plan de financement", xFinancing, "Ce qui manquait aux maquettes : les besoins (investissements, dépôt, stock, remboursement, prélèvements) et les ressources (apport, emprunt, capacité d'autofinancement) sur trois ans."],
+    ["Prev2-xl-seuil", "Export, le seuil de rentabilité", xBreakEven, "Le calcul du seuil, ligne à ligne, et le mois où il est atteint."],
+    ["Prev2-xl-investissements", "Export, les amortissements", xInvest, "Chaque investissement, sa durée et sa dotation de chaque année."],
+    ["Prev2-xl-emprunt", "Export, l'échéancier", xLoan, "L'emprunt année par année : intérêts, capital et restant dû."],
+  ];
 
   return {
     figures: { Y1, Y2, Y3, PR, CA1, NET1, NETM, BE0, BEPAY, LOW, PR_LOW, BUSY, NEEDS },
@@ -436,6 +641,7 @@ export function forecast(EX) {
       ["Prev2-trois-ans", "Sur 3 ans", scr3Years, "Choix 7 : trois années, la première mois par mois, les suivantes par une évolution en % et les charges datées. C'est ce que demande une banque."],
       ["Prev2-scenario", "Un scénario prudent", scrScenario, "Les scénarios restent : une copie de la base avec ce qu'elle change, ici moins de clients et moins d'événements, comparée ligne à ligne."],
       ["Prev2-export", "Exporter le prévisionnel", scrExport, "L'export suit le dossier d'une banque : compte de résultat sur 3 ans, plan de trésorerie, plan de financement, seuil et hypothèses avec leurs notes."],
+      ...SHEETS,
     ],
   };
 }
