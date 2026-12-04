@@ -82,7 +82,7 @@ Answered on the decision board on 2026-11-30, no point to discuss.
 - Q-410: mockups are HTML files in the repository, shown to Bram on a private page.
 - Q-411: Bram validates the screens.
 - Q-412: Bram chooses the visual direction on two or three directions mocked up on the home screen and the recipe page.
-- Q-413: a light theme only.
+- Q-413: a light theme only. Reversed on 2026-12-04: the redesign on Prune A brings the dark appearance ("The redesign on Prune A, lot 12", P-1).
 - Q-414: a package of components of our own, on accessible unstyled primitives from a recognised library, presented in the PR that adds it.
 - Q-415: the texts of the interface are in French only, in a catalog of texts.
 - Q-416: the writes of the assistant are controlled on the Activity page: requests to validate on top, then the journal with undo.
@@ -417,7 +417,7 @@ Decided by Bram on 2026-12-03, asked which of the three Mac directions the desig
 
 Decided by Bram on 2026-12-03, asked whether the icon is found from the name by a lexicon and chosen by hand, or by AI as well: "Lexique + choix manuel".
 
-- The icon is a value of the recipe or the article, kept with it, out of the catalogue of the design system Prune A (99 icons in six groups, [`design/prune-a/build/pastry.mjs`](design/prune-a/build/pastry.mjs)). It is not guessed again at each display.
+- The icon is a value of the recipe or the article, kept with it, out of the catalogue of the design system Prune A (171 icons in nine groups, corrected on 2026-12-04 from "99 in six" to match the catalogue, [`design/prune-a/build/pastry.mjs`](design/prune-a/build/pastry.mjs)). It is not guessed again at each display.
 - When a recipe or an article is created, its icon is suggested from its name by a lexicon of French keywords per icon, compared without accents, plurals or capitals; the first word of the name wins when several match, the icon of the category when none does. The core makes the match, as for any calculation (see "The interface only shows").
 - It is changed by hand: a click on the badge opens the grid of the catalogue, searched with the same keywords. No AI suggests the icon; the MCP connector can still write it like any other value.
 
@@ -585,3 +585,42 @@ Claude's calls, 2026-12-03, for CPT-18.8; Bram can reverse each.
 - The client of the updater installs ring's provider of rustls itself (`rustls` 0.23.46, the version and the feature the plugin resolves), so that it builds whether or not the plugin installed it first. The tests build the errors of a signature with `minisign-verify` 0.3.0 and `base64` 0.23.1, development dependencies at the versions the plugin resolves.
 - `tauri-plugin-updater` keeps its default features (rustls with ring, the proxy of the system, zip for Windows alone), as Ranch's. Of what it added to the lockfile, `rustls` was taken at 0.23.46, `zip` at 9.8.0 and `constant_time_eq` at 0.6.1, the latest releases published two weeks before, where cargo took newer ones. No process plugin: the start again is a detached shell of the application's own, and `restart` is Tauri's.
 - The ticket's Evidence, a screenshot of the dialog, is taken in Bram's human test: no automated run launches the application.
+
+### When IA1 and the redesign are merged
+
+Decided by Bram on 2026-12-03, after CPT-24.7: "Après avoir terminé cette stack, je veux une nouvelle stack pour le redesign. Dans la foulée on mergera les 2 après la R1."
+
+- The tickets of milestone UI are written once IA1 is developed, and developed as a second stack of branches, its first based on the last branch of IA1 (`cpt-24.9`).
+- Neither stack is merged before R1; both are merged after it, IA1 first.
+
+### The redesign on Prune A, lot 12
+
+Decided by Bram on 2026-12-04. Asked whether the Prune A reference counts as the validated mockup of milestone UI: "Oui". Then the open points of [`design/prune-a/redesign.md`](design/prune-a/redesign.md), section 7, asked one by one; each answer is Claude's recommendation except P-6.
+
+- P-1. The dark appearance comes, as the last slice of screens, following the system, with the setting Automatique, Clair, Sombre; High Sierra stays light. Q-413 is reversed.
+- P-2. Réglages is a window of its own, opened by ⌘,, one instance, with what M1 holds: Général (Apparence), Données (the folder, the last export, Exporter, Importer), Mises à jour. The folder is shown in the Finder by a command of the shell, without a plugin.
+- P-3. The Assistant settings that IA1 built as a page of the main window move into that window as its pane Assistant, restyled.
+- P-4. The menus take, in this milestone: Réglages… ⌘,, Nouvelle recette ⌘N, Nouvel article ⇧⌘N, Imprimer la fiche technique… ⌘P, Ajouter un composant ⇧⌘A, Ajouter une étape ⇧⌘E, Dupliquer ⌘D, Supprimer ⌘⌫, Rechercher ⌘F, Recettes ⌘1, Achats ⌘2, Activité ⌘4, Fiche technique ou édition ⌘E. The channel, labour, packaging, the new window, the tabs, the help and the journal's undo wait for their milestones.
+- P-5. A right click opens a native menu (Tauri's `Menu.popup`); the menu of "…" is drawn in HTML.
+- P-6. "Aller à…" (⌘K) is in this milestone, against the recommendation: a palette whose search is the core's, over the recipes, the categories, the articles and the commands.
+- P-7. Back and forward sit in the toolbar of a page reached from a list, on the router's history.
+- P-8. One main window and Réglages; no new window and no tabs.
+- P-9. The appearance setting is a preference of the station, kept by the shell beside the data, not journaled, not exported.
+- P-10. The colours and icons of the existing categories map to the new sets by a table written in the core's ticket (CPT-25.8), which the migration applies.
+- P-11. The window is at least 1180 by 720.
+- P-12. The layout under 760 and the screenshots at 390 are removed, and engineering.md says so.
+- P-13. No status card at the foot of the sidebar; the pane Assistant says the last change an assistant made, from the journal.
+- P-14. The first group of the list of recipes is "À compléter", the incomplete recipes, until M2 brings "À regarder".
+- P-15. The name of a recipe is edited in place in the toolbar's title, its yield in a popover from the subtitle.
+- P-16. A recipe or an article is deleted without a question, the banner offering "Annuler", as decided for CPT-07.12; "Supprimer la recette" loses its ellipsis; "Supprimer l'article" goes into the "…" of the article's inspector.
+- P-17. The undo banner keeps no time; Prune A's guideline is corrected.
+- P-18. The sheet "Nouvel article" holds its first offer, optional, written by the core in one unit with the article.
+- P-19. The day of a price is typed as text and read by the core in French, refused on its field when it cannot be read.
+- P-20. Every station has the hue `slate` on Activité, its name telling them apart.
+- P-21. The copy drafted in the mockups is kept as drawn, the About panel saying "© 2026 Bram van Osta".
+- P-22. The interface icons come from the new icon package; `lucide-react` leaves `packages/ui`.
+- P-23. The decision on icons is corrected to the catalogue: 171 icons in nine groups.
+- P-24. No translucent sidebar: a solid plum on every Mac.
+- P-25. An update is downloaded at start without a word and installed when Comptoir quits, a card at the foot of the sidebar offering "Redémarrer"; the window of its notes opens for "Nouveautés" and for "Rechercher les mises à jour…".
+- The versions of M1 of the screens that Prune A drew with figures of M2 or M3 are not drawn again for a validation: the tickets describe them, from section 2 of the specification, and their screenshots are compared with the mockup in their evidence.
+

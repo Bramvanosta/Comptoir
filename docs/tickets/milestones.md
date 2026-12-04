@@ -15,11 +15,11 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | Mobile | Mobile application | A native mobile application, offline, with the same core and the same synchronisation | to title |
 | R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8 |
 | IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | 9, written in full (epic 24, CPT-24.1 to CPT-24.9) |
-| UI | Redesign on Prune A | The interface redesigned on Prune A, mocked up by its own session | to title |
+| UI | Redesign on Prune A | The interface redesigned on Prune A: the Mac frame, its tokens, icons and components, every screen of M1 and IA1 on them, "Aller à…", the menus, the Réglages window, updates in the background and the dark appearance | 30, written in full (epic 25, CPT-25.1 to CPT-25.30) |
 | AL | Allergens and printed dossier | The allergens of a recipe drawn from its ingredients, on the printed sheet and printed alone as a poster or labels | to title |
 | IA | AI in the application | The other uses of the analysis of 2026-12-03: steps from a text, steps rewritten, a recipe reviewed, the palette that reads a sentence, the panel Demander, allergens proposed | to title |
 
-The tickets of M0, M1, M2 and IA1 are written in full; the mockups of M1 were validated by Bram on 2026-11-30, those of M2 on 2026-12-01, those of IA1 on 2026-12-03. Those of M3 are titled in the notes of their epic's README, and written once the screens of their slice are mocked up and validated (Q-603).
+The tickets of M0, M1, M2, IA1 and UI are written in full; the mockups of M1 were validated by Bram on 2026-11-30, those of M2 on 2026-12-01, those of IA1 on 2026-12-03, the Prune A reference as the mockup of UI on 2026-12-04. Those of M3 are titled in the notes of their epic's README, and written once the screens of their slice are mocked up and validated (Q-603).
 
 Where earlier documents say "M1" for the first usable version, it now means M1 to M3. The application became a desktop application on 2026-12-02 ([`../decisions.md`](../decisions.md), "A desktop application"): D0 comes before the rest of M1, and the tickets of M1 and M2 written for the web are rewritten for the port before they start, their acceptance criteria kept where the behaviour is the same.
 
@@ -53,6 +53,7 @@ The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisi
 | 22 | Synchronisation | S |
 | [23](23-interface-on-safari-13-1/README.md) | The interface on the WebKit of Safari 13.1 | M1 |
 | [24](24-recipe-from-a-photo/README.md) | A recipe from a photo | IA1 |
+| [25](25-interface-on-prune-a/README.md) | The interface on Prune A | UI |
 
 Epic numbers are never reused. The forecast and invoice reading get their epics when M4 approaches.
 
@@ -86,6 +87,8 @@ M2 opens with the venue as an object and its settings, CPT-12.5, CPT-12.1, CPT-1
 
 IA1 runs in this order, each ticket a branch stacked on the one before it, none merged before Bram has tested the flow on his Mac: CPT-24.1, CPT-24.2, CPT-24.3, CPT-24.4, CPT-24.5, CPT-24.6, CPT-24.7, CPT-24.8, CPT-24.9.
 
+UI runs in this order, each ticket a branch stacked on the one before it, the first on `cpt-24.9`, neither stack merged before R1 ([`../decisions.md`](../decisions.md), "When IA1 and the redesign are merged"): the foundations, CPT-25.1 (tokens, type and fonts), CPT-25.2 (the icon package), CPT-25.3 to CPT-25.5 (the components), CPT-25.6 (the frame and the Mac window); the core, CPT-25.7 to CPT-25.15 (icons, categories, counts, the typed day, the article with its offer, the export and the import from a page, the search); the screens, CPT-25.16 to CPT-25.23 (recipes, the recipe page, its adder, its sheet, articles, suppliers and Activité, the recipe from a photo); then CPT-25.24 (the icon chosen by hand), CPT-25.25 ("Aller à…"), CPT-25.26 (the dark appearance), CPT-25.27 (the menus), CPT-25.28 (Réglages), CPT-25.29 (updates in the background) and CPT-25.30 (the end).
+
 ## Human tests collected for the acceptance of a milestone
 
 Autonomy is `autonomous`: Claude pushes a ticket to `main` once every local check passes, and the tests only a person can run are collected here, per milestone, for Bram to run at its acceptance.
@@ -117,3 +120,7 @@ IA1:
 - CPT-24.1: paste his own key in the Réglages, see it accepted by its last four characters, and find it in Keychain Access.
 - CPT-24.3: the live run of the reading on the fictional sheet of the repository, with his key.
 - CPT-24.9: the pastry chef photographs a sheet of her own, sends it by AirDrop, drops it on "Nouvelle recette depuis une photo", corrects the draft and creates the recipe; then the recipe page and the Activité page.
+
+UI:
+
+- CPT-25.30: on the Intel Mac on High Sierra and on a recent Mac, the release candidate of UI on a temporary data folder: every screen of M1 and IA1, the menus, the right click, Réglages, and both appearances on the recent Mac, with their screenshots.
