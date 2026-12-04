@@ -1,0 +1,13 @@
+<!-- @dsCard group="Content" height=70 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Change</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview" }, h("div", { className: "pa-preview-row" }, h(P.Change, { before: "550 g", after: "600 g" }), h(P.Change, { before: "43,9 %", after: "40,3 %", tone: "good" }), h(P.Change, { before: "16,5 %", after: "11,9 %", tone: "bad" })));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

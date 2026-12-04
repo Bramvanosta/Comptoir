@@ -1,0 +1,13 @@
+<!-- @dsCard group="Content" height=110 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>SectionHeader</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview pa-preview-col", style: { width: 560 } }, h(P.SectionHeader, { title: "Étapes", meta: "6, avec 40 min de travail, 25 min de four et 2 h de repos" }), h(P.SectionHeader, { hue: "gold", icon: "citrus", title: "Tartes et flans", meta: "4 recettes" }), h(P.SectionHeader, { title: "Le travail" }, h(P.Button, { size: "small" }, "Changer à partir d'une date")));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>
