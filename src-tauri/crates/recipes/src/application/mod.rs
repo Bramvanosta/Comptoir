@@ -9,6 +9,7 @@ pub mod change_recipe;
 pub mod change_step;
 pub mod components_read;
 pub mod create_category;
+pub mod create_from_draft;
 pub mod create_recipe;
 pub mod delete_recipe;
 pub mod duplicate_recipe;

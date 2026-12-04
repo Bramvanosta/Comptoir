@@ -47,6 +47,10 @@ pub use application::components_read::{
 pub use application::create_category::{
     CreateCategoryOutcome, CreateCategoryPorts, CreateCategoryRequest, create_category,
 };
+pub use application::create_from_draft::{
+    DraftLineOf, DraftLineOutcome, DraftLineToCreate, DraftOutcome, DraftToCreate,
+    create_from_draft_in_a_unit,
+};
 pub use application::create_recipe::{
     CreateRecipeOutcome, CreateRecipePorts, CreateRecipeRequest, create_recipe,
 };

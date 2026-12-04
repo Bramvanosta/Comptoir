@@ -2,18 +2,37 @@
 //! the reading transcribed it becomes a draft whose every number, unit and match is the core's,
 //! matched to the articles and the recipes of the station. It writes nothing.
 
+use std::collections::HashMap;
 use std::fmt::Display;
 
-use comptoir_kernel::shown_count;
-use comptoir_purchasing::{self as purchasing, ArticleReading, list_articles};
-use comptoir_recipes::{
-    self as recipes, IngredientReading, RecipeNamed, RecipeReading, SheetAsRead, draft_of,
-    list_recipes,
+use comptoir_journal::{Actor, Entries, Outcome, WriteUnit};
+use comptoir_kernel::{IdGenerator, Refusal, shown_count};
+use comptoir_purchasing::{
+    self as purchasing, ArticleAddition, ArticleDescription, ArticleReading, ArticleRepository,
+    create_article_in_a_unit, list_articles,
 };
+use comptoir_recipes::{
+    self as recipes, AddStepOutcome, ComponentAddingOutcome, ComponentOutcome, DraftLineOf,
+    DraftLineOutcome, DraftLineToCreate, DraftOutcome, DraftToCreate, IngredientReading,
+    Ingredients, NestedRecipeAddingOutcome, RecipeDescription, RecipeNamed, RecipeOutcome,
+    RecipeReading, RecipeRepository, SheetAsRead, StepContent, YieldDescription,
+    create_from_draft_in_a_unit, draft_of, list_recipes,
+};
+use uuid::Uuid;
 
-use super::recipes::quantity_of_a_line;
+use super::components::LONGEST_NOTE_READ;
+use super::input::{
+    LONGEST_NAME_READ, bounded, name_refused, quantity_refused, typed_bounded, typed_quantity,
+};
+use super::recipes::{
+    LONGEST_YIELD_NOUN_READ, failed, name_already_used, name_judged, noun_refused,
+    quantity_of_a_line,
+};
+use super::steps::{LONGEST_APPLIANCE_READ, LONGEST_TEXT_READ, name_of as step_field_name};
 use crate::contract::{
-    DraftAppliance, DraftContent, DraftLine, DraftStep, DraftYield, ErrorDto, RecipeDraft,
+    ArticleCreatedFromDraft, DraftAppliance, DraftContent, DraftCreation, DraftLine,
+    DraftLineCreation, DraftLineKept, DraftStep, DraftStepCreation, DraftYield, ErrorDto,
+    RecipeCreatedFromDraft, RecipeDraft, sentence_of,
 };
 use crate::profitability::CostsPorts;
 use crate::recipes::as_recipes_read_it;
@@ -104,5 +123,287 @@ fn step_shown(step: &recipes::DraftStep) -> DraftStep {
                 minutes,
             })
         }),
+    }
+}
+
+/// What creating a recipe from its draft goes through: the unit, composed with the source of its
+/// writes (`photo`) where the command is, the articles of Purchasing read inside it, what gives an
+/// identifier, and the actor every write is journaled with.
+pub struct DraftCreationPorts<'a, U, I> {
+    pub unit: &'a U,
+    pub ingredients: &'a I,
+    pub ids: &'a dyn IdGenerator,
+    pub actor: &'a Actor,
+}
+
+/// A new ingredient of the draft, defined before the unit, and the lines it is the article of.
+struct NewArticle {
+    article: purchasing::Article,
+    first_line: usize,
+}
+
+/// Creates the recipe of the draft as the person kept it, all in one unit journaled with the
+/// actor and the source of the ports: its new ingredients as articles without a price, the
+/// recipe, its components and its steps, each through the rules of a recipe typed by hand. Every
+/// field is read before the unit, the first one refused named by its path (`lines.2.quantity`);
+/// a new ingredient whose folded name is an article's takes that article, and two lines of one new
+/// ingredient take one article. A refusal inside the unit, a recipe's name already used included,
+/// keeps nothing of it, no article included.
+pub async fn create_recipe_from_draft_inner<U, I, E>(
+    ports: &DraftCreationPorts<'_, U, I>,
+    draft: DraftCreation,
+) -> Result<RecipeCreatedFromDraft, ErrorDto>
+where
+    U: WriteUnit<Error = E> + ArticleReading<Error = E>,
+    U::Stores: ArticleRepository<Error = E> + RecipeRepository<Error = E>,
+    I: Ingredients<U::Stores, Error = E>,
+    E: Display + std::error::Error + Send + Sync + 'static,
+{
+    typed_bounded("name", &draft.name, LONGEST_NAME_READ)?;
+    name_judged(&draft.name)?;
+    let yield_quantity = typed_quantity("yield", &draft.r#yield)?;
+    if let Some(noun) = &draft.yield_noun {
+        typed_bounded("yieldNoun", noun, LONGEST_YIELD_NOUN_READ)?;
+    }
+    let (lines, new_articles) = lines_read(ports, &draft.lines).await?;
+    let steps = steps_read(&draft.steps)?;
+    let to_create = DraftToCreate {
+        recipe: RecipeDescription {
+            id: ports.ids.new_id().into(),
+            name: draft.name.clone(),
+            r#yield: YieldDescription {
+                quantity: yield_quantity.clone(),
+                noun: draft.yield_noun.clone(),
+            },
+            category_id: draft.category_id.map(Into::into),
+        },
+        lines,
+        steps,
+    };
+    let (ingredients, ids) = (ports.ingredients, ports.ids);
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        for new in &new_articles {
+            let addition = create_article_in_a_unit(stores, entries, &new.article).await?;
+            if addition != ArticleAddition::Added {
+                let message = format!("an article is already named {}", new.article.name().value());
+                let field = format!("lines.{}.content.name", new.first_line);
+                let refused = ErrorDto::invalid_input(field, &message);
+                return Ok(Outcome::Undo(Err(Err(refused))));
+            }
+        }
+        Ok(
+            match create_from_draft_in_a_unit(stores, entries, ingredients, ids, &to_create).await?
+            {
+                Ok(recipe) => Outcome::Commit(Ok(recipe)),
+                Err(refusal) => Outcome::Undo(Err(Ok(refusal))),
+            },
+        )
+    };
+    let created = ports.unit.run(ports.actor, work).await.map_err(failed)?;
+    let recipe: recipes::Recipe = created.map_err(|refusal| match refusal {
+        Ok(refusal) => draft_refused(&draft, &to_create, &refusal),
+        Err(refused) => refused,
+    })?;
+    let created: Vec<ArticleCreatedFromDraft> = new_articles
+        .iter()
+        .map(|new| ArticleCreatedFromDraft {
+            id: Uuid::from(new.article.id()).to_string(),
+            name: new.article.name().value().to_string(),
+        })
+        .collect();
+    Ok(RecipeCreatedFromDraft {
+        id: recipe.id().to_string(),
+        created_shown: created_said(&created),
+        articles_created: created,
+    })
+}
+
+/// What the screen says once the recipe is created, naming the articles created with it.
+fn created_said(created: &[ArticleCreatedFromDraft]) -> String {
+    let names: Vec<&str> = created
+        .iter()
+        .map(|article| article.name.as_str())
+        .collect();
+    match names.len() {
+        0 => "Recette créée depuis la photo.".to_string(),
+        1 => format!(
+            "Recette créée depuis la photo, avec 1 nouvel article sans prix{NARROW}: {}.",
+            names[0]
+        ),
+        count => format!(
+            "Recette créée depuis la photo, avec {count} nouveaux articles sans prix{NARROW}: {}.",
+            names.join(", ")
+        ),
+    }
+}
+
+/// The space French puts before a colon, narrow and never broken.
+const NARROW: &str = "\u{202F}";
+
+/// The lines of the draft read, each new ingredient defined once by its folded name, or the
+/// existing article of that folded name taken instead; or the refusal of the first field refused.
+async fn lines_read<U, I, E>(
+    ports: &DraftCreationPorts<'_, U, I>,
+    typed: &[DraftLineCreation],
+) -> Result<(Vec<DraftLineToCreate>, Vec<NewArticle>), ErrorDto>
+where
+    U: ArticleReading<Error = E>,
+    E: Display,
+{
+    let asks_for_new = typed
+        .iter()
+        .any(|line| matches!(line.content, DraftLineKept::NewIngredient { .. }));
+    let existing: HashMap<String, purchasing::ArticleId> = if asks_for_new {
+        list_articles(ports.unit)
+            .await
+            .map_err(ErrorDto::database)?
+            .iter()
+            .map(|article| (article.name().folded().to_string(), article.id()))
+            .collect()
+    } else {
+        HashMap::new()
+    };
+    let mut new_articles: Vec<NewArticle> = Vec::new();
+    let mut lines = Vec::with_capacity(typed.len());
+    for (index, line) in typed.iter().enumerate() {
+        let quantity = typed_quantity(&format!("lines.{index}.quantity"), &line.quantity)?;
+        if let Some(note) = &line.note {
+            bounded(&format!("lines.{index}.note"), note, LONGEST_NOTE_READ)?;
+        }
+        let of = match &line.content {
+            DraftLineKept::Article { id } => DraftLineOf::Article((*id).into()),
+            DraftLineKept::Recipe { id } => DraftLineOf::Recipe((*id).into()),
+            DraftLineKept::NewIngredient { name, unit } => {
+                let field = format!("lines.{index}.content.name");
+                typed_bounded(&field, name, LONGEST_NAME_READ)?;
+                let article = purchasing::Article::define(ArticleDescription {
+                    id: ports.ids.new_id().into(),
+                    name: name.clone(),
+                    article_type: purchasing::ArticleType::Ingredient,
+                    unit: (*unit).into(),
+                    piece_weight: None,
+                    litre_weight: None,
+                })
+                .map_err(|refusal| name_refused(&field, name, &refusal.message))?;
+                let folded = article.name().folded().to_string();
+                let id = match existing.get(&folded) {
+                    Some(id) => *id,
+                    None => match new_articles
+                        .iter()
+                        .find(|new| new.article.name().folded() == folded)
+                    {
+                        Some(new) => new.article.id(),
+                        None => {
+                            let id = article.id();
+                            new_articles.push(NewArticle {
+                                article,
+                                first_line: index,
+                            });
+                            id
+                        }
+                    },
+                };
+                DraftLineOf::Article(Uuid::from(id).into())
+            }
+        };
+        lines.push(DraftLineToCreate {
+            of,
+            quantity,
+            note: line.note.clone(),
+        });
+    }
+    Ok((lines, new_articles))
+}
+
+/// The steps of the draft read, their times whole minutes when typed.
+fn steps_read(typed: &[DraftStepCreation]) -> Result<Vec<StepContent>, ErrorDto> {
+    typed
+        .iter()
+        .enumerate()
+        .map(|(index, step)| {
+            let field = |name: &str| format!("steps.{index}.{name}");
+            bounded(&field("text"), &step.text, LONGEST_TEXT_READ)?;
+            let appliance = step
+                .appliance
+                .as_deref()
+                .filter(|name| !name.trim().is_empty());
+            if let Some(appliance) = appliance {
+                bounded(&field("appliance"), appliance, LONGEST_APPLIANCE_READ)?;
+            }
+            Ok(StepContent {
+                text: step.text.clone(),
+                working_time: minutes_of(&field("workingTime"), step.working_time.as_deref())?,
+                appliance: appliance.map(str::to_string),
+                appliance_time: minutes_of(
+                    &field("applianceTime"),
+                    step.appliance_time.as_deref(),
+                )?,
+                resting_time: minutes_of(&field("restingTime"), step.resting_time.as_deref())?,
+            })
+        })
+        .collect()
+}
+
+/// A time typed, whole minutes, none when blank or left out.
+fn minutes_of(field: &str, typed: Option<&str>) -> Result<Option<i64>, ErrorDto> {
+    let Some(text) = typed.map(str::trim).filter(|text| !text.is_empty()) else {
+        return Ok(None);
+    };
+    match text.parse::<i64>() {
+        Ok(minutes) if text.chars().all(|c| c.is_ascii_digit()) => Ok(Some(minutes)),
+        _ => Err(ErrorDto::invalid_input(
+            field,
+            "a time is a whole number of minutes",
+        )),
+    }
+}
+
+/// The refusal of the draft, about the field of the first thing refused.
+fn draft_refused(
+    draft: &DraftCreation,
+    to_create: &DraftToCreate,
+    refusal: &Refusal<DraftOutcome>,
+) -> ErrorDto {
+    let message = refusal.message.as_str();
+    match refusal.outcome {
+        DraftOutcome::Recipe(RecipeOutcome::InvalidName) => {
+            name_refused("name", &draft.name, message)
+        }
+        DraftOutcome::Recipe(RecipeOutcome::InvalidYield) => {
+            quantity_refused("yield", &to_create.recipe.r#yield.quantity, message)
+        }
+        DraftOutcome::Recipe(RecipeOutcome::InvalidYieldNoun) => {
+            noun_refused(draft.yield_noun.as_deref(), message)
+        }
+        DraftOutcome::NameAlreadyUsed => name_already_used(sentence_of(message), None),
+        DraftOutcome::Line { index, outcome } => {
+            let field = |name: &str| format!("lines.{index}.{name}");
+            let quantity = &to_create.lines[index].quantity;
+            match outcome {
+                DraftLineOutcome::Component(ComponentAddingOutcome::Component(
+                    ComponentOutcome::InvalidQuantity,
+                ))
+                | DraftLineOutcome::NestedRecipe(NestedRecipeAddingOutcome::InvalidQuantity) => {
+                    quantity_refused(&field("quantity"), quantity, message)
+                }
+                DraftLineOutcome::Component(ComponentAddingOutcome::Component(
+                    ComponentOutcome::InvalidNote,
+                ))
+                | DraftLineOutcome::NestedRecipe(NestedRecipeAddingOutcome::InvalidNote) => {
+                    ErrorDto::invalid_input(field("note"), message)
+                }
+                DraftLineOutcome::Component(_)
+                | DraftLineOutcome::UnknownArticle
+                | DraftLineOutcome::UnknownRecipe => {
+                    ErrorDto::invalid_input(field("content"), message)
+                }
+            }
+        }
+        DraftOutcome::Step { index, outcome } => {
+            let name = AddStepOutcome::from(outcome)
+                .field()
+                .map_or("text", step_field_name);
+            ErrorDto::invalid_input(format!("steps.{index}.{name}"), message)
+        }
     }
 }

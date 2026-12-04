@@ -41,6 +41,7 @@ pub use application::correct_purchase_price::{
 };
 pub use application::create_article::{
     CreateArticleOutcome, CreateArticlePorts, CreateArticleRequest, create_article,
+    create_article_in_a_unit,
 };
 pub use application::create_supplier::{
     CreateSupplierOutcome, CreateSupplierPorts, CreateSupplierRequest, create_supplier,

@@ -120,3 +120,17 @@ async fn add_with_its_entry<S: ArticleRepository>(
     entries.record(JOURNALED_ARTICLE.created(article.id().to_string(), fields, article));
     Ok(Outcome::Commit(addition))
 }
+
+/// Keeps an article defined already and records its creation, through the stores of a unit the
+/// caller runs beside writes of its own, such as a recipe created from its draft (CPT-24.6). Gives
+/// `NameAlreadyUsed` and keeps nothing when an article has its name, whatever the case of its
+/// letters: the caller then undoes the unit.
+pub async fn create_article_in_a_unit<S: ArticleRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    article: &Article,
+) -> Result<ArticleAddition, S::Error> {
+    Ok(match add_with_its_entry(stores, entries, article).await? {
+        Outcome::Commit(addition) | Outcome::Undo(addition) => addition,
+    })
+}
