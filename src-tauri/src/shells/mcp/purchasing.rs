@@ -412,6 +412,7 @@ impl ComptoirMcp {
             article_type: input.article_type,
             unit: input.unit,
             icon: input.icon,
+            first_offer: None,
         };
         answer_of(create_article_inner(&self.purchasing().ports(), creation).await)
     }

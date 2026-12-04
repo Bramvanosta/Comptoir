@@ -95,6 +95,7 @@ async fn a_recipe_read_at_one_time_asks_as_many_statements_with_one_ingredient_a
                 piece_weight: None,
                 litre_weight: None,
                 icon: None,
+                first_offer: None,
             },
         )
         .await

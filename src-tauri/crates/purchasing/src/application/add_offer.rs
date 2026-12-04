@@ -107,7 +107,7 @@ where
 
 /// The work of the unit: reads the offers of the article for a change, then the supplier, and
 /// keeps the offer as the offers of the article add it, with its entry.
-async fn add_with_its_entry<S, E>(
+pub(super) async fn add_with_its_entry<S, E>(
     stores: &mut S,
     entries: &mut Entries,
     defined: &Offer,

@@ -28,10 +28,10 @@ pub use about::About;
 pub use articles::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,
     ArticleOnItsPage, ArticleType, ArticleUnitPrice, ArticleUse, ArticleUseKind, ArticleUses,
-    Articles, Conversion, ListedArticle, MissingConversion, Named, NoUnitPriceKind,
-    NoUnitPriceReason, NotPriced, PackDoesNotConvert, PreferredOffer, Priced, ShownArticle,
-    ShownArticles, ShownPreferredOffer, ShownUnitPrice, ShownWeight, UsesAsAnIngredient,
-    UsesOfAnArticle,
+    Articles, Conversion, FirstOfferCreation, ListedArticle, MissingConversion, Named,
+    NoUnitPriceKind, NoUnitPriceReason, NotPriced, PackDoesNotConvert, PreferredOffer, Priced,
+    ShownArticle, ShownArticles, ShownPreferredOffer, ShownUnitPrice, ShownWeight,
+    UsesAsAnIngredient, UsesOfAnArticle,
 };
 pub use assistant::AssistantSettings;
 pub use categories::{

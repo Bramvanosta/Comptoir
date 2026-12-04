@@ -1534,3 +1534,106 @@ async fn cpt_25_7_ac2_and_ac3_an_article_keeps_the_icon_its_name_suggests_then_t
     assert_eq!(the_one(&listed, "articles", &id)["icon"], json!("beurre"));
     assert_eq!(the_one(&listed, "articles", &unnamed)["icon"], json!("the"));
 }
+
+/// The number of entries of the change journal on SQLite.
+async fn journal_length(station: &OnSqlite) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM change_entry")
+        .fetch_one(station.database.pool())
+        .await
+        .expect("the count")
+}
+
+/// An example article and its first offer, a sack of 25 kg at 23,50 € before tax.
+fn an_article_with_its_first_offer(supplier: &str) -> Value {
+    json!({
+        "name": "Farine exemple T55",
+        "type": "ingredient",
+        "unit": "gram",
+        "firstOffer": {
+            "supplierId": supplier,
+            "packSize": { "value": "25", "unit": "kilogram" },
+            "packName": "sac",
+            "amount": "23,50",
+        },
+    })
+}
+
+#[tokio::test]
+async fn cpt_25_13_ac1_creates_an_article_its_first_offer_retained_and_its_price_in_one_unit_on_sqlite()
+ {
+    let station = OnSqlite::new().await;
+    let supplier = supplier(&station, "Minoterie exemple").await;
+
+    let article =
+        id_in(&article_created(&station, an_article_with_its_first_offer(&supplier)).await);
+
+    let offers = as_json(list_offers_of_article_inner(&station.ports(), id_of(&article)).await)
+        .expect("the offers");
+    let offer = &offers["offers"][0];
+    assert_eq!(
+        (
+            &offer["isPreferred"],
+            &offer["currentPrice"]["amount"],
+            offers["offers"].as_array().map(Vec::len)
+        ),
+        (
+            &json!(true),
+            &json!({ "numerator": "47", "denominator": "2" }),
+            Some(1)
+        ),
+        "{offers}"
+    );
+    let offer_id = offer["id"].as_str().expect("an id");
+    let kinds = |entries: Vec<KeptEntry>| -> Vec<(String, String)> {
+        entries
+            .into_iter()
+            .map(|entry| (entry.object_kind, entry.action))
+            .collect()
+    };
+    assert_eq!(
+        kinds(station.entries_of(&article).await),
+        [("article".to_string(), "created".to_string())]
+    );
+    assert_eq!(
+        kinds(station.entries_of(offer_id).await),
+        [("offer".to_string(), "created".to_string())]
+    );
+    assert_eq!(journal_length(&station).await, 4);
+}
+
+#[tokio::test]
+async fn cpt_25_13_ac2_writes_nothing_on_sqlite_when_the_supplier_or_the_name_is_refused_in_the_unit()
+ {
+    let station = OnSqlite::new().await;
+    let supplier = supplier(&station, "Minoterie exemple").await;
+    let before = journal_length(&station).await;
+
+    let unknown = article_created(
+        &station,
+        an_article_with_its_first_offer("00000000-0000-4000-8000-00000000005f"),
+    )
+    .await;
+    ingredient(&station, "Farine exemple T55").await;
+    let taken = article_created(&station, an_article_with_its_first_offer(&supplier)).await;
+
+    assert_eq!(
+        unknown.expect_err("an unknown supplier")["kind"],
+        json!("unknown_supplier")
+    );
+    assert_eq!(
+        taken.expect_err("a name taken")["kind"],
+        json!("article_name_already_used")
+    );
+    let articles = as_json(list_articles_inner(&station.ports()).await).expect("the articles");
+    assert_eq!(
+        articles["articles"].as_array().map(Vec::len),
+        Some(1),
+        "{articles}"
+    );
+    assert_eq!(
+        articles["articles"][0]["offerCount"],
+        json!(0),
+        "{articles}"
+    );
+    assert_eq!(journal_length(&station).await, before + 1);
+}

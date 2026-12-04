@@ -234,6 +234,11 @@ export type ArticleCreation = {
 	pieceWeight?: TypedQuantity,
 	litreWeight?: TypedQuantity,
 	icon?: string,
+	/**
+	 *  Its first offer, created with it in one unit, then its preferred offer: none for an
+	 *  article created without one.
+	 */
+	firstOffer?: FirstOfferCreation,
 };
 
 /**
@@ -690,6 +695,18 @@ export type FactOfASheet = {
 export type FailureShown = {
 	title: string,
 	hint: string,
+};
+
+/**
+ *  The first offer of an article created with it: its supplier, its pack as typed, and the amount
+ *  of that pack before tax as typed (`9,40`), its price from today at the venue, none for an offer
+ *  without a price yet.
+ */
+export type FirstOfferCreation = {
+	supplierId: string,
+	packSize: TypedQuantity,
+	packName?: string,
+	amount?: string,
 };
 
 /**
