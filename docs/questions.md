@@ -6,8 +6,8 @@ The column "First answer" holds what Bram said in the catalog discussion of 2026
 
 | Question | Blocks | First answer |
 |---|---|---|
-| Are sales volumes needed (typed, imported, from a till), and which till? | The domain, a possible till integration | The till is not chosen, to choose together; real sales are sorted "later" |
-| Which VAT rates apply per product and per channel, and does the business start without VAT? | The first real figures; to confirm with the accountant | Rates are typed, the tool decides none (Q-311) |
+| Which till, and what does its export hold (a CSV per ticket or per article, an API)? | The till import of milestone V | SumUp probably (decisions.md, "Sales and accounts, milestone V"); its export to check |
+| Which VAT rates apply per product and per channel? | The first real figures; to confirm with the accountant | Rates are typed, the tool decides none (Q-311); the business is liable to VAT (2026-12-04) |
 | Which appliances are the main ones, and what are their powers and the price of the kWh? | The first real figures | Typed for the venue (Q-107) |
 | The change journal keeps personal data (the names and notes of suppliers today, their contacts later) in a table that refuses deletion. Who may erase an entry on a person's request, what does an erased entry still show, and how long are entries kept? Technically it goes through a new migration that replaces the triggers, the erasure itself journaled | The first deployment with real people's data | |
 | The cost per unit of a recipe yielding pieces with a noun ("8 parts") reads "/ pièce" today, since the noun is kept in the plural; the mockup writes "0,62 € / part" for the flan but "/ pièce" elsewhere. The batch shows the noun as it is kept too, so a batch of one piece reads "1 parts". Should the noun be kept in the singular too, to read "/ part" and "1 part"? | Nothing; the next lot of choices on the screens | |

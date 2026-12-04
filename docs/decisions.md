@@ -653,7 +653,7 @@ Decided by Bram on 2026-12-04, on Claude's recommendations of the same day: "Pou
 
 ### The forecast, redrawn from a spreadsheet
 
-Decided by Bram on 2026-12-04, after comparing the proposed mockups of M4 with a forecast he had made in a spreadsheet (charges, investments and turnover in two workbooks, kept private). He followed Claude's ten recommendations and gave his status: no VAT (franchise). The forecast was redrawn in `screens-m4-next.mjs`, shown on the canvas page "En cours" until he confirmed it.
+Decided by Bram on 2026-12-04, after comparing the proposed mockups of M4 with a forecast he had made in a spreadsheet (charges, investments and turnover in two workbooks, kept private). He followed Claude's ten recommendations and gave his status: no VAT (franchise). Corrected by Bram the same day ("Sales and accounts, milestone V"): the business is liable to VAT; decision 8 below covers both cases, so no screen changes. The forecast was redrawn in `screens-m4-next.mjs`, shown on the canvas page "En cours" until he confirmed it.
 
 1. Each sale is forecast the way it is sold, chosen per sale: visitors a day times an average basket (the basket made of products, so its cost and time come from the recipes), pieces per product, gatherings (dates times participants times a price, a formula of recipes for the cost), or an amount over the year spread by month (what sells without a fixed product: weddings, private events).
 2. The calendar replaces the share of the typical month: the days open each month (a month closed, half days counted) and the season, which sets the visitors a day.
@@ -689,3 +689,17 @@ The same day Bram chose how the redrawn forecast keeps the incomplete cost ("Le 
 ### IA1 merged
 
 Decided by Bram on 2026-12-04, once the follow-ups of Prune A were merged: "Tu peux merge la stack IA1 aussi comme ça la pile repart d'un main propre". The stack of epic 24, CPT-24.1 to CPT-24.9, is merged into main by squash, before the pastry chef's test of the flow, which stays a human test of IA1 (`tickets/milestones.md`); the stack of the redesign starts again from main.
+
+### Sales and accounts, milestone V
+
+Decided by Bram on 2026-12-04, in a discussion of the feature "vente" with Claude. The mockups are on the canvas page "En cours" (`docs/design/prune-a/build/in-progress-ventes.mjs`), to validate before the tickets are written.
+
+- **What Comptoir becomes.** Besides the margins and the forecast: a simple customer file, the follow-up of orders, and the base of the accounts, exported to the accountant. Bram: "un CRM mais aussi un outil de suivi de commandes, et de base comptable". It does not connect to the bank (it reads an export of the statement to tie its lines), does not write quotes or invoices (the accountant's tool does, and the e-invoicing that comes with it), does not keep the accounts, and is not a till. This replaces "not an accounting tool" of Q-111 and of the vision with "no accounts kept: the record and the checks that prepare them".
+- **The status.** A sole proprietorship under the real regime ("EI au réel"), liable to VAT, which may become a company. It corrects the "no VAT (franchise)" noted with the forecast the same day.
+- **The till.** VAT makes a compliant till compulsory; it stays outside Comptoir, which imports its sales. Bram leans to SumUp ("sûrement SumUp"), not chosen yet. A CSV export first, its API later if it allows it. This makes milestone V import the till's history, which the forecast had left out (decision 16 above); M4 itself is unchanged.
+- **Several books, nothing compulsory.** The tea room (the till's export), the orders, the markets. A market is entered after it, never on the phone at the market: what was brought, then what was sold as the person has it (a photo of the book, a sentence, piece by piece, a total alone, or the takings by means of payment without any number); the assistant asks its questions and proposes a split, each line saying whether it was said or estimated. The more precise, the better the forecast: the share of sales measured feeds its source "mesuré".
+- **Monthly, and what is missing.** The till's export and the bank statement may come once a month. The month shows what is missing for complete accounts: a book not entered, a bank line not tied, a gap between the cash counted and the cash expected, a spending without its proof, a payment counted twice.
+- **Spending included.** Each spending with its category, its VAT, its proof and its bank line; the invoices read in M5 become spendings.
+- **Customers and points.** A simple customer file whose points are added by hand from the start; by an NFC card later.
+- **Milestone V, sales and accounts**, comes after S and before Mobile. The order after M1 becomes: R1, IA1, UI, M2, M3, M4, AL, IA, M5, S, V, Mobile.
+- **Left as ideas**: the made-to-order cakes, the workshops and brunches, the menu of the tea room and its shared link, the analysis of the history of markets by the AI, the production the orders ask for.

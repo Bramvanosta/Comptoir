@@ -12,6 +12,7 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | S | Synchronisation | A synchronisation server set in the application, the same core in a server mode, deployed by whoever runs it; a second station shares the data. The last write wins. The server also serves a remote MCP endpoint, for an assistant on the web such as ChatGPT (docs/decisions.md, "The assistant from ChatGPT on the web") | to title |
 | M4 | Forecast | The forecast of a venue over three years, built on the costs of M1 to M3: each sale the way it is sold, the calendar, the charges and staff, the investments and their financing, the result, the cash plan and the financing plan, scenarios, an Excel workbook and a PDF dossier for the bank. Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-m4.mjs`) | titled |
 | M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | titled in epic 29, mockups validated by Bram on 2026-12-04 |
+| V | Sales and accounts | The sales of every book (the till of the tea room imported, the orders, the markets entered after them at any precision, from a photo or a sentence), the payments, the spending, the bank statement and the cash tied to them, what is missing for complete accounts, the month exported to the accountant; a simple customer file with points. Decided on 2026-12-04 (`../decisions.md`, "Sales and accounts, milestone V") | to title, mockups on the canvas page "En cours" (`docs/design/prune-a/build/in-progress-ventes.mjs`), to validate |
 | Mobile | Mobile application | A native mobile application, offline, with the same core and the same synchronisation | to title |
 | R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8, done |
 | IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | 9, written in full (epic 24, CPT-24.1 to CPT-24.9) |
@@ -23,7 +24,7 @@ The tickets of M0, M1, M2 and IA1 are written in full; the mockups of M1 were va
 
 Where earlier documents say "M1" for the first usable version, it now means M1 to M3. The application became a desktop application on 2026-12-02 ([`../decisions.md`](../decisions.md), "A desktop application"): D0 comes before the rest of M1, and the tickets of M1 and M2 written for the web are rewritten for the port before they start, their acceptance criteria kept where the behaviour is the same.
 
-The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisions.md), "The order of the milestones after M1"): R1, IA1, UI, M2, M3, M4, AL, IA, M5, S, Mobile.
+The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisions.md), "The order of the milestones after M1"): R1, IA1, UI, M2, M3, M4, AL, IA, M5, S, V, Mobile. Milestone V was placed between S and Mobile on 2026-12-04 ([`../decisions.md`](../decisions.md), "Sales and accounts, milestone V").
 
 ## Epics
 
@@ -58,6 +59,7 @@ The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisi
 | [27](27-forecast/README.md) | Forecast | M4 |
 | [28](28-ai-in-the-application/README.md) | AI in the application | IA |
 | [29](29-invoice-reading/README.md) | Invoice reading | M5 |
+| 30 | Sales and accounts | V |
 
 Epic numbers are never reused. Epic 25 is written on its own branch (UI). Invoice reading got its epic, 29, on 2026-12-04.
 
