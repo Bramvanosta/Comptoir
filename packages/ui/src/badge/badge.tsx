@@ -2,26 +2,52 @@ import type { ReactElement } from "react";
 import type { Icon } from "../icons.tsx";
 
 /**
- * The colours of the palette a badge is drawn in: each is a token of `tokens.css`, by its name. A
- * category of recipes or a type of article is given one of them by the screen that shows it.
+ * The hues of Prune A a badge is drawn in, its square in the soft tone of the hue and its icon in
+ * its ink: a category of recipes, a kind of article or an actor is given one by the screen that
+ * shows it. The names of before (`CatAmber`, `TypeIngredient`…) stay until the screens move to
+ * Prune A (CPT-25.16 to CPT-25.22).
  */
 export const BadgeColour = {
-  CatAmber: "cat-amber",
-  CatGold: "cat-gold",
-  CatCopper: "cat-copper",
-  CatRose: "cat-rose",
-  CatLavender: "cat-lavender",
-  TypeIngredient: "type-ingredient",
-  TypeEmballage: "type-emballage",
-  TypeRevendu: "type-revendu",
-  TypeFournisseur: "type-fournisseur",
-  TypeAssistant: "type-assistant",
-  Incomplete: "incomplete",
+  Amber: "amber",
+  Gold: "gold",
+  Copper: "copper",
+  Rose: "rose",
+  Lavender: "lavender",
+  Green: "green",
+  Blue: "blue",
+  Slate: "slate",
+  Grey: "grey",
+  Signal: "signal",
+  Red: "red",
+  CatAmber: "amber",
+  CatGold: "gold",
+  CatCopper: "copper",
+  CatRose: "rose",
+  CatLavender: "lavender",
+  TypeIngredient: "green",
+  TypeEmballage: "blue",
+  TypeRevendu: "copper",
+  TypeFournisseur: "slate",
+  TypeAssistant: "blue",
+  Incomplete: "signal",
 } as const;
 export type BadgeColour = (typeof BadgeColour)[keyof typeof BadgeColour];
 
-/** In a chip or a line, at the head of a tile, at the head of a page. */
-export const BadgeSize = { Small: "small", Medium: "medium", Large: "large" } as const;
+/** The hues of a badge, each once, in the order of Prune A. */
+export const BADGE_HUES: readonly BadgeColour[] = [...new Set(Object.values(BadgeColour))];
+
+/**
+ * The side of a badge in points: in a chip (22), a line (24, 28), a card or a row (32), the head
+ * of a page (44), a tile (48). `Small`, `Medium` and `Large` are 24, 32 and 48.
+ */
+export const BadgeSize = {
+  Chip: "22",
+  Small: "24",
+  Line: "28",
+  Medium: "32",
+  Head: "44",
+  Large: "48",
+} as const;
 export type BadgeSize = (typeof BadgeSize)[keyof typeof BadgeSize];
 
 export type BadgeProps = {

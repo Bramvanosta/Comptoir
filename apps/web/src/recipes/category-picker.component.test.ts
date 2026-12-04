@@ -151,7 +151,7 @@ test("CPT-07.13 AC1: another category chosen is the recipe's: the header, its ba
   // The badge of the title is drawn in the colour of the category, with its icon.
   await expect(page.locator(".recipe-page-title .ui-badge")).toHaveAttribute(
     "data-colour",
-    "cat-copper",
+    "copper",
   );
   await expect(page.locator(".recipe-page-title .ui-badge svg")).toHaveAttribute(
     "data-icon",

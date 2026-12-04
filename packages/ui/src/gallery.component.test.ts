@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { Interaction, nameOfView } from "../gallery/view.ts";
+import { Interaction, nameOfView, Theme } from "../gallery/view.ts";
 import { VIEWS, type View } from "../gallery/views.tsx";
 import { expect, reachWithTab } from "./harness/testing/focus-ring.ts";
 import { checkView, openView, test } from "./harness/testing/gallery.ts";
@@ -165,7 +165,24 @@ const COMPONENTS_OF_CPT_05_4: ReadonlySet<string> = new Set([
 // its header (AC1), the quantity, the note and the loss of a line (AC2).
 const COMPONENTS_OF_CPT_07_6: ReadonlySet<string> = new Set(["inline-field"]);
 
+// The marks and inputs of Prune A (CPT-25.3), and the catalogue of the icons (CPT-25.2).
+const COMPONENTS_OF_CPT_25_3: ReadonlySet<string> = new Set([
+  "rate",
+  "figure",
+  "kbd",
+  "segmented",
+  "search-field",
+  "field-grid",
+  "stepper",
+]);
+
 function criterionOf(view: View): string {
+  if (view.component === "icon") {
+    return "CPT-25.2";
+  }
+  if (COMPONENTS_OF_CPT_25_3.has(view.component)) {
+    return "CPT-25.3 AC1";
+  }
   // The field that adds a component, its proposals and the keyboard path (CPT-07.11).
   if (view.component === "proposal-field") {
     return "CPT-07.11 AC3";
@@ -178,20 +195,23 @@ function criterionOf(view: View): string {
 
 const CONTROLS = "button, input:not([aria-hidden]), textarea, [role=option]";
 
-for (const view of VIEWS.filter((declared) => !declared.isFixture)) {
-  const name = nameOfView(view);
+for (const declared of VIEWS.filter((view) => !view.isFixture)) {
+  for (const theme of Object.values(Theme)) {
+    const view = { ...declared, theme };
+    const name = nameOfView(view);
 
-  test(`${criterionOf(view)}: the view ${name} passes the checks in its state and matches its reference`, async ({
-    page,
-  }) => {
-    await inItsState(page, view, async (shown) => {
-      // What the view declares is held to what it shows.
-      const controls = await shown.locator(CONTROLS).filter({ visible: true }).count();
-      expect(controls === 0, `the view shows ${controls} controls`).toBe(
-        view.holdsNoControl === true,
-      );
-      // On a developer's machine the view is opened and checked, never compared.
-      await expectToMatchItsReference(shown, view);
+    test(`${criterionOf(view)}: the view ${name} passes the checks in its state and matches its reference, ${theme}`, async ({
+      page,
+    }) => {
+      await inItsState(page, view, async (shown) => {
+        // What the view declares is held to what it shows.
+        const controls = await shown.locator(CONTROLS).filter({ visible: true }).count();
+        expect(controls === 0, `the view shows ${controls} controls`).toBe(
+          view.holdsNoControl === true,
+        );
+        // On a developer's machine the view is opened and checked, never compared.
+        await expectToMatchItsReference(shown, view);
+      });
     });
-  });
+  }
 }

@@ -9,6 +9,8 @@ import {
 import type { Locator, Page } from "@playwright/test";
 import {
   nameOfView,
+  THEME_PARAMETER,
+  Theme,
   VIEW_ATTRIBUTE,
   VIEW_PARAMETER,
   type ViewName,
@@ -29,9 +31,12 @@ const { test, addressOfThePage } = testOfABuiltPage(VITE_CONFIGURATION);
  */
 export { test };
 
-function addressOfView(name: string): string {
+function addressOfView(name: string, theme: Theme): string {
   const address = new URL(addressOfThePage());
   address.searchParams.set(VIEW_PARAMETER, name);
+  if (theme !== Theme.Light) {
+    address.searchParams.set(THEME_PARAMETER, theme);
+  }
   return address.href;
 }
 
@@ -96,7 +101,7 @@ export async function openView(page: Page, view: ViewName): Promise<Locator> {
   const name = nameOfView(view);
   requireViewOfTheGallery(name);
   recordVisit(name);
-  await page.goto(addressOfView(name));
+  await page.goto(addressOfView(name, view.theme ?? Theme.Light));
   const shown = page.locator(`[${VIEW_ATTRIBUTE}="${name}"]`);
   await shown.waitFor({ state: "attached" });
   await waitForFonts(page);

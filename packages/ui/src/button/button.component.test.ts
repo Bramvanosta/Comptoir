@@ -101,3 +101,19 @@ test("Q-909: the spinner of a busy button turns slowly for a person who asks for
     expect(milliseconds).toBeGreaterThanOrEqual(2000);
   }
 });
+
+test("CPT-25.3 AC4: an icon button is named by its label, which is its tooltip too, and axe finds no violation", async ({
+  page,
+}) => {
+  // openView fails the test on any violation axe finds in the view.
+  const shown = await openView(page, { component: "button", state: "icon-button" });
+
+  for (const label of ["Retirer Beurre doux de la recette", "Autres actions"]) {
+    const buttons = shown.getByRole("button", { name: label, exact: true });
+    await expect(buttons.first()).toBeVisible();
+    for (const button of await buttons.all()) {
+      await expect(button).toHaveAttribute("title", label);
+    }
+  }
+  await expect(shown.getByRole("button")).toHaveCount(3);
+});

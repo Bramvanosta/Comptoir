@@ -1,4 +1,4 @@
-export { Badge, BadgeColour, type BadgeProps, BadgeSize } from "./badge/badge.tsx";
+export { BADGE_HUES, Badge, BadgeColour, type BadgeProps, BadgeSize } from "./badge/badge.tsx";
 export {
   Banner,
   type BannerClock,
@@ -9,6 +9,8 @@ export {
 } from "./banner/banner.tsx";
 export {
   Button,
+  IconButton,
+  type IconButtonProps,
   type ButtonProps,
   ButtonSize,
   ButtonType,
@@ -33,6 +35,7 @@ export {
   CandyIcon,
   CheckIcon,
   ChevronDownIcon,
+  ChevronsUpDownIcon,
   CitrusIcon,
   CookieIcon,
   CopyIcon,
@@ -56,6 +59,7 @@ export {
   PlusIcon,
   PrinterIcon,
   ScaleIcon,
+  SearchIcon,
   ShoppingBasketIcon,
   SlidersHorizontalIcon,
   SnowflakeIcon,
@@ -73,6 +77,26 @@ export {
   type InlineFieldProps,
   InlineFieldSize,
 } from "./inline-field/inline-field.tsx";
+export {
+  Figure,
+  type FigureProps,
+  FigureSize,
+  Kbd,
+  type KbdProps,
+  Rate,
+  type RateProps,
+  RateTone,
+} from "./marks/marks.tsx";
+export {
+  FieldGrid,
+  FieldGridColumns,
+  type FieldGridProps,
+  SearchField,
+  type SearchFieldProps,
+  StepDirection,
+  Stepper,
+  type StepperProps,
+} from "./inputs/inputs.tsx";
 export { Menu, type MenuItem, MenuItemTone, type MenuProps } from "./menu/menu.tsx";
 export { OverlayLayer, type OverlayLayerProps } from "./overlay-layer/overlay-layer.tsx";
 export { Panel, type PanelProps } from "./panel/panel.tsx";
@@ -102,7 +126,10 @@ export {
   TriggerLook,
 } from "./trigger/trigger.tsx";
 export {
+  Segmented,
+  type SegmentedProps,
+  SegmentedSize,
   type SwitchOption,
   TwoWaySwitch,
   type TwoWaySwitchProps,
-} from "./two-way-switch/two-way-switch.tsx";
+} from "./segmented/segmented.tsx";

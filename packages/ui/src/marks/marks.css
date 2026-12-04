@@ -1,0 +1,76 @@
+/* Prune A's `Rate`: a rate in a pill, on the tone of what it says. */
+.ui-rate {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-pill);
+  background: var(--selected);
+  color: var(--fg);
+  font-size: var(--caption-size);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ui-rate[data-tone="good"] {
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.ui-rate[data-tone="warn"] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.ui-rate[data-tone="bad"] {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+/* Prune A's `Figure`: the figure in the display face, its unit muted on the same baseline. */
+.ui-figure {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.ui-figure > b {
+  font-family: var(--font-display);
+  font-size: var(--figure-xl-size);
+  line-height: var(--figure-xl-leading);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--figure-xl-tracking);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ui-figure[data-size="medium"] > b {
+  font-size: var(--figure-l-size);
+  line-height: var(--figure-l-leading);
+  letter-spacing: var(--figure-l-tracking);
+}
+
+/* The gap before the unit, a margin: Safari 13.1 has no gap in a flex container. */
+.ui-figure > span {
+  margin-left: var(--space-6);
+  color: var(--muted);
+}
+
+/* Prune A's `Kbd`: the keys of a shortcut in a small ring. */
+.ui-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-4);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: var(--micro-size);
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}

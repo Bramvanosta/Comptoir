@@ -6,7 +6,9 @@ import { BUTTON_VIEWS } from "./views/button.tsx";
 import { DIALOG_VIEWS } from "./views/confirmation-dialog.tsx";
 import { FIELD_VIEWS } from "./views/field.tsx";
 import { INLINE_FIELD_VIEWS } from "./views/inline-field.tsx";
+import { INPUT_VIEWS, STEPPER_FIXTURE } from "./views/inputs.tsx";
 import { LAYER_VIEWS } from "./views/layer.tsx";
+import { MARK_VIEWS } from "./views/marks.tsx";
 import { FILTER_CHIPS_VIEWS } from "./views/filter-chips.tsx";
 import { FIXTURE_VIEWS } from "./views/fixtures.tsx";
 import { ICON_VIEWS } from "./views/icon.tsx";
@@ -17,7 +19,7 @@ import { PROPOSAL_FIELD_VIEWS } from "./views/proposal-field.tsx";
 import { SELECT_VIEWS } from "./views/select.tsx";
 import { TABS_VIEWS } from "./views/tabs.tsx";
 import { TAG_VIEWS } from "./views/tag.tsx";
-import { TWO_WAY_SWITCH_VIEWS } from "./views/two-way-switch.tsx";
+import { SEGMENTED_VIEWS, TWO_WAY_SWITCH_VIEWS } from "./views/two-way-switch.tsx";
 
 /** A view of the gallery: what it shows, alone on the page, under its name. */
 export type View = ViewName & {
@@ -26,8 +28,7 @@ export type View = ViewName & {
   /** What brings the view to its state once it is open. */
   readonly interaction: Interaction;
   /**
-   * Said by a view that shows no button, no input and no option: it is not opened a second time
-   * at the width of a phone, where the size of each control is measured.
+   * Said by a view that shows no button, no input and no option, which its test holds it to.
    */
   readonly holdsNoControl?: true;
   readonly render: () => ReactElement;
@@ -56,9 +57,13 @@ export const VIEWS: readonly View[] = [
   ...TAG_VIEWS,
   ...BADGE_VIEWS,
   ...ICON_VIEWS,
+  ...MARK_VIEWS,
+  ...INPUT_VIEWS,
+  STEPPER_FIXTURE,
   ...FILTER_CHIPS_VIEWS,
   ...TABS_VIEWS,
   ...TWO_WAY_SWITCH_VIEWS,
+  ...SEGMENTED_VIEWS,
   ...MENU_VIEWS,
   ...POPOVER_VIEWS,
   ...DIALOG_VIEWS,

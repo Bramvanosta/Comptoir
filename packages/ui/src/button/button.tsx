@@ -1,6 +1,6 @@
 import type { AriaAttributes, MouseEventHandler, ReactElement, ReactNode, Ref } from "react";
 import { useElementRef } from "../element-ref/element-ref.ts";
-import { SpinnerIcon } from "../icons.tsx";
+import { type Icon, SpinnerIcon } from "../icons.tsx";
 
 /**
  * What a button weighs on its screen: the one action of the screen, another one, one that removes,
@@ -11,6 +11,8 @@ export const ButtonVariant = {
   Primary: "primary",
   Danger: "danger",
   Quiet: "quiet",
+  /** Prune A's name of `Quiet`. */
+  Plain: "quiet",
 } as const;
 export type ButtonVariant = (typeof ButtonVariant)[keyof typeof ButtonVariant];
 
@@ -47,6 +49,8 @@ export type ButtonProps = AriaAndDataAttributes & {
   readonly onClick?: MouseEventHandler<HTMLElement>;
   /** What the button sends with its form, and the form it belongs to when it is outside it. */
   readonly name?: string;
+  /** The tooltip the system shows under the pointer. */
+  readonly title?: string;
   readonly value?: string;
   readonly form?: string;
   readonly children?: ReactNode;
@@ -73,6 +77,7 @@ export function Button({
   busy,
   onClick,
   name,
+  title,
   value,
   form,
   children,
@@ -101,6 +106,7 @@ export function Button({
         onClick?.(event);
       }}
       name={name}
+      title={title}
       value={value}
       form={form}
       className="ui-button"
@@ -121,5 +127,28 @@ export function Button({
         children
       )}
     </button>
+  );
+}
+
+export type IconButtonProps = Omit<ButtonProps, "isSquare" | "children" | "aria-label"> & {
+  readonly icon: Icon;
+  /** What the button does, its accessible name and its tooltip: "Supprimer la ligne". */
+  readonly label: string;
+};
+
+/**
+ * Prune A's `IconButton`: an icon alone on a square button, plain unless told otherwise, whose
+ * label is its name.
+ */
+export function IconButton({
+  icon: ButtonIcon,
+  label,
+  variant = ButtonVariant.Plain,
+  ...button
+}: IconButtonProps): ReactElement {
+  return (
+    <Button {...button} variant={variant} isSquare aria-label={label} title={label}>
+      <ButtonIcon />
+    </Button>
   );
 }

@@ -395,8 +395,8 @@ the aggregate `Category` of Recipes (`domain/category.rs`), in the table `catego
 `0010_create_category.sql`): a name (the kernel's `Name`, unique once folded), a colour and an
 icon each from a closed set of the domain (`CategoryColour`, `CategoryIcon`, checked by the
 table too), and a place in a total order. The colours are the category colours of the palette,
-named by their colour (`--cat-amber`, `--cat-gold`, `--cat-copper`, `--cat-rose`,
-`--cat-lavender`), the domain's keys matching the badge's; the icons are Lucide names the
+named by their hue (`--hue-amber`, `--hue-gold`, `--hue-copper`, `--hue-rose`,
+`--hue-lavender`), the domain's keys matching the badge's; the icons are Lucide names the
 interface maps to their imports. The places are dense from 1 (`CategoryOrder`,
 `domain/category_order.rs`, holds their rules): a new category is placed last, and a move writes
 every place that changes. SQLite checks a unique constraint at each row a statement writes, so a

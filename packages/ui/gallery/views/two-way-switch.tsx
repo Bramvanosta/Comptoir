@@ -1,5 +1,11 @@
 import type { ReactElement } from "react";
-import { type SwitchOption, TwoWaySwitch } from "../../src/index.ts";
+import {
+  iconOf,
+  Segmented,
+  SegmentedSize,
+  type SwitchOption,
+  TwoWaySwitch,
+} from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
 
@@ -34,4 +40,31 @@ export const TWO_WAY_SWITCH_VIEWS: readonly View[] = [
   },
   // The chosen way is the first: Tab reaches the chosen radio of a group.
   { ...TWO_WAY_SWITCH, state: "focus", interaction: Interaction.Focus, render: mode("fiche") },
+];
+
+const VIEWS_OF_A_LIST: readonly SwitchOption[] = [
+  { value: "cartes", label: "Cartes", icon: iconOf("layers") },
+  { value: "liste", label: "Liste", icon: iconOf("list-ordered") },
+  { value: "tableau", label: "Tableau", icon: iconOf("file-text") },
+];
+
+// Examples, on a fictional case: a segmented control of three ways, with icons, at both sizes.
+export const SEGMENTED_VIEWS: readonly View[] = [
+  {
+    component: "segmented",
+    isFixture: false,
+    interaction: Interaction.None,
+    state: "three",
+    render: () => (
+      <div className="row">
+        <Segmented label="Affichage" options={VIEWS_OF_A_LIST} defaultValue="liste" />
+        <Segmented
+          label="Affichage"
+          options={VIEWS_OF_A_LIST}
+          defaultValue="cartes"
+          size={SegmentedSize.Small}
+        />
+      </div>
+    ),
+  },
 ];

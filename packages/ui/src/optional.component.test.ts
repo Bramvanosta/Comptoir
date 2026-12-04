@@ -17,7 +17,7 @@ test("Q-904: an optional field says so after its label, in lower case and once, 
   const note = shown.getByRole("textbox", { name: "Note (facultatif)", exact: true });
 
   await expect(note).toHaveJSProperty("required", false);
-  expect(await drawnTextOf(shown.locator("label"))).toBe("NOTE (facultatif)");
+  expect(await drawnTextOf(shown.locator("label"))).toBe("Note (facultatif)");
 });
 
 test("Q-904: an optional select says so after its label, in lower case and once, and is not required", async ({
@@ -27,7 +27,7 @@ test("Q-904: an optional select says so after its label, in lower case and once,
   const kind = shown.getByRole("combobox", { name: "Type d'article (facultatif)", exact: true });
 
   await expect(kind).not.toHaveAttribute("aria-required", "true");
-  expect(await drawnTextOf(shown.locator(".ui-label"))).toBe("TYPE D'ARTICLE (facultatif)");
+  expect(await drawnTextOf(shown.locator(".ui-label"))).toBe("Type d'article (facultatif)");
 });
 
 test("Q-904: a required field and a required select show nothing more than their label", async ({
@@ -37,5 +37,5 @@ test("Q-904: a required field and a required select show nothing more than their
 
   await expect(shown.getByRole("textbox", { name: "E-mail", exact: true })).toBeVisible();
   await expect(shown.getByRole("combobox", { name: "Type d'article", exact: true })).toBeVisible();
-  expect(await drawnTextOf(shown.locator(".ui-label").first())).toBe("E-MAIL");
+  expect(await drawnTextOf(shown.locator(".ui-label").first())).toBe("E-mail");
 });

@@ -176,13 +176,7 @@ test("CPT-09.3 AC1: the changes of today and of yesterday show under Aujourd'hui
   const colours = await lines(page)
     .locator(".ui-badge")
     .evaluateAll((badges) => badges.map((badge) => badge.getAttribute("data-colour")));
-  expect(colours).toEqual([
-    "type-assistant",
-    "type-assistant",
-    "type-fournisseur",
-    "type-fournisseur",
-    "type-fournisseur",
-  ]);
+  expect(colours).toEqual(["blue", "blue", "slate", "slate", "slate"]);
   // It says what the actor is to assistive technology, which the chips leave to their text.
   const kinds = ["Assistant", "Assistant", "Poste", "Poste", "Poste"];
   for (const [place, kind] of kinds.entries()) {

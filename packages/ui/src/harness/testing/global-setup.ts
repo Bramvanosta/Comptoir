@@ -1,6 +1,6 @@
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { nameOfReference } from "../../../gallery/view.ts";
+import { nameOfReference, Theme } from "../../../gallery/view.ts";
 import { VIEWS } from "../../../gallery/views.tsx";
 import { REFERENCES_FOLDER, ReferencesUse, referencesUse } from "../../../component-references.ts";
 
@@ -13,7 +13,11 @@ async function settleReferencesWithoutView(): Promise<void> {
   if (use === ReferencesUse.None) {
     return;
   }
-  const expected = new Set(VIEWS.filter((view) => !view.isFixture).map(nameOfReference));
+  const expected = new Set(
+    VIEWS.filter((view) => !view.isFixture).flatMap((view) =>
+      Object.values(Theme).map((theme) => nameOfReference({ ...view, theme })),
+    ),
+  );
   const kept = await readdir(REFERENCES_FOLDER).catch(() => []);
   const withoutView = kept.filter((file) => !expected.has(file));
   if (use === ReferencesUse.Update) {

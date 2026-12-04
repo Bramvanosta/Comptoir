@@ -164,23 +164,23 @@
   background: var(--tile-colour);
 }
 
-.recipe-tile[data-colour="cat-amber"] {
+.recipe-tile[data-colour="amber"] {
   --tile-colour: var(--hue-amber);
 }
 
-.recipe-tile[data-colour="cat-gold"] {
+.recipe-tile[data-colour="gold"] {
   --tile-colour: var(--hue-gold);
 }
 
-.recipe-tile[data-colour="cat-copper"] {
+.recipe-tile[data-colour="copper"] {
   --tile-colour: var(--hue-copper);
 }
 
-.recipe-tile[data-colour="cat-rose"] {
+.recipe-tile[data-colour="rose"] {
   --tile-colour: var(--hue-rose);
 }
 
-.recipe-tile[data-colour="cat-lavender"] {
+.recipe-tile[data-colour="lavender"] {
   --tile-colour: var(--hue-lavender);
 }
 
