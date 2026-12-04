@@ -534,3 +534,4 @@ export const IDEAS_LABO = [
   ["Labo-pertes", "Pertes et invendus", "Les invendus par jour et par marché, idée", scrLoss, "Labo et conformité"],
   ["Labo-douchette", "Douchette", "Scanner les lots à la réception, idée", scrScan, "Labo et conformité"],
 ];
+export { posterMini, paperBox, INK, FROM, compAlg, A, ALG, algTags };
