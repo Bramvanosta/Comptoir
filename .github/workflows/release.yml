@@ -189,13 +189,14 @@ jobs:
       # every binary of the crate for both architectures but merges only the main one into
       # target/universal-apple-darwin, and the bundler may then look there for `comptoir-mcp`, a
       # [[bin]] that needs no feature. So the build without the bundle, the merge of that binary
-      # with lipo, then the bundle. `tauri bundle` does not read the default features from the
-      # build: it is given `desktop`, which the main binary requires. `-- --locked`: cargo builds
-      # exactly Cargo.lock, as CI did.
+      # with lipo, then the bundle. Neither command reads the default features of the crate when
+      # it picks the main binary: without `--features desktop`, which `comptoir` requires, the
+      # build takes `comptoir-mcp` as the main binary, merges it and renames it `comptoir`. So
+      # both are given `desktop`. `-- --locked`: cargo builds exactly Cargo.lock, as CI did.
       - name: Build the application
         run: |
           set -eu
-          pnpm tauri build --target universal-apple-darwin --no-bundle -- --locked
+          pnpm tauri build --target universal-apple-darwin --no-bundle --features desktop -- --locked
           T=src-tauri/target
           lipo -create -output "$T/universal-apple-darwin/release/comptoir-mcp" \
             "$T/aarch64-apple-darwin/release/comptoir-mcp" \
@@ -222,6 +223,33 @@ jobs:
               exit 1
             fi
           done
+      # Each binary of the bundle, for each architecture, is the one cargo built under its name: the
+      # main binary is the application, not another binary of the crate renamed (v0.1.0-rc.2
+      # shipped the MCP server as `comptoir`). Nothing signs in this job, so the slices are the
+      # bytes cargo wrote.
+      - name: Check that each binary is the one cargo built
+        env:
+          PRODUCT: ${{ steps.version.outputs.product }}
+        run: |
+          set -eu
+          APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/$PRODUCT.app"
+          SLICE="$RUNNER_TEMP/slice"
+          for f in "$APP"/Contents/MacOS/*; do
+            name=$(basename "$f")
+            for arch in arm64 x86_64; do
+              case "$arch" in
+                arm64) triple=aarch64-apple-darwin ;;
+                x86_64) triple=x86_64-apple-darwin ;;
+              esac
+              lipo "$f" -thin "$arch" -output "$SLICE"
+              if ! cmp -s "$SLICE" "src-tauri/target/$triple/release/$name"; then
+                echo "::error::$name for $arch is not the $name cargo built for $triple"
+                exit 1
+              fi
+            done
+            echo "$name: the $name cargo built, for arm64 and x86_64"
+          done
+          rm -f "$SLICE"
       # High Sierra lacks what macOS 10.14 added: a binary whose x86_64 slice binds such a symbol
       # at load does not start there. rustls-platform-verifier, linked through the updater, calls
       # SecTrustEvaluateWithError; the updater's client never runs it (docs/decisions.md, "Updates
