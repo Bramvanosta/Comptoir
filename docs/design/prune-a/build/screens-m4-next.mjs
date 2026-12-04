@@ -534,9 +534,9 @@ export function forecast(EX) {
   const threeBar = () => bar("Sur 3 ans", `${Y} à ${Y + 2}, la première mois par mois`, ...tools());
   const scr3Years = () => screen({ side: side("ans"), toolbar: threeBar(),
     content: [
-      sec("Ce que tu fais évoluer", "", X("Panel", {}, X("FieldGrid", { columns: "1fr 1fr 1fr" },
-        field(`Ventes ${Y + 1}, sur ${Y}`, tf(EX.growth[0][0], { align: "end", numeric: true, focused: true })),
-        field(`Ventes ${Y + 2}, sur ${Y + 1}`, tf(EX.growth[1][0], { align: "end", numeric: true })),
+      sec("Ce que tu fais évoluer", "", X("Panel", {}, X("FieldGrid", { columns: "180px 180px 1fr" },
+        field(`Ventes ${Y + 1}, sur ${Y}`, tf(EX.growth[0][0], { align: "end", numeric: true, focused: true, width: 96 })),
+        field(`Ventes ${Y + 2}, sur ${Y + 1}`, tf(EX.growth[1][0], { align: "end", numeric: true, width: 96 })),
         field("Charges datées", T("div", { style: { minHeight: 28, display: "flex", alignItems: "center", fontSize: 13 } }, FC ? `${FC.label} à ${eur(FC.to)} dès févr. ${Y + FC.year - 1}` : "aucune"), "se changent dans Charges")))),
       sec("Année par année", "en euros", threeTable(true)),
     ],
