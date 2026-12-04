@@ -434,7 +434,7 @@ const DASH_BOOKS = [
   ["blue", "shopping-bag", "Commandes", "20 310,00 €", "16 450,00 €", "+ 23 %", "162,00 € la commande"],
   ["green", "store", "Marchés", "18 579,40 €", "18 320,00 €", "+ 1 %", "6,80 € la vente"],
 ];
-const scrDash = () => screen({ side: side("dash"),
+const scrDash = (over, look) => screen({ side: side("dash"), over,
   toolbar: bar("Tableau de bord", "De janvier à novembre, face à 2025", X("PopUpButton", { value: "2026" }), X("PopUpButton", { value: "Face à 2025" }), X("PopUpButton", { value: "Tous les carnets" })),
   content: [
     T("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginBottom: 8 } },
@@ -445,7 +445,7 @@ const scrDash = () => screen({ side: side("dash"),
     sec("Par carnet", "janvier à novembre", X("Table", { columns: ["Carnet", end("2026"), end("2025"), end("Évolution"), end("Panier moyen")],
       rows: DASH_BOOKS.map((b) => ({ cells: [{ name: { hue: b[0], icon: b[1], title: b[2] } }, { text: b[3] }, { text: b[4], tone: "muted" }, { rate: b[5], tone: "good" }, { text: b[6], numeric: false }] })) })),
   ],
-  inspector: [
+  inspector: look || [
     isec("Le mois lu", "Assistant exemple", T("div", { style: { display: "flex", gap: 10, alignItems: "flex-start" } }, X("Badge", { hue: "blue", icon: "bot", size: 28 }),
       X("Text", {}, "Novembre est ton meilleur mois : + 12 % sur novembre 2025, porté par les commandes. Les marchés tiennent, sauf sous la pluie : 431,60 € le 7 nov., 641,00 € au sec le 14.")),
       gap(10, small("Comptoir calcule les chiffres ; l'assistant les lit."))),
@@ -457,6 +457,92 @@ const scrDash = () => screen({ side: side("dash"),
       X("Line", { label: "Panier moyen au salon", detail: "10,80 € en 2025", detailTone: "good", value: "+ 6 %" }),
       X("Line", { label: "Flan vanille au marché", detail: "61 % vendus, 78 % en 2025", detailTone: "warn", value: "− 17 points", valueTone: "warn" }))),
   ] });
+
+// ---------- Extras, sorted by Bram on 2026-12-04 ----------
+// the weather of each market, fetched for its place and date; the next one to prepare
+const WEATHER = [["Samedi 5 déc.", "Marché exemple du samedi", "pluie annoncée, 7°", "", "", "", "", "à préparer"], ...MK.map((m, i) => [m[0], i === 1 ? m[1] : "Marché exemple du samedi", ["pluie, 6°", "sec, 4°", "sec, 9°", "sec, 11°", "pluie, 8°"][i], m[2], m[3], m[4], m[5], m[6]])];
+const scrMarketsWeather = () => screen({ side: side("ven", "marches"), toolbar: marketsBar(),
+  content: X("Table", { columns: ["Marché", "Météo", end("Apporté"), end("Vendu"), end("Invendus"), end("Ventes TTC"), "Précision"],
+    rows: WEATHER.map((m, i) => ({ ...(i === 0 ? { selected: true } : {}), cells: [{ name: { hue: "green", icon: "store", title: m[0], subtitle: m[1] } },
+      { text: m[2], numeric: false, tone: m[2].startsWith("pluie") ? undefined : "muted" }, m[3] ? { text: m[3] } : "", m[4] ? { text: m[4] } : "", m[5] ? { rate: m[5][0] + " %", tone: m[5][1] } : "", m[6] ? { text: m[6] } : "",
+      m[7] === "à préparer" ? { rate: "à préparer", tone: "good" } : precision(m[7])] })),
+    add: "Saisir un marché" }) });
+
+// prepare a market: what to bring, proposed from the markets before it and the weather announced
+// 45 × 5,00 + 30 × 3,80 + 60 × 1,60 + 55 × 2,20 + 30 × 3,00 = 646,00 € if everything goes
+const PREP = [
+  ["gold", "tartelette", "Tartelette citron meringuée", "45", "vendue en entier 6 marchés sur 6", "40 le 28 nov."],
+  ["gold", "flan", "Flan vanille, la part", "30", "15 invendus sous la pluie le 28 nov.", "40 le 28 nov."],
+  ["amber", "financier", "Financier noisette", "60", "vendu en entier 5 marchés sur 6", "60 le 28 nov."],
+  ["amber", "cookie", "Cookie chocolat noisette", "55", "20 invendus le 28 nov.", "72 le 28 nov."],
+  ["blue", "cup-soda", "Limonade 33 cl", "30", "peu vendue par temps froid", "50 le 28 nov."],
+];
+const scrPrepare = () => screen({ side: side("ven", "marches"),
+  toolbar: back("Samedi 5 déc.", "Marché exemple du samedi, à préparer", "green", "store", B("Imprimer la liste", { icon: "printer" }), B("Garder", { variant: "primary" })),
+  content: [
+    sec("À apporter", "proposé d'après les marchés passés et la météo", X("List", {},
+      ...PREP.map((p) => X("ListRow", { hue: p[0], icon: p[1], badgeSize: 28, title: p[2], subtitle: p[4] }, qty(p[5]), X("Stepper", { value: p[3] }))),
+      X("ListRow", { title: "Ventes attendues", subtitle: "aux prix du canal Marché, si tout part comme prévu" }, T("b", { className: "pa-num", style: { width: 76, textAlign: "right" } }, "646,00 €")))),
+  ],
+  inspector: [
+    isec("La météo", "annoncée le 3 déc.", X("Lines", {},
+      X("Line", { label: "Samedi 5 déc.", detail: "pluie l'après-midi", detailTone: "warn", value: "7°" })),
+      gap(8, small("Le lieu et la date du marché partent chez le service météo."))),
+    isec("Marchés comparables", "", X("Lines", {},
+      X("Line", { label: "Samedi 28 nov.", detail: "pluie, 6°", value: "571,40 €" }),
+      X("Line", { label: "Samedi 7 nov.", detail: "pluie, 8°", value: "431,60 €" }),
+      X("Line", { label: "Samedi 6 déc. 2025", detail: "sec, 5°", value: "702,00 €" }))),
+    isec("Pourquoi", "Assistant exemple", T("div", { style: { display: "flex", gap: 10, alignItems: "flex-start" } }, X("Badge", { hue: "blue", icon: "bot", size: 28 }),
+      X("Text", {}, "Sous la pluie, tes marchés font un quart de moins, surtout sur les flans et les boissons. Les tartelettes partent quoi qu'il arrive : j'en ajoute 5.")),
+      gap(10, small("Comptoir calcule les quantités ; l'assistant les explique."))),
+  ] });
+
+// a question asked in a sentence, ⌘K: the assistant reads the question, Comptoir finds the figures
+const askSales = X("CommandPalette", { query: "combien de tartelettes au marché en novembre ?", hints: ["⏎ pour ouvrir", "⌘C pour copier la réponse"], groups: [
+  { title: "La réponse", items: [{ hue: "gold", icon: "tartelette", label: "186 tartelettes, 930,00 €", detail: "4 marchés saisis, novembre 2026", highlighted: true }] },
+  { title: "Pour comparer", items: [{ hue: "gold", icon: "tartelette", label: "152 tartelettes en novembre 2025", detail: "+ 22 %" }] },
+  { title: "Ouvrir", items: [{ hue: "green", icon: "store", label: "Les marchés de novembre", detail: "Marchés" }] },
+] });
+
+// the spending made from bank lines: category proposed from the spendings before, VAT computed
+const PROPOSED = [["3 déc.", "Fournitures exemple", "Emballages", "27,40 €", "4,57 €"], ["2 déc.", "Quincaillerie exemple", "Entretien", "18,90 €", "3,15 €"]];
+const scrSpendProposed = () => screen({ side: side("cpt", "depenses"),
+  toolbar: bar("Dépenses", "Décembre, 2 catégories proposées", X("PopUpButton", { value: "Décembre" }), X("PopUpButton", { value: "Catégories" }), X("PopUpButton", { value: "Règlements" }), X("SearchField", { placeholder: "Chercher", shortcut: "⌘F", width: 150 }), X("ToolbarSeparator"), B("Nouvelle dépense", { variant: "primary", icon: "plus" })),
+  content: X("Table", { columns: ["Dépense", end("TTC"), end("TVA"), "Catégorie"],
+    rows: [...PROPOSED.map((p, i) => ({ ...(i === 0 ? { selected: true } : {}), cells: [{ name: { hue: "slate", icon: "receipt", title: p[1], subtitle: `${p[0]}, CB, venue du relevé` } }, { text: p[3] }, { text: p[4] }, { rate: p[2] + ", proposée", tone: "warn" }] })),
+      { cells: [{ name: { hue: "slate", icon: "receipt", title: "Laiterie exemple", subtitle: "1er déc., virement" } }, { text: "161,20 €" }, { text: "8,40 €" }, { text: "Achats", numeric: false }] }],
+    add: "Nouvelle dépense" }),
+  inspector: [
+    X("InspectorHeader", { hue: "slate", icon: "receipt", title: "Fournitures exemple", subtitle: "CB du 3 déc., 27,40 €" }),
+    isec("Proposé", "Assistant exemple", T("div", { style: { display: "flex", gap: 10, alignItems: "flex-start" } }, X("Badge", { hue: "blue", icon: "bot", size: 28 }),
+      X("Text", {}, "Emballages, comme tes 4 dépenses passées chez Fournitures exemple.")),
+      gap(12, X("FieldGrid", { columns: "1fr 1fr" }, field("Catégorie", X("PopUpButton", { fill: true, value: "Emballages" })), field("TVA à 20 %", tf("4,57 €", { align: "end", numeric: true })))),
+      X("Actions", {}, B("Garder", { variant: "primary" }))),
+  ] });
+
+// what the assistant spots, and the prices to look at again: Comptoir computes, the assistant points and explains
+const dashLook = [
+  isec("À regarder", "repéré par l'assistant", X("List", {},
+    X("ListRow", { hue: "signal", icon: "coins", badgeSize: 28, title: "Espèces", subtitle: "3e mois d'écart de suite" }, B("Voir", { size: "small" })),
+    X("ListRow", { hue: "signal", icon: "receipt", badgeSize: 28, title: "Grossiste exemple", subtitle: "335,96 €, 3 fois l'habitude" }, B("Voir", { size: "small" })))),
+  isec("Prix à revoir", "", X("List", {},
+    X("ListRow", { hue: "gold", icon: "tartelette", badgeSize: 28, title: "Tartelette, marché", subtitle: "toujours vendue en entier" }, B("5,50 € ?", { size: "small" })),
+    X("ListRow", { hue: "gold", icon: "flan", badgeSize: 28, title: "Flan, la part", subtitle: "marge 28 %, sous 35 %", subtitleTone: "warn" }, B("4,20 € ?", { size: "small" }))),
+    gap(10, small("Rien ne change sans toi."))),
+];
+
+export const EXTRAS_BLOCK = {
+  id: "ventes-extras",
+  title: "Extras du jalon V",
+  intro: "Les idées que tu as gardées le 4 déc. : préparer un marché avec la météo, la météo de chaque marché, une question posée en une phrase, les catégories de dépenses proposées, ce que l'assistant repère et les prix à revoir. Les analyses (le mois, l'année passée, le prévisionnel, les produits, le panier moyen) vivent dans le tableau de bord. Comptoir calcule chaque chiffre ; l'assistant lit, propose et explique.",
+  rows: [
+    ["Encours-V-x-meteo", "La météo de chaque marché", scrMarketsWeather, "La météo du lieu et du jour de chaque marché, prise d'un service en ligne, gardée avec lui : un marché sous la pluie se compare aux marchés sous la pluie. Le prochain marché est à préparer."],
+    ["Encours-V-x-preparer", "Préparer un marché", scrPrepare, "Ce qu'il faut apporter, proposé d'après les marchés comparables (même météo, même saison, l'an passé) et les invendus. Comptoir calcule les quantités et les ventes attendues ; l'assistant dit pourquoi. La liste s'imprime pour le labo."],
+    ["Encours-V-x-question", "Une question en une phrase", () => scrDash(askSales), "⌘K, une question sur les ventes : l'assistant comprend la phrase, Comptoir trouve les chiffres et les compare à l'an passé. La même question passe par MCP depuis l'assistant."],
+    ["Encours-V-x-depenses", "Les dépenses classées", scrSpendProposed, "Une ligne du relevé sans dépense en face devient une dépense ; l'assistant propose sa catégorie d'après les dépenses passées, Comptoir calcule la TVA. Rien n'est gardé sans toi."],
+    ["Encours-V-x-regarder", "Ce que l'assistant repère", () => scrDash(null, dashLook), "Dans le tableau de bord : ce qui sort de l'habitude (un écart d'espèces qui revient, une dépense trois fois plus grosse) et les prix à revoir (un produit toujours vendu en entier, une marge sous l'objectif). Comptoir calcule le prix minimum ; l'assistant repère et explique."],
+  ],
+};
 
 export const SALES_BLOCK = {
   id: "ventes",

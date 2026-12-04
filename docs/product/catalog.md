@@ -64,6 +64,12 @@ What Bram said on 2026-11-30, which explains the sorting:
 | Link with a till ("caisse"): its export imported, its API later; SumUp probably | in milestone V (decisions.md, "Sales and accounts, milestone V") | later | Catalog discussion |
 | Real cash tracking: the bank statement and the cash tied to the sales and the spending, what is missing for complete accounts | in milestone V (decisions.md, "Sales and accounts, milestone V") | later | Catalog discussion |
 | Dashboard: the year against the year before, by month and by book, the actual against the forecast, the average basket, what rises and falls, the month read by the AI | in milestone V, to validate with its mockups (decisions.md, "Sales and accounts, milestone V") | first | Bram, 2026-12-04 |
+| Preparing a market: what to bring, proposed from the comparable markets and the weather announced, the expected sales; the list printed | in milestone V, its extras (decisions.md, "Sales and accounts, milestone V") | first | Bram, 2026-12-04 |
+| The weather of each market, fetched for its place and date and kept with it | in milestone V, its extras | first | Bram, 2026-12-04 |
+| A question on the sales asked in a sentence, answered with Comptoir's figures (⌘K, MCP) | in milestone V, its extras | first | Bram, 2026-12-04 |
+| The category of a spending proposed by the assistant from the spendings before | in milestone V, its extras | first | Bram, 2026-12-04 |
+| What is out of the usual, spotted by the assistant, and the prices to look at again | in milestone V, its extras | first | Bram, 2026-12-04 |
+| Year-end orders foreseen, customers who stop coming, anniversaries of orders, cash of the coming weeks, fees and spending that rise, VAT to foresee | dropped: Bram, 2026-12-04 | | Claude, 2026-12-04 |
 | Spending with its VAT and its bank line, its proof as a setting off by default; the month exported to the accountant | in milestone V (decisions.md, "Sales and accounts, milestone V") | | Bram, 2026-12-04 |
 
 ## Selling
