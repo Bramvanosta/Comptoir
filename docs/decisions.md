@@ -485,7 +485,7 @@ Decided by Bram on 2026-12-03, on Claude's proposal of the same day. After M1 co
 1. IA1, a recipe read from a photo of its sheet: the first use of AI inside the application (use 1 of the analysis of AI in the application, 2026-12-03), and the first real test of the application by the pastry chef. Choice A of that analysis is answered by it; choices B to F stay open until IA1 is written.
 2. The redesign of the interface on Prune A, mocked up by its own session.
 3. M2, full cost and margins.
-4. M3, suppliers and control of the assistant.
+4. M3, suppliers and control of the assistant (moved after IA on 2026-12-04, "M3 after IA").
 5. M4, forecast, right after M3.
 6. AL, allergens and the printed dossier, a new milestone.
 7. IA, the other uses of AI in the application (steps from a text, steps rewritten, a recipe reviewed, the palette that reads a sentence, the panel Demander, allergens proposed).
@@ -494,6 +494,14 @@ Decided by Bram on 2026-12-03, on Claude's proposal of the same day. After M1 co
 10. Mobile.
 
 The ideas of the catalog outside any milestone (selling, production, the laboratory and compliance, costs, steering) come after, their order decided on their mockups.
+
+### M3 after IA
+
+Decided by Bram on 2026-12-04: "je veux mettre M3 après IA", and asked what becomes of M4, "M4 reste à sa place".
+
+- The order after M1 is now R1, IA1, UI, M2, M4, AL, IA, M3, M5, S, Mobile.
+- M4, the forecast, no longer waits for M3: it is built on the costs of M1 and M2, since M3 adds none.
+- The first usable version is still complete at the end of M3 (Q-601), so later than planned.
 
 ### AI in the application, choices B to F
 

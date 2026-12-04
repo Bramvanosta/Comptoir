@@ -10,7 +10,7 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | M2 | Full cost and margins | Labour and energy computed from the steps, the power of the appliances, fixed charges and rates, channels with their prices, VAT and packaging: the full cost broken down and the margin per channel, with the labour switch | 29, written in full |
 | M3 | Suppliers and control of the assistant | The supplier report, the Activity page with undo and the requests to validate; the assistant reads the report and the journal. The first usable version is complete | titled |
 | S | Synchronisation | A synchronisation server set in the application, the same core in a server mode, deployed by whoever runs it; a second station shares the data. The last write wins. The server also serves a remote MCP endpoint, for an assistant on the web such as ChatGPT (docs/decisions.md, "The assistant from ChatGPT on the web") | to title |
-| M4 | Forecast | The forecast built on the costs of M1 to M3 | to title |
+| M4 | Forecast | The forecast built on the costs of M1 and M2 | to title |
 | M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | to title |
 | Mobile | Mobile application | A native mobile application, offline, with the same core and the same synchronisation | to title |
 | R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8 |
@@ -23,7 +23,7 @@ The tickets of M0, M1 and M2 are written in full; the mockups of M1 were validat
 
 Where earlier documents say "M1" for the first usable version, it now means M1 to M3. The application became a desktop application on 2026-12-02 ([`../decisions.md`](../decisions.md), "A desktop application"): D0 comes before the rest of M1, and the tickets of M1 and M2 written for the web are rewritten for the port before they start, their acceptance criteria kept where the behaviour is the same.
 
-The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisions.md), "The order of the milestones after M1"): R1, IA1, UI, M2, M3, M4, AL, IA, M5, S, Mobile.
+The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisions.md), "The order of the milestones after M1") and changed on 2026-12-04 ("M3 after IA"): R1, IA1, UI, M2, M4, AL, IA, M3, M5, S, Mobile.
 
 ## Epics
 

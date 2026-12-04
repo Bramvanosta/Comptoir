@@ -70,7 +70,7 @@ What the application does today (milestone M1):
 
 ## Roadmap
 
-The milestones after M1, in order: R1 (the first signed release), IA1 (a recipe read from a photo of its sheet), UI (the redesign above), M2 (the full cost and the margins per channel), M3 (the supplier report and the control of the assistant), M4 (the forecast), AL (allergens and the printed dossier), IA (AI in the application), M5 (supplier invoices read from a photo or a PDF), S (synchronisation between stations) and Mobile. What each holds is in [`docs/tickets/milestones.md`](docs/tickets/milestones.md).
+The milestones after M1, in order: R1 (the first signed release), IA1 (a recipe read from a photo of its sheet), UI (the redesign above), M2 (the full cost and the margins per channel), M4 (the forecast), AL (allergens and the printed dossier), IA (AI in the application), M3 (the supplier report and the control of the assistant), M5 (supplier invoices read from a photo or a PDF), S (synchronisation between stations) and Mobile. What each holds is in [`docs/tickets/milestones.md`](docs/tickets/milestones.md).
 
 ## Development
 
