@@ -169,10 +169,12 @@ impl PluginUpdater {
 /// the system that reqwest takes otherwise, rustls-platform-verifier, calls
 /// `SecTrustEvaluateWithError`, which macOS 10.13 does not have.
 /// The provider of rustls's cryptography is ring's, the one the plugin installs when it reads the
-/// feed, installed here too so that the client builds whatever ran before it.
+/// feed, installed here too so that the client builds whatever ran before it. rustls is named:
+/// the assistant's client turns on reqwest's `native-tls`, which would otherwise be the default
+/// of every client of the application.
 fn with_the_bundled_roots(client: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
     let _ = rustls::crypto::ring::default_provider().install_default();
-    client.tls_certs_only(bundled_roots())
+    client.tls_backend_rustls().tls_certs_only(bundled_roots())
 }
 
 /// The release the feed announces is answered whatever its version: `check_for_update` compares.
