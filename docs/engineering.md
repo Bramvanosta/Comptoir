@@ -743,7 +743,11 @@ is a file of the repository, `packages/ui/references/<component>-<state>-light.p
 compared exactly: the same size and every channel of every pixel. Playwright's
 `toHaveScreenshot` runs first, for its two stable captures and the images of a failure,
 but it never counts a pixel it takes for anti-aliasing, so the test decodes both images
-and compares their pixels itself; an update rewrites a reference on the same rule. A view
+and compares their pixels itself; an update rewrites a reference on the same rule. One view
+alone is allowed a few pixels, `icon-grid-searched`, up to 48 (`PIXELS_TOLERATED` in
+`packages/ui/src/harness/testing/reference.ts`): Chromium smooths the left corners of its field
+and of its highlighted tile in one of two ways from one run to the next, and no change of the
+view settled it (decided by Bram, 2026-12-04, decisions.md). A view
 draws no text in a box that scrolls what it holds over a background of its own: the
 browser draws such a box apart from the page, and there the pixels beside a letter
 depend on whether its font arrived before the first drawing, as measured (two pixels of
