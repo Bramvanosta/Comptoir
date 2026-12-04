@@ -93,9 +93,8 @@ Set aside on 2026-11-30 "pour le moment", to discuss again. Bram on stock: "la m
 
 | Idea | State | Sorting | Source |
 |---|---|---|---|
-| Allergens per recipe, drawn from its ingredients, shown in the printed dossier and printed alone as a poster or labels | in milestone AL (decisions.md, "The order of the milestones after M1") | first | Catalog discussion; decisions.md, "The technical sheet on paper, and the allergens" |
-| Labels for takeaway and grocery (ingredients, allergens, use-by date, weight) | idea | later | Catalog discussion |
-| Nutrition values of an article per 100 g (energy, fat, saturates, carbohydrates, sugars, protein, salt), read from its label or typed, and a recipe's drawn from its components as its allergens are; for the labels above | idea | later, prepared for when AL sets the article's allergens | Bram, 2026-12-04 |
+| Allergens and nutrition values per recipe, drawn from its ingredients, shown on the technical sheet and in the printed dossier, printed alone as a poster, window labels or the product label (ingredients, allergens, values) | in milestone AL (decisions.md, "The order of the milestones after M1") | first | Catalog discussion; decisions.md, "The technical sheet on paper, and the allergens" |
+| The product label of milestone AL completed for takeaway and grocery (name of sale, weight, storage, lot, use-by date), one label and not a second one (decisions.md, "One product label") | idea | later | Catalog discussion |
 | Hygiene of the laboratory: temperature records, cleaning plan, traceability of lots | idea | later | Catalog discussion |
 | Label printer driven by the tool, for the labels above; to make precise | idea | later | Bram, 2026-11-30 |
 | Temperature probe feeding the temperature records without manual entry; to make precise | idea | later | Bram, 2026-11-30 |
