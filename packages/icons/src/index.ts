@@ -5,4 +5,5 @@ export {
   Icon,
   type IconName,
   type IconProps,
+  isIconName,
 } from "./icon.tsx";

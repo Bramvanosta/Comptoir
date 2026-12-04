@@ -91,6 +91,7 @@ export {
   type IconAttributes,
   ImageIcon,
   iconOf,
+  iconOfKey,
   LayersIcon,
   LeafIcon,
   MilkIcon,

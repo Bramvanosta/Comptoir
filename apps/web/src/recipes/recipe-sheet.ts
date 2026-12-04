@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type * as Bindings from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
-import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
+import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
 import type { BadgeShown } from "./component-line.tsx";
 import type { Category } from "./listed-recipes.ts";
 import { PageStatus } from "./recipe-page.ts";
@@ -48,7 +48,7 @@ async function askForTheSheet(id: string): Promise<SheetPage> {
 export function badgeOfCategory(category: Category | undefined): BadgeShown | undefined {
   return category === undefined
     ? undefined
-    : { colour: CATEGORY_COLOUR[category.colour], icon: CATEGORY_ICON[category.icon] };
+    : { colour: CATEGORY_COLOUR[category.colour], icon: categoryIcon(category.icon) };
 }
 
 /** The technical sheet of the recipe of the identifier given, once the core has answered. */

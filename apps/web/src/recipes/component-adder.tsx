@@ -23,7 +23,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { TYPE_SHOWN } from "../purchasing/article-types.ts";
-import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
+import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
 import { addition, type Chosen, chosenOf, firstUnitOf, unitsOf } from "./component-adding.ts";
 import type { BadgeShown } from "./component-line.tsx";
 import {
@@ -58,7 +58,7 @@ function badgeOfChosen(chosen: Chosen, { categories }: RecipeShown): BadgeShown 
   const category = chosen.categoryId === null ? undefined : categories.get(chosen.categoryId);
   return category === undefined
     ? RECIPE_BADGE
-    : { colour: CATEGORY_COLOUR[category.colour], icon: CATEGORY_ICON[category.icon] };
+    : { colour: CATEGORY_COLOUR[category.colour], icon: categoryIcon(category.icon) };
 }
 
 /** What a proposal is, said under its name: its kind, its price or its cost, whether it is in. */

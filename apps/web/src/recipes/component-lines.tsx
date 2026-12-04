@@ -5,8 +5,8 @@ import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { TYPE_SHOWN } from "../purchasing/article-types.ts";
 import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
+import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
 import { ComponentAdder } from "./component-adder.tsx";
-import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
 import { type BadgeShown, ComponentLine, nameOfComponent } from "./component-line.tsx";
 import type { Component, RecipeShown } from "./recipe-page.ts";
 
@@ -91,7 +91,7 @@ export function ComponentLines({
       ? { kind: t("recipes.page.nestedRecipe") }
       : {
           kind: t("recipes.page.nestedRecipeIn", { category: category.name }),
-          badge: { colour: CATEGORY_COLOUR[category.colour], icon: CATEGORY_ICON[category.icon] },
+          badge: { colour: CATEGORY_COLOUR[category.colour], icon: categoryIcon(category.icon) },
         };
   }
 

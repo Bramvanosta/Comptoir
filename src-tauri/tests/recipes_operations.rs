@@ -903,7 +903,7 @@ fn with_the_categories(kept: Kept) -> Kept {
             .with_id(an_example_id(0x5c0 + number).into())
             .named(name)
             .coloured(CategoryColour::Lavender)
-            .showing(CategoryIcon::Layers)
+            .showing(CategoryIcon::LAYERS)
             .at(position)
             .build()
     };

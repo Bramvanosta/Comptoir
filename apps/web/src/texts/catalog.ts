@@ -254,6 +254,9 @@ export const catalog = {
         copper: "Cuivre",
         rose: "Rose",
         lavender: "Lavande",
+        green: "Vert",
+        blue: "Bleu",
+        slate: "Ardoise",
       },
       icons: {
         "cake-slice": "Part de gâteau",

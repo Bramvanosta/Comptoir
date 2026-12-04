@@ -205,14 +205,6 @@ async fn the_table_of_the_categories_refuses_a_colour_or_an_icon_outside_their_s
             "category_colour_known",
         ),
         (
-            "an icon outside the set",
-            CategoryRow {
-                icon: "pizza",
-                ..A_CATEGORY
-            },
-            "category_icon_known",
-        ),
-        (
             "a place of zero",
             CategoryRow {
                 position: 0,

@@ -8,7 +8,7 @@ import { type Sent, sent } from "../api/sent.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 import { CategoryPicker } from "./category-picker.tsx";
-import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
+import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
 import type { Category } from "./listed-recipes.ts";
 import { RecipeMenu } from "./recipe-menu.tsx";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
@@ -145,7 +145,7 @@ export function RecipeHeader({
           : {
               badge: {
                 colour: CATEGORY_COLOUR[category.colour],
-                icon: CATEGORY_ICON[category.icon],
+                icon: categoryIcon(category.icon),
               },
             })}
       >

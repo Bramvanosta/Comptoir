@@ -276,13 +276,13 @@ impl StepBuilder {
 
 /// An example category, valid as it is: "Tartes exemple", gold, with the citrus, first of the
 /// order. `a_category().with_id(id).named("Bases exemple").coloured(CategoryColour::Lavender)
-/// .showing(CategoryIcon::Layers).at(2).build()`.
+/// .showing(CategoryIcon::LAYERS).at(2).build()`.
 pub fn a_category() -> CategoryBuilder {
     CategoryBuilder {
         id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00a1).into(),
         name: "Tartes exemple".to_string(),
         colour: CategoryColour::Gold,
-        icon: CategoryIcon::Citrus,
+        icon: CategoryIcon::CITRUS,
         position: 1,
     }
 }

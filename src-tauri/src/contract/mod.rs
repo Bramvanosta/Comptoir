@@ -34,8 +34,8 @@ pub use articles::{
 };
 pub use assistant::AssistantSettings;
 pub use categories::{
-    Categories, Category, CategoryChange, CategoryColour, CategoryCreation, CategoryIcon,
-    CategoryMove, CategoryNameAlreadyUsed, CategoryWithRecipes, RecipesByCategory,
+    Categories, Category, CategoryChange, CategoryColour, CategoryCreation, CategoryMove,
+    CategoryNameAlreadyUsed, CategoryWithRecipes, RecipesByCategory,
 };
 pub use component_proposals::{
     ComponentProposal, ComponentProposals, IngredientProposal, RecipeProposal,

@@ -735,6 +735,7 @@ dependencies = [
 name = "comptoir-recipes"
 version = "0.0.0"
 dependencies = [
+ "comptoir-icons",
  "comptoir-journal",
  "comptoir-kernel",
  "comptoir-recipes",

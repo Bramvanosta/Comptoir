@@ -1,3 +1,4 @@
+use comptoir_icons::IconKey;
 use comptoir_kernel::{Name, NameOutcome, Refusal};
 
 identifier!(
@@ -5,8 +6,8 @@ identifier!(
     CategoryId
 );
 
-/// The colours a category can take: the category colours of the palette of the tokens, named
-/// after the colour each is (the token of `amber` is `--cat-amber`).
+/// The hues a category can take: the eight hues of Prune A a category is given, named after the
+/// colour each is (the token of `amber` is `--hue-amber`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CategoryColour {
     Amber,
@@ -14,16 +15,22 @@ pub enum CategoryColour {
     Copper,
     Rose,
     Lavender,
+    Green,
+    Blue,
+    Slate,
 }
 
 impl CategoryColour {
     /// Every colour, in the order a message lists them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 8] = [
         Self::Amber,
         Self::Gold,
         Self::Copper,
         Self::Rose,
         Self::Lavender,
+        Self::Green,
+        Self::Blue,
+        Self::Slate,
     ];
 
     /// The name of the colour, as it travels.
@@ -34,49 +41,41 @@ impl CategoryColour {
             Self::Copper => "copper",
             Self::Rose => "rose",
             Self::Lavender => "lavender",
+            Self::Green => "green",
+            Self::Blue => "blue",
+            Self::Slate => "slate",
         }
     }
 }
 
-/// The icons a category can take, by their names in Lucide, in the order the mockup offers them:
-/// the interface gives each its drawing.
+/// The icon of a category: a key of the catalogue of the icons, or `layers`, the icon of the bases,
+/// which the interface draws and the catalogue does not hold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum CategoryIcon {
-    CakeSlice,
-    Cookie,
-    Citrus,
-    Croissant,
-    Layers,
-    Candy,
-    Egg,
-    Milk,
-}
+pub struct CategoryIcon(&'static str);
 
 impl CategoryIcon {
-    /// Every icon, in the order a message lists them.
-    pub const ALL: [Self; 8] = [
-        Self::CakeSlice,
-        Self::Cookie,
-        Self::Citrus,
-        Self::Croissant,
-        Self::Layers,
-        Self::Candy,
-        Self::Egg,
-        Self::Milk,
-    ];
+    /// The icon of the bases, outside the catalogue.
+    pub const LAYERS: Self = Self("layers");
+    /// The icons a category could take before the catalogue, each a key of it.
+    pub const CAKE_SLICE: Self = Self("cake-slice");
+    pub const COOKIE: Self = Self("cookie");
+    pub const CITRUS: Self = Self("citrus");
+    pub const CROISSANT: Self = Self("croissant");
+    pub const CANDY: Self = Self("candy");
+    pub const EGG: Self = Self("egg");
+    pub const MILK: Self = Self("milk");
 
-    /// The name of the icon in Lucide, as it travels.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::CakeSlice => "cake-slice",
-            Self::Cookie => "cookie",
-            Self::Citrus => "citrus",
-            Self::Croissant => "croissant",
-            Self::Layers => "layers",
-            Self::Candy => "candy",
-            Self::Egg => "egg",
-            Self::Milk => "milk",
+    /// The icon that has the name, `layers` or a key of the catalogue, or none.
+    pub fn of(name: &str) -> Option<Self> {
+        if name == Self::LAYERS.0 {
+            return Some(Self::LAYERS);
         }
+        IconKey::of(name).map(|key| Self(key.as_str()))
+    }
+
+    /// The name of the icon, as it travels.
+    pub fn name(self) -> &'static str {
+        self.0
     }
 }
 
@@ -201,16 +200,11 @@ impl Category {
                     CategoryColour::ALL.map(CategoryColour::name),
                 )
             })?;
-        let icon = CategoryIcon::ALL
-            .into_iter()
-            .find(|icon| icon.name() == description.icon)
-            .ok_or_else(|| {
-                outside_its_set(
-                    CategoryOutcome::InvalidIcon,
-                    "icon",
-                    CategoryIcon::ALL.map(CategoryIcon::name),
-                )
-            })?;
+        let icon = CategoryIcon::of(&description.icon).ok_or_else(|| Refusal {
+            outcome: CategoryOutcome::InvalidIcon,
+            message: "the icon of a category is `layers` or a key of the catalogue of the icons"
+                .to_string(),
+        })?;
         Ok(Self {
             id: description.id,
             name,

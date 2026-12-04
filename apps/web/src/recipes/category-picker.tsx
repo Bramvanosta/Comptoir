@@ -3,9 +3,9 @@ import { type ReactElement, type Ref, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CategoryCreation } from "./category-creation.tsx";
 import { CategoryRow, type CategoryRowActions, Step } from "./category-row.tsx";
-import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
-import { placeAtHeight } from "./place-at-height.ts";
+import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
 import type { Category } from "./listed-recipes.ts";
+import { placeAtHeight } from "./place-at-height.ts";
 import { type PickerProps, type PlaceOf, useCategoryPicker } from "./use-category-picker.ts";
 
 const stepFrom =
@@ -112,7 +112,7 @@ export function CategoryPicker(props: PickerProps): ReactElement {
         ...(current === undefined
           ? {}
           : {
-              badge: { colour: CATEGORY_COLOUR[current.colour], icon: CATEGORY_ICON[current.icon] },
+              badge: { colour: CATEGORY_COLOUR[current.colour], icon: categoryIcon(current.icon) },
             }),
       }}
       label={t("recipes.category.title")}

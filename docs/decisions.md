@@ -635,3 +635,12 @@ Claude's calls, 2026-12-04, for CPT-25.7; Bram can reverse each.
 - The icon is changed through the field `icon` of `change_article`, the command and the MCP tool, rather than by a command of its own named `change_article_icon`: one change of an article is one entry of the journal, whatever its fields. A new name keeps the icon.
 - The migration adds the column, null for the articles kept before it; the application gives each the icon its name suggests, or its type's, as it opens the database after its migrations and as an import brings an export to the current schema, since the lexicon is Rust's and not SQL's. It is not journaled: no person changed the article.
 - Activité says a change of the icon on the line "Icône", each icon by its French name.
+
+### The hues and icons of a category
+
+Claude's calls, 2026-12-04, for CPT-25.8; Bram can reverse each.
+
+- The table of P-10 is applied as written: every colour and every icon keeps its key, `layers` the one icon outside the catalogue. The migration (0014) only widens what the table `category` accepts.
+- The table keeps checking the colour, now one of eight, and no longer checks the icon: the application checks it against the catalogue it was built with, as it does the icon of an article. A check listing the 171 keys would have to be rewritten by a migration at each change of the catalogue.
+- SQLite changes no constraint, so the migration rebuilds the table. A recipe's category is set aside and given back around the drop of the old table, rather than turning the foreign keys off: that cannot be done inside the transaction of a migration, and a foreign key broken by the drop counts even when its check is deferred.
+- On the wire the icon of a category is a text, the key, rather than an enum of 172 names; the interface draws a key it does not know as the layers. The form of a new category still offers the eight icons of before, until the grid of the catalogue (CPT-25.18, CPT-25.24).

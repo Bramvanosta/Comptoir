@@ -15,9 +15,9 @@ use comptoir_lib::commands::{
     create_supplier_inner, list_recipes_inner, read_recipe_cost_inner, read_recipe_inner,
 };
 use comptoir_lib::contract::{
-    ArticleCreation, ArticleType, CategoryColour, CategoryCreation, CategoryIcon,
-    ComponentAddition, OfferAddition, PurchasePriceAddition, RecipeChange, RecipeCreation,
-    StepAddition, SupplierCreation, TypedQuantity, Unit,
+    ArticleCreation, ArticleType, CategoryColour, CategoryCreation, ComponentAddition,
+    OfferAddition, PurchasePriceAddition, RecipeChange, RecipeCreation, StepAddition,
+    SupplierCreation, TypedQuantity, Unit,
 };
 use comptoir_lib::profitability::CostsPorts;
 use comptoir_lib::purchasing::Purchasing;
@@ -296,7 +296,7 @@ async fn ac2_a_recipe_created_with_components_and_steps_is_read_by_the_operation
         CategoryCreation {
             name: "Tartes exemple".to_string(),
             colour: CategoryColour::Gold,
-            icon: CategoryIcon::CakeSlice,
+            icon: "cake-slice".to_string(),
         },
     )
     .await
@@ -739,7 +739,7 @@ async fn the_recipes_and_the_categories_are_read_in_pages_of_fifty() {
             CategoryCreation {
                 name: format!("Catégorie exemple {number:02}"),
                 colour: colours[number % 2],
-                icon: CategoryIcon::Cookie,
+                icon: "cookie".to_string(),
             },
         )
         .await
@@ -783,7 +783,7 @@ async fn a_field_given_null_is_cleared_and_one_left_out_is_kept() {
         CategoryCreation {
             name: "Tartes exemple".to_string(),
             colour: CategoryColour::Rose,
-            icon: CategoryIcon::CakeSlice,
+            icon: "cake-slice".to_string(),
         },
     )
     .await
