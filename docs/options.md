@@ -68,7 +68,7 @@ The state without the history, one line each. The history is in [`decisions.md`]
 | Channel display | Side by side on the recipe page, one at a time in lists | 2026-11-30 |
 | Incomplete recipe | Cost shown, marked incomplete, with what is missing | 2026-11-30 |
 | Recipe entry | A table typed at the keyboard, article search, creation on the spot | 2026-11-30 |
-| Printing | The application's print, a layout for paper, no costs | 2026-12-02 |
+| Printing | Every PDF made in the core with Typst, printed through the system's print sheet or saved; a layout for paper, no costs | 2026-12-04 |
 | Mockups | HTML in the repository, validated by Bram alone on a private page | 2026-11-30 |
 | Theme | Light only | 2026-11-30 |
 | Components | Our own package on accessible unstyled primitives | 2026-11-30 |
