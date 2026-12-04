@@ -1,0 +1,13 @@
+<!-- @dsCard group="Frame" height=420 width=1280 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Window</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h(P.Window, { height: 420 }, h(P.Sidebar, { venue: "Pâtisserie exemple", current: "rec", nav: [{ id: "rec", label: "Recettes", icon: "book-open" }, { id: "ach", label: "Achats", icon: "shopping-basket" }, { id: "ren", label: "Rentabilité", icon: "trending-up" }, { id: "act", label: "Activité", icon: "history" }], status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" }), h(P.Main, null, h(P.Toolbar, { title: "Recettes", subtitle: "17 recettes, 2 à regarder" }, h(P.Button, { variant: "primary", icon: "plus" }, "Nouvelle recette")), h(P.Content, null, h("p", { className: "pa-muted", style: { margin: 0 } }, "Le contenu de l'écran."))));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

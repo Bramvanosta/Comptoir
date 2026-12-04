@@ -1,0 +1,13 @@
+<!-- @dsCard group="Content" height=260 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>ListRow</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview", style: { width: 640 } }, h(P.List, null, h(P.ListRow, { hue: "lavender", icon: "layers", title: "Crème citron", subtitle: "Recette, base", value: "6,15 €" }, h(P.Stepper, { value: "600 g" }), h(P.IconButton, { icon: "trash-2", label: "Retirer" })), h(P.ListRow, { hue: "green", icon: "leaf", title: "Purée de framboise", subtitle: "Ingrédient, aucune offre", subtitleTone: "warn", value: "manque", valueTone: "warn" }, h(P.Stepper, { value: "400 g" }), h(P.IconButton, { icon: "trash-2", label: "Retirer" })), h(P.ListAddRow, { icon: "search", shortcut: "⇧⌘A" }, "Ajouter un article ou une recette")));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

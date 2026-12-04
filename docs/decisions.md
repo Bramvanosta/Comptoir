@@ -406,6 +406,53 @@ Decided by Bram on 2026-12-03: "Et pourquoi attendre le 6 décembre ? Go mainten
 
 - CPT-23.12 takes `focus-trap` 8.2.6 (2026-11-22) now rather than on 2026-12-06, when it would have been published two weeks. It is the release that stops the delayed return of the focus of a released trap from overriding a trap opened since, which the dialog and the popover need; its release notes are read as for any dependency.
 
+### Prune A for the macOS application
+
+Decided by Bram on 2026-12-03, asked which of the three Mac directions the design system is built on: "Pars sur A".
+
+- The macOS application takes the direction Prune A of [`design/mac-proposals/prune.html`](design/mac-proposals/prune.html): the Mac frame (a plum sidebar under the traffic lights, a unified toolbar, an inspector on the right), the system font for the interface and Bricolage Grotesque for titles and figures, the segmented controls drawn the Mac way. Prune B and Prune C are not kept.
+- Its screens are rebuilt from a design system of tokens and components rather than drawn screen by screen, Bram having found the hand-drawn mockups uneven in alignment and size: the design system "Comptoir, Prune A" and a canvas of its screens, both artifacts, their sources kept under `docs/design/prune-a/`. The tokens of `packages/ui` change only with the tickets of the slice that takes them, once Bram has validated the screens.
+
+### How a recipe or an article gets its icon
+
+Decided by Bram on 2026-12-03, asked whether the icon is found from the name by a lexicon and chosen by hand, or by AI as well: "Lexique + choix manuel".
+
+- The icon is a value of the recipe or the article, kept with it, out of the catalogue of the design system Prune A (99 icons in six groups, [`design/prune-a/build/pastry.mjs`](design/prune-a/build/pastry.mjs)). It is not guessed again at each display.
+- When a recipe or an article is created, its icon is suggested from its name by a lexicon of French keywords per icon, compared without accents, plurals or capitals; the first word of the name wins when several match, the icon of the category when none does. The core makes the match, as for any calculation (see "The interface only shows").
+- It is changed by hand: a click on the badge opens the grid of the catalogue, searched with the same keywords. No AI suggests the icon; the MCP connector can still write it like any other value.
+
+### What the assistant's connector adds
+
+Decided by Bram on 2026-12-03, asked how the assistant would import a recipe found elsewhere (a brioche asked of an assistant, then written into Comptoir), and which of four additions to the connector he wanted.
+
+- **A recipe in one write.** "Oui il faut du changement en lot ! On doit pas faire 20 écritures pour une recette complète". The connector gains writes in bulk: a whole recipe (its yield, category, components, with the articles they need, and steps) is written by one call rather than one call per component and per step. As Q-209 holds for bulk changes, it reaches the application as one request to validate on the Activity page (Q-416), which the person checks and accepts or refuses as a whole.
+- **A guided import.** "Oui c'est excellent ça". The server offers an MCP prompt to add a recipe, which leads the assistant to look for the articles that already exist before creating one, to ask the person for what is missing (a price, a weight), and to end with a summary of what it wrote.
+- **Every operation.** "On doit tout couvrir alors". The connector covers every operation the application offers, deletions, the order of steps and the categories included, so that what the assistant writes can be corrected through it; deletions stay validated in the application (Q-209).
+- **Questions asked by the server.** MCP elicitation, by which the server asks the person through the client, waits: "on le fera plus tard avec l'ouverture du MCP au serveur", with the remote endpoint of the synchronisation server ("The assistant from ChatGPT on the web"). Until then the assistant asks its questions in the conversation.
+- The tickets of the connector take these when they are written or rewritten; this entry changes no ticket by itself.
+
+### The technical sheet on paper, and the allergens
+
+Decided by Bram on 2026-12-03, looking at the printed sheets of Prune A (the Impression page of the Prune A canvas, `docs/design/prune-a/build/print.mjs`).
+
+- **Readability before one page.** "si c'est trop long tout le déroulé sur 1 page, on enlève cette contrainte, je préfère la lisibilité". The type of a printed sheet never shrinks to fit; a long method continues on the next page, and a step never breaks across two pages.
+- **Two layouts.** A dossier, "page de garde, tout bien séparé": a cover (category, name, yield, the times, a timeline of the method, what to prepare first, the allergens), then one page per group (the mise en place, the method on as many pages as it needs, the allergens). And a tight sheet "à imprimer et mettre dans un classeur": the mise en place in a narrow column, the method in a wide one, continued full width on a second page when it is long. Q-409 still holds: no cost on paper.
+- **Allergens on paper.** "il faudrait ajouter les allergènes dans le dossier complet et en PDF seul (à imprimer seul en grand ou petit en mode étiquette)". The fourteen allergens of the regulation, drawn from the ingredients of a recipe and of its bases, appear in the dossier and print on their own, as a poster or as a sheet of labels. Each has an icon of the catalogue (the group "Allergènes"). The catalog idea "Allergens per recipe" (sorted first on 2026-11-30) is therefore wanted; milestone AL carries it ("The order of the milestones after M1").
+
+### What leaves the Mac when a recipe's cost is asked about
+
+Decided by Bram on 2026-12-03, choice G of the proposal of AI inside the application ([`product/analyses/2026-12-03-ai-in-app.md`](product/analyses/2026-12-03-ai-in-app.md)), on the mockups of the panel "Demander": "ok pour G, comme tu recommandes".
+
+- When a question about one recipe is asked in the panel "Demander", its cost breakdown and the other suppliers' offers of its articles are sent with the question, so the answer speaks of the core's figures instead of guessing them. Only that recipe, only from that panel, and Réglages says so.
+- The margins, the charges and the journal never leave the Mac. The model still computes nothing: every figure shown is the core's.
+- This entry builds nothing by itself. Choice A was answered with "The order of the milestones after M1", choices B to F in "AI in the application, choices B to F".
+
+### Where the AI settings live
+
+Decided by Bram on 2026-12-03, asked whether the settings of the AI inside the application should be a pane of the proposed Réglages window: "Oui, un onglet Assistant dans les Réglages".
+
+- The AI settings (on or off, the Anthropic API key kept in the Keychain, the month's count and its cap, what leaves the Mac) sit in the Assistant tab of Réglages, under the MCP connector, not in a pane of their own. Drawn in the Prune A screens `Reglages-assistant` and `IA-reglages`.
+
 ### The name of an appliance in the totals of the steps
 
 Claude's call, 2026-12-03, for CPT-07.9; Bram can reverse it.
@@ -450,7 +497,7 @@ The ideas of the catalog outside any milestone (selling, production, the laborat
 
 ### AI in the application, choices B to F
 
-Decided by Bram on 2026-12-03, as recommended by the analysis of AI in the application of the same day (`docs/product/analyses/2026-12-03-ai-in-app.md`, on the branch of the redesign until it is merged), for IA1 and the uses after it:
+Decided by Bram on 2026-12-03, as recommended by the analysis of AI in the application of the same day ([`product/analyses/2026-12-03-ai-in-app.md`](product/analyses/2026-12-03-ai-in-app.md)), for IA1 and the uses after it:
 
 - B. Claude through Anthropic's API: its larger model for photos and PDFs, its small one for short texts, behind a port of the core so another provider can be plugged. The screens name no model.
 - C. Bram's own API key, typed once in the tab Assistant of the Réglages and kept in the macOS Keychain by the core; no relay.
@@ -493,3 +540,48 @@ Claude's calls, 2026-12-03, for CPT-18.5; Bram can reverse each.
 - `scripts/check-release-commit.sh` stops with its own message when no run of `ci.yml` for the push of the commit to `main` exists after its wait.
 - The jobs `attach` and `publish` set up no Node, since they run no Node script, and `publish` checks nothing out. The release notes say how to install, that the build is unsigned and how to verify a file; there is no CHANGELOG to read them from (out of scope).
 - The scripts and their `node --test` suites sit in `scripts/`, as the ticket says, not in `packages/tooling`: the jobs around the build run them on a fresh Node 24 that installs nothing. `pnpm check:release` runs the suites, in `pnpm check` after `check:scripts`; the tests that read the workflows import `yaml` 2.9.1, already in the lockfile through `packages/tooling`, now also a development dependency of the root.
+
+### The signature, the notarization and the DMG
+
+Claude's calls, 2026-12-03, for CPT-18.6; Bram can reverse each.
+
+- The signing job is Ranch's `sign-macos` and its scripts are Ranch's `scripts/ci-keychain.sh` and `scripts/sign-macos.mjs`, without the updater archive (CPT-18.7): the keychain named `comptoir-signing.keychain-db`, the product name read from the `productName` of `tauri.conf.json`, never written, and an application handed under another name refused. A `tauri.conf.json` without a product name, with entitlements or with the hardened runtime off is refused before any tool runs.
+- In the signing job the packed application is checked against the build's sha256 and unpacked before the step that imports the certificate, where Ranch imports first: a swapped artifact stops the job before any key is on the runner.
+- The signing job's artifact is the DMG alone (`macos-dmg`), its sha256 the job's output, and `attach` checks the DMG against it as it checked the packed application, file alone and sha256; `SHA256SUMS-macos.txt` and the attestation then cover the DMG. The packed application `.app.tar.gz` no longer ships.
+- The job `release` gives `signed` to the jobs after it, and its notes say how to install the DMG and, by `signed`, either that the application is signed and notarized or how to open an ad hoc build.
+- The DMG is made by `hdiutil` as HFS+ and UDZO, as Ranch's, which High Sierra mounts; the hardened runtime and the secure timestamp are kept for an application whose minimum system is 10.13, since the systems before them ignore both.
+- The signing job's time limit is Ranch's, 150 minutes, for two notarizations each waited for up to two hours by `notarytool`; it is adjusted once measured.
+- A deviation from the ticket's Evidence, which named a run without the Apple set: Bram put the whole set in the environment `release` on 2026-12-03, so the first tag is signed, and the ad hoc path could only be run by removing secrets. It is covered by the tests of the steps and of `sign-macos.mjs`; the first tag proves the signed path (`tickets/18-desktop-shell-release/evidence/18.6.md`).
+- Claude's call, 2026-12-03, after the first run of `v0.1.0-rc.1` failed at `notarytool` with `invalidAsn1`: the secret `APPLE_API_KEY_P8` was written as given, and a key pasted from a password manager is not always a clean PEM. `scripts/apple-api-key.mjs` now writes it, from the step's environment, normalized to a PKCS#8 PEM (quotes and spaces, literal `\n`, CRLF, one line, the body alone without its BEGIN and END lines) and checked with `crypto.createPrivateKey` as an EC P-256 key before any notarization; a refusal names what is wrong and nothing of the value. The secret is left as Bram pasted it.
+
+### The signed update archive and its feed
+
+Claude's calls, 2026-12-03, for CPT-18.7; Bram can reverse each.
+
+- `plugins.updater.pubkey` in `tauri.conf.json` is Bram's public key (key id `5CC110C78059111E`), made by `pnpm tauri signer generate` and given on 2026-12-03, so no public key of a test pair ever goes into the configuration, as the ticket foresaw until his: the preflight turns the updates on as soon as the two secrets are there. The tests sign with a throwaway pair made by the Tauri CLI 2.12.6 for them alone (`scripts/fixtures/minisign/`, password `test-password`), and a tauri.conf.json written by the test that trusts it; a test checks that the repository's configuration trusts Bram's key id, not that pair.
+- `plugins.updater` holds the `pubkey` and the `endpoints` only, the configuration 18.7 needs; the plugin itself, its registration and its permissions are CPT-18.8's. Tauri reads `plugins` as a free map (tauri-utils 2.10.4, `PluginConfig`), so a configuration without the plugin builds as before. `bundle.createUpdaterArtifacts` is written `false`, where it was left at that default, so that a test can hold it there.
+- The archive is `Comptoir.app.tar.gz`, without its version, as Tauri's bundler and Ranch name it: the release and its tag carry the version. Made in the signing job from the application as it ships, also in an ad hoc build when the updater set is there.
+- The signing job's artifact is `macos-signed`: the DMG, and the archive with its `.sig` when the updates are on, with the `SHA256SUMS-macos.txt` the job writes, whose sha256 is its output `sums`, in place of the DMG's sha256 of CPT-18.6. `attach` checks that sums file against it, that the artifact holds exactly the files of the run and that the sums list exactly them, then each file, as Ranch's attach does; the attestation then covers the archive and its `.sig` as well as the DMG.
+- `scripts/attach-release.sh` gets back Ranch's keeping of an update the feed already serves, as CPT-18.5 deferred it: the published archive is found by its suffix `.app.tar.gz`, verified with `minisign.mjs verify`, so `attach` sets up Node 24. A folder with nothing to attach stops before any call to `gh`.
+- `scripts/publish-update.mjs` is Ranch's without its notes from a CHANGELOG, which Comptoir has not, nor its `--notes`: the notes are `Comptoir <version>`, which the dialog of CPT-18.8 does not show anyway. Its keys are `darwin-aarch64` and `darwin-x86_64` alone, the `OS-ARCH` keys of Tauri's updater page (read on 2026-12-03) for the two kinds of Mac; the product name is read from `tauri.conf.json`.
+- `scripts/set-version.mjs` switches the endpoint of a pre-release to `rc.json` and stops, before it writes anything, when the stable endpoint is not in `tauri.conf.json` once or is not one of `plugins.updater.endpoints`; a stable tag leaves the endpoint as it is.
+- The job `publish` checks out and sets up Node 24 for `publish-update.mjs`, holds no environment and no secret, and takes the `.sig` from the release, which `attach` checked against the signing job's sums. The rule of the workflow's test on Node now reads the scripts a step runs, since `attach-release.sh` runs Node.
+- The release notes stay about the DMG: the archive is for the updater, not for a person.
+
+
+### Updates inside the application
+
+Claude's calls, 2026-12-03, for CPT-18.8; Bram can reverse each.
+
+- The core decides whether the feed's release is an update: the plugin is built with `version_comparator(|_, _| true)`, so it answers the feed's release whatever its version, and `check_for_update` compares it with the running version as semantic versions (`semver` 1.0.28, already in the lockfile through Tauri). The port `Updater` has three operations, the feed, the download (which answers a download failed or a signature refused, told apart by the plugin's error) and the install, so that an archive whose signature does not verify never reaches the install. The update the plugin found is kept by its adapter for the download and the install that follow, so that what is installed is what the dialog named, without a second read of the feed.
+- The refusals are `UpdateRefusal`: no update, a feed unreadable, a read-only place (the disk image or App Translocation, one sentence for both, the ticket's), a download failed, a signature refused and an install failed, the last for an archive the plugin could not put in place. The dialog that says a failure has the ticket's title and a fixed sentence by kind ("Le téléchargement n'a pas abouti.", "Sa signature n'est pas celle de Comptoir.", "Comptoir n'a pas pu être remplacé."), what the updater said going to the standard error, as for the commands since CPT-18.3.
+- The day of the check is the day at the station (`SystemStationTime`), kept in a file `last-update-check` of the folder of the data rather than in the database: no migration, no export or import holds it. It is recorded once the feed answered, an update or none, so that "Plus tard" waits for the next day and a feed out of reach is asked again at the next start.
+- A development build reads no feed, as Ranch's: it runs from no bundle an update could replace. No variable of the environment turns the check off, which Ranch has: a release with no feed reachable only says so on its standard error.
+- The alert that offers the update is made with rfd, as the confirmation of an import, so that only a press on "Installer et redémarrer" installs; its default button, the one Return presses, is "Plus tard", because the alert opens on its own at start while a person may be typing in the window.
+- The updater's client trusts the roots of `webpki-root-certs` 1.0.12 (2026-11-10) alone, given through the plugin's `configure_client` with reqwest's `tls_certs_only`: the verifier reqwest uses otherwise, rustls-platform-verifier, calls `SecTrustEvaluateWithError`, which macOS 10.14 introduced, and a binary built for 10.13 binds that call lazily, so High Sierra would end the application at its first update check. A root added to Mozilla's list reaches the stations with a release that updates the crate.
+- The x86_64 slice of every binary of the bundle may bind `SecTrustEvaluateWithError` lazily only: a bind at load would stop the application from starting on High Sierra. rustc 1.100.1 binds a call of a function of a framework lazily for a target of 10.13 (checked on 2026-12-03 with `dyld_info -fixups` on a small program), but nothing holds it there, so the job `build-macos` checks it on the real bundle, after the check of the architectures, with the `dyld_info` of macOS 15 (`xcrun dyldinfo` is gone from current Xcodes): the step "Check that High Sierra binds nothing it lacks at load", held by a rule of `scripts/release-workflow.test.mjs` and its mutation. The list of the symbols it looks for holds that one, the one a dependency is known to call.
+- The read of the feed times out after 30 seconds and the download after 10 minutes. No progress is shown during the download in D0, which has no validated mockup for it: after "Installer et redémarrer" nothing moves until the application starts again or the failure is said, a known limit for Bram's human test.
+- The application is opened again with its own arguments, without a `-psn_...` that LaunchServices may have given it.
+- The client of the updater installs ring's provider of rustls itself (`rustls` 0.23.46, the version and the feature the plugin resolves), so that it builds whether or not the plugin installed it first. The tests build the errors of a signature with `minisign-verify` 0.3.0 and `base64` 0.23.1, development dependencies at the versions the plugin resolves.
+- `tauri-plugin-updater` keeps its default features (rustls with ring, the proxy of the system, zip for Windows alone), as Ranch's. Of what it added to the lockfile, `rustls` was taken at 0.23.46, `zip` at 9.8.0 and `constant_time_eq` at 0.6.1, the latest releases published two weeks before, where cargo took newer ones. No process plugin: the start again is a detached shell of the application's own, and `restart` is Tauri's.
+- The ticket's Evidence, a screenshot of the dialog, is taken in Bram's human test: no automated run launches the application.

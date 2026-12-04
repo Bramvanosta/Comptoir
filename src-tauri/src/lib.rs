@@ -16,6 +16,7 @@ pub mod profitability;
 pub mod purchasing;
 pub mod recipes;
 pub mod shells;
+pub mod updates;
 
 pub use comptoir_kernel as kernel;
 

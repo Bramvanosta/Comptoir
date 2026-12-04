@@ -93,7 +93,7 @@ Set aside on 2026-11-30 "pour le moment", to discuss again. Bram on stock: "la m
 
 | Idea | State | Sorting | Source |
 |---|---|---|---|
-| Allergens per recipe, drawn from its ingredients | idea | first | Catalog discussion |
+| Allergens per recipe, drawn from its ingredients, shown in the printed dossier and printed alone as a poster or labels | in milestone AL (decisions.md, "The order of the milestones after M1") | first | Catalog discussion; decisions.md, "The technical sheet on paper, and the allergens" |
 | Labels for takeaway and grocery (ingredients, allergens, use-by date, weight) | idea | later | Catalog discussion |
 | Hygiene of the laboratory: temperature records, cleaning plan, traceability of lots | idea | later | Catalog discussion |
 | Label printer driven by the tool, for the labels above; to make precise | idea | later | Bram, 2026-11-30 |
