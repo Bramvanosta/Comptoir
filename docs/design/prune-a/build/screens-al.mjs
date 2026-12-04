@@ -99,13 +99,16 @@ const printSheet = (sel, preview, side, act) => X("Sheet", { x: 306, width: 900,
 const WIN = [["tar", 2], ["flan", 2], ["sable", 2], ["fin", 2]];
 const PROD = [["tar", 12], ["sable", 9]];
 const printWindow = printSheet(1, winSheet(WIN), [picksList(WIN, 8),
-  X("FieldGrid", { columns: "1fr 96px" }, field("Imprimante", X("PopUpButton", { icon: "printer", value: "Imprimante du bureau" })), field("Feuilles", X("Stepper", { value: "1" })))], "Imprimer");
+  field("Imprimante", X("PopUpButton", { icon: "printer", value: "Imprimante du bureau" })),
+  field("Feuilles", T("div", { style: { width: 120 } }, X("Stepper", { value: "1" })))], "Imprimer");
 const printProduct = printSheet(2, prodSheet(PROD), [picksList(PROD, 21),
-  X("FieldGrid", { columns: "auto auto" }, field("Fait le", tf("4 déc. 2026", { numeric: true })), field("Imprimante", X("PopUpButton", { icon: "printer", value: "Imprimante du bureau" }))),
+  field("Fait le", T("div", { style: { width: 160 } }, tf("4 déc. 2026", { numeric: true }))),
+  field("Imprimante", X("PopUpButton", { icon: "printer", value: "Imprimante du bureau" })),
   X("Callout", { tone: "info", compact: true }, T("p", {}, "Tartelette : citron vert, allergènes et valeurs pas saisis."))], "Imprimer");
 
 const printPoster = printSheet(0, posterMini, [
-  X("FieldGrid", { columns: "auto 96px" }, field("Imprimante", X("PopUpButton", { icon: "printer", value: "Imprimante du bureau" })), field("Copies", X("Stepper", { value: "1" }))),
+  field("Imprimante", X("PopUpButton", { icon: "printer", value: "Imprimante du bureau" })),
+  field("Copies", T("div", { style: { width: 120 } }, X("Stepper", { value: "1" }))),
   field("Couleur", X("Segmented", { items: ["Couleur", "Noir et blanc"], selected: 1, label: "Couleur" }))], "Imprimer");
 
 const A_ = "Allergènes et valeurs";
