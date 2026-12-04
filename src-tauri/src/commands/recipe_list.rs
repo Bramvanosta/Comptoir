@@ -24,8 +24,8 @@ use uuid::Uuid;
 use super::categories::category_of;
 use super::recipes::batch_shown;
 use crate::contract::{
-    CategoryChip, ErrorDto, LineOfRecipes, RecipeChips, RecipeFilter, RecipesInTheSidebar,
-    ShownCostPerUnit, ShownRecipe, ShownRecipes,
+    Category, CategoryChip, ErrorDto, LineOfRecipes, RecipeChips, RecipeFilter,
+    RecipesInTheSidebar, ShownCostPerUnit, ShownRecipe, ShownRecipes,
 };
 use crate::profitability::CostsPorts;
 
@@ -304,6 +304,41 @@ fn missing_shown(cost: &MaterialCost) -> Option<String> {
     .map(|(count, singular, plural)| shown_count(counted(count).into(), singular, plural))
     .collect();
     (!said.is_empty()).then(|| said.join(", "))
+}
+
+/// Every category, in its order, with the number of its recipes written (`4 recettes`), and every
+/// recipe as its tile shows it, in the order of the list: what the search of "Aller à…" looks in.
+pub struct EveryRecipe {
+    pub categories: Vec<(Category, String)>,
+    pub recipes: Vec<ShownRecipe>,
+}
+
+/// Every category with its recipes counted and every recipe, read as the list reads them.
+pub async fn every_recipe_inner<P, R, I, E>(
+    ports: &CostsPorts<'_, P, R, I>,
+) -> Result<EveryRecipe, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    E: Display,
+{
+    let read = read_the_list(ports).await?;
+    let lines = read.lines();
+    Ok(EveryRecipe {
+        categories: lines
+            .iter()
+            .filter_map(|line| {
+                line.category
+                    .map(|category| (category_of(category), recipes_shown(line.recipes.len())))
+            })
+            .collect(),
+        recipes: lines
+            .iter()
+            .flat_map(|line| &line.recipes)
+            .map(shown_recipe)
+            .collect(),
+    })
 }
 
 #[cfg(test)]

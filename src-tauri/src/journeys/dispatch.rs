@@ -10,6 +10,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::Shell;
+use crate::commands::search_everything_inner;
 use crate::commands::{
     DraftCreationPorts, Printing, about_inner, add_component_on_its_page_inner, add_offer_inner,
     add_purchase_price_inner, add_step_on_its_page_inner, cancel_photo_reading_inner,
@@ -150,6 +151,13 @@ routes! { shell;
     "read_last_export" () => {
         answer(read_last_export_inner(crate::export::folder_of_the_data(&shell.database)))
     };
+    "search_everything" (text) => answer(match shell.journal.ports().await {
+        Ok(journal) => {
+            let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+            search_everything_inner(&purchasing, &recipes, &journal, text).await
+        }
+        Err(failure) => Err(failure),
+    });
     "read_recipe" (id) => answer(read_recipe_on_its_page_inner(&shell.recipes.ports(), id).await);
     "read_expanded_recipe" (id) => {
         answer(read_expanded_recipe_inner(&shell.recipes.ports(), id).await)

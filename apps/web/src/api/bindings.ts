@@ -68,6 +68,8 @@ export const commands = {
 	startImport: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("start_import", undefined, options)),
 	/**  The last export written from this station; none before the first. */
 	readLastExport: (options?: InvokeOptions) => typedError<LastExportShown | null, ErrorDto>(__TAURI_INVOKE("read_last_export", undefined, options)),
+	/**  The results of "Aller à…" for a text, grouped and written. */
+	searchEverything: (text: string, options?: InvokeOptions) => typedError<SearchResults, ErrorDto>(__TAURI_INVOKE("search_everything", { text }, options)),
 	/**  One recipe as its page shows it, its yield, its batch and its components written. */
 	readRecipe: (id: string, options?: InvokeOptions) => typedError<RecipeOnItsPage, ErrorDto>(__TAURI_INVOKE("read_recipe", { id }, options)),
 	/**  One recipe expanded, with every recipe it contains. */
@@ -719,6 +721,19 @@ export type FirstOfferCreation = {
 };
 
 /**
+ *  What a result opens or runs: a recipe, a category, an article by its identifier, or an action
+ *  with its keys written (`⌘N`), `null` when it has none.
+ */
+export type Found = { kind: "recipe"; id: string } | { kind: "category"; id: string } | { kind: "article"; id: string } | { kind: "action"; action: PaletteAction; keysShown: string | null };
+
+/**  A group with its title (`Recettes`) and its results, in their order. */
+export type GroupOfResults = {
+	group: ResultGroup,
+	title: string,
+	results: SearchResult[],
+};
+
+/**
  *  The article an ingredient is: its identifier, its name as it is written and the unit it is
  *  dosed in.
  */
@@ -1034,6 +1049,9 @@ export type OffersWithTheirUnitPrices = {
 
 /**  The word of an article whose pack does not convert to its unit. */
 export type PackDoesNotConvert = "pack_does_not_convert";
+
+/**  An action "Aller à…" runs, which the interface does as its button or its menu item does. */
+export type PaletteAction = "new_recipe" | "new_article" | "new_category" | "new_supplier" | "export" | "import" | "settings";
 
 /**
  *  A photo given to read: by the path of a file the open panel answered, or by its bytes in base
@@ -1378,12 +1396,31 @@ export type RecipesInTheSidebar = {
 	categories: CategoryChip[],
 };
 
+/**  A group of results, in the order the search answers them. */
+export type ResultGroup = "recipes" | "categories" | "articles" | "actions";
+
 /**
  *  Why a line of the draft is to review: a line read as illegible, a line without a quantity, a
  *  unit the core does not count in (such as "sachet"), or pieces of an article dosed in another
  *  dimension.
  */
 export type ReviewReason = "illegible" | "no_quantity" | "unknown_unit" | "another_dimension";
+
+/**
+ *  A result: what it opens or runs, the key of its icon, its name, and its detail written
+ *  (`catégorie, 4 recettes`, `0,28 € / pièce`), `null` when it has none.
+ */
+export type SearchResult = {
+	found: Found,
+	icon: string,
+	name: string,
+	detail: string | null,
+};
+
+/**  The results of a search, grouped, a group kept only with a result; none when nothing matches. */
+export type SearchResults = {
+	groups: GroupOfResults[],
+};
 
 /**
  *  What a line weighs in the cost of its recipe: its share in whole percent written (`67 %`), and

@@ -699,3 +699,12 @@ Claude's calls, 2026-12-04, for CPT-25.14; Bram can reverse each.
 - The last export is kept in a file of the folder of the data, `last-export.json` beside `comptoir.db`, rather than in the database: it says what this station wrote, so an export does not carry it and an import does not replace it.
 - Only an export written is kept: one cancelled or refused leaves the last one as it was. A file that could not be kept does not fail the export, already written.
 - `read_last_export` answers the day at the station written (`2 déc. 2026`), the file whole and its name alone, or nothing before the first export.
+
+### The search of "Aller à…"
+
+Claude's calls, 2026-12-04, for CPT-25.15; Bram can reverse each.
+
+- `search_everything` answers four groups, in this order: Recettes, Catégories, Articles, Actions, each kept only with a result. A name is found when it holds the text anywhere, whatever its accents, its ligatures and its capitals, as the searches of the lists find it; the names that start with the text come first, then the others, each part in the order of French. A group of recipes, of categories or of articles keeps its first six; every action found is kept.
+- The detail of a recipe is its material cost per unit (`3,74 € / pièce`), preceded by `au moins` when it misses something; of a category, `catégorie, 4 recettes`; of an article, its unit price (`0,28 € / pièce`), or `sans prix`. An action has no detail but its keys (`⌘N`), `null` when it has none.
+- The actions are those that need no page open: Nouvelle recette (⌘N), Nouvel article (⇧⌘N), Nouvelle catégorie, Nouveau fournisseur, Exporter les données…, Importer des données…, Réglages… (⌘,). "Saisir un nouveau prix", which the mockup shows, needs an article: it is left to the menus of an article (CPT-25.27). A result says what it opens or runs (`found`: a recipe, a category or an article by its identifier, or an action by its key); the interface does it.
+- An empty text answers the five recipes changed last, read from the journal (the latest entries of the kind `recipe`, each recipe once, those deleted left out), the latest first, then every action. A change of a component or of a step does not count: their entries name the component or the step, not its recipe.
