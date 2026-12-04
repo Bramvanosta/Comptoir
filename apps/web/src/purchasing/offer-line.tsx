@@ -1,11 +1,12 @@
 import {
-  Badge,
   BadgeColour,
   Button,
   ButtonSize,
+  ButtonVariant,
   ConfirmationDialog,
-  Tag,
-  TagTone,
+  ListRow,
+  Rate,
+  RateTone,
   Trash2Icon,
   TruckIcon,
 } from "@comptoir/ui";
@@ -46,10 +47,10 @@ export type OfferLineProps = {
 };
 
 /**
- * An offer as a line: the badge of a supplier, its name, its pack and its current price, its unit
- * price in a pill, or why it has none; then, for the preferred offer, the tag that says so and the
- * frame of the line, for another, the button that makes it the preferred one; and the bin, which
- * asks before it deletes.
+ * An offer as a row of Prune A's `List`: the badge of a supplier, its name, its pack, its current
+ * price and its difference to the preferred offer, and why it has no unit price when it has none;
+ * then, for the preferred offer, the pill that says so and the row selected, for another, the
+ * button that makes it the preferred one; and the bin, which asks before it deletes.
  */
 export function OfferLine({
   offer,
@@ -62,55 +63,43 @@ export function OfferLine({
   const { unitPrice } = offer;
   const named = t("purchasing.articles.offer", { supplier: offer.supplier.name, pack: offer.pack });
   return (
-    <li
-      className="offer-line"
-      data-preferred={offer.isPreferred ? "" : undefined}
-      tabIndex={-1}
-      ref={ref}
+    <ListRow
+      badge={{ colour: BadgeColour.TypeFournisseur, icon: TruckIcon }}
+      title={offer.supplier.name}
+      subtitle={descriptionOf(t, offer)}
+      isSelected={offer.isPreferred}
+      {...(ref === undefined ? {} : { ref })}
     >
-      <Badge colour={BadgeColour.TypeFournisseur} icon={TruckIcon} />
-      <span className="offer-line-names">
-        <strong>{offer.supplier.name}</strong>
-        <span className="offer-line-kind">{descriptionOf(t, offer)}</span>
-      </span>
-      <span
-        className="offer-line-price"
-        data-unpriced={unitPrice.outcome === "priced" ? undefined : ""}
-      >
-        {unitPrice.outcome === "priced" ? (
-          unitPrice.shown
-        ) : (
-          <Tag tone={TagTone.Warn}>{t(REASONS[unitPrice.reason])}</Tag>
-        )}
-      </span>
-      <span className="offer-line-actions">
-        {offer.isPreferred ? (
-          <Tag tone={TagTone.Good}>{t("purchasing.article.preferred")}</Tag>
-        ) : (
-          <Button
-            size={ButtonSize.Small}
-            aria-label={t("purchasing.article.chooseNamed", { offer: named })}
-            busy={isChoosing ? t("purchasing.article.choosing") : undefined}
-            onClick={onChoose}
-          >
-            {t("purchasing.article.choose")}
-          </Button>
-        )}
-        <ConfirmationDialog
-          trigger={{
-            label: t("purchasing.article.deleteOfferNamed", { offer: named }),
-            icon: Trash2Icon,
-            isLabelHidden: true,
-            size: ButtonSize.Small,
-          }}
-          title={t("purchasing.article.deleteOfferTitle")}
-          sentence={t("purchasing.article.deleteOfferSentence", { offer: named })}
-          confirmLabel={t("purchasing.article.deleteOffer")}
-          cancelLabel={t("purchasing.article.cancel")}
-          isDestructive
-          onConfirm={onDelete}
-        />
-      </span>
-    </li>
+      {unitPrice.outcome === "priced" ? null : (
+        <Rate tone={RateTone.Warn}>{t(REASONS[unitPrice.reason])}</Rate>
+      )}
+      {offer.isPreferred ? (
+        <Rate tone={RateTone.Good}>{t("purchasing.article.preferred")}</Rate>
+      ) : (
+        <Button
+          size={ButtonSize.Small}
+          aria-label={t("purchasing.article.chooseNamed", { offer: named })}
+          busy={isChoosing ? t("purchasing.article.choosing") : undefined}
+          onClick={onChoose}
+        >
+          {t("purchasing.article.choose")}
+        </Button>
+      )}
+      <ConfirmationDialog
+        trigger={{
+          label: t("purchasing.article.deleteOfferNamed", { offer: named }),
+          icon: Trash2Icon,
+          isLabelHidden: true,
+          size: ButtonSize.Small,
+          variant: ButtonVariant.Quiet,
+        }}
+        title={t("purchasing.article.deleteOfferTitle")}
+        sentence={t("purchasing.article.deleteOfferSentence", { offer: named })}
+        confirmLabel={t("purchasing.article.deleteOffer")}
+        cancelLabel={t("purchasing.article.cancel")}
+        isDestructive
+        onConfirm={onDelete}
+      />
+    </ListRow>
   );
 }

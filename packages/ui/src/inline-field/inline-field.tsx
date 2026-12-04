@@ -2,7 +2,7 @@ import { type KeyboardEvent, type ReactElement, useId, useRef, useState } from "
 import { FieldType } from "../field/field.tsx";
 
 /** How large an inline field writes: as the text of a line, or as the title of a page. */
-export const InlineFieldSize = { Body: "body", Title: "title" } as const;
+export const InlineFieldSize = { Body: "body", Title: "title", Inspector: "inspector" } as const;
 export type InlineFieldSize = (typeof InlineFieldSize)[keyof typeof InlineFieldSize];
 
 export type InlineFieldProps = {
@@ -79,7 +79,7 @@ export function InlineField({
   const committed = useRef<{ readonly typed: string; readonly hasFailed: boolean } | undefined>(
     undefined,
   );
-  const isTextArea = size === InlineFieldSize.Title || isMultiline;
+  const isTextArea = size !== InlineFieldSize.Body || isMultiline;
   // A new value kept, once sent and read again, replaces what was typed.
   if (kept !== value) {
     setKept(value);

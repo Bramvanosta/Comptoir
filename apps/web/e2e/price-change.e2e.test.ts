@@ -21,8 +21,16 @@ const cost = (page: Page) => page.getByRole("region", { name: "Coût matière" }
 const legendLineOf = (page: Page, name: string) =>
   cost(page).getByRole("listitem").filter({ hasText: name });
 const prices = (page: Page) => page.getByRole("region", { name: "Prix de l'offre retenue" });
+/** The cell of the price of an article in the table of Articles. */
+const priceCellOf = (page: Page, name: string) =>
+  page
+    .getByRole("table", { name: "Articles" })
+    .getByRole("row")
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .getByRole("cell")
+    .last();
 
-test("CPT-08.3 AC2 and AC3: a newer price saved on the preferred offer of the butter changes the cost of a recipe that uses it, on its page and in the list, by the quantity bought times the difference, every screen accessible and kept", async ({
+test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred offer of the butter, its day typed in French, shows on its curve and in the table of Articles, and changes the cost of a recipe that uses it, on its page and in the list, by the quantity bought times the difference, every screen accessible and kept", async ({
   page,
   exampleStation,
 }) => {
@@ -37,20 +45,30 @@ test("CPT-08.3 AC2 and AC3: a newer price saved on the preferred offer of the bu
   await expect(legendLineOf(page, BUTTER).getByText("4,23 €", { exact: true })).toBeVisible();
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-before-price" });
 
+  // The line of the butter opens Articles, its row selected and the butter in the inspector.
   await page.getByRole("link", { name: BUTTER, exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(BUTTER);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Articles");
+  await expect(page.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue(BUTTER);
   await expect(page.getByText("Plaque de 1 kg à 9,40 €", { exact: true })).toBeVisible();
-  await expect(prices(page).getByText("Plaque de 1 kg, depuis le 12 nov. 2026")).toBeVisible();
-  await expect(prices(page).getByLabel("Date", { exact: true })).toHaveValue("30 nov. 2026");
+  await expect(prices(page).getByText(/plaque de 1 kg, depuis le 12 nov\. 2026$/u)).toBeVisible();
+  await expect(priceCellOf(page, BUTTER)).toHaveText(/^9,40\s€\s\/ kg\s*depuis le 12 nov\.$/u);
+  const day = prices(page).getByLabel("À partir du", { exact: true });
+  await expect(day).toHaveValue("30 nov. 2026");
+  // The day typed as a person writes it in French.
+  await day.fill("30 novembre 2026");
   await prices(page).getByRole("textbox", { name: "Nouveau prix" }).fill("11,40");
   await prices(page).getByRole("button", { name: "Enregistrer" }).click();
 
   await expect(page.getByRole("status").filter({ hasText: "11,40" })).toHaveText(
     "Le prix de 11,40 € du 30 nov. 2026 est enregistré.",
   );
-  await expect(prices(page).getByText("Plaque de 1 kg, depuis le 30 nov. 2026")).toBeVisible();
+  await expect(prices(page).getByText(/plaque de 1 kg, depuis le 30 nov\. 2026$/u)).toBeVisible();
+  await expect(
+    prices(page).getByRole("img", { name: "Les prix de l'offre retenue dans le temps" }),
+  ).toContainText("11,40 €");
   await expect(page.getByText("Plaque de 1 kg à 11,40 €", { exact: true })).toBeVisible();
-  await checkAndKeepScreen(page, { screen: "article-prices", state: "journey" });
+  await expect(priceCellOf(page, BUTTER)).toHaveText(/^11,40\s€\s\/ kg\s*depuis le 30 nov\.$/u);
+  await checkAndKeepScreen(page, { screen: "articles-list", state: "journey" });
 
   await page.getByRole("navigation").getByRole("link", { name: "Recettes" }).click();
   await expect(tileOf(page, RECIPE).getByText("1,07 €", { exact: true })).toBeVisible();
@@ -66,7 +84,7 @@ test("CPT-08.3 AC2 and AC3: a newer price saved on the preferred offer of the bu
   for (const file of [
     "recipes-list-journey-before-price",
     "recipe-editing-journey-before-price",
-    "article-prices-journey",
+    "articles-list-journey",
     "recipes-list-journey-price-changed",
     "recipe-editing-journey-price-changed",
   ]) {

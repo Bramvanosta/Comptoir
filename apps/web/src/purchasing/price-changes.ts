@@ -5,6 +5,7 @@ import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
 import { PageStatus, ReadAgain } from "./article-page.ts";
 import type { AddedPrice, OfferPrices, OfferPricesState, PurchasePrice } from "./offer-prices.ts";
+import { amountRefusal } from "./price-addition-form.tsx";
 import { PriceStanding } from "./price-curve.ts";
 import type { PriceChanges } from "./price-curve.tsx";
 
@@ -124,9 +125,7 @@ export function usePriceChanges({
     if (failure.kind !== "invalid_input") {
       return t("purchasing.article.changeFailed");
     }
-    return failure.data.reason === "empty"
-      ? t("purchasing.article.prices.amountMissing")
-      : t("purchasing.article.prices.amountRefused");
+    return amountRefusal(t, failure.data.reason);
   }
 
   /** Once a price left the curve, its point with it: the focus goes to the heading of the panel. */

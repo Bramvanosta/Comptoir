@@ -839,8 +839,14 @@ async fn cpt_07_2_ac4_names_what_uses_an_article_as_its_deletion_names_it_its_of
     let mut expected =
         vec![json!({ "kind": "offer", "id": offer, "name": "Moulin exemple, sachet, 500 g" })];
     expected.extend(recipes.iter().map(as_a_recipe));
-    assert_eq!(of_the_flour, Ok(json!({ "uses": expected })));
-    assert_eq!(of_the_sugar, Ok(json!({ "uses": [] })));
+    assert_eq!(
+        of_the_flour,
+        Ok(json!({ "uses": expected, "recipesShown": "6 recettes" }))
+    );
+    assert_eq!(
+        of_the_sugar,
+        Ok(json!({ "uses": [], "recipesShown": "0 recette" }))
+    );
 }
 
 #[tokio::test]
@@ -1149,8 +1155,17 @@ async fn cpt_23_4_ac3_answers_each_unit_price_written_for_its_reference_quantity
             .cloned()
             .expect("the article")
     };
-    let priced =
-        |shown: &str| json!({ "outcome": "priced", "shown": shown, "since": "12 févr. 2026" });
+    let priced = |shown: &str| {
+        let (amount, unit) = shown.split_once(" / ").expect("an amount, then its unit");
+        json!({
+            "outcome": "priced",
+            "shown": shown,
+            "since": "12 févr. 2026",
+            "amountShown": amount,
+            "referenceUnitShown": unit,
+            "sinceBeside": "12 févr.",
+        })
+    };
     let not_priced = |reason: &str| json!({ "outcome": "not_priced", "reason": reason });
     for (article, unit_price) in [
         (&in_grams, priced("9,40\u{a0}€ / kg")),

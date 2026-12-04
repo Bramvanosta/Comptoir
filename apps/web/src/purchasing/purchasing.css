@@ -1,5 +1,5 @@
-/* The mockup's `.screen` of Purchasing: its parts one under the other, a grid of one column, whose
-   gap Safari 13.1 has. */
+/* The screen of the suppliers: its parts one under the other, a grid of one column, whose gap
+   Safari 13.1 has. */
 .purchasing {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -7,7 +7,7 @@
   min-width: 0;
 }
 
-/* The panel of a tab: its parts one under the other, as the screen's. */
+/* The suppliers under the toolbar: their parts one under the other, as the screen's. */
 .purchasing-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -15,120 +15,68 @@
   min-width: 0;
 }
 
-/* The mockup's `.tools`: the search, the filter by type and the creation of an article, half a
-   gap on each side of each, the row drawn half a gap out on each side. */
-.purchasing-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: calc(0px - var(--space-4));
-}
-
-.purchasing-tools > :nth-child(n) {
-  margin: var(--space-4);
-}
-
-/* The mockup's `.input.search`. */
-.purchasing-search {
-  width: 220px;
-  max-width: 100%;
-}
-
-.purchasing-type {
-  width: 174px;
-  max-width: 100%;
-}
-
-/* What the search and the filter keep, empty while neither is used. */
-.purchasing-results {
-  margin: 0;
-  color: var(--muted);
-}
-
-/* The mockup's `.foot`. */
+/* Prune A's `.foot`. */
 .purchasing-note {
   margin: 0;
   color: var(--muted);
   font-size: var(--caption-size);
 }
 
-/* The mockup's `.scroll`: a table wider than the window scrolls sideways inside its panel. */
-.articles-scroll {
-  overflow-x: auto;
+/* The pop-up of the type in the toolbar, as wide as Prune A's `PopUpButton` of "Tous les types". */
+.purchasing-type {
+  width: 132px;
+  max-width: 100%;
 }
 
-/* The mockup's `table`, `th` and `td`. */
-.articles-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.articles-table th,
-.articles-table td {
-  padding: 11px var(--space-12);
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  vertical-align: middle;
-  white-space: nowrap;
-}
-
-.articles-table tbody tr:last-child > * {
-  border-bottom: 0;
-}
-
-.articles-table thead th {
-  color: var(--muted);
-  font-size: var(--caption-size);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-/* The mockup's `td.name`: the name of an article may wrap, under its badge. */
-.articles-table .articles-article {
-  min-width: 170px;
-  font-weight: 500;
-  white-space: normal;
-}
-
-.articles-number {
-  font-variant-numeric: tabular-nums;
-}
-
-.articles-table .articles-number {
-  text-align: right;
-}
-
-/* The mockup's `.withico` and `.kind`, the gap after the badge a margin. */
-.articles-with-badge {
-  display: flex;
-  align-items: center;
-}
-
-.articles-with-badge > :not(:first-child) {
-  margin-left: var(--space-10);
-}
-
-.articles-with-badge > span:last-child {
+/* The table of the articles, what the search and the type keep said over it, and the creation of
+   an article between them. */
+.purchasing-articles {
   min-width: 0;
 }
 
-.articles-kind {
-  display: block;
+/* What the search and the type keep: read to assistive technology alone, shown to the eye when
+   none matches or the core did not answer. */
+.purchasing-results {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.purchasing-results p {
+  margin: 0;
   color: var(--muted);
-  font-size: var(--caption-size);
-  font-weight: 400;
 }
 
-.articles-article a {
-  text-decoration: none;
+.purchasing-results[data-shown] {
+  margin-bottom: var(--space-16);
 }
 
-.articles-article a:hover {
-  text-decoration: underline;
+.purchasing-results > :not(:first-child) {
+  margin-left: var(--space-12);
 }
 
-.ui-keys-focus .articles-article a:focus {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
+.purchasing-articles > .creation-form {
+  margin-bottom: var(--space-16);
+}
+
+/* The actions of the empty list side by side, centred, and what an import that did not start
+   says under them. The gaps are margins: Safari 13.1 has no gap in a flex container. */
+.purchasing-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.purchasing-empty-actions > :not(:first-child) {
+  margin-left: var(--space-8);
+}
+
+.purchasing-empty-failure {
+  flex-basis: 100%;
+  margin: var(--space-12) 0 0;
+  color: var(--warn);
+}
+
+.purchasing-empty-actions > .purchasing-empty-failure {
+  margin-left: 0;
 }

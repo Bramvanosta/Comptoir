@@ -1,4 +1,12 @@
-import { Button, ButtonType, ButtonVariant, Field, FieldType } from "@comptoir/ui";
+import {
+  Button,
+  ButtonType,
+  ButtonVariant,
+  Field,
+  FieldGrid,
+  FieldGridColumns,
+  FieldType,
+} from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,6 +14,20 @@ import type { ErrorDto, PurchasePriceAddition, TypedRefusal } from "../api/bindi
 import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
 import type { AddedPrice } from "./offer-prices.ts";
+
+/**
+ * What is said beside an amount the core refused: left empty, written with a point that could
+ * separate thousands as well as decimals (`1.234`), or no amount of zero or more.
+ */
+export function amountRefusal(t: TFunction, reason: TypedRefusal | null | undefined): string {
+  if (reason === "empty") {
+    return t("purchasing.article.prices.amountMissing");
+  }
+  if (reason === "ambiguous") {
+    return t("purchasing.article.prices.amountAmbiguous");
+  }
+  return t("purchasing.article.prices.amountRefused");
+}
 
 /** Why a field of the form, or the form, was refused: said beside the field, or under the form. */
 type Refusal = { readonly date?: string; readonly amount?: string; readonly form?: string };
@@ -41,12 +63,7 @@ function refusalOf(
       return { date: dateRefusal(t, failure.data.reason) };
     }
     if (field === "amount") {
-      return {
-        amount:
-          failure.data.reason === "empty"
-            ? t("purchasing.article.prices.amountMissing")
-            : t("purchasing.article.prices.amountRefused"),
-      };
+      return { amount: amountRefusal(t, failure.data.reason) };
     }
   }
   return { form: t("purchasing.article.changeFailed") };
@@ -114,16 +131,16 @@ export function PriceAdditionForm({
 
   return (
     <form className="article-prices-form" noValidate onSubmit={submit}>
-      <Field
-        label={t("purchasing.article.prices.date")}
-        type={FieldType.Text}
-        value={date}
-        onValueChange={setChosenDate}
-        required
-        ref={dateInput}
-        {...(refusal.date === undefined ? {} : { error: refusal.date })}
-      />
-      <div className="article-prices-amount">
+      <FieldGrid columns={FieldGridColumns.Two}>
+        <Field
+          label={t("purchasing.article.prices.date")}
+          type={FieldType.Text}
+          value={date}
+          onValueChange={setChosenDate}
+          required
+          ref={dateInput}
+          {...(refusal.date === undefined ? {} : { error: refusal.date })}
+        />
         <Field
           label={t("purchasing.article.prices.amount")}
           type={FieldType.Decimal}
@@ -134,6 +151,8 @@ export function PriceAdditionForm({
           ref={amountInput}
           {...(refusal.amount === undefined ? {} : { error: refusal.amount })}
         />
+      </FieldGrid>
+      <div className="article-inspector-actions">
         <Button
           type={ButtonType.Submit}
           variant={ButtonVariant.Primary}

@@ -181,11 +181,19 @@ pub enum NoUnitPriceKind {
 #[serde(untagged)]
 pub enum ShownUnitPrice {
     /// The unit price for the reference quantity, written (`9,40 € / kg`), and the day its price
-    /// applies from, written (`12 nov. 2026`).
+    /// applies from, written (`12 nov. 2026`); the same apart, as a table or a figure draws them:
+    /// its amount (`9,40 €`), the word of its reference unit (`kg`), and its day as a line writes it
+    /// beside the price, without its year when it is of this year at the venue (`12 nov.`).
     Priced {
         outcome: Priced,
         shown: String,
         since: String,
+        #[serde(rename = "amountShown")]
+        amount_shown: String,
+        #[serde(rename = "referenceUnitShown")]
+        reference_unit_shown: String,
+        #[serde(rename = "sinceBeside")]
+        since_beside: String,
     },
     /// The kind of the reason the article has no unit price.
     NotPriced {
@@ -350,10 +358,13 @@ pub struct ArticleUse {
 }
 
 /// What uses an article, as its deletion names it: its offers, then the recipes it is a component
-/// of, each once. Empty when nothing uses it.
+/// of, each once. Empty when nothing uses it. And how many recipes use it, written (`6 recettes`,
+/// `0 recette`), as the inspector of the article says it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct ArticleUses {
     pub uses: Vec<ArticleUse>,
+    pub recipes_shown: String,
 }
 
 /// The article that has the name, as it is written; absent when it was deleted while the refusal

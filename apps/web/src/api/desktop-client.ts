@@ -7,6 +7,7 @@ import {
   type ArticleCreation,
   type ArticleFilter,
   type ArticleOnItsPage,
+  type ArticleUses,
   type Categories,
   type Category,
   type CategoryChange,
@@ -252,6 +253,9 @@ export const desktopApi = {
     answered(() => commands.createArticle(creation)),
   /** One article, as its page shows it, its conversions written. */
   readArticle: (id: string): Promise<ArticleOnItsPage> => answered(() => commands.readArticle(id)),
+  /** What uses an article, and how many recipes do, written, as its inspector says it. */
+  readArticleUses: (id: string): Promise<ArticleUses> =>
+    answered(() => commands.readArticleUses(id)),
   /** Changes the fields given of an article, and answers it as its page shows it. */
   changeArticle: (id: string, change: ArticleChange): Promise<ArticleOnItsPage> =>
     answered(() => commands.changeArticle(id, change)),

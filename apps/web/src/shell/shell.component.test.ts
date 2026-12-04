@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { answerCommand } from "../testing/command-answers.ts";
+import { answerCommand, failToReachCommand } from "../testing/command-answers.ts";
 import { AreaFixturePath } from "../testing/stage/fixture-paths.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
@@ -185,6 +185,8 @@ test("CPT-23.17 AC2: an entry shows its focus ring once the keys reach it, and n
 }) => {
   await openScreen(page, { screen: Screen.Shell, state: "entry-ring" });
   const entry = (name: string) => navigationOf(page).getByRole("link", { name });
+  // Achats opens Articles, which asks the core for them.
+  failToReachCommand(page, { command: "listArticles", arguments: [{ search: "", type: null }] });
 
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");

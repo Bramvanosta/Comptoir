@@ -1,6 +1,15 @@
-import { Button, ButtonType, ButtonVariant, Field, FieldType, Panel, Select } from "@comptoir/ui";
+import {
+  Button,
+  ButtonSize,
+  ButtonType,
+  ButtonVariant,
+  Field,
+  FieldType,
+  ListFormRow,
+  Select,
+} from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, type SubmitEvent, useEffect, useRef, useState } from "react";
+import { type ReactElement, type SubmitEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type * as Bindings from "../api/bindings.ts";
 import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
@@ -8,9 +17,9 @@ import "../creation/creation.css";
 import { sent } from "../api/sent.ts";
 import type { CreationRefusal } from "../creation/use-creation.ts";
 import { ListingStatus } from "../listing/listing.ts";
+import { LONGEST_PACK_NAME } from "../typed-lengths.ts";
 import type { Article } from "./article-page.ts";
 import { useListedSuppliers } from "./listed-suppliers.ts";
-import { LONGEST_PACK_NAME } from "../typed-lengths.ts";
 
 type OfferAddition = Bindings.OfferAddition;
 /** An offer as the core answers its addition. */
@@ -84,9 +93,9 @@ function refusalOf(t: TFunction, failure: Bindings.ErrorDto): CreationRefusal<Ad
 const FIELDS: readonly AdditionField[] = ["supplier", "size", "packName"];
 
 /**
- * The form that adds an offer to the article: its supplier, chosen among the suppliers, the size
- * of its pack in a unit, the reference unit of the article at first, and the name of its pack,
- * optional. A supplier not chosen is said beside its select before anything is sent; what the
+ * The form that adds an offer to the article, Prune A's `ListFormRow` at the end of the offers:
+ * "Nouvelle offre", its supplier, chosen among the suppliers, the size of its pack in a unit, the
+ * reference unit of the article at first, and the name of its pack, optional. A supplier not chosen is said beside its select before anything is sent; what the
  * core refuses of what was typed is said beside its field, and the first field refused takes the
  * focus; once the core has the offer, the form closes.
  */
@@ -115,6 +124,7 @@ export function OfferAdditionForm({
   const supplierSelect = useRef<HTMLButtonElement>(null);
   const sizeInput = useRef<HTMLElement>(null);
   const packNameInput = useRef<HTMLElement>(null);
+  const headingId = useId();
 
   // The select of the suppliers is disabled until they are listed: it takes the focus once the
   // library has drawn it enabled.
@@ -162,8 +172,11 @@ export function OfferAdditionForm({
 
   const listed = suppliers.status === ListingStatus.Listed ? suppliers.listed : [];
   return (
-    <Panel title={t("purchasing.article.addOffer")}>
-      <form className="creation-form" noValidate onSubmit={submit}>
+    <ListFormRow>
+      <form className="offer-addition" noValidate onSubmit={submit} aria-labelledby={headingId}>
+        <p id={headingId} className="ui-label">
+          {t("purchasing.article.newOffer")}
+        </p>
         <Select
           label={t("purchasing.article.supplier")}
           options={listed.map(({ id, name }) => ({ value: id, label: name }))}
@@ -173,32 +186,38 @@ export function OfferAdditionForm({
           ref={supplierSelect}
           {...(refusal.supplier === undefined ? {} : { error: refusal.supplier })}
         />
-        <Field
-          label={t("purchasing.article.packSize")}
-          type={FieldType.Decimal}
-          value={typed.size}
-          onValueChange={(size) => setTyped({ ...typed, size })}
-          required
-          ref={sizeInput}
-          {...(refusal.size === undefined ? {} : { error: refusal.size })}
-        />
-        <Select
-          label={t("purchasing.article.packUnit")}
-          options={UNITS.map((unit) => ({ value: unit, label: t(`unit.${unit}`) }))}
-          value={typed.unit}
-          onValueChange={(unit) => isUnit(unit) && setTyped({ ...typed, unit })}
-          required
-        />
-        <Field
-          label={t("purchasing.article.packName")}
-          maxLength={LONGEST_PACK_NAME}
-          optional={t("purchasing.article.optional")}
-          hint={t("purchasing.article.packNameHint")}
-          value={typed.packName}
-          onValueChange={(packName) => setTyped({ ...typed, packName })}
-          ref={packNameInput}
-          {...(refusal.packName === undefined ? {} : { error: refusal.packName })}
-        />
+        <div className="offer-addition-pack">
+          <div className="article-figure-field">
+            <Field
+              label={t("purchasing.article.packSize")}
+              type={FieldType.Decimal}
+              value={typed.size}
+              onValueChange={(size) => setTyped({ ...typed, size })}
+              required
+              ref={sizeInput}
+              {...(refusal.size === undefined ? {} : { error: refusal.size })}
+            />
+          </div>
+          <Select
+            label={t("purchasing.article.packUnit")}
+            options={UNITS.map((unit) => ({
+              value: unit,
+              label: t(`purchasing.article.unitShort.${unit}`),
+            }))}
+            value={typed.unit}
+            onValueChange={(unit) => isUnit(unit) && setTyped({ ...typed, unit })}
+            required
+          />
+          <Field
+            label={t("purchasing.article.packName")}
+            maxLength={LONGEST_PACK_NAME}
+            value={typed.packName}
+            onValueChange={(packName) => setTyped({ ...typed, packName })}
+            ref={packNameInput}
+            {...(refusal.packName === undefined ? {} : { error: refusal.packName })}
+          />
+        </div>
+        <p className="ui-hint">{t("purchasing.article.packNameHint")}</p>
         {suppliers.status === ListingStatus.Failed ? (
           <p className="creation-form-refusal" role="alert">
             {t("purchasing.article.suppliersFailed")}
@@ -212,17 +231,20 @@ export function OfferAdditionForm({
             {refusal.form}
           </p>
         )}
-        <div className="creation-form-actions">
+        <div className="article-inspector-actions">
+          <Button size={ButtonSize.Small} onClick={onCancel}>
+            {t("purchasing.article.cancel")}
+          </Button>
           <Button
             type={ButtonType.Submit}
+            size={ButtonSize.Small}
             variant={ButtonVariant.Primary}
             busy={isSending ? t("purchasing.article.adding") : undefined}
           >
             {t("purchasing.article.add")}
           </Button>
-          <Button onClick={onCancel}>{t("purchasing.article.cancel")}</Button>
         </div>
       </form>
-    </Panel>
+    </ListFormRow>
   );
 }

@@ -30,6 +30,11 @@ export type FieldProps = Requirement & {
   readonly defaultValue?: string;
   readonly onValueChange?: (value: string) => void;
   readonly placeholder?: string;
+  /**
+   * What the value is counted in, written after it at the end of the field, which a figure is
+   * aligned on: "€" after an amount. Not part of the value.
+   */
+  readonly after?: string;
   readonly autoComplete?: string;
   readonly disabled?: boolean;
   /** A value that is shown and sent, and that the person cannot change. */
@@ -53,6 +58,7 @@ export function Field({
   error,
   disabled = false,
   optional,
+  after,
   onValueChange,
   ref,
   ...input
@@ -62,6 +68,24 @@ export function Field({
   const { describedBy, messages } = useMessages({ hint, error });
   const isDecimal = type === FieldType.Decimal;
   const isInvalid = error !== undefined;
+  const control = (
+    <input
+      {...input}
+      ref={element}
+      id={id}
+      className="ui-input"
+      type={isDecimal ? FieldType.Text : type}
+      inputMode={isDecimal ? "decimal" : undefined}
+      disabled={disabled}
+      onChange={(event) => onValueChange?.(event.target.value)}
+      aria-label={isLabelHidden ? nameOf({ label, optional }) : undefined}
+      aria-describedby={describedBy}
+      aria-invalid={isInvalid ? true : undefined}
+      data-invalid={isInvalid ? "" : undefined}
+      data-disabled={disabled ? "" : undefined}
+      data-after={after === undefined ? undefined : ""}
+    />
+  );
   return (
     <div className="ui-field">
       {isLabelHidden ? null : (
@@ -69,21 +93,16 @@ export function Field({
           <LabelText label={label} optional={optional} />
         </label>
       )}
-      <input
-        {...input}
-        ref={element}
-        id={id}
-        className="ui-input"
-        type={isDecimal ? FieldType.Text : type}
-        inputMode={isDecimal ? "decimal" : undefined}
-        disabled={disabled}
-        onChange={(event) => onValueChange?.(event.target.value)}
-        aria-label={isLabelHidden ? nameOf({ label, optional }) : undefined}
-        aria-describedby={describedBy}
-        aria-invalid={isInvalid ? true : undefined}
-        data-invalid={isInvalid ? "" : undefined}
-        data-disabled={disabled ? "" : undefined}
-      />
+      {after === undefined ? (
+        control
+      ) : (
+        <div className="ui-input-with-after">
+          {control}
+          <span className="ui-input-after" aria-hidden="true">
+            {after}
+          </span>
+        </div>
+      )}
       {messages}
     </div>
   );

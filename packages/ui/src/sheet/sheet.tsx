@@ -29,15 +29,17 @@ export type SheetWidth = (typeof SheetWidth)[keyof typeof SheetWidth];
 export const SheetRole = { Dialog: "dialog", AlertDialog: "alertdialog" } as const;
 export type SheetRole = (typeof SheetRole)[keyof typeof SheetRole];
 
-/**
- * What opens a sheet: the trigger it draws, or the control of the page that opens it, as an entry
- * of a menu opens it from the menu's button, which takes the focus back once it closes.
- */
-type SheetOpener =
-  | { readonly trigger: Trigger; readonly opener?: never }
-  | { readonly trigger?: never; readonly opener: RefObject<HTMLElement | null> };
-
-export type SheetProps = SheetOpener & {
+export type SheetProps = {
+  /**
+   * The button that opens the sheet; none for a sheet its owner opens from elsewhere, an entry of a
+   * menu.
+   */
+  readonly trigger?: Trigger;
+  /**
+   * The control of the page that opens a sheet without a trigger, which takes the focus back once
+   * it closes; without it, what had the focus when the sheet opened takes it back.
+   */
+  readonly opener?: RefObject<HTMLElement | null>;
   /** The title of the sheet, which names it: "Nouveau fournisseur". */
   readonly title: string;
   /** What the sheet is for, in a sentence under its title, which describes it. */
@@ -86,17 +88,24 @@ export function Sheet({
     onOpenChange?.(next);
   };
   const layer = useLayer({ isOpen, isModal: true, initialFocus, onEscape: () => change(false) });
-  const holdOpener = layer.trigger;
-  useLayoutEffect(() => {
-    if (isOpen && opener !== undefined) {
-      holdOpener(opener.current);
-    }
-  }, [isOpen, opener, holdOpener]);
   const container = useOverlayContainer() ?? document.body;
   const id = useId();
   const sheetId = `${id}sheet`;
   const titleId = `${id}title`;
   const textId = `${id}text`;
+  const holdTrigger = layer.trigger;
+  // Without a trigger, the opener takes the focus back once the sheet closes, or else what had the
+  // focus when it opened.
+  useLayoutEffect(() => {
+    if (trigger !== undefined || !isOpen) {
+      return;
+    }
+    if (opener !== undefined) {
+      holdTrigger(opener.current);
+    } else if (document.activeElement instanceof HTMLElement) {
+      holdTrigger(document.activeElement);
+    }
+  }, [trigger, opener, isOpen, holdTrigger]);
   return (
     <>
       {trigger === undefined ? null : (

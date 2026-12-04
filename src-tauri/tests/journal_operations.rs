@@ -283,7 +283,7 @@ async fn lists_each_actor_once_with_the_key_that_lists_its_changes_alone() {
             counted(system_actor(), "1", "grey"),
             counted(assistant_actor(), "1", "blue"),
             counted(person_actor(STATION, "Ce poste"), "1", "slate"),
-        ] }))
+        ], "countShown": "3" }))
     );
     for (actor, id) in [
         (system_actor(), 0xe3),
@@ -353,13 +353,13 @@ async fn says_the_person_at_this_station_ce_poste_and_the_person_of_another_autr
             counted(system_actor(), "1", "grey"),
             counted(assistant_actor(), "1", "blue"),
             counted(person_actor(STATION, "Ce poste"), "1", "slate"),
-        ] }))
+        ], "countShown": "4" }))
     );
 }
 
-/// CPT-25.11 AC1: each actor with the number of its changes written, the person of every station
-/// in `slate`, an assistant in `blue`. Two changes by this station, one by another, three by the
-/// assistant.
+/// CPT-25.11 AC1 and CPT-25.22 AC3: each actor with the number of its changes written, and every
+/// change counted for the chip Tout; the person of every station in `slate`, an assistant in
+/// `blue`. Two changes by this station, one by another, three by the assistant.
 #[tokio::test]
 async fn cpt_25_11_ac1_each_actor_has_its_count_written_and_every_station_the_hue_slate() {
     let other = "01930000-0000-7000-8000-000000000002";
@@ -399,7 +399,7 @@ async fn cpt_25_11_ac1_each_actor_has_its_count_written_and_every_station_the_hu
             counted(assistant_actor(), "3", "blue"),
             counted(person_actor(STATION, "Ce poste"), "2", "slate"),
             counted(person_actor(other, "Autre poste 0002"), "1", "slate"),
-        ] }))
+        ], "countShown": "6" }))
     );
 }
 
@@ -563,7 +563,10 @@ async fn lists_on_sqlite_the_change_the_person_at_the_station_just_made() {
     );
     assert_eq!(
         actors,
-        Ok(json!({ "actors": [counted(person_actor(&station_id, "Ce poste"), "1", "slate")] }))
+        Ok(json!({
+            "actors": [counted(person_actor(&station_id, "Ce poste"), "1", "slate")],
+            "countShown": "1",
+        }))
     );
 }
 

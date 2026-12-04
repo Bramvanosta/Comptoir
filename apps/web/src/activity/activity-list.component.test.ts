@@ -100,48 +100,85 @@ const answerTheChanges = (page: Page, query: JournalQuery, answer: ShownJournalP
 const holdTheChanges = (page: Page, query: JournalQuery, answer: ShownJournalPage) =>
   answerCommandOnceReleased(page, { command: "listChanges", arguments: [query], answer });
 
-/** The actors as the core answers them, each with a count of one written and the hue of its kind. */
-function counted(actors: readonly JournalActor[]): JournalActors {
+/**
+ * The actors as the core answers them, each with its count written, one unless given, and the hue
+ * of its kind, every station `slate`; and every change counted, written by the test as the core
+ * would.
+ */
+function counted(
+  actors: readonly JournalActor[],
+  counts: readonly string[] = actors.map(() => "1"),
+  countShown = String(actors.length),
+): JournalActors {
   const hueOf = { person: "slate", assistant: "blue", system: "grey" } as const;
-  return { actors: actors.map((actor) => ({ actor, countShown: "1", hue: hueOf[actor.kind] })) };
+  return {
+    actors: actors.map((actor, place) => ({
+      actor,
+      countShown: counts[place] ?? "1",
+      hue: hueOf[actor.kind],
+    })),
+    countShown,
+  };
 }
 
 async function openTheActivity(
   page: Page,
   state: string,
-  given: { readonly actors?: readonly JournalActor[]; readonly journal?: ShownJournalPage } = {},
+  given: {
+    readonly actors?: readonly JournalActor[] | JournalActors;
+    readonly journal?: ShownJournalPage;
+  } = {},
 ): Promise<readonly (readonly [JournalQuery])[]> {
   const { actors = ACTORS_OF_THE_MOCKUP, journal = OF_THE_MOCKUP } = given;
-  answerCommand(page, { command: "listActors", arguments: [], answer: counted(actors) });
+  const answer = "countShown" in actors ? actors : counted(actors);
+  answerCommand(page, { command: "listActors", arguments: [], answer });
   const asked = answerTheChanges(page, EVERY, journal);
   await openScreen(page, { screen: Screen.ActivityList, state });
   return asked;
 }
 
 const dayNamed = (page: Page, heading: string) =>
-  page.getByRole("region", { name: heading, exact: true });
+  page.getByRole("list", { name: heading, exact: true });
 const lines = (page: Page) => page.getByRole("main").getByRole("listitem");
 const lineSaying = (page: Page, text: string) => lines(page).filter({ hasText: text });
-const chip = (page: Page, name: string) => page.getByRole("radio", { name, exact: true });
+const chips = (page: Page) => page.getByRole("radio");
+/** The chip of an actor, named by its label then its count. */
+const chip = (page: Page, name: string) =>
+  page.getByRole("radio", { name: new RegExp(`^${name}\\s?\\d+$`, "u") });
 const MORE = "Voir les modifications plus anciennes";
 
-/** What each line says, as text: who, who and what with the detail, and the time. */
+/** What each chip says: its label, and its count as the core writes it. */
+const chipsSaid = (page: Page) =>
+  chips(page).evaluateAll((radios) =>
+    radios.map((radio) => {
+      const count = radio.querySelector("small")?.textContent ?? "";
+      return [radio.textContent?.slice(0, -count.length || undefined), count];
+    }),
+  );
+
+/** What each line says, as text: who did what to what, what changed, and the time. */
 const linesSaid = (page: Page) =>
   // Read as text, the spaces of French typography that never break read as spaces.
   lines(page).evaluateAll((items) =>
     items.map((item) => [
-      item.querySelector("strong")?.textContent,
-      item.querySelector("p")?.textContent?.replace(/[\u00a0\u202f]/gu, " "),
+      item
+        .querySelector("b")
+        ?.textContent?.replace(/[\u00a0\u202f]/gu, " ")
+        .trim(),
+      item.querySelector("small")?.textContent?.replace(/[\u00a0\u202f]/gu, " ") ?? null,
       item.querySelector("time")?.textContent,
     ]),
   );
 
-test("CPT-09.3 AC1: the changes of today and of yesterday show under Aujourd'hui and Hier as in the mockup, each actor with its badge and no account said", async ({
+test("CPT-09.3 AC1 and CPT-25.22 AC3: the changes of today and of yesterday show under Aujourd'hui and Hier as in the mockup, each actor with its badge and no account said, each chip with its count", async ({
   page,
 }) => {
-  await openTheActivity(page, "default");
+  await openTheActivity(page, "default", {
+    actors: counted(ACTORS_OF_THE_MOCKUP, ["2", "5", "2"], "9"),
+  });
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Activité");
+  await expect(page.getByText("Ce qui a changé, du plus récent au plus ancien")).toBeVisible();
   await expect(page.getByRole("link", { name: "Activité" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -172,13 +209,9 @@ test("CPT-09.3 AC1: the changes of today and of yesterday show under Aujourd'hui
       "17:20",
     ],
   ];
-  expect(await linesSaid(page)).toEqual(
-    said.map(([sentence, detail, time]) => [
-      sentence?.split(" a ")[0],
-      `${sentence}${detail}`,
-      time,
-    ]),
-  );
+  expect(await linesSaid(page)).toEqual(said);
+  // The object of each change is bold, after what the actor did.
+  await expect(lines(page).first().locator("b > em")).toHaveText("a ajouté un prix à");
   // The badge of an assistant is its own, that of a station another.
   const colours = await lines(page)
     .locator(".ui-badge")
@@ -191,12 +224,18 @@ test("CPT-09.3 AC1: the changes of today and of yesterday show under Aujourd'hui
   }
   await expect(page.getByRole("radiogroup").getByRole("img")).toHaveCount(0);
   await expect(chip(page, "Tout")).toBeChecked();
-  await expect(page.getByRole("radio")).toHaveText([
-    "Tout",
-    "Assistant exemple",
-    "Ce poste",
-    "Autre poste 00b2",
+  expect(await chipsSaid(page)).toEqual([
+    ["Tout", "9"],
+    ["Assistant exemple", "2"],
+    ["Ce poste", "5"],
+    ["Autre poste 00b2", "2"],
   ]);
+  // Every station has the hue slate, the assistant its own; Tout has no badge.
+  const chipColours = await page
+    .getByRole("radiogroup")
+    .locator(".ui-badge")
+    .evaluateAll((badges) => badges.map((badge) => badge.getAttribute("data-colour")));
+  expect(chipColours).toEqual(["blue", "slate", "slate"]);
   await expect(page.getByRole("main")).not.toContainText("Pour ");
   await expect(page.getByRole("main")).not.toContainText("@");
   await keepScreen(page);
@@ -228,8 +267,8 @@ test("CPT-09.6 AC2: the person at this station, the person of each other station
       ["Assistant exemple", "06:00"],
       ["Ce poste", "05:00"],
     ].map(([name, time]) => [
-      name,
-      `${name} a créé l'article Citron vertIngrédient, se dose en grammes.`,
+      `${name} a créé l'article Citron vert`,
+      "Ingrédient, se dose en grammes.",
       time,
     ]),
   );
@@ -237,14 +276,20 @@ test("CPT-09.6 AC2: the person at this station, the person of each other station
   for (const [place, kind] of kinds.entries()) {
     await expect(lines(page).nth(place).getByRole("img")).toHaveAccessibleName(kind);
   }
-  await expect(page.getByRole("radio")).toHaveText([
-    "Tout",
-    "import",
-    "Autre poste 00b3",
-    "Autre poste 00b2",
-    "Assistant exemple",
-    "Ce poste",
+  expect(await chipsSaid(page)).toEqual([
+    ["Tout", "5"],
+    ["import", "1"],
+    ["Autre poste 00b3", "1"],
+    ["Autre poste 00b2", "1"],
+    ["Assistant exemple", "1"],
+    ["Ce poste", "1"],
   ]);
+  // Every station has the hue slate (P-20), the system grey.
+  const chipColours = await page
+    .getByRole("radiogroup")
+    .locator(".ui-badge")
+    .evaluateAll((badges) => badges.map((badge) => badge.getAttribute("data-colour")));
+  expect(chipColours).toEqual(["grey", "slate", "slate", "blue", "slate"]);
   await expect(page.getByRole("main")).not.toContainText("Pour ");
 });
 
@@ -407,11 +452,11 @@ test("CPT-23.10 AC4: a name no entry gave is shown as the core writes it, and a 
   });
 
   expect(await linesSaid(page)).toEqual([
-    ["Ce poste", "Ce poste a ajouté sans nom à Flan vanillePerte : 5,0 %.", "08:00"],
-    ["Ce poste", "Ce poste a modifié un objet", "07:00"],
+    ["Ce poste a ajouté sans nom à Flan vanille", "Perte : 5,0 %.", "08:00"],
+    ["Ce poste a modifié un objet", null, "07:00"],
     [
-      "Autre poste 00b2",
-      "Autre poste 00b2 a supprimé une étape de Flan vanilleÉtape 4 : « Laisser tiédir avant de démouler. »",
+      "Autre poste 00b2 a supprimé une étape de Flan vanille",
+      "Étape 4 : « Laisser tiédir avant de démouler. »",
       "17:20",
     ],
   ]);
@@ -437,14 +482,14 @@ test("CPT-24.5 AC3: the entries of a recipe created from a photo open their deta
 
   expect(await linesSaid(page)).toEqual([
     [
-      "Ce poste",
-      "Ce poste a créé la recette Cake citron pavotDepuis une photo. Rendement : 2 cakes.",
+      "Ce poste a créé la recette Cake citron pavot",
+      "Depuis une photo. Rendement : 2 cakes.",
       "15:02",
     ],
-    ["Ce poste", "Ce poste a créé l'article Graines de pavotDepuis une photo.", "15:02"],
+    ["Ce poste a créé l'article Graines de pavot", "Depuis une photo.", "15:02"],
     [
-      "Ce poste",
-      "Ce poste a modifié Tartelette citron meringuéeCrème citron : 550 g devient 600 g.",
+      "Ce poste a modifié Tartelette citron meringuée",
+      "Crème citron : 550 g devient 600 g.",
       "11:32",
     ],
   ]);
@@ -468,7 +513,7 @@ test("CPT-23.17 AC3: in the window, a name of one long word, an article's or in 
     actors: [THIS_PERSON, OTHER_PERSON],
     journal: pageOf([dayOf("Aujourd'hui", [article, step]), dayOf("Hier", [STEP_DELETED])]),
   });
-  const said = (text: string) => lineSaying(page, text).locator(".activity-said");
+  const said = (text: string) => lineSaying(page, text).locator(".ui-row-text");
 
   const short = await textBoxOf(said("Laisser tiédir"));
   for (const long of [said(ONE_LONG_WORD).first(), said("Étape 2")]) {
@@ -480,12 +525,18 @@ test("CPT-23.17 AC3: in the window, a name of one long word, an article's or in 
   expect(await isWiderThanTheWindow(page)).toBe(false);
 });
 
-test("CPT-09.3 AC4: with no change, the screen says that nothing has changed yet", async ({
+test("CPT-09.3 AC4 and CPT-25.22 AC4: with no change, the screen says that nothing has changed yet, as in the mockup", async ({
   page,
 }) => {
   await openTheActivity(page, "empty", { actors: [], journal: pageOf([]) });
 
-  await expect(page.getByText("Rien n'a encore changé.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Rien n'a encore changé");
+  await expect(page.getByText("Aucune modification")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Chaque création, modification ou suppression s'écrira ici, avec son auteur et l'heure.",
+    ),
+  ).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(0);
   await expect(lines(page)).toHaveCount(0);
   await keepScreen(page);

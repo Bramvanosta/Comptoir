@@ -324,6 +324,35 @@ export const CONTENT_VIEWS: readonly View[] = [
   {
     ...SHOWN,
     component: "list",
+    state: "selects",
+    render: () => (
+      <div className="content">
+        <List label="Fournisseurs">
+          <ListRow
+            badge={{ colour: BadgeColour.Slate, icon: TruckIcon }}
+            title="Grossiste exemple"
+            subtitle="Livraison le mardi et le vendredi"
+            isSelected
+            onSelect={nothing}
+          >
+            <Rate>6 offres</Rate>
+          </ListRow>
+          <ListRow
+            badge={{ colour: BadgeColour.Slate, icon: TruckIcon }}
+            title="Laiterie exemple"
+            subtitle={"Minimum de commande : 60 €\nCommande avant midi la veille"}
+            isWrapped
+            onSelect={nothing}
+          >
+            <Rate>3 offres</Rate>
+          </ListRow>
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "list",
     state: "add-focus",
     interaction: Interaction.Focus,
     render: () => (
