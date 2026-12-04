@@ -533,7 +533,7 @@ fn recipe_on_its_page(recipe: &RecipeWithComponents) -> RecipeOnItsPage {
 }
 
 /// The quantity of a component as the line of its recipe shows it.
-fn quantity_of_a_line(quantity: &comptoir_kernel::Quantity) -> QuantityOfALine {
+pub(super) fn quantity_of_a_line(quantity: &comptoir_kernel::Quantity) -> QuantityOfALine {
     QuantityOfALine {
         value: shown_quantity_value(quantity.value()),
         unit: quantity.unit().into(),

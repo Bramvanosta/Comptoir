@@ -14,6 +14,7 @@ mod journal;
 mod journal_said;
 mod offers;
 mod purchase_prices;
+mod recipe_draft;
 mod recipe_list;
 mod recipes;
 mod sheet;
@@ -52,6 +53,7 @@ pub use purchase_prices::{
     add_purchase_price_inner, correct_purchase_price_inner, list_purchase_prices_of_offer_inner,
     list_shown_purchase_prices_of_offer_inner, remove_purchase_price_inner,
 };
+pub use recipe_draft::draft_of_a_sheet_inner;
 pub use recipe_list::list_shown_recipes_inner;
 pub use recipes::{
     change_recipe_inner, change_recipe_on_its_page_inner, create_recipe_inner, delete_recipe_inner,
