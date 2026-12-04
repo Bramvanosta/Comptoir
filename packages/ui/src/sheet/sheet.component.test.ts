@@ -55,3 +55,23 @@ test("CPT-25.16: the list of a select in a sheet opens inside the sheet, and a p
   await expect(sheet.getByRole("listbox")).toHaveCount(0);
   await expect(sheet).toBeVisible();
 });
+
+test("CPT-25.23: an entry of a menu after its separator, and a sheet it opens with no trigger of its own, which gives the focus back to the menu's button", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "sheet", state: "from-a-menu" });
+  const button = shown.getByRole("button", { name: "Nouvelle recette" });
+  const sheet = page.getByRole("dialog", { name: "Nouvelle recette" });
+
+  await button.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo…⇧⌘N"]);
+  await expect(page.getByRole("menu").getByRole("separator")).toHaveCount(1);
+  await page.getByRole("menuitem", { name: "Recette vide" }).click();
+
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("textbox", { name: "Nom" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Nouvelle recette" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(button).toBeFocused();
+});

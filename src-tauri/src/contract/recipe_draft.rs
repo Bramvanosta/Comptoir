@@ -35,12 +35,29 @@ impl From<comptoir_recipes::ReviewReason> for ReviewReason {
 
 /// What a line of the draft is a quantity of: an article or a recipe of the station, by its
 /// identifier and its name, an ingredient to create in the unit given, or nothing the core named.
+/// Each but the last with the key of its icon in the catalogue: an article's own, a recipe's own
+/// with its category, whose hue its badge takes, and the one a new ingredient will have once
+/// created, suggested by its name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DraftContent {
-    Article { id: String, name: String },
-    Recipe { id: String, name: String },
-    NewIngredient { name: String, unit: Unit },
+    Article {
+        id: String,
+        name: String,
+        icon: String,
+    },
+    Recipe {
+        id: String,
+        name: String,
+        icon: String,
+        #[serde(rename = "categoryId")]
+        category_id: Option<String>,
+    },
+    NewIngredient {
+        name: String,
+        unit: Unit,
+        icon: String,
+    },
     Unknown,
 }
 

@@ -38,11 +38,21 @@ use crate::profitability::CostsPorts;
 use crate::recipes::as_recipes_read_it;
 
 /// What a draft is matched to: the articles of the station that are not packaging, as Recipes
-/// reads them, and its recipes by their names.
+/// reads them, and its recipes by their names; beside them, what the screen draws on the line of
+/// each, which is not sent for the reading.
 #[derive(Debug, Clone, Default)]
 pub struct KnownToADraft {
     pub articles: Vec<recipes::Article>,
     pub recipes: Vec<RecipeNamed>,
+    pub looks: HashMap<Uuid, DraftLook>,
+}
+
+/// What the line of an article or a recipe of the station draws: the key of its icon and, for a
+/// recipe, its category, whose hue the badge takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DraftLook {
+    pub icon: String,
+    pub category_id: Option<String>,
 }
 
 impl KnownToADraft {
@@ -73,28 +83,53 @@ where
     R: RecipeReading<Error = E>,
     E: Display,
 {
-    let articles = list_articles(ports.purchasing)
+    let read_articles = list_articles(ports.purchasing)
         .await
-        .map_err(ErrorDto::database)?
+        .map_err(ErrorDto::database)?;
+    let read_recipes = list_recipes(ports.recipes)
+        .await
+        .map_err(ErrorDto::database)?;
+    let articles: Vec<&purchasing::Article> = read_articles
         .iter()
         .filter(|article| article.article_type() != purchasing::ArticleType::Packaging)
-        .map(as_recipes_read_it)
         .collect();
-    let recipes = list_recipes(ports.recipes)
-        .await
-        .map_err(ErrorDto::database)?
+    let looks = articles
+        .iter()
+        .map(|article| {
+            let look = DraftLook {
+                icon: article.icon().as_str().to_string(),
+                category_id: None,
+            };
+            (Uuid::from(article.id()), look)
+        })
+        .chain(read_recipes.iter().map(|recipe| {
+            let look = DraftLook {
+                icon: recipe.icon.name().to_string(),
+                category_id: recipe.category_id.map(|category| category.to_string()),
+            };
+            (Uuid::from(recipe.id), look)
+        }))
+        .collect();
+    let recipes = read_recipes
         .into_iter()
         .map(|recipe| RecipeNamed {
             id: recipe.id,
             name: recipe.name.value().to_string(),
         })
         .collect();
-    Ok(KnownToADraft { articles, recipes })
+    Ok(KnownToADraft {
+        articles: articles.into_iter().map(as_recipes_read_it).collect(),
+        recipes,
+        looks,
+    })
 }
 
 /// The draft of the sheet as the screen shows it, its names matched to what is known.
 pub fn draft_shown(sheet: &SheetAsRead, known: &KnownToADraft) -> RecipeDraft {
-    shown(&draft_of(sheet, &known.articles, &known.recipes))
+    shown(
+        &draft_of(sheet, &known.articles, &known.recipes),
+        &known.looks,
+    )
 }
 
 /// The draft of the sheet, its names matched to the articles of the station that are not packaging
@@ -113,7 +148,7 @@ where
 }
 
 /// The draft as the screen shows it.
-fn shown(draft: &recipes::RecipeDraft) -> RecipeDraft {
+fn shown(draft: &recipes::RecipeDraft, looks: &HashMap<Uuid, DraftLook>) -> RecipeDraft {
     let to_review = u32::try_from(draft.lines_to_review()).expect("a count of lines fits a u32");
     RecipeDraft {
         name: draft.name.clone().unwrap_or_default(),
@@ -122,7 +157,11 @@ fn shown(draft: &recipes::RecipeDraft) -> RecipeDraft {
             quantity: draft.r#yield.quantity.as_ref().map(quantity_of_a_line),
             noun: draft.r#yield.noun.clone(),
         },
-        lines: draft.lines.iter().map(line_shown).collect(),
+        lines: draft
+            .lines
+            .iter()
+            .map(|line| line_shown(line, looks))
+            .collect(),
         steps: draft.steps.iter().map(step_shown).collect(),
         lines_to_review: to_review,
         lines_to_review_shown: to_review_shown(to_review),
@@ -153,21 +192,40 @@ fn to_do_shown(line: &recipes::DraftLine, reason: recipes::ReviewReason) -> Stri
     }
 }
 
-fn line_shown(line: &recipes::DraftLine) -> DraftLine {
+/// The look of an article or a recipe matched, which the reads of the draft hold.
+fn look_of(looks: &HashMap<Uuid, DraftLook>, id: Uuid) -> DraftLook {
+    looks
+        .get(&id)
+        .cloned()
+        .unwrap_or_else(|| panic!("No look was read for {id}, matched by the draft."))
+}
+
+fn line_shown(line: &recipes::DraftLine, looks: &HashMap<Uuid, DraftLook>) -> DraftLine {
     DraftLine {
         written: line.written.clone(),
         content: match &line.content {
             recipes::DraftContent::Article { id, name } => DraftContent::Article {
                 id: id.to_string(),
                 name: name.clone(),
+                icon: look_of(looks, Uuid::from(*id)).icon,
             },
-            recipes::DraftContent::Recipe { id, name } => DraftContent::Recipe {
-                id: id.to_string(),
-                name: name.clone(),
-            },
+            recipes::DraftContent::Recipe { id, name } => {
+                let look = look_of(looks, Uuid::from(*id));
+                DraftContent::Recipe {
+                    id: id.to_string(),
+                    name: name.clone(),
+                    icon: look.icon,
+                    category_id: look.category_id,
+                }
+            }
+            // The icon the article will have once created, as the core gives it from its name.
             recipes::DraftContent::NewIngredient { name, unit } => DraftContent::NewIngredient {
                 name: name.clone(),
                 unit: (*unit).into(),
+                icon: comptoir_icons::suggested_for(name)
+                    .unwrap_or(purchasing::ArticleType::Ingredient.icon())
+                    .as_str()
+                    .to_string(),
             },
             recipes::DraftContent::Unknown => DraftContent::Unknown,
         },

@@ -35,7 +35,7 @@ test("CPT-24.9 AC5: a photo dropped is read into a draft, corrected and created,
   await expect(page.getByText("Clé enregistrée")).toBeVisible();
 
   await page.getByRole("navigation").getByRole("link", { name: "Recettes" }).first().click();
-  await page.getByRole("button", { name: "Autres façons de créer une recette" }).click();
+  await page.getByRole("button", { name: "Nouvelle recette" }).click();
   await page.getByRole("menuitem", { name: /Depuis une photo/u }).click();
   await expect(page.getByRole("heading", { name: "Dépose la photo de la fiche" })).toBeVisible();
 

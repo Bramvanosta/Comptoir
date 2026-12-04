@@ -880,3 +880,12 @@ Decided by Bram on 2026-12-04, asked about the nine gaps of CPT-25.18 with each 
 - Escape or leaving the field empty puts the adder's row back at rest; ⇧⌘A is shown and bound with the menus (P-4).
 
 Decided by Bram on the same day, asked whether a square badge in a pill chip stays as the mockup draws it: "Rond dans les puces". The badge of a chip is a circle; everywhere else it keeps its square, as the Prune A mockup now draws it (`Chip`, its badge `round`, on design/idea-nutrition).
+
+### A recipe from a photo on Prune A
+
+Claude's calls, 2026-12-04, for CPT-25.23; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- The sheet of a recipe from a photo keeps its own address, `/recettes/depuis-une-photo`: the list of recipes is the screen there too, the sheet open over it, so that the menu Fichier (⇧⌘N), the history and the tests reach it as before. Annuler and Escape cancel the reading and go back to the list.
+- `Sheet` of `packages/ui` may draw no trigger: an owner opens it from a control of the page (`opener`), which takes the focus back, as "Nouvelle recette" does once its menu opened a sheet; a sheet longer than the window scrolls inside; a sheet 980 wide (`SheetWidth.Wide`) holds a photo beside what was read. `Menu` gives its button to its owner (`triggerRef`) and draws a separator before an entry that asks it (`isSeparated`).
+- A line of a draft answers the key of its icon: an article's own, a recipe's own with its category, and for a new ingredient the icon the core will give the article once created, the one its name suggests or the wheat of an ingredient. A name typed in the proposals of a line keeps the wheat, its icon unknown until the core creates it, as in the adder.
+- A quantity of a line is edited in place (`InlineField`) and kept when Enter is pressed or the focus leaves it, as every value edited in place; the count of the lines to review follows it then.

@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { PhotoGiven, PhotoReading, ReadingPhoto } from "../api/bindings.ts";
 import { answerCommand } from "../testing/command-answers.ts";
-import { answerNoRecipe } from "../testing/recipes-answered.ts";
+import { answerTheRecipes } from "../testing/recipes-answered.ts";
+import { OF_THE_MOCKUP } from "../testing/recipes-of-the-mockup.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples: a fictional sheet, a lemon and poppy seed cake, photographed as a JPEG, and the
@@ -37,8 +38,17 @@ const DROPPED: PhotoGiven = { kind: "bytes", base64: PHOTO, name: FILE_NAME };
 const PASTED: PhotoGiven = { kind: "bytes", base64: PHOTO };
 const CHOSEN: PhotoGiven = { kind: "path", path: PATH_CHOSEN };
 
-/** Opens the screen of the photo, the core holding `held` and the photo of a reading once made ready. */
+/**
+ * Opens the sheet of the photo over the list of the recipes of the mockup, the reading on, the core
+ * holding `held` and the photo of a reading once made ready.
+ */
 async function openThePhoto(page: Page, state: string, held: PhotoReading = NONE): Promise<void> {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  answerCommand(page, {
+    command: "readAssistantSettings",
+    arguments: [],
+    answer: { on: true, keyEnding: "7Qa2" },
+  });
   answerCommand(page, { command: "readPhotoReading", arguments: [], answer: held });
   answerCommand(page, {
     command: "readReadingPhoto",
@@ -83,9 +93,9 @@ test("CPT-24.8: the screen of the photo says where to drop, paste or choose it, 
 }) => {
   await openThePhoto(page, "choose");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
-    "Nouvelle recette depuis une photo",
-  );
+  await expect(
+    page.getByRole("dialog", { name: "Nouvelle recette depuis une photo" }),
+  ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Dépose la photo de la fiche" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Choisir une photo…" })).toBeVisible();
   await expect(page.getByText("partent chez Anthropic pour la lecture")).toBeVisible();
@@ -196,19 +206,26 @@ test("CPT-24.8: the screen opened again shows the reading the core holds, withou
   await expect(page.getByRole("button", { name: "Réessayer" })).toHaveCount(0);
 });
 
-test("CPT-24.8 AC4: Annuler cancels the reading in the core and the list of recipes shows", async ({
-  page,
-}) => {
-  await openThePhoto(page, "cancelled", READING);
-  const cancelled = answerCommand(page, {
-    command: "cancelPhotoReading",
-    arguments: [],
-    answer: NONE,
+for (const how of ["Annuler", "Escape"] as const) {
+  test(`CPT-24.8 AC4, CPT-25.23: ${how} cancels the reading in the core, and the list of recipes shows, the focus on Nouvelle recette`, async ({
+    page,
+  }) => {
+    await openThePhoto(page, `cancelled-${how.toLowerCase()}`, READING);
+    const cancelled = answerCommand(page, {
+      command: "cancelPhotoReading",
+      arguments: [],
+      answer: NONE,
+    });
+
+    if (how === "Annuler") {
+      await page.getByRole("button", { name: "Annuler" }).click();
+    } else {
+      await page.keyboard.press("Escape");
+    }
+
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
+    await expect(page.getByRole("button", { name: "Nouvelle recette" })).toBeFocused();
+    expect(cancelled).toHaveLength(1);
   });
-  answerNoRecipe(page);
-
-  await page.getByRole("button", { name: "Annuler" }).click();
-
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
-  expect(cancelled).toHaveLength(1);
-});
+}

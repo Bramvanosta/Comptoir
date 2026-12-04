@@ -1,14 +1,7 @@
-/* The mockup's screens of a photo (ia1.html, views 2 bis to 3 bis): the head, then where to put
-   the photo, or the photo beside its reading. Grids of one column, whose gap Safari 13.1 has. */
-.photo-screen {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-16);
-  min-width: 0;
-}
-
+/* The states of the sheet of a photo before its draft (ia1.html, views 2 bis to 3 bis, in Prune
+   A's sheet of `IA-recette-photo`): where to put the photo, or the photo beside its reading. */
 .photo-unreachable {
-  margin: 0;
+  margin: 0 0 var(--space-16);
   color: var(--bad);
 }
 
@@ -30,7 +23,7 @@
   text-align: center;
 }
 
-.photo-drop h2 {
+.photo-drop h3 {
   margin: 0;
 }
 
@@ -53,44 +46,50 @@
   font-size: var(--body-size);
 }
 
-/* The mockup's `.reading`: the photo at the start, its reading beside it. */
+/* Prune A's sheet of a photo: the photo at the start, 280 wide, its reading 28 apart. */
 .photo-reading {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  column-gap: var(--space-24);
-  row-gap: var(--space-16);
+  grid-template-columns: 280px minmax(0, 1fr);
+  column-gap: var(--space-28);
   align-items: start;
 }
 
-/* The mockup's `.photo`: the sheet on a dark board, its name under it. */
+/* Prune A's paper of the sheet: the name of its file above it, as a label, then the photo on the
+   sunken ground, a hairline around it, turned a little as a sheet put down. */
 .photo-sheet {
   margin: 0;
-  padding: var(--space-16);
-  border-radius: var(--radius-12);
-  background: var(--side);
-  box-shadow: var(--shadow-float);
+}
+
+.photo-sheet figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 22px;
+  margin-bottom: var(--space-8);
+  overflow-wrap: break-word;
+}
+
+.photo-sheet figcaption > .ui-label {
+  min-width: 0;
+}
+
+.photo-sheet-paper {
+  min-height: 300px;
+  padding: var(--space-20);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--surface-sunken);
+  transform: rotate(-0.6deg);
 }
 
 .photo-sheet img {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: var(--radius-4);
 }
 
 .photo-sheet[data-dim] img {
   opacity: 0.55;
-}
-
-.photo-sheet-blank {
-  height: 360px;
-}
-
-.photo-sheet figcaption {
-  margin-top: var(--space-10);
-  color: var(--side-fg);
-  font-size: var(--caption-size);
-  overflow-wrap: break-word;
 }
 
 /* The mockup's `.state`: what the reading says, in the middle of its panel. */
@@ -103,7 +102,7 @@
   text-align: center;
 }
 
-.photo-state h2,
+.photo-state h3,
 .photo-state p {
   margin: 0;
 }
@@ -155,31 +154,6 @@
   margin: calc(-1 * var(--space-4));
 }
 
-.photo-actions > * {
+.photo-actions > .ui-button {
   margin: var(--space-4);
-}
-
-/* The mockup's `.photo .cap`: the name of the file, and "Changer de photo" at the end. */
-.photo-sheet figcaption {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
-.photo-change {
-  flex: none;
-  margin: 0 0 0 var(--space-10);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--side-fg);
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.ui-keys-focus .photo-change:focus {
-  outline: var(--focus-ring-on-side);
-  outline-offset: var(--focus-ring-offset);
 }

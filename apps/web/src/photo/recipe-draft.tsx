@@ -1,17 +1,33 @@
 import {
   Badge,
   BadgeColour,
+  BadgeSize,
   Button,
   ButtonSize,
   ButtonType,
   ButtonVariant,
+  Callout,
+  CalloutTone,
+  ChefHatIcon,
   Field,
+  FieldGrid,
+  FieldGridColumns,
   FieldType,
-  FlameIcon,
-  HandIcon,
+  hueOfIcon,
+  IconButton,
+  InlineField,
+  iconOfKey,
+  Line,
+  Lines,
+  List,
+  ListFormRow,
+  ListRow,
   type Proposal,
   ProposalField,
+  RowTone,
   Select,
+  SheetActions,
+  SheetPart,
   Tag,
   TagTone,
   TriangleAlertIcon,
@@ -32,8 +48,10 @@ import type { Category, DraftStep, ErrorDto, RecipeDraft } from "../api/bindings
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { TYPE_SHOWN } from "../purchasing/article-types.ts";
+import { CATEGORY_COLOUR } from "../recipes/category-shown.ts";
 import { chosenOf } from "../recipes/component-adding.ts";
 import { CREATION_BADGE, RECIPE_BADGE, saidOf } from "../recipes/component-adder.tsx";
+import type { BadgeShown } from "../recipes/component-line.tsx";
 import { LONGEST_SEARCH, useDraftProposals } from "../recipes/component-proposals.ts";
 import { CREATED_FROM_A_PHOTO } from "../recipes/created-from-a-photo.ts";
 import { isUnit, PIECE, UNITS } from "../recipes/typed-yield.ts";
@@ -49,7 +67,6 @@ import {
   placeOf,
   toReviewLeft,
 } from "./draft-kept.ts";
-import "../recipes/recipe-steps.css";
 import "./recipe-draft.css";
 
 /** Why the creation was refused: on a field of the recipe, on a field of a line, or for the form. */
@@ -208,166 +225,170 @@ function LineSearch({
   );
 }
 
-/** The badge of a line: a warning while it is to review, otherwise what it is a quantity of. */
-function LineBadge({ line }: { readonly line: KeptLine }): ReactElement {
-  if (isToReview(line)) {
-    return <Badge colour={BadgeColour.Incomplete} icon={TriangleAlertIcon} />;
+/**
+ * The badge of a line, as the adder draws what it proposes: a warning while it is to review; an
+ * article's own icon in the hue the catalogue gives it; a recipe's own icon in the hue of its
+ * category, grey in none; a new ingredient the icon it will have once created, or the badge of
+ * its type for a name typed.
+ */
+function badgeOf(line: KeptLine, categories: readonly Category[]): BadgeShown {
+  const { content } = line;
+  if (isToReview(line) || content.kind === "unknown") {
+    return { colour: BadgeColour.Incomplete, icon: TriangleAlertIcon };
   }
-  const shown = line.content.kind === "recipe" ? RECIPE_BADGE : TYPE_SHOWN.ingredient;
-  return <Badge colour={shown.colour} icon={shown.icon} />;
+  const ingredient = TYPE_SHOWN.ingredient;
+  if (content.kind === "recipe") {
+    const category = categories.find((one) => one.id === content.categoryId);
+    return {
+      colour: category === undefined ? BadgeColour.Grey : CATEGORY_COLOUR[category.colour],
+      icon: iconOfKey(content.icon, ChefHatIcon),
+    };
+  }
+  if (content.icon === undefined) {
+    return ingredient;
+  }
+  return {
+    colour: hueOfIcon(content.icon, ingredient.colour),
+    icon: iconOfKey(content.icon, ingredient.icon),
+  };
 }
 
 type DraftLineProps = {
   readonly line: KeptLine;
+  readonly categories: readonly Category[];
   readonly refused: { readonly quantity?: string; readonly line?: string } | undefined;
   readonly onChange: (line: KeptLine) => void;
 };
 
 /**
- * A line of the draft: what it is a quantity of, which a click changes, "Nouvel article" for an
- * ingredient to create, what was read quoted, and why it is to review while it is; its quantity
- * and its unit; and the action that leaves it, or takes it back once left.
+ * A line of the draft, as Prune A draws the components read from a photo: the icon of its article,
+ * what it is a quantity of, which a click changes, its note, what was read quoted under it, and
+ * why it is to review in orange while it is; "à créer" for an ingredient to create; its quantity
+ * and its unit, edited in place; and the action that leaves it, or takes it back once left.
  */
-function DraftLineRow({ line, refused, onChange }: DraftLineProps): ReactElement {
+function DraftLineRow({ line, categories, refused, onChange }: DraftLineProps): ReactElement {
   const { t } = useTranslation();
   const [isSearching, setIsSearching] = useState(false);
   const name = nameOf(t, line);
   const toReview = isToReview(line);
-  const said: ReactNode = toReview ? (
+  const badge = badgeOf(line, categories);
+  if (isSearching) {
+    return (
+      <ListFormRow>
+        <Badge colour={badge.colour} icon={badge.icon} size={BadgeSize.Line} />
+        <LineSearch
+          line={line}
+          onChosen={(chosen) => {
+            setIsSearching(false);
+            onChange(chosen);
+          }}
+          onCancel={() => setIsSearching(false)}
+        />
+      </ListFormRow>
+    );
+  }
+  const unit = t(`recipes.photo.draft.unit.${line.unit}`);
+  const title = (
+    <span className="draft-line-name" data-left={line.isLeft ? "" : undefined}>
+      <button
+        type="button"
+        className="draft-line-change"
+        aria-label={t("recipes.photo.draft.change", { name })}
+        disabled={line.isLeft}
+        onClick={() => setIsSearching(true)}
+      >
+        {name}
+      </button>
+      {line.read.note === null ? null : (
+        <span className="draft-line-note">
+          {t("recipes.photo.draft.note", { note: line.read.note })}
+        </span>
+      )}
+    </span>
+  );
+  const subtitle = (
     <>
-      <em>{line.read.readShown}</em> {line.read.toReviewShown}
+      {line.isLeft ? (
+        t("recipes.photo.draft.left")
+      ) : (
+        <>
+          <em>{line.read.readShown}</em>
+          {toReview ? ` ${line.read.toReviewShown ?? ""}` : null}
+        </>
+      )}
+      {refused?.line === undefined ? null : (
+        <span className="draft-line-refusal" role="alert">
+          {refused.line}
+        </span>
+      )}
     </>
-  ) : (
-    <em>{line.read.readShown}</em>
   );
   return (
-    <li
-      className="draft-line"
-      data-review={toReview ? "" : undefined}
-      data-left={line.isLeft ? "" : undefined}
+    <ListRow
+      badge={{ ...badge, size: BadgeSize.Line }}
+      title={title}
+      subtitle={subtitle}
+      {...(toReview ? { subtitleTone: RowTone.Warn } : {})}
     >
-      <LineBadge line={line} />
-      <div className="draft-line-what">
-        {isSearching ? (
-          <LineSearch
-            line={line}
-            onChosen={(chosen) => {
-              setIsSearching(false);
-              onChange(chosen);
+      {line.content.kind === "new_ingredient" && !line.isLeft ? (
+        <Tag tone={TagTone.Warn}>{t("recipes.photo.draft.newArticle")}</Tag>
+      ) : null}
+      {line.isLeft ? (
+        <s className="draft-line-quantity">
+          {line.quantity === "" ? unit : `${line.quantity} ${unit}`}
+        </s>
+      ) : (
+        <span className="draft-line-quantity">
+          <InlineField
+            label={t("recipes.photo.draft.quantity", { name })}
+            type={FieldType.Decimal}
+            value={line.quantity}
+            placeholder="?"
+            after={unit}
+            onCommit={(quantity) => {
+              onChange({ ...line, quantity });
+              return Promise.resolve(true);
             }}
-            onCancel={() => setIsSearching(false)}
+            {...(refused?.quantity === undefined ? {} : { error: refused.quantity })}
           />
-        ) : (
-          <p className="draft-line-name">
-            <button
-              type="button"
-              className="draft-line-change"
-              aria-label={t("recipes.photo.draft.change", { name })}
-              disabled={line.isLeft}
-              onClick={() => setIsSearching(true)}
-            >
-              <strong>{name}</strong>
-            </button>
-            {line.read.note === null ? null : (
-              <span>{t("recipes.photo.draft.note", { note: line.read.note })}</span>
-            )}
-            {line.content.kind === "new_ingredient" ? (
-              <Tag tone={TagTone.Warn}>{t("recipes.photo.draft.newArticle")}</Tag>
-            ) : null}
-          </p>
-        )}
-        <p className="draft-line-read">{line.isLeft ? t("recipes.photo.draft.left") : said}</p>
-        {refused?.line === undefined ? null : (
-          <p className="draft-line-refusal" role="alert">
-            {refused.line}
-          </p>
-        )}
-      </div>
-      <div className="draft-line-quantity">
-        <Field
-          label={t("recipes.photo.draft.quantity", { name })}
-          isLabelHidden
-          type={FieldType.Decimal}
-          value={line.quantity}
-          placeholder="?"
-          disabled={line.isLeft}
-          onValueChange={(quantity) => onChange({ ...line, quantity })}
-          {...(refused?.quantity === undefined ? {} : { error: refused.quantity })}
+        </span>
+      )}
+      {line.isLeft ? (
+        <Button
+          size={ButtonSize.Small}
+          aria-label={t("recipes.photo.draft.takeBackLine", { name })}
+          onClick={() => onChange({ ...line, isLeft: false })}
+        >
+          {t("recipes.photo.draft.takeBack")}
+        </Button>
+      ) : (
+        <IconButton
+          icon={XIcon}
+          size={ButtonSize.Small}
+          label={t("recipes.photo.draft.leaveLine", { name })}
+          onClick={() => onChange({ ...line, isLeft: true })}
         />
-        <span className="draft-line-unit">{t(`recipes.photo.draft.unit.${line.unit}`)}</span>
-      </div>
-      <div className="draft-line-action">
-        {line.isLeft ? (
-          <Button
-            size={ButtonSize.Small}
-            aria-label={t("recipes.photo.draft.takeBackLine", { name })}
-            onClick={() => onChange({ ...line, isLeft: false })}
-          >
-            {t("recipes.photo.draft.takeBack")}
-          </Button>
-        ) : toReview ? (
-          <Button
-            size={ButtonSize.Small}
-            aria-label={t("recipes.photo.draft.leaveLine", { name })}
-            onClick={() => onChange({ ...line, isLeft: true })}
-          >
-            {t("recipes.photo.draft.leave")}
-          </Button>
-        ) : (
-          <Button
-            variant={ButtonVariant.Quiet}
-            size={ButtonSize.Small}
-            isSquare
-            aria-label={t("recipes.photo.draft.leaveLine", { name })}
-            onClick={() => onChange({ ...line, isLeft: true })}
-          >
-            <XIcon />
-          </Button>
-        )}
-      </div>
-    </li>
+      )}
+    </ListRow>
   );
 }
 
-/** A step of the draft, numbered, with the pills of its times as the core wrote them. */
-function DraftStepRow({
-  step,
-  number,
-}: {
-  readonly step: DraftStep;
-  readonly number: number;
-}): ReactElement {
+/** A step of the draft, its text and its times as the core wrote them, or that it has none. */
+function DraftStepLine({ step }: { readonly step: DraftStep }): ReactElement {
   const { t } = useTranslation();
-  const hasNoTime = step.workingShown === null && step.appliance === null;
-  return (
-    <li className="draft-step">
-      <span className="draft-step-number">{number}</span>
-      <div>
-        <p>{step.text}</p>
-        <p className="draft-step-pills">
-          {step.workingShown === null ? null : (
-            <span className="recipe-step-pill">
-              <HandIcon aria-hidden />
-              {t("recipes.steps.working", { time: step.workingShown })}
-            </span>
-          )}
-          {step.appliance === null ? null : (
-            <span className="recipe-step-pill">
-              <FlameIcon aria-hidden />
-              {t("recipes.steps.appliance", {
-                name: step.appliance.name,
-                time: step.appliance.timeShown,
-              })}
-            </span>
-          )}
-          {hasNoTime ? (
-            <span className="recipe-step-pill recipe-step-pill-none">
-              {t("recipes.photo.draft.noTime")}
-            </span>
-          ) : null}
-        </p>
-      </div>
-    </li>
+  const times = [
+    step.workingShown === null ? null : t("recipes.steps.working", { time: step.workingShown }),
+    step.appliance === null
+      ? null
+      : t("recipes.steps.appliance", {
+          name: step.appliance.name,
+          time: step.appliance.timeShown,
+        }),
+  ].filter((time) => time !== null);
+  return times.length === 0 ? (
+    <Line label={step.text} value={t("recipes.photo.draft.noTime")} />
+  ) : (
+    <Line label={step.text} value={times.join(t("recipes.photo.draft.timesSeparator"))} />
   );
 }
 
@@ -393,20 +414,24 @@ function useCategories(): readonly Category[] {
 
 /**
  * The draft of the recipe read from the photo (CPT-24.9), which the person checks before it is
- * created: its name, its yield and its category, its lines, each with what was read and its
- * quantity, those to review in orange with why, counted above and beside the button; its steps
- * with their times. A line may be left, and taken back; a line to review that is not settled is
- * left out. "Créer la recette" sends what is kept, says a refusal on its field and, once created,
- * opens the page of the recipe with the banner of the articles created.
+ * created, as Prune A draws it in its sheet: the photo at the start; beside it, the lines to review
+ * counted, the name, the category and the yield; its lines, each with what was read and its
+ * quantity, those to review in orange with why; its steps with their times. A line may be left,
+ * and taken back; a line to review that is not settled is left out. "Créer la recette" sends what
+ * is kept, says a refusal on its field and, once created, opens the page of the recipe with the
+ * banner of the articles created.
  */
 export function RecipeDraftForm({
-  id,
   draft,
+  photo,
+  above,
   onCancel,
 }: {
-  /** The identifier of the form, which the button of the head of the screen submits. */
-  readonly id: string;
   readonly draft: RecipeDraft;
+  /** The photo of the sheet, at the start. */
+  readonly photo: ReactNode;
+  /** What is said above the draft: that the core did not answer. */
+  readonly above?: ReactNode;
   readonly onCancel: () => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -444,125 +469,126 @@ export function RecipeDraftForm({
   }
 
   function lineChanged(index: number, line: KeptLine): void {
-    setKept({ ...kept, lines: kept.lines.map((one, at) => (at === index ? line : one)) });
+    setKept((before) => ({
+      ...before,
+      lines: before.lines.map((one, at) => (at === index ? line : one)),
+    }));
   }
 
-  const actions = (
-    <>
-      <Button onClick={onCancel}>{t("recipes.photo.cancel")}</Button>
-      <Button
-        type={ButtonType.Submit}
-        variant={ButtonVariant.Primary}
-        busy={isCreating ? t("recipes.photo.draft.creating") : undefined}
-      >
-        {t("recipes.photo.draft.create")}
-      </Button>
-    </>
-  );
   const errorOf = (said: string | undefined) => (said === undefined ? {} : { error: said });
   return (
-    <form
-      id={id}
-      className="draft"
-      noValidate
-      onSubmit={submit}
-      aria-label={t("recipes.photo.title")}
-    >
-      {leftShown === null ? null : (
-        <p className="draft-to-review" role="status">
-          <TriangleAlertIcon aria-hidden />
-          <span>
-            <strong>{t("recipes.photo.draft.toReviewLeft", { left: leftShown })}</strong>{" "}
-            {t("recipes.photo.draft.toReviewHint")}
-          </span>
-        </p>
-      )}
-      <div className="draft-fields">
-        <div className="draft-name">
-          <Field
-            label={t("recipes.photo.draft.name")}
-            value={kept.name}
-            onValueChange={(name) => setKept({ ...kept, name })}
-            maxLength={LONGEST_NAME}
-            required
-            {...errorOf(refusal.name)}
-          />
+    <form className="draft" noValidate onSubmit={submit} aria-label={t("recipes.photo.title")}>
+      <SheetPart>
+        <div className="draft-columns">
+          {photo}
+          <div className="draft-read">
+            {above}
+            {leftShown === null ? null : (
+              <Callout
+                tone={CalloutTone.Warn}
+                title={t("recipes.photo.draft.toReviewLeft", { left: leftShown })}
+                isCompact
+              >
+                {t("recipes.photo.draft.toReviewHint")}
+              </Callout>
+            )}
+            <div className="draft-fields">
+              <Field
+                label={t("recipes.photo.draft.name")}
+                value={kept.name}
+                onValueChange={(name) => setKept({ ...kept, name })}
+                maxLength={LONGEST_NAME}
+                required
+                {...errorOf(refusal.name)}
+              />
+              <Select
+                label={t("recipes.photo.draft.category")}
+                options={[
+                  { value: "", label: t("recipes.photo.draft.noCategory") },
+                  ...categories.map((category) => ({ value: category.id, label: category.name })),
+                ]}
+                value={kept.categoryId ?? ""}
+                onValueChange={(id) => setKept({ ...kept, categoryId: id === "" ? null : id })}
+                required
+              />
+            </div>
+            <FieldGrid columns={FieldGridColumns.Three}>
+              <Field
+                label={t("recipes.yield.quantity")}
+                type={FieldType.Decimal}
+                value={kept.quantity}
+                onValueChange={(quantity) => setKept({ ...kept, quantity })}
+                required
+                {...errorOf(refusal.quantity)}
+              />
+              <Select
+                label={t("recipes.yield.unit")}
+                options={UNITS.map((unit) => ({ value: unit, label: t(`unit.${unit}`) }))}
+                value={kept.unit}
+                onValueChange={(unit) => isUnit(unit) && setKept({ ...kept, unit })}
+                required
+              />
+              {kept.unit === PIECE ? (
+                <Field
+                  label={t("recipes.yield.noun")}
+                  value={kept.noun}
+                  onValueChange={(noun) => setKept({ ...kept, noun })}
+                  maxLength={LONGEST_NOUN}
+                  required
+                  {...errorOf(refusal.noun)}
+                />
+              ) : null}
+            </FieldGrid>
+            <section aria-labelledby="draft-components">
+              <h3 id="draft-components" className="ui-label draft-part">
+                {t("recipes.photo.draft.components", { count: kept.lines.length })}
+              </h3>
+              <List>
+                {kept.lines.map((line, index) => (
+                  <DraftLineRow
+                    // The lines of a draft never move: their place is who they are.
+                    // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                    key={index}
+                    line={line}
+                    categories={categories}
+                    refused={refusal.lines?.get(index)}
+                    onChange={(changed) => lineChanged(index, changed)}
+                  />
+                ))}
+              </List>
+            </section>
+            {draft.steps.length === 0 ? null : (
+              <section aria-labelledby="draft-steps">
+                <h3 id="draft-steps" className="ui-label draft-part">
+                  {t("recipes.photo.draft.steps", { count: draft.steps.length })}
+                </h3>
+                <Lines>
+                  {draft.steps.map((step, index) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: the steps of a draft never move
+                    <DraftStepLine key={index} step={step} />
+                  ))}
+                </Lines>
+              </section>
+            )}
+            {refusal.form === undefined ? null : (
+              <p className="draft-refusal" role="alert">
+                {refusal.form}
+              </p>
+            )}
+          </div>
         </div>
-        <Field
-          label={t("recipes.yield.quantity")}
-          type={FieldType.Decimal}
-          value={kept.quantity}
-          onValueChange={(quantity) => setKept({ ...kept, quantity })}
-          required
-          {...errorOf(refusal.quantity)}
-        />
-        <Select
-          label={t("recipes.yield.unit")}
-          options={UNITS.map((unit) => ({ value: unit, label: t(`unit.${unit}`) }))}
-          value={kept.unit}
-          onValueChange={(unit) => isUnit(unit) && setKept({ ...kept, unit })}
-          required
-        />
-        {kept.unit === PIECE ? (
-          <Field
-            label={t("recipes.yield.noun")}
-            value={kept.noun}
-            onValueChange={(noun) => setKept({ ...kept, noun })}
-            maxLength={LONGEST_NOUN}
-            required
-            {...errorOf(refusal.noun)}
-          />
-        ) : null}
-      </div>
-      <div className="draft-category">
-        <Select
-          label={t("recipes.photo.draft.category")}
-          options={[
-            { value: "", label: t("recipes.photo.draft.noCategory") },
-            ...categories.map((category) => ({ value: category.id, label: category.name })),
-          ]}
-          value={kept.categoryId ?? ""}
-          onValueChange={(id) => setKept({ ...kept, categoryId: id === "" ? null : id })}
-          required
-        />
-      </div>
-      <section aria-labelledby="draft-components">
-        <h2 id="draft-components">{t("recipes.photo.draft.components")}</h2>
-        <ul className="draft-lines">
-          {kept.lines.map((line, index) => (
-            <DraftLineRow
-              // The lines of a draft never move: their place is who they are.
-              // biome-ignore lint/suspicious/noArrayIndexKey: see above
-              key={index}
-              line={line}
-              refused={refusal.lines?.get(index)}
-              onChange={(changed) => lineChanged(index, changed)}
-            />
-          ))}
-        </ul>
-        <p className="draft-hint">{t("recipes.photo.draft.componentsHint")}</p>
-      </section>
-      {draft.steps.length === 0 ? null : (
-        <section aria-labelledby="draft-steps">
-          <h2 id="draft-steps">{t("recipes.photo.draft.steps")}</h2>
-          <ol className="draft-steps">
-            {draft.steps.map((step, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: the steps of a draft never move
-              <DraftStepRow key={index} step={step} number={index + 1} />
-            ))}
-          </ol>
-          <p className="draft-hint">{t("recipes.photo.draft.stepsHint")}</p>
-        </section>
-      )}
-      {refusal.form === undefined ? null : (
-        <p className="draft-refusal" role="alert">
-          {refusal.form}
-        </p>
-      )}
-      <div className="draft-foot">
+      </SheetPart>
+      <SheetActions>
         {leftShown === null ? null : <span className="draft-foot-count">{leftShown}</span>}
-        {actions}
-      </div>
+        <Button onClick={onCancel}>{t("recipes.photo.cancel")}</Button>
+        <Button
+          type={ButtonType.Submit}
+          variant={ButtonVariant.Primary}
+          busy={isCreating ? t("recipes.photo.draft.creating") : undefined}
+        >
+          {t("recipes.photo.draft.create")}
+        </Button>
+      </SheetActions>
     </form>
   );
 }
