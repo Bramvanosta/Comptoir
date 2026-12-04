@@ -109,7 +109,9 @@ test("CPT-25.1 AC3: the text is in the system font, the titles in Bricolage Grot
 
   const familyOf = (located: ReturnType<Page["locator"]>) =>
     located.evaluate((element) => getComputedStyle(element).fontFamily);
-  expect(await familyOf(page.locator("body"))).toMatch(/^-apple-system, "?system-ui"?,/);
+  expect(await familyOf(page.locator("body"))).toMatch(
+    /^-apple-system, (?:BlinkMacSystemFont|"?system-ui"?),/u,
+  );
   expect(await familyOf(page.getByRole("heading", { level: 1 }))).toMatch(
     /^"Bricolage Grotesque Variable"/,
   );

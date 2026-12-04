@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 /** A name of one word, wider than any column of the window: an example. */
 export const ONE_LONG_WORD =
-  "Exempledunnomsansaucunespacequidepasselalargeurdetouteslescolonnesdelafenetreetmemelalargeurdelafenetreentieresurunecrandordinateurportablecommesurunecrandebureau";
+  "Exempledunnomsansaucunespacequidepasselalargeurdetouteslescolonnesdelafenetreetmemelalargeurdelafenetreentieresurunecrandordinateurportablecommesurunecrandebureauquandbienmemelapoliceseraitbeaucoupplusetroitequecelledusystemeetquelafenetreseraitouverteaumaximumdesalargeurpossible";
 
 /** The box of a text: its size, and whether what it holds goes past it. */
 export type TextBox = {
