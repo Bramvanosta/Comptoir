@@ -1,0 +1,13 @@
+<!-- @dsCard group="Frame" height=110 width=400 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>InspectorHeader</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa", style: { display: "flex" } }, h(P.Inspector, null, h(P.InspectorHeader, { hue: "slate", icon: "truck", title: "Grossiste exemple", subtitle: "6 offres" })));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<!-- @dsCard group="Inputs" height=100 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Field</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview" }, h("div", { className: "pa-preview-row" }, h("div", { style: { width: 280 } }, h(P.Field, { label: "Fuseau horaire", hint: "Il dit quel jour on est." }, h(P.PopUpButton, { icon: "globe", value: "Europe/Paris, heure de Paris" })))));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>
