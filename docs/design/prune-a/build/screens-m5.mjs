@@ -33,7 +33,7 @@ const facTable = X("Table", { columns: ["Facture", "Date", { label: "Lignes", al
 const facToolbar = X("Toolbar", { title: "Factures", subtitle: "Novembre, 10 factures, 1 à relire" },
   X("PopUpButton", { value: "Tous les fournisseurs" }), X("SearchField", { placeholder: "Chercher une facture", shortcut: "⌘F", width: 200 }), B("Lire une facture…", { variant: "primary", icon: "receipt" }));
 const scrFac = (over) => screen({ side: side("ach", "fac"), toolbar: facToolbar, content: facTable, over });
-const readMenu = X("ContextMenu", { x: 1000, y: 46, items: [{ label: "Choisir un fichier…", shortcut: "⌘O", highlighted: true }, "-", { label: "Prendre une photo avec l'iPhone" }, { label: "Numériser avec l'iPhone" }] });
+// "Lire une facture…" opens the file panel at once: a photo from the iPhone comes by AirDrop, then a drop (decisions.md, 2026-12-04)
 
 // a drop on the window: the list under a veil, two files under the pointer
 const docGlyph = (size, color) => T("span", { style: { display: "flex", color } }, glyph("doc", size));
@@ -41,7 +41,9 @@ const drop = [
   T("div", { style: { position: "absolute", zIndex: 20, left: 248, top: 68, right: 16, bottom: 16, borderRadius: 12, border: "2px dashed var(--accent)", background: "var(--selected)", opacity: 0.96, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 } },
     X("Badge", { hue: "slate", icon: "receipt", size: 44 }),
     T("b", { className: "pa-display", style: { fontSize: 20 } }, "Dépose pour lire 2 factures"),
-    T("span", { className: "pa-hint" }, "PDF ou photo")),
+    T("span", { className: "pa-hint" }, "PDF ou photo"),
+    // what leaves the Mac is said before it leaves, as for the photo of a recipe (epic 24)
+    T("span", { className: "pa-hint", style: { maxWidth: 420, textAlign: "center" } }, "Elles partent chez Anthropic pour être lues, avec les noms de tes articles et de tes fournisseurs. Environ 2 centimes la facture.")),
   T("div", { style: { position: "absolute", zIndex: 21, left: 790, top: 520, display: "flex", flexDirection: "row", alignItems: "flex-end" } },
     T("div", { style: { width: 44, height: 56, borderRadius: 6, background: "var(--surface)", boxShadow: "var(--shadow-float)", display: "flex", alignItems: "center", justifyContent: "center", transform: "rotate(-6deg)" } }, docGlyph(26, "var(--muted)")),
     T("div", { style: { width: 44, height: 56, marginLeft: -24, borderRadius: 6, background: "var(--surface)", boxShadow: "var(--shadow-float)", display: "flex", alignItems: "center", justifyContent: "center", transform: "rotate(4deg)" } }, docGlyph(26, "var(--muted)")),
@@ -91,7 +93,7 @@ const readPage = (sel, inspector) => screen({ side: side("ach", "fac"),
     X("IconButton", { icon: "ellipsis", label: "Plus", variant: "default" }), B("Enregistrer 2 prix", { variant: "primary" })),
   content: [
     sec("La facture", "", X("Panel", {}, X("FieldGrid", { columns: "1.3fr 0.9fr 1.1fr 0.9fr" },
-      field("Fournisseur", X("PopUpButton", { value: "Laiterie exemple", width: "100%" })), field("Numéro", tf("EX-2041")),
+      field("Fournisseur", X("PopUpButton", { fill: true, value: "Laiterie exemple" })), field("Numéro", tf("EX-2041")),
       field("Prix valables à partir du", tf("28 nov. 2026", { numeric: true })), field("Montant HT", tf("152,80 €", { numeric: true, align: "end" }))))),
     sec("Lignes", "5, dont 2 hausses", T("div", {}, X("List", {}, rowLine(null, sel)),
       T("div", { style: { marginTop: 12 } }, X("Lines", {}, X("Line", { label: "Total des lignes", detail: "égal au montant de la facture", detailTone: "good", value: "152,80 €" }))))),
@@ -99,7 +101,7 @@ const readPage = (sel, inspector) => screen({ side: side("ach", "fac"),
   inspector });
 const fileInspector = [
   isec("Le fichier", "facture-laiterie-EX-2041.pdf", paper),
-  isec("", "", X("Lines", {}, X("Line", { label: "Lue", value: "aujourd'hui à 14:38" }), X("Line", { label: "Pages", value: "1" })),
+  isec("", "", X("Lines", {}, X("Line", { label: "Lue", detail: "par Anthropic, à ta demande", value: "aujourd'hui à 14:38" }), X("Line", { label: "Pages", value: "1" }), X("Line", { label: "Ce qui est parti", detail: "la facture, les noms de tes articles et de tes fournisseurs", value: "2 centimes" })),
     X("Actions", {}, B("Ouvrir dans Aperçu"))),
 ];
 // a line not recognised: link it to an article, or create the article with its first offer
@@ -177,9 +179,9 @@ const scrSpend = () => screen({ side: side("ach", "sup"),
       X("Line", { label: "Le reste", detail: "2 articles et la livraison", value: "59,10 €" }))),
   ] });
 
-const M = (key, title, build) => [key, "Factures", title + ", proposé", build, "M5"];
+const M = (key, title, build) => [key, "Factures", title + "", build, "M5"];
 export const SCREENS_M5 = [
-  M("M5-factures", "Factures, lire une facture", () => scrFac(readMenu)),
+  M("M5-factures", "Les factures, une à relire", () => scrFac()),
   M("M5-deposer", "Déposer une facture sur la fenêtre", () => scrFac(drop)),
   M("M5-ouvrir", "Choisir le fichier", () => scrFac(openInvoices)),
   M("M5-lecture", "La facture lue, ligne par ligne", () => readPage(-1, fileInspector)),

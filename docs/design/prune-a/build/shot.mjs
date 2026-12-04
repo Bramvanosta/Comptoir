@@ -1,5 +1,5 @@
 // Takes a screenshot of screens of the reference, as they render with the components, to check them.
-// Usage: node shot.mjs <out dir> [dark] <key> [<key> ...]   (writes <out dir>/<key>[-sombre].png, 1280 by 800)
+// Usage: node shot.mjs <out dir> [dark] <key> [<key> ...]   (a screen of the reference, an idea or an AI screen; writes <out dir>/<key>[-sombre].png, 1280 by 800)
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -7,6 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REFERENCE } from "./reference.mjs";
 import { IDEAS } from "./ideas.mjs";
+import { AI_SCREENS } from "./screens.mjs";
+import { PROPOSALS } from "./proposals.mjs";
+import { IN_PROGRESS } from "./in-progress.mjs";
 
 const here = new URL(".", import.meta.url).pathname;
 const require = createRequire(here + "../../../../node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/package.json");
@@ -30,7 +33,7 @@ const css = readFileSync(system + "tokens.css", "utf8") + readFileSync(system + 
 const dir = mkdtempSync(join(tmpdir(), "prune-shot-"));
 const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 for (const key of keys) {
-  const row = [...REFERENCE, ...IDEAS].find((r) => r[0] === key);
+  const row = [...REFERENCE, ...IDEAS, ...[...AI_SCREENS, ...PROPOSALS, ...IN_PROGRESS.flatMap((b) => b.rows)].map(([k, t, b]) => [k, "", t, b])].find((r) => r[0] === key);
   if (!row) { console.error(`shot: no screen ${key}`); process.exitCode = 1; continue; }
   const body = renderToStaticMarkup(el(row[3]()));
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&display=swap"><style>${css} html,body{margin:0;width:1280px;height:800px;overflow:hidden;background:#888}</style></head><body>${body}<script>document.querySelectorAll(".pa-window").forEach((w)=>w.setAttribute("data-theme","${dark ? "dark" : "light"}"))</script></body></html>`;
