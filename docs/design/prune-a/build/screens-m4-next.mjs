@@ -363,9 +363,14 @@ export function forecast(EX) {
       X("InspectorHeader", { hue: "slate", icon: SEL.icon, title: SEL.label, subtitle: "Charge de chaque mois" }),
       isec("Le montant", "par mois", X("FieldGrid", { columns: "1fr 1fr" }, field("Basse", tf(eur(SEL.low), { align: "end", numeric: true })), field("Haute", tf(eur(SEL.high), { align: "end", numeric: true }))),
         T("div", { style: { marginTop: 12 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Retenu", tf(eur(SEL.kept), { align: "end", numeric: true, focused: true })), field("Statut", X("PopUpButton", { value: SEL.status }))))),
-      ...(FC && SEL.label === FC.label ? [isec("Dans le temps", "", X("Lines", {},
-        X("Line", { label: `Depuis janv. ${Y}`, value: eur(FC.from) }),
-        X("Line", { label: `Dès févr. ${Y + FC.year - 1}`, detail: FC.text, before: eur(FC.from), value: eur(FC.to) })))] : []),
+      // a dated change: from a month on, the charge takes another amount; added here, read again in "Sur 3 ans"
+      isec("Dans le temps", "si le montant change", ...(FC && SEL.label === FC.label ? [
+        T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, alignItems: "end" } },
+          field("À partir de", X("PopUpButton", { value: `févr. ${Y + FC.year - 1}` })),
+          field("Montant", tf(eur(FC.to), { align: "end", numeric: true })),
+          X("IconButton", { icon: "trash-2", label: "Retirer ce changement" })),
+        T("p", { className: "pa-isec-text" }, `${eur(FC.from)} jusque-là, ${FC.text}.`)] : []),
+        T("div", { style: { marginTop: 10 } }, B("Ajouter un changement", { size: "small", icon: "plus" }))),
       note(SEL.note),
     ];
 
