@@ -903,3 +903,15 @@ Claude's calls, 2026-12-04, for CPT-25.21; Bram can reverse each. Where the scre
 - The amount of a price is refused with the mockup's sentence ("Une virgule avant les centimes, comme 9,40.") when the core says it is ambiguous, in the new price, in the correction of a point and in the first offer of a new article; any other refusal keeps its sentence.
 - A point of the chart sends its amount with "Enregistrer" or Enter and closes once the core kept it; leaving it puts a refused amount back.
 - The sheet of a new article sends its first offer only when a supplier is chosen; a pack or a price typed without one is refused on the supplier before anything is sent. The unit of the pack is the unit the article is dosed in until another is chosen.
+
+### The icon chosen by hand
+
+Claude's calls, 2026-12-04, for CPT-25.24; Bram can reverse each. Where the screens differ from what Prune A draws, the gaps are listed in evidence/25.24.md, not decided here.
+
+- The core's search of the catalogue is a command of its own, `search_icons`, which answers the first eight icons `comptoir-icons::proposed` gives a text, each by its key and its French name: the icon the text suggests as a name, then those of whom a word of it is a keyword, in the order of its words, then those a search of the whole text finds; an empty text answers the first eight of the catalogue. The interface draws each in the hue the catalogue gives it and leaves out a key this version does not draw.
+- While nothing is typed the grid asks the search with the object's name, the first icons of the catalogue after its own up to eight; the form of a new category asks it with the name typed, the first icons of its group after them up to eight, the first eight of its group while no name is typed. A new category takes the first icon offered until one is chosen by hand, and again the first when the one chosen is no longer offered.
+- The icon the object has is marked in the grid (`aria-current`, the selected ground) and highlighted when the search answers it.
+- The icon chosen is written through the field `icon` of `change_recipe` and `change_article`, as decided for CPT-25.7 and CPT-25.9: no command of its own. The icon the object already has, chosen again, sends nothing.
+- `packages/ui` gains a trigger drawn as a badge (`TriggerLook.Badge`), its square and its icon, named by its owner (`Icône : Tartelette`), and the `Toolbar` takes such a control in place of its badge. `iconChoiceOf` gives an icon of the catalogue by its key, with its name and its hue.
+- The popover of the icon is one component of the web application (`apps/web/src/recipes/icon-picker.tsx`), which the head of the inspector of an article uses too: it holds `IconSearch` of CPT-25.4, the field keeping the focus, the arrows moving the tile highlighted and Return choosing it.
+- A search that answers no icon, or that the core does not answer, says "Aucune icône ne correspond." in the grid's place; a choice the core refuses or does not answer is said in the popover, which stays open.

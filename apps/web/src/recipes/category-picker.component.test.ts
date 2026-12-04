@@ -4,6 +4,7 @@ import type {
   Category,
   CategoryChange,
   CategoryCreation,
+  FoundIcon,
   RecipeChange,
   RecipeOnItsPage,
   ShownRecipe,
@@ -69,8 +70,25 @@ const answerTheChoice = (page: Page, category: Category, recipe: RecipeOnItsPage
 const answerTheCost = (page: Page) =>
   answerCommand(page, { command: "readRecipeCost", arguments: [TART_ID], answer: COST });
 
+/**
+ * What the core's search of the icons proposes for each name a test types for a new category: the
+ * entremets for "Entremets", nothing for the others, whose grid keeps the first of its group.
+ */
+const PROPOSED_FOR_A_NAME: readonly (readonly [string, readonly FoundIcon[]])[] = [
+  ["Entremets", [{ key: "entremets", name: "Entremets" }]],
+  ["biscuits", []],
+  ["Viennoiseries", []],
+];
+
 async function openTheTart(page: Page, state: string, held = THE_TART): Promise<void> {
   answerTheRecipePage(page, held);
+  for (const [name, icons] of PROPOSED_FOR_A_NAME) {
+    answerCommand(page, {
+      command: "searchIcons",
+      arguments: [name],
+      answer: { icons: [...icons] },
+    });
+  }
   await openScreen(page, {
     screen: Screen.RecipeEditing,
     state,
@@ -281,11 +299,14 @@ const ENTREMETS_CREATED: CategoryCreation = {
   colour: "rose",
   icon: "entremets",
 };
-/** What the form creates of a name typed alone: the first hue and the first icon of the grid. */
-const createdNamed = (name: string): CategoryCreation => ({
+/**
+ * What the form creates of a name typed alone: the first hue and the first icon of the grid, the
+ * one the core proposes first for the name, the first of the group for a name it proposes nothing.
+ */
+const createdNamed = (name: string, icon = "tartelette"): CategoryCreation => ({
   name,
   colour: "gold",
-  icon: "tartelette",
+  icon,
 });
 
 /** Answers the creation given with the category given, from now on. */
@@ -400,8 +421,10 @@ test("CPT-07.13 AC2: a name, a colour and an icon chosen, Créer makes a categor
   await expect(popover(page).getByRole("radio", { name: "Or" })).toBeChecked();
   await expect(popover(page).getByRole("radio", { name: "Tartelette" })).toBeChecked();
   await newName(page).fill("Entremets");
+  // The icon the core proposes first for the name is chosen until one is by hand (CPT-25.24).
+  await expect(popover(page).getByRole("radio", { name: "Entremets" })).toBeChecked();
   await popover(page).getByRole("radio", { name: "Rose" }).check();
-  await popover(page).getByRole("radio", { name: "Cookie" }).check();
+  await popover(page).getByRole("radio", { name: "Tartelette" }).check();
   await popover(page).getByRole("radio", { name: "Entremets" }).check();
   await keepScreen(page);
   await create(page).click();
@@ -698,7 +721,7 @@ test("CPT-07.13 AC2: a category created whose recipe change fails says it exists
   page,
 }) => {
   await openTheTart(page, "category-created-not-chosen");
-  answerTheCreation(page, createdNamed("Entremets"), ENTREMETS);
+  answerTheCreation(page, createdNamed("Entremets", "entremets"), ENTREMETS);
   answerTheCategories(page, [...CATEGORIES, ENTREMETS]);
   failCommand(page, {
     command: "changeRecipe",
@@ -737,7 +760,7 @@ test("CPT-07.13 AC2: the choice that follows a creation waits for a choice under
   await openThePopover(page, "Tartes et flans");
   await choice(page, "Biscuits").click();
   await expect.poll(() => first.received.length).toBe(1);
-  const creation = answerTheCreation(page, createdNamed("Entremets"), ENTREMETS);
+  const creation = answerTheCreation(page, createdNamed("Entremets", "entremets"), ENTREMETS);
   answerTheCategories(page, [...CATEGORIES, ENTREMETS]);
   const second = answerTheChoice(page, ENTREMETS, { ...TART, categoryId: ENTREMETS.id });
   await newName(page).fill("Entremets");
@@ -798,7 +821,7 @@ test("CPT-07.13 AC3: a move asked while a category is created is judged on the o
   await openTheTart(page, "category-create-then-move");
   const creation = answerCommandOnceReleased(page, {
     command: "createCategory",
-    arguments: [createdNamed("Entremets")],
+    arguments: [createdNamed("Entremets", "entremets")],
     answer: ENTREMETS,
   });
   answerTheCategories(page, [...CATEGORIES, ENTREMETS]);
@@ -916,7 +939,7 @@ const VIENNOISERIES = aCategory()
   .withId("00000000-0000-4000-8000-0000000005c6")
   .named("Viennoiseries")
   .coloured("amber")
-  .withIcon("croissant")
+  .withIcon("madeleine")
   .build();
 
 /**
@@ -950,7 +973,7 @@ test("CPT-25.18 AC3: a category created with one of the eight hues and an icon o
   await openTheTart(page, "category-new");
   const creation = answerTheCreation(
     page,
-    { name: "Viennoiseries", colour: "amber", icon: "croissant" },
+    { name: "Viennoiseries", colour: "amber", icon: "madeleine" },
     VIENNOISERIES,
   );
   const withIt = [...CATEGORIES, VIENNOISERIES];
@@ -964,9 +987,12 @@ test("CPT-25.18 AC3: a category created with one of the eight hues and an icon o
   await expect(hues).toHaveCount(8);
   const icons = popover(page).getByRole("group", { name: "Icône" }).getByRole("radio");
   await expect(icons.first()).toHaveAccessibleName("Tartelette");
+  await expect(icons).toHaveCount(8);
   await newName(page).fill("Viennoiseries");
   await popover(page).getByRole("radio", { name: "Ambre" }).check();
-  await popover(page).getByRole("radio", { name: "Croissant" }).check();
+  // The core proposes nothing for the name: the grid keeps the first eight of its group.
+  await expect(icons.first()).toHaveAccessibleName("Tartelette");
+  await popover(page).getByRole("radio", { name: "Madeleine" }).check();
   // The icon chosen is filled with the hue chosen.
   await expect(popover(page).locator(".category-creation-icon[data-colour]")).toHaveAttribute(
     "data-colour",
@@ -980,7 +1006,7 @@ test("CPT-25.18 AC3: a category created with one of the eight hues and an icon o
   expect(choice).toHaveLength(1);
   const chipBadge = categoryChip(page, "Viennoiseries").locator(".ui-badge");
   await expect(chipBadge).toHaveAttribute("data-colour", "amber");
-  await expect(chipBadge.locator("svg")).toHaveAttribute("data-icon", "croissant");
+  await expect(chipBadge.locator("svg")).toHaveAttribute("data-icon", "madeleine");
   await expect(sidebarEntry(page, "Viennoiseries")).toHaveAttribute("aria-current", "page");
 });
 

@@ -10,6 +10,7 @@ mod component_proposals;
 mod components;
 mod costs;
 mod exports;
+mod icons;
 mod input;
 mod journal;
 mod journal_said;
@@ -51,6 +52,7 @@ pub use costs::{
     list_recipe_costs_inner, read_recipe_cost_inner, read_recipe_cost_on_its_page_inner,
 };
 pub use exports::read_last_export_inner;
+pub use icons::{ICONS_PROPOSED, search_icons_inner};
 pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inner};
 pub use offers::{
     add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
@@ -124,6 +126,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             exports::tauri_commands::start_import,
             exports::tauri_commands::read_last_export,
             search::tauri_commands::search_everything,
+            icons::tauri_commands::search_icons,
             recipes::tauri_commands::read_recipe,
             recipes::tauri_commands::read_expanded_recipe,
             recipes::tauri_commands::read_recipe_uses,
