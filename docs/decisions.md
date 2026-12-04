@@ -733,6 +733,13 @@ Claude's calls, 2026-12-04, for CPT-25.16; Bram can reverse each.
 - The sheet of a new recipe is 480 wide, with the fields of before; Rendement, Unité and "Nom d'une pièce" share three equal columns, and the hint stays "Au pluriel, comme parts ou entremets.", shared with the page of a recipe, where the mockup says "Au pluriel". It opens empty each time.
 - What opens from a control of a `Sheet`, the list of a select, opens inside the sheet: outside it, the list was out of the sheet's hold on the focus, which refused a press on an option, and out of reach of assistive technology under the modal sheet.
 
+### A value edited in place, as Prune A draws it
+
+Decided by Bram on 2026-12-04, asked whether the dotted line kept under a value edited in place was planned: "Oui, retire-le et suis Prune A, je veux du iso maquette, s'il y a un décalage, je tranche".
+
+- A value edited in place (`InlineField`) and a text that opens a popover (`TriggerLook.Text`) are drawn as their text alone, as the mockups of Prune A draw them: no dotted line. Under the pointer the value shows a ground (`--track`), focused it shows the ring; a text that opens a popover takes the colour of the title under the pointer. A refusal keeps its red line under the value.
+- Every screen is drawn as its mockup. A difference a ticket cannot avoid is put to Bram, who decides it; it is not a Claude's call.
+
 ### The recipe page and its inspector
 
 Claude's calls, 2026-12-04, for CPT-25.17; Bram can reverse each.

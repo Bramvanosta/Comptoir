@@ -59,8 +59,7 @@ export type PointTrigger = {
 };
 
 /**
- * A trigger drawn as the text of the line it is in, a dotted line under it as under a value edited
- * in place: a fact of a subtitle, "12 pièces par fournée", which opens what changes it.
+ * A trigger drawn as the text of the line it is in, as Prune A draws it: a fact of a subtitle, "12 pièces par fournée", which opens what changes it.
  */
 export type TextTrigger = {
   readonly look: typeof TriggerLook.Text;

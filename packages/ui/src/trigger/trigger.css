@@ -75,8 +75,7 @@
   background: var(--surface);
 }
 
-/* A text that opens something: the text of its line, a dotted line under it as under a value
-   edited in place, the colour of the title under the pointer and while what it opened is open. It
+/* A text that opens something: the text of its line alone, as Prune A draws it, the colour of the title under the pointer and while what it opened is open. It
    is 24 pixels high, the target a pointer finds (WCAG 2.5.8), its padding under its text taken
    back by its margin so that its line keeps its height. */
 .ui-text-trigger {
@@ -90,10 +89,6 @@
   font: inherit;
   line-height: inherit;
   cursor: default;
-}
-
-.ui-text-trigger-label {
-  border-bottom: 1px dotted var(--line-strong);
 }
 
 @media (hover: hover) {
