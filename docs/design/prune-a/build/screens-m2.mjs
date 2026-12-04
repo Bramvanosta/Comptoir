@@ -311,6 +311,8 @@ const scrLink = () => screen({ nav: "ren", item: "app",
   inspector: [isec("Prix du kWh", "depuis le 1er août 2026", X("Figure", { value: "0,25 €", unit: "le kWh, hors taxes" }))],
   over: linkMenu });
 
+import { drinksM2, cupM2 } from "./ideas-pilotage.mjs";
+
 export const SCREENS_M2 = [
   ["Recettes-marge-marche", "Recettes", "Liste, marge sur Marché", scrMarche, "M2"],
   ["Recettes-sans-canal", "Recettes", "Liste, aucun canal", scrNoChannel, "M2"],
@@ -328,4 +330,6 @@ export const SCREENS_M2 = [
   ["Rentabilite-canal-article", "Rentabilité", "Vendre un article revendu tel quel", scrSellArticle, "M2"],
   ["Rentabilite-canaux-sans-tva", "Rentabilité", "Canaux, établissement sans TVA", scrNoVat, "M2"],
   ["Rentabilite-appareil-relier", "Rentabilité", "Relier un nom à un appareil", scrLink, "M2"],
+  ["Boissons", "Recettes", "Les boissons, une recette par tasse", drinksM2, "M2"],
+  ["Boisson-tasse", "Recettes", "Le thé vert, son coût et sa marge par canal", cupM2, "M2"],
 ];

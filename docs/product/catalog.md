@@ -37,7 +37,7 @@ What Bram said on 2026-11-30, which explains the sorting:
 | Margin and selling price per channel (tea room, market, order, event), with the costs proper to the channel | idea | first | Catalog discussion |
 | Comparison of two versions of a recipe | idea | first | Catalog discussion |
 | Grocery ("épicerie"): products bought and resold as they are, with their margin | idea | first | Catalog discussion |
-| Cost per cup of teas and coffees (weight of leaves, milk, sugar) | idea | later | Catalog discussion |
+| Cost per cup of teas and coffees (weight of leaves, milk, sugar): a drink is a recipe of one cup, in a category Boissons, with its full cost and its margin per channel | in milestone M2 (decisions.md, "The drinks in milestone M2") | first | Catalog discussion |
 | Set menus ("formules") made of recipes | idea | later | Competitor analysis |
 | Tracking of the time really spent, to correct the times of the recipes | idea | later | Catalog discussion |
 | Record of competitors' prices, to place one's own | dropped: not important, there will not be much competition (Bram, 2026-11-30) | | Catalog discussion |

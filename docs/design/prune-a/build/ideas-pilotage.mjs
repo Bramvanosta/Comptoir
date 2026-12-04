@@ -23,14 +23,21 @@ const navIdeas = () => {
   nav.splice(nav.length - 1, 0, { id: "prev", label: "Prévisionnel", icon: "coins", items: PREV_ITEMS });
   return nav;
 };
-const side = (current, item) => X("Sidebar", { venue: "Pâtisserie exemple", current, ...(item ? { currentItem: item } : {}), nav: navIdeas(), status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" });
+const side = (current, item, nav = navIdeas()) => X("Sidebar", { venue: "Pâtisserie exemple", current, ...(item ? { currentItem: item } : {}), nav, status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" });
+// The sidebar of M2: Recettes with its category "Boissons", nothing of the later ideas.
+const navM2 = () => {
+  const nav = NAV(true).map((g) => ({ ...g, items: g.items ? [...g.items] : undefined }));
+  const rec = nav.find((g) => g.id === "rec");
+  rec.items.splice(rec.items.length - 1, 0, { id: "boi", label: "Boissons", count: 4, hue: "green" });
+  return nav;
+};
 const bar = (title, subtitle, ...actions) => X("Toolbar", { title, subtitle }, ...actions);
 
 // ---------- Coût d'une tasse: a drink is a recipe of one cup ----------
 // [name, icon, cost a cup, rate on Salon de thé]
 const DRINKS = [["Thé vert sencha", "tasse-the", "0,66 €", 83.9], ["Café crème", "coffee", "1,09 €", 65.7], ["Chocolat chaud", "chocolat-chaud", "1,63 €", 57.3], ["Matcha latte", "matcha", "1,60 €", 64.8]];
 const drinkCard = (d) => X("RecipeCard", { hue: "green", icon: d[1], name: d[0], batch: "1 tasse", cost: d[2], unit: "tasse", rate: pct(d[3]), tone: tone(d[3], 40), margin: d[3], target: 40 });
-const scrDrinks = () => screen({ side: side("rec", "boi"),
+const scrDrinks = (nav) => screen({ side: side("rec", "boi", nav),
   toolbar: X("Toolbar", { title: "Boissons", subtitle: "4 recettes d'une tasse" },
     X("PopUpButton", { label: "Marge sur", value: "Salon de thé" }), X("SearchField", { placeholder: "Chercher une recette", shortcut: "⌘F" }), B("Nouvelle recette", { variant: "primary", icon: "plus" })),
   content: [
@@ -47,7 +54,7 @@ const scrDrinks = () => screen({ side: side("rec", "boi"),
 
 const drinkRow = (title, sub, hue, icon, qty, value, extra) => X("ListRow", { hue, icon, title, subtitle: sub, ...(value ? { value } : {}) },
   extra, X("Stepper", { value: qty }), X("IconButton", { icon: "trash-2", label: "Retirer " + title }));
-const scrCup = () => screen({ side: side("rec", "boi"),
+const scrCup = (nav) => screen({ side: side("rec", "boi", nav),
   toolbar: X("Toolbar", { history: true, title: "Thé vert sencha", subtitle: "Boissons, 1 tasse par fournée, vendue sur 2 canaux", hue: "green", icon: "tasse-the" },
     X("Segmented", { items: ["Fiche technique", "Édition"], selected: 1, label: "Vue" }), X("ToolbarSeparator"), X("IconButton", { icon: "ellipsis", label: "Plus", variant: "default" })),
   content: [
@@ -350,9 +357,11 @@ const stmtSheet = X("Sheet", { x: 280, width: 720, hue: "slate", icon: "euro", t
   X("Actions", {}, B("Annuler"), B("Reporter sur mai", { variant: "primary" })));
 const scrCashStatement = () => scrCashReal(stmtSheet);
 
+// The drinks moved to milestone M2 on 2026-12-04 (screens-m2.mjs), drawn here with the sidebar of M2.
+export const drinksM2 = () => scrDrinks(navM2());
+export const cupM2 = () => scrCup(navM2());
+
 export const IDEAS_PILOTAGE = [
-  ["Pilotage-tasse-liste", "Coût d'une tasse", "Les boissons, une recette par tasse, idée", scrDrinks, FAM],
-  ["Pilotage-tasse", "Coût d'une tasse", "Le thé vert, son coût et sa marge, idée", scrCup, FAM],
   ["Pilotage-formule", "Formules", "Formule goûter, ses choix et sa marge, idée", scrMenu, FAM],
   ["Pilotage-versions", "Deux versions d'une recette", "Deux versions de la tartelette, idée", scrVersions, FAM],
   ["Pilotage-temps-reels", "Temps réel", "Temps réels et temps prévus, idée", scrTimes, FAM],

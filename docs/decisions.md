@@ -581,3 +581,29 @@ Decided by Bram on 2026-12-04, on proposals drawn apart the same day. The nutrit
 ### One product label
 
 Decided by Bram on 2026-12-04, on Claude's proposal of the same day. There is one product label: the one milestone AL draws from the recipe (its ingredients by weight, the allergens in bold, the values per 100 g), printed on A4 sheets from the tab "Étiquette". The idea of the labels of the laboratory (the catalog's "Labels for takeaway and grocery") is no second label but this one completed: a name of sale, a net weight, how to store it, the lot and the use-by date of the batch, and the label printer beside the A4 sheets. Its mockups start from AL's label.
+
+### The drinks in milestone M2
+
+Decided by Bram on 2026-12-04: "la partie recettes des boissons devrait arriver rapidement aussi, même avant M4 pour l'intégrer dans le prévi aussi". Asked where to place it, he chose "Dans M2". The order of the milestones does not change.
+
+- A drink is a recipe of one cup, in a category "Boissons", with its full cost and its margin per channel, like any recipe. The forecast of M4 counts the drinks like any recipe.
+- As the mockup draws it, to validate with it, a component can be "sur demande, hors coût" (the milk offered with a tea): it is on the recipe and its sheet, its cost is shown, and it is not counted in the recipe's cost.
+- The idea mockups of the cost of a cup become the M2 screens `Boissons` and `Boisson-tasse` (`docs/design/prune-a/build/screens-m2.mjs`), validated with the other mockups of M2.
+
+### The tickets of M2 rewritten for the Rust core and Prune A
+
+Claude's calls, 2026-12-04, when Bram asked to rewrite the tickets of M2 at once ("On rewrite M2 de suite"); Bram can reverse each.
+
+- The criteria use the figures of the core's example data; a Prune A mockup gives the layout and the wording, and the evidence compares what both show. The core's exact figures replace the mockups' rounded ones (2,79 € for 2,80 €, 72,2 % for 72,3 %, 16,5 % for 16,6 %).
+- The example data change: the citron vert gets an offer at 2,00 € / kg, which makes the tart complete; the entremets takes the role of the incomplete recipe, its purée de framboise without a price replacing the gelatine ("au moins 16,65 €", where the mockup draws 21,40 €); the bases get the induction hob and the mixer on their steps, so that the tart's figures of the mockups hold (3,74 €, 44,93 €).
+- No phone and no narrow window (P-12); whatever was per account is per station; the connector's tools are those of the local MCP server; Rentabilité is an area of the sidebar with Canaux, Établissement and Appareils, ⌘3 opening Canaux; a fixed charge has no note.
+- The venue is made by the core when it opens a database without one, or imports an export of M1, with the system's time zone, subject to VAT and without a name; a name once given cannot be emptied. The time adapter reads the venue's zone at each reading, so the application and the MCP server agree without a restart.
+- A charge that stops gets an amount of zero from its day; deleting a charge is for one typed by mistake, with the banner "Annuler" (P-16).
+- No deletion of an appliance or of a channel in M2 (Q-1105). A step whose name matches an appliance, accents and case ignored, uses it.
+- A channel is created by its name alone, its VAT, flat amount and target optional. A product with no rate of its own and none on its channel has its price excluding VAT missing. A sold recipe's yield cannot become a mass or a volume, and a sold article cannot become packaging; the refusal names the channels.
+- An incomplete cost gives no minimum price, and its channel cards say "au plus" for the margin. "Relier" opens Appareils, "Le saisir" the screen where the missing setting is typed.
+- The labour switch is the toolbar button "Main d'oeuvre", remembered by the station, with "Avec la main d'oeuvre ⇧⌘L" in the menu Présentation. "À regarder" replaces "À compléter" in the sidebar.
+- A component on demand is set from the right-click of its row, which the mockup does not draw; the table "Ce qu'il y a dans une tasse" shows under a category whose recipes all yield one cup.
+- The splits: CPT-11.8, CPT-11.9 and CPT-11.10, CPT-12.7 to CPT-12.9, CPT-13.7 to CPT-13.11 and CPT-14.12 were split by layer from the tickets written for the web, as the port of M1 was; CPT-14.13 and CPT-14.14 are the drinks.
+
+Left to Bram: the mockups draw a margin rate within 5 points under its target in amber where Q-1009 says red, and the tickets follow Q-1009; the Réglages mockup also has "Nom de l'établissement", which the tickets keep on Établissement only.
