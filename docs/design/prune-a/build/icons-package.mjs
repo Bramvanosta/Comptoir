@@ -23,10 +23,15 @@ const wordsOf = (name) =>
     .split(/[^a-z0-9]+/)
     .filter((word) => word.length > 1);
 
+// Words an icon also answers to beyond those of its name, by its name in the catalogue: the
+// lexicon of the core finds it by them (decisions.md, "The gaps of the redesign follow the
+// recommendation"; gaps.md, G-25.23-10 and G-25.24-3).
+const ALSO = { "Noisette, noix": ["graine", "pavot"], Croissant: ["viennoiserie"] };
+
 const catalogue = CATALOGUE.flatMap(([group, items]) =>
   items.map(([key, name, hue, motion]) => {
     if (!icons[key]) throw new Error(`the catalogue names ${key}, which icons.json does not draw`);
-    return { key, name, group, hue, keywords: wordsOf(name), motion: OWN[key] ? "own" : motion };
+    return { key, name, group, hue, keywords: [...wordsOf(name), ...(ALSO[name] ?? [])], motion: OWN[key] ? "own" : motion };
   }),
 );
 

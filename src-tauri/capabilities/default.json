@@ -34,6 +34,7 @@
     "allow-start-import",
     "allow-read-last-export",
     "allow-search-everything",
+    "allow-search-icons",
     "allow-read-recipe",
     "allow-read-expanded-recipe",
     "allow-read-recipe-uses",

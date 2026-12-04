@@ -39,8 +39,8 @@ const GROUP_OF_A_CATEGORY = "Pâtisseries et viennoiseries";
 
 /**
  * The icons a new category is offered: those of the pastries and the viennoiseries of the
- * catalogue, in its order, each with its French name. The search of the whole catalogue comes
- * with the icon of a recipe chosen by hand (CPT-25.24).
+ * catalogue, in its order, each with its French name: the first eight while no name is typed,
+ * then after the icons the core's search proposes for it (CPT-25.24).
  */
 export const CATEGORY_ICONS: readonly IconChoice[] = iconsOfTheGroup(GROUP_OF_A_CATEGORY);
 

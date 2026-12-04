@@ -6336,7 +6336,8 @@ export const CATALOGUE_ENTRIES = [
   "group": "Pâtisseries et viennoiseries",
   "hue": "amber",
   "keywords": [
-   "croissant"
+   "croissant",
+   "viennoiserie"
   ],
   "motion": "own"
  },
@@ -6668,7 +6669,9 @@ export const CATALOGUE_ENTRIES = [
   "hue": "copper",
   "keywords": [
    "noisette",
-   "noix"
+   "noix",
+   "graine",
+   "pavot"
   ],
   "motion": "own"
  },

@@ -24,7 +24,7 @@ use uuid::Uuid;
 use super::categories::category_of;
 use super::recipes::batch_shown;
 use crate::contract::{
-    Category, CategoryChip, ErrorDto, LineOfRecipes, RecipeChips, RecipeFilter,
+    Category, CategoryChip, CategoryColour, ErrorDto, LineOfRecipes, RecipeChips, RecipeFilter,
     RecipesInTheSidebar, ShownCostPerUnit, ShownRecipe, ShownRecipes,
 };
 use crate::profitability::CostsPorts;
@@ -307,10 +307,11 @@ fn missing_shown(cost: &MaterialCost) -> Option<String> {
 }
 
 /// Every category, in its order, with the number of its recipes written (`4 recettes`), and every
-/// recipe as its tile shows it, in the order of the list: what the search of "Aller à…" looks in.
+/// recipe as its tile shows it with the colour of its category, none for a recipe in no category,
+/// in the order of the list: what the search of "Aller à…" looks in.
 pub struct EveryRecipe {
     pub categories: Vec<(Category, String)>,
-    pub recipes: Vec<ShownRecipe>,
+    pub recipes: Vec<(ShownRecipe, Option<CategoryColour>)>,
 }
 
 /// Every category with its recipes counted and every recipe, read as the list reads them.
@@ -335,8 +336,12 @@ where
             .collect(),
         recipes: lines
             .iter()
-            .flat_map(|line| &line.recipes)
-            .map(shown_recipe)
+            .flat_map(|line| {
+                let colour = line.category.map(|category| category_of(category).colour);
+                line.recipes
+                    .iter()
+                    .map(move |listed| (shown_recipe(listed), colour))
+            })
             .collect(),
     })
 }

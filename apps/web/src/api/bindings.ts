@@ -77,6 +77,8 @@ export const commands = {
 	readLastExport: (options?: InvokeOptions) => typedError<LastExportShown | null, ErrorDto>(__TAURI_INVOKE("read_last_export", undefined, options)),
 	/**  The results of "Aller à…" for a text, grouped and written. */
 	searchEverything: (text: string, options?: InvokeOptions) => typedError<SearchResults, ErrorDto>(__TAURI_INVOKE("search_everything", { text }, options)),
+	/**  The icons of the catalogue a text finds, eight at most. */
+	searchIcons: (text: string, options?: InvokeOptions) => typedError<FoundIcons, ErrorDto>(__TAURI_INVOKE("search_icons", { text }, options)),
 	/**  One recipe as its page shows it, its yield, its batch and its components written. */
 	readRecipe: (id: string, options?: InvokeOptions) => typedError<RecipeOnItsPage, ErrorDto>(__TAURI_INVOKE("read_recipe", { id }, options)),
 	/**  One recipe expanded, with every recipe it contains. */
@@ -755,6 +757,19 @@ export type FirstOfferCreation = {
  */
 export type Found = { kind: "recipe"; id: string } | { kind: "category"; id: string } | { kind: "article"; id: string } | { kind: "action"; action: PaletteAction; keysShown: string | null };
 
+/**  An icon of the catalogue a search found: its key and its name in French. */
+export type FoundIcon = {
+	/**  The key of the icon, as the catalogue writes it: `croissant`. */
+	key: string,
+	/**  Its name in French, as the grid shows it: `Croissant`. */
+	name: string,
+};
+
+/**  The icons a search proposes, in the order the grid shows them. */
+export type FoundIcons = {
+	icons: FoundIcon[],
+};
+
 /**  A group with its title (`Recettes`) and its results, in their order. */
 export type GroupOfResults = {
 	group: ResultGroup,
@@ -1084,7 +1099,7 @@ export type OffersWithTheirUnitPrices = {
 export type PackDoesNotConvert = "pack_does_not_convert";
 
 /**  An action "Aller à…" runs, which the interface does as its button or its menu item does. */
-export type PaletteAction = "new_recipe" | "new_article" | "new_category" | "new_supplier" | "export" | "import" | "settings";
+export type PaletteAction = "new_recipe" | "new_article" | "new_supplier" | "export" | "import" | "settings";
 
 /**
  *  A photo given to read: by the path of a file the open panel answered, or by its bytes in base
@@ -1429,8 +1444,11 @@ export type RecipesInTheSidebar = {
 	categories: CategoryChip[],
 };
 
-/**  A group of results, in the order the search answers them. */
-export type ResultGroup = "recipes" | "categories" | "articles" | "actions";
+/**
+ *  A group of results, in the order the search answers them; the categories found are in the
+ *  group of the recipes, after them, as Prune A draws them.
+ */
+export type ResultGroup = "recipes" | "articles" | "actions";
 
 /**
  *  Why a line of the draft is to review: a line read as illegible, a line without a quantity, a
@@ -1441,13 +1459,16 @@ export type ReviewReason = "illegible" | "no_quantity" | "unknown_unit" | "anoth
 
 /**
  *  A result: what it opens or runs, the key of its icon, its name, and its detail written
- *  (`catégorie, 4 recettes`, `0,28 € / pièce`), `null` when it has none.
+ *  (`catégorie, 4 recettes`, `0,28 € / pièce`), `null` when it has none. `colour` is the colour of
+ *  the category of a recipe, or of a category found, which its badge takes; `null` for a recipe in
+ *  no category, an article (its icon gives its hue) and an action.
  */
 export type SearchResult = {
 	found: Found,
 	icon: string,
 	name: string,
 	detail: string | null,
+	colour: CategoryColour | null,
 };
 
 /**  The results of a search, grouped, a group kept only with a result; none when nothing matches. */

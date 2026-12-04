@@ -33,3 +33,19 @@ test("CPT-25.4 AC4: a grid of icons searched shows what its search answers to wh
   await page.keyboard.press("Enter");
   await expect(chosen).toHaveText("tarte");
 });
+
+test("CPT-25.24: the icon its object has is drawn as selected and highlighted first, and a search that answers no icon says so in the grid's place", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "icon-grid", state: "searched" });
+  const grid = shown.getByRole("listbox", { name: "Icônes" });
+  const options = grid.getByRole("option");
+
+  await expect(options.nth(1)).toHaveAttribute("aria-current", "true");
+  await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(options.first()).toHaveAttribute("aria-selected", "false");
+
+  await shown.getByRole("combobox", { name: "Chercher une icône" }).fill("exemple introuvable");
+  await expect(shown.getByText("Aucune icône ne correspond.")).toBeVisible();
+  await expect(grid).toBeHidden();
+});

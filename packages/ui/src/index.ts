@@ -25,6 +25,12 @@ export {
   type RecipeCardProps,
 } from "./cards/cards.tsx";
 export {
+  CommandPalette,
+  type CommandPaletteProps,
+  type PaletteGroup,
+  type PaletteResult,
+} from "./command-palette/command-palette.tsx";
+export {
   ConfirmationDialog,
   type ConfirmationDialogProps,
 } from "./confirmation-dialog/confirmation-dialog.tsx";
@@ -65,6 +71,7 @@ export {
   IconSearch,
   type IconSearchProps,
   IconTile,
+  iconChoiceOf,
   iconsOfTheGroup,
 } from "./icon-grid/icon-grid.tsx";
 export {
@@ -222,6 +229,7 @@ export {
 } from "./tabs/tabs.tsx";
 export { Tag, type TagProps, TagTone } from "./tag/tag.tsx";
 export {
+  type BadgeTrigger,
   type ButtonTrigger,
   type ChipTrigger,
   PointTone,

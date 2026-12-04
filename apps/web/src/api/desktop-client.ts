@@ -20,6 +20,7 @@ import {
   type ComponentProposals,
   type DraftCreation,
   type ErrorDto,
+  type FoundIcons,
   type InvalidInput,
   type JournalActors,
   type JournalQuery,
@@ -42,6 +43,7 @@ import {
   type RecipeFilter,
   type RecipeOnItsPage,
   type RecipeUses,
+  type SearchResults,
   type ShownArticles,
   type ShownJournalPage,
   type ShownOffers,
@@ -320,6 +322,22 @@ export const desktopApi = {
    * started: the dialogs that follow are the shell's, which reloads the window once it is done.
    */
   startImport: (): Promise<null> => answered(() => commands.startImport()),
+  /**
+   * The icons of the catalogue the core's search finds for a text, eight at most, in the order the
+   * grid shows them: the first of the catalogue for an empty text.
+   */
+  searchIcons: (text: string): Promise<FoundIcons> => answered(() => commands.searchIcons(text)),
+  /**
+   * Starts the export of the data into a file, as the item of the menu does, and answers once it
+   * is started: the dialogs that follow are the shell's.
+   */
+  startExport: (): Promise<null> => answered(() => commands.startExport()),
+  /**
+   * The results of "Aller à…" for a text, grouped, ordered and written by the core: the recipes,
+   * the categories, the articles and the commands whose names hold it.
+   */
+  searchEverything: (text: string): Promise<SearchResults> =>
+    answered(() => commands.searchEverything(text)),
   /** Creates a recipe by its name and its yield, without a component. */
   createRecipe: (creation: RecipeCreation): Promise<Recipe> =>
     answered(() => commands.createRecipe(creation)),

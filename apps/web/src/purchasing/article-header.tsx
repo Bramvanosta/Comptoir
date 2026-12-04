@@ -1,9 +1,10 @@
-import { Badge, BadgeSize, Button, ButtonVariant, Popover, Tag, TriggerLook } from "@comptoir/ui";
+import { BadgeSize, Button, ButtonVariant, Popover, Tag, TriggerLook } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
+import { IconPicker } from "../recipes/icon-picker.tsx";
 import { ArticleConversions } from "./article-conversions.tsx";
 import { type ArticleChangeNotDone, ArticleName } from "./article-name.tsx";
 import type { Article } from "./article-page.ts";
@@ -94,10 +95,46 @@ function TypeChip({
 }
 
 /**
- * The head of the inspector of an article, Prune A's `InspectorHeader`: the badge of its icon, its
- * name changed where it is shown, and its tags: its type and its unit, which open the choice of
- * another type and the conversions of the article, then how many recipes use it, as the core writes
- * it, once read; and its menu "…" at the end.
+ * The badge of the icon of the article, which opens the grid of the catalogue to choose another,
+ * written by the core; a refusal is said in the grid.
+ */
+function ArticleIcon({
+  article,
+  onChanged,
+}: {
+  readonly article: Article;
+  readonly onChanged: (article: Article) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+
+  async function choose(icon: string): Promise<string | undefined> {
+    const changed = await sent(() => answerOrError(desktopApi.changeArticle(article.id, { icon })));
+    if ("data" in changed) {
+      onChanged(changed.data);
+      return undefined;
+    }
+    return "isUnreachable" in changed
+      ? t("purchasing.article.unreachable")
+      : t("purchasing.article.changeFailed");
+  }
+
+  return (
+    <IconPicker
+      icon={article.icon}
+      name={article.name}
+      badge={badgeOfArticle(article)}
+      size={BadgeSize.Large}
+      title={t("icons.ofTheArticle")}
+      onChoose={choose}
+    />
+  );
+}
+
+/**
+ * The head of the inspector of an article, Prune A's `InspectorHeader`: the badge of its icon,
+ * which opens the grid of the catalogue, its name changed where it is shown, and its tags: its
+ * type and its unit, which open the choice of another type and the conversions of the article,
+ * then how many recipes use it, as the core writes it, once read; and its menu "…" at the end.
  */
 export function ArticleHeader({
   article,
@@ -115,10 +152,9 @@ export function ArticleHeader({
   /** The article once its conversions changed, which change the unit prices of its offers. */
   readonly onConversionsChanged: (article: Article) => void;
 }): ReactElement {
-  const badge = badgeOfArticle(article);
   return (
     <header className="article-inspector-head">
-      <Badge colour={badge.colour} icon={badge.icon} size={BadgeSize.Large} />
+      <ArticleIcon article={article} onChanged={onChanged} />
       <div className="article-inspector-names">
         <ArticleName article={article} onChanged={onChanged} />
         <div className="article-inspector-tags">

@@ -229,3 +229,25 @@ pub fn searched(text: &str) -> Vec<IconKey> {
         .filter(|icon| words(icon.0).iter().any(|word| word.contains(&searched)));
     beginning.iter().copied().chain(holding).collect()
 }
+
+/// The icons proposed for a text, in the order the grid shows them: the icon the text suggests as
+/// a name, then those of whom a word of it is a keyword, in the order of its words, then those the
+/// whole text finds as a search does, each once. "Flan vanille" proposes the flan, then the
+/// vanilla; "tarte" the tart, then the tartlet and every icon a word of whose name begins with it;
+/// an empty text, every icon of the catalogue.
+pub fn proposed(text: &str) -> Vec<IconKey> {
+    let mut found: Vec<IconKey> = suggested_for(text).into_iter().collect();
+    let mut keep = |icon: IconKey| {
+        if !found.contains(&icon) {
+            found.push(icon);
+        }
+    };
+    for word in words_of(text) {
+        ENTRIES
+            .iter()
+            .filter(|entry| entry.keywords.contains(&word))
+            .for_each(|entry| keep(IconKey(entry)));
+    }
+    searched(text).into_iter().for_each(keep);
+    found
+}

@@ -161,7 +161,7 @@ fn ac2_a_line_of_nothing_known_is_a_new_ingredient_in_the_unit_read_with_the_ico
     assert_eq!(
         contents,
         vec![
-            &json!({ "kind": "new_ingredient", "name": "graines de pavot", "unit": "gram", "icon": "wheat" }),
+            &json!({ "kind": "new_ingredient", "name": "graines de pavot", "unit": "gram", "icon": "nut" }),
             &json!({ "kind": "new_ingredient", "name": "lait entier", "unit": "millilitre", "icon": "milk" }),
             &json!({ "kind": "new_ingredient", "name": "citrons jaunes", "unit": "piece", "icon": "citron" }),
         ]

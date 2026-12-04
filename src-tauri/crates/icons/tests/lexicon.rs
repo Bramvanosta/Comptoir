@@ -89,3 +89,27 @@ fn a_search_compares_without_accents_and_finds_every_icon_when_empty() {
     assert_eq!(searched("").len(), 171);
     assert!(searched("exemple introuvable").is_empty());
 }
+
+#[test]
+fn cpt_25_24_a_name_proposes_its_icon_then_those_of_its_words_then_those_it_finds() {
+    let proposed = |text: &str| -> Vec<&str> {
+        comptoir_icons::proposed(text)
+            .into_iter()
+            .map(IconKey::as_str)
+            .collect()
+    };
+    assert_eq!(proposed("Flan vanille"), ["flan", "vanille"]);
+    assert_eq!(proposed("Beurre doux 82 %"), ["beurre"]);
+    assert_eq!(
+        proposed("tarte"),
+        ["tarte", "pizza", "cercle", "tartelette"]
+    );
+    assert_eq!(proposed("tartel"), ["tartelette"]);
+    assert_eq!(proposed("").len(), 171);
+}
+
+#[test]
+fn an_icon_answers_to_the_words_the_catalogue_adds_to_its_name() {
+    assert_eq!(suggested("Graines de pavot"), Some("nut"));
+    assert_eq!(suggested("Viennoiseries"), Some("croissant"));
+}

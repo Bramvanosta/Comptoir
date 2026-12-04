@@ -17,6 +17,7 @@ import {
 import type { TFunction } from "i18next";
 import { type ReactElement, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Created, useCreationAsked } from "../creation/creation-asked.ts";
 import { generatePath, useNavigate, useParams } from "react-router";
 import { desktopApi } from "../api/desktop-client.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
@@ -205,6 +206,7 @@ function ListedArticlesShown({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [isCreating, setIsCreating] = useState(false);
+  useCreationAsked(Created.Article, () => setIsCreating(true));
   const { isHidden } = usePendingRemovals();
   // An article deleted behind its banner leaves the table at once.
   const articles = listed.articles.filter(({ id }) => !isHidden(id));

@@ -21,6 +21,7 @@ import { CREATES_A_RECIPE } from "../recipes/creates-a-recipe.ts";
 import { PendingRemovalsBanner } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
 import type { ApplicationScreen } from "../routes/screens.tsx";
+import { GoTo } from "./go-to.tsx";
 import { areaAt, entriesWithAScreen, isSplitAt } from "./navigation.ts";
 import { ScreenHistoryProvider } from "./screen-history.tsx";
 import { GiveSubEntries, type SubEntriesOfAnArea } from "./sidebar-sub-entries.tsx";
@@ -70,8 +71,8 @@ function RouterLink({ href, children, ...link }: SidebarLinkProps): ReactElement
  * of the area of the screen is current, with the sub-entries its screen gives (the categories of
  * the list of recipes), the one the screen shows current in its place. A screen is shown in a
  * `Content`, but one that lays out its own, its content beside its inspector. The banner of a removal not
- * sent yet lies over the bottom of the screen, whichever screen it was asked on. The sidebar is
- * hidden while there is no entry.
+ * sent yet lies over the bottom of the screen, whichever screen it was asked on. ⌘K opens "Aller
+ * à…" over the content, from any screen. The sidebar is hidden while there is no entry.
  */
 export function Shell({ screens, children }: ShellProps): ReactElement {
   const { t } = useTranslation();
@@ -134,6 +135,7 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
                   {isSplit ? <Outlet /> : <Content>{children ?? <Outlet />}</Content>}
                 </GiveSubEntries.Provider>
               </PendingRemovalsBanner>
+              <GoTo />
             </OverlayLayer>
           </Main>
         </Window>

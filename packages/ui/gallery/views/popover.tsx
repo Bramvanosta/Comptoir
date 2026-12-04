@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import {
   BadgeColour,
+  BadgeSize,
   Button,
   ButtonSize,
   ButtonVariant,
@@ -83,6 +84,29 @@ function YieldInASubtitle(): ReactElement {
   );
 }
 
+const TartletteIcon = iconOf("tartelette");
+
+/**
+ * The badge of a recipe, which opens the grid of the catalogue to choose its icon, as a screen
+ * would fill it. An example.
+ */
+function IconOfARecipe(): ReactElement {
+  return (
+    <Popover
+      trigger={{
+        look: TriggerLook.Badge,
+        label: "Icône : Tartelette",
+        colour: BadgeColour.Gold,
+        icon: TartletteIcon,
+        size: BadgeSize.Medium,
+      }}
+      label="Icône de la recette"
+    >
+      <Field label="Chercher une icône" />
+    </Popover>
+  );
+}
+
 export const POPOVER_VIEWS: readonly View[] = [
   { ...POPOVER, state: "rest", render: () => <CategoryOfARecipe /> },
   {
@@ -109,6 +133,13 @@ export const POPOVER_VIEWS: readonly View[] = [
     state: "text",
     interaction: Interaction.Hover,
     render: () => <YieldInASubtitle />,
+  },
+  // The badge of an object that opens the grid of its icon, under the pointer.
+  {
+    ...POPOVER,
+    state: "badge",
+    interaction: Interaction.Hover,
+    render: () => <IconOfARecipe />,
   },
   // The points of a curve: the current one in the accent, one that waits open.
   { ...POPOVER, state: "points", render: () => <PointsOfACurve /> },

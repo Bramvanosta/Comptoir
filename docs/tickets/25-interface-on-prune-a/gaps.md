@@ -373,7 +373,7 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 ### G-25.23-10
 - Ticket: CPT-25.23
 - Gap: "Graines de pavot" gets the amber wheat, the lexicon of icons having no word for "pavot" or "graines", where the mockup draws a slate nut.
-- Followed: Add the words to the lexicon in CPT-25.24.
+- Followed: Add the words to the lexicon in CPT-25.24, done there: the nut answers to "graine" and "pavot".
 - Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
 - Built: evidence/25.23/recipe-photo-draft-light-1280.png
 
@@ -398,12 +398,37 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
 - Built: evidence/25.23/recipe-photo-draft-light-1280.png
 
+## CPT-25.24, the icon chosen by hand
+
+No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and the category popover of CPT-25.18.
+
+### G-25.24-1
+- Ticket: CPT-25.24
+- Gap: The popover of the icon is 760 wide, to hold a row of eight tiles, where the category popover is 340; in Articles it is pushed left to stay in the window and covers part of the table.
+- Followed: Prune A's IconGrid of eight tiles to a row, under the badge, kept inside the window.
+- Mockup: assets/25.18/mockup-recipe-editing-category-light-1280.png
+- Built: evidence/25.24/articles-list-icon-light-1280.png
+
+### G-25.24-2
+- Ticket: CPT-25.24
+- Gap: No mockup draws a badge that opens something; it takes a `line-strong` ring under the pointer and while the grid is open.
+- Followed: The ring of a tag that opens something.
+- Mockup: assets/25.18/mockup-recipe-editing-category-light-1280.png
+- Built: evidence/25.24/recipe-editing-icon-light-1280.png
+
+### G-25.24-3
+- Ticket: CPT-25.24
+- Gap: A search that finds no icon says "Aucune icône ne correspond." in the grid's place, muted and centred; no mockup draws it.
+- Followed: Keep it.
+- Mockup: assets/25.18/mockup-recipe-editing-category-light-1280.png
+- Built: evidence/25.24/recipe-editing-icon-nothing-light-1280.png
+
 ## CPT-25.25, Aller à
 
 ### G-25.25-1
 - Ticket: CPT-25.25
 - Gap: A category found has its own group "Catégories" in the core, where the mockup puts it under "Recettes".
-- Followed: Follow the mockup: the core puts the categories under "Recettes".
+- Followed: Follow the mockup: the core puts the categories under "Recettes", after the recipes, done when CPT-25.25 was chained on CPT-25.24.
 - Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
 - Built: evidence/25.25/recipes-list-palette-light-1280.png
 
@@ -417,7 +442,7 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 ### G-25.25-3
 - Ticket: CPT-25.25
 - Gap: The core lists "Nouvelle catégorie", but no screen creates a category outside a recipe; the palette hides it.
-- Followed: The core stops listing it until such a place exists.
+- Followed: The core stops listing it until such a place exists, done when CPT-25.25 was chained on CPT-25.24.
 - Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
 - Built: evidence/25.25/recipes-list-palette-light-1280.png
 

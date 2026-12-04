@@ -13,6 +13,7 @@ import {
 } from "@comptoir/ui";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Created, useCreationAsked } from "../creation/creation-asked.ts";
 import type { ShownSupplier, ShownSuppliers, Supplier } from "../api/bindings.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
@@ -139,6 +140,7 @@ function ListedSuppliers({ answered }: { readonly answered: SuppliersAnswered })
   const shown = useSuppliersShown(answered);
   const { suppliers, selected, toFocus, focused } = shown;
   const [isCreating, setIsCreating] = useState(false);
+  useCreationAsked(Created.Supplier, () => setIsCreating(true));
   const rows = useRef(new Map<string, HTMLButtonElement>());
   usePurchasingInTheSidebar(PurchasingSubEntry.Suppliers, {
     isAsked: true,
