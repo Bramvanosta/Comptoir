@@ -98,7 +98,7 @@ const MK = [
   ["Samedi 7 nov.", "pluie", "240", "190", [21, "warn"], "431,60 €", "réparti"],
 ];
 const precision = (p) => p === "pas saisi" ? { rate: "pas saisi", tone: "warn" } : { text: p, tone: p === "total seul" ? "muted" : undefined, numeric: false };
-const marketsBar = () => bar("Marchés", "Novembre, 5 marchés, 1 à saisir", X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Saisir un marché", { variant: "primary", icon: "plus" }));
+const marketsBar = () => bar("Marchés", "Novembre, 5 marchés, 1 à saisir", X("Segmented", { items: ["Tout", "À saisir"], selected: 0, label: "Marchés" }), X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Saisir un marché", { variant: "primary", icon: "plus" }));
 const scrMarkets = (over) => screen({ side: side("ven", "marches"), toolbar: marketsBar(), over,
   content: X("Table", { columns: ["Marché", end("Apporté"), end("Vendu"), end("Invendus"), end("Ventes TTC"), "Précision"],
     rows: MK.map((m, i) => ({ ...(i === 0 ? { flagged: true } : {}), cells: [{ name: { hue: "green", icon: "store", title: m[0], subtitle: m[1] } }, m[2] ? { text: m[2] } : "", m[3] ? { text: m[3] } : "", m[4] ? { rate: m[4][0] + " %", tone: m[4][1] } : "", { text: m[5] }, precision(m[6])] })),
@@ -131,12 +131,34 @@ const th = (t, end, w) => T("th", { className: end ? "is-end" : undefined, style
 const qty = (t) => T("span", { className: "pa-muted pa-num", style: { fontSize: 12 } }, t);
 const soldRows = SPLIT.map((r) => X("ListRow", { hue: r[0], icon: r[1], badgeSize: 28, title: r[2], subtitle: `${r[3]} apportés, ${r[7] || "réparti pour tomber juste"}`, ...(r[7] ? {} : { subtitleTone: "warn", flagged: true, selected: true }) },
   r[7] ? said : guessed, qty(r[5]), T("div", { style: { width: 64 } }, tf(r[4], { align: "end", numeric: true, ...(r[7] ? {} : { focused: true }) })), T("b", { className: "pa-num", style: { width: 76, textAlign: "right" } }, r[6])));
+// the sales book: one line per sale, as Bram keeps it at the market. Prices of the Marché channel.
+// [n, what, paid, amount, read: true or the doubt, the line as written]; the photo shows all six, the table four
+const BOOK = [
+  ["1", "2 tartelettes", "Carte", "10,00 €", true, "1  2 tartel   CB 10"],
+  ["2", "1 flan, 1 limonade", "Espèces", "6,80 €", true, "2  flan + limo   esp 6,80"],
+  ["3", "4 financiers", "Espèces", "6,40 €", true, "3  4 financ   esp 6,40"],
+  ["4", "1 tartelette, 2 cookies", "Carte", "9,40 €", true, "4  tartel + 2 cook   CB 9,40"],
+  ["5", "3 tartelettes, 1 limonade", "Chèque", "18,00 €", true, "5  3 tartel + limo   chq 18"],
+  ["6", "2 cookies", "Espèces", "4,40 €", "« 4,? », lu d'après les prix", "6  2 cook   esp 4,?"],
+];
+const bookTable = T("div", { className: "pa-list" }, T("table", { className: "pa-table" },
+  T("thead", {}, T("tr", {}, th("Vente"), th("Payé", false, 110), th("Montant", true, 100))),
+  T("tbody", {}, ...BOOK.filter((b) => !["3", "4"].includes(b[0])).map((b) => T("tr", { className: b[4] === true ? undefined : "is-flagged is-selected" },
+    T("td", { style: { padding: "7px 16px" } }, T("span", { className: "pa-row-text" }, T("b", { style: { fontWeight: 500 } }, b[1]), T("small", { className: b[4] === true ? undefined : "pa-warn" }, b[4] === true ? "vente " + b[0] : "vente " + b[0] + ", " + b[4]))),
+    td(false, b[2]), td(true, T("span", { className: "pa-num" }, b[3])))),
+    T("tr", {}, T("td", { colSpan: 3, style: { padding: "9px 16px" } }, small("Et 80 autres ventes, toutes lues"))))));
+// per product, counted from the sales: 40 × 5,00 + 25 × 3,80 + 60 × 1,60 + 52 × 2,20 + 22 × 3,00 = 571,40 €
+const byProduct = X("Lines", {}, ...SPLIT.map((r) => X("Line", { label: r[2], detail: `${r[4]} sur ${r[3]} apportés, à ${r[5]}`, value: r[6] })),
+  X("Line", { label: "Total des 84 ventes", detail: "égal à l'encaissé", detailTone: "good", value: "571,40 €", total: true }));
 // the book's page, as photographed: handwriting on squared paper
 const bookLine = (t) => T("div", { style: { fontFamily: HAND, fontSize: 15, lineHeight: "22px", color: "#23324a" } }, t);
 const bookPhoto = T("div", { style: { transform: "rotate(-1.5deg)", borderRadius: 6, padding: "14px 16px", boxShadow: "0 0 0 1px var(--line), 0 2px 8px rgba(0,0,0,.08)", backgroundColor: "#fffdf6", backgroundImage: "linear-gradient(#dfe6f0 1px, transparent 1px), linear-gradient(90deg, #dfe6f0 1px, transparent 1px)", backgroundSize: "22px 22px" } },
-  bookLine("Sam 28/11 marché, pluie"), bookLine("tartelettes 40, tout"), bookLine("flans 40, reste 15"), bookLine("financiers 60, tout à 10h30"), bookLine("cookies 72, reste 20"), bookLine("limo 50 ?"), bookLine("CB 212,40   esp 341   chq 18"));
+  bookLine("Sam 28/11, marché"), ...BOOK.map((b) => bookLine(b[5])));
 const readingBar = (from) => back("Samedi 28 nov.", from === "photo" ? "Marché exemple du samedi, lu sur la photo du carnet" : "Marché exemple du samedi, lu dans ta phrase", "green", "store", more, B("Garder", { variant: "primary" }));
-const readingContent = (from) => [
+const readingContent = (from) => from === "photo" ? [
+  sec("Les ventes", "84, une par ligne du carnet, 3 pages", bookTable),
+  sec("Par produit", "compté sur les ventes", byProduct),
+] : [
   sec("Encaissé", "3 moyens de paiement", X("List", {},
     X("ListRow", { hue: "slate", icon: "receipt-euro", badgeSize: 28, title: "Carte", subtitle: "Retrouvé chez SumUp, remis le 29 nov.", subtitleTone: "good", value: "212,40 €" }),
     X("ListRow", { hue: "slate", icon: "coins", badgeSize: 28, title: "Espèces", subtitle: from === "photo" ? "« esp 341 »" : "« à peu près 340 € »", ...(from === "photo" ? { value: "341,00 €" } : { subtitleTone: "warn" }) }, from === "photo" ? null : T("div", { style: { width: 96 } }, tf("341,00 €", { align: "end", numeric: true }))),
@@ -153,7 +175,15 @@ const questions = (from) => isec("Questions", "Assistant exemple",
   gap(12, small("Ce que tu ne précises pas reste estimé, et le prévisionnel le sait.")));
 const scrReading = (from) => screen({ side: side("ven", "marches"), toolbar: readingBar(from), content: readingContent(from),
   inspector: from === "photo"
-    ? [isec("La photo", "IMG_0533.HEIC, par AirDrop", bookPhoto), questions(from)]
+    ? [isec("La photo", "IMG_0533.HEIC à 0535, par AirDrop", bookPhoto),
+      isec("Le marché", "", X("Lines", {},
+        X("Line", { label: "Ventes", value: "84" }),
+        X("Line", { label: "Panier moyen", value: "6,80 €" }),
+        X("Line", { label: "Carte", detail: "retrouvé chez SumUp", detailTone: "good", value: "212,40 €" }),
+        X("Line", { label: "Espèces", value: "341,00 €" }),
+        X("Line", { label: "Chèque", value: "18,00 €" }))),
+      isec("Question", "Assistant exemple", T("div", { style: { display: "flex", gap: 10, alignItems: "flex-start" } }, X("Badge", { hue: "blue", icon: "bot", size: 28 }),
+        T("div", { style: { display: "flex", flexDirection: "column", gap: 8, flex: 1 } }, X("Text", {}, "Vente 6, « 4,? » : 2 cookies font 4,40 €, c'est bien ça ?"), X("Segmented", { items: ["Oui, 4,40 €", "Autre montant"], selected: 0, size: "small", label: "Vente 6" }))))]
     : [questions(from)] });
 // what leaves the Mac is said once, in the sheet before "Lire" (decisions.md, "What leaves the Mac when a recipe's cost is asked about"), not again after
 
@@ -187,7 +217,7 @@ const tillSheet = X("Sheet", { x: 320, width: 640, hue: "copper", icon: "receipt
   X("SheetPart", { divided: true }, small("Un solde de commande payé à la caisse est rattaché à sa commande, pour ne pas compter deux fois.")),
   X("Actions", {}, B("Annuler"), B("Importer 6 412,40 €", { variant: "primary" })));
 const scrTill = () => screen({ side: side("ven", "salon"),
-  toolbar: bar("Salon de thé", "Les ventes de la caisse, mois par mois", B("Importer…", { variant: "primary", icon: "download" })),
+  toolbar: bar("Salon de thé", "Les ventes de la caisse, mois par mois", X("PopUpButton", { value: "2026" }), X("ToolbarSeparator"), B("Importer…", { variant: "primary", icon: "download" })),
   content: tillList, over: tillSheet });
 
 // ---------- Banque: each line of the statement tied to what explains it ----------
@@ -217,7 +247,7 @@ const statement = T("div", { style: { background: "#fffdf9", color: "#2b2326", b
   T("div", { style: { borderTop: "1px solid #d8d0d0", paddingTop: 6 } }, ...STMT.map((r, i) => stmtLine(r, i === 2))));
 const scrBank = () => screen({ side: side("cpt", "banque"),
   // every line of every statement imported, in one list: filtered by month and by what is left to tie
-  toolbar: bar("Banque", "Banque exemple, 3 lignes à associer", X("Segmented", { items: ["Tout", "À associer"], selected: 0, label: "Lignes" }), X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Importer un relevé…", { variant: "primary", icon: "download" })),
+  toolbar: bar("Banque", "Banque exemple, 3 lignes à associer", X("Segmented", { items: ["Tout", "À associer"], selected: 0, label: "Lignes" }), X("PopUpButton", { value: "Novembre" }), X("SearchField", { placeholder: "Chercher", shortcut: "⌘F", width: 150 }), X("ToolbarSeparator"), B("Importer un relevé…", { variant: "primary", icon: "download" })),
   content: [sec("Novembre", "64 lignes, solde 8 412,55 € au 30 nov.", bankTable)],
   inspector: [
     X("InspectorHeader", { hue: "slate", icon: "euro", title: "+ 64,00 €", subtitle: "VIR M FAMILLE EXEMPLE, 18 nov." }),
@@ -267,7 +297,7 @@ const SPEND = [
   ["3 nov.", "Emballages exemple", "Emballages", "30,66 €", "5,11 €", "Chèque", false],
 ];
 const scrSpend = () => screen({ side: side("cpt", "depenses"),
-  toolbar: bar("Dépenses", "Novembre, 23 dépenses, 4 286,50 € TTC", X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Lire une facture…", { icon: "receipt" }), B("Nouvelle dépense", { variant: "primary", icon: "plus" })),
+  toolbar: bar("Dépenses", "Novembre, 23 dépenses, 4 286,50 € TTC", X("PopUpButton", { value: "Novembre" }), X("PopUpButton", { value: "Catégories" }), X("PopUpButton", { value: "Règlements" }), X("SearchField", { placeholder: "Chercher", shortcut: "⌘F", width: 150 }), X("ToolbarSeparator"), X("IconButton", { icon: "receipt", label: "Lire une facture", variant: "default" }), B("Nouvelle dépense", { variant: "primary", icon: "plus" })),
   content: X("Table", { columns: ["Dépense", end("TTC"), end("TVA"), "Réglée", "Relevé"],
     rows: SPEND.map((s, i) => ({ ...(i === 4 ? { selected: true } : {}), cells: [{ name: { hue: "slate", icon: "receipt", title: s[1], subtitle: `${s[0]}, ${s[2].toLowerCase()}` } }, { text: s[3] }, s[4] ? { text: s[4] } : "", { text: s[5], numeric: false },
       s[6] === "cash" ? { text: "caisse", tone: "muted", numeric: false } : s[6] ? { rate: "associée", tone: "good" } : { text: "pas encore débité", tone: "muted", numeric: false }] })),
@@ -312,6 +342,21 @@ const scrOrder = () => screen({ side: side("ven", "cmd"),
       X("Line", { label: "Au plus", value: "163,70 €", total: true }))),
   ] });
 
+// ---------- Commandes: the list, what is coming first ----------
+// [client, what, pick-up, TTC, paid: [text, tone]]
+const ORDERS = [
+  ["Client exemple", "number cake, 24 tartelettes, fraisier", "sam. 5 déc., 10:00", "290,00 €", ["acompte 87,00 €", "good"]],
+  ["Entreprise exemple", "60 financiers, 40 cookies", "mer. 9 déc., livraison", "184,00 €", ["à payer", "muted"]],
+  ["Mariage exemple", "pièce montée, 120 choux", "sam. 12 déc., 15:00", "540,00 €", ["acompte 162,00 €", "good"]],
+  ["Cliente exemple", "bûche 8 parts", "jeu. 24 déc., 11:00", "48,00 €", ["payée", "good"]],
+  ["Voisin exemple", "1 fraisier", "jeu. 24 déc., 16:00", "38,00 €", ["à payer", "muted"]],
+];
+const scrOrders = () => screen({ side: side("ven", "cmd"),
+  toolbar: bar("Commandes", "5 à venir, 2 à payer", X("Segmented", { items: ["À venir", "Passées", "Toutes"], selected: 0, label: "Commandes" }), X("PopUpButton", { value: "Tous les paiements" }), X("SearchField", { placeholder: "Client", shortcut: "⌘F", width: 150 }), X("ToolbarSeparator"), B("Nouvelle commande", { variant: "primary", icon: "plus" })),
+  content: X("Table", { columns: ["Commande", "Retrait ou livraison", end("TTC"), "Payé"],
+    rows: ORDERS.map((o, i) => ({ ...(i === 0 ? { selected: true } : {}), cells: [{ name: { hue: "blue", icon: "shopping-bag", title: o[0], subtitle: o[1] } }, { text: o[2], numeric: false }, { text: o[3] }, o[4][1] === "good" ? { rate: o[4][0], tone: "good" } : { text: o[4][0], tone: "muted", numeric: false }] })),
+    add: "Nouvelle commande" }) });
+
 // ---------- Clients: a simple file, points added by hand, a card later ----------
 const CLIENTS = [
   ["Client exemple", "412", "3", "aujourd'hui"],
@@ -322,7 +367,7 @@ const CLIENTS = [
   ["Mariage exemple", "", "1", "15 oct."],
 ];
 const scrClients = () => screen({ side: side("ven", "clients"),
-  toolbar: bar("Clients", "48 clients, 31 avec des points", X("SearchField", { placeholder: "Chercher un client", shortcut: "⌘F", width: 200 }), B("Nouveau client", { variant: "primary", icon: "plus" })),
+  toolbar: bar("Clients", "48 clients, 31 avec des points", X("PopUpButton", { value: "Tous les clients" }), X("SearchField", { placeholder: "Chercher un client", shortcut: "⌘F", width: 200 }), B("Nouveau client", { variant: "primary", icon: "plus" })),
   content: X("Table", { columns: ["Client", end("Points"), end("Commandes"), end("Dernière visite")],
     rows: CLIENTS.map((c, i) => ({ ...(i === 0 ? { selected: true } : {}), cells: [{ name: { hue: "slate", icon: "user", title: c[0] } }, c[1] ? { text: c[1] } : { text: "sans points", tone: "muted", numeric: false }, { text: c[2] }, { text: c[3], numeric: false }] })),
     add: "Nouveau client" }),
@@ -349,11 +394,12 @@ export const SALES_BLOCK = {
     ["Encours-V-export", "Exporter le mois", () => scrMonth(exportSheet), "L'export pour le comptable : ventes, TVA collectée par taux, dépenses avec la TVA déductible, banque et espèces. Les points ouverts partent dans une note. Clôturer un mois le fige ; une correction va dans le mois en cours."],
     ["Encours-V-marche-saisie", "Saisir un marché", () => scrMarkets(entrySheet), "Ce qui a été apporté d'abord, pour savoir ce qui reste. Puis ce qui s'est vendu, comme tu l'as : une photo du carnet, une phrase, ou pièce par pièce. Rien n'est obligatoire ; un marché peut n'avoir qu'un total. Jamais sur le téléphone au marché : tout se fait ici, après."],
     ["Encours-V-marche-phrase", "Un marché lu dans une phrase", () => scrReading("phrase"), "L'assistant retrouve la carte chez SumUp, répartit le reste sur ce qui a été apporté aux prix du canal Marché, et pose ses questions. Chaque ligne dit si elle vient de ta phrase ou d'une estimation ; Comptoir calcule chaque chiffre."],
-    ["Encours-V-marche-photo", "Un marché lu sur la photo du carnet", () => scrReading("photo"), "La même lecture depuis une photo du carnet, arrivée par AirDrop comme dans IA1. La photo est gardée avec le marché."],
+    ["Encours-V-marche-photo", "Un marché lu sur la photo du carnet", () => scrReading("photo"), "Le carnet de ventes, une ligne par vente (ce qui est vendu, comment c'est payé, le montant), photographié et arrivé par AirDrop comme dans IA1. Chaque vente est gardée : les produits se comptent sur les ventes, et le marché a son nombre de ventes et son panier moyen. Une ligne mal lue est proposée d'après les prix, et demandée. La photo est gardée avec le marché."],
     ["Encours-V-caisse", "Importer l'export de la caisse", scrTill, "L'export de SumUp, un mois ou plus, en CSV ; son API plus tard si elle le permet. Chaque article de la caisse est relié une fois à un produit. Un solde de commande payé à la caisse est rattaché à sa commande, pour ne pas compter deux fois."],
     ["Encours-V-banque", "Associer le relevé", scrBank, "Toutes les lignes de tous les relevés importés (CSV, OFX ou PDF, aucune connexion à la banque), filtrées par mois et par « à associer ». Chaque ligne garde sa source : le relevé d'où elle vient, en aperçu, la ligne marquée. Chaque ligne est associée à ce qui l'explique : les versements SumUp aux ventes carte (frais déduits), les virements aux commandes, les prélèvements aux dépenses, les versements d'espèces à la caisse. Ce qui reste est proposé, jamais associé seul."],
     ["Encours-V-especes", "Les espèces", scrCash, "Du fond de caisse au compte : ce qui est entré (caisse, marchés), ce qui est sorti (les dépenses payées en espèces en une ligne, chaque remise à la banque), ce qui devrait rester, ce qui a été compté. Un écart s'explique par une note."],
     ["Encours-V-depenses", "Les dépenses", scrSpend, "Chaque dépense avec sa catégorie, sa TVA et comment elle est réglée : CB, virement, prélèvement ou chèque, retrouvés sur le relevé (un chèque pas encore débité attend), ou espèces, sorties de la caisse. Chaque dépense reste ici ; l'écran Espèces n'en montre que le total. Les factures lues en M5 deviennent des dépenses. Les justificatifs sont une option des réglages, désactivée par défaut : désactivée, aucun écran ne les mentionne, celui-ci compris."],
+    ["Encours-V-commandes", "Les commandes", scrOrders, "Les commandes à venir d'abord, puis les passées ; filtrées par paiement (à payer, acompte, payée) et cherchées par client."],
     ["Encours-V-commande", "Une commande et ses paiements", scrOrder, "La commande ne fait plus de devis : son numéro et celui de la facture viennent de l'outil du comptable. Les paiements sont notés, pas encaissés, et retrouvés sur le relevé ou dans la caisse."],
     ["Encours-V-clients", "Clients et points", scrClients, "Un fichier client simple : ses commandes, ses points, son contact et son accord pour être enregistré. Les points s'ajoutent à la main dès le début, par une carte sans contact plus tard."],
   ],
