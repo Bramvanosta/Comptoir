@@ -23,14 +23,21 @@ const navIdeas = () => {
   nav.splice(nav.length - 1, 0, { id: "prev", label: "Prévisionnel", icon: "coins", items: PREV_ITEMS });
   return nav;
 };
-const side = (current, item) => X("Sidebar", { venue: "Pâtisserie exemple", current, ...(item ? { currentItem: item } : {}), nav: navIdeas(), status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" });
+const side = (current, item, nav = navIdeas()) => X("Sidebar", { venue: "Pâtisserie exemple", current, ...(item ? { currentItem: item } : {}), nav, status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" });
+// The sidebar of M2: Recettes with its category "Boissons", nothing of the later ideas.
+const navM2 = () => {
+  const nav = NAV(true).map((g) => ({ ...g, items: g.items ? [...g.items] : undefined }));
+  const rec = nav.find((g) => g.id === "rec");
+  rec.items.splice(rec.items.length - 1, 0, { id: "boi", label: "Boissons", count: 4, hue: "green" });
+  return nav;
+};
 const bar = (title, subtitle, ...actions) => X("Toolbar", { title, subtitle }, ...actions);
 
 // ---------- Coût d'une tasse: a drink is a recipe of one cup ----------
 // [name, icon, cost a cup, rate on Salon de thé]
 const DRINKS = [["Thé vert sencha", "tasse-the", "0,66 €", 83.9], ["Café crème", "coffee", "1,09 €", 65.7], ["Chocolat chaud", "chocolat-chaud", "1,63 €", 57.3], ["Matcha latte", "matcha", "1,60 €", 64.8]];
 const drinkCard = (d) => X("RecipeCard", { hue: "green", icon: d[1], name: d[0], batch: "1 tasse", cost: d[2], unit: "tasse", rate: pct(d[3]), tone: tone(d[3], 40), margin: d[3], target: 40 });
-const scrDrinks = () => screen({ side: side("rec", "boi"),
+const scrDrinks = (nav) => screen({ side: side("rec", "boi", nav),
   toolbar: X("Toolbar", { title: "Boissons", subtitle: "4 recettes d'une tasse" },
     X("PopUpButton", { label: "Marge sur", value: "Salon de thé" }), X("SearchField", { placeholder: "Chercher une recette", shortcut: "⌘F" }), B("Nouvelle recette", { variant: "primary", icon: "plus" })),
   content: [
@@ -47,7 +54,7 @@ const scrDrinks = () => screen({ side: side("rec", "boi"),
 
 const drinkRow = (title, sub, hue, icon, qty, value, extra) => X("ListRow", { hue, icon, title, subtitle: sub, ...(value ? { value } : {}) },
   extra, X("Stepper", { value: qty }), X("IconButton", { icon: "trash-2", label: "Retirer " + title }));
-const scrCup = () => screen({ side: side("rec", "boi"),
+const scrCup = (nav) => screen({ side: side("rec", "boi", nav),
   toolbar: X("Toolbar", { history: true, title: "Thé vert sencha", subtitle: "Boissons, 1 tasse par fournée, vendue sur 2 canaux", hue: "green", icon: "tasse-the" },
     X("Segmented", { items: ["Fiche technique", "Édition"], selected: 1, label: "Vue" }), X("ToolbarSeparator"), X("IconButton", { icon: "ellipsis", label: "Plus", variant: "default" })),
   content: [
@@ -154,7 +161,7 @@ const scrVersions = () => screen({ side: side("rec", "tar"),
       T("div", { style: { marginTop: 10 } }, X("Change", { before: "3,74 €", after: "3,33 €", tone: "good" }))),
     isec("Taux de marque", "", X("Lines", {},
       X("Line", { label: "Salon de thé", detail: "objectif 40 %", before: "40,3 %", value: "46,9 %", valueTone: "good" }),
-      X("Line", { label: "Commande", detail: "objectif 35 %", before: "22,8 %", value: "30,7 %", valueTone: "warn" }),
+      X("Line", { label: "Commande", detail: "objectif 35 %", before: "22,8 %", value: "30,7 %", valueTone: "bad" }),
       X("Line", { label: "Marché", detail: "objectif 35 %", before: "11,9 %", value: "20,7 %", valueTone: "bad" }))),
     isec("Garder une version", "",
       X("Text", { tone: "muted", size: "small" }, "L'autre reste dans l'historique de la recette."),
@@ -180,7 +187,7 @@ const realPanel = [
       X("Line", { label: "21 nov.", detail: "12 pièces", value: "44 min" })))),
   isec("En reprenant les temps réels", "", X("Lines", {},
     X("Line", { label: "Coût complet", detail: "par pièce", before: "3,74 €", value: "3,98 €" }),
-    X("Line", { label: "Salon de thé", detail: "objectif 40 %", before: "40,3 %", value: "36,5 %", valueTone: "warn" })),
+    X("Line", { label: "Salon de thé", detail: "objectif 40 %", before: "40,3 %", value: "36,5 %", valueTone: "bad" })),
     X("Actions", { align: "start" }, B("Ignorer"), B("Reprendre les temps réels", { variant: "primary" }))),
 ];
 const timeToolbar = (pressed) => X("Toolbar", { history: true, title: "Tartelette citron meringuée", subtitle: "Tartes et flans, 12 pièces par fournée", hue: "gold", icon: "tartelette" },
@@ -289,12 +296,12 @@ const tillTable = T("div", { className: "pa-list" }, T("table", { className: "pa
   T("tbody", {}, ...TILL.map((r) => T("tr", { className: r[4] ? undefined : "is-flagged" },
     T("td", { style: { padding: "8px 16px" } }, T("span", { className: "pa-num", style: { fontWeight: 500 } }, r[0])),
     T("td", { className: "is-end", style: { padding: "8px 16px" } }, num(String(r[1]))),
-    T("td", { style: { padding: "6px 16px" } }, X("PopUpButton", { icon: r[4] ? (r[2] ? r[3] : "x") : "triangle-alert", value: r[4] || "Choisir un produit", width: "100%" })))),
+    T("td", { style: { padding: "6px 16px" } }, X("PopUpButton", { fill: true, icon: r[4] ? (r[2] ? r[3] : "x") : "triangle-alert", value: r[4] || "Choisir un produit" })))),
     T("tr", {}, T("td", { colSpan: 3, style: { padding: "9px 16px" } }, X("Text", { tone: "muted", size: "small" }, "Et 25 articles déjà reliés"))))));
 const tillSheet = X("Sheet", { x: 304, width: 640, hue: "slate", icon: "receipt-euro", title: "Importer les ventes de la caisse", text: "Caisse exemple, mai 2027, 1 486 tickets." },
   X("SheetPart", {}, X("FieldGrid", { columns: "1fr 1fr" },
-    field("Terminal du salon", X("PopUpButton", { icon: "coffee", value: "Salon de thé", width: "100%" })),
-    field("Terminal mobile", X("PopUpButton", { icon: "store", value: "Marché", width: "100%" })))),
+    field("Terminal du salon", X("PopUpButton", { fill: true, icon: "coffee", value: "Salon de thé" })),
+    field("Terminal mobile", X("PopUpButton", { fill: true, icon: "store", value: "Marché" })))),
   X("SheetPart", { divided: true, label: "Articles de la caisse, 1 à relier" }, tillTable),
   X("Actions", {}, B("Annuler"), B("Importer 4 592 €", { variant: "primary" })));
 const scrTill = () => scrSalesMonth(tillSheet);
@@ -344,15 +351,17 @@ const stmtTable = T("div", { className: "pa-list" }, T("table", { className: "pa
   T("tbody", {}, ...STMT.map((r) => T("tr", { className: r[3] ? undefined : "is-flagged" },
     T("td", { style: { padding: "7px 16px" } }, T("span", { className: "pa-row-text" }, T("b", { style: { fontWeight: 500 } }, r[0]), r[1] ? T("small", {}, r[1]) : null)),
     T("td", { className: "is-end", style: { padding: "7px 16px" } }, num(r[2], { className: "pa-num " + (r[2].startsWith("+") ? "pa-good" : "") })),
-    T("td", { style: { padding: "6px 16px" } }, X("PopUpButton", { ...(r[3] ? {} : { icon: "triangle-alert" }), value: r[3] || "À classer", width: "100%" })))))));
+    T("td", { style: { padding: "6px 16px" } }, X("PopUpButton", { ...(r[3] ? {} : { icon: "triangle-alert" }), value: r[3] || "À classer", fill: true })))))));
 const stmtSheet = X("Sheet", { x: 280, width: 720, hue: "slate", icon: "euro", title: "Relevé de mai", text: "Banque exemple, 58 lignes, de 630 € à 1 305 €." },
   X("SheetPart", { label: "Lignes regroupées, 1 à classer" }, stmtTable),
   X("Actions", {}, B("Annuler"), B("Reporter sur mai", { variant: "primary" })));
 const scrCashStatement = () => scrCashReal(stmtSheet);
 
+// The drinks moved to milestone M2 on 2026-12-04 (screens-m2.mjs), drawn here with the sidebar of M2.
+export const drinksM2 = () => scrDrinks(navM2());
+export const cupM2 = () => scrCup(navM2());
+
 export const IDEAS_PILOTAGE = [
-  ["Pilotage-tasse-liste", "Coût d'une tasse", "Les boissons, une recette par tasse, idée", scrDrinks, FAM],
-  ["Pilotage-tasse", "Coût d'une tasse", "Le thé vert, son coût et sa marge, idée", scrCup, FAM],
   ["Pilotage-formule", "Formules", "Formule goûter, ses choix et sa marge, idée", scrMenu, FAM],
   ["Pilotage-versions", "Deux versions d'une recette", "Deux versions de la tartelette, idée", scrVersions, FAM],
   ["Pilotage-temps-reels", "Temps réel", "Temps réels et temps prévus, idée", scrTimes, FAM],
