@@ -31,6 +31,8 @@ const COMMANDS: &[&str] = &[
     "start_import",
     "read_last_export",
     "search_everything",
+    "enable_menu_items",
+    "open_recipe_card_menu",
     "search_icons",
     "read_recipe",
     "read_expanded_recipe",
@@ -104,5 +106,41 @@ fn identity() {
             .and_then(serde_json::Value::as_str)
             .unwrap_or_else(|| panic!("the configuration of the application names its {key}"));
         println!("cargo:rustc-env={variable}={value}");
+    }
+    // The line of About, the one place of the copyright.
+    let copyright = configuration
+        .pointer("/bundle/copyright")
+        .and_then(serde_json::Value::as_str)
+        .expect("the configuration of the application names its copyright");
+    println!("cargo:rustc-env=COMPTOIR_COPYRIGHT={copyright}");
+    build();
+}
+
+/// Gives the crate the build About shows, the abbreviated commit it is built from, as the variable
+/// `COMPTOIR_BUILD`, and builds it again when the commit changes; outside a repository, or without
+/// git, it has none and About shows the version alone.
+fn build() {
+    let git = |arguments: &[&str]| {
+        std::process::Command::new("git")
+            .args(arguments)
+            .output()
+            .ok()
+            .filter(|output| output.status.success())
+            .and_then(|output| String::from_utf8(output.stdout).ok())
+            .map(|written| written.trim().to_string())
+    };
+    let Some(commit) = git(&["rev-parse", "--short=7", "HEAD"]) else {
+        return;
+    };
+    println!("cargo:rustc-env=COMPTOIR_BUILD={commit}");
+    for watched in [
+        git(&["rev-parse", "--git-path", "HEAD"]),
+        git(&["rev-parse", "--symbolic-full-name", "HEAD"])
+            .and_then(|reference| git(&["rev-parse", "--git-path", &reference])),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        println!("cargo:rerun-if-changed={watched}");
     }
 }

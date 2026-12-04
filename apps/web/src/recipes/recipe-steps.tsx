@@ -30,6 +30,8 @@ import {
   type useRecipeSteps,
 } from "./recipe-steps.ts";
 import "./recipe-steps.css";
+import { useMenuItem } from "../shell/menu-events.tsx";
+import { MenuItem } from "../shell/menu-items.ts";
 import { hasATime, StepTimeTags } from "./step-time-pills.tsx";
 
 /** The steps of the recipe as the page keeps them, and what changes them. */
@@ -298,6 +300,9 @@ function StepAdder({ steps }: { readonly steps: Steps }): ReactElement {
       place.current?.querySelector("textarea")?.focus();
     }
   });
+
+  // "Ajouter une étape" (⇧⌘E) in the menu Recette brings the focus to the field.
+  useMenuItem(MenuItem.AddStep, () => place.current?.querySelector("textarea")?.focus());
 
   async function add(typed: string): Promise<boolean> {
     if (typed === "") {

@@ -14,15 +14,18 @@ import {
   TextTone,
   ToolbarSeparator,
 } from "@comptoir/ui";
-import type { ReactElement } from "react";
+import { type ReactElement, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { generatePath, Link } from "react-router";
+import { generatePath, Link, useLocation, useNavigate } from "react-router";
 import { TYPE_SHOWN } from "../purchasing/article-types.ts";
 import { Path } from "../routes/paths.ts";
+import { useMenuItem } from "../shell/menu-events.tsx";
+import { MenuItem } from "../shell/menu-items.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { CATEGORY_COLOUR } from "./category-shown.ts";
 import type { BadgeShown } from "./component-line.tsx";
 import type { Category } from "./listed-recipes.ts";
+import { asksThePrint } from "./print-asked.ts";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
 import { RecipePrintedPage } from "./recipe-printed-page.tsx";
 import type { Sheet, SheetShown } from "./recipe-sheet.ts";
@@ -153,6 +156,32 @@ function Method({ sheet }: { readonly sheet: Sheet }): ReactElement {
   );
 }
 
+/** Prints the page through the window, as the button "Imprimer" does. */
+function print(): void {
+  window.print();
+}
+
+/**
+ * Where the window prints: "Imprimer la fiche technique…" (⌘P) in the menu Fichier prints the page,
+ * and a sheet opened to be printed, from the editing or the right click on a card, prints it once
+ * it shows, the location then forgetting it so that going back does not print again.
+ */
+function usePrint(isAvailable: boolean): void {
+  const navigate = useNavigate();
+  const { pathname, state } = useLocation();
+  const isAsked = asksThePrint(state);
+  useMenuItem(MenuItem.PrintSheet, isAvailable ? print : undefined);
+  useEffect(() => {
+    if (!isAsked) {
+      return;
+    }
+    void navigate(pathname, { replace: true, state: null });
+    if (isAvailable) {
+      print();
+    }
+  }, [isAsked, isAvailable, navigate, pathname]);
+}
+
 /**
  * The toolbar of the sheet: back and forward, the recipe's own icon in the hue of its category,
  * its name, its category and its batch; the mode switch, then "Imprimer" where the core says the
@@ -161,6 +190,7 @@ function Method({ sheet }: { readonly sheet: Sheet }): ReactElement {
 function SheetToolbar({ shown }: { readonly shown: SheetShown }): ReactElement {
   const { t } = useTranslation();
   const { sheet, categories } = shown;
+  usePrint(sheet.printAvailable);
   const category = categoryOf(categories, sheet.categoryId);
   return (
     <ScreenToolbar
@@ -177,7 +207,7 @@ function SheetToolbar({ shown }: { readonly shown: SheetShown }): ReactElement {
       {sheet.printAvailable ? (
         <>
           <ToolbarSeparator />
-          <Button onClick={() => window.print()}>
+          <Button onClick={print}>
             <PrinterIcon aria-hidden />
             {t("recipes.sheet.print")}
           </Button>

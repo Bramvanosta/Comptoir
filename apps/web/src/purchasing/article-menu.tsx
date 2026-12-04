@@ -22,6 +22,8 @@ import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
+import { useMenuItem } from "../shell/menu-events.tsx";
+import { MenuItem } from "../shell/menu-items.ts";
 import type { Article } from "./article-page.ts";
 
 /** A read or a write that did not go through: refused, or not answered. */
@@ -167,6 +169,9 @@ export function ArticleMenu({
     });
     navigate(Path.Purchasing, { replace: true });
   }
+
+  // "Supprimer" (⌘⌫) in the menu Édition does what the item of this menu does.
+  useMenuItem(MenuItem.Delete, () => void remove());
 
   return (
     <>

@@ -1,5 +1,5 @@
 import { CardFootTone, ChefHatIcon, iconOfKey, RateTone, RecipeCard } from "@comptoir/ui";
-import type { ReactElement } from "react";
+import type { MouseEvent, ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, Link } from "react-router";
 import { Path } from "../routes/paths.ts";
@@ -28,8 +28,12 @@ function useIncompleteness({ recipe }: ShownCard) {
  * The card of a recipe, which opens its page: its own icon in the hue of its category, its name,
  * its batch and its material cost per unit, as the core writes them; when the cost is incomplete,
  * "incomplet" where M2 puts the rate, and at its foot what the cost is at least and what it misses.
+ * A right click opens its menu (`onContextMenu`).
  */
-export function RecipeCardLink(card: ShownCard): ReactElement {
+export function RecipeCardLink({
+  onContextMenu,
+  ...card
+}: ShownCard & { readonly onContextMenu: (event: MouseEvent) => void }): ReactElement {
   const { recipe, colour } = card;
   return (
     <RecipeCard
@@ -42,7 +46,11 @@ export function RecipeCardLink(card: ShownCard): ReactElement {
       {...useIncompleteness(card)}
     >
       {(content) => (
-        <Link to={generatePath(Path.Recipe, { id: recipe.id })} className="recipes-card">
+        <Link
+          to={generatePath(Path.Recipe, { id: recipe.id })}
+          className="recipes-card"
+          onContextMenu={onContextMenu}
+        >
           {content}
         </Link>
       )}

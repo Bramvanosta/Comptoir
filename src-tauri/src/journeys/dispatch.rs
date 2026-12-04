@@ -32,7 +32,10 @@ use crate::commands::{
     remove_assistant_key_inner, remove_component_inner, remove_purchase_price_inner,
     remove_step_on_its_page_inner, save_assistant_key_inner, start_photo_reading_inner,
 };
-use crate::commands::{search_everything_inner, search_icons_inner};
+use crate::commands::{
+    enable_menu_items_inner, open_recipe_card_menu_inner, search_everything_inner,
+    search_icons_inner,
+};
 use crate::contract::ErrorDto;
 use crate::profitability::CostsPorts;
 use crate::recipes::IngredientsOfPurchasing;
@@ -158,6 +161,9 @@ routes! { shell;
         }
         Err(failure) => Err(failure),
     });
+    // The journeys have no native menu: what the window asks is read, and nothing is shown.
+    "enable_menu_items" (applying) => answer(enable_menu_items_inner(applying).map(|_| ()));
+    "open_recipe_card_menu" (menu) => answer(open_recipe_card_menu_inner(&menu).map(|_| ()));
     "search_icons" (text) => answer(search_icons_inner(String::as_str(&text)));
     "read_recipe" (id) => answer(read_recipe_on_its_page_inner(&shell.recipes.ports(), id).await);
     "read_expanded_recipe" (id) => {

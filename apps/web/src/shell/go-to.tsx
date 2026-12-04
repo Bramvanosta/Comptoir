@@ -10,7 +10,7 @@ import {
   type PaletteResult,
   PlusIcon,
 } from "@comptoir/ui";
-import { type ReactElement, useEffect, useState } from "react";
+import { type ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, type NavigateFunction, useNavigate } from "react-router";
 import type { PaletteAction, SearchResult, SearchResults } from "../api/bindings.ts";
@@ -20,6 +20,8 @@ import { useAskedListing } from "../listing/asked-listing.ts";
 import { CATEGORY_COLOUR } from "../recipes/category-shown.ts";
 import { CREATES_A_RECIPE } from "../recipes/creates-a-recipe.ts";
 import { HomeParameter, Path } from "../routes/paths.ts";
+import { useMenuItem } from "./menu-events.tsx";
+import { MenuItem } from "./menu-items.ts";
 
 /** What a result opens or runs, as the key the palette gives back when it is chosen. */
 function keyOf({ found }: SearchResult): string {
@@ -186,32 +188,13 @@ function GoToPalette({ onClose }: { readonly onClose: () => void }): ReactElemen
   );
 }
 
-/** Whether the keys pressed are ⌘K, and ⌘K alone. */
-function isGoToKey(event: KeyboardEvent): boolean {
-  return (
-    event.key.toLowerCase() === "k" &&
-    event.metaKey &&
-    !event.shiftKey &&
-    !event.altKey &&
-    !event.ctrlKey
-  );
-}
-
 /**
- * "Aller à…": ⌘K, from any screen of the frame, opens the palette over the content, searched by
- * the core; Escape, a press beside it, or a result chosen closes it. It opens on an empty text.
+ * "Aller à…": its item in Fichier, or ⌘K, from any screen of the frame, opens the palette over
+ * the content, searched by the core; Escape, a press beside it, or a result chosen closes it. It
+ * opens on an empty text.
  */
 export function GoTo(): ReactElement | null {
   const [isOpen, setIsOpen] = useState(false);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (isGoToKey(event) && !event.defaultPrevented) {
-        event.preventDefault();
-        setIsOpen(true);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useMenuItem(MenuItem.GoTo, () => setIsOpen(true));
   return isOpen ? <GoToPalette onClose={() => setIsOpen(false)} /> : null;
 }

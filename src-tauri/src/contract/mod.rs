@@ -13,6 +13,7 @@ mod error;
 mod exports;
 mod icons;
 mod journal;
+mod menus;
 mod offers;
 mod photo_reading;
 mod purchase_prices;
@@ -58,6 +59,7 @@ pub use journal::{
     JournalField, JournalNamesShown, JournalObject, JournalObjectName, JournalPage, JournalQuery,
     JournalSaid, JournalSource, ShownJournalChange, ShownJournalDay, ShownJournalPage,
 };
+pub use menus::{CategoryOffered, RecipeCardMenu, ScreenAction};
 pub use offers::{
     CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDifference,
     OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice, ShownOffer,

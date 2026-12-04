@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactElement, type ReactNode, useId } from "react";
+import { type KeyboardEvent, type ReactElement, type ReactNode, type Ref, useId } from "react";
 import { Button, ButtonSize, ButtonVariant } from "../button/button.tsx";
 import { MinusIcon, PlusIcon, SearchIcon } from "../icons.tsx";
 import { Kbd } from "../marks/marks.tsx";
@@ -11,6 +11,8 @@ export type SearchFieldProps = {
   readonly onValueChange?: (value: string) => void;
   /** The keys that reach the field, as the Mac writes them: "⌘F". */
   readonly shortcut?: string;
+  /** The field, for a screen that brings the focus to it, as its keys do. */
+  readonly ref?: Ref<HTMLInputElement>;
   /**
    * The list the field drives while it keeps the focus (the pattern of a combobox): its id, the id
    * of its highlighted option, and the keys that move and choose it.
@@ -29,12 +31,14 @@ export function SearchField({
   defaultValue,
   onValueChange,
   shortcut,
+  ref,
   listbox,
 }: SearchFieldProps): ReactElement {
   return (
     <span className="ui-search" data-shortcut={shortcut === undefined ? undefined : ""}>
       <SearchIcon />
       <input
+        ref={ref}
         type="search"
         className="ui-search-input"
         aria-label={label}

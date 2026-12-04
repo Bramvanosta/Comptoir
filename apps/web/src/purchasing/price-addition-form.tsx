@@ -13,6 +13,8 @@ import { useTranslation } from "react-i18next";
 import type { ErrorDto, PurchasePriceAddition, TypedRefusal } from "../api/bindings.ts";
 import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
+import { useMenuItem } from "../shell/menu-events.tsx";
+import { MenuItem } from "../shell/menu-items.ts";
 import type { AddedPrice } from "./offer-prices.ts";
 
 /**
@@ -99,6 +101,9 @@ export function PriceAdditionForm({
   const isUnderWay = useRef(false);
   const dateInput = useRef<HTMLElement>(null);
   const amountInput = useRef<HTMLElement>(null);
+
+  // "Saisir un nouveau prix…" (⌥⌘P) in the menu Article brings the focus to the amount.
+  useMenuItem(MenuItem.EnterNewPrice, () => amountInput.current?.focus());
 
   function refuse(refused: Refusal): void {
     setRefusal(refused);

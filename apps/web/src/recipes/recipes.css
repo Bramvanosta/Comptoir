@@ -22,6 +22,13 @@
   margin-left: var(--space-8);
 }
 
+/* What a right click on a card did not get through, in the tone of a refusal. */
+.recipes-said {
+  margin: 0 0 var(--space-16);
+  font-weight: 600;
+  color: var(--bad);
+}
+
 /* The link of a card, which fills it: its ring inside the card, whose overflow is hidden. */
 .ui-keys-focus .recipes-card:focus {
   outline: var(--focus-ring);

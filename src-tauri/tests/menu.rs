@@ -1,15 +1,20 @@
-//! The menu bar in French, described as data, without a window: its submenus and items, their
-//! titles and their ids, and the export and the import in Fichier, found by their ids. The native menu is checked
-//! once by a person (`evidence/18.10.md`, AC2).
+//! The menus in French, described as data, without a window: the submenus and items of the bar,
+//! their titles, ids and shortcuts, the export and the import in Fichier found by their ids, the
+//! items a screen greys or enables, the menu of a right click on a recipe card, and what About
+//! shows. The native menus are checked once by a person (`evidence/18.10.md`, AC2;
+//! `evidence/25.27.md`).
 
 use std::collections::HashSet;
 
 use comptoir_lib::PRODUCT_NAME;
+use comptoir_lib::commands::{enable_menu_items_inner, open_recipe_card_menu_inner};
+use comptoir_lib::contract::{CategoryOffered, RecipeCardMenu, ScreenAction};
 use comptoir_lib::export::EXPORT_MENU_ITEM;
 use comptoir_lib::import::IMPORT_MENU_ITEM;
 use comptoir_lib::menu::{
-    APPLICATION_SUBMENU, Behaviour, FILES_SUBMENU, NEW_RECIPE_MENU_ITEM, NativeItem,
-    RECIPE_FROM_A_PHOTO_MENU_ITEM, SETTINGS_MENU_ITEM, Submenu, WINDOW_EVENTS, menu_bar,
+    APPLICATION_SUBMENU, Behaviour, Entry, FILES_SUBMENU, MENU_ITEM_EVENT, NEW_ARTICLE_MENU_ITEM,
+    NEW_RECIPE_MENU_ITEM, NativeItem, RECIPE_FROM_A_PHOTO_MENU_ITEM, SETTINGS_MENU_ITEM, Submenu,
+    about_shown, is_sent_to_the_window, keys_of, keys_shown, menu_bar,
 };
 
 /// The bar as titles: each submenu's title, then the titles of its items in order.
@@ -26,6 +31,25 @@ fn titles(bar: &[Submenu]) -> Vec<(String, Vec<String>)> {
 
 fn owned(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|text| (*text).to_string()).collect()
+}
+
+/// Every item of the bar with its keys as the Mac writes them, by submenu, an item with none
+/// written alone.
+fn shortcuts(bar: &[Submenu]) -> Vec<(String, Vec<String>)> {
+    bar.iter()
+        .map(|submenu| {
+            (
+                submenu.title.clone(),
+                submenu
+                    .items()
+                    .filter_map(|item| {
+                        item.shortcut
+                            .map(|shortcut| format!("{} {}", item.title, keys_shown(shortcut)))
+                    })
+                    .collect(),
+            )
+        })
+        .collect()
 }
 
 #[test]
@@ -52,12 +76,20 @@ fn ac1_every_submenu_and_item_has_its_french_title() {
                 "Fichier".to_string(),
                 owned(&[
                     "Nouvelle recette",
+                    "Nouvel article",
                     "Nouvelle recette depuis une photo…",
+                    "Aller à…",
+                    "Fermer la fenêtre",
                     "Exporter les données…",
                     "Importer des données…",
-                    "Fermer la fenêtre",
+                    "Imprimer la fiche technique…",
                 ]),
             ),
+            (
+                "Recette".to_string(),
+                owned(&["Ajouter un composant", "Ajouter une étape"]),
+            ),
+            ("Article".to_string(), owned(&["Saisir un nouveau prix…"])),
             (
                 "Édition".to_string(),
                 owned(&[
@@ -66,14 +98,85 @@ fn ac1_every_submenu_and_item_has_its_french_title() {
                     "Couper",
                     "Copier",
                     "Coller",
+                    "Dupliquer",
+                    "Supprimer",
                     "Tout sélectionner",
+                    "Rechercher",
                 ]),
             ),
-            ("Présentation".to_string(), owned(&["Plein écran"])),
-            ("Fenêtre".to_string(), owned(&["Réduire", "Zoom"])),
+            (
+                "Présentation".to_string(),
+                owned(&[
+                    "Recettes",
+                    "Achats",
+                    "Activité",
+                    "Fiche technique ou édition",
+                    "Plein écran",
+                ]),
+            ),
+            (
+                "Fenêtre".to_string(),
+                owned(&["Réduire", "Zoom", "Tout ramener au premier plan"]),
+            ),
             ("Aide".to_string(), Vec::new()),
         ]
     );
+}
+
+#[test]
+fn cpt_25_27_ac1_the_items_of_the_application_have_their_shortcuts_in_their_menus() {
+    assert_eq!(
+        shortcuts(&menu_bar()),
+        vec![
+            (PRODUCT_NAME.to_string(), owned(&["Réglages… ⌘,"])),
+            (
+                "Fichier".to_string(),
+                owned(&[
+                    "Nouvelle recette ⌘N",
+                    "Nouvel article ⇧⌘N",
+                    "Nouvelle recette depuis une photo… ⌥⌘N",
+                    "Aller à… ⌘K",
+                    "Imprimer la fiche technique… ⌘P",
+                ]),
+            ),
+            (
+                "Recette".to_string(),
+                owned(&["Ajouter un composant ⇧⌘A", "Ajouter une étape ⇧⌘E"]),
+            ),
+            (
+                "Article".to_string(),
+                owned(&["Saisir un nouveau prix… ⌥⌘P"]),
+            ),
+            (
+                "Édition".to_string(),
+                owned(&["Dupliquer ⌘D", "Supprimer ⌘⌫", "Rechercher ⌘F"]),
+            ),
+            (
+                "Présentation".to_string(),
+                owned(&[
+                    "Recettes ⌘1",
+                    "Achats ⌘2",
+                    "Activité ⌘4",
+                    "Fiche technique ou édition ⌘E",
+                ]),
+            ),
+            ("Fenêtre".to_string(), Vec::new()),
+            ("Aide".to_string(), Vec::new()),
+        ]
+    );
+}
+
+#[test]
+fn cpt_25_27_ac1_no_two_items_of_the_bar_share_a_shortcut() {
+    let bar = menu_bar();
+    let given: Vec<&str> = bar
+        .iter()
+        .flat_map(Submenu::items)
+        .filter_map(|item| item.shortcut)
+        .collect();
+    let distinct: HashSet<&str> = given.iter().copied().collect();
+
+    assert_eq!(distinct.len(), given.len(), "{given:?}");
 }
 
 #[test]
@@ -81,7 +184,9 @@ fn ac1_every_submenu_and_item_has_an_id_of_its_own() {
     let bar = menu_bar();
     let ids: Vec<&str> = bar
         .iter()
-        .flat_map(|submenu| std::iter::once(submenu.id).chain(submenu.items().map(|item| item.id)))
+        .flat_map(|submenu| {
+            std::iter::once(submenu.id).chain(submenu.items().map(|item| item.id.as_str()))
+        })
         .collect();
 
     assert!(ids.iter().all(|id| !id.trim().is_empty()), "{ids:?}");
@@ -135,7 +240,7 @@ fn the_items_of_editing_are_those_of_the_system() {
         .flat_map(Submenu::items)
         .filter_map(|item| match item.behaviour {
             Behaviour::Native(kind) => Some(kind),
-            Behaviour::Own => None,
+            Behaviour::Own | Behaviour::Checked => None,
         })
         .collect();
 
@@ -191,7 +296,7 @@ fn cpt_24_2_ac4_reglages_is_in_the_menu_of_the_application_under_command_comma()
 }
 
 #[test]
-fn cpt_24_8_the_two_ways_of_a_new_recipe_are_in_fichier_and_sent_to_the_window() {
+fn cpt_25_27_the_two_ways_of_a_new_recipe_and_a_new_article_are_in_fichier() {
     let bar = menu_bar();
     let found: Vec<(&str, &str, Option<&str>)> = bar
         .iter()
@@ -199,9 +304,14 @@ fn cpt_24_8_the_two_ways_of_a_new_recipe_are_in_fichier_and_sent_to_the_window()
             submenu
                 .items()
                 .filter(|item| {
-                    item.id == NEW_RECIPE_MENU_ITEM || item.id == RECIPE_FROM_A_PHOTO_MENU_ITEM
+                    [
+                        NEW_RECIPE_MENU_ITEM,
+                        NEW_ARTICLE_MENU_ITEM,
+                        RECIPE_FROM_A_PHOTO_MENU_ITEM,
+                    ]
+                    .contains(&item.id.as_str())
                 })
-                .map(|item| (submenu.id, item.id, item.shortcut))
+                .map(|item| (submenu.id, item.id.as_str(), item.shortcut))
         })
         .collect();
 
@@ -211,18 +321,212 @@ fn cpt_24_8_the_two_ways_of_a_new_recipe_are_in_fichier_and_sent_to_the_window()
             (FILES_SUBMENU, NEW_RECIPE_MENU_ITEM, Some("CmdOrCtrl+N")),
             (
                 FILES_SUBMENU,
-                RECIPE_FROM_A_PHOTO_MENU_ITEM,
+                NEW_ARTICLE_MENU_ITEM,
                 Some("Shift+CmdOrCtrl+N")
+            ),
+            (
+                FILES_SUBMENU,
+                RECIPE_FROM_A_PHOTO_MENU_ITEM,
+                Some("Alt+CmdOrCtrl+N")
             ),
         ]
     );
-    let sent: Vec<&str> = WINDOW_EVENTS.iter().map(|(_, event)| *event).collect();
+}
+
+#[test]
+fn cpt_25_27_ac2_every_item_of_the_application_but_the_export_and_the_import_is_sent_to_the_window()
+{
+    let bar = menu_bar();
+    let own: Vec<&str> = bar
+        .iter()
+        .flat_map(Submenu::items)
+        .filter(|item| item.behaviour == Behaviour::Own)
+        .map(|item| item.id.as_str())
+        .collect();
+    let sent: Vec<&str> = own
+        .iter()
+        .copied()
+        .filter(|id| is_sent_to_the_window(id))
+        .collect();
+
+    assert_eq!(MENU_ITEM_EVENT, "comptoir:menu-item");
     assert_eq!(
         sent,
         vec![
-            "comptoir:open-settings",
-            "comptoir:new-recipe",
-            "comptoir:recipe-from-a-photo"
+            "settings",
+            "new-recipe",
+            "new-article",
+            "recipe-from-a-photo",
+            "go-to",
+            "print-sheet",
+            "add-component",
+            "add-step",
+            "enter-new-price",
+            "duplicate",
+            "delete",
+            "search",
+            "recipes",
+            "purchasing",
+            "activity",
+            "sheet-or-editing",
         ]
+    );
+    assert!(!is_sent_to_the_window(EXPORT_MENU_ITEM));
+    assert!(!is_sent_to_the_window(IMPORT_MENU_ITEM));
+    assert!(!is_sent_to_the_window(NativeItem::Quit.id()));
+    assert!(!is_sent_to_the_window("an-example-of-an-unknown-item"));
+    assert!(is_sent_to_the_window("recipe-card:duplicate"));
+}
+
+#[test]
+fn cpt_25_27_ac2_the_items_a_screen_waits_for_are_greyed_but_those_it_says_apply() {
+    let enabled = enable_menu_items_inner(vec![ScreenAction::AddStep, ScreenAction::Search])
+        .expect("the items");
+
+    assert_eq!(
+        enabled,
+        vec![
+            ("print-sheet".to_string(), false),
+            ("add-component".to_string(), false),
+            ("add-step".to_string(), true),
+            ("enter-new-price".to_string(), false),
+            ("duplicate".to_string(), false),
+            ("delete".to_string(), false),
+            ("search".to_string(), true),
+            ("sheet-or-editing".to_string(), false),
+        ]
+    );
+    let none = enable_menu_items_inner(Vec::new()).expect("the items");
+    assert!(none.iter().all(|(_, is_enabled)| !is_enabled), "{none:?}");
+}
+
+#[test]
+fn cpt_25_27_ac2_the_keys_aller_a_shows_are_those_of_the_menu() {
+    assert_eq!(keys_of(NEW_RECIPE_MENU_ITEM).as_deref(), Some("⌘N"));
+    assert_eq!(keys_of(NEW_ARTICLE_MENU_ITEM).as_deref(), Some("⇧⌘N"));
+    assert_eq!(keys_of(SETTINGS_MENU_ITEM).as_deref(), Some("⌘,"));
+    assert_eq!(keys_of(EXPORT_MENU_ITEM), None);
+    assert_eq!(keys_shown("Ctrl+Alt+Shift+CmdOrCtrl+Up"), "⌃⌥⇧⌘↑");
+}
+
+/// The menu of a card as titles, a submenu's items after its title, each checked one marked.
+fn card_titles(entries: &[Entry]) -> Vec<String> {
+    entries
+        .iter()
+        .flat_map(|entry| match entry {
+            Entry::Item(item) => vec![match (item.behaviour, item.shortcut) {
+                (Behaviour::Checked, _) => format!("✓ {}", item.title),
+                (_, Some(shortcut)) => format!("{} {}", item.title, keys_shown(shortcut)),
+                (_, None) => item.title.clone(),
+            }],
+            Entry::Separator => vec!["—".to_string()],
+            Entry::Submenu(submenu) => std::iter::once(format!("{} ›", submenu.title))
+                .chain(
+                    card_titles(&submenu.entries)
+                        .into_iter()
+                        .map(|title| format!("  {title}")),
+                )
+                .collect(),
+        })
+        .collect()
+}
+
+#[test]
+fn cpt_25_27_ac3_the_right_click_on_a_recipe_card_offers_its_actions_and_the_categories() {
+    let menu = RecipeCardMenu {
+        categories: vec![
+            CategoryOffered {
+                id: "00000000-0000-4000-8000-0000000005c1".to_string(),
+                name: "Tartes et flans".to_string(),
+            },
+            CategoryOffered {
+                id: "00000000-0000-4000-8000-0000000005c2".to_string(),
+                name: "Biscuits".to_string(),
+            },
+        ],
+        category_id: Some("00000000-0000-4000-8000-0000000005c2".to_string()),
+    };
+
+    let entries = open_recipe_card_menu_inner(&menu).expect("the menu");
+
+    assert_eq!(
+        card_titles(&entries),
+        owned(&[
+            "Ouvrir ↩",
+            "Fiche technique ⌘E",
+            "—",
+            "Dupliquer ⌘D",
+            "Imprimer la fiche… ⌘P",
+            "Changer de catégorie ›",
+            "  Tartes et flans",
+            "  ✓ Biscuits",
+            "—",
+            "Supprimer ⌘⌫",
+        ])
+    );
+    let ids: Vec<String> = entries
+        .iter()
+        .flat_map(|entry| match entry {
+            Entry::Item(item) => vec![item.id.clone()],
+            Entry::Submenu(submenu) => submenu.items().map(|item| item.id.clone()).collect(),
+            Entry::Separator => Vec::new(),
+        })
+        .collect();
+    assert_eq!(
+        ids,
+        owned(&[
+            "recipe-card:open",
+            "recipe-card:sheet",
+            "recipe-card:duplicate",
+            "recipe-card:print",
+            "recipe-card:category:00000000-0000-4000-8000-0000000005c1",
+            "recipe-card:category:00000000-0000-4000-8000-0000000005c2",
+            "recipe-card:delete",
+        ])
+    );
+    assert!(ids.iter().all(|id| is_sent_to_the_window(id)), "{ids:?}");
+}
+
+/// The version `Cargo.toml` declares, read from the file.
+fn version_of_the_manifest() -> String {
+    let manifest = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
+        .expect("the manifest of the app crate");
+    manifest
+        .lines()
+        .find_map(|line| line.strip_prefix("version = \""))
+        .and_then(|rest| rest.strip_suffix('"'))
+        .expect("the version of the package")
+        .to_string()
+}
+
+/// `bundle.copyright` of `tauri.conf.json`, read from the file: the copyright Bram chose (P-21).
+fn copyright_of_the_configuration() -> String {
+    let written = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tauri.conf.json"))
+        .expect("the configuration of the application");
+    let configuration: serde_json::Value =
+        serde_json::from_str(&written).expect("the configuration, in JSON");
+    configuration
+        .pointer("/bundle/copyright")
+        .and_then(serde_json::Value::as_str)
+        .expect("the copyright of the configuration")
+        .to_string()
+}
+
+#[test]
+fn cpt_25_27_ac4_about_shows_the_version_the_build_and_the_copyright() {
+    let about = about_shown();
+
+    assert_eq!(about.version, version_of_the_manifest());
+    assert_eq!(about.copyright, copyright_of_the_configuration());
+    assert!(
+        about.copyright.starts_with("© 2026 "),
+        "{}",
+        about.copyright
+    );
+    // Built in a repository, the build is the abbreviated commit.
+    let build = about.build.expect("the build of a repository");
+    assert!(
+        build.len() >= 7 && build.chars().all(|sign| sign.is_ascii_hexdigit()),
+        "{build}"
     );
 }

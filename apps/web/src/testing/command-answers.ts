@@ -101,9 +101,13 @@ declare global {
  */
 type Invocation = { readonly command: string; readonly args: unknown };
 
-/** An answer a test gave: the call it answers, and what it hands back to each such call. */
+/**
+ * An answer a test gave: the call it answers, whatever its arguments for an answer to every call,
+ * and what it hands back to each such call.
+ */
 type Given = {
   readonly invocation: Invocation;
+  readonly isForEveryCall?: true;
   readonly handBack: () => Promise<HandedBack>;
 };
 
@@ -178,8 +182,9 @@ export async function keepTheCommandsForTypedAnswers(
       }
       const called = { command, args: wireOf(args) };
       const answering = given.findLast(
-        ({ invocation }) =>
-          invocation.command === called.command && isDeepStrictEqual(invocation.args, called.args),
+        ({ invocation, isForEveryCall }) =>
+          invocation.command === called.command &&
+          (isForEveryCall === true || isDeepStrictEqual(invocation.args, called.args)),
       );
       if (answering === undefined) {
         const written = JSON.stringify(called.args);
@@ -274,6 +279,25 @@ function give<Name extends CommandName>(
     },
   });
   return received;
+}
+
+/**
+ * Answers every call of a command with nothing from now on, whatever its arguments: for the stage,
+ * which answers `enable_menu_items` to every screen since it shows no menu bar, a test answering a
+ * call of its own after it. The command is named as the core names it.
+ */
+export function answerEveryCall(page: Page, command: CoreCommandName): void {
+  const given = answersOf.get(page);
+  if (given === undefined) {
+    throw new Error(
+      "A component test of a screen takes `test` from src/testing/stage.ts, whose page keeps the commands for the typed answers.",
+    );
+  }
+  given.push({
+    invocation: { command, args: {} },
+    isForEveryCall: true,
+    handBack: () => Promise.resolve({ answer: null }),
+  });
 }
 
 /** Answers the calls of a command with these arguments from now on; returns the arguments of each call answered. */
