@@ -1168,7 +1168,8 @@ export type ShownCostPerUnit = {
 /**
  *  One change as the page says it: who, the sentence of the catalog chosen by `said` and the
  *  action, the names it says, each written (`sans nom` for one no entry named), what changed,
- *  written whole (`Crème citron : 550 g devient 600 g.`), `null` when nothing is said of it, and
+ *  written whole (`Crème citron : 550 g devient 600 g.`), opened by where its write started
+ *  (`Depuis une photo.`), `null` when nothing is said of it, and
  *  its time at the station (`14:12`); `happenedAt` the instant, in UTC.
  */
 export type ShownJournalChange = {

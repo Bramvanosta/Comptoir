@@ -6,7 +6,7 @@ use chrono::{DateTime, Utc};
 use comptoir_kernel::{Clock, IdGenerator, Refusal};
 
 use crate::domain::actor::Actor;
-use crate::domain::change_entry::{ChangeEntry, EntryOutcome, ObjectChange};
+use crate::domain::change_entry::{ChangeEntry, EntryOutcome, ObjectChange, Source};
 use crate::domain::station::StationId;
 
 /// Why a write unit kept nothing.
@@ -94,6 +94,7 @@ pub struct ChangeRecorder {
     clock: Arc<dyn Clock>,
     ids: Arc<dyn IdGenerator>,
     station: StationId,
+    source: Option<Source>,
 }
 
 impl ChangeRecorder {
@@ -102,7 +103,16 @@ impl ChangeRecorder {
             clock,
             ids,
             station,
+            source: None,
         }
+    }
+
+    /// The recorder of the units whose writes start from `source`: each of their entries holds it.
+    /// Given where a unit is composed, as the actor is, never by a use case.
+    #[must_use]
+    pub fn from_source(mut self, source: Source) -> Self {
+        self.source = Some(source);
+        self
     }
 
     pub fn station(&self) -> StationId {
@@ -159,7 +169,7 @@ impl Entries {
             happened_at,
             change,
         ) {
-            Ok(entry) => self.made.push(entry),
+            Ok(entry) => self.made.push(entry.from_source(self.recorder.source)),
             Err(refusal) => self.refusal = Some(refusal),
         }
     }

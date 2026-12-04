@@ -9,7 +9,7 @@ use std::fmt::Display;
 use chrono::SecondsFormat;
 use comptoir_journal::{
     ActorKey, ChangeAction, ChangeJournalReading, ChangesPage, FieldChange, ListChangesPorts,
-    ListChangesRequest, ListedChange, MAXIMUM_ACTOR_NAME_LENGTH, StationId, list_actors,
+    ListChangesRequest, ListedChange, MAXIMUM_ACTOR_NAME_LENGTH, Source, StationId, list_actors,
     list_changes,
 };
 use comptoir_kernel::{CalendarDay, shown_count, shown_day};
@@ -270,7 +270,10 @@ fn shown_change_of(listed: ListedChange, this_station: StationId) -> ShownJourna
         actor: actor_of(&actor, this_station),
         action: action_of(entry.action()),
         said: said_of(kind),
-        detail_shown: detail_shown(kind, entry.action(), entry.fields(), &names),
+        detail_shown: with_its_source(
+            entry.source(),
+            detail_shown(kind, entry.action(), entry.fields(), &names),
+        ),
         names_shown: names,
     }
 }
@@ -304,7 +307,23 @@ fn change_of(listed: ListedChange, this_station: StationId) -> JournalChange {
                 .collect(),
         },
         fields: entry.fields().iter().map(field_of).collect(),
+        source: entry.source().map(Into::into),
     }
+}
+
+/// The detail of a change opened by where its write started: `Depuis une photo.` before what
+/// changed, alone when nothing else is said.
+fn with_its_source(source: Option<Source>, detail: Option<String>) -> Option<String> {
+    let Some(source) = source else {
+        return detail;
+    };
+    let said = match source {
+        Source::Photo => "Depuis une photo.",
+    };
+    Some(match detail {
+        Some(detail) => format!("{said} {detail}"),
+        None => said.to_string(),
+    })
 }
 
 /// The Tauri commands of the journal, each its operation on the journal of the application.

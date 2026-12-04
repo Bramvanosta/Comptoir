@@ -3,7 +3,7 @@
 
 use chrono::SecondsFormat;
 use comptoir_journal::{
-    Actor, ChangeEntry, ChangeRecorder, Entries, FieldChange, Outcome, StationId,
+    Actor, ChangeEntry, ChangeRecorder, Entries, FieldChange, Outcome, Source, StationId,
 };
 use comptoir_journal::{WriteFailure, WriteUnit};
 use serde_json::{Map, Value};
@@ -153,7 +153,7 @@ pub(crate) async fn insert(
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO change_entry (id, happened_at, station_id, actor_kind, actor_name, \
-         object_kind, object_id, action, fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         object_kind, object_id, action, fields, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(entry.id().hyphenated())
     .bind(
@@ -168,6 +168,7 @@ pub(crate) async fn insert(
     .bind(entry.object_id())
     .bind(entry.action().as_str())
     .bind(fields_as_json(entry.fields()))
+    .bind(entry.source().map(Source::as_str))
     .execute(connection)
     .await
     .map(|_| ())

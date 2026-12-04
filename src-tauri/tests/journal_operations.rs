@@ -13,7 +13,7 @@ use std::sync::Arc;
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::reading_contract::other_station;
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, a_change_entry};
-use comptoir_journal::{Actor, ChangeEntry, ChangeRecorder, FieldChange};
+use comptoir_journal::{Actor, ChangeEntry, ChangeRecorder, FieldChange, Source};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
@@ -194,6 +194,7 @@ async fn ac3_answers_each_change_with_its_actor_told_apart_by_its_kind_its_day_a
                         { "name": "name", "before": "Laiterie exemple" },
                         { "name": "note", "before": null },
                     ],
+                    "source": null,
                 },
                 {
                     "id": entry_id(0xe2).to_string(),
@@ -204,6 +205,7 @@ async fn ac3_answers_each_change_with_its_actor_told_apart_by_its_kind_its_day_a
                     "action": "changed",
                     "object": butter,
                     "fields": [{ "name": "type", "before": "ingredient", "after": "resale" }],
+                    "source": null,
                 },
                 {
                     "id": entry_id(0xe1).to_string(),
@@ -217,6 +219,7 @@ async fn ac3_answers_each_change_with_its_actor_told_apart_by_its_kind_its_day_a
                         { "name": "name", "after": "Beurre exemple" },
                         { "name": "type", "after": "ingredient" },
                     ],
+                    "source": null,
                 },
             ],
             "next": null,
@@ -1087,4 +1090,70 @@ async fn ac2_on_sqlite_a_page_after_a_mark_continues_the_day_and_says_the_change
             &Value::Null,
         )
     );
+}
+
+/// CPT-24.5 AC3: a recipe created from a photo, its component and an article made with it, each
+/// journaled with the source `photo`: the page answers the source, and the detail of each opens
+/// with `Depuis une photo.`, alone when nothing else is said; an entry without a source is said as
+/// before.
+#[tokio::test]
+async fn ac3_an_entry_from_a_photo_opens_its_detail_with_depuis_une_photo() {
+    let mut entries = entries_on(
+        "2026-03-02",
+        0x300,
+        vec![
+            (
+                "article",
+                ARTICLE,
+                vec![FieldChange::created("name", json!("Beurre doux 82 %"))],
+                "created",
+            ),
+            (
+                "recipe",
+                RECIPE,
+                vec![
+                    FieldChange::created("name", json!("Financier noisette")),
+                    FieldChange::created("yield", quantity("24", "piece")),
+                    FieldChange::created("yieldNoun", json!("financiers")),
+                ],
+                "created",
+            ),
+            (
+                "article",
+                SUPPLIER,
+                vec![FieldChange::changed(
+                    "name",
+                    json!("Sucre"),
+                    json!("Sucre glace"),
+                )],
+                "changed",
+            ),
+        ],
+    );
+    let from_a_photo: Vec<ChangeEntry> = entries
+        .drain(..2)
+        .map(|entry| entry.from_source(Some(Source::Photo)))
+        .collect();
+    let journal = InMemory::holding(from_a_photo.into_iter().chain(entries).collect());
+
+    let shown = journal.shown(json!({})).await;
+    let page = journal.page(json!({})).await.expect("a page");
+
+    assert_eq!(
+        every(&shown, "detailShown"),
+        vec![
+            json!(format!("Nom{NARROW}: Sucre devient Sucre glace.")),
+            json!(format!(
+                "Depuis une photo. Rendement{NARROW}: 24 financiers."
+            )),
+            json!("Depuis une photo."),
+        ]
+    );
+    let sources: Vec<Value> = page["changes"]
+        .as_array()
+        .expect("the changes")
+        .iter()
+        .map(|change| change["source"].clone())
+        .collect();
+    assert_eq!(sources, vec![Value::Null, json!("photo"), json!("photo")]);
 }

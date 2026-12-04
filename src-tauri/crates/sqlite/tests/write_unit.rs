@@ -11,11 +11,11 @@ use comptoir_journal::testing::contract::{
 };
 use comptoir_journal::testing::{FixedClock, IdsInOrder};
 use comptoir_journal::{
-    Actor, ChangeAction, ChangeRecorder, Entries, FieldChange, ObjectChange, Outcome,
-    RecordedEntry, WriteUnit,
+    Actor, ChangeAction, ChangeJournalReading, ChangeRecorder, Entries, EntriesAsked, FieldChange,
+    ObjectChange, Outcome, RecordedEntry, WriteUnit,
 };
 use comptoir_sqlite::test_database::TestDatabase;
-use comptoir_sqlite::{SqliteStores, SqliteWriteUnit};
+use comptoir_sqlite::{SqliteReadUnit, SqliteStores, SqliteWriteUnit};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 use tokio::sync::oneshot;
@@ -92,6 +92,7 @@ contract_cases!(
     a_unit_reads_what_a_unit_before_it_committed,
     the_entries_of_one_unit_share_one_time,
     every_actor_action_and_value_is_kept_as_recorded,
+    a_unit_composed_with_a_source_records_it_on_each_entry,
 );
 
 /// A database with one note and its entry, by the person at the station.
@@ -337,4 +338,53 @@ async fn a_number_comes_back_to_the_same_bits() {
         .collect();
     assert_eq!(read.len(), numbers.len());
     assert!(changed.is_empty(), "numbers read back changed: {changed:?}");
+}
+
+/// A row holding a source outside the closed list (CPT-24.5 AC2): the table refuses it, and one
+/// written past its checks, as a tool that ignores them would, fails the read as corrupted, naming
+/// its entry.
+#[tokio::test]
+async fn a_source_outside_the_list_is_refused_and_fails_the_read() {
+    let (harness, recorded) = with_one_entry().await;
+    let row = "INSERT INTO change_entry (id, happened_at, station_id, actor_kind, actor_name, \
+               object_kind, object_id, action, fields, source) VALUES \
+               ('00000000-0000-0000-0000-0000000000ef', '2026-01-15T09:30:00.000000000Z', \
+               '01930000-0000-7000-8000-000000000001', 'person', NULL, 'example-note', 'note-2', \
+               'created', '[{\"name\":\"text\",\"after\":\"Note exemple\"}]', 'radio')";
+    assert_refused(
+        &harness,
+        &recorded,
+        "a source outside the list",
+        row,
+        "",
+        "CHECK constraint failed: change_entry_source_known",
+    )
+    .await;
+
+    let mut connection = harness.pool().acquire().await.expect("a connection");
+    for statement in [
+        "PRAGMA ignore_check_constraints = ON",
+        row,
+        "PRAGMA ignore_check_constraints = OFF",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *connection)
+            .await
+            .expect(statement);
+    }
+    drop(connection);
+    let read = SqliteReadUnit::new(harness.pool().clone())
+        .latest_entries(EntriesAsked {
+            count: 2,
+            before: None,
+            actor: None,
+        })
+        .await;
+
+    let failure = read.expect_err("a source outside the list").to_string();
+    assert!(
+        failure.contains("entry of the change journal 00000000-0000-0000-0000-0000000000ef")
+            && failure.contains("its source is none the journal knows"),
+        "{failure}"
+    );
 }

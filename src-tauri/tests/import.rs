@@ -10,15 +10,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::Mutex;
 
-use comptoir_journal::StationId;
 use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::time;
+use comptoir_journal::{
+    Actor, ChangeAction, ChangeRecorder, Entries, FieldChange, ObjectChange, Outcome, Source,
+    StationId, WriteUnit,
+};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::create_article_inner;
 use comptoir_lib::import::{ImportDialogs, import_from_the_menu, reason_of};
 use comptoir_lib::purchasing::Purchasing;
-use comptoir_sqlite::{Database, ImportError, SchemaObject};
+use comptoir_sqlite::{Database, ImportError, SchemaObject, SqliteWriteUnit};
 use serde_json::json;
 use support::{NOW, OnSqlite, arguments};
 use tempfile::TempDir;
@@ -318,5 +321,71 @@ fn each_refusal_says_which() {
             std::io::ErrorKind::StorageFull
         ))),
         "La copie de la base actuelle n'a pas pu être écrite à côté d'elle."
+    );
+}
+
+/// CPT-24.5 AC4: an entry from a photo, exported and imported into an empty station, keeps its
+/// source; an entry from nowhere else keeps none.
+#[tokio::test]
+async fn the_source_of_an_entry_is_kept_through_an_export_and_an_import() {
+    let elsewhere = TempDir::new().expect("a folder");
+    let exported = OnSqlite::new().await;
+    create_article_inner(
+        &exported.ports(),
+        arguments(json!({ "name": "Farine exemple", "type": "ingredient", "unit": "gram" })),
+    )
+    .await
+    .expect("the article");
+    let recorder = ChangeRecorder::new(
+        Arc::new(FixedClock::at(time(NOW))),
+        Arc::new(UuidV7Generator),
+        exported
+            .database
+            .kept_station()
+            .await
+            .expect("the station")
+            .expect("a station made"),
+    )
+    .from_source(Source::Photo);
+    SqliteWriteUnit::new(exported.database.pool().clone(), recorder)
+        .run(&Actor::Person, async |_, entries: &mut Entries| {
+            entries.record(ObjectChange {
+                object_kind: "recipe".to_string(),
+                object_id: "recette-exemple".to_string(),
+                action: ChangeAction::Created,
+                fields: vec![FieldChange::created("name", json!("Cake exemple"))],
+            });
+            Ok(Outcome::Commit(()))
+        })
+        .await
+        .expect("an entry from a photo");
+    let file = elsewhere.path().join("Comptoir 2026-03-02.comptoir");
+    exported
+        .database
+        .export(&file, &FixedClock::at(time(NOW)), "1.2.3-exemple")
+        .await
+        .expect("the export");
+    let empty = an_empty_station().await;
+    let dialogs = DialogsStandIn::answering(Some(file));
+
+    import_from_the_menu(
+        &empty.database,
+        &dialogs,
+        &FixedStationTime::at(time(NOW), 1),
+    )
+    .await;
+
+    assert_eq!(dialogs.refused(), Vec::<String>::new());
+    let sources: Vec<(String, Option<String>)> =
+        sqlx::query_as("SELECT object_kind, source FROM change_entry ORDER BY recording_number")
+            .fetch_all(empty.database.pool())
+            .await
+            .expect("the entries");
+    assert_eq!(
+        sources,
+        [
+            ("article".to_string(), None),
+            ("recipe".to_string(), Some("photo".to_string()))
+        ]
     );
 }
