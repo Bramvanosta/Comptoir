@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { SCREENS, COMPARED_SCREENS, AI_SCREENS, X, T } from "./screens.mjs";
 import { REFERENCE } from "./reference.mjs";
 import { IDEAS, FAMILIES } from "./ideas.mjs";
+import { PROPOSALS } from "./proposals.mjs";
 import { CATALOGUE } from "./pastry.mjs";
 import { PRINT_CSS, FILES as PRINT_FILES, paginated } from "./print.mjs";
 
@@ -281,10 +282,23 @@ grid("historique", ", C", (f) => `C-${f}.dc.html`, (i, t) => page(t, shot("c-" +
   });
 }
 
+// ---------- page "À discuter": proposals drawn apart, each with its note, before they go into the reference ----------
+{
+  const pg = "propositions", NOTE = 520, PAIR = W + GAP + NOTE + 2 * GAP;
+  notes["prop-title"] = { x: 0, y: 0, text: "À discuter : des propositions à part, avant de les reporter dans les écrans", kind: "title1", page: pg, maxW: 2 * PAIR };
+  let y = TITLE;
+  PROPOSALS.forEach(([file, title, build, note, w, h], i) => {
+    const x = (i % 2) * PAIR;
+    add(`${file}.dc.html`, page(title, build(), "light", w, h), { x, y, w, h, title, page: pg, radius: 12 });
+    notes[`prop-${file}`] = { x: x + W + GAP, y, w: NOTE, page: pg, fill: "gray", size: "s", text: note };
+    if (i % 2 === 1 || i === PROPOSALS.length - 1) y += 800 + ROW + 80;
+  });
+}
+
 writeFileSync(`${project}/canvas.json`, JSON.stringify({
   v: 3, createdOnFiles: { v: 1, at: now }, title: "Comptoir, Prune A, les écrans",
-  launch: { view: "canvas", page: "ia" },
-  pages: [{ id: "ia", name: "IA" }, { id: "clair", name: "A, clair" }, { id: "sombre", name: "A, sombre" }, { id: "icones", name: "Icônes" }, { id: "jalons", name: "Jalons suivants" }, { id: "idees", name: "Idées futures" }, { id: "impression", name: "Impression" }, { id: "historique", name: "Historique" }],
+  launch: { view: "canvas", page: "propositions" },
+  pages: [{ id: "propositions", name: "À discuter" }, { id: "ia", name: "IA" }, { id: "clair", name: "A, clair" }, { id: "sombre", name: "A, sombre" }, { id: "icones", name: "Icônes" }, { id: "jalons", name: "Jalons suivants" }, { id: "idees", name: "Idées futures" }, { id: "impression", name: "Impression" }, { id: "historique", name: "Historique" }],
   boards, order, notes,
   designSystems: [{ title: "Comptoir, Prune A", namespace: "prune", artifact: dsUrl, version: dsVersion || null, copiedAt: now }],
 }, null, 2) + "\n");
