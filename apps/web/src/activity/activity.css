@@ -8,11 +8,6 @@
 }
 
 /* The mockup's `.sub`. */
-.activity-subtitle {
-  margin: var(--space-2) 0 0;
-  color: var(--muted);
-}
-
 /* The mockup's `h3` of a day. */
 .activity-day {
   display: grid;

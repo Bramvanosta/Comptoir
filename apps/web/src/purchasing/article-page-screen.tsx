@@ -3,10 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { Path } from "../routes/paths.ts";
-import { ArticleHeader } from "./article-header.tsx";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ArticleDeletion } from "./article-deletion.tsx";
+import { ArticleHeader } from "./article-header.tsx";
 import { ArticleOffers } from "./article-offers.tsx";
-import { ArticlePrices } from "./article-prices.tsx";
 import {
   type ArticlePageState,
   type Offer,
@@ -14,6 +14,7 @@ import {
   ReadAgain,
   useArticlePage,
 } from "./article-page.ts";
+import { ArticlePrices } from "./article-prices.tsx";
 import "./article-page.css";
 
 /** The page of an article the API answered: its head, then its offers. */
@@ -97,7 +98,7 @@ function ArticlePage({
   if (page.status === PageStatus.Unknown) {
     return (
       <>
-        <h1>{t("purchasing.article.unknown")}</h1>
+        <ScreenToolbar title={t("purchasing.article.unknown")} />
         <p>
           <Link to={Path.Purchasing}>{t("purchasing.article.backToArticles")}</Link>
         </p>
@@ -106,7 +107,7 @@ function ArticlePage({
   }
   return page.status === PageStatus.Failed ? (
     <>
-      <h1>{t("purchasing.title")}</h1>
+      <ScreenToolbar title={t("purchasing.title")} />
       <ListingFailure message={t("purchasing.article.loadFailed")} onRetry={onRetry} />
     </>
   ) : null;

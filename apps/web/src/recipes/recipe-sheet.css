@@ -6,16 +6,10 @@
   min-width: 0;
 }
 
-.recipe-sheet-title {
-  margin: 0;
-  font-size: var(--figure-xl-size);
-  line-height: 1.1;
-}
-
-/* The chips of the head on the left, the print button and the mode switch on the right. */
+/* The chips of the head. */
 .recipe-sheet-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: var(--space-10);
 }
@@ -48,18 +42,6 @@
   color: var(--muted);
   font-size: var(--caption-size);
   font-weight: 500;
-}
-
-.recipe-sheet-tools {
-  display: grid;
-  grid-auto-flow: column;
-  align-items: center;
-  column-gap: var(--space-8);
-}
-
-.recipe-sheet-tools .ui-button svg {
-  width: 17px;
-  height: 17px;
 }
 
 /* The mockup's `.fichecols`: the quantities in a narrow column, the method in a wide one. */

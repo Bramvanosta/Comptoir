@@ -1,97 +1,14 @@
-/* The mockup's `.app` and `.side`: the navigation a band on the left of the window, which stays
-   in view while the screen beside it scrolls, Compte at its bottom. The height of the window is
-   `vh`, which Safari 13.1 has: a window of the Mac has no bar that comes and goes, so it is the
-   height `dvh` would give. */
-.shell {
-  display: grid;
-  grid-template-columns: 208px minmax(0, 1fr);
-  align-items: start;
-  min-height: 100vh;
+/* The frame of the application is Prune A's (`Window` of @comptoir/ui); the shell adds the link
+   that skips the sidebar, and hides the sidebar while no area has a screen. */
+.shell[data-empty] .ui-window {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.shell-navigation {
-  position: sticky;
-  top: var(--space-10);
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  height: calc(100vh - 2 * var(--space-10));
-  margin: var(--space-10) 0 var(--space-10) var(--space-10);
-  padding: var(--space-20) var(--space-10);
-  border-radius: var(--radius-12);
-  background: var(--side);
-  color: var(--side-fg);
+.shell[data-empty] .ui-sidebar {
+  display: none;
 }
 
-/* The mockup's `.brand`, the gap to the entries under it. */
-.shell-product {
-  margin-bottom: var(--space-2);
-  padding: 0 var(--space-10);
-  font-family: var(--font-display);
-  font-weight: var(--font-display-weight);
-  font-size: var(--figure-l-size);
-  letter-spacing: var(--font-display-tracking);
-}
-
-.shell-entries {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The gap between two entries, a margin: Safari 13.1 has no gap in a flex container. */
-.shell-entries > :not(:first-child) {
-  margin-top: var(--space-2);
-}
-
-/* The mockup's `.push`: Réglages at the foot of the navigation. */
-.shell-entry[data-area="settings"] {
-  margin-top: auto;
-}
-
-/* The mockup's `.side a`, its opacity of 0.78 mixed into its colour, so that the focus ring
-   keeps its own. */
-.shell-entry a {
-  display: flex;
-  align-items: center;
-  padding: var(--space-10) var(--space-10);
-  border-radius: var(--radius-10);
-  color: var(--side-muted);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.shell-entry a[aria-current="page"] {
-  background: var(--side-selected);
-  color: var(--side-fg);
-}
-
-.ui-keys-focus .shell-entry a:focus {
-  outline: var(--focus-ring-on-side);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.shell-entry svg {
-  flex: none;
-  width: 17px;
-  height: 17px;
-  margin-right: var(--space-10);
-}
-
-/* The mockup's `.screen`. The skip link brings the focus here: the screen itself is no control. */
-.shell-content {
-  min-width: 0;
-  padding: var(--space-24);
-}
-
-.shell-content:focus {
-  outline: none;
-}
-
-/* Out of sight until the keyboard reaches it, first of the page; then over the navigation, under
+/* Out of sight until the keyboard reaches it, first of the page; then over the sidebar, under
    what opens over the page. */
 .shell-skip {
   position: absolute;
@@ -119,20 +36,8 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* On paper, the screen alone: neither the navigation nor the link that skips it, and no margin
-   but the page's (the technical sheet of a recipe, CPT-07.7). */
 @media print {
-  .shell {
-    display: block;
-    min-height: 0;
-  }
-
-  .shell-navigation,
   .shell-skip {
     display: none;
-  }
-
-  .shell-content {
-    padding: 0;
   }
 }

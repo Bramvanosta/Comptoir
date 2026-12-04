@@ -205,3 +205,44 @@ h1 {
   margin-top: var(--space-12);
   color: var(--muted);
 }
+
+/* A window of the frame, smaller than the screen: its sidebar and its toolbar drawn in place,
+   neither sticky nor as high as the page, which a view may not draw apart from the page. */
+.frame {
+  width: 1040px;
+  height: 420px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+}
+
+.frame.is-short {
+  height: 260px;
+}
+
+.frame .ui-window {
+  align-items: stretch;
+  height: 100%;
+  min-height: 0;
+}
+
+.frame .ui-sidebar,
+.frame .ui-main-toolbar,
+.frame .ui-inspector {
+  position: static;
+  height: auto;
+}
+
+.frame .ui-main {
+  min-height: 0;
+}
+
+.frame .ui-split {
+  align-items: stretch;
+  height: calc(100% - var(--size-toolbar));
+}
+
+.frame-text {
+  margin: 0;
+  color: var(--muted);
+}

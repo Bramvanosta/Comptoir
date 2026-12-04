@@ -5,15 +5,16 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useMatch, useNavigate, useParams } from "react-router";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { Path } from "../routes/paths.ts";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ComponentLines } from "./component-lines.tsx";
 import { createdFromAPhotoIn } from "./created-from-a-photo.ts";
+import type { Category } from "./listed-recipes.ts";
 import { RecipeCostCard } from "./recipe-cost-card.tsx";
 import { RecipeHeader } from "./recipe-header.tsx";
-import { RecipeSheet } from "./recipe-sheet.tsx";
-import { type SheetPage, useRecipeSheet } from "./recipe-sheet.ts";
-import { RecipeSteps } from "./recipe-steps.tsx";
-import type { Category } from "./listed-recipes.ts";
 import { type Component, PageStatus, type RecipeShown, useRecipePage } from "./recipe-page.ts";
+import { type SheetPage, useRecipeSheet } from "./recipe-sheet.ts";
+import { RecipeSheet } from "./recipe-sheet.tsx";
+import { RecipeSteps } from "./recipe-steps.tsx";
 import "./recipe-page.css";
 
 /**
@@ -75,7 +76,7 @@ function NotShown({
   if (status === PageStatus.Unknown) {
     return (
       <>
-        <h1>{t("recipes.page.unknown")}</h1>
+        <ScreenToolbar title={t("recipes.page.unknown")} />
         <p>{t("recipes.page.unknownExplanation")}</p>
         <Link to={Path.Home}>{t("recipes.page.backToRecipes")}</Link>
       </>
@@ -83,7 +84,7 @@ function NotShown({
   }
   return (
     <>
-      <h1>{t("recipes.title")}</h1>
+      <ScreenToolbar title={t("recipes.title")} />
       {status === PageStatus.Failed ? (
         <ListingFailure message={t("recipes.page.loadFailed")} onRetry={onRetry} />
       ) : null}

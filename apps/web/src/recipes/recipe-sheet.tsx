@@ -4,11 +4,12 @@ import { useTranslation } from "react-i18next";
 import { generatePath, Link } from "react-router";
 import { TYPE_SHOWN } from "../purchasing/article-types.ts";
 import { Path } from "../routes/paths.ts";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import type { BadgeShown } from "./component-line.tsx";
 import type { Category } from "./listed-recipes.ts";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
-import { badgeOfCategory, type Sheet, type SheetShown } from "./recipe-sheet.ts";
 import { RecipePrintedPage } from "./recipe-printed-page.tsx";
+import { badgeOfCategory, type Sheet, type SheetShown } from "./recipe-sheet.ts";
 import { StepTimePills } from "./step-time-pills.tsx";
 import "./recipe-sheet.css";
 
@@ -166,7 +167,7 @@ function Method({ sheet }: { readonly sheet: Sheet }): ReactElement {
   );
 }
 
-/** The head of the sheet: the badge, the name, the category and the batch, then the tools. */
+/** The head of the sheet: the toolbar with the name and the tools, then the category and the batch. */
 function SheetHead({ shown }: { readonly shown: SheetShown }): ReactElement {
   const { t } = useTranslation();
   const { sheet, categories } = shown;
@@ -174,15 +175,20 @@ function SheetHead({ shown }: { readonly shown: SheetShown }): ReactElement {
   const badge = badgeOfCategory(category);
   return (
     <header className="recipe-page-head">
-      <div className="recipe-page-title">
-        {badge === undefined ? null : (
-          <Badge colour={badge.colour} icon={badge.icon} size={BadgeSize.Large} />
-        )}
-        <div className="recipe-page-name">
-          <p className="ui-label">{t("recipes.title")}</p>
-          <h1 className="recipe-sheet-title">{sheet.name}</h1>
-        </div>
-      </div>
+      <ScreenToolbar
+        title={sheet.name}
+        subtitle={t("recipes.title")}
+        isReachedFromAList
+        {...(badge === undefined ? {} : { badge })}
+      >
+        {sheet.printAvailable ? (
+          <Button onClick={() => window.print()}>
+            <PrinterIcon aria-hidden />
+            {t("recipes.sheet.print")}
+          </Button>
+        ) : null}
+        <RecipeModeSwitch recipeId={sheet.id} mode={RecipeMode.Sheet} />
+      </ScreenToolbar>
       <div className="recipe-sheet-bar">
         <p className="recipe-page-chips">
           {category === undefined || badge === undefined ? null : (
@@ -196,15 +202,6 @@ function SheetHead({ shown }: { readonly shown: SheetShown }): ReactElement {
             {sheet.batchShown} <small>{t("recipes.page.perBatch")}</small>
           </span>
         </p>
-        <div className="recipe-sheet-tools">
-          {sheet.printAvailable ? (
-            <Button onClick={() => window.print()}>
-              <PrinterIcon aria-hidden />
-              {t("recipes.sheet.print")}
-            </Button>
-          ) : null}
-          <RecipeModeSwitch recipeId={sheet.id} mode={RecipeMode.Sheet} />
-        </div>
       </div>
     </header>
   );

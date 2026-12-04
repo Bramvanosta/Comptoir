@@ -1,17 +1,18 @@
-import { Badge, BadgeSize, InlineField, InlineFieldSize, Popover, TriggerLook } from "@comptoir/ui";
+import { InlineField, InlineFieldSize, Popover, TriggerLook } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ErrorDto } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
-import { CategoryPicker } from "./category-picker.tsx";
-import { RecipeMenu } from "./recipe-menu.tsx";
-import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
-import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
-import type { Category } from "./listed-recipes.ts";
 import { type Sent, sent } from "../api/sent.ts";
-import type { Recipe } from "./recipe-page.ts";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { LONGEST_NAME } from "../typed-lengths.ts";
+import { CategoryPicker } from "./category-picker.tsx";
+import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
+import type { Category } from "./listed-recipes.ts";
+import { RecipeMenu } from "./recipe-menu.tsx";
+import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
+import type { Recipe } from "./recipe-page.ts";
 import { YieldForm } from "./yield-form.tsx";
 
 /** What is said beside the name when the core refused it, or did not answer. */
@@ -67,8 +68,6 @@ function RecipeName({
 
   return (
     <>
-      {/* The title as assistive technology reads it; the field shows it to the eye. */}
-      <h1 className="visually-hidden">{recipe.name}</h1>
       <InlineField
         label={t("recipes.page.name")}
         value={recipe.name}
@@ -137,17 +136,25 @@ export function RecipeHeader({
   const [said, setSaid] = useState<string | undefined>(undefined);
   return (
     <header className="recipe-page-head">
+      <ScreenToolbar
+        title={recipe.name}
+        subtitle={t("recipes.title")}
+        isReachedFromAList
+        {...(category === undefined
+          ? {}
+          : {
+              badge: {
+                colour: CATEGORY_COLOUR[category.colour],
+                icon: CATEGORY_ICON[category.icon],
+              },
+            })}
+      >
+        <RecipeModeSwitch recipeId={recipe.id} mode={RecipeMode.Editing} />
+        <RecipeMenu recipe={recipe} onSaid={setSaid} />
+      </ScreenToolbar>
       <div className="recipe-page-facts">
         <div className="recipe-page-title">
-          {category === undefined ? null : (
-            <Badge
-              colour={CATEGORY_COLOUR[category.colour]}
-              icon={CATEGORY_ICON[category.icon]}
-              size={BadgeSize.Large}
-            />
-          )}
           <div className="recipe-page-name">
-            <p className="ui-label">{t("recipes.title")}</p>
             <RecipeName recipe={recipe} onChanged={onChanged} />
           </div>
         </div>
@@ -160,10 +167,6 @@ export function RecipeHeader({
           />
           <YieldChip recipe={recipe} onChanged={onChanged} />
         </div>
-      </div>
-      <div className="recipe-page-tools">
-        <RecipeModeSwitch recipeId={recipe.id} mode={RecipeMode.Editing} />
-        <RecipeMenu recipe={recipe} onSaid={setSaid} />
       </div>
       {said === undefined ? null : (
         // An alert, which assistive technology says as it arrives.

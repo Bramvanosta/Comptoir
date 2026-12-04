@@ -1,9 +1,10 @@
-import { Badge, BadgeSize, Button, ButtonVariant, Popover, TriggerLook } from "@comptoir/ui";
+import { Button, ButtonVariant, Popover, TriggerLook } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ArticleConversions } from "./article-conversions.tsx";
 import { type ArticleChangeNotDone, ArticleName } from "./article-name.tsx";
 import type { Article } from "./article-page.ts";
@@ -97,9 +98,9 @@ function TypeChip({
 }
 
 /**
- * The head of the page of an article: the badge of its type, its name changed where it is shown,
- * then the chips of its type and of its unit, which open the choice of another type and the
- * conversions of the article; what acts on the whole article on the right.
+ * The head of the page of an article: the toolbar with the badge of its type, its name and what
+ * acts on the whole article; then its name changed where it is shown and the chips of its type and
+ * of its unit, which open the choice of another type and the conversions of the article.
  */
 export function ArticleHeader({
   article,
@@ -117,11 +118,17 @@ export function ArticleHeader({
   const shown = TYPE_SHOWN[article.type];
   return (
     <header className="article-page-head">
+      <ScreenToolbar
+        title={article.name}
+        subtitle={t("purchasing.article.where")}
+        isReachedFromAList
+        badge={{ colour: shown.colour, icon: shown.icon }}
+      >
+        {actions}
+      </ScreenToolbar>
       <div className="article-page-facts">
         <div className="article-page-title">
-          <Badge colour={shown.colour} icon={shown.icon} size={BadgeSize.Large} />
           <div className="article-page-names">
-            <p className="ui-label">{t("purchasing.article.where")}</p>
             <ArticleName article={article} onChanged={onChanged} />
           </div>
         </div>
@@ -130,7 +137,6 @@ export function ArticleHeader({
           <ArticleConversions article={article} onChanged={onConversionsChanged} />
         </div>
       </div>
-      <div className="article-page-actions">{actions}</div>
     </header>
   );
 }

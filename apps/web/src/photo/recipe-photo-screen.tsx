@@ -23,8 +23,9 @@ import { useNavigate } from "react-router";
 import type { PhotoGiven, PhotoReading } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { Path } from "../routes/paths.ts";
-import { RecipeDraftForm } from "./recipe-draft.tsx";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { addressOfJpeg, base64Of, carriesAFile, fileIn, transferOf } from "./photo-files.ts";
+import { RecipeDraftForm } from "./recipe-draft.tsx";
 import "./recipe-photo.css";
 
 /** How often the screen asks the core where the reading stands while it reads. */
@@ -303,21 +304,17 @@ export function RecipePhotoScreen(): ReactElement {
   const isDrafted = reading?.state === "drafted";
   return (
     <div className="photo-screen">
-      <div className="photo-head">
-        <div>
-          <p className="ui-label">{t("recipes.title")}</p>
-          <h1>{t("recipes.photo.title")}</h1>
-          {isDrafted ? <p className="photo-subtitle">{t("recipes.photo.draft.subtitle")}</p> : null}
-        </div>
-        <div className="photo-head-actions">
-          <Button onClick={() => void cancel()}>{t("recipes.photo.cancel")}</Button>
-          {isDrafted ? (
-            <Button type={ButtonType.Submit} variant={ButtonVariant.Primary} form={DRAFT_FORM}>
-              {t("recipes.photo.draft.create")}
-            </Button>
-          ) : null}
-        </div>
-      </div>
+      <ScreenToolbar
+        title={t("recipes.photo.title")}
+        subtitle={isDrafted ? t("recipes.photo.draft.subtitle") : t("recipes.title")}
+      >
+        <Button onClick={() => void cancel()}>{t("recipes.photo.cancel")}</Button>
+        {isDrafted ? (
+          <Button type={ButtonType.Submit} variant={ButtonVariant.Primary} form={DRAFT_FORM}>
+            {t("recipes.photo.draft.create")}
+          </Button>
+        ) : null}
+      </ScreenToolbar>
       <p className="photo-unreachable" role="status">
         {isUnreachable ? t("recipes.photo.unreachable") : ""}
       </p>

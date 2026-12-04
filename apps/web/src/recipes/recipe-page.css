@@ -27,16 +27,6 @@
   min-width: 0;
 }
 
-/* The mode switch (CPT-07.7) and the menu of the recipe side by side, a grid's gap between. */
-.recipe-page-tools {
-  display: grid;
-  flex: none;
-  grid-auto-flow: column;
-  align-items: center;
-  column-gap: var(--space-8);
-  margin-left: var(--space-16);
-}
-
 .recipe-page-said {
   flex: 1 0 100%;
   margin-top: var(--space-10);
@@ -47,10 +37,6 @@
   display: flex;
   align-items: center;
   min-width: 0;
-}
-
-.recipe-page-title > :not(:first-child) {
-  margin-left: var(--space-16);
 }
 
 .recipe-page-name {

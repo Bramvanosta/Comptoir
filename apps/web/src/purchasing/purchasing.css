@@ -7,33 +7,12 @@
   min-width: 0;
 }
 
-/* The mockup's `.head`: the title and what the tab lists on the left, the tabs on the right. The
-   gap, on a line and between lines, is half on each side of each, the head drawn half a gap out
-   on each side: Safari 13.1 has no gap in a flex container. */
-.purchasing-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin: calc(0px - var(--space-6)) calc(0px - var(--space-8));
-}
-
-.purchasing-head > :nth-child(n) {
-  margin: var(--space-6) var(--space-8);
-}
-
 /* The panel of a tab: its parts one under the other, as the screen's. */
 .purchasing-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--space-16);
   min-width: 0;
-}
-
-/* The mockup's `.sub`. */
-.purchasing-summary {
-  margin: var(--space-2) 0 0;
-  color: var(--muted);
 }
 
 /* The mockup's `.tools`: the search, the filter by type and the creation of an article, half a

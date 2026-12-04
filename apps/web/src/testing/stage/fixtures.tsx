@@ -1,13 +1,16 @@
 import { Button } from "@comptoir/ui";
 import { type ReactElement, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { CoreFailure, desktopApi } from "../../api/desktop-client.ts";
 import { Area } from "../../routes/areas.ts";
 import type { ApplicationScreen } from "../../routes/screens.tsx";
+import { ScreenToolbar } from "../../shell/screen-toolbar.tsx";
 import {
   AreaFixturePath,
   BARE_FIXTURE_PATH,
   FIXTURE_SUPPLIER,
   FixturePath,
+  PAGE_FIXTURE_PATH,
 } from "./fixture-paths.ts";
 
 // An example of a text, in a fixture: nothing of the catalog.
@@ -132,18 +135,37 @@ const LINES = Array.from({ length: LINE_COUNT }, (_, index) => `Exemple de ligne
  * titles are examples, nothing of the catalog.
  */
 export const AREA_FIXTURES: readonly ApplicationScreen[] = [
-  { path: AreaFixturePath.Recipes, area: Area.Recipes, element: <h1>{"Exemple de recettes"}</h1> },
+  {
+    path: AreaFixturePath.Recipes,
+    area: Area.Recipes,
+    element: (
+      <>
+        <ScreenToolbar title="Exemple de recettes" subtitle="Exemple de sous-titre" />
+        <p>{"Exemple de contenu"}</p>
+      </>
+    ),
+  },
   {
     path: AreaFixturePath.Purchasing,
     area: Area.Purchasing,
-    element: <h1>{"Exemple d'achats"}</h1>,
+    element: (
+      <>
+        <ScreenToolbar title="Exemple d'achats" />
+        <Link to={PAGE_FIXTURE_PATH}>{"Exemple d'article"}</Link>
+      </>
+    ),
+  },
+  {
+    path: PAGE_FIXTURE_PATH,
+    area: Area.Purchasing,
+    element: <ScreenToolbar title="Exemple d'article" isReachedFromAList />,
   },
   {
     path: AreaFixturePath.Activity,
     area: Area.Activity,
     element: (
       <>
-        <h1>{"Exemple d'activité"}</h1>
+        <ScreenToolbar title="Exemple d'activité" />
         <ol>
           {LINES.map((line) => (
             <li key={line}>
@@ -157,7 +179,7 @@ export const AREA_FIXTURES: readonly ApplicationScreen[] = [
   {
     path: AreaFixturePath.Settings,
     area: Area.Settings,
-    element: <h1>{"Exemple de réglages"}</h1>,
+    element: <ScreenToolbar title="Exemple de réglages" />,
   },
 ];
 
