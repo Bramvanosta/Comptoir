@@ -68,15 +68,17 @@
 .pa-btn.is-icon { width: var(--size-control); padding: 0; }
 .pa-btn.is-icon.is-small { width: var(--size-control-small); }
 .pa-btn.is-dim { opacity: .4; }
-.pa-seg { display: inline-flex; height: var(--size-control); padding: 2px; gap: 2px; border-radius: var(--radius-8); background: var(--track); flex: none; }
+.pa-seg { width: max-content; max-width: 100%; display: inline-flex; height: var(--size-control); padding: 2px; gap: 2px; border-radius: var(--radius-8); background: var(--track); flex: none; }
 .pa-seg button { display: inline-flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-12); border: 0; border-radius: var(--radius-6); background: transparent; color: var(--fg); font: inherit; font-weight: 500; white-space: nowrap; cursor: default; }
 .pa-seg button.is-on { background: var(--track-thumb); font-weight: 600; box-shadow: var(--shadow-thumb); }
 .pa-seg.is-small { height: var(--size-control-small); font-size: 12px; }
 .pa-seg.is-small button { padding: 0 var(--space-10); border-radius: var(--radius-4); }
 .pa-search { height: var(--size-control); display: flex; align-items: center; gap: var(--space-8); padding: 0 var(--space-6) 0 var(--space-10); border-radius: var(--radius-6); border: 1px solid var(--line-strong); background: var(--surface); color: var(--muted); white-space: nowrap; overflow: hidden; flex: none; }
 .pa-search span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-.pa-pop { height: var(--size-control); display: inline-flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-8) 0 var(--space-12); border-radius: var(--radius-6); border: 1px solid var(--line-strong); background: var(--surface); box-shadow: var(--shadow-control); color: var(--fg); font: inherit; font-weight: 600; white-space: nowrap; flex: none; cursor: default; }
-.pa-pop > span { flex: 1; display: flex; align-items: center; gap: var(--space-6); }
+.pa-pop { width: max-content; max-width: 100%; height: var(--size-control); display: inline-flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-8) 0 var(--space-12); border-radius: var(--radius-6); border: 1px solid var(--line-strong); background: var(--surface); box-shadow: var(--shadow-control); color: var(--fg); font: inherit; font-weight: 600; white-space: nowrap; flex: none; cursor: default; }
+.pa-pop > span { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-6); }
+.pa-pop.is-fill { width: 100%; flex: 1 1 auto; }
+.pa-pop.is-fill > span { overflow: hidden; text-overflow: ellipsis; }
 .pa-pop em { font-style: normal; font-weight: 400; color: var(--muted); }
 .pa-pop > .pa-icon:last-child { color: var(--muted); }
 .pa-field { height: var(--size-control); display: flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-10); border-radius: var(--radius-6); border: 1px solid var(--line-strong); background: var(--surface); white-space: nowrap; overflow: hidden; }
@@ -129,7 +131,8 @@
 .pa-figure span { color: var(--muted); }
 
 /* ---------- sections, lists, cards ---------- */
-.pa-head { display: flex; align-items: baseline; gap: var(--space-8); min-height: 22px; margin-bottom: var(--space-12); }
+/* the meta sits beside the title when it fits, and goes whole under it when it does not: never a narrow column */
+.pa-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-8); row-gap: 2px; min-height: 22px; margin-bottom: var(--space-12); }
 .pa-head b { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.01em; font-size: 16px; line-height: 20px; }
 .pa-head > span { color: var(--muted); font-size: 12px; line-height: 16px; }
 .pa-head .pa-badge { align-self: center; }
