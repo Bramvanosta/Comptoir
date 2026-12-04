@@ -99,7 +99,7 @@ const scrOrder = () => screen({ side: side("cmd"),
 // a new order, as a sheet over the list
 const newOrder = X("Sheet", { x: 386, width: 560, hue: "blue", icon: "shopping-bag", title: "Nouvelle commande" },
   X("SheetPart", {}, X("FieldGrid", { columns: "1.4fr 1fr 0.6fr" },
-    field("Client", X("PopUpButton", { icon: "user", value: "Cliente exemple" })),
+    field("Client", X("PopUpButton", { fill: true, icon: "user", value: "Cliente exemple" })),
     field("Le", tf("ven. 11 déc. 2026", { numeric: true })),
     field("À", tf("17:00", { numeric: true }))),
     gap(12, X("Segmented", { items: ["Retrait", "Livraison"], label: "Mode" }))),

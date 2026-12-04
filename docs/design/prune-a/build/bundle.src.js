@@ -65,7 +65,7 @@
       h(Icon, { name: "search", size: 15 }), h("span", null, p.value || p.placeholder), p.shortcut ? h(Kbd, null, p.shortcut) : null);
   }
   function PopUpButton(p) {
-    return h("button", { type: "button", className: "pa-pop", style: p.width ? { width: p.width } : undefined, "aria-haspopup": "listbox" },
+    return h("button", { type: "button", className: cx("pa-pop", yes(p.fill) && "is-fill"), style: p.width ? { width: p.width } : undefined, "aria-haspopup": "listbox" },
       h("span", null, p.icon ? h(Icon, { name: p.icon, size: 15 }) : null, p.label ? h("em", null, p.label) : null, p.value),
       h(Icon, { name: "chevrons-up-down", size: 13 }));
   }

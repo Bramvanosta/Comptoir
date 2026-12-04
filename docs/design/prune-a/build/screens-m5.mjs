@@ -91,7 +91,7 @@ const readPage = (sel, inspector) => screen({ side: side("ach", "fac"),
     X("IconButton", { icon: "ellipsis", label: "Plus", variant: "default" }), B("Enregistrer 2 prix", { variant: "primary" })),
   content: [
     sec("La facture", "", X("Panel", {}, X("FieldGrid", { columns: "1.3fr 0.9fr 1.1fr 0.9fr" },
-      field("Fournisseur", X("PopUpButton", { value: "Laiterie exemple" })), field("Numéro", tf("EX-2041")),
+      field("Fournisseur", X("PopUpButton", { fill: true, value: "Laiterie exemple" })), field("Numéro", tf("EX-2041")),
       field("Prix valables à partir du", tf("28 nov. 2026", { numeric: true })), field("Montant HT", tf("152,80 €", { numeric: true, align: "end" }))))),
     sec("Lignes", "5, dont 2 hausses", T("div", {}, X("List", {}, rowLine(null, sel)),
       T("div", { style: { marginTop: 12 } }, X("Lines", {}, X("Line", { label: "Total des lignes", detail: "égal au montant de la facture", detailTone: "good", value: "152,80 €" }))))),

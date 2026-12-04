@@ -36,7 +36,7 @@ The window is 1280 by 800 points by default: a 232-point sidebar (`size-sidebar`
 - The content is padded `space-24` (`space-48` at its foot); its sections are `space-32` apart; a section's head sits `space-12` above its body.
 - Lists, tables and cards are `radius-10` with a `line` border and no shadow. Rows are at least `size-row` (56 points) high, padded `space-12` by `space-16`, with `space-12` between a badge and its text.
 - Every control is `size-control` (28 points) high, or `size-control-small` (22) inside a row or a card; buttons and fields are `radius-6`. Controls in a row are `space-8` apart; groups of toolbar actions are split by a `ToolbarSeparator`.
-- A pop-up button and a segmented control are as wide as their content, inline; they never stretch to the width of their field or column. A text field may.
+- A pop-up button and a segmented control are as wide as their content, inline, by default. A text field may stretch. A pop-up button takes `fill` where it sits in a row of fields beside text fields that fill theirs, or in a table column, so the row lines up; never in a toolbar, never alone in a column of fields.
 - The inspector is padded `space-24`; its sections are `space-24` apart with a hairline between them.
 - Recipe cards go four to a row and channel cards two to a row, `space-16` apart.
 - Overlays are native: a sheet drops from under the toolbar, a context menu is translucent with the system's blue highlight, the command palette is centred on the content column.

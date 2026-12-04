@@ -152,7 +152,7 @@ const printerSheet = X("Sheet", { x: 486, width: 540, icon: "printer", hue: "sla
     X("ListRow", { hue: "slate", icon: "printer", badgeSize: 28, title: "Imprimante d'étiquettes exemple", subtitle: "USB, rouleau de 58 mm", selected: true }, X("Rate", { tone: "good" }, "choisie")),
     X("ListRow", { hue: "slate", icon: "printer", badgeSize: 28, title: "Imprimante exemple BT", subtitle: "Bluetooth, rouleau de 40 mm" }, B("Choisir", { size: "small" })))),
   X("SheetPart", { divided: true, label: "Le rouleau" }, X("FieldGrid", { columns: "1fr 1fr" },
-    field("Format", X("PopUpButton", { value: "58 × 40 mm" })),
+    field("Format", X("PopUpButton", { fill: true, value: "58 × 40 mm" })),
     field("Étiquettes par rouleau", tf("500", { numeric: true, align: "end" }))),
     mt(16, field("Noirceur", X("Segmented", { items: ["Claire", "Normale", "Foncée"], selected: 1, size: "small", label: "Noirceur" })))),
   X("Actions", {}, B("Imprimer un essai"), T("span", { style: { flex: 1 } }), B("Annuler"), B("Enregistrer", { variant: "primary" })));

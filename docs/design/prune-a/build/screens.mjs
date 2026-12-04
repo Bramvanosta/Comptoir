@@ -296,7 +296,7 @@ const newSheet = X("Sheet", { x: 436, width: 640, title: "Nouvel article", text:
   X("SheetPart", {}, X("FieldGrid", {}, field("Nom", tf("Crème fraîche épaisse", { focused: true })),
     T("div", { style: { display: "flex", gap: 24 } }, field("Type", X("Segmented", { items: ["Ingrédient", "Emballage", "Revendu tel quel"], label: "Type" })), field("Se dose en", X("Segmented", { items: ["Grammes", "Pièces", "Litres"], label: "Se dose en" }))))),
   X("SheetPart", { divided: true, label: "Première offre, facultative" }, X("FieldGrid", { columns: "1.2fr 1fr 0.7fr" },
-    field("Fournisseur", X("PopUpButton", { value: "Laiterie exemple" })), field("Conditionnement", tf("pot de 1 kg")), field("Prix HT", tf("4,80 €", { align: "end", numeric: true })))),
+    field("Fournisseur", X("PopUpButton", { fill: true, value: "Laiterie exemple" })), field("Conditionnement", tf("pot de 1 kg")), field("Prix HT", tf("4,80 €", { align: "end", numeric: true })))),
   X("Actions", {}, B("Annuler"), B("Créer l'article", { variant: "primary" })));
 
 // ---------- the states of M1 ----------
@@ -310,7 +310,7 @@ const refused = (lab, value, text, props = {}) => X("Field", { label: lab },
 
 const newRecipe = X("Sheet", { x: 516, width: 480, title: "Nouvelle recette", text: "Son nom et ce qu'elle donne." },
   X("SheetPart", {}, X("FieldGrid", {}, field("Nom", tf("Tarte amandine", { focused: true })),
-    X("FieldGrid", { columns: "0.8fr 1fr 1.2fr" }, field("Rendement", tf("8", { align: "end", numeric: true })), field("Unité", X("PopUpButton", { value: "Pièces" })), field("Nom d'une pièce", tf("parts"), "Au pluriel")))),
+    X("FieldGrid", { columns: "0.8fr 1fr 1.2fr" }, field("Rendement", tf("8", { align: "end", numeric: true })), field("Unité", X("PopUpButton", { fill: true, value: "Pièces" })), field("Nom d'une pièce", tf("parts"), "Au pluriel")))),
   X("Actions", {}, B("Annuler"), B("Créer la recette", { variant: "primary" })));
 
 // the adder of components: the field under the components, its proposals and the dosing of a new ingredient
@@ -379,7 +379,7 @@ const offerForm = [
       X("ListFormRow", {}, T("div", { style: { flex: 1, display: "flex", flexDirection: "column", gap: 12 } },
         label("Nouvelle offre"),
         field("Fournisseur", X("PopUpButton", { value: "Primeur exemple" })),
-        X("FieldGrid", { columns: "0.8fr 0.7fr 1.2fr" }, field("Taille", tf("250", { align: "end", numeric: true })), field("Unité", X("PopUpButton", { value: "g" })), field("Conditionnement", tf("plaquette", { focused: true }))),
+        X("FieldGrid", { columns: "0.8fr 0.7fr 1.2fr" }, field("Taille", tf("250", { align: "end", numeric: true })), field("Unité", X("PopUpButton", { fill: true, value: "g" })), field("Conditionnement", tf("plaquette", { focused: true }))),
         T("span", { className: "pa-hint" }, "Comme plaque, sac ou carton."),
         X("Actions", {}, B("Annuler", { size: "small" }), B("Ajouter l'offre", { size: "small", variant: "primary" })))))),
   isec("Sert dans", "6 recettes", X("Lines", {}, ["Tartelette citron meringuée", "Financier noisette", "Pâte sucrée"].map((n) => X("Line", { label: n }, X("Icon", { name: "chevron-right", size: 14 }))))),
@@ -691,7 +691,7 @@ const importSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "lavender", ic
   X("SheetPart", {}, T("div", { style: { display: "grid", gridTemplateColumns: "280px minmax(0, 1fr)", gap: 28, alignItems: "start" } },
     paper("fiche-cake-citron.jpg", ["Cake citron pavot (2 cakes)", "250 g farine", "200 g sucre", "150 g beurre fondu", "4 oeufs (200 g)", "zestes 2 citrons", "20 g pavot", "", "blanchir oeufs + sucre, zestes", "farine, pavot, puis beurre", "cuire 45 min à 165, four ventilé"]),
     T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
-      X("FieldGrid", { columns: "2fr 1fr 1fr" }, field("Nom", tf("Cake citron pavot")), field("Catégorie", X("PopUpButton", { value: "Biscuits" })), field("Une fournée donne", tf("2 cakes"))),
+      X("FieldGrid", { columns: "2fr 1fr 1fr" }, field("Nom", tf("Cake citron pavot")), field("Catégorie", X("PopUpButton", { fill: true, value: "Biscuits" })), field("Une fournée donne", tf("2 cakes"))),
       T("div", {}, T("div", { className: "pa-label", style: { marginBottom: 8 } }, "Composants, 6"), X("List", {},
         comp("slate", "farine", "Farine T55", "250 g"),
         comp("slate", "sucre", "Sucre semoule", "200 g"),
@@ -707,7 +707,7 @@ const importSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "lavender", ic
 
 const line = (hue, icon, title, sub, end, tone) => X("ListRow", { hue, icon, badgeSize: 28, title, subtitle: sub, ...(tone ? { subtitleTone: tone } : {}) }, end, X("IconButton", { icon: "x", label: "Laisser cette ligne" }));
 const invoiceSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "slate", icon: "receipt", title: "Lire une facture", text: "Facture EX-2041 du 28 nov. 2026, 5 lignes." },
-  X("SheetPart", {}, X("FieldGrid", { columns: "1fr 1fr 2fr" }, field("Fournisseur", X("PopUpButton", { value: "Laiterie exemple" })), field("Prix valables à partir du", tf("28 nov. 2026", { numeric: true })), T("div"))),
+  X("SheetPart", {}, X("FieldGrid", { columns: "1fr 1fr 2fr" }, field("Fournisseur", X("PopUpButton", { fill: true, value: "Laiterie exemple" })), field("Prix valables à partir du", tf("28 nov. 2026", { numeric: true })), T("div"))),
   X("SheetPart", { divided: true, label: "Lignes de la facture" }, X("List", {},
     line("gold", "beurre", "Beurre doux 82 %", "« BEURRE DX 82% PLQ 1KG X10 »", X("Change", { before: "9,40 €", after: "9,60 €", tone: "bad" })),
     line("blue", "creme", "Crème liquide 35 %", "« CREME LIQ 35% UHT 1L X6 »", X("Change", { before: "4,05 €", after: "4,15 €", tone: "bad" })),
@@ -761,7 +761,7 @@ const textSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "lavender", icon
   X("SheetPart", {}, T("div", { style: { display: "grid", gridTemplateColumns: "280px minmax(0, 1fr)", gap: 28, alignItems: "start" } },
     T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, label("Texte collé"), X("Panel", {}, X("Text", {}, "Sablés citron, pour 30 pièces. 200 g de farine, 120 g de beurre froid, 80 g de sucre, le zeste d'un citron, une pincée de fleur de sel. Sabler farine et beurre, ajouter sucre et zeste, former un boudin. 1 h au frigo. Détailler, cuire 14 min à 160 °C chaleur tournante."))),
     T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
-      X("FieldGrid", { columns: "2fr 1fr 1fr" }, field("Nom", tf("Sablé citron")), field("Catégorie", X("PopUpButton", { value: "Biscuits" })), field("Une fournée donne", tf("30 pièces"))),
+      X("FieldGrid", { columns: "2fr 1fr 1fr" }, field("Nom", tf("Sablé citron")), field("Catégorie", X("PopUpButton", { fill: true, value: "Biscuits" })), field("Une fournée donne", tf("30 pièces"))),
       T("div", {}, T("div", { className: "pa-label", style: { marginBottom: 8 } }, "Composants, 5"), X("List", {},
         comp("slate", "farine", "Farine T55", "200 g"),
         comp("gold", "beurre", "Beurre doux 82 %", "120 g"),
