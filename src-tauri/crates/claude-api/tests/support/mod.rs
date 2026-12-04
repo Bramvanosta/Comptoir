@@ -11,7 +11,8 @@ pub struct Played {
 }
 
 impl Played {
-    pub async fn answering(status: u16, body: &'static str) -> Self {
+    pub async fn answering(status: u16, body: impl Into<String>) -> Self {
+        let body = body.into();
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
         let port = listener.local_addr().expect("its address").port();
         let (sent, request) = oneshot::channel();
