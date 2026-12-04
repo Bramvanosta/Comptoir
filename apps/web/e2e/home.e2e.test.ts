@@ -50,10 +50,15 @@ test("CPT-03.2 AC1: the background, the text and the title of the page are those
   await expect(body).toHaveCSS("color", await tokenColour("--fg"));
   await expect(title).toHaveCSS("color", await tokenColour("--fg"));
   await expect(title).toHaveCSS("font-weight", await tokenValue("--font-display-weight"));
-  const titleStack = await title.evaluate((element) => getComputedStyle(element).fontFamily);
-  expect(familiesOf(titleStack)).toEqual(await tokenFamilies("--font-display"));
-  const bodyStack = await body.evaluate((element) => getComputedStyle(element).fontFamily);
-  expect(familiesOf(bodyStack)).toEqual(await tokenFamilies("--font-ui"));
+  // Polled: the title can be drawn again between its locator and its reading, which a detached
+  // element answers with an empty stack.
+  const stackOf = (element: Element): string => getComputedStyle(element).fontFamily;
+  await expect
+    .poll(async () => familiesOf(await title.evaluate(stackOf)))
+    .toEqual(await tokenFamilies("--font-display"));
+  await expect
+    .poll(async () => familiesOf(await body.evaluate(stackOf)))
+    .toEqual(await tokenFamilies("--font-ui"));
 
   // The text is set in the system font, which the page does not load (Prune A). A browser fetches
   // a font only for a text that needs it: the title's is asked for, as a text would, through the
