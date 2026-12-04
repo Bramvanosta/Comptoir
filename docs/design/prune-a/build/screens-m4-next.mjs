@@ -829,21 +829,40 @@ export function forecast(EX) {
     BR.icon ? X("Icon", { name: BR.icon, size: Math.round(size * 0.5) }) : MARK);
   const disp = { fontFamily: "var(--font-display)", fontWeight: 800, letterSpacing: "-0.02em", color: INK };
   const LEAD = {};
+  const EXTRA = { pages: 0, lead: null };
   const page = (n, title, ...body) => T("div", { className: "pa", style: { width: 1280, height: 800, background: "#52565b", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" } },
     T("div", { style: { width: PW, height: PH - 20, transform: "scale(0.99)", background: "#fff", boxShadow: "0 4px 18px rgba(0,0,0,.35)", boxSizing: "border-box", padding: "34px 54px 28px", display: "flex", flexDirection: "column", color: INK, fontSize: 13.5, lineHeight: 1.5 } },
       T("div", { style: { display: "flex", alignItems: "center", gap: 10, paddingBottom: 10, marginBottom: 18, borderBottom: `2px solid ${ACC}` } },
         logo(26), T("b", { style: { fontSize: 13 } }, EX.venue), T("span", { style: { flex: 1 } }), T("span", { style: { fontSize: 12, color: SOFT } }, `Dossier prévisionnel ${Y} à ${Y + 2}`)),
-      T("div", { style: { display: "flex", alignItems: "baseline", gap: 14, marginBottom: LEAD[n] ? 8 : 18 } }, T("span", { style: { ...disp, fontSize: 15, color: ACC } }, String(n).padStart(2, "0")), T("span", { style: { ...disp, fontSize: 27 } }, title)),
-      LEAD[n] ? T("div", { style: { fontSize: 16, lineHeight: 1.45, color: INK, borderLeft: `4px solid ${ACC}`, padding: "2px 0 2px 14px", marginBottom: 20, maxWidth: 860 } }, LEAD[n]) : null,
+      T("div", { style: { display: "flex", alignItems: "baseline", gap: 14, marginBottom: LEAD[n] && !title.endsWith("(suite)") ? 8 : 18 } }, T("span", { style: { ...disp, fontSize: 15, color: ACC } }, String(n).padStart(2, "0")), T("span", { style: { ...disp, fontSize: 27 } }, title)),
+      LEAD[n] && !title.endsWith("(suite)") ? T("div", { style: { fontSize: 16, lineHeight: 1.45, color: INK, borderLeft: `4px solid ${ACC}`, padding: "2px 0 2px 14px", marginBottom: 20, maxWidth: 860 } }, EXTRA.lead || LEAD[n]) : null,
       T("div", { style: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: 18 } }, ...body),
-      T("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 11, color: SOFT, paddingTop: 8 } }, T("span", {}, `Établi ${EX.asOf.replace("au ", "le ")}, scénario de base, sans TVA`), T("span", {}, `${n} sur ${PAGES}`))));
+      T("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 11, color: SOFT, paddingTop: 8 } }, T("span", {}, `Établi ${EX.asOf.replace("au ", "le ")}, scénario de base, sans TVA`), T("span", {}, `${n} sur ${PAGES + EXTRA.pages}`))));
   const cellS = (j, kind) => ({ padding: "6px 10px", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", ...(kind === "total" ? { fontWeight: 700, borderTop: `1.5px solid ${INK}` } : { borderTop: "1px solid #e6e1e5" }), ...(kind === "sub" ? { color: SOFT } : {}) });
   // rows: [kind, label, ...values]; kind: row, total, sub
   const isNum = (c) => typeof c === "number" || /^[−–+-]? ?[\d ]*\d(,\d+)?( %| €| ans)?$|^–$/.test(String(c));
-  const ptab = (head, rows, widths, oneLine) => { const right = head.map((_, j) => j > 0 && rows.every((r) => r[j + 1] === "" || r[j + 1] == null || isNum(r[j + 1]))); return T("table", { style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 12.5 } },
-    T("colgroup", {}, ...widths.map((w) => T("col", { style: { width: w } }))),
-    T("thead", {}, T("tr", {}, ...head.map((h, j) => T("th", { style: { padding: "5px 8px", textAlign: right[j] ? "right" : "left", background: TINT, color: INK, fontWeight: 700, borderBottom: `1.5px solid ${ACC}` } }, h)))),
-    T("tbody", {}, ...rows.map(([kind, ...cells]) => T("tr", {}, ...cells.map((c, j) => T("td", { style: { ...cellS(j, kind), textAlign: right[j] ? "right" : "left", ...(right[j] ? {} : { whiteSpace: oneLine ? "nowrap" : "normal" }) } }, j === 0 ? c : fx(c))))))); };
+  // a figure that tells of trouble when it is under zero: the cash, the result, the pay. Red with its minus sign, so it
+  // still reads in black and white; a charge is negative by nature and stays black
+  const WATCH = new Set(["Fin du mois", "Trésorerie au plus bas", "Trésorerie en fin d'année", "Trésorerie fin d'année", "Résultat de l'exercice", "Rémunération par mois", "Rémunération, par mois", "Par mois", "Résultat après cotisations"]);
+  const BAD = "#b3261e";
+  // columns sized on what they hold: a column of figures as wide as its longest figure (or the longest word of its head),
+  // a short text column as wide as its text; the label, or the long text when there is one, takes what is left
+  const ptab = (head, rows, oneLine) => {
+    const right = head.map((_, j) => j > 0 && rows.every((r) => r[j + 1] === "" || r[j + 1] == null || isNum(r[j + 1])));
+    const text = (c, j) => String(j === 0 ? c : fx(c) ?? "");
+    const long = head.map((h, j) => Math.max(0, ...rows.map((r) => text(r[j + 1] ?? "", j).length)));
+    const word = head.map((h) => Math.max(0, ...String(h).split(" ").map((w) => w.length)));
+    const flexCols = head.map((_, j) => !right[j] && long[j] > 24);
+    if (!flexCols.some(Boolean)) flexCols[0] = true;
+    const natural = (j) => Math.max(long[j] * (right[j] ? 7.6 : 7), word[j] * 7.8) + 22;
+    // the months, or the years, side by side share one width, so the columns stay even
+    const series = (h) => MONTHS.includes(h) || /^\d{4}$/.test(String(h));
+    const even = Math.max(0, ...head.map((h, j) => (series(h) ? natural(j) : 0)));
+    const width = (j) => flexCols[j] ? undefined : `${Math.ceil(series(head[j]) ? even : natural(j))}px`;
+    return T("table", { style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 12.5 } },
+    T("colgroup", {}, ...head.map((_, j) => T("col", { style: { width: width(j) } }))),
+    T("thead", {}, T("tr", {}, ...head.map((h, j) => T("th", { style: { padding: "5px 10px", textAlign: right[j] ? "right" : "left", background: TINT, color: INK, fontWeight: 700, borderBottom: `1.5px solid ${ACC}` } }, h)))),
+    T("tbody", {}, ...rows.map(([kind, ...cells]) => T("tr", {}, ...cells.map((c, j) => T("td", { style: { ...cellS(j, kind), textAlign: right[j] ? "right" : "left", ...(right[j] ? {} : { whiteSpace: oneLine || !flexCols[j] ? "nowrap" : "normal" }), ...(typeof c === "number" && Math.round(c) < 0 && (WATCH.has(cells[0]) || WATCH.has(head[j])) ? { color: BAD } : {}) } }, j === 0 ? c : fx(c))))))); };
   // a source: a filled tag when it is firm, an outlined one when it is estimated, so it reads in black and white too
   const chip = (src) => T("span", { style: { display: "inline-block", fontSize: 10.5, fontWeight: 700, padding: "0 7px", borderRadius: 4, marginLeft: 8, verticalAlign: "1px", ...(FIRM_SRC.includes(src) ? { background: ACC, color: "#fff", border: `1px solid ${ACC}` } : { color: ACC, border: `1px solid ${ACC}` }) } }, src);
   const kpi = (label, value, sub) => T("div", { style: { flex: 1, padding: "12px 16px", borderTop: `3px solid ${ACC}`, background: TINT } },
@@ -881,7 +900,7 @@ export function forecast(EX) {
           T("b", {}, pct(FIRM / FIX_ALL, 0)), T("span", {}, "des dépenses sur devis ou contrat"),
           T("b", {}, eur(BE0)), T("span", {}, `de seuil de rentabilité, ${eur(BEPAY)} avec la rémunération visée`)),
         T("div", { style: { ...disp, fontSize: 18, marginTop: 10 } }, "Sur trois ans"),
-        ptab(["", ...yrs], [["row", "Chiffre d'affaires", ...P.map((p) => p.ca)], ["row", "Rémunération, par mois", ...P.map((p) => p.net / 12)], ["row", "Trésorerie en fin d'année", ...P.map((p) => p.close)]], ["40%", "20%", "20%", "20%"]),
+        ptab(["", ...yrs], [["row", "Chiffre d'affaires", ...P.map((p) => p.ca)], ["row", "Rémunération, par mois", ...P.map((p) => p.net / 12)], ["row", "Trésorerie en fin d'année", ...P.map((p) => p.close)]]),
         T("div", { style: { flex: 1 } }),
         T("div", { style: { fontSize: 12, color: SOFT, borderTop: "1px solid #e6e1e5", paddingTop: 10 } }, "Sommaire : le projet, les ventes, les hypothèses, les charges, le compte de résultat, la trésorerie, le financement, les scénarios."))));
   const half = Math.ceil(EX.sales.length / 2);
@@ -915,7 +934,7 @@ export function forecast(EX) {
       ["total", "Résultat de l'exercice", ...P.map((p) => p.net)],
       ["sub", "Par mois", ...P.map((p) => p.net / 12)],
       ["row", "Capacité d'autofinancement", ...P.map((p) => p.caf)],
-    ], ["46%", "18%", "18%", "18%"]),
+    ]),
     T("div", { style: { display: "flex", flexDirection: "column", gap: 14 } },
       kpi("Seuil sans rémunération", eur(BE0), reach ? `atteint fin ${MONTH[reach.i]} ${Y}` : "pas atteint dans l'année"),
       kpi(`Seuil avec ${eur(EX.pay)} par mois`, eur(BEPAY), CA1 >= BEPAY ? `dépassé de ${eur(CA1 - BEPAY)}` : `il manque ${eur(BEPAY - CA1)}`),
@@ -924,7 +943,7 @@ export function forecast(EX) {
     ptab(["", ...MONTHS, "Total"], [
       ...cashRows.slice(1).map(([l, f]) => ["row", l, ...Y1.rows.map(f), sumOf(Y1.rows.map(f))]),
       ["total", "Fin du mois", ...Y1.rows.map((r) => r.close), ""],
-    ], ["17%", ...MONTHS.map(() => "6.25%"), "8%"], true));
+    ], true));
   const TOP = Y1.rows.reduce((b, r, i) => (r.close > Y1.rows[b].close ? i : b), 0);
   const pCashCurve = () => page(10, "Le compte en fin de mois",
     cashCurve(250),
@@ -942,13 +961,13 @@ export function forecast(EX) {
         ...(GRANTS.length ? [["row", "Aides", ...fin.map((f) => f.grant)]] : []), ["row", "Capacité d'autofinancement", ...fin.map((f) => f.caf)],
         ["total", "Ressources", ...fin.map(res)],
         ["total", "Trésorerie en fin d'année", ...closes],
-      ], ["46%", "18%", "18%", "18%"]),
+      ]),
         // the terms of each loan under the plan, where its row is: a table of their own would push the page over
         LOANS.length ? T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 8, lineHeight: 1.5 } }, ...LOANS.map((l) => T("div", {}, `${l.L.label} : ${eur(l.L.amount)}, ${l.L.rate ? `${pct0(l.L.rate)} sur` : "sans intérêt sur"} ${l.L.months / 12} ans, ${eur2(l.payment)} par mois.`))) : null),
       T("div", {}, h3("Investissements"), ptab(["", "Retenu", "Amorti"], [
         ...EX.invest.filter((r) => r[5]).map((r) => ["row", r[2], r[5], r[7] ? `${r[7]} ans` : ""]),
         ["total", "Total", INV_KEPT, ""],
-      ], ["60%", "22%", "18%"]))));
+      ]))));
   // the richer pages: the project, the sales, the charges, the scenarios
   const PJ = EX.project || {};
   const legend = (items) => T("div", { style: { display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 10.5, color: "#4a4450", marginTop: 6 } },
@@ -978,12 +997,12 @@ export function forecast(EX) {
       ...vs.flatMap((v, s) => [
         T("polyline", { points: v.map((val, i) => `${x(i)},${y(val)}`).join(" "), fill: "none", stroke: ACC, strokeWidth: s ? 2 : 3, strokeDasharray: DASH[s] }),
         ...v.map((val, k) => T("circle", { cx: x(k), cy: y(val), r: s ? 3 : 3.5, fill: s || val < 0 ? "#fff" : ACC, stroke: ACC, strokeWidth: 2 })),
-        ...(one ? v.map((val, k) => T("text", { x: x(k), y: y(val) - 9, textAnchor: "middle", fontSize: 12, fill: INK }, fig(val))) : []),
+        ...(one ? v.map((val, k) => T("text", { x: x(k), y: y(val) - 9, textAnchor: "middle", fontSize: 12, fill: val < 0 ? BAD : INK }, fig(val))) : []),
         series[s][0] ? T("text", { x: x(11) + 12, y: ends[s] + 4, fontSize: 12, fontWeight: 700, fill: INK }, series[s][0]) : null]),
       ...MONTHS.map((m, k) => T("text", { x: x(k), y: h - 4, textAnchor: "middle", fontSize: 11.5, fill: SOFT }, m)),
       ...(one ? [] : vs.flatMap((v, s) => { const ry = h + 8 + s * rowH + 13; return [
         T("line", { x1: 0, x2: w, y1: ry - 14, y2: ry - 14, stroke: "#e4dde2" }),
-        ...v.map((val, k) => T("text", { x: x(k), y: ry, textAnchor: "middle", fontSize: 11.5, fontWeight: s ? 400 : 700, fill: INK }, fig(val))),
+        ...v.map((val, k) => T("text", { x: x(k), y: ry, textAnchor: "middle", fontSize: 11.5, fontWeight: s ? 400 : 700, fill: val < 0 ? BAD : INK }, fig(val))),
         T("line", { x1: 0, x2: 22, y1: ry - 4, y2: ry - 4, stroke: ACC, strokeWidth: s ? 2 : 3, strokeDasharray: DASH[s] }),
         T("text", { x: 28, y: ry, fontSize: 11.5, fontWeight: 700, fill: INK }, series[s][0])]; })));
   };
@@ -1000,48 +1019,80 @@ export function forecast(EX) {
   const pSales = () => page(3, "Les ventes",
     ptab(["Vente", "Comment", "Hypothèse", "Chiffre d'affaires", "Part", "Marge", "Source"],
       [...EX.sales.map((s) => { const ca = Y1.sale(s.key), v = Y1.saleCost(s.key); return ["row", s.name, KIND[s.kind], subtitle(s), ca, pct(ca / CA1, 0), ca ? pct((ca - v) / ca, 0) : "–", s.source || ""]; }),
-        ["total", "Total", "", "", CA1, "100 %", pct(MARGIN1 / CA1, 0), ""]], ["15%", "16%", "39%", "11%", "6%", "6%", "7%"]));
-  const pSalesMonths = () => page(4, "Les ventes, mois par mois",
-    // the legend beside the heading and the bars closer together: the table under them keeps its room
-    T("div", {}, T("div", { style: { display: "flex", alignItems: "baseline", gap: 24 } }, h3("Ce que rapporte chaque vente, et ce qu'il en reste"),
-      T("div", { style: { display: "flex", gap: 18, fontSize: 11.5, color: SOFT } },
-        T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, background: ACC, marginRight: 6 } }), "la marge"),
-        T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, border: `1.5px solid ${ACC}`, boxSizing: "border-box", marginRight: 6 } }), "les ingrédients et les parts des ventes"))),
-      T("div", { style: { display: "grid", gridTemplateColumns: "max-content 1fr", gap: "6px 16px", alignItems: "center" } },
-      ...EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key)).flatMap((s) => {
-        const ca = Y1.sale(s.key), m = ca - Y1.saleCost(s.key), top = Math.max(...EX.sales.map((x) => Y1.sale(x.key))) || 1;
-        return [T("span", { style: { fontSize: 13 } }, s.name), T("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
-          T("div", { style: { width: `${(ca / top) * 78}%`, height: 16, display: "flex", border: `1.5px solid ${ACC}`, boxSizing: "border-box" } }, T("i", { style: { width: `${ca ? (m / ca) * 100 : 0}%`, background: ACC } })),
-          T("span", { style: { fontSize: 12.5, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" } }, `${eur(ca)}, dont ${eur(m)} de marge`))];
-      })),
-      ),
-    T("div", {}, h3("Mois par mois"), ptab(["", ...MONTHS, "Total"],
-      [...EX.sales.map((s) => ["row", s.name, ...Y1.rows.map((r) => r.per[s.key].ca), Y1.sale(s.key)]), ["total", "Chiffre d'affaires", ...Y1.rows.map((r) => r.ca), CA1]],
-      ["16%", ...MONTHS.map(() => "6.3%"), "8.4%"], true)));
+        ["total", "Total", "", "", CA1, "100 %", pct(MARGIN1 / CA1, 0), ""]]));
+  // what does not fit goes on: a part that does not fit moves to the next page, under the title and "(suite)"; a
+  // table longer than what is left breaks between two rows, its head repeated, its total on the last part. The heights
+  // are those of the page: a heading 26, a table head 29, a row 31.5, 18 between two parts, and 40 kept free above the foot
+  const ROOM = (lead) => (lead ? 480 : 540);
+  const paginate = (n, title, parts) => {
+    const pages = [[]]; let used = 0, budget = ROOM(LEAD[n]);
+    const turn = () => { pages.push([]); used = 0; budget = ROOM(false); };
+    const put = (el, h) => { used += (pages.at(-1).length ? 18 : 0) + h; pages.at(-1).push(el); };
+    for (const part of parts) {
+      if (!part.table) { if (pages.at(-1).length && used + 18 + part.h > budget) turn(); put(part.el, part.h); continue; }
+      let rows = part.rows, first = true;
+      while (rows.length) {
+        const room = budget - used - (pages.at(-1).length ? 18 : 0) - 26 - 29, fit = Math.floor(room / 31.5);
+        const all = rows.length + (part.total ? 1 : 0) <= fit;
+        if (!all && fit < 3 && pages.at(-1).length) { turn(); continue; }
+        const take = all ? rows : rows.slice(0, fit), last = take.length === rows.length;
+        put(T("div", {}, h3(first ? part.title : `${part.title}, suite`), ptab(part.head, [...take, ...(last && part.total ? [part.total] : [])], part.oneLine)), 26 + 29 + 31.5 * (take.length + (last && part.total ? 1 : 0)));
+        rows = rows.slice(take.length); first = false;
+      }
+    }
+    EXTRA.pages = pages.length - 1;
+    const out = pages.map((body, i) => page(n + i, i ? `${title} (suite)` : title, ...body));
+    EXTRA.pages = 0;
+    return out;
+  };
+  const SALES_LIST = EX.sales.map((s) => ({ name: s.name, months: Y1.rows.map((r) => r.per[s.key].ca), ca: Y1.sale(s.key), m: Y1.sale(s.key) - Y1.saleCost(s.key) }));
+  const salesMonthParts = (list) => {
+    const top = Math.max(...list.map((x) => x.ca)) || 1, monthsTotal = MONTHS.map((_, k) => list.reduce((t, x) => t + x.months[k], 0));
+    return [
+      // the legend beside the heading and the bars closer together: the table under them keeps its room
+      { h: 26 + list.length * 24.5, el: T("div", {}, T("div", { style: { display: "flex", alignItems: "baseline", gap: 24 } }, h3("Ce que rapporte chaque vente, et ce qu'il en reste"),
+        T("div", { style: { display: "flex", gap: 18, fontSize: 11.5, color: SOFT } },
+          T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, background: ACC, marginRight: 6 } }), "la marge"),
+          T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, border: `1.5px solid ${ACC}`, boxSizing: "border-box", marginRight: 6 } }), "les ingrédients et les parts des ventes"))),
+        T("div", { style: { display: "grid", gridTemplateColumns: "max-content 1fr", gap: "6px 16px", alignItems: "center" } },
+          ...list.slice().sort((a, b) => b.ca - a.ca).flatMap((x) => [T("span", { style: { fontSize: 13 } }, x.name), T("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
+            T("div", { style: { width: `${(x.ca / top) * 78}%`, height: 16, display: "flex", border: `1.5px solid ${ACC}`, boxSizing: "border-box" } }, T("i", { style: { width: `${x.ca ? (x.m / x.ca) * 100 : 0}%`, background: ACC } })),
+            T("span", { style: { fontSize: 12.5, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" } }, `${eur(x.ca)}, dont ${eur(x.m)} de marge`))]))) },
+      { table: true, title: "Mois par mois", head: ["", ...MONTHS, "Total"], oneLine: true,
+        rows: list.map((x) => ["row", x.name, ...x.months, x.ca]), total: ["total", "Chiffre d'affaires", ...monthsTotal, list.reduce((t, x) => t + x.ca, 0)] },
+    ];
+  };
+  const pSalesMonths = () => paginate(4, "Les ventes, mois par mois", salesMonthParts(SALES_LIST))[0];
+  // an example that does not fit: twelve sales, six more drawn from the first six, to show the page going on
+  const MORE_SALES = ["Goûters d'anniversaire", "Plateaux pour les bureaux", "Glaces de l'été", "Livraisons à vélo", "Cours en visio", "Coffrets de fin d'année"]
+    .map((name, i) => { const b = SALES_LIST[i], f = [0.35, 0.22, 0.4, 0.3, 0.25, 0.45][i]; return { name, months: b.months.map((v) => Math.round(v * f)), ca: Math.round(b.ca * f), m: Math.round(b.m * f) }; });
+  const pOverflow = (i) => () => { const all = [...SALES_LIST, ...MORE_SALES], ca = all.reduce((t, x) => t + x.ca, 0), m = all.reduce((t, x) => t + x.m, 0);
+    EXTRA.lead = `${eur(m)} de marge sur ${eur(ca)} de ventes, soit ${pct(m / ca, 0)}, en douze ventes.`;
+    const out = paginate(4, "Les ventes, mois par mois", salesMonthParts(all))[i]; EXTRA.lead = null; return out; };
   const pCharges = () => page(7, "Les charges",
     T("div", { style: { display: "grid", gridTemplateColumns: "1.25fr 1fr", gap: 36 } },
       T("div", {}, h3("Chaque mois et chaque année"), ptab(["", "Fourchette", "Mois", "An", "Source"], [
         ...EX.fixed.map((r) => ["row", r.label, r.low === r.high ? "" : `${n0(r.low)} à ${n0(r.high)}`, r.kept, 12 * r.kept, r.status]),
         ...EX.yearly.map(([t, v, m]) => ["row", `${t}, en ${MONTH[m]}`, "", "", v, ""]),
         ["total", "Total", "", sumOf(EX.fixed.map((r) => r.kept)), FIX1 + YEARLY1, ""],
-      ], ["40%", "19%", "13%", "13%", "15%"]),
+      ]),
         FC ? T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, `${FC.label} à ${eur(FC.to)} par mois dès février ${Y + FC.year - 1}, ${FC.text}.`) : null),
       T("div", {}, h3("Le personnel"), STAFF.length || HELPERS.length ? ptab(["", "Coût", "Par an"], [
         ...STAFF.map((p) => ["row", `${p.label}, ${sumOf(p.hours)} h`, `${eur2(p.rate)} de l'heure`, sumOf(p.hours) * p.rate]),
         ...HELPERS.map((s) => ["row", s.helper.label, `${eur(s.helper.cost)} par date`, sumOf(s.dates.map((d, i) => (EX.season[i] ? d : 0))) * s.helper.cost]),
-      ], ["44%", "34%", "22%"]) : T("div", { style: { fontSize: 12 } }, "Aucun."),
-        T("div", { style: { height: 12 } }), h3("En part des ventes"), ptab(["", "Taux", "Sur"], EX.shares.map((sh) => ["row", sh.label, pct0(sh.rate), sh.on === "all" ? "toutes les ventes" : sh.text]), ["40%", "18%", "42%"]),
-        T("div", { style: { height: 12 } }), h3("Au démarrage"), ptab(["", "Montant"], EX.start.map(([t, v]) => ["row", t, v || "à estimer"]), ["72%", "28%"])
+      ]) : T("div", { style: { fontSize: 12 } }, "Aucun."),
+        T("div", { style: { height: 12 } }), h3("En part des ventes"), ptab(["", "Taux", "Sur"], EX.shares.map((sh) => ["row", sh.label, pct0(sh.rate), sh.on === "all" ? "toutes les ventes" : sh.text])),
+        T("div", { style: { height: 12 } }), h3("Au démarrage"), ptab(["", "Montant"], EX.start.map(([t, v]) => ["row", t, v || "à estimer"]))
 )));
   const sens = [0.8, 0.9, 1, 1.1].map((f) => { const y = f === 1 ? Y1 : year(EX, { f }); return [f, y.sum("ca"), y.sum("net") / 12, Math.min(...y.rows.map((r) => r.close))]; });
   const pScenarios = () => page(12, "Scénarios et sensibilité",
     T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 } },
       T("div", {}, h3(SCS.length > 1 ? "La base et les scénarios" : `Base et ${lower(SCS[0].name)}`), ptab(["", "Base", ...SCS.map((sc) => sc.name)], [
         ["row", "Chiffre d'affaires", CA1, ...SCS.map((sc) => sc.Y.sum("ca"))], ["row", "Coûts variables", -VAR1, ...SCS.map((sc) => -sc.Y.sum("variable"))], ["row", "Cotisations", -CONTRIB1, ...SCS.map((sc) => -sc.Y.sum("contrib"))],
-        ["total", "Rémunération par mois", NETM, ...SCS.map((sc) => sc.Y.sum("net") / 12)], ["row", "Trésorerie au plus bas", LOW.close, ...SCS.map((sc) => sc.low.close)]], [`${100 - 17 * (SCS.length + 1)}%`, ...Array(SCS.length + 1).fill("17%")], true),
+        ["total", "Rémunération par mois", NETM, ...SCS.map((sc) => sc.Y.sum("net") / 12)], ["row", "Trésorerie au plus bas", LOW.close, ...SCS.map((sc) => sc.low.close)]], true),
         T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, ...SCS.map((sc) => T("div", {}, `${sc.name} : ${scWhat(sc)}.`)))),
       T("div", {}, h3("Si les ventes varient"), ptab(["Ventes", "Chiffre d'affaires", "Rémunération par mois", "Trésorerie au plus bas"],
-        sens.map(([f, ca, nm, lo]) => [f === 1 ? "total" : "row", f === 1 ? "Base" : (f > 1 ? "+ " : "− ") + Math.round(Math.abs(f - 1) * 100) + " %", ca, nm, lo]), ["22%", "26%", "26%", "26%"]),
+        sens.map(([f, ca, nm, lo]) => [f === 1 ? "total" : "row", f === 1 ? "Base" : (f > 1 ? "+ " : "− ") + Math.round(Math.abs(f - 1) * 100) + " %", ca, nm, lo])),
         T("div", { style: { fontSize: 11.5, color: "#4a4450", marginTop: 6 } }, "Clients, volumes, participants et montants varient ensemble ; les charges restent les mêmes."))),
     T("div", {}, h3(SCS.length > 1 ? "Le compte en fin de mois, scénario par scénario" : `Le compte en fin de mois, base et ${lower(SCS[0].name)}`), cashCurve(SCS.length > 1 ? 150 : 190, [["Base", Y1], ...SCS.map((sc) => [sc.name, sc.Y])])));
   const firmCount = EX.fixed.filter((r) => FIRM_SRC.includes(r.status)).length;
@@ -1062,7 +1113,9 @@ export function forecast(EX) {
     ["Prev2-pdf-couverture", "PDF, la couverture", pCover, "Le dossier pour la banque, en A4 paysage, douze pages : la couverture dit l'essentiel en quatre chiffres, et sur quoi il repose (la part mesurée)."],
     ["Prev2-pdf-projet", "PDF, le projet", pProject, "La présentation que la personne écrit à l'export, ce qu'il faut savoir du projet, et le chiffre d'affaires de chaque mois par vente."],
     ["Prev2-pdf-ventes", "PDF, les ventes", pSales, "Chaque vente : comment elle se prévoit, son hypothèse, sa part, sa marge et sa source."],
-    ["Prev2-pdf-ventes-mois", "PDF, les ventes mois par mois", pSalesMonths, "La suite des ventes : ce que chacune rapporte et ce qu'il en reste, puis chaque mois. Une page qui ne tient pas continue sur la suivante."],
+    ["Prev2-pdf-ventes-mois", "PDF, les ventes mois par mois", pSalesMonths, "La suite des ventes : ce que chacune rapporte et ce qu'il en reste, puis chaque mois."],
+    ["Prev2-pdf-debord", "PDF, quand ça ne tient pas", pOverflow(0), "Un exemple à douze ventes. Ce qui ne tient pas continue sur la page suivante : une partie entière passe à la suite, un tableau trop long se coupe entre deux lignes, son en-tête répété et son total à la fin. Aucun texte ne rétrécit, une ligne ne se coupe jamais."],
+    ["Prev2-pdf-debord-suite", "PDF, la page suivante", pOverflow(1), "La suite porte le titre de la page et « (suite) », sans la phrase d'en-tête ; le dossier compte une page de plus."],
     ["Prev2-pdf-hypotheses", "PDF, les hypothèses", pAssumptions, "Les hypothèses écrites en phrases, chacune avec sa source et sa note : ce que la banque lit pour croire les chiffres."],
     ["Prev2-pdf-hypotheses-charges", "PDF, les hypothèses du calendrier et des charges", pAssumptions2, "La suite des hypothèses : le calendrier, les charges, le personnel, les parts des ventes, les cotisations et les années 2 et 3."],
     ["Prev2-pdf-charges", "PDF, les charges", pCharges, "Chaque charge avec sa fourchette, son montant et sa source ; le personnel, les parts des ventes, le démarrage, les cotisations et la rémunération."],
