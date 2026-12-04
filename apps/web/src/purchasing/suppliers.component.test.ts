@@ -105,7 +105,6 @@ const panelOf = (page: Page, name: string) =>
   inspector(page).getByRole("heading", { level: 2, name });
 const nameField = (page: Page) => page.getByRole("textbox", { name: "Nom du fournisseur" });
 const noteField = (page: Page) => page.getByRole("textbox", { name: "Note du fournisseur" });
-const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Nouveau fournisseur" });
 const dialog = (page: Page) => page.getByRole("alertdialog");
 
@@ -206,7 +205,7 @@ test("CPT-23.17 AC3: in the window, a supplier named and noted by one long word 
   expect(await isWiderThanTheWindow(page)).toBe(false);
 });
 
-test("CPT-06.6 and CPT-25.22: Fournisseurs opens from the tab of Articles, Articles from the sidebar, and the back button comes back", async ({
+test("CPT-25.20 and CPT-25.22: Articles and Fournisseurs are the sub-entries of Achats in the sidebar, with their counts, the screen shown current, and the back button comes back", async ({
   page,
 }) => {
   answerCommand(page, {
@@ -220,17 +219,15 @@ test("CPT-06.6 and CPT-25.22: Fournisseurs opens from the tab of Articles, Artic
       withoutPriceShown: null,
     },
   });
-  await openTheSuppliers(page, "tabs", OF_THE_MOCKUP, "/achats");
-  await expect(tab(page, "Articles")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("Aucun article pour l'instant.")).toBeVisible();
-
-  await tab(page, "Fournisseurs").click();
-  await expect(page).toHaveURL(/\/achats\/fournisseurs$/u);
-  await expect(names(page)).toHaveCount(OF_THE_MOCKUP.length);
+  await openTheSuppliers(page, "sub-entries");
+  await expect(subEntry(page, "Fournisseurs")).toHaveAttribute("aria-current", "page");
+  await expect(subEntry(page, "Fournisseurs")).toHaveText(`Fournisseurs${OF_THE_MOCKUP.length}`);
+  await expect(subEntry(page, "Articles")).toHaveText("Articles15");
 
   await subEntry(page, "Articles").click();
   await expect(page).toHaveURL(/\/achats$/u);
-  await expect(tab(page, "Articles")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Pas encore d'article")).toBeVisible();
+  await expect(subEntry(page, "Articles")).toHaveAttribute("aria-current", "page");
 
   await page.goBack();
   await expect(page).toHaveURL(/\/achats\/fournisseurs$/u);

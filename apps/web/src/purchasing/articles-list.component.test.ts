@@ -1,8 +1,24 @@
 import type { Page } from "@playwright/test";
-import type { ArticleType, ShownArticle, ShownArticles } from "../api/bindings.ts";
 import { REST_BEFORE_ASKING } from "../listing/asked-listing.ts";
 import { anArticle } from "../testing/article-builder.ts";
-import { answerTheArticle } from "../testing/article-page-answered.ts";
+import { answerTheInspector } from "../testing/article-page-answered.ts";
+import {
+  answerOf,
+  article,
+  BOX,
+  BUTTER_ROW,
+  countsOf,
+  FLOUR,
+  LEMON,
+  LIME,
+  listing,
+  listingTheSuppliersOfTheMockup,
+  MOCKUP_COUNTS,
+  OF_THE_MOCKUP,
+  openTheArticles,
+  RECIPES_OF_THE_BUTTER,
+  TEA,
+} from "../testing/articles-of-the-mockup.ts";
 import {
   answerCommand,
   answerCommandOnceReleased,
@@ -10,154 +26,101 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
-import { aShownArticle } from "../testing/shown-article-builder.ts";
-import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import { expect, keepScreen, test } from "../testing/stage.ts";
 
-// Examples, on the fictional articles of the mockup (m1.html, view 5): the core is the test's, in
-// the stage. The core keeps, orders and writes the articles; the screen shows
-// what it answers.
+// Examples, on the fictional articles of the mockup (Prune A, Articles): the core is the test's, in
+// the stage. The core keeps, orders and writes the articles; the screen shows what it answers.
 const MESSAGE = "An example of a message.";
 
-const article = (number: number) =>
-  aShownArticle().withId(`00000000-0000-4000-8000-00000000a0${number}0`);
+const table = (page: Page) => page.getByRole("table", { name: "Articles" });
+const rows = (page: Page) => table(page).getByRole("row");
+/** The names of the articles listed, in their order. */
+const names = (page: Page) => table(page).locator("tbody tr td:first-child b");
+/** The row of an article. */
+const rowNamed = (page: Page, name: string) =>
+  rows(page).filter({ has: page.getByText(name, { exact: true }) });
+/** The cells of the row of an article: its name and its type, its offer, its price. */
+const cellsOf = (page: Page, name: string) => rowNamed(page, name).getByRole("cell");
+const inspector = (page: Page) => page.getByRole("region", { name: "Inspecteur de l'article" });
+/** What the search and the type keep, said beside the table; the inspector says its own. */
+const results = (page: Page) => page.locator(".ui-content").getByRole("status");
+const inspectedName = (page: Page) =>
+  inspector(page).getByRole("textbox", { name: "Nom de l'article" });
 
-const BUTTER = article(1)
-  .named("Beurre doux 82 %")
-  .offeredBy("Laiterie exemple", "1 kg", "plaque", 2)
-  .pricedAt("9,40\u00a0€ / kg", "12 nov. 2026")
-  .build();
-const BOX = article(2)
-  .named("Boîte à tartelette")
-  .ofType("packaging")
-  .offeredBy("Emballages exemple", "100 pièces", "lot")
-  .pricedAt("0,28\u00a0€ / pièce", "8 sept. 2026")
-  .build();
-const CHOCOLATE = article(3)
-  .named("Chocolat noir 64 %")
-  .offeredBy("Chocolatier exemple", "5 kg", "sac")
-  .pricedAt("14,80\u00a0€ / kg", "2 oct. 2026")
-  .build();
-const LEMON = article(4)
-  .named("Citron jaune")
-  .offeredBy("Primeur exemple", "5 kg", "cagette")
-  .pricedAt("3,20\u00a0€ / kg", "17 nov. 2026")
-  .build();
-const LIME = article(5).named("Citron vert").withoutAnOffer().build();
-const FLOUR = article(6)
-  .named("Farine T55")
-  .offeredBy("Minoterie exemple", "25 kg", "sac")
-  .pricedAt("0,92\u00a0€ / kg", "3 nov. 2026")
-  .build();
-const EGGS = article(7)
-  .named("Oeufs entiers liquides")
-  .offeredBy("Grossiste exemple", "2 kg", "bidon")
-  .pricedAt("4,60\u00a0€ / kg", "20 oct. 2026")
-  .build();
-const SUGAR = article(8)
-  .named("Sucre semoule")
-  .offeredBy("Grossiste exemple", "10 kg", "sac")
-  .pricedAt("1,35\u00a0€ / kg", "3 nov. 2026")
-  .build();
-const TEA = article(9)
-  .named("Thé vert en vrac")
-  .ofType("resold_as_it_is")
-  .offeredBy("Grossiste exemple", "1 kg", "sachet")
-  .pricedAt("38,00\u00a0€ / kg", "8 sept. 2026")
-  .build();
-// The articles of the mockup in the order the core answers them: those without a price first,
-// then in the order of French.
-const OF_THE_MOCKUP = [LIME, BUTTER, BOX, CHOCOLATE, LEMON, FLOUR, EGGS, SUGAR, TEA];
-
-/** A number of articles as the core writes it: `1 article`, `9 articles`. */
-const articlesWritten = (count: number) => `${count} ${count >= 2 ? "articles" : "article"}`;
-
-/**
- * How many articles the core counts, and how many of them have no price, whatever it keeps, as
- * it writes them.
- */
-type Counts = Pick<ShownArticles, "count" | "countShown" | "withoutPriceShown">;
-const countsOf = (count: number, withoutPrice: number): Counts => ({
-  count,
-  countShown: articlesWritten(count),
-  withoutPriceShown: withoutPrice === 0 ? null : `${withoutPrice}`,
-});
-// How many articles the core counts in the mockup, and how many have no price.
-const MOCKUP_COUNTS = countsOf(9, 1);
-
-/** What the core answers when it keeps these articles: they, how many, and the counts. */
-const answerOf = (articles: readonly ShownArticle[], counts: Counts): ShownArticles => ({
-  articles: [...articles],
-  keptShown: articlesWritten(articles.length),
-  ...counts,
-});
-
-/** What the list is asked for: the text typed and the type, `null` for every type. */
-type Asked = { readonly search?: string; readonly type?: ArticleType | null };
-
-/** Answers the list of the articles asked for with these, from now on. */
-function listing(
-  page: Page,
-  articles: readonly ShownArticle[],
-  counts: Counts,
-  { search = "", type = null }: Asked = {},
-): void {
-  answerCommand(page, {
-    command: "listArticles",
-    arguments: [{ search, type }],
-    answer: answerOf(articles, counts),
-  });
-}
-
-/** Opens the list of the articles in the desktop window, in a state that names its screenshots. */
-function openTheArticles(page: Page, state: string): Promise<void> {
-  return openScreen(page, { screen: Screen.ArticlesList, state });
-}
-
-const rows = (page: Page) => page.getByRole("table").getByRole("row");
-const names = (page: Page) => page.getByRole("rowheader").getByRole("link");
-/** The cells of the row of an article, after its name: the offer, the price and its day. */
-const cellsOf = (page: Page, name: string) =>
-  rows(page)
-    .filter({ has: page.getByRole("link", { name, exact: true }) })
-    .getByRole("cell");
-
-test("CPT-06.5 AC1: the articles show as in the mockup, those without a price first with the reason, each with the badge and the name of its type, its preferred offer, its unit price and the day of that price", async ({
+test("CPT-25.20 AC1: the articles show as in the mockup, those without a price first with the reason, each with its icon, its type, its preferred offer and its unit price since its day, and the first selected", async ({
   page,
 }) => {
   listing(page, OF_THE_MOCKUP, MOCKUP_COUNTS);
-  await openTheArticles(page, "default");
+  await openTheArticles(page, "first");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Achats");
-  await expect(page.getByText("9 articles, 1 sans prix")).toBeVisible();
-  await expect(names(page)).toHaveText([
-    "Citron vert",
-    "Beurre doux 82 %",
-    "Boîte à tartelette",
-    "Chocolat noir 64 %",
-    "Citron jaune",
-    "Farine T55",
-    "Oeufs entiers liquides",
-    "Sucre semoule",
-    "Thé vert en vrac",
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Articles");
+  await expect(page.getByText("15 articles, 1 sans prix")).toBeVisible();
+  await expect(names(page)).toHaveText(OF_THE_MOCKUP.map(({ name }) => name));
+  await expect(cellsOf(page, "Citron vert")).toHaveText([
+    /Citron vert\s*Ingrédient/u,
+    "Aucune offre",
+    "",
   ]);
-  await expect(cellsOf(page, "Citron vert")).toHaveText(["Aucune offre", "", ""]);
   await expect(cellsOf(page, "Beurre doux 82 %")).toHaveText([
-    "Laiterie exemple, plaque de 1 kg",
-    "9,40 € / kg",
-    "12 nov. 2026",
+    /Beurre doux 82 %\s*Ingrédient, 2 offres/u,
+    /Laiterie exemple\s*plaque de 1 kg/u,
+    /9,40\s€\s\/ kg\s*depuis le 12 nov\./u,
   ]);
   await expect(cellsOf(page, "Boîte à tartelette")).toHaveText([
-    "Emballages exemple, lot de 100 pièces",
-    "0,28 € / pièce",
-    "8 sept. 2026",
+    /Boîte à tartelette\s*Emballage/u,
+    /Emballages exemple\s*lot de 100/u,
+    /0,28\s€\s\/ pièce\s*depuis le 8 sept\./u,
   ]);
-  const rowHeaders = page.getByRole("rowheader");
-  await expect(rowHeaders.nth(0)).toContainText("Ingrédient");
-  await expect(rowHeaders.nth(1)).toContainText("Ingrédient, 2 offres");
-  await expect(rowHeaders.nth(2)).toContainText("Emballage");
-  await expect(rowHeaders.nth(8)).toContainText("Revendu tel quel");
-  await expect(page.getByRole("link", { name: "Achats" })).toHaveAttribute("aria-current", "page");
+  await expect(cellsOf(page, "Thé vert en vrac").first()).toContainText("Revendu tel quel");
+  // The first article is selected, and its inspector shows it.
+  await expect(rowNamed(page, "Citron vert")).toHaveAttribute("aria-current", "true");
+  await expect(inspectedName(page)).toHaveValue("Citron vert");
+  await expect(page.getByRole("link", { name: /^Articles/u })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("link", { name: /^Articles/u })).toHaveText("Articles15");
   await keepScreen(page);
+});
+
+test("CPT-25.20 AC2: the address of an article selects its row, and the inspector shows it as in the mockup: its prices, its offers and the recipes it serves in", async ({
+  page,
+}) => {
+  listing(page, OF_THE_MOCKUP, MOCKUP_COUNTS);
+  await openTheArticles(page, "default", BUTTER_ROW);
+
+  await expect(rowNamed(page, "Beurre doux 82 %")).toHaveAttribute("aria-current", "true");
+  await expect(rowNamed(page, "Citron vert")).not.toHaveAttribute("aria-current", "true");
+  await expect(inspectedName(page)).toHaveValue("Beurre doux 82 %");
+  await expect(inspector(page).locator(".ui-tag", { hasText: "6 recettes" })).toBeVisible();
+  const prices = inspector(page).getByRole("region", { name: "Prix de l'offre retenue" });
+  await expect(prices.locator(".ui-figure")).toHaveText("9,40 € / kg");
+  await expect(
+    prices.getByText("Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026"),
+  ).toBeVisible();
+  const offers = inspector(page).getByRole("region", { name: /^Offres/u });
+  await expect(offers.getByRole("listitem")).toHaveCount(2);
+  await expect(offers.getByRole("listitem").first()).toContainText("Retenue");
+  await expect(offers.getByRole("button", { name: "Retenir" })).toBeVisible();
+  const uses = inspector(page).getByRole("region", { name: /^Sert dans/u });
+  await expect(uses.getByRole("link")).toHaveText(RECIPES_OF_THE_BUTTER);
+  await keepScreen(page);
+});
+
+test("CPT-25.20 AC2: a row chosen selects its article, its address and its inspector", async ({
+  page,
+}) => {
+  listing(page, OF_THE_MOCKUP, MOCKUP_COUNTS);
+  await openTheArticles(page, "chosen");
+
+  await rowNamed(page, "Farine T55").click();
+
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${FLOUR.id}$`, "u"));
+  await expect(rowNamed(page, "Farine T55")).toHaveAttribute("aria-current", "true");
+  await expect(inspectedName(page)).toHaveValue("Farine T55");
+  // The arrows move the selection from row to row.
+  await page.keyboard.press("ArrowDown");
+  await expect(inspectedName(page)).toHaveValue("Framboise surgelée");
 });
 
 test("CPT-06.5 AC1: each article without a price says why, on top, and each group is in the order of the names in French", async ({
@@ -180,34 +143,15 @@ test("CPT-06.5 AC1: each article without a price says why, on top, and each grou
   await openTheArticles(page, "reasons");
 
   await expect(page.getByText("6 articles, 4 sans prix")).toBeVisible();
-  await expect(names(page)).toHaveText([
-    "Beurre exemple",
-    "Crème exemple",
-    "Lait exemple",
-    "Sirop exemple",
-    "Échalote exemple",
-    "Farine exemple",
-  ]);
-  await expect(cellsOf(page, "Beurre exemple")).toHaveText([
-    "Minoterie exemple, sac de 25 kg",
-    "Aucun prix",
-    "",
-  ]);
-  await expect(cellsOf(page, "Crème exemple").nth(1)).toHaveText("Poids d'une pièce manquant");
-  await expect(cellsOf(page, "Lait exemple").nth(1)).toHaveText("Poids d'un litre manquant");
-  await expect(cellsOf(page, "Sirop exemple")).toHaveText([
-    "Grossiste exemple, 6 pièces",
-    "Conditionnement non convertible",
-    "",
-  ]);
-});
-
-test("CPT-06.5 AC1: the name of an article leads to its page", async ({ page }) => {
-  listing(page, [FLOUR], countsOf(1, 0));
-  await openTheArticles(page, "one");
-
-  await expect(page.getByText("1 article", { exact: true })).toBeVisible();
-  await expect(names(page)).toHaveAttribute("href", `/achats/articles/${FLOUR.id}`);
+  await expect(names(page)).toHaveText(someWithoutPrice.map(({ name }) => name));
+  await expect(cellsOf(page, "Beurre exemple").nth(1)).toHaveText(
+    /Minoterie exemple\s*sac de 25 kg/u,
+  );
+  await expect(cellsOf(page, "Beurre exemple").nth(2)).toHaveText("Aucun prix");
+  await expect(cellsOf(page, "Crème exemple").nth(2)).toHaveText("Poids d'une pièce manquant");
+  await expect(cellsOf(page, "Lait exemple").nth(2)).toHaveText("Poids d'un litre manquant");
+  await expect(cellsOf(page, "Sirop exemple").nth(1)).toHaveText(/Grossiste exemple\s*6 pièces/u);
+  await expect(cellsOf(page, "Sirop exemple").nth(2)).toHaveText("Conditionnement non convertible");
 });
 
 test("when the core fails to give the articles, the screen says so and asks again on demand", async ({
@@ -230,7 +174,7 @@ test("when the core fails to give the articles, the screen says so and asks agai
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-const search = (page: Page) => page.getByRole("textbox", { name: "Chercher un article" });
+const search = (page: Page) => page.getByRole("searchbox", { name: "Chercher un article" });
 const typeFilter = (page: Page) => page.getByRole("combobox", { name: "Type d'article" });
 
 async function chooseType(page: Page, type: string): Promise<void> {
@@ -248,22 +192,21 @@ test("CPT-06.5 AC2: a name typed in the search keeps the articles whose name hol
   await openTheArticles(page, "search");
 
   // One polite region, there before the search, says what the search keeps as it changes.
-  const results = page.getByRole("status");
-  await expect(results).toHaveAttribute("aria-live", "polite");
-  await expect(results).toHaveText("");
+  await expect(results(page)).toHaveAttribute("aria-live", "polite");
+  await expect(results(page)).toHaveText("");
 
   await search(page).fill("CITRON");
   await expect(names(page)).toHaveText(["Citron vert", "Citron jaune"]);
-  await expect(results).toHaveText("2 articles");
+  await expect(results(page)).toHaveText("2 articles");
   // The head counts every article, whatever the search keeps.
-  await expect(page.getByText("9 articles, 1 sans prix")).toBeVisible();
+  await expect(page.getByText("15 articles, 1 sans prix")).toBeVisible();
   await search(page).fill("the");
   await expect(names(page)).toHaveText(["Thé vert en vrac"]);
   await keepScreen(page);
 
   await search(page).fill("tarte au citron");
   await expect(page.getByRole("table")).toHaveCount(0);
-  await expect(results).toHaveText("Aucun article ne correspond.");
+  await expect(results(page)).toHaveText("Aucun article ne correspond.");
   await search(page).fill("");
   await expect(names(page)).toHaveCount(OF_THE_MOCKUP.length);
 });
@@ -299,9 +242,8 @@ test("CPT-06.5 AC2: a type chosen keeps the articles of that type, and with a na
   listing(page, OF_THE_MOCKUP, MOCKUP_COUNTS);
   listing(page, [BOX], MOCKUP_COUNTS, { type: "packaging" });
   listing(page, [TEA], MOCKUP_COUNTS, { type: "resold_as_it_is" });
-  listing(page, [LIME, BUTTER, CHOCOLATE, LEMON, FLOUR, EGGS, SUGAR], MOCKUP_COUNTS, {
-    type: "ingredient",
-  });
+  const ingredients = OF_THE_MOCKUP.filter(({ type }) => type === "ingredient");
+  listing(page, ingredients, MOCKUP_COUNTS, { type: "ingredient" });
   // The tea is green too, and resold as it is.
   listing(page, [LIME], MOCKUP_COUNTS, { search: "vert", type: "ingredient" });
   listing(page, [LIME, TEA], MOCKUP_COUNTS, { search: "vert" });
@@ -312,7 +254,7 @@ test("CPT-06.5 AC2: a type chosen keeps the articles of that type, and with a na
   await chooseType(page, "Revendus tels quels");
   await expect(names(page)).toHaveText(["Thé vert en vrac"]);
   await chooseType(page, "Ingrédients");
-  await expect(names(page)).toHaveCount(7);
+  await expect(names(page)).toHaveCount(ingredients.length);
   await search(page).fill("vert");
   await expect(names(page)).toHaveText(["Citron vert"]);
   await keepScreen(page);
@@ -345,7 +287,7 @@ test("CPT-23.4: the search is sent once the typing rests, and an answer to an ea
   await lemons.handedBack();
 
   await expect(names(page)).toHaveText(["Citron vert"]);
-  await expect(page.getByRole("status")).toHaveText("1 article");
+  await expect(results(page)).toHaveText("1 article");
   expect(listed()).toHaveLength(before + 2);
 });
 
@@ -374,7 +316,7 @@ test("CPT-23.4: a type chosen is asked at once, only what is typed waiting for t
   expect(listed()).toHaveLength(before);
   await page.clock.runFor(1);
   await expect.poll(() => listed().length).toBe(before + 1);
-  await expect(page.getByRole("status")).toHaveText("1 article");
+  await expect(results(page)).toHaveText("1 article");
 });
 
 test("CPT-23.4: a list the core fails to give after the first keeps the articles listed, says so politely, and asks again for the same filter on demand", async ({
@@ -386,40 +328,40 @@ test("CPT-23.4: a list the core fails to give after the first keeps the articles
     arguments: [{ search: "citron", type: null }],
   });
   await openTheArticles(page, "failed-again");
-  const results = page.getByRole("status");
 
   await search(page).fill("citron");
-  await expect(results).toHaveText("Les articles n'ont pas pu être chargés.");
+  await expect(results(page)).toHaveText("Les articles n'ont pas pu être chargés.");
   await expect(names(page)).toHaveCount(OF_THE_MOCKUP.length);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   listing(page, [LIME, LEMON], MOCKUP_COUNTS, { search: "citron" });
   await page.getByRole("button", { name: "Réessayer" }).click();
   await expect(names(page)).toHaveText(["Citron vert", "Citron jaune"]);
-  await expect(results).toHaveText("2 articles");
+  await expect(results(page)).toHaveText("2 articles");
   await expect(page.getByRole("button", { name: "Réessayer" })).toHaveCount(0);
 });
 
 const NEW_ARTICLE = { id: "00000000-0000-4000-8000-00000000a0a0", name: "Crème liquide 35 %" };
-const nameField = (page: Page) => page.getByRole("textbox", { name: "Nom" });
+const nameField = (page: Page) => page.getByRole("textbox", { name: "Nom", exact: true });
 const PAGE_OF_THE_NEW_ARTICLE = new RegExp(`/achats/articles/${NEW_ARTICLE.id}$`, "u");
 
 async function openCreation(page: Page, state: string): Promise<void> {
   listing(page, OF_THE_MOCKUP, MOCKUP_COUNTS);
-  // The page the creation opens, which reads the article created.
-  answerTheArticle(page, {
+  // The inspector the creation opens, which reads the article created.
+  answerTheInspector(page, {
     article: anArticle().withId(NEW_ARTICLE.id).named(NEW_ARTICLE.name).build(),
   });
+  listingTheSuppliersOfTheMockup(page);
   await openTheArticles(page, state);
   await page.getByRole("button", { name: "Nouvel article" }).click();
 }
 
-async function choose(page: Page, select: string, option: string): Promise<void> {
-  await page.getByRole("combobox", { name: select, exact: true }).click();
-  await page.getByRole("option", { name: option, exact: true }).click();
+/** Chooses a way of a segmented control of the sheet. */
+async function choose(page: Page, way: string): Promise<void> {
+  await page.getByRole("radio", { name: way, exact: true }).click();
 }
 
-test("CPT-06.5 AC3: an article created with a name, a type and a unit opens its page", async ({
+test("CPT-06.5 AC3: an article created with a name, a type and a unit opens in the inspector", async ({
   page,
 }) => {
   await openCreation(page, "creation");
@@ -427,11 +369,11 @@ test("CPT-06.5 AC3: an article created with a name, a type and a unit opens its 
   const created = answerCommand(page, {
     command: "createArticle",
     // Sent as typed: the core trims it.
-    arguments: [{ name: `  ${NEW_ARTICLE.name} `, type: "ingredient", unit: "millilitre" }],
+    arguments: [{ name: `  ${NEW_ARTICLE.name} `, type: "ingredient", unit: "litre" }],
     answer: {
       ...NEW_ARTICLE,
       type: "ingredient",
-      unit: "millilitre",
+      unit: "litre",
       icon: "creme",
       pieceWeight: null,
       litreWeight: null,
@@ -439,13 +381,13 @@ test("CPT-06.5 AC3: an article created with a name, a type and a unit opens its 
   });
 
   await nameField(page).fill(`  ${NEW_ARTICLE.name} `);
-  await choose(page, "Unité", "Millilitre");
+  await choose(page, "Litres");
   await keepScreen(page);
   await page.getByRole("button", { name: "Créer l'article" }).click();
 
   await expect(page).toHaveURL(PAGE_OF_THE_NEW_ARTICLE);
   expect(created).toHaveLength(1);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(NEW_ARTICLE.name);
+  await expect(inspectedName(page)).toHaveValue(NEW_ARTICLE.name);
 });
 
 test("CPT-06.5 AC3: an article is created of the type and in the unit chosen", async ({ page }) => {
@@ -464,8 +406,8 @@ test("CPT-06.5 AC3: an article is created of the type and in the unit chosen", a
   });
 
   await nameField(page).fill("Boîte à entremets");
-  await choose(page, "Type", "Emballage");
-  await choose(page, "Unité", "Pièce");
+  await choose(page, "Emballage");
+  await choose(page, "Pièces");
   await page.getByRole("button", { name: "Créer l'article" }).click();
 
   await expect(page).toHaveURL(PAGE_OF_THE_NEW_ARTICLE);
@@ -491,7 +433,7 @@ test("CPT-06.5 AC3: a creation sent twice before the screen redraws, as a key re
 
   await nameField(page).fill(NEW_ARTICLE.name);
   // Two submissions in one task: the screen has not drawn the busy button between them.
-  await page.locator("form").evaluate((form) => {
+  await page.locator("form.article-creation").evaluate((form) => {
     if (form instanceof HTMLFormElement) {
       form.requestSubmit();
       form.requestSubmit();
@@ -592,7 +534,7 @@ test("CPT-06.5 AC3: a creation that does not reach the core says so under the fo
   await expect(nameField(page)).toHaveValue(NEW_ARTICLE.name);
 });
 
-test("CPT-06.5 AC3: cancelling the creation closes the form and gives the focus back to its button", async ({
+test("CPT-06.5 AC3: cancelling the creation closes the sheet and gives the focus back to its button", async ({
   page,
 }) => {
   await openCreation(page, "creation-cancelled");
@@ -603,17 +545,38 @@ test("CPT-06.5 AC3: cancelling the creation closes the form and gives the focus 
   await expect(page.getByRole("button", { name: "Nouvel article" })).toBeFocused();
 });
 
-test("CPT-06.5 AC4: with no article, the list invites to create the first one", async ({
+test("CPT-25.20 AC4: with no article, the empty state shows the badges of the types, Nouvel article and Importer des données…, which starts the import", async ({
   page,
 }) => {
   listing(page, [], countsOf(0, 0));
+  listingTheSuppliersOfTheMockup(page);
+  const started = answerCommand(page, { command: "startImport", arguments: [], answer: null });
   await openTheArticles(page, "empty");
 
-  await expect(page.getByText("Aucun article pour l'instant.")).toBeVisible();
+  await expect(page.getByText("Aucun article", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Pas encore d'article");
+  await expect(page.locator(".ui-empty-marks .ui-badge")).toHaveCount(3);
   await expect(page.getByRole("table")).toHaveCount(0);
   await expect(search(page)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Articles/u })).toHaveText("Articles");
   await keepScreen(page);
 
-  await page.getByRole("button", { name: "Créer le premier article" }).click();
+  await page.getByRole("button", { name: "Importer des données…" }).click();
+  await expect.poll(() => started.length).toBe(1);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Nouvel article" }).last().click();
   await expect(nameField(page)).toBeFocused();
+});
+
+test("CPT-25.20 AC4: an import that does not start is said under its button", async ({ page }) => {
+  listing(page, [], countsOf(0, 0));
+  failToReachCommand(page, { command: "startImport", arguments: [] });
+  await openTheArticles(page, "import-failed");
+
+  await page.getByRole("button", { name: "Importer des données…" }).click();
+
+  await expect(page.getByRole("alert")).toHaveText(
+    "L'import n'a pas pu commencer. Réessaie dans un instant.",
+  );
 });

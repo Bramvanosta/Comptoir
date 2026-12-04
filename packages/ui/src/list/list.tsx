@@ -76,9 +76,14 @@ export type ListRowProps = {
    */
   readonly onSelect?: () => void;
   /** The button of a row that selects, for a screen that brings the focus to it. */
-  readonly ref?: Ref<HTMLButtonElement>;
+  readonly selectRef?: Ref<HTMLButtonElement>;
   /** Controls before the value: a tag, a small button; a mark alone in a row that selects. */
   readonly children?: ReactNode;
+  /**
+   * The row, for an owner that gives it the focus once its object changed: the row is then a
+   * target of the focus that the keyboard does not stop on.
+   */
+  readonly ref?: Ref<HTMLLIElement>;
 };
 
 /**
@@ -99,8 +104,9 @@ export function ListRow({
   isTop = false,
   isWrapped = false,
   onSelect,
-  ref,
+  selectRef,
   children,
+  ref,
 }: ListRowProps): ReactElement {
   const parts = (
     <>
@@ -122,6 +128,8 @@ export function ListRow({
   );
   return (
     <li
+      ref={ref}
+      tabIndex={ref === undefined ? undefined : -1}
       className="ui-row"
       data-selected={isSelected ? "" : undefined}
       data-flagged={isFlagged ? "" : undefined}
@@ -137,7 +145,7 @@ export function ListRow({
           data-icon-holder=""
           aria-current={isSelected ? "true" : undefined}
           onClick={onSelect}
-          ref={ref}
+          ref={selectRef}
         >
           {parts}
         </button>

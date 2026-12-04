@@ -1,14 +1,10 @@
 import { BannerClosing, Content, Split, UndoBanner } from "@comptoir/ui";
-import { type ReactElement, type ReactNode, useMemo, useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useMatch, useNavigate, useParams } from "react-router";
-import { desktopApi } from "../api/desktop-client.ts";
-import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
-import { Area } from "../routes/areas.ts";
 import { Path } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
-import { useSubEntriesInTheSidebar } from "../shell/sidebar-sub-entries.tsx";
 import { ComponentLines } from "./component-lines.tsx";
 import { createdFromAPhotoIn } from "./created-from-a-photo.ts";
 import type { Category } from "./listed-recipes.ts";
@@ -19,42 +15,18 @@ import { type SheetPage, useRecipeSheet } from "./recipe-sheet.ts";
 import { RecipeSheet } from "./recipe-sheet.tsx";
 import { useRecipeSteps } from "./recipe-steps.ts";
 import { RecipeSteps } from "./recipe-steps.tsx";
-import { subEntriesOf } from "./recipes-groups.ts";
+import { useRecipesInTheSidebar } from "./recipes-in-the-sidebar.ts";
 import "./recipe-page.css";
 
-// What the core writes of "À compléter" when no recipe is to complete (CPT-25.10): the sidebar
-// then leaves it out.
-const NONE_TO_COMPLETE = "0";
-
 /**
- * Gives the sidebar the sub-entries of Recettes as the core counts them, read once the page shows
- * and again when what they count may have changed: the category of the recipe, its cost complete
- * or not, the categories. The category of the recipe is current; "À compléter" shows while a
- * recipe is to complete.
+ * Gives the sidebar the sub-entries of Recettes, read again when what they count may have changed:
+ * the category of the recipe, its cost complete or not, the categories.
  */
-function useRecipesInTheSidebar({ recipe, cost, categories }: RecipeShown): void {
-  const { t } = useTranslation();
-  const toCompleteLabel = t("recipes.list.toComplete");
-  const sidebar = useAskedListing(() => desktopApi.readSidebar(), {
-    atOnce: JSON.stringify([recipe.categoryId, cost.isIncomplete, [...categories.values()]]),
-  });
-  const recipes = sidebar.listed?.recipes;
-  const current = recipe.categoryId ?? undefined;
-  const given = useMemo(
-    () =>
-      recipes === undefined
-        ? undefined
-        : {
-            area: Area.Recipes,
-            subEntries: subEntriesOf(recipes, {
-              toCompleteLabel,
-              isToCompleteShown: recipes.toCompleteShown !== NONE_TO_COMPLETE,
-            }),
-            current,
-          },
-    [recipes, toCompleteLabel, current],
+function useRecipeInTheSidebar({ recipe, cost, categories }: RecipeShown): void {
+  useRecipesInTheSidebar(
+    recipe.categoryId,
+    JSON.stringify([recipe.categoryId, cost.isIncomplete, [...categories.values()]]),
   );
-  useSubEntriesInTheSidebar(given);
 }
 
 /**
@@ -87,7 +59,7 @@ function ShownRecipe({
   const { recipe, categories } = shown;
   const [said, setSaid] = useState<string | undefined>(undefined);
   const steps = useRecipeSteps(recipe);
-  useRecipesInTheSidebar(shown);
+  useRecipeInTheSidebar(shown);
   return (
     <Split>
       <RecipeHeader
@@ -159,11 +131,7 @@ function RecipeSheetOf({
 }): ReactElement {
   const page: SheetPage = useRecipeSheet(id);
   if (page.status === PageStatus.Shown) {
-    return (
-      <Content>
-        <RecipeSheet shown={page.shown} />
-      </Content>
-    );
+    return <RecipeSheet shown={page.shown} />;
   }
   return <NotShown status={page.status} onRetry={onRetry} />;
 }

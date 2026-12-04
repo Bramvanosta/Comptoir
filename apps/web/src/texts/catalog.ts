@@ -234,6 +234,9 @@ export const catalog = {
       ingredients: "À peser",
       method: "Déroulé",
       seeItsSheet: "Voir sa fiche",
+      // The subtitle of the toolbar, the category then the batch: `Tartes et flans, 12 pièces par
+      // fournée`; a recipe in no category says its batch alone (`recipes.page.batch`).
+      subtitle: "{{category}}, {{batch}} par fournée",
       noComponent: "Aucun composant pour l'instant.",
       noStep: "Aucune étape pour l'instant.",
       // The foot of the printed page, the day written by the core: `Fiche du 30 nov. 2026`.
@@ -462,8 +465,9 @@ export const catalog = {
         article: "Article",
         preferredOffer: "Offre retenue",
         price: "Prix",
-        since: "Depuis le",
       },
+      // The day a unit price holds since, under it in the table: `depuis le 12 nov.`.
+      since: "depuis le {{day}}",
       typeAndOffers: "{{type}}, {{offers}}",
       offer: "{{supplier}}, {{pack}}",
       namedPack: "{{name}} de {{size}}",
@@ -472,7 +476,6 @@ export const catalog = {
       missingPieceWeight: "Poids d'une pièce manquant",
       missingLitreWeight: "Poids d'un litre manquant",
       packDoesNotConvert: "Conditionnement non convertible",
-      note: "Les articles sans prix remontent en tête. Le prix est ramené à l'unité de l'article, hors taxes.",
       loadFailed: "Les articles n'ont pas pu être chargés.",
       search: "Chercher un article",
       typeFilter: "Type d'article",
@@ -484,16 +487,31 @@ export const catalog = {
       },
       newArticle: "Nouvel article",
       noMatch: "Aucun article ne correspond.",
-      none: "Aucun article pour l'instant.",
-      noneInvitation:
-        "Crée le premier\u202f: un ingrédient, un emballage ou un article revendu tel quel.",
-      createFirst: "Créer le premier article",
+      // The subtitle of the toolbar while there is no article.
+      none: "Aucun article",
+      empty: {
+        title: "Pas encore d'article",
+        text: "Un ingrédient, un emballage ou un article revendu tel quel.",
+        import: "Importer des données…",
+        importFailed: "L'import n'a pas pu commencer. Réessaie dans un instant.",
+      },
+      inspector: "Inspecteur de l'article",
     },
     creation: {
       title: "Nouvel article",
+      text: "Un ingrédient, un emballage ou un article revendu tel quel. Sa première offre peut attendre.",
       name: "Nom",
       type: "Type",
-      unit: "Unité",
+      unit: "Se dose en",
+      dosedIn: {
+        gram: "Grammes",
+        piece: "Pièces",
+        litre: "Litres",
+      },
+      firstOffer: "Première offre, facultative",
+      // The supplier of no first offer, chosen until another is.
+      noSupplier: "Aucun",
+      amount: "Prix HT",
       create: "Créer l'article",
       creating: "Création en cours…",
       cancel: "Annuler",
@@ -506,7 +524,6 @@ export const catalog = {
         "La création n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
     },
     article: {
-      where: "Achats, articles",
       name: "Nom de l'article",
       loadFailed: "L'article n'a pas pu être chargé.",
       unknown: "Article introuvable",
@@ -528,8 +545,6 @@ export const catalog = {
         piece: "À la pièce",
       },
       conversionsTitle: "Conversions de l'article",
-      conversionsSentence:
-        "Ce que pèse une pièce ou un litre de l'article : une offre vendue dans une autre unité est ramenée à son prix avec.",
       pieceWeight: "Poids d'une pièce",
       litreWeight: "Poids d'un litre",
       pieceWeightUnit: "Unité du poids d'une pièce",
@@ -542,7 +557,6 @@ export const catalog = {
       saving: "Enregistrement en cours…",
       readAgainFailed: "Les offres n'ont pas pu être relues. Recharge la page.",
       offers: "Offres",
-      offersNote: "celle qui est retenue sert au calcul des coûts",
       noOffer: "Aucune offre pour l'instant.",
       // The pack of an offer and its current price: `Plaque de 1 kg à 9,40 €`.
       packAt: "{{pack}} à {{price}}",
@@ -572,9 +586,18 @@ export const catalog = {
       addOffer: "Ajouter une offre",
       supplier: "Fournisseur",
       supplierPlaceholder: "Choisis un fournisseur",
-      packSize: "Taille du conditionnement",
+      newOffer: "Nouvelle offre",
+      packSize: "Taille",
       packUnit: "Unité",
-      packName: "Nom du conditionnement",
+      packName: "Conditionnement",
+      // The unit of a pack, in its pop-up, as the mockup writes it.
+      unitShort: {
+        gram: "g",
+        kilogram: "kg",
+        millilitre: "ml",
+        litre: "l",
+        piece: "pièce",
+      },
       packNameHint: "Comme plaque, sac ou carton.",
       supplierMissing: "Choisis le fournisseur de l'offre.",
       supplierUnknown: "Ce fournisseur n'existe plus. Choisis-en un autre.",
@@ -586,21 +609,34 @@ export const catalog = {
       add: "Ajouter l'offre",
       adding: "Ajout en cours…",
       deleteArticle: "Supprimer l'article",
-      deleteArticleTitle: "Supprimer l'article ?",
-      deleteArticleSentence: "L'article « {{name}} » sera supprimé.",
       articleInUse:
         "Cet article ne peut pas être supprimé tant que quelque chose l'utilise : {{uses}}.",
+      // The menu "…" of the inspector, and what its deletion says (P-16).
+      actions: "Autres actions",
+      deleted: "Article supprimé\u202f: {{name}}.",
+      notDeleted: "L'article «\u202f{{name}}\u202f» n'a pas été supprimé. {{why}}",
+      // The sheet of a deletion refused: `Beurre doux 82 % ne peut pas être supprimé`, then the
+      // recipes that use it as the core counts them, `Ces 6 recettes l'utilisent.`.
+      cannotBeDeleted: "{{name}} ne peut pas être supprimé",
+      recipesUseIt_one: "Cette recette l'utilise.",
+      recipesUseIt_other: "Ces {{recipes}} l'utilisent.",
+      offersUseIt: "Ses offres l'utilisent\u202f: supprime-les d'abord.",
+      ok: "OK",
       // The prices of the preferred offer, beside the offers (CPT-06.8).
       prices: {
         title: "Prix de l'offre retenue",
-        // The pack and the day the current price holds since: `Plaque de 1 kg, depuis le 12 nov. 2026`.
-        since: "{{pack}}, depuis le {{day}}",
+        // The unit price after the figure of the price: `/ kg`.
+        per: "/ {{unit}}",
+        // The supplier, the pack and the day the current price holds since:
+        // `Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026`.
+        since: "{{supplier}}, {{pack}}, depuis le {{day}}",
         noCurrent: "Aucun prix actuel",
         // A price dated tomorrow, which waits until its day.
         waiting: "Puis {{amount}} à partir du {{day}}.",
         none: "Aucun prix pour cette offre pour l'instant.",
         loadFailed: "Les prix de l'offre n'ont pas pu être chargés.",
         curve: "Courbe des prix de l'offre retenue",
+        chart: "Les prix de l'offre retenue dans le temps",
         points: "Les points de la courbe, chacun ouvre son prix",
         listed: "Les prix de l'offre retenue, du plus ancien au plus récent :",
         // A price, as a point of the curve and its text alternative name it.
@@ -610,8 +646,8 @@ export const catalog = {
           waiting: "{{amount}} le {{day}}, en attente",
         },
         // The form that saves a dated price.
-        date: "Date",
-        amount: "Nouveau prix",
+        date: "À partir du",
+        amount: "Nouveau prix HT",
         amountPlaceholder: "0,00 €",
         save: "Enregistrer",
         saving: "Enregistrement en cours…",
@@ -623,9 +659,12 @@ export const catalog = {
         amountMissing: "Écris le montant du prix, comme 9,40.",
         amountRefused:
           "Écris un montant de zéro ou plus, avec une virgule avant les centimes, comme 9,40.",
+        amountAmbiguous: "Une virgule avant les centimes, comme 9,40.",
         saved: "Le prix de {{amount}} du {{day}} est enregistré.",
         // A point of the curve opened: its amount corrected in place, or the price removed.
-        correction: "Montant du prix du {{day}}",
+        // What a point opens: `Prix du 2 oct. 2026`, its amount, and what saves it.
+        pointTitle: "Prix du {{day}}",
+        correction: "Montant HT",
         euro: "€",
         corrected: "Le prix du {{day}} est maintenant de {{amount}}.",
         remove: "Supprimer ce prix",
@@ -636,7 +675,12 @@ export const catalog = {
         // A price corrected after it was removed elsewhere, in another tab or by another person.
         gone: "Le prix du {{day}} n'existe plus\u202f: il a été supprimé entre-temps.",
         readAgainFailed: "Les prix n'ont pas pu être relus. Recharge la page.",
-        foot: "Les anciens prix sont gardés. Un article qui se dose à la pièce ou au litre peut dire ce que pèse une pièce ou un litre, depuis sa pastille « {{chip}} ».",
+      },
+      // The recipes the article is a component of.
+      uses: {
+        title: "Sert dans",
+        none: "Aucune recette ne l'utilise.",
+        loadFailed: "Les recettes qui l'utilisent n'ont pas pu être chargées.",
       },
     },
   },

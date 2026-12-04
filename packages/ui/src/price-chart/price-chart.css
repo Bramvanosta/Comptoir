@@ -29,3 +29,37 @@
   fill: var(--fg);
   font-weight: 600;
 }
+
+/* The actions of the points over the drawing: only their targets take the pointer. */
+.ui-price-chart-frame {
+  position: relative;
+}
+
+.ui-price-chart-actions {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ui-price-chart-actions foreignObject > * {
+  pointer-events: auto;
+}
+
+/* A point shows its mark only under the pointer, with the focus and while what it opened is
+   open: at rest the chart is drawn as Prune A draws it, its steps alone. */
+.ui-price-chart-actions .ui-point-mark {
+  opacity: 0;
+}
+
+.ui-price-chart-actions .ui-point[data-popup-open] .ui-point-mark,
+.ui-keys-focus .ui-price-chart-actions .ui-point:focus .ui-point-mark {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .ui-price-chart-actions .ui-point:hover .ui-point-mark {
+    opacity: 1;
+  }
+}

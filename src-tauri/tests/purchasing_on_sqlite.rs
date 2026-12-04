@@ -263,9 +263,12 @@ async fn cpt_07_2_ac4_reads_the_uses_of_an_article_with_its_offer_none_for_an_un
             "kind": "offer",
             "id": plaquette,
             "name": "Laiterie exemple usages, plaquette, 250 g",
-        }] }))
+        }], "recipesShown": "0 recette" }))
     );
-    assert_eq!(of_the_unused, Ok(json!({ "uses": [] })));
+    assert_eq!(
+        of_the_unused,
+        Ok(json!({ "uses": [], "recipesShown": "0 recette" }))
+    );
     assert_eq!(
         unknown,
         Err(json!({
@@ -385,9 +388,10 @@ async fn reads_where_an_article_is_used_while_a_write_holds_the_lock_of_writing_
     writing.rollback().await.expect("the rollback");
     assert_eq!(
         read.expect("a read that does not wait for the lock"),
-        Ok(
-            json!({ "uses": [{ "kind": "offer", "id": offer, "name": "Moulin exemple, sachet, 500 g" }] })
-        )
+        Ok(json!({
+            "uses": [{ "kind": "offer", "id": offer, "name": "Moulin exemple, sachet, 500 g" }],
+            "recipesShown": "0 recette",
+        }))
     );
 }
 

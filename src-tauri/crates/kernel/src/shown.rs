@@ -220,7 +220,13 @@ pub fn shown_unit_price_amount(amount: &Amount) -> String {
 /// The reference unit of a unit after a unit price, as the list of recipes writes it: `/ kg` for a
 /// mass, `/ l` for a volume, `/ pièce` for pieces.
 pub fn shown_per_reference_unit(unit: Unit) -> String {
-    format!("/ {}", word_of(unit.reference_quantity().unit(), false))
+    format!("/ {}", shown_reference_unit(unit))
+}
+
+/// The word of the reference unit of a unit, alone, as a price written apart from its amount
+/// names it: `kg`, `l`, `pièce`.
+pub fn shown_reference_unit(unit: Unit) -> &'static str {
+    word_of(unit.reference_quantity().unit(), false)
 }
 
 /// The reference unit of a unit after a cost per unit, as the cost of a recipe writes it: `par kg`,
@@ -417,6 +423,16 @@ pub fn shown_day(day: &CalendarDay) -> String {
 /// year is not beside it, the day is said whole too.
 pub fn shown_day_of_the_year(day: &CalendarDay) -> String {
     format!("{} {}", day.day(), month_of(day))
+}
+
+/// A day of the calendar as a line of a list writes it beside a figure: without its year when it
+/// is of the year of `today`, `12 nov.`, whole otherwise, `12 nov. 2025`.
+pub fn shown_day_beside(day: &CalendarDay, today: &CalendarDay) -> String {
+    if day.year() == today.year() {
+        shown_day_of_the_year(day)
+    } else {
+        shown_day(day)
+    }
 }
 
 /// Names in a sentence as French writes a list, each between French quotes, the last after `et`:

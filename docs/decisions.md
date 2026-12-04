@@ -881,6 +881,28 @@ Decided by Bram on 2026-12-04, asked about the nine gaps of CPT-25.18 with each 
 
 Decided by Bram on the same day, asked whether a square badge in a pill chip stays as the mockup draws it: "Rond dans les puces". The badge of a chip is a circle; everywhere else it keeps its square, as the Prune A mockup now draws it (`Chip`, its badge `round`, on design/idea-nutrition).
 
+### Articles and their inspector
+
+Claude's calls, 2026-12-04, for CPT-25.20; Bram can reverse each.
+
+- The unit price of an article and of an offer is also written apart, as a table or a figure draws it: its amount (`amountShown`, `9,40 €`), the word of its reference unit (`referenceUnitShown`, `kg`) and its day as a line writes it beside a price (`sinceBeside`), without its year when it is of the year of today at the venue (`12 nov.`), whole otherwise (`8 sept. 2025`). The interface joins them and computes nothing (kernel `shown_reference_unit`, `shown_day_beside`).
+- `read_article_uses` also answers how many recipes use the article, written (`recipesShown`, `6 recettes`), which the inspector says; the interface reads it beside the article and its offers.
+- Articles is one element at `/achats` and at `/achats/articles/:id`: a row chosen, by the pointer or the arrows, replaces the address, so the back button leaves Articles rather than walking the rows. An address that names an article the list does not hold, one just created, reads the list again once.
+- A change in the inspector that the row of the article shows (its name, its type, its offers, its prices, its deletion) reads the list again; the inspector is keyed by the article, so another row reads its article afresh.
+- The sub-entries of Achats are given to the sidebar by each of its two screens, which reads `read_sidebar` once its own list answered and again when its count changes; Fournisseurs keeps its screen without the tabs, which the sidebar replaces.
+- A point of `PriceChart` that carries an action draws it over the drawing, a button in a target of 40 points whose mark shows under the pointer, with the focus and while open: the drawing stays an image, its controls apart and named (`actionsLabel`).
+
+### The states of an article and its new sheet
+
+Claude's calls, 2026-12-04, for CPT-25.21; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- "Supprimer l'article" first reads what uses the article (`read_article_uses`): recipes or offers keep it, said in the sheet; otherwise the article is hidden behind its banner and Articles opens at `/achats`, the deletion sent once the banner closes, is replaced or Articles is left, as a recipe is (CPT-07.12). A deletion the core refuses once sent brings the article back, the banner saying why.
+- The sentence of the sheet takes its form from the number of recipes listed (`Cette recette l'utilise.`, `Ces 6 recettes l'utilisent.`), the count itself the core's (`recipesShown`).
+- A `Sheet` of `packages/ui` may have no trigger, for a sheet opened from an entry of a menu: the focus goes back to what had it when the sheet opened.
+- A `Field` of `packages/ui` takes what its value is counted in after it (`after`, "€"), drawn at its end and not part of the value, which the core reads without it.
+- The amount of a price is refused with the mockup's sentence ("Une virgule avant les centimes, comme 9,40.") when the core says it is ambiguous, in the new price, in the correction of a point and in the first offer of a new article; any other refusal keeps its sentence.
+- A point of the chart sends its amount with "Enregistrer" or Enter and closes once the core kept it; leaving it puts a refused amount back.
+- The sheet of a new article sends its first offer only when a supplier is chosen; a pack or a price typed without one is refused on the supplier before anything is sent. The unit of the pack is the unit the article is dosed in until another is chosen.
 ### Suppliers and Activité on Prune A
 
 Claude's calls, 2026-12-04, for CPT-25.22; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.

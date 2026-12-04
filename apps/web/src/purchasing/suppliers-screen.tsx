@@ -140,7 +140,10 @@ function ListedSuppliers({ answered }: { readonly answered: SuppliersAnswered })
   const { suppliers, selected, toFocus, focused } = shown;
   const [isCreating, setIsCreating] = useState(false);
   const rows = useRef(new Map<string, HTMLButtonElement>());
-  usePurchasingInTheSidebar(PurchasingSubEntry.Suppliers, String(suppliers.length));
+  usePurchasingInTheSidebar(PurchasingSubEntry.Suppliers, {
+    isAsked: true,
+    counted: String(suppliers.length),
+  });
   useEffect(() => {
     if (toFocus !== undefined) {
       rows.current.get(toFocus)?.focus();
@@ -172,7 +175,7 @@ function ListedSuppliers({ answered }: { readonly answered: SuppliersAnswered })
                   isWrapped
                   isSelected={supplier.id === selected?.id}
                   onSelect={() => shown.chosen(supplier)}
-                  ref={(row) => {
+                  selectRef={(row) => {
                     if (row === null) {
                       rows.current.delete(supplier.id);
                     } else {

@@ -601,10 +601,13 @@ significant digits, rounded half away from zero ("0,003 € / pièce" for a lot 
 "0,0045 €"), so that it never reads as nothing; every other amount keeps the cent. The stage's
 option `withoutScreensOfAreas` drops every screen that has an area, fixtures and real ones.
 
-The suppliers screen (CPT-06.6). The screen of Purchasing is one element
-(`PurchasingScreen`) at `/achats` (Articles) and `/achats/fournisseurs` (Fournisseurs), each tab a
-path, so a tab keeps its focus and the back button works; the head (title, count, tabs) belongs to
-the screen, a tab reporting its count through `onSummary`. `list_suppliers`
+The suppliers screen (CPT-06.6). Achats has two screens, each a path and a sub-entry of the
+sidebar with its count (CPT-25.20, `purchasing-in-the-sidebar.ts`): Articles (`ArticlesScreen`),
+one element at `/achats` and at `/achats/articles/:id`, whose address selects the row of the
+article and opens it in the inspector, the first article selected at `/achats`; and Fournisseurs
+(`SuppliersScreen`) at `/achats/fournisseurs`, its head (title, count) the screen's, the list
+reporting its count through `onSummary`. A change in the inspector that the row of the article
+shows reads the list again. `list_suppliers`
 (`list_shown_suppliers_inner`) answers the suppliers in the French collation, each with its note
 and the number of its offers written (`offersShown`), in two reads whatever the number of
 suppliers (the suppliers, then `offer_count_of_each_supplier`, a count grouped by supplier). The

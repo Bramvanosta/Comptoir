@@ -8,17 +8,18 @@ import { Area } from "../routes/areas.ts";
 import { Path } from "../routes/paths.ts";
 import { useSubEntriesInTheSidebar } from "../shell/sidebar-sub-entries.tsx";
 
-/** The sub-entries of Achats, each the screen of a list. */
+/** The sub-entries of Achats: its two screens. */
 export const PurchasingSubEntry = { Articles: "articles", Suppliers: "suppliers" } as const;
 export type PurchasingSubEntry = (typeof PurchasingSubEntry)[keyof typeof PurchasingSubEntry];
 
-// What the core writes of a list that holds nothing (CPT-25.10): the sidebar then shows no count,
-// as the empty screens of the mockup draw it.
+// What the core writes of a count of nothing: the sidebar then shows none, as Prune A draws a
+// station without data.
 const NONE = "0";
 
-const countOf = (countShown: string) => (countShown === NONE ? {} : { count: countShown });
+/** A count as the sidebar shows it: none for nothing. */
+const countOf = (shown: string) => (shown === NONE ? {} : { count: shown });
 
-/** Articles and Fournisseurs, each with its count as the core writes it. */
+/** The sub-entries of Achats, Articles then Fournisseurs, with their counts as the core writes them. */
 function subEntriesOf(
   purchasing: PurchasingInTheSidebar,
   labels: Readonly<Record<PurchasingSubEntry, string>>,
@@ -40,16 +41,22 @@ function subEntriesOf(
 }
 
 /**
- * Gives the sidebar the sub-entries of Achats, Articles and Fournisseurs with their counts, the
- * screen's current, read once the screen shows and again when `readAgain` changes: after a write
- * that may change a count. None until the core answers.
+ * Gives the sidebar the sub-entries of Achats as the core counts them, the screen shown current:
+ * read once `isAsked`, once its screen answered, and again when `counted` changes, what the
+ * screen knows of the counts.
  */
-export function usePurchasingInTheSidebar(current: PurchasingSubEntry, readAgain: string): void {
+export function usePurchasingInTheSidebar(
+  current: PurchasingSubEntry,
+  { isAsked, counted }: { readonly isAsked: boolean; readonly counted: string },
+): void {
   const { t } = useTranslation();
-  const sidebar = useAskedListing(() => desktopApi.readSidebar(), { atOnce: readAgain });
-  const purchasing = sidebar.listed?.purchasing;
   const articles = t("purchasing.tabs.articles");
   const suppliers = t("purchasing.tabs.suppliers");
+  const sidebar = useAskedListing(() => desktopApi.readSidebar(), {
+    skip: !isAsked,
+    atOnce: counted,
+  });
+  const purchasing = sidebar.listed?.purchasing;
   const given = useMemo(
     () =>
       purchasing === undefined

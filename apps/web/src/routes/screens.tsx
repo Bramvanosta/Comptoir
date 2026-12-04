@@ -1,8 +1,7 @@
 import type { ReactElement } from "react";
 import { ActivityScreen } from "../activity/activity-screen.tsx";
 import { RecipePhotoScreen } from "../photo/recipe-photo-screen.tsx";
-import { ArticlePageScreen } from "../purchasing/article-page-screen.tsx";
-import { PurchasingScreen } from "../purchasing/purchasing-screen.tsx";
+import { ArticlesScreen } from "../purchasing/articles-screen.tsx";
 import { SuppliersScreen } from "../purchasing/suppliers-screen.tsx";
 import { RecipePageScreen } from "../recipes/recipe-page-screen.tsx";
 import { RecipesListScreen } from "../recipes/recipes-list-screen.tsx";
@@ -35,9 +34,11 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   // One screen at the path of each mode of a recipe: the same element, so that the switch keeps it.
   { path: Path.Recipe, area: Area.Recipes, isSplit: true, element: <RecipePageScreen /> },
   { path: Path.RecipeSheet, area: Area.Recipes, isSplit: true, element: <RecipePageScreen /> },
-  { path: Path.Purchasing, area: Area.Purchasing, element: <PurchasingScreen /> },
+  // One screen at the path of Articles and at that of an article, whose row it selects: the same
+  // element, so that choosing a row keeps it.
+  { path: Path.Purchasing, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
+  { path: Path.Article, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
   { path: Path.Suppliers, area: Area.Purchasing, isSplit: true, element: <SuppliersScreen /> },
-  { path: Path.Article, area: Area.Purchasing, element: <ArticlePageScreen /> },
   { path: Path.Activity, area: Area.Activity, element: <ActivityScreen /> },
   { path: Path.Settings, area: Area.Settings, element: <SettingsScreen /> },
 ];

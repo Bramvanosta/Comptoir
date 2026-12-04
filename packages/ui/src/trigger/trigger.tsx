@@ -6,14 +6,16 @@ import type { Icon } from "../icons.tsx";
 /**
  * How the control that opens a menu, a popover or a dialog looks: a button, a chip as the facts
  * of a header are (the category of a recipe, which opens the choice of another), a point of a
- * curve (a price, which opens its correction), or the text of the line it is in (the yield in the
- * subtitle of a recipe, which opens its form).
+ * curve (a price, which opens its correction), the text of the line it is in (the yield in the
+ * subtitle of a recipe, which opens its form), or a tag of a header (the unit of an article, which
+ * opens its conversions).
  */
 export const TriggerLook = {
   Button: "button",
   Chip: "chip",
   Point: "point",
   Text: "text",
+  Tag: "tag",
 } as const;
 export type TriggerLook = (typeof TriggerLook)[keyof typeof TriggerLook];
 
@@ -68,8 +70,16 @@ export type TextTrigger = {
   readonly name?: string;
 };
 
+/** A trigger drawn as a `Tag` of a header, as Prune A draws the facts of an article: "En grammes". */
+export type TagTrigger = {
+  readonly look: typeof TriggerLook.Tag;
+  readonly label: string;
+  /** The name assistive technology hears, for a tag that alone does not say what it changes. */
+  readonly name?: string;
+};
+
 /** What a menu, a popover or a dialog is opened by, as its owner describes it. */
-export type Trigger = ButtonTrigger | ChipTrigger | PointTrigger | TextTrigger;
+export type Trigger = ButtonTrigger | ChipTrigger | PointTrigger | TextTrigger | TagTrigger;
 
 /** The attributes that give the element of a trigger its look and, for an icon alone, its name. */
 export type TriggerAttributes = {
@@ -93,6 +103,12 @@ export function attributesOf(trigger: Trigger): TriggerAttributes {
       className: "ui-point ui-trigger",
       "aria-label": trigger.label,
       "data-tone": trigger.tone ?? PointTone.Past,
+    };
+  }
+  if (trigger.look === TriggerLook.Tag) {
+    return {
+      className: "ui-tag ui-tag-trigger ui-trigger",
+      ...(trigger.name === undefined ? {} : { "aria-label": trigger.name }),
     };
   }
   if (trigger.look === TriggerLook.Text) {
@@ -124,6 +140,9 @@ export function TriggerContent({ trigger }: { readonly trigger: Trigger }): Reac
   }
   if (trigger.look === TriggerLook.Text) {
     return <span className="ui-text-trigger-label">{trigger.label}</span>;
+  }
+  if (trigger.look === TriggerLook.Tag) {
+    return <>{trigger.label}</>;
   }
   if (trigger.look === TriggerLook.Chip) {
     return (
