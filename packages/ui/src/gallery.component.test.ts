@@ -201,6 +201,9 @@ function criterionOf(view: View): string {
   if (view.component === "sheet") {
     return "CPT-25.5 AC1";
   }
+  if (view.component === "command-palette") {
+    return "CPT-25.25 AC1";
+  }
   if (COMPONENTS_OF_CPT_25_4.has(view.component)) {
     return "CPT-25.4 AC1";
   }

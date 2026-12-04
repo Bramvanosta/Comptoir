@@ -11,6 +11,7 @@ import {
 import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShownSupplier, ShownSuppliers, Supplier } from "../api/bindings.ts";
+import { Created, useCreationAsked } from "../creation/creation-asked.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListInvitation } from "../listing/list-invitation.tsx";
 import { ListingFailure } from "../listing/listing-failure.tsx";
@@ -158,6 +159,7 @@ function ListedSuppliers({
   const shown = useSuppliersShown(answered);
   const { suppliers, selected, toFocus, focused } = shown;
   const [isCreating, setIsCreating] = useState(false);
+  useCreationAsked(Created.Supplier, () => setIsCreating(true));
   const lines = useRef(new Map<string, HTMLButtonElement>());
   const newSupplier = useRef<HTMLElement>(null);
   // Where the panel of the supplier selected, or the creation, shows.

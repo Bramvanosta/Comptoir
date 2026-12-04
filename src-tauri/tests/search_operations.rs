@@ -160,6 +160,26 @@ async fn cpt_25_15_ac1_tarte_answers_the_recipe_the_category_and_the_article_gro
 }
 
 #[tokio::test]
+async fn cpt_25_25_a_recipe_and_a_category_found_carry_the_colour_of_the_category_an_article_none()
+{
+    let data = the_example_data().await;
+
+    let results = searched(&data, "tarte").await;
+
+    let groups = results["groups"].as_array().expect("the groups");
+    let colours: Vec<Value> = groups
+        .iter()
+        .map(|group| group["results"][0]["colour"].clone())
+        .collect();
+    assert_eq!(colours[0], colours[1]);
+    assert!(
+        colours[0].is_string(),
+        "the tartlet's category has a colour"
+    );
+    assert_eq!(colours[2], Value::Null);
+}
+
+#[tokio::test]
 async fn cpt_25_15_ac1_the_names_that_start_with_the_text_come_first_whatever_its_accents() {
     let data = the_example_data().await;
 
@@ -171,7 +191,7 @@ async fn cpt_25_15_ac1_the_names_that_start_with_the_text_come_first_whatever_it
     );
     assert_eq!(names_in(&results, "Articles"), ["Sucre semoule"]);
     assert_eq!(
-        names_in(&searched(&data, "reglages").await, "Actions"),
+        names_in(&searched(&data, "reglages").await, "Commandes"),
         ["Réglages…"]
     );
 }
@@ -182,7 +202,7 @@ async fn cpt_25_15_ac1_an_action_found_carries_what_it_runs_and_its_keys() {
 
     let results = searched(&data, "nouvelle rec").await;
 
-    assert_eq!(titles_of(&results), ["Actions"]);
+    assert_eq!(titles_of(&results), ["Commandes"]);
     assert_eq!(
         results["groups"][0]["results"][0],
         json!({
@@ -190,6 +210,7 @@ async fn cpt_25_15_ac1_an_action_found_carries_what_it_runs_and_its_keys() {
             "icon": "plus",
             "name": "Nouvelle recette",
             "detail": null,
+            "colour": null,
         })
     );
 }
@@ -198,10 +219,10 @@ async fn cpt_25_15_ac1_an_action_found_carries_what_it_runs_and_its_keys() {
 async fn cpt_25_15_ac2_an_empty_text_answers_the_recipes_changed_last_and_the_actions() {
     let data = the_example_data().await;
     let before = searched(&data, "").await;
-    assert_eq!(titles_of(&before), ["Recettes", "Actions"]);
+    assert_eq!(titles_of(&before), ["Recettes", "Commandes"]);
     assert_eq!(names_in(&before, "Recettes").len(), 5);
     assert_eq!(
-        names_in(&before, "Actions"),
+        names_in(&before, "Commandes"),
         [
             "Nouvelle recette",
             "Nouvel article",

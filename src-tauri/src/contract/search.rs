@@ -3,6 +3,8 @@
 use serde::Serialize;
 use specta::Type;
 
+use super::CategoryColour;
+
 /// A group of results, in the order the search answers them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
@@ -51,7 +53,9 @@ pub enum Found {
 }
 
 /// A result: what it opens or runs, the key of its icon, its name, and its detail written
-/// (`catégorie, 4 recettes`, `0,28 € / pièce`), `null` when it has none.
+/// (`catégorie, 4 recettes`, `0,28 € / pièce`), `null` when it has none. `colour` is the colour of
+/// the category of a recipe, or of a category found, which its badge takes; `null` for a recipe in
+/// no category, an article (its icon gives its hue) and an action.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchResult {
@@ -59,6 +63,7 @@ pub struct SearchResult {
     pub icon: String,
     pub name: String,
     pub detail: Option<String>,
+    pub colour: Option<CategoryColour>,
 }
 
 /// A group with its title (`Recettes`) and its results, in their order.

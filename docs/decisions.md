@@ -880,3 +880,12 @@ Decided by Bram on 2026-12-04, asked about the nine gaps of CPT-25.18 with each 
 - Escape or leaving the field empty puts the adder's row back at rest; ⇧⌘A is shown and bound with the menus (P-4).
 
 Decided by Bram on the same day, asked whether a square badge in a pill chip stays as the mockup draws it: "Rond dans les puces". The badge of a chip is a circle; everywhere else it keeps its square, as the Prune A mockup now draws it (`Chip`, its badge `round`, on design/idea-nutrition).
+
+### "Aller à…", its palette
+
+Claude's calls, 2026-12-04, for CPT-25.25; Bram can reverse each. Where the screen differs from its mockup, the gaps are asked of Bram, not decided here.
+
+- ⌘K is read by the frame from the keys of the window, on every screen, until the menus (CPT-25.27) give it an item. The palette is mounted while it is open and unmounted to close; what had the focus as it opened stands for its trigger in the layer of the popups and takes the focus back, the palette itself standing for it when nothing had the focus.
+- The core is asked at once for the empty text as the palette opens, then once the typing rests, as the lists are (`useAskedListing`); an answer to an earlier text that arrives late is dropped.
+- A result of the search carries the colour of its category (`colour` of `SearchResult`): a recipe's badge takes the hue of its category, as everywhere else, which the interface could not read from the result alone.
+- A result chosen gives back its key, what it opens or runs; the frame opens the page of a recipe, of an article, or the list of recipes on a category, or runs the command: Nouvelle recette and Nouvel article or Nouveau fournisseur open their screen on the creation (a state of the navigation, `creationAsked`), Réglages… opens the Réglages, Exporter and Importer call the shell's commands as the menu does.

@@ -12,8 +12,8 @@ use comptoir_recipes::{CategoryReading, IngredientReading, RECIPE_OBJECT_KIND, R
 use super::articles::list_shown_articles_inner;
 use super::recipe_list::every_recipe_inner;
 use crate::contract::{
-    ArticleFilter, ErrorDto, Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult,
-    SearchResults, ShownArticle, ShownCostPerUnit, ShownRecipe, ShownUnitPrice,
+    ArticleFilter, CategoryColour, ErrorDto, Found, GroupOfResults, PaletteAction, ResultGroup,
+    SearchResult, SearchResults, ShownArticle, ShownCostPerUnit, ShownRecipe, ShownUnitPrice,
 };
 use crate::journal::JournalPorts;
 use crate::profitability::CostsPorts;
@@ -117,7 +117,7 @@ where
         every
             .recipes
             .iter()
-            .map(|recipe| (recipe.name.as_str(), recipe)),
+            .map(|found| (found.0.name.as_str(), found)),
         MOST_IN_A_GROUP,
     )
     .into_iter()
@@ -139,6 +139,7 @@ where
         icon: category.icon.clone(),
         name: category.name.clone(),
         detail: Some(format!("catégorie, {counted}")),
+        colour: Some(category.colour),
     })
     .collect();
     let every_article = ArticleFilter {
@@ -207,7 +208,7 @@ fn matching<'n, T>(
 /// those deleted since left out.
 async fn recent_recipes<K>(
     journal: &JournalPorts<'_, K>,
-    recipes: &[ShownRecipe],
+    recipes: &[(ShownRecipe, Option<CategoryColour>)],
 ) -> Result<Vec<SearchResult>, ErrorDto>
 where
     K: ChangeJournalReading,
@@ -222,7 +223,7 @@ where
         })
         .await
         .map_err(ErrorDto::database)?;
-    let mut recent: Vec<&ShownRecipe> = Vec::new();
+    let mut recent: Vec<&(ShownRecipe, Option<CategoryColour>)> = Vec::new();
     for recorded in &entries {
         if recent.len() == MOST_RECENT {
             break;
@@ -231,10 +232,10 @@ where
             continue;
         }
         let id = recorded.entry.object_id();
-        if recent.iter().any(|recipe| recipe.id == id) {
+        if recent.iter().any(|(recipe, _)| recipe.id == id) {
             continue;
         }
-        if let Some(recipe) = recipes.iter().find(|recipe| recipe.id == id) {
+        if let Some(recipe) = recipes.iter().find(|(recipe, _)| recipe.id == id) {
             recent.push(recipe);
         }
     }
@@ -261,13 +262,13 @@ fn title_of(group: ResultGroup) -> &'static str {
         ResultGroup::Recipes => "Recettes",
         ResultGroup::Categories => "Catégories",
         ResultGroup::Articles => "Articles",
-        ResultGroup::Actions => "Actions",
+        ResultGroup::Actions => "Commandes",
     }
 }
 
 /// A recipe found, its detail its material cost per unit (`3,74 € / pièce`), an at least when it
-/// misses something.
-fn recipe_result(recipe: &ShownRecipe) -> SearchResult {
+/// misses something, with the colour of its category.
+fn recipe_result((recipe, colour): &(ShownRecipe, Option<CategoryColour>)) -> SearchResult {
     SearchResult {
         found: Found::Recipe {
             id: recipe.id.clone(),
@@ -275,6 +276,7 @@ fn recipe_result(recipe: &ShownRecipe) -> SearchResult {
         icon: recipe.icon.clone(),
         name: recipe.name.clone(),
         detail: recipe.cost.as_ref().map(cost_shown),
+        colour: *colour,
     }
 }
 
@@ -298,6 +300,7 @@ fn article_result(article: &ShownArticle) -> SearchResult {
             ShownUnitPrice::Priced { shown, .. } => shown.clone(),
             ShownUnitPrice::NotPriced { .. } => "sans prix".to_string(),
         }),
+        colour: None,
     }
 }
 
@@ -310,6 +313,7 @@ fn action_result(listed: &ActionListed) -> SearchResult {
         icon: listed.icon.to_string(),
         name: listed.name.to_string(),
         detail: None,
+        colour: None,
     }
 }
 

@@ -2,6 +2,7 @@ import { Button, ButtonSize, ButtonVariant, Field, PlusIcon, Select } from "@com
 import type { TFunction } from "i18next";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Created, useCreationAsked } from "../creation/creation-asked.ts";
 import { ListInvitation } from "../listing/list-invitation.tsx";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { ArticleCreationForm } from "./article-creation-form.tsx";
@@ -104,6 +105,7 @@ function ArticlesShown({
 }): ReactElement {
   const { t } = useTranslation();
   const [isCreating, setIsCreating] = useState(false);
+  useCreationAsked(Created.Article, () => setIsCreating(true));
   const newArticle = useRef<HTMLElement>(null);
   const summary = summaryOf(listed, t);
   const shown = listed.articles;

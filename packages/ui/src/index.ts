@@ -25,6 +25,12 @@ export {
   type RecipeCardProps,
 } from "./cards/cards.tsx";
 export {
+  CommandPalette,
+  type CommandPaletteProps,
+  type PaletteGroup,
+  type PaletteResult,
+} from "./command-palette/command-palette.tsx";
+export {
   ConfirmationDialog,
   type ConfirmationDialogProps,
 } from "./confirmation-dialog/confirmation-dialog.tsx";

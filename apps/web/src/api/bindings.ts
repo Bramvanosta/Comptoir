@@ -1410,13 +1410,16 @@ export type ReviewReason = "illegible" | "no_quantity" | "unknown_unit" | "anoth
 
 /**
  *  A result: what it opens or runs, the key of its icon, its name, and its detail written
- *  (`catégorie, 4 recettes`, `0,28 € / pièce`), `null` when it has none.
+ *  (`catégorie, 4 recettes`, `0,28 € / pièce`), `null` when it has none. `colour` is the colour of
+ *  the category of a recipe, or of a category found, which its badge takes; `null` for a recipe in
+ *  no category, an article (its icon gives its hue) and an action.
  */
 export type SearchResult = {
 	found: Found,
 	icon: string,
 	name: string,
 	detail: string | null,
+	colour: CategoryColour | null,
 };
 
 /**  The results of a search, grouped, a group kept only with a result; none when nothing matches. */
