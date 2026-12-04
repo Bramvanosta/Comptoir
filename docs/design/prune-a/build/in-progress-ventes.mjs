@@ -127,27 +127,22 @@ const SPLIT = [
 ];
 const td = (end, ...kids) => T("td", { className: end ? "is-end" : undefined, style: { padding: "7px 16px" } }, ...kids);
 const th = (t, end, w) => T("th", { className: end ? "is-end" : undefined, style: w ? { width: w } : undefined }, t);
-const splitTable = T("div", { className: "pa-list" }, T("table", { className: "pa-table" },
-  T("thead", {}, T("tr", {}, th("Produit"), th("Apporté", true, 64), th("Vendu", true, 84), th("Prix", true, 64), th("Ventes", true, 88), th("", false, 84))),
-  T("tbody", {}, ...SPLIT.map((s) => T("tr", { className: s[7] ? undefined : "is-flagged" },
-    td(false, T("span", { className: "pa-cell-name" }, X("Badge", { hue: s[0], icon: s[1], size: 28 }), T("span", { className: "pa-row-text" }, T("b", {}, s[2]), T("small", {}, s[7] || "réparti pour tomber juste")))),
-    td(true, T("span", { className: "pa-num" }, s[3])),
-    td(true, T("div", { style: { display: "inline-block", width: 64 } }, tf(s[4], { align: "end", numeric: true, ...(s[7] ? {} : { focused: true }) }))),
-    td(true, T("span", { className: "pa-num pa-muted" }, s[5])),
-    td(true, T("b", { className: "pa-num" }, s[6])),
-    td(false, s[7] ? said : guessed))),
-    T("tr", {}, T("td", { colSpan: 4, style: { padding: "9px 16px" } }, T("b", {}, "Total")), td(true, T("b", { className: "pa-num" }, "571,40 €")), td(false, "")))));
+// as the lines of an invoice read in M5: one row per product, what was said or estimated, then the total checked
+const qty = (t) => T("span", { className: "pa-muted pa-num", style: { fontSize: 12 } }, t);
+const soldRows = SPLIT.map((r) => X("ListRow", { hue: r[0], icon: r[1], badgeSize: 28, title: r[2], subtitle: `${r[3]} apportés, ${r[7] || "réparti pour tomber juste"}`, ...(r[7] ? {} : { subtitleTone: "warn", flagged: true, selected: true }) },
+  r[7] ? said : guessed, qty(r[5]), T("div", { style: { width: 64 } }, tf(r[4], { align: "end", numeric: true, ...(r[7] ? {} : { focused: true }) })), T("b", { className: "pa-num", style: { width: 76, textAlign: "right" } }, r[6])));
 // the book's page, as photographed: handwriting on squared paper
 const bookLine = (t) => T("div", { style: { fontFamily: HAND, fontSize: 15, lineHeight: "22px", color: "#23324a" } }, t);
 const bookPhoto = T("div", { style: { transform: "rotate(-1.5deg)", borderRadius: 6, padding: "14px 16px", boxShadow: "0 0 0 1px var(--line), 0 2px 8px rgba(0,0,0,.08)", backgroundColor: "#fffdf6", backgroundImage: "linear-gradient(#dfe6f0 1px, transparent 1px), linear-gradient(90deg, #dfe6f0 1px, transparent 1px)", backgroundSize: "22px 22px" } },
   bookLine("Sam 28/11 marché, pluie"), bookLine("tartelettes 40, tout"), bookLine("flans 40, reste 15"), bookLine("financiers 60, tout à 10h30"), bookLine("cookies 72, reste 20"), bookLine("limo 50 ?"), bookLine("CB 212,40   esp 341   chq 18"));
 const readingBar = (from) => back("Samedi 28 nov.", from === "photo" ? "Marché exemple du samedi, lu sur la photo du carnet" : "Marché exemple du samedi, lu dans ta phrase", "green", "store", more, B("Garder", { variant: "primary" }));
 const readingContent = (from) => [
-  sec("Encaissé", "571,40 €", X("Lines", {},
-    X("Line", { label: "Carte", detail: "retrouvé chez SumUp, remis le 29 nov.", detailTone: "good", value: "212,40 €" }),
-    from === "photo" ? X("Line", { label: "Espèces", detail: "« esp 341 »", value: "341,00 €" }) : X("Line", { label: "Espèces", detail: "« à peu près 340 € »", value: "341,00 €", valueTone: "warn" }),
-    X("Line", { label: "Chèque", detail: "1", value: "18,00 €" }))),
-  sec("Ce qui s'est vendu", "réparti sur ce que tu as apporté, aux prix du canal Marché", splitTable),
+  sec("Encaissé", "3 moyens de paiement", X("List", {},
+    X("ListRow", { hue: "slate", icon: "receipt-euro", badgeSize: 28, title: "Carte", subtitle: "Retrouvé chez SumUp, remis le 29 nov.", subtitleTone: "good", value: "212,40 €" }),
+    X("ListRow", { hue: "slate", icon: "coins", badgeSize: 28, title: "Espèces", subtitle: from === "photo" ? "« esp 341 »" : "« à peu près 340 € »", ...(from === "photo" ? { value: "341,00 €" } : { subtitleTone: "warn" }) }, from === "photo" ? null : T("div", { style: { width: 96 } }, tf("341,00 €", { align: "end", numeric: true }))),
+    X("ListRow", { hue: "slate", icon: "euro", badgeSize: 28, title: "Chèque", subtitle: "1 chèque", value: "18,00 €" }))),
+  sec("Ce qui s'est vendu", "réparti sur ce que tu as apporté, aux prix du canal Marché", T("div", {}, X("List", {}, soldRows),
+    T("div", { style: { marginTop: 12 } }, X("Lines", {}, X("Line", { label: "Total des ventes", detail: "égal à l'encaissé", detailTone: "good", value: "571,40 €" }))))),
 ];
 const questions = (from) => isec("Questions", "Assistant exemple",
   T("div", { style: { display: "flex", flexDirection: "column", gap: 14 } },
