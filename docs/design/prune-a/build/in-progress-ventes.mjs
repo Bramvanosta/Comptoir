@@ -91,31 +91,81 @@ const exportSheet = X("Sheet", { x: 330, width: 620, hue: "slate", icon: "downlo
 
 // ---------- Marchés: what was brought, what was sold, at whatever precision ----------
 // [date, weather, brought, sold, unsold rate and tone, takings, precision]
+// [date, market, weather, brought, sold, unsold, sales, precision]; the weather is fetched for the place and the day
 const MK = [
-  ["Samedi 28 nov.", "pluie", "262", "", null, "212,40 € en carte", "pas saisi"],
-  ["Dimanche 22 nov.", "Marché de Noël exemple", "366", "344", [6, "good"], "897,00 €", "pièce par pièce"],
-  ["Samedi 21 nov.", "sec", "296", "268", [9, "good"], "612,80 €", "réparti"],
-  ["Samedi 14 nov.", "sec", "", "", null, "641,00 €", "total seul"],
-  ["Samedi 7 nov.", "pluie", "240", "190", [21, "warn"], "431,60 €", "réparti"],
+  ["Samedi 28 nov.", "Marché exemple du samedi", "pluie, 6°", "262", "", null, "212,40 € en carte", "pas saisi"],
+  ["Dimanche 22 nov.", "Marché de Noël exemple", "sec, 4°", "366", "344", [6, "good"], "897,00 €", "pièce par pièce"],
+  ["Samedi 21 nov.", "Marché exemple du samedi", "sec, 9°", "296", "268", [9, "good"], "612,80 €", "réparti"],
+  ["Samedi 14 nov.", "Marché exemple du samedi", "sec, 11°", "", "", null, "641,00 €", "total seul"],
+  ["Samedi 7 nov.", "Marché exemple du samedi", "pluie, 8°", "240", "190", [21, "warn"], "431,60 €", "réparti"],
 ];
-const precision = (p) => p === "pas saisi" ? { rate: "pas saisi", tone: "warn" } : { text: p, tone: p === "total seul" ? "muted" : undefined, numeric: false };
-const marketsBar = () => bar("Marchés", "Novembre, 5 marchés, 1 à saisir", X("Segmented", { items: ["Tout", "À saisir"], selected: 0, label: "Marchés" }), X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Saisir un marché", { variant: "primary", icon: "plus" }));
-const scrMarkets = (over) => screen({ side: side("ven", "marches"), toolbar: marketsBar(), over,
-  content: X("Table", { columns: ["Marché", end("Apporté"), end("Vendu"), end("Invendus"), end("Ventes TTC"), "Précision"],
-    rows: MK.map((m, i) => ({ ...(i === 0 ? { flagged: true } : {}), cells: [{ name: { hue: "green", icon: "store", title: m[0], subtitle: m[1] } }, m[2] ? { text: m[2] } : "", m[3] ? { text: m[3] } : "", m[4] ? { rate: m[4][0] + " %", tone: m[4][1] } : "", { text: m[5] }, precision(m[6])] })),
-    add: "Saisir un marché" }) });
+const precision = (p) => p === "pas saisi" || p === "à saisir" ? { rate: p, tone: "warn" } : { text: p, tone: p === "total seul" ? "muted" : undefined, numeric: false };
+// À venir: the markets planned, prepared or not; Passés: those held, entered at any precision
+const marketsBar = (view = "past", sub = "Novembre, 5 marchés, 1 à saisir", month = "Novembre") => bar("Marchés", view === "past" ? sub : "5 à venir, 1 préparé",
+  X("Segmented", { items: ["À venir", "Passés", "Tout"], selected: view === "past" ? 1 : 0, label: "Marchés" }), ...(view === "past" ? [X("PopUpButton", { value: month })] : []), X("ToolbarSeparator"),
+  view === "past" ? B("Saisir un marché", { variant: "primary", icon: "plus" }) : B("Prévoir un marché", { variant: "primary", icon: "calendar" }));
+// a market that comes back proposes its next date; Préparer adds it, every Saturday from then on, and opens its preparation
+const nextMarket = X("Callout", { tone: "info", icon: "store", title: "Samedi 5 déc., Marché exemple du samedi ?" }, T("div", { style: { display: "flex", alignItems: "center", gap: 12 } },
+  T("span", { style: { flex: 1 } }, "Tu y es chaque samedi depuis le 12 sept. Pluie annoncée, 7°."),
+  B("Pas ce samedi", { size: "small" }), B("Préparer", { size: "small", variant: "primary" })));
+const scrMarkets = (over, rows = MK, bar = marketsBar(), propose = false) => screen({ side: side("ven", "marches"), toolbar: bar, over,
+  content: [...(propose ? [nextMarket] : []), X("Table", { columns: ["Marché", "Météo", end("Apporté"), end("Vendu"), end("Invendus"), end("Ventes TTC"), "Précision"],
+    rows: rows.map((m, i) => ({ ...(i === 0 ? { flagged: true } : {}), cells: [{ name: { hue: "green", icon: "store", title: m[0], subtitle: m[1] } },
+      { text: m[2], numeric: false, tone: m[2].startsWith("pluie") ? undefined : "muted" }, m[3] ? { text: m[3] } : "", m[4] ? { text: m[4] } : "", m[5] ? { rate: m[5][0] + " %", tone: m[5][1] } : "", m[6] ? { text: m[6] } : "", precision(m[7])] })),
+    add: "Saisir un marché" })] });
+
+// the markets to come: planned once or coming back, prepared or not, one cancelled
+// the prepared one: 45 + 30 + 60 + 55 + 30 = 220 pieces, 646,00 € if everything goes
+const UPCOMING = [
+  ["Samedi 5 déc.", "Marché exemple du samedi, chaque samedi", "pluie annoncée, 7°", "220", "646,00 €", ["préparé", "good"]],
+  ["Samedi 12 déc.", "Marché exemple du samedi, chaque samedi", "", "", "", ["à préparer"]],
+  ["Dimanche 13 déc.", "Marché de Noël exemple", "", "", "", ["à préparer"]],
+  ["Samedi 19 déc.", "Marché exemple du samedi, chaque samedi", "", "", "", ["à préparer"]],
+  ["Samedi 26 déc.", "Marché exemple du samedi, fermé entre les fêtes", "", "", "", ["annulé", "muted"]],
+];
+const scrMarketsUpcoming = (over) => screen({ side: side("ven", "marches"), toolbar: marketsBar("upcoming"), over,
+  content: X("Table", { columns: ["Marché", "Météo", end("Apporté"), end("Ventes attendues"), "État"],
+    rows: UPCOMING.map((m, i) => ({ ...(i === 0 ? { selected: true } : {}), cells: [{ name: { hue: m[5][0] === "annulé" ? "grey" : "green", icon: "store", title: m[0], subtitle: m[1] } },
+      m[2] ? { text: m[2], numeric: false } : { text: "pas encore annoncée", tone: "muted", numeric: false }, m[3] ? { text: m[3] } : "", m[4] ? { text: m[4] } : "",
+      m[5][1] === "good" ? { rate: m[5][0], tone: "good" } : { text: m[5][0], tone: m[5][1] === "muted" ? "muted" : undefined, numeric: false }] })),
+    add: "Prévoir un marché" }) });
+// a market planned: its place (the address gives the weather), its day, whether it comes back, its pitch fee
+const newMarket = X("Sheet", { x: 330, width: 560, hue: "green", icon: "store", title: "Prévoir un marché", text: "Il apparaît dans les marchés à venir, prêt à préparer." },
+  X("SheetPart", { label: "Le marché" }, X("FieldGrid", { columns: "1fr 1fr" },
+    field("Nom", tf("Marché de Noël exemple", { focused: true })), field("Adresse", tf("Place exemple, Ville exemple")),
+    field("Jour", tf("dim. 20 déc. 2026", { numeric: true })), field("Horaires", tf("9:00 à 18:00", { numeric: true })))),
+  X("SheetPart", { divided: true, label: "Revient" }, X("Segmented", { items: ["Une fois", "Chaque semaine", "Chaque mois"], selected: 0, label: "Revient" })),
+  X("SheetPart", { divided: true, label: "Emplacement" }, X("FieldGrid", { columns: "1fr 1fr", align: "end" },
+    field("Prix", tf("25,00 €", { align: "end", numeric: true })), field("Payé en", X("PopUpButton", { fill: true, value: "Espèces" }))),
+    gap(8, small("Noté en dépense le jour du marché. L'adresse sert à la météo."))),
+  X("Actions", {}, B("Annuler"), B("Prévoir", { variant: "primary" })));
+// the day after a prepared market: it waits to be entered, what was brought taken from its preparation
+const MK_AFTER = [["Samedi 5 déc.", "Marché exemple du samedi", "pluie, 7°", "220", "", null, "", "à saisir"], ...MK];
 
 // brought, then the sales as the person has them: a photo of the book, a sentence, or piece by piece
 const BROUGHT = [["gold", "tartelette", "Tartelette citron meringuée", "40"], ["gold", "flan", "Flan vanille, la part", "40"], ["amber", "financier", "Financier noisette", "60"], ["amber", "cookie", "Cookie chocolat noisette", "72"], ["blue", "cup-soda", "Limonade 33 cl", "50"]];
-const entrySheet = X("Sheet", { x: 330, width: 620, hue: "green", icon: "store", title: "Samedi 28 nov.", text: "Marché exemple du samedi. Rien n'est obligatoire." },
-  X("SheetPart", { label: "Apporté" }, X("List", {},
-    BROUGHT.map((b) => X("ListRow", { hue: b[0], icon: b[1], badgeSize: 28, title: b[2] }, X("Stepper", { value: b[3] }))),
+// how = "phrase" (a sentence), "photo" (the pages of the book added), "planned" (a prepared market whose date has passed)
+const pageThumb = (n, rot) => T("div", { style: { width: 86, height: 112, borderRadius: 6, transform: `rotate(${rot}deg)`, boxShadow: "0 0 0 1px var(--line), 0 2px 6px rgba(0,0,0,.1)", backgroundColor: "#fffdf6", backgroundImage: "linear-gradient(#dfe6f0 1px, transparent 1px), linear-gradient(90deg, #dfe6f0 1px, transparent 1px)", backgroundSize: "11px 11px", padding: 8, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 5 } },
+  ...[70, 85, 60, 90, 75, 55, 80].map((w) => T("i", { style: { display: "block", height: 2, width: w + "%", background: "#23324a", opacity: 0.55, borderRadius: 1 } })), T("small", { style: { marginTop: "auto", fontSize: 9, color: "#5e4c5b" } }, "page " + n));
+const addTile = T("div", { style: { width: 86, height: 112, borderRadius: 6, border: "1.5px dashed var(--line-strong)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, color: "var(--muted)", fontSize: 11, textAlign: "center" } }, X("Icon", { name: "camera", size: 18 }), "Ajouter");
+const entry = (how = "phrase") => X("Sheet", { x: 330, width: 620, hue: "green", icon: "store", title: how === "planned" ? "Samedi 5 déc." : "Samedi 28 nov.", text: how === "planned" ? "Marché exemple du samedi, préparé le 3 déc." : "Marché exemple du samedi. Rien n'est obligatoire." },
+  X("SheetPart", { label: how === "planned" ? "Apporté, repris de la préparation" : "Apporté" }, X("List", {},
+    (how === "planned" ? PREP.map((p) => [p[0], p[1], p[2], p[3]]) : BROUGHT).map((b) => X("ListRow", { hue: b[0], icon: b[1], badgeSize: 28, title: b[2] }, X("Stepper", { value: b[3] }))),
     X("ListAddRow", { icon: "search" }, "Ajouter un produit"))),
   X("SheetPart", { divided: true, label: "Vendu" },
-    X("Segmented", { items: ["Photo du carnet", "Une phrase", "Pièce par pièce"], selected: 1, label: "Comment" }),
-    gap(12, area("Tout vendu sauf une quinzaine de flans et 20 cookies. 212,40 € en carte, à peu près 340 € en espèces, un chèque de 18 €.", true)),
-    gap(8, small("Le texte part chez Anthropic avec tes produits et leurs prix, pour moins d'un centime."))),
-  X("Actions", {}, B("Annuler"), B("Lire", { variant: "primary", icon: "sparkles" })));
+    X("Segmented", { items: ["Photo du carnet", "Une phrase", "Pièce par pièce"], selected: how === "photo" ? 0 : how === "planned" ? 2 : 1, label: "Comment" }),
+    how === "photo"
+      ? [gap(12, T("div", { style: { display: "flex", gap: 12, alignItems: "center" } }, pageThumb(1, -2), pageThumb(2, 1.5), pageThumb(3, -1), addTile,
+          T("div", { style: { flex: 1, display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" } }, small("Par AirDrop depuis ton téléphone, ou glissées ici."), B("Choisir…", { size: "small" })))),
+        gap(10, small("Les photos partent chez Anthropic avec tes produits et leurs prix, environ 1 centime la page."))]
+      : how === "planned"
+        ? gap(10, small("Tu saisiras ce qui reste de chaque produit à l'étape suivante."))
+        : [gap(12, area("Tout vendu sauf une quinzaine de flans et 20 cookies. 212,40 € en carte, à peu près 340 € en espèces, un chèque de 18 €.", true)),
+          gap(8, small("Le texte part chez Anthropic avec tes produits et leurs prix, pour moins d'un centime."))]),
+  how === "planned"
+    ? X("Actions", {}, B("N'a pas eu lieu"), T("span", { style: { flex: 1 } }), B("Annuler"), B("Continuer", { variant: "primary" }))
+    : X("Actions", {}, B("Annuler"), B(how === "photo" ? "Lire 3 pages" : "Lire", { variant: "primary", icon: "sparkles" })));
+const entrySheet = entry("phrase");
 
 // the reading: the takings, then a split proposed from what was brought, each line said or estimated
 // 40 × 5,00 + 25 × 3,80 + 60 × 1,60 + 52 × 2,20 + 22 × 3,00 = 571,40 € = 212,40 + 341,00 + 18,00
@@ -458,20 +508,7 @@ const scrDash = (over, look) => screen({ side: side("dash"), over,
       X("Line", { label: "Flan vanille au marché", detail: "61 % vendus, 78 % en 2025", detailTone: "warn", value: "− 17 points", valueTone: "warn" }))),
   ] });
 
-// ---------- Extras, sorted by Bram on 2026-12-04 ----------
-// the weather of each market, fetched for its place and date; the next one to prepare
-const WEATHER = [...MK.map((m, i) => [m[0], i === 1 ? m[1] : "Marché exemple du samedi", ["pluie, 6°", "sec, 4°", "sec, 9°", "sec, 11°", "pluie, 8°"][i], m[2], m[3], m[4], m[5], m[6]])];
-// a market that comes back (every Saturday since September) proposes its next date; accepted, it opens to prepare
-const nextMarket = X("Callout", { tone: "info", icon: "store", title: "Samedi 5 déc., Marché exemple du samedi ?" }, T("div", { style: { display: "flex", alignItems: "center", gap: 12 } },
-  T("span", { style: { flex: 1 } }, "Tu y es chaque samedi depuis le 12 sept. Pluie annoncée, 7°."),
-  B("Pas ce samedi", { size: "small" }), B("Préparer", { size: "small", variant: "primary" })));
-const scrMarketsWeather = () => screen({ side: side("ven", "marches"), toolbar: marketsBar(),
-  content: [nextMarket, X("Table", { columns: ["Marché", "Météo", end("Apporté"), end("Vendu"), end("Invendus"), end("Ventes TTC"), "Précision"],
-    rows: WEATHER.map((m, i) => ({ ...(i === 0 ? { flagged: true } : {}), cells: [{ name: { hue: "green", icon: "store", title: m[0], subtitle: m[1] } },
-      { text: m[2], numeric: false, tone: m[2].startsWith("pluie") ? undefined : "muted" }, m[3] ? { text: m[3] } : "", m[4] ? { text: m[4] } : "", m[5] ? { rate: m[5][0] + " %", tone: m[5][1] } : "", m[6] ? { text: m[6] } : "",
-      precision(m[7])] })),
-    add: "Saisir un marché" })] });
-
+// ---------- The ideas Bram kept on 2026-12-04, part of the milestone ----------
 // prepare a market: what to bring, proposed from the markets before it and the weather announced
 // 45 × 5,00 + 30 × 3,80 + 60 × 1,60 + 55 × 2,20 + 30 × 3,00 = 646,00 € if everything goes
 const PREP = [
@@ -503,7 +540,7 @@ const scrPrepare = () => screen({ side: side("ven", "marches"),
 
 // a question asked in a sentence, ⌘K: the assistant reads the question, Comptoir finds the figures
 const askSales = X("CommandPalette", { query: "combien de tartelettes au marché en novembre ?", hints: ["⏎ pour ouvrir", "⌘C pour copier la réponse"], groups: [
-  { title: "La réponse", items: [{ hue: "gold", icon: "tartelette", label: "186 tartelettes, 930,00 €", detail: "4 marchés saisis, novembre 2026", highlighted: true }] },
+  { title: "La réponse", items: [{ hue: "gold", icon: "tartelette", label: "186 tartelettes, 930,00 €", detail: "3 marchés détaillés sur 4 saisis, novembre", highlighted: true }] },
   { title: "Pour comparer", items: [{ hue: "gold", icon: "tartelette", label: "152 tartelettes en novembre 2025", detail: "+ 22 %" }] },
   { title: "Ouvrir", items: [{ hue: "green", icon: "store", label: "Les marchés de novembre", detail: "Marchés" }] },
 ] });
@@ -514,7 +551,7 @@ const scrSpendProposed = () => screen({ side: side("cpt", "depenses"),
   toolbar: bar("Dépenses", "Décembre, 2 catégories proposées", X("PopUpButton", { value: "Décembre" }), X("PopUpButton", { value: "Catégories" }), X("PopUpButton", { value: "Règlements" }), X("SearchField", { placeholder: "Chercher", shortcut: "⌘F", width: 150 }), X("ToolbarSeparator"), B("Nouvelle dépense", { variant: "primary", icon: "plus" })),
   content: X("Table", { columns: ["Dépense", end("TTC"), end("TVA"), "Catégorie"],
     rows: [...PROPOSED.map((p, i) => ({ ...(i === 0 ? { selected: true } : {}), cells: [{ name: { hue: "slate", icon: "receipt", title: p[1], subtitle: `${p[0]}, CB, venue du relevé` } }, { text: p[3] }, { text: p[4] }, { rate: p[2] + ", proposée", tone: "warn" }] })),
-      { cells: [{ name: { hue: "slate", icon: "receipt", title: "Laiterie exemple", subtitle: "1er déc., virement" } }, { text: "161,20 €" }, { text: "8,40 €" }, { text: "Achats", numeric: false }] }],
+      { cells: [{ name: { hue: "slate", icon: "receipt", title: "Laiterie exemple", subtitle: "1er déc., virement" } }, { text: "96,40 €" }, { text: "5,03 €" }, { text: "Achats", numeric: false }] }],
     add: "Nouvelle dépense" }),
   inspector: [
     X("InspectorHeader", { hue: "slate", icon: "receipt", title: "Fournitures exemple", subtitle: "CB du 3 déc., 27,40 €" }),
@@ -535,37 +572,33 @@ const dashLook = [
     gap(10, small("Rien ne change sans toi."))),
 ];
 
-export const EXTRAS_BLOCK = {
-  id: "ventes-extras",
-  title: "Extras du jalon V",
-  intro: "Les idées que tu as gardées le 4 déc. : préparer un marché avec la météo, la météo de chaque marché, une question posée en une phrase, les catégories de dépenses proposées, ce que l'assistant repère et les prix à revoir. Les analyses (le mois, l'année passée, le prévisionnel, les produits, le panier moyen) vivent dans le tableau de bord. Comptoir calcule chaque chiffre ; l'assistant lit, propose et explique.",
-  rows: [
-    ["Encours-V-x-meteo", "La météo de chaque marché", scrMarketsWeather, "La météo du lieu et du jour de chaque marché, prise d'un service en ligne, gardée avec lui : un marché sous la pluie se compare aux marchés sous la pluie. Un marché qui revient (chaque samedi) propose sa prochaine date ; « Préparer » l'ajoute et ouvre sa préparation, « Pas ce samedi » la laisse."],
-    ["Encours-V-x-preparer", "Préparer un marché", scrPrepare, "Ce qu'il faut apporter, proposé d'après les marchés comparables (même météo, même saison, l'an passé) et les invendus. Comptoir calcule les quantités et les ventes attendues ; l'assistant dit pourquoi. La liste s'imprime pour le labo."],
-    ["Encours-V-x-question", "Une question en une phrase", () => scrDash(askSales), "⌘K, une question sur les ventes : l'assistant comprend la phrase, Comptoir trouve les chiffres et les compare à l'an passé. La même question passe par MCP depuis l'assistant."],
-    ["Encours-V-x-depenses", "Les dépenses classées", scrSpendProposed, "Une ligne du relevé sans dépense en face devient une dépense ; l'assistant propose sa catégorie d'après les dépenses passées, Comptoir calcule la TVA. Rien n'est gardé sans toi."],
-    ["Encours-V-x-regarder", "Ce que l'assistant repère", () => scrDash(null, dashLook), "Dans le tableau de bord : ce qui sort de l'habitude (un écart d'espèces qui revient, une dépense trois fois plus grosse) et les prix à revoir (un produit toujours vendu en entier, une marge sous l'objectif). Comptoir calcule le prix minimum ; l'assistant repère et explique."],
-  ],
-};
-
 export const SALES_BLOCK = {
   id: "ventes",
   title: "Ventes et comptes, jalon V",
-  intro: "Le jalon V, après la synchronisation et avant le mobile. Comptoir garde chaque vente de chaque carnet (la caisse du salon, les commandes, les marchés), avec la précision que tu as ; les paiements et les dépenses ; il les relie au relevé de banque et aux espèces comptées, et dit ce qui manque avant d'envoyer le mois au comptable. Il n'encaisse rien (la caisse, c'est SumUp), ne fait ni devis ni facture (l'outil de ton comptable) et ne tient pas les comptes. Commente un écran pour dire ce que tu gardes.",
+  intro: "Le jalon V, après la synchronisation et avant le mobile. Comptoir garde chaque vente de chaque carnet (la caisse du salon, les commandes, les marchés), avec la précision que tu as ; les paiements et les dépenses ; il les relie au relevé de banque et aux espèces comptées, et dit ce qui manque avant d'envoyer le mois au comptable. Il n'encaisse rien (la caisse, c'est SumUp), ne fait ni devis ni facture (l'outil de ton comptable) et ne tient pas les comptes. Le tableau de bord réunit les chiffres ; l'assistant lit, propose et explique, Comptoir calcule chaque chiffre. Tout passe aussi par MCP. Commente un écran pour dire ce que tu gardes.",
   rows: [
     ["Encours-V-tableau", "Le tableau de bord", scrDash, "Toutes les données en un endroit : l'année face à la précédente, mois par mois et carnet par carnet, le réel face au prévisionnel, le panier moyen, ce qui monte et ce qui baisse. L'assistant lit le mois ; Comptoir calcule chaque chiffre. Filtré par année, par année de comparaison et par carnet."],
+    ["Encours-V-x-regarder", "Ce que l'assistant repère", () => scrDash(null, dashLook), "Dans le tableau de bord : ce qui sort de l'habitude (un écart d'espèces qui revient, une dépense trois fois plus grosse) et les prix à revoir (un produit toujours vendu en entier, une marge sous l'objectif). Comptoir calcule le prix minimum ; l'assistant repère et explique."],
+    ["Encours-V-x-question", "Une question en une phrase", () => scrDash(askSales), "⌘K, une question sur les ventes : l'assistant comprend la phrase, Comptoir trouve les chiffres et les compare à l'an passé. La même question passe par MCP depuis l'assistant."],
     ["Encours-V-mois", "Le mois et ce qui manque", () => scrMonth(), "Le mois réunit les trois carnets, les paiements attendus et ceux retrouvés sur le relevé et dans la caisse. « Ce qui manque » liste ce qui empêche un mois complet ; rien ne bloque. Un doublon possible (un ticket de caisse qui paie une commande) est proposé, pas décidé. La précision des ventes nourrit le prévisionnel (M4, source « mesuré »)."],
     ["Encours-V-export", "Exporter le mois", () => scrMonth(exportSheet), "L'export pour le comptable : ventes, TVA collectée par taux, dépenses avec la TVA déductible, banque et espèces. Les points ouverts partent dans une note. Clôturer un mois le fige ; une correction va dans le mois en cours."],
+    ["Encours-V-x-meteo", "Les marchés passés, et le prochain proposé", () => scrMarkets(null, MK, marketsBar(), true), "Chaque marché garde la météo de son lieu et de son jour, prise d'un service en ligne : un marché sous la pluie se compare aux marchés sous la pluie. Un marché qui revient propose sa prochaine date ; « Préparer » l'ajoute, chaque samedi désormais, et ouvre sa préparation."],
+    ["Encours-V-marches-avenir", "Les marchés à venir", () => scrMarketsUpcoming(), "Les marchés prévus, une fois ou chaque semaine, préparés ou non ; un marché annulé reste visible, barré de son état. « Passés » montre ceux qui ont eu lieu, à saisir ou saisis."],
+    ["Encours-V-marche-prevoir", "Prévoir un marché", () => scrMarketsUpcoming(newMarket), "Son nom, son adresse (pour la météo), son jour et ses horaires, s'il revient chaque semaine ou chaque mois, le prix de l'emplacement, noté en dépense le jour venu. Un marché qui revient sans avoir été prévu est proposé dans « Passés »."],
+    ["Encours-V-x-preparer", "Préparer un marché", scrPrepare, "Ce qu'il faut apporter, proposé d'après les marchés comparables (même météo, même saison, l'an passé) et les invendus. Comptoir calcule les quantités et les ventes attendues ; l'assistant dit pourquoi. La liste s'imprime pour le labo."],
+    ["Encours-V-marche-passe", "Un marché préparé, une fois passé", () => scrMarkets(entry("planned"), MK_AFTER, marketsBar("past", "6 marchés, 2 à saisir", "Depuis novembre")), "Le lendemain, le marché préparé passe dans « Passés », à saisir. Ce qui a été apporté est repris de la préparation, à corriger. « N'a pas eu lieu » le garde, sans vente, pour le prévisionnel et la météo."],
+    ["Encours-V-marche-pieces", "Un marché pièce par pièce", scrPieces, "Le cas entre les deux : pas le détail des ventes, mais ce qui a été apporté et ce qui reste de chaque produit, et ce qui a été encaissé. Comptoir calcule les ventes aux prix du canal Marché et vérifie qu'elles tombent sur l'encaissé. Sans le nombre de ventes, pas de panier moyen."],
     ["Encours-V-marche-saisie", "Saisir un marché", () => scrMarkets(entrySheet), "Ce qui a été apporté d'abord, pour savoir ce qui reste. Puis ce qui s'est vendu, comme tu l'as : une photo du carnet, une phrase, ou pièce par pièce. Rien n'est obligatoire ; un marché peut n'avoir qu'un total. Jamais sur le téléphone au marché : tout se fait ici, après."],
     ["Encours-V-marche-phrase", "Un marché lu dans une phrase", () => scrReading("phrase"), "L'assistant retrouve la carte chez SumUp, répartit le reste sur ce qui a été apporté aux prix du canal Marché, et pose ses questions. Chaque ligne dit si elle vient de ta phrase ou d'une estimation ; Comptoir calcule chaque chiffre."],
-    ["Encours-V-marche-pieces", "Un marché pièce par pièce", scrPieces, "Le cas entre les deux : pas le détail des ventes, mais ce qui a été apporté et ce qui reste de chaque produit, et ce qui a été encaissé. Comptoir calcule les ventes aux prix du canal Marché et vérifie qu'elles tombent sur l'encaissé. Sans le nombre de ventes, pas de panier moyen."],
+    ["Encours-V-marche-photos", "Ajouter les photos du carnet", () => scrMarkets(entry("photo")), "Les pages du carnet arrivent par AirDrop, glissées sur la feuille ou choisies dans un dossier. Ce qui part chez Anthropic est dit avant « Lire »."],
     ["Encours-V-marche-photo", "Un marché lu sur la photo du carnet", () => scrReading("photo"), "Le carnet de ventes, une ligne par vente (ce qui est vendu, comment c'est payé, le montant), photographié et arrivé par AirDrop comme dans IA1. Chaque vente est gardée : les produits se comptent sur les ventes, et le marché a son nombre de ventes et son panier moyen. Une ligne mal lue est proposée d'après les prix, et demandée. La photo est gardée avec le marché."],
     ["Encours-V-caisse", "Importer l'export de la caisse", scrTill, "L'export de SumUp, un mois ou plus, en CSV ; son API plus tard si elle le permet. Chaque article de la caisse est relié une fois à un produit. Un solde de commande payé à la caisse est rattaché à sa commande, pour ne pas compter deux fois."],
-    ["Encours-V-banque", "Associer le relevé", scrBank, "Toutes les lignes de tous les relevés importés (CSV, OFX ou PDF, aucune connexion à la banque), filtrées par mois et par « à associer ». Chaque ligne garde sa source : le relevé d'où elle vient, en aperçu, la ligne marquée. Chaque ligne est associée à ce qui l'explique : les versements SumUp aux ventes carte (frais déduits), les virements aux commandes, les prélèvements aux dépenses, les versements d'espèces à la caisse. Ce qui reste est proposé, jamais associé seul."],
-    ["Encours-V-especes", "Les espèces", scrCash, "Du fond de caisse au compte : ce qui est entré (caisse, marchés), ce qui est sorti (les dépenses payées en espèces en une ligne, chaque remise à la banque), ce qui devrait rester, ce qui a été compté. Un écart s'explique par une note."],
-    ["Encours-V-depenses", "Les dépenses", scrSpend, "Chaque dépense avec sa catégorie, sa TVA et comment elle est réglée : CB, virement, prélèvement ou chèque, retrouvés sur le relevé (un chèque pas encore débité attend), ou espèces, sorties de la caisse. Chaque dépense reste ici ; l'écran Espèces n'en montre que le total. Les factures lues en M5 deviennent des dépenses. Les justificatifs sont une option des réglages, désactivée par défaut : désactivée, aucun écran ne les mentionne, celui-ci compris."],
     ["Encours-V-commandes", "Les commandes", scrOrders, "Les commandes à venir d'abord, puis les passées ; filtrées par paiement (à payer, acompte, payée) et cherchées par client."],
     ["Encours-V-commande", "Une commande et ses paiements", scrOrder, "La commande ne fait plus de devis : son numéro et celui de la facture viennent de l'outil du comptable. Les paiements sont notés, pas encaissés, et retrouvés sur le relevé ou dans la caisse."],
     ["Encours-V-clients", "Clients et points", scrClients, "Un fichier client simple : ses commandes, ses points, son contact et son accord pour être enregistré. Les points s'ajoutent à la main dès le début, par une carte sans contact plus tard."],
+    ["Encours-V-banque", "Associer le relevé", scrBank, "Toutes les lignes de tous les relevés importés (CSV, OFX ou PDF, aucune connexion à la banque), filtrées par mois et par « à associer ». Chaque ligne garde sa source : le relevé d'où elle vient, en aperçu, la ligne marquée. Chaque ligne est associée à ce qui l'explique : les versements SumUp aux ventes carte (frais déduits), les virements aux commandes, les prélèvements aux dépenses, les versements d'espèces à la caisse. Ce qui reste est proposé, jamais associé seul."],
+    ["Encours-V-especes", "Les espèces", scrCash, "Du fond de caisse au compte : ce qui est entré (caisse, marchés), ce qui est sorti (les dépenses payées en espèces en une ligne, chaque remise à la banque), ce qui devrait rester, ce qui a été compté. Un écart s'explique par une note."],
+    ["Encours-V-depenses", "Les dépenses", scrSpend, "Chaque dépense avec sa catégorie, sa TVA et comment elle est réglée : CB, virement, prélèvement ou chèque, retrouvés sur le relevé (un chèque pas encore débité attend), ou espèces, sorties de la caisse. Chaque dépense reste ici ; l'écran Espèces n'en montre que le total. Les factures lues en M5 deviennent des dépenses. Les justificatifs sont une option des réglages, désactivée par défaut : désactivée, aucun écran ne les mentionne, celui-ci compris."],
+    ["Encours-V-x-depenses", "Les dépenses classées", scrSpendProposed, "Une ligne du relevé sans dépense en face devient une dépense ; l'assistant propose sa catégorie d'après les dépenses passées, Comptoir calcule la TVA. Rien n'est gardé sans toi."],
   ],
 };
