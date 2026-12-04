@@ -14,5 +14,7 @@ export const Path = {
   Article: "/achats/articles/:id",
   /** The journal of changes (CPT-09.3): the entry Activité leads there. */
   Activity: "/activite",
+  /** The settings of this station (CPT-24.2): the entry Réglages and the menu Réglages… lead there. */
+  Settings: "/reglages",
 } as const;
 export type Path = (typeof Path)[keyof typeof Path];

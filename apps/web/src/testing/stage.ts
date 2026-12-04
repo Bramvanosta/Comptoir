@@ -39,6 +39,8 @@ export const Screen = {
   // The technical sheet of one recipe (CPT-07.7), at the path the test gives.
   RecipeSheet: { name: "recipe-sheet", path: Path.RecipeSheet },
   ActivityList: { name: "activity-list", path: Path.Activity },
+  // The Réglages on their tab Assistant (CPT-24.2).
+  Settings: { name: "settings", path: Path.Settings },
   // An example of a path the application has no screen for.
   NotFound: { name: "not-found", path: "/une-page-inconnue" },
   // The frame of the application, on the fixture screen of an area (Recipes unless the test asks

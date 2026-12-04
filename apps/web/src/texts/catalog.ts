@@ -15,6 +15,7 @@ export const catalog = {
     recipes: "Recettes",
     purchasing: "Achats",
     activity: "Activité",
+    settings: "Réglages",
   },
   notFound: {
     title: "Page introuvable",
@@ -531,6 +532,42 @@ export const catalog = {
     },
   },
   // The journal of changes, read on the screen Activité.
+  // The Réglages of this station, its tab Assistant (CPT-24.2, ia1.html views 1 and 1 bis).
+  settings: {
+    title: "Réglages",
+    subtitle: "Ce poste",
+    tabs: "Onglet",
+    assistant: {
+      tab: "Assistant",
+      panel: "Lecture des fiches",
+      reading: "Lire une recette depuis une photo",
+      on: "Activée",
+      off: "Désactivée",
+      onSaid: "Activée.",
+      offSaid: "Désactivée. Rien ne part de ce Mac.",
+      key: "Clé API Anthropic",
+      save: "Enregistrer la clé",
+      checking: "Vérification de la clé",
+      keptWhere: `Gardée dans le trousseau de ce Mac, jamais dans les données de ${PRODUCT_NAME} ni dans un export.`,
+      makeAKey: "Créer une clé",
+      kept: "Clé enregistrée",
+      keptEnding: "Dans le trousseau de ce Mac, se termine par {{ending}}.",
+      replace: "Remplacer",
+      remove: "Retirer",
+      removing: "Retrait de la clé",
+      leavesTitle: "Ce qui part du Mac",
+      leaves:
+        ", à chaque lecture que tu demandes\u202f: la photo de la fiche et les noms de tes articles et de tes recettes, chez Anthropic. Jamais tes prix, tes coûts ni ton journal.",
+      keyEmpty: "Colle la clé que te donne Anthropic.",
+      keyTooLong: "Cette clé est trop longue\u202f: colle-la de nouveau, sans rien autour.",
+      keyNotOneWord:
+        "Une clé est d'un seul tenant\u202f: colle-la de nouveau, sans espace ni retour à la ligne.",
+      keyRefused: "Clé refusée par Anthropic. Vérifie-la et colle-la de nouveau.",
+      providerUnreachable: "Anthropic n'a pas pu être joint. Vérifie la connexion et réessaie.",
+      notAnswered: `${PRODUCT_NAME} n'a pas pu répondre à cette demande.`,
+      loadFailed: "Les réglages n'ont pas pu être lus.",
+    },
+  },
   activity: {
     title: "Activité",
     subtitle: "Ce qui a changé, du plus récent au plus ancien",

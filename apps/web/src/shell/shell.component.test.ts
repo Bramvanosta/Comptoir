@@ -1,16 +1,17 @@
 import type { Page } from "@playwright/test";
+import { answerCommand } from "../testing/command-answers.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import { AreaFixturePath } from "../testing/stage/fixture-paths.ts";
 
 // The stage adds a fixture screen of each area to the screens of the application, so the
 // navigation shows every entry.
-const ENTRIES = ["Recettes", "Achats", "Activité"];
+const ENTRIES = ["Recettes", "Achats", "Activité", "Réglages"];
 // What a background without a colour of its own computes to.
 const NO_BACKGROUND = "rgba(0, 0, 0, 0)";
 
 const navigationOf = (page: Page) => page.getByRole("navigation", { name: "Navigation" });
 
-test("CPT-05.1 AC1: a screen shows the name of the product and the entries whose screens exist, in the order Recettes, Achats, Activité", async ({
+test("CPT-05.1 AC1: a screen shows the name of the product and the entries whose screens exist, in the order Recettes, Achats, Activité, Réglages", async ({
   page,
 }) => {
   await openScreen(page, { screen: Screen.Shell, state: "default" });
@@ -252,3 +253,41 @@ async function boxOf(
   }
   return box;
 }
+
+test("CPT-24.2 AC4: the entry Réglages opens the Réglages on their tab Assistant", async ({
+  page,
+}) => {
+  answerCommand(page, {
+    command: "readAssistantSettings",
+    arguments: [],
+    answer: { on: false, keyEnding: null },
+  });
+  await openScreen(page, { screen: Screen.Shell, state: "default" });
+
+  await navigationOf(page).getByRole("link", { name: "Réglages" }).click();
+
+  await expect(page).toHaveURL(/\/reglages$/);
+  await expect(page.getByRole("tab", { name: "Assistant" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await checkScreen(page);
+});
+
+test("CPT-24.2 AC4: the event of Réglages… (⌘,) in the menu opens the Réglages", async ({
+  page,
+}) => {
+  answerCommand(page, {
+    command: "readAssistantSettings",
+    arguments: [],
+    answer: { on: false, keyEnding: null },
+  });
+  await openScreen(page, { screen: Screen.Shell, state: "default" });
+
+  // What the desktop shell runs in the window when the item is chosen (src-tauri/src/desktop.rs).
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("comptoir:open-settings")));
+
+  await expect(page).toHaveURL(/\/reglages$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Réglages");
+  await checkScreen(page);
+});

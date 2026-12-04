@@ -87,7 +87,16 @@ pub struct Item {
     pub id: &'static str,
     pub title: String,
     pub behaviour: Behaviour,
+    /// The shortcut of an item of the application's own, in Tauri's writing (`CmdOrCtrl+,`); a
+    /// native item keeps the system's.
+    pub shortcut: Option<&'static str>,
 }
+
+/// The id of "Réglages…" in the menu of the application.
+pub const SETTINGS_MENU_ITEM: &str = "settings";
+
+/// The event the window is sent when "Réglages…" is chosen: the interface opens the Réglages.
+pub const OPEN_SETTINGS_EVENT: &str = "comptoir:open-settings";
 
 /// What a submenu holds, in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,6 +132,13 @@ pub fn menu_bar() -> Vec<Submenu> {
             vec![
                 native(NativeItem::About, &format!("À propos de {PRODUCT_NAME}")),
                 Entry::Separator,
+                Entry::Item(Item {
+                    id: SETTINGS_MENU_ITEM,
+                    title: "Réglages…".to_string(),
+                    behaviour: Behaviour::Own,
+                    shortcut: Some("CmdOrCtrl+,"),
+                }),
+                Entry::Separator,
                 native(NativeItem::Hide, &format!("Masquer {PRODUCT_NAME}")),
                 native(NativeItem::HideOthers, "Masquer les autres"),
                 native(NativeItem::ShowAll, "Tout afficher"),
@@ -138,11 +154,13 @@ pub fn menu_bar() -> Vec<Submenu> {
                     id: EXPORT_MENU_ITEM,
                     title: EXPORT_MENU_LABEL.to_string(),
                     behaviour: Behaviour::Own,
+                    shortcut: None,
                 }),
                 Entry::Item(Item {
                     id: IMPORT_MENU_ITEM,
                     title: IMPORT_MENU_LABEL.to_string(),
                     behaviour: Behaviour::Own,
+                    shortcut: None,
                 }),
                 Entry::Separator,
                 native(NativeItem::CloseWindow, "Fermer la fenêtre"),
@@ -191,5 +209,6 @@ fn native(item: NativeItem, title: &str) -> Entry {
         id: item.id(),
         title: title.to_string(),
         behaviour: Behaviour::Native(item),
+        shortcut: None,
     })
 }

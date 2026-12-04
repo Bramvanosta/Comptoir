@@ -1,13 +1,27 @@
 import { OverlayLayer } from "@comptoir/ui";
-import { type MouseEvent, type ReactElement, type ReactNode, useLayoutEffect, useRef } from "react";
+import {
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { PendingRemovalsBanner } from "../removal/pending-removal.tsx";
+import { Path } from "../routes/paths.ts";
 import type { ApplicationScreen } from "../routes/screens.tsx";
 import { areaAt, type Entry, entriesWithAScreen } from "./navigation.ts";
 import "./shell.css";
 
 const CONTENT_ID = "contenu";
+
+/**
+ * The event the desktop shell sends the window when "Réglages…" (⌘,) is chosen in the menu of the
+ * application, `OPEN_SETTINGS_EVENT` of `src-tauri/src/menu.rs`: the shell opens the Réglages.
+ */
+export const OPEN_SETTINGS_EVENT = "comptoir:open-settings";
 
 /**
  * The class of the root element while the shell shows: on a phone, the root keeps clear the
@@ -37,6 +51,13 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
   const current = areaAt(screens, pathname);
   const content = useRef<HTMLElement>(null);
   const entries = entriesWithAScreen(screens);
+
+  const navigate = useNavigate();
+  useEffect(() => {
+    const openSettings = () => void navigate(Path.Settings);
+    window.addEventListener(OPEN_SETTINGS_EVENT, openSettings);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, openSettings);
+  }, [navigate]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
