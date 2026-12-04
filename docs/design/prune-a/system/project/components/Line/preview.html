@@ -1,0 +1,13 @@
+<!-- @dsCard group="Content" height=160 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Line</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview", style: { width: 360 } }, h(P.Lines, null, h(P.Line, { label: "Coût par pièce", before: "3,52 €", value: "3,74 €" }), h(P.Line, { label: "Marché", before: "16,5 %", value: "11,9 %", valueTone: "bad" }), h(P.Line, { label: "Purée de framboise", detail: "aucune offre, donc aucun prix", swatch: "warn" }, h(P.Button, { size: "small" }, "Donner un prix"))));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

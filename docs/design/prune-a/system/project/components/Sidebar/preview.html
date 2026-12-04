@@ -1,0 +1,13 @@
+<!-- @dsCard group="Frame" height=520 width=240 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Sidebar</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa", style: { height: 520, display: "flex" } }, h(P.Sidebar, { venue: "Pâtisserie exemple", current: "rec", currentItem: "tar", nav: [{ id: "rec", label: "Recettes", icon: "book-open", items: [{ id: "watch", label: "À regarder", count: 2, hue: "signal" }, { id: "tar", label: "Tartes et flans", count: 4, hue: "gold" }, { id: "bis", label: "Biscuits", count: 4, hue: "amber" }, { id: "cho", label: "Choux", count: 3, hue: "copper" }] }, { id: "ach", label: "Achats", icon: "shopping-basket" }, { id: "ren", label: "Rentabilité", icon: "trending-up" }, { id: "act", label: "Activité", icon: "history", pill: 1 }], status: "Assistant exemple connecté", statusDetail: "par le serveur MCP local" }));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>
