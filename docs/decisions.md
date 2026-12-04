@@ -568,3 +568,12 @@ Claude's calls, 2026-12-03, for CPT-18.8; Bram can reverse each.
 ### The phone drawn as iOS draws it
 
 Decided by Bram on 2026-12-04, in a comment on the mockups of the milestone Mobile: the phone is to look native to Apple. The mockups of the phone (`docs/design/prune-a/build/screens-mobile.mjs`) now take iOS's own chrome: the system font at iOS's sizes, Liquid Glass for the tab bar (a floating capsule), the buttons of the navigation bar (round), the menus and the keyboard, capsule buttons, inset grouped lists, the channel of the margins chosen in a pull-down menu. Comptoir keeps its colours, its badges and its rates. The application of the Mac is not concerned.
+
+### A recipe's allergens and nutrition values, in milestone AL
+
+Decided by Bram on 2026-12-04, on proposals drawn apart the same day. The nutrition values join the allergens in milestone AL: they are no longer an idea for later. The screens are in `docs/design/prune-a/build/screens-al.mjs` and replace the earlier tab "Allergènes":
+
+- An article has its allergens and its values per 100 g, typed on the article.
+- A recipe's allergens and values are drawn from its components. They show in the narrow column of the technical sheet, the allergens as tags and a piece's values in four lines. Each has a "Détail…" that opens a sheet: the allergens with the component that brings each, what the recipe does not contain and each component's allergens; the values per 100 g and per piece, and what each component brings.
+- A third tab beside "Fiche technique" and "Édition", "Étiquette", keeps every detail: the allergens, the values table, what is still to type, and the product label as it prints.
+- "Imprimer…" there offers three formats: the poster of the allergens (A4), the window labels (8 to an A4 sheet) and the product labels with ingredients and values (21 to an A4 sheet). A sheet of labels mixes recipes: the tab's recipe first, others added, each with its number of labels.
