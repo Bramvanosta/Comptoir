@@ -94,6 +94,9 @@ The ideas of `docs/product/catalog.md` that no milestone carries yet are drawn a
 gathers `ideas-vente.mjs`, `ideas-labo.mjs` and `ideas-pilotage.mjs`, each title ending in "idée". They make the
 viewer's second page (`idees.html`) and the canvas page "Idées futures", never the reference.
 
+Screens being redrawn with Bram are drawn apart too, in `in-progress.mjs`: the canvas page "En cours" shows them, each with its note,
+until he confirms them and they replace a milestone's screens (the forecast of M4, `screens-m4-next.mjs`, since 2026-12-04).
+
 ## Using this system
 
 - The components are `window.Prune`, React 18 components in `project/components/bundle.js`, styled by `project/components/bundle.css` on the custom properties of `project/tokens.css`.
