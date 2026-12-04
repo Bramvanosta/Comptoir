@@ -134,6 +134,12 @@ export const commands = {
 	listChanges: (query: JournalQuery, options?: InvokeOptions) => typedError<ShownJournalPage, ErrorDto>(__TAURI_INVOKE("list_changes", { query }, options)),
 	/**  Every actor of the change journal once, the latest to act first. */
 	listActors: (options?: InvokeOptions) => typedError<JournalActors, ErrorDto>(__TAURI_INVOKE("list_actors", undefined, options)),
+	/**  The settings of the assistant: `read_assistant_settings_inner` on the Keychain. */
+	readAssistantSettings: (options?: InvokeOptions) => typedError<AssistantSettings, ErrorDto>(__TAURI_INVOKE("read_assistant_settings", undefined, options)),
+	/**  Saves the key typed: `save_assistant_key_inner` on the Keychain and Anthropic's API. */
+	saveAssistantKey: (key: string, options?: InvokeOptions) => typedError<AssistantSettings, ErrorDto>(__TAURI_INVOKE("save_assistant_key", { key }, options)),
+	/**  Removes the key: `remove_assistant_key_inner` on the Keychain. */
+	removeAssistantKey: (options?: InvokeOptions) => typedError<AssistantSettings, ErrorDto>(__TAURI_INVOKE("remove_assistant_key", undefined, options)),
 };
 
 /* Types */
@@ -269,6 +275,16 @@ export type ArticleUseKind = "offer" | "recipe";
  */
 export type ArticleUses = {
 	uses: ArticleUse[],
+};
+
+/**
+ *  What the settings of the assistant answer: whether a photo may be read, and the last four
+ *  characters of the key kept, the only part of it ever shown. The reading is on exactly while a
+ *  key is kept.
+ */
+export type AssistantSettings = {
+	on: boolean,
+	keyEnding: string | null,
 };
 
 /**
@@ -487,7 +503,13 @@ export type ErrorDto =
  */
 { kind: "recipe_used_as_a_component"; message: string; data: UsesAsAComponent } | 
 /**  Other recipes hold the recipe as a component: it is kept, and they are named. */
-{ kind: "recipe_in_use"; message: string; data: RecipeUses };
+{ kind: "recipe_in_use"; message: string; data: RecipeUses } | 
+/**  The provider of the assistant refused its key: nothing is kept. */
+{ kind: "key_refused"; message: string } | 
+/**  The provider of the assistant could not be reached: nothing is kept. */
+{ kind: "provider_unreachable"; message: string } | 
+/**  The Keychain of macOS refused a read or a write of the key. */
+{ kind: "keychain"; message: string };
 
 /**  A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier. */
 export type ExpandedComponent = IngredientComponent | ExpandedRecipeComponent;
@@ -1452,7 +1474,9 @@ export type TypedQuantity = {
  *  one below zero, a percentage that is not below a hundred, a quantity that is not a mass, and a
  *  number that is no whole number of minutes up to 30 days, as the time of a step is.
  */
-export type TypedRefusal = "empty" | "too_long" | "not_one_line" | "not_a_number" | "ambiguous" | "not_above_zero" | "below_zero" | "not_below_a_hundred" | "not_a_mass" | "not_a_duration";
+export type TypedRefusal = "empty" | "too_long" | "not_one_line" | "not_a_number" | "ambiguous" | "not_above_zero" | "below_zero" | "not_below_a_hundred" | "not_a_mass" | "not_a_duration" | 
+/**  A key of the assistant holding a space, a line break or an invisible character. */
+"not_one_word";
 
 /**
  *  What adds a step to a recipe from its page, after those it has: its text as it was typed, which

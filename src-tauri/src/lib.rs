@@ -3,6 +3,7 @@
 //! their own, re-exported here under their short names.
 
 pub mod adapters;
+pub mod assistant;
 pub mod commands;
 pub mod contract;
 pub mod export;

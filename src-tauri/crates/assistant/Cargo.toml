@@ -1,0 +1,21 @@
+# The assistant inside the application: the key of its provider and the ports it is kept and
+# checked through. Pure: no shell, no wire format, no I/O (see tests/dependency_rules.rs); the
+# Keychain and the provider are adapted by the app crate.
+[package]
+name = "comptoir-assistant"
+description = "The assistant inside Comptoir: the key of its provider, kept and checked through its ports"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+comptoir-kernel = { workspace = true }
+
+[features]
+# The key's store and its check in memory: for tests only.
+test-support = []
+
+[dev-dependencies]
+# The crate itself with its test support, for its own tests.
+comptoir-assistant = { path = ".", features = ["test-support"] }

@@ -23,10 +23,11 @@ use crate::commands::{
     list_shown_offers_of_article_inner, list_shown_purchase_prices_of_offer_inner,
     list_shown_recipes_inner, list_shown_suppliers_inner, move_category_inner,
     move_step_on_its_page_inner, nudge_component_quantity_inner, read_article_on_its_page_inner,
-    read_article_uses_inner, read_expanded_recipe_inner, read_recipe_cost_on_its_page_inner,
-    read_recipe_on_its_page_inner, read_recipe_uses_inner, read_shown_recipe_sheet_inner,
-    read_supplier_inner, read_unit_price_of_article_inner, remove_component_inner,
-    remove_purchase_price_inner, remove_step_on_its_page_inner,
+    read_article_uses_inner, read_assistant_settings_inner, read_expanded_recipe_inner,
+    read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner,
+    read_shown_recipe_sheet_inner, read_supplier_inner, read_unit_price_of_article_inner,
+    remove_assistant_key_inner, remove_component_inner, remove_purchase_price_inner,
+    remove_step_on_its_page_inner, save_assistant_key_inner,
 };
 use crate::contract::ErrorDto;
 use crate::profitability::CostsPorts;
@@ -213,6 +214,11 @@ routes! { shell;
         Ok(ports) => list_actors_inner(&ports).await,
         Err(failure) => Err(failure),
     });
+    "read_assistant_settings" () => answer(read_assistant_settings_inner(&shell.keys).await);
+    "save_assistant_key" (key) => {
+        answer(save_assistant_key_inner(&shell.keys, &shell.key_check, key).await)
+    };
+    "remove_assistant_key" () => answer(remove_assistant_key_inner(&shell.keys).await);
 }
 
 /// The key the interface sends an argument under: its name in camel case, as Tauri renames the

@@ -26,6 +26,8 @@ comptoir-sqlite = { path = "crates/sqlite" }
 comptoir-purchasing = { path = "crates/purchasing" }
 comptoir-recipes = { path = "crates/recipes" }
 comptoir-profitability = { path = "crates/profitability" }
+comptoir-assistant = { path = "crates/assistant" }
+claude-api = { path = "crates/claude-api" }
 # The type of a time, `DateTime<Utc>`, without the clock of the machine.
 chrono = { version = "=0.4.45", default-features = false }
 # The type of an identifier. Without the feature `v7`: only the app crate's generator makes one.
@@ -151,6 +153,11 @@ comptoir-recipes = { workspace = true }
 # Profitability: the use cases of the material costs, whose ports this crate composes from Recipes
 # and Purchasing.
 comptoir-profitability = { workspace = true }
+# The assistant: its key and the ports it is kept and checked through, which this crate adapts to
+# the Keychain and to Anthropic's API.
+comptoir-assistant = { workspace = true }
+# The client of Anthropic's API the assistant's adapters call.
+claude-api = { workspace = true }
 # The time of the machine, for the system clock (`Utc::now`), and the time zone of its system,
 # for the time at the station (`Local`): the feature `clock`, which turns on `now` and reads the
 # zone with `iana-time-zone`. This crate alone names it: tests/dependency_rules.rs holds the kernel,
@@ -232,6 +239,9 @@ objc2-foundation = { version = "=0.3.2", optional = true, default-features = fal
 # Whether the volume the application runs from is mounted read-only (`statfs`, `updates/app_bundle.rs`),
 # the disk image an update cannot replace: the version the lockfile already holds.
 libc = { version = "=0.2.191", default-features = false }
+# The Keychain, where the assistant's key is kept (`assistant/keychain.rs`): a generic password.
+# The version native-tls already builds, released 2026-02-20.
+security-framework = { version = "=3.7.0" }
 
 [dev-dependencies]
 # The errors of a signature the updater plugin gives, built by the tests that tell them from a
@@ -261,6 +271,8 @@ comptoir-sqlite = { workspace = true, features = ["test-support"] }
 # The stores of Recipes in memory, whose entries the namings of the journal name
 # (tests/journal_namings.rs), and the builders of Recipes.
 comptoir-recipes = { workspace = true, features = ["test-support"] }
+# The key's store and its check in memory, for the operations of the assistant.
+comptoir-assistant = { workspace = true, features = ["test-support"] }
 # The example data set and its reference cases, read through the composed ports of the costs
 # (tests/costs_reference_cases.rs).
 comptoir-example-data = { path = "crates/example-data" }

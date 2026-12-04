@@ -1,0 +1,21 @@
+# A small client of Anthropic's Claude API over HTTP, which names nothing of Comptoir so that
+# another project can take it: the check of a key, and one message whose answer is held to a JSON
+# schema. Anthropic publishes no Rust SDK, so it calls the HTTP API through reqwest. An adapter of
+# I/O (see tests/dependency_rules.rs): only the app crate lists it.
+[package]
+name = "claude-api"
+description = "A small client of Anthropic's Claude API: the check of a key, and a message answered in a JSON schema"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# The HTTP client, already in the lockfile through Tauri. `native-tls`: the TLS of the system,
+# Security.framework on macOS, so nothing is built in C; `json` for the bodies.
+reqwest = { version = "=0.13.5", default-features = false, features = ["native-tls", "json"] }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# The local server that plays the API in the tests.
+tokio = { workspace = true, features = ["rt", "macros", "net", "io-util"] }

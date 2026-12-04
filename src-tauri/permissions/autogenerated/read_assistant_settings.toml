@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-assistant-settings"
+description = "Enables the read_assistant_settings command without any pre-configured scope."
+commands.allow = ["read_assistant_settings"]
+
+[[permission]]
+identifier = "deny-read-assistant-settings"
+description = "Denies the read_assistant_settings command without any pre-configured scope."
+commands.deny = ["read_assistant_settings"]

@@ -7,6 +7,7 @@
 //! Tauri's WebDriver does not reach a macOS application, hence this shell, after Ranch's
 //! `ranch-server`. Never shipped: no build of the release turns the feature on.
 
+mod assistant;
 mod dispatch;
 
 use std::net::SocketAddr;
@@ -31,6 +32,7 @@ use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
 
 pub use crate::adapters::{DayWithoutNoon, ShellTime};
+pub use assistant::{JourneysKeyCheck, JourneysKeyStore, REFUSED_KEY_MARK};
 pub use dispatch::{ARGUMENTS, Failure, SERVED, dispatch, key_of};
 
 /// What the operations of the shell are given: the database of its data folder, Purchasing,
@@ -43,6 +45,10 @@ pub struct Shell {
     pub journal: Journal,
     pub clock: Arc<dyn Clock>,
     pub station_time: Arc<dyn StationTime>,
+    /// The key of the assistant, kept in memory: a journey never touches the Keychain.
+    pub keys: JourneysKeyStore,
+    /// The check of a key, without the provider.
+    pub key_check: JourneysKeyCheck,
 }
 
 impl Shell {
@@ -78,6 +84,8 @@ impl Shell {
             journal,
             clock,
             station_time,
+            keys: JourneysKeyStore::default(),
+            key_check: JourneysKeyCheck,
         })
     }
 }

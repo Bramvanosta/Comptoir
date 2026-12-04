@@ -51,6 +51,9 @@ const COMMANDS: &[&str] = &[
     "move_category",
     "list_changes",
     "list_actors",
+    "read_assistant_settings",
+    "save_assistant_key",
+    "remove_assistant_key",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

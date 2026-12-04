@@ -13,6 +13,7 @@ use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use crate::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use crate::assistant::{ClaudeKeyCheck, Keychain, keychain_service};
 use crate::export::{
     EXPORT_EXTENSION, EXPORT_FILE_KIND, EXPORT_MENU_ITEM, ExportDialogs, ExportPorts, ExportSaid,
     SAVE_DIALOG_TITLE, export_from_the_menu,
@@ -98,6 +99,8 @@ pub fn run() {
                 Arc::new(UuidV7Generator),
             ));
             app.manage(Journal::on(&database, station, station_time));
+            app.manage(Keychain::under(keychain_service()));
+            app.manage(ClaudeKeyCheck::on(claude_api::ANTHROPIC_API));
             app.manage(database);
             let mut window = app
                 .config()

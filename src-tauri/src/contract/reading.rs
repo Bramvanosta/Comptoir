@@ -54,4 +54,6 @@ pub enum TypedRefusal {
     NotBelowAHundred,
     NotAMass,
     NotADuration,
+    /// A key of the assistant holding a space, a line break or an invisible character.
+    NotOneWord,
 }
