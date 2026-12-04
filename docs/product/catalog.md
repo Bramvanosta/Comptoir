@@ -37,7 +37,7 @@ What Bram said on 2026-11-30, which explains the sorting:
 | Margin and selling price per channel (tea room, market, order, event), with the costs proper to the channel | idea | first | Catalog discussion |
 | Comparison of two versions of a recipe | idea | first | Catalog discussion |
 | Grocery ("épicerie"): products bought and resold as they are, with their margin | idea | first | Catalog discussion |
-| Cost per cup of teas and coffees (weight of leaves, milk, sugar) | idea | later | Catalog discussion |
+| Cost per cup of teas and coffees (weight of leaves, milk, sugar): a drink is a recipe of one cup, in a category Boissons, with its full cost and its margin per channel | in milestone M2 (decisions.md, "The drinks in milestone M2") | first | Catalog discussion |
 | Set menus ("formules") made of recipes | idea | later | Competitor analysis |
 | Tracking of the time really spent, to correct the times of the recipes | idea | later | Catalog discussion |
 | Record of competitors' prices, to place one's own | dropped: not important, there will not be much competition (Bram, 2026-11-30) | | Catalog discussion |
@@ -93,8 +93,8 @@ Set aside on 2026-11-30 "pour le moment", to discuss again. Bram on stock: "la m
 
 | Idea | State | Sorting | Source |
 |---|---|---|---|
-| Allergens per recipe, drawn from its ingredients, shown in the printed dossier and printed alone as a poster or labels | in milestone AL (decisions.md, "The order of the milestones after M1") | first | Catalog discussion; decisions.md, "The technical sheet on paper, and the allergens" |
-| Labels for takeaway and grocery (ingredients, allergens, use-by date, weight) | idea | later | Catalog discussion |
+| Allergens and nutrition values per recipe, drawn from its ingredients, shown on the technical sheet and in the printed dossier, printed alone as a poster, window labels or the product label (ingredients, allergens, values) | in milestone AL (decisions.md, "The order of the milestones after M1") | first | Catalog discussion; decisions.md, "The technical sheet on paper, and the allergens" |
+| The product label of milestone AL completed for takeaway and grocery (name of sale, weight, storage, lot, use-by date), one label and not a second one (decisions.md, "One product label") | idea | later | Catalog discussion |
 | Hygiene of the laboratory: temperature records, cleaning plan, traceability of lots | idea | later | Catalog discussion |
 | Label printer driven by the tool, for the labels above; to make precise | idea | later | Bram, 2026-11-30 |
 | Temperature probe feeding the temperature records without manual entry; to make precise | idea | later | Bram, 2026-11-30 |
@@ -115,4 +115,5 @@ Bram, 2026-11-30: "L'assistance par IA sera au coeur." and "le côté MCP est cr
 | MCP connector giving an AI assistant access to the product's data, reading and writing from the first milestone (Q-110) | idea | first | Bram, 2026-11-30 |
 | AI assistance across the product: for each feature, what AI can add; to frame | idea | first | Catalog discussion |
 | Reading of supplier invoices (see Suppliers and purchases) | idea | later (milestone after the first, Q-109) | Competitor analysis |
+| Reading of a product's or a supplier's label into its article: composition, allergens and traces, brand and net weight, nutrition values (mockup `IA-etiquette`) | idea | later | Bram, 2026-12-04 |
 | Analysis of the history of markets (see Selling) | idea | later | Catalog discussion |
