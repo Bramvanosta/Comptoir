@@ -1000,7 +1000,7 @@ export function forecast(EX) {
   const pSales = () => page(3, "Les ventes",
     ptab(["Vente", "Comment", "Hypothèse", "Chiffre d'affaires", "Part", "Marge", "Source"],
       [...EX.sales.map((s) => { const ca = Y1.sale(s.key), v = Y1.saleCost(s.key); return ["row", s.name, KIND[s.kind], subtitle(s), ca, pct(ca / CA1, 0), ca ? pct((ca - v) / ca, 0) : "–", s.source || ""]; }),
-        ["total", "Total", "", "", CA1, "100 %", pct(MARGIN1 / CA1, 0), ""]], ["17%", "14%", "33%", "11%", "6%", "7%", "12%"]));
+        ["total", "Total", "", "", CA1, "100 %", pct(MARGIN1 / CA1, 0), ""]], ["15%", "16%", "39%", "11%", "6%", "6%", "7%"]));
   const pSalesMonths = () => page(4, "Les ventes, mois par mois",
     T("div", {}, h3("Ce que rapporte chaque vente, et ce qu'il en reste"), T("div", { style: { display: "grid", gridTemplateColumns: "170px 1fr", gap: "9px 14px", alignItems: "center" } },
       ...EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key)).flatMap((s) => {
