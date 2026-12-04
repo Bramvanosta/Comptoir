@@ -6,7 +6,6 @@ The column "First answer" holds what Bram said in the catalog discussion of 2026
 
 | Question | Blocks | First answer |
 |---|---|---|
-| What does the forecast hold, and in which form is it exported? | M4 | Income statement, cash plan, break-even, scenarios; Excel export |
 | Are sales volumes needed (typed, imported, from a till), and which till? | The domain, a possible till integration | The till is not chosen, to choose together; real sales are sorted "later" |
 | Which VAT rates apply per product and per channel, and does the business start without VAT? | The first real figures; to confirm with the accountant | Rates are typed, the tool decides none (Q-311) |
 | Which appliances are the main ones, and what are their powers and the price of the kWh? | The first real figures | Typed for the venue (Q-107) |
