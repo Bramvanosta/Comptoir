@@ -583,10 +583,10 @@ export function forecast(EX) {
         T("div", { style: { display: "flex", gap: 8 } }, B("Utiliser ce texte", { size: "small", variant: "primary" }), B("Une autre", { size: "small" }), B("Garder le mien", { size: "small" }))),
       X("Text", { tone: "muted", size: "small" }, "Écrite d'après ta fiche Établissement et tes hypothèses ; ses chiffres viennent de Comptoir. Part chez Anthropic : ce résumé, pas tes recettes. Moins d'un centime."))] : []),
     ...(pdf && !ai ? [X("SheetPart", { divided: true, label: "Ta présentation" }, T("div", { style: { minHeight: 64, padding: "8px 10px", border: "1px solid var(--line-strong)", borderRadius: 8, background: "var(--surface)", fontSize: 13, color: (EX.project || {}).text ? "var(--fg)" : "var(--muted)" } }, (EX.project || {}).text ? EX.project.text[0] : "Ce que tu fais, pour qui, où, et pourquoi ça marchera."), T("div", { style: { display: "flex", alignItems: "center", gap: 10 } }, X("Text", { tone: "muted", size: "small" }, "Reprise en page 2 du dossier."), T("span", { style: { flex: 1 } }), B("Proposer un texte", { size: "small", icon: "sparkles" })))] : []),
-    pdf && ai ? X("SheetPart", { divided: true, label: "Les pages" }, T("div", { style: { display: "flex", alignItems: "center", gap: 10 } }, X("Text", {}, "Les 9 pages"), T("span", { style: { flex: 1 } }), B("Choisir…", { size: "small" }))) :
+    pdf && ai ? X("SheetPart", { divided: true, label: "Les pages" }, T("div", { style: { display: "flex", alignItems: "center", gap: 10 } }, X("Text", {}, `Les ${PAGES} pages`), T("span", { style: { flex: 1 } }), B("Choisir…", { size: "small" }))) :
     pdf ? X("SheetPart", { divided: true, label: "Les pages" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } },
       check(true, "Couverture", "les chiffres clés"), check(true, "Le projet", "ta présentation"),
-      check(true, "Les ventes", "une par une, mois par mois"), check(true, "Hypothèses", "écrites, avec leurs sources"),
+      check(true, "Les ventes", "une par une, puis mois par mois"), check(true, "Hypothèses", "écrites, avec leurs sources"),
       check(true, "Les charges", "fourchettes et sources"), check(true, "Compte de résultat et seuil", "3 ans"),
       check(true, "Plan de trésorerie", `les 12 mois de ${Y}`), check(true, "Financement", "plan, investissements, prêts"),
       check(true, "Scénarios et sensibilité", `base, ${EX.prudent.name.toLowerCase()}, ventes ± 10 et 20 %`))) :
@@ -814,7 +814,7 @@ export function forecast(EX) {
   // ---------- 13. the dossier in PDF, for the bank ----------
   // A4 landscape pages, as a PDF viewer shows them: the twelve months and the three years fit across; the
   // assumptions are written out as sentences, each with its source.
-  const PW = 1123, PH = 794, PAGES = 9;
+  const PW = 1123, PH = 794, PAGES = 10;
   // The venue's logo and colour, from Établissement. The colour is dark enough to print as a dark grey, and
   // nothing says a thing by colour alone: a black and white print reads the same.
   const BR = EX.brand || {};
@@ -879,7 +879,7 @@ export function forecast(EX) {
         ptab(["", ...yrs], [["row", "Chiffre d'affaires", ...P.map((p) => p.ca)], ["row", "Rémunération, par mois", ...P.map((p) => p.net / 12)], ["row", "Trésorerie en fin d'année", ...P.map((p) => p.close)]], ["40%", "20%", "20%", "20%"]),
         T("div", { style: { flex: 1 } }),
         T("div", { style: { fontSize: 12, color: SOFT, borderTop: "1px solid #e6e1e5", paddingTop: 10 } }, "Sommaire : le projet, les ventes, les hypothèses, les charges, le compte de résultat, la trésorerie, le financement, les scénarios."))));
-  const pAssumptions = () => page(4, "Les hypothèses", T("div", { style: { columnCount: 2, columnGap: 48, fontSize: 13 } },
+  const pAssumptions = () => page(5, "Les hypothèses", T("div", { style: { columnCount: 2, columnGap: 48, fontSize: 13 } },
     h3("Les ventes"),
     ...EX.sales.map((s) => para(s.name, sentence(s), s.source, s.note)),
     T("div", { style: { breakInside: "avoid" } }, h3("Le calendrier"), para("Jours ouverts", `${OPEN} jours sur l'année, ${closedText}. L'hiver de ${MONTH[EX.season.indexOf("h", 1)]} à ${MONTH[EX.season.indexOf("e") - 1]} et d'${MONTH[EX.season.lastIndexOf("e", 11) + 1]} à ${MONTH[11]}, l'été de ${MONTH[EX.season.indexOf("e")]} à ${MONTH[EX.season.lastIndexOf("e")]}.`)),
@@ -889,7 +889,7 @@ export function forecast(EX) {
     para("En part des ventes", EX.shares.map((sh) => `${lower(sh.label)} ${pct0(sh.rate)} ${sh.on === "all" ? "de toutes les ventes" : `(${sh.text})`}`).join(", ") + "."),
     para("Cotisations et rémunération", `Cotisations à ${pct0(EX.contrib)} du chiffre d'affaires, le taux donné. Rémunération visée de ${eur(EX.pay)} net par mois, prélevée dès février.`),
     para("Les années 2 et 3", `Ventes ${EX.growth[0][0]} en ${Y + 1}, ${EX.growth[1][0]} en ${Y + 2}, chaque année sur la précédente.`)));
-  const pIncome = () => page(6, "Compte de résultat et seuil",
+  const pIncome = () => page(7, "Compte de résultat et seuil",
     ptab(["", ...yrs], [
       ["row", "Chiffre d'affaires", ...P.map((p) => p.ca)],
       ["row", "Achats consommés", ...P.map((p) => -p.mat)],
@@ -908,13 +908,13 @@ export function forecast(EX) {
       kpi("Seuil sans rémunération", eur(BE0), reach ? `atteint fin ${MONTH[reach.i]} ${Y}` : "pas atteint dans l'année"),
       kpi(`Seuil avec ${eur(EX.pay)} par mois`, eur(BEPAY), CA1 >= BEPAY ? `dépassé de ${eur(CA1 - BEPAY)}` : `il manque ${eur(BEPAY - CA1)}`),
       kpi("Taux de marge", pct(RATE), "cotisations déduites")));
-  const pCash = () => page(7, `Plan de trésorerie ${Y}`,
+  const pCash = () => page(8, `Plan de trésorerie ${Y}`,
     ptab(["", ...MONTHS, "Total"], [
       ...cashRows.slice(1).map(([l, f]) => ["row", l, ...Y1.rows.map(f), sumOf(Y1.rows.map(f))]),
       ["total", "Fin du mois", ...Y1.rows.map((r) => r.close), ""],
     ], ["15%", ...MONTHS.map(() => "6.4%"), "8.2%"]),
     T("div", {}, h3("Le compte en fin de mois"), cashCurve(130)));
-  const pFinancing = () => page(8, "Financement",
+  const pFinancing = () => page(9, "Financement",
     T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 } },
       T("div", {}, h3("Plan de financement"), ptab(["", ...yrs], [
         ["row", "Investissements", ...fin.map((f) => f.inv)], ["row", "Dépôt et stock", ...fin.map((f) => f.start)],
@@ -969,7 +969,8 @@ export function forecast(EX) {
   const pSales = () => page(3, "Les ventes",
     ptab(["Vente", "Comment", "Hypothèse", "Chiffre d'affaires", "Part", "Marge", "Source"],
       [...EX.sales.map((s) => { const ca = Y1.sale(s.key), v = Y1.saleCost(s.key); return ["row", s.name, KIND[s.kind], subtitle(s), ca, pct(ca / CA1, 0), ca ? pct((ca - v) / ca, 0) : "–", s.source || ""]; }),
-        ["total", "Total", "", "", CA1, "100 %", pct(MARGIN1 / CA1, 0), ""]], ["17%", "14%", "33%", "11%", "6%", "7%", "12%"]),
+        ["total", "Total", "", "", CA1, "100 %", pct(MARGIN1 / CA1, 0), ""]], ["17%", "14%", "33%", "11%", "6%", "7%", "12%"]));
+  const pSalesMonths = () => page(4, "Les ventes, mois par mois",
     T("div", {}, h3("Ce que rapporte chaque vente, et ce qu'il en reste"), T("div", { style: { display: "grid", gridTemplateColumns: "170px 1fr", gap: "9px 14px", alignItems: "center" } },
       ...EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key)).flatMap((s) => {
         const ca = Y1.sale(s.key), m = ca - Y1.saleCost(s.key), top = Math.max(...EX.sales.map((x) => Y1.sale(x.key))) || 1;
@@ -979,8 +980,11 @@ export function forecast(EX) {
       })),
       T("div", { style: { display: "flex", gap: 18, fontSize: 11.5, color: SOFT, marginTop: 8, paddingLeft: 184 } },
         T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, background: ACC, marginRight: 6 } }), "la marge"),
-        T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, border: `1.5px solid ${ACC}`, boxSizing: "border-box", marginRight: 6 } }), "les ingrédients et les parts des ventes"))));
-  const pCharges = () => page(5, "Les charges",
+        T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, border: `1.5px solid ${ACC}`, boxSizing: "border-box", marginRight: 6 } }), "les ingrédients et les parts des ventes"))),
+    T("div", {}, h3("Mois par mois"), ptab(["", ...MONTHS, "Total"],
+      [...EX.sales.map((s) => ["row", s.name, ...Y1.rows.map((r) => r.per[s.key].ca), Y1.sale(s.key)]), ["total", "Chiffre d'affaires", ...Y1.rows.map((r) => r.ca), CA1]],
+      ["17%", ...MONTHS.map(() => "6.2%"), "8.6%"])));
+  const pCharges = () => page(6, "Les charges",
     T("div", { style: { display: "grid", gridTemplateColumns: "1.15fr 1fr", gap: 32 } },
       T("div", {}, h3("Chaque mois et chaque année"), ptab(["", "Fourchette", "Par mois", "Par an", "Source"], [
         ...EX.fixed.map((r) => ["row", r.label, r.low === r.high ? "" : `${n0(r.low)} à ${n0(r.high)}`, r.kept, 12 * r.kept, r.status]),
@@ -997,7 +1001,7 @@ export function forecast(EX) {
           ...EX.start.map(([t, v, k]) => ["row", t, v || "à estimer"]),
           ["row", "Cotisations, sur le chiffre d'affaires", pct0(EX.contrib)], ["row", "Rémunération visée, net par mois", EX.pay]], ["70%", "30%"]))));
   const sens = [0.8, 0.9, 1, 1.1].map((f) => { const y = f === 1 ? Y1 : year(EX, { f }); return [f, y.sum("ca"), y.sum("net") / 12, Math.min(...y.rows.map((r) => r.close))]; });
-  const pScenarios = () => page(9, "Scénarios et sensibilité",
+  const pScenarios = () => page(10, "Scénarios et sensibilité",
     T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 } },
       T("div", {}, h3(`Base et ${EX.prudent.name.toLowerCase()}`), ptab(["", "Base", EX.prudent.name], [
         ["row", "Chiffre d'affaires", CA1, PR.sum("ca")], ["row", "Coûts variables", -VAR1, -PR.sum("variable")], ["row", "Cotisations", -CONTRIB1, -PR.sum("contrib")],
@@ -1011,17 +1015,19 @@ export function forecast(EX) {
   const src = (k) => EX.sales.filter((s) => s.source === k).length;
   Object.assign(LEAD, {
     3: `${EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key))[0].name} fait ${pct(Math.max(...EX.sales.map((s) => Y1.sale(s.key))) / CA1, 0)} du chiffre d'affaires ; ${pct(MEASURED / CA1, 0)} des ventes sont mesurées sur l'an passé.`,
-    4: `Chaque chiffre dit d'où il vient : ${src("Mesuré")} ventes mesurées, ${src("Sondage")} d'après un sondage, ${src("Estimé")} estimées.`,
-    5: `${eur(sumOf(EX.fixed.map((r) => r.kept)))} de charges chaque mois, dont ${firmCount} sur ${EX.fixed.length} sur devis ou contrat.`,
-    6: `${eur(NETM)} de rémunération par mois la première année, ${eur(P[2].net / 12)} la troisième ; sans rémunération, le seuil est ${reach ? `atteint fin ${MONTH[reach.i]}` : "pas atteint la première année"}.`,
-    7: LOW.close < 0 ? `Le compte passe sous zéro fin ${MONTH[LOW.i]} (${eur(LOW.close)}) : il faut ${eur(-LOW.close)} de plus au départ.` : `Le compte ne passe jamais sous zéro ; au plus bas, ${eur(LOW.close)} fin ${MONTH[LOW.i]}.`,
-    8: `${eur(NEEDS)} de besoins au départ, couverts par ${eur(EX.own)} d'apport${LOAN_SUM ? ` et ${eur(LOAN_SUM)} de prêts` : ""}${GRANT_SUM ? `, puis ${eur(GRANT_SUM)} d'aide` : ""}.`,
-    9: (() => { const neg = sens.filter(([f, , , lo]) => lo < 0).map(([f]) => f); return neg.length ? `La trésorerie tient jusqu'à ${pct(1 - Math.max(...neg) - 0.1, 0)} de ventes en moins ; à ${pct(1 - Math.max(...neg), 0)} de moins, elle passe sous zéro.` : "Même avec 20 % de ventes en moins, la trésorerie reste au-dessus de zéro."; })(),
+    4: `${eur(MARGIN1)} de marge sur ${eur(CA1)} de ventes, soit ${pct(MARGIN1 / CA1, 0)} ; mai à septembre font ${pct(sumOf(Y1.rows.slice(4, 9).map((r) => r.ca)) / CA1, 0)} de l'année.`,
+    5: `Chaque chiffre dit d'où il vient : ${src("Mesuré")} ventes mesurées, ${src("Sondage")} d'après un sondage, ${src("Estimé")} estimées.`,
+    6: `${eur(sumOf(EX.fixed.map((r) => r.kept)))} de charges chaque mois, dont ${firmCount} sur ${EX.fixed.length} sur devis ou contrat.`,
+    7: `${eur(NETM)} de rémunération par mois la première année, ${eur(P[2].net / 12)} la troisième ; sans rémunération, le seuil est ${reach ? `atteint fin ${MONTH[reach.i]}` : "pas atteint la première année"}.`,
+    8: LOW.close < 0 ? `Le compte passe sous zéro fin ${MONTH[LOW.i]} (${eur(LOW.close)}) : il faut ${eur(-LOW.close)} de plus au départ.` : `Le compte ne passe jamais sous zéro ; au plus bas, ${eur(LOW.close)} fin ${MONTH[LOW.i]}.`,
+    9: `${eur(NEEDS)} de besoins au départ, couverts par ${eur(EX.own)} d'apport${LOAN_SUM ? ` et ${eur(LOAN_SUM)} de prêts` : ""}${GRANT_SUM ? `, puis ${eur(GRANT_SUM)} d'aide` : ""}.`,
+    10: (() => { const neg = sens.filter(([f, , , lo]) => lo < 0).map(([f]) => f); return neg.length ? `La trésorerie tient jusqu'à ${pct(1 - Math.max(...neg) - 0.1, 0)} de ventes en moins ; à ${pct(1 - Math.max(...neg), 0)} de moins, elle passe sous zéro.` : "Même avec 20 % de ventes en moins, la trésorerie reste au-dessus de zéro."; })(),
   });
   const PDF = [
-    ["Prev2-pdf-couverture", "PDF, la couverture", pCover, "Le dossier pour la banque, en A4 paysage, neuf pages : la couverture dit l'essentiel en quatre chiffres, et sur quoi il repose (la part mesurée)."],
+    ["Prev2-pdf-couverture", "PDF, la couverture", pCover, "Le dossier pour la banque, en A4 paysage, dix pages : la couverture dit l'essentiel en quatre chiffres, et sur quoi il repose (la part mesurée)."],
     ["Prev2-pdf-projet", "PDF, le projet", pProject, "La présentation que la personne écrit à l'export, ce qu'il faut savoir du projet, et le chiffre d'affaires de chaque mois par vente."],
-    ["Prev2-pdf-ventes", "PDF, les ventes", pSales, "Chaque vente : comment elle se prévoit, son hypothèse, sa part, sa marge et sa source ; puis mois par mois."],
+    ["Prev2-pdf-ventes", "PDF, les ventes", pSales, "Chaque vente : comment elle se prévoit, son hypothèse, sa part, sa marge et sa source."],
+    ["Prev2-pdf-ventes-mois", "PDF, les ventes mois par mois", pSalesMonths, "La suite des ventes : ce que chacune rapporte et ce qu'il en reste, puis chaque mois. Une page qui ne tient pas continue sur la suivante."],
     ["Prev2-pdf-hypotheses", "PDF, les hypothèses", pAssumptions, "Les hypothèses écrites en phrases, chacune avec sa source et sa note : ce que la banque lit pour croire les chiffres."],
     ["Prev2-pdf-charges", "PDF, les charges", pCharges, "Chaque charge avec sa fourchette, son montant et sa source ; le personnel, les parts des ventes, le démarrage, les cotisations et la rémunération."],
     ["Prev2-pdf-resultat", "PDF, le compte de résultat", pIncome, "Les trois années et le seuil."],
