@@ -577,3 +577,7 @@ Decided by Bram on 2026-12-04, on proposals drawn apart the same day. The nutrit
 - A recipe's allergens and values are drawn from its components. They show in the narrow column of the technical sheet, the allergens as tags and a piece's values in four lines. Each has a "Détail…" that opens a sheet: the allergens with the component that brings each, what the recipe does not contain and each component's allergens; the values per 100 g and per piece, and what each component brings.
 - A third tab beside "Fiche technique" and "Édition", "Étiquette", keeps every detail: the allergens, the values table, what is still to type, and the product label as it prints.
 - "Imprimer…" there offers three formats: the poster of the allergens (A4), the window labels (8 to an A4 sheet) and the product labels with ingredients and values (21 to an A4 sheet). A sheet of labels mixes recipes: the tab's recipe first, others added, each with its number of labels.
+
+### One product label
+
+Decided by Bram on 2026-12-04, on Claude's proposal of the same day. There is one product label: the one milestone AL draws from the recipe (its ingredients by weight, the allergens in bold, the values per 100 g), printed on A4 sheets from the tab "Étiquette". The idea of the labels of the laboratory (the catalog's "Labels for takeaway and grocery") is no second label but this one completed: a name of sale, a net weight, how to store it, the lot and the use-by date of the batch, and the label printer beside the A4 sheets. Its mockups start from AL's label.

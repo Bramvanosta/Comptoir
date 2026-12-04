@@ -1,6 +1,7 @@
 // Ideas of the catalogue no milestone carries yet, drawn to judge them. Rows: [key, idea, title, build, family].
-// Family "Labo et conformité": labels, hygiene of the laboratory, the production plan, stock, losses, the barcode
-// scanner. A fifth area of the sidebar, Labo, holds Production, Stock, Hygiène, Étiquettes and Pertes. The allergens
+// Family "Labo et conformité": labels (the product label of milestone AL, completed here with its name of sale,
+// weight, storage, lot and use-by date, and printed on a label printer), hygiene of the laboratory, the production
+// plan, stock, losses, the barcode scanner. A fifth area of the sidebar, Labo, holds Production, Stock, Hygiène, Étiquettes and Pertes. The allergens
 // and the nutrition values went to milestone AL (screens-al.mjs), which takes from here the article's screens and
 // the poster.
 // The model drawn here, a proposal: a lot is what one delivery brings of one article (the supplier's lot number,
@@ -95,6 +96,7 @@ const thermal = (scale = 5) => paperBox({ width: 58 * scale, height: 40 * scale,
   T("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6 } },
     T("b", { className: "pa-display", style: { fontSize: 3.4 * scale, lineHeight: `${3.8 * scale}px`, color: "#111" } }, "Sablé breton"), T("span", { style: { fontSize: 1.5 * scale } }, "Biscuit pur beurre")),
   T("div", { style: { marginTop: 1.2 * scale } }, "Ingrédients : farine de ", T("b", {}, "blé"), ", beurre (", T("b", {}, "lait"), "), sucre, ", T("b", {}, "oeufs"), ", sel."),
+  T("div", { style: { marginTop: 0.5 * scale } }, "Pour 100 g : 486 kcal ; matières grasses 26 g ; sucres 21 g ; sel 0,6 g."),
   T("div", { style: { marginTop: 0.8 * scale } }, "Conserver à l'abri de la chaleur et de l'humidité."),
   T("div", { style: { marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8 } },
     T("div", {}, T("div", {}, "À consommer de préférence avant le"), T("b", { style: { fontSize: 2.2 * scale } }, "02/01/2027"), T("div", {}, "Lot F-0312-02")),
@@ -107,6 +109,7 @@ const scrLabels = () => screen({ side: side("labo", "etiq"), toolbar: labToolbar
     isec("", "", X("Lines", {},
       X("Line", { label: "Ingrédients", detail: "tirés de la recette, par poids", value: "5" }),
       X("Line", { label: "Allergènes", detail: "en gras", value: "3" }),
+      X("Line", { label: "Valeurs pour 100 g", detail: "tirées de la recette, comme dans AL", value: "4" }),
       X("Line", { label: "Imprimante", detail: "Imprimante d'étiquettes exemple", value: "prête" })),
       X("Actions", {}, B("Modifier"), B("Imprimer…", { variant: "primary" }))),
   ] });
@@ -467,9 +470,9 @@ const artEdit = X("Sheet", { x: 290, width: 940, hue: "copper", icon: "chocolat"
   X("Actions", {}, B("Annuler"), B("Enregistrer", { variant: "primary" })));
 
 export const IDEAS_LABO = [
-  ["Labo-etiquettes", "Étiquettes", "Les étiquettes des produits, idée", scrLabels, "Labo et conformité"],
-  ["Labo-etiquette-composer", "Étiquettes", "Une étiquette tirée d'une recette, idée", scrLabelEdit, "Labo et conformité"],
-  ["Labo-etiquettes-imprimer", "Étiquettes", "Imprimer sur l'imprimante d'étiquettes, idée", scrLabelPrint, "Labo et conformité"],
+  ["Labo-etiquettes", "Étiquettes", "Les étiquettes produit de toutes les recettes, au Labo, idée", scrLabels, "Labo et conformité"],
+  ["Labo-etiquette-composer", "Étiquettes", "Compléter l'étiquette produit : dénomination, poids, conservation, idée", scrLabelEdit, "Labo et conformité"],
+  ["Labo-etiquettes-imprimer", "Étiquettes", "L'étiquette produit sur l'imprimante d'étiquettes, avec le lot, idée", scrLabelPrint, "Labo et conformité"],
   ["Labo-etiquettes-imprimante", "Étiquettes", "L'imprimante d'étiquettes, idée", scrPrinter, "Labo et conformité"],
   ["Labo-hygiene-temperatures", "Hygiène du labo", "Les températures du froid, idée", scrTemps, "Labo et conformité"],
   ["Labo-hygiene-hors-plage", "Hygiène du labo", "Un relevé hors plage, idée", scrTempAlert, "Labo et conformité"],
