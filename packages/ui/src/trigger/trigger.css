@@ -74,3 +74,39 @@
   border: 2px solid var(--seg-1);
   background: var(--surface);
 }
+
+/* A text that opens something: the text of its line, a dotted line under it as under a value
+   edited in place, the colour of the title under the pointer and while what it opened is open. It
+   is 24 pixels high, the target a pointer finds (WCAG 2.5.8), its padding under its text taken
+   back by its margin so that its line keeps its height. */
+.ui-text-trigger {
+  display: inline-block;
+  box-sizing: border-box;
+  margin: 0 0 -8px;
+  padding: 0 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: default;
+}
+
+.ui-text-trigger-label {
+  border-bottom: 1px dotted var(--line-strong);
+}
+
+@media (hover: hover) {
+  .ui-text-trigger:hover {
+    color: var(--fg);
+  }
+}
+
+.ui-text-trigger[data-popup-open] {
+  color: var(--fg);
+}
+
+.ui-keys-focus .ui-text-trigger:focus {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}

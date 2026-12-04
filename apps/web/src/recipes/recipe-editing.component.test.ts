@@ -16,6 +16,8 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
+import { anArticle } from "../testing/article-builder.ts";
+import { answerTheArticle } from "../testing/article-page-answered.ts";
 import { aListedRecipe, aRatio } from "../testing/listed-recipe-builder.ts";
 import { aRecipe, type LineQuantity, nudgedTo } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
@@ -60,24 +62,34 @@ const nameField = (page: Page) => page.getByRole("textbox", { name: "Nom de la r
 const yieldChip = (page: Page) => page.getByRole("button", { name: /par fournée$/u });
 const field = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
 
-test("CPT-07.6 AC1: the head shows the name of the recipe as its title, the chip of its category and the chip of its yield", async ({
+test("CPT-07.6 AC1, CPT-25.17 AC1: the toolbar shows the recipe's icon, its name edited in place, and under it its category and its batch; the sidebar shows its category current", async ({
   page,
 }) => {
   await openTheTart(page, "head");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette citron meringuée");
-  await expect(nameField(page)).toHaveValue("Tartelette citron meringuée");
-  await expect(page.getByText("Tartes et flans", { exact: true })).toBeVisible();
-  await expect(yieldChip(page)).toHaveText("12 pièces par fournée");
-  // As the mockup draws it, "par fournée" small and muted.
-  await expect(yieldChip(page).locator("small")).toHaveText("par fournée");
-  await expect(page.getByRole("link", { name: "Recettes" })).toHaveAttribute(
-    "aria-current",
-    "page",
+  const toolbar = page.locator(".ui-toolbar");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Tartelette citron meringuée",
   );
+  await expect(toolbar.getByRole("textbox", { name: "Nom de la recette" })).toHaveValue(
+    "Tartelette citron meringuée",
+  );
+  await expect(toolbar.locator("p")).toHaveText("Tartes et flans, 12 pièces par fournée");
+  await expect(yieldChip(page)).toHaveText("12 pièces par fournée");
+  await expect(yieldChip(page)).toHaveAccessibleName("Rendement : 12 pièces par fournée");
+  // The recipe's own icon, in the hue of its category.
+  await expect(toolbar.locator(".ui-badge")).toHaveAttribute("data-colour", "gold");
+  await expect(toolbar.getByRole("button", { name: "Précédent" })).toBeVisible();
+  const recipes = page.getByRole("navigation").getByRole("link", { name: /^Recettes/u });
+  await expect(recipes).not.toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByRole("navigation").getByRole("link", { name: /^Tartes et flans/u }),
+  ).toHaveAttribute("aria-current", "page");
+  // The recipe alone is complete: no "À compléter" in the sidebar.
+  await expect(page.getByRole("navigation").getByText("À compléter")).toHaveCount(0);
 });
 
-test("CPT-07.6 AC1: a recipe in no category says so on its chip", async ({ page }) => {
+test("CPT-07.6 AC1: a recipe in no category says so in its subtitle", async ({ page }) => {
   const loose = aRecipe().withId(TART_ID).build();
   await openTheTart(page, "without-category", {
     recipe: loose,
@@ -87,7 +99,7 @@ test("CPT-07.6 AC1: a recipe in no category says so on its chip", async ({ page 
   await expect(page.getByText("Sans catégorie", { exact: true })).toBeVisible();
 });
 
-test("CPT-07.6 AC1: a name typed in place and sent with Enter is the name of the recipe once the page is reopened, and the cost is read again", async ({
+test("CPT-07.6 AC1, CPT-25.17 AC3: a name typed in place in the toolbar and sent with Enter is the name of the recipe once the page is reopened, and the cost is read again", async ({
   page,
 }) => {
   await openTheTart(page, "renamed");
@@ -101,7 +113,9 @@ test("CPT-07.6 AC1: a name typed in place and sent with Enter is the name of the
 
   await expect.poll(() => costs.length).toBe(1);
   expect(sent).toHaveLength(1);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette citron vert");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Tartelette citron vert",
+  );
 
   answerTheRecipePage(page, { ...THE_TART, recipe: renamed });
   await page.reload();
@@ -118,7 +132,7 @@ test("CPT-07.6 AC1: leaving the name field sends what was typed, once", async ({
   await nameField(page).press("Enter");
   await nameField(page).press("Tab");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette exemple");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Tartelette exemple");
   expect(sent).toHaveLength(1);
 
   await nameField(page).fill("Tartelette exemple bis");
@@ -128,7 +142,9 @@ test("CPT-07.6 AC1: leaving the name field sends what was typed, once", async ({
     { ...TART, name: "Tartelette exemple bis" },
   );
   await nameField(page).blur();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette exemple bis");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Tartelette exemple bis",
+  );
   expect(second).toHaveLength(1);
   expect(sent).toHaveLength(1);
 });
@@ -145,7 +161,7 @@ test("CPT-07.6 AC1: Escape puts the name back and sends nothing", async ({ page 
   expect(sent).toHaveLength(0);
 });
 
-test("CPT-07.6 AC1: a name another recipe has is said beside the field, and the name typed stays", async ({
+test("CPT-07.6 AC1, CPT-25.17 AC3: a name another recipe has is said beside the field, and the name typed stays", async ({
   page,
 }) => {
   await openTheTart(page, "name-used");
@@ -170,7 +186,6 @@ test("CPT-07.6 AC1: a name another recipe has is said beside the field, and the 
   await expect(
     page.getByText("Ce nom est déjà celui de la recette « Flan vanille ».").locator(".."),
   ).toHaveAttribute("aria-live", "polite");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette citron meringuée");
   await keepScreen(page);
 
   // Escape gives the name kept back, and the refusal goes with what was typed.
@@ -261,7 +276,7 @@ async function chooseUnit(page: Page, unit: string): Promise<void> {
   await page.getByRole("option", { name: unit, exact: true }).click();
 }
 
-test("CPT-07.6 AC1: the yield changed from its chip is the yield of the recipe once the page is reopened, and the cost is read again", async ({
+test("CPT-07.6 AC1, CPT-25.17 AC3: the yield changed from the popover of the subtitle is the yield of the recipe once the page is reopened, and the cost is read again", async ({
   page,
 }) => {
   await openTheTart(page, "yield");
@@ -380,7 +395,7 @@ test("CPT-07.6 AC1: a change of the dimension of the yield of a recipe other rec
   await keepScreen(page);
 });
 
-test("CPT-07.6 AC1, CPT-23.9 AC1: a yield of zero, sent as typed, is refused by the core and said on its field", async ({
+test("CPT-07.6 AC1, CPT-23.9 AC1, CPT-25.17 AC3: a yield of zero, sent as typed, is refused by the core and said on its field", async ({
   page,
 }) => {
   await openTheTart(page, "yield-refused");
@@ -1109,7 +1124,7 @@ test("CPT-07.6 AC3: a recipe with four priced components shows its cost per piec
   await openTheFullTart(page, "default", THE_PRICED_TART);
 
   await expect(costCard(page)).toContainText("9,20 € la fournée");
-  await expect(costCard(page).getByText(/0,77\s€/u)).toHaveText("0,77 € par pièce");
+  await expect(costCard(page).locator(".ui-figure")).toHaveText("0,77 € par pièce");
   await expect(costCard(page)).not.toContainText("au moins");
   await expect(costBar(page)).toHaveAccessibleName(
     "Part de chaque composant dans le coût matière : Crème citron 67 %, Pâte sucrée 18 %, Meringue italienne 13 %, Beurre doux 2 %",
@@ -1136,7 +1151,7 @@ test("CPT-07.6 AC3: a recipe with four priced components shows its cost per piec
   await keepScreen(page);
 });
 
-test("CPT-07.6 AC4: a recipe with an ingredient without a price and a quantity that does not convert shows its cost as at least, says which, and links to each article", async ({
+test("CPT-07.6 AC4, CPT-25.17 AC2: an incomplete recipe has its line without a price in a warning, and its inspector says what the cost is at least and each article it misses, whose Donner un prix opens it in Articles", async ({
   page,
 }) => {
   const milk = { id: "00000000-0000-4000-8000-0000000006a4", name: "Lait entier" };
@@ -1145,26 +1160,31 @@ test("CPT-07.6 AC4: a recipe with an ingredient without a price and a quantity t
     .build();
   await openTheFullTart(page, "incomplete", { ...THE_FULL_TART, cost });
 
+  // The line of the lime, without a price, in the tone of a warning.
+  const lime = lineOf(page, "Citron vert");
+  await expect(lime.locator(".ui-row-value")).toHaveText("Sans prix");
+  await expect(lime.locator(".ui-row-value")).toHaveAttribute("data-tone", "warn");
+  await expect(lime.locator(".ui-row-text > small")).toHaveAttribute("data-tone", "warn");
+  await expect(lineOf(page, "Beurre doux").locator(".ui-row-value")).not.toHaveAttribute(
+    "data-tone",
+  );
+  await expect(costCard(page).getByRole("heading")).toHaveText("Coût matière incomplet");
+  await expect(costCard(page).locator(".ui-figure")).toHaveCount(0);
+  await expect(costCard(page).getByRole("status").first()).toContainText(
+    "au moins 0,77 € par pièce",
+  );
   await expect(costCard(page)).toContainText("au moins 9,20 € la fournée");
-  await expect(costCard(page).getByText(/0,77\s€/u)).toHaveText("au moins 0,77 € par pièce");
-  const missing = costCard(page)
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("link") });
-  await expect(missing).toHaveText([
-    "Citron vert : aucun prix",
-    "Lait entier : poids d'un litre manquant (dans Crème citron)",
+  const missing = costCard(page).getByRole("list", { name: "Ce qui manque au coût" });
+  await expect(missing.getByRole("listitem")).toHaveText([
+    "Citron vertaucun prixDonner un prix",
+    "Lait entierpoids d'un litre manquant (dans Crème citron)Donner un prix",
   ]);
-  await expect(missing.getByRole("link", { name: "Citron vert" })).toHaveAttribute(
-    "href",
-    `/achats/articles/${LIME.id}`,
-  );
-  await expect(missing.getByRole("link", { name: "Lait entier" })).toHaveAttribute(
-    "href",
-    `/achats/articles/${milk.id}`,
-  );
-  // The line of the lime has no share, and the bar names the four that have one.
-  await expect(costBar(page)).toHaveAccessibleName(/Beurre doux 2\s%$/u);
   await keepScreen(page);
+
+  answerTheArticle(page, { article: anArticle().withId(milk.id).named(milk.name).build() });
+  await missing.getByRole("button", { name: "Donner un prix à Lait entier" }).click();
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${milk.id}$`, "u"));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Lait entier");
 });
 
 test("CPT-23.8: a line says what it misses as the core answers it, a price or a conversion", async ({
@@ -1208,7 +1228,7 @@ test("CPT-07.6 AC1: the cost per unit follows the yield once the cost is read ag
   await field(page, "Rendement").fill("24");
   await page.getByRole("button", { name: "Enregistrer" }).click();
 
-  await expect(costCard(page).getByText(/0,38\s€/u)).toHaveText("0,38 € par pièce");
+  await expect(costCard(page).locator(".ui-figure")).toHaveText("0,38 € par pièce");
 });
 
 test("CPT-07.6 AC2: when a quantity changes, the cost and the bar follow the cost read again", async ({

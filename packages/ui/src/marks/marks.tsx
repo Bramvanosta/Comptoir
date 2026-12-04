@@ -31,12 +31,20 @@ export type FigureProps = {
   readonly size?: FigureSize;
 };
 
-/** Prune A's `Figure`: a figure in Bricolage Grotesque, and its unit beside it. */
+/**
+ * Prune A's `Figure`: a figure in Bricolage Grotesque, and its unit beside it. A space parts them
+ * in its text, "0,77 € par pièce", which the box does not draw: its gap is a margin.
+ */
 export function Figure({ value, unit, size = FigureSize.Large }: FigureProps): ReactElement {
   return (
     <span className="ui-figure" data-size={size}>
       <b>{value}</b>
-      {unit === undefined ? null : <span>{unit}</span>}
+      {unit === undefined ? null : (
+        <>
+          {" "}
+          <span>{unit}</span>
+        </>
+      )}
     </span>
   );
 }

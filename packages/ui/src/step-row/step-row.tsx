@@ -1,4 +1,11 @@
-import type { KeyboardEvent, ReactElement, ReactNode } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+  useState,
+} from "react";
 import { IconButton } from "../button/button.tsx";
 import { GripVerticalIcon, type Icon, Trash2Icon } from "../icons.tsx";
 import { Tag, TagTone } from "../tag/tag.tsx";
@@ -18,11 +25,24 @@ export type StepTime = {
   readonly icon?: Icon;
 };
 
+// The button of a pointer a drag starts from: the main one, never the one that opens a menu.
+const PRIMARY_BUTTON = 0;
+
 type Editing = {
   /** The name of the grip, which moves the step: "Déplacer l'étape 2". */
   readonly moveLabel: string;
   /** Asks the owner to move the step, when the grip has the focus and Alt and an arrow are pressed. */
   readonly onMove: (move: StepMove) => void;
+  /**
+   * Asks the owner to move the step where the grip, dragged with a pointer, was let go: the height
+   * in the window it was let go at, from which the owner tells the place.
+   */
+  readonly onDrop?: (clientY: number) => void;
+  /** The element that says how the grip moves the step, which describes it. */
+  readonly moveHintId?: string;
+  /** The grip and the bin, for an owner that gives one of them the focus. */
+  readonly gripRef?: Ref<HTMLButtonElement>;
+  readonly deleteRef?: Ref<HTMLElement>;
   readonly deleteLabel: string;
   readonly onDelete: () => void;
   /** What a step with no time invites to: "Ajouter un temps". */
@@ -44,18 +64,57 @@ export type StepRowProps = {
     }
 );
 
-/** Prune A's `StepRow`: a step of a recipe, its grip, its number, its text and its times. */
-export function StepRow(props: StepRowProps): ReactElement {
-  const { number, text, times = [], isSelected = false, children } = props;
-  const editing = props.isReading === true ? undefined : props;
+/**
+ * The grip of a step: an arrow asks to move it one place; dragged with a pointer, where it is let
+ * go asks to move it there, when the owner takes a drop.
+ */
+function Grip({ editing }: { readonly editing: Editing }): ReactElement {
+  const [isDragged, setIsDragged] = useState(false);
+  const { onDrop } = editing;
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
     const move = MOVE_OF_A_KEY[event.key];
-    if (move !== undefined && editing !== undefined) {
+    if (move !== undefined) {
       event.preventDefault();
       editing.onMove(move);
     }
   }
+  function onPointerDown(event: PointerEvent<HTMLButtonElement>): void {
+    if (onDrop === undefined || event.button !== PRIMARY_BUTTON) {
+      return;
+    }
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setIsDragged(true);
+  }
+  function onPointerUp(event: PointerEvent<HTMLButtonElement>): void {
+    if (isDragged) {
+      setIsDragged(false);
+      onDrop?.(event.clientY);
+    }
+  }
+
+  return (
+    <button
+      ref={editing.gripRef}
+      type="button"
+      className="ui-step-grip"
+      aria-label={editing.moveLabel}
+      aria-describedby={editing.moveHintId}
+      data-dragged={isDragged ? "" : undefined}
+      onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => setIsDragged(false)}
+    >
+      <GripVerticalIcon />
+    </button>
+  );
+}
+
+/** Prune A's `StepRow`: a step of a recipe, its grip, its number, its text and its times. */
+export function StepRow(props: StepRowProps): ReactElement {
+  const { number, text, times = [], isSelected = false, children } = props;
+  const editing = props.isReading === true ? undefined : props;
 
   return (
     <li
@@ -64,23 +123,19 @@ export function StepRow(props: StepRowProps): ReactElement {
       data-selected={isSelected ? "" : undefined}
       data-reading={editing === undefined ? "" : undefined}
     >
-      {editing === undefined ? null : (
-        <button
-          type="button"
-          className="ui-step-grip"
-          aria-label={editing.moveLabel}
-          onKeyDown={onKeyDown}
-        >
-          <GripVerticalIcon />
-        </button>
-      )}
+      {editing === undefined ? null : <Grip editing={editing} />}
       <span className="ui-step-number">{number}</span>
       <div className="ui-step-body">
         <div className="ui-step-text">{text}</div>
         {children ?? <StepTimes times={times} editing={editing} />}
       </div>
       {editing === undefined ? null : (
-        <IconButton icon={Trash2Icon} label={editing.deleteLabel} onClick={editing.onDelete} />
+        <IconButton
+          icon={Trash2Icon}
+          label={editing.deleteLabel}
+          onClick={editing.onDelete}
+          {...(editing.deleteRef === undefined ? {} : { ref: editing.deleteRef })}
+        />
       )}
     </li>
   );

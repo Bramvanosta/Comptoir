@@ -41,7 +41,9 @@ test("CPT-07.7 AC4: the first printed page holds the title, the times, the quant
   exampleStation,
 }) => {
   await page.goto(exampleStation.address(sheetOf(TART_ID)));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tartelette citron meringuée");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Tartelette citron meringuée",
+  );
   await laidOut(page);
 
   const pages = await printedPages(page, { screen: "recipe-printed", state: "default" });
@@ -95,7 +97,7 @@ test("CPT-07.7 AC5: a recipe too long for one page prints on two, the second sta
     });
   }
   await page.goto(exampleStation.address(sheetOf(recipe.id)));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME_OF_THE_LONG_ONE);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(NAME_OF_THE_LONG_ONE);
   await laidOut(page);
 
   const pages = await printedPages(page, { screen: "recipe-printed", state: "long" });

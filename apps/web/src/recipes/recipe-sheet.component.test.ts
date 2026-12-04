@@ -185,7 +185,7 @@ test("CPT-07.7 AC1: the bases show under « Bases à préparer » and the ingred
 }) => {
   await openTheSheet(page, "default");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(TART.name);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART.name);
   await expect(bases(page).getByRole("heading")).toHaveText("Bases à préparer 3 recettes");
   await expect(bases(page).getByRole("listitem")).toHaveText([
     "Crème citronVoir sa fiche600 g",
@@ -256,7 +256,7 @@ test("CPT-07.7 AC3: following the link of a base opens the sheet of that recipe"
     .click();
 
   await expect(page).toHaveURL(new RegExp(`${sheetPath(DOUGH_ID)}$`, "u"));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pâte sucrée");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Pâte sucrée");
   await expect(bases(page)).toHaveCount(0);
   await expect(toWeigh(page).getByRole("heading")).toHaveText("À peser 1 ingrédient");
   await expect(method(page)).toContainText("Aucune étape pour l'instant.");
@@ -283,7 +283,7 @@ test("CPT-07.7: on a system whose window cannot print, as the core says, the she
 }) => {
   await openTheSheet(page, "no-print", { ...TART, printAvailable: false });
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(TART.name);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART.name);
   await expect.poll(() => buttonsOf(page)).toEqual(["Précédent", "Suivant"]);
   await expect(modeSwitch(page).getByRole("radio")).toHaveText(["Fiche technique", "Édition"]);
 });
@@ -311,7 +311,7 @@ test("CPT-07.7: the mode switch opens the editing of the recipe and back its she
   await page.keyboard.press("ArrowLeft");
 
   await expect(page).toHaveURL(new RegExp(`${sheetPath(TART_ID)}$`, "u"));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(TART.name);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART.name);
   await expect(modeSwitch(page).getByRole("radio", { name: "Fiche technique" })).toBeFocused();
 });
 

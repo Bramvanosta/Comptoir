@@ -286,7 +286,8 @@ export type CalloutTone = (typeof CalloutTone)[keyof typeof CalloutTone];
 
 export type CalloutProps = {
   readonly tone?: CalloutTone;
-  readonly title?: string;
+  /** What it says first, bold after its icon: a text, or a figure the screen writes. */
+  readonly title?: ReactNode;
   readonly icon?: Icon;
   readonly isCompact?: boolean;
   /** Paragraphs, or a row of actions. */

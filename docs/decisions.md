@@ -725,3 +725,17 @@ Claude's calls, 2026-12-04, for CPT-25.16; Bram can reverse each.
 - The list not loaded is an `EmptyState` in an alert, its red badge, its title and "Réessayer", "Nouvelle recette" staying in the toolbar as drawn; `EmptyState` takes its sentence as optional for it.
 - The sheet of a new recipe is 480 wide, with the fields of before; Rendement, Unité and "Nom d'une pièce" share three equal columns, and the hint stays "Au pluriel, comme parts ou entremets.", shared with the page of a recipe, where the mockup says "Au pluriel". It opens empty each time.
 - What opens from a control of a `Sheet`, the list of a select, opens inside the sheet: outside it, the list was out of the sheet's hold on the focus, which refused a press on an option, and out of reach of assistive technology under the modal sheet.
+
+### The recipe page and its inspector
+
+Claude's calls, 2026-12-04, for CPT-25.17; Bram can reverse each.
+
+- A screen of the routes says it is split (`isSplit`): the shell then gives it no `Content` of its own, and the screen lays out its `Split`, its `Content` and its `Inspector`. The page of a recipe and its sheet are split; the sheet keeps one `Content` until its own ticket.
+- The toolbar holds the name of the recipe as a field edited in place, in the title; a name refused says why beside it, as before. Its subtitle is the category and the batch, each a text that opens its popover: the category opens the picker of before until CPT-25.18, the batch the yield. `TriggerLook.Text` is new in the toolbox for them, a text underlined with dots, 24 high. The badge is the icon of the recipe in the colour of its category, grey without one.
+- The page of a recipe reads `read_sidebar` and gives Recettes its sub-entries, its category the current one; it reads it again when the category, the incompleteness or the categories change. "À compléter" shows while its count is not `0`.
+- A component whose cost is missing says "Sans prix" or "Sans conversion" in the tone of a warning in place of its cost, where the mockup writes "manque": the reason already written by the core is kept.
+- The inspector holds "Coût matière": the figure per unit, or, when the cost is incomplete, a callout titled with the core's `atLeastShown`, its first letter made a capital by the stylesheet, its explanation and one line per article missing, each with "Donner un prix", which opens the article whatever the reason (no price or no conversion). The bar of the cost and its legend stay. "Les temps" shows the totals as the one text the core writes (`stepTotals`), or a sentence when no step has a time. The parts of M2 (labour, channels, the full cost) are not drawn.
+- The count of the steps is the number of the last step. A step is moved by its grip with the pointer as with the keys: `StepRow` of the toolbox now takes a drop (`onDrop`), its grip following the pointer.
+- The adder of a step is the last row of the list, its keys ⇧⌘E shown; the keys of the menu of the recipe (⌘D, ⌘⌫) are shown before the menus that bind them (P-4, as ⌘F in CPT-25.16). The menu of the recipe has no icons and no tone of danger, as drawn.
+- The banner of a component removed says "Beurre doux retiré de la recette" (for example), the words of the mockup (P-21).
+- A `Figure` writes a space between its value and its unit, so that its text reads "0,77 € par pièce"; nothing changes to the eye.

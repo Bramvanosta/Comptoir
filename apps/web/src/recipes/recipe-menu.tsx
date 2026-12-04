@@ -1,4 +1,4 @@
-import { ButtonSize, CopyIcon, EllipsisIcon, Menu, MenuItemTone, Trash2Icon } from "@comptoir/ui";
+import { EllipsisIcon, Menu } from "@comptoir/ui";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate } from "react-router";
@@ -91,16 +91,10 @@ export function RecipeMenu({
         label: t("recipes.page.actions"),
         icon: EllipsisIcon,
         isLabelHidden: true,
-        size: ButtonSize.Small,
       }}
       items={[
-        { value: Action.Duplicate, label: t("recipes.page.duplicate"), icon: CopyIcon },
-        {
-          value: Action.Delete,
-          label: t("recipes.page.delete"),
-          icon: Trash2Icon,
-          tone: MenuItemTone.Danger,
-        },
+        { value: Action.Duplicate, label: t("recipes.page.duplicate"), shortcut: "⌘D" },
+        { value: Action.Delete, label: t("recipes.page.delete"), shortcut: "⌘⌫" },
       ]}
       onChoose={(value) => {
         void (value === Action.Duplicate ? duplicate() : remove());

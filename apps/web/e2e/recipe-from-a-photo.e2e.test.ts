@@ -52,7 +52,7 @@ test("CPT-24.9 AC5: a photo dropped is read into a draft, corrected and created,
   await expect(toReview).toHaveCount(0);
   await page.getByRole("button", { name: "Créer la recette" }).last().click();
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Cake citron pavot");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Cake citron pavot");
   const banner = page.getByText("Recette créée depuis la photo");
   await expect(banner).toContainText("levure chimique");
   await expect(page.getByRole("button", { name: "Voir les articles" })).toBeVisible();

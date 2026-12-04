@@ -14,6 +14,7 @@
   background: transparent;
   color: var(--faint);
   cursor: grab;
+  touch-action: none;
 }
 
 .ui-step-grip > svg {
@@ -75,4 +76,10 @@
 
 .ui-tags > * {
   margin: 0 var(--space-6) var(--space-6) 0;
+}
+
+/* A grip dragged by a pointer: the pointer grabbing it, on the soft accent. */
+.ui-step-grip[data-dragged] {
+  background: var(--selected);
+  cursor: grabbing;
 }

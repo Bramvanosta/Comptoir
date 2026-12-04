@@ -192,6 +192,8 @@ export const catalog = {
       removed: "Étape {{number}} supprimée.",
       notRemoved: "L'étape {{number}} n'a pas été supprimée. {{why}}",
       add: "Ajouter une étape",
+      // The keys of "Ajouter une étape" in the menus (P-4).
+      addKeys: "⇧⌘E",
       // Before the pills of the times of a step, unseen: what the button that changes them says.
       timesOf: "Temps de l'étape {{number}}\u202f:",
       addTime: "Ajouter un temps",
@@ -287,8 +289,14 @@ export const catalog = {
     },
     page: {
       name: "Nom de la recette",
-      // After the yield on its chip: `12 pièces par fournée`.
+      // After the batch on the technical sheet: `12 pièces par fournée`.
       perBatch: "par fournée",
+      // The yield in the subtitle, which opens its form: `12 pièces par fournée`.
+      batch: "{{batch}} par fournée",
+      batchName: "Rendement\u202f: {{batch}} par fournée",
+      // Between the category and the yield in the subtitle: `Tartes et flans, 12 pièces par fournée`.
+      factsSeparator: ", ",
+      inspector: "Inspecteur de la recette",
       yieldTitle: "Rendement de la recette",
       // The dimension the yield of a recipe keeps while other recipes hold it.
       yieldKeeps: {
@@ -329,7 +337,7 @@ export const catalog = {
       lossRefused: "Écris un pourcentage d'au moins 0 et de moins de 100, comme 20.",
       remove: "Retirer {{name}} de la recette",
       // The banner of a component removed, and what is said when the removal did not go through.
-      removed: "Composant retiré\u202f: {{name}}.",
+      removed: "{{name}} retiré de la recette",
       notRemoved: "Le composant «\u202f{{name}}\u202f» n'a pas été retiré. {{why}}",
       // The menu "…" of the recipe (CPT-07.12).
       actions: "Autres actions",
@@ -347,12 +355,18 @@ export const catalog = {
         title: "Coût matière",
         batch: "{{amount}} la fournée",
         bar: "Part de chaque composant dans le coût matière\u202f: {{shares}}",
-        incomplete: "Incomplet, il manque\u202f:",
-        // What a cost misses of an article, as the core says it, after its name, which links to
-        // its page.
-        missing: {
-          said: "\u202f: {{said}}",
-        },
+        // Beside the title of an incomplete cost.
+        incomplete: "incomplet",
+        incompleteExplanation:
+          "Ce qui suit manque pour un coût matière complet. Le coût par canal attend qu'il le soit.",
+        missing: "Ce qui manque au coût",
+        // On the line of each article the cost misses, which opens its page.
+        givePrice: "Donner un prix",
+        givePriceTo: "Donner un prix à {{name}}",
+        // The legend of the bar, the share of each component.
+        legend: "Coût de chaque composant",
+        times: "Les temps",
+        noTime: "Aucune étape n'a de temps pour l'instant.",
       },
       // The field under the components that adds one, and its proposals.
       adding: {

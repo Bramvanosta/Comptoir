@@ -830,7 +830,8 @@ The frame of the application (CPT-05.1). Every screen is a line of
 `APPLICATION_SCREENS` (`apps/web/src/routes/screens.tsx`), its path and its area, and renders
 inside `Shell` unless its line says it is bare (`isBare`), a bare screen rendering its own single
 `main` and no `nav` (the stage's fixture `/fixture/sans-cadre`) and keeping the page's padding
-through `#root > main`. The frame holds a link to skip to the content, the `nav` with the name of
+through `#root > main`. The shell wraps a screen in `Content`, unless its line says it is split
+(`isSplit`, CPT-25.17): a split screen lays out its own `Split`, `Content` and `Inspector`. The frame holds a link to skip to the content, the `nav` with the name of
 the product and its entries, then the one `main` (`#contenu`), whose `OverlayLayer` holds the
 screen; a framed screen renders no `main` of its own. The entries, their order (Recettes,
 Achats, Activité), icons and paths are declared once in `apps/web/src/shell/navigation.ts`; an

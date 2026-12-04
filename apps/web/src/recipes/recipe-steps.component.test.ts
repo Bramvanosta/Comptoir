@@ -76,7 +76,7 @@ const answerTheChange = (
 ) => answerCommand(page, { command: "changeStep", arguments: [TART_ID, step.id, change], answer });
 
 const stepList = (page: Page) => page.getByRole("list", { name: "Étapes de la recette" });
-const numbers = (page: Page) => stepList(page).locator(".recipe-step-number");
+const numbers = (page: Page) => stepList(page).locator(".ui-step-number");
 const textOf = (page: Page, number: string) =>
   page.getByRole("textbox", { name: `Texte de l'étape ${number}`, exact: true });
 const handleOf = (page: Page, number: string) =>
@@ -85,16 +85,19 @@ const timesOf = (page: Page, number: string) =>
   // The name of a control collapses the narrow space before the colon into a space.
   page.getByRole("button", { name: new RegExp(`^Temps de l'étape ${number}\\s:`, "u") });
 const stepsHeading = (page: Page) => page.getByRole("heading", { name: /^Étapes/u });
+/** The totals of the times of the steps, in the inspector. */
+const totalsShown = (page: Page) => page.getByRole("region", { name: "Les temps" }).locator("p");
 const adder = (page: Page) => page.getByRole("textbox", { name: "Ajouter une étape", exact: true });
 const timeField = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
 const said = (page: Page) => page.locator(".recipe-steps > [aria-live='polite']");
 
-test("CPT-07.9: the steps take the full width under the components and the cost, each with its number, its text, its times as pills, its handle and its bin, and the totals in the heading", async ({
+test("CPT-07.9: the steps take the full width under the components and the cost, each with its number, its text, its times as pills, its handle and its bin, and the totals in the inspector", async ({
   page,
 }) => {
   await openTheTart(page, "steps");
 
-  await expect(stepsHeading(page)).toHaveText(`Étapes ${TOTALS}`);
+  await expect(stepsHeading(page)).toHaveText("Étapes 3");
+  await expect(totalsShown(page)).toHaveText(TOTALS);
   await expect(numbers(page)).toHaveText(["1", "2", "3"]);
   await expect(textOf(page, "1")).toHaveValue(ROLL.text);
   await expect(timesOf(page, "1")).toContainText("Travail 15 min");
@@ -105,11 +108,11 @@ test("CPT-07.9: the steps take the full width under the components and the cost,
     page.getByRole("button", { name: "Supprimer l'étape 2", exact: true }),
   ).toBeVisible();
   await expect(adder(page)).toBeVisible();
-  // Under the two columns, as wide as both.
+  // Under the components, as wide as them.
   const steps = await page.locator(".recipe-steps").boundingBox();
-  const columns = await page.locator(".recipe-page-columns").boundingBox();
-  expect(steps?.width).toBe(columns?.width);
-  expect(steps?.y ?? 0).toBeGreaterThan((columns?.y ?? 0) + (columns?.height ?? 0) - 1);
+  const components = await page.locator(".component-lines").boundingBox();
+  expect(steps?.width).toBe(components?.width);
+  expect(steps?.y ?? 0).toBeGreaterThan((components?.y ?? 0) + (components?.height ?? 0) - 1);
   await keepScreen(page);
 });
 
@@ -125,7 +128,7 @@ test("CPT-07.9: the text of a step and the name of an appliance take no more tha
   await expect(timeField(page, "Appareil")).toHaveAttribute("maxlength", "200");
 });
 
-test("CPT-07.9: a recipe without a step says so, and its heading has no totals", async ({
+test("CPT-07.9: a recipe without a step says so, and the inspector has no totals", async ({
   page,
 }) => {
   const bare = tartWith([], null);
@@ -133,6 +136,7 @@ test("CPT-07.9: a recipe without a step says so, and its heading has no totals",
 
   await expect(stepsHeading(page)).toHaveText("Étapes");
   await expect(page.getByText("Aucune étape pour l'instant.")).toBeVisible();
+  await expect(totalsShown(page)).toHaveText("Aucune étape n'a de temps pour l'instant.");
 });
 
 test("CPT-07.9 AC1: a step added with its text typed is the last step, and keeps its text once the page is reopened", async ({
@@ -247,7 +251,7 @@ test("CPT-07.9 AC2: a working time, an appliance with its duration and a resting
   await expect(timesOf(page, "3")).toContainText("Travail 10 min");
   await expect(timesOf(page, "3")).toContainText("Four 5 min");
   await expect(timesOf(page, "3")).toContainText("Repos 2 h");
-  await expect(stepsHeading(page)).toHaveText(`Étapes ${totals}`);
+  await expect(totalsShown(page)).toHaveText(totals);
   // The form closes, the focus back on what opened it.
   await expect(timeField(page, "Repos, en minutes")).toHaveCount(0);
   await expect(timesOf(page, "3")).toBeFocused();
@@ -272,7 +276,7 @@ test("CPT-07.9 AC2: the form of the times starts from the times the step has, an
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
 
   await expect(timesOf(page, "1")).toContainText("Ajouter un temps");
-  await expect(stepsHeading(page)).toHaveText("Étapes 25 min de Four");
+  await expect(totalsShown(page)).toHaveText("25 min de Four");
 });
 
 test("CPT-07.9 AC2: a time the core refuses is said beside its field, which takes the focus, and the form stays open", async ({
@@ -549,7 +553,7 @@ test("CPT-07.9 AC5, CPT-07.12: a step whose bin is pressed is hidden at once, th
   await expect(textOf(page, "2")).toHaveValue(FILL.text);
   await expect(binOf(page, "2")).toBeFocused();
   read.release();
-  await expect(stepsHeading(page)).toHaveText("Étapes 15 min de travail");
+  await expect(totalsShown(page)).toHaveText("15 min de travail");
 });
 
 test("CPT-07.9 AC5, CPT-07.12: the last step hidden gives the focus to the bin of the step before it, and the only step to the line that adds one", async ({
@@ -602,9 +606,9 @@ test("CPT-07.9 AC5: when the recipe cannot be read again after a removal, the st
   await expect(page.locator(".recipe-steps > .recipe-steps-refusal")).toHaveText(
     "La recette n'a pas pu être relue. Recharge la page pour la voir à jour.",
   );
-  await expect(stepList(page).getByRole("listitem")).toHaveCount(2);
+  await expect(numbers(page)).toHaveCount(2);
   // The totals stay the core's last: the page sums nothing.
-  await expect(stepsHeading(page)).toHaveText(`Étapes ${TOTALS}`);
+  await expect(totalsShown(page)).toHaveText(TOTALS);
 });
 
 test("CPT-07.9 AC4, CPT-07.12: a step moved while the one above it waits for its banner goes to the place it takes among the steps shown, sent as its place among every step", async ({

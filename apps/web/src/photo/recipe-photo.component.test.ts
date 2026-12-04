@@ -83,7 +83,7 @@ test("CPT-24.8: the screen of the photo says where to drop, paste or choose it, 
 }) => {
   await openThePhoto(page, "choose");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
     "Nouvelle recette depuis une photo",
   );
   await expect(page.getByRole("heading", { name: "Dépose la photo de la fiche" })).toBeVisible();

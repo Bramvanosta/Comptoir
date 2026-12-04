@@ -3,7 +3,6 @@ import { type ReactElement, type Ref, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CategoryCreation } from "./category-creation.tsx";
 import { CategoryRow, type CategoryRowActions, Step } from "./category-row.tsx";
-import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
 import type { Category } from "./listed-recipes.ts";
 import { placeAtHeight } from "./place-at-height.ts";
 import { type PickerProps, type PlaceOf, useCategoryPicker } from "./use-category-picker.ts";
@@ -68,10 +67,10 @@ function CategoryList({
 }
 
 /**
- * The chip of the category of a recipe, which opens the choice of another: the categories in
+ * The category of a recipe in the subtitle of its page, which opens the choice of another: the categories in
  * their order, the recipe's marked and focused, each renamed in place and moved by its handle,
  * then the form of a new category, which becomes the recipe's. A choice closes the popover, the
- * focus back on the chip. A refusal is said in the popover, which stays open; a move is said too.
+ * focus back on the category. A refusal is said in the popover, which stays open; a move is said too.
  */
 export function CategoryPicker(props: PickerProps): ReactElement {
   const { recipe, categories } = props;
@@ -106,14 +105,9 @@ export function CategoryPicker(props: PickerProps): ReactElement {
   return (
     <Popover
       trigger={{
-        look: TriggerLook.Chip,
+        look: TriggerLook.Text,
         label: shown,
         name: t("recipes.category.chip", { name: shown }),
-        ...(current === undefined
-          ? {}
-          : {
-              badge: { colour: CATEGORY_COLOUR[current.colour], icon: categoryIcon(current.icon) },
-            }),
       }}
       label={t("recipes.category.title")}
       open={picker.isOpen}

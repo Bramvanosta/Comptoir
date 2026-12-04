@@ -224,6 +224,7 @@ export {
   type ChipTrigger,
   PointTone,
   type PointTrigger,
+  type TextTrigger,
   type Trigger,
   TriggerLook,
 } from "./trigger/trigger.tsx";

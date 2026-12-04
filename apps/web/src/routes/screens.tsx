@@ -12,12 +12,14 @@ import { Path } from "./paths.ts";
 /**
  * A screen of the application: its path, the area it belongs to if any, what it shows, and
  * whether it is bare: shown without the frame of the application, as a printed page, it then
- * renders its own single `main`.
+ * renders its own single `main`. A screen that lays out its own content, a `Split` of its content
+ * and its inspector, says so (`isSplit`): the frame then does not put it in a `Content`.
  */
 export type ApplicationScreen = {
   readonly path: string;
   readonly area?: Area;
   readonly isBare?: boolean;
+  readonly isSplit?: boolean;
   readonly element: ReactElement;
 };
 
@@ -30,8 +32,8 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   { path: Path.Home, area: Area.Recipes, element: <RecipesListScreen /> },
   { path: Path.RecipeFromAPhoto, area: Area.Recipes, element: <RecipePhotoScreen /> },
   // One screen at the path of each mode of a recipe: the same element, so that the switch keeps it.
-  { path: Path.Recipe, area: Area.Recipes, element: <RecipePageScreen /> },
-  { path: Path.RecipeSheet, area: Area.Recipes, element: <RecipePageScreen /> },
+  { path: Path.Recipe, area: Area.Recipes, isSplit: true, element: <RecipePageScreen /> },
+  { path: Path.RecipeSheet, area: Area.Recipes, isSplit: true, element: <RecipePageScreen /> },
   // One screen at the path of each of its tabs: the same element, so that choosing a tab keeps it.
   { path: Path.Purchasing, area: Area.Purchasing, element: <PurchasingScreen /> },
   { path: Path.Suppliers, area: Area.Purchasing, element: <PurchasingScreen /> },

@@ -78,10 +78,10 @@ async function openTheTart(page: Page, state: string, held = THE_TART): Promise<
   });
 }
 
-/** The chip of the category, by the category it shows: its name says what it changes. */
+/** The category in the subtitle, by the category it shows: its name says what it changes. */
 const categoryChip = (page: Page, shown: string) =>
   page
-    .locator(".recipe-page-chips")
+    .locator(".ui-toolbar")
     .getByRole("button", { name: `Catégorie\u202f: ${shown}`, exact: true });
 const popover = (page: Page) => page.getByRole("dialog", { name: "Catégorie de la recette" });
 const choices = (page: Page) => popover(page).getByRole("list", { name: "Catégories" });
@@ -148,9 +148,10 @@ test("CPT-07.13 AC1: another category chosen is the recipe's: the header, its ba
   await expect(categoryChip(page, "Choux")).toBeFocused();
   expect(sent).toHaveLength(1);
   await expect.poll(() => costs.length).toBe(1);
-  // The badge of the toolbar is drawn in the colour of the category, with its icon.
+  // The badge of the toolbar is drawn in the colour of the category, with the recipe's own icon
+  // (CPT-25.17).
   await expect(page.locator(".ui-toolbar .ui-badge")).toHaveAttribute("data-colour", "copper");
-  await expect(page.locator(".ui-toolbar .ui-badge svg")).toHaveAttribute("data-icon", "croissant");
+  await expect(page.locator(".ui-toolbar .ui-badge svg")).toHaveAttribute("data-icon", "tarte");
 
   answerTheRecipes(page, {
     lines: [

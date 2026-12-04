@@ -31,7 +31,7 @@ test("CPT-08.3 AC2 and AC3: a newer price saved on the preferred offer of the bu
   await checkAndKeepScreen(page, { screen: "recipes-list", state: "journey-before-price" });
 
   await tileOf(page, RECIPE).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(RECIPE);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(RECIPE);
   await expect(cost(page).getByText("9,80 € la fournée", { exact: true })).toBeVisible();
   await expect(cost(page).getByText("0,98 € par pièce", { exact: true })).toBeVisible();
   await expect(legendLineOf(page, BUTTER).getByText("4,23 €", { exact: true })).toBeVisible();
@@ -57,7 +57,7 @@ test("CPT-08.3 AC2 and AC3: a newer price saved on the preferred offer of the bu
   await checkAndKeepScreen(page, { screen: "recipes-list", state: "journey-price-changed" });
 
   await tileOf(page, RECIPE).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(RECIPE);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(RECIPE);
   await expect(cost(page).getByText("10,70 € la fournée", { exact: true })).toBeVisible();
   await expect(cost(page).getByText("1,07 € par pièce", { exact: true })).toBeVisible();
   await expect(legendLineOf(page, BUTTER).getByText("5,13 €", { exact: true })).toBeVisible();
