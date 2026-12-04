@@ -1,9 +1,14 @@
 import type { TFunction } from "i18next";
-import type { JournalActor, ShownJournalChange } from "../api/bindings.ts";
+import type {
+  JournalActor,
+  JournalNamesShown,
+  JournalSaid,
+  ShownJournalChange,
+} from "../api/bindings.ts";
 
 // How an entry of the journal is said: the sentence of the catalog the core chooses by the kind of
-// its object and its action, with the names the core writes. Its actor's name, its detail and its
-// time are the core's, shown as they are.
+// its object and its action, with the names the core writes, then the name of its object, which
+// the line draws bold. Its actor's name, its detail and its time are the core's, shown as they are.
 
 export type { JournalActor, ShownJournalChange };
 
@@ -12,7 +17,26 @@ export function saidActor(actor: JournalActor): string {
   return actor.kind === "person" ? actor.nameShown : actor.name;
 }
 
-/** What the actor did, after its name: `a créé l'article Citron vert`. */
-export function saidSentence(t: TFunction, change: ShownJournalChange): string {
+/** Which of the names of a change is its object, said last: none for an object of no kind known. */
+const OBJECT_OF: Readonly<Record<JournalSaid, keyof JournalNamesShown | undefined>> = {
+  article: "name",
+  supplier: "name",
+  offer: "article",
+  purchasePrice: "article",
+  recipe: "name",
+  component: "recipe",
+  step: "recipe",
+  category: "name",
+  other: undefined,
+};
+
+/** What the actor did, after its name and before its object: `a créé l'article`. */
+export function saidVerb(t: TFunction, change: ShownJournalChange): string {
   return t(`activity.said.${change.said}.${change.action}`, { ...change.namesShown });
+}
+
+/** The name of the object of a change, as the core writes it: `Citron vert`; none for `other`. */
+export function saidObject(change: ShownJournalChange): string {
+  const name = OBJECT_OF[change.said];
+  return name === undefined ? "" : change.namesShown[name];
 }

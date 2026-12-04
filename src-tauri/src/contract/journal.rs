@@ -202,10 +202,13 @@ pub struct JournalNamesShown {
 }
 
 /// Every actor of the journal once, the one whose latest entry was recorded last first, each with
-/// its count and its hue.
+/// its count and its hue; and the number of every entry, written (`9`), the count of the chip that
+/// keeps every actor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct JournalActors {
     pub actors: Vec<CountedActor>,
+    pub count_shown: String,
 }
 
 /// An actor of the journal with the number of its changes written (`5`) and the hue of its badge.

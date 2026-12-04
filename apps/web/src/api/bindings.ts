@@ -838,10 +838,12 @@ export type JournalActor =
 
 /**
  *  Every actor of the journal once, the one whose latest entry was recorded last first, each with
- *  its count and its hue.
+ *  its count and its hue; and the number of every entry, written (`9`), the count of the chip that
+ *  keeps every actor.
  */
 export type JournalActors = {
 	actors: CountedActor[],
+	countShown: string,
 };
 
 /**

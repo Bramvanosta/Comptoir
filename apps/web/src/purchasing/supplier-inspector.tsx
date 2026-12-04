@@ -1,6 +1,16 @@
-import { ButtonSize, ConfirmationDialog, InlineField, Panel, Trash2Icon } from "@comptoir/ui";
+import {
+  Badge,
+  BadgeColour,
+  BadgeSize,
+  ButtonSize,
+  ConfirmationDialog,
+  InlineField,
+  Inspector,
+  Trash2Icon,
+  TruckIcon,
+} from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, Link } from "react-router";
 import type {
@@ -223,7 +233,7 @@ function SupplierDeletion({
   return (
     <>
       {refusal === undefined ? null : <DeletionRefusal refusal={refusal} />}
-      <div>
+      <div className="supplier-deletion">
         <ConfirmationDialog
           trigger={{
             label: t("purchasing.suppliers.deleteSupplier"),
@@ -245,10 +255,11 @@ function SupplierDeletion({
 }
 
 /**
- * The panel of the supplier selected, beside the list: its name as its title, then its name and
- * its note changed where they are shown, and its deletion.
+ * The inspector of the supplier selected (CPT-25.22), its version of M1: its header, the badge of a
+ * supplier, its name and its note; then "Le fournisseur", its name and its note changed where they
+ * are shown, and its deletion. What is bought from it belongs to the supplier report (M3).
  */
-export function SupplierPanel({
+export function SupplierInspector({
   supplier,
   onChanged,
   onDeleted,
@@ -257,13 +268,27 @@ export function SupplierPanel({
   readonly onChanged: (id: string, changed: SupplierChanged) => void;
   readonly onDeleted: (supplier: ShownSupplier) => void;
 }): ReactElement {
+  const { t } = useTranslation();
+  const headingId = useId();
   return (
-    <Panel title={supplier.name}>
-      <div className="supplier-panel">
+    <Inspector label={t("purchasing.suppliers.inspector")}>
+      <div className="supplier-inspector-head">
+        <Badge colour={BadgeColour.TypeFournisseur} icon={TruckIcon} size={BadgeSize.Large} />
+        <div>
+          <h2 className="supplier-inspector-name">{supplier.name}</h2>
+          <p className="supplier-inspector-note">
+            {supplier.note ?? t("purchasing.suppliers.withoutNote")}
+          </p>
+        </div>
+      </div>
+      <section className="supplier-inspector-part" aria-labelledby={headingId}>
+        <h3 id={headingId} className="supplier-inspector-heading">
+          {t("purchasing.suppliers.theSupplier")}
+        </h3>
         <SupplierName supplier={supplier} onChanged={onChanged} />
         <SupplierNote supplier={supplier} onChanged={onChanged} />
         <SupplierDeletion supplier={supplier} onDeleted={onDeleted} />
-      </div>
-    </Panel>
+      </section>
+    </Inspector>
   );
 }

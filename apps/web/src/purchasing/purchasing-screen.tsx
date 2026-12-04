@@ -1,61 +1,39 @@
 import { TabList, TabPanel, Tabs } from "@comptoir/ui";
-import { type ReactElement, useCallback, useState } from "react";
+import { type ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useMatch, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { Path } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ArticlesTab } from "./articles-tab.tsx";
-import { SuppliersTab } from "./suppliers-tab.tsx";
 import "./purchasing.css";
 
 /** The tabs of Purchasing, each at a path of its own. */
 const PurchasingTab = { Articles: "articles", Suppliers: "suppliers" } as const;
-type PurchasingTab = (typeof PurchasingTab)[keyof typeof PurchasingTab];
-
-const PATH_OF: Readonly<Record<PurchasingTab, Path>> = {
-  [PurchasingTab.Articles]: Path.Purchasing,
-  [PurchasingTab.Suppliers]: Path.Suppliers,
-};
-
-const isTab = (value: string): value is PurchasingTab =>
-  Object.values(PurchasingTab).some((tab) => tab === value);
-
-/** What the head says under the title: how many objects the tab shown lists, once it knows. */
-type Summary = { readonly tab: PurchasingTab; readonly text: string };
 
 /**
- * The screen of Purchasing (CPT-06.5, CPT-06.6): its title, what its tab lists, and its tabs,
- * Articles and Fournisseurs, then the panel of the tab chosen. Each tab is a path, so a tab opens
- * by its address and the back button comes back to the other; the screen is the same element at
- * both paths, so choosing a tab keeps the focus on it.
+ * The screen of Purchasing on its articles (CPT-06.5): its title, how many articles it lists, and
+ * its tabs, Articles and Fournisseurs, then the articles. Fournisseurs is a screen of its own on
+ * Prune A (CPT-25.22), which its tab leads to; the tabs leave for the sub-entries of the sidebar
+ * with the articles' own screen (CPT-25.20).
  */
 export function PurchasingScreen(): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const tab = useMatch(Path.Suppliers) === null ? PurchasingTab.Articles : PurchasingTab.Suppliers;
-  const [summary, setSummary] = useState<Summary | undefined>(undefined);
-  const onArticlesSummary = useCallback(
-    (text: string) => setSummary({ tab: PurchasingTab.Articles, text }),
-    [],
-  );
-  const onSuppliersSummary = useCallback(
-    (text: string) => setSummary({ tab: PurchasingTab.Suppliers, text }),
-    [],
-  );
+  const [summary, setSummary] = useState("");
 
   return (
     <Tabs
-      value={tab}
+      value={PurchasingTab.Articles}
       onValueChange={(chosen) => {
-        if (isTab(chosen) && chosen !== tab) {
-          navigate(PATH_OF[chosen]);
+        if (chosen === PurchasingTab.Suppliers) {
+          navigate(Path.Suppliers);
         }
       }}
     >
       <div className="purchasing">
         <ScreenToolbar
           title={t("purchasing.title")}
-          subtitle={summary?.tab === tab && summary.text !== "" ? summary.text : undefined}
+          subtitle={summary === "" ? undefined : summary}
         >
           <TabList
             label={t("purchasing.title")}
@@ -66,10 +44,7 @@ export function PurchasingScreen(): ReactElement {
           />
         </ScreenToolbar>
         <TabPanel value={PurchasingTab.Articles}>
-          <ArticlesTab onSummary={onArticlesSummary} />
-        </TabPanel>
-        <TabPanel value={PurchasingTab.Suppliers}>
-          <SuppliersTab onSummary={onSuppliersSummary} />
+          <ArticlesTab onSummary={setSummary} />
         </TabPanel>
       </div>
     </Tabs>

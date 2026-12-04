@@ -13,7 +13,7 @@ export const Path = {
   RecipeSheet: "/recettes/:id/fiche",
   /** The screen of Purchasing on its tab Articles (CPT-06.5): the entry Achats leads there. */
   Purchasing: "/achats",
-  /** The screen of Purchasing on its tab Fournisseurs (CPT-06.6). */
+  /** The suppliers (CPT-06.6), a sub-entry of Achats (CPT-25.22). */
   Suppliers: "/achats/fournisseurs",
   /** The page of one article (CPT-06.7), which its line in the list opens. */
   Article: "/achats/articles/:id",

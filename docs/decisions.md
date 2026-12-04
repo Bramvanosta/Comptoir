@@ -880,3 +880,12 @@ Decided by Bram on 2026-12-04, asked about the nine gaps of CPT-25.18 with each 
 - Escape or leaving the field empty puts the adder's row back at rest; ⇧⌘A is shown and bound with the menus (P-4).
 
 Decided by Bram on the same day, asked whether a square badge in a pill chip stays as the mockup draws it: "Rond dans les puces". The badge of a chip is a circle; everywhere else it keeps its square, as the Prune A mockup now draws it (`Chip`, its badge `round`, on design/idea-nutrition).
+
+### Suppliers and Activité on Prune A
+
+Claude's calls, 2026-12-04, for CPT-25.22; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- Fournisseurs is a screen of its own at its path, split (`isSplit`): its list in its `Content`, the supplier selected in its `Inspector`. It reads `read_sidebar` once the suppliers are listed and again when their number changes, and gives Achats its sub-entries, Articles and Fournisseurs with their counts, Fournisseurs current; a count of `0` is not shown. The screen of the articles keeps its tabs, the tab Fournisseurs leading to that screen, until its own ticket (CPT-25.20).
+- `ListRow` takes `onSelect`: the whole row is then a button, `aria-current` on the one selected, which holds no control of its own; and `isWrapped`, a title and a subtitle that wrap and keep a line break rather than end in an ellipsis, as a long word broke in a line before (CPT-23.17) and as a note keeps its lines (CPT-06.6). `EventRow` takes `isWrapped`, the moment of its time (`dateTime`, a `time` element) and an `id` that a script may focus; a row's badge takes a `label` for assistive technology ("Poste", "Assistant", "Système").
+- `JournalActors` writes every entry counted (`countShown`), the count of the chip Tout, the sum the core makes of its actors' counts.
+- A sentence of the journal is said by the catalog up to its object, then the name of its object, which `EventRow` draws bold: the object of each kind of change is named by the screen (`said-change.ts`), its name written by the core.
