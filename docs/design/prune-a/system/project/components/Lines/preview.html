@@ -1,0 +1,13 @@
+<!-- @dsCard group="Content" height=200 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Lines</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview", style: { width: 320 } }, h(P.Lines, null, h(P.Line, { swatch: "seg-1", label: "Matière", detail: "9,60 € la fournée", value: "0,80 €" }), h(P.Line, { swatch: "seg-2", label: "Main d'oeuvre", detail: "1 h 12 de travail à 20,00 € de l'heure", value: "2,00 €" }), h(P.Line, { label: "Par pièce", value: "3,74 €", total: true })));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

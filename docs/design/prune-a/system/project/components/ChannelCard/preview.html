@@ -1,0 +1,13 @@
+<!-- @dsCard group="Content" height=420 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>ChannelCard</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview", style: { width: 680 } }, h(P.ChannelGrid, null, h(P.ChannelCard, { hue: "copper", icon: "coffee", name: "Salon de thé", target: "Objectif 40 %", price: "6,90 €", lines: [["TVA", "10 %"], ["Prix hors taxes", "6,27 €"], ["Coût de la recette", "3,74 €"], ["Emballage", "aucun"], ["Forfait du canal", "aucun"]], total: "3,74 €", margin: "2,53 €", rate: "40,3 %", rateValue: 40.3, targetValue: 40, tone: "good", note: "À l'objectif de 40 % dès 6,87 € TTC." }), h(P.ChannelCard, { hue: "lavender", icon: "calendar", name: "Événement", target: "Objectif 40 %", empty: "Pas vendue sur ce canal.", action: "Lui donner un prix" })));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

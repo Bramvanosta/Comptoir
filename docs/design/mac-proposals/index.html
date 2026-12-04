@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comptoir sur Mac</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a design review for one reader, Bram, who decides
+   IDEA a contact sheet of the same three screens shot in three directions, with the verdict on top
+   PICTURE the live 1280 px mockup window, switchable by direction, screen and appearance
+   COLOUR Comptoir's own: warm paper ground, plum ink, raspberry for the one thing that matters
+   TYPE DM Sans for the page (the product's text face); the mockups carry their own type
+   LAYOUT title and verdict, then the viewer full width, then diagnosis, comparison, Tauri, recommendation */
+:root{color-scheme:light dark;--bg:light-dark(#fbf3f0,#1a1119);--ink:light-dark(#2c1a2e,#f4e8ee);--mut:light-dark(#75616f,#b9a5b4);--line:light-dark(#ecdcd8,#3a2a3b);--panel:light-dark(#ffffff,#241826);--plum:light-dark(#3a1f3d,#e9c6dd);--rasp:light-dark(#c23d65,#f07aa0);--soft:light-dark(#f3e1e4,#3a2140)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw)}
+header.wrap{padding-top:clamp(28px,4vw,56px);padding-bottom:18px}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;letter-spacing:-.015em;margin:0 0 12px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+.lede{font-size:19px;max-width:66ch}
+.lede b{color:var(--rasp)}
+.note{color:var(--mut);font-size:14px}
+section{padding:clamp(28px,4vw,52px) 0;border-top:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:8px 0 14px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:3px;gap:2px}
+.seg button{font:inherit;font-size:15px;border:0;background:none;color:var(--ink);padding:8px 14px;border-radius:7px;cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--plum);color:var(--bg);font-weight:700}
+.seg button:focus-visible,.thumb:focus-visible{outline:2px solid var(--rasp);outline-offset:2px}
+.lbl{font-size:14px;color:var(--mut);margin-right:-8px}
+.stage{position:relative;width:100%;border-radius:14px;overflow:hidden;background:var(--panel)}
+.stage .desk{transform-origin:0 0;position:absolute;left:0;top:0}
+.cap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start;margin-top:12px}
+.cap p{margin:0}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.thumb{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:8px;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.thumb[aria-pressed=true]{border-color:var(--rasp);box-shadow:0 0 0 1px var(--rasp)}
+.thumb .stage{border-radius:8px}
+.thumb span{display:block;font-size:14px;font-weight:700;padding:6px 2px 0}
+.thumb small{font-weight:400;color:var(--mut)}
+.today{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0 22px}
+.today img{width:100%;border-radius:10px;border:1px solid var(--line);display:block}
+.today figcaption{font-size:14px;color:var(--mut);padding-top:4px}
+.diag{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 32px;padding:0;margin:0;list-style:none;counter-reset:d}
+.diag li{padding:10px 0;border-bottom:1px solid var(--line);font-size:15.5px}
+.diag b{display:block;font-size:16px}
+.scroll{overflow-x:auto}
+table.cmp{border-collapse:collapse;width:100%;min-width:900px;font-size:15px}
+.cmp th,.cmp td{border-bottom:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+.cmp thead th{font-size:17px;border-bottom:2px solid var(--ink)}
+.cmp thead th small{display:block;font-weight:400;color:var(--mut);font-size:14px}
+.cmp tbody th{width:150px;color:var(--mut);font-weight:500}
+.cmp td.rec{background:var(--soft)}
+.cmp thead th.rec{background:var(--soft);border-radius:8px 8px 0 0}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.5;overflow-x:auto;margin:8px 0 0}
+code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.9em;overflow-wrap:anywhere}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card ul{margin:6px 0 0;padding-left:18px;font-size:15px}
+.card li{margin:4px 0}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--plum);margin-bottom:8px}
+.verdict{background:var(--plum);color:var(--bg);border-radius:14px;padding:clamp(18px,3vw,32px)}
+.verdict h2{color:var(--bg)}
+.verdict ol{margin:8px 0 0;padding-left:20px;max-width:80ch}
+.verdict li{margin:6px 0}
+footer{padding:20px 0 40px;color:var(--mut);font-size:14px}
+.menus{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
+.mn{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;font-size:14px;box-shadow:0 8px 20px -14px rgba(40,10,40,.35)}
+.mn b{display:block;padding:4px 8px 6px;font-size:15px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.mn div{display:flex;justify-content:space-between;gap:10px;padding:3px 8px;border-radius:5px}
+.mn kbd{font:inherit;color:var(--mut);white-space:nowrap}
+.mn hr{border:0;height:1px;background:var(--line);margin:4px 8px}
+.ok,.mid,.no{font-weight:700;white-space:nowrap}
+.ok{color:light-dark(#1f7a55,#68d4a2)}.mid{color:light-dark(#9a5800,#f2b860)}.no{color:light-dark(#c2410c,#ff8d63)}
+.nat td{font-size:14.5px}
+@media(max-width:900px){.menus{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.menus{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.cols3{grid-template-columns:minmax(0,1fr)}.diag{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.trio,.today{grid-template-columns:minmax(0,1fr)}.cap{grid-template-columns:minmax(0,1fr)}.lede{font-size:17px}}
+
+/* ======== mockups: fixed colours, never the viewer's theme ======== */
+.desk{width:1360px;height:880px;border-radius:0;background:linear-gradient(135deg,#e7c4d0,#c8b4de 45%,#f2d6bf);overflow:hidden}
+.desk.dk{background:linear-gradient(135deg,#2c1532,#120f24 52%,#3b1d29)}
+.win{position:absolute;left:40px;top:40px;width:1280px;height:800px;border-radius:12px;overflow:hidden;display:grid;color:var(--fg);font:13px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Helvetica Neue",sans-serif;box-shadow:0 0 0 .5px rgba(0,0,0,.4),0 24px 70px rgba(30,10,40,.4);-webkit-font-smoothing:antialiased;user-select:none;cursor:default}
+.win *{box-sizing:border-box}
+.tl{position:absolute;left:18px;top:19px;display:flex;gap:8px;z-index:5}
+.tl i{width:12px;height:12px;border-radius:50%;background:#ff5f57;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.2)}
+.tl i+i{background:#febc2e}.tl i+i+i{background:#28c840}
+.i{flex:none;display:block}
+.bdg{display:inline-grid;place-items:center;border-radius:6px;flex:none;background:color-mix(in srgb,var(--c) 22%,#fff);color:color-mix(in srgb,var(--c) 72%,#000)}
+.dk .bdg{background:color-mix(in srgb,var(--c) 30%,#1a1a1a);color:color-mix(in srgb,var(--c) 55%,#fff)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mut{color:var(--mut)}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.pane{overflow:hidden;position:relative}
+.tbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line);flex:none}
+.tbar .sp{flex:1}
+.ttl{display:flex;flex-direction:column;line-height:1.2}
+.ttl b{font-size:15px;font-weight:700}
+.ttl span{font-size:11px;color:var(--mut)}
+.ib{width:30px;height:28px;border-radius:6px;display:grid;place-items:center;color:var(--ic)}
+.ib.dim{opacity:.35}
+.srch{height:28px;border-radius:7px;background:var(--fill);display:flex;align-items:center;gap:6px;padding:0 8px;color:var(--mut);width:190px}
+.pop{height:24px;border-radius:6px;background:var(--ctl);box-shadow:0 0 0 .5px var(--ctl-edge),0 1px 1px rgba(0,0,0,.06);display:flex;align-items:center;gap:6px;padding:0 6px 0 9px}
+.segm{display:flex;background:var(--fill);border-radius:7px;padding:2px;gap:2px}
+.segm span{padding:3px 11px;border-radius:5px;color:var(--fg)}
+.segm span.on{background:var(--ctl);box-shadow:0 0 0 .5px var(--ctl-edge),0 1px 2px rgba(0,0,0,.12);font-weight:600}
+.btn{height:24px;border-radius:6px;padding:0 11px;display:inline-flex;align-items:center;gap:5px;background:var(--ctl);box-shadow:0 0 0 .5px var(--ctl-edge),0 1px 1px rgba(0,0,0,.06);white-space:nowrap}
+.btn.pri{background:var(--acc);color:#fff;box-shadow:none;font-weight:500}
+.fld{height:24px;border-radius:5px;background:var(--field);box-shadow:inset 0 0 0 .5px var(--ctl-edge);display:flex;align-items:center;padding:0 7px;gap:4px}
+.mbar{position:relative;height:5px;border-radius:3px;background:var(--fill)}
+.mbar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:currentColor}
+.mbar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg);border-radius:1px}
+.stack{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px}
+.sw{width:9px;height:9px;border-radius:2px;flex:none;display:inline-block}
+.cmenu{position:absolute;z-index:9;width:248px;padding:5px;border-radius:8px;background:var(--menu);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);box-shadow:0 0 0 .5px rgba(0,0,0,.28),0 10px 30px rgba(0,0,0,.25);font-size:13px}
+.cmenu div{height:22px;display:flex;align-items:center;padding:0 9px;border-radius:4px;justify-content:space-between}
+.cmenu div.hl{background:#0a68d8;color:#fff}
+.cmenu div.hl span{color:#fff}
+.cmenu span{color:var(--mut)}
+.cmenu hr{border:0;height:1px;background:var(--line);margin:5px 9px}
+
+/* ---- Direction 1, Système ---- */
+.d1{--fg:#1d1d1f;--mut:#6e6e73;--ic:#5d5d63;--line:rgba(0,0,0,.09);--bg:#fff;--alt:#f6f3f5;--fill:rgba(0,0,0,.055);--ctl:#fff;--ctl-edge:rgba(0,0,0,.18);--field:#fff;--acc:#7b3a7f;--insp:#f8f6f7;--card:#fff;--sb:rgba(244,236,241,.62);--good:#1f7a55;--warn:#9a5800;--bad:#c2410c;--menu:rgba(246,243,246,.8);--seg1:#3a1f3d}
+.d1.dk{--fg:#f5f5f7;--mut:#98989d;--ic:#b4b4b9;--line:rgba(255,255,255,.09);--bg:#1e1e1e;--alt:rgba(255,255,255,.035);--fill:rgba(255,255,255,.08);--ctl:rgba(255,255,255,.14);--ctl-edge:rgba(255,255,255,.1);--field:rgba(255,255,255,.06);--acc:#a8579f;--insp:#252325;--card:rgba(255,255,255,.05);--sb:rgba(46,34,48,.55);--good:#5fcf9b;--warn:#f0b35a;--bad:#ff8a5c;--menu:rgba(44,40,46,.84);--seg1:#b07aa8}
+.d1,.d3{grid-template-columns:var(--cols);background:transparent}
+.d1{--cols:232px minmax(0,1fr)}
+.d1.insp{--cols:232px minmax(0,1fr) 300px}
+.sb{background:var(--sb);backdrop-filter:blur(40px) saturate(1.9);-webkit-backdrop-filter:blur(40px) saturate(1.9);padding:52px 10px 10px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:1px}
+.sb .ib{position:absolute;left:92px;top:12px}
+.sb h6{margin:10px 8px 3px;font-size:11px;font-weight:600;color:var(--mut)}
+.si{height:28px;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:6px}
+.si .i{color:var(--acc)}
+.si.sub{padding-left:26px;height:26px}
+.si .ct{margin-left:auto;color:var(--mut);font-size:12px}
+.si.on{background:var(--acc);color:#fff}
+.si.on .i,.si.on .ct{color:#fff}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.d1 .main{background:var(--bg);display:flex;flex-direction:column}
+.d1 .body{flex:1;overflow:hidden;padding:18px 22px}
+.tbl{width:100%;border-collapse:separate;border-spacing:0}
+.tbl th{height:28px;font-size:11.5px;font-weight:600;color:var(--mut);text-align:left;padding:0 8px;border-bottom:1px solid var(--line)}
+.tbl th+th{box-shadow:inset 1px 0 0 var(--line)}
+.tbl td{height:28px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbl tr:nth-child(even) td{background:var(--alt)}
+.tbl tr.on td{background:var(--acc);color:#fff}
+.tbl tr.on td:first-child{border-radius:5px 0 0 5px}.tbl tr.on td:last-child{border-radius:0 5px 5px 0}
+.tbl tr.on .mut,.tbl tr.on .warnt{color:#fff}
+.tbl .r{text-align:right}
+.nm{display:flex;align-items:center;gap:7px}
+.warnt{color:var(--warn);font-weight:500}
+.status{height:26px;border-top:1px solid var(--line);display:flex;align-items:center;padding:0 12px;font-size:11.5px;color:var(--mut);flex:none}
+.d1 .ins{background:var(--insp);border-left:1px solid var(--line);display:flex;flex-direction:column}
+.ins .in{padding:14px 16px;overflow:hidden;display:flex;flex-direction:column;gap:14px}
+.ins h5{margin:0 0 6px;font-size:13px;font-weight:700}
+.grp{background:var(--card);border-radius:8px;box-shadow:0 0 0 .5px var(--line)}
+.grp>div{min-height:32px;display:flex;align-items:center;gap:8px;padding:6px 10px}
+.grp>div+div{border-top:1px solid var(--line)}
+.chk{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--ctl-edge);flex:none;display:grid;place-items:center}
+.chk.on{background:var(--acc);box-shadow:none}
+.chk.on::after{content:"";width:5px;height:5px;border-radius:50%;background:#fff}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0 16px}
+.tile{background:var(--alt);border-radius:8px;padding:9px 11px;box-shadow:0 0 0 .5px var(--line)}
+.tile b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .rw{display:flex;justify-content:space-between;align-items:baseline;margin-top:3px;font-size:12px}
+.sec{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13px}
+.sec .mut{font-weight:400;font-size:12px}
+.stp{display:flex;gap:10px;align-items:flex-start}
+.stp .n{width:20px;height:20px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-size:11px;font-weight:600;flex:none}
+.cap2{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:var(--fill);color:var(--mut);margin:4px 4px 0 0}
+.stepper{display:flex;align-items:center;gap:3px}
+.stepper .fld{width:72px;justify-content:flex-end}
+.arr{width:11px;height:20px;border-radius:4px;background:var(--ctl);box-shadow:0 0 0 .5px var(--ctl-edge);font-size:7px;line-height:10px;text-align:center;color:var(--mut)}
+
+/* ---- Direction 2, Prune ---- */
+.d2{--fg:#2c1a2e;--mut:#75616f;--ic:#5b4458;--line:#ecdcd8;--bg:#fbf3f0;--surf:#fff;--fill:rgba(58,31,61,.06);--ctl:#fff;--ctl-edge:#d7c0c2;--field:#fff;--acc:#3a1f3d;--side:#3a1f3d;--side2:rgba(255,255,255,.14);--sel:#f3e1e4;--good:#1f7a55;--warn:#9a5800;--bad:#c2410c;--goods:#dff1e8;--bads:#fde3d3;--rasp:#d9577a;--menu:rgba(248,244,246,.82);--seg1:#3a1f3d;--disp:"Bricolage Grotesque",var(--sys);grid-template-columns:var(--cols);background:var(--bg)}
+.d2.dk{--fg:#f6ecf0;--mut:#b6a2b1;--ic:#cdb9c8;--line:#3a2a3d;--bg:#1d1320;--surf:#271a2a;--fill:rgba(255,255,255,.07);--ctl:#342538;--ctl-edge:#4a3650;--field:#2f2133;--acc:#e7a6c8;--side:#130a15;--side2:rgba(255,255,255,.1);--sel:#3b2340;--good:#68d4a2;--warn:#f2b860;--bad:#ff8d63;--goods:#173a2b;--bads:#45231a;--rasp:#f07aa0;--menu:rgba(44,38,46,.86);--seg1:#c89ac0}
+.d2{--sys:-apple-system,BlinkMacSystemFont,Inter,sans-serif;--cols:224px minmax(0,1fr)}
+.d2.insp{--cols:224px minmax(0,1fr) 352px}
+.d2 .side{background:var(--side);color:#fff;padding:50px 10px 12px;display:flex;flex-direction:column;gap:1px}
+.d2 .brand{font:800 19px/1 var(--disp);letter-spacing:-.02em;padding:4px 10px 14px}
+.d2 .si{height:30px;font-size:13.5px;color:rgba(255,255,255,.8)}
+.d2 .si .i{color:rgba(255,255,255,.75)}
+.d2 .si.sub{height:26px;font-size:13px}
+.d2 .si.on{background:var(--side2);color:#fff;font-weight:600}
+.d2 .si .ct{color:rgba(255,255,255,.55)}
+.pill{margin-left:auto;background:var(--rasp);color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:0 6px;line-height:16px}
+.d2 .main{display:flex;flex-direction:column;background:var(--bg)}
+.d2 .tbar{border-color:var(--line);gap:10px;padding:0 16px}
+.d2 .ttl b{font:800 20px/1.05 var(--disp);letter-spacing:-.02em}
+.d2 .ttl span{font-size:11.5px;margin-top:2px}
+.d2 .srch{background:var(--surf);box-shadow:inset 0 0 0 1px var(--line)}
+.d2 .btn.pri{height:28px;border-radius:7px;padding:0 12px;font-weight:600;background:var(--acc);color:var(--bg)}
+.d2 .pseg{display:flex;border:1px solid var(--ctl-edge);border-radius:7px;overflow:hidden;height:28px}
+.d2 .pseg span{padding:0 12px;white-space:nowrap;display:flex;align-items:center;font-weight:600;color:var(--mut)}
+.d2 .pseg span.on{background:var(--acc);color:var(--bg)}
+.d2 .pop{height:28px;border-radius:7px;background:var(--surf);box-shadow:inset 0 0 0 1px var(--ctl-edge)}
+.d2 .body{flex:1;overflow:hidden;padding:16px 20px}
+.d2 .sh{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
+.d2 .sh b{font:800 15px/1 var(--disp);letter-spacing:-.01em}
+.d2 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.d2 .crd{background:var(--surf);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;padding:8px 12px 9px}
+.d2 .crd b{display:block;font-size:13.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d2 .crd .rw{display:flex;align-items:baseline;gap:6px;margin-top:4px;font-size:12px}
+.d2 .crd .rw .cst{margin-left:auto;font:800 15px/1 var(--disp)}
+.rate{font-weight:700;font-size:11.5px;padding:1px 6px;border-radius:99px}
+.rate.good{background:var(--goods)}.rate.bad,.rate.warn{background:var(--bads)}
+.d2 .sheet{background:var(--surf);border-top:1px solid var(--line);flex:1;overflow:hidden;position:relative}
+.d2 .tbl th{height:30px;font-size:12px;padding:0 10px}
+.d2 .tbl th+th{box-shadow:none}
+.d2 .tbl td{height:42px;padding:0 10px;border-bottom:1px solid var(--line);background:none!important}
+.d2 .tbl tr.on td{background:var(--sel)!important;color:var(--fg);border-radius:0!important}
+.d2 .tbl tr.on .mut{color:var(--mut)}
+.d2 .tbl .nm b{display:block;font-weight:600}
+.d2 .tbl .nm small{color:var(--mut);font-size:11.5px}
+.d2 .ins{background:var(--bg);border-left:1px solid var(--line);overflow:hidden;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.d2 .ins.white{background:var(--surf)}
+.chip{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:99px;border:1px solid var(--ctl-edge);font-weight:600;font-size:12px}
+.chip.f{background:var(--sel);border-color:transparent}
+.d2 .ofr{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:9px}
+.d2 .ofr.on{border:1.5px solid var(--acc)}
+.big{font:800 36px/1 var(--disp);letter-spacing:-.02em}
+.d2 .crow{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:7px 10px;display:flex;align-items:center;gap:10px;min-height:44px}
+.d2 .qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:99px;height:24px;padding:0 3px;gap:2px}
+.d2 .qty i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-style:normal;color:var(--mut)}
+.d2 .qty span{min-width:46px;text-align:center;font-weight:600;border-bottom:1px dotted var(--mut)}
+.ch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 0;border-top:1px solid var(--line)}
+
+/* ---- Direction 3, Établi ---- */
+.d3{--fg:#241a26;--mut:#776a77;--ic:#5d4f5f;--line:rgba(60,30,50,.1);--list:#fffdfc;--paper:#f8f3ee;--fill:rgba(60,30,50,.06);--ctl:#fff;--ctl-edge:rgba(60,30,50,.2);--field:#fff;--acc:#5b2d5f;--sb:rgba(247,236,232,.6);--good:#1f7a55;--warn:#9a5800;--bad:#c2410c;--rasp:#c8325f;--tick:#fff;--menu:rgba(250,246,247,.86);--seg1:#3a1f3d;--cols:200px 330px minmax(0,1fr)}
+.d3.dk{--fg:#f3ebf1;--mut:#a597a4;--ic:#c4b6c3;--line:rgba(255,255,255,.08);--list:#1d181e;--paper:#241e26;--fill:rgba(255,255,255,.07);--ctl:rgba(255,255,255,.13);--ctl-edge:rgba(255,255,255,.12);--field:rgba(255,255,255,.06);--acc:#9d5aa0;--sb:rgba(40,28,42,.55);--good:#64d19e;--warn:#f1b45c;--bad:#ff8a5e;--rasp:#ff7aa3;--tick:#2c252e;--menu:rgba(46,40,48,.9);--seg1:#c39ac0}
+.rd{font-family:ui-rounded,"SF Pro Rounded",-apple-system,Inter,sans-serif}
+.d3 .si .i{color:var(--acc)}
+.d3 .si.on{background:var(--fill);color:var(--fg);font-weight:600}
+.d3 .si.on .ct{color:var(--mut)}
+.d3 .lst{background:var(--list);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.d3 .lst .tbar{padding-left:14px}
+.d3 .grh{font-size:11px;font-weight:600;color:var(--mut);padding:10px 16px 4px}
+.lr{display:flex;align-items:center;gap:10px;padding:7px 10px;margin:0 6px;border-radius:7px;min-height:48px}
+.lr .t{flex:1;min-width:0}
+.lr .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lr .t small{display:block;color:var(--mut);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lr .v{text-align:right;font-size:12px}
+.lr .v b{display:block;font-size:13px}
+.lr.on{background:var(--acc);color:#fff}
+.lr.on small,.lr.on .v *{color:#fff!important}
+.d3 .det{background:var(--paper);display:flex;flex-direction:column}
+.d3 .det .tbar{border-color:var(--line)}
+.d3 .dbody{flex:1;overflow:hidden;padding:20px 24px}
+.hd{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.hd h4{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.hd small{color:var(--mut);font-size:12px}
+.ticket{background:var(--tick);border-radius:10px;padding:14px 16px;box-shadow:0 0 0 .5px var(--line),0 6px 18px -10px rgba(60,20,50,.3)}
+.ld{display:flex;align-items:baseline;gap:6px;padding:4px 0}
+.ld .dl{flex:1;border-bottom:1.5px dotted color-mix(in srgb,var(--mut) 60%,transparent);transform:translateY(-3px)}
+.ck{width:14px;height:14px;border-radius:4px;background:var(--acc);display:inline-grid;place-items:center;color:#fff;flex:none}
+.d3 .crow{display:flex;align-items:center;gap:9px;padding:6px 2px;border-bottom:1px solid var(--line)}
+.pal{position:absolute;z-index:9;left:330px;top:440px;width:620px;border-radius:14px;background:var(--menu);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 24px 60px rgba(30,10,40,.35);overflow:hidden}
+.pal .q{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;font-size:20px;border-bottom:1px solid var(--line)}
+.pal .q i{width:2px;height:22px;background:var(--acc);font-style:normal}
+.pal .r{display:flex;align-items:center;gap:10px;padding:0 10px;margin:0 6px;height:36px;border-radius:7px}
+.pal .r.hl{background:var(--acc);color:#fff}
+.pal .r.hl small{color:#fff}
+.pal .r small{margin-left:auto;color:var(--mut)}
+.pal h6{margin:8px 16px 4px;font-size:11px;color:var(--mut);font-weight:600}
+.pal .ft{border-top:1px solid var(--line);padding:8px 16px;font-size:11.5px;color:var(--mut);margin-top:6px}
+.kbd{display:inline-block;min-width:18px;padding:0 4px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--ctl-edge);font-size:11px;text-align:center;color:var(--mut)}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Comptoir sur Mac : trois directions</h1>
+  <p class="lede">Aujourd'hui Comptoir se lit comme un site posé dans une fenêtre. Trois directions le rapprochent du Mac, de la plus Apple à la plus restructurée. Recommandation : <b>la direction 2, Prune</b>, qui garde la carte prune et les couleurs de Comptoir dans un cadre de fenêtre natif, avec la liste et le détail de la direction 3 pour les Achats.</p>
+  <p class="note">Avec la barre des menus et les fonctions natives de chaque direction, et ce qui change sur High Sierra : <a href="#natif">fonctions natives</a>, <a href="#high-sierra">une seule interface</a>. Maquettes à 1280 px, données d'exemple fictives. Rien de ceci n'entre dans la V1 ; aucun code de l'application n'a été touché.</p>
+</header>
+
+<main>
+<div class="wrap">
+  <div class="ctl" role="group" aria-label="Choix de la maquette">
+    <span class="lbl">Direction</span>
+    <div class="seg" id="segD"><button id="bd1" data-v="1">1. Système</button><button id="bd2" data-v="2">2. Prune</button><button id="bd3" data-v="3">3. Établi</button></div>
+    <span class="lbl">Écran</span>
+    <div class="seg" id="segS"><button id="bsr" data-v="rec">Recettes</button><button id="bsp" data-v="page">Une recette</button><button id="bsa" data-v="ach">Achats</button></div>
+    <span class="lbl">Apparence</span>
+    <div class="seg" id="segT"><button id="btl" data-v="l">Clair</button><button id="btd" data-v="d">Sombre</button></div>
+  </div>
+  <div class="stage" id="big"></div>
+  <div class="cap"><p id="capT"></p><p class="note" id="capN"></p></div>
+  <div class="trio" id="trio"></div>
+</div>
+
+<div class="wrap">
+<section>
+  <h2>Ce qui fait « site web » aujourd'hui</h2>
+  <p>Les maquettes validées de la tranche 1 et de la tranche 2, telles que l'application les reprend. Chaque point est un signe qu'un utilisateur de Mac reconnaît sans pouvoir le nommer.</p>
+  <figure class="today" aria-label="Captures actuelles">
+    <div><img src="today-articles.png" alt="Liste des articles aujourd'hui : bande prune flottante, grand titre Achats, tableau en carte"><figcaption>Achats, articles (CPT-06.5)</figcaption></div>
+    <div><img src="today-recipe.png" alt="Page d'une recette aujourd'hui : composants à gauche, carte du coût à droite"><figcaption>Une recette en édition (CPT-14.7)</figcaption></div>
+  </figure>
+  <ul class="diag">
+    <li><b>Une navigation qui flotte</b>La bande prune est une carte arrondie posée à 10 px des bords, comme le menu d'un tableau de bord web. Sur Mac la barre latérale touche les bords et passe sous les feux de la fenêtre.</li>
+    <li><b>Une barre de titre vide, puis un titre de page</b>La fenêtre garde sa barre de titre native, vide, et la page répète un titre de 32 à 40 px. Sur Mac le titre et les actions vivent dans la barre d'outils, fondue avec la barre de titre.</li>
+    <li><b>Toute la page défile</b>Le document défile sous une navigation collante (<code>100dvh</code>, <code>position: sticky</code>). Sur Mac chaque volet défile seul et la barre d'outils ne bouge pas.</li>
+    <li><b>Une typographie de site</b>DM Sans 14 px et Bricolage 800 en grand, chargées par la page. Le Mac lit SF à 13 px, des titres de 15 à 22 px, et un rendu qui suit les réglages du système.</li>
+    <li><b>Des contrôles de formulaire web</b>Champs de 40 px, coins de 10 à 14 px, un <code>select</code> natif du navigateur, des boutons pilule. Les contrôles Mac font 22 à 28 px : menus déroulants, contrôles segmentés, champ de recherche à loupe.</li>
+    <li><b>Une densité de page d'accueil</b>Lignes de 60 px, marges de 20 px, une recette par carte haute. Un tableau Mac tient une ligne en 24 à 28 px et montre deux fois plus d'objets.</li>
+    <li><b>Des en-têtes de colonnes en capitales espacées</b>« ARTICLE, OFFRE RETENUE, PRIX » est un code du web. Le Mac écrit ses en-têtes en casse normale, et ils trient au clic.</li>
+    <li><b>On navigue de page en page</b>Un article ouvre une autre page avec son fil d'Ariane « Achats, articles ». Sur Mac on choisit une ligne et le détail s'ouvre à côté, dans un inspecteur ou un second volet.</li>
+    <li><b>Le clavier et le clic droit</b>Pas de flèches pour parcourir une liste, pas de ⌘F, et le clic droit montre le menu de la vue web ou rien. Une application Mac répond aux deux partout.</li>
+    <li><b>Tout se sélectionne</b>On peut surligner à la souris les libellés, les titres et les boutons comme le texte d'une page. Le Mac ne sélectionne que le texte qu'on édite ou qu'on copie.</li>
+    <li><b>Les mots de la page</b>Des notes en petit sous les contenus (« Les articles sans prix remontent en tête ») expliquent l'écran comme un site. Le Mac le dit par l'ordre, une barre d'état ou une bulle d'aide.</li>
+    <li><b>Clair seulement</b>Le thème est clair (Q-413) et ignore l'apparence du Mac. Une application Mac suit le mode sombre et l'état actif ou inactif de sa fenêtre.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Les trois directions côte à côte</h2>
+  <p>Elles vont de la plus proche d'Apple à celle qui change le plus la forme des écrans. Toutes les trois gardent les catégories colorées et leurs icônes, que Bram a demandées sur la tranche 1.</p>
+  <div class="scroll">
+  <table class="cmp">
+    <thead><tr><th></th><th>1. Système<small>Le Mac d'abord, Comptoir en accent</small></th><th class="rec">2. Prune<small>Le cadre du Mac, le contenu de Comptoir</small></th><th>3. Établi<small>Liste et détail, au clavier</small></th></tr></thead>
+    <tbody>
+      <tr><th>L'idée</th><td>Faire ce que ferait une application d'Apple : liste de sources translucide, tableaux, inspecteur. Comptoir ne garde que sa couleur d'accent prune et ses pastilles de catégories.</td><td class="rec">Garder la carte prune et les cartes de recettes, mais dans une vraie fenêtre Mac : bande pleine hauteur, barre d'outils unifiée, volets qui défilent seuls. L'identité reste, les gestes deviennent ceux du Mac.</td><td>Trois colonnes comme Mail ou Notes : on choisit dans une liste toujours visible, le détail répond à droite. Tout se fait au clavier, ⌘K ouvre « Aller à… ».</td></tr>
+      <tr><th>Fenêtre et barre d'outils</th><td>Barre de titre en surimpression, titre et sous-titre dans la barre d'outils, boutons sans bordure, champ de recherche à loupe.</td><td class="rec">Pareil, mais le titre reste en Bricolage et les actions principales en bouton prune plein.</td><td>Une barre d'outils par colonne, comme Mail : le titre de la liste au-dessus de la liste, les actions de l'objet au-dessus du détail.</td></tr>
+      <tr><th>Navigation</th><td>Liste de sources : Recettes avec ses catégories dépliées, Achats avec Articles et Fournisseurs, Rentabilité, Activité.</td><td class="rec">La bande prune actuelle, collée aux bords, avec les catégories en sous-entrées et le compteur d'Activité en framboise.</td><td>Barre latérale étroite et listes intelligentes (À regarder, Sous l'objectif, Incomplètes), comme les boîtes intelligentes de Mail.</td></tr>
+      <tr><th>Typographie</th><td>SF partout, 13 px, titres 15 px.</td><td class="rec">SF pour le texte et les contrôles ; Bricolage gardé pour les titres et les grands chiffres. DM Sans s'en va.</td><td>SF pour le texte, SF Rounded pour les chiffres.</td></tr>
+      <tr><th>Couleur et matières</th><td>Barre latérale en vibrance (le bureau transparaît), fond blanc, accent prune clair.</td><td class="rec">Fond papier rosé et prune pleine, sans transparence ; la framboise marque ce qui compte.</td><td>Vibrance chaude à gauche, liste blanche, détail couleur papier ; le total en framboise.</td></tr>
+      <tr><th>Contrôles</th><td>Ceux du système : menus déroulants, segmentés, cases rondes, pas incrémental.</td><td class="rec">Tailles du système (28 px), dessin de Comptoir : segmenté prune, pastilles de quantité.</td><td>Ceux du système, et une palette de commandes.</td></tr>
+      <tr><th>Densité</th><td>Lignes de 28 px, la plus dense.</td><td class="rec">Lignes de 42 px, cartes de 64 px : deux fois plus dense qu'aujourd'hui.</td><td>Lignes de liste de 48 px, détail aéré.</td></tr>
+      <tr><th>Listes et tableaux</th><td>Vrai tableau Mac : lignes alternées, colonnes triables, ligne choisie à l'accent.</td><td class="rec">Tableau sur toute la largeur du volet, sans carte autour ; menu contextuel natif.</td><td>Pas de tableau : une liste à deux lignes par objet, groupée.</td></tr>
+      <tr><th>Formulaires et inspecteurs</th><td>Boîtes groupées à la manière des Réglages ; l'inspecteur à droite porte le coût, ou l'article choisi.</td><td class="rec">La carte du coût devient un inspecteur fixe ; l'article choisi s'ouvre à droite sans quitter la liste.</td><td>Le détail est l'inspecteur ; le coût se lit comme le ticket du logo.</td></tr>
+      <tr><th>Clair et sombre</th><td>Les deux, presque gratuits : ce sont les couleurs du système.</td><td class="rec">Les deux, avec une prune de nuit à dessiner (revient sur Q-413).</td><td>Les deux, papier de nuit.</td></tr>
+      <tr><th>Ce que ça coûte</th><td>Gros : le paquet de composants est refait au dessin du système, plus la transparence.</td><td class="rec">Petit à moyen : le cadre, les jetons et la taille des contrôles ; les écrans gardent leur forme.</td><td>Gros : chaque écran repensé en liste et détail, sélection et clavier à construire.</td></tr>
+      <tr><th>Risques</th><td>Comptoir redevient « un peu triste » et « trop simple », ce que Bram a refusé en novembre. La vibrance imitée date vite avec le verre de macOS 26.</td><td class="rec">Une barre latérale colorée n'est pas la norme Apple (Slack le fait). La prune de nuit est à réussir.</td><td>L'édition d'une recette tient dans 750 px ; à 1024 px la liste doit se replier. Le ticket frôle la direction « tickets de caisse » refusée : il reste un clin d'œil.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>Ce que Tauri 2 permet, et ce que ça coûte</h2>
+  <p>Vérifié dans la documentation de Tauri 2 (référence de configuration, guide « Window customization », API JavaScript <code>window</code> et <code>menu</code>). Le dépôt est en Tauri 2.12.7 et la fenêtre est décrite dans <code>tauri.conf.json</code>.</p>
+  <div class="cols3">
+    <div class="card"><span class="tag">Les trois</span><h3>Barre de titre en surimpression</h3><p class="note">La page passe sous la barre de titre, les feux restent, le titre système disparaît. Il faut une zone pour déplacer la fenêtre : l'attribut <code>data-tauri-drag-region</code> sur la barre d'outils (il ne vaut que pour l'élément qui le porte, pas ses enfants) et la permission <code>core:window:allow-start-dragging</code>.</p>
+<pre>"titleBarStyle": "Overlay",
+"hiddenTitle": true,
+"trafficLightPosition": { "x": 18, "y": 24 }</pre>
+<p class="note" style="margin-top:8px"><code>trafficLightPosition</code> demande <code>Overlay</code> et les décorations ; elle existe en configuration, pas sur le constructeur Rust d'après docs.rs.</p></div>
+    <div class="card"><span class="tag">1 et 3</span><h3>Vibrance de la barre latérale</h3><p class="note">Les effets de fenêtre macOS (<code>sidebar</code>, <code>underWindowBackground</code>, <code>headerView</code>, et <code>liquidGlassRegular</code> pour macOS 26) demandent une fenêtre transparente. <code>macOSPrivateApi</code> n'est plus nécessaire depuis Tauri 2.12.1. Chaque volet doit alors peindre son propre fond : un trou montre le bureau.</p>
+<pre>"transparent": true,
+"windowEffects": {
+  "effects": ["sidebar"],
+  "state": "followsWindowActiveState"
+}</pre></div>
+    <div class="card"><span class="tag">Les trois</span><h3>Menus, sombre, barre d'outils</h3><ul>
+      <li>Menus contextuels natifs : <code>Menu.new({ items })</code> puis <code>menu.popup()</code>, couverts par <code>core:menu:default</code>, déjà actif. Leur surbrillance suit l'accent du système, pas la prune.</li>
+      <li>Mode sombre : sans clé <code>theme</code>, la fenêtre suit le système ; la vue web lit <code>prefers-color-scheme</code>, et <code>onThemeChanged</code> prévient d'un changement.</li>
+      <li>Pas de <code>NSToolbar</code> dans Tauri : la barre d'outils reste dessinée en HTML dans les trois directions.</li>
+      <li><code>backgroundColor</code> sur la fenêtre évite l'éclair blanc à l'ouverture.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="natif">
+  <h2>Les fonctions natives du Mac, et ce que chacune demande</h2>
+  <p>Ce qui fait une application Mac, ce sont aussi les fonctions que le système porte autour de la fenêtre. Pour chacune : ce que Tauri 2 offre (dans son cœur, par un plugin officiel, ou seulement par du code natif à écrire en Rust avec <code>objc2</code>), et sa place dans chaque direction. Vérifié dans la documentation officielle de Tauri 2 ; ce qu'elle ne confirme pas est marqué.</p>
+  <h3 style="margin-top:20px">La barre des menus proposée</h3>
+  <p class="note">Elle existe déjà, native et en français (CPT-18.10, <code>src-tauri/src/menu.rs</code>) : menu Comptoir, Fichier avec « Exporter les données… », Édition, Présentation avec le plein écran, Fenêtre, Aide vide. La proposition la remplit avec les commandes des écrans. Les menus ne changent pas d'un écran à l'autre : leurs articles se grisent (<code>MenuItem.setEnabled</code>), comme sur Mac. Les raccourcis suivent les conventions d'Apple : ⌘P reste Imprimer, ⌘, les Réglages.</p>
+  <div class="menus">
+    <div class="mn"><b>Comptoir</b><div>À propos de Comptoir</div><hr><div>Réglages…<kbd>⌘,</kbd></div><hr><div>Masquer Comptoir<kbd>⌘H</kbd></div><div>Masquer les autres<kbd>⌥⌘H</kbd></div><div>Tout afficher</div><hr><div>Quitter Comptoir<kbd>⌘Q</kbd></div></div>
+    <div class="mn"><b>Fichier</b><div>Nouvelle recette<kbd>⌘N</kbd></div><div>Nouvel article<kbd>⇧⌘N</kbd></div><div>Nouvelle fenêtre<kbd>⌥⌘N</kbd></div><div>Aller à…<kbd>⌘K</kbd></div><hr><div>Fermer la fenêtre<kbd>⌘W</kbd></div><hr><div>Exporter les données…</div><div>Importer des données…</div><hr><div>Imprimer la fiche technique…<kbd>⌘P</kbd></div></div>
+    <div class="mn"><b>Édition</b><div>Annuler la suppression de Crème citron<kbd>⌘Z</kbd></div><div>Rétablir<kbd>⇧⌘Z</kbd></div><hr><div>Couper<kbd>⌘X</kbd></div><div>Copier<kbd>⌘C</kbd></div><div>Coller<kbd>⌘V</kbd></div><div>Dupliquer<kbd>⌘D</kbd></div><div>Supprimer<kbd>⌘⌫</kbd></div><div>Tout sélectionner<kbd>⌘A</kbd></div><hr><div>Rechercher<kbd>⌘F</kbd></div></div>
+    <div class="mn"><b>Présentation</b><div>Recettes<kbd>⌘1</kbd></div><div>Achats<kbd>⌘2</kbd></div><div>Rentabilité<kbd>⌘3</kbd></div><div>Activité<kbd>⌘4</kbd></div><hr><div>Fiche technique ou édition<kbd>⌘E</kbd></div><div><span>✓ Avec la main d'oeuvre</span><kbd>⇧⌘L</kbd></div><div>Marge sur le canal ›</div><hr><div>Masquer la barre latérale<kbd>⌃⌘S</kbd></div><div>Masquer l'inspecteur<kbd>⌥⌘I</kbd></div><hr><div>Plein écran<kbd>⌃⌘F</kbd></div></div>
+    <div class="mn"><b>Recette</b><div>Ajouter un composant<kbd>⇧⌘A</kbd></div><div>Ajouter une étape<kbd>⇧⌘E</kbd></div><div>Monter<kbd>⌥⌘↑</kbd></div><div>Descendre<kbd>⌥⌘↓</kbd></div><hr><div>Donner un prix sur un canal…</div><div>Ajouter un emballage…</div></div>
+    <div class="mn"><b>Article</b><div>Saisir un nouveau prix…<kbd>⌥⌘P</kbd></div><div>Ajouter une offre…<kbd>⌥⌘O</kbd></div><div>Retenir cette offre</div><hr><div>Voir les recettes qui l'utilisent</div></div>
+    <div class="mn"><b>Fenêtre</b><div>Réduire<kbd>⌘M</kbd></div><div>Zoom</div><hr><div>Afficher l'onglet suivant<kbd>⌃⇥</kbd></div><div>Fusionner toutes les fenêtres</div><hr><div>Tout ramener au premier plan</div></div>
+    <div class="mn"><b>Aide</b><div>Aide de Comptoir</div><div>Raccourcis clavier<kbd>⌘/</kbd></div><div>Brancher un assistant…</div></div>
+  </div>
+  <p class="note">« Annuler » devient la porte du journal des changements : le bandeau d'annulation actuel reste, et ⌘Z fait la même chose, avec le nom de ce qu'il défait. C'est un article propre de l'application (pas l'article natif, qui ne défait que la frappe dans un champ) : hors d'un champ, ⌘Z va au journal ; dans un champ, il défait la frappe. Le libellé qui change se fait avec <code>MenuItem.setText</code>, à vérifier. « Fiche technique ou édition », « Avec la main d'oeuvre » et le canal sont aujourd'hui des boutons de la page : ils gagnent un raccourci et une place dans le menu, où on les retrouve. Dans la direction 3, « Masquer l'inspecteur » devient « Masquer la liste » (⌥⌘L).</p>
+
+  <h3 style="margin-top:24px">Fonction par fonction</h3>
+  <div class="scroll">
+  <table class="cmp nat">
+    <thead><tr><th>Fonction</th><th>Tauri 2</th><th>1. Système</th><th class="rec">2. Prune</th><th>3. Établi</th></tr></thead>
+    <tbody>
+      <tr><th>Barre des menus</th><td><span class="ok">Cœur</span> <code>Menu</code>, <code>Submenu</code>, <code>CheckMenuItem</code>, accélérateurs, <code>setEnabled</code>, <code>setChecked</code>. Fenêtre et Aide reconnus par macOS.</td><td>La barre ci-dessus.</td><td class="rec">La barre ci-dessus.</td><td>La barre ci-dessus, avec « Masquer la liste » et « Ouvrir dans une nouvelle fenêtre » (⌘⏎).</td></tr>
+      <tr><th>Menus contextuels</th><td><span class="ok">Cœur</span> <code>Menu.new</code> puis <code>popup()</code>, déjà permis par <code>core:menu:default</code>. La surbrillance est celle de l'accent du système.</td><td>Sur chaque ligne de tableau et dans la liste de sources.</td><td class="rec">Sur les lignes, les cartes de recettes, les composants et les étapes (maquette Achats).</td><td>Sur les lignes de la liste et du détail.</td></tr>
+      <tr><th>Barre d'outils dans la barre de titre</th><td><span class="mid">Cœur, en partie</span> <code>titleBarStyle: Overlay</code> et une zone de déplacement ; la barre elle-même reste du HTML. Une vraie <code>NSToolbar</code> demande du <span class="no">code natif</span>.</td><td>Boutons sans bordure, titre et sous-titre.</td><td class="rec">Titre en Bricolage, bouton prune.</td><td>Une barre par colonne.</td></tr>
+      <tr><th>Raccourcis clavier</th><td><span class="ok">Cœur</span> par les accélérateurs du menu. Le plugin <code>global-shortcut</code> n'est pas utile : Comptoir n'a pas besoin de raccourci hors de sa fenêtre.</td><td>Menu, flèches dans les tableaux, frappe d'un nom.</td><td class="rec">Menu, flèches, ⌘K.</td><td>Tout au clavier : flèches, ⏎, ⌘K, Échap.</td></tr>
+      <tr><th>Dialogues et feuilles</th><td><span class="ok">Plugin officiel</span> <code>dialog</code>, déjà dans le dépôt : panneaux Ouvrir et Enregistrer, messages. Une feuille attachée à la fenêtre n'est pas documentée : <span class="no">code natif</span>, ou une feuille dessinée.</td><td colspan="3" class="rec">Les trois : Exporter et Importer par les panneaux du système (déjà le cas) ; la confirmation d'une suppression ou d'un import comme une feuille dessinée qui descend de la barre d'outils, au lieu d'une modale centrée sur un voile.</td></tr>
+      <tr><th>Dock</th><td><span class="ok">Cœur</span> pastille <code>setBadgeLabel</code> (macOS), rebond <code>requestUserAttention</code>, barre de progression <code>setProgressBar</code>. Un menu du Dock au clic droit n'est pas offert : <span class="no">code natif</span>.</td><td colspan="3" class="rec">Les trois : la pastille compte les demandes d'un assistant à valider, comme le compteur d'Activité ; une demande qui arrive fenêtre cachée fait rebondir l'icône une fois. Pas de menu du Dock : ⌘N depuis l'application suffit.</td></tr>
+      <tr><th>Notifications</th><td><span class="mid">Plugin officiel</span> <code>notification</code>, à ajouter. Sans boutons d'action sur Mac.</td><td colspan="3" class="rec">Les trois, plus tard : une notification quand un assistant demande à changer des données et que Comptoir n'est pas devant ; un clic ouvre Activité. Rien d'autre ne mérite de déranger.</td></tr>
+      <tr><th>Glisser-déposer</th><td><span class="ok">Cœur</span> pour les fichiers déposés sur la fenêtre (<code>onDragDropEvent</code>). Glisser un objet hors de Comptoir vers le Finder n'est pas offert.</td><td colspan="3" class="rec">Les trois : déposer un export sur la fenêtre propose de l'importer ; plus tard, déposer une facture de fournisseur (M5). Dans la fenêtre, déplacer une étape ou un composant à la souris reste du web.</td></tr>
+      <tr><th>Coup d'œil</th><td><span class="no">Pas offert</span> : <code>QLPreviewPanel</code> demande du code natif.</td><td colspan="3" class="rec">Les trois : la barre d'espace sur une recette choisie montre sa fiche technique dans un aperçu dessiné en HTML, au geste de Coup d'œil. Aucun code natif.</td></tr>
+      <tr><th>Menu Partager</th><td><span class="no">Pas offert</span> : <code>NSSharingServicePicker</code> demande du code natif.</td><td colspan="3" class="rec">Les trois : pas de bouton Partager. Imprimer (⌘P) ouvre le dialogue du système, dont le menu PDF enregistre ou envoie déjà la fiche ; l'impression depuis la vue web reste à vérifier dans Tauri.</td></tr>
+      <tr><th>Vibrance</th><td><span class="ok">Cœur</span> <code>windowEffects</code> avec une fenêtre transparente.</td><td>Barre latérale.</td><td class="rec">Aucune : la prune est pleine.</td><td>Barre latérale, palette ⌘K.</td></tr>
+      <tr><th>Plein écran</th><td><span class="ok">Cœur</span> le bouton vert, l'article du menu (déjà là), <code>setFullscreen</code>.</td><td colspan="3" class="rec">Les trois : en plein écran la barre d'outils reste, la barre latérale se replie (⌃⌘S) pour la tablette posée au labo.</td></tr>
+      <tr><th>Onglets et fenêtres</th><td><span class="mid">Cœur, à essayer</span> plusieurs fenêtres et <code>tabbingIdentifier</code> qui les groupe en onglets. Le comportement des onglets n'est pas décrit dans la documentation.</td><td>Une fenêtre.</td><td class="rec">Une fenêtre, plus une fenêtre Réglages (⌘,) pour l'établissement : taux horaire, kWh, charges.</td><td>⌘⏎ ouvre une recette dans une fenêtre à elle, groupée en onglet : comparer deux recettes côte à côte.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="high-sierra">
+  <h2>Une seule interface, de High Sierra à Apple Silicon</h2>
+  <p>Comptoir doit tourner sur un MacBook Air Intel resté sous macOS 10.13 High Sierra comme sur les Mac Apple Silicon récents. L'interface tourne dans le WebKit du système : sur High Sierra, au mieux celui de Safari 13.1.2. La règle : <b>une seule interface écrite pour Safari 13.1</b>, et ce que seuls les macOS récents offrent est un supplément que la coquille native ajoute quand il est là, jamais une seconde interface.</p>
+  <div class="cols3">
+    <div class="card"><span class="tag">La couche web</span><h3>Écrite pour Safari 13.1</h3><ul>
+      <li>Interdit, avec la version de Safari qui l'apporte : <code>gap</code> en flexbox (14.1), <code>inset</code> (14.1), <code>aspect-ratio</code> (15), <code>:has()</code>, <code>:focus-visible</code>, <code>dvh</code> et <code>&lt;dialog&gt;</code> (15.4), les requêtes de conteneur et <code>overflow: clip</code> (16), <code>color-mix()</code> (16.2), l'imbrication CSS (17.2).</li>
+      <li>Côté JavaScript : pas de <code>structuredClone</code> ni de <code>Array.prototype.at</code> (15.4), pas de BigInt (14). <code>?.</code> et <code>ResizeObserver</code> sont là depuis 13.1.</li>
+      <li><code>gap</code> reste permis en grille ; <code>backdrop-filter</code> s'écrit avec <code>-webkit-</code> ; les jetons calculent leurs mélanges à l'avance au lieu de <code>color-mix()</code>.</li>
+      <li>Tenu par une règle mécanique dans <code>pnpm check</code> (une liste de navigateurs « Safari 13.1 » et un contrôle des fonctions CSS et JS, outil à choisir), et essayé sur le MacBook Air lui-même.</li>
+    </ul></div>
+    <div class="card"><span class="tag">La coquille native</span><h3>Elle ajoute ce que le Mac sait faire</h3><ul>
+      <li>La coquille lit la version de macOS (plugin officiel <code>os</code>, ou quelques lignes de Rust) et n'applique que ce qui existe : le matériau <code>sidebar</code> existe depuis 10.11, <code>underWindowBackground</code> et <code>headerView</code> depuis 10.14, le verre liquide depuis macOS 26.</li>
+      <li>Elle le dit à l'interface par un seul attribut, posé seulement quand l'effet a pris, par exemple <code>&lt;html data-material="sidebar"&gt;</code>. Sans lui, la barre latérale peint sa couleur pleine ; avec lui, elle devient transparente. Une feuille de style, deux états.</li>
+      <li>Le mode sombre n'existe qu'à partir de macOS 10.14 : sur High Sierra, <code>prefers-color-scheme</code> répond toujours clair, sans rien à faire.</li>
+      <li>Un seul paquet pour Intel et Apple Silicon : le binaire universel de Tauri (<code>universal-apple-darwin</code>).</li>
+    </ul></div>
+    <div class="card"><span class="tag">À vérifier d'abord</span><h3>Tauri sur High Sierra</h3><ul>
+      <li>La documentation de Tauri 2 donne 10.13 comme version minimale par défaut d'une application (<code>minimumSystemVersion</code>), mais ne promet nulle part que High Sierra est pris en charge ; le développement, lui, demande 10.15.</li>
+      <li>Premier pas avant toute refonte : une version de développement de Comptoir lancée sur le MacBook Air, avec un dossier de données vide.</li>
+      <li>L'interface actuelle sur <code>main</code> ne passerait pas telle quelle : <code>color-mix()</code> dans 4 feuilles de style, <code>:focus-visible</code> dans 18 fichiers, <code>:has()</code> dans 3, <code>inset</code> dans 4, <code>dvh</code> dans 2, <code>.at()</code> dans 3, et une partie des 93 <code>gap</code> en flexbox. C'est un constat pour la session de développement : je n'y ai pas touché.</li>
+    </ul></div>
+  </div>
+  <div class="scroll" style="margin-top:20px">
+  <table class="cmp">
+    <thead><tr><th>Sur High Sierra</th><th>1. Système</th><th class="rec">2. Prune</th><th>3. Établi</th></tr></thead>
+    <tbody>
+      <tr><th>Ce qui se dégrade</th><td>Pas de mode sombre. La vibrance tient (le matériau <code>sidebar</code> existe depuis 10.11) ; les matériaux de 10.14 et le verre de macOS 26 restent absents.</td><td class="rec">Pas de mode sombre. Rien d'autre : la direction n'utilise aucun matériau.</td><td>Comme la 1, et SF Rounded, que <code>ui-rounded</code> demande, peut manquer sur 10.13 (à vérifier) : les chiffres passent en SF.</td></tr>
+      <tr><th>Comment ça reste juste</th><td>La barre latérale translucide est celle de l'époque ; la barre d'outils que nous dessinons fait un peu plus récente que les dialogues du système, sans gêner.</td><td class="rec">Identique au pixel près en clair : la prune pleine, la police du système (SF depuis 10.11) et les contrôles dessinés ne dépendent pas de la version.</td><td>La palette ⌘K garde un fond plein si le flou manque ; la mise en page en trois colonnes ne dépend de rien de récent.</td></tr>
+      <tr><th>Le risque</th><td>Moyen : deux états de barre latérale à soigner.</td><td class="rec">Le plus faible des trois.</td><td>Moyen, comme la 1.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note" style="margin-top:12px">Les maquettes de cette page sont dessinées avec du CSS récent par commodité ; ce sont des images, pas le code de l'application.</p>
+</section>
+
+<section>
+  <div class="verdict">
+    <h2>Recommandation : Prune, avec la liste et le détail pour les Achats</h2>
+    <p>La direction 2 règle presque tous les signes du diagnostic sans perdre ce que Bram a choisi en novembre : la carte prune, les cartes de recettes, les couleurs et les icônes. Elle prend à la direction 3 la sélection avec le détail à côté pour les Achats, où l'on compare des lignes, et ⌘K ; à la direction 1, le comportement des tableaux (flèches, frappe d'un nom pour y aller, clic droit). La vibrance attend : macOS 26 change le dessin des barres latérales, mieux vaut ne pas l'imiter maintenant. Prune est aussi la direction qui tient le mieux la contrainte de High Sierra : elle n'utilise aucun matériau du système, et ne perd là-bas que le mode sombre.</p>
+    <ol>
+      <li>Avant tout : Comptoir lancé tel quel sur le MacBook Air sous High Sierra, et la règle « Safari 13.1 » dans <code>pnpm check</code>.</li>
+      <li>Le cadre : barre de titre en surimpression, bande pleine hauteur, volets qui défilent seuls, texte non sélectionnable hors des champs. Petit, sans risque, et c'est là que se joue l'effet « site web ».</li>
+      <li>Les jetons : SF pour le texte à 13 px, contrôles à 28 px, en-têtes en casse normale, densité doublée.</li>
+      <li>Le clavier et les menus : la barre des menus remplie, flèches dans les listes, menus contextuels natifs, ⌘K, pastille du Dock pour les demandes d'un assistant.</li>
+      <li>Le mode sombre, une fois la prune de nuit validée : c'est une décision qui revient sur Q-413.</li>
+    </ol>
+  </div>
+</section>
+</div>
+</main>
+<footer class="wrap">Exploration de conception, hors V1. Les maquettes sont dans <code>docs/design/mac-proposals/</code> sur la branche de cette exploration ; les données sont des exemples fictifs.</footer>
+
+<script>
+{
+const P={book:'M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z',basket:'M3 10h18l-2 10H5zM7 10l4-6M17 10l-4-6M9 14v3M15 14v3',trend:'M3 17l6-6 4 4 8-8M15 7h6v6',hist:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',search:'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM21 21l-5-5',plus:'M12 5v14M5 12h14',side:'M3 5h18v14H3zM9 5v14',insp:'M3 5h18v14H3zM15 5v14',chev:'M7 10l5 5 5-5',updn:'M8 9l4-4 4 4M8 15l4 4 4-4',back:'M15 6l-6 6 6 6',fwd:'M9 6l6 6-6 6',more:'M5 12h.01M12 12h.01M19 12h.01',leaf:'M5 19c0-9 6-14 15-14 0 9-5 15-14 15zM5 19l8-8',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',cup:'M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a2 2 0 0 1 0 4h-2',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',tart:'M3 13h18l-2 5H5zM6 13c1-4 4-6 6-6s5 2 6 6',cookie:'M12 3a9 9 0 1 0 9 9 4 4 0 0 1-5-5 4 4 0 0 1-4-4zM8 11h.01M12 16h.01M16 14h.01',choux:'M6 17a4 4 0 0 1 0-8 6 6 0 0 1 12 0 4 4 0 0 1 0 8z',cake:'M4 11h16v9H4zM4 15h16M12 4v4',warn:'M12 3l10 18H2zM12 10v5M12 18h.01',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',print:'M6 9V3h12v6M6 17H4v-7h16v7h-2M6 14h12v7H6z',filter:'M4 6h16M7 12h10M10 18h4',truck:'M2 6h12v10H2zM14 10h4l3 3v3h-7M6 19a2 2 0 1 0 0-.1M17 19a2 2 0 1 0 0-.1',check:'M5 12l5 5 9-10',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',cmd:'M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z'};
+const ic=(n,s=16,w=1.8)=>`<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${n==='more'?3:w}" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg>`;
+const CAT={tar:['Tartes et flans','#d9b310','tart'],bis:['Biscuits','#e39a2d','cookie'],cho:['Choux','#c0793d','choux'],ent:['Entremets','#d9577a','cake'],bas:['Bases','#8b78c9','layers']};
+const TYP={ing:['Ingrédient','#4e9b78','leaf'],emb:['Emballage','#5f86cf','box'],rev:['Revendu tel quel','#c0793d','cup']};
+const bdg=(d,s=22,r=6)=>`<span class="bdg" style="--c:${d[1]};width:${s}px;height:${s}px;border-radius:${r}px">${ic(d[2],Math.round(s*.62))}</span>`;
+const pct=m=>m.toFixed(1).replace('.',',')+' %';
+const st=(m,t)=>m>=t?'good':m>=t-5?'warn':'bad';
+const REC=[{n:'Tartelette citron meringuée',k:'tar',y:'12 pièces',c:'3,74 €',u:'pièce',m:40.3},{n:'Flan vanille',k:'tar',y:'8 parts',c:'1,92 €',u:'part',m:52.1},{n:'Cookie chocolat noisette',k:'bis',y:'24 pièces',c:'0,96 €',u:'pièce',m:61},{n:'Financier noisette',k:'bis',y:'30 pièces',c:'0,71 €',u:'pièce',m:58.4},{n:'Paris-brest individuel',k:'cho',y:'10 pièces',c:'2,88 €',u:'pièce',m:31.2},{n:'Entremets framboise pistache',k:'ent',y:'2 entremets',c:'21,40 €',u:'pièce',inc:1},{n:'Pâte sucrée',k:'bas',y:'1,2 kg',c:'4,61 €',u:'kg'},{n:'Crème citron',k:'bas',y:'1,5 kg',c:'10,25 €',u:'kg'},{n:'Meringue italienne',k:'bas',y:'600 g',c:'4,00 €',u:'kg'},{n:'Crème pâtissière vanille',k:'bas',y:'1,8 kg',c:'4,10 €',u:'kg'}];
+const WATCH=[REC[4],REC[5]];
+const ART=[['Citron vert','ing',null],['Beurre doux 82 %','ing','Laiterie exemple','plaque de 1 kg','9,40 € / kg','12 nov. 2026'],['Crème liquide 35 %','ing','Laiterie exemple','brique de 1 l','4,10 € / l','12 nov. 2026'],['Farine T55','ing','Minoterie exemple','sac de 25 kg','0,92 € / kg','3 nov. 2026'],['Sucre semoule','ing','Grossiste exemple','sac de 10 kg','1,35 € / kg','3 nov. 2026'],['Oeufs entiers liquides','ing','Grossiste exemple','bidon de 2 kg','4,60 € / kg','20 oct. 2026'],['Citron jaune','ing','Primeur exemple','cagette de 5 kg','3,20 € / kg','17 nov. 2026'],['Framboise surgelée','ing','Primeur exemple','carton de 2,5 kg','8,40 € / kg','17 nov. 2026'],['Poudre d\'amande','ing','Grossiste exemple','sac de 1 kg','11,20 € / kg','20 oct. 2026'],['Pistache émondée','ing','Grossiste exemple','sachet de 1 kg','32,50 € / kg','2 oct. 2026'],['Chocolat noir 64 %','ing','Chocolatier exemple','sac de 5 kg','14,80 € / kg','2 oct. 2026'],['Lait entier','ing','Laiterie exemple','brique de 1 l','1,15 € / l','12 nov. 2026'],['Boîte à tartelette','emb','Emballages exemple','lot de 100','0,28 € / pièce','8 sept. 2026'],['Gobelet à emporter','emb','Emballages exemple','lot de 50','0,12 € / pièce','8 sept. 2026'],['Thé vert en vrac','rev','Grossiste exemple','sachet de 1 kg','38,00 € / kg','8 sept. 2026']];
+const COMP=[['Crème citron','Recette, base',CAT.bas,'600 g','6,15 €'],['Pâte sucrée','Recette, base',CAT.bas,'360 g','1,66 €'],['Meringue italienne','Recette, base',CAT.bas,'300 g','1,20 €'],['Beurre doux, pour les moules','Ingrédient',TYP.ing,'20 g','0,19 €'],['Citron vert, zestes','Ingrédient, 60 % de perte',TYP.ing,'1 pièce','0,40 €']];
+const STEPS=[['Abaisser la pâte sucrée à 2,5 mm, foncer les cercles de 8 cm et piquer le fond.',['Travail 15 min','Main d\'oeuvre 5,00 €']],['Cuire à blanc à 160 °C, four ventilé, jusqu\'à une couleur blonde uniforme.',['Four ventilé 25 min','Énergie 0,38 €']],['Garnir chaque fond de crème citron à ras bord et lisser à la spatule coudée.',['Travail 10 min','Main d\'oeuvre 3,33 €']],['Laisser prendre au froid, à 4 °C, sans couvrir.',['Repos 2 h']],['Pocher la meringue italienne à la douille Saint-Honoré, colorer au chalumeau.',['Travail 15 min','Main d\'oeuvre 5,00 €']],['Au moment de servir, zester le citron vert sur chaque tartelette.',[]]];
+const COST=[['Matière','0,80 €',21.4,'var(--seg1)','9,60 € la fournée, offres retenues'],['Main d\'oeuvre','2,00 €',53.5,'#d9577a','1 h 12 à 20,00 € de l\'heure'],['Énergie','0,04 €',1.1,'#f0b23c','four ventilé, induction, batteur'],['Part de l\'atelier','0,90 €',24,'#b9a2b4','1 h 12 à 9,00 € de l\'heure']];
+const CHAN=[['Salon de thé','6,90 €','10 %','2,53 €',40.3,40,'À l\'objectif de 40 %'],['Commande','5,50 €','5,5 %','1,19 €',22.8,35,'6,54 € TTC pour 35 %'],['Marché','5,00 €','5,5 %','0,57 €',11.9,35,'6,78 € TTC pour 35 %']];
+const USES=['Tartelette citron meringuée','Financier noisette','Pâte sucrée','Crème citron','Flan vanille','Cookie chocolat noisette'];
+const mbar=(m,t)=>`<div class="mbar ${st(m,t)}"><i style="width:${Math.min(m/60,1)*100}%"></i><b style="left:${t/60*100}%"></b></div>`;
+const stackBar=()=>`<div class="stack">${COST.map(c=>`<i style="flex:${c[2]};background:${c[3]}"></i>`).join('')}</div>`;
+const chart=(w,h,col,fs=10)=>{const pts=[[0,8.95,'8,95 €','4 sept.'],[28,9.10,'9,10 €','2 oct.'],[69,9.40,'9,40 €','12 nov.']],X=d=>14+d/87*(w-28),Y=v=>h-22-(v-8.85)/(9.5-8.85)*(h-44);let p=`M${X(0)} ${Y(8.95)}`;pts.slice(1).forEach(q=>{p+=` H${X(q[0])} V${Y(q[1])}`});p+=` H${X(87)}`;return `<svg width="${w}" height="${h}" style="display:block;overflow:visible"><path d="${p}" fill="none" stroke="${col}" stroke-width="2.2"/>${pts.map(q=>`<text x="${X(q[0])}" y="${Y(q[1])-7}" font-size="${fs}" fill="currentColor" opacity=".75">${q[2]}</text><text x="${X(q[0])}" y="${h-6}" font-size="${fs}" fill="currentColor" opacity=".55">${q[3]}</text>`).join('')}<circle cx="${X(87)}" cy="${Y(9.4)}" r="4" fill="${col}"/></svg>`};
+const TL='<div class="tl"><i></i><i></i><i></i></div>';
+
+/* ---------- Direction 1 ---------- */
+const sb1=s=>{const it=(n,i,c,on,sub,dot)=>`<div class="si${sub?' sub':''}${on?' on':''}">${dot?`<span class="dot" style="background:${dot}"></span>`:ic(i)}<span>${n}</span>${c?`<span class="ct">${c}</span>`:''}</div>`;return `<nav class="sb"><span class="ib">${ic('side')}</span><h6>Comptoir</h6>${it('Recettes','book',10,s==='rec')}${s!=='ach'?it('À regarder','warn',2,0,1,'#e0a12b')+Object.entries(CAT).map(([k,c])=>it(c[0],0,REC.filter(r=>r.k===k).length,s==='page'&&k==='tar',1,c[1])).join(''):''}${it('Achats','basket',0,0)}${s==='ach'?it('Articles',0,15,1,1,'#4e9b78')+it('Fournisseurs',0,8,0,1,'#7a6a8f'):''}${it('Rentabilité','trend',0,0)}${it('Activité','hist',1,0)}<div style="flex:1"></div><h6>Ce poste</h6>${it('Exporter les données…','box',0,0)}</nav>`};
+const tb1=(t,sub,right,nav=1)=>`<div class="tbar" data-tauri-drag-region>${nav?`<span class="ib dim">${ic('back')}</span><span class="ib dim">${ic('fwd')}</span>`:''}<div class="ttl"><b>${t}</b><span>${sub}</span></div><span class="sp"></span>${right}</div>`;
+const d1={
+rec:()=>`${sb1('rec')}<div class="main">${tb1('Recettes','10 recettes, 1 à compléter',`<span class="pop">Marge sur Salon de thé ${ic('updn',12)}</span><div class="segm"><span class="on">${ic('grid',14)}</span><span>${ic('list',14)}</span></div><span class="ib">${ic('plus')}</span><span class="srch">${ic('search',14)}Rechercher</span>`)}<div class="body">${[['À regarder',WATCH,['À regarder','#e0a12b','warn']],...Object.entries(CAT).map(([k,c])=>[c[0],REC.filter(r=>r.k===k),c])].map(([n,l,c])=>`<div class="sec">${bdg(c,18,5)}${n}<span class="mut">${l.length}</span></div><div class="tiles">${l.map(r=>`<div class="tile"><b>${r.n}</b><div class="rw"><span class="mut">${r.y}</span><span><span class="num" style="font-weight:600">${r.c}</span> <span class="mut">/ ${r.u}</span>${r.m?` <span class="num ${st(r.m,40)}" style="font-weight:600">${pct(r.m)}</span>`:r.inc?' <span class="warnt">incomplet</span>':''}</span></div></div>`).join('')}</div>`).join('')}</div></div>`,
+page:()=>`${sb1('page')}<div class="main">${tb1('Tartelette citron meringuée','Tartes et flans, 12 pièces par fournée',`<div class="segm"><span>Fiche technique</span><span class="on">Édition</span></div><span class="ib">${ic('print')}</span><span class="ib">${ic('more')}</span><span class="ib" style="color:var(--acc)">${ic('insp')}</span>`)}<div class="body" style="display:flex;flex-direction:column;gap:8px"><div class="sec">Composants<span class="mut">5</span></div><div class="grp">${COMP.map(c=>`<div>${bdg(c[2],22)}<div style="flex:1"><div>${c[0]}</div><div class="mut" style="font-size:11.5px">${c[1]}</div></div><div class="stepper"><span class="fld num">${c[3]}</span><span class="arr">▲<br>▼</span></div><span class="num" style="width:64px;text-align:right">${c[4]}</span></div>`).join('')}<div><span class="mut">${ic('plus',14)}</span><span class="mut">Ajouter un article ou une recette</span></div></div><div class="sec" style="margin-top:10px">Étapes<span class="mut">40 min de travail, 25 min de four, 2 h de repos</span></div><div class="grp">${STEPS.slice(0,5).map((s,i)=>`<div style="align-items:flex-start;padding:8px 10px"><div class="stp"><span class="n">${i+1}</span><div>${s[0]}<br>${s[1].map(t=>`<span class="cap2">${t}</span>`).join('')}</div></div></div>`).join('')}</div></div></div><aside class="ins"><div class="tbar"></div><div class="in"><div><h5>Coût de revient</h5><div class="segm"><span class="on" style="flex:1;text-align:center">Avec main d'oeuvre</span><span style="flex:1;text-align:center">Sans</span></div></div><div><div style="font-size:30px;font-weight:700;letter-spacing:-.02em" class="num">3,74 € <span class="mut" style="font-size:13px;font-weight:400">par pièce</span></div><div class="mut" style="font-size:12px;margin:2px 0 10px">44,93 € la fournée de 12 pièces</div>${stackBar()}</div><div class="grp">${COST.map(c=>`<div><span class="sw" style="background:${c[3]}"></span><span style="flex:1">${c[0]}</span><span class="num">${c[1]}</span></div>`).join('')}</div><div><h5>Par canal</h5><div class="grp">${CHAN.map(c=>`<div style="flex-direction:column;align-items:stretch;gap:5px;padding:8px 10px"><div style="display:flex;justify-content:space-between"><span>${c[0]} <span class="mut num">${c[1]}</span></span><b class="num ${st(c[4],c[5])}">${pct(c[4])}</b></div>${mbar(c[4],c[5])}</div>`).join('')}</div></div></div></aside>`,
+ach:()=>`${sb1('ach')}<div class="main">${tb1('Articles','15 articles, 1 sans prix',`<span class="pop">Tous les types ${ic('updn',12)}</span><span class="ib">${ic('plus')}</span><span class="ib" style="color:var(--acc)">${ic('insp')}</span><span class="srch">${ic('search',14)}Rechercher</span>`)}<div style="flex:1;overflow:hidden;padding:0 8px"><table class="tbl"><thead><tr><th style="width:31%">Article ${ic('chev',10)}</th><th style="width:15%">Type</th><th>Offre retenue</th><th class="r" style="width:13%">Prix</th><th style="width:15%">Depuis le</th></tr></thead><tbody>${ART.map((a,i)=>`<tr class="${i===1?'on':''}"><td><span class="nm">${bdg(TYP[a[1]],18,5)}${a[0]}</span></td><td class="mut">${TYP[a[1]][0]}</td><td>${a[2]?a[2]+', '+a[3]:'<span class="warnt">Aucune offre</span>'}</td><td class="r num">${a[4]||''}</td><td class="mut num">${a[5]||''}</td></tr>`).join('')}</tbody></table></div><div class="status">15 articles, 1 sans prix. Prix hors taxes, ramenés à l'unité de l'article.</div></div><aside class="ins"><div class="tbar"></div><div class="in"><div style="display:flex;gap:10px;align-items:center">${bdg(TYP.ing,34,8)}<div><b style="font-size:15px">Beurre doux 82 %</b><div class="mut" style="font-size:12px">Ingrédient, en grammes, sert dans 6 recettes</div></div></div><div><h5>Offres</h5><div class="grp"><div><span class="chk on"></span><div style="flex:1">Laiterie exemple<div class="mut" style="font-size:11.5px">Plaque de 1 kg</div></div><span class="num">9,40 € / kg</span></div><div><span class="chk"></span><div style="flex:1">Grossiste exemple<div class="mut" style="font-size:11.5px">Carton de 10 kg, 5,3 % de moins</div></div><span class="num">8,90 € / kg</span></div></div></div><div><h5>Prix de l'offre retenue</h5><div class="num" style="font-size:26px;font-weight:700">9,40 € <span class="mut" style="font-size:12px;font-weight:400">depuis le 12 nov. 2026</span></div><div style="margin-top:6px">${chart(266,96,'var(--acc)')}</div></div><div><h5>Nouveau prix</h5><div class="grp"><div><span style="flex:1">Date</span><span class="fld num" style="width:120px">30/11/2026</span></div><div><span style="flex:1">Prix</span><span class="fld num mut" style="width:120px">0,00 €</span></div></div><div style="display:flex;justify-content:flex-end;margin-top:8px"><span class="btn pri">Enregistrer</span></div></div></div></aside>`};
+
+/* ---------- Direction 2 ---------- */
+const sb2=s=>{const it=(n,i,c,on,sub,dot,pill)=>`<div class="si${sub?' sub':''}${on?' on':''}">${dot?`<span class="dot" style="background:${dot};width:8px;height:8px;border-radius:3px"></span>`:ic(i,17)}<span>${n}</span>${pill?`<span class="pill">${pill}</span>`:c?`<span class="ct">${c}</span>`:''}</div>`;return `<nav class="side" data-tauri-drag-region><div class="brand">Comptoir</div>${it('Recettes','book',0,s!=='ach'&&s!=='page2')}${s!=='ach'?it('À regarder',0,2,0,1,'#e0a12b')+Object.entries(CAT).map(([k,c])=>it(c[0],0,REC.filter(r=>r.k===k).length,0,1,c[1])).join(''):''}${it('Achats','basket',0,s==='ach')}${it('Rentabilité','trend')}${it('Activité','hist',0,0,0,0,1)}<div style="flex:1"></div>${it('Ce poste','box')}</nav>`};
+const tb2=(title,sub,right,lead='')=>`<div class="tbar" data-tauri-drag-region>${lead}<div class="ttl"><b>${title}</b><span>${sub}</span></div><span class="sp"></span>${right}</div>`;
+const d2={
+rec:()=>`${sb2('rec')}<div class="main">${tb2('Recettes','10 recettes, 1 à compléter',`<span class="pop"><span class="mut">Marge sur</span> Salon de thé ${ic('updn',12)}</span><span class="srch">${ic('search',14)}Chercher une recette</span><span class="btn pri">${ic('plus',14)}Nouvelle recette</span>`)}<div class="body">${[['À regarder',WATCH,['À regarder','#e0a12b','warn']],...Object.entries(CAT).map(([k,c])=>[c[0],REC.filter(r=>r.k===k),c])].map(([n,l,c])=>`<div class="sh">${bdg(c,22)}<b>${n}</b><span class="mut" style="font-size:12px">${l.length} recette${l.length>1?'s':''}</span></div><div class="cards">${l.map(r=>`<div class="crd" style="--c:${CAT[r.k][1]}"><b>${r.n}</b><div class="rw"><span class="mut">${r.y}</span><span class="cst num">${r.c}</span><span class="mut">/ ${r.u}</span>${r.m?`<span class="rate num ${st(r.m,40)}">${pct(r.m)}</span>`:r.inc?'<span class="rate warn">à compléter</span>':''}</div></div>`).join('')}</div>`).join('')}</div></div>`,
+page:()=>`${sb2('rec')}<div class="main">${tb2('Tartelette citron meringuée','Tartes et flans, 12 pièces par fournée, vendue sur 3 canaux',`<div class="pseg"><span>Fiche technique</span><span class="on">Édition</span></div><span class="ib">${ic('more')}</span>`,`<span class="ib">${ic('back')}</span>${bdg(CAT.tar,30,8)}`)}<div class="body" style="display:flex;flex-direction:column;gap:7px"><div class="sh"><b>Composants</b><span class="mut">5</span></div>${COMP.map(c=>`<div class="crow">${bdg(c[2],26,7)}<div style="flex:1"><div style="font-weight:600">${c[0]}</div><div class="mut" style="font-size:11.5px">${c[1]}</div></div><div class="qty"><i>−</i><span class="num">${c[3]}</span><i>+</i></div><span class="num" style="width:56px;text-align:right">${c[4]}</span><span class="mut" style="opacity:.6">${ic('trash',15)}</span></div>`).join('')}<div class="crow" style="color:var(--mut)">${ic('search',15)}Ajouter un article ou une recette</div><div class="sh" style="margin-top:10px"><b>Étapes</b><span class="mut">40 min de travail, 13,33 € ; 25 min de four, 0,38 €</span></div>${STEPS.slice(0,3).map((s,i)=>`<div class="crow" style="align-items:flex-start"><span class="mut" style="opacity:.5;padding-top:2px">⋮⋮</span><b style="width:18px">${i+1}</b><div style="flex:1">${s[0]}<div>${s[1].map((t,j)=>`<span class="chip${j?'':' f'}" style="height:20px;font-size:11px;margin:5px 5px 0 0">${t}</span>`).join('')}</div></div></div>`).join('')}</div></div><aside class="ins white"><div style="display:flex;justify-content:space-between;align-items:center"><span class="mut" style="font-weight:600;font-size:12px">Coût de revient complet</span><div class="pseg" style="height:24px;font-size:12px"><span class="on">Avec main d'oeuvre</span><span>Sans</span></div></div><div><span class="big num" style="font-size:42px">3,74 €</span> <span class="mut">par pièce</span><div class="mut" style="font-size:12px;margin-top:4px">44,93 € la fournée de 12 pièces, avant les coûts de chaque canal</div></div>${stackBar()}<div>${COST.map(c=>`<div style="display:flex;gap:8px;align-items:baseline;padding:3px 0"><span class="sw" style="background:${c[3]}"></span><div style="flex:1"><span style="font-weight:600">${c[0]}</span> <span class="mut" style="font-size:11.5px">${c[4]}</span></div><span class="num">${c[1]}</span></div>`).join('')}</div><div><div class="sh" style="margin:0"><b>Par canal</b><span class="mut" style="font-size:11.5px">taux de marque hors taxes</span></div>${CHAN.map(c=>`<div class="ch"><span><b>${c[0]}</b> <span class="mut num">${c[1]} TTC, marge ${c[3]}</span></span><b class="num ${st(c[4],c[5])}" style="font:800 19px/1 var(--disp)">${pct(c[4])}</b><div style="grid-column:1/-1">${mbar(c[4],c[5])}</div><span class="mut ${c[4]<c[5]?'bad':''}" style="grid-column:1/-1;font-size:11.5px">${c[4]<c[5]?'Il faudrait ':''}${c[6]}</span></div>`).join('')}</div></aside>`,
+ach:()=>`${sb2('ach')}<div class="main">${tb2('Achats','15 articles, 1 sans prix',`<div class="pseg"><span class="on">Articles</span><span>Fournisseurs</span></div><span class="pop">Tous les types ${ic('updn',12)}</span><span class="srch" style="width:170px">${ic('search',14)}Chercher un article</span><span class="btn pri">${ic('plus',14)}Nouvel article</span>`)}<div class="sheet"><table class="tbl"><thead><tr><th style="width:34%;padding-left:16px">Article</th><th>Offre retenue</th><th class="r" style="width:16%">Prix</th><th style="width:16%">Depuis le</th></tr></thead><tbody>${ART.slice(0,13).map((a,i)=>`<tr class="${i===1?'on':''}"><td style="padding-left:16px"><span class="nm">${bdg(TYP[a[1]],26,7)}<span><b>${a[0]}</b><small>${TYP[a[1]][0]}${i===1?', 2 offres':''}</small></span></span></td><td>${a[2]?a[2]+', '+a[3]:'<span class="rate warn" style="background:var(--bads)">Aucune offre</span>'}</td><td class="r num" style="font-weight:600">${a[4]||''}</td><td class="mut num">${a[5]||''}</td></tr>`).join('')}</tbody></table><div class="cmenu" style="left:230px;top:178px"><div>Ouvrir</div><div class="hl">Saisir un nouveau prix…<span>⌥⌘P</span></div><div>Ajouter une offre…</div><hr><div>Dupliquer<span>⌘D</span></div><div>Voir les recettes qui l'utilisent</div><hr><div>Supprimer<span>⌘⌫</span></div></div></div></div><aside class="ins"><div style="display:flex;gap:11px;align-items:center">${bdg(TYP.ing,40,10)}<div><div style="font:800 21px/1.05 var(--disp);letter-spacing:-.02em">Beurre doux 82 %</div><div style="display:flex;gap:6px;margin-top:6px"><span class="chip">Ingrédient</span><span class="chip">En grammes</span><span class="chip f">6 recettes</span></div></div></div><div><div class="sh"><b>Offres</b><span class="mut" style="font-size:11.5px">la retenue sert aux coûts</span></div><div style="display:flex;flex-direction:column;gap:6px"><div class="ofr on">${ic('truck',16)}<div style="flex:1"><b>Laiterie exemple</b><div class="mut" style="font-size:11.5px">Plaque de 1 kg à 9,40 €</div></div><span class="rate good">Retenue</span></div><div class="ofr">${ic('truck',16)}<div style="flex:1"><b>Grossiste exemple</b><div class="mut" style="font-size:11.5px">Carton de 10 kg, 5,3 % de moins</div></div><span class="num" style="font-weight:600">8,90 €</span></div></div></div><div><span class="mut" style="font-size:12px;font-weight:600">Prix de l'offre retenue</span><div><span class="big num">9,40 €</span> <span class="mut">/ kg, depuis le 12 nov.</span></div><div style="margin-top:8px">${chart(314,100,'var(--rasp)')}</div></div><div style="display:flex;gap:6px;align-items:center"><span class="fld num" style="height:28px;border-radius:7px;flex:1">30 nov. 2026</span><span class="fld num mut" style="height:28px;border-radius:7px;flex:1">0,00 €</span><span class="btn pri">Enregistrer</span></div></aside>`};
+
+/* ---------- Direction 3 ---------- */
+const sb3=s=>{const it=(n,i,c,on,dot)=>`<div class="si${on?' on':''}">${dot?`<span class="dot" style="background:${dot}"></span>`:ic(i)}<span>${n}</span>${c?`<span class="ct">${c}</span>`:''}</div>`;return `<nav class="sb" style="padding-top:50px"><span class="ib" style="left:auto;right:10px">${ic('side')}</span>${it('Recettes','book',10,s!=='ach')}${it('Achats','basket',15,s==='ach')}${it('Rentabilité','trend')}${it('Activité','hist',1)}<h6>Listes</h6>${s==='ach'?it('Sans prix','warn',1,0)+it('Ingrédients','leaf',12)+it('Emballages','box',2)+it('Fournisseurs','truck',8):it('À regarder','warn',2)+it('Sous l\'objectif','trend',1)+it('Incomplètes','filter',1)+it('Bases','layers',4)}</nav>`};
+const lstTb=(t,sub)=>`<div class="tbar" data-tauri-drag-region><div class="ttl"><b>${t}</b><span>${sub}</span></div><span class="sp"></span><span class="ib">${ic('filter')}</span><span class="ib">${ic('plus')}</span></div>`;
+const recList=sel=>{let out='',last='';REC.forEach((r,i)=>{if(r.k!==last){out+=`<div class="grh">${CAT[r.k][0]}</div>`;last=r.k}out+=`<div class="lr${i===sel?' on':''}">${bdg(CAT[r.k],28,7)}<div class="t"><b>${r.n}</b><small>${r.y}, ${r.c} / ${r.u}</small></div><div class="v">${r.m?`<b class="num rd ${st(r.m,40)}">${pct(r.m)}</b>`:r.inc?`<b class="warn">${ic('warn',14)}</b>`:''}</div></div>`});return out};
+const detTb=right=>`<div class="tbar" data-tauri-drag-region><span class="sp"></span>${right}<span class="srch" style="width:200px">${ic('search',14)}Aller à…<span style="margin-left:auto" class="kbd">⌘K</span></span></div>`;
+const d3={
+rec:()=>`${sb3('rec')}<div class="lst">${lstTb('Recettes','10, triées par catégorie')}<div style="overflow:hidden">${recList(-1)}</div></div><div class="det">${detTb(`<span class="pop">Marge sur Salon de thé ${ic('updn',12)}</span>`)}<div class="dbody"><div class="hd"><div><h4>Vue d'ensemble</h4><small>Taux de marque sur Salon de thé, objectif 40 %</small></div></div><div class="ticket" style="margin-bottom:16px"><b>À regarder</b>${WATCH.map(r=>`<div class="ld">${bdg(CAT[r.k],20,5)}<span>${r.n}</span><span class="dl"></span>${r.m?`<b class="num rd bad">${pct(r.m)}</b>`:'<b class="warn">purée de framboise sans prix</b>'}</div>`).join('')}</div><b>Par recette</b><div style="margin-top:8px;display:flex;flex-direction:column;gap:9px">${REC.filter(r=>r.m).sort((a,b)=>b.m-a.m).map(r=>`<div style="display:grid;grid-template-columns:200px minmax(0,1fr) 56px;gap:12px;align-items:center"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.n}</span>${mbar(r.m,40)}<b class="num rd ${st(r.m,40)}" style="text-align:right">${pct(r.m)}</b></div>`).join('')}</div></div></div><div class="pal"><div class="q">${ic('search',20)}<span>tar</span><i></i></div><h6>Recettes</h6><div class="r hl">${bdg(CAT.tar,22,6)}Tartelette citron meringuée<small>⏎ ouvrir, ⌘⏎ nouvelle fenêtre</small></div><div class="r">${bdg(CAT.tar,22,6)}Tartes et flans<small>catégorie, 2 recettes</small></div><h6>Commandes</h6><div class="r">${ic('plus')}Nouvelle recette<small><span class="kbd">⌘N</span></small></div><div class="r">${ic('basket')}Saisir un prix d'achat<small><span class="kbd">⌥⌘P</span></small></div><div class="ft">↑ ↓ pour choisir, ⏎ pour ouvrir, Échap pour fermer</div></div>`,
+page:()=>`${sb3('page')}<div class="lst">${lstTb('Recettes','10, triées par catégorie')}<div style="overflow:hidden">${recList(0)}</div></div><div class="det">${detTb(`<div class="segm"><span>Fiche</span><span class="on">Édition</span></div><span class="ib">${ic('print')}</span><span class="ib">${ic('more')}</span>`)}<div class="dbody"><div class="hd">${bdg(CAT.tar,44,11)}<div><h4>Tartelette citron meringuée</h4><small>Tartes et flans, 12 pièces par fournée, vendue sur 3 canaux</small></div></div><div style="display:grid;grid-template-columns:minmax(0,1fr) 262px;gap:20px"><div><b>Composants</b>${COMP.map(c=>`<div class="crow">${bdg(c[2],22,6)}<div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c[0]}</div></div><span class="fld num" style="width:66px;justify-content:flex-end">${c[3]}</span><span class="num mut" style="width:48px;text-align:right">${c[4]}</span></div>`).join('')}<div class="crow mut">${ic('plus',14)}Ajouter <span class="kbd" style="margin-left:auto">⌘⇧A</span></div><div style="margin-top:14px"><b>Étapes</b></div>${STEPS.slice(0,4).map((s,i)=>`<div class="crow" style="align-items:flex-start"><b class="rd mut" style="width:14px">${i+1}</b><div style="flex:1;font-size:12.5px">${s[0]}<div class="mut" style="font-size:11.5px">${s[1].join(', ')}</div></div></div>`).join('')}</div><div><div class="ticket"><div style="display:flex;justify-content:space-between;align-items:center"><b>Coût de revient</b></div><div style="display:flex;gap:6px;align-items:center;margin:6px 0 8px;font-size:12px"><span class="ck">${ic('check',10,3)}</span>Avec la main d'oeuvre</div>${COST.map(c=>`<div class="ld"><span class="sw" style="background:${c[3]}"></span><span>${c[0]}</span><span class="dl"></span><span class="num">${c[1]}</span></div>`).join('')}<div style="border-top:1.5px solid var(--fg);margin-top:6px;padding-top:6px;display:flex;align-items:baseline;justify-content:space-between"><span>Par pièce</span><span class="rd num" style="font-size:28px;font-weight:700;color:var(--rasp)">3,74 €</span></div><div class="mut" style="font-size:11.5px;text-align:right">44,93 € la fournée</div></div><div class="ticket" style="margin-top:12px"><b>Par canal</b>${CHAN.map(c=>`<div class="ld"><span>${c[0]}</span><span class="dl"></span><b class="num rd ${st(c[4],c[5])}">${pct(c[4])}</b></div>`).join('')}<div class="mut" style="font-size:11.5px;margin-top:4px">Commande et Marché sous 35 %</div></div></div></div></div></div>`,
+ach:()=>{let out='',last='';ART.forEach((a,i)=>{const g=!a[2]?'Sans prix':TYP[a[1]][0]+'s';if(g!==last){out+=`<div class="grh">${g==='Revendu tel quels'?'Revendus tels quels':g}</div>`;last=g}out+=`<div class="lr${i===1?' on':''}" style="min-height:44px">${bdg(TYP[a[1]],26,7)}<div class="t"><b>${a[0]}</b><small>${a[2]?a[2]:'Aucune offre'}</small></div><div class="v">${a[4]?`<b class="num rd">${a[4].split(' / ')[0]}</b><span class="mut">/ ${a[4].split(' / ')[1]}</span>`:`<b class="warn">${ic('warn',14)}</b>`}</div></div>`});return `${sb3('ach')}<div class="lst">${lstTb('Achats','15 articles, 1 sans prix')}<div style="overflow:hidden">${out}</div></div><div class="det">${detTb(`<span class="btn">${ic('plus',13)}Offre</span><span class="ib">${ic('more')}</span>`)}<div class="dbody"><div class="hd">${bdg(TYP.ing,44,11)}<div><h4>Beurre doux 82 %</h4><small>Ingrédient, dosé en grammes</small></div></div><div class="ticket"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Prix de l'offre retenue</b><span class="mut">Laiterie exemple, plaque de 1 kg</span></div><div class="rd num" style="font-size:34px;font-weight:700;color:var(--rasp);margin:4px 0 2px">9,40 € <span class="mut" style="font-size:13px;font-weight:500">/ kg depuis le 12 nov. 2026</span></div>${chart(640,120,'var(--rasp)',11)}<div style="display:flex;gap:8px;align-items:center;margin-top:10px;border-top:1px solid var(--line);padding-top:10px"><span class="mut">Nouveau prix</span><span class="fld num" style="width:120px">30/11/2026</span><span class="fld num mut" style="width:100px">0,00 €</span><span class="btn pri">Enregistrer</span><span class="mut" style="margin-left:auto;font-size:11.5px"><span class="kbd">⏎</span> enregistre</span></div></div><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px"><div><b>Offres</b><div class="crow"><span class="chk on" style="background:var(--acc)"></span><div style="flex:1">Laiterie exemple<div class="mut" style="font-size:11.5px">Plaque de 1 kg</div></div><span class="num">9,40 €</span></div><div class="crow"><span class="chk"></span><div style="flex:1">Grossiste exemple<div class="mut" style="font-size:11.5px">Carton de 10 kg, 5,3 % de moins</div></div><span class="num">8,90 €</span></div></div><div><b>Sert dans 6 recettes</b>${USES.slice(0,4).map(u=>`<div class="crow"><span>${u}</span></div>`).join('')}</div></div></div></div>`}};
+
+const DIRS={1:d1,2:d2,3:d3};
+const NAMES={1:'Système',2:'Prune',3:'Établi'};
+const SCR={rec:'Recettes',page:'Une recette',ach:'Achats'};
+const CAPS={1:{rec:'Les catégories passent dans la liste de sources ; le contenu garde des tuiles compactes plutôt qu\'un tableau, que Bram avait refusé pour les recettes.',page:'Les composants dans une boîte groupée, comme les Réglages du Mac ; le coût et les canaux dans l\'inspecteur, qui se ferme d\'un clic.',ach:'Un vrai tableau Mac : lignes de 28 px, colonnes triables, ligne choisie à l\'accent. L\'article choisi s\'ouvre dans l\'inspecteur sans quitter la liste.'},2:{rec:'La bande prune touche les bords et passe sous les feux ; le titre et les actions montent dans la barre d\'outils, les cartes perdent la moitié de leur hauteur.',page:'La page de la tranche 2, découpée en volets qui défilent chacun de leur côté ; la carte du coût devient l\'inspecteur, les canaux des lignes.',ach:'Le tableau remplit son volet, sans carte flottante ; le clic droit ouvre un menu natif, dont la surbrillance suit l\'accent du système. L\'article choisi s\'ouvre à droite.'},3:{rec:'Trois colonnes, comme Mail : la liste reste visible, et quand rien n\'est choisi le détail montre la vue d\'ensemble. ⌘K ouvre « Aller à… ».',page:'Les flèches parcourent les recettes, la fiche s\'affiche à droite ; le coût se lit comme le ticket du logo, total en framboise.',ach:'Les articles sans prix remontent en tête de liste ; la courbe des prix prend la largeur du détail, le nouveau prix s\'enregistre d\'un ⏎.'}};
+const INSP={1:{page:1,ach:1},2:{page:1,ach:1},3:{}};
+
+const S={d:'2',s:'page',t:'l'};
+try{const v=JSON.parse(localStorage.getItem('mac-proposals')||'{}');Object.assign(S,v)}catch(e){}
+const desk=(d,s,t)=>`<div class="desk${t==='d'?' dk':''}"><div class="win d${d}${t==='d'?' dk':''}${INSP[d][s]?' insp':''}">${TL}${DIRS[d][s]()}</div></div>`;
+const fit=el=>{const k=el.clientWidth/1360,dk=el.querySelector('.desk');if(dk){dk.style.transform=`scale(${k})`;el.style.height=880*k+'px'}};
+const big=document.getElementById('big'),trio=document.getElementById('trio');
+const render=()=>{
+  big.innerHTML=desk(S.d,S.s,S.t);fit(big);
+  document.getElementById('capT').textContent=`${S.d}. ${NAMES[S.d]}, ${SCR[S.s]}. `+CAPS[S.d][S.s];
+  document.getElementById('capN').textContent=S.t==='d'?'Apparence sombre':'Apparence claire';
+  trio.innerHTML=[1,2,3].map(d=>`<button class="thumb" data-d="${d}" aria-pressed="${String(d)===S.d}"><div class="stage">${desk(d,S.s,S.t)}</div><span>${d}. ${NAMES[d]} <small>${SCR[S.s]}</small></span></button>`).join('');
+  trio.querySelectorAll('.stage').forEach(fit);
+  for(const [id,k] of [['segD','d'],['segS','s'],['segT','t']])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===S[k])));
+  try{localStorage.setItem('mac-proposals',JSON.stringify(S))}catch(e){}
+};
+for(const [id,k] of [['segD','d'],['segS','s'],['segT','t']])document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){S[k]=b.dataset.v;render()}});
+trio.addEventListener('click',e=>{const b=e.target.closest('.thumb');if(b){S.d=b.dataset.d;render();big.scrollIntoView({behavior:'smooth',block:'nearest'})}});
+const ro=new ResizeObserver(()=>{fit(big);trio.querySelectorAll('.stage').forEach(fit)});ro.observe(big);ro.observe(trio);
+render();
+}
+</script>
+</body>
+</html>
