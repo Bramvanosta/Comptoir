@@ -1,7 +1,9 @@
 // Ideas of the catalogue no milestone carries yet, drawn to judge them. Rows: [key, idea, title, build, family].
-// Family "Labo et conformité": allergens, labels, hygiene of the laboratory, the production plan, stock, losses,
-// the barcode scanner. A fifth area of the sidebar, Labo, holds Production, Stock, Hygiène, Étiquettes and Pertes;
-// the allergens stay where their objects are, on the article and on the recipe.
+// Family "Labo et conformité": labels (the product label of milestone AL, completed here with its name of sale,
+// weight, storage, lot and use-by date, and printed on a label printer), hygiene of the laboratory, the production
+// plan, stock, losses, the barcode scanner. A fifth area of the sidebar, Labo, holds Production, Stock, Hygiène, Étiquettes and Pertes. The allergens
+// and the nutrition values went to milestone AL (screens-al.mjs), which takes from here the article's screens and
+// the poster.
 // The model drawn here, a proposal: a lot is what one delivery brings of one article (the supplier's lot number,
 // its use-by date, its quantity), and each batch made gets its own lot (F-0312-02: made on 3 Dec., second of the
 // day). Stock is never typed: it goes up with the lines of invoices read (M5) and down with the batches ticked
@@ -57,44 +59,10 @@ const ARTA = [
   ["Lait entier", "blue", "milk", "Ingrédient", ["lait"], []],
   ["Citron vert", "green", "citron", "Ingrédient", null, []],
 ];
-const algTable = X("Table", { columns: ["Article", "Allergènes"], rows: ARTA.map((a) => ({
-  ...(a[0] === "Chocolat noir 64 %" ? { selected: true } : {}), ...(a[4] === null ? { flagged: true } : {}),
-  cells: [{ name: { hue: a[1], icon: a[2], title: a[0], subtitle: a[3] } },
-    a[4] === null ? { rate: "Pas saisis", tone: "warn" } : a[4].length ? { text: a[4].map((k) => A[k].name).join(", ") + (a[5].length ? ", traces de " + a[5].map((k) => A[k].name.toLowerCase()).join(", ") : ""), numeric: false } : { text: "aucun", tone: "muted", numeric: false }],
-})) });
-const scrArticle = () => screen({ side: side("ach", "art"),
-  toolbar: bar("Articles", "15 articles, 1 sans allergènes saisis", X("PopUpButton", { value: "Ingrédients" }), X("SearchField", { placeholder: "Chercher un article", shortcut: "⌘F" }), B("Nouvel article", { variant: "primary", icon: "plus" })),
-  content: algTable,
-  inspector: [
-    X("InspectorHeader", { hue: "copper", icon: "chocolat", title: "Chocolat noir 64 %", tags: ["Ingrédient", "En grammes", "3 recettes"] }),
-    isec("Allergènes", "2 sur 14", chips(["soja", "lait"])),
-    isec("Traces possibles", "1", row(6, X("Chip", { hue: "amber", icon: "nut", selected: true }, "Fruits à coque"), B("Ajouter", { size: "small", icon: "plus" }))),
-    isec("D'après", "", X("Lines", {},
-      X("Line", { label: "Étiquette du fournisseur", detail: "Chocolatier exemple, sac de 5 kg", value: "2 déc. 2026" })),
-      X("Actions", {}, B("Enregistrer", { variant: "primary" }))),
-  ] });
 
-// ---------- a recipe's allergens, drawn from its components and bases ----------
-const algToolbar = X("Toolbar", { history: true, title: "Tartelette citron meringuée", subtitle: "Tartes et flans, 4 allergènes sur 14", hue: "gold", icon: "tartelette" },
-  X("Segmented", { items: ["Fiche technique", "Édition", "Allergènes"], selected: 2, label: "Vue" }), X("ToolbarSeparator"), B("Imprimer", { icon: "printer" }), X("IconButton", { icon: "ellipsis", label: "Plus", variant: "default" }));
 // which component brings each allergen: print.mjs, "allergens" of the tartelette
 const FROM = [["gluten", "Pâte sucrée", "farine T55"], ["oeufs", "Pâte sucrée, crème citron, meringue italienne", "oeufs entiers liquides"], ["lait", "Crème citron, beurre pour les moules", "beurre doux 82 %"], ["fruits-a-coque", "Pâte sucrée", "poudre d'amande"]];
 const compAlg = [["Crème citron", "Base", "lavender", "citron", ["oeufs", "lait"]], ["Pâte sucrée", "Base", "lavender", "rouleau", ["gluten", "oeufs", "fruits-a-coque"]], ["Meringue italienne", "Base", "lavender", "meringue", ["oeufs"]], ["Beurre doux, pour les moules", "Ingrédient", "gold", "beurre", ["lait"]], ["Citron vert, zestes", "Ingrédient, allergènes pas saisis", "green", "citron", null]];
-const scrRecipe = (over) => screen({ side: side("rec", "tar"), toolbar: algToolbar, over,
-  content: [
-    sec("Contient", "4, tirés des composants", X("List", {}, FROM.map(([k, from, via]) => X("ListRow", { hue: "amber", icon: A[k].icon, title: A[k].name, subtitle: from + ", par " + via })))),
-    sec("Par composant", "5, dont 1 à compléter", X("List", {}, compAlg.map((c) => X("ListRow", { hue: c[2], icon: c[3], badgeSize: 28, title: c[0], subtitle: c[1], ...(c[4] === null ? { subtitleTone: "warn", flagged: true } : {}) },
-      c[4] === null ? B("Saisir", { size: "small" }) : algTags(c[4]))))),
-  ],
-  inspector: [
-    isec("Allergènes", "à jour du 2 déc. 2026", X("Figure", { value: "4", unit: "sur 14" }),
-      mt(12, row(6, ...FROM.map(([k]) => X("Tag", { icon: A[k].icon }, A[k].name))))),
-    isec("Ne contient pas", "10", row(6, ...ALG.filter(([k]) => !FROM.some(([f]) => f === k)).map(([, ic, n]) => X("Tag", { tone: "outline", icon: ic }, n)))),
-    isec("Incomplet", "", X("Lines", {}, X("Line", { swatch: "warn", label: "Citron vert", detail: "allergènes pas saisis" }, B("Saisir", { size: "small" })))),
-    isec("Sur papier", "", T("div", { style: { display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" } },
-      B("Imprimer l'affiche…", { icon: "printer" }), B("Imprimer des étiquettes…", { icon: "sticker" }))),
-  ] });
-
 // ---------- printing the poster or the labels from the app ----------
 const posterMini = paperBox({ width: 236, height: 334, padding: "14px 14px 10px", display: "flex", flexDirection: "column", fontSize: 8, overflow: "hidden" },
   T("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 6.5, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: "#6b5868" } }, T("span", {}, "Pâtisserie exemple"), T("span", {}, "Allergènes")),
@@ -107,18 +75,6 @@ const posterMini = paperBox({ width: 236, height: 334, padding: "14px 14px 10px"
   T("div", { style: { marginTop: "auto", fontSize: 6.5, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: "#6b5868" } }, "Ne contient pas"),
   T("div", { style: { display: "flex", flexWrap: "wrap", gap: 3, marginTop: 5 } }, ALG.filter(([k]) => !FROM.some(([f]) => f === k)).map(([, ic, n]) => T("span", { style: { display: "inline-flex", alignItems: "center", gap: 2, border: "1px solid #d8cfd5", borderRadius: 8, padding: "1px 4px", fontSize: 6 } }, X("Icon", { name: ic, size: 7 }), n))),
   T("div", { style: { borderTop: "1px solid #e4dce1", marginTop: 10, paddingTop: 5, fontSize: 5.5, color: "#6b5868" } }, "À jour du 2 déc. 2026, imprimée le 3 déc. 2026"));
-const algPrint = X("Sheet", { x: 386, width: 740, icon: "printer", hue: "amber", title: "Imprimer les allergènes", text: "Tartelette citron meringuée" },
-  X("SheetPart", {}, T("div", { style: { display: "grid", gridTemplateColumns: "236px minmax(0, 1fr)", gap: 24, alignItems: "start" } },
-    posterMini,
-    T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
-      field("Format", X("Segmented", { items: ["Affiche A4", "Étiquettes, 8 par feuille"], selected: 0, label: "Format" })),
-      field("Recettes", T("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 } },
-        X("Chip", { hue: "gold", icon: "tartelette", selected: true }, "Tartelette citron meringuée"), X("Chip", { icon: "plus" }, "Ajouter"))),
-      X("FieldGrid", { columns: "1fr 96px" }, field("Imprimante", X("PopUpButton", { icon: "printer", value: "Imprimante du bureau", width: "100%" })), field("Copies", X("Stepper", { value: "1" }))),
-      field("Couleur", X("Segmented", { items: ["Couleur", "Noir et blanc"], selected: 1, label: "Couleur" })),
-      X("Callout", { tone: "info", compact: true }, T("p", {}, "Citron vert : allergènes pas saisis."))))),
-  X("Actions", {}, B("Annuler"), B("Enregistrer en PDF…"), B("Imprimer", { variant: "primary" })));
-const scrAlgPrint = () => scrRecipe(algPrint);
 
 // ======================= Étiquettes =======================
 // [product, hue, icon, format, pack, weight, keeps, last printed]
@@ -140,6 +96,7 @@ const thermal = (scale = 5) => paperBox({ width: 58 * scale, height: 40 * scale,
   T("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6 } },
     T("b", { className: "pa-display", style: { fontSize: 3.4 * scale, lineHeight: `${3.8 * scale}px`, color: "#111" } }, "Sablé breton"), T("span", { style: { fontSize: 1.5 * scale } }, "Biscuit pur beurre")),
   T("div", { style: { marginTop: 1.2 * scale } }, "Ingrédients : farine de ", T("b", {}, "blé"), ", beurre (", T("b", {}, "lait"), "), sucre, ", T("b", {}, "oeufs"), ", sel."),
+  T("div", { style: { marginTop: 0.5 * scale } }, "Pour 100 g : 486 kcal ; matières grasses 26 g ; sucres 21 g ; sel 0,6 g."),
   T("div", { style: { marginTop: 0.8 * scale } }, "Conserver à l'abri de la chaleur et de l'humidité."),
   T("div", { style: { marginTop: "auto", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8 } },
     T("div", {}, T("div", {}, "À consommer de préférence avant le"), T("b", { style: { fontSize: 2.2 * scale } }, "02/01/2027"), T("div", {}, "Lot F-0312-02")),
@@ -152,6 +109,7 @@ const scrLabels = () => screen({ side: side("labo", "etiq"), toolbar: labToolbar
     isec("", "", X("Lines", {},
       X("Line", { label: "Ingrédients", detail: "tirés de la recette, par poids", value: "5" }),
       X("Line", { label: "Allergènes", detail: "en gras", value: "3" }),
+      X("Line", { label: "Valeurs pour 100 g", detail: "tirées de la recette, comme dans AL", value: "4" }),
       X("Line", { label: "Imprimante", detail: "Imprimante d'étiquettes exemple", value: "prête" })),
       X("Actions", {}, B("Modifier"), B("Imprimer…", { variant: "primary" }))),
   ] });
@@ -181,9 +139,9 @@ const scrLabelEdit = () => screen({ side: side("labo", "etiq"),
 const labPrint = X("Sheet", { x: 406, width: 700, icon: "sticker", hue: "amber", title: "Imprimer des étiquettes", text: "Sablé breton, sachet de 200 g" },
   X("SheetPart", {}, T("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) 290px", gap: 24, alignItems: "start" } },
     T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
-      field("Fournée", X("PopUpButton", { icon: "layers", value: "F-0312-02, aujourd'hui, 40 pièces", width: "100%" })),
+      field("Fournée", X("PopUpButton", { icon: "layers", value: "F-0312-02, aujourd'hui, 40 pièces" })),
       X("FieldGrid", { columns: "1fr 1fr" }, field("Étiquettes", X("Stepper", { value: "4" })), field("Fait le", tf("3 déc. 2026", { numeric: true }))),
-      field("Imprimante", T("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, T("div", { style: { flex: 1 } }, X("PopUpButton", { icon: "printer", value: "Imprimante d'étiquettes exemple", width: "100%" })), X("Rate", { tone: "good" }, "prête")))),
+      field("Imprimante", T("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, T("div", { style: { flex: 1 } }, X("PopUpButton", { icon: "printer", value: "Imprimante d'étiquettes exemple" })), X("Rate", { tone: "good" }, "prête")))),
     T("div", {}, thermal(5), mt(8, muted("Rouleau de 58 × 40 mm, 312 étiquettes restantes"))))),
   X("Actions", {}, B("Annuler"), B("Imprimer 4 étiquettes", { variant: "primary" })));
 const scrLabelPrint = () => screen({ side: side("labo", "etiq"), toolbar: labToolbar(), content: labTable(0), over: labPrint });
@@ -194,7 +152,7 @@ const printerSheet = X("Sheet", { x: 486, width: 540, icon: "printer", hue: "sla
     X("ListRow", { hue: "slate", icon: "printer", badgeSize: 28, title: "Imprimante d'étiquettes exemple", subtitle: "USB, rouleau de 58 mm", selected: true }, X("Rate", { tone: "good" }, "choisie")),
     X("ListRow", { hue: "slate", icon: "printer", badgeSize: 28, title: "Imprimante exemple BT", subtitle: "Bluetooth, rouleau de 40 mm" }, B("Choisir", { size: "small" })))),
   X("SheetPart", { divided: true, label: "Le rouleau" }, X("FieldGrid", { columns: "1fr 1fr" },
-    field("Format", X("PopUpButton", { value: "58 × 40 mm", width: "100%" })),
+    field("Format", X("PopUpButton", { fill: true, value: "58 × 40 mm" })),
     field("Étiquettes par rouleau", tf("500", { numeric: true, align: "end" }))),
     mt(16, field("Noirceur", X("Segmented", { items: ["Claire", "Normale", "Foncée"], selected: 1, size: "small", label: "Noirceur" })))),
   X("Actions", {}, B("Imprimer un essai"), T("span", { style: { flex: 1 } }), B("Annuler"), B("Enregistrer", { variant: "primary" })));
@@ -476,13 +434,45 @@ const scrLoss = () => screen({ side: side("labo", "pertes"),
       X("Line", { label: "Invendues", detail: "comptées à la fin du marché", value: "21" }))),
   ] });
 
+// ---------- nutrition values: an article's per 100 g (milestone AL) ----------
+// [name, hue, icon, kcal per 100 g, or null when not typed]
+const NUT = [["Beurre doux 82 %", "gold", "beurre", "745"], ["Crème liquide 35 %", "blue", "creme", "337"], ["Farine T55", "slate", "farine", "349"],
+  ["Sucre semoule", "slate", "sucre", "400"], ["Oeufs entiers liquides", "amber", "egg", "140"], ["Poudre d'amande", "copper", "amande", "612"],
+  ["Pistache émondée", "green", "pistache", "598"], ["Chocolat noir 64 %", "copper", "chocolat", "565"], ["Lait entier", "blue", "milk", "65"], ["Citron vert", "green", "citron", null]];
+const per100 = (rows) => X("Lines", {}, rows.map(([l, d, v]) => X("Line", { label: l, ...(d ? { detail: d } : {}), value: v })));
+// one table and one inspector: an article's allergens and its values side by side, typed together in one sheet
+const artTable = X("Table", { columns: ["Article", "Allergènes", { label: "Pour 100 g", align: "end" }], rows: ARTA.map((a, i) => ({
+  ...(a[0] === "Chocolat noir 64 %" ? { selected: true } : {}), ...(a[4] === null ? { flagged: true } : {}),
+  cells: [{ name: { hue: a[1], icon: a[2], title: a[0], subtitle: a[3] } },
+    a[4] === null ? { rate: "Pas saisis", tone: "warn" } : a[4].length ? { text: a[4].map((k) => A[k].name).join(", ") + (a[5].length ? ", traces de " + a[5].map((k) => A[k].name.toLowerCase()).join(", ") : ""), numeric: false } : { text: "aucun", tone: "muted", numeric: false },
+    NUT[i][3] === null ? { text: "", numeric: true } : { text: NUT[i][3] + " kcal", numeric: true }],
+})) });
+const scrArticle = (nav = { side: side("ach", "art") }, over) => screen({ ...nav, over,
+  toolbar: bar("Articles", "15 articles, 1 à compléter", X("PopUpButton", { value: "Ingrédients" }), X("SearchField", { placeholder: "Chercher un article", shortcut: "⌘F" }), B("Nouvel article", { variant: "primary", icon: "plus" })),
+  content: artTable,
+  inspector: [
+    X("InspectorHeader", { hue: "copper", icon: "chocolat", title: "Chocolat noir 64 %", tags: ["Ingrédient", "En grammes", "3 recettes"] }),
+    isec("Allergènes", "2 sur 14", row(6, ...["soja", "lait"].map((k) => X("Tag", { icon: A[k].icon }, A[k].name)), X("Tag", { tone: "outline", icon: A["fruits-a-coque"].icon }, "traces de fruits à coque"))),
+    isec("Valeurs pour 100 g", "", per100([["Énergie", "", "565 kcal"], ["Matières grasses", "dont saturées 25 g", "41 g"], ["Glucides", "dont sucres 34 g", "38 g"], ["Protéines", "", "8,1 g"], ["Sel", "", "0,02 g"]])),
+    isec("D'après", "", X("Lines", {}, X("Line", { label: "Étiquette du fournisseur", detail: "Chocolatier exemple, sac de 5 kg", value: "2 déc. 2026" })),
+      X("Actions", {}, B("Modifier…"))),
+  ] });
+// "Modifier…": the allergens, the traces and the values per 100 g, in one sheet
+const VAL = [["Énergie", "565 kcal"], ["Matières grasses", "41 g"], ["dont saturées", "25 g"], ["Glucides", "38 g"], ["dont sucres", "34 g"], ["Protéines", "8,1 g"], ["Sel", "0,02 g"]];
+const artEdit = X("Sheet", { x: 290, width: 940, hue: "copper", icon: "chocolat", title: "Chocolat noir 64 %", text: "Les allergènes et les valeurs pour 100 g, d'après l'étiquette du fournisseur." },
+  X("SheetPart", {}, T("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) 280px", gap: 32, alignItems: "start" } },
+    T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
+      field("Allergènes", chips(["soja", "lait"])),
+      field("Traces possibles", row(6, X("Chip", { hue: "amber", icon: "nut", selected: true }, "Fruits à coque"), B("Ajouter", { size: "small", icon: "plus" })))),
+    T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, T("span", { className: "pa-label" }, "Valeurs pour 100 g"),
+      ...VAL.map(([l, v]) => T("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) 104px", alignItems: "center", gap: 12 } },
+        T("span", { style: { fontSize: 13, ...(l.startsWith("dont") ? { paddingLeft: 12, color: "var(--muted)" } : {}) } }, l), tf(v, { numeric: true, align: "end" })))))),
+  X("Actions", {}, B("Annuler"), B("Enregistrer", { variant: "primary" })));
+
 export const IDEAS_LABO = [
-  ["Labo-allergenes-article", "Allergènes", "Les allergènes d'un article, idée", scrArticle, "Labo et conformité"],
-  ["Labo-allergenes-recette", "Allergènes", "Les allergènes d'une recette, tirés de ses composants, idée", scrRecipe, "Labo et conformité"],
-  ["Labo-allergenes-imprimer", "Allergènes", "Imprimer l'affiche ou les étiquettes, idée", scrAlgPrint, "Labo et conformité"],
-  ["Labo-etiquettes", "Étiquettes", "Les étiquettes des produits, idée", scrLabels, "Labo et conformité"],
-  ["Labo-etiquette-composer", "Étiquettes", "Une étiquette tirée d'une recette, idée", scrLabelEdit, "Labo et conformité"],
-  ["Labo-etiquettes-imprimer", "Étiquettes", "Imprimer sur l'imprimante d'étiquettes, idée", scrLabelPrint, "Labo et conformité"],
+  ["Labo-etiquettes", "Étiquettes", "Les étiquettes produit de toutes les recettes, au Labo, idée", scrLabels, "Labo et conformité"],
+  ["Labo-etiquette-composer", "Étiquettes", "Compléter l'étiquette produit : dénomination, poids, conservation, idée", scrLabelEdit, "Labo et conformité"],
+  ["Labo-etiquettes-imprimer", "Étiquettes", "L'étiquette produit sur l'imprimante d'étiquettes, avec le lot, idée", scrLabelPrint, "Labo et conformité"],
   ["Labo-etiquettes-imprimante", "Étiquettes", "L'imprimante d'étiquettes, idée", scrPrinter, "Labo et conformité"],
   ["Labo-hygiene-temperatures", "Hygiène du labo", "Les températures du froid, idée", scrTemps, "Labo et conformité"],
   ["Labo-hygiene-hors-plage", "Hygiène du labo", "Un relevé hors plage, idée", scrTempAlert, "Labo et conformité"],
@@ -495,3 +485,4 @@ export const IDEAS_LABO = [
   ["Labo-pertes", "Pertes et invendus", "Les invendus par jour et par marché, idée", scrLoss, "Labo et conformité"],
   ["Labo-douchette", "Douchette", "Scanner les lots à la réception, idée", scrScan, "Labo et conformité"],
 ];
+export { posterMini, paperBox, INK, FROM, compAlg, A, ALG, algTags, scrArticle, artEdit };
