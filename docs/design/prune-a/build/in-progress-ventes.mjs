@@ -45,7 +45,7 @@ const MEANS = [
 ];
 const TODO = [
   ["green", "store", "Marché du samedi 28 nov., pas saisi", "208,68 € de carte sur le relevé l'attendent", "Saisir"],
-  ["signal", "coins", "Espèces : 20,00 € de moins que prévu", "Compté 538,60 €, attendu 558,60 €", "Expliquer"],
+  ["signal", "coins", "Espèces : 20,00 € de moins que prévu", "Compté 514,60 €, attendu 534,60 €", "Expliquer"],
   ["signal", "euro", "Virement de 64,00 € du 18 nov.", "Aucune commande en face", "Associer"],
   ["blue", "shopping-bag", "Ticket de caisse du 21 nov., 203,00 €", "Le solde de la commande Client exemple ?", "C'est le même"],
 ];
@@ -229,12 +229,13 @@ const scrCash = () => screen({ side: side("cpt", "especes"),
       X("ListRow", { hue: "slate", icon: "coins", badgeSize: 28, title: "Fond de caisse", subtitle: "au 1er nov.", value: "150,00 €" }),
       X("ListRow", { hue: "green", icon: "store", badgeSize: 28, title: "Salon de thé", subtitle: "export de la caisse", value: "+ 1 238,60 €" }),
       X("ListRow", { hue: "green", icon: "store", badgeSize: 28, title: "Marchés", subtitle: "4 saisis", value: "+ 682,00 €" }),
-      X("ListRow", { hue: "slate", icon: "receipt", badgeSize: 28, title: "Dépense, Placier exemple", subtitle: "21 nov., emplacement du marché", value: "− 12,00 €" }),
+      // the cash spending in one row: each one stays in Dépenses, where it is marked "espèces"
+      X("ListRow", { hue: "slate", icon: "receipt", badgeSize: 28, title: "Dépenses en espèces", subtitle: "3 dépenses, le détail est dans Dépenses", value: "− 36,00 €" }),
       ...[["9 nov.", "9 nov."], ["16 nov.", "17 nov."], ["23 nov.", "24 nov."]].map(([d, f]) =>
         X("ListRow", { hue: "slate", icon: "euro", badgeSize: 28, title: "Remis à la banque, " + d, subtitle: "retrouvé sur le relevé le " + f, subtitleTone: "good", value: "− 500,00 €" }))),
       gap(12, X("Lines", {},
-        X("Line", { label: "Attendu au 30 nov.", value: "558,60 €" }),
-        X("Line", { label: "Compté au 30 nov.", value: "538,60 €" }),
+        X("Line", { label: "Attendu au 30 nov.", value: "534,60 €" }),
+        X("Line", { label: "Compté au 30 nov.", value: "514,60 €" }),
         X("Line", { label: "Écart", value: "− 20,00 €", valueTone: "warn", total: true }))))),
   ],
   inspector: [
@@ -342,8 +343,8 @@ export const SALES_BLOCK = {
     ["Encours-V-marche-photo", "Un marché lu sur la photo du carnet", () => scrReading("photo"), "La même lecture depuis une photo du carnet, arrivée par AirDrop comme dans IA1. La photo est gardée avec le marché."],
     ["Encours-V-caisse", "Importer l'export de la caisse", scrTill, "L'export de SumUp, un mois ou plus, en CSV ; son API plus tard si elle le permet. Chaque article de la caisse est relié une fois à un produit. Un solde de commande payé à la caisse est rattaché à sa commande, pour ne pas compter deux fois."],
     ["Encours-V-banque", "Associer le relevé", scrBank, "Le relevé importé en CSV ou OFX, aucune connexion à la banque. Chaque ligne est associée à ce qui l'explique : les versements SumUp aux ventes carte (frais déduits), les virements aux commandes, les prélèvements aux dépenses, les versements d'espèces à la caisse. Ce qui reste est proposé, jamais associé seul."],
-    ["Encours-V-especes", "Les espèces", scrCash, "Du fond de caisse au compte : ce qui est entré (caisse, marchés), ce qui est sorti (dépenses payées en espèces, remises à la banque), ce qui devrait rester, ce qui a été compté. Un écart s'explique par une note."],
-    ["Encours-V-depenses", "Les dépenses", scrSpend, "Chaque dépense avec sa catégorie, sa TVA et comment elle est payée : par la banque, retrouvée sur le relevé, ou en espèces, sortie de la caisse et comptée dans l'écran Espèces. Les factures lues en M5 deviennent des dépenses. Les justificatifs sont une option des réglages, désactivée par défaut : désactivée, aucun écran ne les mentionne, celui-ci compris."],
+    ["Encours-V-especes", "Les espèces", scrCash, "Du fond de caisse au compte : ce qui est entré (caisse, marchés), ce qui est sorti (les dépenses payées en espèces en une ligne, chaque remise à la banque), ce qui devrait rester, ce qui a été compté. Un écart s'explique par une note."],
+    ["Encours-V-depenses", "Les dépenses", scrSpend, "Chaque dépense avec sa catégorie, sa TVA et comment elle est payée : par la banque, retrouvée sur le relevé, ou en espèces, sortie de la caisse. Chaque dépense reste ici ; l'écran Espèces n'en montre que le total. Les factures lues en M5 deviennent des dépenses. Les justificatifs sont une option des réglages, désactivée par défaut : désactivée, aucun écran ne les mentionne, celui-ci compris."],
     ["Encours-V-commande", "Une commande et ses paiements", scrOrder, "La commande ne fait plus de devis : son numéro et celui de la facture viennent de l'outil du comptable. Les paiements sont notés, pas encaissés, et retrouvés sur le relevé ou dans la caisse."],
     ["Encours-V-clients", "Clients et points", scrClients, "Un fichier client simple : ses commandes, ses points, son contact et son accord pour être enregistré. Les points s'ajoutent à la main dès le début, par une carte sans contact plus tard."],
   ],
