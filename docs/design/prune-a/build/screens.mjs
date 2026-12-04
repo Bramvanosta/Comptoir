@@ -262,8 +262,9 @@ const ev = (hue, icon, actor, verb, object, detail, time, selected) => X("EventR
 const scrAct = () => screen({ nav: "act",
   toolbar: X("Toolbar", { title: "Activité", subtitle: "Ce qui a changé, du plus récent au plus ancien" }, X("Segmented", { items: ["Tout", "Ce poste", "Assistant exemple", "Système"], label: "Qui" }), X("SearchField", { placeholder: "Chercher", shortcut: "⌘F", width: 160 })),
   content: [
-    sec("À valider", "1", X("List", { accent: true }, X("RequestRow", { hue: "blue", icon: "bot", actor: "Assistant exemple", verb: "propose de changer le prix de", object: "Farine T55", detail: "Minoterie exemple, sac de 25 kg : 0,92 € devient 0,98 € le kg, à partir du 1er déc. Demandé à 14:20, d'après une facture." }, B("Refuser", { size: "small" }), B("Valider", { size: "small", variant: "primary" })))),
+    sec("À valider", "1", X("List", { accent: true }, X("RequestRow", { hue: "blue", icon: "bot", actor: "Assistant exemple", verb: "demande de supprimer la recette", object: "Tarte fine aux pommes", detail: "8 parts par fournée, vendue sur 2 canaux. Demandé à 15:40." }, B("Refuser", { size: "small" }), B("Valider", { size: "small", variant: "primary" })))),
     sec("Aujourd'hui", "", X("List", {},
+      ev("blue", "bot", "Assistant exemple", "a ajouté un prix à", "Farine T55", "Minoterie exemple, sac de 25 kg : 0,92 € devient 0,98 € le kg, à partir du 1er déc.", "14:20"),
       ev("blue", "bot", "Assistant exemple", "a ajouté un prix à", "Beurre doux 82 %", "Laiterie exemple, plaque de 1 kg : 9,10 € devient 9,40 €.", "14:12"),
       ev("blue", "bot", "Assistant exemple", "a créé la recette", "Financier noisette", "8 composants, 5 étapes.", "14:10"),
       ev("slate", "user", "Ce poste", "a modifié", "Tartelette citron meringuée", "Crème citron : 550 g devient 600 g.", "11:32", true))),

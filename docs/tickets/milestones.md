@@ -11,7 +11,7 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | M3 | Suppliers and control of the assistant | The supplier report, the Activity page with undo and the requests to validate; the assistant reads the report and the journal. The first usable version is complete | titled, mockups validated by Bram on 2026-12-04 |
 | S | Synchronisation | A synchronisation server set in the application, the same core in a server mode, deployed by whoever runs it; a second station shares the data. The last write wins. The server also serves a remote MCP endpoint, for an assistant on the web such as ChatGPT (docs/decisions.md, "The assistant from ChatGPT on the web") | to title |
 | M4 | Forecast | The forecast of a venue over three years, built on the costs of M1 to M3: each sale the way it is sold, the calendar, the charges and staff, the investments and their financing, the result, the cash plan and the financing plan, scenarios, an Excel workbook and a PDF dossier for the bank. Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-m4.mjs`) | titled |
-| M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | to title |
+| M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | titled in epic 29, mockups to validate |
 | Mobile | Mobile application | A native mobile application, offline, with the same core and the same synchronisation | to title |
 | R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8, done |
 | IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | to title |
@@ -57,8 +57,9 @@ The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisi
 | [26](26-allergens-nutrition-labels/README.md) | Allergens, nutrition values and labels | AL |
 | [27](27-forecast/README.md) | Forecast | M4 |
 | [28](28-ai-in-the-application/README.md) | AI in the application | IA |
+| [29](29-invoice-reading/README.md) | Invoice reading | M5 |
 
-Epic numbers are never reused. Epics 24 and 25 are written on their own branches (IA1, UI). Invoice reading gets its epic when M5 approaches.
+Epic numbers are never reused. Epics 24 and 25 are written on their own branches (IA1, UI). Invoice reading got its epic, 29, on 2026-12-04.
 
 ## Order
 

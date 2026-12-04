@@ -41,7 +41,9 @@ const drop = [
   T("div", { style: { position: "absolute", zIndex: 20, left: 248, top: 68, right: 16, bottom: 16, borderRadius: 12, border: "2px dashed var(--accent)", background: "var(--selected)", opacity: 0.96, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 } },
     X("Badge", { hue: "slate", icon: "receipt", size: 44 }),
     T("b", { className: "pa-display", style: { fontSize: 20 } }, "Dépose pour lire 2 factures"),
-    T("span", { className: "pa-hint" }, "PDF ou photo")),
+    T("span", { className: "pa-hint" }, "PDF ou photo"),
+    // what leaves the Mac is said before it leaves, as for the photo of a recipe (epic 24)
+    T("span", { className: "pa-hint", style: { maxWidth: 420, textAlign: "center" } }, "Elles partent chez Anthropic pour être lues, avec les noms de tes articles et de tes fournisseurs. Environ 2 centimes la facture.")),
   T("div", { style: { position: "absolute", zIndex: 21, left: 790, top: 520, display: "flex", flexDirection: "row", alignItems: "flex-end" } },
     T("div", { style: { width: 44, height: 56, borderRadius: 6, background: "var(--surface)", boxShadow: "var(--shadow-float)", display: "flex", alignItems: "center", justifyContent: "center", transform: "rotate(-6deg)" } }, docGlyph(26, "var(--muted)")),
     T("div", { style: { width: 44, height: 56, marginLeft: -24, borderRadius: 6, background: "var(--surface)", boxShadow: "var(--shadow-float)", display: "flex", alignItems: "center", justifyContent: "center", transform: "rotate(4deg)" } }, docGlyph(26, "var(--muted)")),
@@ -99,7 +101,7 @@ const readPage = (sel, inspector) => screen({ side: side("ach", "fac"),
   inspector });
 const fileInspector = [
   isec("Le fichier", "facture-laiterie-EX-2041.pdf", paper),
-  isec("", "", X("Lines", {}, X("Line", { label: "Lue", value: "aujourd'hui à 14:38" }), X("Line", { label: "Pages", value: "1" })),
+  isec("", "", X("Lines", {}, X("Line", { label: "Lue", detail: "par Anthropic, à ta demande", value: "aujourd'hui à 14:38" }), X("Line", { label: "Pages", value: "1" }), X("Line", { label: "Ce qui est parti", detail: "la facture, les noms de tes articles et de tes fournisseurs", value: "2 centimes" })),
     X("Actions", {}, B("Ouvrir dans Aperçu"))),
 ];
 // a line not recognised: link it to an article, or create the article with its first offer
