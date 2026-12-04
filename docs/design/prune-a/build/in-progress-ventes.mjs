@@ -208,16 +208,24 @@ const bankTable = T("div", { className: "pa-list" }, T("table", { className: "pa
     T("td", { style: { padding: "7px 16px" } }, r[3]
       ? T("span", { className: "pa-row-text" }, T("b", { style: { fontWeight: 500 } }, r[3]), T("small", { className: r[5] === "warn" ? "pa-warn" : undefined }, r[4]))
       : T("span", { className: "pa-row-text" }, T("b", { style: { fontWeight: 500 }, className: "pa-bad" }, "À associer"), T("small", {}, r[4]))))),
-    T("tr", {}, T("td", { colSpan: 3, style: { padding: "9px 16px" } }, small("Et 57 lignes associées"))))));
+    T("tr", {}, T("td", { colSpan: 3, style: { padding: "9px 16px" } }, small("Et 57 autres lignes en novembre, dont 1 à associer"))))));
+// the source of a line: the statement it came from, shown as Aperçu shows it, the line marked
+const STMT = [["16/11", "CB LAITERIE EXEMPLE", "-48,20"], ["17/11", "VERSEMENT ESPECES", "+500,00"], ["18/11", "VIR M FAMILLE EXEMPLE", "+64,00"], ["19/11", "SUMUP PAYOUT", "+187,42"]];
+const stmtLine = (r, mark) => T("div", { style: { display: "grid", gridTemplateColumns: "40px 1fr auto", columnGap: 8, padding: "1px 4px", margin: "0 -4px", borderRadius: 3, ...(mark ? { background: "#fbe3ea" } : {}) } }, ...r.map((c) => T("span", {}, c)));
+const statement = T("div", { style: { background: "#fffdf9", color: "#2b2326", borderRadius: 6, boxShadow: "0 0 0 1px var(--line), 0 2px 8px rgba(0,0,0,.08)", padding: "14px 16px 12px", fontFamily: MONO, fontSize: 10, lineHeight: "15px" } },
+  T("b", { style: { fontSize: 11 } }, "BANQUE EXEMPLE"), T("div", { style: { marginBottom: 8 } }, "Relevé du 01/11 au 30/11/2026"),
+  T("div", { style: { borderTop: "1px solid #d8d0d0", paddingTop: 6 } }, ...STMT.map((r, i) => stmtLine(r, i === 2))));
 const scrBank = () => screen({ side: side("cpt", "banque"),
-  toolbar: bar("Banque", "Novembre, Banque exemple, 64 lignes, 3 à associer", X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Importer un relevé…", { variant: "primary", icon: "download" })),
-  content: [sec("Le relevé", "CSV ou OFX de ta banque, solde 8 412,55 € au 30 nov.", bankTable)],
+  // every line of every statement imported, in one list: filtered by month and by what is left to tie
+  toolbar: bar("Banque", "Banque exemple, 3 lignes à associer", X("Segmented", { items: ["Tout", "À associer"], selected: 0, label: "Lignes" }), X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Importer un relevé…", { variant: "primary", icon: "download" })),
+  content: [sec("Novembre", "64 lignes, solde 8 412,55 € au 30 nov.", bankTable)],
   inspector: [
     X("InspectorHeader", { hue: "slate", icon: "euro", title: "+ 64,00 €", subtitle: "VIR M FAMILLE EXEMPLE, 18 nov." }),
     isec("C'est peut-être", "", X("List", {},
       X("ListRow", { hue: "blue", icon: "shopping-bag", badgeSize: 28, title: "Commande Famille exemple", subtitle: "Solde de 64,00 € attendu le 21 nov." }, B("Associer", { size: "small", variant: "primary" })),
       X("ListRow", { hue: "blue", icon: "shopping-bag", badgeSize: 28, title: "Commande Voisin exemple", subtitle: "38,00 €, un autre montant" }, B("Associer", { size: "small" })))),
     isec("Ou bien", "", X("FieldGrid", {}, field("Ce que c'est", X("PopUpButton", { fill: true, value: "Une vente sans commande" })), field("Note", tf("")))),
+    isec("La source", "releve-novembre.pdf, importé le 2 déc.", statement, gap(10, X("Actions", { align: "start" }, B("Ouvrir dans Aperçu", { size: "small" })))),
   ] });
 
 // ---------- Espèces: the cash, from the float to the count ----------
@@ -342,7 +350,7 @@ export const SALES_BLOCK = {
     ["Encours-V-marche-phrase", "Un marché lu dans une phrase", () => scrReading("phrase"), "L'assistant retrouve la carte chez SumUp, répartit le reste sur ce qui a été apporté aux prix du canal Marché, et pose ses questions. Chaque ligne dit si elle vient de ta phrase ou d'une estimation ; Comptoir calcule chaque chiffre."],
     ["Encours-V-marche-photo", "Un marché lu sur la photo du carnet", () => scrReading("photo"), "La même lecture depuis une photo du carnet, arrivée par AirDrop comme dans IA1. La photo est gardée avec le marché."],
     ["Encours-V-caisse", "Importer l'export de la caisse", scrTill, "L'export de SumUp, un mois ou plus, en CSV ; son API plus tard si elle le permet. Chaque article de la caisse est relié une fois à un produit. Un solde de commande payé à la caisse est rattaché à sa commande, pour ne pas compter deux fois."],
-    ["Encours-V-banque", "Associer le relevé", scrBank, "Le relevé importé en CSV ou OFX, aucune connexion à la banque. Chaque ligne est associée à ce qui l'explique : les versements SumUp aux ventes carte (frais déduits), les virements aux commandes, les prélèvements aux dépenses, les versements d'espèces à la caisse. Ce qui reste est proposé, jamais associé seul."],
+    ["Encours-V-banque", "Associer le relevé", scrBank, "Toutes les lignes de tous les relevés importés (CSV, OFX ou PDF, aucune connexion à la banque), filtrées par mois et par « à associer ». Chaque ligne garde sa source : le relevé d'où elle vient, en aperçu, la ligne marquée. Chaque ligne est associée à ce qui l'explique : les versements SumUp aux ventes carte (frais déduits), les virements aux commandes, les prélèvements aux dépenses, les versements d'espèces à la caisse. Ce qui reste est proposé, jamais associé seul."],
     ["Encours-V-especes", "Les espèces", scrCash, "Du fond de caisse au compte : ce qui est entré (caisse, marchés), ce qui est sorti (les dépenses payées en espèces en une ligne, chaque remise à la banque), ce qui devrait rester, ce qui a été compté. Un écart s'explique par une note."],
     ["Encours-V-depenses", "Les dépenses", scrSpend, "Chaque dépense avec sa catégorie, sa TVA et comment elle est payée : par la banque, retrouvée sur le relevé, ou en espèces, sortie de la caisse. Chaque dépense reste ici ; l'écran Espèces n'en montre que le total. Les factures lues en M5 deviennent des dépenses. Les justificatifs sont une option des réglages, désactivée par défaut : désactivée, aucun écran ne les mentionne, celui-ci compris."],
     ["Encours-V-commande", "Une commande et ses paiements", scrOrder, "La commande ne fait plus de devis : son numéro et celui de la facture viennent de l'outil du comptable. Les paiements sont notés, pas encaissés, et retrouvés sur le relevé ou dans la caisse."],
