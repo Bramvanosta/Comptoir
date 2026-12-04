@@ -624,3 +624,14 @@ Decided by Bram on 2026-12-04. Asked whether the Prune A reference counts as the
 - P-25. An update is downloaded at start without a word and installed when Comptoir quits, a card at the foot of the sidebar offering "Redémarrer"; the window of its notes opens for "Nouveautés" and for "Rechercher les mises à jour…".
 - The versions of M1 of the screens that Prune A drew with figures of M2 or M3 are not drawn again for a validation: the tickets describe them, from section 2 of the specification, and their screenshots are compared with the mockup in their evidence.
 
+
+### The icon of an article and its lexicon
+
+Claude's calls, 2026-12-04, for CPT-25.7; Bram can reverse each.
+
+- The lexicon is the keywords `packages/icons/src/catalogue.json` gives each icon, the words of its name in each of its places (an icon that also stands for an allergen adds the words of that name), read by a crate of its own, `comptoir-icons`, which embeds the catalogue at build. A word and a keyword are compared folded as a search folds a name (accents, ligatures, capitals), each in the singular by dropping a last `s` or `x` from a word of more than three letters, and the little words of French (`a`, `au`, `aux`, `avec`, `d`, `de`, `des`, `du`, `en`, `et`, `l`, `la`, `le`, `les`, `pour`, `sans`) are left out of both.
+- When several icons match, the one matched by the earliest word of the name wins; among those, one whose keywords the name holds all, then the one that matches the most of them, then the first of the catalogue. "Pain au chocolat" gives the pain au chocolat and not the bread, "Sucre d'orge" the sucre d'orge, "Thé vert" the tea in leaves.
+- An article whose name suggests no icon takes its type's: `wheat` for an ingredient, `package` for packaging, `the` for a product resold as it is, the icons the screens give the types.
+- The icon is changed through the field `icon` of `change_article`, the command and the MCP tool, rather than by a command of its own named `change_article_icon`: one change of an article is one entry of the journal, whatever its fields. A new name keeps the icon.
+- The migration adds the column, null for the articles kept before it; the application gives each the icon its name suggests, or its type's, as it opens the database after its migrations and as an import brings an export to the current schema, since the lexicon is Rust's and not SQL's. It is not journaled: no person changed the article.
+- Activité says a change of the icon on the line "Icône", each icon by its French name.

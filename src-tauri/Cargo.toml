@@ -22,6 +22,7 @@ license = "MIT"
 [workspace.dependencies]
 comptoir-kernel = { path = "crates/kernel" }
 comptoir-journal = { path = "crates/journal" }
+comptoir-icons = { path = "crates/icons" }
 comptoir-sqlite = { path = "crates/sqlite" }
 comptoir-purchasing = { path = "crates/purchasing" }
 comptoir-recipes = { path = "crates/recipes" }
@@ -143,6 +144,8 @@ serde_json = { workspace = true }
 [dependencies]
 comptoir-kernel = { workspace = true }
 comptoir-journal = { workspace = true }
+# The name of an icon, which the Activité page says a change of an icon with.
+comptoir-icons = { workspace = true }
 comptoir-sqlite = { workspace = true }
 # Purchasing: the use cases the operations of the articles and the suppliers call.
 comptoir-purchasing = { workspace = true }

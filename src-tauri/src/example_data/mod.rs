@@ -418,6 +418,8 @@ impl Loader {
             unit: article.unit,
             piece_weight: article.piece_weight.clone(),
             litre_weight: None,
+            // The icon its name suggests, or its type's.
+            icon: None,
             actor: self.actor(),
         };
         let unit = self.purchasing.ports().unit;

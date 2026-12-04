@@ -64,6 +64,11 @@ pub struct ArticleCreationInput {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "QuantityInput")]
     pub litre_weight: Option<QuantityInput>,
+    /// The key of its icon in the catalogue of the icons, as an article read gives it (`beurre`,
+    /// `citron`); left out for the icon its name suggests.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub icon: Option<String>,
 }
 
 /// A change of an article: only the fields given change.
@@ -91,6 +96,11 @@ pub struct ArticleChangeInput {
     #[serde(default, deserialize_with = "given")]
     #[schemars(with = "Option<QuantityInput>")]
     pub litre_weight: Option<Option<QuantityInput>>,
+    /// The key of its icon in the catalogue of the icons, as an article read gives it (`beurre`,
+    /// `citron`).
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub icon: Option<String>,
 }
 
 /// A new supplier.
@@ -378,7 +388,7 @@ impl ComptoirMcp {
         name = "create_article",
         input_schema = input_schema_of::<ArticleCreationInput>(),
         title = "Create an article",
-        description = "Creates an article, its name unique whatever the case of its letters. A weight is a mass above zero, in grams or kilograms, its value a decimal text. Answers the article. Kept in the change journal with your name.",
+        description = "Creates an article, its name unique whatever the case of its letters. A weight is a mass above zero, in grams or kilograms, its value a decimal text. Its icon is the one its name suggests unless one is given. Answers the article. Kept in the change journal with your name.",
         annotations(
             title = "Create an article",
             read_only_hint = false,
@@ -401,6 +411,7 @@ impl ComptoirMcp {
             name: input.name,
             article_type: input.article_type,
             unit: input.unit,
+            icon: input.icon,
         };
         answer_of(create_article_inner(&self.purchasing().ports(), creation).await)
     }
@@ -410,7 +421,7 @@ impl ComptoirMcp {
         name = "change_article",
         input_schema = input_schema_of::<ArticleChangeInput>(),
         title = "Change an article",
-        description = "Changes the fields given of an article: its name, its type, its unit, its weights (null removes one). An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
+        description = "Changes the fields given of an article: its name, its type, its unit, its weights (null removes one), its icon. An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
         annotations(
             title = "Change an article",
             read_only_hint = false,
@@ -433,6 +444,7 @@ impl ComptoirMcp {
             name: input.name,
             article_type: input.article_type,
             unit: input.unit,
+            icon: input.icon,
         };
         answer_of(change_article_inner(&self.purchasing().ports(), input.id, change).await)
     }

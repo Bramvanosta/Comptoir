@@ -29,6 +29,7 @@ Framed in lot 3 on 2026-11-30 (Q-301 to Q-316). A word marked "to confirm" is Cl
 |---|---|---|---|
 | Article | article | Anything bought: an ingredient, a packaging, a product resold as it is | |
 | Type of article | type | Ingredient, packaging or resold as it is | A category, which sorts recipes |
+| Icon | icône | The picture of an article out of the catalogue of `packages/icons`, suggested from its name by the lexicon of keywords when it is created, or its type's, and changed by hand | A badge, which draws it in a hue |
 | Weight of a piece | poids d'une pièce | What one piece of an article weighs, a mass above zero; optional, whatever the unit the article is dosed in | |
 | Weight of a litre | poids d'un litre | What one litre of an article weighs, a mass above zero; optional | |
 | Use of an article | (shown as what it is) | What uses an article and so prevents its deletion: an offer, named by its supplier and its pack, or a recipe, named by its name, once however many of its components are the article. A recipe uses it as an ingredient, which also prevents the article from becoming packaging; an offer does not | |

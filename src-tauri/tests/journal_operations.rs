@@ -1085,7 +1085,9 @@ async fn ac2_on_sqlite_a_page_after_a_mark_continues_the_day_and_says_the_change
             &json!("Aujourd'hui"),
             &json!(true),
             &json!("Article exemple 01"),
-            &json!("Ingr\u{E9}dient, se dose en grammes."),
+            &json!(
+                "Ingr\u{E9}dient, se dose en grammes, Ic\u{F4}ne\u{202F}: Bl\u{E9}, c\u{E9}r\u{E9}ale."
+            ),
             &json!("1 modification de plus."),
             &Value::Null,
         )

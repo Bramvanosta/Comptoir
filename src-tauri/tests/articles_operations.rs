@@ -501,7 +501,7 @@ async fn cpt_06_2_ac3_and_cpt_06_16_ac4_changes_only_the_fields_given_removes_a_
 
     let flour = with(
         flour(),
-        json!({ "id": FIRST_ARTICLE, "pieceWeight": null, "litreWeight": null }),
+        json!({ "id": FIRST_ARTICLE, "pieceWeight": null, "litreWeight": null, "icon": "farine" }),
     );
     let weighed_flour = with(flour.clone(), json!({ "pieceWeight": sixty_grams() }));
     assert_eq!(weighed, Ok(weighed_flour.clone()));
@@ -581,7 +581,10 @@ async fn creates_an_article_with_the_weight_of_a_litre_sets_it_and_removes_it_gi
     )
     .await;
 
-    let flour = with(flour(), json!({ "id": FIRST_ARTICLE, "pieceWeight": null }));
+    let flour = with(
+        flour(),
+        json!({ "id": FIRST_ARTICLE, "pieceWeight": null, "icon": "farine" }),
+    );
     assert_eq!(
         creation,
         Ok(with(
@@ -597,11 +600,15 @@ async fn creates_an_article_with_the_weight_of_a_litre_sets_it_and_removes_it_gi
         weighed,
         Ok(with(flour, json!({ "litreWeight": sixty_grams() })))
     );
-    let last_fields: Vec<_> = station
+    let litre_weights: Vec<_> = station
         .entries()
         .iter()
         .filter_map(|recorded| {
-            let field = recorded.entry.fields().last()?;
+            let field = recorded
+                .entry
+                .fields()
+                .iter()
+                .find(|field| field.name() == "litreWeight")?;
             Some((
                 field.name().to_string(),
                 field.before().cloned(),
@@ -610,7 +617,7 @@ async fn creates_an_article_with_the_weight_of_a_litre_sets_it_and_removes_it_gi
         })
         .collect();
     assert_eq!(
-        last_fields,
+        litre_weights,
         [
             (
                 "litreWeight".to_string(),
@@ -688,7 +695,7 @@ async fn cpt_06_5_ac1_lists_the_articles_each_with_the_number_of_its_offers_its_
         listed,
         Ok(json!({
             "articles": [
-                with(with(with(flour(), unknown_weights.clone()), json!({ "id": FIRST_ARTICLE })), json!({
+                with(with(with(flour(), unknown_weights.clone()), json!({ "id": FIRST_ARTICLE, "icon": "farine" })), json!({
                     "offerCount": 2,
                     "preferredOffer": {
                         "id": offer_id,
@@ -707,6 +714,7 @@ async fn cpt_06_5_ac1_lists_the_articles_each_with_the_number_of_its_offers_its_
                 with(with(flour(), unknown_weights), json!({
                     "id": sugar_id,
                     "name": "Sucre exemple",
+                    "icon": "sucre",
                     "offerCount": 0,
                     "preferredOffer": null,
                     "unitPrice": { "outcome": "not_priced", "reason": "no_offer" },
@@ -769,7 +777,7 @@ async fn reads_an_article_and_answers_the_code_of_its_own_to_an_identifier_no_ar
         found,
         Ok(with(
             flour(),
-            json!({ "id": FIRST_ARTICLE, "pieceWeight": null, "litreWeight": null })
+            json!({ "id": FIRST_ARTICLE, "pieceWeight": null, "litreWeight": null, "icon": "farine" })
         ))
     );
     assert_eq!(
@@ -1165,6 +1173,7 @@ async fn cpt_23_4_ac3_answers_each_unit_price_written_for_its_reference_quantity
             "id": in_grams,
             "name": "a en grammes",
             "type": "ingredient",
+            "icon": "wheat",
             "offerCount": 1,
             "offersShown": "1 offre",
             "preferredOffer": {
@@ -1253,6 +1262,7 @@ async fn cpt_23_5_answers_the_article_on_its_page_with_the_values_of_its_convers
             "id": FIRST_ARTICLE,
             "name": "Farine exemple T55",
             "type": "ingredient",
+            "icon": "farine",
             "unit": "gram",
             "referenceUnit": "kilogram",
             "pieceWeight": { "value": "60", "unit": "gram" },
@@ -1316,5 +1326,122 @@ async fn cpt_23_6_answers_the_conversions_an_article_can_hold_by_its_unit_and_th
             (json!("piece"), json!(["pieceWeight", "litreWeight"])),
             (json!("litre"), json!(["pieceWeight", "litreWeight"])),
         ]
+    );
+}
+
+/// The key of the icon of an answer.
+fn icon_of(answer: &Result<Value, Value>) -> Option<&str> {
+    answer
+        .as_ref()
+        .ok()
+        .and_then(|article| article["icon"].as_str())
+}
+
+/// The refusal of a key that is none of the catalogue of the icons, on its field.
+fn not_an_icon(key: &str) -> Value {
+    json_of(ErrorDto::invalid_input(
+        "icon",
+        &format!("the icon \"{key}\" is none of the catalogue"),
+    ))
+}
+
+#[tokio::test]
+async fn cpt_25_7_ac2_an_article_created_without_an_icon_reads_with_the_one_its_name_suggests_or_its_types()
+ {
+    let station = InMemory::new();
+    let butter = created(
+        &station,
+        json!({ "name": "Beurre doux 82 %", "type": "ingredient", "unit": "gram" }),
+    )
+    .await;
+    let unnamed = created(
+        &station,
+        json!({ "name": "Exemple 42", "type": "packaging", "unit": "piece" }),
+    )
+    .await;
+
+    assert_eq!(icon_of(&butter), Some("beurre"));
+    assert_eq!(icon_of(&unnamed), Some("package"));
+    assert_eq!(
+        icon_of(&read(&station, FIRST_ARTICLE).await),
+        Some("beurre")
+    );
+    let page =
+        as_json(read_article_on_its_page_inner(&station.ports(), id_of(FIRST_ARTICLE)).await);
+    assert_eq!(icon_of(&page), Some("beurre"));
+    let listed = json_of(
+        list_articles_inner(&station.ports())
+            .await
+            .expect("the list"),
+    );
+    let shown = json_of(
+        list_shown_articles_inner(
+            &station.ports(),
+            arguments(json!({ "search": "", "type": null })),
+        )
+        .await
+        .expect("the list shown"),
+    );
+    let icons = |list: &Value| -> Vec<Value> {
+        let mut icons: Vec<Value> = list["articles"]
+            .as_array()
+            .expect("the articles")
+            .iter()
+            .map(|article| article["icon"].clone())
+            .collect();
+        icons.sort_by_key(ToString::to_string);
+        icons
+    };
+    assert_eq!(icons(&listed), [json!("beurre"), json!("package")]);
+    assert_eq!(icons(&shown), [json!("beurre"), json!("package")]);
+}
+
+#[tokio::test]
+async fn cpt_25_7_ac3_an_icon_changed_to_a_key_of_the_catalogue_is_read_and_journaled_and_another_key_is_refused_on_its_field()
+ {
+    let station = InMemory::new();
+    created(&station, flour()).await.expect("the flour");
+
+    let lemon = changed(&station, FIRST_ARTICLE, json!({ "icon": "citron" })).await;
+    let unknown = changed(&station, FIRST_ARTICLE, json!({ "icon": "Citron" })).await;
+    let created_unknown = created(
+        &station,
+        json!({ "name": "Sucre exemple", "type": "ingredient", "unit": "gram", "icon": "exemple" }),
+    )
+    .await;
+
+    assert_eq!(icon_of(&lemon), Some("citron"));
+    assert_eq!(
+        icon_of(&read(&station, FIRST_ARTICLE).await),
+        Some("citron")
+    );
+    assert_eq!(unknown, Err(not_an_icon("Citron")));
+    assert_eq!(created_unknown, Err(not_an_icon("exemple")));
+    let changes: Vec<_> = station
+        .entries()
+        .into_iter()
+        .filter(|recorded| recorded.entry.action() == ChangeAction::Changed)
+        .map(|recorded| {
+            recorded
+                .entry
+                .fields()
+                .iter()
+                .map(|field| {
+                    (
+                        field.name().to_string(),
+                        field.before().cloned(),
+                        field.after().cloned(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert_eq!(
+        changes,
+        [vec![(
+            "icon".to_string(),
+            Some(json!("farine")),
+            Some(json!("citron"))
+        )]]
     );
 }

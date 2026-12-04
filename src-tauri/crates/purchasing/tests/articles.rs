@@ -194,6 +194,7 @@ fn flour() -> CreateArticleRequest {
         unit: Unit::Gram,
         piece_weight: None,
         litre_weight: None,
+        icon: None,
         actor: an_actor(),
     }
 }
@@ -351,6 +352,7 @@ fn records_the_creation_with_the_value_of_every_field_a_weight_in_the_exact_wire
                 FieldChange::created("unit", json!("gram")),
                 FieldChange::created("pieceWeight", sixty_grams_as_journaled()),
                 FieldChange::created("litreWeight", Value::Null),
+                FieldChange::created("icon", json!("farine")),
             ],
         )]
     );
@@ -831,6 +833,7 @@ fn deletes_an_article_that_nothing_uses_which_leaves_the_list_and_journals_the_v
                 FieldChange::deleted("unit", json!("gram")),
                 FieldChange::deleted("pieceWeight", Value::Null),
                 FieldChange::deleted("litreWeight", Value::Null),
+                FieldChange::deleted("icon", json!("farine")),
             ],
         )
     );

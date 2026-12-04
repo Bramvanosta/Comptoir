@@ -273,7 +273,7 @@
         "readOnlyHint": false,
         "title": "Change an article"
       },
-      "description": "Changes the fields given of an article: its name, its type, its unit, its weights (null removes one). An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
+      "description": "Changes the fields given of an article: its name, its type, its unit, its weights (null removes one), its icon. An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "ArticleType": {
@@ -318,6 +318,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "icon": {
+            "description": "The key of its icon in the catalogue of the icons, as an article read gives it (`beurre`, `citron`).",
+            "type": "string"
+          },
           "id": {
             "description": "The identifier of the article, as a tool gave it.",
             "format": "uuid",
@@ -775,7 +779,7 @@
         "readOnlyHint": false,
         "title": "Create an article"
       },
-      "description": "Creates an article, its name unique whatever the case of its letters. A weight is a mass above zero, in grams or kilograms, its value a decimal text. Answers the article. Kept in the change journal with your name.",
+      "description": "Creates an article, its name unique whatever the case of its letters. A weight is a mass above zero, in grams or kilograms, its value a decimal text. Its icon is the one its name suggests unless one is given. Answers the article. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "ArticleType": {
@@ -820,6 +824,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "icon": {
+            "description": "The key of its icon in the catalogue of the icons, as an article read gives it (`beurre`, `citron`); left out for the icon its name suggests.",
+            "type": "string"
+          },
           "litreWeight": {
             "$ref": "#/$defs/QuantityInput",
             "description": "What a litre of it weighs, a mass above zero; left out when it is not known."

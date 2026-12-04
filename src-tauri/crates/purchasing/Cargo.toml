@@ -13,6 +13,8 @@ license.workspace = true
 comptoir-kernel = { workspace = true }
 # The write unit through which a use case writes, and the entries of the change journal it records.
 comptoir-journal = { workspace = true }
+# The icon of an article, a key of the catalogue, and the one its name suggests.
+comptoir-icons = { workspace = true }
 uuid = { workspace = true }
 # The values of the fields of an entry of the change journal.
 serde_json = { workspace = true }

@@ -173,6 +173,7 @@ async fn cpt_06_2_ac5_creates_an_article_and_refuses_a_name_in_another_letter_ca
     article["id"] = json!(id);
     article["pieceWeight"] = sixty_grams();
     article["litreWeight"] = Value::Null;
+    article["icon"] = json!("farine");
     assert_eq!(creation, Ok(article));
     assert_eq!(
         same_name,
@@ -1492,4 +1493,40 @@ async fn cpt_06_4_ac2_answers_the_unit_price_of_the_preferred_offer_whatever_the
             "{place}"
         );
     }
+}
+
+#[tokio::test]
+async fn cpt_25_7_ac2_and_ac3_an_article_keeps_the_icon_its_name_suggests_then_the_one_it_is_changed_to_and_refuses_another_key()
+ {
+    let station = OnSqlite::new().await;
+    let id = ingredient(&station, "Crème fraîche exemple").await;
+    let unnamed = id_in(
+        &article_created(
+            &station,
+            json!({ "name": "Exemple 42", "type": "resold_as_it_is", "unit": "piece" }),
+        )
+        .await,
+    );
+
+    let suggested = article_read(&station, &id).await;
+    let changed = article_changed(&station, &id, json!({ "icon": "beurre" })).await;
+    let refused = article_changed(&station, &id, json!({ "icon": "exemple" })).await;
+
+    assert_eq!(suggested.expect("the article")["icon"], json!("creme"));
+    assert_eq!(changed.expect("the change")["icon"], json!("beurre"));
+    assert_eq!(
+        refused.expect_err("a key outside the catalogue")["data"]["field"],
+        json!("icon")
+    );
+    assert_eq!(
+        article_read(&station, &id).await.expect("the article")["icon"],
+        json!("beurre")
+    );
+    let listed = json_of(
+        list_articles_inner(&station.ports())
+            .await
+            .expect("the list"),
+    );
+    assert_eq!(the_one(&listed, "articles", &id)["icon"], json!("beurre"));
+    assert_eq!(the_one(&listed, "articles", &unnamed)["icon"], json!("the"));
 }

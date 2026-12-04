@@ -29,6 +29,7 @@ pub fn an_article() -> ArticleBuilder {
         unit: Unit::Gram,
         piece_weight: None,
         litre_weight: None,
+        icon: None,
     })
 }
 
@@ -62,6 +63,11 @@ impl ArticleBuilder {
 
     pub fn with_litre_weight(mut self, weight: Quantity) -> Self {
         self.0.litre_weight = Some(weight);
+        self
+    }
+
+    pub fn with_icon(mut self, key: &str) -> Self {
+        self.0.icon = Some(key.to_string());
         self
     }
 

@@ -81,6 +81,7 @@ impl Station {
                 unit: Unit::Kilogram,
                 piece_weight: None,
                 litre_weight: None,
+                icon: None,
             },
         )
         .await

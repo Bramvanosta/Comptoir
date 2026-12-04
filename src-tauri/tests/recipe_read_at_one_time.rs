@@ -84,6 +84,7 @@ async fn a_recipe_is_read_as_it_was_at_the_first_read_whatever_is_written_meanwh
             unit: Unit::Kilogram,
             piece_weight: None,
             litre_weight: None,
+            icon: None,
         },
     )
     .await
@@ -145,6 +146,7 @@ async fn a_recipe_is_read_as_it_was_at_the_first_read_whatever_is_written_meanwh
                     unit: None,
                     piece_weight: None,
                     litre_weight: None,
+                    icon: None,
                 },
             )
             .await

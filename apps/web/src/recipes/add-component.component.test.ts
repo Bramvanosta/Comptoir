@@ -165,7 +165,14 @@ const answerTheTonkaCreated = (page: Page, unit: "gram" | "piece") =>
   answerCommand(page, {
     command: "createArticle",
     arguments: [{ name: TONKA.name, type: "ingredient", unit }],
-    answer: { ...TONKA, unit, type: "ingredient", pieceWeight: null, litreWeight: null },
+    answer: {
+      ...TONKA,
+      unit,
+      type: "ingredient",
+      icon: "bean",
+      pieceWeight: null,
+      litreWeight: null,
+    },
   });
 
 /** Answers the cost of the tart read again, from now on: the page reads it from the core. */

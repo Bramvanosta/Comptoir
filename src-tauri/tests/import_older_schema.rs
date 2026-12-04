@@ -324,3 +324,57 @@ async fn an_export_whose_text_is_not_in_utf_8_is_no_export() {
         0
     );
 }
+
+/// The icon each article keeps, by its identifier, as the table holds it.
+async fn icons_kept(database: &Database) -> Vec<(String, Option<String>)> {
+    sqlx::query_as("SELECT id, icon FROM article ORDER BY id")
+        .fetch_all(database.pool())
+        .await
+        .expect("the icons")
+}
+
+#[tokio::test]
+async fn cpt_25_7_ac4_each_article_of_an_older_schema_keeps_the_icon_its_name_suggests_once_imported_or_opened()
+ {
+    let folder = TempDir::new().expect("a folder");
+    let file = the_older_export(folder.path()).await;
+    let station = an_empty_station().await;
+    let opened_folder = TempDir::new().expect("a data folder");
+    std::fs::copy(&file, opened_folder.path().join("comptoir.db")).expect("the older database");
+
+    station
+        .database
+        .import_into_empty(&file)
+        .await
+        .expect("the import");
+    let opened = Database::open(opened_folder.path())
+        .await
+        .expect("the older database, migrated");
+
+    let suggested = vec![
+        (FLOUR.to_string(), Some("farine".to_string())),
+        (
+            "00000000-0000-4000-8000-000000000009".to_string(),
+            Some("beurre".to_string()),
+        ),
+        (
+            "00000000-0000-4000-8000-00000000000f".to_string(),
+            Some("sucre".to_string()),
+        ),
+    ];
+    assert_eq!(icons_kept(&station.database).await, suggested);
+    assert_eq!(icons_kept(&opened).await, suggested);
+    let listed = json_of(
+        list_articles_inner(&station.purchasing.ports())
+            .await
+            .expect("the articles"),
+    );
+    let icons: Vec<&Value> = listed["articles"]
+        .as_array()
+        .expect("the articles")
+        .iter()
+        .map(|article| &article["icon"])
+        .collect();
+    assert_eq!(icons, [&json!("beurre"), &json!("farine"), &json!("sucre")]);
+    opened.close().await;
+}

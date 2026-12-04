@@ -262,6 +262,7 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
             unit: Unit::Gram,
             piece_weight: None,
             litre_weight: None,
+            icon: None,
             actor: person(),
         },
     )));

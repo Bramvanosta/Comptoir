@@ -18,7 +18,7 @@ macro_rules! select_articles {
         concat!(
             "SELECT id, name, type, unit, piece_weight_numerator, piece_weight_denominator, ",
             "piece_weight_unit, litre_weight_numerator, litre_weight_denominator, ",
-            "litre_weight_unit FROM article ",
+            "litre_weight_unit, icon FROM article ",
             $rest
         )
     };
@@ -29,6 +29,7 @@ type ArticleRow = (
     String,
     String,
     String,
+    Option<String>,
     Option<String>,
     Option<String>,
     Option<String>,
@@ -91,7 +92,7 @@ fn unit_of(id: &str, name: &str) -> Result<Unit, sqlx::Error> {
 
 /// The article a row holds, through the domain.
 fn article_of(row: ArticleRow) -> Result<Article, sqlx::Error> {
-    let (id, name, word, unit, pn, pd, pu, ln, ld, lu) = row;
+    let (id, name, word, unit, pn, pd, pu, ln, ld, lu, icon) = row;
     let description = ArticleDescription {
         id: id_of("article", &id)?.into(),
         name,
@@ -99,6 +100,9 @@ fn article_of(row: ArticleRow) -> Result<Article, sqlx::Error> {
         unit: unit_of(&id, &unit)?,
         piece_weight: quantity_of(&id, "its weight of a piece", (pn, pd, pu))?,
         litre_weight: quantity_of(&id, "its weight of a litre", (ln, ld, lu))?,
+        // Null only between the migration that made the column and the icons given after it: the
+        // domain then gives the one the name suggests, as they are given.
+        icon,
     };
     Article::define(description).map_err(|refusal| corrupted("article", &id, &refusal.message))
 }
@@ -185,7 +189,8 @@ impl ArticleRepository for SqliteStores {
         let done = sqlx::query(
             "INSERT INTO article (id, name, folded_name, type, unit, piece_weight_numerator, \
              piece_weight_denominator, piece_weight_unit, litre_weight_numerator, \
-             litre_weight_denominator, litre_weight_unit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+             litre_weight_denominator, litre_weight_unit, icon) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
              ON CONFLICT (folded_name) DO NOTHING",
         )
         .bind(article.id().to_string())
@@ -199,6 +204,7 @@ impl ArticleRepository for SqliteStores {
         .bind(ln)
         .bind(ld)
         .bind(lu)
+        .bind(article.icon().as_str())
         .execute(self.connection())
         .await?;
         Ok(if done.rows_affected() == 1 {
@@ -221,8 +227,8 @@ impl ArticleRepository for SqliteStores {
         let done = sqlx::query(
             "UPDATE article SET name = ?, folded_name = ?, type = ?, unit = ?, \
              piece_weight_numerator = ?, piece_weight_denominator = ?, piece_weight_unit = ?, \
-             litre_weight_numerator = ?, litre_weight_denominator = ?, litre_weight_unit = ? \
-             WHERE id = ? AND NOT EXISTS \
+             litre_weight_numerator = ?, litre_weight_denominator = ?, litre_weight_unit = ?, \
+             icon = ? WHERE id = ? AND NOT EXISTS \
              (SELECT 1 FROM article AS other WHERE other.folded_name = ? AND other.id <> ?)",
         )
         .bind(article.name().value())
@@ -235,6 +241,7 @@ impl ArticleRepository for SqliteStores {
         .bind(ln)
         .bind(ld)
         .bind(lu)
+        .bind(article.icon().as_str())
         .bind(&id)
         .bind(article.name().folded())
         .bind(&id)
@@ -282,4 +289,41 @@ impl ArticlesKeptFromDeletion for SqliteStores {
     ) -> Result<Vec<Article>, sqlx::Error> {
         articles_by_ids(self.connection(), ids).await
     }
+}
+
+/// Gives each article kept without an icon, one kept before its column (migration 13), the icon its
+/// name suggests, or its type's, in one unit: run as the database opens after its migrations and
+/// as an import brings an export to the current schema. Changes nothing of an article that has one,
+/// and journals nothing: no person changed the article. Does nothing when the table has no such
+/// column, as under the migrations of a test.
+pub(crate) async fn give_each_article_its_icon(
+    connection: &mut sqlx::SqliteConnection,
+) -> Result<(), sqlx::Error> {
+    use sqlx::Connection;
+
+    let mut unit = connection.begin().await?;
+    let has_the_column: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('article') WHERE name = 'icon')",
+    )
+    .fetch_one(&mut *unit)
+    .await?;
+    if !has_the_column {
+        return Ok(());
+    }
+    let without: Vec<(String, String, String)> =
+        sqlx::query_as("SELECT id, name, type FROM article WHERE icon IS NULL")
+            .fetch_all(&mut *unit)
+            .await?;
+    for (id, name, word) in without {
+        let icon = match comptoir_icons::suggested_for(&name) {
+            Some(icon) => icon,
+            None => type_of(&id, &word)?.icon(),
+        };
+        sqlx::query("UPDATE article SET icon = ? WHERE id = ?")
+            .bind(icon.as_str())
+            .bind(&id)
+            .execute(&mut *unit)
+            .await?;
+    }
+    unit.commit().await
 }

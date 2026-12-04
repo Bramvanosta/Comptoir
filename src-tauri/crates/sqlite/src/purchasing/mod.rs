@@ -6,6 +6,8 @@
 //! corrupted one, and its read fails rather than give a value half read.
 
 mod articles;
+
+pub(crate) use articles::give_each_article_its_icon;
 mod offers;
 mod purchase_prices;
 mod suppliers;
