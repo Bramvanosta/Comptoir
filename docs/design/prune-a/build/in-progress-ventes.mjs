@@ -45,7 +45,7 @@ const MEANS = [
 ];
 const TODO = [
   ["green", "store", "Marché du samedi 28 nov., pas saisi", "208,68 € de carte sur le relevé l'attendent", "Saisir"],
-  ["signal", "coins", "Espèces : 20,00 € de moins que prévu", "Compté 550,60 €, attendu 570,60 €", "Expliquer"],
+  ["signal", "coins", "Espèces : 20,00 € de moins que prévu", "Compté 538,60 €, attendu 558,60 €", "Expliquer"],
   ["signal", "euro", "Virement de 64,00 € du 18 nov.", "Aucune commande en face", "Associer"],
   ["blue", "shopping-bag", "Ticket de caisse du 21 nov., 203,00 €", "Le solde de la commande Client exemple ?", "C'est le même"],
 ];
@@ -229,11 +229,12 @@ const scrCash = () => screen({ side: side("cpt", "especes"),
       X("ListRow", { hue: "slate", icon: "coins", badgeSize: 28, title: "Fond de caisse", subtitle: "au 1er nov.", value: "150,00 €" }),
       X("ListRow", { hue: "green", icon: "store", badgeSize: 28, title: "Salon de thé", subtitle: "export de la caisse", value: "+ 1 238,60 €" }),
       X("ListRow", { hue: "green", icon: "store", badgeSize: 28, title: "Marchés", subtitle: "4 saisis", value: "+ 682,00 €" }),
+      X("ListRow", { hue: "slate", icon: "receipt", badgeSize: 28, title: "Dépense, Placier exemple", subtitle: "21 nov., emplacement du marché", value: "− 12,00 €" }),
       ...[["9 nov.", "9 nov."], ["16 nov.", "17 nov."], ["23 nov.", "24 nov."]].map(([d, f]) =>
         X("ListRow", { hue: "slate", icon: "euro", badgeSize: 28, title: "Remis à la banque, " + d, subtitle: "retrouvé sur le relevé le " + f, subtitleTone: "good", value: "− 500,00 €" }))),
       gap(12, X("Lines", {},
-        X("Line", { label: "Attendu au 30 nov.", value: "570,60 €" }),
-        X("Line", { label: "Compté au 30 nov.", value: "550,60 €" }),
+        X("Line", { label: "Attendu au 30 nov.", value: "558,60 €" }),
+        X("Line", { label: "Compté au 30 nov.", value: "538,60 €" }),
         X("Line", { label: "Écart", value: "− 20,00 €", valueTone: "warn", total: true }))))),
   ],
   inspector: [
@@ -245,25 +246,27 @@ const scrCash = () => screen({ side: side("cpt", "especes"),
 
 // ---------- Dépenses: each with its category, its VAT and its bank line ----------
 // The proofs are a setting, off by default; off, nothing mentions them (decisions.md, "Sales and accounts, milestone V").
-// [date, who, category, amount TTC, VAT, bank]
+// [date, who, category, amount TTC, VAT, paid: true on the statement, "cash" from the till, false not yet]
+// A cash expense has no bank line: it leaves the till, and the cash screen counts it out.
 const SPEND = [
   ["28 nov.", "Laiterie exemple", "Achats", "161,20 €", "8,40 €", true],
   ["26 nov.", "Minoterie exemple", "Achats", "101,28 €", "5,28 €", true],
   ["24 nov.", "Grossiste exemple", "Achats", "335,96 €", "17,51 €", true],
-  ["15 nov.", "Grossiste exemple", "Achats", "38,90 €", "", true],
+  ["21 nov.", "Placier exemple", "Emplacement", "12,00 €", "", "cash"],
   ["12 nov.", "Électricité exemple", "Énergie", "142,30 €", "23,72 €", true],
   ["5 nov.", "Bailleur exemple", "Loyer", "680,00 €", "", true],
   ["3 nov.", "Emballages exemple", "Emballages", "30,66 €", "5,11 €", false],
 ];
 const scrSpend = () => screen({ side: side("cpt", "depenses"),
   toolbar: bar("Dépenses", "Novembre, 23 dépenses, 4 286,50 € TTC", X("PopUpButton", { value: "Novembre" }), X("ToolbarSeparator"), B("Lire une facture…", { icon: "receipt" }), B("Nouvelle dépense", { variant: "primary", icon: "plus" })),
-  content: X("Table", { columns: ["Dépense", end("TTC"), end("TVA"), "Banque"],
-    rows: SPEND.map((s, i) => ({ ...(i === 4 ? { selected: true } : {}), cells: [{ name: { hue: "slate", icon: "receipt", title: s[1], subtitle: `${s[0]}, ${s[2].toLowerCase()}` } }, { text: s[3] }, s[4] ? { text: s[4] } : "", s[5] ? { rate: "associée", tone: "good" } : { text: "à venir", tone: "muted", numeric: false }] })),
+  content: X("Table", { columns: ["Dépense", end("TTC"), end("TVA"), "Payée"],
+    rows: SPEND.map((s, i) => ({ ...(i === 4 ? { selected: true } : {}), cells: [{ name: { hue: "slate", icon: "receipt", title: s[1], subtitle: `${s[0]}, ${s[2].toLowerCase()}` } }, { text: s[3] }, s[4] ? { text: s[4] } : "", s[5] === "cash" ? { rate: "espèces", tone: "good" } : s[5] ? { rate: "relevé", tone: "good" } : { text: "à venir", tone: "muted", numeric: false }] })),
     add: "Nouvelle dépense" }),
   inspector: [
     X("InspectorHeader", { hue: "slate", icon: "receipt", title: "Électricité exemple", subtitle: "Prélevé le 12 nov., 142,30 € TTC" }),
     isec("Dépense", "", X("FieldGrid", { columns: "1fr 1fr" },
-      field("Catégorie", X("PopUpButton", { fill: true, value: "Énergie" })), field("TVA", tf("23,72 €", { align: "end", numeric: true }))),
+      field("Catégorie", X("PopUpButton", { fill: true, value: "Énergie" })), field("TVA", tf("23,72 €", { align: "end", numeric: true })),
+      field("Payée", X("PopUpButton", { fill: true, value: "Par la banque" }))),
       gap(12, field("Note", tf("Abonnement et consommation d'octobre")))),
     isec("Le relevé", "", X("Lines", {}, X("Line", { label: "PRLV ELECTRICITE EXEMPLE", detail: "12 nov.", detailTone: "good", value: "− 142,30 €" }))),
   ] });
@@ -339,8 +342,8 @@ export const SALES_BLOCK = {
     ["Encours-V-marche-photo", "Un marché lu sur la photo du carnet", () => scrReading("photo"), "La même lecture depuis une photo du carnet, arrivée par AirDrop comme dans IA1. La photo est gardée avec le marché."],
     ["Encours-V-caisse", "Importer l'export de la caisse", scrTill, "L'export de SumUp, un mois ou plus, en CSV ; son API plus tard si elle le permet. Chaque article de la caisse est relié une fois à un produit. Un solde de commande payé à la caisse est rattaché à sa commande, pour ne pas compter deux fois."],
     ["Encours-V-banque", "Associer le relevé", scrBank, "Le relevé importé en CSV ou OFX, aucune connexion à la banque. Chaque ligne est associée à ce qui l'explique : les versements SumUp aux ventes carte (frais déduits), les virements aux commandes, les prélèvements aux dépenses, les versements d'espèces à la caisse. Ce qui reste est proposé, jamais associé seul."],
-    ["Encours-V-especes", "Les espèces", scrCash, "Du fond de caisse au compte : ce qui est entré (caisse, marchés), ce qui est parti à la banque, ce qui devrait rester, ce qui a été compté. Un écart s'explique par une note."],
-    ["Encours-V-depenses", "Les dépenses", scrSpend, "Chaque dépense avec sa catégorie, sa TVA et sa ligne de banque. Les factures lues en M5 deviennent des dépenses. Les justificatifs sont une option des réglages, désactivée par défaut : désactivée, aucun écran ne les mentionne, celui-ci compris."],
+    ["Encours-V-especes", "Les espèces", scrCash, "Du fond de caisse au compte : ce qui est entré (caisse, marchés), ce qui est sorti (dépenses payées en espèces, remises à la banque), ce qui devrait rester, ce qui a été compté. Un écart s'explique par une note."],
+    ["Encours-V-depenses", "Les dépenses", scrSpend, "Chaque dépense avec sa catégorie, sa TVA et comment elle est payée : par la banque, retrouvée sur le relevé, ou en espèces, sortie de la caisse et comptée dans l'écran Espèces. Les factures lues en M5 deviennent des dépenses. Les justificatifs sont une option des réglages, désactivée par défaut : désactivée, aucun écran ne les mentionne, celui-ci compris."],
     ["Encours-V-commande", "Une commande et ses paiements", scrOrder, "La commande ne fait plus de devis : son numéro et celui de la facture viennent de l'outil du comptable. Les paiements sont notés, pas encaissés, et retrouvés sur le relevé ou dans la caisse."],
     ["Encours-V-clients", "Clients et points", scrClients, "Un fichier client simple : ses commandes, ses points, son contact et son accord pour être enregistré. Les points s'ajoutent à la main dès le début, par une carte sans contact plus tard."],
   ],
