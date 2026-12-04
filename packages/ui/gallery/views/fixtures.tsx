@@ -1,5 +1,7 @@
 import { type ReactElement, useRef, useState } from "react";
 import {
+  Badge,
+  BadgeColour,
   Banner,
   type BannerClock,
   type BannerClosing,
@@ -16,6 +18,7 @@ import {
   TabPanel,
   Tabs,
   TwoWaySwitch,
+  iconOf,
 } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
@@ -319,7 +322,23 @@ function ToldNote(): ReactElement {
   );
 }
 
+// An icon of the catalogue whose parts move on their own: the beaters of a hand mixer.
+const HandMixerIcon = iconOf("batteur");
+
 export const FIXTURE_VIEWS: readonly View[] = [
+  {
+    // A badge holding an icon of the catalogue, beside a text to move the pointer to: what the
+    // test of the motions hovers.
+    ...FIXTURE,
+    component: "badge",
+    state: "motion",
+    render: () => (
+      <div className="row">
+        <Badge colour={BadgeColour.CatAmber} icon={HandMixerIcon} />
+        <p>Batteur</p>
+      </div>
+    ),
+  },
   {
     // A button without a name, which a person who does not see the page cannot tell from another:
     // what the test of the accessibility check opens.

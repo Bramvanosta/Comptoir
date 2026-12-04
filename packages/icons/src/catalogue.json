@@ -1,0 +1,1841 @@
+[
+  {
+    "key": "tartelette",
+    "name": "Tartelette",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "gold",
+    "keywords": [
+      "tartelette"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "tarte",
+    "name": "Tarte",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "gold",
+    "keywords": [
+      "tarte"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "flan",
+    "name": "Flan",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "gold",
+    "keywords": [
+      "flan"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "eclair",
+    "name": "Éclair",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "copper",
+    "keywords": [
+      "eclair"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "chou",
+    "name": "Chou, chouquette",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "copper",
+    "keywords": [
+      "chou",
+      "chouquette"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "paris-brest",
+    "name": "Paris-brest",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "copper",
+    "keywords": [
+      "paris",
+      "brest"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "macaron",
+    "name": "Macaron",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "rose",
+    "keywords": [
+      "macaron"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "madeleine",
+    "name": "Madeleine",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "amber",
+    "keywords": [
+      "madeleine"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "financier",
+    "name": "Financier",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "amber",
+    "keywords": [
+      "financier"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "sable",
+    "name": "Sablé",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "amber",
+    "keywords": [
+      "sable"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cookie",
+    "name": "Cookie",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "amber",
+    "keywords": [
+      "cookie"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "meringue",
+    "name": "Meringue",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "lavender",
+    "keywords": [
+      "meringue"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "entremets",
+    "name": "Entremets",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "rose",
+    "keywords": [
+      "entremets"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "mille-feuille",
+    "name": "Mille-feuille",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "amber",
+    "keywords": [
+      "mille",
+      "feuille"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cannele",
+    "name": "Cannelé",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "copper",
+    "keywords": [
+      "cannele"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cake",
+    "name": "Cake",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "amber",
+    "keywords": [
+      "cake"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cupcake",
+    "name": "Cupcake",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "rose",
+    "keywords": [
+      "cupcake"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cake-slice",
+    "name": "Part de gâteau",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "rose",
+    "keywords": [
+      "part",
+      "de",
+      "gateau"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "scone",
+    "name": "Scone",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "amber",
+    "keywords": [
+      "scone"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "crepe",
+    "name": "Crêpe",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "gold",
+    "keywords": [
+      "crepe"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "gaufre",
+    "name": "Gaufre",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "gold",
+    "keywords": [
+      "gaufre"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "donut",
+    "name": "Beignet",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "copper",
+    "keywords": [
+      "beignet"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "dessert",
+    "name": "Dessert à l'assiette",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "rose",
+    "keywords": [
+      "dessert",
+      "assiette"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "ice-cream-cone",
+    "name": "Glace",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "blue",
+    "keywords": [
+      "glace"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "ice-cream-bowl",
+    "name": "Coupe glacée",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "blue",
+    "keywords": [
+      "coupe",
+      "glacee"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "candy",
+    "name": "Bonbon",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "rose",
+    "keywords": [
+      "bonbon"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "lollipop",
+    "name": "Sucette",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "rose",
+    "keywords": [
+      "sucette"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "croissant",
+    "name": "Croissant",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "amber",
+    "keywords": [
+      "croissant"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "pain-au-chocolat",
+    "name": "Pain au chocolat",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "amber",
+    "keywords": [
+      "pain",
+      "au",
+      "chocolat"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "brioche",
+    "name": "Brioche",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "amber",
+    "keywords": [
+      "brioche"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "chausson",
+    "name": "Chausson",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "amber",
+    "keywords": [
+      "chausson"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "baguette",
+    "name": "Pain",
+    "group": "Pâtisseries et viennoiseries",
+    "hue": "amber",
+    "keywords": [
+      "pain"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "quiche",
+    "name": "Quiche",
+    "group": "Salé",
+    "hue": "gold",
+    "keywords": [
+      "quiche"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "pizza",
+    "name": "Tarte salée",
+    "group": "Salé",
+    "hue": "copper",
+    "keywords": [
+      "tarte",
+      "salee"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "sandwich",
+    "name": "Sandwich",
+    "group": "Salé",
+    "hue": "amber",
+    "keywords": [
+      "sandwich"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "salad",
+    "name": "Salade",
+    "group": "Salé",
+    "hue": "green",
+    "keywords": [
+      "salade"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "soup",
+    "name": "Soupe",
+    "group": "Salé",
+    "hue": "copper",
+    "keywords": [
+      "soupe"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "egg-fried",
+    "name": "Oeuf au plat",
+    "group": "Salé",
+    "hue": "gold",
+    "keywords": [
+      "oeuf",
+      "au",
+      "plat"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "ham",
+    "name": "Jambon",
+    "group": "Salé",
+    "hue": "rose",
+    "keywords": [
+      "jambon"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "fish",
+    "name": "Saumon, poisson",
+    "group": "Salé",
+    "hue": "blue",
+    "keywords": [
+      "saumon",
+      "poisson"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "citron",
+    "name": "Citron",
+    "group": "Fruits et fruits secs",
+    "hue": "gold",
+    "keywords": [
+      "citron"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "citron-tranche",
+    "name": "Rondelle d'agrume",
+    "group": "Fruits et fruits secs",
+    "hue": "gold",
+    "keywords": [
+      "rondelle",
+      "agrume"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "citrus",
+    "name": "Agrume",
+    "group": "Fruits et fruits secs",
+    "hue": "amber",
+    "keywords": [
+      "agrume"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "fraise",
+    "name": "Fraise",
+    "group": "Fruits et fruits secs",
+    "hue": "red",
+    "keywords": [
+      "fraise"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "framboise",
+    "name": "Framboise",
+    "group": "Fruits et fruits secs",
+    "hue": "rose",
+    "keywords": [
+      "framboise"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "myrtille",
+    "name": "Myrtille, cassis",
+    "group": "Fruits et fruits secs",
+    "hue": "lavender",
+    "keywords": [
+      "myrtille",
+      "cassis"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cherry",
+    "name": "Cerise",
+    "group": "Fruits et fruits secs",
+    "hue": "red",
+    "keywords": [
+      "cerise"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "apple",
+    "name": "Pomme",
+    "group": "Fruits et fruits secs",
+    "hue": "green",
+    "keywords": [
+      "pomme"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "poire",
+    "name": "Poire",
+    "group": "Fruits et fruits secs",
+    "hue": "green",
+    "keywords": [
+      "poire"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "peche",
+    "name": "Pêche, abricot",
+    "group": "Fruits et fruits secs",
+    "hue": "amber",
+    "keywords": [
+      "peche",
+      "abricot"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "banana",
+    "name": "Banane",
+    "group": "Fruits et fruits secs",
+    "hue": "gold",
+    "keywords": [
+      "banane"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "ananas",
+    "name": "Ananas",
+    "group": "Fruits et fruits secs",
+    "hue": "gold",
+    "keywords": [
+      "ananas"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "figue",
+    "name": "Figue",
+    "group": "Fruits et fruits secs",
+    "hue": "lavender",
+    "keywords": [
+      "figue"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "grape",
+    "name": "Raisin",
+    "group": "Fruits et fruits secs",
+    "hue": "lavender",
+    "keywords": [
+      "raisin"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "rhubarbe",
+    "name": "Rhubarbe",
+    "group": "Fruits et fruits secs",
+    "hue": "rose",
+    "keywords": [
+      "rhubarbe"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "carrot",
+    "name": "Carotte",
+    "group": "Fruits et fruits secs",
+    "hue": "amber",
+    "keywords": [
+      "carotte"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "noix-de-coco",
+    "name": "Noix de coco",
+    "group": "Fruits et fruits secs",
+    "hue": "copper",
+    "keywords": [
+      "noix",
+      "de",
+      "coco"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "pistache",
+    "name": "Pistache",
+    "group": "Fruits et fruits secs",
+    "hue": "green",
+    "keywords": [
+      "pistache"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "amande",
+    "name": "Amande",
+    "group": "Fruits et fruits secs",
+    "hue": "copper",
+    "keywords": [
+      "amande"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "nut",
+    "name": "Noisette, noix",
+    "group": "Fruits et fruits secs",
+    "hue": "copper",
+    "keywords": [
+      "noisette",
+      "noix"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "bean",
+    "name": "Fève, grain",
+    "group": "Fruits et fruits secs",
+    "hue": "copper",
+    "keywords": [
+      "feve",
+      "grain"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "sprout",
+    "name": "Herbe fraîche",
+    "group": "Fruits et fruits secs",
+    "hue": "green",
+    "keywords": [
+      "herbe",
+      "fraiche"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "leafy-green",
+    "name": "Feuille, menthe",
+    "group": "Fruits et fruits secs",
+    "hue": "green",
+    "keywords": [
+      "feuille",
+      "menthe"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "flower",
+    "name": "Fleur comestible",
+    "group": "Fruits et fruits secs",
+    "hue": "rose",
+    "keywords": [
+      "fleur",
+      "comestible"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "farine",
+    "name": "Farine",
+    "group": "Épicerie et crèmerie",
+    "hue": "slate",
+    "keywords": [
+      "farine"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "wheat",
+    "name": "Blé, céréale",
+    "group": "Épicerie et crèmerie",
+    "hue": "gold",
+    "keywords": [
+      "ble",
+      "cereale"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "sucre",
+    "name": "Sucre",
+    "group": "Épicerie et crèmerie",
+    "hue": "slate",
+    "keywords": [
+      "sucre"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "sel",
+    "name": "Sel",
+    "group": "Épicerie et crèmerie",
+    "hue": "slate",
+    "keywords": [
+      "sel"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "beurre",
+    "name": "Beurre",
+    "group": "Épicerie et crèmerie",
+    "hue": "gold",
+    "keywords": [
+      "beurre"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "creme",
+    "name": "Crème",
+    "group": "Épicerie et crèmerie",
+    "hue": "blue",
+    "keywords": [
+      "creme"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "milk",
+    "name": "Lait",
+    "group": "Épicerie et crèmerie",
+    "hue": "blue",
+    "keywords": [
+      "lait"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "fromage",
+    "name": "Fromage",
+    "group": "Épicerie et crèmerie",
+    "hue": "gold",
+    "keywords": [
+      "fromage"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "egg",
+    "name": "Oeuf",
+    "group": "Épicerie et crèmerie",
+    "hue": "amber",
+    "keywords": [
+      "oeuf"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "chocolat",
+    "name": "Chocolat",
+    "group": "Épicerie et crèmerie",
+    "hue": "copper",
+    "keywords": [
+      "chocolat"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cacao",
+    "name": "Cacao",
+    "group": "Épicerie et crèmerie",
+    "hue": "copper",
+    "keywords": [
+      "cacao"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "pot-pate",
+    "name": "Praliné, pâte à tartiner",
+    "group": "Épicerie et crèmerie",
+    "hue": "copper",
+    "keywords": [
+      "praline",
+      "pate",
+      "tartiner"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "vanille",
+    "name": "Vanille",
+    "group": "Épicerie et crèmerie",
+    "hue": "lavender",
+    "keywords": [
+      "vanille"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cannelle",
+    "name": "Cannelle, épice",
+    "group": "Épicerie et crèmerie",
+    "hue": "copper",
+    "keywords": [
+      "cannelle",
+      "epice"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "miel",
+    "name": "Miel",
+    "group": "Épicerie et crèmerie",
+    "hue": "gold",
+    "keywords": [
+      "miel"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "confiture",
+    "name": "Confiture",
+    "group": "Épicerie et crèmerie",
+    "hue": "red",
+    "keywords": [
+      "confiture"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "huile",
+    "name": "Huile",
+    "group": "Épicerie et crèmerie",
+    "hue": "gold",
+    "keywords": [
+      "huile"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "gelatine",
+    "name": "Gélatine",
+    "group": "Épicerie et crèmerie",
+    "hue": "slate",
+    "keywords": [
+      "gelatine"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "droplets",
+    "name": "Arôme, sirop",
+    "group": "Épicerie et crèmerie",
+    "hue": "blue",
+    "keywords": [
+      "arome",
+      "sirop"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "hop",
+    "name": "Levure, houblon",
+    "group": "Épicerie et crèmerie",
+    "hue": "green",
+    "keywords": [
+      "levure",
+      "houblon"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "wheat-off",
+    "name": "Sans gluten",
+    "group": "Épicerie et crèmerie",
+    "hue": "green",
+    "keywords": [
+      "sans",
+      "gluten"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "milk-off",
+    "name": "Sans lactose",
+    "group": "Épicerie et crèmerie",
+    "hue": "green",
+    "keywords": [
+      "sans",
+      "lactose"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "vegan",
+    "name": "Végétal",
+    "group": "Épicerie et crèmerie",
+    "hue": "green",
+    "keywords": [
+      "vegetal"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "the",
+    "name": "Thé en feuilles",
+    "group": "Thé et boissons",
+    "hue": "green",
+    "keywords": [
+      "the",
+      "en",
+      "feuilles"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "sachet-the",
+    "name": "Sachet de thé",
+    "group": "Thé et boissons",
+    "hue": "green",
+    "keywords": [
+      "sachet",
+      "de",
+      "the"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "theiere",
+    "name": "Théière",
+    "group": "Thé et boissons",
+    "hue": "green",
+    "keywords": [
+      "theiere"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "tasse-the",
+    "name": "Tasse de thé",
+    "group": "Thé et boissons",
+    "hue": "green",
+    "keywords": [
+      "tasse",
+      "de",
+      "the"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "matcha",
+    "name": "Matcha",
+    "group": "Thé et boissons",
+    "hue": "green",
+    "keywords": [
+      "matcha"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "coffee",
+    "name": "Café",
+    "group": "Thé et boissons",
+    "hue": "copper",
+    "keywords": [
+      "cafe"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "chocolat-chaud",
+    "name": "Chocolat chaud",
+    "group": "Thé et boissons",
+    "hue": "copper",
+    "keywords": [
+      "chocolat",
+      "chaud"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "jus",
+    "name": "Jus de fruits",
+    "group": "Thé et boissons",
+    "hue": "amber",
+    "keywords": [
+      "jus",
+      "de",
+      "fruits"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "limonade",
+    "name": "Limonade",
+    "group": "Thé et boissons",
+    "hue": "blue",
+    "keywords": [
+      "limonade"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cup-soda",
+    "name": "Boisson fraîche",
+    "group": "Thé et boissons",
+    "hue": "blue",
+    "keywords": [
+      "boisson",
+      "fraiche"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "glass-water",
+    "name": "Eau",
+    "group": "Thé et boissons",
+    "hue": "blue",
+    "keywords": [
+      "eau"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "wine",
+    "name": "Vin",
+    "group": "Thé et boissons",
+    "hue": "red",
+    "keywords": [
+      "vin"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "beer",
+    "name": "Bière, cidre",
+    "group": "Thé et boissons",
+    "hue": "gold",
+    "keywords": [
+      "biere",
+      "cidre"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "martini",
+    "name": "Cocktail",
+    "group": "Thé et boissons",
+    "hue": "rose",
+    "keywords": [
+      "cocktail"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "bottle-wine",
+    "name": "Bouteille",
+    "group": "Thé et boissons",
+    "hue": "red",
+    "keywords": [
+      "bouteille"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "fouet",
+    "name": "Fouet",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "fouet"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "rouleau",
+    "name": "Rouleau",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "rouleau"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "poche",
+    "name": "Poche à douille",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "poche",
+      "douille"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cercle",
+    "name": "Cercle à tarte",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "cercle",
+      "tarte"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "maryse",
+    "name": "Maryse",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "maryse"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "spatule-coudee",
+    "name": "Spatule coudée",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "spatule",
+      "coudee"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "tamis",
+    "name": "Tamis",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "tamis"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cul-de-poule",
+    "name": "Cul-de-poule",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "cul",
+      "de",
+      "poule"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "couteau",
+    "name": "Couteau",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "couteau"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "emporte-piece",
+    "name": "Emporte-pièce",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "emporte",
+      "piece"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "scissors",
+    "name": "Ciseaux",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "ciseaux"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "paintbrush",
+    "name": "Pinceau",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "pinceau"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "ruler",
+    "name": "Règle",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "regle"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "casserole",
+    "name": "Casserole",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "casserole"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cooking-pot",
+    "name": "Marmite",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "marmite"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "plaque-four",
+    "name": "Plaque à pâtisserie",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "plaque",
+      "patisserie"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "balance",
+    "name": "Balance",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "balance"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "thermometer",
+    "name": "Thermomètre",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "thermometre"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "thermometer-snowflake",
+    "name": "Relevé de froid",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "releve",
+      "de",
+      "froid"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "timer",
+    "name": "Minuteur",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "minuteur"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "hourglass",
+    "name": "Repos",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "repos"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "chalumeau",
+    "name": "Chalumeau",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "chalumeau"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "four",
+    "name": "Four",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "four"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "plaque-cuisson",
+    "name": "Plaque de cuisson",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "plaque",
+      "de",
+      "cuisson"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "flame",
+    "name": "Feu, gaz",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "feu",
+      "gaz"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "batteur",
+    "name": "Batteur électrique",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "batteur",
+      "electrique"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "robot-patissier",
+    "name": "Robot pâtissier",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "robot",
+      "patissier"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "mixeur-plongeant",
+    "name": "Mixeur plongeant",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "mixeur",
+      "plongeant"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "blender",
+    "name": "Blender",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "blender"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "microwave",
+    "name": "Micro-ondes",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "micro",
+      "ondes"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "refrigerator",
+    "name": "Froid",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "froid"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "snowflake",
+    "name": "Surgélation",
+    "group": "Ustensiles et appareils",
+    "hue": "signal",
+    "keywords": [
+      "surgelation"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "chef-hat",
+    "name": "Toque",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "toque"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "utensils",
+    "name": "Couverts",
+    "group": "Ustensiles et appareils",
+    "hue": "slate",
+    "keywords": [
+      "couverts"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "boite",
+    "name": "Boîte à pâtisserie",
+    "group": "Boutique et emballages",
+    "hue": "blue",
+    "keywords": [
+      "boite",
+      "patisserie"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "gobelet",
+    "name": "Gobelet",
+    "group": "Boutique et emballages",
+    "hue": "blue",
+    "keywords": [
+      "gobelet"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "shopping-bag",
+    "name": "Sachet",
+    "group": "Boutique et emballages",
+    "hue": "blue",
+    "keywords": [
+      "sachet"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "package",
+    "name": "Carton",
+    "group": "Boutique et emballages",
+    "hue": "blue",
+    "keywords": [
+      "carton"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "package-open",
+    "name": "Livraison reçue",
+    "group": "Boutique et emballages",
+    "hue": "blue",
+    "keywords": [
+      "livraison",
+      "recue"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "gift",
+    "name": "Coffret cadeau",
+    "group": "Boutique et emballages",
+    "hue": "rose",
+    "keywords": [
+      "coffret",
+      "cadeau"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "sticker",
+    "name": "Étiquette",
+    "group": "Boutique et emballages",
+    "hue": "blue",
+    "keywords": [
+      "etiquette"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "tag",
+    "name": "Prix",
+    "group": "Boutique et emballages",
+    "hue": "blue",
+    "keywords": [
+      "prix"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "cloche",
+    "name": "Cloche à gâteau",
+    "group": "Boutique et emballages",
+    "hue": "copper",
+    "keywords": [
+      "cloche",
+      "gateau"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "hand-platter",
+    "name": "Service à table",
+    "group": "Boutique et emballages",
+    "hue": "copper",
+    "keywords": [
+      "service",
+      "table"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "store",
+    "name": "Boutique",
+    "group": "Boutique et emballages",
+    "hue": "blue",
+    "keywords": [
+      "boutique"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "receipt-euro",
+    "name": "Ticket",
+    "group": "Boutique et emballages",
+    "hue": "slate",
+    "keywords": [
+      "ticket"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "coins",
+    "name": "Caisse",
+    "group": "Boutique et emballages",
+    "hue": "gold",
+    "keywords": [
+      "caisse"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "shopping-basket",
+    "name": "Panier",
+    "group": "Boutique et emballages",
+    "hue": "blue",
+    "keywords": [
+      "panier"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "truck",
+    "name": "Livraison",
+    "group": "Boutique et emballages",
+    "hue": "blue",
+    "keywords": [
+      "livraison"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "galette",
+    "name": "Galette des rois",
+    "group": "Fêtes et saisons",
+    "hue": "gold",
+    "keywords": [
+      "galette",
+      "des",
+      "rois"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "buche",
+    "name": "Bûche",
+    "group": "Fêtes et saisons",
+    "hue": "copper",
+    "keywords": [
+      "buche"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "oeuf-paques",
+    "name": "Pâques",
+    "group": "Fêtes et saisons",
+    "hue": "lavender",
+    "keywords": [
+      "paques"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "sapin",
+    "name": "Noël",
+    "group": "Fêtes et saisons",
+    "hue": "green",
+    "keywords": [
+      "noel"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "candy-cane",
+    "name": "Sucre d'orge",
+    "group": "Fêtes et saisons",
+    "hue": "red",
+    "keywords": [
+      "sucre",
+      "orge"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "heart",
+    "name": "Saint-Valentin",
+    "group": "Fêtes et saisons",
+    "hue": "rose",
+    "keywords": [
+      "saint",
+      "valentin"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "party-popper",
+    "name": "Fête",
+    "group": "Fêtes et saisons",
+    "hue": "rose",
+    "keywords": [
+      "fete"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "star",
+    "name": "Nouveauté",
+    "group": "Fêtes et saisons",
+    "hue": "gold",
+    "keywords": [
+      "nouveaute"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "sparkles",
+    "name": "Édition limitée",
+    "group": "Fêtes et saisons",
+    "hue": "lavender",
+    "keywords": [
+      "edition",
+      "limitee"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "flower-2",
+    "name": "Printemps",
+    "group": "Fêtes et saisons",
+    "hue": "rose",
+    "keywords": [
+      "printemps"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "sun",
+    "name": "Été",
+    "group": "Fêtes et saisons",
+    "hue": "gold",
+    "keywords": [
+      "ete"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "leaf",
+    "name": "Automne",
+    "group": "Fêtes et saisons",
+    "hue": "copper",
+    "keywords": [
+      "automne"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "wheat",
+    "name": "Gluten",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "gluten"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "shrimp",
+    "name": "Crustacés",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "crustaces"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "egg",
+    "name": "Oeufs",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "oeufs"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "fish",
+    "name": "Poissons",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "poissons"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "arachide",
+    "name": "Arachides",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "arachides"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "bean",
+    "name": "Soja",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "soja"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "milk",
+    "name": "Lait",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "lait"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "nut",
+    "name": "Fruits à coque",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "fruits",
+      "coque"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "celeri",
+    "name": "Céleri",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "celeri"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "moutarde",
+    "name": "Moutarde",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "moutarde"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "sesame",
+    "name": "Sésame",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "sesame"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "sulfites",
+    "name": "Sulfites",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "sulfites"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "lupin",
+    "name": "Lupin",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "lupin"
+    ],
+    "motion": "own"
+  },
+  {
+    "key": "shell",
+    "name": "Mollusques",
+    "group": "Allergènes",
+    "hue": "amber",
+    "keywords": [
+      "mollusques"
+    ],
+    "motion": "own"
+  }
+]

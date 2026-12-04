@@ -1,4 +1,3 @@
-import CitrusIcon from "lucide-react/icons/citrus";
 import type { ReactElement } from "react";
 import {
   BadgeColour,
@@ -7,12 +6,15 @@ import {
   ButtonVariant,
   Field,
   FieldType,
-  Popover,
+  iconOf,
   PointTone,
+  Popover,
   TriggerLook,
 } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
+
+const CitrusIcon = iconOf("citrus");
 
 const POPOVER = { component: "popover", isFixture: false, interaction: Interaction.None } as const;
 

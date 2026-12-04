@@ -1,11 +1,12 @@
-import CitrusIcon from "lucide-react/icons/citrus";
-import CookieIcon from "lucide-react/icons/cookie";
-import LayersIcon from "lucide-react/icons/layers";
-import TriangleAlertIcon from "lucide-react/icons/triangle-alert";
 import type { ReactElement } from "react";
-import { BadgeColour, type FilterChip, FilterChips } from "../../src/index.ts";
+import { BadgeColour, type FilterChip, FilterChips, iconOf } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
+
+const CitrusIcon = iconOf("citrus");
+const CookieIcon = iconOf("cookie");
+const LayersIcon = iconOf("layers");
+const TriangleAlertIcon = iconOf("triangle-alert");
 
 const FILTER_CHIPS = {
   component: "filter-chips",

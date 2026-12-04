@@ -19,17 +19,12 @@ export {
   type ConfirmationDialogProps,
 } from "./confirmation-dialog/confirmation-dialog.tsx";
 export { Field, type FieldProps, FieldType } from "./field/field.tsx";
-export { showFocusRingsFromKeys } from "./focus-ring/keys-focus.ts";
 export {
   type FilterChip,
   FilterChips,
   type FilterChipsProps,
 } from "./filter-chips/filter-chips.tsx";
-export {
-  type InlineFieldProps,
-  InlineField,
-  InlineFieldSize,
-} from "./inline-field/inline-field.tsx";
+export { showFocusRingsFromKeys } from "./focus-ring/keys-focus.ts";
 export {
   BookOpenIcon,
   BotIcon,
@@ -49,7 +44,9 @@ export {
   HandIcon,
   HistoryIcon,
   type Icon,
+  type IconAttributes,
   ImageIcon,
+  iconOf,
   LayersIcon,
   LeafIcon,
   MilkIcon,
@@ -71,6 +68,11 @@ export {
   WheatIcon,
   XIcon,
 } from "./icons.tsx";
+export {
+  InlineField,
+  type InlineFieldProps,
+  InlineFieldSize,
+} from "./inline-field/inline-field.tsx";
 export { Menu, type MenuItem, MenuItemTone, type MenuProps } from "./menu/menu.tsx";
 export { OverlayLayer, type OverlayLayerProps } from "./overlay-layer/overlay-layer.tsx";
 export { Panel, type PanelProps } from "./panel/panel.tsx";
@@ -94,8 +96,8 @@ export { Tag, type TagProps, TagTone } from "./tag/tag.tsx";
 export {
   type ButtonTrigger,
   type ChipTrigger,
-  type PointTrigger,
   PointTone,
+  type PointTrigger,
   type Trigger,
   TriggerLook,
 } from "./trigger/trigger.tsx";

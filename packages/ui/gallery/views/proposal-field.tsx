@@ -1,10 +1,11 @@
-import CitrusIcon from "lucide-react/icons/citrus";
-import LayersIcon from "lucide-react/icons/layers";
-import WheatIcon from "lucide-react/icons/wheat";
 import { type ReactElement, useState } from "react";
-import { BadgeColour, type Proposal, ProposalField } from "../../src/index.ts";
+import { BadgeColour, iconOf, type Proposal, ProposalField } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
+
+const CitrusIcon = iconOf("citrus");
+const LayersIcon = iconOf("layers");
+const WheatIcon = iconOf("wheat");
 
 const PROPOSAL_FIELD = {
   component: "proposal-field",

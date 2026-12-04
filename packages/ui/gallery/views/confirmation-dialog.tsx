@@ -1,8 +1,9 @@
-import Trash2Icon from "lucide-react/icons/trash-2";
 import type { ReactElement } from "react";
-import { ButtonVariant, ConfirmationDialog } from "../../src/index.ts";
+import { ButtonVariant, ConfirmationDialog, iconOf } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
+
+const Trash2Icon = iconOf("trash-2");
 
 const DIALOG = { component: "dialog", isFixture: false, interaction: Interaction.None } as const;
 

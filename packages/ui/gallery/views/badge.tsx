@@ -1,17 +1,18 @@
-import BotIcon from "lucide-react/icons/bot";
-import CakeSliceIcon from "lucide-react/icons/cake-slice";
-import CitrusIcon from "lucide-react/icons/citrus";
-import CookieIcon from "lucide-react/icons/cookie";
-import DessertIcon from "lucide-react/icons/dessert";
-import LayersIcon from "lucide-react/icons/layers";
-import PackageIcon from "lucide-react/icons/package";
-import ShoppingBasketIcon from "lucide-react/icons/shopping-basket";
-import TriangleAlertIcon from "lucide-react/icons/triangle-alert";
-import UserIcon from "lucide-react/icons/user";
-import WheatIcon from "lucide-react/icons/wheat";
-import { Badge, BadgeColour, BadgeSize, type Icon } from "../../src/index.ts";
+import { Badge, BadgeColour, BadgeSize, type Icon, iconOf } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
+
+const BotIcon = iconOf("bot");
+const CakeSliceIcon = iconOf("cake-slice");
+const CitrusIcon = iconOf("citrus");
+const CookieIcon = iconOf("cookie");
+const DessertIcon = iconOf("dessert");
+const LayersIcon = iconOf("layers");
+const PackageIcon = iconOf("package");
+const ShoppingBasketIcon = iconOf("shopping-basket");
+const TriangleAlertIcon = iconOf("triangle-alert");
+const UserIcon = iconOf("user");
+const WheatIcon = iconOf("wheat");
 
 const BADGE = {
   component: "badge",

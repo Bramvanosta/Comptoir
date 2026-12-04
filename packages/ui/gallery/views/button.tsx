@@ -1,9 +1,10 @@
-import EllipsisIcon from "lucide-react/icons/ellipsis";
-import PlusIcon from "lucide-react/icons/plus";
-import Trash2Icon from "lucide-react/icons/trash-2";
-import { Button, ButtonSize, ButtonVariant } from "../../src/index.ts";
+import { Button, ButtonSize, ButtonVariant, iconOf } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
+
+const EllipsisIcon = iconOf("ellipsis");
+const PlusIcon = iconOf("plus");
+const Trash2Icon = iconOf("trash-2");
 
 const BUTTON = { component: "button", isFixture: false, interaction: Interaction.None } as const;
 

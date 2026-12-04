@@ -35,7 +35,10 @@ export type BadgeProps = {
   readonly label?: string;
 };
 
-/** An icon on a square of its colour, which tells a category or a type at a glance. */
+/**
+ * An icon on a square of its colour, which tells a category or a type at a glance. It holds its
+ * icon: hovered, the icon plays its motion once.
+ */
 export function Badge({
   colour,
   icon: BadgeIcon,
@@ -45,7 +48,7 @@ export function Badge({
   const meaning =
     label === undefined ? { "aria-hidden": true } : { role: "img", "aria-label": label };
   return (
-    <span {...meaning} className="ui-badge" data-colour={colour} data-size={size}>
+    <span {...meaning} className="ui-badge" data-colour={colour} data-size={size} data-icon-holder>
       <BadgeIcon />
     </span>
   );

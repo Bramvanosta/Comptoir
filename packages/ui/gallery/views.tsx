@@ -9,6 +9,7 @@ import { INLINE_FIELD_VIEWS } from "./views/inline-field.tsx";
 import { LAYER_VIEWS } from "./views/layer.tsx";
 import { FILTER_CHIPS_VIEWS } from "./views/filter-chips.tsx";
 import { FIXTURE_VIEWS } from "./views/fixtures.tsx";
+import { ICON_VIEWS } from "./views/icon.tsx";
 import { MENU_VIEWS } from "./views/menu.tsx";
 import { PANEL_VIEWS } from "./views/panel.tsx";
 import { POPOVER_VIEWS } from "./views/popover.tsx";
@@ -54,6 +55,7 @@ export const VIEWS: readonly View[] = [
   ...PANEL_VIEWS,
   ...TAG_VIEWS,
   ...BADGE_VIEWS,
+  ...ICON_VIEWS,
   ...FILTER_CHIPS_VIEWS,
   ...TABS_VIEWS,
   ...TWO_WAY_SWITCH_VIEWS,
