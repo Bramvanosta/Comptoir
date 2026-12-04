@@ -1002,19 +1002,22 @@ export function forecast(EX) {
       [...EX.sales.map((s) => { const ca = Y1.sale(s.key), v = Y1.saleCost(s.key); return ["row", s.name, KIND[s.kind], subtitle(s), ca, pct(ca / CA1, 0), ca ? pct((ca - v) / ca, 0) : "–", s.source || ""]; }),
         ["total", "Total", "", "", CA1, "100 %", pct(MARGIN1 / CA1, 0), ""]], ["15%", "16%", "39%", "11%", "6%", "6%", "7%"]));
   const pSalesMonths = () => page(4, "Les ventes, mois par mois",
-    T("div", {}, h3("Ce que rapporte chaque vente, et ce qu'il en reste"), T("div", { style: { display: "grid", gridTemplateColumns: "170px 1fr", gap: "9px 14px", alignItems: "center" } },
+    // the legend beside the heading and the bars closer together: the table under them keeps its room
+    T("div", {}, T("div", { style: { display: "flex", alignItems: "baseline", gap: 24 } }, h3("Ce que rapporte chaque vente, et ce qu'il en reste"),
+      T("div", { style: { display: "flex", gap: 18, fontSize: 11.5, color: SOFT } },
+        T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, background: ACC, marginRight: 6 } }), "la marge"),
+        T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, border: `1.5px solid ${ACC}`, boxSizing: "border-box", marginRight: 6 } }), "les ingrédients et les parts des ventes"))),
+      T("div", { style: { display: "grid", gridTemplateColumns: "max-content 1fr", gap: "6px 16px", alignItems: "center" } },
       ...EX.sales.slice().sort((a, b) => Y1.sale(b.key) - Y1.sale(a.key)).flatMap((s) => {
         const ca = Y1.sale(s.key), m = ca - Y1.saleCost(s.key), top = Math.max(...EX.sales.map((x) => Y1.sale(x.key))) || 1;
         return [T("span", { style: { fontSize: 13 } }, s.name), T("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
-          T("div", { style: { width: `${(ca / top) * 78}%`, height: 18, display: "flex", border: `1.5px solid ${ACC}`, boxSizing: "border-box" } }, T("i", { style: { width: `${ca ? (m / ca) * 100 : 0}%`, background: ACC } })),
+          T("div", { style: { width: `${(ca / top) * 78}%`, height: 16, display: "flex", border: `1.5px solid ${ACC}`, boxSizing: "border-box" } }, T("i", { style: { width: `${ca ? (m / ca) * 100 : 0}%`, background: ACC } })),
           T("span", { style: { fontSize: 12.5, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" } }, `${eur(ca)}, dont ${eur(m)} de marge`))];
       })),
-      T("div", { style: { display: "flex", gap: 18, fontSize: 11.5, color: SOFT, marginTop: 8, paddingLeft: 184 } },
-        T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, background: ACC, marginRight: 6 } }), "la marge"),
-        T("span", {}, T("i", { style: { display: "inline-block", width: 12, height: 10, border: `1.5px solid ${ACC}`, boxSizing: "border-box", marginRight: 6 } }), "les ingrédients et les parts des ventes"))),
+      ),
     T("div", {}, h3("Mois par mois"), ptab(["", ...MONTHS, "Total"],
       [...EX.sales.map((s) => ["row", s.name, ...Y1.rows.map((r) => r.per[s.key].ca), Y1.sale(s.key)]), ["total", "Chiffre d'affaires", ...Y1.rows.map((r) => r.ca), CA1]],
-      ["17%", ...MONTHS.map(() => "6.2%"), "8.6%"])));
+      ["16%", ...MONTHS.map(() => "6.3%"), "8.4%"], true)));
   const pCharges = () => page(7, "Les charges",
     T("div", { style: { display: "grid", gridTemplateColumns: "1.25fr 1fr", gap: 36 } },
       T("div", {}, h3("Chaque mois et chaque année"), ptab(["", "Fourchette", "Mois", "An", "Source"], [
