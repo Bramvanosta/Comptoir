@@ -245,9 +245,6 @@ security-framework = { version = "=3.7.0" }
 # Whether the volume the application runs from is mounted read-only (`statfs`, `updates/app_bundle.rs`),
 # the disk image an update cannot replace: the version the lockfile already holds.
 libc = { version = "=0.2.191", default-features = false }
-# The Keychain, where the assistant's key is kept (`assistant/keychain.rs`): a generic password.
-# The version native-tls already builds, released 2026-02-20.
-security-framework = { version = "=3.7.0" }
 
 [dev-dependencies]
 # The errors of a signature the updater plugin gives, built by the tests that tell them from a
