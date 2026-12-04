@@ -22,7 +22,8 @@ const REC = [
   ["Meringue italienne", "bas", "600 g", "4,00 €", "kg", 2], ["Crème pâtissière vanille", "bas", "1,8 kg", "4,10 €", "kg", 2],
 ];
 const pct = (m) => m.toFixed(1).replace(".", ",") + " %";
-const tone = (m, t) => (m >= t ? "good" : m >= t - 5 ? "warn" : "bad");
+// Q-1009: green at the target or above, red under it; amber is only for an incomplete cost.
+const tone = (m, t) => (m >= t ? "good" : "bad");
 
 // ---------- the frame ----------
 const NAV = (pill = true) => [
@@ -81,7 +82,7 @@ const STEPS = [
 ];
 const stepEditor = X("FieldGrid", { columns: "1fr 1.6fr 1fr" },
   field("Travail", tf("", { placeholder: "min", align: "end" })),
-  field("Appareil et durée", T("div", { style: { display: "flex", gap: 6 } }, X("PopUpButton", { icon: "flame", value: "Four ventilé", width: "100%" }), tf("25 min", { align: "end", numeric: true, width: 76 }))),
+  field("Appareil et durée", T("div", { style: { display: "flex", gap: 6 } }, X("PopUpButton", { icon: "flame", value: "Four ventilé" }), tf("25 min", { align: "end", numeric: true, width: 76 }))),
   field("Repos", tf("", { placeholder: "min", align: "end" })));
 const stepList = (steps, open) => X("List", {}, steps.map((s, i) => i === open
   ? X("StepRow", { number: i + 1, text: s[0], selected: true }, stepEditor, X("Text", { tone: "muted", size: "small" }, "Énergie 0,38 € : 6 kW × 25 min × 60 % × 0,25 € le kWh"))
@@ -212,7 +213,7 @@ const scrVenue = () => screen({ nav: "ren", item: "venue",
   content: [
     sec("L'établissement", "", X("Panel", {}, X("FieldGrid", {},
       field("Nom", tf("Pâtisserie exemple")),
-      field("Fuseau horaire", X("PopUpButton", { icon: "globe", value: "Europe/Paris, heure de Paris", width: "100%" }), "Il dit quel jour on est : un prix daté de demain attend minuit pour compter."),
+      field("Fuseau horaire", X("PopUpButton", { icon: "globe", value: "Europe/Paris, heure de Paris" }), "Il dit quel jour on est : un prix daté de demain attend minuit pour compter."),
       field("TVA", T("div", {}, X("Segmented", { items: ["Assujettie à la TVA", "Sans TVA"], label: "TVA" })))))),
     sec("Le travail", "", X("Panel", {}, figureHead("Taux horaire cible", "20,00 €", "de l'heure", "rose", "hand"),
       T("div", { style: { marginTop: 16 } }, X("Lines", {}, X("Line", { label: "20,00 € de l'heure", value: "depuis le 1er nov. 2026" }), X("Line", { label: "18,00 € de l'heure", value: "du 1er sept. au 31 oct.", valueTone: "muted" }))),
@@ -261,8 +262,9 @@ const ev = (hue, icon, actor, verb, object, detail, time, selected) => X("EventR
 const scrAct = () => screen({ nav: "act",
   toolbar: X("Toolbar", { title: "Activité", subtitle: "Ce qui a changé, du plus récent au plus ancien" }, X("Segmented", { items: ["Tout", "Ce poste", "Assistant exemple", "Système"], label: "Qui" }), X("SearchField", { placeholder: "Chercher", shortcut: "⌘F", width: 160 })),
   content: [
-    sec("À valider", "1", X("List", { accent: true }, X("RequestRow", { hue: "blue", icon: "bot", actor: "Assistant exemple", verb: "propose de changer le prix de", object: "Farine T55", detail: "Minoterie exemple, sac de 25 kg : 0,92 € devient 0,98 € le kg, à partir du 1er déc. Demandé à 14:20, d'après une facture." }, B("Refuser", { size: "small" }), B("Valider", { size: "small", variant: "primary" })))),
+    sec("À valider", "1", X("List", { accent: true }, X("RequestRow", { hue: "blue", icon: "bot", actor: "Assistant exemple", verb: "demande de supprimer la recette", object: "Tarte fine aux pommes", detail: "8 parts par fournée, vendue sur 2 canaux. Demandé à 15:40." }, B("Refuser", { size: "small" }), B("Valider", { size: "small", variant: "primary" })))),
     sec("Aujourd'hui", "", X("List", {},
+      ev("blue", "bot", "Assistant exemple", "a ajouté un prix à", "Farine T55", "Minoterie exemple, sac de 25 kg : 0,92 € devient 0,98 € le kg, à partir du 1er déc.", "14:20"),
       ev("blue", "bot", "Assistant exemple", "a ajouté un prix à", "Beurre doux 82 %", "Laiterie exemple, plaque de 1 kg : 9,10 € devient 9,40 €.", "14:12"),
       ev("blue", "bot", "Assistant exemple", "a créé la recette", "Financier noisette", "8 composants, 5 étapes.", "14:10"),
       ev("slate", "user", "Ce poste", "a modifié", "Tartelette citron meringuée", "Crème citron : 550 g devient 600 g.", "11:32", true))),
@@ -295,7 +297,7 @@ const newSheet = X("Sheet", { x: 436, width: 640, title: "Nouvel article", text:
   X("SheetPart", {}, X("FieldGrid", {}, field("Nom", tf("Crème fraîche épaisse", { focused: true })),
     T("div", { style: { display: "flex", gap: 24 } }, field("Type", X("Segmented", { items: ["Ingrédient", "Emballage", "Revendu tel quel"], label: "Type" })), field("Se dose en", X("Segmented", { items: ["Grammes", "Pièces", "Litres"], label: "Se dose en" }))))),
   X("SheetPart", { divided: true, label: "Première offre, facultative" }, X("FieldGrid", { columns: "1.2fr 1fr 0.7fr" },
-    field("Fournisseur", X("PopUpButton", { value: "Laiterie exemple", width: "100%" })), field("Conditionnement", tf("pot de 1 kg")), field("Prix HT", tf("4,80 €", { align: "end", numeric: true })))),
+    field("Fournisseur", X("PopUpButton", { fill: true, value: "Laiterie exemple" })), field("Conditionnement", tf("pot de 1 kg")), field("Prix HT", tf("4,80 €", { align: "end", numeric: true })))),
   X("Actions", {}, B("Annuler"), B("Créer l'article", { variant: "primary" })));
 
 // ---------- the states of M1 ----------
@@ -309,7 +311,7 @@ const refused = (lab, value, text, props = {}) => X("Field", { label: lab },
 
 const newRecipe = X("Sheet", { x: 516, width: 480, title: "Nouvelle recette", text: "Son nom et ce qu'elle donne." },
   X("SheetPart", {}, X("FieldGrid", {}, field("Nom", tf("Tarte amandine", { focused: true })),
-    X("FieldGrid", { columns: "0.8fr 1fr 1.2fr" }, field("Rendement", tf("8", { align: "end", numeric: true })), field("Unité", X("PopUpButton", { value: "Pièces", width: "100%" })), field("Nom d'une pièce", tf("parts"), "Au pluriel")))),
+    X("FieldGrid", { columns: "0.8fr 1fr 1.2fr" }, field("Rendement", tf("8", { align: "end", numeric: true })), field("Unité", X("PopUpButton", { fill: true, value: "Pièces" })), field("Nom d'une pièce", tf("parts"), "Au pluriel")))),
   X("Actions", {}, B("Annuler"), B("Créer la recette", { variant: "primary" })));
 
 // the adder of components: the field under the components, its proposals and the dosing of a new ingredient
@@ -377,8 +379,8 @@ const offerForm = [
       X("ListRow", { hue: "slate", icon: "truck", title: "Grossiste exemple", subtitle: "Carton de 10 kg, 5,3 % de moins" }, B("Retenir", { size: "small" })),
       X("ListFormRow", {}, T("div", { style: { flex: 1, display: "flex", flexDirection: "column", gap: 12 } },
         label("Nouvelle offre"),
-        field("Fournisseur", X("PopUpButton", { value: "Primeur exemple", width: "100%" })),
-        X("FieldGrid", { columns: "0.8fr 0.7fr 1.2fr" }, field("Taille", tf("250", { align: "end", numeric: true })), field("Unité", X("PopUpButton", { value: "g", width: "100%" })), field("Conditionnement", tf("plaquette", { focused: true }))),
+        field("Fournisseur", X("PopUpButton", { value: "Primeur exemple" })),
+        X("FieldGrid", { columns: "0.8fr 0.7fr 1.2fr" }, field("Taille", tf("250", { align: "end", numeric: true })), field("Unité", X("PopUpButton", { fill: true, value: "g" })), field("Conditionnement", tf("plaquette", { focused: true }))),
         T("span", { className: "pa-hint" }, "Comme plaque, sac ou carton."),
         X("Actions", {}, B("Annuler", { size: "small" }), B("Ajouter l'offre", { size: "small", variant: "primary" })))))),
   isec("Sert dans", "6 recettes", X("Lines", {}, ["Tartelette citron meringuée", "Financier noisette", "Pâte sucrée"].map((n) => X("Line", { label: n }, X("Icon", { name: "chevron-right", size: 14 }))))),
@@ -557,8 +559,7 @@ const look = (name, on, bg, fg) => T("div", { style: { display: "flex", flexDire
     T("div", { style: { width: 20, background: "#3a1840" } }), T("div", { style: { flex: 1, padding: 6, display: "flex", flexDirection: "column", gap: 4 } }, T("i", { style: { height: 5, width: "70%", borderRadius: 3, background: fg } }), T("i", { style: { height: 5, width: "45%", borderRadius: 3, background: fg } }))),
   T("span", { style: { fontWeight: on ? 600 : 400 } }, name));
 const PANES = {
-  "Général": [sgroup(srow("Nom de l'établissement", null, tf("Pâtisserie exemple", { width: 220 })),
-    srow("Apparence", null, T("div", { style: { display: "flex", gap: 14, padding: "4px 0" } }, look("Automatique", true, "linear-gradient(90deg, #fbf4f1 50%, #1b1220 50%)", "#c9b8c9"), look("Clair", false, "#fbf4f1", "#d9cbd6"), look("Sombre", false, "#1b1220", "#4a3a4e"))))],
+  "Général": [sgroup(srow("Apparence", null, T("div", { style: { display: "flex", gap: 14, padding: "4px 0" } }, look("Automatique", true, "linear-gradient(90deg, #fbf4f1 50%, #1b1220 50%)", "#c9b8c9"), look("Clair", false, "#fbf4f1", "#d9cbd6"), look("Sombre", false, "#1b1220", "#4a3a4e"))))],
   "Données": [sgroup(srow("Dossier des données", "~/Library/Application Support/Comptoir", B("Afficher dans le Finder", { size: "small" }))),
     sgroup(srow("Dernier export", "1er déc. 2026 à 18:04, Comptoir 2026-12-01.comptoir", B("Exporter…", { size: "small" })),
       srow("Importer", "Remplace les données de ce poste", B("Importer…", { size: "small" })))],
@@ -691,7 +692,7 @@ const importSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "lavender", ic
   X("SheetPart", {}, T("div", { style: { display: "grid", gridTemplateColumns: "280px minmax(0, 1fr)", gap: 28, alignItems: "start" } },
     paper("fiche-cake-citron.jpg", ["Cake citron pavot (2 cakes)", "250 g farine", "200 g sucre", "150 g beurre fondu", "4 oeufs (200 g)", "zestes 2 citrons", "20 g pavot", "", "blanchir oeufs + sucre, zestes", "farine, pavot, puis beurre", "cuire 45 min à 165, four ventilé"]),
     T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
-      X("FieldGrid", { columns: "2fr 1fr 1fr" }, field("Nom", tf("Cake citron pavot")), field("Catégorie", X("PopUpButton", { value: "Biscuits", width: "100%" })), field("Une fournée donne", tf("2 cakes"))),
+      X("FieldGrid", { columns: "2fr 1fr 1fr" }, field("Nom", tf("Cake citron pavot")), field("Catégorie", X("PopUpButton", { fill: true, value: "Biscuits" })), field("Une fournée donne", tf("2 cakes"))),
       T("div", {}, T("div", { className: "pa-label", style: { marginBottom: 8 } }, "Composants, 6"), X("List", {},
         comp("slate", "farine", "Farine T55", "250 g"),
         comp("slate", "sucre", "Sucre semoule", "200 g"),
@@ -707,7 +708,7 @@ const importSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "lavender", ic
 
 const line = (hue, icon, title, sub, end, tone) => X("ListRow", { hue, icon, badgeSize: 28, title, subtitle: sub, ...(tone ? { subtitleTone: tone } : {}) }, end, X("IconButton", { icon: "x", label: "Laisser cette ligne" }));
 const invoiceSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "slate", icon: "receipt", title: "Lire une facture", text: "Facture EX-2041 du 28 nov. 2026, 5 lignes." },
-  X("SheetPart", {}, X("FieldGrid", { columns: "1fr 1fr 2fr" }, field("Fournisseur", X("PopUpButton", { value: "Laiterie exemple", width: "100%" })), field("Prix valables à partir du", tf("28 nov. 2026", { numeric: true })), T("div"))),
+  X("SheetPart", {}, X("FieldGrid", { columns: "1fr 1fr 2fr" }, field("Fournisseur", X("PopUpButton", { fill: true, value: "Laiterie exemple" })), field("Prix valables à partir du", tf("28 nov. 2026", { numeric: true })), T("div"))),
   X("SheetPart", { divided: true, label: "Lignes de la facture" }, X("List", {},
     line("gold", "beurre", "Beurre doux 82 %", "« BEURRE DX 82% PLQ 1KG X10 »", X("Change", { before: "9,40 €", after: "9,60 €", tone: "bad" })),
     line("blue", "creme", "Crème liquide 35 %", "« CREME LIQ 35% UHT 1L X6 »", X("Change", { before: "4,05 €", after: "4,15 €", tone: "bad" })),
@@ -761,7 +762,7 @@ const textSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "lavender", icon
   X("SheetPart", {}, T("div", { style: { display: "grid", gridTemplateColumns: "280px minmax(0, 1fr)", gap: 28, alignItems: "start" } },
     T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, label("Texte collé"), X("Panel", {}, X("Text", {}, "Sablés citron, pour 30 pièces. 200 g de farine, 120 g de beurre froid, 80 g de sucre, le zeste d'un citron, une pincée de fleur de sel. Sabler farine et beurre, ajouter sucre et zeste, former un boudin. 1 h au frigo. Détailler, cuire 14 min à 160 °C chaleur tournante."))),
     T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
-      X("FieldGrid", { columns: "2fr 1fr 1fr" }, field("Nom", tf("Sablé citron")), field("Catégorie", X("PopUpButton", { value: "Biscuits", width: "100%" })), field("Une fournée donne", tf("30 pièces"))),
+      X("FieldGrid", { columns: "2fr 1fr 1fr" }, field("Nom", tf("Sablé citron")), field("Catégorie", X("PopUpButton", { fill: true, value: "Biscuits" })), field("Une fournée donne", tf("30 pièces"))),
       T("div", {}, T("div", { className: "pa-label", style: { marginBottom: 8 } }, "Composants, 5"), X("List", {},
         comp("slate", "farine", "Farine T55", "200 g"),
         comp("gold", "beurre", "Beurre doux 82 %", "120 g"),
@@ -810,6 +811,27 @@ const allergenSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "lavender", 
     allergen("slate", "sucre", "Sucre semoule", []))),
   X("Actions", {}, B("Annuler"), B("Enregistrer", { variant: "primary" })));
 
+// a supplier's label read into the article: what it holds, its allergens and traces, its pack, its values
+const labelPhoto = T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, label("etiquette-chocolat.jpg"),
+  T("div", { style: { padding: "16px 18px", borderRadius: 10, border: "1px solid var(--line)", background: "#f7f1e8", color: "#2a1d14", fontSize: 11.5, lineHeight: "16px", transform: "rotate(-0.8deg)", display: "flex", flexDirection: "column", gap: 8 } },
+    T("b", { style: { fontSize: 14, letterSpacing: ".02em" } }, "CHOCOLAT NOIR 64 % CACAO"), T("span", {}, "Pistoles de couverture, sac de 5 kg. Chocolatier exemple."),
+    T("span", {}, T("b", {}, "Ingrédients : "), "fèves de cacao, sucre, beurre de cacao, matière grasse de ", T("b", {}, "lait"), ", émulsifiant : lécithine de ", T("b", {}, "soja"), ", extrait naturel de vanille. Peut contenir des traces de ", T("b", {}, "fruits à coque"), "."),
+    T("span", {}, "Valeurs nutritionnelles pour 100 g : énergie 2 350 kJ / 565 kcal ; matières grasses 41 g dont acides gras saturés 25 g ; glucides 38 g dont sucres 34 g ; protéines 8,1 g ; sel 0,02 g."),
+    T("span", { style: { opacity: 0.7 } }, "À conserver entre 14 et 18 °C. Lot 2611-B.")));
+const readChip = (icon, name) => X("Chip", { hue: "amber", icon, selected: true }, name);
+const labelSheet = X("Sheet", { x: SHEET_X, width: SHEET_W, hue: "copper", icon: "chocolat", title: "Lire l'étiquette", text: "Chocolat noir 64 %. Relis avant d'enregistrer." },
+  X("SheetPart", {}, T("div", { style: { display: "grid", gridTemplateColumns: "300px minmax(0, 1fr)", gap: 28, alignItems: "start" } }, labelPhoto,
+    T("div", { style: { display: "flex", flexDirection: "column", gap: 16 } },
+      field("Composition", X("Text", {}, "Fèves de cacao, sucre, beurre de cacao, matière grasse de lait, lécithine de soja, extrait naturel de vanille.")),
+      X("FieldGrid", { columns: "1fr 1fr" },
+        field("Allergènes", T("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, readChip("bean", "Soja"), readChip("milk", "Lait"))),
+        field("Traces possibles", T("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, readChip("nut", "Fruits à coque")))),
+      X("FieldGrid", { columns: "2fr 1fr" }, field("Marque", tf("Chocolatier exemple")), field("Poids net", tf("5 kg", { numeric: true }))),
+      T("div", {}, T("div", { className: "pa-label", style: { marginBottom: 8 } }, "Pour 100 g"), X("Lines", {},
+        X("Line", { label: "Énergie", value: "565 kcal" }), X("Line", { label: "Matières grasses", detail: "dont saturées 25 g", value: "41 g" }),
+        X("Line", { label: "Glucides", detail: "dont sucres 34 g", value: "38 g" }), X("Line", { label: "Protéines", value: "8,1 g" }), X("Line", { label: "Sel", value: "0,02 g" })))))),
+  X("Actions", {}, B("Annuler"), B("Enregistrer sur l'article", { variant: "primary" })));
+
 const askToolbar = X("Toolbar", { history: true, title: "Tartelette citron meringuée", subtitle: "Tartes et flans, 12 pièces par fournée, vendue sur 3 canaux", hue: "gold", icon: "tartelette" },
   B("Demander", { icon: "sparkles", pressed: true }), ...recipeActions(1));
 const askField = (q) => tf(q, { focused: true, width: "100%" });
@@ -851,6 +873,7 @@ export const AI_SCREENS = [
   ["IA-relire", "Relire une recette", () => scrPage(reviewSheet), "Dans le menu Plus d'une recette, « Relire ».\n\nDes points, pas des réécritures : une étape sans temps, un repos sans temps, une perte qui semble oubliée, une faute. Chacun a son correctif, fait par la commande habituelle ; une croix l'ignore.\n\nL'IA ne juge ni le coût ni la marge.", 1280, 800],
   ["IA-reecrire", "Réécrire les étapes", () => scrPage(rewriteSheet), "Les étapes tapées vite, réécrites en phrases de fiche technique. L'ancien texte reste barré dessous.\n\nLes temps, appareils et repos ne bougent pas : seul le texte change. ⌘Z remet l'ancien.", 1280, 800],
   ["IA-allergenes", "Allergènes proposés", () => scrArt(allergenSheet), "Depuis Articles, pour les articles sans allergènes saisis. La liste est celle des 14 allergènes réglementaires.\n\nUne proposition, jamais une vérité : l'étiquette du fournisseur fait foi. « À vérifier » quand le produit varie selon la marque.\n\nLes recettes en héritent par le cœur, pas par l'IA.", 1280, 800],
+  ["IA-etiquette", "Lire une étiquette", () => scrArt(labelSheet), "Depuis un article, « Lire l'étiquette… » : une photo de l'étiquette du produit ou du fournisseur.\n\nCe qu'elle dit remplit l'article : la composition, les allergènes et les traces (gras sur l'étiquette, donc lus sans deviner), la marque et le poids net, les valeurs pour 100 g. Rien n'est enregistré sans ta relecture, et l'étiquette reste la source citée dans « D'après ».\n\nLes valeurs pour 100 g servent la fiche et l'étiquette du jalon AL.", 1280, 800],
   ["IA-demander-remplacer", "Demander : remplacer un ingrédient", () => scrAsk(askReplace), "« Demander » ouvre un panneau à la place du coût, sur une recette.\n\nUne question, une réponse courte et une proposition. Le coût après remplacement est calculé par Comptoir, pas par l'IA.\n\nRemplacer dans la recette, ou créer une variante qui garde l'originale.", 1280, 800],
   ["IA-demander-cout", "Demander : le coût", () => scrAsk(askCost), "L'IA ne calcule rien : elle reçoit les chiffres du cœur (la décomposition, les offres des autres fournisseurs) et dit où regarder.\n\nChaque piste a son geste : retenir l'offre moins chère, essayer une fournée de 24 en variante. Les chiffres affichés viennent tous de Comptoir.\n\nCe qui part du Mac pour ces questions : la recette et ses coûts. Ça se dit dans les Réglages.", 1280, 800],
 ];
