@@ -131,7 +131,8 @@
 .pa-figure span { color: var(--muted); }
 
 /* ---------- sections, lists, cards ---------- */
-.pa-head { display: flex; align-items: baseline; gap: var(--space-8); min-height: 22px; margin-bottom: var(--space-12); }
+/* the meta sits beside the title when it fits, and goes whole under it when it does not: never a narrow column */
+.pa-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-8); row-gap: 2px; min-height: 22px; margin-bottom: var(--space-12); }
 .pa-head b { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.01em; font-size: 16px; line-height: 20px; }
 .pa-head > span { color: var(--muted); font-size: 12px; line-height: 16px; }
 .pa-head .pa-badge { align-self: center; }
