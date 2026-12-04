@@ -14,12 +14,12 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | titled in epic 29, mockups validated by Bram on 2026-12-04 |
 | Mobile | Mobile application | A native mobile application, offline, with the same core and the same synchronisation | to title |
 | R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8, done |
-| IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | to title |
+| IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | 9, written in full (epic 24, CPT-24.1 to CPT-24.9) |
 | UI | Redesign on Prune A | The interface redesigned on Prune A, mocked up by its own session | to title |
 | AL | Allergens, nutrition values and labels | An article's allergens and values per 100 g; a recipe's drawn from its ingredients, on its technical sheet, in a tab Étiquette and on the printed sheet; printed alone as a poster, window labels (8 to an A4 sheet) and the product label with ingredients, allergens and values (21 to a sheet). Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-al.mjs`) | titled |
 | IA | AI in the application | The other uses of the analysis of 2026-12-03: steps from a text, steps rewritten, a recipe reviewed, the palette that reads a sentence, a recipe from a text, the panel Demander, allergens proposed, a product's label read | titled, mockups validated by Bram on 2026-12-04 |
 
-The tickets of M0, M1 and M2 are written in full; the mockups of M1 were validated by Bram on 2026-11-30, those of M2 on 2026-12-01, then redrawn on Prune A, on which the tickets of M2 were rewritten on 2026-12-04; the drinks (`Boissons`, `Boisson-tasse`) were validated on 2026-12-04. Those of AL were validated on 2026-12-04, the nutrition values joining the allergens ([`../decisions.md`](../decisions.md), "A recipe's allergens and nutrition values, in milestone AL"); its tickets are titled in the notes of epic 26 and written in full when AL approaches. Those of M4 were redrawn from a forecast made in a spreadsheet and validated on 2026-12-04 ([`../decisions.md`](../decisions.md), "The forecast, redrawn from a spreadsheet"); its tickets are titled in the notes of epic 27 and written in full when M4 approaches. Those of M3 and IA were validated on 2026-12-04; their tickets are titled in the notes of their epic's README and written in full when the milestone approaches (Q-603).
+The tickets of M0, M1, M2 and IA1 are written in full; the mockups of M1 were validated by Bram on 2026-11-30, those of IA1 on 2026-12-03, those of M2 on 2026-12-01, then redrawn on Prune A, on which the tickets of M2 were rewritten on 2026-12-04; the drinks (`Boissons`, `Boisson-tasse`) were validated on 2026-12-04. Those of AL were validated on 2026-12-04, the nutrition values joining the allergens ([`../decisions.md`](../decisions.md), "A recipe's allergens and nutrition values, in milestone AL"); its tickets are titled in the notes of epic 26 and written in full when AL approaches. Those of M4 were redrawn from a forecast made in a spreadsheet and validated on 2026-12-04 ([`../decisions.md`](../decisions.md), "The forecast, redrawn from a spreadsheet"); its tickets are titled in the notes of epic 27 and written in full when M4 approaches. Those of M3 and IA were validated on 2026-12-04; their tickets are titled in the notes of their epic's README and written in full when the milestone approaches (Q-603).
 
 Where earlier documents say "M1" for the first usable version, it now means M1 to M3. The application became a desktop application on 2026-12-02 ([`../decisions.md`](../decisions.md), "A desktop application"): D0 comes before the rest of M1, and the tickets of M1 and M2 written for the web are rewritten for the port before they start, their acceptance criteria kept where the behaviour is the same.
 
@@ -52,14 +52,14 @@ The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisi
 | [21](21-export-and-import/README.md) | Export and import | M1 |
 | 22 | Synchronisation | S |
 | [23](23-interface-on-safari-13-1/README.md) | The interface on the WebKit of Safari 13.1 | M1 |
-| 24 | A recipe from a photo | IA1 |
+| [24](24-recipe-from-a-photo/README.md) | A recipe from a photo | IA1 |
 | 25 | Redesign on Prune A | UI |
 | [26](26-allergens-nutrition-labels/README.md) | Allergens, nutrition values and labels | AL |
 | [27](27-forecast/README.md) | Forecast | M4 |
 | [28](28-ai-in-the-application/README.md) | AI in the application | IA |
 | [29](29-invoice-reading/README.md) | Invoice reading | M5 |
 
-Epic numbers are never reused. Epics 24 and 25 are written on their own branches (IA1, UI). Invoice reading got its epic, 29, on 2026-12-04.
+Epic numbers are never reused. Epic 25 is written on its own branch (UI). Invoice reading got its epic, 29, on 2026-12-04.
 
 ## Order
 
@@ -99,6 +99,8 @@ M2 runs in this order, rewritten on 2026-12-04 for the Rust core and on the Prun
 
 The tickets of M2 were first written for the web on 2026-12-01, read by an independent agent and rewritten on its findings; the points that are a choice were framing lot 11, decided on 2026-12-01.
 
+IA1 runs in this order, each ticket a branch stacked on the one before it, merged together on 2026-12-04 at Bram's word: CPT-24.1, CPT-24.2, CPT-24.3, CPT-24.4, CPT-24.5, CPT-24.6, CPT-24.7, CPT-24.8, CPT-24.9.
+
 ## Human tests collected for the acceptance of a milestone
 
 Autonomy is `autonomous`: Claude pushes a ticket to `main` once every local check passes, and the tests only a person can run are collected here, per milestone, for Bram to run at its acceptance.
@@ -124,3 +126,9 @@ M2:
 
 - CPT-14.1: read the reference case of the tart and redo its full cost and its margin on one channel with a calculator.
 - CPT-14.11: with Claude Desktop configured as CPT-20.2 says, ask the assistant for the margins of a recipe on every channel, have it change one selling price, then find the new margin on the recipe page and the entry on the Activité page, the assistant named as its actor.
+
+IA1:
+
+- CPT-24.1: paste his own key in the Réglages, see it accepted by its last four characters, and find it in Keychain Access.
+- CPT-24.3: the live run of the reading on the fictional sheet of the repository, with his key.
+- CPT-24.9: the pastry chef photographs a sheet of her own, sends it by AirDrop, drops it on "Nouvelle recette depuis une photo", corrects the draft and creates the recipe; then the recipe page and the Activité page.

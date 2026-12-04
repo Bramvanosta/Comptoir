@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="fr">
+<title>Comptoir, écrans de IA1, une recette depuis une photo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap">
+<style>
+/* Mockups of milestone IA1 (a recipe from a photo), on the styles of the mockups of M2, themselves built on those of M1, direction J "Carte", plum palette (Q-412). Light theme only (Q-413).
+   Layout: a chooser of screens, then the application frame: side navigation, one screen.
+   Icons are Lucide (ISC licence), inlined. The tokens are those of the application: the block
+   between the two comments below is a copy of packages/ui/src/tokens.css, which `pnpm check` compares. */
+/* tokens: start (a copy of packages/ui/src/tokens.css, written by `pnpm mockups:tokens`, never by hand) */
+/* The design tokens of Comptoir: direction J "Carte", plum palette (Q-412), light theme only (Q-413).
+   The only stylesheet that holds a literal colour, font or radius: `pnpm check` refuses one anywhere else.
+   The mockups carry a copy of this file, rewritten by `pnpm mockups:tokens`. */
+:root {
+  color-scheme: light;
+  /* colour; --line-strong, the border of a field and of a secondary button, is darker than the
+     mockup's #cbb2b4: a contrast of 3 to 1 on --surface and on --bg (Q-905) */
+  --bg: #fbf3f0; --surface: #ffffff; --fg: #2c1a2e; --muted: #75616f; --line: #ecdcd8; --line-strong: #ab8386;
+  --side: #3a1f3d; --side-fg: #ffffff; --accent: #3a1f3d; --accent-fg: #ffffff; --accent-soft: #f3e1e4;
+  /* the primary button under the pointer, a state the mockup does not draw: the accent at 85% over
+     the surface */
+  --accent-hover: #58415a;
+  /* the count of a chosen filter chip: the surface at 75% over the text, which it is written on */
+  --chip-count-chosen: #cac6cb;
+  /* a translucent white over the side colour: the current entry of the navigation, a pill on a band
+     (the mockup's 14% and 16% are merged, as its sizes are) */
+  --side-soft: rgba(255,255,255,.14);
+  /* an entry of the navigation that is not the current one: the side text at 78% over the side colour */
+  --side-fg-muted: #d4ced4;
+  /* one colour per category of recipe, named after the colour (the keys of `CategoryColour` of the
+     recipes), and per type of article */
+  --cat-amber: #e39a2d; --cat-gold: #d9b310; --cat-copper: #c0793d; --cat-rose: #d9577a; --cat-lavender: #8b78c9;
+  --type-ingredient: #4e9b78; --type-emballage: #5f86cf; --type-revendu: #c0793d; --type-fournisseur: #7a6a8f; --type-assistant: #5f86cf;
+  /* the square and the icon of a badge of each colour above: the colour at 30% over white, and at
+     58% over black */
+  --cat-amber-square: #f7e1c0; --cat-amber-icon: #84591a; --cat-gold-square: #f4e8b7; --cat-gold-icon: #7e6809;
+  --cat-copper-square: #ecd7c5; --cat-copper-icon: #6f4623; --cat-rose-square: #f4cdd7; --cat-rose-icon: #7e3247;
+  --cat-lavender-square: #dcd7ef; --cat-lavender-icon: #514675;
+  --type-ingredient-square: #cae1d7; --type-ingredient-icon: #2d5a46; --type-emballage-square: #cfdbf1; --type-emballage-icon: #374e78;
+  --type-revendu-square: #ecd7c5; --type-revendu-icon: #6f4623; --type-fournisseur-square: #d7d2dd; --type-fournisseur-icon: #473d53;
+  --type-assistant-square: #cfdbf1; --type-assistant-icon: #374e78;
+  --seg-1: #3a1f3d; --seg-2: #d9577a; --seg-3: #f0b23c; --seg-4: #b9a2b4;
+  --good: #1f7a55; --good-soft: #dff1e8; --warn: #9a5800; --warn-soft: #fbe9c8; --bad: #c2410c; --bad-soft: #fde3d3; --incomplete: #e0a12b;
+  --incomplete-square: #f6e3bf; --incomplete-icon: #825d19;
+  /* the printed sheet, read on paper far from the screen: its ink, its secondary texts and its dotted line */
+  --print-fg: #111111; --print-sub: #6a5a66; --print-muted: #555555; --print-line: #999999;
+  /* type: each stack names the family twice, as the application declares it (the variable font it
+     serves itself) and as Google Fonts declares it for a published mockup */
+  --font: "DM Sans Variable", "DM Sans", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
+  --font-display-weight: 800; --font-display-tracking: -.02em;
+  /* above the body, sizes one pixel apart in the mockup are merged into the nearest even size: 15, 17, 19 and 21 are not missing */
+  /* text sizes, named after their pixels; --text-14 is the body */
+  --text-11: 11px; --text-12: 12px; --text-13: 13px; --text-14: 14px; --text-16: 16px; --text-18: 18px;
+  --text-20: 20px; --text-22: 22px; --text-24: 24px; --text-26: 26px; --text-28: 28px; --text-30: 30px;
+  --text-32: 32px; --text-36: 36px; --text-38: 38px; --text-40: 40px; --text-48: 48px;
+  --leading: 1.45; --leading-display: 1.1;
+  /* spacings, named after their pixels: gaps, paddings and margins; the odd ones are the paddings of
+     the controls (a button, an input, a tag), kept to the pixel so that a control is as high as in the mockup */
+  --space-2: 2px; --space-4: 4px; --space-5: 5px; --space-6: 6px; --space-7: 7px; --space-8: 8px; --space-9: 9px;
+  --space-10: 10px; --space-12: 12px;
+  --space-14: 14px; --space-16: 16px; --space-18: 18px; --space-20: 20px; --space-22: 22px; --space-24: 24px;
+  --space-28: 28px; --space-36: 36px;
+  /* shape; --pad is the padding of a screen and of a panel, --pad-phone the one of a screen on a phone */
+  --radius: 14px; --radius-s: 10px; --pad: var(--space-20); --pad-phone: var(--space-14);
+  /* the other radii, named after their pixels, and the pill; radii one pixel apart in the mockup are
+     merged as the sizes are: its 9px into --radius-8, its 11px into --radius-s */
+  --radius-4: 4px; --radius-6: 6px; --radius-8: 8px; --radius-16: 16px; --radius-18: 18px; --radius-20: 20px;
+  --radius-pill: 99px;
+  --shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 16px -8px rgba(0,0,0,.12);
+  /* the suggestions that drop under the input of the mockup's `.adder3`, which no component draws
+     yet (the list of a select has --shadow, as the mockup's menu), and the printed sheet laid on the page */
+  --shadow-drop: 0 12px 28px -10px rgba(0,0,0,.35); --shadow-print: 0 10px 30px -12px rgba(0,0,0,.3);
+  /* what dims the page under a dialog, which the mockups do not draw */
+  --backdrop: rgba(44,26,46,.4);
+  /* the focus ring of every control, and the gap between a control and its ring */
+  --focus-ring: 2px solid var(--accent); --focus-ring-offset: 2px;
+  /* the focus ring of a control on the side colour (the action of a banner), where the accent would not show */
+  --focus-ring-on-side: 2px solid var(--side-fg);
+  /* the layer of what opens over the page (a dialog and its backdrop, a menu, a popover, the list
+     of a select), above anything a screen stacks with a z-index of its own, which stays under it */
+  --layer-overlay: 1000;
+  /* the smallest height and width of a control under a finger, on a phone */
+  --touch-min: 40px;
+  /* the width under which a screen is laid out for a phone cannot be a token (a media query reads
+     no custom property): it is 760px, as in the mockup */
+}
+/* tokens: end */
+/* the page around the mockup, not part of the product */
+:root { --chrome-bg: #eef0f2; --chrome-fg: #1c2126; --chrome-muted: #5b6570; --chrome-line: #cfd5db; }
+[hidden] { display: none !important; }
+.rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.rules li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: center; color: var(--muted); }
+.rules li::before { content: ""; width: 18px; height: 18px; border-radius: 99px; border: 2px solid var(--line-strong); box-sizing: border-box; }
+.rules li.ok { color: var(--good); font-weight: 600; }
+.rules li.ok::before { content: "✓"; border: 0; background: var(--good); color: #ffffff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.chipbtn { font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; color: var(--fg); }
+.catmenu { left: 0; right: auto; min-width: 250px; }
+.catmenu button svg:last-child { margin-left: auto; }
+.newcat { border-top: 1px solid var(--line); margin-top: 6px; padding: 10px 6px 4px; display: flex; flex-direction: column; gap: 8px; }
+.dots { display: flex; flex-wrap: wrap; gap: 6px; }
+.dot { width: 22px; height: 22px; border-radius: 99px; display: block; }
+.dot.on, .pickico.on { outline: 2px solid var(--fg); outline-offset: 2px; }
+.pickico { width: 28px; height: 28px; border-radius: 8px; background: var(--bg); display: grid; place-items: center; }
+.pickico svg { width: 16px; height: 16px; }
+.rows li > .kind { white-space: nowrap; }
+.quiet { color: var(--muted); font-weight: 600; text-align: center; }
+.sent { background: #dff1e8; color: var(--good); border-radius: var(--radius-s); padding: 10px 12px; }
+html, body { background: var(--chrome-bg); color: var(--chrome-fg); }
+body { font: 14px/1.45 system-ui, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+.wrap > header h1 { font-size: 18px; margin: 0; }
+.wrap > header p { margin: 2px 0 0; color: var(--chrome-muted); max-width: 70ch; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { font: inherit; border: 1px solid var(--chrome-line); border-radius: 8px; background: #fff; color: var(--chrome-fg); padding: 7px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--chrome-fg); color: #fff; border-color: var(--chrome-fg); }
+.note { color: var(--chrome-muted); margin: 0; max-width: 90ch; }
+.note strong { color: var(--chrome-fg); }
+:is(.seg button, .app button, .app a, .app input, .app select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* frame */
+.app { background: var(--bg); color: var(--fg); font-family: var(--font); border: 1px solid var(--chrome-line); border-radius: 10px; overflow: hidden; display: grid; grid-template-columns: 208px minmax(0, 1fr); align-items: start; min-height: 560px; }
+.app * { box-sizing: border-box; }
+.app.bare { grid-template-columns: minmax(0, 1fr); }
+.app.bare .side { display: none; }
+.side { background: var(--side); color: var(--side-fg); border-radius: 18px; margin: 10px 0 10px 10px; padding: 18px 10px; display: flex; flex-direction: column; gap: 2px; align-self: stretch; }
+.brand { font-family: var(--font-display); font-weight: 800; letter-spacing: -.02em; font-size: 22px; padding: 0 10px; }
+.venue { opacity: .7; padding: 0 10px 14px; font-size: 12px; }
+.side a { color: var(--side-fg); opacity: .78; text-decoration: none; font-weight: 500; padding: 9px 10px; border-radius: var(--radius-s); }
+.side a[aria-current="page"] { opacity: 1; background: rgba(255,255,255,.14); }
+.side .push { margin-top: auto; }
+.screen { padding: var(--pad); display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; justify-content: space-between; }
+.app h2 { font-family: var(--font-display); font-weight: 800; letter-spacing: -.02em; font-size: 32px; line-height: 1.1; margin: 0; text-wrap: balance; }
+.app h3 { font-family: var(--font-display); font-weight: 800; letter-spacing: -.01em; font-size: 19px; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.app h3 small { font-family: var(--font); font-weight: 500; font-size: 12px; color: var(--muted); letter-spacing: 0; }
+.sub { color: var(--muted); margin: 2px 0 0; }
+.label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; margin: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-weight: 600; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); padding: 9px 14px; border-radius: var(--radius-s); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn.danger { color: var(--bad); border-color: var(--bad); }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+.input, .select { font: inherit; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); padding: 9px 12px; border-radius: var(--radius-s); min-width: 0; }
+.input.search { width: 220px; max-width: 100%; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field .input, .field .select { width: 100%; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+.panel > header { padding: 12px var(--pad); border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+.panel > header .label { color: var(--fg); }
+.panel > .body { padding: var(--pad); display: flex; flex-direction: column; gap: 14px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+th { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+td.name { white-space: normal; min-width: 170px; font-weight: 500; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.kind { color: var(--muted); font-size: 12px; font-weight: 400; display: block; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; }
+.tag.warn { background: var(--warn-soft); color: var(--warn); }
+.tag.quiet { background: var(--accent-soft); color: var(--fg); }
+.tag.good { background: #dff1e8; color: var(--good); }
+.tabs { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-s); overflow: hidden; background: var(--surface); }
+.tabs span { padding: 8px 14px; font-weight: 600; color: var(--muted); }
+.tabs span.on { background: var(--fg); color: var(--surface); }
+.foot { color: var(--muted); font-size: 12px; margin: 0; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.big { font-family: var(--font-display); font-weight: 800; letter-spacing: -.02em; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
+.big small { font-family: var(--font); font-weight: 500; font-size: 14px; letter-spacing: 0; color: var(--muted); }
+.missing { background: var(--warn-soft); color: var(--warn); border-radius: var(--radius-s); padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; }
+.missing a { color: inherit; font-weight: 600; }
+
+/* recipe cards */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--state, var(--line-strong)); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.card.incomplete { --state: var(--incomplete); }
+.card.ok { --state: var(--good); }
+.card strong { font-family: var(--font-display); font-weight: 800; font-size: 17px; line-height: 1.15; letter-spacing: -.01em; }
+.card .cost { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; color: var(--muted); font-size: 13px; }
+.card .cost b { font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -.02em; color: var(--fg); font-variant-numeric: tabular-nums; }
+.card .cost b small { font-family: var(--font); font-weight: 500; font-size: 12px; color: var(--muted); letter-spacing: 0; }
+
+/* recipe editing */
+.suggest { border: 1px solid var(--line-strong); border-radius: var(--radius-s); box-shadow: var(--shadow); background: var(--surface); margin: 0 12px 12px; overflow: hidden; }
+.suggest div { padding: 8px 12px; display: flex; justify-content: space-between; gap: 10px; }
+.suggest div.on { background: var(--accent-soft); }
+.suggest div.new { border-top: 1px solid var(--line); font-weight: 600; }
+.cell { font: inherit; width: 84px; text-align: right; border: 1px solid var(--line-strong); border-radius: 6px; padding: 5px 7px; background: var(--surface); color: var(--fg); }
+.cell.wide { width: 100%; max-width: 220px; text-align: left; }
+.share { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; }
+.share i { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--line); position: relative; overflow: hidden; }
+.share i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--accent); border-radius: 99px; }
+
+/* technical sheet */
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 28px; max-width: 720px; display: flex; flex-direction: column; gap: 18px; }
+.sheet h2 { font-size: 36px; }
+.sheet dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 18px; margin: 0; font-size: 19px; }
+.sheet dt { font-family: var(--font-display); font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sheet dd { margin: 0; }
+.sheet dd small { display: block; font-size: 13px; color: var(--muted); }
+
+/* offers, history, lists */
+.offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.offer { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.offer.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.offer b { font-family: var(--font-display); font-weight: 800; font-size: 20px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.offer label { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; }
+.offer input { accent-color: var(--accent); width: 16px; height: 16px; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rows li:last-child { border-bottom: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+
+/* centred pages: sign-in, authorisation */
+.centre { min-height: 540px; display: grid; place-items: center; padding: var(--pad); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); padding: 28px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 16px; }
+.box.wide { max-width: 520px; }
+.box .brand { padding: 0; font-size: 28px; }
+.can { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.can li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; }
+.can li::before { content: "✓"; color: var(--good); font-weight: 700; }
+.can.not li::before { content: "✕"; color: var(--muted); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; background: var(--accent-soft); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
+
+/* detail pages, second version: fewer boxes, the header carries the facts, each line is a card */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 99px; padding: 6px 12px; font-weight: 600; font-size: 13px; }
+.chip small { color: var(--muted); font-weight: 500; font-size: 12px; }
+.chip.soft { background: var(--accent-soft); border-color: transparent; }
+.editable { border-bottom: 2px dotted var(--line-strong); }
+.adder { position: relative; display: flex; flex-direction: column; }
+.adder .input { width: 100%; font-size: 16px; padding: 12px 14px; border-radius: var(--radius) var(--radius) 0 0; border-color: var(--accent); }
+.adder .suggest { margin: 0; border-radius: 0 0 var(--radius) var(--radius); border-top: 0; border-color: var(--accent); }
+.lines { display: flex; flex-direction: column; gap: 8px; }
+.line { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--edge, var(--line-strong)); border-radius: var(--radius-s); padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; }
+.line.recipe { --edge: var(--seg-2); }
+.line.ingredient { --edge: var(--seg-3); }
+.line.on { --edge: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); border-color: var(--accent); }
+.line strong { font-weight: 700; }
+.line .qty { background: var(--bg); border-radius: 99px; padding: 5px 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.line .amount { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.hero { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); padding: var(--pad); display: flex; flex-direction: column; gap: 12px; }
+.hero .big { font-size: 48px; }
+.segbar { display: flex; gap: 3px; height: 30px; border-radius: 10px; overflow: hidden; }
+.segbar i { display: block; height: 100%; min-width: 4px; }
+.legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.legend li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.legend b { width: 12px; height: 12px; border-radius: 4px; display: block; }
+.band { background: var(--side); color: var(--side-fg); border-radius: 20px; padding: 24px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: end; }
+.band h2 { font-size: 38px; }
+.band .pill { background: rgba(255,255,255,.16); border-radius: 99px; padding: 8px 16px; font-family: var(--font-display); font-weight: 800; font-size: 20px; }
+.weigh { list-style: none; margin: 0; padding: 0; }
+.weigh li { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 16px; align-items: baseline; padding: 14px 4px; border-bottom: 2px dotted var(--line-strong); font-size: 20px; }
+.weigh li:last-child { border-bottom: 0; }
+.weigh b { font-family: var(--font-display); font-weight: 800; font-size: 26px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.weigh small { font-size: 13px; color: var(--muted); }
+.sheetcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px 28px; }
+.chart { width: 100%; height: auto; display: block; }
+@media (max-width: 760px) { .weigh li { grid-template-columns: 90px minmax(0, 1fr); font-size: 17px; } .weigh b { font-size: 21px; } .band h2 { font-size: 28px; } .line { grid-template-columns: minmax(0, 1fr) auto; } .line .amount { grid-column: 1 / -1; text-align: left; } }
+
+/* recipe page, third round: two tracks for editing, and a sheet with its method */
+.pantry { background: var(--accent-soft); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.pantry .input { width: 100%; font-size: 16px; padding: 12px 14px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.tile { background: var(--surface); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 14px; font-weight: 700; border: 1px solid transparent; }
+.tile.on { border-color: var(--accent); }
+.tile small { align-self: flex-end; color: var(--muted); font-weight: 600; }
+.pick { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pick li { background: var(--surface); border-radius: var(--radius-s); padding: 8px 8px 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.pick li.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.plus { font: inherit; font-weight: 800; width: 30px; height: 30px; border-radius: 99px; border: 0; background: var(--accent); color: var(--accent-fg); cursor: pointer; line-height: 1; }
+.stepper { display: inline-flex; align-items: center; gap: 2px; background: var(--bg); border-radius: 99px; padding: 3px; white-space: nowrap; }
+.stepper button { font: inherit; font-weight: 700; width: 26px; height: 26px; border-radius: 99px; border: 0; background: var(--surface); color: var(--fg); cursor: pointer; line-height: 1; }
+.stepper span { padding: 0 8px; font-weight: 700; font-variant-numeric: tabular-nums; border-bottom: 2px dotted var(--line-strong); }
+.costline { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; justify-content: space-between; }
+.paper { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); padding: 28px; display: flex; flex-direction: column; gap: 22px; }
+.paper .title { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: space-between; align-items: end; border-bottom: 3px solid var(--fg); padding-bottom: 14px; }
+.paper .title h2 { font-size: 36px; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); }
+.facts b { color: var(--fg); font-family: var(--font-display); font-weight: 800; font-size: 18px; }
+.papercols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px 36px; }
+.qtys { list-style: none; margin: 0 0 16px; padding: 0; }
+.qtys li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px; align-items: baseline; padding: 9px 0; border-bottom: 1px dotted var(--line-strong); font-size: 17px; }
+.qtys li:last-child { border-bottom: 0; }
+.qtys b { font-family: var(--font-display); font-weight: 800; font-size: 21px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qtys small { display: block; font-size: 12px; color: var(--muted); }
+.qtys li.add { color: var(--muted); font-size: 14px; }
+.qtys .dotted { border-bottom: 2px dotted var(--line-strong); }
+.method { list-style: none; margin: 0; padding: 0; counter-reset: m; display: flex; flex-direction: column; gap: 14px; }
+.method li { counter-increment: m; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px 12px; font-size: 17px; }
+.method li::before { content: counter(m); grid-row: 1 / span 2; width: 34px; height: 34px; border-radius: 99px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; }
+.method .when { display: flex; flex-wrap: wrap; gap: 6px; }
+.method .when span { font-size: 12px; font-weight: 600; background: var(--accent-soft); border-radius: 99px; padding: 2px 9px; }
+.later { outline: 2px dashed var(--line-strong); outline-offset: 8px; border-radius: 8px; }
+@media (max-width: 860px) { .papercols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .paper { padding: 18px; } .paper .title h2 { font-size: 28px; } }
+
+/* icons and colour: a badge carries the colour of a category or a type */
+.ico { --c: var(--muted); width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--c) 30%, white); color: color-mix(in srgb, var(--c) 58%, black); }
+.ico svg { width: 19px; height: 19px; }
+.ico.s { width: 26px; height: 26px; border-radius: 8px; }
+.ico.s svg { width: 15px; height: 15px; }
+.ico.l { width: 56px; height: 56px; border-radius: 16px; }
+.ico.l svg { width: 28px; height: 28px; }
+.side a { display: flex; align-items: center; gap: 10px; }
+.side a svg, .btn svg, .chip svg { width: 17px; height: 17px; flex: none; }
+.btn { display: inline-flex; align-items: center; gap: 7px; }
+.app h3 .ico { align-self: center; }
+.withico { display: flex; align-items: center; gap: 10px; }
+.withico > span:last-child { min-width: 0; }
+.card { border-left-width: 1px; border-top: 5px solid var(--c, var(--line-strong)); }
+.card .top { display: flex; gap: 10px; align-items: flex-start; }
+.card .top > span:last-child { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.line { grid-template-columns: auto minmax(0, 1fr) auto auto; border-left-width: 1px; }
+.line.on { border-left-width: 1px; }
+.titleico { display: flex; align-items: center; gap: 14px; }
+.lines.big .line { padding: 14px 16px; font-size: 18px; }
+.lines.big .qty { font-family: var(--font-display); font-weight: 800; font-size: 22px; background: none; padding: 0; }
+@media (max-width: 760px) { .line { grid-template-columns: auto minmax(0, 1fr) auto; } .line .amount { grid-column: 2 / -1; text-align: left; } }
+
+/* recipes list: filter chips and compact cards, so the page stays short without a table */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.fchip { font: inherit; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 7px; background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 99px; padding: 5px 12px 5px 6px; cursor: pointer; }
+.fchip.plain { padding-left: 12px; }
+.fchip small { color: var(--muted); font-weight: 600; }
+.fchip[aria-pressed="true"] { background: var(--fg); color: var(--surface); border-color: var(--fg); }
+.fchip[aria-pressed="true"] small { color: inherit; opacity: .75; }
+.cards.compact { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+.cards.compact .card { border-top-width: 1px; border-left: 5px solid var(--c, var(--line-strong)); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 9px 12px; }
+.cards.compact .card .names { min-width: 0; display: flex; flex-direction: column; }
+.cards.compact .card strong { font-size: 15px; }
+.cards.compact .card b { font-family: var(--font-display); font-weight: 800; font-size: 19px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.cards.compact .card b small { font-family: var(--font); font-weight: 500; font-size: 12px; color: var(--muted); letter-spacing: 0; }
+.group { display: flex; flex-direction: column; gap: 8px; }
+/* steps */
+.stepsedit { list-style: none; margin: 0; padding: 0; counter-reset: m; display: flex; flex-direction: column; gap: 8px; }
+.stepsedit li { counter-increment: m; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 10px 12px; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 6px 10px; }
+.stepsedit li::before { content: counter(m); width: 28px; height: 28px; border-radius: 99px; background: var(--accent-soft); display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; grid-row: 1 / span 2; }
+.stepsedit li.add { color: var(--muted); border-style: dashed; align-items: center; }
+.stepsedit li.add::before { content: "+"; grid-row: auto; }
+.when { display: flex; flex-wrap: wrap; gap: 6px; }
+.when span { font-size: 12px; font-weight: 600; background: var(--accent-soft); border-radius: 99px; padding: 2px 9px; display: inline-flex; align-items: center; gap: 5px; }
+.when span svg { width: 13px; height: 13px; }
+.when span.none { background: none; border: 1px dashed var(--line-strong); color: var(--muted); }
+.method li { font-size: 18px; }
+.fichecols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px 28px; align-items: start; }
+@media (max-width: 860px) { .fichecols { grid-template-columns: minmax(0, 1fr); } }
+
+/* round of remarks: card titles on their own row, filter chips in the adder, actions on lines and steps, the printed sheet */
+.cards.compact .card { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ico name name" "ico kind cost" "ico flag flag"; row-gap: 0; }
+.cards.compact .card > .ico { grid-area: ico; align-self: start; }
+.cards.compact .card .names { display: contents; }
+.cards.compact .card strong { grid-area: name; }
+.cards.compact .card .kind { grid-area: kind; align-self: end; }
+.cards.compact .card b { grid-area: cost; }
+.cards.compact .card .flag { grid-area: flag; margin-top: 4px; }
+.cards.compact { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.cards.compact .card .kind { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cards.compact .card b { font-size: 17px; }
+.adder2 { background: var(--accent-soft); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.adder2 .input { width: 100%; font-size: 16px; padding: 11px 14px; }
+.adder2 .pick li { padding: 6px 8px 6px 10px; }
+.iconbtn { font: inherit; width: 32px; height: 32px; border-radius: 9px; border: 0; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; flex: none; }
+.iconbtn:hover { background: var(--bg); color: var(--bad); }
+.iconbtn svg { width: 17px; height: 17px; }
+.line.edit { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+.stepsedit li { grid-template-columns: 18px 28px minmax(0, 1fr) auto; }
+.stepsedit li::before { grid-column: 2; grid-row: 1 / span 2; }
+.stepsedit .grip { grid-column: 1; grid-row: 1 / span 2; align-self: center; color: var(--line-strong); cursor: grab; display: grid; }
+.stepsedit .grip svg { width: 16px; height: 16px; }
+.stepsedit .text, .stepsedit .when { grid-column: 3; }
+.stepsedit .iconbtn { grid-column: 4; grid-row: 1 / span 2; align-self: center; }
+.stepsedit li.add { grid-template-columns: 28px minmax(0, 1fr); }
+.stepsedit li.add::before { grid-column: 1; }
+.stepsedit li.add span { grid-column: 2; }
+.page { background: #ffffff; color: #111111; border: 1px solid var(--chrome-line); box-shadow: 0 10px 30px -12px rgba(0,0,0,.3); width: 100%; max-width: 620px; aspect-ratio: 210 / 297; margin: 0 auto; padding: 7% 8%; display: flex; flex-direction: column; gap: 4%; font-family: var(--font); font-size: 13px; overflow: hidden; }
+.page h2 { font-size: 26px; color: #111111; }
+.page .rule { border-bottom: 2px solid #111111; padding-bottom: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 6px 12px; }
+.page .pcols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 6%; }
+.page h4 { font-family: var(--font-display); font-weight: 800; font-size: 14px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+.page ul, .page ol { margin: 0 0 14px; padding: 0; list-style: none; }
+.page ul li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 10px; padding: 5px 0; border-bottom: 1px dotted #999999; }
+.page ul li b { text-align: right; font-variant-numeric: tabular-nums; }
+.page ol { counter-reset: p; }
+.page ol li { counter-increment: p; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 5px 0; }
+.page ol li::before { content: counter(p) "."; font-weight: 700; }
+.page ol small { display: block; color: #555555; }
+.page .pfoot { margin-top: auto; color: #555555; font-size: 11px; display: flex; justify-content: space-between; }
+@media (max-width: 760px) { .line.edit { grid-template-columns: auto minmax(0, 1fr) auto auto; } .line.edit .amount { grid-column: 2 / 4; } .page .pcols { grid-template-columns: minmax(0, 1fr); } .page { aspect-ratio: auto; } }
+
+/* recipes list, final shape: one grid of identical tiles, no per-category rows that leave gaps */
+.tilegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.rtile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px; height: 112px; display: grid; grid-template-rows: 18px 1fr auto; gap: 6px; position: relative; overflow: hidden; }
+.rtile::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--c); }
+.rtile .toprow { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+.rtile strong { align-self: start; }
+.rtile .withico { min-width: 0; }
+.rtile .catname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--c) 58%, black); }
+.rtile strong { font-family: var(--font-display); font-weight: 800; font-size: 16px; line-height: 1.15; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; align-self: center; }
+.rtile .bottom { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.rtile .bottom .kind { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rtile .bottom b { font-family: var(--font-display); font-weight: 800; font-size: 18px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rtile .bottom b small { font-family: var(--font); font-weight: 500; font-size: 11px; color: var(--muted); letter-spacing: 0; }
+.rtile .alert { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 99px; padding: 2px 8px; }
+.rtile .alert svg { width: 12px; height: 12px; }
+/* printed sheet, second version */
+.page { font-size: 14.5px; gap: 3.5%; padding: 6.5% 7.5%; }
+.page .phead { display: flex; gap: 14px; align-items: center; }
+.page .phead .ico { width: 54px; height: 54px; border-radius: 16px; }
+.page .phead .ico svg { width: 28px; height: 28px; }
+.page .phead h2 { font-size: 30px; line-height: 1.05; }
+.page .phead p { margin: 2px 0 0; color: #6a5a66; font-weight: 600; }
+.page .pfacts { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 14px; border-bottom: 3px solid #3a1f3d; }
+.page .pfacts span { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #cbb2b4; border-radius: 99px; padding: 4px 11px; font-weight: 600; }
+.page .pfacts span b { font-family: var(--font-display); font-weight: 800; font-size: 15px; }
+.page .pfacts svg { width: 14px; height: 14px; color: #3a1f3d; }
+.page h4 { color: #3a1f3d; display: flex; align-items: center; gap: 8px; }
+.page h4::after { content: ""; flex: 1; border-bottom: 1px solid #cbb2b4; }
+.page ul li { grid-template-columns: 70px minmax(0, 1fr); border-bottom: 1px dotted #b9a2b4; padding: 7px 0; align-items: baseline; }
+.page ul li b { font-family: var(--font-display); font-weight: 800; font-size: 16px; }
+.page ol li { grid-template-columns: 26px minmax(0, 1fr); padding: 6px 0; align-items: start; }
+.page ol li::before { content: counter(p); width: 24px; height: 24px; border-radius: 99px; border: 2px solid #3a1f3d; color: #3a1f3d; display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: 12px; }
+.page ol small { display: inline-flex; margin-top: 3px; align-items: center; gap: 4px; background: #f3e1e4; color: #3a1f3d; border-radius: 99px; padding: 1px 8px; font-weight: 600; font-size: 11px; width: fit-content; }
+.page ol small svg { width: 11px; height: 11px; }
+.page .pfoot { border-top: 1px solid #cbb2b4; padding-top: 8px; align-items: baseline; }
+.page .pfoot strong { font-family: var(--font-display); font-weight: 800; font-size: 14px; color: #3a1f3d; }
+
+/* one category per line, tiles of one fixed size */
+.groups { display: flex; flex-direction: column; gap: 14px; }
+.groups .tilegrid { display: flex; flex-wrap: wrap; gap: 10px; }
+.groups .rtile { width: 224px; height: 96px; grid-template-rows: 1fr auto; }
+.groups .rtile strong { align-self: start; margin-top: 4px; }
+@media (max-width: 520px) { .groups .group, .groups .tilegrid { width: 100%; } .groups .rtile { width: 100%; } }
+
+/* printed sheet, third version: small margins, large type, as many pages as the recipe needs */
+.page { max-width: 760px; padding: 4.2% 5%; font-size: 17px; gap: 22px; overflow: visible; }
+.page .phead .ico { width: 64px; height: 64px; }
+.page .phead .ico svg { width: 34px; height: 34px; }
+.page .phead h2 { font-size: 40px; }
+.page .phead p { font-size: 16px; }
+.page .pfacts span { padding: 6px 14px; }
+.page .pfacts span b { font-size: 19px; }
+.page .pfacts svg { width: 17px; height: 17px; }
+.page h4 { font-size: 16px; margin-bottom: 8px; }
+.page .pcols { gap: 5%; }
+.page ul li { grid-template-columns: 96px minmax(0, 1fr); padding: 10px 0; }
+.page ul li b { font-size: 22px; }
+.page ol li { grid-template-columns: 34px minmax(0, 1fr); padding: 9px 0; gap: 10px; }
+.page ol li::before { width: 30px; height: 30px; font-size: 15px; }
+.page ol small { font-size: 13px; padding: 2px 10px; margin-top: 5px; }
+.page ol small svg { width: 13px; height: 13px; }
+.page .pfoot { font-size: 12px; }
+#view-papier { padding: 12px; }
+
+/* long steps: the method gets the wide column, the quantities the narrow one */
+.fichecols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); }
+.method li { font-size: 17px; line-height: 1.5; }
+.method .when { margin-top: 4px; }
+.lines.big .line { font-size: 16px; padding: 10px 12px; }
+.lines.big .qty { font-size: 19px; }
+.stepsedit .text { line-height: 1.5; }
+.page .pcols { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.page ol li span { line-height: 1.45; }
+.page ul li { grid-template-columns: 78px minmax(0, 1fr); font-size: 15px; }
+.page ul li b { font-size: 18px; }
+@media (max-width: 860px) { .fichecols { grid-template-columns: minmax(0, 1fr); } }
+
+/* the incomplete signal is a corner badge, so it never competes with the cost for room */
+.rtile .corner { position: absolute; top: 12px; right: 10px; width: 24px; height: 24px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); display: grid; place-items: center; }
+.rtile .corner svg { width: 14px; height: 14px; }
+.rtile[data-incomplete] strong { padding-right: 28px; }
+.rtile .bottom b { flex: none; }
+
+/* recipe page in editing, final layout: two columns of equal weight, then the steps across */
+.head.nowrap { flex-wrap: nowrap; align-items: flex-start; }
+.head.nowrap > div:first-child { min-width: 0; }
+.tools.top { flex: none; margin-left: auto; flex-wrap: nowrap; align-items: center; }
+.btn.square { padding: 8px; }
+.menuwrap { position: relative; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 3; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s); box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; min-width: 210px; }
+.menu button { font: inherit; font-weight: 600; text-align: left; border: 0; background: none; color: var(--fg); padding: 9px 10px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 9px; }
+.menu button:hover { background: var(--bg); }
+.menu button.danger { color: var(--bad); }
+.menu svg { width: 16px; height: 16px; }
+.cols.even { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.adder3 { position: relative; }
+.adder3 .input { width: 100%; font-size: 16px; padding: 11px 14px; border-color: var(--accent); }
+.adder3 .drop { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 2; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: 0 12px 28px -10px rgba(0,0,0,.35); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.adder3 .pick li { padding: 6px 8px 6px 10px; }
+@media (max-width: 760px) { .head.nowrap { flex-wrap: wrap; } .tools.top { margin-left: 0; } }
+
+/* technical sheet: quantities form one right-aligned column */
+.lines.big .line { grid-template-columns: auto minmax(0, 1fr) auto; }
+.lines.big .qty { text-align: right; min-width: 84px; font-variant-numeric: tabular-nums; }
+.titleico > div { min-width: 0; }
+
+@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side { order: 2; flex-direction: row; flex-wrap: wrap; align-items: center; margin: 0 10px 10px; padding: 8px; border-radius: 16px; justify-content: space-around; }
+  .side .brand, .side .venue { display: none; }
+  .side .push { margin-top: 0; }
+  .app h2 { font-size: 26px; }
+  .sheet { padding: 18px; }
+}
+/* phone, last so it wins: one column everywhere, a component line on two rows */
+@media (max-width: 860px) { .cols.even { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .line.edit { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ico name bin" "ico qty amount"; row-gap: 8px; }
+  .line.edit > .ico { grid-area: ico; align-self: start; }
+  .line.edit > span:nth-child(2) { grid-area: name; }
+  .line.edit .stepper { grid-area: qty; justify-self: start; }
+  .line.edit .amount { grid-area: amount; grid-column: auto; text-align: right; min-width: 0; }
+  .line.edit .iconbtn { grid-area: bin; }
+  .groups .rtile { width: 100%; }
+  .groups .tilegrid, .groups .group { width: 100%; }
+  .stepsedit li { grid-template-columns: 14px 26px minmax(0, 1fr) auto; padding: 10px 8px; }
+  .screen { padding: 14px; }
+  .seg { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .seg button { white-space: nowrap; flex: none; }
+}
+
+/* ===== Milestone M2: full cost and margins. Everything above is the M1 mockup unchanged. ===== */
+/* the state of a margin rate: at or above its target, under it, cost incomplete, not sold on the channel */
+.is-good { --state: var(--good); --state-soft: var(--good-soft); --state-fg: var(--good); }
+.is-under { --state: var(--bad); --state-soft: var(--bad-soft); --state-fg: var(--bad); }
+.is-incomplete { --state: var(--incomplete); --state-soft: var(--warn-soft); --state-fg: var(--warn); }
+.is-none { --state: var(--line-strong); --state-soft: var(--bg); --state-fg: var(--muted); }
+
+/* the two-way switch of the labour, shared by every screen that shows a cost */
+.twoway { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-s); background: var(--surface); padding: 2px; gap: 2px; }
+.twoway button { font: inherit; font-weight: 600; font-size: 13px; border: 0; background: none; color: var(--muted); padding: 6px 11px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.twoway button svg { width: 15px; height: 15px; }
+.twoway button[aria-pressed="true"] { background: var(--fg); color: var(--surface); }
+.selectlike { font: inherit; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); padding: 6px 10px 6px 6px; border-radius: var(--radius-s); cursor: pointer; }
+.selectlike svg:last-child { width: 16px; height: 16px; color: var(--muted); }
+.ctl { display: inline-flex; align-items: center; gap: 8px; }
+.ctl > .label { white-space: nowrap; }
+.menuwrap .menu.chanmenu { left: 0; right: auto; }
+
+/* recipe tiles with a margin: the bar is the price excluding tax, the dark part the full cost, the tick the target */
+.groups .mtile { width: 236px; height: 128px; }
+.mtile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px; display: grid; grid-template-rows: 1fr auto auto; gap: 7px; position: relative; overflow: hidden; color: inherit; text-decoration: none; }
+.mtile::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--c); }
+.mtile strong { font-family: var(--font-display); font-weight: 800; font-size: 16px; line-height: 1.15; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; }
+.mtile[data-incomplete] strong { padding-right: 28px; }
+.mtile .corner { position: absolute; top: 12px; right: 10px; width: 24px; height: 24px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); display: grid; place-items: center; }
+.mtile .corner svg { width: 14px; height: 14px; }
+.mbar { position: relative; height: 8px; border-radius: 99px; background: var(--state); }
+.mbar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px 0 0 99px; background: var(--fg); opacity: .8; max-width: 100%; }
+.mbar i.full { border-radius: 99px; }
+.mbar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--fg); }
+.mbar.off { background: none; border: 1px dashed var(--line-strong); height: 8px; }
+.mrow { display: flex; justify-content: space-between; align-items: end; gap: 8px; }
+.mrow .facts2 { font-size: 12px; color: var(--muted); line-height: 1.35; min-width: 0; }
+.mrow .facts2 b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.rate { font-family: var(--font-display); font-weight: 800; letter-spacing: -.02em; color: var(--state-fg); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1; }
+.mtile .rate { font-size: 24px; }
+.mtile .rate small, .rate small { font-family: var(--font); font-weight: 600; font-size: 11px; letter-spacing: 0; }
+.mtile .notsold { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.group.watch > h3 { color: var(--warn); }
+.group.watch .tilegrid { background: var(--warn-soft); border-radius: 18px; padding: 10px; }
+.emptyline { color: var(--muted); font-size: 13px; }
+
+/* the full cost: a bar split in four, a legend with what each part is made of */
+.hero .costline .twoway { margin-left: auto; }
+.legend.full li { grid-template-columns: 12px minmax(0, 1fr) auto; align-items: start; }
+.legend.full li b { margin-top: 4px; }
+.legend.full li span:nth-child(2) { display: flex; flex-direction: column; }
+.legend.full li .kind { font-size: 12px; }
+.legend.full li.off { opacity: .45; }
+.legend.full li.off .num { text-decoration: line-through; }
+.legend.full li.sum { border-top: 1px solid var(--line); padding-top: 8px; font-weight: 700; }
+.segbar i { transition: width .25s; }
+@media (prefers-reduced-motion: reduce) { .segbar i { transition: none; } }
+
+/* channels side by side on the recipe page */
+.chans { display: grid; grid-template-columns: repeat(auto-fit, minmax(196px, 1fr)); gap: 12px; }
+.chan { background: var(--surface); border: 1px solid var(--line); border-top: 5px solid var(--state); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.chan header { display: flex; align-items: center; gap: 10px; }
+.chan header strong { font-family: var(--font-display); font-weight: 800; font-size: 17px; }
+.chan header .kind { font-size: 12px; }
+.chan .price { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.chan .price span:first-child { font-size: 12px; color: var(--muted); font-weight: 600; }
+.chan .price .editable { font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.chan dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; margin: 0; font-size: 13px; }
+.chan dt { color: var(--muted); }
+.chan dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.chan dd.strong, .chan dt.strong { font-weight: 700; color: var(--fg); }
+.chan .pack { display: flex; flex-wrap: wrap; gap: 6px; }
+.chan .pack .chip { padding: 4px 10px; font-size: 12px; }
+.chan .pack .chip svg { width: 14px; height: 14px; color: color-mix(in srgb, var(--type-emballage) 70%, black); }
+.chan .pack .chip.add { border-style: dashed; color: var(--muted); font-weight: 600; }
+.chan .result { background: var(--state-soft); border-radius: var(--radius-s); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.chan .result .top2 { display: flex; justify-content: space-between; align-items: end; gap: 8px; }
+.chan .result .rate { font-size: 32px; }
+.chan .result .kind { color: var(--fg); }
+.chan .result .mbar { background: color-mix(in srgb, var(--state) 70%, white); }
+.chan .advice { font-size: 12px; color: var(--state-fg); font-weight: 600; }
+.chan.off { border: 1px dashed var(--line-strong); box-shadow: none; background: none; justify-content: center; align-items: flex-start; }
+.chan.off p { margin: 0; color: var(--muted); }
+.chip.warnchip { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+.field > .twoway, .field > .selectlike { align-self: flex-start; }
+.kv > span:first-child { display: flex; flex-direction: column; gap: 4px; }
+.timeedit.col { display: flex; flex-direction: column; align-items: flex-start; }
+.drop2 span { white-space: nowrap; }
+.unknown h3 .ico { align-self: center; }
+.missing .ico { margin: 0; }
+
+/* steps with their times feeding the cost */
+.when span.cost { background: var(--surface); border: 1px solid var(--line); }
+.when span b { font-variant-numeric: tabular-nums; }
+.when span.bad { background: var(--warn-soft); color: var(--warn); }
+.stepsedit li.open { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.timeedit { grid-column: 3; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, auto)); gap: 8px 14px; align-items: end; background: var(--bg); border-radius: var(--radius-s); padding: 10px; justify-content: start; }
+.timeedit .field { gap: 3px; }
+.timeedit .field .label { font-size: 11px; }
+.timeedit .pair { display: flex; gap: 6px; align-items: center; }
+.timeedit .cell { width: 64px; }
+.timeedit .selectlike { padding: 5px 8px; font-weight: 500; }
+.timeedit .out { font-size: 12px; color: var(--muted); align-self: center; }
+.timeedit .out b { color: var(--fg); }
+
+/* lists inside the venue settings */
+.kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; }
+.kv .big { font-size: 34px; }
+.history { list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+.history li { display: flex; justify-content: space-between; gap: 12px; }
+.history li:first-child { color: var(--fg); font-weight: 600; }
+.charges .line { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.charges .amount { color: var(--fg); font-weight: 700; }
+.charges .amount small { display: block; font-weight: 500; color: var(--muted); font-size: 11px; }
+.formula { background: var(--accent-soft); border-radius: var(--radius-s); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.formula code { font-family: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
+.unknown { background: var(--warn-soft); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.unknown h3 { color: var(--warn); }
+.pct { display: inline-flex; align-items: center; gap: 6px; }
+.pct i { width: 54px; height: 6px; border-radius: 99px; background: var(--line); position: relative; overflow: hidden; display: block; }
+.pct i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--seg-3); }
+.notice { background: var(--accent-soft); border-radius: var(--radius-s); padding: 10px 12px; font-size: 13px; }
+
+/* products of a channel */
+.prodtable td.rate { font-size: 18px; text-align: right; }
+.prodtable td .tag { white-space: nowrap; }
+.prodtable td .pct { justify-content: flex-end; }
+.prodtable tr.watchrow td:first-child { box-shadow: inset 4px 0 0 var(--state); }
+.chanchips .fchip { padding-right: 14px; }
+.fields4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+
+/* the missing list of an incomplete cost */
+.missing.list { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px; }
+.missing.list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.missing.list li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 8px; color: var(--fg); }
+.missing.list li svg { width: 18px; height: 18px; color: var(--warn); margin-top: 1px; }
+.missing.list li .tools { grid-column: 2; }
+.missing.list strong { color: var(--warn); }
+.drop2 { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-s); box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; max-width: 300px; }
+.drop2 span { padding: 8px 10px; border-radius: 8px; display: flex; justify-content: space-between; gap: 10px; }
+.drop2 span.on { background: var(--accent-soft); }
+.drop2 span.new { border-top: 1px solid var(--line); border-radius: 0; font-weight: 600; margin-top: 4px; }
+.drop2 small { color: var(--muted); }
+.change { background: var(--accent-soft); border-radius: 6px; padding: 0 4px; }
+
+@media (max-width: 760px) {
+  .groups .mtile { width: 100%; height: auto; min-height: 104px; }
+  .side a { flex-direction: column; gap: 3px; font-size: 11px; padding: 7px 6px; }
+  .side { flex-wrap: nowrap; }
+  .chans { grid-template-columns: minmax(0, 1fr); }
+  .head .tools { width: 100%; }
+  .ctl { flex-wrap: wrap; }
+  .timeedit { grid-column: 3 / -1; grid-template-columns: minmax(0, 1fr); }
+  .kv .big { font-size: 28px; }
+}
+
+.chan .price .editable, .chan .result b { white-space: nowrap; }
+#chans-entremets { grid-template-columns: minmax(0, 1fr); }
+/* IA1: a recipe read from a photo of its sheet. Only what the screens of IA1 add. */
+.side .push { margin-top: auto; }
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; background: none; border: 0; padding: 0; color: var(--fg); font: inherit; }
+.switch i { width: 38px; height: 22px; border-radius: 99px; background: var(--line-strong); position: relative; flex: none; transition: background .15s; }
+.switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 99px; background: var(--surface); transition: left .15s; }
+.switch[aria-checked="true"] i { background: var(--good); }
+.switch[aria-checked="true"] i::after { left: 19px; }
+.setrow { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: space-between; align-items: center; }
+.setrow > div { min-width: 0; }
+.keyrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.keyrow .input { flex: 1; min-width: 220px; font-family: ui-monospace, Menlo, monospace; }
+.okline { display: flex; gap: 8px; align-items: center; color: var(--good); font-weight: 600; }
+.okline svg { width: 18px; height: 18px; }
+.leaves { background: var(--bg); border-radius: var(--radius-s); padding: 10px 12px; color: var(--muted); font-size: 13px; }
+.leaves strong { color: var(--fg); }
+.btn.ghost { border-color: transparent; background: none; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.drop { border: 2px dashed var(--line-strong); border-radius: var(--radius); background: var(--surface); min-height: 320px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; text-align: center; }
+.drop .ico.l { width: 64px; height: 64px; }
+.drop h3 { margin: 0; }
+.drop p { margin: 0; color: var(--muted); max-width: 46ch; }
+.bigspin { width: 40px; height: 40px; color: var(--accent); animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.reading { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
+.reading .state { min-height: 360px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+.reading .state p { margin: 0; color: var(--muted); }
+.photo { background: #6f6458; border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); position: sticky; top: 12px; }
+.photo .paper2 { background: #fbf7ec; border-radius: 3px; transform: rotate(-1.2deg); padding: 18px 16px 22px; font-family: "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive; color: #26304d; font-size: 14px; line-height: 1.55; box-shadow: 0 2px 8px rgba(0,0,0,.35); background-image: repeating-linear-gradient(transparent 0 20px, #dfe6f0 20px 21px); }
+.photo .paper2 b { font-size: 17px; display: block; margin-bottom: 4px; text-decoration: underline; }
+.photo .paper2 .blur { filter: blur(1.3px); }
+.photo .paper2 .gap { height: 10px; }
+.photo.dim .paper2 { opacity: .55; }
+.photo figcaption { color: #efe6dc; font-size: 12px; margin-top: 10px; display: flex; justify-content: space-between; gap: 8px; }
+.photo figcaption a { color: inherit; font-weight: 600; }
+.draft { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.fields4 { display: grid; grid-template-columns: 2fr 1fr 1fr 1.3fr; gap: 12px; }
+.read { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.read q { font-style: italic; quotes: "« " " »"; }
+.dline { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 10px 12px; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; }
+.dline .qtyin { width: 104px; display: flex; align-items: center; gap: 4px; }
+.dline .qtyin .input { width: 70px; text-align: right; padding: 6px 8px; font-weight: 700; }
+.dline .qtyin span { color: var(--muted); font-size: 13px; }
+.dline.review { border-color: var(--incomplete); border-left: 5px solid var(--incomplete); background: var(--warn-soft); }
+.dline.review .read { color: var(--warn); }
+.dline.left { opacity: .5; }
+.dline.left strong { text-decoration: line-through; }
+.dlines { display: flex; flex-direction: column; gap: 8px; }
+.iconbtn2 { width: 30px; height: 30px; border-radius: 99px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.iconbtn2 svg { width: 16px; height: 16px; }
+.choice { display: inline-flex; gap: 6px; }
+.toreview { background: var(--warn-soft); color: var(--warn); border-radius: var(--radius-s); padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
+.toreview svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.err { background: var(--bad-soft); color: var(--bad); border-radius: var(--radius-s); padding: 12px 14px; text-align: left; max-width: 52ch; }
+.err strong { display: block; color: var(--fg); margin-bottom: 2px; }
+.banner2 { background: var(--good-soft); color: var(--good); border-radius: var(--radius-s); padding: 10px 14px; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.banner2 span { color: var(--fg); }
+.banner2 svg { width: 18px; height: 18px; }
+.newrecipe { display: inline-flex; }
+.newrecipe .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.newrecipe .btn:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid var(--accent-hover); }
+.newmenu { position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-s); box-shadow: var(--shadow); padding: 6px; min-width: 260px; z-index: 5; display: flex; flex-direction: column; }
+.newmenu button { display: flex; align-items: center; gap: 10px; background: none; border: 0; border-radius: var(--radius-8); padding: 9px 10px; font: inherit; color: var(--fg); text-align: left; cursor: pointer; }
+.newmenu button.on { background: var(--accent-soft); }
+.newmenu button small { margin-left: auto; color: var(--muted); }
+.newmenu button svg { width: 18px; height: 18px; }
+.newmenu .off { color: var(--muted); }
+.newmenu p { margin: 2px 10px 6px 38px; font-size: 12px; color: var(--muted); }
+@media (max-width: 860px) { .reading { grid-template-columns: minmax(0, 1fr); } .photo { position: static; } .fields4 { grid-template-columns: 1fr 1fr; } }
+</style>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Comptoir, écrans de IA1 : une recette depuis une photo</h1>
+    <p>Sur le design actuel de l'application. Une photo de fiche devient un brouillon de recette, que la personne relit avant de le créer. Les données sont un exemple fictif : aucun nom, aucune fiche, aucune clé n'est réelle. Les boutons sont inertes, sauf l'interrupteur des Réglages, le menu de « Nouvelle recette » et les lignes à revoir du brouillon.</p>
+  </header>
+  <div class="seg" role="group" aria-label="Écran">
+    <button type="button" data-view="reglages">1. Réglages, assistant</button>
+    <button type="button" data-view="reglages-cle">1 bis. Clé enregistrée</button>
+    <button type="button" data-view="menu">2. Nouvelle recette</button>
+    <button type="button" data-view="photo">2 bis. Choisir une photo</button>
+    <button type="button" data-view="lecture">3. Lecture en cours</button>
+    <button type="button" data-view="echec">3 bis. Lecture impossible</button>
+    <button type="button" data-view="brouillon">4. Brouillon à relire</button>
+    <button type="button" data-view="creee">5. Recette créée</button>
+    <button type="button" data-view="activite">5 bis. Activité</button>
+  </div>
+  <p class="note" id="pitch"></p>
+
+  <div class="app" id="app">
+    <nav class="side" aria-label="Navigation">
+      <span class="brand">Comptoir</span>
+      <a href="#menu" data-nav="recettes"><i data-i="recettes"></i>Recettes</a>
+      <a href="#" data-nav="achats"><i data-i="achats"></i>Achats</a>
+      <a href="#activite" data-nav="activite"><i data-i="activite"></i>Activité</a>
+      <a href="#reglages" data-nav="reglages" class="push"><i data-i="sliders"></i>Réglages</a>
+    </nav>
+
+    <!-- 1. Settings, the assistant off -->
+    <section class="screen" id="view-reglages" hidden>
+      <div class="head"><div><h2>Réglages</h2><p class="sub">Ce poste</p></div></div>
+      <div><div class="tabs" aria-label="Onglet"><span class="on">Assistant</span></div></div>
+      <div class="panel" style="max-width:720px">
+        <header><p class="label">Lecture des fiches</p></header>
+        <div class="body">
+          <div class="setrow">
+            <div><strong>Lire une recette depuis une photo</strong><span class="kind">Désactivée. Rien ne part de ce Mac.</span></div>
+            <button type="button" class="switch" role="switch" aria-checked="false" id="ai-switch"><i></i><span id="ai-switch-label">Désactivée</span></button>
+          </div>
+          <div id="ai-key" hidden>
+            <label class="field" for="key-in"><span class="label">Clé API Anthropic</span>
+              <span class="keyrow"><input class="input" id="key-in" type="password" value="exemple-cle-api-0000000000" autocomplete="off"><button type="button" class="btn primary">Enregistrer la clé</button></span></label>
+            <p class="foot">Gardée dans le trousseau de ce Mac, jamais dans les données de Comptoir ni dans un export. <a href="#">Créer une clé</a></p>
+          </div>
+          <div class="leaves"><strong>Ce qui part du Mac</strong>, à chaque lecture que tu demandes : la photo de la fiche et les noms de tes articles et de tes recettes, chez Anthropic. Jamais tes prix, tes coûts ni ton journal.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1 bis. The key saved -->
+    <section class="screen" id="view-reglages-cle" hidden>
+      <div class="head"><div><h2>Réglages</h2><p class="sub">Ce poste</p></div></div>
+      <div><div class="tabs" aria-label="Onglet"><span class="on">Assistant</span></div></div>
+      <div class="panel" style="max-width:720px">
+        <header><p class="label">Lecture des fiches</p></header>
+        <div class="body">
+          <div class="setrow">
+            <div><strong>Lire une recette depuis une photo</strong><span class="kind">Activée.</span></div>
+            <button type="button" class="switch" role="switch" aria-checked="true"><i></i><span>Activée</span></button>
+          </div>
+          <div class="setrow">
+            <div><span class="okline"><i data-i="check"></i>Clé enregistrée</span><span class="kind">Dans le trousseau de ce Mac, se termine par 7Qa2. Vérifiée aujourd'hui à 9:12.</span></div>
+            <span class="tools"><button type="button" class="btn small">Remplacer</button><button type="button" class="btn small danger">Retirer</button></span>
+          </div>
+          <div class="leaves"><strong>Ce qui part du Mac</strong>, à chaque lecture que tu demandes : la photo de la fiche et les noms de tes articles et de tes recettes, chez Anthropic. Jamais tes prix, tes coûts ni ton journal.</div>
+        </div>
+      </div>
+      <div class="panel" style="max-width:720px">
+        <header><p class="label">Si la clé est refusée</p></header>
+        <div class="body">
+          <div class="missing"><span>Clé refusée par Anthropic. Vérifie-la et colle-la de nouveau.</span></div>
+          <p class="foot">La clé est vérifiée à l'enregistrement, sans lecture et sans frais. Une clé refusée n'est pas gardée.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. The list of recipes, the menu of Nouvelle recette -->
+    <section class="screen" id="view-menu" hidden>
+      <div class="head">
+        <div><h2>Recettes</h2><p class="sub">10 recettes, 1 à compléter</p></div>
+        <div class="tools">
+          <input class="input search" placeholder="Chercher une recette" aria-label="Chercher une recette">
+          <span class="menuwrap" style="position:relative">
+            <span class="newrecipe"><button type="button" class="btn primary"><i data-i="plus"></i>Nouvelle recette</button><button type="button" class="btn primary" id="new-more" aria-label="Autres façons" aria-expanded="true"><i data-i="chevron"></i></button></span>
+            <span class="newmenu" id="new-menu">
+              <button type="button"><i data-i="plus"></i>Recette vide<small>⌘N</small></button>
+              <button type="button" class="on"><i data-i="camera"></i>Depuis une photo…<small>⇧⌘N</small></button>
+            </span>
+          </span>
+        </div>
+      </div>
+      <div class="filters" role="group" aria-label="Catégorie">
+        <span class="fchip plain" aria-pressed="true">Toutes <small>10</small></span>
+        <span class="fchip"><span class="ico s" style="--c:var(--incomplete)"><i data-i="warn"></i></span>À compléter <small>1</small></span>
+        <span class="fchip"><span class="ico s" style="--c:var(--cat-gold)"><i data-i="tartes"></i></span>Tartes et flans <small>2</small></span>
+        <span class="fchip"><span class="ico s" style="--c:var(--cat-amber)"><i data-i="biscuits"></i></span>Biscuits <small>2</small></span>
+        <span class="fchip"><span class="ico s" style="--c:var(--cat-lavender)"><i data-i="bases"></i></span>Bases <small>4</small></span>
+      </div>
+      <div class="groups">
+        <div class="group"><h3><span class="ico s" style="--c:var(--cat-gold)"><i data-i="tartes"></i></span>Tartes et flans <small>2 recettes</small></h3>
+          <div class="tilegrid">
+            <div class="rtile" style="--c:var(--cat-gold)"><span></span><strong>Flan vanille</strong><div class="bottom"><span class="kind">8 parts</span><b>0,62 € <small>/ pièce</small></b></div></div>
+            <div class="rtile" style="--c:var(--cat-gold)"><span></span><strong>Tartelette citron meringuée</strong><div class="bottom"><span class="kind">12 pièces</span><b>0,77 € <small>/ pièce</small></b></div></div>
+          </div></div>
+      </div>
+      <p class="foot">Le menu ne montre « Depuis une photo… » que si la lecture est activée dans les Réglages. Désactivée, le bouton reste « Nouvelle recette » seul, comme aujourd'hui. ⇧⌘N et l'entrée du menu Fichier font la même chose. Déposer une photo sur la liste ouvre aussi l'écran 2 bis.</p>
+    </section>
+
+    <!-- 2 bis. Choosing a photo -->
+    <section class="screen" id="view-photo" hidden>
+      <div class="head"><div><p class="label">Recettes</p><h2>Nouvelle recette depuis une photo</h2></div><div class="tools"><button type="button" class="btn">Annuler</button></div></div>
+      <div class="drop">
+        <span class="ico l" style="--c:var(--cat-lavender)"><i data-i="camera"></i></span>
+        <h3>Dépose la photo de la fiche</h3>
+        <p>Ou colle-la avec ⌘V. Une page par photo, en JPEG, PNG, HEIC ou WebP.</p>
+        <button type="button" class="btn primary"><i data-i="image"></i>Choisir une photo…</button>
+        <p class="foot">Prise avec l'iPhone : envoie-la au Mac par AirDrop, puis dépose-la ici.</p>
+      </div>
+      <div class="leaves">La photo et les noms de tes articles partent chez Anthropic pour la lecture. Comptoir ne garde pas la photo.</div>
+    </section>
+
+    <!-- 3. Reading -->
+    <section class="screen" id="view-lecture" hidden>
+      <div class="head"><div><p class="label">Recettes</p><h2>Nouvelle recette depuis une photo</h2></div><div class="tools"><button type="button" class="btn">Annuler</button></div></div>
+      <div class="reading">
+        <figure class="photo dim" style="margin:0" data-photo></figure>
+        <div class="panel"><div class="body state">
+          <svg class="bigspin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+          <h3 style="margin:0">Lecture de la fiche…</h3>
+          <p>Une demi-minute environ. Tu peux continuer ailleurs, le brouillon t'attend ici.</p>
+        </div></div>
+      </div>
+    </section>
+
+    <!-- 3 bis. Reading failed -->
+    <section class="screen" id="view-echec" hidden>
+      <div class="head"><div><p class="label">Recettes</p><h2>Nouvelle recette depuis une photo</h2></div><div class="tools"><button type="button" class="btn">Annuler</button></div></div>
+      <div class="reading">
+        <figure class="photo" style="margin:0" data-photo></figure>
+        <div class="panel"><div class="body state">
+          <div class="err"><strong>Pas de réseau.</strong>La photo n'est pas partie. Rien n'a été lu ni créé.</div>
+          <div class="tools"><button type="button" class="btn primary">Réessayer</button><button type="button" class="btn">Choisir une autre photo…</button></div>
+          <ul class="rows" style="text-align:left;max-width:52ch;width:100%">
+            <li><span><strong>Clé refusée par Anthropic.</strong><span class="kind">Vérifie-la dans les Réglages, onglet Assistant.</span></span></li>
+            <li><span><strong>Le compte Anthropic n'a plus de crédit.</strong><span class="kind">Ajoute du crédit sur ton compte, puis réessaie.</span></span></li>
+            <li><span><strong>Aucune recette sur cette photo.</strong><span class="kind">Essaie une photo plus nette, la fiche à plat et bien éclairée.</span></span></li>
+            <li><span><strong>Photo trop lourde ou d'un format inconnu.</strong><span class="kind">JPEG, PNG, HEIC ou WebP, jusqu'à 30 Mo.</span></span></li>
+          </ul>
+        </div></div>
+      </div>
+    </section>
+
+    <!-- 4. The draft to check -->
+    <section class="screen" id="view-brouillon" hidden>
+      <div class="head nowrap"><div><p class="label">Recettes</p><h2>Nouvelle recette depuis une photo</h2><p class="sub">Relis avant de créer.</p></div>
+        <div class="tools top"><button type="button" class="btn">Annuler</button><button type="button" class="btn primary">Créer la recette</button></div></div>
+      <div class="reading">
+        <figure class="photo" style="margin:0" data-photo data-caption="1"></figure>
+        <div class="draft">
+          <div class="toreview"><i data-i="warn"></i><span id="review-count"><strong>2 lignes à revoir.</strong> Corrige-les ou laisse-les : une ligne laissée n'est pas ajoutée.</span></div>
+          <div class="fields4">
+            <label class="field"><span class="label">Nom</span><input class="input" value="Cake citron pavot"></label>
+            <label class="field"><span class="label">Rendement</span><input class="input" value="2"></label>
+            <label class="field"><span class="label">Unité</span><span class="select">Pièce</span></label>
+            <label class="field"><span class="label">Nom d'une pièce</span><input class="input" value="cakes"></label>
+          </div>
+          <div class="field" style="max-width:300px"><span class="label">Catégorie</span><span class="select">Sans catégorie</span></div>
+
+          <div class="stack">
+            <h3>Composants <small>8 lus, 2 à revoir</small></h3>
+            <div class="dlines">
+              <div class="dline"><span class="ico" style="--c:var(--type-ingredient)"><i data-i="wheat"></i></span><span><strong>Farine T55</strong><span class="read">Lu <q>250 g farine</q></span></span><span class="qtyin"><input class="input" value="250"><span>g</span></span><button type="button" class="iconbtn2" aria-label="Laisser cette ligne"><i data-i="x"></i></button></div>
+              <div class="dline"><span class="ico" style="--c:var(--type-ingredient)"><i data-i="wheat"></i></span><span><strong>Sucre semoule</strong><span class="read">Lu <q>200 g sucre</q></span></span><span class="qtyin"><input class="input" value="200"><span>g</span></span><button type="button" class="iconbtn2" aria-label="Laisser cette ligne"><i data-i="x"></i></button></div>
+              <div class="dline"><span class="ico" style="--c:var(--type-ingredient)"><i data-i="wheat"></i></span><span><strong>Beurre doux</strong>, fondu<span class="read">Lu <q>150 g beurre fondu</q></span></span><span class="qtyin"><input class="input" value="150"><span>g</span></span><button type="button" class="iconbtn2" aria-label="Laisser cette ligne"><i data-i="x"></i></button></div>
+              <div class="dline"><span class="ico" style="--c:var(--type-ingredient)"><i data-i="wheat"></i></span><span><strong>Oeufs entiers</strong><span class="read">Lu <q>4 oeufs</q></span></span><span class="qtyin"><input class="input" value="4"><span>pièces</span></span><button type="button" class="iconbtn2" aria-label="Laisser cette ligne"><i data-i="x"></i></button></div>
+              <div class="dline"><span class="ico" style="--c:var(--type-ingredient)"><i data-i="wheat"></i></span><span><strong>Citron jaune</strong>, zestes <span class="tag warn">Nouvel article</span><span class="read">Lu <q>zestes 2 citrons</q></span></span><span class="qtyin"><input class="input" value="2"><span>pièces</span></span><button type="button" class="iconbtn2" aria-label="Laisser cette ligne"><i data-i="x"></i></button></div>
+              <div class="dline"><span class="ico" style="--c:var(--type-ingredient)"><i data-i="wheat"></i></span><span><strong>Graines de pavot</strong> <span class="tag warn">Nouvel article</span><span class="read">Lu <q>20 g pavot</q></span></span><span class="qtyin"><input class="input" value="20"><span>g</span></span><button type="button" class="iconbtn2" aria-label="Laisser cette ligne"><i data-i="x"></i></button></div>
+              <div class="dline review" data-review><span class="ico" style="--c:var(--incomplete)"><i data-i="warn"></i></span><span><strong>Levure chimique</strong> <span class="tag warn">Nouvel article</span><span class="read">Lu <q>1 sachet levure</q>. Combien de grammes dans un sachet ?</span></span><span class="qtyin"><input class="input" value="" placeholder="?"><span>g</span></span><span class="choice"><button type="button" class="btn small" data-leave>Laisser</button></span></div>
+              <div class="dline review" data-review><span class="ico" style="--c:var(--incomplete)"><i data-i="warn"></i></span><span><strong>Ligne illisible</strong><span class="read">Lu <q>1 pinc… s…</q>. Tape l'article, ou laisse la ligne.</span></span><span class="qtyin"><input class="input" value="" placeholder="?"><span>g</span></span><span class="choice"><button type="button" class="btn small" data-leave>Laisser</button></span></div>
+            </div>
+            <p class="foot">Chaque ligne est rattachée par Comptoir à un article ou à une recette existante, par son nom. Un nom qu'il ne trouve pas devient un nouvel article, sans prix. Cliquer sur un nom le change pour un autre article ou une recette, comme dans l'ajout d'un composant.</p>
+          </div>
+
+          <div class="stack">
+            <h3>Étapes <small>4</small></h3>
+            <ol class="stepsedit">
+              <li><span class="text">Blanchir les oeufs et le sucre, ajouter les zestes.</span><span class="when"><span><i data-i="hand"></i>Travail 10 min</span></span></li>
+              <li><span class="text">Ajouter la farine, la levure et le pavot, puis le beurre fondu.</span><span class="when"><span><i data-i="hand"></i>Travail 10 min</span></span></li>
+              <li><span class="text">Cuire à 165 °C.</span><span class="when"><span><i data-i="flame"></i>Four ventilé 45 min</span></span></li>
+              <li><span class="text">Imbiber de sirop de citron à la sortie du four.</span><span class="when"><span class="none">Aucun temps</span></span></li>
+            </ol>
+            <p class="foot">Les temps ne sont repris que s'ils sont écrits sur la fiche. Tout se corrige ici, ou plus tard sur la page de la recette.</p>
+          </div>
+          <div class="tools" style="justify-content:flex-end"><span class="kind" id="left-count">2 lignes à revoir</span><button type="button" class="btn">Annuler</button><button type="button" class="btn primary">Créer la recette</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Created -->
+    <section class="screen" id="view-creee" hidden>
+      <div class="banner2"><span><i data-i="check" style="color:var(--good)"></i> Recette créée depuis la photo, avec 3 nouveaux articles sans prix : Citron jaune, Graines de pavot, Levure chimique.</span><button type="button" class="btn small">Voir les articles</button></div>
+      <div class="head nowrap">
+        <div>
+          <div class="titleico"><span class="ico l" style="--c:var(--incomplete)"><i data-i="warn"></i></span><div><p class="label">Recettes</p><h2><span class="editable">Cake citron pavot</span></h2></div></div>
+          <div class="chips"><span class="chip">Sans catégorie</span><span class="chip"><i data-i="yield"></i>2 cakes <small>par fournée</small></span></div>
+        </div>
+        <div class="tools top"><div class="tabs" aria-label="Mode"><span>Fiche technique</span><span class="on">Édition</span></div></div>
+      </div>
+      <div class="cols even">
+        <div class="stack">
+          <h3>Composants <small>7</small></h3>
+          <div class="lines">
+            <div class="line"><span><strong>Farine T55</strong><span class="kind">Ingrédient</span></span><span class="qty">250 g</span><span class="amount">0,23 €</span></div>
+            <div class="line"><span><strong>Sucre semoule</strong><span class="kind">Ingrédient</span></span><span class="qty">200 g</span><span class="amount">0,26 €</span></div>
+            <div class="line"><span><strong>Beurre doux</strong>, fondu<span class="kind">Ingrédient</span></span><span class="qty">150 g</span><span class="amount">1,41 €</span></div>
+            <div class="line"><span><strong>Oeufs entiers</strong><span class="kind">Ingrédient</span></span><span class="qty">4 pièces</span><span class="amount">1,08 €</span></div>
+            <div class="line"><span><strong>Citron jaune</strong>, zestes<span class="kind">Ingrédient, sans prix</span></span><span class="qty">2 pièces</span><span class="amount">?</span></div>
+            <div class="line"><span><strong>Graines de pavot</strong><span class="kind">Ingrédient, sans prix</span></span><span class="qty">20 g</span><span class="amount">?</span></div>
+            <div class="line"><span><strong>Levure chimique</strong><span class="kind">Ingrédient, sans prix</span></span><span class="qty">11 g</span><span class="amount">?</span></div>
+          </div>
+        </div>
+        <div class="stack"><div class="panel"><div class="body"><p class="label">Coût matière</p><p class="big">au moins 1,49 € <small>par cake</small></p><div class="missing"><span>3 ingrédients sans prix</span></div></div></div></div>
+      </div>
+      <p class="foot">La page habituelle de la recette, en Édition : tout se corrige comme pour une recette tapée à la main. ⌘Z n'est pas proposé pour une création ; la recette se supprime depuis son menu.</p>
+    </section>
+
+    <!-- 5 bis. Activity -->
+    <section class="screen" id="view-activite" hidden>
+      <div class="head"><div><h2>Activité</h2><p class="sub">Ce qui a changé, du plus récent au plus ancien</p></div></div>
+      <h3>Aujourd'hui</h3>
+      <div class="panel"><div class="body"><ul class="rows">
+        <li><span class="withico"><span class="ico" style="--c:var(--type-fournisseur)"><i data-i="house"></i></span><span><strong>Ce poste</strong> a créé la recette Cake citron pavot<span class="kind">Depuis une photo. 7 composants, 4 étapes.</span></span></span><span class="kind">15:02</span></li>
+        <li><span class="withico"><span class="ico" style="--c:var(--type-fournisseur)"><i data-i="house"></i></span><span><strong>Ce poste</strong> a créé l'article Levure chimique<span class="kind">Depuis une photo. Ingrédient, se dose en grammes.</span></span></span><span class="kind">15:02</span></li>
+        <li><span class="withico"><span class="ico" style="--c:var(--type-fournisseur)"><i data-i="house"></i></span><span><strong>Ce poste</strong> a créé l'article Graines de pavot<span class="kind">Depuis une photo. Ingrédient, se dose en grammes.</span></span></span><span class="kind">15:02</span></li>
+        <li><span class="withico"><span class="ico" style="--c:var(--type-fournisseur)"><i data-i="house"></i></span><span><strong>Ce poste</strong> a créé l'article Citron jaune<span class="kind">Depuis une photo. Ingrédient, se compte en pièces.</span></span></span><span class="kind">15:02</span></li>
+      </ul></div></div>
+      <p class="foot">Le journal garde la personne qui a confirmé, « Ce poste », et dit d'où vient le contenu. L'assistant du serveur MCP garde son propre nom.</p>
+    </section>
+  </div>
+</div>
+
+<script>
+const ICON = {"recettes": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 7v14\"/> <path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/></svg>", "achats": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m15 11-1 9\"/> <path d=\"m19 11-4-7\"/> <path d=\"M2 11h20\"/> <path d=\"m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4\"/> <path d=\"M4.5 15.5h15\"/> <path d=\"m5 11 4-7\"/> <path d=\"m9 11 1 9\"/></svg>", "activite": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/> <path d=\"M3 3v5h5\"/> <path d=\"M12 7v5l4 2\"/></svg>", "compte": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/> <circle cx=\"12\" cy=\"7\" r=\"4\"/></svg>", "plus": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/> <path d=\"M12 5v14\"/></svg>", "warn": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/> <path d=\"M12 9v4\"/> <path d=\"M12 17h.01\"/></svg>", "tartes": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21.66 17.67a1.08 1.08 0 0 1-.04 1.6A12 12 0 0 1 4.73 2.38a1.1 1.1 0 0 1 1.61-.04z\"/> <path d=\"M19.65 15.66A8 8 0 0 1 8.35 4.34\"/> <path d=\"m14 10-5.5 5.5\"/> <path d=\"M14 17.85V10H6.15\"/></svg>", "biscuits": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5\"/> <path d=\"M8.5 8.5v.01\"/> <path d=\"M16 15.5v.01\"/> <path d=\"M12 12v.01\"/> <path d=\"M11 17v.01\"/> <path d=\"M7 14v.01\"/></svg>", "choux": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m4.6 13.11 5.79-3.21c1.89-1.05 4.79 1.78 3.71 3.71l-3.22 5.81C8.8 23.16.79 15.23 4.6 13.11Z\"/> <path d=\"m10.5 9.5-1-2.29C9.2 6.48 8.8 6 8 6H4.5C2.79 6 2 6.5 2 8.5a7.71 7.71 0 0 0 2 4.83\"/> <path d=\"M8 6c0-1.55.24-4-2-4-2 0-2.5 2.17-2.5 4\"/> <path d=\"m14.5 13.5 2.29 1c.73.3 1.21.7 1.21 1.5v3.5c0 1.71-.5 2.5-2.5 2.5a7.71 7.71 0 0 1-4.83-2\"/> <path d=\"M18 16c1.55 0 4-.24 4 2 0 2-2.17 2.5-4 2.5\"/></svg>", "entremets": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"7\" r=\"2\"/> <path d=\"M7.2 7.9 3 11v9c0 .6.4 1 1 1h16c.6 0 1-.4 1-1v-9c0-2-3-6-7-8l-3.6 2.6\"/> <path d=\"M16 13H3\"/> <path d=\"M16 17H3\"/></svg>", "bases": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/> <path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/> <path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/></svg>", "check": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg>", "yield": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/> <path d=\"m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z\"/> <path d=\"M7 21h10\"/> <path d=\"M12 3v18\"/> <path d=\"M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2\"/></svg>", "dots": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"1\"/> <circle cx=\"19\" cy=\"12\" r=\"1\"/> <circle cx=\"5\" cy=\"12\" r=\"1\"/></svg>", "copy": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/></svg>", "trash": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18\"/> <path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/> <path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/> <line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"/> <line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"/></svg>", "bottle": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 2h8\"/> <path d=\"M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2\"/> <path d=\"M7 15a6.472 6.472 0 0 1 5 0 6.47 6.47 0 0 0 5 0\"/></svg>", "wheat": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 22 16 8\"/> <path d=\"M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z\"/> <path d=\"M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z\"/> <path d=\"M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z\"/> <path d=\"M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z\"/> <path d=\"M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z\"/> <path d=\"M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z\"/> <path d=\"M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z\"/></svg>", "grip": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"12\" r=\"1\"/> <circle cx=\"9\" cy=\"5\" r=\"1\"/> <circle cx=\"9\" cy=\"19\" r=\"1\"/> <circle cx=\"15\" cy=\"12\" r=\"1\"/> <circle cx=\"15\" cy=\"5\" r=\"1\"/> <circle cx=\"15\" cy=\"19\" r=\"1\"/></svg>", "hand": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2\"/> <path d=\"M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2\"/> <path d=\"M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8\"/> <path d=\"M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15\"/></svg>", "flame": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/></svg>", "snow": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><line x1=\"2\" x2=\"22\" y1=\"12\" y2=\"12\"/> <line x1=\"12\" x2=\"12\" y1=\"2\" y2=\"22\"/> <path d=\"m20 16-4-4 4-4\"/> <path d=\"m4 8 4 4-4 4\"/> <path d=\"m16 4-4 4-4-4\"/> <path d=\"m8 20 4-4 4 4\"/></svg>", "printer": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\"/> <path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\"/> <rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\"/></svg>", "emballage": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m7.5 4.27 9 5.15\"/> <path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\"/> <path d=\"m3.3 7 8.7 5 8.7-5\"/> <path d=\"M12 22V12\"/></svg>", "revendu": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z\"/> <path d=\"M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12\"/></svg>", "fournisseur": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"/> <path d=\"M15 18H9\"/> <path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\"/> <circle cx=\"17\" cy=\"18\" r=\"2\"/> <circle cx=\"7\" cy=\"18\" r=\"2\"/></svg>", "assistant": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 8V4H8\"/> <rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\"/> <path d=\"M2 14h2\"/> <path d=\"M20 14h2\"/> <path d=\"M15 13v2\"/> <path d=\"M9 13v2\"/></svg>", "trend": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/> <polyline points=\"16 7 22 7 22 13\"/></svg>", "zap": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z\"/></svg>", "clock": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/> <polyline points=\"12 6 12 12 16 14\"/></svg>", "coffee": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 2v2\"/> <path d=\"M14 2v2\"/> <path d=\"M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1\"/> <path d=\"M6 2v2\"/></svg>", "bag": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z\"/> <path d=\"M3 6h18\"/> <path d=\"M16 10a4 4 0 0 1-8 0\"/></svg>", "store": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7\"/> <path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"/> <path d=\"M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4\"/> <path d=\"M2 7h20\"/> <path d=\"M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7\"/></svg>", "calendar": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 2v4\"/> <path d=\"M16 2v4\"/> <rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/> <path d=\"M3 10h18\"/></svg>", "house": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/> <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg>", "target": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/> <circle cx=\"12\" cy=\"12\" r=\"6\"/> <circle cx=\"12\" cy=\"12\" r=\"2\"/></svg>", "globe": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/> <path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/> <path d=\"M2 12h20\"/></svg>", "chevron": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg>", "pot": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 12h20\"/> <path d=\"M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8\"/> <path d=\"m4 8 16-4\"/> <path d=\"m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8\"/></svg>", "mixer": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\"/> <path d=\"M21 3v5h-5\"/></svg>", "euro": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 10h12\"/> <path d=\"M4 14h9\"/> <path d=\"M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2\"/></svg>", "link": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/> <path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/></svg>", "lemonade": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 2h8\"/> <path d=\"M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2\"/> <path d=\"M7 15a6.472 6.472 0 0 1 5 0 6.47 6.47 0 0 0 5 0\"/></svg>"};
+Object.assign(ICON, {
+  camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>',
+  image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>'
+});
+document.querySelectorAll("i[data-i]").forEach(i => { const s = ICON[i.dataset.i]; if (s) i.outerHTML = s; });
+const PAPER = '<div class="paper2"><b>Cake citron pavot</b>pour 2 cakes<div class="gap"></div>250 g farine<br>200 g sucre<br>150 g beurre fondu<br>4 oeufs<br>zestes 2 citrons<br>20 g pavot<br>1 sachet levure<br><span class="blur">1 pinc. sel fin</span><div class="gap"></div>Blanchir oeufs + sucre, zestes (10 min)<br>Farine, levure, pavot puis beurre (10 min)<br>Cuire 45 min à 165°, four ventilé<br>Imbiber sirop citron</div>';
+document.querySelectorAll("[data-photo]").forEach(f => { f.innerHTML = PAPER + (f.dataset.caption ? '<figcaption><span>fiche-cake.heic</span><a href="#">Changer de photo</a></figcaption>' : '<figcaption><span>fiche-cake.heic</span></figcaption>'); });
+const views = {
+  reglages: { nav: "reglages", pitch: ["Réglages, assistant.", "Une entrée Réglages en bas de la navigation (et ⌘, dans le menu Comptoir), un onglet Assistant. La lecture est désactivée par défaut. Active-la avec l'interrupteur : le champ de la clé apparaît. Ce qui part du Mac est dit ici, en une phrase."] },
+  "reglages-cle": { nav: "reglages", pitch: ["Clé enregistrée.", "Le cœur vérifie la clé auprès d'Anthropic, sans lecture et sans frais, puis la range dans le trousseau du Mac. On n'en voit plus que la fin. Retirer la clé désactive la lecture. En dessous, ce que dit l'écran si la clé est refusée."] },
+  menu: { nav: "recettes", pitch: ["Nouvelle recette, deux façons.", "Le bouton garde son geste d'aujourd'hui ; sa flèche ouvre un menu : recette vide, ou depuis une photo. La seconde n'est là que si la lecture est activée."] },
+  photo: { nav: "recettes", pitch: ["Choisir une photo.", "Un écran à lui, avec son adresse. On dépose, on colle ou on choisit une photo. Le webview de High Sierra ne sait pas ouvrir la caméra : la photo se prend à l'iPhone et arrive par AirDrop. Le cœur la convertit et la réduit avant de l'envoyer."] },
+  lecture: { nav: "recettes", pitch: ["Lecture en cours.", "La photo à gauche, l'attente à droite, sans pourcentage ni modèle nommé. Annuler arrête la lecture ; rien n'a été créé."] },
+  echec: { nav: "recettes", pitch: ["Lecture impossible.", "Une phrase par cause, écrite par le cœur, et ce qu'on peut faire. Dans tous les cas rien n'est créé. La liste dessous montre les autres causes, pour la maquette."] },
+  brouillon: { nav: "recettes", pitch: ["Brouillon à relire.", "La photo à côté de ce qui en est lu. Chaque composant dit ce qui a été lu et l'article auquel il est rattaché ; un nom inconnu devient un nouvel article. Ce qui n'est pas compris est en orange, en tête et sur sa ligne : on le corrige ou on le laisse. Essaie « Laisser » ou tape une quantité."] },
+  creee: { nav: "recettes", pitch: ["Recette créée.", "Créer la recette écrit tout d'un coup : les nouveaux articles, la recette, ses composants et ses étapes, par les mêmes cas d'usage que la saisie à la main. La page de la recette s'ouvre, avec ce qui reste à faire : les prix des nouveaux articles."] },
+  activite: { nav: "activite", pitch: ["Activité.", "Chaque écriture est au nom de « Ce poste », avec sa source : « Depuis une photo »."] }
+};
+const app = document.getElementById("app");
+function show(name) {
+  if (!views[name]) name = "reglages";
+  const v = views[name];
+  Object.keys(views).forEach(k => { document.getElementById("view-" + k).hidden = k !== name; });
+  document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === name)));
+  document.querySelectorAll("[data-nav]").forEach(a => { if (a.dataset.nav === v.nav) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  const strong = document.createElement("strong"); strong.textContent = v.pitch[0];
+  document.getElementById("pitch").replaceChildren(strong, " " + v.pitch[1]);
+}
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { location.hash = b.dataset.view; show(b.dataset.view); }));
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+const sw = document.getElementById("ai-switch");
+sw.addEventListener("click", () => { const on = sw.getAttribute("aria-checked") !== "true"; sw.setAttribute("aria-checked", String(on)); document.getElementById("ai-switch-label").textContent = on ? "Activée" : "Désactivée"; document.getElementById("ai-key").hidden = !on; });
+document.getElementById("new-more").addEventListener("click", () => { const m = document.getElementById("new-menu"); m.hidden = !m.hidden; });
+function recount() {
+  const open = [...document.querySelectorAll("[data-review]")].filter(l => !l.classList.contains("left") && !l.querySelector("input").value.trim()).length;
+  const left = document.querySelectorAll("[data-review].left").length;
+  const said = open === 0 ? (left === 0 ? "Tout est relu." : (left === 1 ? "1 ligne laissée de côté." : left + " lignes laissées de côté.")) : (open === 1 ? "1 ligne à revoir." : open + " lignes à revoir.");
+  document.getElementById("left-count").textContent = said;
+  const box = document.getElementById("review-count").parentElement; box.hidden = open === 0;
+}
+document.querySelectorAll("[data-review]").forEach(l => {
+  l.querySelector("[data-leave]").addEventListener("click", e => { l.classList.toggle("left"); e.target.textContent = l.classList.contains("left") ? "Reprendre" : "Laisser"; recount(); });
+  l.querySelector("input").addEventListener("input", recount);
+});
+show(location.hash.slice(1) || "reglages");
+</script>
+</body>
+</html>

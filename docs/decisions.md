@@ -505,6 +505,25 @@ Decided by Bram on 2026-12-03, as recommended by the analysis of AI in the appli
 - E. A write that started as a draft is journaled under the person at the station who confirmed it ("Ce poste"), its source noted in the detail of the entry ("depuis une photo"). The actor "assistant" stays the one of the MCP connector.
 - F. Mockups first: the screens of the use are mocked up in Prune A and validated by Bram before its tickets are written.
 
+### IA1, a recipe from a photo
+
+Decided by Bram on 2026-12-03, on the mockup of IA1 (`mockups/ia1.html`, nine views on the current design) and the three questions asked with it:
+
+- The mockup is validated as it stands; its tickets are written on it (epic 24, CPT-24.1 to CPT-24.9).
+- A photo comes in by a drop, a paste or the open panel; one taken with the iPhone reaches the Mac by AirDrop. No capture from a camera inside the application for IA1: the WebKit of Safari 13.1 has none, and Continuity Camera needs macOS 10.14 and native code.
+- A line of the sheet the core does not understand is shown to review, corrected or left; the creation stays possible, a line not corrected being left out and counted beside the button.
+
+Claude's calls, 2026-12-03, for the tickets of IA1; Bram can reverse each.
+
+- The reading is on exactly while the Keychain holds a key the provider accepted: the switch of the Réglages shows the field of the key, and turning it off removes the key. No setting is kept in the database, so nothing of the assistant goes into an export.
+- The key is checked when it is saved by `GET /v1/models`, which reads nothing and costs nothing; a refused key is not kept.
+- The context `comptoir-assistant` holds the key and the ports of the assistant (the key's store and check, the preparation of a photo); Recipes holds the port of the reading of a sheet and the draft, since the draft is made of its words. The calls to Anthropic go through a crate of their own, `claude-api`, which names nothing of Comptoir and can serve another project; the app crate adapts the ports on it and on the Keychain. With no Rust SDK from Anthropic, the client calls the HTTP API through `reqwest`, already in the lockfile through Tauri.
+- The photo is made a JPEG whose longer side is at most 1 568 pixels by `sips`, present on every macOS from High Sierra and able to read HEIC, the format of the iPhone; no image crate is added.
+- The model transcribes only: it answers the texts of the sheet in a JSON schema, and the core reads every quantity, unit, time and name, matches the names to the articles and recipes and says what it cannot read. The names of the articles and recipes are sent with the photo, as the Réglages say.
+- A reading is held by the core, one at a time, so the person can leave the screen; the screen asks where it stands every second.
+- A drop on the window reaches the page as a file (`dragDropEnabled` false), read as its bytes like a paste; the open panel is the core's.
+- The source of an entry is a new nullable column of `change_entry`, from a closed list whose one word is `photo`, given to a unit by the shell as the actor is.
+
 ### The release workflow up to an unsigned build
 
 Claude's calls, 2026-12-03, for CPT-18.5; Bram can reverse each.
@@ -664,3 +683,7 @@ The same day, after the first mockups, Bram took these further choices:
 Confirmed by Bram on 2026-12-04: "c'est validé". The redrawn screens replace those of M4 in `docs/design/prune-a/build/screens-m4.mjs`, on the page "Jalons suivants" of the canvas, and the page "En cours" is empty. Epic 27 is rewritten on them, its tickets titled until M4 approaches; the four uses of the AI go with milestone IA (CPT-27.18).
 
 The same day Bram chose how the redrawn forecast keeps the incomplete cost ("Le redessiner", rather than blocking the computation): a sale whose cost lacks a price is computed without it and says so. The costs read "au moins", the margin, the result and what is left "au plus", in the warn tone, and the break-even can only be higher; the summary names what is missing with "Donner un prix", the sale reads "Coût incomplet" in Ventes, and the export stays possible, its sheet saying what is missing and the dossier and the workbook saying it in a note. Mockups `Previsionnel-incomplet`, `Previsionnel-ventes-incomplet`, `Previsionnel-export-incomplet`; ticket CPT-27.9.
+
+### IA1 merged
+
+Decided by Bram on 2026-12-04, once the follow-ups of Prune A were merged: "Tu peux merge la stack IA1 aussi comme ça la pile repart d'un main propre". The stack of epic 24, CPT-24.1 to CPT-24.9, is merged into main by squash, before the pastry chef's test of the flow, which stays a human test of IA1 (`tickets/milestones.md`); the stack of the redesign starts again from main.
