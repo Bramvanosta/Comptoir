@@ -146,6 +146,8 @@ export const commands = {
 	startPhotoReading: (photo: PhotoGiven, options?: InvokeOptions) => typedError<PhotoReading, ErrorDto>(__TAURI_INVOKE("start_photo_reading", { photo }, options)),
 	/**  Where the reading of a photo stands. */
 	readPhotoReading: (options?: InvokeOptions) => typedError<PhotoReading, ErrorDto>(__TAURI_INVOKE("read_photo_reading", undefined, options)),
+	/**  The photo of the reading held, made ready, to show beside it. */
+	readReadingPhoto: (options?: InvokeOptions) => typedError<ReadingPhoto | null, ErrorDto>(__TAURI_INVOKE("read_reading_photo", undefined, options)),
 	/**  Cancels the reading of a photo. */
 	cancelPhotoReading: (options?: InvokeOptions) => typedError<PhotoReading, ErrorDto>(__TAURI_INVOKE("cancel_photo_reading", undefined, options)),
 	/**  Creates the recipe of a draft as the person kept it, in one unit from a photo. */
@@ -654,6 +656,15 @@ export type FactOfASheet = {
 };
 
 /**
+ *  What the screen says of a reading that failed, as the core writes it: what happened, then what
+ *  the person can do.
+ */
+export type FailureShown = {
+	title: string,
+	hint: string,
+};
+
+/**
  *  The article an ingredient is: its identifier, its name as it is written and the unit it is
  *  dosed in.
  */
@@ -957,12 +968,12 @@ export type PackDoesNotConvert = "pack_does_not_convert";
 
 /**
  *  A photo given to read: by the path of a file the open panel answered, or by its bytes in base
- *  64, for a photo dropped or pasted in the window.
+ *  64, for a photo dropped or pasted in the window, with the name of its file when it has one.
  */
-export type PhotoGiven = { kind: "path"; path: string } | { kind: "bytes"; base64: string };
+export type PhotoGiven = { kind: "path"; path: string } | { kind: "bytes"; base64: string; name?: string };
 
 /**  Where the reading the core holds stands: none, reading, failed with why, or its draft. */
-export type PhotoReading = { state: "none" } | { state: "reading" } | { state: "failed"; reason: ReadingFailureKind } | { state: "drafted"; draft: RecipeDraft };
+export type PhotoReading = { state: "none" } | { state: "reading" } | { state: "failed"; reason: ReadingFailureKind; shown: FailureShown } | { state: "drafted"; draft: RecipeDraft };
 
 /**  What chooses the preferred offer of an article: one of its offers, which becomes it. */
 export type PreferredOfferChoice = {
@@ -1049,6 +1060,16 @@ export type Ratio = {
  *  of no recipe.
  */
 export type ReadingFailureKind = "key_missing" | "key_refused" | "no_credit" | "provider_unreachable" | "provider_busy" | "photo_unreadable" | "not_a_recipe";
+
+/**
+ *  The photo of the reading held, as the core made it ready to read: a JPEG in base 64, which the
+ *  window shows whatever the photo given was (a HEIC included), and the name of its file, `null`
+ *  for a photo pasted.
+ */
+export type ReadingPhoto = {
+	name: string | null,
+	jpeg: string,
+};
 
 /**  A recipe with its components in their order, its steps in their order and their totals. */
 export type Recipe = {

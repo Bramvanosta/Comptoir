@@ -2,6 +2,11 @@
 export const Path = {
   /** The home page, the list of recipes (CPT-07.5): the entry Recettes leads there. */
   Home: "/",
+  /**
+   * A new recipe from the photo of its sheet (CPT-24.8): the menu of Nouvelle recette and the menu
+   * Fichier lead there. Declared before the page of a recipe, whose identifier it is not.
+   */
+  RecipeFromAPhoto: "/recettes/depuis-une-photo",
   /** The page of one recipe (CPT-07.6), which its tile in the list opens. */
   Recipe: "/recettes/:id",
   /** The technical sheet of one recipe (CPT-07.7), the other mode of its page. */

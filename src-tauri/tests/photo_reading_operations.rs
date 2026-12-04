@@ -1,6 +1,7 @@
 //! The reading of a photo held by the core (CPT-24.7), its ports played by their doubles: the
 //! preparation keeps the bytes, and the reading of the sheet is held until the test releases it,
-//! so that the test reads it while it runs. No request reaches a provider and no key is real.
+//! so that the test reads it while it runs. No request reaches a provider and no key is real. The
+//! photo made ready and the words of a failure, as the screen of CPT-24.8 shows them.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod costs_support;
@@ -11,9 +12,11 @@ use std::time::Duration;
 use comptoir_assistant::testing::InMemoryKeyStore;
 use comptoir_assistant::{PhotoPreparation, PhotoUnreadable, PreparedPhoto};
 use comptoir_lib::commands::{
-    PhotoReader, cancel_photo_reading_inner, read_photo_reading_inner, start_photo_reading_inner,
+    PhotoReader, cancel_photo_reading_inner, read_photo_reading_inner, read_reading_photo_inner,
+    start_photo_reading_inner,
 };
 use comptoir_lib::contract::{ErrorDto, PhotoGiven, PhotoReading, ReadingFailureKind};
+use comptoir_lib::photo_reading::failure_shown;
 use comptoir_recipes::{
     LineAsRead, NamesKnown, PhotoShows, ReadingFailure, RecipeSheetReading, SheetAsRead,
 };
@@ -101,6 +104,7 @@ impl RecipeSheetReading for HeldReading {
 fn a_photo() -> PhotoGiven {
     PhotoGiven::Bytes {
         base64: "ZXhlbXBsZSBkZSBwaG90bw==".to_string(),
+        name: Some("fiche-cake.heic".to_string()),
     }
 }
 
@@ -223,6 +227,7 @@ async fn ac3_with_no_key_the_reading_fails_key_missing_and_nothing_is_sent() {
 
     let missing = PhotoReading::Failed {
         reason: ReadingFailureKind::KeyMissing,
+        shown: failure_shown(ReadingFailure::KeyMissing),
     };
     assert_eq!(started, missing);
     assert_eq!(read_photo_reading_inner(&reader), missing);
@@ -239,6 +244,7 @@ async fn ac3_bytes_that_are_not_base_64_are_refused_on_the_photo() {
         &a_key(),
         PhotoGiven::Bytes {
             base64: "pas du base 64 !".to_string(),
+            name: None,
         },
     )
     .await
@@ -268,7 +274,82 @@ async fn a_path_that_holds_no_file_fails_photo_unreadable() {
     assert_eq!(
         once_ended(&reader).await,
         PhotoReading::Failed {
-            reason: ReadingFailureKind::PhotoUnreadable
+            reason: ReadingFailureKind::PhotoUnreadable,
+            shown: failure_shown(ReadingFailure::PhotoUnreadable),
         }
+    );
+    assert_eq!(read_reading_photo_inner(&reader), None);
+}
+
+#[tokio::test]
+async fn cpt_24_8_the_photo_made_ready_is_shown_with_its_name_until_another_starts() {
+    let reader = reader();
+    let keys = a_key();
+
+    start(&reader, &keys, a_photo()).await.expect("started");
+    until_asked(&reader, 1).await;
+
+    let photo = read_reading_photo_inner(&reader).expect("the photo made ready");
+    assert_eq!(photo.name.as_deref(), Some("fiche-cake.heic"));
+    assert_eq!(photo.jpeg, "ZXhlbXBsZSBkZSBwaG90bw==");
+    cancel_photo_reading_inner(&reader);
+    assert_eq!(read_reading_photo_inner(&reader), None);
+    reader.reading.release();
+}
+
+#[tokio::test]
+async fn cpt_24_8_a_photo_chosen_is_named_by_its_file() {
+    let reader = reader();
+    let folder = std::env::temp_dir().join(format!("comptoir-photo-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let file = folder.join("fiche-tarte.jpg");
+    std::fs::write(&file, b"exemple de photo").expect("a fictional photo");
+
+    start(
+        &reader,
+        &a_key(),
+        PhotoGiven::Path {
+            path: file.to_string_lossy().into_owned(),
+        },
+    )
+    .await
+    .expect("started");
+    until_asked(&reader, 1).await;
+
+    let photo = read_reading_photo_inner(&reader).expect("the photo made ready");
+    assert_eq!(photo.name.as_deref(), Some("fiche-tarte.jpg"));
+    reader.reading.release();
+    std::fs::remove_dir_all(&folder).expect("removed");
+}
+
+#[test]
+fn cpt_24_8_ac3_each_failure_is_said_in_the_words_of_the_mockup() {
+    let said = |failure| {
+        let shown = failure_shown(failure);
+        (shown.title, shown.hint)
+    };
+
+    assert_eq!(
+        said(ReadingFailure::ProviderUnreachable),
+        (
+            "Pas de réseau.".to_string(),
+            "La photo n'est pas partie. Rien n'a été lu ni créé.".to_string()
+        )
+    );
+    assert_eq!(
+        said(ReadingFailure::KeyRefused).0,
+        "Clé refusée par Anthropic."
+    );
+    assert_eq!(
+        said(ReadingFailure::NoCredit).0,
+        "Le compte Anthropic n'a plus de crédit."
+    );
+    assert_eq!(
+        said(ReadingFailure::NotARecipe).0,
+        "Aucune recette sur cette photo."
+    );
+    assert_eq!(
+        said(ReadingFailure::PhotoUnreadable).1,
+        "JPEG, PNG, HEIC ou WebP, jusqu'à 30 Mo."
     );
 }

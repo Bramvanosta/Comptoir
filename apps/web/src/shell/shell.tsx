@@ -10,6 +10,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { PendingRemovalsBanner } from "../removal/pending-removal.tsx";
+import { CREATES_A_RECIPE } from "../recipes/creates-a-recipe.ts";
 import { Path } from "../routes/paths.ts";
 import type { ApplicationScreen } from "../routes/screens.tsx";
 import { areaAt, type Entry, entriesWithAScreen } from "./navigation.ts";
@@ -22,6 +23,18 @@ const CONTENT_ID = "contenu";
  * application, `OPEN_SETTINGS_EVENT` of `src-tauri/src/menu.rs`: the shell opens the Réglages.
  */
 export const OPEN_SETTINGS_EVENT = "comptoir:open-settings";
+
+/**
+ * The event the desktop shell sends when "Nouvelle recette" (⌘N) is chosen in Fichier,
+ * `NEW_RECIPE_EVENT` of `src-tauri/src/menu.rs`: the list of recipes opens on the creation of one.
+ */
+export const NEW_RECIPE_EVENT = "comptoir:new-recipe";
+
+/**
+ * The event the desktop shell sends when "Nouvelle recette depuis une photo…" (⇧⌘N) is chosen in
+ * Fichier, `RECIPE_FROM_A_PHOTO_EVENT` of `src-tauri/src/menu.rs`: the screen of the photo opens.
+ */
+export const RECIPE_FROM_A_PHOTO_EVENT = "comptoir:recipe-from-a-photo";
 
 /**
  * The class of the root element while the shell shows: on a phone, the root keeps clear the
@@ -54,9 +67,19 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
 
   const navigate = useNavigate();
   useEffect(() => {
-    const openSettings = () => void navigate(Path.Settings);
-    window.addEventListener(OPEN_SETTINGS_EVENT, openSettings);
-    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, openSettings);
+    const opened: readonly (readonly [string, () => void])[] = [
+      [OPEN_SETTINGS_EVENT, () => void navigate(Path.Settings)],
+      [NEW_RECIPE_EVENT, () => void navigate(Path.Home, { state: CREATES_A_RECIPE })],
+      [RECIPE_FROM_A_PHOTO_EVENT, () => void navigate(Path.RecipeFromAPhoto)],
+    ];
+    for (const [event, open] of opened) {
+      window.addEventListener(event, open);
+    }
+    return () => {
+      for (const [event, open] of opened) {
+        window.removeEventListener(event, open);
+      }
+    };
   }, [navigate]);
 
   useLayoutEffect(() => {

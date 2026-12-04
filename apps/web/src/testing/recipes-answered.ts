@@ -30,10 +30,24 @@ export function answerTheRecipes(
   every: ShownRecipes,
   kept?: KeptBy,
 ): readonly unknown[] {
+  answerTheReadingOff(page);
   return answerCommand(page, {
     command: "listRecipes",
     arguments: [kept?.filter ?? NO_FILTER],
     answer: kept === undefined ? every : keptOf(every, kept),
+  });
+}
+
+/**
+ * Answers the settings of the assistant with the reading of a photo off, which the button
+ * Nouvelle recette asks (CPT-24.8): its menu then does not show. A test that wants it on answers
+ * the settings after.
+ */
+export function answerTheReadingOff(page: Page): void {
+  answerCommand(page, {
+    command: "readAssistantSettings",
+    arguments: [],
+    answer: { on: false, keyEnding: null },
   });
 }
 

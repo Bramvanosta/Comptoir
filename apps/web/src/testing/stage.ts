@@ -34,6 +34,8 @@ export const Screen = {
   ArticleOffers: { name: "article-offers", path: Path.Article },
   // The prices of the preferred offer, on the page of its article (CPT-06.8).
   ArticlePrices: { name: "article-prices", path: Path.Article },
+  // A new recipe from the photo of its sheet (CPT-24.8).
+  RecipePhoto: { name: "recipe-photo", path: Path.RecipeFromAPhoto },
   // At the path of one recipe, which the test gives.
   RecipeEditing: { name: "recipe-editing", path: Path.Recipe },
   // The technical sheet of one recipe (CPT-07.7), at the path the test gives.

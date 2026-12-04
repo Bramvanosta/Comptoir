@@ -9,6 +9,8 @@ export { default as BookOpenIcon } from "lucide-react/icons/book-open";
 /** The assistant, as the actor of a change. */
 export { default as BotIcon } from "lucide-react/icons/bot";
 export { default as CakeSliceIcon } from "lucide-react/icons/cake-slice";
+/** A photo to take or to read: a recipe from the photo of its sheet. */
+export { default as CameraIcon } from "lucide-react/icons/camera";
 export { default as CandyIcon } from "lucide-react/icons/candy";
 export { default as CheckIcon } from "lucide-react/icons/check";
 export { default as ChevronDownIcon } from "lucide-react/icons/chevron-down";
@@ -38,6 +40,8 @@ export { default as MinusIcon } from "lucide-react/icons/minus";
 export { default as SlidersHorizontalIcon } from "lucide-react/icons/sliders-horizontal";
 /** The resting time, in a step of a recipe. */
 export { default as SnowflakeIcon } from "lucide-react/icons/snowflake";
+/** What chooses an image from the files of the Mac. */
+export { default as ImageIcon } from "lucide-react/icons/image";
 /** What turns in a busy button. */
 export { default as SpinnerIcon } from "lucide-react/icons/loader-circle";
 /** What renames. */

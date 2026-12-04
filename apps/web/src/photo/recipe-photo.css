@@ -1,0 +1,188 @@
+/* The mockup's screens of a photo (ia1.html, views 2 bis to 3 bis): the head, then where to put
+   the photo, or the photo beside its reading. Grids of one column, whose gap Safari 13.1 has. */
+.photo-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-16);
+  min-width: 0;
+}
+
+/* The mockup's `.head`: the label and the title, Annuler at the end. The gaps are margins: Safari
+   13.1 has no gap in a flex container. */
+.photo-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin: calc(-1 * var(--space-8)) 0 0 calc(-1 * var(--space-16));
+}
+
+.photo-head > * {
+  margin: var(--space-8) 0 0 var(--space-16);
+}
+
+.photo-head h1 {
+  margin: 0;
+}
+
+.photo-unreachable {
+  margin: 0;
+  color: var(--bad);
+}
+
+.photo-unreachable:empty {
+  display: none;
+}
+
+/* The mockup's `.drop`. */
+.photo-drop {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  row-gap: var(--space-14);
+  min-height: 320px;
+  padding: var(--space-28);
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: center;
+}
+
+.photo-drop h2 {
+  margin: 0;
+}
+
+.photo-drop p {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The mockup's `.foot` and `.leaves`. */
+.photo-small {
+  font-size: var(--text-12);
+}
+
+.photo-leaves {
+  margin: 0;
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-s);
+  color: var(--muted);
+  font-size: var(--text-13);
+}
+
+/* The mockup's `.reading`: the photo at the start, its reading beside it. */
+.photo-reading {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  column-gap: var(--space-24);
+  row-gap: var(--space-16);
+  align-items: start;
+}
+
+/* The mockup's `.photo`: the sheet on a dark board, its name under it. */
+.photo-sheet {
+  margin: 0;
+  padding: var(--space-14);
+  border-radius: var(--radius);
+  background: var(--side);
+  box-shadow: var(--shadow);
+}
+
+.photo-sheet img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-4);
+}
+
+.photo-sheet[data-dim] img {
+  opacity: 0.55;
+}
+
+.photo-sheet-blank {
+  height: 360px;
+}
+
+.photo-sheet figcaption {
+  margin-top: var(--space-10);
+  color: var(--side-fg);
+  font-size: var(--text-12);
+  overflow-wrap: break-word;
+}
+
+/* The mockup's `.state`: what the reading says, in the middle of its panel. */
+.photo-state {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  row-gap: var(--space-12);
+  min-height: 320px;
+  text-align: center;
+}
+
+.photo-state h2,
+.photo-state p {
+  margin: 0;
+}
+
+.photo-state p {
+  color: var(--muted);
+}
+
+.photo-spinner {
+  width: 40px;
+  height: 40px;
+  color: var(--accent);
+  animation: photo-turn 1s linear infinite;
+}
+
+@keyframes photo-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-spinner {
+    animation: none;
+  }
+}
+
+/* The mockup's `.err`, its text in the colour of the page: the colour of danger on its soft
+   ground would not stand out enough to be read (WCAG 1.4.3). */
+.photo-state .photo-failure {
+  max-width: 52ch;
+  padding: var(--space-12) var(--space-14);
+  border-radius: var(--radius-s);
+  background: var(--bad-soft);
+  color: var(--fg);
+  text-align: left;
+}
+
+.photo-failure strong {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--fg);
+}
+
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: calc(-1 * var(--space-4));
+}
+
+.photo-actions > * {
+  margin: var(--space-4);
+}
+
+@media (max-width: 760px) {
+  .photo-reading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .photo-sheet-blank {
+    height: 160px;
+  }
+}

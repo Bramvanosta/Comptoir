@@ -25,11 +25,11 @@ use crate::commands::{
     list_shown_recipes_inner, list_shown_suppliers_inner, move_category_inner,
     move_step_on_its_page_inner, nudge_component_quantity_inner, read_article_on_its_page_inner,
     read_article_uses_inner, read_assistant_settings_inner, read_expanded_recipe_inner,
-    read_photo_reading_inner, read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner,
-    read_recipe_uses_inner, read_shown_recipe_sheet_inner, read_supplier_inner,
-    read_unit_price_of_article_inner, remove_assistant_key_inner, remove_component_inner,
-    remove_purchase_price_inner, remove_step_on_its_page_inner, save_assistant_key_inner,
-    start_photo_reading_inner,
+    read_photo_reading_inner, read_reading_photo_inner, read_recipe_cost_on_its_page_inner,
+    read_recipe_on_its_page_inner, read_recipe_uses_inner, read_shown_recipe_sheet_inner,
+    read_supplier_inner, read_unit_price_of_article_inner, remove_assistant_key_inner,
+    remove_component_inner, remove_purchase_price_inner, remove_step_on_its_page_inner,
+    save_assistant_key_inner, start_photo_reading_inner,
 };
 use crate::contract::ErrorDto;
 use crate::profitability::CostsPorts;
@@ -231,6 +231,7 @@ routes! { shell;
         answer(start_photo_reading_inner(&shell.photos, &shell.keys, &ports, photo).await)
     };
     "read_photo_reading" () => answer(Ok::<_, ErrorDto>(read_photo_reading_inner(&shell.photos)));
+    "read_reading_photo" () => answer(Ok::<_, ErrorDto>(read_reading_photo_inner(&shell.photos)));
     "cancel_photo_reading" () => {
         answer(Ok::<_, ErrorDto>(cancel_photo_reading_inner(&shell.photos)))
     };

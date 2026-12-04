@@ -1,7 +1,13 @@
 /* What drops over the page from a control: the mockup's `.menu`, which draws the list of a select,
    the menu of a recipe and the popover of its category. The positioner is placed through the
    CSSOM, by the layer (layer/layer.ts); the popup is the frame, the items its entries. */
+/* Out of the flow from its first frame, at the corner of the window, until the layer places it
+   (`placeAgainst`): an entry that takes the focus before then never scrolls the page down to the
+   end of the layer, where a long page would leave its trigger out of sight. */
 .ui-popup-positioner {
+  position: fixed;
+  top: 0;
+  left: 0;
   z-index: var(--layer-overlay);
   outline: 0;
 }

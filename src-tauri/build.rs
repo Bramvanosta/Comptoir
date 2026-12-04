@@ -57,6 +57,7 @@ const COMMANDS: &[&str] = &[
     "choose_recipe_photo",
     "start_photo_reading",
     "read_photo_reading",
+    "read_reading_photo",
     "cancel_photo_reading",
     "create_recipe_from_draft",
 ];

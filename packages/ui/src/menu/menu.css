@@ -17,3 +17,12 @@
   color: var(--accent-fg);
   outline-color: var(--accent-fg);
 }
+
+/* The mockup's `.newmenu small`: the keys of an entry, at its end, muted. */
+.ui-menu-shortcut {
+  margin-left: auto;
+  padding-left: var(--space-16);
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted);
+}
