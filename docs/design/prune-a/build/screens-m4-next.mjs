@@ -835,10 +835,10 @@ export function forecast(EX) {
   const cellS = (j, kind) => ({ padding: "6px 10px", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", ...(kind === "total" ? { fontWeight: 700, borderTop: `1.5px solid ${INK}` } : { borderTop: "1px solid #e6e1e5" }), ...(kind === "sub" ? { color: SOFT } : {}) });
   // rows: [kind, label, ...values]; kind: row, total, sub
   const isNum = (c) => typeof c === "number" || /^[−–+-]? ?[\d ]*\d(,\d+)?( %| €| ans)?$|^–$/.test(String(c));
-  const ptab = (head, rows, widths) => { const right = head.map((_, j) => j > 0 && rows.every((r) => r[j + 1] === "" || r[j + 1] == null || isNum(r[j + 1]))); return T("table", { style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 12.5 } },
+  const ptab = (head, rows, widths, oneLine) => { const right = head.map((_, j) => j > 0 && rows.every((r) => r[j + 1] === "" || r[j + 1] == null || isNum(r[j + 1]))); return T("table", { style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 12.5 } },
     T("colgroup", {}, ...widths.map((w) => T("col", { style: { width: w } }))),
     T("thead", {}, T("tr", {}, ...head.map((h, j) => T("th", { style: { padding: "5px 8px", textAlign: right[j] ? "right" : "left", background: TINT, color: INK, fontWeight: 700, borderBottom: `1.5px solid ${ACC}` } }, h)))),
-    T("tbody", {}, ...rows.map(([kind, ...cells]) => T("tr", {}, ...cells.map((c, j) => T("td", { style: { ...cellS(j, kind), textAlign: right[j] ? "right" : "left", ...(right[j] ? {} : { whiteSpace: "normal" }) } }, j === 0 ? c : fx(c))))))); };
+    T("tbody", {}, ...rows.map(([kind, ...cells]) => T("tr", {}, ...cells.map((c, j) => T("td", { style: { ...cellS(j, kind), textAlign: right[j] ? "right" : "left", ...(right[j] ? {} : { whiteSpace: oneLine ? "nowrap" : "normal" }) } }, j === 0 ? c : fx(c))))))); };
   // a source: a filled tag when it is firm, an outlined one when it is estimated, so it reads in black and white too
   const chip = (src) => T("span", { style: { display: "inline-block", fontSize: 10.5, fontWeight: 700, padding: "0 7px", borderRadius: 4, marginLeft: 8, verticalAlign: "1px", ...(FIRM_SRC.includes(src) ? { background: ACC, color: "#fff", border: `1px solid ${ACC}` } : { color: ACC, border: `1px solid ${ACC}` }) } }, src);
   const kpi = (label, value, sub) => T("div", { style: { flex: 1, padding: "12px 16px", borderTop: `3px solid ${ACC}`, background: TINT } },
@@ -917,7 +917,7 @@ export function forecast(EX) {
     ptab(["", ...MONTHS, "Total"], [
       ...cashRows.slice(1).map(([l, f]) => ["row", l, ...Y1.rows.map(f), sumOf(Y1.rows.map(f))]),
       ["total", "Fin du mois", ...Y1.rows.map((r) => r.close), ""],
-    ], ["15%", ...MONTHS.map(() => "6.4%"), "8.2%"]));
+    ], ["17%", ...MONTHS.map(() => "6.25%"), "8%"], true));
   const TOP = Y1.rows.reduce((b, r, i) => (r.close > Y1.rows[b].close ? i : b), 0);
   const pCashCurve = () => page(10, "Le compte en fin de mois",
     cashCurve(250),
