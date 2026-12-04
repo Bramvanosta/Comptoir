@@ -7,7 +7,14 @@ import {
   type SidebarLinkProps,
   Window,
 } from "@comptoir/ui";
-import { type MouseEvent, type ReactElement, type ReactNode, useEffect, useRef } from "react";
+import {
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { CREATES_A_RECIPE } from "../recipes/creates-a-recipe.ts";
@@ -16,6 +23,7 @@ import { Path } from "../routes/paths.ts";
 import type { ApplicationScreen } from "../routes/screens.tsx";
 import { areaAt, entriesWithAScreen } from "./navigation.ts";
 import { ScreenHistoryProvider } from "./screen-history.tsx";
+import { GiveSubEntries, type SubEntriesOfAnArea } from "./sidebar-sub-entries.tsx";
 import "./shell.css";
 
 const CONTENT_ID = "contenu";
@@ -59,20 +67,25 @@ function RouterLink({ href, children, ...link }: SidebarLinkProps): ReactElement
  * entries of the areas that have a screen, then the screen in the one `main` of the page, its
  * toolbar on top, with the layer of what opens over it last. The sidebar comes first in the page,
  * as it does to the eye, so a link before it takes the keyboard straight to the screen. The entry
- * of the area of the screen is current. The banner of a removal not sent yet lies over the bottom
- * of the screen, whichever screen it was asked on. The sidebar is hidden while there is no entry.
+ * of the area of the screen is current, with the sub-entries its screen gives (the categories of
+ * the list of recipes), the one the screen shows current in its place. The banner of a removal not
+ * sent yet lies over the bottom of the screen, whichever screen it was asked on. The sidebar is
+ * hidden while there is no entry.
  */
 export function Shell({ screens, children }: ShellProps): ReactElement {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const current = areaAt(screens, pathname);
   const content = useRef<HTMLElement>(null);
+  const [given, setGiven] = useState<SubEntriesOfAnArea | undefined>(undefined);
+  const subEntries = given !== undefined && given.area === current ? given : undefined;
   const entries: readonly SidebarEntry[] = entriesWithAScreen(screens).map((entry) => ({
     id: entry.area,
     label: t(entry.label),
     href: entry.path,
     icon: entry.icon,
     ...(entry.isAtFoot ? { isAtFoot: true } : {}),
+    ...(entry.area === subEntries?.area ? { subEntries: subEntries.subEntries } : {}),
   }));
 
   const navigate = useNavigate();
@@ -109,12 +122,15 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
             name={t("productName")}
             entries={entries}
             {...(current === undefined ? {} : { current })}
+            {...(subEntries?.current === undefined ? {} : { currentSubEntry: subEntries.current })}
             link={RouterLink}
           />
           <Main id={CONTENT_ID} tabIndex={-1} ref={content}>
             <OverlayLayer>
               <PendingRemovalsBanner content={content}>
-                <Content>{children ?? <Outlet />}</Content>
+                <GiveSubEntries.Provider value={setGiven}>
+                  <Content>{children ?? <Outlet />}</Content>
+                </GiveSubEntries.Provider>
               </PendingRemovalsBanner>
             </OverlayLayer>
           </Main>

@@ -48,6 +48,7 @@ import {
   type ShownRecipes,
   type ShownRecipeSheet,
   type ShownSuppliers,
+  type Sidebar,
   type StepMove,
   type StepOnItsPage,
   type StepsOnItsPage,
@@ -304,6 +305,16 @@ export const desktopApi = {
    */
   listRecipes: (filter: RecipeFilter): Promise<ShownRecipes> =>
     answered(() => commands.listRecipes(filter)),
+  /**
+   * The sub-entries of Recettes and of Achats with their counts written: "À compléter", then each
+   * category with its hue and its icon.
+   */
+  readSidebar: (): Promise<Sidebar> => answered(() => commands.readSidebar()),
+  /**
+   * Starts the import of data from a file, as the item of the menu does, and answers once it is
+   * started: the dialogs that follow are the shell's, which reloads the window once it is done.
+   */
+  startImport: (): Promise<null> => answered(() => commands.startImport()),
   /** Creates a recipe by its name and its yield, without a component. */
   createRecipe: (creation: RecipeCreation): Promise<Recipe> =>
     answered(() => commands.createRecipe(creation)),

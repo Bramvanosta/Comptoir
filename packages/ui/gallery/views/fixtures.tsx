@@ -12,6 +12,8 @@ import {
   Menu,
   OverlayLayer,
   Select,
+  Sheet,
+  SheetPart,
   TabList,
   TabPanel,
   Tabs,
@@ -206,6 +208,19 @@ function ToldSupplier(): ReactElement {
   );
 }
 
+/** A sheet that holds a select, whose list opens from inside it: an example. */
+function SheetWithASelect(): ReactElement {
+  return (
+    <div className="room-for-a-dialog">
+      <Sheet trigger={{ label: "Nouvelle recette" }} title="Nouvelle recette">
+        <SheetPart>
+          <KindOfArticle />
+        </SheetPart>
+      </Sheet>
+    </div>
+  );
+}
+
 /** The menu of a recipe with its keys, which says what it last told its owner. */
 function ToldKeyedMenu(): ReactElement {
   const [told, setTold] = useState("");
@@ -380,6 +395,7 @@ export const FIXTURE_VIEWS: readonly View[] = [
   { ...FIXTURE, component: "overlays", state: "menu", render: () => <ToldMenu /> },
   { ...FIXTURE, component: "overlays", state: "context-menu", render: () => <ToldKeyedMenu /> },
   { ...FIXTURE, component: "sheet", state: "created", render: () => <ToldSupplier /> },
+  { ...FIXTURE, component: "sheet", state: "with-a-select", render: () => <SheetWithASelect /> },
   {
     ...FIXTURE,
     component: "overlays",

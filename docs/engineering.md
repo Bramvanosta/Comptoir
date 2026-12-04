@@ -552,17 +552,20 @@ command whatever the number of recipes, `list_recipes` (`list_shown_recipes_inne
 screen sends (the search, À compléter, a category) and answers the lines the core keeps, every
 value written: one line per category in their order, "Sans catégorie" last, a category without a
 recipe hidden, the tiles of a line in the French collation (`in_french_order` of the kernel), the
-search folded as the kernel folds it (`folded_for_a_search`, `holds_the_search`). A tile links to
-the recipe's page (`/recettes/:id`) and shows the name, the batch with its noun, and the cost per
-unit ("/ pièce", "/ kg", "/ l"); an incomplete cost reads "au moins" and carries a corner badge
-whose name counts the price reasons and the conversion reasons apart. The chips are a radio group
-(Toutes, À compléter, then each category, with the count of every recipe). A recipe is created by
-its name and its yield (and the noun of a piece), opening its page. What the screens share lives
+search folded as the kernel folds it (`folded_for_a_search`, `holds_the_search`). Since CPT-25.16
+the screen draws them on Prune A: "À compléter" first, the incomplete recipes of every category,
+then a section per line; each recipe a `RecipeCard` that links to its page (`/recettes/:id`) with
+its icon, the batch with its noun, and the cost per unit ("/ pièce", "/ kg", "/ l"), an incomplete
+one saying "incomplet" and at its foot "au moins" and what it misses. The categories and their
+counts are sub-entries of Recettes in the sidebar, read with `read_sidebar` by the list once it
+answered and given to the shell (`shell/sidebar-sub-entries.tsx`); a sub-entry keeps its group
+through the address (`/?categorie=<id>`, `/?a-completer=`). A recipe is created in a `Sheet` by
+its name and its yield (and the noun of a piece), in the category shown, opening its page. What the screens share lives
 in `apps/web` from its second use: `listing/` (`useListing`, `ListingFailure`, `ListInvitation`),
 `creation/` (`useCreation`, sent once, and its stylesheet). The category icons are exported by
 `@comptoir/ui`; `recipes/category-shown.ts` maps a category's colour and icon keys to a
-`BadgeColour` and an `Icon`. A test that lands on `/` answers the command (`answerTheRecipes`,
-`answerNoRecipe` of `testing/recipes-answered.ts`); a test that needs a screen of no area uses
+`BadgeColour` and an `Icon`. A test that lands on `/` answers the commands (`answerTheRecipes`,
+`answerNoRecipe` of `testing/recipes-answered.ts`, which answer the sidebar too); a test that needs a screen of no area uses
 the page introuvable.
 
 The recipe page (CPT-07.6, CPT-07.25, CPT-23.9). `/recettes/:id` reads at load the recipe

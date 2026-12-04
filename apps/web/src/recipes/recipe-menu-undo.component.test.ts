@@ -445,10 +445,10 @@ test("CPT-07.12 AC3, AC4: the deletion of a recipe is sent once its banner on th
   answerTheRecipes(page, WITHOUT_THE_TART);
   await close(page).click();
 
-  await expect(page.getByText("Aucune recette pour l'instant.")).toBeVisible();
+  await expect(page.getByText("Pas encore de recette")).toBeVisible();
   await expect
-    .poll(() => commandsCalledBy(page).slice(-2))
-    .toEqual(["delete_recipe", "list_recipes"]);
+    .poll(() => commandsCalledBy(page).slice(-3))
+    .toEqual(["delete_recipe", "list_recipes", "read_sidebar"]);
   expect(deleted).toHaveLength(1);
 });
 

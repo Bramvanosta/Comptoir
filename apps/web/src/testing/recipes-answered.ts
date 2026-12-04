@@ -22,8 +22,28 @@ export function keptOf(every: ShownRecipes, { lines, keptShown }: KeptBy): Shown
 }
 
 /**
+ * Answers `readSidebar` from now on with the counts of `every`, the list with no filter, as the
+ * core counts them under Recettes, and none under Achats; a test that wants a category without a
+ * recipe answers the sidebar after.
+ */
+export function answerTheSidebarOf(page: Page, every: ShownRecipes): void {
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: {
+      recipes: {
+        toCompleteShown: every.chips.toCompleteShown,
+        categories: every.chips.categories,
+      },
+      purchasing: { articlesShown: "0", suppliersShown: "0" },
+    },
+  });
+}
+
+/**
  * Answers `listRecipes` from now on: `every`, the list with no filter written in full, or for the
- * filter of `kept` what it keeps; returns the arguments of each call answered.
+ * filter of `kept` what it keeps; returns the arguments of each call answered. The sidebar, which
+ * the list reads once it answered, is answered with the counts of `every`.
  */
 export function answerTheRecipes(
   page: Page,
@@ -31,6 +51,7 @@ export function answerTheRecipes(
   kept?: KeptBy,
 ): readonly unknown[] {
   answerTheReadingOff(page);
+  answerTheSidebarOf(page, every);
   return answerCommand(page, {
     command: "listRecipes",
     arguments: [kept?.filter ?? NO_FILTER],

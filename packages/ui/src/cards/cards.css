@@ -189,7 +189,8 @@
   line-height: 22px;
 }
 
-/* The actions, then the steps to follow, under the sentence. */
+/* The actions, then the steps to follow, under the sentence, or under the title without one. */
+.ui-empty-title + :not(.ui-empty-text),
 .ui-empty-text + * {
   margin-top: var(--space-24);
 }
