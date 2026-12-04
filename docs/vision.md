@@ -22,8 +22,8 @@ The full cost of each recipe, and the margin it leaves on each channel where it 
 
 ## What the product is not
 
-- Not a till: sales are taken in a till chosen apart, which the tool may read later.
-- Not an accounting tool: no entries, no declarations; an Excel export for the accountant.
+- Not a till: sales are taken in a till chosen apart (SumUp, probably), whose export the tool imports (milestone V).
+- No accounts kept: no entries, no declarations, no quotes or invoices (the accountant's tool writes them), no connection to the bank. Milestone V keeps the record that prepares them (the sales of every book, the payments, the spending, the bank statement and the cash tied to them) and exports each month to the accountant.
 - Not a way to order from the table: ordering at the counter is favoured.
 - Not an automatic price for made-to-order cakes: their prices are set by hand, in a separate list.
 - Not a stock kept in real time.
@@ -37,4 +37,4 @@ It is delivered in three slices, the milestones M1 to M3 of [`tickets/milestones
 
 ## After it
 
-The forecast ("prévisionnel"), built on those costs (M4), then the reading of supplier invoices (M5). The forecast is exported to Excel. The other ideas are sorted in [`product/catalog.md`](product/catalog.md).
+The forecast ("prévisionnel"), built on those costs (M4), then the reading of supplier invoices (M5). The forecast is exported to Excel. Later, milestone V: the sales of every book, the spending, the bank and the cash, a simple customer file, and the month exported to the accountant (decided on 2026-12-04). The other ideas are sorted in [`product/catalog.md`](product/catalog.md).

@@ -22,7 +22,7 @@ What Bram said on 2026-11-30, which explains the sorting:
 - AI assistance is at the heart of the product.
 - Automation is welcome wherever it removes manual entry, hardware included (NFC reader, barcode scanner, label printer, temperature probe): "si on peut automatiser des choses c'est chouette".
 - No access for an accountant for now; an Excel export is probably enough.
-- The till ("caisse") is not chosen yet; it is to choose together.
+- The till ("caisse") is not chosen yet; it is to choose together. On 2026-12-04 Bram leaned to SumUp, outside Comptoir, which imports its export.
 
 ## Margins and costs
 
@@ -60,21 +60,29 @@ What Bram said on 2026-11-30, which explains the sorting:
 | Break-even of the venue ("seuil de rentabilité") | idea | first | Competitor analysis |
 | Forecast scenarios (cautious, optimistic) and their comparison | idea | first | Catalog discussion |
 | Excel export of the forecast and for the accountant | idea | first | Catalog discussion |
-| Entry or import of real sales, compared with the forecast | idea | later | Catalog discussion |
-| Link with a till ("caisse"); the till is not chosen yet | idea | later | Catalog discussion |
-| Real cash tracking (receipts, loan instalments, charges) | idea | later | Catalog discussion |
+| Entry or import of real sales, compared with the forecast: the till imported, the orders, the markets entered after them at any precision | in milestone V (decisions.md, "Sales and accounts, milestone V") | later | Catalog discussion |
+| Link with a till ("caisse"): its export imported, its API later; SumUp probably | in milestone V (decisions.md, "Sales and accounts, milestone V") | later | Catalog discussion |
+| Real cash tracking: the bank statement and the cash tied to the sales and the spending, what is missing for complete accounts | in milestone V (decisions.md, "Sales and accounts, milestone V") | later | Catalog discussion |
+| Dashboard: the year against the year before, by month and by book, the actual against the forecast, the average basket, what rises and falls, the month read by the AI | in milestone V, to validate with its mockups (decisions.md, "Sales and accounts, milestone V") | first | Bram, 2026-12-04 |
+| Preparing a market: what to bring, proposed from the comparable markets and the weather announced, the expected sales; the list printed | in milestone V (decisions.md, "Sales and accounts, milestone V") | first | Bram, 2026-12-04 |
+| The weather of each market, fetched for its place and date and kept with it | in milestone V | first | Bram, 2026-12-04 |
+| A question on the sales asked in a sentence, answered with Comptoir's figures (⌘K, MCP) | in milestone V | first | Bram, 2026-12-04 |
+| The category of a spending proposed by the assistant from the spendings before | in milestone V | first | Bram, 2026-12-04 |
+| What is out of the usual, spotted by the assistant, and the prices to look at again | in milestone V | first | Bram, 2026-12-04 |
+| Year-end orders foreseen, customers who stop coming, anniversaries of orders, cash of the coming weeks, fees and spending that rise, VAT to foresee | dropped: Bram, 2026-12-04 | | Claude, 2026-12-04 |
+| Spending with its VAT and its bank line, its proof as a setting off by default; the month exported to the accountant | in milestone V (decisions.md, "Sales and accounts, milestone V") | | Bram, 2026-12-04 |
 
 ## Selling
 
 | Idea | State | Sorting | Source |
 |---|---|---|---|
-| Customer order book: request, quote, deposit, pick-up or delivery date | idea | later | Catalog discussion |
+| Customer order book: pick-up or delivery date, payments noted and tied; the quote and the invoice written in the accountant's tool | in milestone V (decisions.md, "Sales and accounts, milestone V") | later | Catalog discussion |
 | Separate list of made-to-order cakes with prices set by hand, linked to the showcase or e-commerce site; to make precise | idea | parked | Catalog discussion |
 | Price of a made-to-order cake computed from its options (size, flavour, decoration) | dropped: "ne sera jamais automatique, c'est une liste séparée" (Bram, 2026-11-30) | | Catalog discussion |
-| Markets: analysis of the history of past markets (sales, unsold items), assisted by AI | idea | later | Catalog discussion |
+| Markets: what was brought and what was sold, entered after each market from a photo or a sentence (in milestone V (decisions.md, "Sales and accounts, milestone V")); the analysis of their history by the AI stays an idea | idea | later | Catalog discussion |
 | Workshops ("ateliers") and brunches: registrations, capacity, cost and profitability of each event | idea | later | Catalog discussion |
 | Menu of the tea room with prices and seasonal variations | idea | later | Catalog discussion |
-| Loyalty and customer file | idea | later | Catalog discussion |
+| Loyalty and customer file: a simple file, points added by hand | in milestone V (decisions.md, "Sales and accounts, milestone V") | later | Catalog discussion |
 | Loyalty cards read by NFC, with a reader built on a small Raspberry Pi; to make precise | idea | later | Bram, 2026-11-30 |
 
 ## Production

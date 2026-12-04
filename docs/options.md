@@ -27,7 +27,7 @@ The state without the history, one line each. The history is in [`decisions.md`]
 | Channels | A price and a margin per channel from the start, with the costs proper to the channel (packaging first) | 2026-11-30 |
 | Invoice reading | In the milestone after the first; prices typed by hand first | 2026-11-30 |
 | MCP connector | A local MCP server delivered with the application, reads and writes | 2026-12-02 |
-| Out of scope | Till, accounting, ordering from the table, automatic price of made-to-order cakes, real-time stock, staff planning and payroll | 2026-11-30 |
+| Out of scope | Till (imported, milestone V), accounts kept (prepared and exported, milestone V), ordering from the table, automatic price of made-to-order cakes, real-time stock, staff planning and payroll | 2026-11-30, revised 2026-12-04 |
 | Hosting | None: the data lives on the station; a synchronisation server, optional, is deployed by whoever runs it | 2026-12-02 |
 | Processes | The Tauri application (Rust core, React interface) and its local MCP server; later the core in a server mode for the synchronisation | 2026-12-02 |
 | Database | SQLite on the station | 2026-12-02 |
