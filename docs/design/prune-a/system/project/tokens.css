@@ -1,0 +1,188 @@
+/* Comptoir, Prune A, generated from tokens.json */
+:root, [data-theme="light"] {
+  --bg: #fbf4f1;
+  --surface: #ffffff;
+  --surface-sunken: #fcf7f5;
+  --line: #efe3df;
+  --line-strong: #ab8386;
+  --fg: #2c1a2e;
+  --muted: #75616f;
+  --faint: #8e7a87;
+  --accent: #3a1f3d;
+  --on-accent: #ffffff;
+  --on-accent-fixed: #ffffff;
+  --selected: #f6e7eb;
+  --focus: #3a1f3d;
+  --side: #3a1f3d;
+  --side-fg: #ffffff;
+  --side-muted: rgba(255, 255, 255, 0.72);
+  --side-selected: rgba(255, 255, 255, 0.13);
+  --side-raised: rgba(255, 255, 255, 0.08);
+  --raspberry: #b8365c;
+  --raspberry-on-side: #d9577a;
+  --good: #19704d;
+  --good-soft: #e1f3ea;
+  --warn: #985700;
+  --warn-soft: #fcedd2;
+  --bad: #b03a0b;
+  --bad-soft: #fde7da;
+  --seg-1: #3a1f3d;
+  --seg-2: #d9577a;
+  --seg-3: #f0b23c;
+  --seg-4: #bca5b7;
+  --track: #f1e5e5;
+  --track-thumb: #ffffff;
+  --track-on-soft: rgba(44, 26, 46, 0.1);
+  --menu: rgba(247, 243, 246, 0.86);
+  --menu-fg: #1d1d1f;
+  --menu-muted: #6e6e73;
+  --menu-highlight: #0a68d8;
+  --menu-line: rgba(0, 0, 0, 0.1);
+  --status-online: #5fd39b;
+  --traffic-close: #ff5f57;
+  --traffic-minimise: #febc2e;
+  --traffic-zoom: #28c840;
+  --hue-amber: #e39a2d;
+  --hue-amber-soft: #f9e9d1;
+  --hue-amber-ink: #9f6c1f;
+  --hue-gold: #d9b310;
+  --hue-gold-soft: #f7eeca;
+  --hue-gold-ink: #987d0b;
+  --hue-copper: #c0793d;
+  --hue-copper-soft: #f1e2d4;
+  --hue-copper-ink: #86552b;
+  --hue-rose: #d9577a;
+  --hue-rose-soft: #f7dae2;
+  --hue-rose-ink: #983d55;
+  --hue-lavender: #8b78c9;
+  --hue-lavender-soft: #e5e1f3;
+  --hue-lavender-ink: #61548d;
+  --hue-green: #4e9b78;
+  --hue-green-soft: #d8e9e1;
+  --hue-green-ink: #376d54;
+  --hue-blue: #5f86cf;
+  --hue-blue-soft: #dce4f4;
+  --hue-blue-ink: #435e91;
+  --hue-slate: #7a6a8f;
+  --hue-slate-soft: #e2dee6;
+  --hue-slate-ink: #554a64;
+  --hue-grey: #8a8a8a;
+  --hue-grey-soft: #e5e5e5;
+  --hue-grey-ink: #616161;
+  --hue-signal: #e0a12b;
+  --hue-signal-soft: #f8ead0;
+  --hue-signal-ink: #9d711e;
+  --hue-red: #c2410c;
+  --hue-red-soft: #f2d5ca;
+  --hue-red-ink: #882e08;
+  --shadow-control: 0 0.5px 1px rgba(44, 26, 46, 0.1);
+  --shadow-thumb: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.12);
+  --shadow-menu: 0 0 0 0.5px rgba(0, 0, 0, 0.25), 0 12px 34px rgba(0, 0, 0, 0.24);
+  --shadow-sheet: 0 0 0 1px rgba(44, 26, 46, 0.12), 0 24px 70px rgba(30, 10, 40, 0.35);
+  --shadow-float: 0 14px 34px rgba(30, 10, 40, 0.35);
+  --shadow-window: 0 0 0 0.5px rgba(0, 0, 0, 0.45), 0 28px 80px rgba(40, 10, 50, 0.42);
+}
+[data-theme="dark"] {
+  --bg: #1b1220;
+  --surface: #251a29;
+  --surface-sunken: #211625;
+  --line: #35273a;
+  --line-strong: #7d6680;
+  --fg: #f5ecf1;
+  --muted: #b5a2b1;
+  --faint: #94808f;
+  --accent: #ecc6da;
+  --on-accent: #2a1730;
+  --selected: #34213b;
+  --focus: #ecc6da;
+  --side: #120a14;
+  --side-selected: rgba(255, 255, 255, 0.09);
+  --side-raised: rgba(255, 255, 255, 0.07);
+  --raspberry: #f27ea4;
+  --raspberry-on-side: #c23d65;
+  --good: #6fd6a6;
+  --good-soft: #17342a;
+  --warn: #f1b862;
+  --warn-soft: #392a12;
+  --bad: #ff9368;
+  --bad-soft: #3e2119;
+  --seg-1: #c99bc4;
+  --seg-2: #f27ea4;
+  --seg-4: #7d6a7b;
+  --track: rgba(255, 255, 255, 0.07);
+  --track-thumb: rgba(255, 255, 255, 0.16);
+  --track-on-soft: rgba(255, 255, 255, 0.1);
+  --menu: rgba(46, 40, 48, 0.88);
+  --menu-fg: #f2f2f4;
+  --menu-muted: #a1a1a6;
+  --menu-line: rgba(255, 255, 255, 0.12);
+  --hue-amber-soft: #644428;
+  --hue-amber-ink: #eec281;
+  --hue-gold-soft: #614d1f;
+  --hue-gold-ink: #e8d170;
+  --hue-copper-soft: #58392e;
+  --hue-copper-ink: #d9af8b;
+  --hue-rose-soft: #612d43;
+  --hue-rose-ink: #e89aaf;
+  --hue-lavender-soft: #46395d;
+  --hue-lavender-ink: #b9aedf;
+  --hue-green-soft: #324542;
+  --hue-green-ink: #95c3ae;
+  --hue-blue-soft: #373d5f;
+  --hue-blue-ink: #9fb6e2;
+  --hue-slate-soft: #41344a;
+  --hue-slate-ink: #afa6bc;
+  --hue-grey-soft: #463f48;
+  --hue-grey-ink: #b9b9b9;
+  --hue-signal-soft: #634728;
+  --hue-signal-ink: #ecc780;
+  --hue-red-soft: #59261d;
+  --hue-red-ink: #da8d6d;
+  --shadow-control: 0 0.5px 1px rgba(0, 0, 0, 0.3);
+  --shadow-thumb: 0 0 0 0.5px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sheet: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 24px 70px rgba(0, 0, 0, 0.6);
+}
+:root {
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-28: 28px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --radius-4: 4px;
+  --radius-6: 6px;
+  --radius-8: 8px;
+  --radius-10: 10px;
+  --radius-12: 12px;
+  --radius-pill: 999px;
+  --size-control: 28px;
+  --size-control-small: 22px;
+  --size-toolbar: 52px;
+  --size-sidebar: 232px;
+  --size-inspector: 352px;
+  --size-row: 56px;
+  --size-nav: 30px;
+  --size-nav-sub: 28px;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-display: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.figure-xl { font-family: var(--font-display); font-size: 40px; line-height: 40px; font-weight: 800; letter-spacing: -0.025em; }
+.title-empty { font-family: var(--font-display); font-size: 26px; line-height: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.figure-l { font-family: var(--font-display); font-size: 22px; line-height: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.title-inspector { font-family: var(--font-display); font-size: 21px; line-height: 25px; font-weight: 800; letter-spacing: -0.02em; }
+.title-window { font-family: var(--font-display); font-size: 19px; line-height: 23px; font-weight: 800; letter-spacing: -0.02em; }
+.figure-m { font-family: var(--font-display); font-size: 19px; line-height: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.title-section { font-family: var(--font-display); font-size: 16px; line-height: 20px; font-weight: 800; letter-spacing: -0.01em; }
+.reading { font-family: var(--font-ui); font-size: 14.5px; line-height: 23px; font-weight: 400; }
+.body { font-family: var(--font-ui); font-size: 13px; line-height: 19px; font-weight: 400; }
+.body-strong { font-family: var(--font-ui); font-size: 13px; line-height: 19px; font-weight: 600; }
+.caption { font-family: var(--font-ui); font-size: 12px; line-height: 16px; font-weight: 400; }
+.label { font-family: var(--font-ui); font-size: 12px; line-height: 16px; font-weight: 600; }
+.micro { font-family: var(--font-ui); font-size: 11px; line-height: 14px; font-weight: 600; }

@@ -1,0 +1,13 @@
+<!-- @dsCard group="Content" height=140 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>EventRow</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview", style: { width: 640 } }, h(P.List, null, h(P.EventRow, { hue: "blue", icon: "bot", actor: "Assistant exemple", verb: "a ajouté un prix à", object: "Beurre doux 82 %", detail: "Laiterie exemple, plaque de 1 kg : 9,10 € devient 9,40 €.", time: "14:12" }), h(P.EventRow, { hue: "slate", icon: "user", actor: "Ce poste", verb: "a modifié", object: "Tartelette citron meringuée", detail: "Crème citron : 550 g devient 600 g.", time: "11:32", selected: true })));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

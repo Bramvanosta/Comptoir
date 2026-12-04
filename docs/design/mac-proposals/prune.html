@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comptoir, Prune en trois variantes, et aujourd'hui</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a design review for Bram, who chose Prune and wants it finished, plus a softer variant and one between them
+   IDEA the contact sheet of a real application: every screen, in two variants, light and dark
+   PICTURE the live 1280 px window on a desk with the macOS menu bar, its panes scrolling for real
+   COLOUR Comptoir's: warm paper, plum, raspberry for what matters
+   TYPE DM Sans for the page; the mockups carry SF (A) or DM Sans (B), with Bricolage for titles and figures
+   LAYOUT title and what changed, the viewer full width, the contact sheet, then the rules of each variant */
+:root{color-scheme:light dark;--bg:light-dark(#fbf3f0,#1a1119);--ink:light-dark(#2c1a2e,#f4e8ee);--mut:light-dark(#75616f,#b9a5b4);--line:light-dark(#ecdcd8,#3a2a3b);--panel:light-dark(#ffffff,#241826);--plum:light-dark(#3a1f3d,#e9c6dd);--rasp:light-dark(#c23d65,#f07aa0);--soft:light-dark(#f3e1e4,#3a2140)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw)}
+header.wrap{padding-top:clamp(28px,4vw,52px);padding-bottom:14px}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;letter-spacing:-.015em;margin:0 0 12px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 8px}
+p{margin:0 0 12px;max-width:74ch}
+.lede{font-size:19px;max-width:70ch}
+.note{color:var(--mut);font-size:14px}
+section{padding:clamp(28px,4vw,52px) 0;border-top:1px solid var(--line)}
+.ctl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 14px;align-items:center;margin:6px 0 16px}
+.lbl{font-size:14px;color:var(--mut)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:3px;gap:2px;justify-self:start}
+.seg button{font:inherit;font-size:15px;border:0;background:none;color:var(--ink);padding:7px 13px;border-radius:7px;cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--plum);color:var(--bg);font-weight:700}
+.seg i{font-style:normal;color:var(--mut);font-size:13px;padding:0 6px 0 10px;align-self:center}
+.seg button:focus-visible,.th:focus-visible{outline:2px solid var(--rasp);outline-offset:2px}
+.stage{position:relative;width:100%;border-radius:14px;overflow:hidden;background:var(--panel)}
+.stage .desk{transform-origin:0 0;position:absolute;left:0;top:0}
+.cap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start;margin-top:12px}
+.cap p{margin:0}
+.cap b{color:var(--rasp)}
+.pair{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.sheet{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:14px}
+.th{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:7px;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.th[aria-pressed=true]{border-color:var(--rasp);box-shadow:0 0 0 1px var(--rasp)}
+.th .stage{border-radius:7px;pointer-events:none}
+.th span{display:block;font-size:14px;font-weight:700;padding:6px 2px 0;line-height:1.3}
+.th small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.fix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 32px;padding:0;margin:0;list-style:none}
+.fix li{padding:10px 0;border-bottom:1px solid var(--line);font-size:15.5px}
+.fix b{display:block}
+.scroll{overflow-x:auto}
+table.cmp{border-collapse:collapse;width:100%;min-width:760px;font-size:15px}
+.cmp th,.cmp td{border-bottom:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+.cmp thead th{font-size:17px;border-bottom:2px solid var(--ink)}
+.cmp thead th small{display:block;font-weight:400;color:var(--mut);font-size:14px}
+.cmp tbody th{width:170px;color:var(--mut);font-weight:500}
+.spec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 14px;margin:8px 0 0;font-size:15px}
+.card dt{color:var(--mut)}
+.card dd{margin:0}
+.verdict{background:var(--plum);color:var(--bg);border-radius:14px;padding:clamp(18px,3vw,32px)}
+.verdict h2{color:var(--bg)}
+footer{padding:20px 0 40px;color:var(--mut);font-size:14px}
+code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.9em}
+@media(max-width:900px){.sheet{grid-template-columns:repeat(3,minmax(0,1fr))}.fix,.spec{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.sheet,.pair{grid-template-columns:repeat(2,minmax(0,1fr))}.ctl{grid-template-columns:minmax(0,1fr)}.cap{grid-template-columns:minmax(0,1fr)}.lede{font-size:17px}}
+
+/* the four side by side */
+.quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:4px}
+.quad .th{padding:8px}
+.quad .th span{font-size:16px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.quad .th small{font-size:14px}
+.qnote{margin:18px 0 8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px}
+.qnote p{margin:0;font-size:15.5px}
+.qnote b{color:var(--rasp)}
+.qh{margin-top:36px}
+.strip{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center;margin:10px 0}
+.strip>span{font-weight:700;font-size:15px;line-height:1.3}
+.strip>span small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.strip .stage{border-radius:8px;border:1px solid var(--line)}
+.tw{background:#fbf3f0;overflow:hidden}
+.tw .tb{position:absolute;left:0;right:0;top:0;background:linear-gradient(#ecebec,#e2e0e2);border-bottom:1px solid #cfcccf;transform-origin:0 0}
+.tw .tb i{position:absolute;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#ff5f57;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.25)}
+.tw img{position:absolute;left:0;width:92.03%;display:block}
+.lb{position:fixed;inset:0;z-index:50;background:rgba(20,10,24,.72);display:none;align-items:center;justify-content:center;padding:2vh 2vw;cursor:zoom-out}
+.lb.on{display:flex}
+.lb .stage{box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.lb p{position:absolute;left:0;right:0;bottom:1vh;margin:0 auto;text-align:center;color:#fff;font-weight:700;max-width:none}
+table.c4{min-width:900px}
+.c4 td{width:22%}
+.dots{display:block;letter-spacing:2px;color:var(--rasp);font-size:13px;margin-bottom:2px}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
+.pick p{margin:0;font-size:15.5px}
+@media(max-width:900px){.pick{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.quad,.qnote{grid-template-columns:minmax(0,1fr)}.strip{grid-template-columns:minmax(0,1fr);gap:4px}}
+
+/* ================= the mockups: fixed colours, never the viewer's theme ================= */
+.desk{width:1360px;height:900px;position:relative;overflow:hidden;background:linear-gradient(140deg,#ecc9d4 0%,#cdb7e0 46%,#f4dac4 100%)}
+.desk.dk{background:linear-gradient(140deg,#2b1531 0%,#131026 52%,#3a1d2a 100%)}
+.osbar{position:absolute;left:0;right:0;top:0;height:26px;display:flex;align-items:center;gap:20px;padding:0 18px;font:13px/1 -apple-system,BlinkMacSystemFont,Inter,sans-serif;color:#1d1d1f;background:rgba(255,255,255,.42);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.dk .osbar{color:#f2f2f4;background:rgba(24,16,28,.45)}
+.osbar b{font-weight:700}
+.osbar .r{margin-left:auto;display:flex;gap:16px;align-items:center}
+.osbar .apl{width:13px;height:15px;display:block}
+.win{position:absolute;left:40px;top:60px;width:1280px;height:800px;border-radius:12px;overflow:hidden;display:grid;grid-template-columns:var(--sbw) minmax(0,1fr);color:var(--fg);background:var(--bg);font-family:var(--font);font-size:var(--fs);line-height:1.45;box-shadow:0 0 0 .5px rgba(0,0,0,.45),0 28px 80px rgba(40,10,50,.42);-webkit-font-smoothing:antialiased;user-select:none;cursor:default}
+.win *{box-sizing:border-box}
+.tl{position:absolute;left:20px;top:20px;display:flex;gap:8px;z-index:20}
+.tl i{width:12px;height:12px;border-radius:50%;background:#ff5f57;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.25)}
+.tl i:nth-child(2){background:#febc2e}.tl i:nth-child(3){background:#28c840}
+
+/* variant A: Prune, the Mac frame */
+.vA{--sbw:236px;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,sans-serif;--fs:13px;--ch:30px;--cr:8px;--rb:12px;--bg:#fbf4f1;--surf:#ffffff;--surf2:#fcf7f5;--line:#efe3df;--line2:#dccacb;--fg:#2c1a2e;--mut:#7a6575;--mut2:#a8949f;--side:#3a1f3d;--side-sel:rgba(255,255,255,.13);--acc:#3a1f3d;--acc-fg:#ffffff;--sel:#f6e7eb;--good:#1d7a54;--good-s:#e1f3ea;--warn:#985700;--warn-s:#fcedd2;--bad:#c2410c;--bad-s:#fde7da;--rasp:#d9577a;--seg1:#3a1f3d;--seg4:#bca5b7;--shadow:none;--veil:rgba(44,26,46,.0)}
+.vA.dk{--bg:#1b1220;--surf:#251a29;--surf2:#211625;--line:#35273a;--line2:#4b3a50;--fg:#f5ecf1;--mut:#b5a2b1;--mut2:#86737f;--side:#120a14;--side-sel:rgba(255,255,255,.09);--acc:#ecc6da;--acc-fg:#2a1730;--sel:#34213b;--good:#6fd6a6;--good-s:#17342a;--warn:#f1b862;--warn-s:#392a12;--bad:#ff9368;--bad-s:#3e2119;--rasp:#f27ea4;--seg1:#c99bc4;--seg4:#7d6a7b}
+/* variant C: Prune Mi-chemin, the frame of A with the material of B */
+.vC{--sbw:242px;--font:"DM Sans",-apple-system,Inter,sans-serif;--fs:13.5px;--ch:32px;--cr:9px;--rb:13px;--bg:#faf2ef;--surf:#ffffff;--surf2:#fcf6f4;--line:#f0e2de;--line2:#dac6c7;--fg:#2c1a2e;--mut:#78636f;--mut2:#a7929d;--side:#3a1f3d;--side-sel:rgba(255,255,255,.14);--acc:#3a1f3d;--acc-fg:#ffffff;--sel:#f6e6ea;--good:#1d7a54;--good-s:#e1f3ea;--warn:#985700;--warn-s:#fcedd2;--bad:#c2410c;--bad-s:#fde7da;--rasp:#d9577a;--seg1:#3a1f3d;--seg4:#bca5b7;--shadow:0 1px 2px rgba(60,20,50,.05),0 8px 22px -16px rgba(60,20,50,.26);--veil:rgba(44,26,46,0)}
+.vC.dk{--bg:#1a1120;--surf:#261a2b;--surf2:#221726;--line:#35283b;--line2:#4c3b51;--fg:#f6ecf1;--mut:#b7a3b3;--mut2:#87737f;--side:#120a14;--side-sel:rgba(255,255,255,.1);--acc:#ecc6da;--acc-fg:#2a1730;--sel:#36223d;--good:#6fd6a6;--good-s:#17342a;--warn:#f1b862;--warn-s:#392a12;--bad:#ff9368;--bad-s:#3e2119;--rasp:#f27ea4;--seg1:#c99bc4;--seg4:#7d6a7b;--shadow:0 1px 2px rgba(0,0,0,.22),0 10px 26px -16px rgba(0,0,0,.55);--veil:rgba(8,4,10,0)}
+/* variant B: Prune Carte, between the web and the Mac */
+.vB{--sbw:248px;--font:"DM Sans",-apple-system,Inter,sans-serif;--fs:14px;--ch:36px;--cr:10px;--rb:14px;--bg:#faf1ee;--surf:#ffffff;--surf2:#fcf6f4;--line:#f0e2de;--line2:#d9c3c5;--fg:#2c1a2e;--mut:#77626f;--mut2:#a6919c;--side:#3a1f3d;--side-sel:rgba(255,255,255,.14);--acc:#3a1f3d;--acc-fg:#ffffff;--sel:#f6e5ea;--good:#1d7a54;--good-s:#e1f3ea;--warn:#985700;--warn-s:#fcedd2;--bad:#c2410c;--bad-s:#fde7da;--rasp:#d9577a;--seg1:#3a1f3d;--seg4:#bca5b7;--shadow:0 1px 2px rgba(60,20,50,.05),0 10px 28px -16px rgba(60,20,50,.28);--veil:rgba(44,26,46,.32)}
+.vB.dk{--bg:#1a1120;--surf:#261a2b;--surf2:#221726;--line:#35283b;--line2:#4c3b51;--fg:#f6ecf1;--mut:#b7a3b3;--mut2:#87737f;--side:#120a14;--side-sel:rgba(255,255,255,.1);--acc:#ecc6da;--acc-fg:#2a1730;--sel:#36223d;--good:#6fd6a6;--good-s:#17342a;--warn:#f1b862;--warn-s:#392a12;--bad:#ff9368;--bad-s:#3e2119;--rasp:#f27ea4;--seg1:#c99bc4;--seg4:#7d6a7b;--shadow:0 1px 2px rgba(0,0,0,.25),0 12px 30px -16px rgba(0,0,0,.6);--veil:rgba(8,4,10,.5)}
+
+.i{display:block;flex:none}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mut{color:var(--mut)}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.disp{font-family:"Bricolage Grotesque",var(--font);font-weight:800;letter-spacing:-.02em}
+.bdg{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.sp{flex:1}
+
+/* sidebar */
+.side{background:var(--side);color:#fff;display:flex;flex-direction:column;padding:56px 12px 14px;position:relative}
+.brand{padding:0 10px 20px}
+.brand b{display:block;font:800 20px/1 "Bricolage Grotesque",var(--font);letter-spacing:-.02em}
+.brand small{display:block;margin-top:6px;font-size:12px;color:rgba(255,255,255,.6)}
+.nv{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;color:rgba(255,255,255,.8);font-weight:500;white-space:nowrap}
+.nv .i{opacity:.85}
+.nv.on{background:var(--side-sel);color:#fff;font-weight:600}
+.nv.sub{height:30px;padding-left:38px;color:rgba(255,255,255,.7);font-weight:400}
+.nv.sub.on{color:#fff;font-weight:600}
+.nv .ct{margin-left:auto;font-size:12px;color:rgba(255,255,255,.5);font-weight:400}
+.nv .pill{margin-left:auto;background:var(--rasp);color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:0 7px;line-height:18px}
+.nv .dot{width:8px;height:8px;border-radius:3px;flex:none;margin-left:-20px;margin-right:2px}
+.nvg{margin-bottom:2px}
+.sfoot{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:10px;background:rgba(255,255,255,.06);font-size:12px;line-height:1.35}
+.sfoot i{width:8px;height:8px;border-radius:50%;background:#5fd39b;flex:none;box-shadow:0 0 0 3px rgba(95,211,155,.18)}
+.sfoot small{display:block;color:rgba(255,255,255,.55)}
+.vB .side{padding:58px 14px 16px}
+.vB .brand b{font-size:22px}
+.vB .nv{height:40px;border-radius:10px;font-size:14.5px;gap:12px;padding:0 12px}
+
+/* main column, toolbar (A) and header (B) */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg);position:relative}
+.tbar{height:56px;flex:none;display:flex;align-items:center;gap:10px;padding:0 20px 0 24px;border-bottom:1px solid var(--line)}
+.ttl{display:flex;flex-direction:column;justify-content:center;min-width:0}
+.ttl b{font:800 19px/1.1 "Bricolage Grotesque",var(--font);letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl span{font-size:12px;color:var(--mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr{flex:none;display:flex;align-items:center;gap:14px;padding:30px 32px 18px}
+.hdr .ttl b{font-size:30px;line-height:1.05}
+.hdr .ttl span{font-size:14px;margin-top:6px}
+.bbar{flex:none;display:flex;align-items:center;gap:10px;padding:0 32px 18px;flex-wrap:wrap}
+.split{flex:1;display:flex;min-height:0}
+.scr{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.scr::-webkit-scrollbar{width:9px}.scr::-webkit-scrollbar-thumb{background:var(--line2);border-radius:9px;border:2px solid transparent;background-clip:padding-box}
+.mp{flex:1;min-width:0;padding:24px 28px 48px}
+.insp{width:360px;flex:none;background:var(--surf);border-left:1px solid var(--line);padding:24px 24px 40px}
+.bscr{flex:1;min-height:0}
+.bgrid{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:24px;padding:0 32px 48px;align-items:start}
+.bgrid>aside{position:sticky;top:0}
+.bgrid.one{grid-template-columns:minmax(0,1fr)}
+
+/* variant C: sizes between A and B, the inspector as cards on the paper */
+.vC .side{padding:56px 13px 15px}
+.vC .brand b{font-size:21px}
+.vC .nv{height:36px;border-radius:9px;font-size:14px;gap:11px;padding:0 11px}
+.vC .nv.sub{height:31px;padding-left:39px;font-size:13.5px}
+.vC .tbar{height:60px;padding:0 22px 0 28px}
+/* the toolbar of a recipe: back and forward, the title, then groups apart */
+.navp{display:flex;gap:2px;margin:0 8px 0 -6px}
+.navp .btn{width:28px}
+.btn.dim{opacity:.4}
+.tbar .ttl{margin-right:16px}
+.cdot{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:6px;vertical-align:0}
+.tsep{width:1px;height:20px;background:var(--line2);margin:0 6px;flex:none}
+.btn.tog.on{background:var(--sel);border-color:transparent;color:var(--fg)}
+.btn.tog.on .i{color:var(--rasp)}
+/* A: the segmented controls of the toolbar drawn the Mac way, a raised pill on a track */
+.vA{--tseg:#f1e5e5;--tseg-on:#ffffff}
+.vA.dk{--tseg:rgba(255,255,255,.07);--tseg-on:rgba(255,255,255,.16)}
+.vA .tbar .seg2{background:var(--tseg);border-color:transparent;padding:2px;gap:2px}
+.vA .tbar .seg2 span{border-radius:6px;border-left:0;color:var(--fg);font-weight:500;padding:0 11px}
+.vA .tbar .seg2 span.on{background:var(--tseg-on);color:var(--fg);font-weight:600;box-shadow:0 0 0 .5px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.12)}
+.vC .ttl b{font-size:21px}
+.vC .ttl span{font-size:12.5px}
+.vC .mp{padding:26px 30px 48px}
+.vC .insp{width:380px;background:var(--bg);padding:26px 22px 40px 20px}
+.vC .insp .isec,.vC .insp .isec:last-child{background:var(--surf);border:1px solid var(--line);border-radius:var(--rb);padding:18px;margin-bottom:16px;box-shadow:var(--shadow)}
+.vC .h b,.vC .sech b{font-size:17px}
+.vC .h span,.vC .sech span{font-size:12.5px}
+.vC .row{padding:13px 17px;min-height:60px}
+.vC .t b{font-size:14px}
+.vC .t small,.vC .lab{font-size:12.3px}
+.vC .btn.sm,.vC .seg2.sm{height:28px;font-size:12.5px}
+.vC .qty{height:30px}
+.vC .rc{padding:15px 17px 16px}
+.vC .rc .n{font-size:14.5px;height:38px}
+.vC .tbl th{height:40px;font-size:12.3px;padding:0 17px}
+.vC .tbl td{padding:13px 17px}
+
+/* blocks */
+.sec{margin-bottom:30px}
+.sec:last-child{margin-bottom:0}
+.h{display:flex;align-items:baseline;gap:8px;margin:0 0 12px;min-height:22px}
+.h b{font:800 16px/1.2 "Bricolage Grotesque",var(--font);letter-spacing:-.01em}
+.h span{color:var(--mut);font-size:12px}
+.h .r{margin-left:auto;align-self:center;display:flex;gap:8px;align-items:center}
+.vB .h b{font-size:18px}
+.vB .h span{font-size:13px}
+.box{background:var(--surf);border:1px solid var(--line);border-radius:var(--rb);overflow:hidden;box-shadow:var(--shadow)}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:58px}
+.row+.row{border-top:1px solid var(--line)}
+.row.on{background:var(--sel)}
+.row.flag{box-shadow:inset 3px 0 0 var(--bad)}
+.row.add{color:var(--mut);min-height:48px}
+.vB .row{padding:14px 18px;min-height:62px}
+.t{flex:1;min-width:0}
+.t b{display:block;font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t small{display:block;color:var(--mut);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vB .t b{font-size:14.5px}
+.vB .t small{font-size:12.5px}
+.isec{padding-bottom:24px;margin-bottom:24px;border-bottom:1px solid var(--line)}
+.isec:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
+.vB aside .isec{background:var(--surf);border:1px solid var(--line);border-radius:var(--rb);padding:22px;margin-bottom:20px;box-shadow:var(--shadow)}
+.lab{font-size:12px;font-weight:600;color:var(--mut);margin-bottom:6px;display:block}
+.vB .lab{font-size:12.5px}
+.big{font:800 40px/1 "Bricolage Grotesque",var(--font);letter-spacing:-.025em}
+.unit{color:var(--mut);font-size:13px;margin-left:6px}
+.lines{display:flex;flex-direction:column}
+.ln{display:flex;align-items:baseline;gap:10px;padding:6px 0}
+.ln .k{flex:1;min-width:0}
+.ln small{display:block;color:var(--mut);font-size:12px;margin-top:1px}
+.ln.tot{border-top:1px solid var(--line);margin-top:6px;padding-top:12px;font-weight:700}
+.sw{width:10px;height:10px;border-radius:3px;flex:none;align-self:flex-start;margin-top:4px}
+.stack{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:16px 0 12px}
+.stack i+i{margin-left:2px}
+.mbar{position:relative;height:6px;border-radius:3px;background:var(--line)}
+.mbar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:currentColor}
+.mbar b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--fg)}
+.callout{border-radius:var(--rb);padding:16px 18px;background:var(--warn-s);color:var(--fg)}
+.callout.info{background:var(--sel)}
+.callout b.t1{display:flex;align-items:center;gap:8px;color:var(--warn);font:800 16px/1.2 "Bricolage Grotesque",var(--font)}
+.callout p{margin:8px 0 0;font-size:12.5px;line-height:1.55;color:var(--fg)}
+
+/* controls */
+.btn{height:var(--ch);padding:0 12px;border-radius:var(--cr);display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:600;background:var(--surf);border:1px solid var(--line2);color:var(--fg);white-space:nowrap;flex:none}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-fg)}
+.btn.dng{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.ic{width:var(--ch);padding:0}
+.btn.gh{border-color:transparent;background:transparent;color:var(--mut)}
+.btn.sm{height:26px;padding:0 10px;font-size:12px;border-radius:7px}
+.vB .btn.sm{height:30px;font-size:13px}
+.seg2{display:inline-flex;height:var(--ch);border:1px solid var(--line2);border-radius:var(--cr);overflow:hidden;background:var(--surf);flex:none}
+.seg2 span{display:flex;align-items:center;gap:6px;padding:0 12px;font-weight:600;color:var(--mut);white-space:nowrap}
+.seg2 span+span{border-left:1px solid var(--line2)}
+.seg2 span.on{background:var(--acc);color:var(--acc-fg)}
+.seg2.sm{height:26px;font-size:12px;border-radius:7px}
+.seg2.sm span{padding:0 10px}
+.vB .seg2.sm{height:30px;font-size:13px}
+.srch{white-space:nowrap;overflow:hidden;height:var(--ch);width:220px;border-radius:var(--cr);background:var(--surf);border:1px solid var(--line2);display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--mut2);flex:none}
+.srch .k{margin-left:auto}
+.kbd{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 5px;border-radius:5px;border:1px solid var(--line2);font-size:11px;color:var(--mut);font-family:-apple-system,Inter,sans-serif;white-space:nowrap}
+.pop{height:var(--ch);border-radius:var(--cr);background:var(--surf);border:1px solid var(--line2);display:inline-flex;align-items:center;gap:6px;padding:0 8px 0 12px;font-weight:600;white-space:nowrap;flex:none}
+.pop .l{color:var(--mut);font-weight:400}
+.fld{height:var(--ch);border-radius:var(--cr);border:1px solid var(--line2);background:var(--surf);display:flex;align-items:center;gap:6px;padding:0 10px;white-space:nowrap}
+.fld.ph{color:var(--mut2)}
+.fld.r{justify-content:flex-end}
+.fgrid{display:grid;gap:14px}
+.chip{height:34px;display:inline-flex;align-items:center;gap:8px;padding:0 14px 0 6px;border-radius:99px;border:1px solid var(--line2);background:var(--surf);font-weight:600;white-space:nowrap;flex:none}
+.chip.np{padding-left:14px}
+.chip .c{color:var(--mut);font-weight:500;font-size:12px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:var(--acc-fg)}
+.chip.on .c{color:var(--acc-fg);opacity:.75}
+.tag{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--sel);color:var(--fg);white-space:nowrap}
+.tag.o{background:transparent;border:1px dashed var(--line2);color:var(--mut)}
+.tag.w{background:var(--warn-s);color:var(--warn)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.rate{display:inline-block;font-weight:700;font-size:12px;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.rate.good{background:var(--good-s)}.rate.bad{background:var(--bad-s)}.rate.warn{background:var(--warn-s)}
+.qty{display:inline-flex;align-items:center;height:28px;border:1px solid var(--line2);border-radius:99px;padding:0 3px;flex:none;background:var(--surf)}
+.qty i{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;color:var(--mut);font-size:14px}
+.qty span{min-width:62px;text-align:center;font-weight:600}
+.vB .qty{height:32px}
+.cost{width:64px;text-align:right;flex:none}
+.grip{color:var(--mut2);flex:none}
+.stn{width:24px;height:24px;border-radius:50%;background:var(--acc);color:var(--acc-fg);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}
+
+/* lists of cards (recipes, channels) */
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.rc{background:var(--surf);border:1px solid var(--line);border-radius:var(--rb);padding:14px 16px 15px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.rc::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--c)}
+.rc .n{font-weight:650;font-size:14px;line-height:1.3;height:36px;overflow:hidden}
+.rc .y{color:var(--mut);font-size:12px;margin-top:6px;display:flex;align-items:center;justify-content:space-between;height:20px}
+.rc .cl{display:flex;align-items:baseline;gap:6px;margin-top:8px;white-space:nowrap}
+.rc .cl .disp{font-size:19px}
+.rc .mbar{margin-top:12px}
+.rc .ft{margin-top:12px;font-size:12px;color:var(--mut)}
+.vB .rc{padding:16px 18px 17px}
+.vB .rc .n{font-size:15px;height:39px}
+.sech{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.sech b{font:800 16px/1 "Bricolage Grotesque",var(--font);letter-spacing:-.01em}
+.vB .sech b{font-size:18px}
+.sech span{color:var(--mut);font-size:12px}
+.chn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.vB .chn{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cc{background:var(--surf);border:1px solid var(--line);border-radius:var(--rb);padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.cc .hd{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.cc .hd b{display:block;font:800 16px/1.15 "Bricolage Grotesque",var(--font)}
+.cc .hd small{color:var(--mut);font-size:12px}
+.cc .pr{display:flex;align-items:baseline;justify-content:space-between;padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.cc .pr .disp{font-size:22px;border-bottom:1.5px dotted var(--mut2)}
+.cc .ln{padding:3px 0;font-size:12.5px}
+.cc .ln.tot{font-size:13px;padding-top:8px}
+.mg{margin-top:12px;border-radius:10px;padding:12px}
+.mg.good{background:var(--good-s)}.mg.bad{background:var(--bad-s)}
+.mg .top{display:flex;align-items:flex-end;justify-content:space-between}
+.mg .top small{display:block;color:var(--mut);font-size:11.5px}
+.mg .top .disp{font-size:26px;line-height:1}
+.mg .mbar{margin:12px 0 10px;background:rgba(0,0,0,.08)}
+.dk .mg .mbar{background:rgba(255,255,255,.1)}
+.mg p{margin:0;font-size:12px;font-weight:600;line-height:1.4}
+.cc.empty{border:1.5px dashed var(--line2);background:transparent;box-shadow:none;align-items:flex-start;justify-content:center}
+
+/* tables */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{height:38px;padding:0 16px;font-size:12px;font-weight:600;color:var(--mut);text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surf2)}
+.tbl td{padding:12px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.tbl tr:first-child td{border-top:0}
+.tbl .r{text-align:right}
+.tbl tr.on td{background:var(--sel)}
+.tbl tr.flag td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
+.vB .tbl th{height:42px;font-size:12.5px;padding:0 18px}
+.vB .tbl td{padding:14px 18px}
+.nm{display:flex;align-items:center;gap:12px;min-width:0}
+
+/* overlays: menus, palette, sheets */
+.ovl{position:absolute;inset:0;z-index:30;background:var(--veil)}
+.cmenu{position:absolute;z-index:31;width:262px;padding:5px;border-radius:9px;background:rgba(247,243,246,.86);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 12px 34px rgba(0,0,0,.24);font:13px/1 -apple-system,BlinkMacSystemFont,Inter,sans-serif;color:#1d1d1f}
+.dk .cmenu{background:rgba(46,40,48,.88);color:#f2f2f4}
+.cmenu div{height:24px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-radius:5px}
+.cmenu div span{color:#8a8a8e}
+.cmenu div.hl{background:#0a68d8;color:#fff}
+.cmenu div.hl span{color:rgba(255,255,255,.85)}
+.cmenu hr{border:0;height:1px;background:rgba(0,0,0,.1);margin:5px 10px}
+.dk .cmenu hr{background:rgba(255,255,255,.12)}
+.pal{position:absolute;z-index:31;left:50%;top:120px;width:640px;margin-left:-202px;border-radius:14px;background:var(--surf);box-shadow:0 0 0 1px var(--line2),0 30px 80px rgba(30,10,40,.38);overflow:hidden}
+.pal .q{height:58px;display:flex;align-items:center;gap:12px;padding:0 18px;font-size:20px;border-bottom:1px solid var(--line)}
+.pal .q em{width:2px;height:24px;background:var(--acc);margin-left:-8px}
+.pal h6{margin:12px 18px 6px;font-size:11.5px;color:var(--mut);font-weight:600}
+.pal .r{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;margin:0 6px;border-radius:9px}
+.pal .r.hl{background:var(--sel)}
+.pal .r small{margin-left:auto;color:var(--mut);font-size:12px;display:flex;gap:6px;align-items:center}
+.pal .ft{display:flex;gap:16px;border-top:1px solid var(--line);padding:10px 18px;font-size:12px;color:var(--mut);margin-top:8px}
+.sheetw{position:absolute;z-index:31;background:var(--surf);border-radius:12px;box-shadow:0 0 0 1px var(--line2),0 24px 70px rgba(30,10,40,.35);padding:24px}
+.vA .sheetw{top:57px;border-radius:0 0 12px 12px}
+.vC .sheetw{top:61px;border-radius:0 0 14px 14px}
+.sheetw h5{margin:0 0 8px;font:800 19px/1.2 "Bricolage Grotesque",var(--font);letter-spacing:-.01em}
+.sheetw p{margin:0;color:var(--mut);font-size:13px;line-height:1.55}
+.sheetw .acts{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.undo{position:absolute;z-index:25;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:var(--side);color:#fff;border-radius:12px;padding:10px 10px 10px 18px;box-shadow:0 14px 34px rgba(30,10,40,.35);white-space:nowrap}
+.undo .btn{background:rgba(255,255,255,.14);border-color:transparent;color:#fff}
+.undo .kbd{color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.3)}
+.empty{max-width:640px;margin:40px auto 0;text-align:center}
+.empty .ico{display:flex;justify-content:center;gap:10px;margin-bottom:22px}
+.empty h4{margin:0 0 8px;font:800 26px/1.15 "Bricolage Grotesque",var(--font);letter-spacing:-.02em}
+.empty p{margin:0 auto;color:var(--mut);font-size:14px;max-width:46ch;line-height:1.55}
+.empty .acts{display:flex;justify-content:center;gap:10px;margin:22px 0 34px}
+.steps4{text-align:left}
+.steps4 .row .stn{background:var(--sel);color:var(--fg)}
+.steps4 .row.done .stn{background:var(--good);color:#fff}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Prune, en trois variantes</h1>
+  <p class="lede">La Prune reprise de zéro, plus aérée et sans les accrocs de la première version. À côté, une variante entre le Mac et le web : <b>Prune Carte</b> garde le cadre de fenêtre du Mac mais remet les grands titres, les cartes et les contrôles plus généreux d'aujourd'hui. Entre elles, <b>Prune Mi-chemin</b> : le cadre et les gestes de A, la matière de B. Seize écrans chacune, en clair et en sombre.</p>
+  <p class="note">Maquettes à 1280 × 800 sur un bureau Mac, données d'exemple fictives. Les volets défilent pour de vrai dans la grande vue : faites défiler une recette jusqu'à ses étapes. Exploration hors V1 ; aucun code de l'application n'est touché.</p>
+</header>
+
+<main>
+<div class="wrap">
+<section class="q4" id="quatre">
+  <h2>Les quatre, côte à côte</h2>
+  <p>La version d'aujourd'hui à côté des trois variantes, sur le même écran et à la même largeur, rangées de la plus web à la plus Mac. Un clic agrandit une fenêtre.</p>
+  <div class="ctl" role="group" aria-label="Écran à comparer">
+    <span class="lbl">Écran</span>
+    <div class="seg" id="segQ"></div>
+  </div>
+  <div class="quad" id="quad"></div>
+  <div class="qnote" id="qnote"></div>
+  <h3 class="qh">Le haut de la fenêtre, à la même échelle</h3>
+  <p class="note">Là où les quatre diffèrent le plus : ce qu'il y a entre les feux et le premier contenu.</p>
+  <div id="strips"></div>
+  <p class="note">Aujourd'hui, ce sont les maquettes validées des tranches 1 et 2, dessinées à 1178 px : elles sont posées ici à leur taille, sous la barre de titre vide que le Mac donne aujourd'hui à la fenêtre, et la bande de droite reste vide. Quand une maquette s'arrête avant le bas de la fenêtre, le reste est laissé vide aussi. Les données diffèrent un peu (10 recettes au lieu de 17) ; elles restent des exemples fictifs.</p>
+</section>
+
+<section id="choisir">
+  <h2>Pour choisir</h2>
+  <div class="scroll">
+  <table class="cmp c4">
+    <thead><tr><th></th><th>Aujourd'hui<small>La version web dans une fenêtre</small></th><th>B. Prune Carte<small>La page d'aujourd'hui dans une vraie fenêtre</small></th><th>C. Prune Mi-chemin<small>Le cadre de A, la matière de B</small></th><th>A. Prune<small>Le cadre et la matière du Mac</small></th></tr></thead>
+    <tbody id="dtab"></tbody>
+  </table>
+  </div>
+  <div class="pick">
+    <div class="card"><h3>Prends B si</h3><p>la pâtissière doit retrouver demain exactement ses écrans, et que le plus important est que l'application cesse d'avoir l'air d'un site, au moindre coût.</p></div>
+    <div class="card"><h3>Prends C si</h3><p>tu veux une vraie application Mac (barre d'outils, barre latérale qui dit où l'on est, feuilles, clavier) sans perdre la police, les cartes et la chaleur d'aujourd'hui.</p></div>
+    <div class="card"><h3>Prends A si</h3><p>Comptoir doit devenir un outil qu'on garde ouvert toute la journée, le plus dense et le plus Mac possible, quitte à changer de police et à perdre les cartes.</p></div>
+  </div>
+</section>
+</div>
+<div class="wrap">
+  <div class="ctl" role="group" aria-label="Choix de la maquette">
+    <span class="lbl">Variante</span>
+    <div class="seg" id="segV"><button id="vA" data-v="A">A. Prune</button><button id="vC" data-v="C">C. Prune Mi-chemin</button><button id="vB" data-v="B">B. Prune Carte</button></div>
+    <span class="lbl">Écran</span>
+    <div class="seg" id="segS"></div>
+    <span class="lbl">Apparence</span>
+    <div class="seg" id="segT"><button id="tl" data-v="l">Clair</button><button id="td" data-v="d">Sombre</button></div>
+  </div>
+  <div class="stage" id="big"></div>
+  <div class="cap"><p id="capT"></p><p class="note" id="capN"></p></div>
+  <div class="pair" id="pair"></div>
+</div>
+
+<div class="wrap">
+<section>
+  <h2>La planche</h2>
+  <p>Les seize écrans de la variante choisie, dans l'apparence choisie. Un clic ouvre l'écran en grand.</p>
+  <div class="sheet" id="sheet"></div>
+</section>
+
+<section>
+  <h2>Ce qui était faux dans la première Prune</h2>
+  <p>Relu écran par écran à 1280 px. Chaque point est corrigé dans les trois variantes.</p>
+  <ul class="fix">
+    <li><b>Trop serré partout</b>Marges de 16 px, lignes de 42 px, cartes de 64 px. Maintenant : 24 à 28 px autour du contenu, lignes de 58 px, cartes de recettes de 120 px avec leur barre de marge, 30 px entre deux sections.</li>
+    <li><b>Six tailles de texte voisines</b>11, 11,5, 12, 12,5, 13 et 13,5 px mélangés au hasard. Maintenant quatre rôles : 12 (secondaire), 13 (texte), 16 à 19 (titres en Bricolage), 22 à 40 (chiffres).</li>
+    <li><b>Un segmenté cassé</b>« Avec main d'oeuvre » passait sur deux lignes dans l'inspecteur. Le choix vit maintenant dans la barre d'outils de la recette et dans le menu Présentation.</li>
+    <li><b>La barre latérale mentait</b>Sur une recette, « Recettes » était choisi mais pas sa catégorie, et les catégories n'avaient pas de compte juste. Maintenant l'entrée et la catégorie de la recette ouverte sont marquées.</li>
+    <li><b>Des chiffres qui se cognent</b>Sur les cartes, le coût, l'unité et le taux se touchaient. Maintenant le coût et le taux ont chacun leur ligne et la marge sa barre.</li>
+    <li><b>Les canaux réduits à trois lignes</b>L'inspecteur ne montrait que les taux. Les canaux retrouvent leurs cartes complètes (prix, TVA, emballage, forfait, coût complet, marge), dans le volet principal.</li>
+    <li><b>Un inspecteur coupé</b>Sur les Achats, le formulaire du nouveau prix tombait sous le bord, ses deux champs de largeurs inégales. Maintenant l'inspecteur défile, ses champs sont alignés deux à deux.</li>
+    <li><b>Des étiquettes de courbe qui se chevauchent</b>Les prix et les dates de la courbe se marchaient dessus. Maintenant la courbe garde des marges pour ses étiquettes.</li>
+    <li><b>Les poubelles presque invisibles</b>Elles étaient à 60 % d'opacité. Maintenant ce sont des boutons fantômes de taille normale, et le clic droit donne les mêmes actions.</li>
+    <li><b>⌘P pris pour autre chose</b>« Saisir un nouveau prix » est sur ⌥⌘P ; ⌘P imprime la fiche, comme partout sur Mac.</li>
+    <li><b>Le sombre à moitié fait</b>Le bouton principal rose sur fond rose, les barres de coût invisibles. Maintenant chaque couleur a sa valeur de nuit, vérifiée sur tous les écrans.</li>
+    <li><b>Des écrans manquants</b>Seuls trois écrans existaient. Maintenant les seize : la fiche technique, le coût incomplet, les fournisseurs, les canaux, l'établissement, les appareils, l'activité, le premier lancement et les gestes.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Les trois variantes</h2>
+  <p>Même palette, mêmes données, même barre des menus. Elles diffèrent par le poids de ce qui vient du web, de A (le moins) à B (le plus), C au milieu.</p>
+  <div class="scroll">
+  <table class="cmp">
+    <thead><tr><th></th><th>A. Prune<small>Le cadre du Mac, l'identité de Comptoir</small></th><th>C. Prune Mi-chemin<small>Le cadre de A, la matière de B</small></th><th>B. Prune Carte<small>Entre les deux : la fenêtre du Mac, la page d'aujourd'hui</small></th></tr></thead>
+    <tbody>
+      <tr><th>En-tête</th><td>Une barre d'outils de 56 px, fondue avec la barre de titre : titre en Bricolage 19 px, actions à droite.</td><td>Comme A, à 60 px, titre en Bricolage 21 px.</td><td>Un grand titre de 30 px dans la page, comme aujourd'hui, avec ses onglets à droite ; une rangée d'outils dessous.</td></tr>
+      <tr><th>Navigation</th><td>La bande prune avec ses sous-entrées : les catégories sous Recettes, Articles et Fournisseurs sous Achats, Canaux, Établissement et Appareils sous Rentabilité.</td><td>Comme A.</td><td>La bande prune à quatre entrées ; les sous-parties sont des onglets et des pastilles dans la page, comme aujourd'hui.</td></tr>
+      <tr><th>Volets</th><td>Volet principal et inspecteur blanc pleine hauteur, chacun défile seul.</td><td>Comme A, mais l'inspecteur pose des cartes sur le papier au lieu d'un panneau blanc.</td><td>Une page qui défile sous son titre, en deux colonnes de cartes.</td></tr>
+      <tr><th>Texte</th><td>SF à 13 px, la police du Mac.</td><td>DM Sans à 13,5 px, la police d'aujourd'hui un cran plus serrée.</td><td>DM Sans à 14 px, la police d'aujourd'hui.</td></tr>
+      <tr><th>Contrôles</th><td>30 px de haut, coins de 8 px.</td><td>32 px de haut, coins de 9 px.</td><td>36 px de haut, coins de 10 px.</td></tr>
+      <tr><th>Surfaces</th><td>À plat : filets fins, pas d'ombre.</td><td>Cartes blanches de 13 px de rayon, ombre plus légère que B.</td><td>Cartes blanches de 14 px de rayon avec une ombre douce.</td></tr>
+      <tr><th>Gestes</th><td>Feuilles qui descendent de la barre d'outils, palette sans voile, comme sur Mac.</td><td>Comme A.</td><td>Fenêtres de dialogue centrées sur un voile, comme sur le web.</td></tr>
+      <tr><th>Ce qu'elles gardent toutes deux</th><td colspan="3">La barre de titre en surimpression et la bande pleine hauteur sous les feux, la barre des menus en français, le clic droit, ⌘K, les raccourcis, le texte non sélectionnable hors des champs, le clair et le sombre.</td></tr>
+      <tr><th>Le coût</th><td>Le cadre, les jetons et l'inspecteur : moyen.</td><td>Comme A : la matière ne coûte que des jetons.</td><td>Le cadre et les jetons ; les écrans gardent leur forme : le plus petit.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>Leurs mesures</h2>
+  <div class="spec">
+    <div class="card"><h3>A. Prune</h3><dl>
+      <dt>Barre latérale</dt><dd>236 px, entrées de 34 px, sous-entrées de 30 px</dd>
+      <dt>Barre d'outils</dt><dd>56 px, marges de 24 px ; retour et suivant, le titre, puis des groupes séparés par un filet ; segmentés en pastille sur un rail, comme sur Mac</dd>
+      <dt>Contenu</dt><dd>marges de 24 et 28 px, 30 px entre sections</dd>
+      <dt>Inspecteur</dt><dd>360 px, marges de 24 px</dd>
+      <dt>Texte</dt><dd>SF 13 px, secondaire 12 px</dd>
+      <dt>Titres</dt><dd>Bricolage 800, 16 et 19 px ; chiffres 22 à 40 px</dd>
+      <dt>Contrôles</dt><dd>30 px, rayon 8 px</dd>
+      <dt>Lignes</dt><dd>58 px, filets de 1 px</dd>
+    </dl></div>
+    <div class="card"><h3>C. Prune Mi-chemin</h3><dl>
+      <dt>Barre latérale</dt><dd>242 px, entrées de 36 px, sous-entrées de 31 px</dd>
+      <dt>Barre d'outils</dt><dd>60 px, marges de 28 px</dd>
+      <dt>Contenu</dt><dd>marges de 26 et 30 px, 30 px entre sections</dd>
+      <dt>Inspecteur</dt><dd>380 px, cartes de 18 px de marge sur le papier</dd>
+      <dt>Texte</dt><dd>DM Sans 13,5 px, secondaire 12,3 px</dd>
+      <dt>Titres</dt><dd>Bricolage 800, 17 et 21 px ; chiffres 22 à 40 px</dd>
+      <dt>Contrôles</dt><dd>32 px, rayon 9 px</dd>
+      <dt>Lignes</dt><dd>60 px, cartes de 13 px de rayon, ombre légère</dd>
+    </dl></div>
+    <div class="card"><h3>B. Prune Carte</h3><dl>
+      <dt>Barre latérale</dt><dd>248 px, entrées de 40 px</dd>
+      <dt>En-tête</dt><dd>titre de 30 px, marges de 32 px</dd>
+      <dt>Contenu</dt><dd>marges de 32 px, colonnes de cartes à 24 px d'écart</dd>
+      <dt>Colonne de droite</dt><dd>372 px, cartes de 22 px de marge</dd>
+      <dt>Texte</dt><dd>DM Sans 14 px, secondaire 12,5 px</dd>
+      <dt>Titres</dt><dd>Bricolage 800, 18 et 30 px ; chiffres 22 à 40 px</dd>
+      <dt>Contrôles</dt><dd>36 px, rayon 10 px</dd>
+      <dt>Lignes</dt><dd>62 px, cartes de 14 px de rayon, ombre douce</dd>
+    </dl></div>
+  </div>
+</section>
+
+<section>
+  <div class="verdict">
+    <h2>Mon avis : C, qui garde le comportement du Mac sans perdre la chaleur d'aujourd'hui</h2>
+    <p>A tient plus d'objets à l'écran et se comporte comme une application Mac jusqu'au bout : c'est celle qu'on oublie en travaillant. B est la plus douce à adopter : la pâtissière retrouve les écrans qu'elle connaît, dans une vraie fenêtre. Les trois tiennent la contrainte de High Sierra de la même façon : aucune ne dépend d'un matériau du système, et toutes ne perdent là-bas que le mode sombre. C est ce mélange : la barre d'outils, la navigation et les feuilles de A, le texte, les cartes et les contrôles de B. Elle tient presque autant d'objets que A et se lit aussi facilement que B ; elle coûte comme A. A reste le choix le plus Mac, B le plus doux à adopter.</p>
+  </div>
+</section>
+</div>
+</main>
+<footer class="wrap">Exploration de conception, hors V1. Sources dans <code>docs/design/mac-proposals/prune.html</code> sur la branche de cette exploration ; les données sont des exemples fictifs. Les maquettes sont dessinées avec du CSS récent par commodité : ce sont des images, pas le code de l'application.</footer>
+
+<script>
+{
+/* ---------- icons ---------- */
+const P={book:'M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z',basket:'M3 10h18l-2 10H5zM7 10l4-6M17 10l-4-6M9 14v3M15 14v3',trend:'M3 17l6-6 4 4 8-8M15 7h6v6',hist:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',search:'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM21 21l-5-5',plus:'M12 5v14M5 12h14',insp:'M3 5h18v14H3zM15 5v14',updn:'M8 9l4-4 4 4M8 15l4 4 4-4',back:'M15 6l-6 6 6 6',fwd:'M9 6l6 6-6 6',more:'M5 12h.01M12 12h.01M19 12h.01',leaf:'M5 19c0-9 6-14 15-14 0 9-5 15-14 15zM5 19l8-8',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',cup:'M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a2 2 0 0 1 0 4h-2',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',tart:'M3 13h18l-2 5H5zM6 13c1-4 4-6 6-6s5 2 6 6',cookie:'M12 3a9 9 0 1 0 9 9 4 4 0 0 1-5-5 4 4 0 0 1-4-4zM8 11h.01M12 16h.01M16 14h.01',choux:'M6 17a4 4 0 0 1 0-8 6 6 0 0 1 12 0 4 4 0 0 1 0 8z',cake:'M4 11h16v9H4zM4 15h16M12 4v4',warn:'M12 3l10 18H2zM12 10v5M12 18h.01',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',print:'M6 9V3h12v6M6 17H4v-7h16v7h-2M6 14h12v7H6z',truck:'M2 6h12v10H2zM14 10h4l3 3v3h-7M6 19a2 2 0 1 0 0-.1M17 19a2 2 0 1 0 0-.1',grip:'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',bag:'M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0',store:'M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6',cal:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',flame:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 2 3 2',pot:'M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM2 10h20M9 6h6',mix:'M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4',snow:'M12 2v20M4 7l16 10M20 7L4 17',bot:'M5 8h14v11H5zM12 4v4M9 13h.01M15 13h.01M2 13v3M22 13v3',user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',cpu:'M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4',home:'M3 11l9-7 9 7v9H3zM9 20v-6h6v6',bolt:'M13 2L4 14h7l-1 8 9-12h-7z',euro:'M17 6a7 7 0 1 0 0 12M4 10h9M4 14h9',globe:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',hand:'M8 13V5a1.5 1.5 0 0 1 3 0v6M11 10V4a1.5 1.5 0 0 1 3 0v6M14 10V5a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7c-3 0-5-2-6-4l-2-4a1.5 1.5 0 0 1 2.6-1.5L6 13',clock:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2',check:'M5 12l5 5 9-10',scale:'M12 3v18M7 21h10M4 8h16M4 8l-2 6a3 3 0 0 0 6 0zM20 8l-2 6a3 3 0 0 0 6 0z',dl:'M12 3v12M7 10l5 5 5-5M4 20h16',x:'M6 6l12 12M18 6L6 18',moon:'M20 14a8 8 0 1 1-10-10 7 7 0 0 0 10 10z'};
+const ic=(n,s=16,w=1.8)=>'<svg class="i" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(n==='more'||n==='grip'?3:w)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+P[n]+'"/></svg>';
+
+/* ---------- colours: tints computed here, no color-mix ---------- */
+let DK=false,V='A';
+const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,t)=>{const x=hx(a),y=hx(b);return '#'+x.map((v,i)=>Math.round(v*(1-t)+y[i]*t).toString(16).padStart(2,'0')).join('')};
+const bdg=(d,s=28)=>{const c=d[1],bg=DK?mix(c,'#231826',.66):mix(c,'#ffffff',.78),fg=DK?mix(c,'#ffffff',.4):mix(c,'#000000',.3),r=Math.round(s*.28);return '<span class="bdg" style="width:'+s+'px;height:'+s+'px;border-radius:'+r+'px;background:'+bg+';color:'+fg+'">'+ic(d[2],Math.round(s*.58))+'</span>'};
+
+/* ---------- example data ---------- */
+const CAT={tar:['Tartes et flans','#d9b310','tart'],bis:['Biscuits','#e39a2d','cookie'],cho:['Choux','#c0793d','choux'],ent:['Entremets','#d9577a','cake'],bas:['Bases','#8b78c9','layers']};
+const TYP={ing:['Ingrédient','#4e9b78','leaf'],emb:['Emballage','#5f86cf','box'],rev:['Revendu tel quel','#c0793d','cup']};
+const SUP=['Fournisseur','#7a6a8f','truck'],WARN=['À regarder','#e0a12b','warn'],BOT=['Assistant','#5f86cf','bot'],ME=['Ce poste','#7a6a8f','user'],SYS=['Système','#8a8a8a','cpu'];
+const CH={salon:['Salon de thé','#c0793d','cup'],cmd:['Commande','#5f86cf','bag'],mar:['Marché','#4e9b78','store'],evt:['Événement','#8b78c9','cal']};
+const REC=[{n:'Tartelette citron meringuée',k:'tar',y:'12 pièces',c:'3,74 €',u:'pièce',m:40.3},{n:'Flan vanille',k:'tar',y:'8 parts',c:'1,92 €',u:'part',m:52.1},{n:'Cookie chocolat noisette',k:'bis',y:'24 pièces',c:'0,96 €',u:'pièce',m:61.0},{n:'Financier noisette',k:'bis',y:'30 pièces',c:'0,71 €',u:'pièce',m:58.4},{n:'Tarte fine aux pommes',k:'tar',y:'8 parts',c:'1,64 €',u:'part',m:55.6},{n:'Tarte au chocolat',k:'tar',y:'8 parts',c:'2,31 €',u:'part',m:47.2},{n:'Sablé breton',k:'bis',y:'40 pièces',c:'0,38 €',u:'pièce',m:64.8},{n:'Madeleine au miel',k:'bis',y:'36 pièces',c:'0,42 €',u:'pièce',m:59.9},{n:'Paris-brest individuel',k:'cho',y:'10 pièces',c:'2,88 €',u:'pièce',m:31.2},{n:'Éclair café',k:'cho',y:'12 pièces',c:'1,96 €',u:'pièce',m:44.1},{n:'Chouquettes',k:'cho',y:'60 pièces',c:'0,12 €',u:'pièce',m:66.3},{n:'Fraisier',k:'ent',y:'2 entremets',c:'14,70 €',u:'entremets',m:41.8},{n:'Entremets framboise pistache',k:'ent',y:'2 entremets',c:'21,40 €',u:'entremets',inc:1},{n:'Pâte sucrée',k:'bas',y:'1,2 kg',c:'4,61 €',u:'kg',uses:3},{n:'Crème citron',k:'bas',y:'1,5 kg',c:'10,25 €',u:'kg',uses:1},{n:'Meringue italienne',k:'bas',y:'600 g',c:'4,00 €',u:'kg',uses:2},{n:'Crème pâtissière vanille',k:'bas',y:'1,8 kg',c:'4,10 €',u:'kg',uses:2}];
+const ART=[['Citron vert','ing',null,null,null,null,1],['Beurre doux 82 %','ing','Laiterie exemple','plaque de 1 kg','9,40 €','kg','12 nov.',6],['Crème liquide 35 %','ing','Laiterie exemple','brique de 1 l','4,10 €','l','12 nov.',3],['Farine T55','ing','Minoterie exemple','sac de 25 kg','0,92 €','kg','3 nov.',4],['Sucre semoule','ing','Grossiste exemple','sac de 10 kg','1,35 €','kg','3 nov.',7],['Oeufs entiers liquides','ing','Grossiste exemple','bidon de 2 kg','4,60 €','kg','20 oct.',5],['Citron jaune','ing','Primeur exemple','cagette de 5 kg','3,20 €','kg','17 nov.',2],['Framboise surgelée','ing','Primeur exemple','carton de 2,5 kg','8,40 €','kg','17 nov.',1],['Poudre d\'amande','ing','Grossiste exemple','sac de 1 kg','11,20 €','kg','20 oct.',2],['Pistache émondée','ing','Grossiste exemple','sachet de 1 kg','32,50 €','kg','2 oct.',1],['Chocolat noir 64 %','ing','Chocolatier exemple','sac de 5 kg','14,80 €','kg','2 oct.',1],['Lait entier','ing','Laiterie exemple','brique de 1 l','1,15 €','l','12 nov.',2],['Boîte à tartelette','emb','Emballages exemple','lot de 100','0,28 €','pièce','8 sept.',1],['Gobelet à emporter','emb','Emballages exemple','lot de 50','0,12 €','pièce','8 sept.',0],['Thé vert en vrac','rev','Grossiste exemple','sachet de 1 kg','38,00 €','kg','8 sept.',0]];
+const COMP=[['Crème citron','Recette, base',CAT.bas,'600 g','6,15 €'],['Pâte sucrée','Recette, base',CAT.bas,'360 g','1,66 €'],['Meringue italienne','Recette, base',CAT.bas,'300 g','1,20 €'],['Beurre doux, pour les moules','Ingrédient',TYP.ing,'20 g','0,19 €'],['Citron vert, zestes','Ingrédient, 60 % de perte',TYP.ing,'1 pièce','0,40 €']];
+const STEPS=[['Abaisser la pâte sucrée à 2,5 mm entre deux feuilles et la laisser reposer 10 minutes au froid. Détailler douze disques de 10 cm, foncer les cercles de 8 cm, araser et piquer le fond.',[['hand','Travail 15 min'],[0,'Main d\'oeuvre 5,00 €']]],['Cuire à blanc à 160 °C, four ventilé, sur plaque perforée, jusqu\'à une couleur blonde uniforme. Décercler et laisser refroidir sur grille.',[['flame','Four ventilé 25 min'],[0,'Énergie 0,38 €']]],['Détendre la crème citron au fouet. Garnir chaque fond à ras bord à la poche, puis lisser à la spatule coudée.',[['hand','Travail 10 min'],[0,'Main d\'oeuvre 3,33 €']]],['Laisser prendre au froid, à 4 °C, sans couvrir, pour que la surface croûte légèrement.',[['snow','Repos 2 h']]],['Pocher la meringue italienne en flammes serrées à la douille Saint-Honoré, en partant du bord. Colorer au chalumeau.',[['hand','Travail 15 min'],[0,'Main d\'oeuvre 5,00 €']]],['Au moment de servir, zester le citron vert à la râpe fine au-dessus de chaque tartelette.',[]]];
+const COST=[['Matière','0,80 €',21.4,'var(--seg1)','9,60 € la fournée, au prix des offres retenues'],['Main d\'oeuvre','2,00 €',53.5,'#d9577a','1 h 12 de travail à 20,00 € de l\'heure'],['Énergie','0,04 €',1.2,'#f0b23c','four ventilé, plaque à induction et batteur'],['Part de l\'atelier','0,90 €',24,'var(--seg4)','1 h 12 à 9,00 € de l\'heure, le coût de l\'atelier']];
+const CHAN=[[CH.salon,'Objectif 40 %','6,90 €','10 %','6,27 €','3,74 €','aucun','aucun','3,74 €','2,53 €',40.3,40,'À l\'objectif de 40 % dès 6,87 € TTC.'],[CH.cmd,'Objectif 35 %','5,50 €','5,5 %','5,21 €','3,74 €','0,28 €','aucun','4,02 €','1,19 €',22.8,35,'Il faudrait 6,54 € TTC pour atteindre 35 %.'],[CH.mar,'Objectif 35 %','5,00 €','5,5 %','4,74 €','3,74 €','0,28 €','0,15 €','4,17 €','0,57 €',11.9,35,'Il faudrait 6,78 € TTC pour atteindre 35 %.']];
+const pct=m=>m.toFixed(1).replace('.',',')+' %';
+const st=(m,t)=>m>=t?'good':m>=t-5?'warn':'bad';
+const mbar=(m,t,mx=70)=>'<div class="mbar '+st(m,t)+'"><i style="width:'+Math.min(m/mx,1)*100+'%"></i><b style="left:'+t/mx*100+'%"></b></div>';
+const stackBar=()=>'<div class="stack">'+COST.map(c=>'<i style="flex:'+c[2]+';background:'+c[3]+'"></i>').join('')+'</div>';
+const chart=(w,h,col)=>{const pts=[[0,8.95,'8,95 €','4 sept.'],[28,9.10,'9,10 €','2 oct.'],[69,9.40,'9,40 €','12 nov.']],L=20,R=40,X=d=>L+d/87*(w-L-R),Y=v=>h-30-(v-8.85)/(9.5-8.85)*(h-64);let p='M'+X(0)+' '+Y(8.95);pts.slice(1).forEach(q=>{p+=' H'+X(q[0])+' V'+Y(q[1])});p+=' H'+X(87);return '<svg width="'+w+'" height="'+h+'" style="display:block"><line x1="'+L+'" x2="'+(w-R+20)+'" y1="'+(h-24)+'" y2="'+(h-24)+'" stroke="var(--line)"/><path d="'+p+'" fill="none" stroke="'+col+'" stroke-width="2.4" stroke-linejoin="round"/>'+pts.map(q=>'<text x="'+X(q[0])+'" y="'+(Y(q[1])-9)+'" font-size="11" font-weight="600" fill="var(--fg)">'+q[2]+'</text><text x="'+X(q[0])+'" y="'+(h-8)+'" font-size="11" fill="var(--mut)">'+q[3]+'</text>').join('')+'<circle cx="'+X(87)+'" cy="'+Y(9.4)+'" r="4.5" fill="'+col+'"/></svg>'};
+
+/* ---------- frame ---------- */
+const TL='<div class="tl"><i></i><i></i><i></i></div>';
+const OSB=()=>'<div class="osbar"><svg class="apl" viewBox="0 0 13 15"><path fill="currentColor" d="M10.6 8c0-1.8 1.5-2.7 1.6-2.8-.9-1.3-2.2-1.4-2.7-1.5-1.1-.1-2.2.7-2.8.7-.6 0-1.5-.7-2.4-.6C3 3.8 1.9 4.5 1.3 5.6 0 7.8 1 11.1 2.2 12.9c.6.9 1.3 1.9 2.3 1.8.9 0 1.3-.6 2.4-.6s1.4.6 2.4.6 1.6-.9 2.2-1.8c.7-1 1-2 1-2.1 0 0-1.9-.7-1.9-2.8zM8.8 2.6c.5-.6.8-1.4.7-2.2-.7 0-1.6.5-2.1 1.1-.5.5-.9 1.4-.8 2.2.8 0 1.6-.4 2.2-1.1z"/></svg><b>Comptoir</b><span>Fichier</span><span>Édition</span><span>Présentation</span><span>Recette</span><span>Article</span><span>Fenêtre</span><span>Aide</span><span class="r"><span>'+ic('search',14)+'</span><span>mer. 2 déc.  14:20</span></span></div>';
+const NAV={rec:['Recettes','book',[['watch','À regarder',2,WARN[1]],...Object.entries(CAT).map(([k,c])=>[k,c[0],REC.filter(r=>r.k===k).length,c[1]])]],ach:['Achats','basket',[['art','Articles',15],['sup','Fournisseurs',6]]],ren:['Rentabilité','trend',[['chan','Canaux',4],['venue','Établissement'],['app','Appareils',4]]],act:['Activité','hist',[]]};
+let FRESH=0;const side=nav=>{const [top,sub]=nav.split(':');let h='<nav class="side" data-tauri-drag-region><div class="brand"><b>Comptoir</b><small>Pâtisserie exemple</small></div>';for(const [k,[n,i,subs]] of Object.entries(NAV)){const on=k===top;h+='<div class="nvg"><div class="nv'+(on&&(!sub||V==='B')?' on':'')+'">'+ic(i,18)+'<span>'+n+'</span>'+(k==='act'&&!FRESH?'<span class="pill">1</span>':'')+'</div>';if(V!=='B'&&on)for(const s of subs)h+='<div class="nv sub'+(s[0]===sub?' on':'')+'">'+(s[3]?'<span class="dot" style="background:'+s[3]+'"></span>':'')+'<span>'+s[1]+'</span>'+(s[2]!=null?'<span class="ct">'+s[2]+'</span>':'')+'</div>';h+='</div>'}return h+'<div class="sfoot"><i></i><span>Assistant exemple connecté<small>par le serveur MCP local</small></span></div></nav>'};
+/* o: nav, title, sub, lead, act (A toolbar), bh (B header), bar (B row), main, side, over */
+const layout=o=>{let h=TL+side(o.nav)+'<div class="main">';if(V!=='B'){h+='<div class="tbar" data-tauri-drag-region>'+(o.lead||'')+'<div class="ttl"><b>'+o.title+'</b><span>'+o.sub+'</span></div><span class="sp"></span>'+(o.act||'')+'</div><div class="split"><div class="scr mp">'+o.main+'</div>'+(o.side?'<aside class="scr insp">'+o.side+'</aside>':'')+'</div>'}else{h+='<div class="hdr" data-tauri-drag-region>'+(o.blead||o.lead||'')+'<div class="ttl"><b>'+o.title+'</b><span>'+o.sub+'</span></div><span class="sp"></span>'+(o.bh||'')+'</div>'+(o.bar?'<div class="bbar">'+o.bar+'</div>':'')+'<div class="scr bscr"><div class="bgrid'+(o.side?'':' one')+'"><div>'+o.main+'</div>'+(o.side?'<aside>'+o.side+'</aside>':'')+'</div>'+(o.after||'')+'</div>'}return h+'</div>'+(o.over||'')};
+const sec=(t,meta,body,r)=>'<div class="sec"><div class="h"><b>'+t+'</b>'+(meta?'<span>'+meta+'</span>':'')+(r?'<span class="r">'+r+'</span>':'')+'</div>'+body+'</div>';
+const isec=(t,meta,body,r)=>'<div class="isec">'+(t?'<div class="h"><b>'+t+'</b>'+(meta?'<span>'+meta+'</span>':'')+(r?'<span class="r">'+r+'</span>':'')+'</div>':'')+body+'</div>';
+const B=(t,c='',i)=>'<span class="btn '+c+'">'+(i?ic(i,15):'')+(t||'')+'</span>';
+const BI=(i,c='')=>'<span class="btn ic '+c+'">'+ic(i,16)+'</span>';
+const seg=(a,on,c='')=>'<span class="seg2 '+c+'">'+a.map((x,i)=>'<span class="'+(i===on?'on':'')+'">'+x+'</span>').join('')+'</span>';
+const srch=(t,k)=>'<span class="srch">'+ic('search',15)+t+(k?'<span class="kbd k">'+k+'</span>':'')+'</span>';
+const pop=(l,v)=>'<span class="pop">'+(l?'<span class="l">'+l+'</span>':'')+v+ic('updn',13)+'</span>';
+
+/* ---------- recipes ---------- */
+const card=r=>{const c=CAT[r.k];const rt=r.m?'<span class="rate num '+st(r.m,40)+'"><span class="'+st(r.m,40)+'">'+pct(r.m)+'</span></span>':r.inc?'<span class="rate warn"><span class="warn">incomplet</span></span>':'';let h='<div class="rc" style="--c:'+c[1]+'"><div class="n">'+r.n+'</div><div class="y"><span>'+r.y+'</span>'+rt+'</div><div class="cl"><span class="disp num">'+r.c+'</span><span class="mut">'+'/ '+r.u+'</span></div>';if(r.m)h+=mbar(r.m,40);else if(r.inc)h+='<div class="ft warn">Au moins : la purée de framboise n\'a pas de prix</div>';else h+='<div class="ft">Sert dans '+r.uses+' recette'+(r.uses>1?'s':'')+'</div>';return h+'</div>'};
+const recGroups=()=>[['À regarder',REC.filter(r=>r.n==='Paris-brest individuel'||r.inc),WARN],...Object.entries(CAT).map(([k,c])=>[c[0],REC.filter(r=>r.k===k),c])].map(([n,l,c])=>'<div class="sec"><div class="sech">'+bdg(c,26)+'<b>'+n+'</b><span>'+l.length+' recette'+(l.length>1?'s':'')+'</span></div><div class="cards">'+l.map(card).join('')+'</div></div>').join('');
+const recChips=()=>'<span class="chip np on">Toutes <span class="c">'+REC.length+'</span></span><span class="chip">'+bdg(WARN,24)+'À regarder <span class="c">2</span></span>'+Object.entries(CAT).map(([k,c])=>'<span class="chip">'+bdg(c,24)+c[0]+' <span class="c">'+REC.filter(r=>r.k===k).length+'</span></span>').join('');
+const scrRec=over=>layout({nav:'rec',title:'Recettes',sub:REC.length+' recettes, 2 à regarder',act:pop('Marge sur','Salon de thé')+srch('Chercher une recette','⌘F')+B('Nouvelle recette','pri','plus'),bh:pop('Marge sur','Salon de thé')+srch('Chercher une recette')+B('Nouvelle recette','pri','plus'),bar:recChips(),main:recGroups(),over});
+
+const recLead=(c=CAT.tar)=>V!=='B'?'<span class="navp">'+BI('back','gh')+BI('fwd','gh dim')+'</span>':bdg(c,48);
+const csub=(c,t)=>(V!=='B'?'<i class="cdot" style="background:'+c[1]+'"></i>':'')+t;
+const qty=q=>'<span class="qty"><i>−</i><span class="num">'+q+'</span><i>+</i></span>';
+const compBox=(rows,adder=true)=>'<div class="box">'+rows.map(c=>'<div class="row'+(c[5]?' on':'')+'">'+bdg(c[2],34)+'<div class="t"><b>'+c[0]+'</b><small'+(c[6]?' class="warn"':'')+'>'+c[1]+'</small></div>'+qty(c[3])+'<span class="cost num'+(c[6]?' warn':'')+'">'+c[4]+'</span>'+BI('trash','gh')+'</div>').join('')+(adder?'<div class="row add">'+ic('search',16)+'<span>Ajouter un article ou une recette</span><span class="sp"></span><span class="kbd">⇧⌘A</span></div>':'')+'</div>';
+const stepRow=(s,i,open)=>{if(open)return '<div class="row on" style="align-items:flex-start;padding-top:16px;padding-bottom:16px"><span class="grip" style="padding-top:3px">'+ic('grip',14)+'</span><span class="stn">'+(i+1)+'</span><div class="t" style="white-space:normal"><div style="line-height:1.55">'+s[0]+'</div><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);gap:12px;margin-top:14px"><div><span class="lab">Travail</span><span class="fld ph r">min</span></div><div><span class="lab">Appareil et durée</span><div style="display:flex;gap:6px"><span class="pop" style="flex:1">'+ic('flame',14)+'Four ventilé<span class="sp"></span>'+ic('updn',13)+'</span><span class="fld r num" style="width:72px">25 min</span></div></div><div><span class="lab">Repos</span><span class="fld ph r">min</span></div></div><div class="mut" style="font-size:12px;margin-top:10px">Énergie <b class="num" style="color:var(--fg)">0,38 €</b> : 6 kW × 25 min × 60 % × 0,25 € le kWh</div></div>'+BI('trash','gh')+'</div>';return '<div class="row" style="align-items:flex-start;padding-top:14px;padding-bottom:14px"><span class="grip" style="padding-top:3px">'+ic('grip',14)+'</span><span class="stn">'+(i+1)+'</span><div class="t" style="white-space:normal"><div style="line-height:1.55">'+s[0]+'</div>'+(s[1].length?'<div class="tags">'+s[1].map(t=>'<span class="tag'+(t[2]?' w':'')+'">'+(t[0]?ic(t[0],12):'')+t[1]+'</span>').join('')+'</div>':'<div class="tags"><span class="tag o">Ajouter un temps</span></div>')+'</div>'+BI('trash','gh')+'</div>'};
+const stepsBox=(st,open=1)=>'<div class="box">'+st.map((s,i)=>stepRow(s,i,i===open)).join('')+'<div class="row add">'+ic('plus',16)+'<span>Ajouter une étape</span><span class="sp"></span><span class="kbd">⇧⌘E</span></div></div>';
+const chanCard=c=>'<div class="cc"><div class="hd">'+bdg(c[0],34)+'<div><b>'+c[0][0]+'</b><small>'+c[1]+'</small></div></div><div class="pr"><span class="mut" style="font-size:12.5px">Prix de vente TTC</span><span class="disp num">'+c[2]+'</span></div><div class="lines">'+[['TVA',c[3]],['Prix hors taxes',c[4]],['Coût de la recette',c[5]],['Emballage',c[6]],['Forfait du canal',c[7]]].map(l=>'<div class="ln"><span class="k">'+l[0]+'</span><span class="num">'+l[1]+'</span></div>').join('')+'<div class="ln tot"><span class="k">Coût complet</span><span class="num">'+c[8]+'</span></div></div><div class="mg '+(c[10]>=c[11]?'good':'bad')+'"><div class="top"><span><small>Marge</small><b class="num">'+c[9]+'</b></span><span style="text-align:right"><small>Taux de marque</small><span class="disp num '+st(c[10],c[11])+'">'+pct(c[10])+'</span></span></div>'+mbar(c[10],c[11],60)+'<p class="'+st(c[10],c[11])+'">'+c[12]+'</p></div></div>';
+const chanEmpty='<div class="cc empty"><div class="hd">'+'@E'+'<div><b>Événement</b><small>Objectif 40 %</small></div></div><p class="mut" style="margin:0 0 14px;font-size:12.5px">Pas vendue sur ce canal.</p>'+'@B'+'</div>';
+const chanBlock=()=>sec('Par canal','prix saisis TTC, marge et taux de marque hors taxes','<div class="chn">'+CHAN.map(chanCard).join('')+chanEmpty.replace('@E',bdg(CH.evt,34)).replace('@B',B('Lui donner un prix','sm','plus'))+'</div>');
+const costPanel=(inc)=>{if(inc)return isec('Coût de revient','incomplet','<div class="callout"><b class="t1">'+ic('warn',18)+'Au moins 21,40 € par entremets</b><p>Deux choses manquent pour un coût complet. Les marges par canal attendent qu\'elles soient réglées.</p></div><div class="lines" style="margin-top:16px"><div class="ln"><span class="sw" style="background:var(--warn)"></span><span class="k">Purée de framboise<small>aucune offre, donc aucun prix</small></span>'+B('Donner un prix','sm')+'</div><div class="ln"><span class="sw" style="background:var(--warn)"></span><span class="k">« Four à sole », étape 3<small>relié à aucun appareil</small></span>'+B('Relier','sm')+'</div></div>')+isec('Ce qui est déjà compté','','<div class="lines">'+[['Matière connue','14,10 €','sans la purée de framboise'],['Main d\'oeuvre','4,80 €','30 min à 20,00 € de l\'heure, par entremets'],['Énergie','0,00 €','le four à sole manque'],['Part de l\'atelier','2,50 €','30 min à 9,00 € de l\'heure']].map(l=>'<div class="ln"><span class="k">'+l[0]+'<small>'+l[2]+'</small></span><span class="num">'+l[1]+'</span></div>').join('')+'<div class="ln tot"><span class="k">Au moins, par entremets</span><span class="num">21,40 €</span></div></div>');
+return isec('Coût de revient complet','',(V!=='B'?'':'<div style="margin-bottom:14px">'+seg([ic('hand',14)+'Avec main d\'oeuvre','Sans'],0,'sm')+'</div>')+'<div><span class="big num">3,74 €</span><span class="unit">par pièce</span></div><div class="mut" style="font-size:12.5px;margin-top:8px">44,93 € la fournée de 12 pièces, avant les coûts de chaque canal.</div>'+stackBar()+'<div class="lines">'+COST.map(c=>'<div class="ln"><span class="sw" style="background:'+c[3]+'"></span><span class="k">'+c[0]+'<small>'+c[4]+'</small></span><span class="num">'+c[1]+'</span></div>').join('')+'<div class="ln tot"><span class="k">Par pièce</span><span class="num">3,74 €</span></div></div>')+isec('Les temps','','<div class="lines">'+[['Travail','40 min','13,33 € la fournée'],['Four ventilé','25 min','0,38 € d\'énergie'],['Repos','2 h','non compté']].map(l=>'<div class="ln"><span class="k">'+l[0]+'<small>'+l[2]+'</small></span><span class="num">'+l[1]+'</span></div>').join('')+'</div>')};
+const pageActs=(mode)=>seg(['Fiche technique','Édition'],mode)+'<span class="tsep"></span>'+(mode?'<span class="btn tog on" title="Compter la main d\'oeuvre">'+ic('hand',15)+'Main d\'oeuvre</span>':B('Imprimer','','print'))+BI('more');
+const scrPage=(over,undo)=>{const C=sec('Composants','5',compBox(COMP)),S=sec('Étapes','6, avec 40 min de travail, 25 min de four et 2 h de repos',stepsBox(STEPS));return layout({nav:'rec:tar',lead:recLead(),title:'Tartelette citron meringuée',sub:csub(CAT.tar,'Tartes et flans, 12 pièces par fournée, vendue sur 3 canaux'),act:pageActs(1),bh:seg(['Fiche technique','Édition'],1)+BI('more'),bar:'<span class="chip">'+bdg(CAT.tar,24)+'Tartes et flans</span><span class="chip">'+bdg(['','#7a6a8f','scale'],24)+'12 pièces par fournée</span><span class="chip np">Vendue sur 3 canaux</span>',main:V!=='B'?C+chanBlock()+S:C+S,side:costPanel(),after:V==='B'?'<div style="padding:0 32px 48px">'+chanBlock()+'</div>':'',over:(over||'')+(undo?'<div class="undo">'+ic('trash',16)+'<span>Beurre doux 82 % retiré de la recette</span>'+B('Annuler')+'<span class="kbd">⌘Z</span></div>':'')})};
+
+const scrSheet=()=>{const bases=COMP.slice(0,3),weigh=COMP.slice(3);const qrow=c=>'<div class="row">'+bdg(c[2],34)+'<div class="t"><b>'+c[0].replace(', pour les moules','')+'</b><small>'+(c[2]===CAT.bas?'Voir sa fiche':c[1])+'</small></div><span class="disp num" style="font-size:19px">'+c[3]+'</span></div>';const left=sec('Bases à préparer','3 recettes','<div class="box">'+bases.map(qrow).join('')+'</div>')+sec('À peser','2 ingrédients','<div class="box">'+weigh.map(qrow).join('')+'</div>');const right=sec('Déroulé','40 min de travail, 25 min de four, 2 h de repos','<div class="box">'+STEPS.map((s,i)=>'<div class="row" style="align-items:flex-start;padding-top:16px;padding-bottom:16px;gap:14px"><span class="stn" style="width:28px;height:28px;font-size:13px">'+(i+1)+'</span><div class="t" style="white-space:normal"><div style="font-size:14.5px;line-height:1.6">'+s[0]+'</div>'+(s[1][0]?'<div class="tags"><span class="tag">'+ic(s[1][0][0],12)+s[1][0][1]+'</span></div>':'')+'</div></div>').join('')+'</div>');const body='<div style="display:grid;grid-template-columns:330px minmax(0,1fr);gap:28px;align-items:start"><div>'+left+'</div><div>'+right+'</div></div>';return layout({nav:'rec:tar',lead:recLead(),title:'Tartelette citron meringuée',sub:csub(CAT.tar,'Tartes et flans, 12 pièces par fournée'),act:pageActs(0),bh:B('Imprimer','','print')+seg(['Fiche technique','Édition'],0),bar:'<span class="chip">'+bdg(CAT.tar,24)+'Tartes et flans</span><span class="chip">'+bdg(['','#7a6a8f','scale'],24)+'12 pièces par fournée</span>',main:body})};
+
+const scrInc=()=>{const E=['Entremets','#d9577a','cake'];const rows=[['Purée de framboise','Ingrédient, aucune offre',TYP.ing,'400 g','manque',0,1],['Crème liquide 35 %','Ingrédient',TYP.ing,'500 g','2,05 €'],['Pistache émondée','Ingrédient',TYP.ing,'120 g','3,90 €'],['Sucre semoule','Ingrédient',TYP.ing,'150 g','0,20 €'],['Pâte sucrée','Recette, base',CAT.bas,'360 g','1,66 €']];const st3=[['Mixer la purée de framboise avec le sucre, chauffer à 40 °C et incorporer la gélatine.',[['hand','Travail 15 min']]],['Monter la crème liquide mousseuse et l\'incorporer en trois fois.',[['hand','Travail 15 min']]],['Cuire le fond de pâte sucrée garni de pistache au four à sole, 35 min à 170 °C.',[['warn','Four à sole 35 min, non relié',1]]]];return layout({nav:'rec:ent',lead:recLead(E),title:'Entremets framboise pistache',sub:csub(E,'Entremets, 2 entremets par fournée, coût incomplet'),act:pageActs(1),bh:seg(['Fiche technique','Édition'],1)+BI('more'),bar:'<span class="chip">'+bdg(E,24)+'Entremets</span><span class="chip">'+bdg(['','#7a6a8f','scale'],24)+'2 entremets par fournée</span><span class="chip np" style="background:var(--warn-s);border-color:transparent;color:var(--warn)">Coût incomplet</span>',main:sec('Composants','5, dont 1 sans prix',compBox(rows))+sec('Étapes','3',stepsBox(st3,-1))+sec('Par canal','','<div class="callout info"><p style="margin:0">Les prix et les marges sur les canaux s\'affichent dès que le coût est complet. Rien n\'est perdu : les prix déjà saisis restent.</p></div>'),side:costPanel(1)})};
+
+const scrEmpty=()=>{const body='<div class="empty"><div class="ico">'+[CAT.tar,CAT.bis,CAT.cho,CAT.ent,CAT.bas].map(c=>bdg(c,44)).join('')+'</div><h4>Pas encore de recette</h4><p>Une recette prend son coût dans les prix des articles que tu achètes. Le plus simple est de commencer par eux, ou de reprendre les données d\'un autre poste.</p><div class="acts">'+B('Nouvelle recette','pri','plus')+B('Importer des données…','','dl')+'</div><div class="box steps4">'+[['Les articles et leurs prix','Achats, Articles',0],['L\'établissement','taux horaire, heures de production, charges fixes',0],['Les appareils','four, plaques, batteur, et le prix du kWh',0],['Les canaux','salon de thé, commandes, marchés',0]].map((s,i)=>'<div class="row"><span class="stn">'+(i+1)+'</span><div class="t"><b>'+s[0]+'</b><small>'+s[1]+'</small></div>'+B('Commencer','sm')+'</div>').join('')+'</div></div>';FRESH=1;const out=layout({nav:'rec',title:'Recettes',sub:'Aucune recette',act:B('Nouvelle recette','pri','plus'),bh:B('Nouvelle recette','pri','plus'),main:body});FRESH=0;return out};
+
+/* ---------- purchasing ---------- */
+const artTable=sel=>'<div class="box"><table class="tbl"><thead><tr><th>Article</th><th>Offre retenue</th><th class="r">Prix</th></tr></thead><tbody>'+ART.map((a,i)=>'<tr class="'+(i===sel?'on':'')+'"><td><span class="nm">'+bdg(TYP[a[1]],32)+'<span class="t"><b>'+a[0]+'</b><small>'+TYP[a[1]][0]+(i===1?', 2 offres':'')+'</small></span></span></td><td>'+(a[2]?'<span class="t"><b style="font-weight:500">'+a[2]+'</b><small>'+a[3]+'</small></span>':'<span class="rate warn"><span class="warn">Aucune offre</span></span>')+'</td><td class="r">'+(a[4]?'<b class="num">'+a[4]+'</b> <span class="mut">/ '+a[5]+'</span><div class="mut num" style="font-size:12px;margin-top:2px">depuis le '+a[6]+'</div>':'')+'</td></tr>').join('')+'</tbody></table></div>';
+const artPanel=()=>isec('','','<div style="display:flex;gap:14px;align-items:center">'+bdg(TYP.ing,48)+'<div style="min-width:0"><div class="disp" style="font-size:21px;line-height:1.1">Beurre doux 82 %</div><div class="tags" style="margin-top:8px"><span class="tag">Ingrédient</span><span class="tag">En grammes</span><span class="tag">6 recettes</span></div></div></div>')+isec('Prix de l\'offre retenue','','<div><span class="big num">9,40 €</span><span class="unit">/ kg</span></div><div class="mut" style="font-size:12.5px;margin:8px 0 14px">Laiterie exemple, la plaque de 1 kg, depuis le 12 nov. 2026</div>'+chart(V!=='B'?310:326,132,'var(--rasp)')+'<div class="fgrid" style="grid-template-columns:1fr 1fr;margin-top:16px"><div><span class="lab">À partir du</span><span class="fld num">30 nov. 2026</span></div><div><span class="lab">Nouveau prix HT</span><span class="fld ph r num">0,00 €</span></div></div><div style="display:flex;justify-content:flex-end;margin-top:12px">'+B('Enregistrer','pri')+'</div>')+isec('Offres','2','<div class="box"><div class="row on">'+bdg(SUP,30)+'<div class="t"><b>Laiterie exemple</b><small>Plaque de 1 kg à 9,40 €</small></div><span class="rate good"><span class="good">Retenue</span></span></div><div class="row">'+bdg(SUP,30)+'<div class="t"><b>Grossiste exemple</b><small>Carton de 10 kg, 5,3 % de moins</small></div>'+B('Retenir','sm')+'</div></div><div style="margin-top:12px">'+B('Ajouter une offre','sm','plus')+'</div>')+isec('Sert dans','6 recettes','<div class="lines">'+['Tartelette citron meringuée','Financier noisette','Pâte sucrée','Crème citron','Flan vanille','Cookie chocolat noisette'].map(n=>'<div class="ln"><span class="k">'+n+'</span><span class="mut">'+ic('back',14).replace('class="i"','class="i" style="transform:scaleX(-1)"')+'</span></div>').join('')+'</div>');
+const scrArt=over=>layout({nav:'ach:art',title:V!=='B'?'Articles':'Achats',sub:'15 articles, 1 sans prix',act:pop('','Tous les types')+srch('Chercher un article','⌘F')+B('Nouvel article','pri','plus'),bh:seg(['Articles','Fournisseurs'],0),bar:srch('Chercher un article')+pop('','Tous les types')+'<span class="sp"></span>'+B('Nouvel article','pri','plus'),main:artTable(1),side:artPanel(),over});
+
+const SUPS=[['Grossiste exemple','Livraison le mardi et le vendredi',6],['Laiterie exemple','Minimum de commande : 60 €',3],['Primeur exemple','Au marché, le jeudi',2],['Emballages exemple','',2],['Minoterie exemple','',1],['Chocolatier exemple','',1]];
+const scrSup=()=>layout({nav:'ach:sup',title:V!=='B'?'Fournisseurs':'Achats',sub:'6 fournisseurs',act:srch('Chercher un fournisseur','⌘F')+B('Nouveau fournisseur','pri','plus'),bh:seg(['Articles','Fournisseurs'],1),bar:srch('Chercher un fournisseur')+'<span class="sp"></span>'+B('Nouveau fournisseur','pri','plus'),main:'<div class="box">'+SUPS.map((s,i)=>'<div class="row'+(i===0?' on':'')+'">'+bdg(SUP,34)+'<div class="t"><b>'+s[0]+'</b><small>'+(s[1]||'Sans note')+'</small></div><span class="rate" style="background:var(--sel)">'+s[2]+' offre'+(s[2]>1?'s':'')+'</span></div>').join('')+'</div>',side:isec('','','<div style="display:flex;gap:14px;align-items:center">'+bdg(SUP,48)+'<div class="disp" style="font-size:21px">Grossiste exemple</div></div>')+isec('Le fournisseur','','<div class="fgrid"><div><span class="lab">Nom</span><span class="fld">Grossiste exemple</span></div><div><span class="lab">Note</span><span class="fld">Livraison le mardi et le vendredi</span></div></div><div style="display:flex;justify-content:flex-end;margin-top:12px">'+B('Enregistrer','pri')+'</div>')+isec('Ce qui s\'achète ici','6 offres','<div class="lines">'+[['Sucre semoule','1,35 € / kg','retenue'],['Oeufs entiers liquides','4,60 € / kg','retenue'],['Poudre d\'amande','11,20 € / kg','retenue'],['Pistache émondée','32,50 € / kg','retenue'],['Thé vert en vrac','38,00 € / kg','retenue'],['Beurre doux 82 %','8,90 € / kg','5,3 % moins cher, pas retenue']].map(l=>'<div class="ln"><span class="k">'+l[0]+'<small class="'+(l[2]==='retenue'?'':'good')+'">'+l[2]+'</small></span><span class="num">'+l[1]+'</span></div>').join('')+'</div>')});
+
+/* ---------- profitability ---------- */
+const PROD=[['Tartelette citron meringuée','Tartes et flans',CAT.tar,'5,00 €','5,5 %','Boîte à tartelette','0,28 €','4,17 €','0,57 €',11.9],['Flan vanille','Tartes et flans',CAT.tar,'3,80 €','5,5 %','aucun','','2,07 €','1,53 €',42.5],['Cookie chocolat noisette','Biscuits',CAT.bis,'2,20 €','5,5 %','Sachet kraft','0,05 €','1,16 €','0,93 €',44.4],['Financier noisette','Biscuits',CAT.bis,'1,60 €','5,5 %','aucun','','0,86 €','0,66 €',43.3],['Limonade 33 cl','Revendu tel quel',TYP.rev,'3,00 €','5,5 %','aucun','','1,25 €','1,59 €',56.0]];
+const scrChan=()=>{const settings='<div class="box" style="padding:20px"><div class="fgrid" style="grid-template-columns:1.3fr 1fr 1fr 1fr"><div><span class="lab">Nom</span><span class="fld">Marché</span></div><div><span class="lab">TVA par défaut</span><span class="fld num">5,5 %</span></div><div><span class="lab">Forfait par pièce</span><span class="fld num">0,15 €</span></div><div><span class="lab">Objectif de taux de marque</span><span class="fld num">35 %</span></div></div><p class="mut" style="font-size:12.5px;line-height:1.55;margin:14px 0 0">La TVA par défaut s\'applique à chaque produit du canal, qui peut en avoir une autre. Le forfait couvre ce que coûte chaque pièce vendue ici, une commission de paiement par exemple ; les frais fixes d\'un marché iront au prévisionnel.</p></div>';const table='<div class="box"><table class="tbl"><thead><tr><th>Produit</th><th class="r">Prix TTC</th><th class="r">TVA</th><th>Emballage</th><th class="r">Coût complet</th><th class="r">Marge</th><th class="r">Taux de marque</th></tr></thead><tbody>'+PROD.map((p,i)=>'<tr class="'+(p[9]<35?'flag':'')+'"><td><span class="nm">'+bdg(p[2],32)+'<span class="t"><b>'+p[0]+'</b><small>'+p[1]+'</small></span></span></td><td class="r num">'+p[3]+'</td><td class="r num mut">'+p[4]+'</td><td>'+(p[6]?p[5]+' <span class="mut num" style="font-size:12px">'+p[6]+'</span>':'<span class="mut">aucun</span>')+'</td><td class="r num">'+p[7]+'</td><td class="r num">'+p[8]+'</td><td class="r"><b class="disp num '+st(p[9],35)+'" style="font-size:17px">'+pct(p[9])+'</b></td></tr>').join('')+'</tbody></table><div class="row add" style="border-top:1px solid var(--line)">'+ic('search',16)+'<span>Vendre une recette ou un article revendu sur ce canal</span></div></div>';const chips=Object.values(CH).map((c,i)=>'<span class="chip'+(i===2?' on':'')+'">'+bdg(c,24)+c[0]+' <span class="c">'+[6,4,5,3][i]+'</span></span>').join('');return layout({nav:'ren:chan',title:V!=='B'?'Canaux':'Rentabilité',sub:'4 canaux de vente',act:seg(Object.values(CH).map(c=>c[0]),2)+B('Nouveau canal','','plus'),bh:seg(['Canaux','Établissement','Appareils'],0),bar:chips+'<span class="sp"></span>'+B('Nouveau canal','','plus'),main:sec('Réglages du canal Marché','',settings)+sec('Produits vendus sur ce canal','5, dont 1 sous l\'objectif',table,seg([ic('hand',14)+'Avec main d\'oeuvre','Sans'],0,'sm'))})};
+
+const CHG=[['home','Loyer du laboratoire','depuis le 1er sept. 2026','680,00 €'],['home','Assurance','576,00 € par an','48,00 €'],['home','Expert-comptable','1 140,00 € par an','95,00 €'],['bolt','Électricité','hors appareils : éclairage, froid','55,00 €'],['home','Eau','depuis le 1er sept. 2026','22,00 €'],['home','Abonnements','téléphone, logiciels','35,00 €'],['euro','Banque et terminal','depuis le 1er nov., 90 € avant','100,00 €']];
+const scrVenue=()=>{const G=['','#7a6a8f'];const hist=(a,b,c,d)=>'<div class="lines" style="margin-top:14px"><div class="ln"><span class="k"><b>'+a+'</b></span><span class="num"><b>'+b+'</b></span></div><div class="ln mut"><span class="k">'+c+'</span><span class="num">'+d+'</span></div></div>';const main=sec('L\'établissement','','<div class="box" style="padding:20px"><div class="fgrid"><div><span class="lab">Nom</span><span class="fld">Pâtisserie exemple</span></div><div><span class="lab">Fuseau horaire</span><span class="pop" style="justify-content:flex-start">'+ic('globe',15)+'Europe/Paris, heure de Paris<span class="sp"></span>'+ic('updn',13)+'</span><small class="mut" style="display:block;font-size:12px;margin-top:6px">Il dit quel jour on est : un prix daté de demain attend minuit pour compter.</small></div><div><span class="lab">TVA</span>'+seg(['Assujettie à la TVA','Sans TVA'],0)+'</div></div></div>')+sec('Le travail','',('<div class="box" style="padding:20px"><div style="display:flex;align-items:flex-start;gap:14px"><div style="flex:1"><span class="lab">Taux horaire cible</span><span class="big num">20,00 €</span><span class="unit">de l\'heure</span></div>'+bdg(['','#d9577a','hand'],44)+'</div>'+hist('20,00 € de l\'heure','depuis le 1er nov. 2026','18,00 € de l\'heure','du 1er sept. au 31 oct.')+'<p class="mut" style="font-size:12.5px;line-height:1.55;margin:12px 0 0">Ce que vaut une heure de ton travail. Ce n\'est pas un salaire : c\'est ce que chaque minute de travail d\'une étape coûte à la recette.</p></div>'),B('Changer à partir d\'une date','sm'))+sec('Les heures de production','',('<div class="box" style="padding:20px"><div style="display:flex;align-items:flex-start;gap:14px"><div style="flex:1"><span class="lab">Heures de production</span><span class="big num">115 h</span><span class="unit">par mois en moyenne</span></div>'+bdg(['','#7a6a8f','clock'],44)+'</div><div class="callout info" style="margin-top:14px;padding:12px 14px"><p style="margin:0">30 h par semaine × 46 semaines travaillées ÷ 12 mois. Les semaines de fermeture ne produisent rien, mais le loyer court quand même : elles comptent dans le coût de l\'atelier.</p></div>'+hist('30 h par semaine, 46 semaines par an','depuis le 1er sept. 2026','','')+'</div>'),B('Changer à partir d\'une date','sm'));const sideH=isec('Coût horaire de l\'atelier','au 1er déc. 2026','<div><span class="big num">9,00 €</span><span class="unit">de l\'heure</span></div><p class="mut" style="font-size:12.5px;line-height:1.55;margin:10px 0 0">1 035 € de charges fixes par mois ÷ 115 h de production. Chaque recette en porte sa part pour son temps de travail.</p>')+isec('Charges fixes','1 035 € par mois','<div class="box">'+CHG.map(c=>'<div class="row">'+bdg(['',DK?'#b9a2b4':'#7a6a8f',c[0]],30)+'<div class="t"><b>'+c[1]+'</b><small>'+c[2]+'</small></div><span style="text-align:right"><b class="num">'+c[3]+'</b><small class="mut" style="display:block;font-size:11.5px">par mois</small></span></div>').join('')+'<div class="row add">'+ic('plus',16)+'<span>Ajouter une charge</span></div></div>');return layout({nav:'ren:venue',title:V!=='B'?'Établissement':'Rentabilité',sub:'Ce que coûtent une heure de travail et une heure d\'atelier',act:'',bh:seg(['Canaux','Établissement','Appareils'],1),main:main,side:sideH})};
+
+const APP=[['flame','Four ventilé','Sert dans 8 recettes','6 kW',60],['pot','Plaque à induction','Sert dans 5 recettes','3,5 kW',100],['mix','Batteur mélangeur','Sert dans 6 recettes','0,8 kW',100],['snow','Cellule de refroidissement','Ne sert dans aucune recette','1,2 kW',100]];
+const scrApp=()=>{const A1=['','#e0a12b'];const main=sec('Nommés dans des étapes, sans appareil','1','<div class="callout"><div style="display:flex;align-items:center;gap:14px"><div class="t" style="white-space:normal"><b style="font-size:14px">« Four à sole »</b><small>Étape 3 de Entremets framboise pistache, 35 min</small></div>'+B('Relier à un appareil','sm')+B('Créer cet appareil','sm pri')+'</div><p>Une étape nomme son appareil librement. Un nom qui ne correspond à aucun appareil rend la recette incomplète jusqu\'à ce qu\'il soit relié ou créé.</p></div>')+sec('Appareils','la puissance de la plaque signalétique','<div class="box">'+APP.map(a=>'<div class="row">'+bdg(['',DK?'#f0b23c':'#e0a12b',a[0]],34)+'<div class="t"><b>'+a[1]+'</b><small>'+a[2]+'</small></div><span class="rate num" style="background:var(--sel);font-size:13px;padding:3px 10px">'+a[3]+'</span><span style="display:flex;align-items:center;gap:10px;width:150px"><span class="mbar" style="flex:1;color:#e0a12b"><i style="width:'+a[4]+'%"></i></span><span class="num mut" style="width:40px;text-align:right">'+a[4]+' %</span></span>'+BI('more','gh')+'</div>').join('')+'<div class="row" style="background:var(--surf2)"><div class="fgrid" style="grid-template-columns:2fr 1fr 1fr auto;flex:1;align-items:end"><div><span class="lab">Nouvel appareil</span><span class="fld ph">Nom</span></div><div><span class="lab">Puissance</span><span class="fld ph r">kW</span></div><div><span class="lab">Utilisation</span><span class="fld r num">100 %</span></div>'+B('Ajouter','pri')+'</div></div></div>');const sideA=isec('Prix du kWh','depuis le 1er août 2026','<div><span class="big num">0,25 €</span><span class="unit">le kWh, hors taxes</span></div><div class="fgrid" style="grid-template-columns:1fr 1fr;margin-top:18px"><div><span class="lab">À partir du</span><span class="fld num">1er déc. 2026</span></div><div><span class="lab">Nouveau prix</span><span class="fld ph r num">0,00 €</span></div></div><div style="display:flex;justify-content:flex-end;margin-top:12px">'+B('Enregistrer','pri')+'</div>')+isec('Comment se compte l\'énergie d\'une étape','','<p style="margin:0;font-size:13px;line-height:1.6">Puissance × durée de l\'étape × utilisation × prix du kWh.</p><div class="callout info" style="margin-top:12px;padding:12px 14px"><p style="margin:0">La cuisson à blanc des tartelettes : <b class="num">6 kW × 25 min × 60 % × 0,25 € = 0,38 €</b> pour la fournée.</p></div><p class="mut" style="margin:12px 0 0;font-size:12.5px;line-height:1.55">L\'utilisation dit quelle part du temps l\'appareil tire sa pleine puissance : un four chaud ne chauffe pas en continu. Seuls les appareils principaux sont ici ; le reste de l\'électricité est dans les charges fixes.</p>');return layout({nav:'ren:app',title:V!=='B'?'Appareils':'Rentabilité',sub:'4 appareils dont l\'énergie se compte à l\'étape',act:B('Nouvel appareil','','plus'),bh:seg(['Canaux','Établissement','Appareils'],2),main:main,side:sideA})};
+
+/* ---------- activity ---------- */
+const scrAct=()=>{const ev=(who,d,verb,obj,det,time,on,undo)=>'<div class="row'+(on?' on':'')+'">'+bdg(d,34)+'<div class="t"><b style="font-weight:400"><b style="display:inline;font-weight:600">'+who+'</b> '+verb+' <b style="display:inline;font-weight:600">'+obj+'</b></b><small>'+det+'</small></div>'+(undo&&V==='B'?B('Annuler','sm'):'')+'<span class="mut num" style="font-size:12px;width:40px;text-align:right">'+time+'</span></div>';const req='<div class="box" style="border-color:var(--rasp)"><div class="row" style="align-items:flex-start;padding-top:16px;padding-bottom:16px">'+bdg(BOT,34)+'<div class="t" style="white-space:normal"><b style="font-weight:400"><b style="display:inline;font-weight:600">Assistant exemple</b> propose de changer le prix de <b style="display:inline;font-weight:600">Farine T55</b></b><small style="white-space:normal">Minoterie exemple, sac de 25 kg : 0,92 € devient 0,98 € le kg, à partir du 1er déc. Demandé à 14:20, d\'après une facture.</small><div class="tags" style="margin-top:12px">'+B('Refuser','sm')+B('Valider','sm pri')+'</div></div></div></div>';const main=sec('À valider','1',req)+sec('Aujourd\'hui','','<div class="box">'+ev('Assistant exemple',BOT,'a ajouté un prix à','Beurre doux 82 %','Laiterie exemple, plaque de 1 kg : 9,10 € devient 9,40 €.','14:12')+ev('Assistant exemple',BOT,'a créé la recette','Financier noisette','8 composants, 5 étapes.','14:10')+ev('Ce poste',ME,'a modifié','Tartelette citron meringuée','Crème citron : 550 g devient 600 g.','11:32',V!=='B',1)+'</div>')+sec('Hier','','<div class="box">'+ev('Ce poste',ME,'a créé l\'article','Citron vert','Ingrédient, se dose en grammes.','17:45',0,1)+ev('Ce poste',ME,'a supprimé une étape de','Flan vanille','Étape 4 : « Laisser tiédir avant de démouler. »','17:20',0,1)+ev('Système',SYS,'a importé','les données d\'un autre poste','142 objets, une copie de l\'ancien contenu gardée.','09:02')+'</div>');const sideA=isec('','','<div style="display:flex;gap:12px;align-items:center">'+bdg(ME,40)+'<div><b style="font-size:14px">Ce poste a modifié Tartelette citron meringuée</b><div class="mut" style="font-size:12px;margin-top:2px">aujourd\'hui à 11:32</div></div></div>')+isec('Le changement','','<div class="box"><div class="row">'+bdg(CAT.bas,30)+'<div class="t"><b>Crème citron</b><small>quantité</small></div><span class="num mut" style="text-decoration:line-through">550 g</span><span class="mut">→</span><b class="num">600 g</b></div></div>')+isec('Ce que ça change','','<div class="lines"><div class="ln"><span class="k">Coût par pièce</span><span class="num mut">3,52 €</span><span class="mut">→</span><b class="num">3,74 €</b></div><div class="ln"><span class="k">Salon de thé</span><span class="num mut">43,9 %</span><span class="mut">→</span><b class="num good">40,3 %</b></div><div class="ln"><span class="k">Marché</span><span class="num mut">16,5 %</span><span class="mut">→</span><b class="num bad">11,9 %</b></div></div><div style="display:flex;justify-content:flex-end;margin-top:16px">'+B('Annuler ce changement','')+'</div>');return layout({nav:'act',title:'Activité',sub:'Ce qui a changé, du plus récent au plus ancien',act:seg(['Tout','Ce poste','Assistant exemple','Système'],0)+srch('Chercher','⌘F'),bh:'',bar:'<span class="chip np on">Tout</span><span class="chip">'+bdg(ME,24)+'Ce poste</span><span class="chip">'+bdg(BOT,24)+'Assistant exemple</span><span class="chip">'+bdg(SYS,24)+'Système</span>',main:main,side:V!=='B'?sideA:''})};
+
+/* ---------- gestures ---------- */
+const palette=()=>(V==='B'?'<div class="ovl"></div>':'')+'<div class="pal"><div class="q">'+ic('search',20)+'<span>tar</span><em></em><span class="sp"></span><span class="kbd">Échap</span></div><h6>Recettes</h6><div class="r hl">'+bdg(CAT.tar,28)+'<span>Tartelette citron meringuée</span><small>Ouvrir <span class="kbd">⏎</span></small></div><div class="r">'+bdg(CAT.tar,28)+'<span>Tartes et flans</span><small>catégorie, 4 recettes</small></div><h6>Articles</h6><div class="r">'+bdg(TYP.emb,28)+'<span>Boîte à tartelette</span><small>0,28 € / pièce</small></div><h6>Commandes</h6><div class="r">'+ic('plus',18)+'<span>Nouvelle recette</span><small><span class="kbd">⌘N</span></small></div><div class="r">'+ic('basket',18)+'<span>Saisir un nouveau prix</span><small><span class="kbd">⌥⌘P</span></small></div><div class="ft"><span>↑ ↓ pour choisir</span><span>⏎ pour ouvrir</span><span>⌘⏎ dans une nouvelle fenêtre</span></div></div>';
+const ctxMenu='<div class="cmenu" style="left:612px;top:300px"><div>Ouvrir<span>⏎</span></div><div>Ouvrir dans une nouvelle fenêtre<span>⌘⏎</span></div><div>Fiche technique<span>⌘E</span></div><hr><div class="hl">Dupliquer<span>⌘D</span></div><div>Imprimer la fiche…<span>⌘P</span></div><div>Changer de catégorie ›</div><hr><div>Supprimer…<span>⌘⌫</span></div></div>';
+const delSheet=()=>(V==='B'?'<div class="ovl"></div>':'')+'<div class="sheetw" style="'+(V!=='B'?'left:552px;width:460px':'left:50%;top:230px;width:480px;margin-left:-116px')+'"><div style="display:flex;gap:16px;align-items:flex-start">'+bdg(['','#c2410c','trash'],44)+'<div><h5>Supprimer Tartelette citron meringuée&nbsp;?</h5><p>Ses 6 étapes et ses prix sur 3 canaux partent avec elle. Elle ne sert dans aucune autre recette. Édition, Annuler la remet telle quelle.</p></div></div><div class="acts">'+B('Annuler')+B('Supprimer','dng')+'</div></div>';
+const newSheet=()=>(V==='B'?'<div class="ovl"></div>':'')+'<div class="sheetw" style="'+(V!=='B'?'left:410px;width:640px':'left:50%;top:110px;width:640px;margin-left:-196px')+'"><h5>Nouvel article</h5><p>Un ingrédient, un emballage ou un article revendu tel quel. Sa première offre peut attendre.</p><div class="fgrid" style="margin-top:18px"><div><span class="lab">Nom</span><span class="fld" style="border-color:var(--acc);box-shadow:0 0 0 3px var(--sel)">Crème fraîche épaisse</span></div><div class="fgrid" style="grid-template-columns:auto auto;justify-content:start;gap:24px"><div><span class="lab">Type</span>'+seg(['Ingrédient','Emballage','Revendu tel quel'],0)+'</div><div><span class="lab">Se dose en</span>'+seg(['Grammes','Pièces','Litres'],0)+'</div></div></div><div style="border-top:1px solid var(--line);margin-top:20px;padding-top:16px"><span class="lab" style="margin-bottom:10px">Première offre, facultative</span><div class="fgrid" style="grid-template-columns:1.2fr 1fr .7fr"><div><span class="lab">Fournisseur</span><span class="pop" style="width:100%">Laiterie exemple<span class="sp"></span>'+ic('updn',13)+'</span></div><div><span class="lab">Conditionnement</span><span class="fld">pot de 1 kg</span></div><div><span class="lab">Prix HT</span><span class="fld r num">4,80 €</span></div></div></div><div class="acts">'+B('Annuler')+B('Créer l\'article','pri')+'</div></div>';
+
+const SCR=[
+ ['rec','Recettes','Liste',()=>scrRec()],
+ ['page','Recettes','Édition',()=>scrPage()],
+ ['sheet','Recettes','Fiche technique',scrSheet],
+ ['inc','Recettes','Coût incomplet',scrInc],
+ ['empty','Recettes','Premier lancement',scrEmpty],
+ ['art','Achats','Articles',()=>scrArt()],
+ ['sup','Achats','Fournisseurs',scrSup],
+ ['chan','Rentabilité','Canaux',scrChan],
+ ['venue','Rentabilité','Établissement',scrVenue],
+ ['app','Rentabilité','Appareils',scrApp],
+ ['act','Activité','Activité',scrAct],
+ ['pal','Gestes','Aller à… (⌘K)',()=>scrRec(palette())],
+ ['ctx','Gestes','Clic droit',()=>scrRec(ctxMenu)],
+ ['undo','Gestes','Annuler',()=>scrPage('',1)],
+ ['del','Gestes','Supprimer',()=>scrPage(delSheet())],
+ ['new','Gestes','Nouvel article',()=>scrArt(newSheet())]];
+const CAP={rec:'L\'accueil : les recettes à regarder en tête, puis une rangée par catégorie. Chaque carte a son coût, son taux de marque sur le canal choisi et la barre avec la coche de l\'objectif.',page:'La recette en édition. Composants, canaux et étapes dans le volet principal, le coût complet à droite ; l\'étape 2 est ouverte pour choisir son appareil. Faites défiler.',sheet:'La fiche technique, sans aucun coût : les quantités à gauche, le déroulé en grand à droite, pour la tablette posée au labo.',inc:'Un coût incomplet : le minimum connu, ce qui manque avec un bouton pour le régler, et la ligne fautive marquée dans les composants et les étapes.',empty:'Le premier lancement : rien à afficher, alors l\'écran dit par où commencer, ou propose d\'importer les données d\'un autre poste.',art:'Les articles en tableau, les sans-prix en tête. L\'article choisi s\'ouvre à droite avec sa courbe de prix, le nouveau prix, ses offres et les recettes qui l\'utilisent.',sup:'Les fournisseurs : un nom et une note, et à droite ce qui s\'achète chez chacun, avec l\'offre moins chère qu\'on n\'a pas retenue.',chan:'Un canal : ses réglages, puis ce qui s\'y vend avec prix, TVA, emballage, coût complet et taux de marque ; ce qui est sous l\'objectif est marqué d\'un filet.',venue:'L\'établissement : le taux horaire et les heures de production, datés, qui donnent le coût horaire de l\'atelier ; les charges fixes à droite.',app:'Les appareils et leur puissance, le prix du kWh, et l\'appareil nommé dans une étape qu\'il reste à relier.',act:'Le journal des changements : la demande d\'un assistant à valider en tête, puis chaque changement avec ce qu\'il a changé et de quoi l\'annuler.',pal:'⌘K, « Aller à… » : une recette, un article, une catégorie ou une commande, au clavier. En A et C sans voile, comme Spotlight ; en B sur un voile.',ctx:'Le clic droit sur une carte de recette : un menu natif du Mac, aux couleurs du système, avec les raccourcis du menu.',undo:'Après la suppression d\'un composant : un bandeau qui propose d\'annuler, et ⌘Z qui fait la même chose depuis le menu Édition.',del:'Supprimer une recette demande confirmation. En A et C, une feuille descend de la barre d\'outils ; en B, une fenêtre de dialogue au centre, sur un voile.',new:'Créer un article : son nom, son type, son unité, et sa première offre si on l\'a sous la main.'};
+
+/* ---------- render ---------- */
+const desk=(v,s,t)=>{V=v;DK=t==='d';const f=SCR.find(x=>x[0]===s);return '<div class="desk'+(DK?' dk':'')+'">'+OSB()+'<div class="win v'+v+(DK?' dk':'')+'">'+f[3]()+'</div></div>'};
+const S={v:'A',s:'page',t:'l'};
+const fromHash=()=>{const m=/^#([abc])-([a-z]+)-([ld])$/.exec(location.hash);if(m&&SCR.some(x=>x[0]===m[2])){S.v=m[1].toUpperCase();S.s=m[2];S.t=m[3]}};
+fromHash();
+const segS=document.getElementById('segS');let lastG='';segS.innerHTML=SCR.map(x=>{const g=x[1]!==lastG?'<i>'+x[1]+'</i>':'';lastG=x[1];return g+'<button data-v="'+x[0]+'" id="s-'+x[0]+'">'+x[2]+'</button>'}).join('');
+const big=document.getElementById('big'),pair=document.getElementById('pair'),sheet=document.getElementById('sheet');
+const fit=el=>{const k=el.clientWidth/1360,d=el.querySelector('.desk');if(d){d.style.transform='scale('+k+')';el.style.height=900*k+'px'}};
+const NAMES={A:'A. Prune',C:'C. Prune Mi-chemin',B:'B. Prune Carte'};
+const render=(full)=>{
+  big.innerHTML=desk(S.v,S.s,S.t);fit(big);
+  const f=SCR.find(x=>x[0]===S.s);
+  document.getElementById('capT').innerHTML='<b>'+NAMES[S.v]+'</b>, '+f[1].toLowerCase()+', '+f[2].toLowerCase()+'. '+CAP[S.s];
+  document.getElementById('capN').textContent=S.t==='d'?'Apparence sombre':'Apparence claire';
+  pair.innerHTML=['A','C','B'].map(v=>'<button class="th" data-v="'+v+'" aria-pressed="'+(v===S.v)+'"><div class="stage">'+desk(v,S.s,S.t)+'</div><span>'+NAMES[v]+'<small>'+f[2]+'</small></span></button>').join('');
+  pair.querySelectorAll('.stage').forEach(fit);
+  if(full){sheet.innerHTML=SCR.map(x=>'<button class="th" data-s="'+x[0]+'" aria-pressed="'+(x[0]===S.s)+'"><div class="stage">'+desk(S.v,x[0],S.t)+'</div><span>'+x[2]+'<small>'+x[1]+'</small></span></button>').join('');sheet.querySelectorAll('.stage').forEach(fit)}else sheet.querySelectorAll('.th').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===S.s)));
+  for(const [id,k] of [['segV','v'],['segS','s'],['segT','t']])document.querySelectorAll('#'+id+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===S[k])));
+  const h='#'+S.v.toLowerCase()+'-'+S.s+'-'+S.t;if(location.hash!==h)history.replaceState(null,'',h);
+};
+document.getElementById('segV').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.v=b.dataset.v;render(1)}});
+document.getElementById('segT').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.t=b.dataset.v;render(1)}});
+segS.addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.s=b.dataset.v;render(0)}});
+pair.addEventListener('click',e=>{const b=e.target.closest('.th');if(b){S.v=b.dataset.v;render(1)}});
+sheet.addEventListener('click',e=>{const b=e.target.closest('.th');if(b){S.s=b.dataset.s;render(0);big.scrollIntoView({behavior:'smooth',block:'start'})}});
+window.addEventListener('hashchange',()=>{fromHash();render(1)});
+const ro=new ResizeObserver(()=>{fit(big);pair.querySelectorAll('.stage').forEach(fit);sheet.querySelectorAll('.stage').forEach(fit)});ro.observe(big);ro.observe(sheet);
+render(1);
+
+/* ---------- the four side by side ---------- */
+const QS=[['rec','Recettes','recipes-list',800],['page','Recette en édition','recipe-editing',800],['inc','Coût incomplet','recipe-incomplete',800],['art','Articles','article-offers',611],['sup','Fournisseurs','suppliers-list',631],['chan','Canaux','profitability-channels',800],['venue','Établissement','profitability-venue',800],['app','Appareils','profitability-appliances',755],['act','Activité','activity-list',711]];
+const QV=[['T','Aujourd\'hui','la version web'],['B','B. Prune Carte','la page d\'aujourd\'hui, fenêtre Mac'],['C','C. Prune Mi-chemin','cadre de A, matière de B'],['A','A. Prune','le cadre et la matière du Mac']];
+const QN={"rec": ["<b>Où commence le contenu.</b> La première carte est à 273 px du haut de la fenêtre aujourd'hui, à 196 px en B, 124 px en C et 118 px en A. Au premier écran, on voit 6 cartes entières aujourd'hui et en B, 10 en C et en A.", "<b>Les catégories.</b> Aujourd'hui et B les posent en pastilles au-dessus des cartes. C et A les rangent dans la barre latérale avec leur compte : la page garde une seule barre, celle des outils.", "<b>Le canal et la recherche.</b> Aujourd'hui, une rangée de réglages dans la page, sous le titre. B les met dans l'en-tête, C et A dans la barre d'outils, à côté des feux.", "<b>Les cartes.</b> Aujourd'hui, le taux de marque en grand. Les trois variantes mettent le coût par pièce en grand, le taux dans une pastille et la barre avec la coche de l'objectif."], "page": ["<b>L'en-tête de la recette.</b> Aujourd'hui, un grand titre, sa catégorie au-dessus et ses pastilles dessous : le premier composant commence à 214 px. B garde cet en-tête (194 px). C et A le mettent dans la barre d'outils avec un bouton retour (121 et 115 px).", "<b>Le coût complet.</b> Aujourd'hui, une carte qui part avec la page quand on descend vers les étapes. En C et A, un inspecteur qui reste en place à droite ; en B, une colonne qui reste collée en haut.", "<b>Avec ou sans main d'oeuvre.</b> Aujourd'hui et en B, dans la carte du coût. En C et A, dans la barre d'outils, et dans le menu Présentation.", "<b>Les canaux.</b> Aujourd'hui, quatre cartes côte à côte sous les composants. En B aussi, sous la page ; en C et A, deux par ligne dans le volet principal."], "inc": ["<b>Ce qui manque.</b> Aujourd'hui, un encadré ambre en tête de la colonne de gauche, avec un lien par manque. Les variantes déplacent cette liste dans la carte du coût, avec un bouton par manque, et marquent la ligne fautive dans les composants.", "<b>Le minimum.</b> Les quatre disent « au moins » devant le coût. Aujourd'hui en très grand dans la carte ; dans les variantes, dans le titre de l'alerte, puis le détail de ce qui est déjà compté."], "art": ["<b>Une page ou un volet.</b> Aujourd'hui, un article s'ouvre sur sa propre page : pour passer au suivant, on revient à la liste. Dans les trois variantes, la liste reste à gauche et l'article choisi s'ouvre à droite, comme dans Mail ou le Finder, et on descend la liste au clavier.", "<b>La densité.</b> B garde un grand titre au-dessus de la liste : 8 articles entiers au premier écran. C et A collent la liste sous la barre d'outils : 10."], "sup": ["<b>La même forme partout.</b> La liste à gauche, la fiche à droite, aujourd'hui comme dans les variantes. Les variantes ajoutent ce qui s'achète chez chacun et l'offre moins chère qu'on n'a pas retenue.", "<b>Le cadre fait la différence.</b> Grand titre et onglets Articles et Fournisseurs aujourd'hui et en B ; une entrée Fournisseurs dans la barre latérale en C et A."], "chan": ["<b>Choisir un canal.</b> Aujourd'hui et en B, des onglets en haut à droite pour Canaux, Établissement et Appareils, puis une rangée de pastilles pour le canal. En C et A, les trois sont dans la barre latérale et le canal est un segmenté de la barre d'outils.", "<b>Le tableau.</b> Sa première ligne commence à 493 px aujourd'hui, 483 en B, 401 en C et 389 en A. Les en-têtes de colonnes en capitales espacées d'aujourd'hui deviennent des libellés simples."], "venue": ["<b>Déjà proche.</b> Aujourd'hui, l'écran a déjà deux colonnes : l'établissement et le travail à gauche, le coût horaire et les charges à droite. Les variantes gardent ce partage.", "<b>Ce qui change.</b> Les titres de cartes en capitales disparaissent, les charges passent d'une carte par ligne à une liste, et C et A rangent la colonne de droite dans l'inspecteur."], "app": ["<b>Les appareils.</b> Même contenu partout : la liste des appareils avec leur puissance, le prix du kWh et l'appareil nommé dans une étape qu'il reste à relier.", "<b>Le cadre.</b> Comme pour les canaux : onglets dans la page aujourd'hui et en B, entrée Appareils dans la barre latérale en C et A, avec le bouton Nouvel appareil dans la barre d'outils."], "act": ["<b>Le journal.</b> Aujourd'hui, il se lit seulement. Les variantes montrent la tranche 3 : la demande d'un assistant à valider en tête, et de quoi annuler un changement.", "<b>Le détail.</b> En C et A, un changement choisi s'ouvre dans l'inspecteur avec ce qu'il change sur les marges. En B, chaque ligne a son bouton Annuler, sans volet."]};
+const segQ=document.getElementById('segQ'),quad=document.getElementById('quad'),strips=document.getElementById('strips'),qnote=document.getElementById('qnote');
+segQ.innerHTML=QS.map(x=>'<button data-v="'+x[0]+'">'+x[1]+'</button>').join('');
+let QSel='rec';
+const today=(q,h)=>'<div class="stage tw" data-h="'+h+'"><div class="tb"><i style="left:20px"></i><i style="left:40px;background:#febc2e"></i><i style="left:60px;background:#28c840"></i></div><img src="today/'+q[2]+'.jpg" alt="'+q[1]+', la version web d\'aujourd\'hui" data-ih="'+q[3]+'"></div>';
+const ours=(v,s,h)=>'<div class="stage wv" data-h="'+h+'">'+desk(v,s,'l')+'</div>';
+const fitQ=el=>{const k=el.clientWidth/1280,h=+el.dataset.h;el.style.height=h*k+'px';if(el.classList.contains('wv')){const d=el.querySelector('.desk');d.style.transform='translate('+(-40*k)+'px,'+(-60*k)+'px) scale('+k+')'}else{const tb=el.querySelector('.tb');tb.style.height=28*k+'px';tb.querySelectorAll('i').forEach((i,n)=>{i.style.transform='scale('+Math.max(k,.5)+')';i.style.left=(20+20*n)*k+'px'});const im=el.querySelector('img');im.style.top=28*k+'px'}};
+const tile=(v,q,h)=>v==='T'?today(q,h):ours(v,q[0],h);
+const renderQ=()=>{const q=QS.find(x=>x[0]===QSel);
+  quad.innerHTML=QV.map(v=>'<button class="th" data-q="'+v[0]+'">'+tile(v[0],q,800)+'<span>'+v[1]+'<small>'+v[2]+'</small></span></button>').join('');
+  strips.innerHTML=QV.map(v=>'<div class="strip"><span>'+v[1]+'<small>'+v[2]+'</small></span>'+tile(v[0],q,170)+'</div>').join('');
+  qnote.innerHTML=(QN[QSel]||[]).map(t=>'<p>'+t+'</p>').join('');
+  document.querySelectorAll('#quatre .stage').forEach(fitQ);
+  segQ.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===QSel)))};
+segQ.addEventListener('click',e=>{const b=e.target.closest('button');if(b){QSel=b.dataset.v;renderQ()}});
+const lb=document.createElement('div');lb.className='lb';document.body.appendChild(lb);
+quad.addEventListener('click',e=>{const b=e.target.closest('.th');if(!b)return;const q=QS.find(x=>x[0]===QSel),v=QV.find(x=>x[0]===b.dataset.q);const w=Math.min(innerWidth*.96,innerHeight*.9*1.6);lb.innerHTML='<div style="width:'+w+'px">'+tile(v[0],q,800)+'</div><p>'+v[1]+', '+q[1].toLowerCase()+'</p>';lb.classList.add('on');lb.querySelectorAll('.stage').forEach(fitQ)});
+lb.addEventListener('click',()=>lb.classList.remove('on'));
+addEventListener('keydown',e=>{if(e.key==='Escape')lb.classList.remove('on')});
+new ResizeObserver(()=>document.querySelectorAll('#quatre .stage').forEach(fitQ)).observe(quad);
+const DT=[["Ressemble à", "Un site dans une fenêtre", "Une page d'aujourd'hui dans une vraie fenêtre Mac", "Une application Mac aux couleurs de Comptoir", "Une application Mac, teintée Comptoir"], ["Haut de la fenêtre", "Une barre de titre vide, puis le titre de la page", "Les feux sur la bande prune, puis le grand titre", "Une barre d'outils fondue avec la barre de titre", "Comme C, un peu plus basse"], ["Premier écran des recettes", "6 cartes, la première à 273 px", "6 cartes, à 196 px", "10 cartes, à 124 px", "10 cartes, à 118 px"], ["Navigation", "4 entrées, puis onglets et pastilles", "Comme aujourd'hui", "Barre latérale avec sous-entrées, qui dit où l'on est", "Comme C"], ["Texte", "DM Sans 14 px", "DM Sans 14 px", "DM Sans 13,5 px", "SF 13 px, la police du Mac"], ["Contrôles", "40 px, à la mode du web", "36 px", "32 px", "30 px, à la taille du Mac"], ["Surfaces", "Cartes à ombre, titres de cartes en capitales", "Cartes à ombre douce", "Cartes, ombre plus légère", "À plat, filets fins"], ["Dialogues", "Ceux du web", "Au centre, sur un voile", "Feuilles sous la barre d'outils", "Comme C"], ["Pour la pâtissière", "Rien ne change", "Elle retrouve ses écrans", "Elle retrouve sa police et ses cartes ; la navigation change", "La police, les cartes et la navigation changent"], ["Travail à faire", "Aucun", "Le cadre et les jetons : le plus petit", "Le cadre, les jetons, l'inspecteur et la navigation : moyen", "Comme C, plus le passage à SF"], ["High Sierra", "Clair seulement", "Clair seulement là-bas, sombre ailleurs", "Comme B", "Comme B"]];
+document.getElementById('dtab').innerHTML=DT.map(r=>'<tr><th>'+r[0]+'</th>'+r.slice(1).map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('');
+renderQ();
+}
+</script>
+</body>
+</html>
