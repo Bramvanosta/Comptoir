@@ -19,15 +19,16 @@ export const EXAMPLE = {
   days: [0, 20, 22, 21, 24, 25, 26, 26, 24, 22, 20, 21],
   season: [null, "h", "h", "h", "e", "e", "e", "e", "e", "h", "h", "h"],
   sales: [
-    { key: "salon", kind: "freq", name: "Salon de thé", hue: "copper", icon: "tasse-the", channel: "Salon de thé", freq: { h: 12, e: 18 }, basket: 7.8, cost: 2.0, minutes: 3,
-      basketLines: [["1 boisson chaude", "moyenne de la carte des boissons", "0,42 €"], ["1 pâtisserie", "moyenne de la vitrine", "1,58 €"]], note: "Hypothèse prudente, d'après un sondage exemple" },
+    { key: "salon", kind: "freq", name: "Salon de thé", hue: "copper", icon: "tasse-the", channel: "Salon de thé", freq: { h: 12, e: 18 }, basket: 7.8, cost: 2.0, minutes: 3, source: "Sondage",
+      basketLines: [["1 boisson chaude", "moyenne des boissons", 3.2, 0.42], ["1 pâtisserie", "moyenne de la vitrine", 4.6, 1.58]], note: "Hypothèse prudente, d'après un sondage exemple" },
     { key: "market", kind: "volumes", name: "Marché du samedi", hue: "green", icon: "store", channel: "Marché", perMonth: [0, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4], unit: "marché",
-      pieces: [["Tartelette citron", 24, 4.8], ["Cookie chocolat noisette", 40, 2.1], ["Financier noisette", 46, 1.5], ["Flan vanille", 20, 4.3]], cost: 78.6, fee: 54.5, hours: 4.5 },
-    { key: "orders", kind: "amount", name: "Commandes de fêtes", hue: "blue", icon: "gift", channel: "Commande", year: 3600, share: [0, 0.04, 0.06, 0.14, 0.14, 0.08, 0.04, 0.02, 0.04, 0.06, 0.08, 0.30], ratio: 0.3, hoursPer100: 1 },
-    { key: "brunch", kind: "meet", name: "Brunch du dimanche", hue: "lavender", icon: "egg-fried", channel: "Salon de thé", price: 25, cost: 7.9, people: { h: 14, e: 26 }, dates: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], hours: 6, helper: { cost: 70, label: "Extra du brunch", text: "une personne en salle, 5 h" } },
-    { key: "workshop", kind: "meet", name: "Ateliers pâtisserie", hue: "rose", icon: "fouet", channel: "Événement", price: 30, cost: 6, people: { h: 6, e: 6 }, dates: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0], hours: 3 },
+      pieces: [["Tartelette citron", 24, 4.8], ["Cookie chocolat noisette", 40, 2.1], ["Financier noisette", 46, 1.5], ["Flan vanille", 20, 4.3]], cost: 78.6, fee: 54.5, hours: 4.5, source: "Estimé", note: "D'après deux marchés d'essai" },
+    { key: "orders", kind: "amount", name: "Commandes de fêtes", hue: "blue", icon: "gift", channel: "Commande", year: 3600, share: [0, 0.04, 0.06, 0.14, 0.14, 0.08, 0.04, 0.02, 0.04, 0.06, 0.08, 0.30], ratio: 0.3, hoursPer100: 1, source: "Mesuré", last: { amount: 3600 } },
+    { key: "brunch", kind: "meet", name: "Brunch du dimanche", hue: "lavender", icon: "egg-fried", channel: "Salon de thé", price: 25, cost: 7.9, people: { h: 14, e: 26 }, dates: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], hours: 6, source: "Estimé", formula: "Brunch exemple", helper: { cost: 70, label: "Extra du brunch", text: "une personne en salle, 5 h" } },
+    { key: "workshop", kind: "meet", name: "Ateliers pâtisserie", hue: "rose", icon: "fouet", channel: "Événement", price: 30, cost: 6, people: { h: 6, e: 6 }, dates: [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0], hours: 3, source: "Estimé", formula: "Atelier exemple" },
     { key: "events", kind: "amount", name: "Événements privés", hue: "lavender", icon: "party-popper", channel: "Événement", year: 4000, share: [0, 0, 0, 0, 0.15, 0.25, 0.2, 0.15, 0.25, 0, 0, 0], ratio: 0.32, hoursPer100: 1.2,
-      what: "mariages, anniversaires, entreprises", note: "Comme l'an passé, à confirmer" },
+      what: "mariages, anniversaires, entreprises", note: "Comme l'an passé, à confirmer", source: "Mesuré",
+      last: { amount: 3800, share: [0, 0, 0, 0, 0.13, 0.26, 0.21, 0.13, 0.27, 0, 0, 0] } },
   ],
   selectedAmount: "events",
   // each charge: the range found, the amount kept and where it comes from, like an investment
@@ -43,10 +44,10 @@ export const EXAMPLE = {
   // the charges that follow the sales: a rate on some of them, or on all
   shares: [
     { icon: "receipt-euro", label: "Carte bancaire", rate: 0.0175, on: ["salon", "orders", "brunch", "workshop", "events"], text: "salon, commandes, rendez-vous", note: "Contrat exemple" },
-    { icon: "package", label: "Emballages et hygiène", rate: 0.01, on: "all", text: "hors recettes, toutes les ventes", note: "Estimation" },
+    { icon: "sparkles", label: "Hygiène et entretien", rate: 0.01, on: "all", text: "hors recettes, toutes les ventes", note: "Estimation" },
   ],
   // the people paid: hours by month at an hourly cost with its contributions; a helper per gathering sits on the sale
-  staff: [{ icon: "user", label: "Renfort d'été", text: "un saisonnier, 15 h par semaine", hours: [0, 0, 0, 0, 0, 0, 65, 65, 0, 0, 0, 0], rate: 17.5, status: "À estimer", note: "Coût horaire exemple, cotisations comprises" }],
+  staff: [{ icon: "user", label: "Renfort d'été", text: "un saisonnier, 15 h par semaine", hours: [0, 0, 0, 0, 0, 0, 65, 65, 0, 0, 0, 0], rate: 17.5, status: "Estimé", note: "Coût horaire exemple, cotisations comprises" }],
   start: [["Dépôt de garantie", 800, "cash", "Rendu en fin de bail"], ["Stock de départ", 600, "cash", ""], ["Frais de création", 250, "charge", ""]],
   invest: [
     ["Aménagement", "house", "Peinture et électricité", 1500, 4000, 1800, "Devis", 10],
@@ -57,7 +58,7 @@ export const EXAMPLE = {
     ["Matériel", "store", "Vitrine sèche", 150, 600, 400, "À estimer", 5],
     ["Vaisselle", "utensils", "Vaisselle et service", 700, 1800, 1600, "Devis", 3],
     ["Informatique", "printer", "Caisse et imprimante", 300, 1000, 700, "Devis", 3],
-    ["Informatique", "cpu", "Ordinateur portable", 400, 1200, 500, "Déjà là en partie", 3],
+    ["Informatique", "cpu", "Ordinateur portable", 400, 1200, 500, "Estimé", 3],
   ],
   investSelected: 2, investNote: "Moulin intégré, devis exemple du 12 nov.",
   own: 8000,
@@ -68,7 +69,8 @@ export const EXAMPLE = {
   ],
   grants: [{ icon: "gift", label: "Aide à la création", amount: 1500, month: 3, note: "Aide régionale exemple" }],
   contrib: 0.13, pay: 1500, hours: 115,
-  growth: [["+ 8 %", 1.08], ["+ 12 %", 1.12]],
+  // each year against the one before
+  growth: [["+ 8 %", 1.08], ["+ 5 %", 1.05]],
   prudent: { name: "Prudent", f: 0.8, amounts: { events: 3000 } },
   empty: { recipes: "16 sur 17", channels: "4 canaux, 14 prix" },
 };
@@ -149,7 +151,7 @@ export function forecast(EX) {
   const Y1 = year(EX);
   const Y2 = year(EX, { f: EX.growth[0][1], startBalance: Y1.close, k: 1 });
   const rise = EX.fixedChange && EX.fixedChange.year === 3 ? EX.fixedChange.to - EX.fixedChange.from : 0;
-  const Y3 = year(EX, { f: EX.growth[1][1], startBalance: Y2.close, k: 2, rentRise: rise });
+  const Y3 = year(EX, { f: EX.growth[0][1] * EX.growth[1][1], startBalance: Y2.close, k: 2, rentRise: rise });
   const PR = year(EX, { f: EX.prudent.f, amounts: EX.prudent.amounts || {} });
   const Y = EX.year;
   const CA1 = Y1.sum("ca"), VAR1 = Y1.sum("variable"), MAT1 = Y1.sum("mat"), FEES1 = Y1.sum("fees");
@@ -189,7 +191,9 @@ export function forecast(EX) {
     const w = when(s.dates);
     return `${w === "chaque mois ouvert" ? "Chaque mois" : `${Math.max(...s.dates)} par mois ${w}`}, ${ppl}, à ${eur(s.price)}`;
   };
-  const note = (text) => isec("Note", "", tf(text, { width: "100%" }), X("Text", { tone: "muted", size: "small" }, "Reprise dans l'export, avec l'hypothèse."));
+  // every assumption says where it comes from (its source) and why (its note); both go to the export
+  const note = (text, source) => isec(source ? "D'où ça vient" : "Note", "", ...(source ? [T("div", { style: { marginBottom: 10 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Source", X("PopUpButton", { value: source }))))] : []),
+    tf(text || "", { width: "100%" }), X("Text", { tone: "muted", size: "small" }, "Reprise dans l'export, avec l'hypothèse."));
 
   // ---------- 1. the first forecast ----------
   const ready = (title, sub, value, warn, action) => X("ListRow", { icon: warn ? "triangle-alert" : "circle-check", title, subtitle: sub, ...(warn ? { subtitleTone: "warn" } : {}) },
@@ -238,11 +242,15 @@ export function forecast(EX) {
     X("Figure", { value: `${Math.round(BUSY.hours)} h`, unit: `en ${MONTH[BUSY.i]}, sur ${EX.hours} h`, size: "medium" }),
     T("div", { style: { margin: "12px 0 8px" } }, X("MarginBar", { value: Math.min(BUSY.hours, EX.hours), max: EX.hours, tone: "signal", label: `${Math.round(BUSY.hours)} h de travail sur ${EX.hours} h` })),
     X("Text", { tone: "muted", size: "small" }, "Le travail des étapes de tes recettes et de tes rendez-vous, sans le service en salle.")) : null;
+  const MEASURED = sumOf(EX.sales.filter((s) => s.source === "Mesuré").map((s) => Y1.sale(s.key)));
+  const FIRM_SRC = ["Contrat", "Devis", "Mesuré"];
+  const FIX_ALL = sumOf(EX.fixed.map((r) => r.kept)) + sumOf(EX.invest.map((r) => r[5])) / 12;
+  const FIRM = sumOf(EX.fixed.filter((r) => FIRM_SRC.includes(r.status)).map((r) => r.kept)) + sumOf(EX.invest.filter((r) => FIRM_SRC.includes(r[6])).map((r) => r[5])) / 12;
   const restsOn = () => isec("Sur quoi il repose", EX.asOf, X("Lines", {},
     X("Line", { label: "Coûts", detail: EX.costsDetail || "au coût complet des recettes", value: EX.costsValue || "à jour", ...(EX.costsValue ? { valueTone: "warn" } : {}) }),
     X("Line", { label: "Statut", detail: "sans TVA, Établissement", value: "franchise" }),
-    X("Line", { label: "Cotisations", detail: "sur le chiffre d'affaires", value: pct0(EX.contrib) }),
-    X("Line", { label: "Rémunération visée", detail: "net par mois", value: eur(EX.pay) }),
+    X("Line", { label: "Ventes mesurées", detail: "sur tes ventes passées", value: pct(MEASURED / CA1, 0) }),
+    X("Line", { label: "Dépenses sur devis ou contrat", detail: "charges et investissements", value: pct(FIRM / FIX_ALL, 0), ...(FIRM / FIX_ALL < 0.5 ? { valueTone: "warn" } : {}) }),
     X("Line", { label: "Jours d'ouverture", detail: closedText, value: `${OPEN} jours` })));
   const scrSummary = () => screen({ side: side("synth"),
     toolbar: bar(`Synthèse ${Y}`, "La première année, scénario de base", ...tools()),
@@ -268,27 +276,56 @@ export function forecast(EX) {
       X("InspectorHeader", { hue: FREQ.hue, icon: FREQ.icon, title: FREQ.name, subtitle: "Fréquentation × panier moyen" }),
       isec("Clients par jour ouvert", "", X("FieldGrid", { columns: "1fr 1fr" }, field("Hiver", tf(String(FREQ.freq.h), { align: "end", numeric: true, focused: true })), field("Été", tf(String(FREQ.freq.e), { align: "end", numeric: true }))),
         T("p", { className: "pa-isec-text" }, `${n0(Y1.sum("clients"))} clients sur les ${OPEN} jours ouverts de l'année.`)),
-      isec("Le panier type", `${eur2(FREQ.basket)} en moyenne`, X("Lines", {},
-        ...FREQ.basketLines.map(([a, b, c]) => X("Line", { label: a, detail: b, value: c })),
-        X("Line", { label: "Coût du panier", detail: `${pct(FREQ.cost / FREQ.basket)} du panier, ${FREQ.minutes} min de travail`, value: eur2(FREQ.cost), total: true }))),
-      note(FREQ.note),
+      isec("Le panier type", "des produits de la carte", X("Lines", {},
+        ...FREQ.basketLines.map(([a, b, price, cost]) => X("Line", { label: a, detail: cost ? `${b}, coût ${eur2(cost)}` : b, value: price ? eur2(price) : "–" })),
+        X("Line", { label: "Panier moyen", detail: `coût ${eur2(FREQ.cost)}, ${FREQ.minutes} min de travail`, value: eur2(FREQ.basket), total: true })),
+        T("div", { style: { marginTop: 10 } }, B("Changer le panier", { size: "small" }))),
+      note(FREQ.note, FREQ.source),
     ] });
   const AM = EX.sales.find((s) => s.key === EX.selectedAmount);
   const shareBars = (shares) => T("div", { style: { display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 4, alignItems: "end", height: 96 } },
     ...shares.map((v, i) => T("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: 4 } },
       T("i", { style: { width: 12, height: Math.max(2, (v / Math.max(...shares)) * 70), background: v ? "var(--seg-1)" : "var(--track)", borderRadius: 3 } }),
       T("span", { style: { fontSize: 10, color: "var(--muted)" } }, MONTHS[i].slice(0, 1).toUpperCase()))));
-  const topMonths = AM.share.map((v, i) => [v, i]).filter(([v]) => v).sort((a, b) => b[0] - a[0]).slice(0, 5).sort((a, b) => a[1] - b[1]);
+  const monthGrid = (vals, fmt, focus) => X("FieldGrid", { columns: "repeat(6, 1fr)" }, ...vals.map((v, i) => field(mon(i), tf(v ? fmt(v) : "", { align: "end", numeric: true, ...(i === focus ? { focused: true } : {}) }))));
+  const pctCell = (v) => String(Math.round(v * 100));
   const scrSalesAmount = () => screen({ side: side("ventes"), toolbar: salesBar(),
     content: [sec("Ce que tu penses vendre", "chacune à sa façon", salesList(AM.key))],
     inspector: [
       X("InspectorHeader", { hue: AM.hue, icon: AM.icon, title: AM.name, subtitle: `Montant sur l'année, canal ${AM.channel}` }),
-      isec("Sur l'année", "", X("FieldGrid", { columns: "1fr" }, field("Montant", tf(eur(AM.year), { align: "end", numeric: true, focused: true }))),
-        T("p", { className: "pa-isec-text" }, `Pour ce qui se vend sans produit fixé à l'avance : ${AM.what}.`)),
-      isec("Réparti par mois", "", shareBars(AM.share), T("div", { style: { marginTop: 10 } }, X("Lines", {},
-        ...topMonths.map(([v, i]) => X("Line", { tight: true, label: MONTH[i], detail: pct(v, 0), value: eur(AM.year * v) }))))),
-      isec("Son coût", "", X("Lines", {}, X("Line", { label: "Coûts variables", detail: `d'après les produits du canal ${AM.channel}`, value: pct(AM.ratio, 0) }))),
-      note(AM.note),
+      isec("Sur l'année", AM.what, X("FieldGrid", { columns: "1fr 1fr" }, field(String(Y), tf(eur(AM.year), { align: "end", numeric: true, focused: true })), field(`${Y - 1}, pour mémoire`, tf(AM.last ? eur(AM.last.amount) : "", { align: "end", numeric: true })))),
+      isec("Réparti par mois", "en % de l'année", monthGrid(AM.share, pctCell),
+        T("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 10 } }, X("Text", { tone: "muted", size: "small" }, `total ${pct(sumOf(AM.share), 0)}`), ...(AM.last && AM.last.share ? [B(`Reprendre ${Y - 1}`, { size: "small" })] : []))),
+      isec("Son coût", "", X("Lines", {}, X("Line", { label: "Coûts variables", detail: `d'après les produits du canal ${AM.channel}`, value: pct(AM.ratio, 0) }),
+        X("Line", { label: "Travail", detail: "pour 100 € vendus", value: `${String(AM.hoursPer100).replace(".", ",")} h` }))),
+      note(AM.note, AM.source),
+    ] });
+  const MEET = EX.sales.find((s) => s.kind === "meet" && s.helper) || EX.sales.find((s) => s.kind === "meet");
+  const scrSalesMeet = () => screen({ side: side("ventes"), toolbar: salesBar(),
+    content: [sec("Ce que tu penses vendre", "chacune à sa façon", salesList(MEET.key))],
+    inspector: [
+      X("InspectorHeader", { hue: MEET.hue, icon: MEET.icon, title: MEET.name, subtitle: `Rendez-vous, canal ${MEET.channel}` }),
+      isec("Chaque date", "le prix par personne, les participants", X("FieldGrid", { columns: "1fr 1fr 1fr" }, field("Prix", tf(eur2(MEET.price), { align: "end", numeric: true })), field("Hiver", tf(String(MEET.people.h), { align: "end", numeric: true })), field("Été", tf(String(MEET.people.e), { align: "end", numeric: true }))),
+        T("div", { style: { marginTop: 12 } }, field("Formule", X("PopUpButton", { icon: "cupcake", value: MEET.formula || "Formule" }), `${eur2(MEET.cost)} par personne, ${MEET.hours} h de travail par date`))),
+      isec("Les dates", "par mois", monthGrid(MEET.dates.map((d, i) => (EX.season[i] ? d : 0)), String, 5)),
+      isec("L'extra", "à chaque date", X("FieldGrid", { columns: "1fr 1fr" }, field("Coût par date", tf(MEET.helper ? eur(MEET.helper.cost) : "", { align: "end", numeric: true }))),
+        T("p", { className: "pa-isec-text" }, MEET.helper ? `${MEET.helper.text}. Compté dans le personnel.` : "Si quelqu'un t'aide à chaque date. Compté dans le personnel.")),
+      note(MEET.note, MEET.source),
+    ] });
+  const VOL = EX.sales.find((s) => s.kind === "volumes");
+  const scrSalesVolumes = () => screen({ side: side("ventes"), toolbar: salesBar(),
+    content: [sec("Ce que tu penses vendre", "chacune à sa façon", salesList(VOL.key))],
+    inspector: [
+      X("InspectorHeader", { hue: VOL.hue, icon: VOL.icon, title: VOL.name, subtitle: `Volumes par produit, canal ${VOL.channel}` }),
+      isec(`Par ${VOL.unit}`, `aux prix du canal ${VOL.channel}`, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 64px 64px", gap: "8px 10px", alignItems: "center" } },
+        ...VOL.pieces.flatMap((p, k) => [T("span", { style: { fontSize: 13 } }, p[0]), tf(String(p[1]), { align: "end", numeric: true, ...(k === 0 ? { focused: true } : {}) }), tnum(eur2(p[2]), { style: { textAlign: "right", fontSize: 12, color: "var(--muted)" } })])),
+        T("div", { style: { marginTop: 10 } }, B("Ajouter un produit", { size: "small", icon: "plus" })),
+        T("div", { style: { marginTop: 12 } }, X("Lines", {},
+          X("Line", { label: "Ventes", detail: `${sumOf(VOL.pieces.map((p) => p[1]))} pièces`, value: eur2(piecesValue(VOL)) }),
+          X("Line", { label: "Coût des recettes", value: eur2(-VOL.cost) }),
+          X("Line", { label: "Emplacement", detail: `frais du canal ${VOL.channel}`, value: eur2(-VOL.fee) })))),
+      isec(`${VOL.unit[0].toUpperCase() + VOL.unit.slice(1)}s`, "par mois", monthGrid(VOL.perMonth, String)),
+      note(VOL.note, VOL.source),
     ] });
   const KINDS = [["user", "Fréquentation × panier", "des clients par jour, un panier type"], ["store", "Volumes par produit", "des pièces par marché ou par mois"], ["calendar", "Rendez-vous", "des dates, des participants, un prix"], ["euro", "Montant sur l'année", "réparti par mois"]];
   const kind = (k, on) => T("div", { className: "pa-row", style: { minHeight: 0, padding: "10px 12px", gap: 10, borderRadius: 8, border: "1px solid " + (on ? "var(--accent)" : "var(--line)"), ...(on ? { background: "var(--selected)" } : {}) } },
@@ -318,7 +355,7 @@ export function forecast(EX) {
     toolbar: bar(`L'année ${Y}`, `${eur(CA1)} de chiffre d'affaires, ${eur(NET1)} pour toi`, ...tools()),
     content: [sec("Mois par mois", "en euros, selon les jours ouverts et la saison", yTable("Calendrier et ventes", [
       yRow("Jours ouverts", closedText, EX.days, { input: true, focus: 7 }),
-      yRow("Saison", "", EX.season.map((s) => (s ? SNAME[s] : "fermé")), { muted: true }),
+      yRow("Saison", "hiver ou été", EX.season.map((s) => (s ? SNAME[s] : "–")), { input: true }),
       ...EX.sales.map((s) => yRow(s.name, "", Y1.rows.map((r) => r.per[s.key].ca))),
       yRow("Chiffre d'affaires", "", col("ca"), { total: true }),
       yRow("Coûts variables", "", col("variable").map((v) => -v)),
@@ -345,6 +382,11 @@ export function forecast(EX) {
     ],
     inspector: down && SP ? staffInspector() : chargeInspector() });
   const chargesLower = (sel) => [
+      sec("Toi", "ce que tu donnes, Comptoir ne décide aucun taux", chargeTable([
+        { hue: "rose", icon: "receipt", title: "Cotisations", sub: "sur le chiffre d'affaires, de toi ou de ton comptable", value: pct0(EX.contrib), note: "" },
+        { hue: "rose", icon: "euro", title: "Rémunération visée", sub: `net par mois, prélevée dès ${MONTH[1]} ${Y}`, value: eur(EX.pay) },
+        ...(EX.hours ? [{ hue: "rose", icon: "clock", title: "Ton temps", sub: "par mois, pour lire la charge de travail", value: `${EX.hours} h` }] : []),
+      ])),
       sec("Le personnel", "cotisations comprises", chargeTable([
         ...STAFF.map((p) => ({ hue: "copper", icon: p.icon, title: p.label, sub: `${p.text}, ${monthsOf(p.hours)}`, value: `${eur2(p.rate)} de l'heure`, selected: sel && p === SP })),
         ...HELPERS.map((s) => ({ hue: s.hue, icon: s.icon, title: s.helper.label, sub: `${s.helper.text}, à chaque date`, value: `${eur(s.helper.cost)} par date` })),
@@ -354,7 +396,7 @@ export function forecast(EX) {
   ];
   const staffInspector = () => [
     X("InspectorHeader", { hue: "copper", icon: SP.icon, title: SP.label, subtitle: "Personnel, à l'heure" }),
-    isec("Le coût", "cotisations comprises", X("FieldGrid", { columns: "1fr 1fr" }, field("De l'heure", tf(eur2(SP.rate), { align: "end", numeric: true })), field("Statut", X("PopUpButton", { value: SP.status || "À estimer" })))),
+    isec("Le coût", "cotisations comprises", X("FieldGrid", { columns: "1fr 1fr" }, field("De l'heure", tf(eur2(SP.rate), { align: "end", numeric: true })), field("Source", X("PopUpButton", { value: SP.status || "À estimer" })))),
     isec("Les heures", "par mois", X("FieldGrid", { columns: "repeat(6, 1fr)" }, ...SP.hours.map((h, i) => field(mon(i), tf(h ? String(h) : "", { align: "end", numeric: true, ...(i === 6 ? { focused: true } : {}) })))),
       T("div", { style: { marginTop: 12 } }, X("Lines", {}, X("Line", { label: "Sur l'année", detail: `${sumOf(SP.hours)} h`, value: eur(sumOf(SP.hours) * SP.rate), total: true })))),
     note(SP.note),
@@ -362,7 +404,7 @@ export function forecast(EX) {
   const chargeInspector = () => [
       X("InspectorHeader", { hue: "slate", icon: SEL.icon, title: SEL.label, subtitle: "Charge de chaque mois" }),
       isec("Le montant", "par mois", X("FieldGrid", { columns: "1fr 1fr" }, field("Basse", tf(eur(SEL.low), { align: "end", numeric: true })), field("Haute", tf(eur(SEL.high), { align: "end", numeric: true }))),
-        T("div", { style: { marginTop: 12 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Retenu", tf(eur(SEL.kept), { align: "end", numeric: true, focused: true })), field("Statut", X("PopUpButton", { value: SEL.status }))))),
+        T("div", { style: { marginTop: 12 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Retenu", tf(eur(SEL.kept), { align: "end", numeric: true, focused: true })), field("Source", X("PopUpButton", { value: SEL.status }))))),
       // a dated change: from a month on, the charge takes another amount; added here, read again in "Sur 3 ans"
       isec("Dans le temps", "si le montant change", ...(FC && SEL.label === FC.label ? [
         T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, alignItems: "end" } },
@@ -391,8 +433,8 @@ export function forecast(EX) {
     inspector: [
       X("InspectorHeader", { hue: HUE[SI[0]] || "slate", icon: SI[1], title: SI[2], subtitle: SI[0] }),
       isec("Le montant", "", X("FieldGrid", { columns: "1fr 1fr" }, field("Basse", tf(eur(SI[3]), { align: "end", numeric: true })), field("Haute", tf(eur(SI[4]), { align: "end", numeric: true }))),
-        T("div", { style: { marginTop: 12 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Retenu", tf(eur(SI[5]), { align: "end", numeric: true, focused: true })), field("Statut", X("PopUpButton", { value: SI[6] }))))),
-      isec("Amortissement", "", X("FieldGrid", { columns: "1fr 1fr" }, field("Sur", tf(`${SI[7]} ans`, { align: "end", numeric: true })), field("Par an", tf(eur(SI[5] / SI[7]), { align: "end", numeric: true }))),
+        T("div", { style: { marginTop: 12 } }, X("FieldGrid", { columns: "1fr 1fr" }, field("Retenu", tf(eur(SI[5]), { align: "end", numeric: true, focused: true })), field("Source", X("PopUpButton", { value: SI[6] }))))),
+      isec("Amortissement", "", X("FieldGrid", { columns: "1fr 1fr" }, field("Sur", tf(`${SI[7]} ans`, { align: "end", numeric: true })), field("Par an", T("div", { className: "pa-num", style: { height: 28, display: "flex", alignItems: "center", justifyContent: "flex-end", fontWeight: 600 } }, eur(SI[5] / SI[7])))),
         T("p", { className: "pa-isec-text" }, "Compté dans le résultat, pas dans la trésorerie. Laisse vide pour ne pas l'amortir.")),
       note(EX.investNote),
     ] });
@@ -468,9 +510,9 @@ export function forecast(EX) {
   const scr3Years = () => screen({ side: side("ans"), toolbar: threeBar(),
     content: [
       sec("Ce que tu fais évoluer", "", X("Panel", {}, X("FieldGrid", { columns: "1fr 1fr 1fr" },
-        field(`${Y + 1}, clients et volumes`, tf(EX.growth[0][0], { align: "end", numeric: true, focused: true })),
-        field(`${Y + 2}, clients et volumes`, tf(EX.growth[1][0], { align: "end", numeric: true })),
-        field("Charges datées", tf(FC ? `${FC.label} à ${eur(FC.to)} dès févr. ${Y + FC.year - 1}` : "aucune"))))),
+        field(`Ventes ${Y + 1}, sur ${Y}`, tf(EX.growth[0][0], { align: "end", numeric: true, focused: true })),
+        field(`Ventes ${Y + 2}, sur ${Y + 1}`, tf(EX.growth[1][0], { align: "end", numeric: true })),
+        field("Charges datées", T("div", { style: { minHeight: 28, display: "flex", alignItems: "center", fontSize: 13 } }, FC ? `${FC.label} à ${eur(FC.to)} dès févr. ${Y + FC.year - 1}` : "aucune"), "se changent dans Charges")))),
       sec("Année par année", "en euros", threeTable(true)),
     ],
     inspector: null });
@@ -499,16 +541,21 @@ export function forecast(EX) {
   // ---------- 11. the export ----------
   const box = (on) => T("span", { style: { width: 16, height: 16, flex: "none", borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", ...(on ? { background: "var(--accent)", color: "var(--on-accent)" } : { border: "1px solid var(--line-strong)", background: "var(--surface)" }) } }, on ? X("Icon", { name: "check", size: 12, strokeWidth: 3 }) : null);
   const check = (on, text, sub) => T("div", { style: { display: "flex", alignItems: "flex-start", gap: 10, padding: "6px 0" } }, T("span", { style: { paddingTop: 1 } }, box(on)), T("div", { className: "pa-row-text" }, T("b", { style: { fontWeight: 500 } }, text), sub ? T("small", {}, sub) : null));
-  const exportSheet = X("Sheet", { x: 466, width: 540, icon: "download", title: "Exporter le prévisionnel", text: "Un classeur Excel, une feuille par partie, pour ton comptable ou ta banque." },
-    X("SheetPart", { label: "Les parties" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } },
+  const exportSheet = (pdf) => X("Sheet", { x: 466, width: 540, icon: "download", title: "Exporter le prévisionnel", text: pdf ? "Un dossier PDF en A4 paysage, pour ta banque : les chiffres et les hypothèses écrites." : "Un classeur Excel, une feuille par partie, pour ton comptable." },
+    X("SheetPart", {}, X("Segmented", { items: ["Classeur Excel", "Dossier PDF"], selected: pdf ? 1 : 0, label: "Format" })),
+    pdf ? X("SheetPart", { divided: true, label: "Les pages" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } },
+      check(true, "Couverture", "les chiffres clés"), check(true, "Hypothèses", "écrites, avec leurs sources"),
+      check(true, "Compte de résultat et seuil", "3 ans"), check(true, "Plan de trésorerie", `les 12 mois de ${Y}`),
+      check(true, "Financement", "plan, investissements, prêts"), check(false, `Scénario ${EX.prudent.name.toLowerCase()}`, "une page de comparaison"))) :
+    X("SheetPart", { divided: true, label: "Les parties" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } },
       check(true, "Synthèse"), check(true, "Hypothèses et leurs notes", "ventes, calendrier, charges"),
       check(true, "Compte de résultat", "3 ans"), check(true, "Plan de trésorerie", `les 12 mois de ${Y}`),
       check(true, "Plan de financement", "3 ans"), check(true, "Seuil de rentabilité"),
       check(true, "Investissements et amortissements"), check(true, "Prêts", "les échéanciers"),
       check(false, "Coûts complets des recettes", "le détail de chaque recette"))),
-    X("SheetPart", { divided: true, label: "Les scénarios" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } }, check(true, "Base"), check(true, EX.prudent.name))),
+    ...(pdf ? [] : [X("SheetPart", { divided: true, label: "Les scénarios" }, T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 16 } }, check(true, "Base"), check(true, EX.prudent.name)))]),
     X("Actions", {}, B("Annuler"), B("Exporter…", { variant: "primary" })));
-  const scrExport = () => screen({ side: side("ans"), over: exportSheet, toolbar: threeBar(), content: [sec("Année par année", "en euros", threeTable(false))], inspector: null });
+  const scrExport = (pdf) => screen({ side: side("ans"), over: exportSheet(pdf), toolbar: threeBar(), content: [sec("Année par année", "en euros", threeTable(false))], inspector: null });
 
   // ---------- 12. the exported workbook, sheet by sheet ----------
   // A spreadsheet drawn plainly, as the file opens: the column letters, the row numbers, the tabs of the sheets.
@@ -587,29 +634,29 @@ export function forecast(EX) {
 
   const hyp = [];
   for (const s of EX.sales) {
-    hyp.push(["section", s.name, "", "", KIND[s.kind]]);
-    if (s.kind === "freq") hyp.push(["row", "Clients par jour, hiver", s.freq.h, "clients", s.note || ""], ["row", "Clients par jour, été", s.freq.e, "clients"], ["row", "Panier moyen", eur2(s.basket), "par client"], ["row", "Coût du panier", eur2(s.cost), "d'après les recettes"]);
-    if (s.kind === "volumes") hyp.push(["row", `${s.unit[0].toUpperCase() + s.unit.slice(1)}s par mois`, Math.max(...s.perMonth), "", "fermé en janvier"], ...s.pieces.map((p) => ["row", p[0], p[1], `pièces à ${eur2(p[2])}`]));
-    if (s.kind === "amount") hyp.push(["row", "Montant sur l'année", eur(s.year), "réparti par mois", s.note || ""], ["row", "Coûts variables", pct(s.ratio, 0), "du montant"]);
+    hyp.push(["section", s.name, "", "", s.source || "", KIND[s.kind]]);
+    if (s.kind === "freq") hyp.push(["row", "Clients par jour, hiver", s.freq.h, "clients", "", s.note || ""], ["row", "Clients par jour, été", s.freq.e, "clients"], ["row", "Panier moyen", eur2(s.basket), "par client"], ["row", "Coût du panier", eur2(s.cost), "d'après les recettes"]);
+    if (s.kind === "volumes") hyp.push(["row", `${s.unit[0].toUpperCase() + s.unit.slice(1)}s par mois`, Math.max(...s.perMonth), "", "", s.note || ""], ...s.pieces.map((p) => ["row", p[0], p[1], `pièces à ${eur2(p[2])}`]));
+    if (s.kind === "amount") hyp.push(["row", "Montant sur l'année", eur(s.year), "réparti par mois", "", [s.last ? `${eur(s.last.amount)} en ${Y - 1}` : "", s.note || ""].filter(Boolean).join(". ")], ["row", "Coûts variables", pct(s.ratio, 0), "du montant"]);
     if (s.kind === "meet") hyp.push(["row", "Prix par personne", eur2(s.price), ""], ["row", "Participants, hiver et été", `${s.people.h} et ${s.people.e}`, "par date"], ["row", "Dates", sumOf(s.dates), "sur l'année"]);
   }
-  const xHyp = () => xl("Hypothèses", [300, 120, 150, 420], [
+  const xHyp = () => xl("Hypothèses", [270, 110, 200, 100, 340], [
     ["title", "Hypothèses"],
-    ["sub", "Chaque valeur avec sa note : d'où elle vient."],
-    ["head", "Hypothèse", "Valeur", "Unité", "Note"],
-    ["section", "Calendrier"], ["row", "Jours ouverts", OPEN, "jours", closedText],
+    ["sub", "Chaque valeur avec sa source (mesuré, contrat, devis, sondage, estimé) et sa note."],
+    ["head", "Hypothèse", "Valeur", "Unité", "Source", "Note"],
+    ["section", "Calendrier"], ["row", "Jours ouverts", OPEN, "jours", "", closedText],
     ...hyp,
     ["section", "Charges"],
-    ...EX.fixed.map((r) => ["row", r.label, eur(r.kept), r.low === r.high ? "par mois" : `par mois, de ${n0(r.low)} à ${eur(r.high)}`, [r.status, r.note].filter(Boolean).join(", ")]),
-    ...STAFF.map((p) => ["row", p.label, eur2(p.rate), `de l'heure, ${sumOf(p.hours)} h sur l'année`, p.note || ""]),
-    ...HELPERS.map((s) => ["row", s.helper.label, eur(s.helper.cost), "par date", s.helper.text]),
-    ...EX.shares.map((sh) => ["row", sh.label, pct0(sh.rate), sh.on === "all" ? "de toutes les ventes" : "de certaines ventes", sh.note || ""]),
-    ["section", "Toi"], ["row", "Cotisations", pct0(EX.contrib), "du chiffre d'affaires", "le taux que tu as donné"], ["row", "Rémunération visée", eur(EX.pay), "net par mois"],
-  ], "D9", (EX.sales[0].note || ""));
+    ...EX.fixed.map((r) => ["row", r.label, eur(r.kept), r.low === r.high ? "par mois" : `par mois, de ${n0(r.low)} à ${eur(r.high)}`, r.status, r.note || ""]),
+    ...STAFF.map((p) => ["row", p.label, eur2(p.rate), `de l'heure, ${sumOf(p.hours)} h sur l'année`, p.status || "", p.note || ""]),
+    ...HELPERS.map((s) => ["row", s.helper.label, eur(s.helper.cost), "par date", "", s.helper.text]),
+    ...EX.shares.map((sh) => ["row", sh.label, pct0(sh.rate), sh.on === "all" ? "de toutes les ventes" : "de certaines ventes", "", sh.note || ""]),
+    ["section", "Toi"], ["row", "Cotisations", pct0(EX.contrib), "du chiffre d'affaires", "", "le taux que tu as donné"], ["row", "Rémunération visée", eur(EX.pay), "net par mois"],
+  ], "E6", (EX.sales[0].source || ""));
 
   const xIncome = () => xl("Compte de résultat", [300, 110, 70, 110, 70, 110, 70], [
     ["title", "Compte de résultat"],
-    ["sub", "En euros, sans TVA. Les années 2 et 3 : " + EX.growth.map((g) => g[0]).join(" puis ") + " de clients et de volumes."],
+    ["sub", "En euros, sans TVA. Les années 2 et 3 : " + EX.growth.map((g) => g[0]).join(" puis ") + " de ventes, chaque année sur la précédente."],
     ["head", "", yrs[0], "%", yrs[1], "%", yrs[2], "%"],
     ...EX.sales.map((s) => ["row", s.name, ...[Y1, Y2, Y3].flatMap((y, i) => [y.sale(s.key), share(y.sale(s.key), i)])]),
     ["total", "Chiffre d'affaires", ...P.flatMap((p) => [p.ca, "100 %"])],
@@ -721,6 +768,109 @@ export function forecast(EX) {
     ["Prev2-xl-emprunt", "Export, les prêts", xLoan, "Chaque prêt année par année (l'emprunt bancaire, le prêt d'honneur et son différé) : intérêts, capital et restant dû. Les aides en note."],
   ];
 
+  // ---------- 13. the dossier in PDF, for the bank ----------
+  // A4 landscape pages, as a PDF viewer shows them: the twelve months and the three years fit across; the
+  // assumptions are written out as sentences, each with its source.
+  const PW = 1123, PH = 794, PAGES = 5;
+  const disp = { fontFamily: "var(--font-display)", fontWeight: 800, letterSpacing: "-0.02em", color: "#2b1a2a" };
+  const page = (n, title, ...body) => T("div", { className: "pa", style: { width: 1280, height: 800, background: "#52565b", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" } },
+    T("div", { style: { width: PW, height: PH - 20, transform: "scale(0.99)", background: "#fff", boxShadow: "0 4px 18px rgba(0,0,0,.35)", boxSizing: "border-box", padding: "40px 56px 34px", display: "flex", flexDirection: "column", color: "#2b2530", fontSize: 12.5, lineHeight: 1.45 } },
+      n > 1 ? T("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 10.5, color: "#7a7380", borderBottom: "1px solid #e4dde2", paddingBottom: 8, marginBottom: 18 } }, T("span", {}, `${EX.venue}, prévisionnel ${Y} à ${Y + 2}`), T("span", {}, "Scénario de base, sans TVA")) : null,
+      n > 1 ? T("div", { style: { ...disp, fontSize: 24, marginBottom: 16 } }, title) : null,
+      T("div", { style: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: 16 } }, ...body),
+      T("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 10.5, color: "#7a7380", borderTop: "1px solid #e4dde2", paddingTop: 8 } }, T("span", {}, `Fait avec Comptoir ${EX.asOf.replace("au ", "le ")}`), T("span", {}, `${n} sur ${PAGES}`))));
+  const cellS = (j, kind) => ({ padding: "4px 8px", textAlign: j === 0 ? "left" : "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", ...(kind === "total" ? { fontWeight: 700, borderTop: "1px solid #2b1a2a" } : { borderTop: "1px solid #eee8ec" }), ...(kind === "sub" ? { color: "#7a7380" } : {}) });
+  // rows: [kind, label, ...values]; kind: row, total, sub
+  const ptab = (head, rows, widths) => T("table", { style: { width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 11.5 } },
+    T("colgroup", {}, ...widths.map((w) => T("col", { style: { width: w } }))),
+    T("thead", {}, T("tr", {}, ...head.map((h, j) => T("th", { style: { padding: "5px 8px", textAlign: j === 0 ? "left" : "right", background: "#f4eef2", color: "#4a2a45", fontWeight: 700 } }, h)))),
+    T("tbody", {}, ...rows.map(([kind, ...cells]) => T("tr", {}, ...cells.map((c, j) => T("td", { style: cellS(j, kind) }, j === 0 ? c : fx(c)))))));
+  const chip = (src) => T("span", { style: { display: "inline-block", fontSize: 10, fontWeight: 700, padding: "1px 7px", borderRadius: 9, marginLeft: 6, verticalAlign: "1px", ...(src === "Mesuré" || src === "Contrat" || src === "Devis" ? { background: "#e2f1e7", color: "#1f6b3c" } : { background: "#fbefd9", color: "#8a5a07" }) } }, src);
+  const kpi = (label, value, sub) => T("div", { style: { flex: 1, padding: "14px 16px", border: "1px solid #e4dde2", borderRadius: 10 } },
+    T("div", { style: { fontSize: 11, color: "#7a7380" } }, label), T("div", { style: { ...disp, fontSize: 26, margin: "4px 0 2px" } }, value), T("div", { style: { fontSize: 11, color: "#7a7380" } }, sub));
+  const h3 = (t) => T("div", { style: { ...disp, fontSize: 15, margin: "0 0 4px" } }, t);
+  const topMonth = (arr) => MONTH[arr.indexOf(Math.max(...arr))];
+  const sentence = (s) => {
+    const ca = eur(Y1.sale(s.key));
+    if (s.kind === "freq") return `${s.freq.h} clients par jour ouvert l'hiver, ${s.freq.e} l'été, pour un panier moyen de ${eur2(s.basket)} : ${ca} sur l'année.`;
+    if (s.kind === "volumes") return `${Math.max(...s.perMonth)} ${s.unit}s par mois, ${sumOf(s.pieces.map((p) => p[1]))} pièces par ${s.unit} pour ${eur(piecesValue(s))} : ${ca} sur l'année.`;
+    if (s.kind === "amount") return `${eur(s.year)} sur l'année${s.last ? ` (${eur(s.last.amount)} en ${Y - 1})` : ""}, surtout en ${topMonth(s.share)}.`;
+    return `${sumOf(s.dates.map((d, i) => (EX.season[i] ? d : 0)))} dates, ${s.people.h === s.people.e ? `${s.people.h} personnes` : `${s.people.h} personnes l'hiver, ${s.people.e} l'été`}, à ${eur(s.price)} : ${ca} sur l'année.`;
+  };
+  const para = (title, text, src, nt) => T("div", { style: { breakInside: "avoid", marginBottom: 10 } }, T("b", {}, title), src ? chip(src) : null, T("div", {}, text, nt ? T("span", { style: { color: "#7a7380" } }, ` ${nt}.`) : null));
+
+  const pCover = () => page(1, "", T("div", { style: { flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: 26 } },
+    T("div", {}, T("div", { style: { fontSize: 13, color: "#7a7380", textTransform: "uppercase", letterSpacing: "0.08em" } }, "Dossier prévisionnel"),
+      T("div", { style: { ...disp, fontSize: 44, lineHeight: 1.05, margin: "8px 0" } }, EX.venue), T("div", { style: { fontSize: 16, color: "#4a4450" } }, `${Y} à ${Y + 2}, la première année mois par mois. Sans TVA, franchise en base.`)),
+    T("div", { style: { display: "flex", gap: 14 } },
+      kpi(`Chiffre d'affaires ${Y}`, eur(CA1), `${EX.sales.length} ventes, ${OPEN} jours ouverts`),
+      kpi("Ce qui reste par mois", eur(NETM), `après cotisations, objectif ${eur(EX.pay)}`),
+      kpi("Besoins au départ", eur(NEEDS), `apport ${eur(EX.own)}, prêts ${eur(LOAN_SUM)}`),
+      kpi("Trésorerie au plus bas", eur(LOW.close), `fin ${MONTH[LOW.i]} ${Y}`)),
+    T("div", { style: { display: "flex", gap: 30, fontSize: 12.5, color: "#4a4450" } },
+      T("span", {}, `Ventes mesurées sur l'an passé : ${pct(MEASURED / CA1, 0)} du chiffre d'affaires`),
+      T("span", {}, `Dépenses sur devis ou contrat : ${pct(FIRM / FIX_ALL, 0)}`),
+      T("span", {}, `Seuil de rentabilité : ${eur(BE0)}, ${eur(BEPAY)} avec ta rémunération`))));
+  const pAssumptions = () => page(2, "Les hypothèses", T("div", { style: { columnCount: 2, columnGap: 40, fontSize: 12 } },
+    h3("Les ventes"),
+    ...EX.sales.map((s) => para(s.name, sentence(s), s.source, s.note)),
+    T("div", { style: { breakInside: "avoid" } }, h3("Le calendrier"), para("Jours ouverts", `${OPEN} jours sur l'année, ${closedText}. L'hiver de ${MONTH[EX.season.indexOf("h", 1)]} à ${MONTH[EX.season.indexOf("e") - 1]} et d'${MONTH[EX.season.lastIndexOf("e", 11) + 1]} à ${MONTH[11]}, l'été de ${MONTH[EX.season.indexOf("e")]} à ${MONTH[EX.season.lastIndexOf("e")]}.`)),
+    h3("Les charges"),
+    para("Chaque mois", `${eur(sumOf(EX.fixed.map((r) => r.kept)))} : ${EX.fixed.map((r) => `${lower(r.label)} ${eur(r.kept)}`).join(", ")}.${FC ? ` ${FC.label} à ${eur(FC.to)} dès février ${Y + FC.year - 1}.` : ""}`, `${EX.fixed.filter((r) => FIRM_SRC.includes(r.status)).length} sur ${EX.fixed.length} sur devis ou contrat`),
+    ...(STAFF.length || HELPERS.length ? [para("Personnel", [...STAFF.map((p) => `${lower(p.label)}, ${sumOf(p.hours)} h à ${eur2(p.rate)} de l'heure cotisations comprises`), ...HELPERS.map((s) => `${lower(s.helper.label)}, ${eur(s.helper.cost)} par date`)].join(" ; ") + ".")] : []),
+    para("En part des ventes", EX.shares.map((sh) => `${lower(sh.label)} ${pct0(sh.rate)} ${sh.on === "all" ? "de toutes les ventes" : `(${sh.text})`}`).join(", ") + "."),
+    para("Cotisations et rémunération", `Cotisations à ${pct0(EX.contrib)} du chiffre d'affaires, le taux donné. Rémunération visée de ${eur(EX.pay)} net par mois, prélevée dès février.`),
+    para("Les années 2 et 3", `Ventes ${EX.growth[0][0]} en ${Y + 1}, ${EX.growth[1][0]} en ${Y + 2}, chaque année sur la précédente.`)));
+  const pIncome = () => page(3, "Compte de résultat et seuil",
+    ptab(["", ...yrs], [
+      ["row", "Chiffre d'affaires", ...P.map((p) => p.ca)],
+      ["row", "Achats consommés", ...P.map((p) => -p.mat)],
+      ["row", "Charges externes", ...P.map((p) => -p.external)],
+      ["row", "Impôts et taxes", ...P.map((p) => -p.taxes)],
+      ...(STAFF1 ? [["row", "Charges de personnel", ...P.map((p) => -p.staff)]] : []),
+      ["row", "Cotisations de l'exploitant", ...P.map((p) => -p.contrib)],
+      ["total", "Excédent brut d'exploitation", ...P.map((p) => p.caf + p.interest)],
+      ["row", "Dotations aux amortissements", ...P.map((p) => -p.amort)],
+      ["row", "Charges financières", ...P.map((p) => -p.interest)],
+      ["total", "Résultat de l'exercice", ...P.map((p) => p.net)],
+      ["sub", "Par mois", ...P.map((p) => p.net / 12)],
+      ["row", "Capacité d'autofinancement", ...P.map((p) => p.caf)],
+    ], ["46%", "18%", "18%", "18%"]),
+    T("div", { style: { display: "flex", gap: 14 } },
+      kpi("Seuil sans te verser", eur(BE0), reach ? `atteint fin ${MONTH[reach.i]} ${Y}` : "pas atteint dans l'année"),
+      kpi(`Seuil avec ${eur(EX.pay)} par mois`, eur(BEPAY), CA1 >= BEPAY ? `dépassé de ${eur(CA1 - BEPAY)}` : `il manque ${eur(BEPAY - CA1)}`),
+      kpi("Taux de marge", pct(RATE), "cotisations déduites")));
+  const pCash = () => page(4, `Plan de trésorerie ${Y}`,
+    ptab(["", ...MONTHS, "Total"], [
+      ...cashRows.map(([l, f], k) => ["row", l, ...Y1.rows.map(f), k === 0 ? "" : sumOf(Y1.rows.map(f))]),
+      ["total", "Fin du mois", ...Y1.rows.map((r) => r.close), ""],
+    ], ["15%", ...MONTHS.map(() => "6.4%"), "8.2%"]),
+    T("div", { style: { fontSize: 12, color: "#4a4450" } }, `Au plus bas fin ${MONTH[LOW.i]} : ${eur(LOW.close)}. Les charges de l'année sont payées dans leur mois ; les amortissements ne sortent pas du compte.`));
+  const pFinancing = () => page(5, "Financement",
+    T("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32 } },
+      T("div", {}, h3("Plan de financement"), ptab(["", ...yrs], [
+        ["row", "Investissements", ...fin.map((f) => f.inv)], ["row", "Dépôt et stock", ...fin.map((f) => f.start)],
+        ["row", "Remboursement des prêts", ...fin.map((f) => f.cap)], ["row", "Prélèvements", ...fin.map((f) => f.draw)],
+        ["total", "Besoins", ...fin.map(need)],
+        ["row", "Apport", ...fin.map((f) => f.own)], ...LOANS.map((l, k) => ["row", l.L.label, ...fin.map((f) => f.loans[k])]),
+        ...(GRANTS.length ? [["row", "Aides", ...fin.map((f) => f.grant)]] : []), ["row", "Capacité d'autofinancement", ...fin.map((f) => f.caf)],
+        ["total", "Ressources", ...fin.map(res)],
+        ["total", "Trésorerie en fin d'année", ...closes],
+      ], ["46%", "18%", "18%", "18%"])),
+      T("div", {}, h3("Investissements"), ptab(["", "Retenu", "Amorti"], [
+        ...EX.invest.filter((r) => r[5]).map((r) => ["row", r[2], r[5], r[7] ? `${r[7]} ans` : ""]),
+        ["total", "Total", INV_KEPT, ""],
+      ], ["60%", "22%", "18%"]),
+        T("div", { style: { height: 14 } }),
+        h3("Prêts"), LOANS.length ? ptab(["", "Montant", "Par mois"], LOANS.map((l) => ["row", `${l.L.label}, ${l.L.rate ? pct0(l.L.rate) : "sans intérêt"}, ${l.L.months / 12} ans`, l.L.amount, eur2(l.payment)]), ["60%", "22%", "18%"]) : T("div", {}, "Aucun prêt."))));
+  const PDF = [
+    ["Prev2-pdf-couverture", "PDF, la couverture", pCover, "Le dossier pour la banque, en A4 paysage : la couverture dit l'essentiel en quatre chiffres, et sur quoi il repose (la part mesurée)."],
+    ["Prev2-pdf-hypotheses", "PDF, les hypothèses", pAssumptions, "Les hypothèses écrites en phrases, chacune avec sa source et sa note : ce que la banque lit pour croire les chiffres."],
+    ["Prev2-pdf-resultat", "PDF, le compte de résultat", pIncome, "Les trois années et le seuil."],
+    ["Prev2-pdf-tresorerie", "PDF, la trésorerie", pCash, "Les douze mois tiennent sur la largeur : c'est la raison du paysage."],
+    ["Prev2-pdf-financement", "PDF, le financement", pFinancing, "Le plan de financement, les investissements retenus et les prêts."],
+  ];
+
   return {
     figures: { Y1, Y2, Y3, PR, CA1, NET1, NETM, BE0, BEPAY, LOW, PR_LOW, BUSY, NEEDS },
     screens: [
@@ -728,6 +878,8 @@ export function forecast(EX) {
       ["Prev2-synthese", "Synthèse de la première année", scrSummary, "Remplace le mois type : l'année 1 entière, jusqu'aux cotisations et à « Ce qui te reste », comparé à la rémunération nette visée. Le seuil se lit sur l'année. Les amortissements et les intérêts entrent dans le résultat."],
       ["Prev2-ventes", "Les ventes, chacune à sa façon", () => scrSales(), "Choix 1 : chaque vente se prévoit comme elle se vend. Le salon par fréquentation × panier ; le panier type est fait de produits, donc son coût et son temps viennent des recettes. Une note dit d'où vient l'hypothèse (choix 10)."],
       ["Prev2-ventes-montant", "Une vente en montant sur l'année", scrSalesAmount, "Choix 3 : ce qui se vend sans produit fixé (mariages, entreprises) est un montant sur l'année, réparti par mois ; son coût suit les produits de son canal."],
+      ["Prev2-ventes-rdv", "Une vente en rendez-vous", scrSalesMeet, "Le brunch : un prix, les participants l'hiver et l'été, la formule de recettes qui donne le coût, les dates de chaque mois (zéro quand c'est fermé) et l'extra payé à chaque date, compté dans le personnel."],
+      ...(VOL ? [["Prev2-ventes-volumes", "Une vente en volumes", scrSalesVolumes, "Le marché : les pièces de chaque produit par marché, aux prix du canal ; le coût des recettes et l'emplacement ; le nombre de marchés de chaque mois."]] : []),
       ["Prev2-vente-nouvelle", "Ajouter une vente", () => scrSales(newSale), "Les quatre façons : fréquentation × panier, volumes par produit, rendez-vous (dates × participants × prix, avec une formule de recettes pour le coût), montant sur l'année."],
       ["Prev2-annee", "L'année mois par mois", scrYear, "Choix 2 : le calendrier remplace le % du mois type. Les jours ouverts de chaque mois (un mois fermé, les demi-journées comptées), la saison qui donne la fréquentation, puis chaque vente et ce qui te reste, mois par mois."],
       ["Prev2-charges", "Les charges", () => scrCharges(false), "Choix 5 : les charges de l'établissement, celles de chaque année payées dans leur mois, le personnel, celles en part des ventes, celles du démarrage. Comme un investissement, chaque charge a sa fourchette, le montant retenu et son statut (devis, contrat, à estimer). Le personnel : des heures par mois à un coût horaire cotisations comprises, ou un extra à chaque date d'un rendez-vous. En part des ventes : un taux sur certaines ventes (la carte) ou sur toutes (emballages et hygiène hors recettes). Une charge datée change de montant (le loyer)."],
@@ -737,8 +889,10 @@ export function forecast(EX) {
       ["Prev2-tresorerie", "Plan de trésorerie", scrCash, "Le démarrage le premier mois (apport, prêts, achats, dépôt), l'aide dans son mois, puis chaque mois : ventes, coûts, personnel, charges payées dans leur mois, cotisations, échéances et prélèvements. Sans TVA, pas de ligne de TVA ; un établissement qui la paie aurait la TVA versée (choix 8)."],
       ["Prev2-trois-ans", "Sur 3 ans", scr3Years, "Choix 7 : trois années, la première mois par mois, les suivantes par une évolution en % et les charges datées. C'est ce que demande une banque."],
       ["Prev2-scenario", "Un scénario prudent", scrScenario, "Les scénarios restent : une copie de la base avec ce qu'elle change, ici moins de clients et moins d'événements, comparée ligne à ligne."],
-      ["Prev2-export", "Exporter le prévisionnel", scrExport, "L'export suit le dossier d'une banque : compte de résultat sur 3 ans, plan de trésorerie, plan de financement, seuil et hypothèses avec leurs notes."],
+      ["Prev2-export", "Exporter le prévisionnel", () => scrExport(false), "L'export suit le dossier d'une banque : compte de résultat sur 3 ans, plan de trésorerie, plan de financement, seuil et hypothèses avec leurs notes."],
+      ["Prev2-export-pdf", "Exporter le dossier PDF", () => scrExport(true), "Le même export, au format PDF : un dossier en A4 paysage pour la banque, ses pages au choix. L'Excel reste pour le comptable."],
       ...SHEETS,
+      ...PDF,
     ],
   };
 }

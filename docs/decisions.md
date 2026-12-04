@@ -624,3 +624,14 @@ Decided by Bram on 2026-12-04, after comparing the proposed mockups of M4 with a
 10. Every assumption may carry a note saying where it comes from, carried into the export.
 
 The typical month gives way to a summary of the first year; the scenarios, the incomplete cost and the Excel export stay, the export following a bank's file (income statement over three years, cash plan, financing plan, break-even, assumptions with their notes).
+
+The same day, after the first mockups, Bram took these further choices:
+
+11. A charge has, like an investment, a low and a high estimate, the amount kept, its source and a note. A dated change is set in the charge's own inspector: from a month on, another amount.
+12. Staff: a person paid by the hour (an hourly cost with its contributions, hours for each month) or a helper paid at each date of a gathering. Staff is a line of its own in the result and the cash plan.
+13. The charges in a share of sales are a list: a rate on some sales (the card) or on all (hygiene and upkeep outside the recipes).
+14. Financing is a list beside the person's contribution: loans (a bank loan, an honour loan without interest, each with a rate, a duration and a deferral) and aids, each paid in its month. An aid counts in the cash plan and the financing plan, not in the result.
+15. Every assumption carries its source: measured, contract, quote, survey, estimated, to estimate. The summary shows the share of turnover measured on past sales and the share of spending on quotes or contracts.
+16. A sale may carry last year's figure for reference, and an amount over the year may take last year's monthly spread. Importing the till's sales history is not planned.
+17. The growth of years 2 and 3 is each year on the one before.
+18. Besides the Excel workbook for the accountant, a PDF dossier for the bank, in A4 landscape: a cover with the key figures, the assumptions written as sentences with their sources, the income statement and break-even, the cash plan, the financing.
