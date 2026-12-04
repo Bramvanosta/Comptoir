@@ -460,13 +460,17 @@ const scrDash = (over, look) => screen({ side: side("dash"), over,
 
 // ---------- Extras, sorted by Bram on 2026-12-04 ----------
 // the weather of each market, fetched for its place and date; the next one to prepare
-const WEATHER = [["Samedi 5 déc.", "Marché exemple du samedi", "pluie annoncée, 7°", "", "", "", "", "à préparer"], ...MK.map((m, i) => [m[0], i === 1 ? m[1] : "Marché exemple du samedi", ["pluie, 6°", "sec, 4°", "sec, 9°", "sec, 11°", "pluie, 8°"][i], m[2], m[3], m[4], m[5], m[6]])];
+const WEATHER = [...MK.map((m, i) => [m[0], i === 1 ? m[1] : "Marché exemple du samedi", ["pluie, 6°", "sec, 4°", "sec, 9°", "sec, 11°", "pluie, 8°"][i], m[2], m[3], m[4], m[5], m[6]])];
+// a market that comes back (every Saturday since September) proposes its next date; accepted, it opens to prepare
+const nextMarket = X("Callout", { tone: "info", icon: "store", title: "Samedi 5 déc., Marché exemple du samedi ?" }, T("div", { style: { display: "flex", alignItems: "center", gap: 12 } },
+  T("span", { style: { flex: 1 } }, "Tu y es chaque samedi depuis le 12 sept. Pluie annoncée, 7°."),
+  B("Pas ce samedi", { size: "small" }), B("Préparer", { size: "small", variant: "primary" })));
 const scrMarketsWeather = () => screen({ side: side("ven", "marches"), toolbar: marketsBar(),
-  content: X("Table", { columns: ["Marché", "Météo", end("Apporté"), end("Vendu"), end("Invendus"), end("Ventes TTC"), "Précision"],
-    rows: WEATHER.map((m, i) => ({ ...(i === 0 ? { selected: true } : {}), cells: [{ name: { hue: "green", icon: "store", title: m[0], subtitle: m[1] } },
+  content: [nextMarket, X("Table", { columns: ["Marché", "Météo", end("Apporté"), end("Vendu"), end("Invendus"), end("Ventes TTC"), "Précision"],
+    rows: WEATHER.map((m, i) => ({ ...(i === 0 ? { flagged: true } : {}), cells: [{ name: { hue: "green", icon: "store", title: m[0], subtitle: m[1] } },
       { text: m[2], numeric: false, tone: m[2].startsWith("pluie") ? undefined : "muted" }, m[3] ? { text: m[3] } : "", m[4] ? { text: m[4] } : "", m[5] ? { rate: m[5][0] + " %", tone: m[5][1] } : "", m[6] ? { text: m[6] } : "",
-      m[7] === "à préparer" ? { rate: "à préparer", tone: "good" } : precision(m[7])] })),
-    add: "Saisir un marché" }) });
+      precision(m[7])] })),
+    add: "Saisir un marché" })] });
 
 // prepare a market: what to bring, proposed from the markets before it and the weather announced
 // 45 × 5,00 + 30 × 3,80 + 60 × 1,60 + 55 × 2,20 + 30 × 3,00 = 646,00 € if everything goes
@@ -536,7 +540,7 @@ export const EXTRAS_BLOCK = {
   title: "Extras du jalon V",
   intro: "Les idées que tu as gardées le 4 déc. : préparer un marché avec la météo, la météo de chaque marché, une question posée en une phrase, les catégories de dépenses proposées, ce que l'assistant repère et les prix à revoir. Les analyses (le mois, l'année passée, le prévisionnel, les produits, le panier moyen) vivent dans le tableau de bord. Comptoir calcule chaque chiffre ; l'assistant lit, propose et explique.",
   rows: [
-    ["Encours-V-x-meteo", "La météo de chaque marché", scrMarketsWeather, "La météo du lieu et du jour de chaque marché, prise d'un service en ligne, gardée avec lui : un marché sous la pluie se compare aux marchés sous la pluie. Le prochain marché est à préparer."],
+    ["Encours-V-x-meteo", "La météo de chaque marché", scrMarketsWeather, "La météo du lieu et du jour de chaque marché, prise d'un service en ligne, gardée avec lui : un marché sous la pluie se compare aux marchés sous la pluie. Un marché qui revient (chaque samedi) propose sa prochaine date ; « Préparer » l'ajoute et ouvre sa préparation, « Pas ce samedi » la laisse."],
     ["Encours-V-x-preparer", "Préparer un marché", scrPrepare, "Ce qu'il faut apporter, proposé d'après les marchés comparables (même météo, même saison, l'an passé) et les invendus. Comptoir calcule les quantités et les ventes attendues ; l'assistant dit pourquoi. La liste s'imprime pour le labo."],
     ["Encours-V-x-question", "Une question en une phrase", () => scrDash(askSales), "⌘K, une question sur les ventes : l'assistant comprend la phrase, Comptoir trouve les chiffres et les compare à l'an passé. La même question passe par MCP depuis l'assistant."],
     ["Encours-V-x-depenses", "Les dépenses classées", scrSpendProposed, "Une ligne du relevé sans dépense en face devient une dépense ; l'assistant propose sa catégorie d'après les dépenses passées, Comptoir calcule la TVA. Rien n'est gardé sans toi."],
