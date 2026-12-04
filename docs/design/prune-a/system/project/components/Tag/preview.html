@@ -1,0 +1,13 @@
+<!-- @dsCard group="Marks" height=70 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Tag</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa pa-preview" }, h("div", { className: "pa-preview-row" }, h(P.Tag, { icon: "hand" }, "Travail 15 min"), h(P.Tag, { icon: "flame" }, "Four ventilé 25 min"), h(P.Tag, null, "Main d'oeuvre 5,00 €"), h(P.Tag, { icon: "triangle-alert", tone: "warn" }, "Four à sole 35 min, non relié"), h(P.Tag, { tone: "outline" }, "Ajouter un temps")));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>
