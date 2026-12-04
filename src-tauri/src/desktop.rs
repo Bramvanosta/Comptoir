@@ -226,7 +226,7 @@ fn native_item(
 
 /// The export chosen in the menu, on the database of the application. Before the database is open,
 /// or when it could not be, there is nothing to export.
-async fn export(app: AppHandle) {
+pub(crate) async fn export(app: AppHandle) {
     let Some(database) = app.try_state::<Database>() else {
         return;
     };
@@ -292,7 +292,7 @@ fn replacing_confirmed(pressed: &rfd::MessageDialogResult) -> bool {
 
 /// The import chosen in the menu, into the database of the application. Before the database is
 /// open, or when it could not be, there is nothing to import into.
-async fn import(app: AppHandle) {
+pub(crate) async fn import(app: AppHandle) {
     let Some(database) = app.try_state::<Database>() else {
         return;
     };

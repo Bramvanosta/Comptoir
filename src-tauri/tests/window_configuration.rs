@@ -71,3 +71,24 @@ fn cpt_25_6_ac3_the_capability_grants_the_drag_and_no_other_api_of_the_core_than
         ]
     );
 }
+
+#[test]
+fn cpt_25_14_ac3_the_capability_grants_the_export_the_import_and_the_read_of_the_last_export() {
+    let capability = read("capabilities/default.json");
+    let permissions: Vec<&str> = capability["permissions"]
+        .as_array()
+        .expect("its permissions")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    for permission in [
+        "allow-start-export",
+        "allow-start-import",
+        "allow-read-last-export",
+    ] {
+        assert!(
+            permissions.contains(&permission),
+            "the capability does not grant {permission}"
+        );
+    }
+}
