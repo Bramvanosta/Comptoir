@@ -1,4 +1,5 @@
-import { FlameIcon, HandIcon, type Icon, SnowflakeIcon, Tag } from "@comptoir/ui";
+import { FlameIcon, HandIcon, type Icon, SnowflakeIcon, type StepTime, Tag } from "@comptoir/ui";
+import type { TFunction } from "i18next";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type { Step } from "./recipe-steps.ts";
@@ -62,6 +63,33 @@ export function StepTimeTags({ step }: { readonly step: Step }): ReactElement {
       )}
     </>
   );
+}
+
+/**
+ * The times of a step as a `StepRow` of the technical sheet takes them, each as the core wrote it:
+ * `Travail 15 min`, `Four 25 min`, `Repos 2 h`; none for a step without a time.
+ */
+export function timesOfAStep(t: TFunction, step: Step): readonly StepTime[] {
+  const { workingTime, appliance, restingTime } = step;
+  return [
+    ...(workingTime === null
+      ? []
+      : [{ icon: HandIcon, label: t("recipes.steps.working", { time: workingTime.shown }) }]),
+    ...(appliance === null
+      ? []
+      : [
+          {
+            icon: FlameIcon,
+            label: t("recipes.steps.appliance", {
+              name: appliance.name,
+              time: appliance.time.shown,
+            }),
+          },
+        ]),
+    ...(restingTime === null
+      ? []
+      : [{ icon: SnowflakeIcon, label: t("recipes.steps.resting", { time: restingTime.shown }) }]),
+  ];
 }
 
 /** Whether a step has a time, which its pills show. */
