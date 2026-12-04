@@ -8,18 +8,18 @@ The delivery targets, their order and the list of epics. The format of a ticket 
 | D0 | Desktop foundations | The Tauri application on macOS holding the existing screens, the Rust workspace and its dependency rules, SQLite and its migrations, the kernel ported, CI for Rust, the release workflow up to a signed and notarized DMG with signed updates. Nothing new to use, but the application installs. The example data is loaded in M1, once the contexts it fills are ported | 15, written in full |
 | M1 | Recipes and material cost | On the station, without signing in: articles, suppliers, offers and dated prices, recipes that nest, with their steps and times, their technical sheet and the material cost of each, the Activity page, the export and the import of the data. The assistant reads and writes the same through the local MCP server. The contexts are ported from TypeScript to Rust, the screens kept | 72 written for the Rust core on 2026-12-02 (the port of each context, the journeys on the core, the export and the import, the local MCP server, the tickets not merged rewritten, and the 18 of epic 23, the interface on the WebKit of Safari 13.1); 33 merged for the web, the specification of the port; 8 canceled, CPT-18.11 among them |
 | M2 | Full cost and margins | Labour and energy computed from the steps, the power of the appliances, fixed charges and rates, channels with their prices, VAT and packaging: the full cost broken down and the margin per channel, with the labour switch | 29, written in full |
-| M3 | Suppliers and control of the assistant | The supplier report, the Activity page with undo and the requests to validate; the assistant reads the report and the journal. The first usable version is complete | titled |
+| M3 | Suppliers and control of the assistant | The supplier report, the Activity page with undo and the requests to validate; the assistant reads the report and the journal. The first usable version is complete | titled, with their mockups |
 | S | Synchronisation | A synchronisation server set in the application, the same core in a server mode, deployed by whoever runs it; a second station shares the data. The last write wins. The server also serves a remote MCP endpoint, for an assistant on the web such as ChatGPT (docs/decisions.md, "The assistant from ChatGPT on the web") | to title |
-| M4 | Forecast | The forecast built on the costs of M1 to M3 | to title |
+| M4 | Forecast | The forecast built on the costs of M1 to M3: a typical month and its break-even, the year, the cash plan, scenarios and the Excel export | titled |
 | M5 | Invoice reading | Supplier invoices read from a photo or a PDF, feeding the dated prices | to title |
 | Mobile | Mobile application | A native mobile application, offline, with the same core and the same synchronisation | to title |
 | R1 | First signed release | The end of D0: a signed and notarized DMG from the new public repository, updating itself; the checks by hand of M1 (`m1-checks-by-hand.md`) | CPT-18.5 to CPT-18.8 |
 | IA1 | A recipe from a photo | A recipe read from a photo of its sheet into a draft the person checks before it is created; the first real test by the pastry chef | to title |
 | UI | Redesign on Prune A | The interface redesigned on Prune A, mocked up by its own session | to title |
-| AL | Allergens, nutrition values and labels | An article's allergens and values per 100 g; a recipe's drawn from its ingredients, on its technical sheet, in a tab Étiquette and on the printed sheet; printed alone as a poster, window labels (8 to an A4 sheet) and the product label with ingredients, allergens and values (21 to a sheet). Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-al.mjs`) | to write |
-| IA | AI in the application | The other uses of the analysis of 2026-12-03: steps from a text, steps rewritten, a recipe reviewed, the palette that reads a sentence, the panel Demander, allergens proposed | to title |
+| AL | Allergens, nutrition values and labels | An article's allergens and values per 100 g; a recipe's drawn from its ingredients, on its technical sheet, in a tab Étiquette and on the printed sheet; printed alone as a poster, window labels (8 to an A4 sheet) and the product label with ingredients, allergens and values (21 to a sheet). Mockups validated by Bram on 2026-12-04 (`docs/design/prune-a/build/screens-al.mjs`) | titled |
+| IA | AI in the application | The other uses of the analysis of 2026-12-03: steps from a text, steps rewritten, a recipe reviewed, the palette that reads a sentence, a recipe from a text, the panel Demander, allergens proposed, a product's label read | titled |
 
-The tickets of M0, M1 and M2 are written in full; the mockups of M1 were validated by Bram on 2026-11-30, those of M2 on 2026-12-01. Those of AL were validated on 2026-12-04, the nutrition values joining the allergens ([`../decisions.md`](../decisions.md), "A recipe's allergens and nutrition values, in milestone AL"); its tickets are to write. Those of M3 are titled in the notes of their epic's README, and written once the screens of their slice are mocked up and validated (Q-603).
+The tickets of M0, M1 and M2 are written in full; the mockups of M1 were validated by Bram on 2026-11-30, those of M2 on 2026-12-01. Those of AL were validated on 2026-12-04, the nutrition values joining the allergens ([`../decisions.md`](../decisions.md), "A recipe's allergens and nutrition values, in milestone AL"); its tickets are titled in the notes of epic 26 and written in full when AL approaches. Those of M3, M4 and IA are titled in the notes of their epic's README, each with its mockups on the Prune A canvas, and written once Bram validates those screens (Q-603).
 
 Where earlier documents say "M1" for the first usable version, it now means M1 to M3. The application became a desktop application on 2026-12-02 ([`../decisions.md`](../decisions.md), "A desktop application"): D0 comes before the rest of M1, and the tickets of M1 and M2 written for the web are rewritten for the port before they start, their acceptance criteria kept where the behaviour is the same.
 
@@ -52,8 +52,13 @@ The order after M1, decided by Bram on 2026-12-03 ([`../decisions.md`](../decisi
 | [21](21-export-and-import/README.md) | Export and import | M1 |
 | 22 | Synchronisation | S |
 | [23](23-interface-on-safari-13-1/README.md) | The interface on the WebKit of Safari 13.1 | M1 |
+| 24 | A recipe from a photo | IA1 |
+| 25 | Redesign on Prune A | UI |
+| [26](26-allergens-nutrition-labels/README.md) | Allergens, nutrition values and labels | AL |
+| [27](27-forecast/README.md) | Forecast | M4 |
+| [28](28-ai-in-the-application/README.md) | AI in the application | IA |
 
-Epic numbers are never reused. The forecast and invoice reading get their epics when M4 approaches.
+Epic numbers are never reused. Epics 24 and 25 are written on their own branches (IA1, UI). Invoice reading gets its epic when M5 approaches.
 
 ## Order
 
