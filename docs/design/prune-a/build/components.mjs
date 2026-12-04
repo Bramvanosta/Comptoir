@@ -63,7 +63,7 @@ A push button, 28 points high (22 in \`size="small"\`), \`radius-6\`, its label 
 A button that is an icon alone, square (28 or 22 points). \`icon\`, \`label\` (required: the accessible name and the tooltip), \`variant\` (\`plain\` by default, \`default\` with a border), \`size\`, \`dim\` (an unavailable direction, as forward with no history).
 `, preview: box(`h(P.IconButton, { icon: "chevron-left", label: "Précédent" }), h(P.IconButton, { icon: "chevron-right", label: "Suivant", dim: true }), h(P.IconButton, { icon: "ellipsis", label: "Plus", variant: "default" }), h(P.IconButton, { icon: "trash-2", label: "Retirer" }), h(P.IconButton, { icon: "trash-2", label: "Retirer", size: "small" })`) },
   { name: "Segmented", group: "Actions", height: 110, readme: `
-A segmented control drawn as macOS draws it: a \`track\` and a raised \`track-thumb\` under the chosen segment. One look everywhere, toolbar or form.
+A segmented control drawn as macOS draws it: a \`track\` and a raised \`track-thumb\` under the chosen segment. One look everywhere, toolbar or form. As wide as its segments, inline: never stretched to the width of its field or column.
 
 - \`items\`: strings, or \`{ label, icon }\`. \`selected\`: the chosen index. \`size\`: \`small\` inside a section head. \`label\`: the group's accessible name.
 - Two to four segments that switch a view or pick one value. More than four: a \`PopUpButton\`.
