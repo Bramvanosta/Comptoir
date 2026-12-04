@@ -7,9 +7,9 @@
 //   node scripts/release-preflight.mjs --output "$GITHUB_OUTPUT"
 //
 // The job `release` of release.yml runs it with each secret's presence only
-// (`HAS_<NAME>: ${{ secrets.<NAME> != '' }}`), never a value. It writes `signed=true|false` for the
-// jobs after it. The Apple set alone for now; the updater set comes with the update archive
-// (CPT-18.7). Node.js built-ins only: the release job installs nothing.
+// (`HAS_<NAME>: ${{ secrets.<NAME> != '' }}`), never a value. It writes `signed=true|false` (the
+// Apple set) and `updates=on|off` (the updater set, CPT-18.7) for the jobs after it. Node.js
+// built-ins only: the release job installs nothing.
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -28,6 +28,12 @@ export const SETS = {
       "APPLE_API_KEY_P8",
     ],
     output: ["signed", "true", "false"],
+  },
+  updater: {
+    what: "the signature of the update archive and the update feed",
+    without: "no update archive is made or signed and no update is published",
+    names: ["TAURI_SIGNING_PRIVATE_KEY", "TAURI_SIGNING_PRIVATE_KEY_PASSWORD"],
+    output: ["updates", "on", "off"],
   },
 };
 

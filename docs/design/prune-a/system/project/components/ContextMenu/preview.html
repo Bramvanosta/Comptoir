@@ -1,0 +1,13 @@
+<!-- @dsCard group="Overlays" height=260 -->
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>ContextMenu</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&amp;display=swap"></head>
+<body style="margin:0">
+<div id="root"></div>
+<script>
+  var P = window.Prune, h = React.createElement, F = React.Fragment;
+  var view = h("div", { className: "pa", style: { position: "relative", height: 260, background: "var(--bg)" } }, h(P.ContextMenu, { x: 16, y: 16, items: [{ label: "Ouvrir", shortcut: "⏎" }, { label: "Ouvrir dans une nouvelle fenêtre", shortcut: "⌘⏎" }, { label: "Fiche technique", shortcut: "⌘E" }, "-", { label: "Dupliquer", shortcut: "⌘D", highlighted: true }, { label: "Imprimer la fiche…", shortcut: "⌘P" }, "-", { label: "Supprimer…", shortcut: "⌘⌫" }] }));
+  ReactDOM.createRoot(document.getElementById("root")).render(view);
+</script>
+</body>
+</html>

@@ -406,6 +406,53 @@ Decided by Bram on 2026-12-03: "Et pourquoi attendre le 6 décembre ? Go mainten
 
 - CPT-23.12 takes `focus-trap` 8.2.6 (2026-11-22) now rather than on 2026-12-06, when it would have been published two weeks. It is the release that stops the delayed return of the focus of a released trap from overriding a trap opened since, which the dialog and the popover need; its release notes are read as for any dependency.
 
+### Prune A for the macOS application
+
+Decided by Bram on 2026-12-03, asked which of the three Mac directions the design system is built on: "Pars sur A".
+
+- The macOS application takes the direction Prune A of [`design/mac-proposals/prune.html`](design/mac-proposals/prune.html): the Mac frame (a plum sidebar under the traffic lights, a unified toolbar, an inspector on the right), the system font for the interface and Bricolage Grotesque for titles and figures, the segmented controls drawn the Mac way. Prune B and Prune C are not kept.
+- Its screens are rebuilt from a design system of tokens and components rather than drawn screen by screen, Bram having found the hand-drawn mockups uneven in alignment and size: the design system "Comptoir, Prune A" and a canvas of its screens, both artifacts, their sources kept under `docs/design/prune-a/`. The tokens of `packages/ui` change only with the tickets of the slice that takes them, once Bram has validated the screens.
+
+### How a recipe or an article gets its icon
+
+Decided by Bram on 2026-12-03, asked whether the icon is found from the name by a lexicon and chosen by hand, or by AI as well: "Lexique + choix manuel".
+
+- The icon is a value of the recipe or the article, kept with it, out of the catalogue of the design system Prune A (99 icons in six groups, [`design/prune-a/build/pastry.mjs`](design/prune-a/build/pastry.mjs)). It is not guessed again at each display.
+- When a recipe or an article is created, its icon is suggested from its name by a lexicon of French keywords per icon, compared without accents, plurals or capitals; the first word of the name wins when several match, the icon of the category when none does. The core makes the match, as for any calculation (see "The interface only shows").
+- It is changed by hand: a click on the badge opens the grid of the catalogue, searched with the same keywords. No AI suggests the icon; the MCP connector can still write it like any other value.
+
+### What the assistant's connector adds
+
+Decided by Bram on 2026-12-03, asked how the assistant would import a recipe found elsewhere (a brioche asked of an assistant, then written into Comptoir), and which of four additions to the connector he wanted.
+
+- **A recipe in one write.** "Oui il faut du changement en lot ! On doit pas faire 20 écritures pour une recette complète". The connector gains writes in bulk: a whole recipe (its yield, category, components, with the articles they need, and steps) is written by one call rather than one call per component and per step. As Q-209 holds for bulk changes, it reaches the application as one request to validate on the Activity page (Q-416), which the person checks and accepts or refuses as a whole.
+- **A guided import.** "Oui c'est excellent ça". The server offers an MCP prompt to add a recipe, which leads the assistant to look for the articles that already exist before creating one, to ask the person for what is missing (a price, a weight), and to end with a summary of what it wrote.
+- **Every operation.** "On doit tout couvrir alors". The connector covers every operation the application offers, deletions, the order of steps and the categories included, so that what the assistant writes can be corrected through it; deletions stay validated in the application (Q-209).
+- **Questions asked by the server.** MCP elicitation, by which the server asks the person through the client, waits: "on le fera plus tard avec l'ouverture du MCP au serveur", with the remote endpoint of the synchronisation server ("The assistant from ChatGPT on the web"). Until then the assistant asks its questions in the conversation.
+- The tickets of the connector take these when they are written or rewritten; this entry changes no ticket by itself.
+
+### The technical sheet on paper, and the allergens
+
+Decided by Bram on 2026-12-03, looking at the printed sheets of Prune A (the Impression page of the Prune A canvas, `docs/design/prune-a/build/print.mjs`).
+
+- **Readability before one page.** "si c'est trop long tout le déroulé sur 1 page, on enlève cette contrainte, je préfère la lisibilité". The type of a printed sheet never shrinks to fit; a long method continues on the next page, and a step never breaks across two pages.
+- **Two layouts.** A dossier, "page de garde, tout bien séparé": a cover (category, name, yield, the times, a timeline of the method, what to prepare first, the allergens), then one page per group (the mise en place, the method on as many pages as it needs, the allergens). And a tight sheet "à imprimer et mettre dans un classeur": the mise en place in a narrow column, the method in a wide one, continued full width on a second page when it is long. Q-409 still holds: no cost on paper.
+- **Allergens on paper.** "il faudrait ajouter les allergènes dans le dossier complet et en PDF seul (à imprimer seul en grand ou petit en mode étiquette)". The fourteen allergens of the regulation, drawn from the ingredients of a recipe and of its bases, appear in the dossier and print on their own, as a poster or as a sheet of labels. Each has an icon of the catalogue (the group "Allergènes"). The catalog idea "Allergens per recipe" (sorted first on 2026-11-30) is therefore wanted; milestone AL carries it ("The order of the milestones after M1").
+
+### What leaves the Mac when a recipe's cost is asked about
+
+Decided by Bram on 2026-12-03, choice G of the proposal of AI inside the application ([`product/analyses/2026-12-03-ai-in-app.md`](product/analyses/2026-12-03-ai-in-app.md)), on the mockups of the panel "Demander": "ok pour G, comme tu recommandes".
+
+- When a question about one recipe is asked in the panel "Demander", its cost breakdown and the other suppliers' offers of its articles are sent with the question, so the answer speaks of the core's figures instead of guessing them. Only that recipe, only from that panel, and Réglages says so.
+- The margins, the charges and the journal never leave the Mac. The model still computes nothing: every figure shown is the core's.
+- This entry builds nothing by itself. Choice A was answered with "The order of the milestones after M1", choices B to F in "AI in the application, choices B to F".
+
+### Where the AI settings live
+
+Decided by Bram on 2026-12-03, asked whether the settings of the AI inside the application should be a pane of the proposed Réglages window: "Oui, un onglet Assistant dans les Réglages".
+
+- The AI settings (on or off, the Anthropic API key kept in the Keychain, the month's count and its cap, what leaves the Mac) sit in the Assistant tab of Réglages, under the MCP connector, not in a pane of their own. Drawn in the Prune A screens `Reglages-assistant` and `IA-reglages`.
+
 ### The name of an appliance in the totals of the steps
 
 Claude's call, 2026-12-03, for CPT-07.9; Bram can reverse it.
@@ -450,7 +497,7 @@ The ideas of the catalog outside any milestone (selling, production, the laborat
 
 ### AI in the application, choices B to F
 
-Decided by Bram on 2026-12-03, as recommended by the analysis of AI in the application of the same day (`docs/product/analyses/2026-12-03-ai-in-app.md`, on the branch of the redesign until it is merged), for IA1 and the uses after it:
+Decided by Bram on 2026-12-03, as recommended by the analysis of AI in the application of the same day ([`product/analyses/2026-12-03-ai-in-app.md`](product/analyses/2026-12-03-ai-in-app.md)), for IA1 and the uses after it:
 
 - B. Claude through Anthropic's API: its larger model for photos and PDFs, its small one for short texts, behind a port of the core so another provider can be plugged. The screens name no model.
 - C. Bram's own API key, typed once in the tab Assistant of the Réglages and kept in the macOS Keychain by the core; no relay.
@@ -493,3 +540,152 @@ Claude's calls, 2026-12-03, for CPT-18.5; Bram can reverse each.
 - `scripts/check-release-commit.sh` stops with its own message when no run of `ci.yml` for the push of the commit to `main` exists after its wait.
 - The jobs `attach` and `publish` set up no Node, since they run no Node script, and `publish` checks nothing out. The release notes say how to install, that the build is unsigned and how to verify a file; there is no CHANGELOG to read them from (out of scope).
 - The scripts and their `node --test` suites sit in `scripts/`, as the ticket says, not in `packages/tooling`: the jobs around the build run them on a fresh Node 24 that installs nothing. `pnpm check:release` runs the suites, in `pnpm check` after `check:scripts`; the tests that read the workflows import `yaml` 2.9.1, already in the lockfile through `packages/tooling`, now also a development dependency of the root.
+
+### The signature, the notarization and the DMG
+
+Claude's calls, 2026-12-03, for CPT-18.6; Bram can reverse each.
+
+- The signing job is Ranch's `sign-macos` and its scripts are Ranch's `scripts/ci-keychain.sh` and `scripts/sign-macos.mjs`, without the updater archive (CPT-18.7): the keychain named `comptoir-signing.keychain-db`, the product name read from the `productName` of `tauri.conf.json`, never written, and an application handed under another name refused. A `tauri.conf.json` without a product name, with entitlements or with the hardened runtime off is refused before any tool runs.
+- In the signing job the packed application is checked against the build's sha256 and unpacked before the step that imports the certificate, where Ranch imports first: a swapped artifact stops the job before any key is on the runner.
+- The signing job's artifact is the DMG alone (`macos-dmg`), its sha256 the job's output, and `attach` checks the DMG against it as it checked the packed application, file alone and sha256; `SHA256SUMS-macos.txt` and the attestation then cover the DMG. The packed application `.app.tar.gz` no longer ships.
+- The job `release` gives `signed` to the jobs after it, and its notes say how to install the DMG and, by `signed`, either that the application is signed and notarized or how to open an ad hoc build.
+- The DMG is made by `hdiutil` as HFS+ and UDZO, as Ranch's, which High Sierra mounts; the hardened runtime and the secure timestamp are kept for an application whose minimum system is 10.13, since the systems before them ignore both.
+- The signing job's time limit is Ranch's, 150 minutes, for two notarizations each waited for up to two hours by `notarytool`; it is adjusted once measured.
+- A deviation from the ticket's Evidence, which named a run without the Apple set: Bram put the whole set in the environment `release` on 2026-12-03, so the first tag is signed, and the ad hoc path could only be run by removing secrets. It is covered by the tests of the steps and of `sign-macos.mjs`; the first tag proves the signed path (`tickets/18-desktop-shell-release/evidence/18.6.md`).
+- Claude's call, 2026-12-03, after the first run of `v0.1.0-rc.1` failed at `notarytool` with `invalidAsn1`: the secret `APPLE_API_KEY_P8` was written as given, and a key pasted from a password manager is not always a clean PEM. `scripts/apple-api-key.mjs` now writes it, from the step's environment, normalized to a PKCS#8 PEM (quotes and spaces, literal `\n`, CRLF, one line, the body alone without its BEGIN and END lines) and checked with `crypto.createPrivateKey` as an EC P-256 key before any notarization; a refusal names what is wrong and nothing of the value. The secret is left as Bram pasted it.
+
+### The signed update archive and its feed
+
+Claude's calls, 2026-12-03, for CPT-18.7; Bram can reverse each.
+
+- `plugins.updater.pubkey` in `tauri.conf.json` is Bram's public key (key id `5CC110C78059111E`), made by `pnpm tauri signer generate` and given on 2026-12-03, so no public key of a test pair ever goes into the configuration, as the ticket foresaw until his: the preflight turns the updates on as soon as the two secrets are there. The tests sign with a throwaway pair made by the Tauri CLI 2.12.6 for them alone (`scripts/fixtures/minisign/`, password `test-password`), and a tauri.conf.json written by the test that trusts it; a test checks that the repository's configuration trusts Bram's key id, not that pair.
+- `plugins.updater` holds the `pubkey` and the `endpoints` only, the configuration 18.7 needs; the plugin itself, its registration and its permissions are CPT-18.8's. Tauri reads `plugins` as a free map (tauri-utils 2.10.4, `PluginConfig`), so a configuration without the plugin builds as before. `bundle.createUpdaterArtifacts` is written `false`, where it was left at that default, so that a test can hold it there.
+- The archive is `Comptoir.app.tar.gz`, without its version, as Tauri's bundler and Ranch name it: the release and its tag carry the version. Made in the signing job from the application as it ships, also in an ad hoc build when the updater set is there.
+- The signing job's artifact is `macos-signed`: the DMG, and the archive with its `.sig` when the updates are on, with the `SHA256SUMS-macos.txt` the job writes, whose sha256 is its output `sums`, in place of the DMG's sha256 of CPT-18.6. `attach` checks that sums file against it, that the artifact holds exactly the files of the run and that the sums list exactly them, then each file, as Ranch's attach does; the attestation then covers the archive and its `.sig` as well as the DMG.
+- `scripts/attach-release.sh` gets back Ranch's keeping of an update the feed already serves, as CPT-18.5 deferred it: the published archive is found by its suffix `.app.tar.gz`, verified with `minisign.mjs verify`, so `attach` sets up Node 24. A folder with nothing to attach stops before any call to `gh`.
+- `scripts/publish-update.mjs` is Ranch's without its notes from a CHANGELOG, which Comptoir has not, nor its `--notes`: the notes are `Comptoir <version>`, which the dialog of CPT-18.8 does not show anyway. Its keys are `darwin-aarch64` and `darwin-x86_64` alone, the `OS-ARCH` keys of Tauri's updater page (read on 2026-12-03) for the two kinds of Mac; the product name is read from `tauri.conf.json`.
+- `scripts/set-version.mjs` switches the endpoint of a pre-release to `rc.json` and stops, before it writes anything, when the stable endpoint is not in `tauri.conf.json` once or is not one of `plugins.updater.endpoints`; a stable tag leaves the endpoint as it is.
+- The job `publish` checks out and sets up Node 24 for `publish-update.mjs`, holds no environment and no secret, and takes the `.sig` from the release, which `attach` checked against the signing job's sums. The rule of the workflow's test on Node now reads the scripts a step runs, since `attach-release.sh` runs Node.
+- The release notes stay about the DMG: the archive is for the updater, not for a person.
+
+
+### Updates inside the application
+
+Claude's calls, 2026-12-03, for CPT-18.8; Bram can reverse each.
+
+- The core decides whether the feed's release is an update: the plugin is built with `version_comparator(|_, _| true)`, so it answers the feed's release whatever its version, and `check_for_update` compares it with the running version as semantic versions (`semver` 1.0.28, already in the lockfile through Tauri). The port `Updater` has three operations, the feed, the download (which answers a download failed or a signature refused, told apart by the plugin's error) and the install, so that an archive whose signature does not verify never reaches the install. The update the plugin found is kept by its adapter for the download and the install that follow, so that what is installed is what the dialog named, without a second read of the feed.
+- The refusals are `UpdateRefusal`: no update, a feed unreadable, a read-only place (the disk image or App Translocation, one sentence for both, the ticket's), a download failed, a signature refused and an install failed, the last for an archive the plugin could not put in place. The dialog that says a failure has the ticket's title and a fixed sentence by kind ("Le téléchargement n'a pas abouti.", "Sa signature n'est pas celle de Comptoir.", "Comptoir n'a pas pu être remplacé."), what the updater said going to the standard error, as for the commands since CPT-18.3.
+- The day of the check is the day at the station (`SystemStationTime`), kept in a file `last-update-check` of the folder of the data rather than in the database: no migration, no export or import holds it. It is recorded once the feed answered, an update or none, so that "Plus tard" waits for the next day and a feed out of reach is asked again at the next start.
+- A development build reads no feed, as Ranch's: it runs from no bundle an update could replace. No variable of the environment turns the check off, which Ranch has: a release with no feed reachable only says so on its standard error.
+- The alert that offers the update is made with rfd, as the confirmation of an import, so that only a press on "Installer et redémarrer" installs; its default button, the one Return presses, is "Plus tard", because the alert opens on its own at start while a person may be typing in the window.
+- The updater's client trusts the roots of `webpki-root-certs` 1.0.12 (2026-11-10) alone, given through the plugin's `configure_client` with reqwest's `tls_certs_only`: the verifier reqwest uses otherwise, rustls-platform-verifier, calls `SecTrustEvaluateWithError`, which macOS 10.14 introduced, and a binary built for 10.13 binds that call lazily, so High Sierra would end the application at its first update check. A root added to Mozilla's list reaches the stations with a release that updates the crate.
+- The x86_64 slice of every binary of the bundle may bind `SecTrustEvaluateWithError` lazily only: a bind at load would stop the application from starting on High Sierra. rustc 1.100.1 binds a call of a function of a framework lazily for a target of 10.13 (checked on 2026-12-03 with `dyld_info -fixups` on a small program), but nothing holds it there, so the job `build-macos` checks it on the real bundle, after the check of the architectures, with the `dyld_info` of macOS 15 (`xcrun dyldinfo` is gone from current Xcodes): the step "Check that High Sierra binds nothing it lacks at load", held by a rule of `scripts/release-workflow.test.mjs` and its mutation. The list of the symbols it looks for holds that one, the one a dependency is known to call.
+- The read of the feed times out after 30 seconds and the download after 10 minutes. No progress is shown during the download in D0, which has no validated mockup for it: after "Installer et redémarrer" nothing moves until the application starts again or the failure is said, a known limit for Bram's human test.
+- The application is opened again with its own arguments, without a `-psn_...` that LaunchServices may have given it.
+- The client of the updater installs ring's provider of rustls itself (`rustls` 0.23.46, the version and the feature the plugin resolves), so that it builds whether or not the plugin installed it first. The tests build the errors of a signature with `minisign-verify` 0.3.0 and `base64` 0.23.1, development dependencies at the versions the plugin resolves.
+- `tauri-plugin-updater` keeps its default features (rustls with ring, the proxy of the system, zip for Windows alone), as Ranch's. Of what it added to the lockfile, `rustls` was taken at 0.23.46, `zip` at 9.8.0 and `constant_time_eq` at 0.6.1, the latest releases published two weeks before, where cargo took newer ones. No process plugin: the start again is a detached shell of the application's own, and `restart` is Tauri's.
+- The ticket's Evidence, a screenshot of the dialog, is taken in Bram's human test: no automated run launches the application.
+
+### The phone drawn as iOS draws it
+
+Decided by Bram on 2026-12-04, in a comment on the mockups of the milestone Mobile: the phone is to look native to Apple. The mockups of the phone (`docs/design/prune-a/build/screens-mobile.mjs`) now take iOS's own chrome: the system font at iOS's sizes, Liquid Glass for the tab bar (a floating capsule), the buttons of the navigation bar (round), the menus and the keyboard, capsule buttons, inset grouped lists, the channel of the margins chosen in a pull-down menu. Comptoir keeps its colours, its badges and its rates. The application of the Mac is not concerned.
+
+### A recipe's allergens and nutrition values, in milestone AL
+
+Decided by Bram on 2026-12-04, on proposals drawn apart the same day. The nutrition values join the allergens in milestone AL: they are no longer an idea for later. The screens are in `docs/design/prune-a/build/screens-al.mjs` and replace the earlier tab "Allergènes":
+
+- An article has its allergens and its values per 100 g, shown together in the table of the articles and its inspector, and typed together in one sheet, "Modifier…".
+- A recipe's allergens and values are drawn from its components. They show in the narrow column of the technical sheet, the allergens as tags and a piece's values in four lines. Each has a "Détail…" that opens a sheet: the allergens with the component that brings each, what the recipe does not contain and each component's allergens; the values per 100 g and per piece, and what each component brings.
+- A third tab beside "Fiche technique" and "Édition", "Étiquette", keeps every detail: the allergens, the values table, what is still to type, and the product label as it prints.
+- "Imprimer…" there offers three formats: the poster of the allergens (A4), the window labels (8 to an A4 sheet) and the product labels with ingredients and values (21 to an A4 sheet). A sheet of labels mixes recipes: the tab's recipe first, others added, each with its number of labels.
+
+### One product label
+
+Decided by Bram on 2026-12-04, on Claude's proposal of the same day. There is one product label: the one milestone AL draws from the recipe (its ingredients by weight, the allergens in bold, the values per 100 g), printed on A4 sheets from the tab "Étiquette". The idea of the labels of the laboratory (the catalog's "Labels for takeaway and grocery") is no second label but this one completed: a name of sale, a net weight, how to store it, the lot and the use-by date of the batch, and the label printer beside the A4 sheets. Its mockups start from AL's label.
+
+### The drinks in milestone M2
+
+Decided by Bram on 2026-12-04: "la partie recettes des boissons devrait arriver rapidement aussi, même avant M4 pour l'intégrer dans le prévi aussi". Asked where to place it, he chose "Dans M2". The order of the milestones does not change.
+
+- A drink is a recipe of one cup, in a category "Boissons", with its full cost and its margin per channel, like any recipe. The forecast of M4 counts the drinks like any recipe.
+- As the mockup draws it, to validate with it, a component can be "sur demande, hors coût" (the milk offered with a tea): it is on the recipe and its sheet, its cost is shown, and it is not counted in the recipe's cost.
+- The idea mockups of the cost of a cup become the M2 screens `Boissons` and `Boisson-tasse` (`docs/design/prune-a/build/screens-m2.mjs`), validated with the other mockups of M2.
+
+### The tickets of M2 rewritten for the Rust core and Prune A
+
+Claude's calls, 2026-12-04, when Bram asked to rewrite the tickets of M2 at once ("On rewrite M2 de suite"); Bram can reverse each.
+
+- The criteria use the figures of the core's example data; a Prune A mockup gives the layout and the wording, and the evidence compares what both show. The core's exact figures replace the mockups' rounded ones (2,79 € for 2,80 €, 72,2 % for 72,3 %, 16,5 % for 16,6 %).
+- The example data change: the citron vert gets an offer at 2,00 € / kg, which makes the tart complete; the entremets takes the role of the incomplete recipe, its purée de framboise without a price replacing the gelatine ("au moins 16,65 €", where the mockup draws 21,40 €); the bases get the induction hob and the mixer on their steps, so that the tart's figures of the mockups hold (3,74 €, 44,93 €).
+- No phone and no narrow window (P-12); whatever was per account is per station; the connector's tools are those of the local MCP server; Rentabilité is an area of the sidebar with Canaux, Établissement and Appareils, ⌘3 opening Canaux; a fixed charge has no note.
+- The venue is made by the core when it opens a database without one, or imports an export of M1, with the system's time zone, subject to VAT and without a name; a name once given cannot be emptied. The time adapter reads the venue's zone at each reading, so the application and the MCP server agree without a restart.
+- A charge that stops gets an amount of zero from its day; deleting a charge is for one typed by mistake, with the banner "Annuler" (P-16).
+- No deletion of an appliance or of a channel in M2 (Q-1105). A step whose name matches an appliance, accents and case ignored, uses it.
+- A channel is created by its name alone, its VAT, flat amount and target optional. A product with no rate of its own and none on its channel has its price excluding VAT missing. A sold recipe's yield cannot become a mass or a volume, and a sold article cannot become packaging; the refusal names the channels.
+- An incomplete cost gives no minimum price, and its channel cards say "au plus" for the margin. "Relier" opens Appareils, "Le saisir" the screen where the missing setting is typed.
+- The labour switch is the toolbar button "Main d'oeuvre", remembered by the station, with "Avec la main d'oeuvre ⇧⌘L" in the menu Présentation. "À regarder" replaces "À compléter" in the sidebar.
+- A component on demand is set from the right-click of its row, which the mockup does not draw; the table "Ce qu'il y a dans une tasse" shows under a category whose recipes all yield one cup.
+- The splits: CPT-11.8, CPT-11.9 and CPT-11.10, CPT-12.7 to CPT-12.9, CPT-13.7 to CPT-13.11 and CPT-14.12 were split by layer from the tickets written for the web, as the port of M1 was; CPT-14.13 and CPT-14.14 are the drinks.
+
+Decided by Bram the same day on the two points left to him: "Rouge comme Q-1009, et le nom seulement sur Établissement". A margin rate under its target is red however close it is, amber staying for an incomplete cost, and the mockups now draw it so; the name of the venue is typed on Établissement alone, and the Réglages lose "Nom de l'établissement".
+
+### The mockups of the drinks, M3 and IA validated
+
+Decided by Bram on 2026-12-04: "M2 : je valide les maquettes boissons. M3 : je valide les maquettes. AI : je valide les maquettes."
+
+- The drinks of M2 (`Boissons`, `Boisson-tasse`), the screens of M3 (`screens-m3.mjs`) and those of IA (the page "IA" of the canvas) are validated. The tickets of M3 and IA stay titled in their epic until the milestone approaches (Q-603).
+- The point left in epic 16: a single price change asked by the assistant is not a request. It is applied at once, as Q-209 says, and sits in the journal. The requests keep the deletion, the bulk change of 6 prices and the recipe written in one call, all three covered by Q-209 and "A recipe in one write". `Activite-demandes` now shows three requests and the price in the journal.
+- R1 is done (Bram, the same day).
+
+### The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5
+
+Decided by Bram on 2026-12-04, on Claude's recommendations of the same day: "Pour M4, ok pour tes 2 suggestions. Je pense que tout impression PDF (étiquettes, fiches) devrait aussi passer par cet outil pour mieux maîtriser, non ? AL : OK. M5 : OK."
+
+- **The Excel workbook** of the forecast is written by the core with `rust_xlsxwriter`, so the local MCP server can export it too. The version is chosen when CPT-27.15 is written.
+- **Every PDF is made in the core with Typst** (`typst` and `typst-pdf`, as a library): the dossier of the forecast, the technical sheet, the poster of the allergens and the labels. Typst lays out the pages, repeats the head of a table and places a label to the tenth of a millimetre, on every Mac, High Sierra included, where WebKit prints nothing before macOS 11 and repeats no table head. The application prints the PDF through the system's print sheet or saves it. The engine is built as its own crate from its first line. This replaces the webview print planned for CPT-07.7 ("Printing" in options.md and the calls on CPT-07.7 above), which is rewritten before it starts; the screens and the layouts drawn stay.
+- **AL, the label.** An article has an optional name for the label (a variant of its name, "farine de blé" for "Farine T55"), its name by default. The values per 100 g use the weight of one baked piece, or of the whole cake, typed on the recipe after weighing it once; until it is typed, the values are incomplete. The research of the same day on the rules (Regulation (EU) 1169/2011 and the Code de la consommation, R412-11 to R412-14) is taken as the frame:
+  - sold loose, packed at the customer's request or prepacked for direct sale, a product shows its name and its allergens on it or next to it; the poster of the fourteen allergens alone does not do it, and serves the tea room as the written notice of R412-14;
+  - a craftsman selling his own products is very likely exempt from the nutrition declaration (Annex V, point 19, no figure given); the values printed are voluntary and then follow its order and rounding;
+  - the product label of AL serves direct sale; a product prepacked for any other sale needs the net quantity, the date, the storage and the operator's address, left out of AL;
+  - "peut contenir" is voluntary and must not mislead; the text of the product label is at least 1.2 mm high (x-height);
+  - the articles of the regulation are checked on EUR-Lex and Légifrance before CPT-26.8 and CPT-26.12 are written.
+- **M5.** The mockups are validated. The price kept from an invoice follows the venue: including VAT for a venue without VAT, which cannot recover it, excluding VAT otherwise. A photo from the iPhone arrives as in IA1, by AirDrop then a drop on the window; the menu loses the capture from the iPhone. The files of the invoices are kept beside the database and carried by the export of the data, as the proof of each price.
+
+### The forecast, redrawn from a spreadsheet
+
+Decided by Bram on 2026-12-04, after comparing the proposed mockups of M4 with a forecast he had made in a spreadsheet (charges, investments and turnover in two workbooks, kept private). He followed Claude's ten recommendations and gave his status: no VAT (franchise). The forecast was redrawn in `screens-m4-next.mjs`, shown on the canvas page "En cours" until he confirmed it.
+
+1. Each sale is forecast the way it is sold, chosen per sale: visitors a day times an average basket (the basket made of products, so its cost and time come from the recipes), pieces per product, gatherings (dates times participants times a price, a formula of recipes for the cost), or an amount over the year spread by month (what sells without a fixed product: weddings, private events).
+2. The calendar replaces the share of the typical month: the days open each month (a month closed, half days counted) and the season, which sets the visitors a day.
+3. Gatherings and amounts over the year as in 1; an amount's cost follows the products of its channel.
+4. Investments are a list by category: a low and a high estimate, the amount kept, a status, a note and an optional depreciation period. Depreciation counts in the result, not in the cash plan.
+5. Charges: those of the venue, those of each year paid in their month, those in a share of sales (the card payment fee), and those of the start (deposit, starting stock, setting up). A dated charge changes its amount (a rent that rises).
+6. The person gives a contribution rate, on turnover or on their pay as their status says, and the net pay they aim for. The screens show the result, the contributions and what is left, against that aim and the target hourly rate. The tool decides no rate.
+7. Three years: the first month by month, the next two by a change in % and the dated charges.
+8. VAT follows the venue's setting: without VAT nothing says "hors taxes"; with VAT the cash plan shows the VAT paid each month or quarter.
+9. A loan has an amount, a rate and a duration; the schedule is computed, the interest in the result, the capital in the cash plan, beside the person's own contribution.
+10. Every assumption may carry a note saying where it comes from, carried into the export.
+
+The typical month gives way to a summary of the first year; the scenarios, the incomplete cost and the Excel export stay, the export following a bank's file (income statement over three years, cash plan, financing plan, break-even, assumptions with their notes).
+
+The same day, after the first mockups, Bram took these further choices:
+
+11. A charge has, like an investment, a low and a high estimate, the amount kept, its source and a note. A dated change is set in the charge's own inspector: from a month on, another amount.
+12. Staff: a person paid by the hour (an hourly cost with its contributions, hours for each month) or a helper paid at each date of a gathering. Staff is a line of its own in the result and the cash plan.
+13. The charges in a share of sales are a list: a rate on some sales (the card) or on all (hygiene and upkeep outside the recipes).
+14. Financing is a list beside the person's contribution: loans (a bank loan, an honour loan without interest, each with a rate, a duration and a deferral) and aids, each paid in its month. An aid counts in the cash plan and the financing plan, not in the result.
+15. Every assumption carries its source: measured, contract, quote, survey, estimated, to estimate. The summary shows the share of turnover measured on past sales and the share of spending on quotes or contracts.
+16. A sale may carry last year's figure for reference, and an amount over the year may take last year's monthly spread. Importing the till's sales history is not planned.
+17. The growth of years 2 and 3 is each year on the one before.
+18. Besides the Excel workbook for the accountant, a PDF dossier for the bank, in A4 landscape, thirteen pages before any page that goes on: a cover with the key figures; the project, written by the person at export, with the turnover of each month by sale; the sales one by one, then what each brings and keeps and each month; the assumptions written as sentences with their sources, the sales then the calendar and the charges; the charges with their ranges and sources; the income statement and break-even; the cash plan, then the account at the end of each month as a curve with its lowest point, its highest and the year end; years 2 and 3 in brief, money in, money out and the end of each month; the financing; the scenarios, as many as the person keeps, each with its column and its line on the account curve (solid for the base, then dashed, dotted, dash and dot, so they read apart in black and white; with more than one, the figures of each month sit in a row per line under the curve, not on the lines), and what the pay and the cash become if sales vary. The Excel workbook keeps every figure the dossier gives, with a cash sheet for each of the three years, and is laid out to be read as it opens: no gridlines, a tinted head and tinted totals, figures aligned right with their heads, the values the person typed in blue, the same red as the dossier for trouble.
+19. A sale by market is forecast either product by product or as one amount per market, its costs following the products of its channel; the person switches at any time.
+20. The PDF dossier is written for any reader (a bank, a town hall, a partner): in the third person, never "you", and it does not name Comptoir; its footer gives the date it was drawn up. Each page opens with one sentence to retain, computed by the core. It carries the venue's logo and colour from Établissement: a coloured cover and a thin colour rule on each page, the charts in one colour, and nothing said by colour alone, so it reads the same printed in black and white. Nothing ever runs past a page: a part that does not fit moves whole to the next page, under the page's title and "(suite)", and a table longer than what is left breaks between two rows, its head repeated and its total on the last part; the type never shrinks to fit and a row never breaks. In every table a column of figures is as wide as its longest figure, the months or the years side by side share one width, and the labels or the long text take the rest. A figure that tells of trouble when it is under zero (the cash, the result, the pay) is printed in red with its minus sign, so it still reads in black and white; a charge, negative by nature, stays black, and nothing is printed in green.
+21. The assistant serves the forecast in four ways, under the rules of the assistant (nothing leaves the Mac without a gesture, the sheet says what leaves and what it costs, Comptoir computes every figure, what is kept goes through the usual commands): a forecast made in a spreadsheet becomes a draft, each value keeping its cell as source and what does not hold flagged (a total that is not the sum of its lines, a typed payment, sales in a closed month, a charge already counted in the recipes); "Relire" gives remarks, not corrections; the export proposes the presentation text of the dossier; and a sentence in the palette becomes a scenario, with what it gives computed before it is created.
+
+Confirmed by Bram on 2026-12-04: "c'est validé". The redrawn screens replace those of M4 in `docs/design/prune-a/build/screens-m4.mjs`, on the page "Jalons suivants" of the canvas, and the page "En cours" is empty. Epic 27 is rewritten on them, its tickets titled until M4 approaches; the four uses of the AI go with milestone IA (CPT-27.18).
+
+The same day Bram chose how the redrawn forecast keeps the incomplete cost ("Le redessiner", rather than blocking the computation): a sale whose cost lacks a price is computed without it and says so. The costs read "au moins", the margin, the result and what is left "au plus", in the warn tone, and the break-even can only be higher; the summary names what is missing with "Donner un prix", the sale reads "Coût incomplet" in Ventes, and the export stays possible, its sheet saying what is missing and the dossier and the workbook saying it in a note. Mockups `Previsionnel-incomplet`, `Previsionnel-ventes-incomplet`, `Previsionnel-export-incomplet`; ticket CPT-27.9.
+
+### IA1 merged
+
+Decided by Bram on 2026-12-04, once the follow-ups of Prune A were merged: "Tu peux merge la stack IA1 aussi comme ça la pile repart d'un main propre". The stack of epic 24, CPT-24.1 to CPT-24.9, is merged into main by squash, before the pastry chef's test of the flow, which stays a human test of IA1 (`tickets/milestones.md`); the stack of the redesign starts again from main.
