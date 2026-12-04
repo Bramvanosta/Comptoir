@@ -22,7 +22,7 @@ export interface ButtonProps extends Children { variant?: "default" | "primary" 
 export interface IconButtonProps { icon: IconName; label: string; variant?: "plain" | "default"; size?: "regular" | "small"; dim?: boolean; onClick?: () => void }
 export interface SegmentedProps { items: (string | { label: string; icon?: IconName })[]; selected?: number; size?: "regular" | "small"; label?: string }
 export interface SearchFieldProps { placeholder: string; value?: string; shortcut?: string; width?: number }
-export interface PopUpButtonProps { value: string; label?: string; icon?: IconName; width?: number | string }
+export interface PopUpButtonProps { value: string; label?: string; icon?: IconName; width?: number | string; fill?: boolean }
 export interface TextFieldProps { value?: string; placeholder?: string; align?: "start" | "end"; numeric?: boolean; focused?: boolean; width?: number | string; label?: string }
 export interface FieldProps extends Children { label?: string; hint?: string; span?: number }
 export interface FieldGridProps extends Children { columns?: string; align?: "start" | "end" | "center" }

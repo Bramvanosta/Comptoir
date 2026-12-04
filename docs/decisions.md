@@ -624,3 +624,106 @@ Decided by Bram on 2026-12-04. Asked whether the Prune A reference counts as the
 - P-25. An update is downloaded at start without a word and installed when Comptoir quits, a card at the foot of the sidebar offering "Redémarrer"; the window of its notes opens for "Nouveautés" and for "Rechercher les mises à jour…".
 - The versions of M1 of the screens that Prune A drew with figures of M2 or M3 are not drawn again for a validation: the tickets describe them, from section 2 of the specification, and their screenshots are compared with the mockup in their evidence.
 
+### The phone drawn as iOS draws it
+
+Decided by Bram on 2026-12-04, in a comment on the mockups of the milestone Mobile: the phone is to look native to Apple. The mockups of the phone (`docs/design/prune-a/build/screens-mobile.mjs`) now take iOS's own chrome: the system font at iOS's sizes, Liquid Glass for the tab bar (a floating capsule), the buttons of the navigation bar (round), the menus and the keyboard, capsule buttons, inset grouped lists, the channel of the margins chosen in a pull-down menu. Comptoir keeps its colours, its badges and its rates. The application of the Mac is not concerned.
+
+### A recipe's allergens and nutrition values, in milestone AL
+
+Decided by Bram on 2026-12-04, on proposals drawn apart the same day. The nutrition values join the allergens in milestone AL: they are no longer an idea for later. The screens are in `docs/design/prune-a/build/screens-al.mjs` and replace the earlier tab "Allergènes":
+
+- An article has its allergens and its values per 100 g, shown together in the table of the articles and its inspector, and typed together in one sheet, "Modifier…".
+- A recipe's allergens and values are drawn from its components. They show in the narrow column of the technical sheet, the allergens as tags and a piece's values in four lines. Each has a "Détail…" that opens a sheet: the allergens with the component that brings each, what the recipe does not contain and each component's allergens; the values per 100 g and per piece, and what each component brings.
+- A third tab beside "Fiche technique" and "Édition", "Étiquette", keeps every detail: the allergens, the values table, what is still to type, and the product label as it prints.
+- "Imprimer…" there offers three formats: the poster of the allergens (A4), the window labels (8 to an A4 sheet) and the product labels with ingredients and values (21 to an A4 sheet). A sheet of labels mixes recipes: the tab's recipe first, others added, each with its number of labels.
+
+### One product label
+
+Decided by Bram on 2026-12-04, on Claude's proposal of the same day. There is one product label: the one milestone AL draws from the recipe (its ingredients by weight, the allergens in bold, the values per 100 g), printed on A4 sheets from the tab "Étiquette". The idea of the labels of the laboratory (the catalog's "Labels for takeaway and grocery") is no second label but this one completed: a name of sale, a net weight, how to store it, the lot and the use-by date of the batch, and the label printer beside the A4 sheets. Its mockups start from AL's label.
+
+### The drinks in milestone M2
+
+Decided by Bram on 2026-12-04: "la partie recettes des boissons devrait arriver rapidement aussi, même avant M4 pour l'intégrer dans le prévi aussi". Asked where to place it, he chose "Dans M2". The order of the milestones does not change.
+
+- A drink is a recipe of one cup, in a category "Boissons", with its full cost and its margin per channel, like any recipe. The forecast of M4 counts the drinks like any recipe.
+- As the mockup draws it, to validate with it, a component can be "sur demande, hors coût" (the milk offered with a tea): it is on the recipe and its sheet, its cost is shown, and it is not counted in the recipe's cost.
+- The idea mockups of the cost of a cup become the M2 screens `Boissons` and `Boisson-tasse` (`docs/design/prune-a/build/screens-m2.mjs`), validated with the other mockups of M2.
+
+### The tickets of M2 rewritten for the Rust core and Prune A
+
+Claude's calls, 2026-12-04, when Bram asked to rewrite the tickets of M2 at once ("On rewrite M2 de suite"); Bram can reverse each.
+
+- The criteria use the figures of the core's example data; a Prune A mockup gives the layout and the wording, and the evidence compares what both show. The core's exact figures replace the mockups' rounded ones (2,79 € for 2,80 €, 72,2 % for 72,3 %, 16,5 % for 16,6 %).
+- The example data change: the citron vert gets an offer at 2,00 € / kg, which makes the tart complete; the entremets takes the role of the incomplete recipe, its purée de framboise without a price replacing the gelatine ("au moins 16,65 €", where the mockup draws 21,40 €); the bases get the induction hob and the mixer on their steps, so that the tart's figures of the mockups hold (3,74 €, 44,93 €).
+- No phone and no narrow window (P-12); whatever was per account is per station; the connector's tools are those of the local MCP server; Rentabilité is an area of the sidebar with Canaux, Établissement and Appareils, ⌘3 opening Canaux; a fixed charge has no note.
+- The venue is made by the core when it opens a database without one, or imports an export of M1, with the system's time zone, subject to VAT and without a name; a name once given cannot be emptied. The time adapter reads the venue's zone at each reading, so the application and the MCP server agree without a restart.
+- A charge that stops gets an amount of zero from its day; deleting a charge is for one typed by mistake, with the banner "Annuler" (P-16).
+- No deletion of an appliance or of a channel in M2 (Q-1105). A step whose name matches an appliance, accents and case ignored, uses it.
+- A channel is created by its name alone, its VAT, flat amount and target optional. A product with no rate of its own and none on its channel has its price excluding VAT missing. A sold recipe's yield cannot become a mass or a volume, and a sold article cannot become packaging; the refusal names the channels.
+- An incomplete cost gives no minimum price, and its channel cards say "au plus" for the margin. "Relier" opens Appareils, "Le saisir" the screen where the missing setting is typed.
+- The labour switch is the toolbar button "Main d'oeuvre", remembered by the station, with "Avec la main d'oeuvre ⇧⌘L" in the menu Présentation. "À regarder" replaces "À compléter" in the sidebar.
+- A component on demand is set from the right-click of its row, which the mockup does not draw; the table "Ce qu'il y a dans une tasse" shows under a category whose recipes all yield one cup.
+- The splits: CPT-11.8, CPT-11.9 and CPT-11.10, CPT-12.7 to CPT-12.9, CPT-13.7 to CPT-13.11 and CPT-14.12 were split by layer from the tickets written for the web, as the port of M1 was; CPT-14.13 and CPT-14.14 are the drinks.
+
+Decided by Bram the same day on the two points left to him: "Rouge comme Q-1009, et le nom seulement sur Établissement". A margin rate under its target is red however close it is, amber staying for an incomplete cost, and the mockups now draw it so; the name of the venue is typed on Établissement alone, and the Réglages lose "Nom de l'établissement".
+
+### The mockups of the drinks, M3 and IA validated
+
+Decided by Bram on 2026-12-04: "M2 : je valide les maquettes boissons. M3 : je valide les maquettes. AI : je valide les maquettes."
+
+- The drinks of M2 (`Boissons`, `Boisson-tasse`), the screens of M3 (`screens-m3.mjs`) and those of IA (the page "IA" of the canvas) are validated. The tickets of M3 and IA stay titled in their epic until the milestone approaches (Q-603).
+- The point left in epic 16: a single price change asked by the assistant is not a request. It is applied at once, as Q-209 says, and sits in the journal. The requests keep the deletion, the bulk change of 6 prices and the recipe written in one call, all three covered by Q-209 and "A recipe in one write". `Activite-demandes` now shows three requests and the price in the journal.
+- R1 is done (Bram, the same day).
+
+### The exports of M4, every PDF made in the core, the labels of AL and the invoices of M5
+
+Decided by Bram on 2026-12-04, on Claude's recommendations of the same day: "Pour M4, ok pour tes 2 suggestions. Je pense que tout impression PDF (étiquettes, fiches) devrait aussi passer par cet outil pour mieux maîtriser, non ? AL : OK. M5 : OK."
+
+- **The Excel workbook** of the forecast is written by the core with `rust_xlsxwriter`, so the local MCP server can export it too. The version is chosen when CPT-27.15 is written.
+- **Every PDF is made in the core with Typst** (`typst` and `typst-pdf`, as a library): the dossier of the forecast, the technical sheet, the poster of the allergens and the labels. Typst lays out the pages, repeats the head of a table and places a label to the tenth of a millimetre, on every Mac, High Sierra included, where WebKit prints nothing before macOS 11 and repeats no table head. The application prints the PDF through the system's print sheet or saves it. The engine is built as its own crate from its first line. This replaces the webview print planned for CPT-07.7 ("Printing" in options.md and the calls on CPT-07.7 above), which is rewritten before it starts; the screens and the layouts drawn stay.
+- **AL, the label.** An article has an optional name for the label (a variant of its name, "farine de blé" for "Farine T55"), its name by default. The values per 100 g use the weight of one baked piece, or of the whole cake, typed on the recipe after weighing it once; until it is typed, the values are incomplete. The research of the same day on the rules (Regulation (EU) 1169/2011 and the Code de la consommation, R412-11 to R412-14) is taken as the frame:
+  - sold loose, packed at the customer's request or prepacked for direct sale, a product shows its name and its allergens on it or next to it; the poster of the fourteen allergens alone does not do it, and serves the tea room as the written notice of R412-14;
+  - a craftsman selling his own products is very likely exempt from the nutrition declaration (Annex V, point 19, no figure given); the values printed are voluntary and then follow its order and rounding;
+  - the product label of AL serves direct sale; a product prepacked for any other sale needs the net quantity, the date, the storage and the operator's address, left out of AL;
+  - "peut contenir" is voluntary and must not mislead; the text of the product label is at least 1.2 mm high (x-height);
+  - the articles of the regulation are checked on EUR-Lex and Légifrance before CPT-26.8 and CPT-26.12 are written.
+- **M5.** The mockups are validated. The price kept from an invoice follows the venue: including VAT for a venue without VAT, which cannot recover it, excluding VAT otherwise. A photo from the iPhone arrives as in IA1, by AirDrop then a drop on the window; the menu loses the capture from the iPhone. The files of the invoices are kept beside the database and carried by the export of the data, as the proof of each price.
+
+### The forecast, redrawn from a spreadsheet
+
+Decided by Bram on 2026-12-04, after comparing the proposed mockups of M4 with a forecast he had made in a spreadsheet (charges, investments and turnover in two workbooks, kept private). He followed Claude's ten recommendations and gave his status: no VAT (franchise). The forecast was redrawn in `screens-m4-next.mjs`, shown on the canvas page "En cours" until he confirmed it.
+
+1. Each sale is forecast the way it is sold, chosen per sale: visitors a day times an average basket (the basket made of products, so its cost and time come from the recipes), pieces per product, gatherings (dates times participants times a price, a formula of recipes for the cost), or an amount over the year spread by month (what sells without a fixed product: weddings, private events).
+2. The calendar replaces the share of the typical month: the days open each month (a month closed, half days counted) and the season, which sets the visitors a day.
+3. Gatherings and amounts over the year as in 1; an amount's cost follows the products of its channel.
+4. Investments are a list by category: a low and a high estimate, the amount kept, a status, a note and an optional depreciation period. Depreciation counts in the result, not in the cash plan.
+5. Charges: those of the venue, those of each year paid in their month, those in a share of sales (the card payment fee), and those of the start (deposit, starting stock, setting up). A dated charge changes its amount (a rent that rises).
+6. The person gives a contribution rate, on turnover or on their pay as their status says, and the net pay they aim for. The screens show the result, the contributions and what is left, against that aim and the target hourly rate. The tool decides no rate.
+7. Three years: the first month by month, the next two by a change in % and the dated charges.
+8. VAT follows the venue's setting: without VAT nothing says "hors taxes"; with VAT the cash plan shows the VAT paid each month or quarter.
+9. A loan has an amount, a rate and a duration; the schedule is computed, the interest in the result, the capital in the cash plan, beside the person's own contribution.
+10. Every assumption may carry a note saying where it comes from, carried into the export.
+
+The typical month gives way to a summary of the first year; the scenarios, the incomplete cost and the Excel export stay, the export following a bank's file (income statement over three years, cash plan, financing plan, break-even, assumptions with their notes).
+
+The same day, after the first mockups, Bram took these further choices:
+
+11. A charge has, like an investment, a low and a high estimate, the amount kept, its source and a note. A dated change is set in the charge's own inspector: from a month on, another amount.
+12. Staff: a person paid by the hour (an hourly cost with its contributions, hours for each month) or a helper paid at each date of a gathering. Staff is a line of its own in the result and the cash plan.
+13. The charges in a share of sales are a list: a rate on some sales (the card) or on all (hygiene and upkeep outside the recipes).
+14. Financing is a list beside the person's contribution: loans (a bank loan, an honour loan without interest, each with a rate, a duration and a deferral) and aids, each paid in its month. An aid counts in the cash plan and the financing plan, not in the result.
+15. Every assumption carries its source: measured, contract, quote, survey, estimated, to estimate. The summary shows the share of turnover measured on past sales and the share of spending on quotes or contracts.
+16. A sale may carry last year's figure for reference, and an amount over the year may take last year's monthly spread. Importing the till's sales history is not planned.
+17. The growth of years 2 and 3 is each year on the one before.
+18. Besides the Excel workbook for the accountant, a PDF dossier for the bank, in A4 landscape, thirteen pages before any page that goes on: a cover with the key figures; the project, written by the person at export, with the turnover of each month by sale; the sales one by one, then what each brings and keeps and each month; the assumptions written as sentences with their sources, the sales then the calendar and the charges; the charges with their ranges and sources; the income statement and break-even; the cash plan, then the account at the end of each month as a curve with its lowest point, its highest and the year end; years 2 and 3 in brief, money in, money out and the end of each month; the financing; the scenarios, as many as the person keeps, each with its column and its line on the account curve (solid for the base, then dashed, dotted, dash and dot, so they read apart in black and white; with more than one, the figures of each month sit in a row per line under the curve, not on the lines), and what the pay and the cash become if sales vary. The Excel workbook keeps every figure the dossier gives, with a cash sheet for each of the three years, and is laid out to be read as it opens: no gridlines, a tinted head and tinted totals, figures aligned right with their heads, the values the person typed in blue, the same red as the dossier for trouble.
+19. A sale by market is forecast either product by product or as one amount per market, its costs following the products of its channel; the person switches at any time.
+20. The PDF dossier is written for any reader (a bank, a town hall, a partner): in the third person, never "you", and it does not name Comptoir; its footer gives the date it was drawn up. Each page opens with one sentence to retain, computed by the core. It carries the venue's logo and colour from Établissement: a coloured cover and a thin colour rule on each page, the charts in one colour, and nothing said by colour alone, so it reads the same printed in black and white. Nothing ever runs past a page: a part that does not fit moves whole to the next page, under the page's title and "(suite)", and a table longer than what is left breaks between two rows, its head repeated and its total on the last part; the type never shrinks to fit and a row never breaks. In every table a column of figures is as wide as its longest figure, the months or the years side by side share one width, and the labels or the long text take the rest. A figure that tells of trouble when it is under zero (the cash, the result, the pay) is printed in red with its minus sign, so it still reads in black and white; a charge, negative by nature, stays black, and nothing is printed in green.
+21. The assistant serves the forecast in four ways, under the rules of the assistant (nothing leaves the Mac without a gesture, the sheet says what leaves and what it costs, Comptoir computes every figure, what is kept goes through the usual commands): a forecast made in a spreadsheet becomes a draft, each value keeping its cell as source and what does not hold flagged (a total that is not the sum of its lines, a typed payment, sales in a closed month, a charge already counted in the recipes); "Relire" gives remarks, not corrections; the export proposes the presentation text of the dossier; and a sentence in the palette becomes a scenario, with what it gives computed before it is created.
+
+Confirmed by Bram on 2026-12-04: "c'est validé". The redrawn screens replace those of M4 in `docs/design/prune-a/build/screens-m4.mjs`, on the page "Jalons suivants" of the canvas, and the page "En cours" is empty. Epic 27 is rewritten on them, its tickets titled until M4 approaches; the four uses of the AI go with milestone IA (CPT-27.18).
+
+The same day Bram chose how the redrawn forecast keeps the incomplete cost ("Le redessiner", rather than blocking the computation): a sale whose cost lacks a price is computed without it and says so. The costs read "au moins", the margin, the result and what is left "au plus", in the warn tone, and the break-even can only be higher; the summary names what is missing with "Donner un prix", the sale reads "Coût incomplet" in Ventes, and the export stays possible, its sheet saying what is missing and the dossier and the workbook saying it in a note. Mockups `Previsionnel-incomplet`, `Previsionnel-ventes-incomplet`, `Previsionnel-export-incomplet`; ticket CPT-27.9.
+
+### IA1 merged
+
+Decided by Bram on 2026-12-04, once the follow-ups of Prune A were merged: "Tu peux merge la stack IA1 aussi comme ça la pile repart d'un main propre". The stack of epic 24, CPT-24.1 to CPT-24.9, is merged into main by squash, before the pastry chef's test of the flow, which stays a human test of IA1 (`tickets/milestones.md`); the stack of the redesign starts again from main. For IA1 this replaces "When IA1 and the redesign are merged"; the redesign's stack is merged when Bram says.
