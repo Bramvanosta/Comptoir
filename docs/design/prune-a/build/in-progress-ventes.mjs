@@ -154,7 +154,8 @@ const questions = (from) => isec("Questions", "Assistant exemple",
 const scrReading = (from) => screen({ side: side("ven", "marches"), toolbar: readingBar(from), content: readingContent(from),
   inspector: from === "photo"
     ? [isec("La photo", "IMG_0533.HEIC, par AirDrop", bookPhoto), questions(from)]
-    : [questions(from), isec("Ce qui est parti", "", X("Lines", {}, X("Line", { label: "Ta phrase, tes produits et leurs prix", detail: "chez Anthropic, à ta demande", value: "1 centime" })))] });
+    : [questions(from)] });
+// what leaves the Mac is said once, in the sheet before "Lire" (decisions.md, "What leaves the Mac when a recipe's cost is asked about"), not again after
 
 // ---------- Salon de thé: the till's export, its articles tied to products ----------
 const TILL_MONTHS = [
