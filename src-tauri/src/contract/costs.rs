@@ -196,6 +196,20 @@ pub struct MissingOnItsPage {
     pub said_shown: String,
 }
 
+/// A purchase price the cost of a recipe is costed at: the component whose line holds it, its
+/// article, the names of the nested recipes from that line down to the one holding it, none for an
+/// ingredient of the recipe itself, the day it applies from (`2026-11-12`), and how many days
+/// before today at the venue that day is, none for today.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DatedPrice {
+    pub component_id: String,
+    pub article: Named,
+    pub through: Vec<String>,
+    pub date: String,
+    pub days_old: u32,
+}
+
 /// A purchase price the cost of a recipe is costed at, as its page says it once grown old: the
 /// component whose line holds it, its article, the nested recipes that lead to the one holding it
 /// (`Pâte sucrée`, `Pâte › Crème`), `null` for an ingredient of the recipe itself, its day beside

@@ -22,9 +22,10 @@ use super::articles::{
 };
 use super::input::{LONGEST_NAME_READ, name_refused, typed_bounded};
 use super::offers::offers_and_variants_of_article;
+use super::unit_prices::unit_price_of;
 use crate::contract::{
-    ArticleOnItsPage, ErrorDto, ShownVariant, ShownWeight, VariantAddition, VariantChange,
-    VariantsCreation, sentence_of,
+    ArticleOnItsPage, ErrorDto, Quantity, ShownVariant, ShownWeight, Variant, VariantAddition,
+    VariantChange, VariantsCreation, sentence_of,
 };
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 
@@ -57,6 +58,20 @@ pub(super) fn shown_variant(listed: &ListedVariant) -> ShownVariant {
             .as_ref()
             .and_then(|unit_price| unit_price.as_ref().ok())
             .map(|priced| shown_amount_per_reference_unit(&priced.amount, priced.per.unit())),
+    }
+}
+
+/// A variant as the assistant reads it, its weights and its unit price exact.
+pub(super) fn variant_of(listed: &ListedVariant) -> Variant {
+    Variant {
+        id: listed.variant.id().to_string(),
+        name: listed.variant.name().value().to_string(),
+        offer_count: u32::try_from(listed.offer_count)
+            .expect("offers are created one by one: far fewer than 2^32"),
+        is_for_the_article: listed.is_for_the_article,
+        piece_weight: listed.variant.piece_weight().map(Quantity::of),
+        litre_weight: listed.variant.litre_weight().map(Quantity::of),
+        unit_price: listed.unit_price.as_ref().map(unit_price_of),
     }
 }
 

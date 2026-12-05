@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use super::articles::ShownWeight;
-use super::quantity::TypedQuantity;
+use super::articles::{ArticleUnitPrice, ShownWeight};
+use super::quantity::{Quantity, TypedQuantity};
 use super::reading::{given, present};
 
 /// A variant of an article as the page of its article shows it, every value written: its name,
@@ -23,6 +23,22 @@ pub struct ShownVariant {
     pub piece_weight: Option<ShownWeight>,
     pub litre_weight: Option<ShownWeight>,
     pub unit_price: Option<String>,
+}
+
+/// A variant of an article as the assistant reads it: its name, how many offers it has, whether it
+/// is the variant for the article, the one whose preferred offer is the article's, each weight it
+/// holds of its own, `null` for one its article's counts for, and the unit price of the article at
+/// its preferred offer, `null` without offer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Variant {
+    pub id: String,
+    pub name: String,
+    pub offer_count: u32,
+    pub is_for_the_article: bool,
+    pub piece_weight: Option<Quantity>,
+    pub litre_weight: Option<Quantity>,
+    pub unit_price: Option<ArticleUnitPrice>,
 }
 
 /// What creates the first variants of an article that has none: the name of the variant every

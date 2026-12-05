@@ -21,11 +21,11 @@ use uuid::Uuid;
 
 use crate::contract::{
     ConversionMissing, ConversionMissingReason, CostLine, CostLineOnItsPage, CostPart,
-    CostUnitPrice, DatedPriceOnItsPage, ErrorDto, IngredientKind, Missing, MissingIngredientLine,
-    MissingItem, MissingLineOnItsPage, MissingOfALine, MissingOnItsPage, MissingPrice, Named,
-    NestedRecipeLine, NoUnitPriceReason, Priced, PricedIngredientLine, PricedLineOnItsPage,
-    Quantity, Ratio, RecipeCost, RecipeCostOnItsPage, RecipeCosts, RecipeKind, ShareOfALine,
-    sentence_of,
+    CostUnitPrice, DatedPrice, DatedPriceOnItsPage, ErrorDto, IngredientKind, Missing,
+    MissingIngredientLine, MissingItem, MissingLineOnItsPage, MissingOfALine, MissingOnItsPage,
+    MissingPrice, Named, NestedRecipeLine, NoUnitPriceReason, Priced, PricedIngredientLine,
+    PricedLineOnItsPage, Quantity, Ratio, RecipeCost, RecipeCostOnItsPage, RecipeCosts, RecipeKind,
+    ShareOfALine, sentence_of,
 };
 use crate::profitability::CostsPorts;
 
@@ -43,6 +43,39 @@ where
     E: Display,
 {
     Ok(recipe_cost_of(material_cost(ports, id).await?.as_ref()))
+}
+
+/// The material cost of the recipe that has the identifier as `read_recipe_cost_inner` answers it,
+/// and each purchase price it is costed at, in the order of its lines, with its day and how many
+/// days before today at the venue that day is: what the assistant reads of the age of the prices
+/// of a recipe.
+pub async fn read_recipe_cost_and_its_prices_inner<P, R, I, E>(
+    ports: &CostsPorts<'_, P, R, I>,
+    id: Uuid,
+) -> Result<(RecipeCost, Vec<DatedPrice>), ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    E: Display,
+{
+    let today = ports.station_time.today();
+    let cost = material_cost(ports, id).await?;
+    let prices = cost
+        .dated_prices()
+        .iter()
+        .map(|dated| DatedPrice {
+            component_id: dated.line.to_string(),
+            article: Named {
+                id: dated.article_id.to_string(),
+                name: dated.name.clone(),
+            },
+            through: dated.through.clone(),
+            date: dated.day.to_string(),
+            days_old: dated.day.days_before(&today),
+        })
+        .collect();
+    Ok((recipe_cost_of(cost.as_ref()), prices))
 }
 
 /// The material cost of the recipe that has the identifier as its page shows it, every value

@@ -107,7 +107,7 @@
         "readOnlyHint": false,
         "title": "Add an offer"
       },
-      "description": "Adds an offer to an article: a supplier, which does not change afterwards, the quantity the pack is sold in, its value a decimal text above zero, the name of the pack if any, and its brand, range, label, link to the page of the product and note if any. The first offer of an article becomes its preferred one. Answers the offer. Kept in the change journal with your name.",
+      "description": "Adds an offer to an article: a supplier, which does not change afterwards, the quantity the pack is sold in, its value a decimal text above zero, the name of the pack if any, and its brand, range, label, link to the page of the product and note if any. An article with variants takes it in one of them (`variantId`, required then, refused for an article without variants). The first offer of an article becomes its preferred one, the first of a variant the preferred one of its variant. Answers the offer. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "QuantityInput": {
@@ -178,6 +178,11 @@
           },
           "supplierId": {
             "description": "The identifier of the supplier, as a tool gave it; it does not change afterwards.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "variantId": {
+            "description": "The identifier of the variant of the article the offer belongs to, as `read_article` gives it: required when the article has variants, left out when it has none.",
             "format": "uuid",
             "type": "string"
           }
@@ -287,13 +292,84 @@
     },
     {
       "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Add a variant to an article"
+      },
+      "description": "Adds a variant without offer to an article that has variants (`create_variants` gives an article its first two): its name, unique among the variants of the article whatever the case of its letters, and its own weights if it weighs otherwise than its article, each a mass above zero whose value is a decimal text. Answers the article as `read_article` reads it. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "QuantityInput": {
+            "additionalProperties": false,
+            "description": "A quantity as a person types it: a decimal text and its unit.",
+            "properties": {
+              "unit": {
+                "$ref": "#/$defs/Unit"
+              },
+              "value": {
+                "description": "A decimal number, its decimals after a comma, such as `1,5` or `250`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "unit"
+            ],
+            "type": "object"
+          },
+          "Unit": {
+            "description": "A unit a quantity is written in.",
+            "enum": [
+              "gram",
+              "kilogram",
+              "millilitre",
+              "litre",
+              "piece"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "articleId": {
+            "description": "The identifier of the article, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "litreWeight": {
+            "$ref": "#/$defs/QuantityInput",
+            "description": "What a litre of it weighs when it weighs otherwise than its article, a mass above zero; left out for the article's."
+          },
+          "name": {
+            "description": "Its name, unique among the variants of the article whatever the case of its letters.",
+            "type": "string"
+          },
+          "pieceWeight": {
+            "$ref": "#/$defs/QuantityInput",
+            "description": "What a piece of it weighs when it weighs otherwise than its article, a mass above zero; left out for the article's."
+          }
+        },
+        "required": [
+          "articleId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "add_variant",
+      "title": "Add a variant to an article"
+    },
+    {
+      "annotations": {
         "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
         "title": "Change an article"
       },
-      "description": "Changes the fields given of an article: its name, its type, its unit, its weights (null removes one), its icon. An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
+      "description": "Changes the fields given of an article: its name, its type, its unit, its weights, what a piece and what a litre of it weigh, each a mass above zero whose value is a decimal text (null removes one), its icon. An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "ArticleType": {
@@ -448,7 +524,7 @@
         "readOnlyHint": false,
         "title": "Change a component of a recipe"
       },
-      "description": "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note, the loss of an ingredient (null or blank removes either) and the offer of its article an ingredient is costed at (null for the preferred offer). Answers the component. Kept in the change journal with your name.",
+      "description": "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note, the loss of an ingredient (null or blank removes either), the offer of its article an ingredient is pinned on and costed at alone (`offerId`, null for the preferred offer), and the variant of its article it asks for, costed at the preferred offer of that variant (`variantId`, null for any variant). Answers the component. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "QuantityInput": {
@@ -504,7 +580,7 @@
             ]
           },
           "offerId": {
-            "description": "The offer of its article an ingredient is costed at, as list_offers gives it, in place of the preferred offer of the article; `null` goes back to the preferred one.",
+            "description": "The identifier of the offer of its article an ingredient is pinned on, as `read_article` gives it, costed at that offer alone in place of the preferred one; `null` goes back to the preferred offer.",
             "format": "uuid",
             "type": [
               "string",
@@ -518,6 +594,14 @@
             "description": "The identifier of the recipe, as a tool gave it.",
             "format": "uuid",
             "type": "string"
+          },
+          "variantId": {
+            "description": "The identifier of the variant of its article an ingredient asks for, as `read_article` gives it, costed at the preferred offer of that variant; `null` asks for any variant, costed at the preferred offer of the article.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -832,9 +916,92 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Change a variant of an article"
+      },
+      "description": "Changes the fields given of a variant of an article: its name, unique among the variants of the article whatever the case of its letters, and its own weights, what a piece and what a litre of it weigh, each a mass above zero whose value is a decimal text (null removes one, so that the article's counts). Answers its article as `read_article` reads it. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "QuantityInput": {
+            "additionalProperties": false,
+            "description": "A quantity as a person types it: a decimal text and its unit.",
+            "properties": {
+              "unit": {
+                "$ref": "#/$defs/Unit"
+              },
+              "value": {
+                "description": "A decimal number, its decimals after a comma, such as `1,5` or `250`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "unit"
+            ],
+            "type": "object"
+          },
+          "Unit": {
+            "description": "A unit a quantity is written in.",
+            "enum": [
+              "gram",
+              "kilogram",
+              "millilitre",
+              "litre",
+              "piece"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier of the variant, as `read_article` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "litreWeight": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/QuantityInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a litre of it weighs; `null` removes it, so that the article's counts."
+          },
+          "name": {
+            "type": "string"
+          },
+          "pieceWeight": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/QuantityInput"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a piece of it weighs; `null` removes it, so that the article's counts."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "change_variant",
+      "title": "Change a variant of an article"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Choose the preferred offer"
       },
-      "description": "Makes one offer of an article its preferred one, which its unit price is read from. Answers the offers of the article. Kept in the change journal with your name.",
+      "description": "Makes one offer of an article its preferred one, which its unit price is read from. For an article with variants, the offer becomes the preferred one of its variant, and the preferred one of the article only when its variant is the variant for the article (`choose_variant_for_article` makes it so). Answers the offers of the article. Kept in the change journal with your name.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -858,6 +1025,33 @@
       },
       "name": "choose_preferred_offer",
       "title": "Choose the preferred offer"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Choose the variant for an article"
+      },
+      "description": "Makes a variant, one that has an offer, the variant for its article: its preferred offer becomes the preferred offer of the article, which its unit price and the lines of recipes that ask for the article without a variant are costed at; the offer that was stays the preferred one of its own variant. Answers its article as `read_article` reads it. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "choose_variant_for_article",
+      "title": "Choose the variant for an article"
     },
     {
       "annotations": {
@@ -1133,13 +1327,89 @@
     },
     {
       "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Create the variants of an article"
+      },
+      "description": "Gives an article without variants its first two, such as `64 %` and `70 %` of one chocolate: every current offer of the article goes into the first (`firstName`), which becomes the variant for the article, and the second (`name`) starts without offer, with its own weights if it weighs otherwise than its article. A line of a recipe that asks for the article stays costed at its preferred offer. Further variants are added by `add_variant`, an offer of one by `add_offer` with its `variantId`. Answers the article as `read_article` reads it. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "QuantityInput": {
+            "additionalProperties": false,
+            "description": "A quantity as a person types it: a decimal text and its unit.",
+            "properties": {
+              "unit": {
+                "$ref": "#/$defs/Unit"
+              },
+              "value": {
+                "description": "A decimal number, its decimals after a comma, such as `1,5` or `250`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "unit"
+            ],
+            "type": "object"
+          },
+          "Unit": {
+            "description": "A unit a quantity is written in.",
+            "enum": [
+              "gram",
+              "kilogram",
+              "millilitre",
+              "litre",
+              "piece"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "articleId": {
+            "description": "The identifier of the article, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "firstName": {
+            "description": "The name of the variant every current offer of the article goes into, such as `64 %`.",
+            "type": "string"
+          },
+          "litreWeight": {
+            "$ref": "#/$defs/QuantityInput",
+            "description": "What a litre of the second variant weighs when it weighs otherwise than its article, a mass above zero; left out for the article's."
+          },
+          "name": {
+            "description": "The name of a second variant, without offer yet, such as `70 %`.",
+            "type": "string"
+          },
+          "pieceWeight": {
+            "$ref": "#/$defs/QuantityInput",
+            "description": "What a piece of the second variant weighs when it weighs otherwise than its article, a mass above zero; left out for the article's."
+          }
+        },
+        "required": [
+          "articleId",
+          "firstName",
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_variants",
+      "title": "Create the variants of an article"
+    },
+    {
+      "annotations": {
         "destructiveHint": false,
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true,
         "title": "Articles and their unit prices"
       },
-      "description": "The articles bought, sorted by name, fifty a page: each with its type, its unit, its weights, how many offers it has, its preferred offer and its unit price today (`unitPrice`: `outcome` `priced` with the amount for the quantity `per`, or `not_priced` with its `reason`: `no_offer`, `no_price`, `pack_does_not_convert`). An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a quantity under 0,005 reads 0,00 beside its exact ratio. `next` is the mark of the next page, null on the last: give it as `after`. Read only.",
+      "description": "The articles bought, sorted by name, fifty a page: each with its type, its unit, its weights, how many offers it has, its preferred offer and its unit price today (`unitPrice`: `outcome` `priced` with the amount for the quantity `per`, the `priceDate` of the price it comes from and `daysOld`, how many days before today that date is, or `not_priced` with its `reason`: `no_offer`, `no_price`, `pack_does_not_convert`). `read_article` reads the offers and the variants of one. An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a quantity under 0,005 reads 0,00 beside its exact ratio. `next` is the mark of the next page, null on the last: give it as `after`. Read only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -1191,7 +1461,7 @@
         "readOnlyHint": true,
         "title": "Purchase prices of an offer"
       },
-      "description": "The dated purchase prices of one offer, the latest first, fifty a page, a price dated after today included; `currentPriceId` names the current price, the latest dated today or before, and `today` is the day it is read for. An amount is in euros, excluding tax, given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the cent. `next` is the mark of the next page, null on the last: give it as `after`. Read only.",
+      "description": "The dated purchase prices of one offer, the latest first, fifty a page, a price dated after today included, each with `daysOld`, how many days before today its date is (0 for today or a day after); `currentPriceId` names the current price, the latest dated today or before, and `today` is the day it is read for. An amount is in euros, excluding tax, given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the cent. `next` is the mark of the next page, null on the last: give it as `after`. Read only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -1311,7 +1581,7 @@
         "readOnlyHint": true,
         "title": "An article and its offers"
       },
-      "description": "One article, its unit price today (or why it has none) and its offers, the preferred one first, each with its supplier, its pack, its current price and the unit price it gives. An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a quantity under 0,005 reads 0,00 beside its exact ratio. Read only.",
+      "description": "One article, its unit price today (or why it has none) and its offers, the preferred one first, each with its supplier, its pack, its details (brand, range, label, link, note), its current price, the unit price it gives, its variant (`variantId`, null for an article without variants) and whether it is the preferred offer of that variant. And its variants (`variants`, none for an article without variants), the variant for the article first: each with its name, how many offers it has, whether it is the variant for the article (whose preferred offer is the article's), its own weights (null where the article's count) and the unit price at its preferred offer (null without offer). Beside the date of a price stands `daysOld`, how many days before today it is. An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a quantity under 0,005 reads 0,00 beside its exact ratio. Read only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -1338,7 +1608,7 @@
         "readOnlyHint": true,
         "title": "A recipe and its material cost"
       },
-      "description": "One recipe (`recipe`): its yield, its category, its components in their order (`kind` `ingredient` with its article, its quantity, its note and its loss in percent, or `recipe` with the recipe it nests), its steps in their order with their times in minutes and their totals (`stepTotals`). And its material cost at today's unit prices (`cost`): one line per component, its cost or `outcome` `missing`, the `total` of the batch in euros excluding tax and `perUnit` for one unit of its yield; `missing` lists each article without a price or a conversion with its `reason` and every path of recipes that leads to it, and when it is not empty the total is an at least. Each line names its component by `componentId`, the `id` of a component of `recipe`. An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a value under 0,005 reads 0,00 beside its exact ratio. Read only.",
+      "description": "One recipe (`recipe`): its yield, its category, its components in their order (`kind` `ingredient` with its article, its quantity, its note, its loss in percent, the offer of its article it is pinned on (`offerId`, null for the preferred one) and the variant it asks for (`variantId`, null for any), or `recipe` with the recipe it nests), its steps in their order with their times in minutes and their totals (`stepTotals`). And its material cost at today's unit prices (`cost`): one line per component, its cost or `outcome` `missing`, the `total` of the batch in euros excluding tax and `perUnit` for one unit of its yield; `missing` lists each article without a price or a conversion with its `reason` and every path of recipes that leads to it, and when it is not empty the total is an at least. Each line names its component by `componentId`, the `id` of a component of `recipe`. And each purchase price the cost is costed at (`prices`), in the order of the lines: the `componentId` of its line, its article, the nested recipes it is reached `through`, its `date` and `daysOld`, how many days before today that date is. An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a value under 0,005 reads 0,00 beside its exact ratio. Read only.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,

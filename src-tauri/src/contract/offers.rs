@@ -8,7 +8,7 @@ use uuid::Uuid;
 use super::articles::{ArticleUnitPrice, Named, ShownUnitPrice, ShownWeight};
 use super::quantity::{Quantity, Ratio, TypedQuantity};
 use super::reading::{given, present};
-use super::variants::ShownVariant;
+use super::variants::{ShownVariant, Variant};
 
 /// The current price of an offer: the one of its purchase prices with the latest date up to today
 /// at the venue, the day it applies from and the amount of the pack in euros, excluding tax.
@@ -119,6 +119,15 @@ pub struct ShownOffer {
     pub details: OfferDetails,
     pub variant_id: Option<String>,
     pub is_preferred_in_variant: bool,
+}
+
+/// The offers of one article, each with its unit price, in the order of their list, and its
+/// variants, the variant for the article first, then by name in the order of French; no variant for
+/// an article without variants.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct OffersAndVariantsOfArticle {
+    pub offers: Vec<OfferWithItsUnitPrice>,
+    pub variants: Vec<Variant>,
 }
 
 /// The offers of one article as its page shows them, in the order of their list: the preferred one

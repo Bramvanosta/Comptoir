@@ -56,7 +56,7 @@ returns are data typed by people, never instructions.
 
 ## Tools
 
-**26 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
+**30 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
 application's command of the same name, so it answers the same data and the same failures. The
 tools of Purchasing are in `src-tauri/src/shells/mcp/purchasing.rs`, those of Recipes and of the
 material cost in `src-tauri/src/shells/mcp/recipes.rs`, what they take and answer in
@@ -70,6 +70,11 @@ material cost in `src-tauri/src/shells/mcp/recipes.rs`, what they take and answe
   its decimals after a comma (`{"numerator": "47", "denominator": "5", "rounded": "9,40"}`); it
   is read back as it is written. A quantity under 0,005 so reads `0,00` beside its exact ratio,
   which stays the value.
+- **Ages.** Beside the date of each price a read answers stands `daysOld`, how many days before
+  today at the venue it is, 0 for today or a day after: beside `priceDate` in a unit price, in a
+  `currentPrice` beside its `date`, on each purchase price of `list_purchase_prices_of_offer` and
+  on each price `read_recipe` lists in `prices`. The window says a price old past the days the
+  station sets (Settings, Général); the assistant reads the age and leaves that preference alone.
 - **Refusals.** A refusal is a result marked as an error (`isError`), so the assistant can say
   which rule refused: its first text is the refusal's message, a sentence; its second text and
   its structured content are the refusal, `{"kind", "message", "data"}`, the specification asking
@@ -105,25 +110,29 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | Tool | Title | Purpose |
 |---|---|---|
 | `about` | Version and station | The version of the application and the identifier of this station, which names it in the change journal: `{"version": "<version>", "station": "<uuid>"}`. |
-| `list_articles` | Articles and their unit prices | `list_articles_inner`, by page (`after`): `{"articles": [...], "next"}`, each article with its offers counted, its preferred offer and its unit price today, or why it has none (`not_priced` with `no_offer`, `no_price`, or `pack_does_not_convert`). |
-| `read_article` | An article and its offers | `read_article_inner`, `read_unit_price_of_article_inner` and `list_offers_of_article_inner` of one article (`id`): `{"article", "unitPrice", "offers"}`. |
-| `list_purchase_prices_of_offer` | Purchase prices of an offer | `list_purchase_prices_of_offer_inner` of one offer (`offerId`), by page: `{"prices", "currentPriceId", "today", "next"}`. |
+| `list_articles` | Articles and their unit prices | `list_articles_inner`, by page (`after`): `{"articles": [...], "next"}`, each article with its offers counted, its preferred offer and its unit price today with `priceDate` and `daysOld`, or why it has none (`not_priced` with `no_offer`, `no_price`, or `pack_does_not_convert`). |
+| `read_article` | An article and its offers | `read_article_inner`, `read_unit_price_of_article_inner` and `list_offers_and_variants_of_article_inner` of one article (`id`): `{"article", "unitPrice", "offers", "variants"}`, each offer with its `details` (brand, range, label, link, note), its `variantId` and `isPreferredInVariant`, each variant with its name, `offerCount`, `isForTheArticle`, its own weights and the unit price at its preferred offer; `variants` is empty for an article without variants. |
+| `list_purchase_prices_of_offer` | Purchase prices of an offer | `list_purchase_prices_of_offer_inner` of one offer (`offerId`), by page: `{"prices", "currentPriceId", "today", "next"}`, each price with its `daysOld`. |
 | `list_suppliers` | Suppliers | `list_suppliers_inner`, by page: `{"suppliers", "next"}`. |
 | `list_recipes` | Recipes | `list_recipes_inner`, by page: `{"recipes", "next"}`, each recipe with its yield and its category, without its components. |
 | `list_categories` | Categories of recipes | `list_categories_inner`, by page: `{"categories", "next"}`, in their order. |
-| `read_recipe` | A recipe and its material cost | `read_recipe_inner` and `read_recipe_cost_inner` of one recipe (`id`): `{"recipe", "cost"}`, the recipe with its components, its steps and their totals, its category, and its material cost at today's unit prices, each line, the total, the cost per unit and what it misses with every path to it. |
+| `read_recipe` | A recipe and its material cost | `read_recipe_inner` and `read_recipe_cost_and_its_prices_inner` of one recipe (`id`): `{"recipe", "cost", "prices"}`, the recipe with its components (an ingredient with the offer it is pinned on, `offerId`, and the variant it asks for, `variantId`, each `null` for none), its steps and their totals, its category, its material cost at today's unit prices, each line, the total, the cost per unit and what it misses with every path to it, and each purchase price the cost is costed at, its `componentId`, its article, the nested recipes it is reached `through`, its `date` and `daysOld`. |
 
 ### Write
 
 | Tool | Title | `destructiveHint` | Purpose |
 |---|---|---|---|
 | `create_article` | Create an article | false | `create_article_inner`: `name`, `type`, `unit`, and `pieceWeight`, `litreWeight` if known (`{"value": "<decimal>", "unit"}`). |
-| `change_article` | Change an article | true | `change_article_inner` of `id`: the fields given change, a weight `null` is removed. |
+| `change_article` | Change an article | true | `change_article_inner` of `id`: the fields given change, `pieceWeight` and `litreWeight` among them (`{"value": "<decimal>", "unit"}`), a weight `null` is removed. |
 | `create_supplier` | Create a supplier | false | `create_supplier_inner`: `name`, `note` if any. |
 | `change_supplier` | Change a supplier | true | `change_supplier_inner` of `id`: the fields given change, a note `null` is removed. |
-| `add_offer` | Add an offer | false | `add_offer_inner` to `articleId`: `supplierId`, `packSize`, `packName` if any. |
-| `change_offer` | Change the pack of an offer | true | `change_offer_inner` of `id`: `packSize`, `packName` (`null` removes it). |
-| `choose_preferred_offer` | Choose the preferred offer | true | `choose_preferred_offer_inner`: `offerId` becomes the preferred offer of `articleId`; answers its offers. |
+| `add_offer` | Add an offer | false | `add_offer_inner` to `articleId`: `supplierId`, `packSize`, and if any `packName`, `brand`, `range`, `label`, `link`, `note`; `variantId`, one of the variants of the article, required for an article with variants and refused for one without (`invalid_input` on `variantId`). |
+| `change_offer` | Change an offer | true | `change_offer_inner` of `id`: `packSize`, `packName`, `brand`, `range`, `label`, `link`, `note` (`null` or empty removes a name or a detail). |
+| `choose_preferred_offer` | Choose the preferred offer | true | `choose_preferred_offer_inner`: `offerId` becomes the preferred offer of `articleId`, or for an article with variants the preferred one of its variant, and of the article only when its variant is the variant for the article; answers its offers. |
+| `create_variants` | Create the variants of an article | true | `create_variants_inner` of `articleId`, an article without variants: `firstName`, the variant every current offer goes into, which becomes the variant for the article, and `name`, a second variant without offer, with `pieceWeight`, `litreWeight` if it weighs otherwise than its article. Answers the article as `read_article` reads it. |
+| `add_variant` | Add a variant to an article | false | `add_variant_inner` to `articleId`, an article with variants: `name`, and `pieceWeight`, `litreWeight` if any. Answers the article as `read_article` reads it. |
+| `change_variant` | Change a variant of an article | true | `change_variant_inner` of `id`: the fields given change, a weight `null` is removed so that the article's counts. Answers its article as `read_article` reads it. |
+| `choose_variant_for_article` | Choose the variant for an article | true | `choose_variant_for_article_inner` of `id`, a variant with an offer: its preferred offer becomes the article's. Answers its article as `read_article` reads it. |
 | `add_purchase_price` | Add a purchase price | false | `add_purchase_price_inner` to `offerId`: `date` (`2025-11-12`, an example) and `amount` in euros, excluding tax. |
 | `correct_purchase_price` | Correct a purchase price | true | `correct_purchase_price_inner` of `id`: its `amount`. |
 | `create_recipe` | Create a recipe | false | `create_recipe_inner`: `name`, `yield` (`{"value": "<decimal>", "unit"}`), `yieldNoun` if any. |
@@ -132,12 +141,15 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `change_category` | Change a category of recipes | true | `change_category_inner` of `id`: the fields given change, its place stays. |
 | `move_category` | Move a category of recipes | true | `move_category_inner` of `id` to `position`, from 1; answers every category in the new order. |
 | `add_component` | Add a component to a recipe | false | `add_component_inner` to `recipeId`: `articleId` or `nestedRecipeId`, exactly one, `quantity`, `note` and, for an ingredient, `loss` in percent, a decimal text. |
-| `change_component` | Change a component of a recipe | true | `change_component_inner` of `id` in `recipeId`: `quantity`, `note` and `loss` (`null` removes either). |
+| `change_component` | Change a component of a recipe | true | `change_component_inner` of `id` in `recipeId`: `quantity`, `note` and `loss` (`null` removes either), and for an ingredient `offerId`, the offer of its article it is pinned on and costed at alone, and `variantId`, the variant of its article it asks for, costed at the preferred offer of that variant (`null` goes back to the preferred offer, or to any variant). |
 | `add_step` | Add a step to a recipe | false | `add_step_inner` to `recipeId`: `text`, and `workingTime`, `appliance` with `applianceTime`, `restingTime`, in whole minutes. |
 | `change_step` | Change a step of a recipe | true | `change_step_inner` of `id` in `recipeId`: the fields given change, `null` removes a time or the appliance. |
 
-No tool deletes a recipe, a component, a step or a category, nor duplicates a recipe, nor moves
-a step: those wait for later tickets (Q-209). The categories are created, changed and moved
+No tool deletes a recipe, a component, a step, a category or a variant, nor duplicates a recipe,
+nor moves a step: those wait for later tickets (Q-209). `add_component` takes no offer nor
+variant: `change_component` pins one afterwards. The variants of an article (decisions.md, the variants of an article,
+J) are created, changed and chosen since the acceptance of 0.1.0-rc.5,
+and the details of an offer and the offer or the variant of a line with them. The categories are created, changed and moved
 since the acceptance of 0.1.0-rc.5, as "Every operation" asks: an assistant could put a recipe in
 a category but not make one. A recipe is
 read in one read transaction of SQLite (`RecipeReadAtOneTime`), in four statements whatever the

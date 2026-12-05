@@ -28,11 +28,12 @@ use super::input::{
     typed_quantity,
 };
 use super::unit_prices::unit_price_of;
-use super::variants::shown_variant;
+use super::variants::{shown_variant, variant_of};
 use crate::contract::{
     CurrentPrice, DifferenceWay, ErrorDto, Named, Offer, OfferAddition, OfferChange, OfferDetails,
-    OfferDifference, OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice,
-    Quantity, Ratio, ShownOffer, ShownOffers, ShownWeight, TypedRefusal, sentence_of,
+    OfferDifference, OfferWithItsUnitPrice, OffersAndVariantsOfArticle, OffersWithTheirUnitPrices,
+    PreferredOfferChoice, Quantity, Ratio, ShownOffer, ShownOffers, ShownWeight, TypedRefusal,
+    sentence_of,
 };
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 
@@ -50,6 +51,26 @@ where
     let offers = offers_of_article(ports, article_id).await?;
     Ok(OffersWithTheirUnitPrices {
         offers: offers.iter().map(listed_offer).collect(),
+    })
+}
+
+/// The offers of the article that has the identifier as `list_offers_of_article_inner` answers
+/// them, and its variants, the variant for the article first, then by name, each with its own
+/// weights and the unit price of the article at its preferred offer: what the assistant reads of an
+/// article.
+pub async fn list_offers_and_variants_of_article_inner<U, A, R, E>(
+    ports: &PurchasingPorts<'_, U, A, R>,
+    article_id: Uuid,
+) -> Result<OffersAndVariantsOfArticle, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    E: Display,
+{
+    let OffersAndVariants { offers, variants } =
+        offers_and_variants_of_article(ports, article_id).await?;
+    Ok(OffersAndVariantsOfArticle {
+        offers: offers.iter().map(listed_offer).collect(),
+        variants: variants.iter().map(variant_of).collect(),
     })
 }
 

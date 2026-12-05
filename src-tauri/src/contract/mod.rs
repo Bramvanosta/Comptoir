@@ -52,7 +52,7 @@ pub use component_proposals::{
 };
 pub use costs::{
     ConversionMissing, ConversionMissingReason, CostLine, CostLineOnItsPage, CostPart,
-    CostUnitPrice, DatedPriceOnItsPage, Missing, MissingIngredientLine, MissingItem,
+    CostUnitPrice, DatedPrice, DatedPriceOnItsPage, Missing, MissingIngredientLine, MissingItem,
     MissingLineOnItsPage, MissingOfALine, MissingOnItsPage, MissingPrice, NestedRecipeLine,
     PricedIngredientLine, PricedLineOnItsPage, RecipeCost, RecipeCostOnItsPage, RecipeCosts,
     ShareOfALine,
@@ -68,8 +68,8 @@ pub use journal::{
 pub use menus::{CategoryOffered, RecipeCardMenu, ScreenAction};
 pub use offers::{
     CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDetails, OfferDifference,
-    OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice, ShownOffer,
-    ShownOffers,
+    OfferWithItsUnitPrice, OffersAndVariantsOfArticle, OffersWithTheirUnitPrices,
+    PreferredOfferChoice, ShownOffer, ShownOffers,
 };
 pub use old_prices::OldPriceSetting;
 pub use photo_reading::{FailureShown, PhotoGiven, PhotoReading, ReadingFailureKind, ReadingPhoto};
@@ -110,4 +110,4 @@ pub use suppliers::{
     SupplierCreation, SupplierInUse, SupplierNameAlreadyUsed, Suppliers,
 };
 pub use updates::{ReadyUpdate, UpdateStatusShown, UpdatesShown};
-pub use variants::{ShownVariant, VariantAddition, VariantChange, VariantsCreation};
+pub use variants::{ShownVariant, Variant, VariantAddition, VariantChange, VariantsCreation};

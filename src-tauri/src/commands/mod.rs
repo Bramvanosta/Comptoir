@@ -58,7 +58,8 @@ pub use components::{
     nudge_component_quantity_inner, remove_component_inner,
 };
 pub use costs::{
-    list_recipe_costs_inner, read_recipe_cost_inner, read_recipe_cost_on_its_page_inner,
+    list_recipe_costs_inner, read_recipe_cost_and_its_prices_inner, read_recipe_cost_inner,
+    read_recipe_cost_on_its_page_inner,
 };
 pub use exports::read_last_export_inner;
 pub use icons::search_icons_inner;
@@ -66,7 +67,8 @@ pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inne
 pub use menus::{enable_menu_items_inner, open_recipe_card_menu_inner};
 pub use offers::{
     add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
-    list_offers_of_article_inner, list_shown_offers_of_article_inner, product_page_of_offer_inner,
+    list_offers_and_variants_of_article_inner, list_offers_of_article_inner,
+    list_shown_offers_of_article_inner, product_page_of_offer_inner,
 };
 pub use old_prices::{read_old_price_setting_inner, set_old_price_after_inner};
 #[cfg(feature = "desktop")]
