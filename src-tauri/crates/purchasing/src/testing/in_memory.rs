@@ -604,11 +604,13 @@ impl ArticleUsesReading for InMemoryArticleUsesReading {
     }
 }
 
-/// Where the articles are sold, as a test tells it: nowhere until a test sells one. It reads
+/// Where the articles are sold and packaging, as a test tells it: nowhere until a test sells one
+/// or packs a product in it. It reads
 /// nothing of the stores it is given, where the app crate's reads the sales of Profitability, and
 /// never fails, so that it answers with the error of any adapter (`E`).
 pub struct InMemoryArticleSales<E = InMemoryFailure> {
     sold: Vec<(ArticleId, NamedChannel)>,
+    packing: Vec<(ArticleId, NamedChannel)>,
     error: PhantomData<fn() -> E>,
 }
 
@@ -619,12 +621,21 @@ impl<E> InMemoryArticleSales<E> {
         self.sold.extend(told);
         self
     }
+
+    /// These sales, and the article packaging of a product on these channels too, in the order
+    /// told.
+    pub fn packaging_on(mut self, article_id: ArticleId, channels: &[NamedChannel]) -> Self {
+        let told = channels.iter().map(|channel| (article_id, channel.clone()));
+        self.packing.extend(told);
+        self
+    }
 }
 
 impl<E> Default for InMemoryArticleSales<E> {
     fn default() -> Self {
         Self {
             sold: Vec::new(),
+            packing: Vec::new(),
             error: PhantomData,
         }
     }
@@ -634,6 +645,7 @@ impl<E> Clone for InMemoryArticleSales<E> {
     fn clone(&self) -> Self {
         Self {
             sold: self.sold.clone(),
+            packing: self.packing.clone(),
             error: PhantomData,
         }
     }
@@ -649,6 +661,15 @@ impl<S, E> ArticleSales<S> for InMemoryArticleSales<E> {
         id: ArticleId,
     ) -> Result<Vec<NamedChannel>, E> {
         let of_the_article = self.sold.iter().filter(|(sold, _)| *sold == id);
+        Ok(of_the_article.map(|(_, channel)| channel.clone()).collect())
+    }
+
+    async fn channels_using_article_as_packaging(
+        &self,
+        _: &mut S,
+        id: ArticleId,
+    ) -> Result<Vec<NamedChannel>, E> {
+        let of_the_article = self.packing.iter().filter(|(packing, _)| *packing == id);
         Ok(of_the_article.map(|(_, channel)| channel.clone()).collect())
     }
 }

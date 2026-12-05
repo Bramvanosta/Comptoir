@@ -1,6 +1,7 @@
 //! Where a recipe or an article is sold, as Recipes and Purchasing ask it before they delete it,
 //! change the yield of a recipe, or make an article packaging or dosed in a mass or a volume
-//! (CPT-13.2). Until CPT-13.9 composes the sales of Profitability on SQLite, which keeps none
+//! (CPT-13.2), and where an article is packaging, as Purchasing asks it before it deletes it or
+//! changes its type or its unit (CPT-13.4). Until CPT-13.9 composes the sales of Profitability on SQLite, which keeps none
 //! before CPT-13.7, nothing is sold anywhere: every deletion and every change goes on as in M1.
 
 use std::marker::PhantomData;
@@ -40,6 +41,14 @@ impl<S, E> ArticleSales<S> for SoldOnNoChannel<E> {
     type Error = E;
 
     async fn channels_selling_article(
+        &self,
+        _: &mut S,
+        _: comptoir_purchasing::ArticleId,
+    ) -> Result<Vec<comptoir_purchasing::NamedChannel>, E> {
+        Ok(Vec::new())
+    }
+
+    async fn channels_using_article_as_packaging(
         &self,
         _: &mut S,
         _: comptoir_purchasing::ArticleId,

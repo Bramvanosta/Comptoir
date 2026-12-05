@@ -1,7 +1,7 @@
 use std::future::Future;
 
 use crate::domain::channel::ChannelId;
-use crate::domain::sale::{Product, ProductToSell, Sale, SaleId};
+use crate::domain::sale::{Packaging, PackagingId, Product, ProductToSell, Sale, SaleId};
 
 /// What adding a sale gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -9,6 +9,16 @@ pub enum SaleAddition {
     Added,
     /// `already_sold`: the product has a sale on the channel already.
     AlreadySold,
+}
+
+/// What adding a packaging to a sale gives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PackagingAddition {
+    Added,
+    /// `already_packing`: the article packs the sale already.
+    AlreadyPacking,
+    /// No sale has the identifier, so nothing is journaled for an addition that did not happen.
+    UnknownSale,
 }
 
 /// The sales as a use case reads them outside any write unit. It offers no write, so that a write
@@ -65,18 +75,44 @@ pub trait SaleRepository {
     /// a value. An identifier another sale has already is a fault, an error of the stores.
     fn add_sale(&mut self, sale: &Sale) -> impl Future<Output = Result<SaleAddition, Self::Error>>;
 
-    /// Keeps the price and the VAT rate of the sale in the place of those of the one that has its
-    /// identifier, and says whether it did: `false` when none has it, so that nothing is journaled
+    /// Keeps the price and the VAT rate of the sale, never its packaging, in the place of those of
+    /// the one that has its identifier, and says whether it did: `false` when none has it, so that nothing is journaled
     /// for a change that did not happen.
     fn replace_sale(&mut self, sale: &Sale) -> impl Future<Output = Result<bool, Self::Error>>;
 
     /// Removes the sale with its packaging, and says whether it did: `false` when none has the
     /// identifier.
     fn remove_sale(&mut self, id: SaleId) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// Keeps the packaging on the sale that has the identifier, after those it has, unless the
+    /// article packs that sale already: the stores hold that an article packs a sale once, and
+    /// answer it as a value. An identifier another packaging has already is a fault, an error of
+    /// the stores.
+    fn add_packaging(
+        &mut self,
+        sale_id: SaleId,
+        packaging: &Packaging,
+    ) -> impl Future<Output = Result<PackagingAddition, Self::Error>>;
+
+    /// Keeps the quantity per piece of the packaging in the place of that of the one that has its
+    /// identifier on the sale, and says whether it did: `false` when none has it.
+    fn replace_packaging(
+        &mut self,
+        sale_id: SaleId,
+        packaging: &Packaging,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// Removes the packaging that has the identifier from the sale, and says whether it did:
+    /// `false` when none has it.
+    fn remove_packaging(
+        &mut self,
+        sale_id: SaleId,
+        id: PackagingId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
 }
 
 /// The products as a sale reads them inside a write unit, through the stores `S` of the unit: a
-/// recipe from Recipes, an article from Purchasing. A port beside the stores, not one of them:
+/// recipe from Recipes, an article from Purchasing, an article given as packaging too. A port beside the stores, not one of them:
 /// Profitability names no other context, and the app crate composes it from Recipes and
 /// Purchasing (CPT-13.9).
 pub trait ProductsToSell<S> {
@@ -92,7 +128,8 @@ pub trait ProductsToSell<S> {
     ) -> impl Future<Output = Result<Option<ProductToSell>, Self::Error>>;
 }
 
-/// The products as the sales are listed with them, read outside any write unit. The app crate
+/// The products as the sales are listed with them, and the articles of their packaging as their
+/// costs read them, read outside any write unit. The app crate
 /// composes it from Recipes and Purchasing (CPT-13.9).
 pub trait ProductToSellReading {
     type Error;

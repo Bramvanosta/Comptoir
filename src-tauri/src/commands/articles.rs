@@ -421,12 +421,16 @@ where
                     data: uses_as_an_ingredient(&uses),
                 }
             }
-            // Not met until CPT-13.9 composes the sales (`SoldOnNoChannel`), which gives it its
-            // kind and the channels as data; until then it says its message as a use would.
-            ChangeArticleOutcome::ArticleSold { .. } => ErrorDto::ArticleUsedAsAnIngredient {
-                message,
-                data: uses_as_an_ingredient(&[]),
-            },
+            // Not met until CPT-13.9 composes the sales (`SoldOnNoChannel`), which gives them
+            // their kinds and the channels as data; until then they say their message as a use
+            // would.
+            ChangeArticleOutcome::ArticleSold { .. }
+            | ChangeArticleOutcome::ArticleUsedAsPackaging { .. } => {
+                ErrorDto::ArticleUsedAsAnIngredient {
+                    message,
+                    data: uses_as_an_ingredient(&[]),
+                }
+            }
             ChangeArticleOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
         }
     })
@@ -469,9 +473,10 @@ where
                 data: uses_of_an_article(&uses, &offers),
             })
         }
-        // Not met until CPT-13.9 composes the sales (`SoldOnNoChannel`), which gives it its kind
-        // and the channels as data; until then it says its message as a use would.
-        DeleteArticleOutcome::ArticleSold { .. } => Err(ErrorDto::ArticleInUse {
+        // Not met until CPT-13.9 composes the sales (`SoldOnNoChannel`), which gives them their
+        // kinds and the channels as data; until then they say their message as a use would.
+        DeleteArticleOutcome::ArticleSold { .. }
+        | DeleteArticleOutcome::ArticleUsedAsPackaging { .. } => Err(ErrorDto::ArticleInUse {
             message,
             data: uses_of_an_article(&[], &[]),
         }),

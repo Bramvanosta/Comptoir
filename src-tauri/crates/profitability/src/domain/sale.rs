@@ -68,6 +68,23 @@ pub struct ArticleToSell {
     pub unit: Unit,
 }
 
+impl ArticleToSell {
+    /// Whether the article may pack a product on a channel, or the refusal naming the rule it
+    /// breaks: only an article of the type packaging does (Q-310).
+    pub fn may_pack(&self) -> Result<(), Refusal<SaleOutcome>> {
+        if self.article_type == ArticleTypeToSell::Packaging {
+            return Ok(());
+        }
+        refused(
+            SaleOutcome::NotPackaging,
+            &format!(
+                "the article \"{}\" cannot pack a product on a channel: {NOT_PACKAGING_MESSAGE}",
+                self.name
+            ),
+        )
+    }
+}
+
 /// A product as Profitability reads it from the context that keeps it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProductToSell {
@@ -170,6 +187,14 @@ pub enum SaleOutcome {
     UnknownProduct,
     /// `no_venue`: the station has no venue yet, so whether VAT applies is not known.
     NoVenue,
+    /// `not_packaging`: only an article of the type packaging packs a product on a channel.
+    NotPackaging,
+    /// `already_packing`: the article packs the product on the channel already.
+    AlreadyPacking,
+    /// `not_packing`: the article does not pack the product on the channel.
+    NotPacking,
+    /// `unknown_article`: no article has the identifier given as packaging.
+    UnknownArticle,
 }
 
 impl SaleOutcome {
@@ -185,7 +210,11 @@ impl SaleOutcome {
             | Self::NotSold
             | Self::UnknownChannel
             | Self::UnknownProduct
-            | Self::NoVenue => None,
+            | Self::NoVenue
+            | Self::NotPackaging
+            | Self::AlreadyPacking
+            | Self::NotPacking
+            | Self::UnknownArticle => None,
         }
     }
 }
@@ -217,6 +246,16 @@ pub const PACKAGING_MESSAGE: &str = "packaging is a cost of a channel, never a p
 pub const ALREADY_SOLD_MESSAGE: &str =
     "the product has a price on the channel already: its price is changed, not given again";
 
+/// The rule an article of another type breaks as packaging (Q-310).
+pub const NOT_PACKAGING_MESSAGE: &str = "only an article of the type packaging packs a product, never an ingredient nor an article resold";
+
+/// The message of an article that packs the product on the channel already.
+pub const ALREADY_PACKING_MESSAGE: &str = "the article packs the product on the channel already: its quantity per piece is changed, not given again";
+
+pub fn not_packing_message(article_id: ArticleId) -> String {
+    format!("the article {article_id} does not pack the product on the channel")
+}
+
 pub fn not_sold_message(channel_id: ChannelId, product: Product) -> String {
     format!(
         "the {} {} has no price on the channel {channel_id}",
@@ -241,13 +280,30 @@ fn refused<T>(outcome: SaleOutcome, message: &str) -> Result<T, Refusal<SaleOutc
 }
 
 /// A packaging of a product on a channel: an article of the type packaging and the quantity of it
-/// each piece sold takes (Q-310). Its use cases are CPT-13.4's; a sale holds its packaging so that
-/// a product taken off a channel leaves none behind.
+/// each piece sold takes, counted in the unit the article is dosed in (Q-310). A sale holds its
+/// packaging, each article once, so that a product taken off a channel leaves none behind.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Packaging {
     pub id: PackagingId,
     pub article_id: ArticleId,
     pub quantity_per_piece: Ratio,
+}
+
+impl Packaging {
+    /// The packaging of an article at a quantity per piece, or the refusal of a quantity of zero
+    /// or below.
+    pub fn of(
+        id: PackagingId,
+        article_id: ArticleId,
+        quantity_per_piece: Ratio,
+    ) -> Result<Self, Refusal<SaleOutcome>> {
+        quantity_per_piece_of(&quantity_per_piece)?;
+        Ok(Self {
+            id,
+            article_id,
+            quantity_per_piece,
+        })
+    }
 }
 
 /// What a sale is defined with, as it is kept.
@@ -281,7 +337,8 @@ pub struct Sale {
 
 impl Sale {
     /// The sale a description defines, or the refusal of a price of zero or below, then of a VAT
-    /// rate out of its bounds, then of a packaging used at zero or below. What the product is,
+    /// rate out of its bounds, then of a packaging used at zero or below, then of an article
+    /// packing it twice. What the product is,
     /// and whether it may be sold, is the product's to say (`ProductToSell::may_be_sold`).
     pub fn define(description: SaleDescription) -> Result<Self, Refusal<SaleOutcome>> {
         let SaleDescription {
@@ -298,14 +355,16 @@ impl Sale {
         {
             return refused(SaleOutcome::InvalidVatRate, PRODUCT_VAT_RATE_MESSAGE);
         }
-        if packaging
-            .iter()
-            .any(|used| used.quantity_per_piece.sign() != Sign::Positive)
-        {
-            return refused(
-                SaleOutcome::InvalidPackagingQuantity,
-                PACKAGING_QUANTITY_MESSAGE,
-            );
+        for used in &packaging {
+            quantity_per_piece_of(&used.quantity_per_piece)?;
+        }
+        let packs_twice = packaging.iter().enumerate().any(|(at, used)| {
+            packaging[..at]
+                .iter()
+                .any(|before| before.article_id == used.article_id)
+        });
+        if packs_twice {
+            return refused(SaleOutcome::AlreadyPacking, ALREADY_PACKING_MESSAGE);
         }
         Ok(Self {
             id,
@@ -394,6 +453,88 @@ impl Sale {
             vat_rate,
             ..self.clone()
         }))
+    }
+}
+
+impl Sale {
+    /// The packaging of the article on this sale, if the article packs it.
+    pub fn packaging_of(&self, article_id: ArticleId) -> Option<&Packaging> {
+        self.packaging
+            .iter()
+            .find(|used| used.article_id == article_id)
+    }
+
+    /// This sale with one more packaging, after those it has, or the refusal of a quantity of zero
+    /// or below, then of an article that packs it already. Whether the article is packaging is the
+    /// article's to say (`ArticleToSell::may_pack`).
+    pub fn packed_in(&self, packaging: Packaging) -> Result<Self, Refusal<SaleOutcome>> {
+        quantity_per_piece_of(&packaging.quantity_per_piece)?;
+        if self.packaging_of(packaging.article_id).is_some() {
+            return refused(SaleOutcome::AlreadyPacking, ALREADY_PACKING_MESSAGE);
+        }
+        let mut sale = self.clone();
+        sale.packaging.push(packaging);
+        Ok(sale)
+    }
+
+    /// This sale with the packaging of the article at another quantity per piece, in its place,
+    /// with the packaging before and after; or the refusal of a quantity of zero or below, then of an article
+    /// that does not pack it; none when the quantity is the one it has, however it is written.
+    pub fn with_packaging_quantity(
+        &self,
+        article_id: ArticleId,
+        quantity_per_piece: Ratio,
+    ) -> Result<Option<(Self, Packaging, Packaging)>, Refusal<SaleOutcome>> {
+        quantity_per_piece_of(&quantity_per_piece)?;
+        let Some(at) = self.position_of(article_id) else {
+            return Err(not_packing(article_id));
+        };
+        if self.packaging[at].quantity_per_piece == quantity_per_piece {
+            return Ok(None);
+        }
+        let before = self.packaging[at].clone();
+        let mut sale = self.clone();
+        sale.packaging[at].quantity_per_piece = quantity_per_piece;
+        let after = sale.packaging[at].clone();
+        Ok(Some((sale, before, after)))
+    }
+
+    /// This sale without the packaging of the article, with that packaging as it was, or the
+    /// refusal of an article that does not pack it.
+    pub fn without_packaging(
+        &self,
+        article_id: ArticleId,
+    ) -> Result<(Self, Packaging), Refusal<SaleOutcome>> {
+        let Some(at) = self.position_of(article_id) else {
+            return Err(not_packing(article_id));
+        };
+        let mut sale = self.clone();
+        let removed = sale.packaging.remove(at);
+        Ok((sale, removed))
+    }
+
+    fn position_of(&self, article_id: ArticleId) -> Option<usize> {
+        self.packaging
+            .iter()
+            .position(|used| used.article_id == article_id)
+    }
+}
+
+fn not_packing(article_id: ArticleId) -> Refusal<SaleOutcome> {
+    Refusal {
+        outcome: SaleOutcome::NotPacking,
+        message: not_packing_message(article_id),
+    }
+}
+
+fn quantity_per_piece_of(quantity: &Ratio) -> Result<(), Refusal<SaleOutcome>> {
+    if quantity.sign() == Sign::Positive {
+        Ok(())
+    } else {
+        refused(
+            SaleOutcome::InvalidPackagingQuantity,
+            PACKAGING_QUANTITY_MESSAGE,
+        )
     }
 }
 

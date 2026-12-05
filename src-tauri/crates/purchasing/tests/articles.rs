@@ -113,7 +113,7 @@ impl Given {
     fn with(stores: InMemoryPurchasing, uses: InMemoryArticleUses) -> Self {
         let recorder = ChangeRecorder::new(
             Arc::new(FixedClock::at(time(NOW))),
-            Arc::new(TheseIds::new((1..=4).map(entry_id))),
+            Arc::new(TheseIds::new((1..=6).map(entry_id))),
             example_station(),
         );
         Self {
@@ -1105,4 +1105,112 @@ fn cpt_13_2_an_article_sold_keeps_its_other_changes_and_one_sold_nowhere_becomes
 
     assert!(renamed.is_ok(), "{renamed:?}");
     assert!(made_packaging.is_ok(), "{made_packaging:?}");
+}
+
+// An article used as packaging on channels (CPT-13.4).
+
+/// The box, an article of the type packaging dosed in pieces, packing a product on Marché and on
+/// Commande, as Profitability would answer: neither in the order of their names.
+fn the_box_packing_on_two_channels() -> Given {
+    let given = Given::sold(
+        InMemoryArticleSales::default().packaging_on(flour_id(), &the_market_and_the_order()),
+    );
+    given
+        .create(CreateArticleRequest {
+            article_type: ArticleType::Packaging,
+            unit: Unit::Piece,
+            ..flour_named("Boîte exemple")
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    given
+}
+
+fn packaging_on_both(refused: &str) -> String {
+    format!(
+        "the article \"Boîte exemple\" cannot {refused}: it is packaging on the channel \
+         \"Commande\", the channel \"Marché\""
+    )
+}
+
+#[test]
+fn cpt_13_4_ac5_refuses_to_delete_an_article_used_as_packaging_on_two_channels_naming_both_in_the_order_of_their_names_and_deletes_and_journals_nothing()
+ {
+    let given = the_box_packing_on_two_channels();
+    let [market, order] = the_market_and_the_order();
+
+    let result = given.delete(flour_id());
+
+    assert_eq!(
+        result,
+        Err(Refusal {
+            outcome: DeleteArticleOutcome::ArticleUsedAsPackaging {
+                channels: vec![order, market],
+            },
+            message: packaging_on_both("be deleted"),
+        })
+    );
+    assert!(given.read(flour_id()).is_ok());
+    assert_eq!(given.entries().len(), 1);
+}
+
+#[test]
+fn cpt_13_4_ac5_refuses_to_change_the_type_or_the_unit_of_an_article_used_as_packaging_on_two_channels_naming_both_and_keeps_and_journals_nothing()
+ {
+    let given = the_box_packing_on_two_channels();
+    let [market, order] = the_market_and_the_order();
+    let in_grams = ArticleChange {
+        unit: Some(Unit::Gram),
+        ..ArticleChange::default()
+    };
+
+    let cases = [
+        (typed(ArticleType::Ingredient), "stop being packaging"),
+        (typed(ArticleType::ResoldAsItIs), "stop being packaging"),
+        (in_grams, "be dosed in grams"),
+    ];
+
+    for (change, refused) in cases {
+        assert_eq!(
+            given.change(flour_id(), change),
+            Err(Refusal {
+                outcome: ChangeArticleOutcome::ArticleUsedAsPackaging {
+                    channels: vec![order.clone(), market.clone()],
+                },
+                message: packaging_on_both(refused),
+            })
+        );
+    }
+    let kept = given.read(flour_id()).ok();
+    assert_eq!(
+        kept.map(|article| (article.article_type(), article.unit())),
+        Some((ArticleType::Packaging, Unit::Piece))
+    );
+    assert_eq!(given.entries().len(), 1);
+}
+
+#[test]
+fn cpt_13_4_an_article_used_as_packaging_keeps_its_other_changes_and_one_packing_nothing_changes_its_type_and_is_deleted()
+ {
+    let given = the_box_packing_on_two_channels();
+    given
+        .create(CreateArticleRequest {
+            article_type: ArticleType::Packaging,
+            unit: Unit::Piece,
+            ..flour_named("Sachet exemple")
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    let renamed = given.change(
+        flour_id(),
+        ArticleChange {
+            name: Some("Boîte exemple à tartelette".to_string()),
+            ..typed(ArticleType::Packaging)
+        },
+    );
+    let made_an_ingredient = given.change(second_id(), typed(ArticleType::Ingredient));
+    let deleted = given.delete(second_id());
+
+    assert!(renamed.is_ok(), "{renamed:?}");
+    assert!(made_an_ingredient.is_ok(), "{made_an_ingredient:?}");
+    assert_eq!(deleted, Ok(()));
 }
