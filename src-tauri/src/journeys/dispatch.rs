@@ -34,6 +34,9 @@ use crate::commands::{
     start_photo_reading_inner,
 };
 use crate::commands::{
+    choose_automatic_update_check_inner, read_update_ready_inner, read_updates_inner,
+};
+use crate::commands::{
     enable_menu_items_inner, mcp_server_beside_this_binary, open_recipe_card_menu_inner,
     read_assistant_entry_inner, read_data_folder_inner, search_everything_inner,
     search_icons_inner,
@@ -41,6 +44,7 @@ use crate::commands::{
 use crate::contract::ErrorDto;
 use crate::profitability::CostsPorts;
 use crate::recipes::IngredientsOfPurchasing;
+use crate::updates::AutomaticCheckFile;
 use comptoir_journal::Source;
 
 /// Why a call answered no value.
@@ -179,6 +183,26 @@ routes! { shell;
     });
     "copy_assistant_entry" () => answer(Ok::<(), ErrorDto>(()));
     "open_settings" () => answer(Ok::<(), ErrorDto>(()));
+    // The page of the journeys reads no feed and installs nothing: the updates stand as before any
+    // check, "Rechercher automatiquement" kept in the folder of the journey's data.
+    "read_updates" () => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        let automatic = AutomaticCheckFile::in_folder(folder).read();
+        answer(read_updates_inner(&shell.updates, automatic, shell.station_time.today()))
+    };
+    "read_update_ready" () => answer(read_update_ready_inner(&shell.updates));
+    "check_for_updates" () => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        let automatic = AutomaticCheckFile::in_folder(folder).read();
+        answer(read_updates_inner(&shell.updates, automatic, shell.station_time.today()))
+    };
+    "choose_automatic_update_check" (automatic) => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        answer(choose_automatic_update_check_inner(folder, automatic))
+    };
+    "restart_to_update" () => answer(Ok::<(), ErrorDto>(()));
+    "open_update_notes" () => answer(Ok::<(), ErrorDto>(()));
+    "close_update_notes" () => answer(Ok::<(), ErrorDto>(()));
     "search_everything" (text) => answer(match shell.journal.ports().await {
         Ok(journal) => {
             let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());

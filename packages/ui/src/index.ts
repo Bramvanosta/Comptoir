@@ -112,6 +112,7 @@ export {
   PencilIcon,
   PlusIcon,
   PrinterIcon,
+  RefreshIcon,
   ScaleIcon,
   SearchIcon,
   SettingsIcon,

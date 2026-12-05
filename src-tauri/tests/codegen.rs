@@ -52,7 +52,8 @@ fn the_permission_of_a_command_is_named_as_tauri_build_names_it() {
 const PRINT: &str = "core:webview:allow-print";
 const START_DRAGGING: &str = "core:window:allow-start-dragging";
 
-/// Every command of the bindings is allowed to a window, the main one or Réglages, and the print of
+/// Every command of the bindings is allowed to a window, the main one, Réglages or the notes of an
+/// update, and the print of
 /// the page and the drag of the window are, and nothing else is: since the application declares its
 /// commands (`build.rs`), Tauri refuses one the capabilities do not allow, and the build refuses a
 /// permission of a command it does not declare.
@@ -72,22 +73,26 @@ fn the_windows_are_allowed_the_commands_of_the_bindings_the_print_and_the_drag_a
     commands.push(START_DRAGGING.to_string());
     commands.sort();
 
-    let mut permissions: Vec<String> = ["capabilities/default.json", "capabilities/settings.json"]
-        .iter()
-        .flat_map(|file| {
-            let capability: serde_json::Value = serde_json::from_str(
-                &std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file))
-                    .expect("the capability of a window"),
-            )
-            .expect("the capability as JSON");
-            capability["permissions"]
-                .as_array()
-                .expect("its permissions")
-                .iter()
-                .map(|permission| permission.to_string().trim_matches('"').to_string())
-                .collect::<Vec<_>>()
-        })
-        .collect();
+    let mut permissions: Vec<String> = [
+        "capabilities/default.json",
+        "capabilities/settings.json",
+        "capabilities/update.json",
+    ]
+    .iter()
+    .flat_map(|file| {
+        let capability: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file))
+                .expect("the capability of a window"),
+        )
+        .expect("the capability as JSON");
+        capability["permissions"]
+            .as_array()
+            .expect("its permissions")
+            .iter()
+            .map(|permission| permission.to_string().trim_matches('"').to_string())
+            .collect::<Vec<_>>()
+    })
+    .collect();
     permissions.sort();
     permissions.dedup();
 

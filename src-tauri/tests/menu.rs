@@ -12,9 +12,10 @@ use comptoir_lib::contract::{CategoryOffered, RecipeCardMenu, ScreenAction};
 use comptoir_lib::export::EXPORT_MENU_ITEM;
 use comptoir_lib::import::IMPORT_MENU_ITEM;
 use comptoir_lib::menu::{
-    APPLICATION_SUBMENU, Behaviour, Entry, FILES_SUBMENU, MENU_ITEM_EVENT, NEW_ARTICLE_MENU_ITEM,
-    NEW_RECIPE_MENU_ITEM, NativeItem, RECIPE_FROM_A_PHOTO_MENU_ITEM, SETTINGS_MENU_ITEM, Submenu,
-    about_shown, is_sent_to_the_window, keys_of, keys_shown, menu_bar,
+    APPLICATION_SUBMENU, Behaviour, CHECK_FOR_UPDATES_MENU_ITEM, Entry, FILES_SUBMENU,
+    MENU_ITEM_EVENT, NEW_ARTICLE_MENU_ITEM, NEW_RECIPE_MENU_ITEM, NativeItem,
+    RECIPE_FROM_A_PHOTO_MENU_ITEM, SETTINGS_MENU_ITEM, Submenu, about_shown, is_sent_to_the_window,
+    keys_of, keys_shown, menu_bar,
 };
 
 /// The bar as titles: each submenu's title, then the titles of its items in order.
@@ -65,6 +66,7 @@ fn ac1_every_submenu_and_item_has_its_french_title() {
                 PRODUCT_NAME.to_string(),
                 owned(&[
                     &about,
+                    "Rechercher les mises à jour…",
                     "Réglages…",
                     &hide,
                     "Masquer les autres",
@@ -296,6 +298,29 @@ fn cpt_24_2_ac4_reglages_is_in_the_menu_of_the_application_under_command_comma()
 }
 
 #[test]
+fn cpt_25_29_rechercher_les_mises_a_jour_follows_about_and_is_run_by_the_shell() {
+    let bar = menu_bar();
+    let application = bar
+        .iter()
+        .find(|submenu| submenu.id == APPLICATION_SUBMENU)
+        .expect("the menu of the application");
+    let ids: Vec<&str> = application.items().map(|item| item.id.as_str()).collect();
+    assert_eq!(
+        &ids[..2],
+        [NativeItem::About.id(), CHECK_FOR_UPDATES_MENU_ITEM]
+    );
+    let item = application
+        .items()
+        .find(|item| item.id == CHECK_FOR_UPDATES_MENU_ITEM)
+        .expect("the item");
+    assert_eq!(
+        (item.behaviour, item.shortcut, item.applies_on),
+        (Behaviour::Own, None, None)
+    );
+    assert!(!is_sent_to_the_window(CHECK_FOR_UPDATES_MENU_ITEM));
+}
+
+#[test]
 fn cpt_25_27_the_two_ways_of_a_new_recipe_and_a_new_article_are_in_fichier() {
     let bar = menu_bar();
     let found: Vec<(&str, &str, Option<&str>)> = bar
@@ -373,6 +398,7 @@ fn cpt_25_27_ac2_every_item_of_the_application_but_the_export_the_import_and_reg
     assert!(!is_sent_to_the_window(EXPORT_MENU_ITEM));
     assert!(!is_sent_to_the_window(IMPORT_MENU_ITEM));
     assert!(!is_sent_to_the_window(SETTINGS_MENU_ITEM));
+    assert!(!is_sent_to_the_window(CHECK_FOR_UPDATES_MENU_ITEM));
     assert!(!is_sent_to_the_window(NativeItem::Quit.id()));
     assert!(!is_sent_to_the_window("an-example-of-an-unknown-item"));
     assert!(is_sent_to_the_window("recipe-card:duplicate"));

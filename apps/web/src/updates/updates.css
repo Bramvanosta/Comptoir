@@ -1,0 +1,241 @@
+/* The updates in the background as Prune A draws them (screens.mjs, `readyCard` and `updWindow`).
+   The gaps are margins: Safari 13.1 has no gap in a flex container. */
+
+/* The card at the foot of the sidebar, on the plum of the sidebar in both appearances. */
+.update-card {
+  box-sizing: border-box;
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-10);
+  background: var(--side-raised);
+  color: var(--side-fg);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+.update-card > * + * {
+  margin-top: var(--space-8);
+}
+
+.update-card-title {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-size: var(--caption-size);
+  font-weight: 700;
+  line-height: var(--caption-leading);
+}
+
+.update-card-title svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-right: var(--space-8);
+}
+
+.update-card-said {
+  margin: 0;
+  color: var(--side-muted);
+}
+
+.update-card-buttons {
+  display: flex;
+}
+
+.update-card-button + .update-card-button {
+  margin-left: var(--space-6);
+}
+
+.update-card-button {
+  margin: 0;
+  padding: 3px var(--space-10);
+  border: 0;
+  border-radius: var(--radius-6);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--side-muted);
+  color: var(--side-fg);
+  font: inherit;
+  cursor: default;
+}
+
+.update-card-button[data-default] {
+  background: var(--side-fg);
+  box-shadow: none;
+  color: var(--side);
+  font-weight: 600;
+}
+
+.ui-keys-focus .update-card-button:focus {
+  outline: var(--focus-ring-on-side);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* The window of the notes: its top under the lights, then the icon beside what it says. */
+#root > main.update-window {
+  min-height: 100vh;
+  padding: 0;
+  background: var(--surface);
+}
+
+.update-window-bar {
+  height: 28px;
+}
+
+.update-window-body {
+  display: flex;
+  padding: 6px var(--space-24) 22px;
+}
+
+.update-window-said {
+  flex: 1;
+  min-width: 0;
+  margin-left: 18px;
+}
+
+.update-window-said > * + * {
+  margin-top: var(--space-12);
+}
+
+.update-window-title {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: normal;
+}
+
+.update-window-hint {
+  margin: var(--space-4) 0 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+/* The notes of the feed on a sunken card, each after a bullet. */
+.update-window-notes {
+  padding: var(--space-12) 14px;
+  border-radius: var(--radius-10);
+  background: var(--surface-sunken);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.update-window-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--label-size);
+  font-weight: var(--label-weight);
+  line-height: var(--label-leading);
+}
+
+.update-window-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.update-window-list > li {
+  display: flex;
+  margin-top: var(--space-6);
+}
+
+.update-window-list > li::before {
+  content: "•";
+  flex: none;
+  margin-right: var(--space-8);
+  color: var(--muted);
+}
+
+/* The buttons of macOS: capsules at the end of the window, the default one in the accent. */
+.update-window-buttons {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.update-window-button + .update-window-button {
+  margin-left: var(--space-8);
+}
+
+.update-window-button {
+  box-sizing: border-box;
+  width: 110px;
+  height: 28px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--menu-line);
+  color: var(--menu-fg);
+  font: inherit;
+  font-size: var(--body-size);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.update-window-button[data-default] {
+  width: 180px;
+  background: var(--menu-highlight);
+  color: var(--on-accent-fixed);
+}
+
+.ui-keys-focus .update-window-button:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* The icon of the application, held in its light colours: the receipt on the prune square. */
+.update-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-12);
+  background: var(--side);
+  box-shadow: var(--shadow-control);
+}
+
+.update-icon-receipt {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 22px;
+  height: 27px;
+  padding: 4.5px 3px;
+  background: var(--bg);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 90%,
+    87.5% 100%,
+    75% 90%,
+    62.5% 100%,
+    50% 90%,
+    37.5% 100%,
+    25% 90%,
+    12.5% 100%,
+    0 90%
+  );
+}
+
+.update-icon-line {
+  display: block;
+  width: 80%;
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--side);
+}
+
+.update-icon-line + .update-icon-line {
+  margin-top: 2px;
+}
+
+.update-icon-line:nth-child(2) {
+  width: 55%;
+}
+
+.update-icon-line:last-child {
+  width: 100%;
+  background: var(--raspberry-on-side);
+}

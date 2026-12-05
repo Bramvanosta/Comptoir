@@ -28,6 +28,7 @@ mod sheet;
 mod sidebar;
 mod steps;
 mod suppliers;
+mod updates;
 
 pub use about::About;
 pub use appearance::{Appearance, AppearanceSetting};
@@ -104,3 +105,4 @@ pub use suppliers::{
     ListedSupplier, OfferOfSupplier, ShownSupplier, ShownSuppliers, Supplier, SupplierChange,
     SupplierCreation, SupplierInUse, SupplierNameAlreadyUsed, Suppliers,
 };
+pub use updates::{ReadyUpdate, UpdateStatusShown, UpdatesShown};

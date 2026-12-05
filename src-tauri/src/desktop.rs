@@ -1,5 +1,6 @@
 //! The desktop shell: Tauri, its plugins and the windows on the interface of `apps/web`: the main
-//! one, and Réglages, opened on "Réglages…" (⌘,).
+//! one, Réglages, opened on "Réglages…" (⌘,), and the window of the notes of an update, opened on
+//! "Nouveautés" and "Rechercher les mises à jour…".
 
 use std::future::Future;
 use std::path::PathBuf;
@@ -12,7 +13,7 @@ use tauri::menu::{
 };
 use tauri::webview::PageLoadEvent;
 use tauri::window::Color;
-use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
+use tauri::{AppHandle, Manager, RunEvent, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use crate::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
@@ -32,8 +33,8 @@ use crate::import::{
 };
 use crate::journal::Journal;
 use crate::menu::{
-    Behaviour, Entry, MENU_ITEM_EVENT, NativeItem, SETTINGS_MENU_ITEM, Submenu, about_shown,
-    is_sent_to_the_window, menu_bar,
+    Behaviour, CHECK_FOR_UPDATES_MENU_ITEM, Entry, MENU_ITEM_EVENT, NativeItem, SETTINGS_MENU_ITEM,
+    Submenu, about_shown, is_sent_to_the_window, menu_bar,
 };
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
@@ -45,6 +46,10 @@ pub(crate) const MAIN_WINDOW: &str = "main";
 /// The label of the window Réglages, as `tauri.conf.json` and `capabilities/settings.json` name it.
 pub(crate) const SETTINGS_WINDOW: &str = "settings";
 
+/// The label of the window of the notes of an update, as `tauri.conf.json` and
+/// `capabilities/update.json` name it.
+pub(crate) const UPDATE_WINDOW: &str = "update";
+
 /// The desktop application. A second launch brings the window of the first to the front. At
 /// start it opens the database in the folder of its data (`startup::data_folder`), then creates
 /// the window (`create: false` in `tauri.conf.json`), titled with the product name and shown once
@@ -54,8 +59,9 @@ pub(crate) const SETTINGS_WINDOW: &str = "settings";
 /// theme changes (`crate::appearance`). The menu bar is the one `menu::menu_bar` describes, in
 /// French, the export, the import and Réglages found by their ids: Réglages is a second window,
 /// one at most (`open_settings_window`). Once the window is made, the feed of the
-/// updates is read at most once a day and an update found offered in a native dialog
-/// (`updates::check_for_an_update_at_start`).
+/// updates is read at most once a day, while "Rechercher automatiquement" is on, and an update found
+/// downloaded without a word (`updates::start_the_updates`); it is installed when the application
+/// quits.
 pub fn run() {
     let commands = crate::commands::specta_builder();
     tauri::Builder::default()
@@ -68,13 +74,15 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
-        // Its Rust API alone, called at start (`updates::check_for_an_update_at_start`).
+        // Its Rust API alone, called by the updates in the background (`updates::shell`).
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(commands.invoke_handler())
         .menu(menu)
         .on_menu_event(|app, event| {
             if event.id() == SETTINGS_MENU_ITEM {
                 let _ = open_settings_window(app);
+            } else if event.id() == CHECK_FOR_UPDATES_MENU_ITEM {
+                crate::updates::check_for_updates_from_the_menu(app);
             } else if event.id() == EXPORT_MENU_ITEM {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move { export(app).await });
@@ -158,11 +166,19 @@ pub fn run() {
             window.theme = theme.map(tauri_theme);
             let built = WebviewWindowBuilder::from_config(&handle, &window)?.build()?;
             follow_the_ground(&built);
-            crate::updates::check_for_an_update_at_start(handle, folder);
+            crate::updates::start_the_updates(&handle, folder);
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("the desktop application runs");
+        .build(tauri::generate_context!())
+        .expect("the desktop application builds")
+        .run(|app, event| {
+            // The update downloaded is installed as the application quits, before it ends.
+            if let RunEvent::Exit = event
+                && let Some(updates) = app.try_state::<crate::updates::DesktopUpdates>()
+            {
+                updates.install_at_quit();
+            }
+        });
 }
 
 /// Whether the appearance may be chosen on the macOS the application runs on, as `NSProcessInfo`
@@ -199,7 +215,26 @@ pub(crate) fn apply_appearance(app: &AppHandle, chosen: Appearance) {
 /// once its page has loaded; when it is open, brings it to the front instead, so that there is
 /// never more than one.
 pub(crate) fn open_settings_window(app: &AppHandle) -> tauri::Result<()> {
-    if let Some(window) = app.get_webview_window(SETTINGS_WINDOW) {
+    open_one_window(app, SETTINGS_WINDOW)
+}
+
+/// Opens the window of the notes of an update as Réglages opens: one at most.
+pub(crate) fn open_update_window(app: &AppHandle) -> tauri::Result<()> {
+    open_one_window(app, UPDATE_WINDOW)
+}
+
+/// Closes the window of the notes of an update, when it is open.
+pub(crate) fn close_update_window(app: &AppHandle) -> tauri::Result<()> {
+    match app.get_webview_window(UPDATE_WINDOW) {
+        Some(window) => window.close(),
+        None => Ok(()),
+    }
+}
+
+/// Opens the window of `label` from its description in `tauri.conf.json` (`create: false`), or
+/// brings it to the front when it is open.
+fn open_one_window(app: &AppHandle, label: &str) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window(label) {
         window.unminimize()?;
         window.show()?;
         return window.set_focus();
@@ -209,7 +244,7 @@ pub(crate) fn open_settings_window(app: &AppHandle) -> tauri::Result<()> {
         .app
         .windows
         .iter()
-        .find(|window| window.label == SETTINGS_WINDOW)
+        .find(|window| window.label == label)
         .ok_or_else(|| tauri::Error::WindowNotFound)?
         .clone();
     let built = WebviewWindowBuilder::from_config(app, &window)?.build()?;

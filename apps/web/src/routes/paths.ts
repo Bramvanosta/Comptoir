@@ -24,6 +24,11 @@ export const Path = {
    * at this path (`tauri.conf.json`), on "Réglages…" (⌘,) and from "Aller à…".
    */
   Settings: "/reglages",
+  /**
+   * The window of the notes of an update (CPT-25.29): the shell opens its own window at this path
+   * (`tauri.conf.json`), on "Nouveautés" and on "Rechercher les mises à jour…".
+   */
+  UpdateNotes: "/mise-a-jour",
 } as const;
 export type Path = (typeof Path)[keyof typeof Path];
 

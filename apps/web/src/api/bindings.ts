@@ -88,6 +88,26 @@ export const commands = {
 	copyAssistantEntry: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("copy_assistant_entry", undefined, options)),
 	/**  Opens the window Réglages, or brings it to the front when it is open. */
 	openSettings: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_settings", undefined, options)),
+	/**  Where the updates stand, for the pane Mises à jour and the window of the notes. */
+	readUpdates: (options?: InvokeOptions) => typedError<UpdatesShown, ErrorDto>(__TAURI_INVOKE("read_updates", undefined, options)),
+	/**  The update downloaded, for the card at the foot of the sidebar. */
+	readUpdateReady: (options?: InvokeOptions) => typedError<ReadyUpdate | null, ErrorDto>(__TAURI_INVOKE("read_update_ready", undefined, options)),
+	/**
+	 *  "Rechercher maintenant": reads the feed now and downloads an update it offers, then answers
+	 *  where the updates stand.
+	 */
+	checkForUpdates: (options?: InvokeOptions) => typedError<UpdatesShown, ErrorDto>(__TAURI_INVOKE("check_for_updates", undefined, options)),
+	/**  Keeps "Rechercher automatiquement", read at the next start. */
+	chooseAutomaticUpdateCheck: (automatic: boolean, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("choose_automatic_update_check", { automatic }, options)),
+	/**
+	 *  "Redémarrer" and "Installer et redémarrer": installs the update now and starts the
+	 *  application again; a failure is said in the dialog of CPT-18.8.
+	 */
+	restartToUpdate: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("restart_to_update", undefined, options)),
+	/**  "Nouveautés": opens the window of the notes, or brings it to the front. */
+	openUpdateNotes: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_update_notes", undefined, options)),
+	/**  "Plus tard" and "OK": closes the window of the notes. */
+	closeUpdateNotes: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("close_update_notes", undefined, options)),
 	/**  The results of "Aller à…" for a text, grouped and written. */
 	searchEverything: (text: string, options?: InvokeOptions) => typedError<SearchResults, ErrorDto>(__TAURI_INVOKE("search_everything", { text }, options)),
 	/**
@@ -1252,6 +1272,14 @@ export type ReadingPhoto = {
 	jpeg: string,
 };
 
+/**
+ *  The update downloaded, which installs when the application quits: the card at the foot of the
+ *  sidebar says its version.
+ */
+export type ReadyUpdate = {
+	version: string,
+};
+
 /**  A recipe with its components in their order, its steps in their order and their totals. */
 export type Recipe = {
 	id: string,
@@ -1955,6 +1983,36 @@ export type TypedStepChange = {
 
 /**  A unit a quantity is written in. */
 export type Unit = "gram" | "kilogram" | "millilitre" | "litre" | "piece";
+
+/**  Where the updates stand. */
+export type UpdateStatusShown = 
+/**  No check has ended since the application started, nor earlier today. */
+{ state: "not_checked" } | 
+/**  The feed is being read, or the update it offers downloaded. */
+{ state: "checking" } | 
+/**  The feed offers no version newer than the one that runs. */
+{ state: "up_to_date" } | 
+/**
+ *  A newer version: its version, its notes one news a line, and whether it is downloaded,
+ *  ready to install when the application quits.
+ */
+{ state: "available"; version: string; notes: string[]; ready: boolean } | 
+/**  The last check, its download or the install did not end: why, in a sentence. */
+{ state: "failed"; reason: string };
+
+/**  The updates as the pane Mises à jour and the window of the notes show them. */
+export type UpdatesShown = {
+	/**  The version that runs, `0.1.0-rc.2`. */
+	running: string,
+	/**  Whether the feed is read at start, once a day ("Rechercher automatiquement"). */
+	automatic: boolean,
+	/**
+	 *  When the feed was last read, written: `aujourd'hui à 09:00`, `hier à 18:30`, `le 3 déc. à
+	 *  09:00`.
+	 */
+	checked: string | null,
+	status: UpdateStatusShown,
+};
 
 /**
  *  The recipes that hold a recipe whose yield would change its dimension, and their names joined

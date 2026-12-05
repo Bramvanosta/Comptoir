@@ -1,113 +1,177 @@
-//! The updates in the desktop shell: Tauri's updater plugin behind the port [`Updater`], the dialog
-//! that offers an update and the one that says it failed, and the start again under the same Dock
-//! tile.
+//! The updates in the desktop shell: Tauri's updater plugin behind the port [`Updater`], the
+//! updates in the background kept as the application's state ([`DesktopUpdates`]), the windows told
+//! of each change, the install when the application quits, the dialog that says an install failed,
+//! and the start again under the same Dock tile.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use comptoir_kernel::{Clock, StationTime, TimeAtTheStation};
 use semver::Version;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_updater::UpdaterExt;
 
 use super::{
-    Archive, AtStart, CheckDayFile, DownloadFailure, FAILED_TITLE, INSTALL_BUTTON, LATER_BUTTON,
-    OFFER_TITLE, Relaunch, Release, RunningPlace, Update, Updater, check_at_start, install_update,
-    offer_message, on_read_only_volume, relaunch_arguments,
+    Archive, AutomaticCheckFile, CheckRecordFile, DownloadFailure, FAILED_TITLE, Relaunch, Release,
+    RunningPlace, UPDATES_EVENT, Update, UpdateRefusal, Updater, UpdatesInBackground,
+    on_read_only_volume, relaunch_arguments,
 };
 use crate::adapters::{SystemClock, SystemStationTime};
+use crate::commands::read_updates_inner;
+use crate::contract::{ErrorDto, UpdatesShown};
 use crate::startup::Build;
 
 /// The label of the window the dialogs are attached to.
 const MAIN_WINDOW: &str = "main";
 
-/// How long the read of the feed may take, a small JSON file: past it, the next start asks again.
+/// How long the read of the feed may take, a small JSON file: past it, the check failed.
 const FEED_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// How long the download of the archive may take, some tens of megabytes on a slow line. No
-/// progress is shown meanwhile (D0 has no screen for it): past it, the dialog says it failed.
+/// How long the download of the archive may take, some tens of megabytes on a slow line, in the
+/// background: past it, the check failed.
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
-/// At the start of the application, once its data are open: the check of the feed, at most once a
-/// day, and the dialog that offers an update found. Off the main thread; nothing waits for it.
-pub fn check_for_an_update_at_start(app: AppHandle, data_folder: PathBuf) {
-    tauri::async_runtime::spawn(async move {
-        let updater = PluginUpdater::new(app.clone());
+/// The updates of the application, its state: where they stand, the updater that reads the feed and
+/// keeps the update it found, and the folder of the data, where the last check and "Rechercher
+/// automatiquement" are kept.
+pub struct DesktopUpdates {
+    in_background: UpdatesInBackground,
+    updater: PluginUpdater,
+    folder: PathBuf,
+}
+
+impl DesktopUpdates {
+    /// The updates of the application at its version, each change told to its windows.
+    fn new(app: &AppHandle, folder: PathBuf) -> Self {
         let running = app.package_info().version.clone();
-        let station_time = SystemStationTime::new(SystemClock);
-        let days = CheckDayFile::in_folder(&data_folder);
-        match check_at_start(Build::CURRENT, &station_time, &days, &updater, &running).await {
-            AtStart::Offer(update) => offer(&app, &updater, &running, &update).await,
-            AtStart::FeedUnreadable(said) => eprintln!("No update check: {said}"),
-            AtStart::Off | AtStart::CheckedToday | AtStart::UpToDate => {}
+        let told = app.clone();
+        Self {
+            in_background: UpdatesInBackground::new(running)
+                .telling(move || tell_the_windows(&told)),
+            updater: PluginUpdater::new(app.clone()),
+            folder,
+        }
+    }
+
+    /// Where the updates stand, in the background.
+    pub fn in_background(&self) -> &UpdatesInBackground {
+        &self.in_background
+    }
+
+    /// Where the updates stand, written for the windows, today at the station.
+    pub fn shown(&self) -> Result<UpdatesShown, ErrorDto> {
+        read_updates_inner(
+            &self.in_background,
+            AutomaticCheckFile::in_folder(&self.folder).read(),
+            SystemStationTime::new(SystemClock).today(),
+        )
+    }
+
+    /// A check now, asked by a person: the feed read whatever the day and the setting, an update
+    /// found downloaded.
+    pub async fn check_now(&self) {
+        self.in_background
+            .check(
+                Build::CURRENT,
+                now_at_the_station(),
+                &CheckRecordFile::in_folder(&self.folder),
+                &self.updater,
+                &running_place(),
+            )
+            .await;
+    }
+
+    /// Installs the update now, then starts the application again; a failure is said in the dialog
+    /// of CPT-18.8 and becomes where the updates stand.
+    pub async fn restart(&self, app: &AppHandle) {
+        let place = running_place();
+        match self.in_background.install_now(&self.updater, &place).await {
+            Ok(()) => relaunch(app, place.bundle),
+            Err(refusal) => say_the_failure(app, &refusal),
+        }
+    }
+
+    /// Installs the update downloaded as the application quits, waiting for it: nothing when none
+    /// is. A failure goes to the standard error, no window being left to say it.
+    pub fn install_at_quit(&self) {
+        let installed =
+            tauri::async_runtime::block_on(self.in_background.install_at_quit(&self.updater));
+        if let Some(Err(refusal)) = installed {
+            eprintln!("The update was not installed at quit: {}", refusal.detail());
+        }
+    }
+}
+
+/// At the start of the application, once its data are open: the updates kept as its state, then,
+/// off the main thread and with nothing waiting for it, the check of the feed, at most once a day
+/// and only while "Rechercher automatiquement" is on, and the download of an update found, without
+/// a word.
+pub fn start_the_updates(app: &AppHandle, folder: PathBuf) {
+    app.manage(DesktopUpdates::new(app, folder));
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let updates = app.state::<DesktopUpdates>();
+        let automatic = AutomaticCheckFile::in_folder(&updates.folder).read();
+        let records = CheckRecordFile::in_folder(&updates.folder);
+        let at_start = updates
+            .in_background
+            .at_start(
+                Build::CURRENT,
+                automatic,
+                now_at_the_station(),
+                &records,
+                &updates.updater,
+                &running_place(),
+            )
+            .await;
+        if let super::AtStart::Checked(super::UpdateStatus::Failed(refusal)) = at_start {
+            eprintln!("No update at start: {}", refusal.detail());
         }
     });
 }
 
-/// The dialog that offers `update`; on a press on "Installer et redémarrer", the install, then the
-/// start again, or the dialog that says why it failed.
-async fn offer(app: &AppHandle, updater: &PluginUpdater, running: &Version, update: &Update) {
-    if !install_confirmed(app, offer_message(update)).await {
-        return;
+/// "Rechercher les mises à jour…" in the menu of the application: the window of the notes, which
+/// says the check under way and then its outcome, and the check itself.
+pub fn check_for_updates_from_the_menu(app: &AppHandle) {
+    if let Err(e) = crate::desktop::open_update_window(app) {
+        eprintln!("The window of the notes of an update could not open: {e}");
     }
-    let place = running_place();
-    match install_update(updater, running, &place, update).await {
-        Ok(()) => relaunch(app, place.bundle),
-        Err(refusal) => {
-            eprintln!(
-                "The update to {} failed: {}",
-                update.version,
-                refusal.detail()
-            );
-            let mut dialog = app
-                .dialog()
-                .message(refusal.reason())
-                .title(FAILED_TITLE)
-                .kind(MessageDialogKind::Error);
-            if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
-                dialog = dialog.parent(&window);
-            }
-            dialog.show(|_| {});
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Some(updates) = app.try_state::<DesktopUpdates>() {
+            updates.check_now().await;
         }
-    }
-}
-
-/// Whether the alert that offers the update was answered by a press on "Installer et redémarrer".
-/// Through rfd rather than the dialog plugin, which maps an outcome that is no click to its second
-/// button: only a press on that button installs. "Plus tard" is given first, the default button of
-/// an alert of macOS (Return), so that a key pressed in the window as the alert opens installs
-/// nothing.
-async fn install_confirmed(app: &AppHandle, message: String) -> bool {
-    let (answer, answered) = tokio::sync::oneshot::channel();
-    let handle = app.clone();
-    let shown = app.run_on_main_thread(move || {
-        let mut dialog = rfd::AsyncMessageDialog::new()
-            .set_level(rfd::MessageLevel::Info)
-            .set_title(OFFER_TITLE)
-            .set_description(message)
-            .set_buttons(rfd::MessageButtons::OkCancelCustom(
-                LATER_BUTTON.to_string(),
-                INSTALL_BUTTON.to_string(),
-            ));
-        if let Some(window) = handle.get_webview_window(MAIN_WINDOW) {
-            dialog = dialog.set_parent(&window);
-        }
-        let pressed = dialog.show();
-        std::thread::spawn(move || {
-            let _ = answer.send(tauri::async_runtime::block_on(pressed));
-        });
     });
-    shown.is_ok()
-        && answered
-            .await
-            .is_ok_and(|pressed| install_pressed(&pressed))
 }
 
-/// Whether the alert was answered by a press on "Installer et redémarrer": any other outcome, the
-/// other button or a result rfd gives for no click, leaves the update.
-fn install_pressed(pressed: &rfd::MessageDialogResult) -> bool {
-    matches!(pressed, rfd::MessageDialogResult::Custom(label) if label == INSTALL_BUTTON)
+/// The day and the time it is now at the station.
+fn now_at_the_station() -> TimeAtTheStation {
+    SystemStationTime::new(SystemClock).at_the_station(SystemClock.now())
+}
+
+/// Sends every window the event of the updates, so that what it shows of them is read again.
+fn tell_the_windows(app: &AppHandle) {
+    let script = format!("window.dispatchEvent(new Event({UPDATES_EVENT:?}))");
+    for window in app.webview_windows().into_values() {
+        let _ = window.eval(&script);
+    }
+}
+
+/// The dialog of CPT-18.8 that says an update could not be installed, and why; what the updater
+/// said goes to the standard error.
+fn say_the_failure(app: &AppHandle, refusal: &UpdateRefusal) {
+    eprintln!("The update failed: {}", refusal.detail());
+    let mut dialog = app
+        .dialog()
+        .message(refusal.reason())
+        .title(FAILED_TITLE)
+        .kind(MessageDialogKind::Error);
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+        dialog = dialog.parent(&window);
+    }
+    dialog.show(|_| {});
 }
 
 /// The bundle this process runs from, found as the updater finds the one it replaces, so that the
@@ -257,25 +321,6 @@ impl Updater for PluginUpdater {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_a_press_on_installer_et_redemarrer_installs() {
-        use rfd::MessageDialogResult::{Cancel, Custom, No, Ok, Yes};
-        assert!(install_pressed(&Custom(
-            "Installer et redémarrer".to_string()
-        )));
-        for pressed in [
-            Custom("Plus tard".to_string()),
-            Custom("Example: another label".to_string()),
-            Custom(String::new()),
-            Cancel,
-            Ok,
-            Yes,
-            No,
-        ] {
-            assert!(!install_pressed(&pressed), "{pressed:?} installs");
-        }
-    }
 
     #[test]
     fn the_client_of_the_updater_builds_with_the_bundled_roots_alone() {

@@ -5,6 +5,7 @@ import { SuppliersScreen } from "../purchasing/suppliers-screen.tsx";
 import { RecipePageScreen } from "../recipes/recipe-page-screen.tsx";
 import { RecipesListScreen } from "../recipes/recipes-list-screen.tsx";
 import { SettingsWindow } from "../settings/settings-window.tsx";
+import { UpdateWindow } from "../updates/update-window.tsx";
 import { Area } from "./areas.ts";
 import { Path } from "./paths.ts";
 
@@ -42,4 +43,6 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   { path: Path.Activity, area: Area.Activity, element: <ActivityScreen /> },
   // The window Réglages, a window of its own and no frame.
   { path: Path.Settings, isBare: true, element: <SettingsWindow /> },
+  // The window of the notes of an update, a window of its own and no frame.
+  { path: Path.UpdateNotes, isBare: true, element: <UpdateWindow /> },
 ];

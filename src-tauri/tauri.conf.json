@@ -43,6 +43,24 @@
         "center": true,
         "visible": false,
         "dragDropEnabled": false
+      },
+      {
+        "label": "update",
+        "create": false,
+        "url": "mise-a-jour",
+        "title": "Mise à jour",
+        "width": 540,
+        "height": 262,
+        "resizable": false,
+        "minimizable": false,
+        "maximizable": false,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 14, "y": 16 },
+        "backgroundColor": "#fbf4f1",
+        "center": true,
+        "visible": false,
+        "dragDropEnabled": false
       }
     ],
     "security": {
