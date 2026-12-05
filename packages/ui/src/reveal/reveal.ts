@@ -26,9 +26,24 @@ function paddingOf(style: CSSStyleDeclaration, side: "top" | "bottom"): number {
   return Number.isNaN(length) ? 0 : length;
 }
 
+/** The element that scrolls `element`: its nearest ancestor that scrolls on its own, if any. */
+function scrollerOf(element: HTMLElement, window: Window): HTMLElement | undefined {
+  for (let above = element.parentElement; above !== null; above = above.parentElement) {
+    if (above === element.ownerDocument.documentElement || above === element.ownerDocument.body) {
+      return undefined;
+    }
+    const overflow = window.getComputedStyle(above).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && above.scrollHeight > above.clientHeight) {
+      return above;
+    }
+  }
+  return undefined;
+}
+
 /**
- * Scrolls the window just enough for the element to be seen whole between what the page keeps
- * clear at its top and its foot (the `scroll-padding` of its root), rounded out to whole pixels; the window as `scrollIntoView` with `block: "nearest"`
+ * Scrolls what scrolls the element just enough for it to be seen whole between what is kept clear
+ * at its top and its foot (its `scroll-padding`), rounded out to whole pixels: the column of the
+ * frame that scrolls on its own, else the window, as `scrollIntoView` with `block: "nearest"`
  * would scroll it, which Safari 13.1 does not read.
  */
 export function revealInWindow(element: HTMLElement | null | undefined): void {
@@ -40,13 +55,26 @@ export function revealInWindow(element: HTMLElement | null | undefined): void {
   if (window === null) {
     return;
   }
-  const style = window.getComputedStyle(page.documentElement);
-  const top = paddingOf(style, "top");
-  const bottom = page.documentElement.clientHeight - paddingOf(style, "bottom");
+  const scroller = scrollerOf(element, window);
+  const kept = scroller ?? page.documentElement;
+  const style = window.getComputedStyle(kept);
+  const edge =
+    scroller === undefined ? 0 : scroller.getBoundingClientRect().top + scroller.clientTop;
+  const top = edge + paddingOf(style, "top");
+  const bottom = edge + kept.clientHeight - paddingOf(style, "bottom");
   const drawn = element.getBoundingClientRect();
-  if (drawn.top < top) {
-    window.scrollBy(0, -Math.ceil(top - drawn.top));
-  } else if (drawn.bottom > bottom) {
-    window.scrollBy(0, Math.ceil(drawn.bottom - bottom));
+  const by =
+    drawn.top < top
+      ? -Math.ceil(top - drawn.top)
+      : drawn.bottom > bottom
+        ? Math.ceil(drawn.bottom - bottom)
+        : 0;
+  if (by === 0) {
+    return;
+  }
+  if (scroller === undefined) {
+    window.scrollBy(0, by);
+  } else {
+    scroller.scrollTop += by;
   }
 }

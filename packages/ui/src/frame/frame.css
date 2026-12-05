@@ -1,19 +1,19 @@
 /* Prune A's frame: the window, its sidebar, its main column with the toolbar on top, the content
-   and the inspector. The page scrolls under the toolbar, which stays at the top of the main
-   column, and beside the sidebar, which stays as high as the window. The height of the window is
-   `vh`, which Safari 13.1 has: a window of the Mac has no bar that comes and goes. */
+   and the inspector. The main column scrolls on its own under its toolbar, which stays at its
+   top; the window never scrolls, so the sidebar never moves, nor bounces with the page at its ends
+   (decided by Bram, 2026-12-05): Safari 13.1 has no `overscroll-behavior`. The height of the
+   window is `vh`, which Safari 13.1 has: a window of the Mac has no bar that comes and goes. */
 .ui-window {
   display: grid;
   grid-template-columns: var(--size-sidebar) minmax(0, 1fr);
   align-items: start;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   background: var(--bg);
 }
 
 /* ---------- the sidebar ---------- */
 .ui-sidebar {
-  position: sticky;
-  top: 0;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -210,15 +210,17 @@
 
 /* ---------- the main column ---------- */
 .ui-main {
+  box-sizing: border-box;
   min-width: 0;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden auto;
 }
 
 .ui-main:focus {
   outline: none;
 }
 
-/* The toolbar stays at the top of the column while the page scrolls under it, above what a
+/* The toolbar stays at the top of the column while the column scrolls under it, above what a
    screen stacks, under what opens over the page. */
 .ui-main-toolbar {
   position: sticky;
@@ -370,7 +372,8 @@
 @media print {
   .ui-window {
     display: block;
-    min-height: 0;
+    height: auto;
+    overflow: visible;
   }
 
   .ui-sidebar,
@@ -380,7 +383,8 @@
   }
 
   .ui-main {
-    min-height: 0;
+    height: auto;
+    overflow: visible;
   }
 
   .ui-content {
