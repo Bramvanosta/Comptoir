@@ -59,6 +59,15 @@ export const commands = {
 	listRecipes: (filter: RecipeFilter, options?: InvokeOptions) => typedError<ShownRecipes, ErrorDto>(__TAURI_INVOKE("list_recipes", { filter }, options)),
 	/**  The counts of the sidebar, written: asked again after a write. */
 	readSidebar: (options?: InvokeOptions) => typedError<Sidebar, ErrorDto>(__TAURI_INVOKE("read_sidebar", undefined, options)),
+	/**
+	 *  Starts the export as the item of the menu does: the save panel, the export, the dialog that
+	 *  says how it ended. Answers once started; the page reads the last export again afterwards.
+	 */
+	startExport: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("start_export", undefined, options)),
+	/**  Starts the import as the item of the menu does: the open panel, then the confirmation. */
+	startImport: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("start_import", undefined, options)),
+	/**  The last export written from this station; none before the first. */
+	readLastExport: (options?: InvokeOptions) => typedError<LastExportShown | null, ErrorDto>(__TAURI_INVOKE("read_last_export", undefined, options)),
 	/**  One recipe as its page shows it, its yield, its batch and its components written. */
 	readRecipe: (id: string, options?: InvokeOptions) => typedError<RecipeOnItsPage, ErrorDto>(__TAURI_INVOKE("read_recipe", { id }, options)),
 	/**  One recipe expanded, with every recipe it contains. */
@@ -847,6 +856,16 @@ export type JournalQuery = {
  *  journal does not tell.
  */
 export type JournalSaid = "article" | "supplier" | "offer" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "other";
+
+/**
+ *  The last export written from this station: its day at the station written (`4 déc. 2026`), its
+ *  file whole, and the name of that file alone.
+ */
+export type LastExportShown = {
+	dayShown: string,
+	file: string,
+	fileName: string,
+};
 
 /**
  *  A line of the list: a category, `null` for the recipes in no category, the number of the

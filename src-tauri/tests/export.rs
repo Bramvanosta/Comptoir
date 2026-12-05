@@ -7,9 +7,11 @@ use std::sync::Mutex;
 
 use chrono::{DateTime, FixedOffset, Utc};
 use comptoir_kernel::{CalendarDay, Clock, IdGenerator, StationTime, TimeAtTheStation};
+use comptoir_lib::commands::read_last_export_inner;
+use comptoir_lib::contract::LastExportShown;
 use comptoir_lib::export::{
     DONE_TITLE, ExportDialogs, ExportPorts, ExportSaid, FAILED_TITLE, export_from_the_menu,
-    suggested_file_name,
+    folder_of_the_data, suggested_file_name,
 };
 use comptoir_sqlite::Database;
 use sqlx::sqlite::SqliteConnectOptions;
@@ -256,4 +258,59 @@ async fn a_folder_the_system_refuses_is_said_refused_and_nothing_is_written() {
         )
     );
     assert_eq!(names_in(elsewhere.path()), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn cpt_25_14_ac1_an_export_written_is_read_back_with_its_day_written_and_its_file() {
+    let data = TempDir::new().expect("a data folder");
+    let database = Database::open(data.path()).await.expect("the database");
+    database
+        .station(&ExampleStation)
+        .await
+        .expect("the station");
+    let folder = folder_of_the_data(&database);
+    assert_eq!(
+        read_last_export_inner(folder).expect("the read"),
+        None,
+        "no export before the first"
+    );
+    let elsewhere = TempDir::new().expect("a folder for the export");
+    let destination = elsewhere.path().join("Comptoir 2026-12-02.comptoir");
+    let dialogs = DialogsStandIn::answering(Some(destination.clone()));
+
+    chosen_in_the_menu(&database, &dialogs).await;
+
+    assert_eq!(
+        read_last_export_inner(folder).expect("the read"),
+        Some(LastExportShown {
+            day_shown: "2 déc. 2026".to_string(),
+            file: destination.display().to_string(),
+            file_name: "Comptoir 2026-12-02.comptoir".to_string(),
+        })
+    );
+}
+
+#[tokio::test]
+async fn cpt_25_14_ac1_an_export_cancelled_or_refused_keeps_the_last_one() {
+    let data = TempDir::new().expect("a data folder");
+    let database = Database::open(data.path()).await.expect("the database");
+    database
+        .station(&ExampleStation)
+        .await
+        .expect("the station");
+    let folder = folder_of_the_data(&database);
+    let elsewhere = TempDir::new().expect("a folder for the export");
+    let destination = elsewhere.path().join("Comptoir 2026-12-02.comptoir");
+    chosen_in_the_menu(
+        &database,
+        &DialogsStandIn::answering(Some(destination.clone())),
+    )
+    .await;
+    let first = read_last_export_inner(folder).expect("the read");
+
+    chosen_in_the_menu(&database, &DialogsStandIn::answering(None)).await;
+    let gone = elsewhere.path().join("parti").join("Comptoir.comptoir");
+    chosen_in_the_menu(&database, &DialogsStandIn::answering(Some(gone))).await;
+
+    assert_eq!(read_last_export_inner(folder).expect("the read"), first);
 }

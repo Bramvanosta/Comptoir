@@ -10,6 +10,7 @@ mod categories;
 mod component_proposals;
 mod costs;
 mod error;
+mod exports;
 mod journal;
 mod offers;
 mod photo_reading;
@@ -48,6 +49,7 @@ pub use costs::{
     RecipeCost, RecipeCostOnItsPage, RecipeCosts, ShareOfALine,
 };
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, sentence_of};
+pub use exports::LastExportShown;
 pub use journal::{
     ActorHue, CountedActor, JournalAction, JournalActor, JournalActors, JournalChange,
     JournalField, JournalNamesShown, JournalObject, JournalObjectName, JournalPage, JournalQuery,

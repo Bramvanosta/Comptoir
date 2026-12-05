@@ -800,3 +800,12 @@ Claude's calls, 2026-12-04, for CPT-25.13; Bram can reverse each.
 - The article, its offer, which becomes its preferred one as any first offer, and its price are written in one unit with their three entries in the journal, through the work each use case already does in a unit (`create_article_with_an_offer` in Purchasing). A refusal in the unit, an unknown supplier or a name taken, undoes all of it.
 - A refusal of the offer names its field as the form of an offer does (`packSize`, `packSize.value`, `packName`, `amount`); a supplier no one has keeps its kind `unknown_supplier`, the sheet choosing it from a list.
 - The MCP tool `create_article` does not take a first offer: the assistant adds an offer with its own tool.
+
+### The export and the import from a page
+
+Claude's calls, 2026-12-04, for CPT-25.14; Bram can reverse each.
+
+- `start_export` and `start_import` start what the items of the menu start, the same function each, and answer once started: the panels and the dialogs that follow stay the shell's, modal on the window, and the page asks `read_last_export` again once the export is said done.
+- The last export is kept in a file of the folder of the data, `last-export.json` beside `comptoir.db`, rather than in the database: it says what this station wrote, so an export does not carry it and an import does not replace it.
+- Only an export written is kept: one cancelled or refused leaves the last one as it was. A file that could not be kept does not fail the export, already written.
+- `read_last_export` answers the day at the station written (`2 déc. 2026`), the file whole and its name alone, or nothing before the first export.
