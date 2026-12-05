@@ -1,5 +1,6 @@
-//! The purchases of the pastry shop of the mockups (mockups/m1.html, Achats): six suppliers, nine
-//! articles, their offers and their dated prices. Every figure is an example.
+//! The purchases of the pastry shop of the mockups (mockups/m1.html, Achats, and the Prune A
+//! mockups of M2): six suppliers, twelve articles, their offers and their dated prices. Every
+//! figure is an example.
 
 use comptoir_kernel::{Amount, Quantity, Unit};
 use uuid::Uuid;
@@ -46,7 +47,6 @@ fn ingredient(id: Uuid, name: &'static str, piece_weight: Option<u32>) -> Exampl
 
 pub(crate) fn articles() -> Vec<ExampleArticle> {
     vec![
-        // No offer, so no price: the tart that uses it has an incomplete cost.
         ingredient(article_id::CITRON_VERT, "Citron vert", Some(80)),
         ingredient(article_id::BEURRE, "Beurre doux 82 %", None),
         ingredient(article_id::FARINE, "Farine T55", None),
@@ -66,6 +66,22 @@ pub(crate) fn articles() -> Vec<ExampleArticle> {
             name: "Thé vert en vrac",
             r#type: ExampleArticleType::ResoldAsItIs,
             unit: Unit::Gram,
+            piece_weight: None,
+        },
+        // No offer, so no price: the entremets that uses it has an incomplete cost.
+        ingredient(article_id::PUREE_DE_FRAMBOISE, "Purée de framboise", None),
+        ExampleArticle {
+            id: article_id::SACHET_KRAFT,
+            name: "Sachet kraft",
+            r#type: ExampleArticleType::Packaging,
+            unit: Unit::Piece,
+            piece_weight: None,
+        },
+        ExampleArticle {
+            id: article_id::LIMONADE,
+            name: "Limonade 33 cl",
+            r#type: ExampleArticleType::ResoldAsItIs,
+            unit: Unit::Piece,
             piece_weight: None,
         },
     ]
@@ -154,11 +170,34 @@ pub(crate) fn offers() -> Vec<ExampleOffer> {
             ("sachet", 1, Unit::Kilogram),
             PREFERRED,
         ),
+        offer(
+            (
+                offer_id::CITRON_VERT,
+                article::CITRON_VERT,
+                supplier::PRIMEUR,
+            ),
+            ("filet", 1, Unit::Kilogram),
+            PREFERRED,
+        ),
+        offer(
+            (
+                offer_id::SACHET_KRAFT,
+                article::SACHET_KRAFT,
+                supplier::EMBALLAGES,
+            ),
+            ("lot", 500, Unit::Piece),
+            PREFERRED,
+        ),
+        offer(
+            (offer_id::LIMONADE, article::LIMONADE, supplier::GROSSISTE),
+            ("pack", 24, Unit::Piece),
+            PREFERRED,
+        ),
     ]
 }
 
 /// The prices: the offer, the day it counts from and the amount of the pack in cents.
-const PRICES: [(Uuid, &str, u32); 12] = [
+const PRICES: [(Uuid, &str, u32); 15] = [
     (offer_id::BEURRE_LAITERIE, "2026-09-04", 895),
     (offer_id::BEURRE_LAITERIE, "2026-10-02", 910),
     (offer_id::BEURRE_LAITERIE, "2026-11-12", 940),
@@ -173,6 +212,12 @@ const PRICES: [(Uuid, &str, u32); 12] = [
     (offer_id::CHOCOLAT, "2026-10-02", 7400),
     (offer_id::BOITE_A_TARTELETTE, "2026-09-08", 2800),
     (offer_id::THE_VERT, "2026-09-08", 3800),
+    // 2,00 € / kg, which makes the tart complete.
+    (offer_id::CITRON_VERT, "2026-11-17", 200),
+    // 0,05 € a bag.
+    (offer_id::SACHET_KRAFT, "2026-09-08", 2500),
+    // 1,10 € a bottle.
+    (offer_id::LIMONADE, "2026-11-03", 2640),
 ];
 
 pub(crate) fn purchase_prices() -> Vec<ExamplePurchasePrice> {

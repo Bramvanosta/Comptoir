@@ -1,9 +1,12 @@
-//! The reference cases of the material cost: for each recipe of the set, its lines and its total,
-//! written by hand in `reference-cases.md`, and their parser.
+//! The reference cases of the costs: for each recipe of the set, the lines and the total of its
+//! material cost, then for each product of M2 its full cost and its margin
+//! (`full_cost_cases`), written by hand in `reference-cases.md`, and their parser.
 
 use std::fmt;
 
 use comptoir_kernel::{Amount, Quantity, Ratio, Unit, UnitPrice};
+
+use crate::full_cost_cases::{FullCostCase, FullCostInReading};
 
 /// The file of the reference cases, beside this crate's sources.
 pub const REFERENCE_CASES_FILE: &str = include_str!("../reference-cases.md");
@@ -84,11 +87,11 @@ const AN_AMOUNT: &str = "of an amount, a number and the euro sign, such as 0,675
 const A_UNIT_PRICE: &str = "of a unit price, an amount per unit, such as 9,40 € / kg";
 const A_LOSS: &str = "of a loss, a number and the percent sign, such as 60 %";
 
-fn malformed(line: usize, message: String) -> MalformedCase {
+pub(crate) fn malformed(line: usize, message: String) -> MalformedCase {
     MalformedCase { line, message }
 }
 
-fn shape_refused(text: &str, shape: &str, line: usize) -> MalformedCase {
+pub(crate) fn shape_refused(text: &str, shape: &str, line: usize) -> MalformedCase {
     malformed(line, format!("\"{text}\" does not have the shape {shape}"))
 }
 
@@ -105,11 +108,11 @@ fn is_a_word(text: &str) -> bool {
     !text.is_empty() && !text.chars().any(char::is_whitespace)
 }
 
-fn number_of(text: &str, line: usize) -> Result<Ratio, MalformedCase> {
+pub(crate) fn number_of(text: &str, line: usize) -> Result<Ratio, MalformedCase> {
     Ratio::parse(text).map_err(|refusal| malformed(line, refusal.message))
 }
 
-fn unit_of(text: &str, line: usize) -> Result<Unit, MalformedCase> {
+pub(crate) fn unit_of(text: &str, line: usize) -> Result<Unit, MalformedCase> {
     match text {
         "g" => Ok(Unit::Gram),
         "kg" => Ok(Unit::Kilogram),
@@ -124,7 +127,7 @@ fn unit_of(text: &str, line: usize) -> Result<Unit, MalformedCase> {
 }
 
 /// A number and a unit after its last space: `1 400 g`.
-fn quantity_of(text: &str, line: usize) -> Result<Quantity, MalformedCase> {
+pub(crate) fn quantity_of(text: &str, line: usize) -> Result<Quantity, MalformedCase> {
     let Some((number, unit)) = text
         .trim()
         .rsplit_once(' ')
@@ -142,7 +145,7 @@ fn amount_of(text: &str, line: usize) -> Result<Amount, MalformedCase> {
     Ok(Amount::of_euros(number_of(number, line)?))
 }
 
-fn unit_price_of(text: &str, line: usize) -> Result<UnitPrice, MalformedCase> {
+pub(crate) fn unit_price_of(text: &str, line: usize) -> Result<UnitPrice, MalformedCase> {
     let Some((amount, unit)) = text.trim().rsplit_once(PRICE_PER).filter(|(amount, unit)| {
         amount.strip_suffix(EURO).is_some_and(is_a_figure) && is_a_word(unit)
     }) else {
@@ -254,7 +257,7 @@ fn refuse_a_second(is_read: bool, what: &str, line: usize) -> Result<(), Malform
 
 /// The amount and the unit of a line of a cost per unit, `Per unit: 0,77 € per piece, rounded to
 /// the cent`, or none when the line is not one.
-fn per_unit_parts(text: &str) -> Option<(&str, &str)> {
+pub(crate) fn per_unit_parts(text: &str) -> Option<(&str, &str)> {
     text.strip_prefix(PER_UNIT)
         .and_then(|rest| rest.strip_suffix(PER_UNIT_END))
         .and_then(|rest| rest.rsplit_once(PER))
@@ -312,40 +315,109 @@ fn finished(reading: CaseInReading) -> Result<ReferenceCase, MalformedCase> {
     }
 }
 
-/// The reference cases a file of reference cases writes: each case under a heading of the second
-/// level that names its recipe, with its yield, a table of its lines, its total and its cost per
-/// unit of the yield. Any other line is prose for the person who reads the file. Refuses a case it
-/// cannot read whole, with the number of the line.
-pub fn parse_reference_cases(text: &str) -> Result<Vec<ReferenceCase>, MalformedCase> {
-    let mut cases = Vec::new();
-    let mut reading: Option<CaseInReading> = None;
+/// The two parts of a file of reference cases: the material cost of each recipe, and the full cost
+/// and the margin of each product of M2.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReferenceFile {
+    pub material_costs: Vec<ReferenceCase>,
+    pub full_costs: Vec<FullCostCase>,
+}
+
+/// The heading of the part of the full cost and the margin, at the first level: every case after it
+/// is one of the full cost.
+pub const FULL_COST_PART: &str = "# Reference cases of the full cost and the margin";
+
+const PART_HEADING: &str = "# ";
+const CHANNEL_HEADING: &str = "### On ";
+
+/// The case being read: one of the material cost, or one of the full cost.
+enum InReading {
+    Material(Box<CaseInReading>),
+    FullCost(Box<FullCostInReading>),
+}
+
+fn close(reading: Option<InReading>, file: &mut ReferenceFile) -> Result<(), MalformedCase> {
+    match reading {
+        Some(InReading::Material(case)) => file.material_costs.push(finished(*case)?),
+        Some(InReading::FullCost(case)) => file.full_costs.push(case.finished()?),
+        None => {}
+    }
+    Ok(())
+}
+
+/// The reference cases a file of reference cases writes, in its two parts. In the first, each case
+/// under a heading of the second level that names its recipe, with its yield, a table of its lines,
+/// its total and its cost per unit of the yield. In the second, after the heading
+/// `FULL_COST_PART`, each case under a heading of the second level that names its product, with
+/// its kind, its yield, its tables of working times, energies, parts and what is missing, its batch
+/// and its cost per unit with and without labour; then each channel it is sold on under a heading
+/// `### On` and its name, with its prices, its VAT rate, a table of its costs, its full cost, its
+/// margin, its rate, its target and its minimum price. Any other line is prose for the person who
+/// reads the file. Refuses a case it cannot read whole, with the number of the line.
+pub fn parse_reference_file(text: &str) -> Result<ReferenceFile, MalformedCase> {
+    let mut file = ReferenceFile {
+        material_costs: Vec::new(),
+        full_costs: Vec::new(),
+    };
+    let mut of_the_full_cost = false;
+    let mut reading: Option<InReading> = None;
     for (line, written) in (1..).zip(text.split('\n')) {
-        if let Some(recipe) = written
+        if written.starts_with(PART_HEADING) {
+            close(reading.take(), &mut file)?;
+            of_the_full_cost = written == FULL_COST_PART;
+        } else if let Some(named) = written
             .strip_prefix(CASE_HEADING)
             .filter(|rest| !rest.is_empty())
         {
-            if let Some(read) = reading.take() {
-                cases.push(finished(read)?);
-            }
-            reading = Some(CaseInReading {
-                recipe: recipe.to_string(),
-                heading_line: line,
-                r#yield: None,
-                lines: Vec::new(),
-                total: None,
-                per_unit: None,
+            close(reading.take(), &mut file)?;
+            reading = Some(if of_the_full_cost {
+                InReading::FullCost(Box::new(FullCostInReading::of(named, line)))
+            } else {
+                InReading::Material(Box::new(CaseInReading {
+                    recipe: named.to_string(),
+                    heading_line: line,
+                    r#yield: None,
+                    lines: Vec::new(),
+                    total: None,
+                    per_unit: None,
+                }))
             });
-        } else if let Some(case) = reading.as_mut() {
-            read_line(case, written, line)?;
+        } else if let Some(InReading::FullCost(case)) = reading.as_mut()
+            && let Some(channel) = written
+                .strip_prefix(CHANNEL_HEADING)
+                .filter(|rest| !rest.is_empty())
+        {
+            case.on_channel(channel, line)?;
+        } else {
+            match reading.as_mut() {
+                Some(InReading::Material(case)) => read_line(case, written, line)?,
+                Some(InReading::FullCost(case)) => case.read_line(written, line)?,
+                None => {}
+            }
         }
     }
-    if let Some(read) = reading {
-        cases.push(finished(read)?);
-    }
-    Ok(cases)
+    close(reading, &mut file)?;
+    Ok(file)
 }
 
-/// The reference cases of the costs of the example data, as `reference-cases.md` writes them.
+/// The reference cases of the material cost a file of reference cases writes, its first part (see
+/// `parse_reference_file`).
+pub fn parse_reference_cases(text: &str) -> Result<Vec<ReferenceCase>, MalformedCase> {
+    parse_reference_file(text).map(|file| file.material_costs)
+}
+
+fn the_file() -> ReferenceFile {
+    parse_reference_file(REFERENCE_CASES_FILE).unwrap_or_else(|malformed| panic!("{malformed}"))
+}
+
+/// The reference cases of the material costs of the example data, as `reference-cases.md` writes
+/// them.
 pub fn reference_cases() -> Vec<ReferenceCase> {
-    parse_reference_cases(REFERENCE_CASES_FILE).unwrap_or_else(|malformed| panic!("{malformed}"))
+    the_file().material_costs
+}
+
+/// The reference cases of the full cost and the margin of the products of the example data, as
+/// `reference-cases.md` writes them.
+pub fn full_cost_cases() -> Vec<FullCostCase> {
+    the_file().full_costs
 }
