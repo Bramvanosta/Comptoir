@@ -22,8 +22,8 @@ use crate::contract::{
 use crate::recipes::{RecipesPorts, RecipesUnit};
 
 /// Every category, in its order.
-pub async fn list_categories_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn list_categories_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
 ) -> Result<Categories, ErrorDto>
 where
     U: RecipesUnit<E>,
@@ -39,8 +39,8 @@ where
 
 /// Every recipe under its category: the categories in their order, each with its recipes sorted by
 /// their names, then the recipes in no category.
-pub async fn list_recipes_by_category_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn list_recipes_by_category_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
 ) -> Result<RecipesByCategory, ErrorDto>
 where
     U: RecipesUnit<E>,
@@ -81,8 +81,8 @@ where
 }
 
 /// Creates a category, last of the order, its creation journaled with the actor of the ports.
-pub async fn create_category_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn create_category_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     creation: CategoryCreation,
 ) -> Result<Category, ErrorDto>
 where
@@ -121,8 +121,8 @@ where
 
 /// Changes the fields the change gives of the category that has the identifier, each change
 /// journaled with the actor of the ports; its place stays.
-pub async fn change_category_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn change_category_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     id: Uuid,
     change: CategoryChange,
 ) -> Result<Category, ErrorDto>
@@ -172,8 +172,8 @@ where
 /// Moves the category that has the identifier to a place of the order, the place before and after
 /// of every category whose place changed journaled with the actor of the ports, and answers every
 /// category in the new order.
-pub async fn move_category_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn move_category_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     id: Uuid,
     movement: CategoryMove,
 ) -> Result<Categories, ErrorDto>

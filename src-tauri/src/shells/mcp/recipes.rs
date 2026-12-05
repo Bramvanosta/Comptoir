@@ -229,10 +229,17 @@ pub struct StepAdditionInput {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "i32", range(min = 1, max = 43200))]
     pub working_time: Option<i32>,
-    /// The appliance the step uses, such as `four`, given with its time.
+    /// The appliance the step uses by its name, such as `four`, given with its time: the
+    /// appliance of the venue of that name, whatever its accents and case, or else a name without
+    /// an appliance. Left out when `applianceId` is given.
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "String")]
     pub appliance: Option<String>,
+    /// The identifier of the appliance of the venue the step uses, as a tool gave it, given with
+    /// its time in the place of `appliance`.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub appliance_id: Option<Uuid>,
     /// Whole minutes in the appliance, from 1 to 43200, given with the appliance.
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "i32", range(min = 1, max = 43200))]
@@ -261,10 +268,17 @@ pub struct StepChangeInput {
     #[serde(default, deserialize_with = "given")]
     #[schemars(with = "Option<i32>", range(min = 1, max = 43200))]
     pub working_time: Option<Option<i32>>,
-    /// The appliance; `null` removes it, with its time given `null` too.
+    /// The appliance by its name: the appliance of the venue of that name, whatever its accents
+    /// and case, or else a name without an appliance; `null` removes it, with its time given
+    /// `null` too. Left out when `applianceId` is given.
     #[serde(default, deserialize_with = "given")]
     #[schemars(with = "Option<String>")]
     pub appliance: Option<Option<String>>,
+    /// The identifier of the appliance of the venue the step uses from now on, as a tool gave it,
+    /// in the place of `appliance`.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub appliance_id: Option<Uuid>,
     /// Whole minutes in the appliance; `null` removes them, with the appliance.
     #[serde(default, deserialize_with = "given")]
     #[schemars(with = "Option<i32>", range(min = 1, max = 43200))]
@@ -626,7 +640,7 @@ impl ComptoirMcp {
         name = "add_step",
         input_schema = input_schema_of::<StepAdditionInput>(),
         title = "Add a step to a recipe",
-        description = "Adds a step after those of a recipe: its text and, if any, its working time, its appliance with its time in the appliance, and its resting time, each in whole minutes. Answers the step. Kept in the change journal with your name.",
+        description = "Adds a step after those of a recipe: its text and, if any, its working time, its appliance with its time in the appliance, and its resting time, each in whole minutes. The appliance is given by its name or by the identifier of an appliance of the venue (`applianceId`), never both; a name that matches no appliance stays on the step as a name without an appliance. Answers the step, its appliance by its name. Kept in the change journal with your name.",
         annotations(
             title = "Add a step to a recipe",
             read_only_hint = false,
@@ -647,6 +661,7 @@ impl ComptoirMcp {
             text: input.text,
             working_time: input.working_time,
             appliance: input.appliance,
+            appliance_id: input.appliance_id,
             appliance_time: input.appliance_time,
             resting_time: input.resting_time,
         };
@@ -658,7 +673,7 @@ impl ComptoirMcp {
         name = "change_step",
         input_schema = input_schema_of::<StepChangeInput>(),
         title = "Change a step of a recipe",
-        description = "Changes the fields given of a step of a recipe, where it is: its text, its times in whole minutes and its appliance (null removes one; an appliance is removed with its time). Answers the step. Kept in the change journal with your name.",
+        description = "Changes the fields given of a step of a recipe, where it is: its text, its times in whole minutes and its appliance, by its name or by the identifier of an appliance of the venue (`applianceId`), never both (null removes one; an appliance is removed with its time). Answers the step, its appliance by its name. Kept in the change journal with your name.",
         annotations(
             title = "Change a step of a recipe",
             read_only_hint = false,
@@ -679,6 +694,7 @@ impl ComptoirMcp {
             text: input.text,
             working_time: input.working_time,
             appliance: input.appliance,
+            appliance_id: input.appliance_id,
             appliance_time: input.appliance_time,
             resting_time: input.resting_time,
         };

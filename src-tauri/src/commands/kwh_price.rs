@@ -31,8 +31,8 @@ fn shown_value(held: &HeldValue<KwhPrice>, today: &CalendarDay) -> ShownKwhPrice
 }
 
 /// The price of the kWh today at the venue, with its history.
-pub async fn read_kwh_price_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn read_kwh_price_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
 ) -> Result<ShownKwhPrice, ErrorDto>
 where
     U: VenueSettingsUnit<E>,
@@ -63,8 +63,8 @@ where
 
 /// Sets the price of the kWh from a day, the days before keeping theirs, its creation journaled
 /// with the actor of the ports.
-pub async fn set_kwh_price_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn set_kwh_price_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     setting: KwhPriceSetting,
 ) -> Result<ShownKwhPrice, ErrorDto>
 where
@@ -83,8 +83,8 @@ where
 
 /// Corrects the amount of a dated price of the kWh, its date kept, journaled with the actor of the
 /// ports.
-pub async fn correct_kwh_price_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn correct_kwh_price_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     id: Uuid,
     correction: KwhPriceCorrection,
 ) -> Result<ShownKwhPrice, ErrorDto>
@@ -102,8 +102,8 @@ where
 }
 
 /// Removes a dated price of the kWh from the history, journaled with the actor of the ports.
-pub async fn remove_kwh_price_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn remove_kwh_price_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     id: Uuid,
 ) -> Result<ShownKwhPrice, ErrorDto>
 where

@@ -211,6 +211,11 @@ export const commands = {
 	 *  page of the recipe shows them.
 	 */
 	removeStep: (recipeId: string, id: string, options?: InvokeOptions) => typedError<StepsOnItsPage, ErrorDto>(__TAURI_INVOKE("remove_step", { recipeId, id }, options)),
+	/**
+	 *  Links every step of a name without an appliance to an appliance of the venue, and answers
+	 *  the steps linked.
+	 */
+	linkNameToAppliance: (linking: NameLinking, options?: InvokeOptions) => typedError<StepsLinked, ErrorDto>(__TAURI_INVOKE("link_name_to_appliance", { linking }, options)),
 	/**  Every category, in its order. */
 	listCategories: (options?: InvokeOptions) => typedError<Categories, ErrorDto>(__TAURI_INVOKE("list_categories", undefined, options)),
 	/**  Creates a category, last of the order. */
@@ -947,8 +952,11 @@ export type ErrorDto =
  *  field it is on, `name`.
  */
 { kind: "appliance_name_already_used"; message: string; data: RefusedField } | 
-/**  No appliance has the identifier. */
-{ kind: "unknown_appliance"; message: string } | 
+/**
+ *  No appliance has the identifier: the field it was given by, `applianceId` for the
+ *  appliance of a step, `id` for the appliance a command addresses.
+ */
+{ kind: "unknown_appliance"; message: string; data: RefusedField } | 
 /**  The provider of the assistant refused its key: nothing is kept. */
 { kind: "key_refused"; message: string } | 
 /**  The provider of the assistant could not be reached: nothing is kept. */
@@ -1306,6 +1314,17 @@ export type LineOfRecipes = {
 };
 
 /**
+ *  A step linked to an appliance: its recipe, by its identifier and its name, and the step, by its
+ *  identifier and its number among the steps of its recipe (`3`).
+ */
+export type LinkedStep = {
+	recipeId: string,
+	recipe: string,
+	id: string,
+	number: string,
+};
+
+/**
  *  A day the axis of the curve of the prices may mark, the first or the fifteenth of a month:
  *  the number it is drawn at, as the days of the prices are, the day without its year (`1 mars`),
  *  its month alone (`mars`) and with its year (`mars 2026`), whether it is the first of its
@@ -1350,6 +1369,15 @@ export type MissingOfALine = "price" | "conversion";
 export type MissingOnItsPage = {
 	article: Named,
 	saidShown: string,
+};
+
+/**
+ *  What links a name without an appliance to an appliance of the venue: the name as the steps hold
+ *  it, whatever its accents and case, and the identifier of the appliance.
+ */
+export type NameLinking = {
+	name: string,
+	applianceId: string,
 };
 
 /**  An object by its identifier and its name as it is written. */
@@ -2528,13 +2556,15 @@ export type Sidebar = {
 
 /**
  *  A step of the method of a recipe, its times in whole minutes: a time it does not have is
- *  `null`, and so is an appliance.
+ *  `null`, and so is an appliance. Its appliance is named as it is written now, and an appliance
+ *  of the venue has its identifier (`applianceId`), `null` for a name without an appliance.
  */
 export type Step = {
 	id: string,
 	text: string,
 	workingTime: number | null,
 	appliance: string | null,
+	applianceId: string | null,
 	applianceTime: number | null,
 	restingTime: number | null,
 };
@@ -2562,6 +2592,16 @@ export type StepTotals = {
 	workingTime: number,
 	applianceTimes: ApplianceTime[],
 	restingTime: number,
+};
+
+/**
+ *  What linking a name to an appliance answers: the appliance by its name, and the steps linked to
+ *  it, in the order of the names of their recipes, then of their numbers, none when no step held
+ *  the name.
+ */
+export type StepsLinked = {
+	appliance: string,
+	steps: LinkedStep[],
 };
 
 /**  The steps of a recipe in their order, as its page shows them: what a move answers. */
@@ -2669,12 +2709,14 @@ export type TypedStepAddition = {
 /**
  *  What changes a step, each field as it was typed: only the fields given change. A time left
  *  blank removes it; an appliance is removed with its time, both left blank, and one of the two
- *  left blank alone is refused as missing.
+ *  left blank alone is refused as missing. An appliance of the venue chosen is given by its
+ *  identifier (`applianceId`) in the place of a name typed, never both.
  */
 export type TypedStepChange = {
 	text?: string,
 	workingTime?: string,
 	appliance?: string,
+	applianceId?: string,
 	applianceTime?: string,
 	restingTime?: string,
 };

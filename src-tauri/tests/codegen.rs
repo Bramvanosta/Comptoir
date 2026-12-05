@@ -203,3 +203,30 @@ fn cpt_11_8_ac2_the_bindings_carry_the_commands_of_the_appliances_and_of_the_kwh
         assert!(bindings.contains(name), "the bindings do not carry {name}");
     }
 }
+
+/// CPT-11.9 AC3: the bindings carry the command that links a name to an appliance with the key of
+/// its argument, a step changed or answered with the identifier of its appliance, and the refusal
+/// of an appliance none has on its field.
+#[test]
+fn cpt_11_9_ac3_the_bindings_carry_the_link_of_a_name_and_the_appliance_of_a_step_by_its_identifier()
+ {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "__TAURI_INVOKE(\"link_name_to_appliance\", { linking }, options)",
+        "export type NameLinking = {\n\tname: string,\n\tapplianceId: string,\n};",
+        "export type StepsLinked = {\n\tappliance: string,\n\tsteps: LinkedStep[],\n};",
+        "export type LinkedStep = {\n\trecipeId: string,\n\trecipe: string,\n\tid: string,\n\tnumber: string,\n};",
+        "\tappliance?: string,\n\tapplianceId?: string,\n\tapplianceTime?: string,",
+        "\tappliance: string | null,\n\tapplianceId: string | null,\n\tapplianceTime: number | null,",
+        "{ kind: \"unknown_appliance\"; message: string; data: RefusedField }",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

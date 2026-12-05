@@ -11,18 +11,19 @@ use std::sync::Arc;
 use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
     add_component_inner, add_offer_inner, add_purchase_price_inner, add_step_inner,
-    change_recipe_inner, create_article_inner, create_category_inner, create_recipe_inner,
-    create_supplier_inner, list_recipes_inner, read_recipe_cost_and_its_prices_inner,
-    read_recipe_cost_inner, read_recipe_inner,
+    change_recipe_inner, create_appliance_inner, create_article_inner, create_category_inner,
+    create_recipe_inner, create_supplier_inner, list_recipes_inner,
+    read_recipe_cost_and_its_prices_inner, read_recipe_cost_inner, read_recipe_inner,
 };
 use comptoir_lib::contract::{
-    ArticleCreation, ArticleType, CategoryColour, CategoryCreation, ComponentAddition,
-    OfferAddition, PurchasePriceAddition, RecipeChange, RecipeCreation, StepAddition,
-    SupplierCreation, TypedQuantity, Unit,
+    ApplianceCreation, ArticleCreation, ArticleType, CategoryColour, CategoryCreation,
+    ComponentAddition, OfferAddition, PurchasePriceAddition, RecipeChange, RecipeCreation,
+    StepAddition, SupplierCreation, TypedQuantity, Unit,
 };
 use comptoir_lib::profitability::CostsPorts;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
+use comptoir_lib::venue::VenueSettings;
 use comptoir_sqlite::Database;
 use mcp_support::{
     CLIENT_NAME, RECIPES_TOOLS, actors_journaled, answered, called, client_on, closed,
@@ -259,6 +260,7 @@ async fn ac1_a_recipe_is_read_with_its_components_its_steps_its_material_cost_an
                 text: text.to_string(),
                 working_time,
                 appliance: appliance.map(str::to_string),
+                appliance_id: None,
                 appliance_time,
                 resting_time: None,
             },
@@ -457,6 +459,7 @@ async fn ac2_a_recipe_created_with_components_and_steps_is_read_by_the_operation
             "text": "Cuire, un exemple.",
             "workingTime": 5,
             "appliance": "four",
+            "applianceId": null,
             "applianceTime": 30,
             "restingTime": null,
         })
@@ -851,6 +854,7 @@ async fn a_field_given_null_is_cleared_and_one_left_out_is_kept() {
             text: "Cuire, un exemple.".to_string(),
             working_time: Some(10),
             appliance: Some("four".to_string()),
+            appliance_id: None,
             appliance_time: Some(30),
             resting_time: Some(60),
         },
@@ -906,6 +910,7 @@ async fn a_field_given_null_is_cleared_and_one_left_out_is_kept() {
             "text": "Cuire, un exemple.",
             "workingTime": 10,
             "appliance": null,
+            "applianceId": null,
             "applianceTime": null,
             "restingTime": 60,
         })
@@ -931,6 +936,7 @@ async fn a_field_given_null_is_cleared_and_one_left_out_is_kept() {
             "text": "Cuire, un exemple.",
             "workingTime": null,
             "appliance": null,
+            "applianceId": null,
             "applianceTime": null,
             "restingTime": null,
         }])
@@ -1386,4 +1392,126 @@ async fn an_ingredient_added_pinned_on_an_offer_or_asking_for_a_variant_is_coste
     let creation = ("recipe-component".to_string(), "created".to_string());
     assert_eq!(written[journaled.len()..], [creation.clone(), creation]);
     assert_eq!(after_the_refusals, written);
+}
+
+/// "Four ventilé" of "6 kW" used at "60 %", created by the person at the station on the database of
+/// `folder` as the application composes the venue: its identifier.
+async fn four_ventile_on(folder: &Path) -> Uuid {
+    let database = Database::open(folder).await.expect("the database opens");
+    let station = database
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station is made");
+    let venue = VenueSettings::of_the_person_at_the_station(
+        &database,
+        station,
+        Arc::new(SystemClock),
+        Arc::new(UuidV7Generator),
+        Arc::new(VenueTime::reading(&database, Arc::new(SystemClock))),
+    );
+    let created = create_appliance_inner(
+        &venue.ports().await,
+        ApplianceCreation {
+            name: "Four ventil\u{E9}".to_string(),
+            power: "6 kW".to_string(),
+            utilisation: "60 %".to_string(),
+        },
+    )
+    .await
+    .expect("the appliance is created");
+    drop(venue);
+    database.close().await;
+    id_of(&created.id)
+}
+
+/// CPT-11.9 AC3 and AC4: the tools of the steps take an appliance by its identifier or by a name,
+/// keep a name that matches none, refuse an identifier none has on its field, name the appliance
+/// in their answers, and journal each step as the assistant.
+#[tokio::test]
+async fn cpt_11_9_ac3_ac4_a_step_takes_its_appliance_by_its_identifier_or_by_a_name_journaled_as_the_assistant()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let station = Station::opened(folder.path()).await;
+    let tart = station
+        .recipe("Tarte exemple", quantity("8", Unit::Piece), Some("parts"))
+        .await;
+    station.closed().await;
+    let oven = four_ventile_on(folder.path()).await;
+    let seeded = actors_journaled(folder.path()).await.len();
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let by_its_identifier = answered(
+        &client,
+        "add_step",
+        json!({"recipeId": tart, "text": "Cuire les fonds.", "applianceId": oven, "applianceTime": 25}),
+    )
+    .await;
+    let by_its_name = answered(
+        &client,
+        "add_step",
+        json!({"recipeId": tart, "text": "Cuire la garniture.", "appliance": "four VENTILE", "applianceTime": 10}),
+    )
+    .await;
+    let without_an_appliance = answered(
+        &client,
+        "add_step",
+        json!({"recipeId": tart, "text": "Gratiner.", "appliance": "Four \u{E0} sole", "applianceTime": 5}),
+    )
+    .await;
+    let changed = answered(
+        &client,
+        "change_step",
+        json!({"recipeId": tart, "id": without_an_appliance["id"], "applianceId": oven}),
+    )
+    .await;
+    let journaled = entries_journaled(folder.path()).await.len();
+    let unknown = called(
+        &client,
+        "change_step",
+        json!({"recipeId": tart, "id": by_its_name["id"], "applianceId": Uuid::nil()}),
+    )
+    .await;
+    let unknown_added = called(
+        &client,
+        "add_step",
+        json!({"recipeId": tart, "text": "Cuire.", "applianceId": Uuid::nil(), "applianceTime": 5}),
+    )
+    .await;
+    closed(client).await;
+
+    let oven = json!(oven.to_string());
+    let uses = |step: &Value| (step["appliance"].clone(), step["applianceId"].clone());
+    let as_used = (json!("Four ventil\u{E9}"), oven.clone());
+    assert_eq!(uses(&by_its_identifier), as_used);
+    assert_eq!(uses(&by_its_name), as_used);
+    assert_eq!(
+        uses(&without_an_appliance),
+        (json!("Four \u{E0} sole"), Value::Null)
+    );
+    assert_eq!(uses(&changed), as_used);
+    for answer in [&unknown, &unknown_added] {
+        let (refusal, _) = refusal_of(answer);
+        assert_eq!(
+            (refusal["kind"].clone(), refusal["data"].clone()),
+            (json!("unknown_appliance"), json!({"field": "applianceId"})),
+            "{refusal}"
+        );
+    }
+    assert_eq!(entries_journaled(folder.path()).await.len(), journaled);
+    let station = Station::opened(folder.path()).await;
+    let read = station.read(tart).await;
+    station.closed().await;
+    assert_eq!(
+        read["stepTotals"]["applianceTimes"],
+        json!([{"appliance": "Four ventil\u{E9}", "time": 40}])
+    );
+    let actors = actors_journaled(folder.path()).await;
+    let written = &actors[seeded..];
+    assert_eq!(written.len(), 4);
+    assert!(
+        written
+            .iter()
+            .all(|actor| *actor == ("assistant".to_string(), Some(CLIENT_NAME.to_string()))),
+        "{written:?}"
+    );
 }

@@ -109,8 +109,8 @@ pub use search::{Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};
 pub use sidebar::{PurchasingInTheSidebar, RecipesInTheSidebar, Sidebar};
 pub use steps::{
-    ApplianceOfAStep, StepOnItsPage, StepsOnItsPage, TimeOfAStep, TypedStepAddition,
-    TypedStepChange,
+    ApplianceOfAStep, LinkedStep, NameLinking, StepOnItsPage, StepsLinked, StepsOnItsPage,
+    TimeOfAStep, TypedStepAddition, TypedStepChange,
 };
 pub use suppliers::{
     ListedSupplier, OfferOfSupplier, ShownSupplier, ShownSuppliers, Supplier, SupplierChange,
