@@ -178,7 +178,7 @@ const TODAY: &str = "Aujourd'hui";
 const YESTERDAY: &str = "Hier";
 
 /// Every actor of the journal once, the latest to act first, each with the key that lists its
-/// changes alone.
+/// changes alone, and the number of every entry.
 pub async fn list_actors_inner<J>(ports: &JournalPorts<'_, J>) -> Result<JournalActors, ErrorDto>
 where
     J: ChangeJournalReading,
@@ -188,6 +188,7 @@ where
         .await
         .map_err(ErrorDto::database)?;
     Ok(JournalActors {
+        count_shown: shown_number(actors.iter().map(|counted| counted.entry_count).sum()),
         actors: actors
             .iter()
             .map(|counted| CountedActor {

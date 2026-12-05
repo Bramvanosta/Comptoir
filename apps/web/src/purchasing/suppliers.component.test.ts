@@ -6,7 +6,6 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
-import { answerTheSidebarOfPurchasing } from "../testing/article-page-answered.ts";
 import { quantityOf } from "../testing/quantities.ts";
 import { isWiderThanTheWindow, ONE_LONG_WORD, textBoxOf } from "../testing/long-word.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
@@ -53,52 +52,80 @@ const answerOf = (suppliers: readonly ShownSupplier[]) => ({
 });
 
 /**
- * Answers the list of the suppliers with these, from now on, and the sidebar with how many
- * suppliers and articles the core counts.
+ * Answers the list of the suppliers with these, from now on, and the counts of the sidebar with
+ * their number, beside fifteen articles.
  */
 function listing(page: Page, suppliers: readonly ShownSupplier[]): void {
   answerCommand(page, { command: "listSuppliers", arguments: [], answer: answerOf(suppliers) });
-  answerTheSidebarOfPurchasing(page, {
-    articlesShown: "15",
-    suppliersShown: `${suppliers.length}`,
+  answerTheSidebar(page, String(suppliers.length));
+}
+
+/** Answers the counts of the sidebar from now on: none under Recettes, these under Achats. */
+function answerTheSidebar(page: Page, suppliersShown: string): void {
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: {
+      recipes: { toCompleteShown: "0", categories: [] },
+      purchasing: { articlesShown: "15", suppliersShown },
+    },
   });
 }
 
 /** Holds the list of the suppliers, these, until the test releases it, from now on. */
-const listingOnceReleased = (page: Page, suppliers: readonly ShownSupplier[]) =>
-  answerCommandOnceReleased(page, {
+const listingOnceReleased = (page: Page, suppliers: readonly ShownSupplier[]) => {
+  answerTheSidebar(page, String(suppliers.length));
+  return answerCommandOnceReleased(page, {
     command: "listSuppliers",
     arguments: [],
     answer: answerOf(suppliers),
   });
+};
 
 const list = (page: Page) => page.getByRole("list", { name: "Fournisseurs" });
 const lineOf = (page: Page, name: string) =>
   list(page).getByRole("button").filter({ hasText: name });
-const names = (page: Page) => list(page).locator("strong");
-/** The note of a supplier in its line, as the page draws it: its lines apart by a line break. */
-const noteOf = (page: Page, name: string) => lineOf(page, name).locator(".suppliers-note");
+// Read by their element, so that the list hidden under the sheet is read too.
+const names = (page: Page) => page.locator('ul[aria-label="Fournisseurs"] .ui-row-text > b');
+/** The note of a supplier in its row, as the page draws it: its lines apart by a line break. */
+const noteOf = (page: Page, name: string) => lineOf(page, name).locator(".ui-row-text > small");
+const inspector = (page: Page) => page.getByRole("region", { name: "Fournisseur choisi" });
+/** A sub-entry of Achats in the sidebar, named by its label and its count. */
+const subEntry = (page: Page, name: string) =>
+  page
+    .getByRole("navigation")
+    .getByRole("link")
+    .filter({ has: page.getByText(name, { exact: true }) });
 /** Expects a note to show the lines given, each on a line of its own. */
 async function expectLinesOf(note: Locator, shownLines: readonly string[]): Promise<void> {
   await expect(note).toHaveJSProperty("textContent", shownLines.join("\n"));
   await expect(note).toHaveCSS("white-space", "pre-line");
 }
-const panelOf = (page: Page, name: string) => page.getByRole("heading", { level: 2, name });
+const panelOf = (page: Page, name: string) =>
+  inspector(page).getByRole("heading", { level: 2, name });
 const nameField = (page: Page) => page.getByRole("textbox", { name: "Nom du fournisseur" });
 const noteField = (page: Page) => page.getByRole("textbox", { name: "Note du fournisseur" });
+const sheet = (page: Page) => page.getByRole("dialog", { name: "Nouveau fournisseur" });
 const dialog = (page: Page) => page.getByRole("alertdialog");
 
-test("CPT-06.6 AC1: each supplier shows its name, its note on its lines and the number of its offers, in the order of the names in French, as in the mockup", async ({
+test("CPT-06.6 AC1 and CPT-25.22 AC1: each supplier shows its badge, its name, its note on its lines and the number of its offers, in the order of the names in French, the first in the inspector, as in the mockup", async ({
   page,
 }) => {
   await openTheSuppliers(page, "default");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Achats");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fournisseurs");
   await expect(page.getByText("7 fournisseurs")).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Fournisseurs/u })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await expect(subEntry(page, "Fournisseurs")).toHaveAttribute("aria-current", "page");
+  await expect(subEntry(page, "Fournisseurs")).toContainText("7");
+  await expect(subEntry(page, "Articles")).toContainText("15");
+  await expect(page.getByRole("link", { name: "Achats" })).not.toHaveAttribute("aria-current");
+  await expect(
+    page.getByRole("button", { name: "Nouveau fournisseur" }).locator("svg"),
+  ).toHaveCount(1);
+  const badges = await list(page)
+    .locator(".ui-badge")
+    .evaluateAll((all) => all.map((badge) => badge.getAttribute("data-colour")));
+  expect(badges).toEqual(OF_THE_MOCKUP.map(() => "slate"));
   await expect(names(page)).toHaveText([
     "Chocolatier exemple",
     "Emballages exemple",
@@ -112,15 +139,20 @@ test("CPT-06.6 AC1: each supplier shows its name, its note on its lines and the 
   await expect(lineOf(page, "Grossiste exemple").getByText("4 offres")).toBeVisible();
   await expect(lineOf(page, "Épicerie exemple").getByText("0 offre")).toBeVisible();
   await expect(lineOf(page, "Minoterie exemple").getByText("1 offre")).toBeVisible();
-  await expect(noteOf(page, "Minoterie exemple")).toHaveCount(0);
+  await expect(noteOf(page, "Minoterie exemple")).toHaveText("Sans note");
   // A note of two lines keeps them.
   await expectLinesOf(noteOf(page, "Laiterie exemple"), [
     "Minimum de commande : 60 €",
     "Commande avant midi la veille",
   ]);
-  // The first supplier is selected, its panel beside the list.
+  // The first supplier is selected, in the inspector beside the list: its header, then "Le
+  // fournisseur", what is bought from it left for the supplier report.
   await expect(lineOf(page, "Chocolatier exemple")).toHaveAttribute("aria-current", "true");
+  await expect(panelOf(page, "Chocolatier exemple")).toBeVisible();
+  await expect(inspector(page).getByRole("heading", { level: 3 })).toHaveText(["Le fournisseur"]);
+  await expect(inspector(page).getByText("Sans note")).toBeVisible();
   await expect(nameField(page)).toHaveValue("Chocolatier exemple");
+  await expect(page.getByRole("button", { name: "Enregistrer" })).toHaveCount(0);
   await keepScreen(page);
 });
 
@@ -141,7 +173,7 @@ test("CPT-06.6 AC1: a supplier chosen in the list opens in the panel beside it, 
   await keepScreen(page);
 });
 
-test("CPT-06.6 AC1: each line says it controls the panel of the supplier, and choosing one says which supplier is open, not the opening of the screen", async ({
+test("CPT-06.6 AC1: choosing a supplier says which supplier is open, not the opening of the screen", async ({
   page,
 }) => {
   await openTheSuppliers(page, "controls");
@@ -150,11 +182,7 @@ test("CPT-06.6 AC1: each line says it controls the panel of the supplier, and ch
 
   await lineOf(page, "Laiterie exemple").click();
 
-  const panelId = await lineOf(page, "Laiterie exemple").getAttribute("aria-controls");
-  expect(panelId).toBeTruthy();
-  const panel = page.locator(`[id="${panelId}"]`);
-  await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Laiterie exemple");
-  await expect(lineOf(page, "Chocolatier exemple")).toHaveAttribute("aria-controls", panelId ?? "");
+  await expect(inspector(page).getByRole("heading", { level: 2 })).toHaveText("Laiterie exemple");
   await expect(status).toHaveText("Le fournisseur « Laiterie exemple » est ouvert.");
 });
 
@@ -177,7 +205,7 @@ test("CPT-23.17 AC3: in the window, a supplier named and noted by one long word 
   expect(await isWiderThanTheWindow(page)).toBe(false);
 });
 
-test("CPT-25.20: Articles and Fournisseurs are the sub-entries of Achats in the sidebar, with their counts, the screen shown current, and the back button comes back", async ({
+test("CPT-25.20 and CPT-25.22: Articles and Fournisseurs are the sub-entries of Achats in the sidebar, with their counts, the screen shown current, and the back button comes back", async ({
   page,
 }) => {
   answerCommand(page, {
@@ -192,25 +220,24 @@ test("CPT-25.20: Articles and Fournisseurs are the sub-entries of Achats in the 
     },
   });
   await openTheSuppliers(page, "sub-entries");
-  const entry = (name: string) => page.getByRole("link", { name: new RegExp(`^${name}`, "u") });
-  await expect(entry("Fournisseurs")).toHaveAttribute("aria-current", "page");
-  await expect(entry("Fournisseurs")).toHaveText(`Fournisseurs${OF_THE_MOCKUP.length}`);
-  await expect(entry("Articles")).toHaveText("Articles15");
+  await expect(subEntry(page, "Fournisseurs")).toHaveAttribute("aria-current", "page");
+  await expect(subEntry(page, "Fournisseurs")).toHaveText(`Fournisseurs${OF_THE_MOCKUP.length}`);
+  await expect(subEntry(page, "Articles")).toHaveText("Articles15");
 
-  await entry("Articles").click();
+  await subEntry(page, "Articles").click();
   await expect(page).toHaveURL(/\/achats$/u);
   await expect(page.getByText("Pas encore d'article")).toBeVisible();
-  await expect(entry("Articles")).toHaveAttribute("aria-current", "page");
+  await expect(subEntry(page, "Articles")).toHaveAttribute("aria-current", "page");
 
   await page.goBack();
   await expect(page).toHaveURL(/\/achats\/fournisseurs$/u);
-  await expect(entry("Fournisseurs")).toHaveAttribute("aria-current", "page");
+  await expect(subEntry(page, "Fournisseurs")).toHaveAttribute("aria-current", "page");
 });
 
-test("CPT-06.6 AC2: a supplier created with a name and a note is listed in its place and selected, its line focused", async ({
+test("CPT-06.6 AC2 and CPT-25.22 AC2: a supplier created in the sheet with a name and a note is listed in its place and selected, its row focused", async ({
   page,
 }) => {
-  await openTheSuppliers(page, "creation");
+  await openTheSuppliers(page, "new");
   const created = supplier(8).named("Fromagerie exemple").noted("Le lundi").offering(0).build();
   const sent = answerCommand(page, {
     command: "createSupplier",
@@ -222,13 +249,17 @@ test("CPT-06.6 AC2: a supplier created with a name and a note is listed in its p
   listing(page, [CHOCOLATIER, PACKAGING, GROCER, created, WHOLESALER, DAIRY, MILL, GREENGROCER]);
 
   await page.getByRole("button", { name: "Nouveau fournisseur" }).click();
-  const name = page.getByRole("textbox", { name: "Nom", exact: true });
+  const name = sheet(page).getByRole("textbox", { name: "Nom", exact: true });
   await expect(name).toBeFocused();
+  const note = sheet(page).getByRole("textbox", { name: "Note", exact: true });
+  await expect(note).toHaveAttribute("placeholder", "Facultative");
+  await name.fill("Fromagerie exemple");
   await keepScreen(page);
   await name.fill(" Fromagerie exemple ");
-  await page.getByRole("textbox", { name: "Note (facultatif)" }).fill("Le lundi");
-  await page.getByRole("button", { name: "Créer le fournisseur" }).click();
+  await note.fill("Le lundi");
+  await sheet(page).getByRole("button", { name: "Créer le fournisseur" }).click();
 
+  await expect(sheet(page)).toHaveCount(0);
   await expect(lineOf(page, "Fromagerie exemple")).toBeFocused();
   await expect(lineOf(page, "Fromagerie exemple")).toHaveAttribute("aria-current", "true");
   await expect(names(page).nth(3)).toHaveText("Fromagerie exemple");
@@ -240,7 +271,7 @@ test("CPT-06.6 AC2: a supplier created with a name and a note is listed in its p
   expect(sent).toHaveLength(1);
 });
 
-test("CPT-06.6 AC2: the first supplier is created from the invitation, by its name alone", async ({
+test("CPT-06.6 AC2, CPT-25.22 AC4: with no supplier, the empty state is as in the mockup, and the first supplier is created from it by its name alone", async ({
   page,
 }) => {
   await openTheSuppliers(page, "empty", []);
@@ -250,13 +281,18 @@ test("CPT-06.6 AC2: the first supplier is created from the invitation, by its na
     arguments: [{ name: "Fromagerie exemple", note: "" }],
     answer: { id: created.id, name: created.name, note: null },
   });
-  listing(page, [created]);
-  await expect(page.getByText("Aucun fournisseur pour l'instant.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Pas encore de fournisseur");
+  await expect(page.getByText("Son nom, et une note si tu veux.")).toBeVisible();
+  await expect(page.getByText("Aucun fournisseur", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nouveau fournisseur" })).toHaveCount(2);
+  // A count of none is not shown.
+  await expect(subEntry(page, "Fournisseurs")).toHaveText("Fournisseurs");
   await keepScreen(page);
+  listing(page, [created]);
 
-  await page.getByRole("button", { name: "Créer le premier fournisseur" }).click();
-  await page.getByRole("textbox", { name: "Nom", exact: true }).fill("Fromagerie exemple");
-  await page.getByRole("textbox", { name: "Nom", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Nouveau fournisseur" }).last().click();
+  await sheet(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Fromagerie exemple");
+  await sheet(page).getByRole("textbox", { name: "Nom", exact: true }).press("Enter");
 
   await expect(lineOf(page, "Fromagerie exemple")).toHaveAttribute("aria-current", "true");
   await expect(page.getByText("1 fournisseur", { exact: true })).toBeVisible();
@@ -286,7 +322,7 @@ test("CPT-06.6 AC2 and CPT-23.6 AC4: an empty name the core refuses is said on t
     },
   });
   await page.getByRole("button", { name: "Nouveau fournisseur" }).click();
-  const name = page.getByRole("textbox", { name: "Nom", exact: true });
+  const name = sheet(page).getByRole("textbox", { name: "Nom", exact: true });
 
   await page.getByRole("button", { name: "Créer le fournisseur" }).click();
   await expect(name).toHaveAccessibleDescription("Écris le nom du fournisseur.");
@@ -315,8 +351,8 @@ test("CPT-06.18: a note the core refuses is said on the note, which takes the fo
   });
   await page.getByRole("button", { name: "Nouveau fournisseur" }).click();
 
-  await page.getByRole("textbox", { name: "Nom", exact: true }).fill("Fromagerie exemple");
-  const note = page.getByRole("textbox", { name: "Note (facultatif)" });
+  await sheet(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Fromagerie exemple");
+  const note = sheet(page).getByRole("textbox", { name: "Note", exact: true });
   await note.fill("Le lundi");
   await page.getByRole("button", { name: "Créer le fournisseur" }).click();
 
@@ -401,7 +437,7 @@ test("CPT-23.4: the line of a supplier created takes the focus once the core has
     GREENGROCER,
   ]);
   await page.getByRole("button", { name: "Nouveau fournisseur" }).click();
-  await page.getByRole("textbox", { name: "Nom", exact: true }).fill("Fromagerie exemple");
+  await sheet(page).getByRole("textbox", { name: "Nom", exact: true }).fill("Fromagerie exemple");
   await page.getByRole("button", { name: "Créer le fournisseur" }).click();
   await expect.poll(() => read.received.length).toBe(1);
 
@@ -516,7 +552,7 @@ test("CPT-06.6 AC3: a note of several lines is typed with Enter, sent with Contr
   });
   await noteField(page).fill("");
   await noteField(page).press("Meta+Enter");
-  await expect(note).toHaveCount(0);
+  await expect(note).toHaveText("Sans note");
   // Leaving the field once it is sent sends nothing more.
   await noteField(page).blur();
   expect(removed).toHaveLength(1);
@@ -772,7 +808,7 @@ test("CPT-06.6 AC4: a supplier whose deletion is cancelled is kept, and nothing 
   expect(deleted).toHaveLength(0);
 });
 
-test("when the core does not give the suppliers, the tab says so and asks again on demand", async ({
+test("when the core does not give the suppliers, the screen says so and asks again on demand", async ({
   page,
 }) => {
   failToReachCommand(page, { command: "listSuppliers", arguments: [] });
