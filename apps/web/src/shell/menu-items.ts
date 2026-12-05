@@ -6,9 +6,11 @@ import type { ScreenAction } from "../api/bindings.ts";
  */
 export const MENU_ITEM_EVENT = "comptoir:menu-item";
 
-/** The items of the menu bar the window does, by their ids in `src-tauri/src/menu.rs`. */
+/**
+ * The items of the menu bar the window does, by their ids in `src-tauri/src/menu.rs`: Réglages…,
+ * the export and the import are the shell's.
+ */
 export const MenuItem = {
-  Settings: "settings",
   NewRecipe: "new-recipe",
   NewArticle: "new-article",
   RecipeFromAPhoto: "recipe-from-a-photo",

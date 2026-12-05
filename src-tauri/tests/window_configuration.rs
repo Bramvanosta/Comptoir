@@ -1,6 +1,7 @@
-//! The main window as `tauri.conf.json` describes it, without opening it: Prune A's frame, whose
-//! title bar is an overlay over the page, and the capability that lets the page move the window.
-//! The window itself is opened once on the Mac (`evidence/25.6.md`, AC4).
+//! The windows as `tauri.conf.json` describes them, without opening them: Prune A's frame, whose
+//! title bar is an overlay over the page, the window Réglages, and the capability of each. The
+//! windows themselves are opened once on the Mac (`evidence/25.6.md`, AC4; `evidence/25.28.md`,
+//! AC1).
 
 use std::path::Path;
 
@@ -12,15 +13,28 @@ fn read(file: &str) -> Value {
     serde_json::from_str(&text).expect("the description as JSON")
 }
 
-fn main_window() -> Value {
+fn window(label: &str) -> Value {
     let configuration = read("tauri.conf.json");
     configuration["app"]["windows"]
         .as_array()
         .expect("the windows")
         .iter()
-        .find(|window| window["label"] == "main")
-        .expect("the main window")
+        .find(|window| window["label"] == label)
+        .unwrap_or_else(|| panic!("the window {label}"))
         .clone()
+}
+
+fn main_window() -> Value {
+    window("main")
+}
+
+fn permissions_of(capability: &Value) -> Vec<&str> {
+    capability["permissions"]
+        .as_array()
+        .expect("its permissions")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect()
 }
 
 #[test]
@@ -73,22 +87,94 @@ fn cpt_25_6_ac3_the_capability_grants_the_drag_and_no_other_api_of_the_core_than
 }
 
 #[test]
-fn cpt_25_14_ac3_the_capability_grants_the_export_the_import_and_the_read_of_the_last_export() {
-    let capability = read("capabilities/default.json");
-    let permissions: Vec<&str> = capability["permissions"]
-        .as_array()
-        .expect("its permissions")
-        .iter()
-        .filter_map(Value::as_str)
-        .collect();
+fn cpt_25_14_ac3_the_export_and_the_import_are_granted_to_both_windows_the_last_export_to_reglages()
+{
+    let main = read("capabilities/default.json");
+    let settings = read("capabilities/settings.json");
+    for permission in ["allow-start-export", "allow-start-import"] {
+        assert!(
+            permissions_of(&main).contains(&permission),
+            "the main window lacks {permission}"
+        );
+    }
     for permission in [
         "allow-start-export",
         "allow-start-import",
         "allow-read-last-export",
     ] {
         assert!(
-            permissions.contains(&permission),
-            "the capability does not grant {permission}"
+            permissions_of(&settings).contains(&permission),
+            "Réglages lacks {permission}"
         );
     }
+}
+
+#[test]
+fn cpt_25_28_ac1_reglages_is_one_window_built_by_the_shell_600_wide_on_its_route() {
+    let settings = window("settings");
+    assert_eq!(settings["create"], false);
+    assert_eq!(settings["url"], "reglages");
+    assert_eq!(settings["width"], 600);
+    assert_eq!(settings["resizable"], false);
+    assert_eq!(settings["titleBarStyle"], "Overlay");
+    assert_eq!(settings["hiddenTitle"], true);
+    assert_eq!(
+        settings["backgroundColor"],
+        main_window()["backgroundColor"]
+    );
+}
+
+#[test]
+fn cpt_25_28_ac4_the_capability_of_reglages_grants_only_the_commands_of_its_panes() {
+    let capability = read("capabilities/settings.json");
+    assert_eq!(capability["windows"], serde_json::json!(["settings"]));
+    assert_eq!(
+        permissions_of(&capability),
+        [
+            // Général
+            "allow-read-appearance",
+            "allow-choose-appearance",
+            // Données
+            "allow-read-data-folder",
+            "allow-show-data-folder",
+            "allow-read-last-export",
+            "allow-start-export",
+            "allow-start-import",
+            // Assistant
+            "allow-read-assistant-entry",
+            "allow-copy-assistant-entry",
+            "allow-list-actors",
+            "allow-list-changes",
+            "allow-read-assistant-settings",
+            "allow-save-assistant-key",
+            "allow-remove-assistant-key",
+            // Its toolbar moves the window.
+            "core:window:allow-start-dragging",
+        ]
+    );
+}
+
+#[test]
+fn cpt_25_28_ac4_the_main_window_keeps_none_of_the_settings_alone_and_opens_reglages() {
+    let main = permissions_of(&read("capabilities/default.json")).join(" ");
+    for permission in [
+        "allow-read-appearance",
+        "allow-choose-appearance",
+        "allow-read-data-folder",
+        "allow-show-data-folder",
+        "allow-read-last-export",
+        "allow-read-assistant-entry",
+        "allow-copy-assistant-entry",
+        "allow-save-assistant-key",
+        "allow-remove-assistant-key",
+    ] {
+        assert!(
+            !main.split(' ').any(|granted| granted == permission),
+            "the main window grants {permission}"
+        );
+    }
+    assert!(
+        main.split(' ')
+            .any(|granted| granted == "allow-open-settings")
+    );
 }

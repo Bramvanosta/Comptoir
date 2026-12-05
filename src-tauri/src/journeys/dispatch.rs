@@ -34,7 +34,8 @@ use crate::commands::{
     start_photo_reading_inner,
 };
 use crate::commands::{
-    enable_menu_items_inner, open_recipe_card_menu_inner, search_everything_inner,
+    enable_menu_items_inner, mcp_server_beside_this_binary, open_recipe_card_menu_inner,
+    read_assistant_entry_inner, read_data_folder_inner, search_everything_inner,
     search_icons_inner,
 };
 use crate::contract::ErrorDto;
@@ -164,6 +165,20 @@ routes! { shell;
     "read_last_export" () => {
         answer(read_last_export_inner(crate::export::folder_of_the_data(&shell.database)))
     };
+    // The page of the journeys has no Finder, no pasteboard and no second window: the folder and
+    // the entry are written as the desktop writes them, and what macOS would do answers done.
+    "read_data_folder" () => {
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        answer(read_data_folder_inner(folder, home.as_deref()))
+    };
+    "show_data_folder" () => answer(Ok::<(), ErrorDto>(()));
+    "read_assistant_entry" () => answer(match mcp_server_beside_this_binary() {
+        Ok(server) => read_assistant_entry_inner(&server),
+        Err(error) => Err(error),
+    });
+    "copy_assistant_entry" () => answer(Ok::<(), ErrorDto>(()));
+    "open_settings" () => answer(Ok::<(), ErrorDto>(()));
     "search_everything" (text) => answer(match shell.journal.ports().await {
         Ok(journal) => {
             let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());

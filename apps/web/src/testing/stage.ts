@@ -6,6 +6,7 @@ import {
   nameOfScreen,
   type ScreenState,
   testOfABuiltPage,
+  type WindowSize,
   waitForFonts,
 } from "@comptoir/browser-testing";
 import { expect, type Page } from "@playwright/test";
@@ -27,7 +28,16 @@ export const SCREENSHOTS_FOLDER = fileURLToPath(
   new URL("../../component-screenshots", import.meta.url),
 );
 
-/** The screens the stage shows, each by its name in a file and the path the application has it at. */
+/**
+ * The window Réglages at the size `tauri.conf.json` gives it, which its screenshots take: 600
+ * wide, as high as its tallest pane.
+ */
+const SETTINGS_WINDOW: WindowSize = { width: 600, height: 520 };
+
+/**
+ * The screens the stage shows, each by its name in a file and the path the application has it at,
+ * and the size of its window when it is not the main one.
+ */
 export const Screen = {
   RecipesList: { name: "recipes-list", path: Path.Home },
   // The list of recipes in the window of the desktop application (CPT-18.1).
@@ -45,8 +55,10 @@ export const Screen = {
   // The technical sheet of one recipe (CPT-07.7), at the path the test gives.
   RecipeSheet: { name: "recipe-sheet", path: Path.RecipeSheet },
   ActivityList: { name: "activity-list", path: Path.Activity },
-  // The Réglages on their tab Assistant (CPT-24.2).
-  Settings: { name: "settings", path: Path.Settings },
+  // The window Réglages (CPT-25.28), each pane under its own name.
+  SettingsGeneral: { name: "settings-general", path: Path.Settings, window: SETTINGS_WINDOW },
+  SettingsData: { name: "settings-data", path: Path.Settings, window: SETTINGS_WINDOW },
+  SettingsAssistant: { name: "settings-assistant", path: Path.Settings, window: SETTINGS_WINDOW },
   // An example of a path the application has no screen for.
   NotFound: { name: "not-found", path: "/une-page-inconnue" },
   // The frame of the application, on the fixture screen of an area (Recipes unless the test asks
@@ -64,7 +76,7 @@ export const Screen = {
   // A fixture that calls `about` twice, then `listSuppliers`.
   CommandsInTurn: { name: "fixture", path: FixturePath.CommandsInTurn },
 } as const;
-export type Screen = (typeof Screen)[keyof typeof Screen];
+export type Screen = { readonly name: string; readonly path: string; readonly window?: WindowSize };
 
 /** A screen in the state a test brings it to, which names its screenshots. */
 export type ShownScreen = {
@@ -96,6 +108,8 @@ const { test: testOfTheStage, addressOfThePage } = testOfABuiltPage(VITE_CONFIGU
 const unansweredCalls = new WeakMap<Page, string[]>();
 /** The screen each page was opened on, and its state. */
 const shownScreens = new WeakMap<Page, ScreenState>();
+/** The size of the window of the screen each page was opened on, when it is not the main one. */
+const windowsOfShownScreens = new WeakMap<Page, WindowSize>();
 
 /**
  * The `test` of every component test of a screen: it serves the built stage under the policy of
@@ -173,6 +187,10 @@ export async function openScreen(page: Page, shown: ShownScreen): Promise<void> 
     );
   }
   shownScreens.set(page, { screen: shown.screen.name, state: shown.state });
+  if (shown.screen.window !== undefined) {
+    windowsOfShownScreens.set(page, shown.screen.window);
+    await page.setViewportSize(shown.screen.window);
+  }
   if (shown.withoutScreensOfAreas === true) {
     // Runs in the page before its own scripts: the stage reads it when it builds its screens.
     await page.addInitScript(() => {
@@ -196,6 +214,6 @@ export async function openScreen(page: Page, shown: ShownScreen): Promise<void> 
 export async function keepScreen(page: Page): Promise<void> {
   const shown = shownOn(page);
   await checkScreen(page);
-  await checkAndKeepScreenIn(SCREENSHOTS_FOLDER, page, shown);
+  await checkAndKeepScreenIn(SCREENSHOTS_FOLDER, page, shown, windowsOfShownScreens.get(page));
   failOnPolicyViolations(page, `The screen ${nameOfScreen(shown)}`);
 }

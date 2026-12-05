@@ -153,7 +153,6 @@ test("CPT-25.16 AC1: the sidebar shows under Recettes À compléter, then every 
     "Bases4",
     "Achats",
     "Activité",
-    "Réglages",
   ]);
   // The dot of each category in its hue.
   await expect(entry(page, "Choux").locator("[data-colour]")).toHaveAttribute(
@@ -367,12 +366,7 @@ test("CPT-25.16: when the core fails to give the recipes or their costs, the scr
     "Les recettes n'ont pas pu être chargées",
   );
   await expect(page.getByRole("button", { name: "Nouvelle recette" })).toBeVisible();
-  await expect(navigation(page).getByRole("link")).toHaveText([
-    "Recettes",
-    "Achats",
-    "Activité",
-    "Réglages",
-  ]);
+  await expect(navigation(page).getByRole("link")).toHaveText(["Recettes", "Achats", "Activité"]);
   await keepScreen(page);
 
   answerTheRecipes(page, OF_THE_MOCKUP);

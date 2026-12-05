@@ -1,40 +1,143 @@
 import type { Page } from "@playwright/test";
-import type { AssistantSettings } from "../api/bindings.ts";
+import type { AssistantSettings, JournalActors, ShownJournalPage } from "../api/bindings.ts";
 import { answerCommand, failCommand } from "../testing/command-answers.ts";
+import {
+  aPersonActor,
+  anAssistantActor,
+  aShownChange,
+  THIS_STATION,
+} from "../testing/journal-change-builder.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
-// Examples: a fictional key and its ending, as the core answers them (ia1.html, views 1 and 1 bis).
+// Examples: a fictional key and its ending, as the core answers them; a fictional assistant, its
+// last change, and the entry of the local MCP server in the bundle.
 const KEY = "sk-ant-exemple-0000-fictive-7Qa2";
 const OFF: AssistantSettings = { on: false, keyEnding: null };
 const KEPT: AssistantSettings = { on: true, keyEnding: "7Qa2" };
+const ASSISTANT = anAssistantActor("Assistant exemple");
+const PERSON = aPersonActor(THIS_STATION, "Ce poste");
+const ENTRY =
+  '"comptoir": {\n  "command": "/Applications/Comptoir.app/Contents/MacOS/comptoir-mcp"\n}';
 
-const theSwitch = (page: Page) =>
-  page.getByRole("switch", { name: "Lire une recette depuis une photo" });
+// The person acted last, then the assistant: the pane names the assistant, not the first actor.
+const ACTORS: JournalActors = {
+  actors: [
+    { actor: PERSON, countShown: "4", hue: "slate" },
+    { actor: ASSISTANT, countShown: "2", hue: "blue" },
+  ],
+  countShown: "6",
+};
+// The assistant's page of the journal, its latest change first: the pane says the first.
+const OF_THE_ASSISTANT: ShownJournalPage = {
+  days: [
+    {
+      headingShown: "Aujourd'hui",
+      continued: false,
+      changes: [
+        aShownChange()
+          .withId("00000000-0000-4000-8000-00000000c002")
+          .by(ASSISTANT)
+          .at("14:12")
+          .build(),
+        aShownChange()
+          .withId("00000000-0000-4000-8000-00000000c003")
+          .by(ASSISTANT)
+          .at("09:40")
+          .build(),
+      ],
+    },
+  ],
+  next: null,
+  addedShown: null,
+};
+
+const theSwitch = (page: Page) => page.getByRole("switch", { name: "Lecture par IA" });
 const theKey = (page: Page) => page.getByLabel("Clé API Anthropic");
-const LEAVES = "Ce qui part du Mac";
 
-async function openWith(page: Page, settings: AssistantSettings, state: string): Promise<void> {
+/** Opens the window on its pane Assistant, the core answering each of its reads. */
+async function openWith(
+  page: Page,
+  settings: AssistantSettings,
+  state: string,
+  actors: JournalActors = ACTORS,
+): Promise<void> {
+  answerCommand(page, {
+    command: "readAppearance",
+    arguments: [],
+    answer: { chosen: "automatic", choosable: true },
+  });
+  answerCommand(page, { command: "listActors", arguments: [], answer: actors });
+  answerCommand(page, {
+    command: "listChanges",
+    arguments: [{ actor: ASSISTANT.key }],
+    answer: OF_THE_ASSISTANT,
+  });
+  answerCommand(page, { command: "readAssistantEntry", arguments: [], answer: ENTRY });
   answerCommand(page, { command: "readAssistantSettings", arguments: [], answer: settings });
-  await openScreen(page, { screen: Screen.Settings, state });
+  await openScreen(page, { screen: Screen.SettingsAssistant, state });
+  await page.getByRole("tab", { name: "Assistant" }).click();
+  await expect(theSwitch(page)).toBeVisible();
 }
 
-test("CPT-24.2 AC1: without a key the switch is off, no field shows, and what leaves the Mac is said", async ({
+test("CPT-25.28 AC2: Assistant matches its mockup: the last change an assistant made, the entry to paste, and the reading by AI", async ({
+  page,
+}) => {
+  await openWith(page, KEPT, "default");
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Assistant");
+  await expect(page.getByText("Assistant exemple")).toBeVisible();
+  await expect(page.getByText("Dernière modification : Aujourd'hui, 14:12")).toBeVisible();
+  await expect(page.locator("pre")).toHaveText(ENTRY);
+  await expect(theSwitch(page)).toHaveAttribute("aria-checked", "true");
+  await expect(
+    page.getByText("Dans le trousseau de ce Mac, se termine par 7Qa2", { exact: true }),
+  ).toBeVisible();
+  await keepScreen(page);
+});
+
+test("CPT-25.28 AC2: before any assistant has changed anything, the pane says so", async ({
+  page,
+}) => {
+  await openWith(page, OFF, "no-assistant", {
+    actors: [{ actor: PERSON, countShown: "4", hue: "slate" }],
+    countShown: "4",
+  });
+
+  await expect(page.getByText("Aucun assistant", { exact: true })).toBeVisible();
+  await keepScreen(page);
+});
+
+test("CPT-25.28 AC2: Copier puts the entry on the pasteboard through the shell, and says it is copied", async ({
+  page,
+}) => {
+  await openWith(page, OFF, "copied");
+  const copied = answerCommand(page, {
+    command: "copyAssistantEntry",
+    arguments: [],
+    answer: null,
+  });
+
+  await page.getByRole("button", { name: "Copier" }).click();
+
+  await expect(page.getByRole("status")).toHaveText(
+    "Copiée. Colle-la dans la configuration de l'assistant, sous mcpServers.",
+  );
+  expect(copied).toHaveLength(1);
+  await checkScreen(page);
+});
+
+test("CPT-24.2 AC1, CPT-25.28 AC3: without a key the switch is off, no field shows, and what leaves the Mac is said", async ({
   page,
 }) => {
   await openWith(page, OFF, "off");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Réglages");
-  await expect(page.getByRole("tab", { name: "Assistant" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
   await expect(theSwitch(page)).toHaveAttribute("aria-checked", "false");
   await expect(theKey(page)).toHaveCount(0);
-  await expect(page.getByText(LEAVES)).toBeVisible();
+  await expect(page.getByText("Part du Mac", { exact: false })).toBeVisible();
   await keepScreen(page);
 });
 
-test("CPT-24.2 AC1: turning the switch on shows the field of the key, which takes the focus", async ({
+test("CPT-24.2 AC1, CPT-25.28 AC3: turning the switch on shows the field of the key, which takes the focus", async ({
   page,
 }) => {
   await openWith(page, OFF, "asking");
@@ -47,7 +150,7 @@ test("CPT-24.2 AC1: turning the switch on shows the field of the key, which take
   await keepScreen(page);
 });
 
-test("CPT-24.2 AC2: a key the core accepts is said kept by its ending, and the field is gone", async ({
+test("CPT-24.2 AC2, CPT-25.28 AC3: a key the core accepts is said kept by its ending, and the field is gone", async ({
   page,
 }) => {
   await openWith(page, OFF, "kept");
@@ -61,18 +164,19 @@ test("CPT-24.2 AC2: a key the core accepts is said kept by its ending, and the f
   await theKey(page).fill(KEY);
   await page.getByRole("button", { name: "Enregistrer la clé" }).click();
 
-  await expect(page.getByText("Clé enregistrée")).toBeVisible();
-  await expect(page.getByText("Dans le trousseau de ce Mac, se termine par 7Qa2.")).toBeVisible();
+  await expect(
+    page.getByText("Dans le trousseau de ce Mac, se termine par 7Qa2", { exact: true }),
+  ).toBeVisible();
   await expect(theKey(page)).toHaveCount(0);
   expect(saved).toEqual([[KEY]]);
-  await keepScreen(page);
+  await checkScreen(page);
 });
 
 for (const [kind, said] of [
   ["key_refused", "Clé refusée par Anthropic. Vérifie-la et colle-la de nouveau."],
   ["provider_unreachable", "Anthropic n'a pas pu être joint. Vérifie la connexion et réessaie."],
 ] as const) {
-  test(`CPT-24.2 AC2: a key the core refuses as ${kind} is said on the field, which keeps what was typed`, async ({
+  test(`CPT-24.2 AC2, CPT-25.28 AC3: a key the core refuses as ${kind} is said on the field, which keeps what was typed`, async ({
     page,
   }) => {
     await openWith(page, OFF, kind);
@@ -93,7 +197,7 @@ for (const [kind, said] of [
   });
 }
 
-test("CPT-24.2 AC2: a key that is no key is said on the field in the screen's words", async ({
+test("CPT-24.2 AC2: a key that is no key is said on the field in the pane's words", async ({
   page,
 }) => {
   await openWith(page, OFF, "not-one-word");
@@ -117,7 +221,7 @@ test("CPT-24.2 AC2: a key that is no key is said on the field in the screen's wo
 });
 
 for (const how of ["Retirer", "the switch"] as const) {
-  test(`CPT-24.2 AC3: a key kept is removed by ${how}, and the switch shows off`, async ({
+  test(`CPT-24.2 AC3, CPT-25.28 AC3: a key kept is removed by ${how}, and the switch shows off`, async ({
     page,
   }) => {
     await openWith(page, KEPT, how === "Retirer" ? "key" : "key-switch");
@@ -127,26 +231,27 @@ for (const how of ["Retirer", "the switch"] as const) {
       answer: OFF,
     });
     if (how === "Retirer") {
-      await keepScreen(page);
       await page.getByRole("button", { name: "Retirer" }).click();
     } else {
       await theSwitch(page).click();
     }
 
     await expect(theSwitch(page)).toHaveAttribute("aria-checked", "false");
-    await expect(page.getByText("Clé enregistrée")).toHaveCount(0);
+    await expect(page.getByText("se termine par", { exact: false })).toHaveCount(0);
     expect(removed).toHaveLength(1);
     await checkScreen(page);
   });
 }
 
-test("CPT-24.2: Remplacer shows the field of the key again, the key kept still said", async ({
+test("CPT-24.2, CPT-25.28 AC3: Remplacer… shows the field of the key again, the key kept still said", async ({
   page,
 }) => {
   await openWith(page, KEPT, "replacing");
 
-  await page.getByRole("button", { name: "Remplacer" }).click();
+  await page.getByRole("button", { name: "Remplacer…" }).click();
 
   await expect(theKey(page)).toBeFocused();
-  await expect(page.getByText("Clé enregistrée")).toBeVisible();
+  await expect(
+    page.getByText("Dans le trousseau de ce Mac, se termine par 7Qa2", { exact: true }),
+  ).toBeVisible();
 });

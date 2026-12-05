@@ -1,5 +1,14 @@
 import type { ReactElement } from "react";
-import { type Tab, TabList, TabPanel, Tabs } from "../../src/index.ts";
+import {
+  BotIcon,
+  DatabaseIcon,
+  SettingsIcon,
+  type Tab,
+  TabList,
+  TabLook,
+  TabPanel,
+  Tabs,
+} from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
 
@@ -34,6 +43,19 @@ export function Purchasing({
 
 const purchasing = (chosen: string) => () => <Purchasing chosen={chosen} />;
 
+/** The panes of the window Réglages, as the mockup has them: an example. */
+const PANES: readonly Tab[] = [
+  { value: "general", label: "Général", icon: SettingsIcon },
+  { value: "donnees", label: "Données", icon: DatabaseIcon },
+  { value: "assistant", label: "Assistant", icon: BotIcon },
+];
+
+const panes = (chosen: string) => () => (
+  <Tabs defaultValue={chosen}>
+    <TabList label="Réglages" tabs={PANES} look={TabLook.Toolbar} />
+  </Tabs>
+);
+
 export const TABS_VIEWS: readonly View[] = [
   { ...TABS, state: "rest", render: purchasing("articles") },
   { ...TABS, state: "chosen", render: purchasing("fournisseurs") },
@@ -58,4 +80,8 @@ export const TABS_VIEWS: readonly View[] = [
   { ...TABS, state: "hover", interaction: Interaction.Hover, render: purchasing("fournisseurs") },
   // The chosen tab is the first: Tab reaches the chosen tab of a list.
   { ...TABS, state: "focus", interaction: Interaction.Focus, render: purchasing("articles") },
+  // The panes of a toolbar (CPT-25.28): the first chosen, the pointer on another, the focus.
+  { ...TABS, state: "toolbar", render: panes("general") },
+  { ...TABS, state: "toolbar-hover", interaction: Interaction.Hover, render: panes("donnees") },
+  { ...TABS, state: "toolbar-focus", interaction: Interaction.Focus, render: panes("general") },
 ];

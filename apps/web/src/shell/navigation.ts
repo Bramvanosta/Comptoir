@@ -1,10 +1,4 @@
-import {
-  BookOpenIcon,
-  HistoryIcon,
-  type Icon,
-  ShoppingBasketIcon,
-  SlidersHorizontalIcon,
-} from "@comptoir/ui";
+import { BookOpenIcon, HistoryIcon, type Icon, ShoppingBasketIcon } from "@comptoir/ui";
 import { matchRoutes } from "react-router";
 import { Area } from "../routes/areas.ts";
 import { Path } from "../routes/paths.ts";
@@ -16,8 +10,6 @@ export type Entry = {
   readonly label: (typeof ENTRIES)[number]["label"];
   readonly icon: Icon;
   readonly path: Path;
-  /** That the entry sits at the foot of the sidebar, apart from the areas. */
-  readonly isAtFoot: boolean;
 };
 
 /** The entries of the navigation, in their order, each declared here alone. */
@@ -27,28 +19,18 @@ const ENTRIES = [
     label: "navigation.recipes",
     icon: BookOpenIcon,
     path: Path.Home,
-    isAtFoot: false,
   },
   {
     area: Area.Purchasing,
     label: "navigation.purchasing",
     icon: ShoppingBasketIcon,
     path: Path.Purchasing,
-    isAtFoot: false,
   },
   {
     area: Area.Activity,
     label: "navigation.activity",
     icon: HistoryIcon,
     path: Path.Activity,
-    isAtFoot: false,
-  },
-  {
-    area: Area.Settings,
-    label: "navigation.settings",
-    icon: SlidersHorizontalIcon,
-    path: Path.Settings,
-    isAtFoot: true,
   },
 ] as const;
 

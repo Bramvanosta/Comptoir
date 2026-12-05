@@ -334,8 +334,8 @@ fn cpt_25_27_the_two_ways_of_a_new_recipe_and_a_new_article_are_in_fichier() {
 }
 
 #[test]
-fn cpt_25_27_ac2_every_item_of_the_application_but_the_export_and_the_import_is_sent_to_the_window()
-{
+fn cpt_25_27_ac2_every_item_of_the_application_but_the_export_the_import_and_reglages_is_sent_to_the_window()
+ {
     let bar = menu_bar();
     let own: Vec<&str> = bar
         .iter()
@@ -353,7 +353,6 @@ fn cpt_25_27_ac2_every_item_of_the_application_but_the_export_and_the_import_is_
     assert_eq!(
         sent,
         vec![
-            "settings",
             "new-recipe",
             "new-article",
             "recipe-from-a-photo",
@@ -373,6 +372,7 @@ fn cpt_25_27_ac2_every_item_of_the_application_but_the_export_and_the_import_is_
     );
     assert!(!is_sent_to_the_window(EXPORT_MENU_ITEM));
     assert!(!is_sent_to_the_window(IMPORT_MENU_ITEM));
+    assert!(!is_sent_to_the_window(SETTINGS_MENU_ITEM));
     assert!(!is_sent_to_the_window(NativeItem::Quit.id()));
     assert!(!is_sent_to_the_window("an-example-of-an-unknown-item"));
     assert!(is_sent_to_the_window("recipe-card:duplicate"));

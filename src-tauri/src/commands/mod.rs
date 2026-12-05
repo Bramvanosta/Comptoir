@@ -23,6 +23,7 @@ mod recipe_draft;
 mod recipe_list;
 mod recipes;
 mod search;
+mod settings_window;
 mod sheet;
 mod sidebar;
 mod steps;
@@ -83,6 +84,10 @@ pub use recipes::{
     read_recipe_on_its_page_inner, read_recipe_uses_inner,
 };
 pub use search::search_everything_inner;
+pub use settings_window::{
+    MCP_SERVER_BINARY, mcp_server_beside_this_binary, put_on_the_pasteboard,
+    read_assistant_entry_inner, read_data_folder_inner, show_in_the_finder,
+};
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
 pub use sidebar::read_sidebar_inner;
 pub use steps::{
@@ -96,8 +101,10 @@ pub use suppliers::{
 pub use unit_prices::read_unit_price_of_article_inner;
 
 /// The commands of the interface, registered in the application (`desktop.rs`) and written as
-/// TypeScript by `tests/codegen.rs`. A command added here is also allowed to the window: its name
-/// in `COMMANDS` of `build.rs` and its `allow-` permission in `capabilities/default.json`.
+/// TypeScript by `tests/codegen.rs`. A command added here is also allowed to the window that calls
+/// it: its name in `COMMANDS` of `build.rs` and its `allow-` permission in the capability of that
+/// window, `capabilities/default.json` for the main window, `capabilities/settings.json` for
+/// Réglages.
 #[cfg(feature = "desktop")]
 pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
@@ -131,6 +138,11 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             exports::tauri_commands::start_export,
             exports::tauri_commands::start_import,
             exports::tauri_commands::read_last_export,
+            settings_window::tauri_commands::read_data_folder,
+            settings_window::tauri_commands::show_data_folder,
+            settings_window::tauri_commands::read_assistant_entry,
+            settings_window::tauri_commands::copy_assistant_entry,
+            settings_window::tauri_commands::open_settings,
             search::tauri_commands::search_everything,
             menus::tauri_commands::enable_menu_items,
             menus::tauri_commands::open_recipe_card_menu,

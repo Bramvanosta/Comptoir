@@ -1,6 +1,7 @@
 /// The commands of the interface (`commands::specta_builder`). Tauri makes an `allow-` and a
 /// `deny-` permission of each, and, since the application declares them, refuses every command
-/// the capabilities of a window do not allow: `capabilities/default.json` allows each one.
+/// the capabilities of a window do not allow: `capabilities/default.json` allows those of the main
+/// window, `capabilities/settings.json` those of Réglages.
 #[cfg(feature = "desktop")]
 const COMMANDS: &[&str] = &[
     "about",
@@ -32,6 +33,11 @@ const COMMANDS: &[&str] = &[
     "start_export",
     "start_import",
     "read_last_export",
+    "read_data_folder",
+    "show_data_folder",
+    "read_assistant_entry",
+    "copy_assistant_entry",
+    "open_settings",
     "search_everything",
     "enable_menu_items",
     "open_recipe_card_menu",

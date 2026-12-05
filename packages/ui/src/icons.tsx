@@ -73,6 +73,8 @@ export const CookieIcon = iconOf("cookie");
 /** What makes a copy. */
 export const CopyIcon = iconOf("copy");
 export const CroissantIcon = iconOf("croissant");
+/** The data of the station: the pane Données of the window Réglages. */
+export const DatabaseIcon = iconOf("database");
 /** Data brought in from a file: "Importer des données…". */
 export const DownloadIcon = iconOf("download");
 export const EggIcon = iconOf("egg");
@@ -94,6 +96,8 @@ export const MilkIcon = iconOf("milk");
 export const MinusIcon = iconOf("minus");
 /** The entry Réglages of the navigation. */
 export const SlidersHorizontalIcon = iconOf("sliders-horizontal");
+/** The settings of the station: the pane Général of the window Réglages. */
+export const SettingsIcon = iconOf("settings");
 /** The resting time, in a step of a recipe. */
 export const SnowflakeIcon = iconOf("snowflake");
 /** What chooses an image from the files of the Mac. */

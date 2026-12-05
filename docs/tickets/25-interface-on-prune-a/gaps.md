@@ -596,3 +596,75 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: Keep ⌥⌘N, the keys of the menu bar.
 - Mockup: assets/25.23/mockup-recipes-list-new-menu-light-1280.png
 - Built: evidence/25.27/recipes-list-new-recipe-menu-light-1280.png
+
+## CPT-25.28, the Réglages window
+
+### G-25.28-1
+- Ticket: CPT-25.28
+- Gap: Général holds "Apparence" alone, where the mockup draws "Nom de l'établissement" above it: the name of the venue is M2's (CPT-12.5).
+- Followed: Keep the M1 version, Apparence alone; the name comes with M2.
+- Mockup: assets/25.28/mockup-settings-general-light-1280.png
+- Built: evidence/25.28/settings-general-default-light-600.png
+
+### G-25.28-2
+- Ticket: CPT-25.28
+- Gap: The toolbar has three panes, without "Mises à jour".
+- Followed: Leave the pane to CPT-25.29, which adds its tab.
+- Mockup: assets/25.28/mockup-settings-general-light-1280.png
+- Built: evidence/25.28/settings-general-default-light-600.png
+
+### G-25.28-3
+- Ticket: CPT-25.28
+- Gap: The screenshots show the window alone, 600 by 520, without its lights, which macOS draws, and without the main window behind; the window keeps one height for its three panes, where the mockups draw each pane its own height, so Général and Données leave the ground of the page under their cards.
+- Followed: Keep one height, the one of Assistant: fitting each pane needs a call that sizes the window from the page, which the tests of the screens cannot answer; the window is looked at on the Mac at AC1.
+- Mockup: assets/25.28/mockup-settings-data-light-1280.png
+- Built: evidence/25.28/settings-data-default-light-600.png
+
+### G-25.28-4
+- Ticket: CPT-25.28
+- Gap: The folder of the data is written as it is, under the bundle identifier (`~/Library/Application Support/com.exemple.comptoir` in the example), where the mockup writes `~/Library/Application Support/Comptoir`.
+- Followed: Show the real folder, the one "Afficher dans le Finder" opens.
+- Mockup: assets/25.28/mockup-settings-data-light-1280.png
+- Built: evidence/25.28/settings-data-default-light-600.png
+
+### G-25.28-5
+- Ticket: CPT-25.28
+- Gap: The last export says "1 déc. 2026, Comptoir 2026-12-01.comptoir", where the mockup says "1er déc. 2026 à 18:04, …": the export keeps the day it was written alone, and the core writes the first of a month "1", as everywhere.
+- Followed: Keep the day, which the name of the file repeats, and the core's writing of it.
+- Mockup: assets/25.28/mockup-settings-data-light-1280.png
+- Built: evidence/25.28/settings-data-default-light-600.png
+
+### G-25.28-6
+- Ticket: CPT-25.28
+- Gap: The card of the assistant says "Dernière modification : Aujourd'hui, 14:12" and has no green dot, where the mockup says "Connecté, dernière demande aujourd'hui à 14:12" beside a dot: the core does not know whether an assistant is connected, nor its requests that change nothing (P-13).
+- Followed: Say the last change an assistant made, from the journal, as P-13 decided, without a dot.
+- Mockup: assets/25.28/mockup-settings-assistant-light-1280.png
+- Built: evidence/25.28/settings-assistant-default-light-600.png
+
+### G-25.28-7
+- Ticket: CPT-25.28
+- Gap: The key says "Dans le trousseau de ce Mac, se termine par 7Qa2", where the mockup says "Vérifiée aujourd'hui à 9:12, dans le trousseau de ce Mac": IA1 keeps no time of the check of a key.
+- Followed: Keep IA1's sentence, its ending telling one key from another.
+- Mockup: assets/25.28/mockup-settings-assistant-light-1280.png
+- Built: evidence/25.28/settings-assistant-default-light-600.png
+
+### G-25.28-8
+- Ticket: CPT-25.28
+- Gap: No row "Plafond du mois" ("10,00 $", "41 lectures en décembre, 0,86 $"): IA1 has no cap and counts no reading.
+- Followed: Leave the row out until a ticket of the AI gives a cap and its count.
+- Mockup: assets/25.28/mockup-settings-assistant-light-1280.png
+- Built: evidence/25.28/settings-assistant-default-light-600.png
+
+### G-25.28-9
+- Ticket: CPT-25.28
+- Gap: What leaves the Mac says IA1's truth, "Part du Mac, à chaque lecture que tu demandes : la photo de la fiche et les noms de tes articles et de tes recettes, chez Anthropic. Jamais tes prix, tes coûts ni ton journal.", where the mockup names a text given and the cost of a recipe questioned, which IA1 never sends.
+- Followed: Keep the sentence true to what leaves, in the mockup's form; it changes with the features of the AI that send more.
+- Mockup: assets/25.28/mockup-settings-assistant-light-1280.png
+- Built: evidence/25.28/settings-assistant-default-light-600.png
+
+### G-25.28-10
+- Ticket: CPT-25.28
+- Gap: The ring of the appearance chosen and the switch on take the blue of the tokens, `--menu-highlight` (#0a68d8), where the mockup draws #0a6ff0; the lines of the thumbnails take `--seg-4` of each appearance, a little darker in light and lighter in dark than the mockup's.
+- Followed: Keep the tokens: the check of the stylesheets refuses a colour outside them, and the blue is the one the menus already use for the system's accent.
+- Mockup: assets/25.28/mockup-settings-general-light-1280.png
+- Built: evidence/25.28/settings-general-default-light-600.png

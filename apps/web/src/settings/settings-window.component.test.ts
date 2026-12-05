@@ -1,0 +1,180 @@
+import type { Page } from "@playwright/test";
+import type { AppearanceSetting, LastExportShown } from "../api/bindings.ts";
+import { answerCommand, failCommand, failToReachCommand } from "../testing/command-answers.ts";
+import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+
+// Examples: the folder of the data of a fictional station, and its last export, as the core
+// writes them.
+const FOLDER = "~/Library/Application Support/com.exemple.comptoir";
+const LAST_EXPORT: LastExportShown = {
+  dayShown: "1 déc. 2026",
+  file: "/Users/exemple/Documents/Comptoir 2026-12-01.comptoir",
+  fileName: "Comptoir 2026-12-01.comptoir",
+};
+const AUTOMATIC: AppearanceSetting = { chosen: "automatic", choosable: true };
+
+const toolbar = (page: Page) => page.getByRole("tablist", { name: "Réglages" });
+const tab = (page: Page, name: string) => toolbar(page).getByRole("tab", { name });
+const appearance = (page: Page, name: string) =>
+  page.getByRole("radiogroup", { name: "Apparence" }).getByRole("radio", { name });
+
+/** Opens the window on its pane Général, the core answering the appearance. */
+async function openOnGeneral(
+  page: Page,
+  state: string,
+  read: AppearanceSetting = AUTOMATIC,
+  screen: Screen = Screen.SettingsGeneral,
+): Promise<void> {
+  answerCommand(page, { command: "readAppearance", arguments: [], answer: read });
+  await openScreen(page, { screen, state });
+}
+
+/** Answers the reads of the pane Données. */
+function answerTheData(page: Page, lastExport: LastExportShown | null): void {
+  answerCommand(page, { command: "readDataFolder", arguments: [], answer: FOLDER });
+  answerCommand(page, { command: "readLastExport", arguments: [], answer: lastExport });
+}
+
+/** Opens the window, then its pane Données. */
+async function openOnData(
+  page: Page,
+  lastExport: LastExportShown | null,
+  state: string,
+): Promise<void> {
+  answerTheData(page, lastExport);
+  await openOnGeneral(page, state, AUTOMATIC, Screen.SettingsData);
+  await tab(page, "Données").click();
+  await expect(page.getByText(FOLDER)).toBeVisible();
+}
+
+test("CPT-25.28 AC1: the window shows its panes as the tabs of its toolbar, Général first, the name of the pane shown as its title", async ({
+  page,
+}) => {
+  await openOnGeneral(page, "panes");
+
+  await expect(toolbar(page).getByRole("tab")).toHaveText(["Général", "Données", "Assistant"]);
+  await expect(tab(page, "Général")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Général");
+  // The window has no frame of the application: no sidebar.
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+
+  answerTheData(page, LAST_EXPORT);
+  await page.keyboard.press("Tab");
+  await expect(tab(page, "Général")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(tab(page, "Données")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Données");
+  await checkScreen(page);
+});
+
+test("CPT-25.28 AC2: Général matches its mockup, the appearance kept chosen, and a choice is applied at once", async ({
+  page,
+}) => {
+  await openOnGeneral(page, "default");
+
+  await expect(appearance(page, "Automatique")).toBeChecked();
+  await expect(page.getByRole("radiogroup", { name: "Apparence" }).getByRole("radio")).toHaveCount(
+    3,
+  );
+  await keepScreen(page);
+
+  const chosen = answerCommand(page, {
+    command: "chooseAppearance",
+    arguments: ["dark"],
+    answer: null,
+  });
+  await page.getByText("Sombre", { exact: true }).click();
+  await expect(appearance(page, "Sombre")).toBeChecked();
+  expect(chosen).toEqual([["dark"]]);
+});
+
+test("CPT-25.28 AC2: a choice that cannot be kept is said, and stays chosen", async ({ page }) => {
+  await openOnGeneral(page, "not-kept");
+  failCommand(page, {
+    command: "chooseAppearance",
+    arguments: ["light"],
+    refusal: {
+      kind: "preference_not_kept",
+      message: "Le réglage s'applique, mais n'a pas pu être gardé pour le prochain démarrage.",
+    },
+  });
+
+  await page.getByText("Clair", { exact: true }).click();
+
+  await expect(page.getByRole("alert")).toHaveText(
+    "Le réglage s'applique, mais n'a pas pu être gardé pour le prochain démarrage.",
+  );
+  await expect(appearance(page, "Clair")).toBeChecked();
+  await checkScreen(page);
+});
+
+test("CPT-25.28 AC2: on a Mac whose macOS has no dark appearance, the setting is not offered and says why", async ({
+  page,
+}) => {
+  await openOnGeneral(page, "not-choosable", { chosen: "dark", choosable: false });
+
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.getByText("Ce Mac reste en clair", { exact: false })).toBeVisible();
+});
+
+test("CPT-25.28 AC2: Données matches its mockup, and each button starts what it says", async ({
+  page,
+}) => {
+  await openOnData(page, LAST_EXPORT, "default");
+
+  await expect(page.getByText("1 déc. 2026, Comptoir 2026-12-01.comptoir")).toBeVisible();
+  await expect(page.getByText("Remplace les données de ce poste")).toBeVisible();
+  await keepScreen(page);
+
+  const shown = answerCommand(page, { command: "showDataFolder", arguments: [], answer: null });
+  const exported = answerCommand(page, { command: "startExport", arguments: [], answer: null });
+  const imported = answerCommand(page, { command: "startImport", arguments: [], answer: null });
+  await page.getByRole("button", { name: "Afficher dans le Finder" }).click();
+  await page.getByRole("button", { name: "Exporter…" }).click();
+  await page.getByRole("button", { name: "Importer…" }).click();
+
+  await expect.poll(() => [shown.length, exported.length, imported.length]).toEqual([1, 1, 1]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("CPT-25.28 AC2: the export written shows once the window comes back to the front", async ({
+  page,
+}) => {
+  await openOnData(page, null, "no-export");
+  await expect(page.getByText("Aucun export depuis ce poste")).toBeVisible();
+  await keepScreen(page);
+
+  answerTheData(page, LAST_EXPORT);
+  // What the window gets when the dialogs of the export close and it is in front again.
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+  await expect(page.getByText("1 déc. 2026, Comptoir 2026-12-01.comptoir")).toBeVisible();
+});
+
+test("CPT-25.28 AC2: a folder macOS does not show, or an export that does not start, is said", async ({
+  page,
+}) => {
+  await openOnData(page, LAST_EXPORT, "failures");
+  failCommand(page, {
+    command: "showDataFolder",
+    arguments: [],
+    refusal: { kind: "system_refused", message: "macOS n'a pas pu le faire. Réessaie." },
+  });
+  failToReachCommand(page, { command: "startExport", arguments: [] });
+
+  await page.getByRole("button", { name: "Afficher dans le Finder" }).click();
+  await expect(page.getByRole("alert")).toHaveText("macOS n'a pas pu le faire. Réessaie.");
+  await page.getByRole("button", { name: "Exporter…" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Comptoir n'a pas pu répondre à cette demande.");
+  await checkScreen(page);
+});
+
+test("CPT-25.28 AC2: a pane the core does not answer says so, and asks again", async ({ page }) => {
+  failToReachCommand(page, { command: "readAppearance", arguments: [] });
+  await openScreen(page, { screen: Screen.SettingsGeneral, state: "not-read" });
+
+  await expect(page.getByRole("alert")).toHaveText("L'apparence n'a pas pu être lue.");
+  answerCommand(page, { command: "readAppearance", arguments: [], answer: AUTOMATIC });
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(appearance(page, "Automatique")).toBeChecked();
+});

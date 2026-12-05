@@ -2,8 +2,8 @@
 //! their items, each with a title, an id, its shortcut and the screen it waits for, and the menu
 //! of a right click on a recipe card; outside the feature `desktop`, so that `tests/menu.rs` reads
 //! them without a window. The desktop shell (`desktop.rs`) builds the native menus from them, a
-//! native item of the system keeping its behaviour and its shortcut, finds the export and the
-//! import by their ids, and sends the window the choice of every other item of its own.
+//! native item of the system keeping its behaviour and its shortcut, finds the export, the import
+//! and Réglages by their ids, and sends the window the choice of every other item of its own.
 
 use crate::PRODUCT_NAME;
 use crate::contract::{RecipeCardMenu, ScreenAction};
@@ -133,7 +133,8 @@ impl Submenu {
     }
 }
 
-/// The id of "Réglages…" in the menu of the application.
+/// The id of "Réglages…" in the menu of the application, which opens the window Réglages or brings
+/// it to the front.
 pub const SETTINGS_MENU_ITEM: &str = "settings";
 /// The id of "Nouvelle recette" in Fichier.
 pub const NEW_RECIPE_MENU_ITEM: &str = "new-recipe";
@@ -395,14 +396,15 @@ pub fn recipe_card_menu(menu: &RecipeCardMenu) -> Vec<Entry> {
 }
 
 /// Whether the choice of an item is sent to the window: an item of the application's own in the
-/// bar, but the export and the import, which the shell runs itself, or an item of the menu of a
-/// recipe card.
+/// bar, but the export, the import and Réglages, which the shell runs itself, or an item of the
+/// menu of a recipe card.
 pub fn is_sent_to_the_window(id: &str) -> bool {
     if id.starts_with(RECIPE_CARD_ITEM) {
         return true;
     }
     id != EXPORT_MENU_ITEM
         && id != IMPORT_MENU_ITEM
+        && id != SETTINGS_MENU_ITEM
         && menu_bar()
             .iter()
             .flat_map(Submenu::items)

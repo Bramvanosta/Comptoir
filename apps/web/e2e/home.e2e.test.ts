@@ -114,7 +114,6 @@ onTheExampleData(
       "Bases4",
       "Achats",
       "Activité",
-      "Réglages",
     ]);
     await checkAndKeepScreen(page, { screen: "recipes-list", state: "example-data" });
   },

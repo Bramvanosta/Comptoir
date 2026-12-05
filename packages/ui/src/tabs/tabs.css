@@ -4,3 +4,55 @@
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
+
+/* The tabs of a toolbar of macOS, Prune A's panes of the window Réglages: an icon above each
+   label, the chosen one on the selected ground in the colour of the accent. The gaps are margins:
+   Safari 13.1 has no gap in a flex container. */
+.ui-toolbar-tabs {
+  display: flex;
+  justify-content: center;
+}
+
+.ui-toolbar-tab {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 84px;
+  margin: 0;
+  padding: 5px 0 4px;
+  border: 0;
+  border-radius: var(--radius-8);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--micro-size);
+  line-height: var(--caption-leading);
+  cursor: default;
+}
+
+.ui-toolbar-tab + .ui-toolbar-tab {
+  margin-left: var(--space-4);
+}
+
+.ui-toolbar-tab > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-bottom: 3px;
+}
+
+.ui-toolbar-tab:hover {
+  color: var(--fg);
+}
+
+.ui-toolbar-tab[data-active] {
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ui-keys-focus .ui-toolbar-tab:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}

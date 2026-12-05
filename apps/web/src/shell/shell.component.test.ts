@@ -1,19 +1,17 @@
 import type { Page } from "@playwright/test";
-import { answerCommand, failToReachCommand } from "../testing/command-answers.ts";
-import { chooseInTheMenu } from "../testing/menu-chosen.ts";
+import { failToReachCommand } from "../testing/command-answers.ts";
 import { AreaFixturePath } from "../testing/stage/fixture-paths.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
-import { MenuItem } from "./menu-items.ts";
 
 // The stage adds a fixture screen of each area to the screens of the application, so the
 // navigation shows every entry.
-const ENTRIES = ["Recettes", "Achats", "Activité", "Réglages"];
+const ENTRIES = ["Recettes", "Achats", "Activité"];
 // What a background without a colour of its own computes to.
 const NO_BACKGROUND = "rgba(0, 0, 0, 0)";
 
 const navigationOf = (page: Page) => page.getByRole("navigation", { name: "Navigation" });
 
-test("CPT-05.1 AC1: a screen shows the name of the product and the entries whose screens exist, in the order Recettes, Achats, Activité, Réglages", async ({
+test("CPT-05.1 AC1: a screen shows the name of the product and the entries whose screens exist, in the order Recettes, Achats, Activité", async ({
   page,
 }) => {
   await openScreen(page, { screen: Screen.Shell, state: "default" });
@@ -215,43 +213,6 @@ test("CPT-25.1 AC3: the text is in the system font, the titles in Bricolage Grot
   );
   const families = await page.evaluate(() => [...document.fonts].map((face) => face.family));
   expect(families.join(" ")).not.toContain("DM Sans");
-});
-
-test("CPT-24.2 AC4: the entry Réglages opens the Réglages on their tab Assistant", async ({
-  page,
-}) => {
-  answerCommand(page, {
-    command: "readAssistantSettings",
-    arguments: [],
-    answer: { on: false, keyEnding: null },
-  });
-  await openScreen(page, { screen: Screen.Shell, state: "default" });
-
-  await navigationOf(page).getByRole("link", { name: "Réglages" }).click();
-
-  await expect(page).toHaveURL(/\/reglages$/);
-  await expect(page.getByRole("tab", { name: "Assistant" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await checkScreen(page);
-});
-
-test("CPT-24.2 AC4: the event of Réglages… (⌘,) in the menu opens the Réglages", async ({
-  page,
-}) => {
-  answerCommand(page, {
-    command: "readAssistantSettings",
-    arguments: [],
-    answer: { on: false, keyEnding: null },
-  });
-  await openScreen(page, { screen: Screen.Shell, state: "default" });
-
-  await chooseInTheMenu(page, MenuItem.Settings);
-
-  await expect(page).toHaveURL(/\/reglages$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Réglages");
-  await checkScreen(page);
 });
 
 test("CPT-25.26 AC1: with the system in dark, the frame takes the dark values, and the light ones once light is forced", async ({

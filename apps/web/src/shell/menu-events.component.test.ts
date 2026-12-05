@@ -202,10 +202,20 @@ test("CPT-25.27 AC2: the list of recipes says Rechercher applies and brings the 
   await chooseInTheMenu(page, MenuItem.AddStep);
   await expect(page).toHaveURL(/\/$/u);
 
-  // Réglages… (⌘,) opens the Réglages, where no item that waits for a screen applies.
+  // Activité opens the journal, where no item that waits for a screen applies.
+  answerCommand(page, {
+    command: "listActors",
+    arguments: [],
+    answer: { actors: [], countShown: "0" },
+  });
+  answerCommand(page, {
+    command: "listChanges",
+    arguments: [{}],
+    answer: { days: [], next: null, addedShown: null },
+  });
   const none = answerTheItemsApplying(page, []);
-  await chooseInTheMenu(page, MenuItem.Settings);
-  await expect(page).toHaveURL(/\/reglages$/u);
+  await chooseInTheMenu(page, MenuItem.Activity);
+  await expect(page).toHaveURL(/\/activite$/u);
   await expect.poll(() => none.length).toBeGreaterThan(0);
   await checkScreen(page);
 });

@@ -8,12 +8,22 @@ import {
   useId,
   useState,
 } from "react";
+import type { Icon } from "../icons.tsx";
 import { stopOf, valueAfterKey, Walk } from "../roving/roving.ts";
 
 export type Tab = {
   readonly value: string;
   readonly label: string;
+  /** The icon above the label, drawn by the tabs of a toolbar alone. */
+  readonly icon?: Icon;
 };
+
+/**
+ * How the tabs draw: segments on a track (Achats), or the panes of a toolbar of macOS, an icon
+ * above each label, the chosen one on the selected ground (the window Réglages).
+ */
+export const TabLook = { Segmented: "segmented", Toolbar: "toolbar" } as const;
+export type TabLook = (typeof TabLook)[keyof typeof TabLook];
 
 export type TabsProps = {
   readonly value?: string;
@@ -27,6 +37,7 @@ export type TabListProps = {
   /** What the tabs divide, for assistive technology: the screen shows it otherwise. */
   readonly label: string;
   readonly tabs: readonly Tab[];
+  readonly look?: TabLook;
 };
 
 export type TabPanelProps = {
@@ -103,12 +114,16 @@ export function Tabs({ value, defaultValue, onValueChange, children }: TabsProps
 }
 
 /** The tabs of a `Tabs`, in the order given: one stop of the keyboard, on the chosen tab. */
-export function TabList({ label, tabs }: TabListProps): ReactElement {
+export function TabList({ label, tabs, look = TabLook.Segmented }: TabListProps): ReactElement {
   const { chosen, choose, tabOf, panelOf, panels } = useChoice();
   const values = tabs.map((tab) => tab.value);
   const stop = stopOf(values, chosen);
   return (
-    <div role="tablist" aria-label={label} className="ui-segmented">
+    <div
+      role="tablist"
+      aria-label={label}
+      className={look === TabLook.Toolbar ? "ui-toolbar-tabs" : "ui-segmented"}
+    >
       {tabs.map((tab) => {
         const isChosen = tab.value === chosen;
         return (
@@ -120,7 +135,7 @@ export function TabList({ label, tabs }: TabListProps): ReactElement {
             aria-selected={isChosen}
             aria-controls={panels.has(tab.value) ? panelOf(tab.value) : undefined}
             tabIndex={tab.value === stop ? 0 : -1}
-            className="ui-segment"
+            className={look === TabLook.Toolbar ? "ui-toolbar-tab" : "ui-segment"}
             data-active={isChosen ? "" : undefined}
             onClick={() => choose(tab.value)}
             onKeyDown={(event) => {
@@ -131,7 +146,8 @@ export function TabList({ label, tabs }: TabListProps): ReactElement {
               }
             }}
           >
-            {tab.label}
+            {look === TabLook.Toolbar && tab.icon !== undefined ? <tab.icon /> : null}
+            {look === TabLook.Toolbar ? <span>{tab.label}</span> : tab.label}
           </button>
         );
       })}

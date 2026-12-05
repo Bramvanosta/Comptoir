@@ -40,13 +40,12 @@ export type ShellProps = {
 };
 
 /**
- * The items of the menu bar that apply on every screen: Réglages…, Nouvelle recette (the list of
- * recipes on the creation of one), Nouvel article (Articles on the creation of one), Nouvelle
- * recette depuis une photo…, and the areas of Présentation.
+ * The items of the menu bar that apply on every screen: Nouvelle recette (the list of recipes on
+ * the creation of one), Nouvel article (Articles on the creation of one), Nouvelle recette depuis
+ * une photo…, and the areas of Présentation. Réglages… is the shell's: it opens its own window.
  */
 function ItemsOfEveryScreen(): null {
   const navigate = useNavigate();
-  useMenuItem(MenuItem.Settings, () => void navigate(Path.Settings));
   useMenuItem(MenuItem.NewRecipe, () => void navigate(Path.Home, { state: CREATES_A_RECIPE }));
   useMenuItem(
     MenuItem.NewArticle,
@@ -118,7 +117,6 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
     label: t(entry.label),
     href: entry.path,
     icon: entry.icon,
-    ...(entry.isAtFoot ? { isAtFoot: true } : {}),
     ...(entry.area === subEntries?.area ? { subEntries: subEntries.subEntries } : {}),
   }));
 

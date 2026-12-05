@@ -40,7 +40,6 @@ export const AreaFixturePath = {
   Recipes: "/fixture/recettes",
   Purchasing: "/fixture/achats",
   Activity: "/fixture/activite",
-  Settings: "/fixture/reglages",
 } as const;
 /**
  * A fixture page of Purchasing reached from its list, the fixture screen of the area: its toolbar
