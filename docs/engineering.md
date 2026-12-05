@@ -1507,8 +1507,7 @@ recipe computed once, exact, the faults of the material cost (`CostFault`) for t
 `labour_cost_of` values that time at the target hourly rate of a day, or the rate missing that
 day, with the labour switch (`Labour::Included`, `Labour::LeftOut`): incomplete for no working time
 at all (`LabourCause::NoWorkingTime`, whether labour is included or not) and for the rate missing
-while labour is included (`LabourCause::MissingSetting`). No use case reads it yet: the full cost
-is CPT-14.1.
+while labour is included (`LabourCause::MissingSetting`). The full cost reads it since CPT-14.1.
 
 Since CPT-11.4 a step's appliance reaches the recipes to cost as the appliance of Profitability
 itself, its power and its utilisation with it (`ApplianceOfAStepToCost::Appliance(Appliance)`):
@@ -1521,7 +1520,7 @@ plus, per component holding a recipe, that recipe's energy times the quantity us
 out and named (`StepWithoutAnAppliance`, its own and its bases'). `energy_cost_of` values it at
 the price of the kWh of a day, or that price missing that day: incomplete for each step left out
 (`EnergyCause::NameWithoutAnAppliance`) and for the price missing (`EnergyCause::MissingSetting`).
-No use case reads it yet: the full cost is CPT-14.1.
+The full cost reads it since CPT-14.1.
 
 Since CPT-13.1 the channels are objects of `comptoir-profitability` (`domain/channel.rs`): a
 channel (`Channel`) holds a name of one line, which belongs to one channel whatever its accents
@@ -1645,6 +1644,26 @@ packaging under identifiers of its own, each sale checked as a sale a person mak
 (`sell_in_a_unit`) and journaled as `sale` then `sale-packaging`. A recipe sold nowhere gives a
 copy sold nowhere; `duplicate_recipe_inner` keeps its shape, a refusal of the copy of the sales,
 which only a store kept corrupted meets, answering `database`.
+
+Since CPT-14.1 `comptoir-profitability` computes the full cost of a recipe before the costs of a
+channel (`domain/full_cost.rs`). `full_costs_of` takes the recipes and the articles to cost, the
+settings of the venue with their histories (`SettingsToCost`: the target hourly rate, the
+production hours, the fixed charges and the price of the kWh) and a day, and gives each recipe its
+material (`MaterialCost`), its labour valued with labour included (`LabourCost`), its energy
+(`EnergyCost`) and its share of the workshop (`WorkshopShare`, the same working time at the hourly
+cost of the workshop of the day, or the production hours missing), each with what it is made of,
+and two totals (`FullCostTotal`), with labour and without it, each the exact batch, its cost per
+unit of the yield and what it misses (`FullCostCause`): the articles of the material with their
+paths, no working time, the steps whose appliance is a name without an appliance with every path to
+their recipe, and each setting missing on the day, the target hourly rate only with labour, in the
+order of the parts. `FullCost::total` picks one by the labour switch, `FullCost::per_unit_of` gives
+a part per unit. The use cases `read_full_cost` and `list_full_costs` read them today at the venue,
+the day the articles are priced on, through `FullCostPorts` (the ports of the costs, of the fixed
+charges, of the settings of the work and of the price of the kWh, and `StationTime`), all on one
+error type; `InMemoryCostsToRead` answers the in-memory error of the other stores
+(`InMemoryFailure`) and gives the ports with a venue in memory (`full_cost_ports`). The tests read
+every recipe case of the second part of `reference-cases.md` (`tests/support/full_cost_cases.rs`).
+The composition on SQLite and the commands are CPT-14.12.
 
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the

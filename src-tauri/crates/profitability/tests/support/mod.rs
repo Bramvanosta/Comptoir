@@ -1,8 +1,10 @@
-//! What the tests of the material cost, of the labour cost and of the energy cost share: the builders of a recipe, a
-//! component, a step and an article to cost, valid by default and changed by one call, and the amounts, quantities, conversions and
-//! unit prices an example writes. Identifiers and names are examples.
+//! What the tests of the material cost, of the labour cost, of the energy cost and of the full cost
+//! share: the builders of a recipe, a component, a step and an article to cost, valid by default
+//! and changed by one call, and the amounts, quantities, conversions and unit prices an example
+//! writes. Identifiers and names are examples.
 
 pub mod example_set;
+pub mod full_cost_cases;
 
 use comptoir_kernel::{Amount, Conversion, Duration, Quantity, Ratio, Unit, UnitPrice};
 use comptoir_profitability::{
