@@ -1,5 +1,7 @@
-//! The set is fictional: every e-mail it and its reference cases write is in `exemple.test`, and the
-//! venue and every supplier are named as examples. The cases of `fictional-only.test.ts`.
+//! The set is fictional: every e-mail it and its reference cases write is in `exemple.test`, the
+//! venue and every supplier are named as examples, and every channel, appliance and fixed charge
+//! bears a common name, no brand nor business. The cases of `fictional-only.test.ts`, and CPT-14.9
+//! AC5.
 
 use comptoir_example_data::{REFERENCE_CASES_FILE, example_data};
 
@@ -79,4 +81,57 @@ fn names_every_supplier_and_the_venue_as_an_example() {
             .collect::<Vec<_>>(),
         Vec::<&str>::new()
     );
+}
+
+/// Whether a name is a common one, as an example writes it: a capital at its start alone, where a
+/// brand, a business or a person would bear one further on, and no figure, as a model would.
+fn is_a_common_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .skip(1)
+            .all(|c| !c.is_uppercase() && !c.is_ascii_digit())
+}
+
+#[test]
+fn cpt_14_9_ac5_names_no_supplier_venue_channel_appliance_or_charge_other_than_an_example() {
+    let data = example_data();
+    let examples: Vec<&str> = std::iter::once(data.venue.name)
+        .chain(data.suppliers.iter().map(|supplier| supplier.name))
+        .collect();
+    let common: Vec<&str> = data
+        .channels
+        .iter()
+        .map(|channel| channel.name)
+        .chain(data.appliances.iter().map(|appliance| appliance.name))
+        .chain(data.fixed_charges.iter().map(|charge| charge.name))
+        .collect();
+
+    assert_eq!(
+        examples
+            .into_iter()
+            .filter(|name| !name.ends_with(EXAMPLE_NAME))
+            .chain(common.into_iter().filter(|name| !is_a_common_name(name)))
+            .collect::<Vec<_>>(),
+        Vec::<&str>::new()
+    );
+    assert_eq!(
+        (
+            data.channels.len(),
+            data.appliances.len(),
+            data.fixed_charges.len()
+        ),
+        (4, 4, 7)
+    );
+}
+
+#[test]
+fn tells_a_common_name_from_a_brand_a_business_or_a_model() {
+    // Examples, written for the test: the reading the test above rests on.
+    assert!(is_a_common_name("Four ventilé"));
+    assert!(is_a_common_name("Expert-comptable"));
+    assert!(!is_a_common_name("Four Marque exemple"));
+    assert!(!is_a_common_name("Cabinet Nom exemple"));
+    assert!(!is_a_common_name("Batteur X200"));
+    assert!(!is_a_common_name(""));
 }

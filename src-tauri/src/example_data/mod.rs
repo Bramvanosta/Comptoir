@@ -1,6 +1,9 @@
 //! The loading of the example data (feature `example-data`, binary `load-example-data`): the set of
 //! `comptoir-example-data` written into the database of a data folder through the use cases of
-//! Purchasing and Recipes, as a person would enter it, each object under the set's identifier,
+//! Purchasing, Recipes and Profitability, as a person would enter it: the settings of the venue and
+//! its appliances first, so that the steps naming an appliance are linked to it as they are added,
+//! then the articles and the recipes, then the channels and what they sell. Each object is under
+//! the set's identifier,
 //! every entry of the change journal naming the system `example-data`. The set's today is the day of
 //! the load: the clock starts at noon of that day at the station and today at the station answers
 //! it, so the price that waits, dated the day after, is accepted whatever the day the load runs.
@@ -19,16 +22,26 @@
 //! Never shipped: the binary is outside `src/bin/` and the feature is never turned on by the
 //! release, the example data being a test crate (tests/dependency_rules.rs).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use comptoir_example_data::{
-    ExampleArticle, ExampleComponent, ExampleData, ExampleOffer, ExampleRecipe,
+    ExampleArticle, ExampleChannel, ExampleChargePeriod, ExampleComponent, ExampleData,
+    ExampleFixedCharge, ExampleOffer, ExampleProduct, ExampleRecipe, ExampleSale,
 };
 use comptoir_journal::{Actor, StationId, WriteFailure};
 use comptoir_kernel::{IdGenerator, Refusal};
+use comptoir_profitability::{
+    AddFixedChargeAmountRequest, ApplianceWithIdsPorts, ChangeChannelRequest, ChannelChange,
+    ChannelPorts, ChannelWithIdsPorts, ChargePeriod, CreateApplianceRequest, CreateChannelRequest,
+    CreateFixedChargeRequest, FixedChargeWithIdsPorts, PackagingToAdd, Product, SellProductPorts,
+    SellProductWithItsPackagingRequest, SetKwhPriceRequest, SetProductionHoursRequest,
+    SetTargetHourlyRateRequest, TypedFixedChargeAmount, WorkSettingWithIdsPorts,
+    add_fixed_charge_amount, change_channel, create_appliance, create_channel, create_fixed_charge,
+    sell_product_with_its_packaging, set_kwh_price, set_production_hours, set_target_hourly_rate,
+};
 use comptoir_purchasing::{
     AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, ArticleType,
     ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, CreateArticlePorts,
@@ -47,6 +60,7 @@ use uuid::Uuid;
 use crate::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use crate::purchasing::{Purchasing, SqliteFailure};
 use crate::recipes::Recipes;
+use crate::venue::VenueSettings;
 
 /// The name of the system that writes the example data, which every entry of its load names.
 pub use crate::journal::EXAMPLE_DATA_LOADER as LOADER;
@@ -191,12 +205,30 @@ pub fn identifiers_of(set: &ExampleData) -> BTreeSet<String> {
         let steps = recipe.steps.iter().map(|step| step.id);
         std::iter::once(recipe.id).chain(components).chain(steps)
     });
+    let charges = set.fixed_charges.iter().flat_map(|charge| {
+        std::iter::once(charge.id).chain(charge.amounts.iter().map(|amount| amount.id))
+    });
+    let rates = set.target_hourly_rates.iter().map(|rate| rate.id);
+    let hours = set.production_hours.iter().map(|hours| hours.id);
+    let appliances = set.appliances.iter().map(|appliance| appliance.id);
+    let kwh_prices = set.kwh_prices.iter().map(|price| price.id);
+    let channels = set.channels.iter().map(|channel| channel.id);
+    let sales = set.sales.iter().flat_map(|sale| {
+        std::iter::once(sale.id).chain(sale.packaging.iter().map(|packaging| packaging.id))
+    });
     suppliers
         .chain(articles)
         .chain(offers)
         .chain(prices)
         .chain(categories)
         .chain(recipes)
+        .chain(charges)
+        .chain(rates)
+        .chain(hours)
+        .chain(appliances)
+        .chain(kwh_prices)
+        .chain(channels)
+        .chain(sales)
         .map(|id| id.to_string())
         .collect()
 }
@@ -263,25 +295,25 @@ fn said(row: &HeldRow) -> String {
     format!("{word} {}", row.id)
 }
 
-/// The identifier a use case draws: the one of the object of the set it writes, given before it
-/// is called. A use case draws one identifier, before it judges what it writes.
+/// The identifiers a use case draws: those of the objects of the set it writes, given in the order
+/// it draws them before it is called. A use case draws its identifiers before it judges what it
+/// writes: one for most, a charge then its first amount, a sale then each of its packaging.
 #[derive(Default)]
 struct TheSetsIdentifier {
-    next: Mutex<Option<Uuid>>,
+    next: Mutex<VecDeque<Uuid>>,
 }
 
 impl TheSetsIdentifier {
-    fn give(&self, id: Uuid) {
-        *self.next.lock().unwrap_or_else(PoisonError::into_inner) = Some(id);
+    fn give(&self, ids: &[Uuid]) {
+        *self.next.lock().unwrap_or_else(PoisonError::into_inner) = ids.iter().copied().collect();
     }
 
-    /// Whether the identifier given was drawn, taking it back when it was not.
+    /// Whether every identifier given was drawn, taking back those that were not.
     fn drawn(&self) -> bool {
-        self.next
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
-            .is_none()
+        let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
+        let all = next.is_empty();
+        next.clear();
+        all
     }
 }
 
@@ -290,17 +322,21 @@ impl IdGenerator for TheSetsIdentifier {
         self.next
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .take()
-            .expect("a use case draws one identifier, the one of the object of the set it writes")
+            .pop_front()
+            .expect(
+                "a use case draws the identifiers of the objects of the set it writes, no other",
+            )
     }
 }
 
-/// Purchasing and Recipes composed on the database as the application composes them, their
-/// actor the system `example-data`, their clock and today at the venue those of the set's today.
-/// The entries of the journal take identifiers of their own; the objects, the set's.
+/// Purchasing, Recipes and the venue's settings composed on the database as the application
+/// composes them, their actor the system `example-data`, their clock and today at the venue those
+/// of the set's today. The entries of the journal take identifiers of their own; the objects, the
+/// set's.
 struct Loader {
     purchasing: Purchasing,
     recipes: Recipes,
+    venue: VenueSettings,
     ids: TheSetsIdentifier,
 }
 
@@ -326,6 +362,14 @@ impl Loader {
             station,
             Arc::clone(&clock),
             Arc::new(UuidV7Generator),
+            Arc::clone(&station_time),
+            actor.clone(),
+        );
+        let venue = VenueSettings::on(
+            database,
+            station,
+            Arc::clone(&clock),
+            Arc::new(UuidV7Generator),
             station_time,
             actor.clone(),
         );
@@ -333,11 +377,13 @@ impl Loader {
         Ok(Self {
             purchasing,
             recipes,
+            venue,
             ids: TheSetsIdentifier::default(),
         })
     }
 
     async fn load(&self, set: &ExampleData) -> Result<(), LoadFailure> {
+        self.load_the_settings_of_the_venue(set).await?;
         for supplier in &set.suppliers {
             let request = CreateSupplierRequest {
                 name: supplier.name.to_string(),
@@ -410,7 +456,172 @@ impl Loader {
         for recipe in &set.recipes {
             self.create_recipe(recipe).await?;
         }
+        for channel in &set.channels {
+            self.create_channel(channel).await?;
+        }
+        for sale in &set.sales {
+            self.sell(sale).await?;
+        }
         Ok(())
+    }
+
+    /// The target hourly rates, the production hours, the fixed charges, the appliances and the
+    /// price of the kWh, each dated value from its day.
+    async fn load_the_settings_of_the_venue(&self, set: &ExampleData) -> Result<(), LoadFailure> {
+        let ports = self.venue.ports().await;
+        let with_ids = || WorkSettingWithIdsPorts {
+            writes: ports.unit,
+            ids: &self.ids,
+        };
+        for rate in &set.target_hourly_rates {
+            let request = SetTargetHourlyRateRequest {
+                date: rate.date,
+                amount: rate.amount.clone(),
+                actor: self.actor(),
+            };
+            let set_rate = set_target_hourly_rate(with_ids(), request);
+            self.with_id(rate.id, "the target hourly rate", set_rate)
+                .await?;
+        }
+        for hours in &set.production_hours {
+            let request = SetProductionHoursRequest {
+                date: hours.date,
+                hours_per_week: hours.hours_per_week.clone(),
+                weeks_per_year: hours.weeks_per_year,
+                actor: self.actor(),
+            };
+            let set_hours = set_production_hours(with_ids(), request);
+            self.with_id(hours.id, "the production hours", set_hours)
+                .await?;
+        }
+        for charge in &set.fixed_charges {
+            self.create_fixed_charge(charge).await?;
+        }
+        for appliance in &set.appliances {
+            let request = CreateApplianceRequest {
+                name: appliance.name.to_string(),
+                power: appliance.power.clone(),
+                utilisation: Some(appliance.utilisation.clone()),
+                actor: self.actor(),
+            };
+            let create = ApplianceWithIdsPorts {
+                writes: ports.unit,
+                ids: &self.ids,
+            };
+            let created = create_appliance(create, request);
+            self.with_id(appliance.id, "the appliance", created).await?;
+        }
+        for price in &set.kwh_prices {
+            let request = SetKwhPriceRequest {
+                date: price.date,
+                amount: price.amount.clone(),
+                actor: self.actor(),
+            };
+            let set_price = set_kwh_price(with_ids(), request);
+            self.with_id(price.id, "the price of the kWh", set_price)
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// The charge with its first amount, then each of its other amounts.
+    async fn create_fixed_charge(&self, charge: &ExampleFixedCharge) -> Result<(), LoadFailure> {
+        let ports = self.venue.ports().await;
+        let with_ids = || FixedChargeWithIdsPorts {
+            writes: ports.unit,
+            ids: &self.ids,
+        };
+        let typed = |at: usize| {
+            let amount = &charge.amounts[at];
+            TypedFixedChargeAmount {
+                date: amount.date,
+                amount: amount.amount.clone(),
+                period: match amount.period {
+                    ExampleChargePeriod::Month => ChargePeriod::Month,
+                    ExampleChargePeriod::Year => ChargePeriod::Year,
+                },
+            }
+        };
+        let request = CreateFixedChargeRequest {
+            name: charge.name.to_string(),
+            first_amount: typed(0),
+            actor: self.actor(),
+        };
+        let created = create_fixed_charge(with_ids(), request);
+        let ids = [charge.id, charge.amounts[0].id];
+        drawing(&self.ids, &ids, "the fixed charge", created).await?;
+        for (at, amount) in charge.amounts.iter().enumerate().skip(1) {
+            let request = AddFixedChargeAmountRequest {
+                charge_id: charge.id.into(),
+                amount: typed(at),
+                actor: self.actor(),
+            };
+            let added = add_fixed_charge_amount(with_ids(), request);
+            self.with_id(amount.id, "the amount of a fixed charge", added)
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// The channel by its name, then its settings.
+    async fn create_channel(&self, channel: &ExampleChannel) -> Result<(), LoadFailure> {
+        let ports = self.venue.ports().await;
+        let request = CreateChannelRequest {
+            name: channel.name.to_string(),
+            actor: self.actor(),
+        };
+        let create = ChannelWithIdsPorts {
+            writes: ports.unit,
+            ids: &self.ids,
+        };
+        self.with_id(channel.id, "the channel", create_channel(create, request))
+            .await?;
+        let request = ChangeChannelRequest {
+            id: channel.id.into(),
+            change: ChannelChange {
+                name: None,
+                default_vat_rate: Some(channel.default_vat_rate.clone()),
+                flat_amount_per_piece: Some(channel.flat_amount_per_piece.clone()),
+                target_margin_rate: Some(channel.target_margin_rate.clone()),
+            },
+            actor: self.actor(),
+        };
+        let changed = change_channel(ChannelPorts { writes: ports.unit }, request).await;
+        written(channel.id, "the settings of the channel", changed)
+    }
+
+    /// The product sold on its channel at its price, with its packaging in its order, the VAT rate
+    /// of the channel its own.
+    async fn sell(&self, sale: &ExampleSale) -> Result<(), LoadFailure> {
+        let ports = self.venue.ports().await;
+        let request = SellProductWithItsPackagingRequest {
+            channel_id: sale.channel_id.into(),
+            product: match sale.product {
+                ExampleProduct::Recipe(id) => Product::Recipe(id.into()),
+                ExampleProduct::Article(id) => Product::Article(id.into()),
+            },
+            price: sale.price.clone(),
+            vat_rate: None,
+            packaging: sale
+                .packaging
+                .iter()
+                .map(|packaging| PackagingToAdd {
+                    article_id: packaging.article_id.into(),
+                    quantity_per_piece: packaging.quantity_per_piece.clone(),
+                })
+                .collect(),
+            actor: self.actor(),
+        };
+        let sell = SellProductPorts {
+            writes: ports.unit,
+            products: ports.contexts,
+            ids: &self.ids,
+        };
+        let ids: Vec<Uuid> = std::iter::once(sale.id)
+            .chain(sale.packaging.iter().map(|packaging| packaging.id))
+            .collect();
+        let sold = sell_product_with_its_packaging(sell, request);
+        drawing(&self.ids, &ids, "the sale", sold).await
     }
 
     fn actor(&self) -> Actor {
@@ -551,23 +762,25 @@ impl Loader {
         object: &str,
         write: impl Future<Output = Written<T, O>>,
     ) -> Result<(), LoadFailure> {
-        drawing(&self.ids, id, object, write).await
+        drawing(&self.ids, &[id], object, write).await
     }
 }
 
-/// Writes the object `id` of the set through `write`, given `id` to draw: a write that does not
-/// draw it fails the load, since its object would be kept under another identifier or not at all.
+/// Writes the objects `ids` of the set through `write`, given `ids` to draw in their order, the
+/// first the identifier of the object named: a write that does not draw them all fails the load,
+/// since its objects would be kept under other identifiers or not at all.
 async fn drawing<T, O>(
-    ids: &TheSetsIdentifier,
-    id: Uuid,
+    given: &TheSetsIdentifier,
+    ids: &[Uuid],
     object: &str,
     write: impl Future<Output = Written<T, O>>,
 ) -> Result<(), LoadFailure> {
-    ids.give(id);
+    let id = ids[0];
+    given.give(ids);
     let done = write.await;
-    if !ids.drawn() {
+    if !given.drawn() {
         return Err(LoadFailure::Failed(format!(
-            "{object} {id} was written without drawing its identifier"
+            "{object} {id} was written without drawing its identifiers"
         )));
     }
     written(id, object, done)
@@ -601,7 +814,7 @@ mod tests {
             Ok::<Result<(), Refusal<()>>, _>(Ok(()))
         };
 
-        let done = drawing(&ids, AN_EXAMPLE, "the supplier", write).await;
+        let done = drawing(&ids, &[AN_EXAMPLE], "the supplier", write).await;
 
         assert!(done.is_ok(), "{done:?}");
     }
@@ -611,18 +824,38 @@ mod tests {
         let ids = TheSetsIdentifier::default();
         let write = async { Ok::<Result<(), Refusal<()>>, _>(Ok(())) };
 
-        let done = drawing(&ids, AN_EXAMPLE, "the supplier", write).await;
+        let done = drawing(&ids, &[AN_EXAMPLE], "the supplier", write).await;
 
         let Err(LoadFailure::Failed(why)) = done else {
             panic!("not failed: {done:?}");
         };
         assert_eq!(
             why,
-            format!("the supplier {AN_EXAMPLE} was written without drawing its identifier")
+            format!("the supplier {AN_EXAMPLE} was written without drawing its identifiers")
         );
         assert!(
             ids.drawn(),
             "the identifier given is kept for the next write"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_write_that_draws_part_of_the_sets_identifiers_fails_the_load() {
+        let ids = TheSetsIdentifier::default();
+        let another = Uuid::from_u128(0x1000_0000_0000_4000_8000_0000_0000_0002);
+        let write = async {
+            assert_eq!(ids.new_id(), AN_EXAMPLE);
+            Ok::<Result<(), Refusal<()>>, _>(Ok(()))
+        };
+
+        let done = drawing(&ids, &[AN_EXAMPLE, another], "the sale", write).await;
+
+        let Err(LoadFailure::Failed(why)) = done else {
+            panic!("not failed: {done:?}");
+        };
+        assert_eq!(
+            why,
+            format!("the sale {AN_EXAMPLE} was written without drawing its identifiers")
         );
     }
 }

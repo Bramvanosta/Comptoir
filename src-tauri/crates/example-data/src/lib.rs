@@ -1,11 +1,16 @@
 //! The example data set, fictional from end to end: the pastry shop of the mockups, shared by the
 //! mockups, the journeys and development (docs/decisions.md, Q-509), as plain data with the
-//! kernel's values; and the reference cases of its costs, written by hand in `reference-cases.md`
-//! beside this crate's sources, with their parser. No name, price or recipe in it is real.
+//! kernel's values: its purchases, its recipes, the settings of its venue, its appliances, its
+//! channels and its sales; and the reference cases of its costs, written by hand in
+//! `reference-cases.md` beside this crate's sources, the material cost of each recipe then the full
+//! cost and the margin of the products of M2, with their parser. No name, price or recipe in it is
+//! real.
 //!
 //! Test and development code: no production crate depends on it (tests/dependency_rules.rs).
 
+mod full_cost_cases;
 mod identifiers;
+mod profitability;
 mod purchases;
 mod recipes;
 mod reference_cases;
@@ -13,19 +18,26 @@ mod shapes;
 
 use comptoir_kernel::CalendarDay;
 
+pub use full_cost_cases::{
+    AmountPer, Bound, Bounded, ChannelCase, ChannelCostLine, CostPart, EnergyLine, FullCostCase,
+    Measure, MissingLine, MissingReason, PartLine, ProductKind, TargetState, WorkingTimeLine,
+};
 pub use identifiers::{
-    article_id, category_id, component_id, offer_id, purchase_price_id, recipe_id, step_id,
-    supplier_id,
+    appliance_id, article_id, category_id, channel_id, component_id, fixed_charge_amount_id,
+    fixed_charge_id, kwh_price_id, offer_id, packaging_id, production_hours_id, purchase_price_id,
+    recipe_id, sale_id, step_id, supplier_id, target_hourly_rate_id,
 };
 pub use reference_cases::{
-    MalformedCase, PerUnit, REFERENCE_CASES_FILE, ReferenceCase, ReferenceLine,
-    parse_reference_cases, reference_cases,
+    FULL_COST_PART, MalformedCase, PerUnit, REFERENCE_CASES_FILE, ReferenceCase, ReferenceFile,
+    ReferenceLine, full_cost_cases, parse_reference_cases, parse_reference_file, reference_cases,
 };
 pub use shapes::{
-    ExampleArticle, ExampleArticleType, ExampleCategory, ExampleCategoryColour,
-    ExampleCategoryIcon, ExampleComponent, ExampleData, ExampleIngredient, ExampleNestedRecipe,
-    ExampleOffer, ExamplePurchasePrice, ExampleRecipe, ExampleStep, ExampleSupplier, ExampleVenue,
-    ExampleYield,
+    ExampleAppliance, ExampleArticle, ExampleArticleType, ExampleCategory, ExampleCategoryColour,
+    ExampleCategoryIcon, ExampleChannel, ExampleChargePeriod, ExampleComponent, ExampleData,
+    ExampleFixedCharge, ExampleFixedChargeAmount, ExampleIngredient, ExampleKwhPrice,
+    ExampleNestedRecipe, ExampleOffer, ExamplePackaging, ExampleProduct, ExampleProductionHours,
+    ExamplePurchasePrice, ExampleRecipe, ExampleSale, ExampleStep, ExampleSupplier,
+    ExampleTargetHourlyRate, ExampleVenue, ExampleYield,
 };
 
 /// A day the set writes, which is one: a day of the calendar written by hand.
@@ -48,5 +60,12 @@ pub fn example_data() -> ExampleData {
         purchase_prices: purchases::purchase_prices(),
         categories: recipes::categories(),
         recipes: recipes::recipes(),
+        fixed_charges: profitability::fixed_charges(),
+        target_hourly_rates: profitability::target_hourly_rates(),
+        production_hours: profitability::production_hours(),
+        appliances: profitability::appliances(),
+        kwh_prices: profitability::kwh_prices(),
+        channels: profitability::channels(),
+        sales: profitability::sales(),
     }
 }
