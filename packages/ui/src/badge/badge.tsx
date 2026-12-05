@@ -37,10 +37,11 @@ export type BadgeColour = (typeof BadgeColour)[keyof typeof BadgeColour];
 export const BADGE_HUES: readonly BadgeColour[] = [...new Set(Object.values(BadgeColour))];
 
 /**
- * The side of a badge in points: in a chip (22), a line (24, 28), a card or a row (32), the head
- * of a page (44), a tile (48). `Small`, `Medium` and `Large` are 24, 32 and 48.
+ * The side of a badge in points: in a row of a menu (18), a chip (22), a line (24, 28), a card or
+ * a row (32), the head of a page (44), a tile (48). `Small`, `Medium` and `Large` are 24, 32 and 48.
  */
 export const BadgeSize = {
+  Menu: "18",
   Chip: "22",
   Small: "24",
   Line: "28",

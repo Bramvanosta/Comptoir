@@ -9,6 +9,17 @@
   color: var(--badge-icon);
 }
 
+.ui-badge[data-size="18"] {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-4);
+}
+
+.ui-badge[data-size="18"] > svg {
+  width: 10px;
+  height: 10px;
+}
+
 .ui-badge[data-size="22"] {
   width: 22px;
   height: 22px;

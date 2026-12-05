@@ -285,9 +285,12 @@ export const catalog = {
       rename: "Renommer {{name}}",
       name: "Nouveau nom de {{name}}",
       new: "Nouvelle catégorie",
-      namePlaceholder: "Nom",
+      nameLabel: "Nom",
       colour: "Couleur",
       icon: "Icône",
+      // The last of the icons offered, which opens the whole catalogue under them.
+      everyIcon: "Toutes les icônes",
+      iconsOfTheName: "Proposées d'après le nom.",
       create: "Créer",
       creating: "Création en cours…",
       nameMissing: "Écris le nom de la catégorie.",

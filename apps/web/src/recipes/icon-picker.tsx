@@ -31,8 +31,8 @@ export async function iconsProposed(text: string): Promise<readonly IconChoice[]
   }
 }
 
-/** How many icons the creation of a category offers: one row. */
-export const ICONS_SHOWN = 8;
+/** How many icons the creation of a category offers: one row, with the button of the catalogue. */
+export const ICONS_SHOWN = 7;
 
 /**
  * The search of the grid of an object: what is typed, or while nothing is, the object's name,
