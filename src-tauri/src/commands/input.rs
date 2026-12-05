@@ -7,7 +7,8 @@
 //! reaches an operation: the shell refuses the arguments.
 
 use comptoir_kernel::{
-    self as kernel, Amount, MAXIMUM_NAME_LENGTH, ParsingOutcome, length_of, optional_line_of,
+    self as kernel, Amount, CalendarDay, MAXIMUM_NAME_LENGTH, ParsingOutcome, length_of,
+    optional_line_of, typed_day,
 };
 
 use comptoir_purchasing::MAXIMUM_PACK_NAME_LENGTH;
@@ -65,6 +66,28 @@ pub fn typed_amount(field: &str, text: &str) -> Result<Amount, ErrorDto> {
     let text = text.trim();
     Amount::parse(text).map_err(|refusal| {
         ErrorDto::refused_as_typed(field, why_refused(text, refusal.outcome), &refusal.message)
+    })
+}
+
+/// The amount in euros a person typed in `field` where a field shows the symbol of the euro after
+/// it: read as `typed_amount` reads it, the symbol and the spaces before it left out (`420,00 €`
+/// is `420,00`).
+pub fn typed_euros(field: &str, text: &str) -> Result<Amount, ErrorDto> {
+    let without_the_symbol = text.trim().strip_suffix('\u{20AC}').unwrap_or(text);
+    typed_amount(field, without_the_symbol)
+}
+
+/// The day a person typed in `field`, in French (`30 nov. 2026`, `1er déc.`, `30/11`) or as the
+/// wire writes it, read against today at the venue, or its refusal: empty, or no day, a day the
+/// calendar does not have (`31 nov.`) among them.
+pub fn typed_date(field: &str, text: &str, today: &CalendarDay) -> Result<CalendarDay, ErrorDto> {
+    typed_day(text, today).map_err(|refusal| {
+        let reason = if text.trim().is_empty() {
+            TypedRefusal::Empty
+        } else {
+            TypedRefusal::NotADay
+        };
+        ErrorDto::refused_as_typed(field, reason, &refusal.message)
     })
 }
 

@@ -232,3 +232,45 @@ fn cpt_25_29_each_window_is_granted_what_it_does_of_the_updates_alone() {
         );
     }
 }
+
+/// CPT-12.8 AC5: the commands of the venue and its settings are granted to the main window, which
+/// Établissement is a page of, and to no other.
+#[test]
+fn cpt_12_8_ac5_the_commands_of_the_venue_are_granted_to_the_main_window_alone() {
+    let main = read("capabilities/default.json");
+    let settings = read("capabilities/settings.json");
+    let update = read("capabilities/update.json");
+    for command in [
+        "read-venue",
+        "change-venue",
+        "list-time-zones",
+        "read-work-settings",
+        "set-target-hourly-rate",
+        "correct-target-hourly-rate",
+        "remove-target-hourly-rate",
+        "set-production-hours",
+        "correct-production-hours",
+        "remove-production-hours",
+        "list-fixed-charges",
+        "create-fixed-charge",
+        "rename-fixed-charge",
+        "delete-fixed-charge",
+        "add-fixed-charge-amount",
+        "correct-fixed-charge-amount",
+        "remove-fixed-charge-amount",
+        "check-fixed-charge-amount",
+    ] {
+        let permission = format!("allow-{command}");
+        assert!(
+            permissions_of(&main).contains(&permission.as_str()),
+            "the main window does not grant {permission}"
+        );
+        for other in [&settings, &update] {
+            assert!(
+                !permissions_of(other).contains(&permission.as_str()),
+                "{} grants {permission}",
+                other["identifier"]
+            );
+        }
+    }
+}
