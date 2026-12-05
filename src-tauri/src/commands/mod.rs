@@ -42,7 +42,8 @@ pub use articles::{
     read_article_on_its_page_inner, read_article_uses_inner,
 };
 pub use assistant::{
-    read_assistant_settings_inner, remove_assistant_key_inner, save_assistant_key_inner,
+    ReadingsOfTheStation, read_assistant_settings_inner, read_readings_of_the_month_inner,
+    remove_assistant_key_inner, save_assistant_key_inner,
 };
 pub use assistant_names::name_assistant_inner;
 pub use categories::{
@@ -208,6 +209,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             assistant::read_assistant_settings,
             assistant::save_assistant_key,
             assistant::remove_assistant_key,
+            assistant::read_readings_of_the_month,
             photo_reading::tauri_commands::choose_recipe_photo,
             photo_reading::tauri_commands::start_photo_reading,
             photo_reading::tauri_commands::read_photo_reading,

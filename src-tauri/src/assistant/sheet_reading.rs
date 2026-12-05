@@ -4,10 +4,15 @@
 //! sentence of a technical sheet, its times sorted, and a category (decisions.md, "The reading of
 //! a sheet proposes", 2026-12-05); the core reads every quantity and unit, matches the names and
 //! checks every time against the words of the sheet. The model is named here alone, never on a
-//! screen.
+//! screen. Each message Anthropic answers is kept as a reading by AI, with what it took and its
+//! cost at the model's price, also when its answer is a failure (decisions.md, the cost of the
+//! readings by Anthropic, 2026-12-05).
 
-use claude_api::{Client, Failure, ImageQuestion};
-use comptoir_assistant::KeyStore;
+use std::sync::Arc;
+
+use claude_api::{Client, Failure, ImageQuestion, Price, Usage};
+use comptoir_assistant::{KeyStore, ReadingLedger, ReadingTaken, keep_reading};
+use comptoir_kernel::{Clock, IdGenerator};
 use comptoir_recipes::{
     ApplianceAsRead, LineAsRead, NamesKnown, PhotoShows, ReadAndProposed, ReadingFailure,
     RecipeSheetReading, SheetAsRead, StepAsRead, TimeAsRead,
@@ -19,22 +24,59 @@ use serde_json::json;
 /// choices B to F", B).
 pub const READING_MODEL: &str = "claude-opus-5-5";
 
+/// The price of `READING_MODEL`, in millionths of a dollar per million tokens: $4 per million
+/// input tokens and $20 per million output tokens, "Claude Opus 5.5" in the table "Model pricing"
+/// of Anthropic's page Pricing (https://platform.claude.com/docs/en/about-claude/pricing), read
+/// on 2026-12-05. The image is billed as input tokens, which the usage counts; no request asks
+/// for the prompt cache nor the fast mode, whose prices differ. A price changed later costs the
+/// readings after it alone: each keeps the cost of its moment.
+pub const READING_PRICE: Price = Price {
+    input_per_million_tokens: 4_000_000,
+    output_per_million_tokens: 20_000_000,
+};
+
 /// The most tokens of an answer, its thinking included: a sheet of forty lines fits well within.
 const MAXIMUM_TOKENS: u32 = 16_000;
 
-/// The reading on the API at a base, with the key of a store.
-pub struct ClaudeSheetReading<S> {
-    client: Client,
-    keys: S,
+/// Where the readings are kept, with the clock and the identifiers they are kept with.
+pub struct ReadingsKept<L> {
+    pub ledger: L,
+    pub clock: Arc<dyn Clock>,
+    pub ids: Arc<dyn IdGenerator>,
 }
 
-impl<S: KeyStore> ClaudeSheetReading<S> {
+/// The reading on the API at a base, with the key of a store, each reading kept in a ledger.
+pub struct ClaudeSheetReading<S, L> {
+    client: Client,
+    keys: S,
+    kept: ReadingsKept<L>,
+}
+
+impl<S: KeyStore, L: ReadingLedger> ClaudeSheetReading<S, L> {
     /// The reading on the API at `base` (`claude_api::ANTHROPIC_API`, or a local server in a test),
-    /// with the key `keys` keeps.
-    pub fn on(base: &str, keys: S) -> Self {
+    /// with the key `keys` keeps, each reading kept as `kept` says.
+    pub fn on(base: &str, keys: S, kept: ReadingsKept<L>) -> Self {
         Self {
             client: Client::new(base),
             keys,
+            kept,
+        }
+    }
+
+    /// Keeps the reading of a message that took `usage`, at the price of the model. A reading not
+    /// kept is said on the standard error and leaves the reading of the sheet as it is.
+    async fn keep(&self, usage: Usage) {
+        let taken = ReadingTaken {
+            model: READING_MODEL,
+            input_tokens: usage.input_tokens,
+            output_tokens: usage.output_tokens,
+            cost: READING_PRICE.cost_of(usage),
+        };
+        let kept = &self.kept;
+        if let Err(error) =
+            keep_reading(&kept.ledger, kept.clock.as_ref(), kept.ids.as_ref(), taken).await
+        {
+            eprintln!("comptoir: a reading by AI was not kept: {error}");
         }
     }
 }
@@ -287,7 +329,7 @@ fn failure_of(failure: Failure) -> ReadingFailure {
     }
 }
 
-impl<S: KeyStore> RecipeSheetReading for ClaudeSheetReading<S> {
+impl<S: KeyStore, L: ReadingLedger> RecipeSheetReading for ClaudeSheetReading<S, L> {
     async fn read_sheet(
         &self,
         jpeg: &[u8],
@@ -303,7 +345,7 @@ impl<S: KeyStore> RecipeSheetReading for ClaudeSheetReading<S> {
         };
         let schema = schema_of_a_sheet();
         let question = question_of(names);
-        let answer = self
+        let answered = self
             .client
             .ask_about_an_image(
                 key.as_sent(),
@@ -315,8 +357,11 @@ impl<S: KeyStore> RecipeSheetReading for ClaudeSheetReading<S> {
                     max_tokens: MAXIMUM_TOKENS,
                 },
             )
-            .await
-            .map_err(failure_of)?;
+            .await;
+        if let Some(usage) = answered.usage {
+            self.keep(usage).await;
+        }
+        let answer = answered.answer.map_err(failure_of)?;
         sheet_of(answer).ok_or_else(|| {
             eprintln!("comptoir: the answer of the reading does not fit its schema");
             ReadingFailure::PhotoUnreadable

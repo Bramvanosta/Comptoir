@@ -8,6 +8,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use comptoir_assistant::ReadingLedger;
+use comptoir_assistant::testing::contract::a_reading;
 use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{IdsInOrder, TheseIds};
@@ -47,8 +49,8 @@ fn fixture(name: &str) -> PathBuf {
 
 /// A database with data: two articles, a supplier, an offer and its price, a category, a recipe in
 /// it with an ingredient, a step and a nested recipe, each written in a unit with its entry, most
-/// on the example station and one on another; its own station `EXPORTED_STATION`, made unless
-/// `without_station`.
+/// on the example station and one on another; a reading by AI, which has no entry; its own station
+/// `EXPORTED_STATION`, made unless `without_station`.
 async fn a_station_with_data(without_station: bool) -> TestDatabase {
     let database = TestDatabase::new().await;
     // One generator for both units, so that their entries never share an identifier.
@@ -155,6 +157,11 @@ async fn a_station_with_data(without_station: bool) -> TestDatabase {
         stores.add_step(tart.into(), &step).await
     })
     .await;
+    // A reading by AI, which no entry of the journal goes with.
+    comptoir_sqlite::SqliteReadingLedger::on(database.database())
+        .keep_reading(&a_reading(0x2210, "2026-01-14T08:30:00.123456789Z"))
+        .await
+        .expect("the reading");
     if !without_station {
         database
             .database()
@@ -367,6 +374,7 @@ async fn ac1_the_station_holds_every_row_of_the_export_its_station_and_the_stati
     assert_eq!(
         counts,
         [
+            ("ai_reading", 1),
             ("article", 2),
             ("article_variant", 2),
             ("category", 1),

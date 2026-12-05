@@ -1,6 +1,9 @@
 use std::future::Future;
 
+use chrono::{DateTime, Utc};
+
 use crate::domain::api_key::ApiKey;
+use crate::domain::reading::AiReading;
 
 /// Where the key is kept on the station: the Keychain of macOS, or memory in the tests. Never the
 /// database, so that no export holds it.
@@ -30,4 +33,41 @@ pub enum KeyCheckFailure {
 /// nothing.
 pub trait KeyCheck: Send + Sync {
     fn check_key(&self, key: &ApiKey) -> impl Future<Output = Result<(), KeyCheckFailure>> + Send;
+}
+
+/// Where the readings by AI are kept: the database of the station, carried by its exports, or
+/// memory in the tests.
+pub trait ReadingLedger: Send + Sync {
+    type Error: std::fmt::Display + Send;
+
+    /// Keeps a reading.
+    fn keep_reading(
+        &self,
+        reading: &AiReading,
+    ) -> impl Future<Output = Result<(), Self::Error>> + Send;
+
+    /// The readings kept whose moment is `since` or later, in the order of their moments.
+    fn readings_since(
+        &self,
+        since: DateTime<Utc>,
+    ) -> impl Future<Output = Result<Vec<AiReading>, Self::Error>> + Send;
+}
+
+/// A ledger shared, as one ledger.
+impl<L: ReadingLedger> ReadingLedger for std::sync::Arc<L> {
+    type Error = L::Error;
+
+    fn keep_reading(
+        &self,
+        reading: &AiReading,
+    ) -> impl Future<Output = Result<(), Self::Error>> + Send {
+        self.as_ref().keep_reading(reading)
+    }
+
+    fn readings_since(
+        &self,
+        since: DateTime<Utc>,
+    ) -> impl Future<Output = Result<Vec<AiReading>, Self::Error>> + Send {
+        self.as_ref().readings_since(since)
+    }
 }

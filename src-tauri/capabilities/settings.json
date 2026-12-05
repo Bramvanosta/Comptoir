@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "settings",
-  "description": "The window Réglages' own: only the commands its panes call, each by its own permission (Général: the appearance and when a price grows old; Données: the folder of the data, the last export, the export and the import; Assistant: the entry of the local MCP server, the last change of an assistant read from the journal, the name given to each assistant, the key of IA1; Mises à jour: where the updates stand, the check, the setting and the install), and the start of a drag of the window (`core:window:allow-start-dragging`), which its toolbar moves it by; no plugin and no other API of the core. The window is built and shown from Rust.",
+  "description": "The window Réglages' own: only the commands its panes call, each by its own permission (Général: the appearance and when a price grows old; Données: the folder of the data, the last export, the export and the import; Assistant: the entry of the local MCP server, the last change of an assistant read from the journal, the name given to each assistant, the key of IA1 and the readings by AI of the month; Mises à jour: where the updates stand, the check, the setting and the install), and the start of a drag of the window (`core:window:allow-start-dragging`), which its toolbar moves it by; no plugin and no other API of the core. The window is built and shown from Rust.",
   "windows": ["settings"],
   "permissions": [
     "allow-read-appearance",
@@ -21,6 +21,7 @@
     "allow-read-assistant-settings",
     "allow-save-assistant-key",
     "allow-remove-assistant-key",
+    "allow-read-readings-of-the-month",
     "allow-read-updates",
     "allow-check-for-updates",
     "allow-choose-automatic-update-check",

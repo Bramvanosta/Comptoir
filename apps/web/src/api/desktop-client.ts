@@ -40,6 +40,7 @@ import {
   type PurchasePriceCorrection,
   type QuantityNudge,
   type ReadingPhoto,
+  type ReadingsOfTheMonth,
   type ReadyUpdate,
   type Recipe,
   type RecipeCardMenu,
@@ -264,6 +265,9 @@ export const desktopApi = {
   /** Removes the key kept, which turns the reading of a photo off. */
   removeAssistantKey: (): Promise<AssistantSettings> =>
     answered(() => commands.removeAssistantKey()),
+  /** The readings by AI of the month at the station, as the pane Assistant says them. */
+  readReadingsOfTheMonth: (): Promise<ReadingsOfTheMonth> =>
+    answered(() => commands.readReadingsOfTheMonth()),
   /** Opens the open panel of macOS on the images alone: the path of the file chosen, or none. */
   chooseRecipePhoto: (): Promise<string | null> => answered(() => commands.chooseRecipePhoto()),
   /** Starts the reading of a photo, by its path or its bytes, in the place of the one held. */

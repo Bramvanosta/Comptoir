@@ -1,7 +1,12 @@
 import { Button, ButtonSize, ButtonType, ButtonVariant, Field, FieldType } from "@comptoir/ui";
 import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AssistantSettings, ErrorDto, JournalActor } from "../api/bindings.ts";
+import type {
+  AssistantSettings,
+  ErrorDto,
+  JournalActor,
+  ReadingsOfTheMonth,
+} from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import {
@@ -62,7 +67,19 @@ const isAnAssistant = (
 
 const askForEntry = (): Promise<string> => desktopApi.readAssistantEntry();
 
-const askForSettings = (): Promise<AssistantSettings> => desktopApi.readAssistantSettings();
+/** The settings of the reading by AI, and its readings of the month. */
+type ReadingRead = {
+  readonly settings: AssistantSettings;
+  readonly readings: ReadingsOfTheMonth;
+};
+
+const askForSettings = async (): Promise<ReadingRead> => {
+  const [settings, readings] = await Promise.all([
+    desktopApi.readAssistantSettings(),
+    desktopApi.readReadingsOfTheMonth(),
+  ]);
+  return { settings, readings };
+};
 
 /** Why a key typed was not kept, in the pane's words: the kind the core answered, read. */
 function useRefusalOf(): (error: ErrorDto) => string {
@@ -308,13 +325,40 @@ function KeyField({
 }
 
 /**
- * The reading by AI of IA1 once its settings are read: the switch, the key kept with what replaces
- * it and what removes it, the field of a key while one is asked, and what leaves the Mac. Turning
- * the switch on asks for a key; turning it off removes the key kept.
+ * The readings of the month as the core says them, their cost at the end of the row. Shown while
+ * the reading is on, "Aucune lecture en décembre" until the first; once off, only while the month
+ * holds readings, which cost what they cost whatever the switch says now.
  */
-function ReadingByAi({ read }: { readonly read: AssistantSettings }): ReactElement {
+function ReadingsRow({
+  readings,
+  isOn,
+}: {
+  readonly readings: ReadingsOfTheMonth;
+  readonly isOn: boolean;
+}): ReactElement | null {
   const { t } = useTranslation();
-  const [settings, setSettings] = useState(read);
+  if (!isOn && readings.count === 0) {
+    return null;
+  }
+  return (
+    <SettingsRow name={t("settings.assistant.thisMonth")} said={readings.said}>
+      {readings.costShown === null ? undefined : (
+        <span className="settings-figure">{readings.costShown}</span>
+      )}
+    </SettingsRow>
+  );
+}
+
+/**
+ * The reading by AI of IA1 once its settings are read: the switch, the key kept with what replaces
+ * it and what removes it, the field of a key while one is asked, the readings of the month and
+ * their cost, and what leaves the Mac. Turning the switch on asks for a key; turning it off
+ * removes the key kept.
+ */
+function ReadingByAi({ read }: { readonly read: ReadingRead }): ReactElement {
+  const { t } = useTranslation();
+  const { readings } = read;
+  const [settings, setSettings] = useState(read.settings);
   const [isAsking, setIsAsking] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
@@ -371,11 +415,15 @@ function ReadingByAi({ read }: { readonly read: AssistantSettings }): ReactEleme
             />
           </div>
         ) : null}
+        <ReadingsRow readings={readings} isOn={settings.on} />
       </SettingsGroup>
       {failure === undefined ? null : (
         <p role="alert" className="settings-failure">
           {failure}
         </p>
+      )}
+      {readings.costShown === null ? null : (
+        <p className="settings-hint">{t("settings.assistant.atThePrice")}</p>
       )}
       <p className="settings-hint">{t("settings.assistant.leaves")}</p>
     </SettingsSection>

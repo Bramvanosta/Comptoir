@@ -1,5 +1,10 @@
 import type { Page } from "@playwright/test";
-import type { AssistantSettings, JournalActors, ShownJournalPage } from "../api/bindings.ts";
+import type {
+  AssistantSettings,
+  JournalActors,
+  ReadingsOfTheMonth,
+  ShownJournalPage,
+} from "../api/bindings.ts";
 import { answerCommand, failCommand } from "../testing/command-answers.ts";
 import {
   anAssistantActor,
@@ -19,6 +24,22 @@ const ASSISTANT = anAssistantActor("Assistant exemple");
 const PERSON = aPersonActor(THIS_STATION, "Ce poste");
 const ENTRY =
   '"comptoir": {\n  "command": "/Applications/Comptoir.app/Contents/MacOS/comptoir-mcp"\n}';
+// Examples: the readings by AI of the month, as the core says them, those of the mockup; and a
+// month without one.
+const TWELVE: ReadingsOfTheMonth = {
+  count: 12,
+  said: "12 lectures en décembre, la dernière aujourd'hui à 14:12",
+  costShown: "environ 0,94\u00a0$",
+  costInMillionthsOfADollar: "940000",
+};
+const NONE: ReadingsOfTheMonth = {
+  count: 0,
+  said: "Aucune lecture en décembre",
+  costShown: null,
+  costInMillionthsOfADollar: "0",
+};
+const AT_THE_PRICE =
+  "Au tarif d'Anthropic pour le modèle de chaque lecture. La facture fait foi, dans la console d'Anthropic.";
 
 // The person acted last, then the assistant: the pane names the assistant, not the first actor.
 const ACTORS: JournalActors = {
@@ -55,12 +76,16 @@ const OF_THE_ASSISTANT: ShownJournalPage = {
 const theSwitch = (page: Page) => page.getByRole("switch", { name: "Lecture par IA" });
 const theKey = (page: Page) => page.getByLabel("Clé API Anthropic");
 
-/** Opens the window on its pane Assistant, the core answering each of its reads. */
+/**
+ * Opens the window on its pane Assistant, the core answering each of its reads: the readings of
+ * the month those of the mockup while a key is kept, none otherwise, unless given.
+ */
 async function openWith(
   page: Page,
   settings: AssistantSettings,
   state: string,
   actors: JournalActors = ACTORS,
+  readings: ReadingsOfTheMonth = settings.on ? TWELVE : NONE,
 ): Promise<void> {
   answerCommand(page, {
     command: "readAppearance",
@@ -75,6 +100,7 @@ async function openWith(
   });
   answerCommand(page, { command: "readAssistantEntry", arguments: [], answer: ENTRY });
   answerCommand(page, { command: "readAssistantSettings", arguments: [], answer: settings });
+  answerCommand(page, { command: "readReadingsOfTheMonth", arguments: [], answer: readings });
   await openScreen(page, { screen: Screen.SettingsAssistant, state });
   await page.getByRole("tab", { name: "Assistant" }).click();
   await expect(theSwitch(page)).toBeVisible();
@@ -96,6 +122,53 @@ test("CPT-25.28 AC2: Assistant matches its mockup: the last change an assistant 
     page.getByText("Dans le trousseau de ce Mac, se termine par 7Qa2", { exact: true }),
   ).toBeVisible();
   await keepScreen(page);
+});
+
+/** The row of the readings of the month. */
+const theMonth = (page: Page) => page.locator(".settings-row").filter({ hasText: "Ce mois-ci" });
+
+test("Recette rc.5 K: under the key, the month's readings, the last one, their cost in dollars at the right, and where the bill is", async ({
+  page,
+}) => {
+  await openWith(page, KEPT, "readings");
+
+  const row = theMonth(page);
+  await expect(row).toContainText("12 lectures en décembre, la dernière aujourd'hui à 14:12");
+  await expect(row.locator(".settings-figure")).toHaveText("environ 0,94\u00a0$");
+  await expect(page.getByText(AT_THE_PRICE, { exact: true })).toBeVisible();
+  const key = page.locator(".settings-row").filter({ hasText: "Clé API Anthropic" });
+  expect(await roomDown(key, row)).toBe(0);
+  const name = await row.getByText("Ce mois-ci", { exact: true }).boundingBox();
+  const figure = await row.locator(".settings-figure").boundingBox();
+  expect(figure?.x ?? 0).toBeGreaterThan((name?.x ?? 0) + 300);
+});
+
+test("Recette rc.5 K: with no reading this month, the row says so, with no cost nor the hint of the price", async ({
+  page,
+}) => {
+  await openWith(page, KEPT, "no-reading", ACTORS, NONE);
+
+  await expect(theMonth(page)).toContainText("Aucune lecture en décembre");
+  await expect(theMonth(page).locator(".settings-figure")).toHaveCount(0);
+  await expect(page.getByText(AT_THE_PRICE, { exact: true })).toHaveCount(0);
+  await keepScreen(page);
+});
+
+test("Recette rc.5 K: with the reading off, the month's readings stay said", async ({ page }) => {
+  await openWith(page, OFF, "off-with-readings", ACTORS, TWELVE);
+
+  await expect(theMonth(page)).toContainText("12 lectures en décembre");
+  await expect(theMonth(page).locator(".settings-figure")).toHaveText("environ 0,94\u00a0$");
+  await checkScreen(page);
+});
+
+test("Recette rc.5 K: with the reading off and no reading this month, the pane says nothing of them", async ({
+  page,
+}) => {
+  await openWith(page, OFF, "off-without-readings");
+
+  await expect(theMonth(page)).toHaveCount(0);
+  await expect(page.getByText(AT_THE_PRICE, { exact: true })).toHaveCount(0);
 });
 
 test("CPT-25.28 AC2: before any assistant has changed anything, the pane says so", async ({

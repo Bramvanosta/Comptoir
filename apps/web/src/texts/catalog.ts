@@ -969,6 +969,9 @@ export const catalog = {
       replace: "Remplacer…",
       remove: "Retirer",
       removing: "Retrait de la clé",
+      thisMonth: "Ce mois-ci",
+      atThePrice:
+        "Au tarif d'Anthropic pour le modèle de chaque lecture. La facture fait foi, dans la console d'Anthropic.",
       leaves:
         "Part du Mac, à chaque lecture que tu demandes\u202f: la photo de la fiche et les noms de tes articles et de tes recettes, chez Anthropic. Jamais tes prix, tes coûts ni ton journal.",
       keyEmpty: "Colle la clé que te donne Anthropic.",

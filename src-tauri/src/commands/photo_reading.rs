@@ -130,8 +130,12 @@ pub mod tauri_commands {
     use crate::purchasing::Purchasing;
     use crate::recipes::{IngredientsOfPurchasing, Recipes};
 
-    /// The reader of the application: `sips`, then Anthropic's API with the key of the Keychain.
-    pub type DesktopPhotoReader = super::PhotoReader<SipsPreparation, ClaudeSheetReading<Keychain>>;
+    /// The reader of the application: `sips`, then Anthropic's API with the key of the Keychain,
+    /// each reading kept in the database.
+    pub type DesktopPhotoReader = super::PhotoReader<
+        SipsPreparation,
+        ClaudeSheetReading<Keychain, comptoir_sqlite::SqliteReadingLedger>,
+    >;
 
     /// The kinds of image the open panel offers: those `sips` makes a JPEG of.
     const IMAGE_EXTENSIONS: [&str; 6] = ["jpg", "jpeg", "png", "heic", "heif", "webp"];

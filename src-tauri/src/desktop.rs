@@ -6,7 +6,7 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use comptoir_sqlite::Database;
+use comptoir_sqlite::{Database, SqliteReadingLedger};
 use std::time::Duration;
 use tauri::menu::{
     AboutMetadata, CheckMenuItem, IsMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem,
@@ -20,8 +20,9 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use crate::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
 use crate::appearance::{AppearanceFile, Theme, theme_of};
 use crate::assistant::{
-    ClaudeKeyCheck, ClaudeSheetReading, Keychain, SipsPreparation, keychain_service,
+    ClaudeKeyCheck, ClaudeSheetReading, Keychain, ReadingsKept, SipsPreparation, keychain_service,
 };
+use crate::commands::ReadingsOfTheStation;
 use crate::commands::photo_reading_commands::DesktopPhotoReader;
 use crate::contract::Appearance;
 use crate::export::{
@@ -139,7 +140,7 @@ pub fn run() {
                 Arc::new(SystemClock),
                 Arc::new(UuidV7Generator),
             ));
-            app.manage(Journal::on(&database, station, station_time));
+            app.manage(Journal::on(&database, station, station_time.clone()));
             app.manage(Keychain::under(keychain_service()));
             app.manage(ClaudeKeyCheck::on(claude_api::ANTHROPIC_API));
             app.manage(DesktopPhotoReader::new(
@@ -147,8 +148,18 @@ pub fn run() {
                 ClaudeSheetReading::on(
                     claude_api::ANTHROPIC_API,
                     Keychain::under(keychain_service()),
+                    ReadingsKept {
+                        ledger: SqliteReadingLedger::on(&database),
+                        clock: Arc::new(SystemClock),
+                        ids: Arc::new(UuidV7Generator),
+                    },
                 ),
             ));
+            app.manage(ReadingsOfTheStation {
+                ledger: SqliteReadingLedger::on(&database),
+                clock: Arc::new(SystemClock),
+                station_time,
+            });
             app.manage(database);
             let mut window = app
                 .config()

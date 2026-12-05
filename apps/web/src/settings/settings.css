@@ -70,6 +70,13 @@
   margin-left: var(--space-8);
 }
 
+/* A figure at the end of a row, as Prune A's `.pa-num` in semibold: the cost of the readings. */
+.settings-figure {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* Prune A's `.pa-hint`. */
 .settings-hint {
   margin: 2px 0 0;

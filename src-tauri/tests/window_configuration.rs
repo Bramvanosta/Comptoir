@@ -151,6 +151,7 @@ fn cpt_25_28_ac4_the_capability_of_reglages_grants_only_the_commands_of_its_pane
             "allow-read-assistant-settings",
             "allow-save-assistant-key",
             "allow-remove-assistant-key",
+            "allow-read-readings-of-the-month",
             // Mises à jour
             "allow-read-updates",
             "allow-check-for-updates",

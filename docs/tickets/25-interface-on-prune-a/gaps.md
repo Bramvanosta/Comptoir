@@ -812,3 +812,10 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: Mark what the reading interpreted and keep what was read in sight, as Bram asked at the acceptance of 0.1.0-rc.5 (decisions.md, "The reading of a sheet proposes"); a value taken as written has no mark.
 - Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
 - Built: evidence/rc5/recipe-photo-draft-interpreted-light-1280.png
+
+### G-rc5-11
+- Ticket: Recette rc.5 K
+- Gap: The mockup ends the group "IA dans Comptoir" with the hint on the price; the pane keeps under it the hint that says what leaves the Mac at each reading.
+- Followed: Keep both: what leaves the Mac is said wherever the reading is turned on (CPT-24.2).
+- Mockup: assets/rc5/Cout-lectures.png
+- Built: evidence/rc5/settings-assistant-default-light-600.png

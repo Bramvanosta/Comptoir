@@ -28,11 +28,12 @@ use crate::commands::{
     read_appearance_inner, read_article_on_its_page_inner, read_article_uses_inner,
     read_assistant_settings_inner, read_expanded_recipe_inner, read_last_export_inner,
     read_old_price_setting_inner, read_photo_reading_inner, read_reading_photo_inner,
-    read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner,
-    read_shown_recipe_sheet_inner, read_sidebar_inner, read_supplier_inner,
-    read_unit_price_of_article_inner, remove_assistant_key_inner, remove_component_inner,
-    remove_purchase_price_inner, remove_step_on_its_page_inner, save_assistant_key_inner,
-    set_old_price_after_inner, start_photo_reading_inner,
+    read_readings_of_the_month_inner, read_recipe_cost_on_its_page_inner,
+    read_recipe_on_its_page_inner, read_recipe_uses_inner, read_shown_recipe_sheet_inner,
+    read_sidebar_inner, read_supplier_inner, read_unit_price_of_article_inner,
+    remove_assistant_key_inner, remove_component_inner, remove_purchase_price_inner,
+    remove_step_on_its_page_inner, save_assistant_key_inner, set_old_price_after_inner,
+    start_photo_reading_inner,
 };
 use crate::commands::{
     add_variant_inner, change_variant_inner, choose_variant_for_article_inner,
@@ -346,6 +347,9 @@ routes! { shell;
         answer(save_assistant_key_inner(&shell.keys, &shell.key_check, key).await)
     };
     "remove_assistant_key" () => answer(remove_assistant_key_inner(&shell.keys).await);
+    "read_readings_of_the_month" () => {
+        answer(read_readings_of_the_month_inner(&shell.readings).await)
+    };
     // The open panel is a person's: a journey gives its photo by its bytes.
     "choose_recipe_photo" () => answer(Ok::<Option<String>, ErrorDto>(None));
     "start_photo_reading" (photo) => {

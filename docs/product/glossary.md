@@ -111,6 +111,7 @@ The words of the Mac application around the domain, from milestone UI (the redes
 | Update | mise à jour | A newer version of Comptoir read from the feed, downloaded at start without a word, its signature verified, and installed when Comptoir quits or at once by "Redémarrer" | |
 | Update card | (shown "Comptoir 0.2.0 est prêt", an example) | The card at the foot of the sidebar once an update is downloaded, with "Redémarrer" and "Nouveautés" | A status card, which the sidebar does not have |
 | Update notes | Nouveautés | The window that says what a new version brings, opened by "Nouveautés" or by "Rechercher les mises à jour…" | |
+| Reading by AI | lecture | One message Anthropic answered for Comptoir, the reading of a photo of a sheet, kept with its moment, its model, the tokens it took in and gave out and its cost at that model's price then, in dollars as Anthropic bills; a reading that failed after Anthropic answered is one, one that never reached Anthropic is not. Réglages, Assistant says those of the month ("Ce mois-ci") | The bill of Anthropic, which counts; a call of an assistant through the MCP server, which its own account pays |
 | Automatic update check | Rechercher automatiquement | The setting of Mises à jour, on until it is turned off: the feed is read at start, once a day; a preference of the station like the appearance | Rechercher maintenant, which reads the feed when asked |
 
 ## Not used yet

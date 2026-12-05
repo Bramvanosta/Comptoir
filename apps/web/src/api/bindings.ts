@@ -229,6 +229,8 @@ export const commands = {
 	saveAssistantKey: (key: string, options?: InvokeOptions) => typedError<AssistantSettings, ErrorDto>(__TAURI_INVOKE("save_assistant_key", { key }, options)),
 	/**  Removes the key: `remove_assistant_key_inner` on the Keychain. */
 	removeAssistantKey: (options?: InvokeOptions) => typedError<AssistantSettings, ErrorDto>(__TAURI_INVOKE("remove_assistant_key", undefined, options)),
+	/**  The readings by AI of the month: `read_readings_of_the_month_inner` on the database. */
+	readReadingsOfTheMonth: (options?: InvokeOptions) => typedError<ReadingsOfTheMonth, ErrorDto>(__TAURI_INVOKE("read_readings_of_the_month", undefined, options)),
 	/**  Opens the open panel of macOS on the images alone: the path of the file chosen, or none. */
 	chooseRecipePhoto: (options?: InvokeOptions) => typedError<string | null, ErrorDto>(__TAURI_INVOKE("choose_recipe_photo", undefined, options)),
 	/**  Starts the reading of a photo: `start_photo_reading_inner`. */
@@ -1428,6 +1430,30 @@ export type ReadingFailureKind = "key_missing" | "key_refused" | "no_credit" | "
 export type ReadingPhoto = {
 	name: string | null,
 	jpeg: string,
+};
+
+/**
+ *  The readings by AI of the month at the station, as the row "Ce mois-ci" of Réglages, Assistant
+ *  says them, and their figures.
+ */
+export type ReadingsOfTheMonth = {
+	/**  How many readings the month holds. */
+	count: number,
+	/**
+	 *  What the row says under its name: `12 lectures en décembre, la dernière aujourd'hui à
+	 *  14:12`, `1 lecture en décembre, hier à 09:40`, `Aucune lecture en décembre`.
+	 */
+	said: string,
+	/**
+	 *  Their cost at the right of the row, in dollars as Anthropic bills them: `environ 0,94 $`,
+	 *  `moins de 0,01 $`; none without a reading.
+	 */
+	costShown: string | null,
+	/**
+	 *  Their cost in millionths of a dollar, a whole number written in base ten (`"940000"`),
+	 *  which a number of TypeScript could not always hold.
+	 */
+	costInMillionthsOfADollar: string,
 };
 
 /**

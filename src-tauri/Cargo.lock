@@ -659,8 +659,11 @@ dependencies = [
 name = "comptoir-assistant"
 version = "0.0.0"
 dependencies = [
+ "chrono",
  "comptoir-assistant",
+ "comptoir-journal",
  "comptoir-kernel",
+ "uuid",
 ]
 
 [[package]]
@@ -751,6 +754,7 @@ name = "comptoir-sqlite"
 version = "0.0.0"
 dependencies = [
  "chrono",
+ "comptoir-assistant",
  "comptoir-icons",
  "comptoir-journal",
  "comptoir-kernel",

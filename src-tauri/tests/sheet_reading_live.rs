@@ -7,9 +7,11 @@
 
 use std::path::Path;
 
-use comptoir_assistant::testing::InMemoryKeyStore;
+use std::sync::Arc;
+
+use comptoir_assistant::testing::{InMemoryKeyStore, InMemoryReadingLedger};
 use comptoir_assistant::{PreparedPhoto, prepare_photo};
-use comptoir_lib::assistant::ClaudeSheetReading;
+use comptoir_lib::assistant::{ClaudeSheetReading, ReadingsKept};
 use comptoir_recipes::{NamesKnown, read_recipe_sheet};
 
 /// The photo made ready by `sips` on macOS, as it is elsewhere.
@@ -46,8 +48,15 @@ async fn ac4_the_fictional_sheet_is_read_with_its_name_its_lines_and_its_steps()
     )
     .expect("the fixture");
     let prepared = ready(&photo).await;
-    let reading =
-        ClaudeSheetReading::on(claude_api::ANTHROPIC_API, InMemoryKeyStore::holding(&key));
+    let reading = ClaudeSheetReading::on(
+        claude_api::ANTHROPIC_API,
+        InMemoryKeyStore::holding(&key),
+        ReadingsKept {
+            ledger: InMemoryReadingLedger::default(),
+            clock: Arc::new(comptoir_lib::adapters::SystemClock),
+            ids: Arc::new(comptoir_lib::adapters::UuidV7Generator),
+        },
+    );
     let names = NamesKnown {
         articles: vec!["Farine T55".to_string(), "Sucre semoule".to_string()],
         recipes: Vec::new(),

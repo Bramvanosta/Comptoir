@@ -1,8 +1,8 @@
 //! Where Comptoir keeps its data: `comptoir.db`, a SQLite file in the folder the application is
 //! given for its data, opened through sqlx with the migrations of `migrations/`; the station it
 //! belongs to; the write unit of a change with its entries of the change journal, and the read
-//! unit of reads that span several stores, which reads the change journal too; the export of the
-//! data to a file, and its import.
+//! unit of reads that span several stores, which reads the change journal too; the ledger of the
+//! readings by AI; the export of the data to a file, and its import.
 //!
 //! The database runs in WAL mode with foreign keys on and `synchronous` at `FULL`: in WAL mode the
 //! default `NORMAL` may lose the last commits on a power cut, and a change the person saw saved
@@ -24,6 +24,7 @@ mod import;
 mod journal_reading;
 mod purchasing;
 mod read_unit;
+mod readings;
 mod recipes;
 mod rows;
 mod station;
@@ -38,6 +39,7 @@ pub use export::{EXPORT_FORMAT, ExportError};
 pub use held::{HeldAt, HeldData, HeldRow};
 pub use import::{CheckedExport, HeldCounts, ImportError, Replaced, SchemaObject};
 pub use read_unit::SqliteReadUnit;
+pub use readings::SqliteReadingLedger;
 pub use write_unit::{SqliteStores, SqliteWriteUnit};
 
 use std::ffi::OsString;

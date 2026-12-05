@@ -1,6 +1,8 @@
 //! A small client of Anthropic's Claude API over HTTP: whether the API accepts a key
 //! (`GET /v1/models`, which reads nothing and costs nothing), and one message about an image,
-//! answered in a JSON schema (structured outputs). A failure says what the person can do about it, never the API's own message.
+//! answered in a JSON schema (structured outputs), with what it took in and gave out as Anthropic
+//! bills it (`usage`), and its cost at the price of a model. A failure says what the person can do
+//! about it, never the API's own message.
 
 use std::time::Duration;
 
@@ -48,6 +50,45 @@ pub struct ImageQuestion<'a> {
     pub max_tokens: u32,
 }
 
+/// What a message took in and gave out, as its `usage` says: the tokens Anthropic bills. The image
+/// of a message is counted in its input tokens. No request of this client asks for the prompt
+/// cache, so its tokens are all of the input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Usage {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+}
+
+/// The price of a model, in millionths of a dollar per million tokens, as Anthropic publishes it
+/// in dollars per million tokens (`$4 / MTok` is `4_000_000`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Price {
+    pub input_per_million_tokens: u64,
+    pub output_per_million_tokens: u64,
+}
+
+/// How many tokens a price is given for.
+const TOKENS_PRICED: u128 = 1_000_000;
+
+impl Price {
+    /// What a usage costs at this price, in millionths of a dollar, rounded half up: exact for a
+    /// price in whole dollars per million tokens. Saturates at the largest number it holds.
+    pub fn cost_of(&self, usage: Usage) -> u64 {
+        let millionths = u128::from(usage.input_tokens) * u128::from(self.input_per_million_tokens)
+            + u128::from(usage.output_tokens) * u128::from(self.output_per_million_tokens);
+        u64::try_from((millionths + TOKENS_PRICED / 2) / TOKENS_PRICED).unwrap_or(u64::MAX)
+    }
+}
+
+/// What a message answered: its answer, or why there is none, and what it took when the API
+/// answered a message, which Anthropic bills also when its answer is a failure (declined, cut, or
+/// no JSON). None when the API answered no message: an error, or the API not reached.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Answered {
+    pub usage: Option<Usage>,
+    pub answer: Result<serde_json::Value, Failure>,
+}
+
 /// A client of the API at an address: `ANTHROPIC_API`, or a local server in the tests.
 #[derive(Debug, Clone)]
 pub struct Client {
@@ -91,12 +132,12 @@ impl Client {
 
 impl Client {
     /// Asks the model about an image: its answer, the JSON the schema holds it to, or why there
-    /// is none.
-    pub async fn ask_about_an_image(
-        &self,
-        key: &str,
-        question: &ImageQuestion<'_>,
-    ) -> Result<serde_json::Value, Failure> {
+    /// is none, and what the message took.
+    pub async fn ask_about_an_image(&self, key: &str, question: &ImageQuestion<'_>) -> Answered {
+        let unanswered = |failure| Answered {
+            usage: None,
+            answer: Err(failure),
+        };
         let body = serde_json::json!({
             "model": question.model,
             "max_tokens": question.max_tokens,
@@ -118,7 +159,7 @@ impl Client {
                 "format": { "type": "json_schema", "schema": question.schema },
             },
         });
-        let response = self
+        let Ok(response) = self
             .http
             .post(format!("{}/v1/messages", self.base))
             .header("x-api-key", key)
@@ -126,13 +167,20 @@ impl Client {
             .json(&body)
             .send()
             .await
-            .map_err(|_| Failure::Unreachable)?;
+        else {
+            return unanswered(Failure::Unreachable);
+        };
         let status = response.status().as_u16();
-        let text = response.text().await.map_err(|_| Failure::Unreachable)?;
+        let Ok(text) = response.text().await else {
+            return unanswered(Failure::Unreachable);
+        };
         if !(200..300).contains(&status) {
-            return Err(failure_of(status, &text));
+            return unanswered(failure_of(status, &text));
         }
-        answer_of(&text)
+        Answered {
+            usage: usage_of(&text),
+            answer: answer_of(&text),
+        }
     }
 }
 
@@ -156,6 +204,16 @@ pub fn answer_of(body: &str) -> Result<serde_json::Value, Failure> {
         })
         .ok_or(Failure::Unexpected)?;
     serde_json::from_str(text).map_err(|_| Failure::Unexpected)
+}
+
+/// What a message took, as its `usage` says; none when the body is no message with a usage.
+pub fn usage_of(body: &str) -> Option<Usage> {
+    let message: serde_json::Value = serde_json::from_str(body).ok()?;
+    let usage = &message["usage"];
+    Some(Usage {
+        input_tokens: usage["input_tokens"].as_u64()?,
+        output_tokens: usage["output_tokens"].as_u64()?,
+    })
 }
 
 /// The failure an answer of the API is, from its status and its body.

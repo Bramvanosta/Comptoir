@@ -88,6 +88,7 @@ const COMMANDS: &[&str] = &[
     "read_assistant_settings",
     "save_assistant_key",
     "remove_assistant_key",
+    "read_readings_of_the_month",
     "choose_recipe_photo",
     "start_photo_reading",
     "read_photo_reading",
