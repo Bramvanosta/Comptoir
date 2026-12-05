@@ -211,6 +211,33 @@ test("CPT-25.29 AC1: no card while no update is downloaded, and it shows once th
   await expect(updateCard(page)).toBeVisible();
 });
 
+test("Recette rc.5: in the smallest window, 1180 by 720 (tauri.conf.json), its list running past its foot, the card of the update stays whole at the foot of the sidebar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 720 });
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  answerCommand(page, {
+    command: "readUpdateReady",
+    arguments: [],
+    answer: { version: "0.1.0" },
+  });
+  await openScreen(page, { screen: Screen.RecipesList, state: "update-ready-short" });
+
+  await expect(updateCard(page)).toBeVisible();
+  const card = await updateCard(page).boundingBox();
+  const sidebar = await page.getByRole("navigation").first().boundingBox();
+  // The main column scrolls on its own: the sidebar is as high as the window, its foot in it.
+  expect(sidebar?.height).toBe(720);
+  expect((card?.y ?? 0) + (card?.height ?? 0)).toBeLessThanOrEqual(720);
+  expect(
+    await page.evaluate(() => {
+      const main = document.querySelector(".ui-main");
+      return main === null ? 0 : main.scrollHeight - main.clientHeight;
+    }),
+  ).toBeGreaterThan(0);
+  await keepScreen(page);
+});
+
 test("CPT-25.29 AC2: the window of the notes says the version found, the one that runs and the notes of the feed", async ({
   page,
 }) => {
