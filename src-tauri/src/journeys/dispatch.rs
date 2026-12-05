@@ -36,8 +36,15 @@ use crate::commands::{
     start_photo_reading_inner,
 };
 use crate::commands::{
-    add_variant_inner, change_variant_inner, choose_variant_for_article_inner,
-    create_variants_inner, delete_variant_inner,
+    add_fixed_charge_amount_inner, add_variant_inner, change_variant_inner, change_venue_inner,
+    check_fixed_charge_amount_inner, choose_variant_for_article_inner,
+    correct_fixed_charge_amount_inner, correct_production_hours_inner,
+    correct_target_hourly_rate_inner, create_fixed_charge_inner, create_variants_inner,
+    delete_fixed_charge_inner, delete_variant_inner, list_fixed_charges_inner,
+    list_time_zones_inner, read_venue_inner, read_work_settings_inner,
+    remove_fixed_charge_amount_inner, remove_production_hours_inner,
+    remove_target_hourly_rate_inner, rename_fixed_charge_inner, set_production_hours_inner,
+    set_target_hourly_rate_inner,
 };
 use crate::commands::{
     choose_automatic_update_check_inner, read_update_ready_inner, read_updates_inner,
@@ -96,8 +103,8 @@ macro_rules! routes {
     };
 }
 
-// The actor of every write is the one the shell's Purchasing or Recipes is composed with, as the
-// application's.
+// The actor of every write is the one the shell's Purchasing, Recipes or venue settings is composed
+// with, as the application's.
 routes! { shell;
     "about" () => answer(about_inner(&shell.database).await);
     // The page of the journeys has no window whose theme a choice could hold: the appearance is
@@ -373,6 +380,53 @@ routes! { shell;
         let created = create_recipe_from_draft_inner(&ports, draft).await;
         answer(forgotten_once_created(&shell.photos, created))
     };
+    "read_venue" () => answer(read_venue_inner(&shell.venue.ports().await).await);
+    "change_venue" (change) => answer(change_venue_inner(&shell.venue.ports().await, change).await);
+    "list_time_zones" () => answer(Ok::<_, ErrorDto>(list_time_zones_inner()));
+    "read_work_settings" () => answer(read_work_settings_inner(&shell.venue.ports().await).await);
+    "set_target_hourly_rate" (setting) => {
+        answer(set_target_hourly_rate_inner(&shell.venue.ports().await, setting).await)
+    };
+    "correct_target_hourly_rate" (id, correction) => {
+        let ports = shell.venue.ports().await;
+        answer(correct_target_hourly_rate_inner(&ports, id, correction).await)
+    };
+    "remove_target_hourly_rate" (id) => {
+        answer(remove_target_hourly_rate_inner(&shell.venue.ports().await, id).await)
+    };
+    "set_production_hours" (setting) => {
+        answer(set_production_hours_inner(&shell.venue.ports().await, setting).await)
+    };
+    "correct_production_hours" (id, correction) => {
+        let ports = shell.venue.ports().await;
+        answer(correct_production_hours_inner(&ports, id, correction).await)
+    };
+    "remove_production_hours" (id) => {
+        answer(remove_production_hours_inner(&shell.venue.ports().await, id).await)
+    };
+    "list_fixed_charges" () => answer(list_fixed_charges_inner(&shell.venue.ports().await).await);
+    "create_fixed_charge" (creation) => {
+        answer(create_fixed_charge_inner(&shell.venue.ports().await, creation).await)
+    };
+    "rename_fixed_charge" (id, renaming) => {
+        answer(rename_fixed_charge_inner(&shell.venue.ports().await, id, renaming).await)
+    };
+    "delete_fixed_charge" (id) => {
+        answer(delete_fixed_charge_inner(&shell.venue.ports().await, id).await)
+    };
+    "add_fixed_charge_amount" (charge_id, addition) => {
+        let ports = shell.venue.ports().await;
+        answer(add_fixed_charge_amount_inner(&ports, charge_id, addition).await)
+    };
+    "correct_fixed_charge_amount" (charge_id, id, correction) => {
+        let ports = shell.venue.ports().await;
+        answer(correct_fixed_charge_amount_inner(&ports, charge_id, id, correction).await)
+    };
+    "remove_fixed_charge_amount" (charge_id, id) => {
+        let ports = shell.venue.ports().await;
+        answer(remove_fixed_charge_amount_inner(&ports, charge_id, id).await)
+    };
+    "check_fixed_charge_amount" (amount) => answer(check_fixed_charge_amount_inner(amount));
 }
 
 /// The key the interface sends an argument under: its name in camel case, as Tauri renames the

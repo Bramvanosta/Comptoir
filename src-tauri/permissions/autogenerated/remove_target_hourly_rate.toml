@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-target-hourly-rate"
+description = "Enables the remove_target_hourly_rate command without any pre-configured scope."
+commands.allow = ["remove_target_hourly_rate"]
+
+[[permission]]
+identifier = "deny-remove-target-hourly-rate"
+description = "Denies the remove_target_hourly_rate command without any pre-configured scope."
+commands.deny = ["remove_target_hourly_rate"]

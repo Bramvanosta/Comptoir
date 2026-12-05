@@ -14,6 +14,26 @@ use comptoir_sqlite::{Database, SqliteReadUnit};
 
 use crate::assistant_names::{AssistantNames, AssistantNamesFile};
 use crate::contract::ErrorDto;
+use crate::venue::{MADE_AFTER_AN_IMPORT, MADE_AT_THE_OPENING};
+
+/// The name of the system that writes the example data, which every entry of its load names.
+pub const EXAMPLE_DATA_LOADER: &str = "example-data";
+
+/// Each system that writes, by its name, as a change and its chip say it in French.
+const SYSTEMS_SHOWN: [(&str, &str); 3] = [
+    (MADE_AT_THE_OPENING, "Ouverture"),
+    (MADE_AFTER_AN_IMPORT, "Import"),
+    (EXAMPLE_DATA_LOADER, "Données d'exemple"),
+];
+
+/// The name of a system as a change says it: its French name, or its own for a system the core
+/// does not know, one an earlier version wrote.
+pub fn system_shown(name: &str) -> String {
+    SYSTEMS_SHOWN
+        .iter()
+        .find(|(system, _)| *system == name)
+        .map_or_else(|| name.to_string(), |(_, shown)| (*shown).to_string())
+}
 
 /// What the operations of the journal go through: its reading, the time at the station, which
 /// today and the day and the time of each change are read from, and the station of the database,

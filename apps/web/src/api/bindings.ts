@@ -243,6 +243,42 @@ export const commands = {
 	cancelPhotoReading: (options?: InvokeOptions) => typedError<PhotoReading, ErrorDto>(__TAURI_INVOKE("cancel_photo_reading", undefined, options)),
 	/**  Creates the recipe of a draft as the person kept it, in one unit from a photo. */
 	createRecipeFromDraft: (draft: DraftCreation, options?: InvokeOptions) => typedError<RecipeCreatedFromDraft, ErrorDto>(__TAURI_INVOKE("create_recipe_from_draft", { draft }, options)),
+	/**  The venue of the station. */
+	readVenue: (options?: InvokeOptions) => typedError<ShownVenue, ErrorDto>(__TAURI_INVOKE("read_venue", undefined, options)),
+	/**  Changes the name, the time zone or the VAT of the venue. */
+	changeVenue: (change: VenueChange, options?: InvokeOptions) => typedError<ShownVenue, ErrorDto>(__TAURI_INVOKE("change_venue", { change }, options)),
+	/**  The time zones the venue chooses among. */
+	listTimeZones: (options?: InvokeOptions) => typedError<ShownTimeZone[], ErrorDto>(__TAURI_INVOKE("list_time_zones", undefined, options)),
+	/**  The target hourly rate, the production hours and the hourly cost of the workshop. */
+	readWorkSettings: (options?: InvokeOptions) => typedError<ShownWorkSettings, ErrorDto>(__TAURI_INVOKE("read_work_settings", undefined, options)),
+	/**  Sets the target hourly rate from a day. */
+	setTargetHourlyRate: (setting: RateSetting, options?: InvokeOptions) => typedError<ShownWorkSettings, ErrorDto>(__TAURI_INVOKE("set_target_hourly_rate", { setting }, options)),
+	/**  Corrects the amount of a dated rate. */
+	correctTargetHourlyRate: (id: string, correction: RateCorrection, options?: InvokeOptions) => typedError<ShownWorkSettings, ErrorDto>(__TAURI_INVOKE("correct_target_hourly_rate", { id, correction }, options)),
+	/**  Removes a dated rate. */
+	removeTargetHourlyRate: (id: string, options?: InvokeOptions) => typedError<ShownWorkSettings, ErrorDto>(__TAURI_INVOKE("remove_target_hourly_rate", { id }, options)),
+	/**  Sets the production hours from a day. */
+	setProductionHours: (setting: HoursSetting, options?: InvokeOptions) => typedError<ShownWorkSettings, ErrorDto>(__TAURI_INVOKE("set_production_hours", { setting }, options)),
+	/**  Corrects dated production hours. */
+	correctProductionHours: (id: string, correction: HoursCorrection, options?: InvokeOptions) => typedError<ShownWorkSettings, ErrorDto>(__TAURI_INVOKE("correct_production_hours", { id, correction }, options)),
+	/**  Removes dated production hours. */
+	removeProductionHours: (id: string, options?: InvokeOptions) => typedError<ShownWorkSettings, ErrorDto>(__TAURI_INVOKE("remove_production_hours", { id }, options)),
+	/**  The fixed charges with their total per month and the hourly cost of the workshop. */
+	listFixedCharges: (options?: InvokeOptions) => typedError<ShownFixedCharges, ErrorDto>(__TAURI_INVOKE("list_fixed_charges", undefined, options)),
+	/**  Creates a fixed charge with its first amount. */
+	createFixedCharge: (creation: FixedChargeCreation, options?: InvokeOptions) => typedError<ShownFixedCharges, ErrorDto>(__TAURI_INVOKE("create_fixed_charge", { creation }, options)),
+	/**  Renames a fixed charge. */
+	renameFixedCharge: (id: string, renaming: FixedChargeRenaming, options?: InvokeOptions) => typedError<ShownFixedCharges, ErrorDto>(__TAURI_INVOKE("rename_fixed_charge", { id, renaming }, options)),
+	/**  Deletes a fixed charge with its amounts. */
+	deleteFixedCharge: (id: string, options?: InvokeOptions) => typedError<ShownFixedCharges, ErrorDto>(__TAURI_INVOKE("delete_fixed_charge", { id }, options)),
+	/**  Adds a dated amount to a fixed charge. */
+	addFixedChargeAmount: (chargeId: string, addition: FixedChargeAmountAddition, options?: InvokeOptions) => typedError<ShownFixedCharges, ErrorDto>(__TAURI_INVOKE("add_fixed_charge_amount", { chargeId, addition }, options)),
+	/**  Corrects an amount of a fixed charge and its period. */
+	correctFixedChargeAmount: (chargeId: string, id: string, correction: TypedChargeAmount, options?: InvokeOptions) => typedError<ShownFixedCharges, ErrorDto>(__TAURI_INVOKE("correct_fixed_charge_amount", { chargeId, id, correction }, options)),
+	/**  Removes an amount of a fixed charge. */
+	removeFixedChargeAmount: (chargeId: string, id: string, options?: InvokeOptions) => typedError<ShownFixedCharges, ErrorDto>(__TAURI_INVOKE("remove_fixed_charge_amount", { chargeId, id }, options)),
+	/**  Checks an amount being typed into its amount per month; writes nothing. */
+	checkFixedChargeAmount: (amount: TypedChargeAmount, options?: InvokeOptions) => typedError<CheckedChargeAmount, ErrorDto>(__TAURI_INVOKE("check_fixed_charge_amount", { amount }, options)),
 };
 
 /* Types */
@@ -507,6 +543,18 @@ export type CategoryOffered = {
 	name: string,
 };
 
+/**  What an amount of a fixed charge is typed for: a month or a year. */
+export type ChargePeriod = "month" | "year";
+
+/**
+ *  An amount being typed, checked: its amount per month (`35,00 €`) and what the field says
+ *  beneath it (`35,00 € par mois`). Nothing is written.
+ */
+export type CheckedChargeAmount = {
+	perMonth: string,
+	said: string,
+};
+
 /**  A component of a recipe: an ingredient or a nested recipe, told apart by `kind`. */
 export type Component = IngredientComponent | RecipeComponent;
 
@@ -611,6 +659,16 @@ export type CurrentPrice = {
 
 /**  The date that already has a purchase price of the offer, and its day written (`12 nov. 2026`). */
 export type DateAlreadyPriced = {
+	date: string,
+	day: string,
+};
+
+/**
+ *  The day that already has a value, on the field of the date: as the wire writes it and as a
+ *  sentence says it (`1er nov. 2026`).
+ */
+export type DateTaken = {
+	field: string,
 	date: string,
 	day: string,
 };
@@ -825,6 +883,25 @@ export type ErrorDto =
 { kind: "recipe_used_as_a_component"; message: string; data: UsesAsAComponent } | 
 /**  Other recipes hold the recipe as a component: it is kept, and they are named. */
 { kind: "recipe_in_use"; message: string; data: RecipeUses } | 
+/**  The station has no venue yet: the core makes it at the opening. */
+{ kind: "no_venue"; message: string } | 
+/**
+ *  Another fixed charge has the name, whatever its accents and the case of its letters: the
+ *  field it is on, `name`.
+ */
+{ kind: "fixed_charge_name_already_used"; message: string; data: RefusedField } | 
+/**  No fixed charge has the identifier. */
+{ kind: "unknown_fixed_charge"; message: string } | 
+/**  The fixed charge has no amount that has the identifier. */
+{ kind: "unknown_fixed_charge_amount"; message: string } | 
+/**  The fixed charge already has an amount from the day: nothing is kept. */
+{ kind: "date_already_has_an_amount"; message: string; data: DateTaken } | 
+/**  The fixed charge would be left without an amount: the field it is on, `amount`. */
+{ kind: "charge_without_amount"; message: string; data: RefusedField } | 
+/**  The setting already has a value from the day: nothing is kept. */
+{ kind: "date_already_has_a_value"; message: string; data: DateTaken } | 
+/**  The setting has no dated value that has the identifier. */
+{ kind: "unknown_dated_value"; message: string } | 
 /**  The provider of the assistant refused its key: nothing is kept. */
 { kind: "key_refused"; message: string } | 
 /**  The provider of the assistant could not be reached: nothing is kept. */
@@ -901,6 +978,32 @@ export type FirstOfferCreation = {
 };
 
 /**
+ *  What adds an amount to a fixed charge: the amount as typed, its period and the day it counts
+ *  from as typed.
+ */
+export type FixedChargeAmountAddition = {
+	amount: string,
+	period: ChargePeriod,
+	date: string,
+};
+
+/**
+ *  What creates a fixed charge: its name as typed, and its first amount as typed, zero or more
+ *  (`420,00`, `420,00 €`), with its period and the day it counts from as typed (`1er déc. 2026`).
+ */
+export type FixedChargeCreation = {
+	name: string,
+	amount: string,
+	period: ChargePeriod,
+	date: string,
+};
+
+/**  What renames a fixed charge: its name as typed. */
+export type FixedChargeRenaming = {
+	name: string,
+};
+
+/**
  *  What a result opens or runs: a recipe, a category, an article by its identifier, or an action
  *  with its keys written (`⌘N`), `null` when it has none.
  */
@@ -924,6 +1027,32 @@ export type GroupOfResults = {
 	group: ResultGroup,
 	title: string,
 	results: SearchResult[],
+};
+
+/**
+ *  Where a dated value stands on the day it is read for: past, the one of that day, or waiting
+ *  for its own.
+ */
+export type HeldStanding = "past" | "current" | "waiting";
+
+/**
+ *  What corrects dated production hours: their hours per week and their weeks per year as typed.
+ *  Their date does not change.
+ */
+export type HoursCorrection = {
+	hoursPerWeek: string,
+	weeksPerYear: string,
+};
+
+/**
+ *  What sets the production hours from a day: the day as typed, the hours per week as typed,
+ *  above zero and 168 at most (`30`, `37,5`), and the weeks worked per year, a whole number from 1
+ *  to 52 (`46`).
+ */
+export type HoursSetting = {
+	date: string,
+	hoursPerWeek: string,
+	weeksPerYear: string,
 };
 
 /**
@@ -1047,8 +1176,11 @@ export type JournalActor =
 { kind: "person"; key: string; station: string; nameShown: string } | 
 /**  An assistant on a station: the name it declared, as it was then, and the one screens say. */
 { kind: "assistant"; key: string; name: string; station: string; nameShown: string } | 
-/**  The system, named after what acted. */
-{ kind: "system"; key: string; name: string };
+/**
+ *  The system, named after what acted, and that name as a change says it in French
+ *  (`Ouverture` for `opening`), the name itself for one the core does not know.
+ */
+{ kind: "system"; key: string; name: string; nameShown: string };
 
 /**
  *  Every actor of the journal once, the one whose latest entry was recorded last first, each with
@@ -1061,9 +1193,10 @@ export type JournalActors = {
 };
 
 /**
- *  The names the sentence of a change says, as they were then, each written: the object itself,
- *  the article and the supplier it refers to, the recipe a component or a step belongs to, and
- *  what a component is (its article or the recipe it nests); `sans nom` for one no entry named.
+ *  The names the sentence of a change says, as they were then, each written: the object itself (a
+ *  dated value of a setting by its day, `1er nov. 2026`), the article and the supplier it refers
+ *  to, the recipe a component or a step belongs to, what a component is (its article or the recipe
+ *  it nests), and the fixed charge an amount belongs to; `sans nom` for one no entry named.
  */
 export type JournalNamesShown = {
 	name: string,
@@ -1071,6 +1204,7 @@ export type JournalNamesShown = {
 	supplier: string,
 	recipe: string,
 	component: string,
+	charge: string,
 };
 
 /**
@@ -1088,7 +1222,7 @@ export type JournalQuery = {
  *  Which sentences of the catalog say a change, by the kind of its object: `other` for a kind the
  *  journal does not tell.
  */
-export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "other";
+export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "venue" | "fixedCharge" | "fixedChargeAmount" | "targetHourlyRate" | "productionHours" | "other";
 
 /**
  *  The last export written from this station: its day at the station written (`4 déc. 2026`), its
@@ -1435,6 +1569,20 @@ export type QuantityOfALine = {
 	unitShown: string,
 };
 
+/**  What corrects a dated rate: its amount as typed. Its date does not change. */
+export type RateCorrection = {
+	amount: string,
+};
+
+/**
+ *  What sets the target hourly rate from a day: the day as typed in French (`1er janv. 2027`) or
+ *  as the wire writes it, and the amount as typed, above zero (`21,00`, `21,00 €`).
+ */
+export type RateSetting = {
+	date: string,
+	amount: string,
+};
+
 /**
  *  An exact number as it travels: the numerator divided by the denominator, two whole numbers in
  *  base ten written as texts, since a number would round. Answered in lowest terms; read as given,
@@ -1742,6 +1890,11 @@ export type RecipesInTheSidebar = {
 	categories: CategoryChip[],
 };
 
+/**  The field a refusal of a rule is on, which the screen shows it beside. */
+export type RefusedField = {
+	field: string,
+};
+
 /**
  *  A group of results, in the order the search answers them; the categories found are in the
  *  group of the recipes, after them, as Prune A draws them.
@@ -1863,6 +2016,68 @@ export type ShownCostPerUnit = {
 };
 
 /**
+ *  A fixed charge as the list of the charges shows it: its name, its amount per month on the day
+ *  read (`48,00 €`, `0,00 €` before its first amount), what its line says beneath its name
+ *  (`576,00 € par an` for a yearly amount, `depuis le 1er nov., 90 € avant` for a monthly amount
+ *  after another, `depuis le 1er sept. 2026` for its first, `à partir du 1er janv. 2027` for one
+ *  that waits), and its amounts from the latest.
+ */
+export type ShownFixedCharge = {
+	id: string,
+	name: string,
+	perMonth: string,
+	said: string,
+	amounts: ShownFixedChargeAmount[],
+};
+
+/**
+ *  A dated amount of a fixed charge as its charge shows it: its day said (`1er sept. 2026`), its
+ *  amount as typed written (`576,00 €`) and as its field holds it (`576,00`), its period, its
+ *  amount per month (`48,00 €`), and the days it holds (`depuis le 1er nov. 2026`, `du 1er sept.
+ *  au 31 oct.`).
+ */
+export type ShownFixedChargeAmount = {
+	id: string,
+	date: string,
+	day: string,
+	amount: string,
+	value: string,
+	period: ChargePeriod,
+	perMonth: string,
+	held: string,
+	standing: HeldStanding,
+};
+
+/**
+ *  The fixed charges as Établissement shows them on a day, today at the venue: that day, their
+ *  total per month (`1 035 €`) and said (`1 035 € par mois`), each charge in the order of their
+ *  names, and the hourly cost of the workshop they give. Each write of a charge or of an amount
+ *  answers it read again.
+ */
+export type ShownFixedCharges = {
+	day: string,
+	totalPerMonth: string,
+	totalSaid: string,
+	charges: ShownFixedCharge[],
+	workshopHourlyCost: ShownWorkshopHourlyCost,
+};
+
+/**
+ *  Dated production hours as their history shows them: their hours per week and their weeks
+ *  per year as their fields hold them (`30`, `46`), their line (`30 h par semaine, 46 semaines par
+ *  an`), and the days they hold.
+ */
+export type ShownHours = {
+	id: string,
+	date: string,
+	hoursPerWeek: string,
+	weeksPerYear: string,
+	label: string,
+	held: string,
+	standing: HeldStanding,
+};
+
+/**
  *  One change as the page says it: who, the sentence of the catalog chosen by `said` and the
  *  action, the names it says, each written (`sans nom` for one no entry named), what changed,
  *  written whole (`Crème citron : 550 g devient 600 g.`), opened by where its write started
@@ -1952,6 +2167,15 @@ export type ShownPreferredOffer = {
 };
 
 /**
+ *  The production hours as Établissement shows them: the hours of a month on the day read
+ *  (`115 h`), `null` without production hours that day, and their history, from the latest.
+ */
+export type ShownProductionHours = {
+	perMonth: string | null,
+	values: ShownHours[],
+};
+
+/**
  *  A purchase price as the panel of the prices shows it: where it stands, the amount of its pack
  *  written (`2,23 €`) and as a field holds it (`2,23`), its day written (`12 nov. 2026`), without
  *  its year (`12 nov.`) and as a line writes it beside a figure, without its year when it is of
@@ -1993,6 +2217,22 @@ export type ShownPurchasePrices = {
 	todayShown: string,
 	drawnToday: number,
 	marks: MarkOfTheAxis[],
+};
+
+/**
+ *  A dated value of the target hourly rate as its history shows it: its amount written
+ *  (`20,00 €`), as its field holds it (`20,00`) and on its line (`20,00 € de l'heure`), and the
+ *  days it holds (`depuis le 1er nov. 2026`, `du 1er sept. au 31 oct.`, `à partir du 1er janv.
+ *  2027`).
+ */
+export type ShownRate = {
+	id: string,
+	date: string,
+	amount: string,
+	value: string,
+	label: string,
+	held: string,
+	standing: HeldStanding,
 };
 
 /**
@@ -2076,6 +2316,24 @@ export type ShownSuppliers = {
 	countShown: string,
 };
 
+/**
+ *  The target hourly rate as Établissement shows it: the rate of the day read (`20,00 €`), `null`
+ *  without one, and its history, from the latest.
+ */
+export type ShownTargetHourlyRate = {
+	amount: string | null,
+	values: ShownRate[],
+};
+
+/**
+ *  A time zone the venue may choose: its IANA name, which a change sends, and the zone written
+ *  (`Europe/Paris, heure de Paris`).
+ */
+export type ShownTimeZone = {
+	name: string,
+	shown: string,
+};
+
 /**  The unit price of an article as its line in the list shows it, told apart by `outcome`. */
 export type ShownUnitPrice = 
 /**
@@ -2113,12 +2371,54 @@ export type ShownVariant = {
 };
 
 /**
+ *  The venue as Établissement shows it: its name, `null` until one is typed, the IANA name of its
+ *  time zone and the zone written (`Europe/Paris, heure de Paris`), and whether it is subject to
+ *  VAT.
+ */
+export type ShownVenue = {
+	id: string,
+	name: string | null,
+	timeZone: string,
+	timeZoneShown: string,
+	subjectToVat: boolean,
+};
+
+/**
  *  A weight of an article as its conversions show it: its value as a field holds it (`60`, `1,032`)
  *  and its unit.
  */
 export type ShownWeight = {
 	value: string,
 	unit: Unit,
+};
+
+/**
+ *  The work of the venue as Établissement shows it on a day, today at the venue: the target
+ *  hourly rate, the production hours and the hourly cost of the workshop they give with the fixed
+ *  charges. Each write of the rate or of the hours answers it read again.
+ */
+export type ShownWorkSettings = {
+	day: string,
+	targetHourlyRate: ShownTargetHourlyRate,
+	productionHours: ShownProductionHours,
+	workshopHourlyCost: ShownWorkshopHourlyCost,
+};
+
+/**
+ *  The hourly cost of the workshop on a day: that day as the wire writes it and as a sentence says
+ *  it (`1er déc. 2026`); the cost per hour (`9,00 €`) and its two parts, the fixed charges per
+ *  month (`1 035 €`) and the production hours of a month (`115 h`), with the sentence that says
+ *  them (`1 035 € de charges fixes par mois ÷ 115 h de production`); or, without production hours
+ *  that day, the cost, the hours and the sentence `null`, and what is missing said.
+ */
+export type ShownWorkshopHourlyCost = {
+	day: string,
+	dayShown: string,
+	perHour: string | null,
+	fixedChargesPerMonth: string,
+	productionHoursPerMonth: string | null,
+	explanation: string | null,
+	missing: string | null,
 };
 
 /**  The sub-entries of Recettes and of Achats with their counts written, read together. */
@@ -2223,6 +2523,15 @@ export type TimeOfAStep = {
 	shown: string,
 };
 
+/**
+ *  What corrects an amount of a fixed charge, or an amount being typed that is checked: the amount
+ *  as typed and its period. The date of an amount does not change.
+ */
+export type TypedChargeAmount = {
+	amount: string,
+	period: ChargePeriod,
+};
+
 /**  A quantity as a person types it: a decimal text and its unit. */
 export type TypedQuantity = {
 	/**  A decimal number, its decimals after a comma, such as `1,5` or `250`. */
@@ -2235,7 +2544,8 @@ export type TypedQuantity = {
  *  than it may be, or holding what a line never holds; a text that is no decimal number, one whose
  *  point could separate thousands as well as decimals (`1.250`), a number that is not above zero,
  *  one below zero, a percentage that is not below a hundred, a quantity that is not a mass, and a
- *  number that is no whole number of minutes up to 30 days, as the time of a step is.
+ *  number that is no whole number of minutes up to 30 days, as the time of a step is; a number
+ *  that is no whole number, and one beyond the bounds of its field.
  */
 export type TypedRefusal = "empty" | "too_long" | "not_one_line" | "not_a_number" | "ambiguous" | "not_above_zero" | "below_zero" | "not_below_a_hundred" | "not_a_mass" | "not_a_duration" | 
 /**  A key of the assistant holding a space, a line break or an invisible character. */
@@ -2243,7 +2553,11 @@ export type TypedRefusal = "empty" | "too_long" | "not_one_line" | "not_a_number
 /**  A text no day is read from, in French or as the wire writes it. */
 "not_a_day" | 
 /**  A text that is not the address of a page on the web, `https://` or `http://` and a host. */
-"not_a_link";
+"not_a_link" | 
+/**  A number that is no whole number, as the weeks worked in a year are. */
+"not_a_whole_number" | 
+/**  A number beyond the bounds of its field: hours above those of a week, weeks outside 1 to 52. */
+"out_of_range";
 
 /**
  *  What adds a step to a recipe from its page, after those it has: its text as it was typed, which
@@ -2360,6 +2674,16 @@ export type VariantsCreation = {
 	name: string,
 	pieceWeight?: TypedQuantity,
 	litreWeight?: TypedQuantity,
+};
+
+/**
+ *  What changes the venue: only the fields given change. A name is typed (`Pâtisserie exemple`),
+ *  never removed; a time zone is the IANA name of one of the zones listed; the VAT is chosen.
+ */
+export type VenueChange = {
+	name?: string,
+	timeZone?: string,
+	subjectToVat?: boolean,
 };
 
 /* Tauri Specta runtime */

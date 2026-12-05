@@ -43,6 +43,7 @@ use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
 use crate::startup::{self, Exit, OpenedData, QUIT_BUTTON, REFUSAL_TITLE, Refusal, RefusalDialog};
 use crate::venue::VenueMakingPorts;
+use crate::venue::VenueSettings;
 
 /// The label of the window, as `tauri.conf.json` and the capabilities name it.
 pub(crate) const MAIN_WINDOW: &str = "main";
@@ -149,6 +150,13 @@ pub fn run() {
                 station,
                 Arc::new(SystemClock),
                 Arc::new(UuidV7Generator),
+            ));
+            app.manage(VenueSettings::of_the_person_at_the_station(
+                &database,
+                station,
+                Arc::new(SystemClock),
+                Arc::new(UuidV7Generator),
+                station_time.clone(),
             ));
             app.manage(Journal::on(&database, station, station_time.clone()));
             app.manage(Keychain::under(keychain_service()));

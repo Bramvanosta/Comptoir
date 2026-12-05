@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-correct-fixed-charge-amount"
+description = "Enables the correct_fixed_charge_amount command without any pre-configured scope."
+commands.allow = ["correct_fixed_charge_amount"]
+
+[[permission]]
+identifier = "deny-correct-fixed-charge-amount"
+description = "Denies the correct_fixed_charge_amount command without any pre-configured scope."
+commands.deny = ["correct_fixed_charge_amount"]
