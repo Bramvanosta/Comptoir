@@ -8,24 +8,27 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use comptoir_journal::testing::contract::{example_station, time};
-use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit};
+use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit};
 use comptoir_journal::{
-    Actor, ActorKind, ChangeAction, ChangeRecorder, FieldChange, RecordedEntry,
+    Actor, ActorKind, ChangeAction, ChangeJournalReading, ChangeRecorder, Entries, EntriesAsked,
+    FieldChange, RecordedEntry,
 };
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, IdGenerator, Quantity, Ratio, TimeZone, Unit};
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
-    add_fixed_charge_amount_inner, create_fixed_charge_inner, set_production_hours_inner,
+    add_fixed_charge_amount_inner, add_step_inner, create_appliance_inner,
+    create_fixed_charge_inner, create_recipe_inner, read_recipe_inner, set_production_hours_inner,
     set_target_hourly_rate_inner,
 };
 use comptoir_lib::contract::ShownFixedCharges;
 use comptoir_lib::purchasing::{
     Purchasing, PurchasingPorts, PurchasingUnit, WhatUsesAnArticle, WhereAnArticleIsUsed,
 };
+use comptoir_lib::recipes::{Recipes, StepsOfRecipes};
 use comptoir_lib::venue::{
-    MADE_AT_THE_OPENING, VenueMakingPorts, VenueSettings, VenueSettingsPorts, VenueSettingsUnit,
-    venue_made_when_none,
+    MADE_AT_THE_OPENING, StepsNamingAnAppliance, VenueMakingPorts, VenueSettings,
+    VenueSettingsPorts, VenueSettingsUnit, venue_made_when_none,
 };
 use comptoir_profitability::testing::{InMemoryVenue, InMemoryVenueSettings, a_venue};
 use comptoir_profitability::{
@@ -495,6 +498,23 @@ pub async fn settings_of_the_venue(database: &Database) -> SettingsOfTheVenue {
 /// the day the mockup of Établissement reads its settings on.
 pub const FIRST_OF_DECEMBER: &str = "2026-12-01T09:00:00Z";
 
+/// The steps of the recipes in memory beside the venue alone: no recipe, so no step to link to an
+/// appliance created or renamed.
+pub struct NoStepInMemory;
+
+impl StepsNamingAnAppliance<InMemoryVenueSettings> for NoStepInMemory {
+    type Error = InMemoryFailure;
+
+    async fn link_steps_named_as(
+        &self,
+        _: &mut InMemoryVenueSettings,
+        _: &mut Entries,
+        _: &Appliance,
+    ) -> Result<(), InMemoryFailure> {
+        Ok(())
+    }
+}
+
 /// The venue and its settings in memory: their stores behind one write unit, the venue made in
 /// Paris without a name, its entries at the time given under identifiers of their own, the objects
 /// under `ExampleIds`, every write by the person at the station.
@@ -525,9 +545,20 @@ impl VenueInMemory {
         }
     }
 
-    pub fn ports(&self) -> VenueSettingsPorts<'_, InMemoryWriteUnit<InMemoryVenueSettings>> {
+    pub fn ports(
+        &self,
+    ) -> VenueSettingsPorts<'_, InMemoryWriteUnit<InMemoryVenueSettings>, NoStepInMemory> {
+        self.ports_with(&NoStepInMemory)
+    }
+
+    /// The ports, the steps of the recipes that name an appliance those given.
+    pub fn ports_with<'a, L>(
+        &'a self,
+        steps: &'a L,
+    ) -> VenueSettingsPorts<'a, InMemoryWriteUnit<InMemoryVenueSettings>, L> {
         VenueSettingsPorts {
             unit: &self.unit,
+            steps,
             ids: &self.ids,
             station_time: &self.station_time,
             actor: &self.actor,
@@ -575,7 +606,7 @@ impl VenueOnSqlite {
         }
     }
 
-    pub async fn ports(&self) -> VenueSettingsPorts<'_, SqliteWriteUnit> {
+    pub async fn ports(&self) -> VenueSettingsPorts<'_, SqliteWriteUnit, StepsOfRecipes> {
         self.venue.ports().await
     }
 
@@ -593,8 +624,8 @@ impl VenueOnSqlite {
 /// November, 30 hours a week over 46 weeks from 1 September, and seven fixed charges of 1 035 € a
 /// month on 1 December, the bank's 90 € until 31 October and 100 € from 1 November. Gives the
 /// charges as the last write answers them.
-pub async fn the_settings_of_the_mockup<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn the_settings_of_the_mockup<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
 ) -> ShownFixedCharges
 where
     U: VenueSettingsUnit<E>,
@@ -770,4 +801,76 @@ pub fn charge_lines(charges: &ShownFixedCharges) -> Vec<(String, String, String)
             )
         })
         .collect()
+}
+
+/// Recipes and the venue with its appliances on the SQLite of a temporary folder, composed as the
+/// application composes them (CPT-11.9), every write by the person at the station.
+pub struct RecipesAndVenueOnSqlite {
+    pub on: VenueOnSqlite,
+    pub recipes: Recipes,
+}
+
+impl RecipesAndVenueOnSqlite {
+    pub async fn at(now: &str) -> Self {
+        let on = VenueOnSqlite::at(now).await;
+        let station = on
+            .database
+            .station(&UuidV7Generator)
+            .await
+            .expect("the station");
+        let recipes = Recipes::of_the_person_at_the_station(
+            &on.database,
+            station,
+            Arc::new(FixedClock::at(time(now))),
+            Arc::new(UuidV7Generator),
+        );
+        Self { on, recipes }
+    }
+
+    pub async fn venue(&self) -> VenueSettingsPorts<'_, SqliteWriteUnit, StepsOfRecipes> {
+        self.on.ports().await
+    }
+
+    /// A recipe yielding a kilogram: its identifier.
+    pub async fn recipe(&self, name: &str) -> Uuid {
+        let creation = json!({ "name": name, "yield": { "value": "1", "unit": "kilogram" } });
+        let created = create_recipe_inner(&self.recipes.ports(), arguments(creation))
+            .await
+            .unwrap_or_else(|e| panic!("the recipe: {e:?}"));
+        id_of(&created.id)
+    }
+
+    /// A step of the recipe written as the JSON a tool sends: the step answered.
+    pub async fn step(&self, recipe: Uuid, step: Value) -> Value {
+        let added = add_step_inner(&self.recipes.ports(), recipe, arguments(step)).await;
+        json_of(added.unwrap_or_else(|e| panic!("the step: {e:?}")))
+    }
+
+    /// An appliance created from what was typed: its identifier.
+    pub async fn appliance(&self, name: &str, power: &str, utilisation: &str) -> Uuid {
+        let creation = json!({ "name": name, "power": power, "utilisation": utilisation });
+        let created = create_appliance_inner(&self.venue().await, arguments(creation))
+            .await
+            .unwrap_or_else(|e| panic!("the appliance: {e:?}"));
+        id_of(&created.id)
+    }
+
+    /// The recipe as `read_recipe_inner` answers it, as JSON.
+    pub async fn read(&self, recipe: Uuid) -> Value {
+        let read = read_recipe_inner(&self.recipes.ports(), recipe).await;
+        json_of(read.unwrap_or_else(|e| panic!("the recipe: {e:?}")))
+    }
+
+    /// The latest entries of the change journal, the latest last.
+    pub async fn latest_entries(&self, count: usize) -> Vec<RecordedEntry> {
+        let asked = EntriesAsked {
+            count,
+            before: None,
+            actor: None,
+        };
+        let reads = SqliteReadUnit::new(self.on.database.pool().clone());
+        let mut latest = reads.latest_entries(asked).await.expect("the entries");
+        latest.reverse();
+        latest
+    }
 }

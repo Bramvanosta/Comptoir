@@ -7,6 +7,7 @@ use std::fmt::Display;
 
 use comptoir_journal::{Actor, Entries, Outcome, WriteUnit};
 use comptoir_kernel::{Duration, IdGenerator, Refusal, shown_count, shown_duration};
+use comptoir_profitability::ApplianceRepository;
 use comptoir_purchasing::{
     self as purchasing, ArticleAddition, ArticleDescription, ArticleReading, ArticleRepository,
     create_article_in_a_unit, list_articles,
@@ -35,7 +36,7 @@ use crate::contract::{
     RecipeCreatedFromDraft, RecipeDraft, sentence_of,
 };
 use crate::profitability::CostsPorts;
-use crate::recipes::{NoApplianceOfTheVenue, as_recipes_read_it};
+use crate::recipes::{AppliancesOfProfitability, as_recipes_read_it};
 
 /// What a draft is matched to: the articles of the station that are not packaging, as Recipes
 /// reads them, and its recipes by their names; beside them, what the screen draws on the line of
@@ -290,8 +291,10 @@ pub async fn create_recipe_from_draft_inner<U, I, E>(
 ) -> Result<RecipeCreatedFromDraft, ErrorDto>
 where
     U: WriteUnit<Error = E> + ArticleReading<Error = E>,
-    U::Stores:
-        ArticleRepository<Error = E> + RecipeRepository<Error = E> + CategoryRepository<Error = E>,
+    U::Stores: ArticleRepository<Error = E>
+        + RecipeRepository<Error = E>
+        + CategoryRepository<Error = E>
+        + ApplianceRepository<Error = E>,
     I: Ingredients<U::Stores, Error = E>,
     E: Display + std::error::Error + Send + Sync + 'static,
 {
@@ -319,7 +322,7 @@ where
         steps,
     };
     let (ingredients, ids) = (ports.ingredients, ports.ids);
-    let appliances = NoApplianceOfTheVenue::<E>::new();
+    let appliances = AppliancesOfProfitability::new(ports.unit);
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
         for new in &new_articles {
             let addition = create_article_in_a_unit(stores, entries, &new.article).await?;

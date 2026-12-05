@@ -1,5 +1,7 @@
 //! Recipes composed at the root of the application: its use cases on the stores of SQLite, with
-//! what Recipes reads of Purchasing, the identifiers and the actor of every write. What it reads of
+//! what Recipes reads of Purchasing and of Profitability, the identifiers and the actor of every
+//! write. What it reads of Profitability: the appliances of the venue its steps use, inside a unit
+//! and outside any (`AppliancesOfProfitability`, CPT-11.9). What it reads of
 //! Purchasing: the article of a component, read through the stores of the unit that adds or
 //! changes the component, which keeps the article from deletion until it ends, and the
 //! ingredients a recipe is shown with, read by their identifiers outside any unit. Recipes never
@@ -9,22 +11,23 @@
 //! command: the application and the journeys' shell compose the person at the station
 //! (`Recipes::of_the_person_at_the_station`).
 
-use std::marker::PhantomData;
 use std::sync::Arc;
 
-use comptoir_journal::{Actor, ChangeRecorder, Source, StationId, WriteUnit};
-use comptoir_kernel::{Clock, IdGenerator, Name};
+use comptoir_journal::{Actor, ChangeRecorder, Entries, Source, StationId, WriteUnit};
+use comptoir_kernel::{Clock, IdGenerator, Name, folded_for_a_search};
+use comptoir_profitability::ApplianceRepository as _;
 use comptoir_purchasing::{ArticlesByIdentifier, ArticlesKeptFromDeletion};
 use comptoir_recipes::{
     Appliance, ApplianceId, ApplianceReading, Appliances, Article, ArticleId, ArticleType,
     CategoryReading, CategoryRepository, Ingredient, IngredientReading, Ingredients,
     RecipeAndWhatItHolds, RecipeAndWhatItHoldsReading, RecipeId, RecipeReading, RecipeRepository,
-    article_ids_of, nested_recipe_ids_of,
+    appliance_ids_of, article_ids_of, link_steps_in_a_unit, nested_recipe_ids_of,
 };
 use comptoir_sqlite::{Database, SqliteReadUnit, SqliteStores, SqliteWriteUnit};
 use uuid::Uuid;
 
 use crate::purchasing::SqliteFailure;
+use crate::venue::StepsNamingAnAppliance;
 
 /// An article of Purchasing as a recipe reads it: its identifier, its name as it is written, its
 /// type and the unit it is dosed in.
@@ -141,52 +144,145 @@ where
     }
 }
 
-/// The appliances of the venue as Recipes reads them, until CPT-11.9 composes Profitability with
-/// Recipes: none. A step written with the name of an appliance keeps it as a name without an
-/// appliance, as in M1, and an appliance given by its identifier is unknown; so no step holds an
-/// appliance of the venue yet, and a recipe is read with none (`NO_APPLIANCE`).
-pub struct NoApplianceOfTheVenue<E>(PhantomData<fn() -> E>);
-
-impl<E> NoApplianceOfTheVenue<E> {
-    pub fn new() -> Self {
-        Self(PhantomData)
+/// An appliance of Profitability as a step reads it: its identifier and its name as it is written
+/// now.
+pub(crate) fn as_a_step_reads_it(appliance: &comptoir_profitability::Appliance) -> Appliance {
+    Appliance {
+        id: Uuid::from(appliance.id()).into(),
+        name: appliance.name().clone(),
     }
 }
 
-impl<E> Default for NoApplianceOfTheVenue<E> {
-    fn default() -> Self {
-        Self::new()
+fn in_profitability(id: ApplianceId) -> comptoir_profitability::ApplianceId {
+    Uuid::from(id).into()
+}
+
+/// The appliances of the venue the ids name, each once, from every appliance of Profitability; or
+/// the failure of the first asked that none answers, which only a store kept corrupted meets: no
+/// appliance is deleted (Q-1105).
+fn appliances_named_by<E>(
+    ids: &[ApplianceId],
+    every_one: &[comptoir_profitability::Appliance],
+    fault: impl Fn(String) -> E,
+) -> Result<Vec<Appliance>, E> {
+    let mut read: Vec<Appliance> = Vec::new();
+    for &id in ids {
+        if read.iter().any(|appliance| appliance.id == id) {
+            continue;
+        }
+        let found = every_one
+            .iter()
+            .find(|appliance| appliance.id() == in_profitability(id))
+            .ok_or_else(|| fault(format!("the appliance {id} of a step is not kept")))?;
+        read.push(as_a_step_reads_it(found));
+    }
+    Ok(read)
+}
+
+/// The appliances of Profitability as Recipes reads them: inside a write unit through its stores
+/// (`Appliances`), which keep an appliance from any other change until the unit ends, a name
+/// matched as Profitability tells two names apart, without their accents and in lower case; and
+/// outside any unit through `R` (`ApplianceReading`), every appliance in one read. Recipes never
+/// names Profitability: an appliance is restated here in the words of a step.
+pub struct AppliancesOfProfitability<'a, R> {
+    reading: &'a R,
+}
+
+impl<'a, R> AppliancesOfProfitability<'a, R> {
+    /// The appliances, read outside any unit through `reading`.
+    pub fn new(reading: &'a R) -> Self {
+        Self { reading }
     }
 }
 
-impl<S, E> Appliances<S> for NoApplianceOfTheVenue<E> {
-    type Error = E;
-
-    async fn find_appliance(&self, _: &mut S, _: ApplianceId) -> Result<Option<Appliance>, E> {
-        Ok(None)
-    }
-
-    async fn find_appliance_named(&self, _: &mut S, _: &Name) -> Result<Option<Appliance>, E> {
-        Ok(None)
+impl<R> Clone for AppliancesOfProfitability<'_, R> {
+    fn clone(&self) -> Self {
+        *self
     }
 }
 
-impl<E> ApplianceReading for NoApplianceOfTheVenue<E> {
-    type Error = E;
+impl<R> Copy for AppliancesOfProfitability<'_, R> {}
 
-    async fn appliances_of_steps(&self, _: &[ApplianceId]) -> Result<Vec<Appliance>, E> {
-        Ok(Vec::new())
+impl<S, R> Appliances<S> for AppliancesOfProfitability<'_, R>
+where
+    S: comptoir_profitability::ApplianceRepository,
+{
+    type Error = S::Error;
+
+    async fn find_appliance(
+        &self,
+        stores: &mut S,
+        id: ApplianceId,
+    ) -> Result<Option<Appliance>, S::Error> {
+        let found = stores
+            .find_appliance_for_change(in_profitability(id))
+            .await?;
+        Ok(found.as_ref().map(as_a_step_reads_it))
+    }
+
+    async fn find_appliance_named(
+        &self,
+        stores: &mut S,
+        name: &Name,
+    ) -> Result<Option<Appliance>, S::Error> {
+        let folded = folded_for_a_search(name.value());
+        let every_one = stores.every_appliance_for_change().await?;
+        Ok(every_one
+            .iter()
+            .find(|appliance| appliance.folded_name() == folded)
+            .map(as_a_step_reads_it))
     }
 }
 
-/// The appliances of the venue a step is shown with until CPT-11.9 composes them: none, as no
-/// step holds one (`NoApplianceOfTheVenue`).
-pub const NO_APPLIANCE: &[Appliance] = &[];
+impl<R> ApplianceReading for AppliancesOfProfitability<'_, R>
+where
+    R: comptoir_profitability::ApplianceReading<Error = SqliteFailure>,
+{
+    type Error = SqliteFailure;
+
+    async fn appliances_of_steps(
+        &self,
+        ids: &[ApplianceId],
+    ) -> Result<Vec<Appliance>, SqliteFailure> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let every_one = self.reading.list_appliances().await?;
+        appliances_named_by(ids, &every_one, |why| SqliteFailure::Decode(why.into()))
+    }
+}
+
+/// The steps of the recipes on SQLite that name an appliance, linked to it in the unit that creates
+/// or renames it (`link_steps_in_a_unit` of Recipes), the appliance read through the stores of that
+/// unit (`AppliancesOfProfitability`), which hold it already.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct StepsOfRecipes;
+
+impl StepsNamingAnAppliance<SqliteStores> for StepsOfRecipes {
+    type Error = SqliteFailure;
+
+    async fn link_steps_named_as(
+        &self,
+        stores: &mut SqliteStores,
+        entries: &mut Entries,
+        appliance: &comptoir_profitability::Appliance,
+    ) -> Result<(), SqliteFailure> {
+        let id: ApplianceId = Uuid::from(appliance.id()).into();
+        let appliances = AppliancesOfProfitability::new(&());
+        let linked =
+            link_steps_in_a_unit(stores, entries, &appliances, appliance.name(), id).await?;
+        // The unit holds the appliance it created or renamed: only a store at fault does not.
+        linked
+            .map(|_| ())
+            .map_err(|refusal| SqliteFailure::Decode(refusal.message.into()))
+    }
+}
 
 /// What a recipe is read with, through the stores of one read transaction: the recipe with its
 /// components (one statement) and its steps (one), the articles its ingredients are of, as
 /// Recipes reads them (`IngredientsOfPurchasing`, one), and the recipes its components nest (one),
-/// each once: four statements whatever the number of its components. Read through `stores` alone,
+/// each once: four statements whatever the number of its components; and, when a step uses an
+/// appliance of the venue, every appliance, its steps' named among them (one). Read through `stores` alone,
 /// so that it sees the database as it was at the first read of the transaction.
 pub async fn recipe_and_what_it_holds_in(
     stores: &mut SqliteStores,
@@ -203,12 +299,18 @@ pub async fn recipe_and_what_it_holds_in(
     let nested_recipes = stores
         .nested_recipes_of_components_for_change(&nested_recipe_ids_of(&recipe))
         .await?;
+    let ids = appliance_ids_of(&recipe);
+    let appliances = if ids.is_empty() {
+        Vec::new()
+    } else {
+        let every_one = stores.every_appliance_for_change().await?;
+        appliances_named_by(&ids, &every_one, |why| SqliteFailure::Decode(why.into()))?
+    };
     Ok(Some(RecipeAndWhatItHolds {
         recipe,
         ingredients,
         nested_recipes,
-        // No step holds an appliance of the venue until CPT-11.9 composes them.
-        appliances: Vec::new(),
+        appliances,
     }))
 }
 
@@ -267,13 +369,15 @@ impl<E, U> RecipesUnit<E> for U where
 
 /// What the operations of Recipes go through: the write unit, the articles of Purchasing read
 /// inside it (`ingredients`) and outside any (`ingredient_reading`), a recipe and what it holds
-/// read at one time (`recipe_reading`), what gives an identifier, and the actor every write is
-/// journaled with.
-pub struct RecipesPorts<'a, U, I, R, S> {
+/// read at one time (`recipe_reading`), the appliances of the venue read inside the unit and
+/// outside any (`appliances`), what gives an identifier, and the actor every write is journaled
+/// with.
+pub struct RecipesPorts<'a, U, I, R, S, A> {
     pub unit: &'a U,
     pub ingredients: &'a I,
     pub ingredient_reading: R,
     pub recipe_reading: S,
+    pub appliances: A,
     pub ids: &'a dyn IdGenerator,
     pub actor: &'a Actor,
 }
@@ -317,7 +421,6 @@ impl Recipes {
         }
     }
 
-    /// The ports the operations take.
     /// A write unit of Recipes on the same database whose writes start from `source`, such as a
     /// recipe created from a photo of its sheet (CPT-24.6): the actor stays the one of Recipes.
     pub fn unit_from(&self, source: Source) -> SqliteWriteUnit {
@@ -334,6 +437,7 @@ impl Recipes {
         self.ids.as_ref()
     }
 
+    /// The ports the operations take.
     pub fn ports(
         &self,
     ) -> RecipesPorts<
@@ -342,12 +446,14 @@ impl Recipes {
         IngredientsOfPurchasing,
         IngredientsReadFromPurchasing<'_, SqliteWriteUnit>,
         &RecipeReadAtOneTime,
+        AppliancesOfProfitability<'_, SqliteWriteUnit>,
     > {
         RecipesPorts {
             unit: &self.unit,
             ingredients: &IngredientsOfPurchasing,
             ingredient_reading: IngredientsReadFromPurchasing::new(&self.unit),
             recipe_reading: &self.recipe_reading,
+            appliances: AppliancesOfProfitability::new(&self.unit),
             ids: self.ids.as_ref(),
             actor: &self.actor,
         }

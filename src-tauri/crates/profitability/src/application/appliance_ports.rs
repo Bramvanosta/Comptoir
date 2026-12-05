@@ -59,6 +59,13 @@ pub trait ApplianceRepository {
         id: ApplianceId,
     ) -> impl Future<Output = Result<Option<Appliance>, Self::Error>>;
 
+    /// Every appliance of the venue as it is now, in no order that is promised, each kept from any
+    /// other change until the unit ends, in one read: what a step written in the unit is matched
+    /// against by its name, and what the steps of a recipe read in one transaction are named by.
+    fn every_appliance_for_change(
+        &mut self,
+    ) -> impl Future<Output = Result<Vec<Appliance>, Self::Error>>;
+
     /// Keeps the appliance, unless one has its name already, whatever its accents and the case of
     /// its letters (`Appliance::folded_name`): the stores hold that a name belongs to one
     /// appliance, and answer it as a value. An identifier another appliance has already is a

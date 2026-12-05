@@ -165,6 +165,10 @@ impl ApplianceRepository for InMemoryVenueSettings {
         self.appliances.find_appliance_for_change(id).await
     }
 
+    async fn every_appliance_for_change(&mut self) -> Result<Vec<Appliance>, InMemoryFailure> {
+        self.appliances.every_appliance_for_change().await
+    }
+
     async fn add_appliance(
         &mut self,
         appliance: &Appliance,

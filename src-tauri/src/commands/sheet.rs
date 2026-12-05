@@ -47,8 +47,8 @@ impl Printing {
 
 /// The technical sheet of the recipe that has the identifier, on the day it is at the station,
 /// saying whether it can be printed there.
-pub async fn read_shown_recipe_sheet_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn read_shown_recipe_sheet_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     station_time: &dyn StationTime,
     printing: Printing,
     id: Uuid,

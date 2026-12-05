@@ -47,8 +47,8 @@ const NOUN_WITHOUT_ITS_YIELD: &str = "the noun of a piece of a yield is given wi
 
 /// Every recipe with its name, its yield and its category, without its components, sorted by its
 /// name whatever the case of its letters.
-pub async fn list_recipes_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn list_recipes_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
 ) -> Result<Recipes, ErrorDto>
 where
     U: RecipesUnit<E>,
@@ -62,8 +62,8 @@ where
 
 /// The recipe that has the identifier, with its components in their order, each with its
 /// ingredient or the recipe it nests, and its steps in their order with their totals.
-pub async fn read_recipe_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn read_recipe_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     id: Uuid,
 ) -> Result<Recipe, ErrorDto>
 where
@@ -79,8 +79,8 @@ where
 
 /// The recipe that has the identifier as its page shows it: its yield and its batch written, and
 /// each component with its quantity written and whether minus can take a nudge from it.
-pub async fn read_recipe_on_its_page_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn read_recipe_on_its_page_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     id: Uuid,
 ) -> Result<RecipeOnItsPage, ErrorDto>
 where
@@ -97,8 +97,8 @@ where
 
 /// The recipe that has the identifier, expanded: it and every recipe it contains, each once with
 /// its own components, a nested recipe by its identifier.
-pub async fn read_expanded_recipe_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn read_expanded_recipe_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     id: Uuid,
 ) -> Result<ExpandedRecipe, ErrorDto>
 where
@@ -138,8 +138,8 @@ where
 
 /// What uses the recipe that has the identifier: the recipes that hold it as a component,
 /// directly, each once, in the order of their names.
-pub async fn read_recipe_uses_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn read_recipe_uses_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     id: Uuid,
 ) -> Result<RecipeUses, ErrorDto>
 where
@@ -153,8 +153,8 @@ where
 }
 
 /// Creates a recipe without a component, its creation journaled with the actor of the ports.
-pub async fn create_recipe_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn create_recipe_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     creation: RecipeCreation,
 ) -> Result<Recipe, ErrorDto>
 where
@@ -220,8 +220,8 @@ where
 
 /// Changes the fields the change gives of the recipe that has the identifier, each change
 /// journaled with the actor of the ports, then reads the recipe as `read_recipe_inner` reads it.
-pub async fn change_recipe_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn change_recipe_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     id: Uuid,
     change: RecipeChange,
 ) -> Result<Recipe, ErrorDto>
@@ -237,8 +237,8 @@ where
 
 /// Changes the fields the change gives of the recipe that has the identifier as
 /// `change_recipe_inner` does, then reads it as its page shows it.
-pub async fn change_recipe_on_its_page_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn change_recipe_on_its_page_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     id: Uuid,
     change: RecipeChange,
 ) -> Result<RecipeOnItsPage, ErrorDto>
@@ -252,8 +252,8 @@ where
 }
 
 /// Judges the change whole, then changes the recipe, or answers why not.
-async fn recipe_changed<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+async fn recipe_changed<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     id: Uuid,
     change: RecipeChange,
 ) -> Result<(), ErrorDto>
@@ -334,8 +334,8 @@ where
 /// Makes a copy of the recipe that has the identifier, with its category, its yield, its
 /// components and its steps, each creation journaled with the actor of the ports, then reads the
 /// copy as `read_recipe_inner` reads it.
-pub async fn duplicate_recipe_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn duplicate_recipe_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     id: Uuid,
 ) -> Result<Recipe, ErrorDto>
 where
@@ -365,8 +365,8 @@ where
 
 /// Deletes the recipe that has the identifier when no other holds it, with its components and its
 /// steps, each deletion journaled with the actor of the ports.
-pub async fn delete_recipe_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn delete_recipe_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     id: Uuid,
 ) -> Result<(), ErrorDto>
 where
@@ -705,6 +705,7 @@ pub(super) fn step_of(step: &recipes::Step, appliances: &[Appliance]) -> Step {
         appliance: step
             .appliance()
             .map(|used| used.appliance.name_among(appliances).value().to_string()),
+        appliance_id: content.appliance_id.map(|id| id.to_string()),
         appliance_time: content.appliance_time.map(minutes),
         resting_time: content.resting_time.map(minutes),
     }

@@ -77,8 +77,8 @@ fn hours_said(hours: &Ratio) -> String {
 
 /// The hourly cost of the workshop on the day read, today at the venue, with the fixed charges per
 /// month of that day, read through the unit outside any write.
-pub(super) async fn workshop_hourly_cost_shown<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub(super) async fn workshop_hourly_cost_shown<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
 ) -> Result<ShownWorkshopHourlyCost, ErrorDto>
 where
     U: VenueSettingsUnit<E>,
@@ -166,8 +166,8 @@ fn shown_hours(held: &HeldValue<ProductionHours>, today: &CalendarDay) -> ShownH
 
 /// The target hourly rate, the production hours and the hourly cost of the workshop, today at the
 /// venue, as Établissement shows them.
-pub async fn read_work_settings_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn read_work_settings_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
 ) -> Result<ShownWorkSettings, ErrorDto>
 where
     U: VenueSettingsUnit<E>,
@@ -216,8 +216,8 @@ where
 
 /// Sets the target hourly rate from a day, the days before keeping theirs, its creation journaled
 /// with the actor of the ports.
-pub async fn set_target_hourly_rate_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn set_target_hourly_rate_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     setting: RateSetting,
 ) -> Result<ShownWorkSettings, ErrorDto>
 where
@@ -236,8 +236,8 @@ where
 }
 
 /// Corrects the amount of a dated rate, its date kept, journaled with the actor of the ports.
-pub async fn correct_target_hourly_rate_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn correct_target_hourly_rate_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     id: Uuid,
     correction: RateCorrection,
 ) -> Result<ShownWorkSettings, ErrorDto>
@@ -256,8 +256,8 @@ where
 }
 
 /// Removes a dated rate from the history, journaled with the actor of the ports.
-pub async fn remove_target_hourly_rate_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn remove_target_hourly_rate_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     id: Uuid,
 ) -> Result<ShownWorkSettings, ErrorDto>
 where
@@ -277,8 +277,8 @@ where
 
 /// Sets the production hours from a day, the days before keeping theirs, their creation journaled
 /// with the actor of the ports.
-pub async fn set_production_hours_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn set_production_hours_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     setting: HoursSetting,
 ) -> Result<ShownWorkSettings, ErrorDto>
 where
@@ -300,8 +300,8 @@ where
 }
 
 /// Corrects dated production hours, their date kept, journaled with the actor of the ports.
-pub async fn correct_production_hours_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn correct_production_hours_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     id: Uuid,
     correction: HoursCorrection,
 ) -> Result<ShownWorkSettings, ErrorDto>
@@ -323,8 +323,8 @@ where
 }
 
 /// Removes dated production hours from the history, journaled with the actor of the ports.
-pub async fn remove_production_hours_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn remove_production_hours_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     id: Uuid,
 ) -> Result<ShownWorkSettings, ErrorDto>
 where
@@ -339,14 +339,16 @@ where
     read_work_settings_inner(ports).await
 }
 
-pub(super) fn with_ids<'a, U>(ports: &VenueSettingsPorts<'a, U>) -> WorkSettingWithIdsPorts<'a, U> {
+pub(super) fn with_ids<'a, U, L>(
+    ports: &VenueSettingsPorts<'a, U, L>,
+) -> WorkSettingWithIdsPorts<'a, U> {
     WorkSettingWithIdsPorts {
         writes: ports.unit,
         ids: ports.ids,
     }
 }
 
-pub(super) fn writes<'a, U>(ports: &VenueSettingsPorts<'a, U>) -> WorkSettingPorts<'a, U> {
+pub(super) fn writes<'a, U, L>(ports: &VenueSettingsPorts<'a, U, L>) -> WorkSettingPorts<'a, U> {
     WorkSettingPorts { writes: ports.unit }
 }
 

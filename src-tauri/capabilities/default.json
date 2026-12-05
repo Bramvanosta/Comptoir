@@ -58,6 +58,7 @@
     "allow-change-step",
     "allow-move-step",
     "allow-remove-step",
+    "allow-link-name-to-appliance",
     "allow-list-categories",
     "allow-create-category",
     "allow-change-category",
