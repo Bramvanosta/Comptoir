@@ -1114,6 +1114,18 @@ Claude's calls, 2026-12-05, for CPT-12.1; Bram can reverse each. Nothing of them
 - Deleting a charge journals the deletion of each amount, from the latest, then of the charge, as deleting an offer does with its prices.
 - The read of the charges gives every charge with all its amounts, in the order of their names in French, and their total per month on the day asked, or today at the venue (`StationTime::today`) when none is; a charge whose first amount comes later counts for nothing.
 
+### The target hourly rate and the production hours in the core
+
+Claude's calls, 2026-12-05, for CPT-12.2; Bram can reverse each. Nothing of them shows on a screen yet: the settings have no table until CPT-12.7, no command until CPT-12.8 and no screen until CPT-12.4.
+
+- Each setting is a history of dated values (`History<TargetHourlyRate>`, `History<ProductionHours>`), one per day, listed from the latest, each value with an identifier of its own (UUID v7), as an amount of a fixed charge has: the journal names a value by it, and a correction or a removal addresses it. The production hours are one value of two fields, the hours per week and the weeks worked per year, changed together from a date, as the mockup shows them on one line.
+- The hours per week are an exact ratio, so 37,5 h is typed as it is, above zero and 168 at most; the weeks worked per year a whole number from 1 to 52; the rate an amount above zero. The hours are checked before the weeks, so one refusal names one field.
+- A value has no bound on its date: a rise is typed ahead and counts from its day. Correcting a value changes its value, never its date; a wrong date is a new value, then the wrong one removed, as for the amounts of a fixed charge.
+- Removing a value is allowed even for the last one of a setting, unlike the only amount of a fixed charge: a venue has no rate and no production hours until they are typed, so a history may be empty, and the setting then reads as missing (`MissingWorkSetting`), which CPT-11.3 and CPT-12.3 turn into a cost said incomplete.
+- The history says each value with its first day and its last, the day before the next value (`held_values`), so the screen of CPT-12.4 writes "du 1er sept. au 31 oct." without computing it.
+- One outcome for every refusal of both settings (`WorkSettingOutcome`), each with its field (`date`, `amount`, `hoursPerWeek`, `weeksPerYear`); a second value on a day names the setting and the day.
+- One port for both settings (`WorkSettingRepository`, `WorkSettingReading`) with the methods of each named for it, as the other ports are, so that CPT-12.7 writes one adapter; the use cases share one body for both through a private trait of the application.
+
 ### The icon picker by the groups of the catalogue
 
 Decided by Bram on 2026-12-06, at the acceptance of 0.1.0-rc.6 ("Il me semblait que sur la maquette on mettait les icônes par catégorie comme un sélecteur d'emoji ?"): the grid follows the validated mockup of the popovers. While nothing is typed, the popover of an icon, of a recipe, an article or a category ("…"), shows the whole catalogue of `@comptoir/icons` by its nine groups, each under its name pinned at the top of the grid while it is in view, with no title above the search; the icon the object has is marked, highlighted and scrolled into view. Under the grid, past a line, a bar has the icon of each group: a press scrolls the grid to it, and the group in view is pressed. The arrows move by row within a group and from one group to the next. A text typed is searched by the core, its icons in one grid without groups nor bar, as the emoji picker answers a search. The suggestions of the name stay in the row of seven of the form of a category (gaps.md, G-rc6-1).
