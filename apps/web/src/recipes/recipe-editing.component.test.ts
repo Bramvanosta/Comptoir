@@ -987,7 +987,7 @@ test("Recette rc.5 A: the offer of an ingredient is said under the pointer, its 
   answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: [DAIRY_PLAQUE, WHOLESALER_CARTON] },
+    answer: { offers: [DAIRY_PLAQUE, WHOLESALER_CARTON], variants: [] },
   });
   const pinnedLine: ComponentOnItsPage =
     BUTTER_LINE.kind === "ingredient"
@@ -1048,7 +1048,7 @@ async function openTheTartPinnedOnTheCarton(page: Page, state: string): Promise<
   answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: [NOTED_PLAQUE, DETAILED_CARTON] },
+    answer: { offers: [NOTED_PLAQUE, DETAILED_CARTON], variants: [] },
   });
   await openTheFullTart(page, state, { ...THE_FULL_TART, recipe });
 }

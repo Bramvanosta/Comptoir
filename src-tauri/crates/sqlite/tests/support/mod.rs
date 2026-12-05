@@ -6,7 +6,9 @@ use std::sync::Arc;
 use comptoir_journal::testing::IdsInOrder;
 use comptoir_journal::{ChangeRecorder, RecordedEntry};
 use comptoir_purchasing::testing::contract::{PurchasingHarness, recorder};
-use comptoir_purchasing::{ArticleId, ArticleUse, ArticleUses, OfferId, OfferRepository};
+use comptoir_purchasing::{
+    ArticleId, ArticleUse, ArticleUses, OfferId, OfferRepository, VariantId,
+};
 use comptoir_sqlite::test_database::TestDatabase;
 use comptoir_sqlite::{SqliteStores, SqliteWriteUnit};
 
@@ -48,6 +50,14 @@ impl ArticleUses<SqliteStores> for OffersUseAnArticle {
         &self,
         _: &mut SqliteStores,
         _: OfferId,
+    ) -> Result<Vec<ArticleUse>, sqlx::Error> {
+        Ok(Vec::new())
+    }
+
+    async fn uses_of_variant(
+        &self,
+        _: &mut SqliteStores,
+        _: VariantId,
     ) -> Result<Vec<ArticleUse>, sqlx::Error> {
         Ok(Vec::new())
     }

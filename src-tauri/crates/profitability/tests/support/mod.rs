@@ -7,7 +7,8 @@ pub mod example_set;
 use comptoir_kernel::{Amount, CalendarDay, Conversion, Quantity, Ratio, Unit, UnitPrice};
 use comptoir_profitability::{
     ArticleId, ArticlePrice, ArticleToCost, ComponentId, ComponentToCost, IngredientToCost,
-    NestedRecipeToCost, NoUnitPriceReason, OfferId, OfferToCost, RecipeId, RecipeToCost,
+    NestedRecipeToCost, NoUnitPriceReason, OfferId, OfferToCost, RecipeId, RecipeToCost, VariantId,
+    VariantToCost,
 };
 use uuid::Uuid;
 
@@ -60,6 +61,7 @@ pub fn an_article_to_cost() -> ArticleToCostBuilder {
         priced_on: None,
         conversions: Vec::new(),
         offers: Vec::new(),
+        variants: Vec::new(),
     })
 }
 
@@ -99,6 +101,7 @@ impl ArticleToCostBuilder {
             id: OfferId::from(offer),
             price,
             priced_on: None,
+            variant_id: None,
         });
         self
     }
@@ -121,6 +124,43 @@ impl ArticleToCostBuilder {
             id: OfferId::from(offer),
             price,
             priced_on: Some(day),
+            variant_id: None,
+        });
+        self
+    }
+
+    /// A variant of the article after those given before, named, with the unit price at its
+    /// preferred offer and its conversions.
+    pub fn with_variant(
+        mut self,
+        variant: Uuid,
+        name: &str,
+        price: ArticlePrice,
+        conversions: impl IntoIterator<Item = Conversion>,
+    ) -> Self {
+        self.0.variants.push(VariantToCost {
+            id: VariantId::from(variant),
+            name: name.to_string(),
+            price,
+            priced_on: None,
+            conversions: conversions.into_iter().collect(),
+        });
+        self
+    }
+
+    /// An offer of the article in the variant given, after those given before, with the unit price
+    /// at that offer.
+    pub fn with_offer_of_variant(
+        mut self,
+        offer: Uuid,
+        variant: Uuid,
+        price: ArticlePrice,
+    ) -> Self {
+        self.0.offers.push(OfferToCost {
+            id: OfferId::from(offer),
+            price,
+            priced_on: None,
+            variant_id: Some(VariantId::from(variant)),
         });
         self
     }
@@ -143,6 +183,7 @@ pub fn an_ingredient() -> IngredientBuilder {
         article_id: ArticleId::from(Uuid::from_u128(EXAMPLE_ARTICLE_ID)),
         quantity_bought: Quantity::of(250, Unit::Gram),
         offer_id: None,
+        variant_id: None,
     })
 }
 
@@ -162,6 +203,12 @@ impl IngredientBuilder {
     /// Pinned on the offer given of its article, in place of the preferred one.
     pub fn pinned_on(mut self, offer: Uuid) -> Self {
         self.0.offer_id = Some(OfferId::from(offer));
+        self
+    }
+
+    /// Asking for the variant given of its article, costed at the preferred offer of that variant.
+    pub fn asking_for(mut self, variant: Uuid) -> Self {
+        self.0.variant_id = Some(VariantId::from(variant));
         self
     }
 

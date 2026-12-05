@@ -17,8 +17,8 @@ use comptoir_purchasing::{
     ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, DeleteOfferOutcome, DeleteOfferPorts,
     DeleteOfferRequest, ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer,
     MAXIMUM_DETAIL_LENGTH, MAXIMUM_LINK_LENGTH, MAXIMUM_OFFER_NOTE_LENGTH,
-    MAXIMUM_PACK_NAME_LENGTH, OfferField, add_offer, change_offer, choose_preferred_offer,
-    delete_offer, list_offers_of_article,
+    MAXIMUM_PACK_NAME_LENGTH, OfferField, OffersAndVariants, add_offer, change_offer,
+    choose_preferred_offer, delete_offer, list_offers_and_variants_of_article,
 };
 use uuid::Uuid;
 
@@ -28,6 +28,7 @@ use super::input::{
     typed_quantity,
 };
 use super::unit_prices::unit_price_of;
+use super::variants::shown_variant;
 use crate::contract::{
     CurrentPrice, DifferenceWay, ErrorDto, Named, Offer, OfferAddition, OfferChange, OfferDetails,
     OfferDifference, OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice,
@@ -64,7 +65,8 @@ where
     E: Display,
 {
     let today = ports.station_time.today();
-    let offers = offers_of_article(ports, article_id).await?;
+    let OffersAndVariants { offers, variants } =
+        offers_and_variants_of_article(ports, article_id).await?;
     let preferred = offers
         .iter()
         .find(|listed| listed.offer.is_preferred())
@@ -80,6 +82,7 @@ where
                 )
             })
             .collect(),
+        variants: variants.iter().map(shown_variant).collect(),
     })
 }
 
@@ -92,7 +95,22 @@ where
     U: PurchasingUnit<E>,
     E: Display,
 {
-    let listed = list_offers_of_article(
+    Ok(offers_and_variants_of_article(ports, article_id)
+        .await?
+        .offers)
+}
+
+/// The offers of the article that has the identifier, in the order of their list, and its
+/// variants, in theirs, or its refusal.
+pub(super) async fn offers_and_variants_of_article<U, A, R, E>(
+    ports: &PurchasingPorts<'_, U, A, R>,
+    article_id: Uuid,
+) -> Result<OffersAndVariants, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    E: Display,
+{
+    let listed = list_offers_and_variants_of_article(
         ListOffersOfArticlePorts {
             articles: ports.unit,
             offers: ports.unit,
@@ -138,6 +156,7 @@ where
         pack_size: typed_quantity("packSize", &addition.pack_size)?,
         pack_name: addition.pack_name,
         details: typed.clone(),
+        variant_id: addition.variant_id.map(Into::into),
         actor: ports.actor.clone(),
     };
     let ports = AddOfferPorts {
@@ -164,6 +183,10 @@ where
                 }
                 AddOfferOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
                 AddOfferOutcome::UnknownSupplier => ErrorDto::UnknownSupplier { message },
+                AddOfferOutcome::VariantRequired => {
+                    ErrorDto::invalid_input("variantId", &refusal.message)
+                }
+                AddOfferOutcome::UnknownVariant => ErrorDto::UnknownVariant { message },
             }
         })
 }
@@ -437,6 +460,8 @@ fn offer_of(
             amount: Ratio::of(price.amount().euros()),
         }),
         details: details_of(offer),
+        variant_id: offer.variant_id().map(|id| id.to_string()),
+        is_preferred_in_variant: offer.is_preferred_in_variant(),
     }
 }
 
@@ -449,6 +474,8 @@ fn listed_offer(listed: &ListedOffer) -> OfferWithItsUnitPrice {
         is_preferred,
         current_price,
         details,
+        variant_id,
+        is_preferred_in_variant,
     } = offer_of(
         &listed.offer,
         &listed.supplier_name,
@@ -463,6 +490,8 @@ fn listed_offer(listed: &ListedOffer) -> OfferWithItsUnitPrice {
         current_price,
         unit_price: unit_price_of(&listed.unit_price),
         details,
+        variant_id,
+        is_preferred_in_variant,
     }
 }
 
@@ -555,6 +584,8 @@ fn shown_offer(listed: &ListedOffer, preferred: Option<&Exact>, today: &Calendar
         unit_price: shown_unit_price_of(&listed.unit_price, today),
         difference,
         details: details_of(&listed.offer),
+        variant_id: listed.offer.variant_id().map(|id| id.to_string()),
+        is_preferred_in_variant: listed.offer.is_preferred_in_variant(),
     }
 }
 

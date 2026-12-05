@@ -948,6 +948,11 @@ export const catalog = {
         changed: "a modifié le fournisseur",
         deleted: "a supprimé le fournisseur",
       },
+      variant: {
+        created: "a ajouté une variante à",
+        changed: "a modifié une variante de",
+        deleted: "a supprimé une variante de",
+      },
       offer: {
         created: "a ajouté une offre de {{supplier}} à",
         changed: "a modifié l'offre de {{supplier}} pour",

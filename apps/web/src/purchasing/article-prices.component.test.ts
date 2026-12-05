@@ -260,6 +260,7 @@ function offersFollowing(page: Page, amount: string, since: string) {
     arguments: [BUTTER.id],
     answer: {
       offers: [aShownOffer().pricedAt(amount).unitPricedAt(`${amount} / kg`, since).build()],
+      variants: [],
     },
   });
 }

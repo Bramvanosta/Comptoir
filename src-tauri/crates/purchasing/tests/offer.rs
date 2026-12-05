@@ -20,6 +20,7 @@ fn an_offer_description() -> OfferDescription {
         pack_name: None,
         is_preferred: false,
         details: OfferDetails::default(),
+        variant: None,
     }
 }
 
@@ -243,13 +244,13 @@ fn adds_the_first_offer_of_an_article_as_its_preferred_offer_whatever_it_was_def
 
     assert_eq!(
         adding,
-        OfferAdding {
+        Ok(OfferAdding {
             offer: first().preferred().build(),
             to_write: OffersToWrite {
                 to_add: vec![first().preferred().build()],
                 ..OffersToWrite::default()
             },
-        }
+        })
     );
 }
 
@@ -262,13 +263,13 @@ fn adds_a_later_offer_as_one_that_is_not_preferred_whatever_it_was_defined_as_an
 
     assert_eq!(
         adding,
-        OfferAdding {
+        Ok(OfferAdding {
             offer: second().build(),
             to_write: OffersToWrite {
                 to_add: vec![second().build()],
                 ..OffersToWrite::default()
             },
-        }
+        })
     );
 }
 

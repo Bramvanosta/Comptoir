@@ -12,6 +12,7 @@ use comptoir_kernel::{
 };
 use comptoir_purchasing::{
     ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND, SUPPLIER_OBJECT_KIND,
+    VARIANT_OBJECT_KIND,
 };
 use comptoir_recipes::{
     CATEGORY_OBJECT_KIND, COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND, STEP_OBJECT_KIND,
@@ -57,6 +58,9 @@ enum Shape {
     /// The offer a line is costed at: none for the preferred offer of its article, said only once
     /// a line leaves it or comes back to it.
     Offer,
+    /// The variant a line asks for: none for any variant of its article, said only once a line
+    /// asks for one or stops asking.
+    Variant,
 }
 
 /// A field a detail says: its shape, and its label unless its value says what it is.
@@ -99,7 +103,7 @@ struct Kind {
     named_by: Option<&'static str>,
 }
 
-static KINDS: [Kind; 8] = [
+static KINDS: [Kind; 9] = [
     Kind {
         kind: ARTICLE_OBJECT_KIND,
         said: JournalSaid::Article,
@@ -126,11 +130,27 @@ static KINDS: [Kind; 8] = [
             labelled("packSize", Shape::Quantity, "Conditionnement"),
             labelled("packName", Shape::Text, "Nom du conditionnement"),
             labelled("isPreferred", Shape::YesOrNo, "Retenue"),
+            labelled(
+                "isPreferredInVariant",
+                Shape::YesOrNo,
+                "Retenue dans sa variante",
+            ),
             labelled("brand", Shape::Text, "Marque"),
             labelled("range", Shape::Text, "Gamme"),
             labelled("label", Shape::Text, "Label"),
             labelled("link", Shape::Text, "Page du produit"),
             NOTE,
+        ],
+        named_by: None,
+    },
+    // A variant is named by its article: its own name is said by its detail.
+    Kind {
+        kind: VARIANT_OBJECT_KIND,
+        said: JournalSaid::Variant,
+        fields: &[
+            NAME,
+            labelled("pieceWeight", Shape::Quantity, "Poids d'une pi\u{E8}ce"),
+            labelled("litreWeight", Shape::Quantity, "Poids d'un litre"),
         ],
         named_by: None,
     },
@@ -161,6 +181,7 @@ static KINDS: [Kind; 8] = [
             labelled("loss", Shape::Percent, "Perte"),
             NOTE,
             labelled("offerId", Shape::Offer, "Offre"),
+            labelled("variantId", Shape::Variant, "Variante"),
         ],
         named_by: None,
     },
@@ -309,6 +330,14 @@ fn value_said(shape: Shape, value: Option<&Value>, noun: Option<&Value>) -> Opti
             }
             .to_string(),
         ),
+        Shape::Variant => Some(
+            if value.is_null() {
+                "toute variante"
+            } else {
+                "une variante retenue"
+            }
+            .to_string(),
+        ),
         Shape::Text
         | Shape::Quoted
         | Shape::ArticleType
@@ -345,7 +374,7 @@ fn values_said(
     let preferred = |value: Option<&Value>| value.is_none_or(Value::is_null);
     match action {
         ChangeAction::Created | ChangeAction::Deleted
-            if said.shape == Shape::Offer
+            if matches!(said.shape, Shape::Offer | Shape::Variant)
                 && preferred(if action == ChangeAction::Created {
                     field.after()
                 } else {

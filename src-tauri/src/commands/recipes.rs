@@ -579,6 +579,14 @@ pub(super) fn component_on_its_page(read: &ComponentRead) -> ComponentOnItsPage 
                 .loss()
                 .map(|loss| shown_quantity_value(loss.percentage())),
             offer_id: component.offer_id().map(|id| id.to_string()),
+            // The component keeps its variant from deletion: it is among those of its article.
+            variant: component.variant_id().map(|id| Named {
+                id: id.to_string(),
+                name: ingredient
+                    .variant_name(id)
+                    .map(str::to_string)
+                    .unwrap_or_default(),
+            }),
         }),
         ComponentRead::WithNestedRecipe(ComponentWithNestedRecipe {
             component,
@@ -637,6 +645,7 @@ pub(super) fn ingredient_component_of(read: &ComponentWithIngredient) -> Ingredi
         },
         loss: component.loss().map(|loss| Ratio::of(loss.percentage())),
         offer_id: component.offer_id().map(|id| id.to_string()),
+        variant_id: component.variant_id().map(|id| id.to_string()),
     }
 }
 

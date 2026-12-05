@@ -122,6 +122,7 @@ fn flour() -> Ingredient {
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
         icon: comptoir_recipes::testing::wheat(),
+        variants: Vec::new(),
     }
 }
 
@@ -132,6 +133,7 @@ fn butter() -> Ingredient {
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
         icon: comptoir_recipes::testing::wheat(),
+        variants: Vec::new(),
     }
 }
 
@@ -216,6 +218,7 @@ impl Given {
             r#type: ArticleType::Ingredient,
             unit: Unit::Gram,
             icon: comptoir_recipes::testing::wheat(),
+            variants: Vec::new(),
         };
         Self {
             unit: InMemoryWriteUnit::new(stores, recorder),

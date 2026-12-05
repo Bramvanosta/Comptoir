@@ -12,10 +12,12 @@ use comptoir_kernel::{CalendarDay, StationTime, UnitPrice};
 use comptoir_profitability::{
     ArticlePrice, ArticleToCost, ArticlesToCost, ComponentToCost, IngredientToCost,
     NestedRecipeToCost, NoUnitPriceReason, OfferToCost, RecipeId, RecipeToCost, RecipesToCost,
+    VariantToCost,
 };
 use comptoir_purchasing::{
     ArticleReading, ArticleUnitPrice, ArticleWithItsUnitPrice, OfferReading, OfferWithItsUnitPrice,
-    ReadUnitPricePorts, list_articles_with_their_unit_prices, list_offers_with_their_unit_prices,
+    ReadUnitPricePorts, VariantWithItsUnitPrice, list_articles_with_their_unit_prices,
+    list_offers_with_their_unit_prices, list_variants_with_their_unit_prices,
 };
 use comptoir_recipes::{
     ExpandedComponent, IngredientReading, ReadRecipeOutcome, ReadRecipePorts, RecipeAmongExpanded,
@@ -50,6 +52,7 @@ fn component_to_cost(read: &ExpandedComponent) -> ComponentToCost {
                 article_id: Uuid::from(read.ingredient.id).into(),
                 quantity_bought,
                 offer_id: component.offer_id().map(|id| Uuid::from(id).into()),
+                variant_id: component.variant_id().map(|id| Uuid::from(id).into()),
             })
         }
     }
@@ -93,10 +96,11 @@ fn priced_on(read: &ArticleUnitPrice) -> Option<CalendarDay> {
 }
 
 /// The articles with their unit prices as Purchasing reads them, in the words of Profitability,
-/// each with the unit price at each of its offers among those given.
+/// each with the unit price at each of its offers and at each of its variants among those given.
 pub(crate) fn articles_to_cost(
     articles: &[ArticleWithItsUnitPrice],
     offers: &[OfferWithItsUnitPrice],
+    variants: &[VariantWithItsUnitPrice],
 ) -> Vec<ArticleToCost> {
     let mut offers_of: HashMap<_, Vec<OfferWithItsUnitPrice>> = HashMap::new();
     for offer in offers {
@@ -105,21 +109,38 @@ pub(crate) fn articles_to_cost(
             .or_default()
             .push(offer.clone());
     }
+    let mut variants_of: HashMap<_, Vec<VariantWithItsUnitPrice>> = HashMap::new();
+    for variant in variants {
+        variants_of
+            .entry(variant.variant.article_id())
+            .or_default()
+            .push(variant.clone());
+    }
     articles
         .iter()
         .map(|article| {
             let offers = offers_of.remove(&article.article.id()).unwrap_or_default();
-            article_to_cost(article, &offers)
+            let variants = variants_of
+                .remove(&article.article.id())
+                .unwrap_or_default();
+            article_to_cost(article, &offers, &variants)
         })
         .collect()
 }
 
 /// An article with its unit price as Purchasing reads it, in the words of Profitability, with the
-/// unit price at each of its offers among those given.
+/// unit price at each of its offers and at each of its variants among those given. Its preferred
+/// offer converts as the variant it belongs to, when it has one.
 fn article_to_cost(
     read: &ArticleWithItsUnitPrice,
     offers: &[OfferWithItsUnitPrice],
+    variants: &[VariantWithItsUnitPrice],
 ) -> ArticleToCost {
+    let of_the_preferred = read
+        .preferred_offer
+        .as_ref()
+        .and_then(|preferred| preferred.offer.variant_id())
+        .and_then(|id| variants.iter().find(|variant| variant.variant.id() == id));
     ArticleToCost {
         id: Uuid::from(read.article.id()).into(),
         name: read.article.name().value().to_string(),
@@ -132,9 +153,23 @@ fn article_to_cost(
                 id: Uuid::from(offer.offer_id).into(),
                 price: price_to_cost(&offer.unit_price),
                 priced_on: priced_on(&offer.unit_price),
+                variant_id: offer.variant.map(|variant| Uuid::from(variant.id).into()),
             })
             .collect(),
-        conversions: read.article.conversions(),
+        conversions: of_the_preferred.map_or_else(
+            || read.article.conversions(),
+            |variant| variant.as_its_variant.conversions(),
+        ),
+        variants: variants
+            .iter()
+            .map(|variant| VariantToCost {
+                id: Uuid::from(variant.variant.id()).into(),
+                name: variant.variant.name().value().to_string(),
+                price: price_to_cost(&variant.unit_price),
+                priced_on: priced_on(&variant.unit_price),
+                conversions: variant.as_its_variant.conversions(),
+            })
+            .collect(),
     }
 }
 
@@ -205,7 +240,8 @@ where
         };
         let read = list_articles_with_their_unit_prices(ports()).await?;
         let offers = list_offers_with_their_unit_prices(ports(), &read).await?;
-        Ok(articles_to_cost(&read, &offers))
+        let variants = list_variants_with_their_unit_prices(ports(), &read, &offers).await?;
+        Ok(articles_to_cost(&read, &offers, &variants))
     }
 }
 

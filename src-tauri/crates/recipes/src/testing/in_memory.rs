@@ -9,7 +9,7 @@ use crate::{
     ComponentDescription, ComponentHeldContent, ComponentId, Ingredient, IngredientReading,
     Ingredients, ListedRecipe, NamedRecipe, NestedRecipe, Nesting, OfferId, Recipe, RecipeAddition,
     RecipeDescription, RecipeId, RecipeReading, RecipeReplacement, RecipeRepository, Step,
-    StepDescription, StepId, YieldDescription,
+    StepDescription, StepId, VariantId, YieldDescription,
 };
 
 /// The stores of Recipes in memory, as the tables of the database will be: the recipes, the
@@ -74,6 +74,7 @@ fn description_of_component(component: &Component) -> ComponentDescription {
         note: component.note().map(str::to_string),
         loss,
         offer_id: component.offer_id(),
+        variant_id: component.variant_id(),
         position: component.position(),
     }
 }
@@ -467,6 +468,13 @@ impl RecipeRepository for InMemoryRecipes {
         self.named_having(|component| component.offer_id() == Some(id))
     }
 
+    async fn recipes_asking_for_variant(
+        &mut self,
+        id: VariantId,
+    ) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
+        self.named_having(|component| component.variant_id() == Some(id))
+    }
+
     /// As the table: a name belongs to one recipe, then an identifier is never met twice.
     async fn add_recipe(&mut self, recipe: &Recipe) -> Result<RecipeAddition, InMemoryFailure> {
         self.in_a_category_kept(recipe)?;
@@ -797,6 +805,7 @@ impl RecipeReading for InMemoryWriteUnit<InMemoryRecipes> {
 pub struct InMemoryIngredients {
     articles: Vec<Article>,
     offers: Vec<(ArticleId, OfferId)>,
+    variants: Vec<(ArticleId, VariantId)>,
 }
 
 impl InMemoryIngredients {
@@ -810,6 +819,12 @@ impl InMemoryIngredients {
     /// These offers, and this one of the article too.
     pub fn holding_offer(mut self, article_id: ArticleId, offer_id: OfferId) -> Self {
         self.offers.push((article_id, offer_id));
+        self
+    }
+
+    /// These variants, and this one of the article too.
+    pub fn holding_variant(mut self, article_id: ArticleId, variant_id: VariantId) -> Self {
+        self.variants.push((article_id, variant_id));
         self
     }
 
@@ -853,6 +868,15 @@ impl<S> Ingredients<S> for InMemoryIngredients {
         offer_id: OfferId,
     ) -> Result<bool, InMemoryFailure> {
         Ok(self.offers.contains(&(article_id, offer_id)))
+    }
+
+    async fn variant_of_article_kept_from_deletion(
+        &self,
+        _: &mut S,
+        article_id: ArticleId,
+        variant_id: VariantId,
+    ) -> Result<bool, InMemoryFailure> {
+        Ok(self.variants.contains(&(article_id, variant_id)))
     }
 }
 

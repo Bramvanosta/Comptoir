@@ -7,3 +7,4 @@ pub mod pack;
 pub mod purchase_price;
 pub mod recipe;
 pub mod supplier;
+pub mod variant;

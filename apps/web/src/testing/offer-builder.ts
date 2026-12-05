@@ -28,6 +28,8 @@ class OfferBuilder {
     isPreferred: true,
     currentPrice: { date: "2026-11-12", amount: { numerator: "47", denominator: "5" } },
     details: noDetails(),
+    variantId: null,
+    isPreferredInVariant: false,
   };
   #unitPrice: UnitPriceGiven = { cents: 940, per: "kilogram" };
 

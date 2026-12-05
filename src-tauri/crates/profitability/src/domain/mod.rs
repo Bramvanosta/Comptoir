@@ -46,5 +46,10 @@ identifier!(
     OfferId
 );
 
+identifier!(
+    /// The identifier of a variant of an article, as Purchasing gives it.
+    VariantId
+);
+
 pub mod incomplete_cost;
 pub mod material_cost;

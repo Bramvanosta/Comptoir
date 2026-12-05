@@ -116,6 +116,7 @@ impl Station {
                 label: None,
                 link: None,
                 note: None,
+                variant_id: None,
             },
         )
         .await

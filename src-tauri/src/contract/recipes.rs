@@ -68,7 +68,8 @@ pub struct Ingredient {
 
 /// A component that is an ingredient: `note` is `null` when it has none, and so is `loss`, the
 /// percentage of the ingredient lost in its preparation, and `offerId`, the offer of its article
-/// it is pinned on, `null` for the preferred one.
+/// it is pinned on, `null` for the preferred one, and `variantId`, the variant of its article it
+/// asks for, `null` for any.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct IngredientComponent {
@@ -79,6 +80,7 @@ pub struct IngredientComponent {
     pub ingredient: Ingredient,
     pub loss: Option<Ratio>,
     pub offer_id: Option<String>,
+    pub variant_id: Option<String>,
 }
 
 /// A component that is a nested recipe, answered with its name and its yield, without its own
@@ -175,6 +177,8 @@ pub struct IngredientOnItsPage {
     pub loss_value: Option<String>,
     /// The offer of its article the ingredient is pinned on, `null` for the preferred one.
     pub offer_id: Option<String>,
+    /// The variant of its article the ingredient asks for, by its name, `null` for any.
+    pub variant: Option<Named>,
 }
 
 /// A component that is a nested recipe as the page of its recipe shows it: the category of that
@@ -390,6 +394,9 @@ pub struct ComponentChange {
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<Uuid>, optional)]
     pub offer_id: Option<Option<Uuid>>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<Uuid>, optional)]
+    pub variant_id: Option<Option<Uuid>>,
 }
 
 /// The recipe that has the name, as it is written; absent when it was deleted while the refusal

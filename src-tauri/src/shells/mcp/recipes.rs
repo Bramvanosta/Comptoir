@@ -586,6 +586,7 @@ impl ComptoirMcp {
             loss: input.loss,
             note: input.note,
             offer_id: input.offer_id,
+            variant_id: None,
         };
         answer_of(
             change_component_inner(&self.recipes().ports(), input.recipe_id, input.id, change)

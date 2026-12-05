@@ -1,4 +1,4 @@
-use super::ingredient::{ArticleId, OfferId};
+use super::ingredient::{ArticleId, OfferId, VariantId};
 use super::loss::Loss;
 use super::recipe::RecipeId;
 use comptoir_kernel::{Quantity, Ratio, Refusal, Sign, Unit, optional_note_line_of};
@@ -28,6 +28,9 @@ pub enum ComponentHeldContent {
         loss: Option<Loss>,
         /// The offer of the article the ingredient is pinned on, none for the preferred one.
         offer_id: Option<OfferId>,
+        /// The variant of the article the ingredient asks for, costed at the preferred offer of
+        /// that variant; none for any variant, or when it is pinned on an offer.
+        variant_id: Option<VariantId>,
     },
     Recipe {
         nested_recipe_id: RecipeId,
@@ -42,6 +45,8 @@ pub enum ComponentField {
     Loss,
     /// The offer an ingredient is pinned on.
     Offer,
+    /// The variant an ingredient asks for.
+    Variant,
 }
 
 /// Why a component is refused, each about one field.
@@ -55,6 +60,8 @@ pub enum ComponentOutcome {
     InvalidLoss,
     /// `invalid_offer`, about the offer: one given to a nested recipe.
     InvalidOffer,
+    /// `invalid_variant`, about the variant: one given to a nested recipe, or beside an offer.
+    InvalidVariant,
 }
 
 impl ComponentOutcome {
@@ -65,6 +72,7 @@ impl ComponentOutcome {
             Self::InvalidNote => ComponentField::Note,
             Self::InvalidLoss => ComponentField::Loss,
             Self::InvalidOffer => ComponentField::Offer,
+            Self::InvalidVariant => ComponentField::Variant,
         }
     }
 }
@@ -112,6 +120,9 @@ pub struct ComponentDescription {
     /// For an ingredient, the offer of its article it is pinned on; none for the preferred offer.
     /// Refused for a nested recipe.
     pub offer_id: Option<OfferId>,
+    /// For an ingredient, the variant of its article it asks for; none for any variant. Refused
+    /// for a nested recipe, and beside an offer, whose variant is the offer's.
+    pub variant_id: Option<VariantId>,
     /// Where the component comes among those of its recipe, which alone gives it.
     pub position: i64,
 }
@@ -128,6 +139,10 @@ pub struct ComponentChange {
     /// The offer the ingredient is pinned on; `Some(None)` pins none, so that the preferred offer
     /// of its article counts. Whether the offer is one of its article is asked of Purchasing.
     pub offer: Option<Option<OfferId>>,
+    /// The variant the ingredient asks for; `Some(None)` asks for none, so that any variant counts.
+    /// A variant given unpins the offer, and an offer given drops the variant, unless both are
+    /// given. Whether the variant is one of its article is asked of Purchasing.
+    pub variant: Option<Option<VariantId>>,
 }
 
 /// A component once changed, with the fields whose value differs.
@@ -140,6 +155,12 @@ pub struct ComponentChanging {
 
 /// Why an offer given to a nested recipe is refused.
 pub const OFFER_OF_A_NESTED_RECIPE: &str = "an offer is pinned on an ingredient only, never on a nested recipe: its cost comes from its own components";
+
+/// Why a variant given to a nested recipe is refused.
+pub const VARIANT_OF_A_NESTED_RECIPE: &str = "a variant is asked for by an ingredient only, never by a nested recipe: its cost comes from its own components";
+
+/// Why a variant given beside an offer is refused.
+pub const VARIANT_BESIDE_AN_OFFER: &str = "an ingredient asks for a variant or is pinned on an offer, not both: the variant of an offer is the offer's";
 
 /// Why a loss given to a nested recipe is refused, which the operations say of a body too.
 pub const LOSS_OF_A_NESTED_RECIPE: &str = "a loss is set on an ingredient only, never on a nested recipe: what a recipe loses is in its yield";
@@ -186,6 +207,7 @@ fn held_content_of(
     content: ComponentContent,
     percentage: Option<&Ratio>,
     offer_id: Option<OfferId>,
+    variant_id: Option<VariantId>,
 ) -> Result<ComponentHeldContent, Refusal<ComponentOutcome>> {
     match (content, percentage) {
         (ComponentContent::Recipe { .. }, Some(_)) => Err(refused(
@@ -196,14 +218,25 @@ fn held_content_of(
             ComponentOutcome::InvalidOffer,
             OFFER_OF_A_NESTED_RECIPE.to_string(),
         )),
+        (ComponentContent::Recipe { .. }, None) if variant_id.is_some() => Err(refused(
+            ComponentOutcome::InvalidVariant,
+            VARIANT_OF_A_NESTED_RECIPE.to_string(),
+        )),
         (ComponentContent::Recipe { nested_recipe_id }, None) => {
             Ok(ComponentHeldContent::Recipe { nested_recipe_id })
+        }
+        (ComponentContent::Ingredient { .. }, _) if variant_id.is_some() && offer_id.is_some() => {
+            Err(refused(
+                ComponentOutcome::InvalidVariant,
+                VARIANT_BESIDE_AN_OFFER.to_string(),
+            ))
         }
         (ComponentContent::Ingredient { article_id }, None) => {
             Ok(ComponentHeldContent::Ingredient {
                 article_id,
                 loss: None,
                 offer_id,
+                variant_id,
             })
         }
         (ComponentContent::Ingredient { article_id }, Some(percentage)) => {
@@ -212,6 +245,7 @@ fn held_content_of(
                 article_id,
                 loss: Some(loss).filter(|loss| !loss.is_zero()),
                 offer_id,
+                variant_id,
             })
         }
     }
@@ -241,6 +275,7 @@ impl Component {
             description.content,
             description.loss.as_ref(),
             description.offer_id,
+            description.variant_id,
         )?;
         Ok(Self {
             id: description.id,
@@ -328,6 +363,15 @@ impl Component {
         }
     }
 
+    /// The variant of its article an ingredient asks for, or nothing: any variant counts, the
+    /// ingredient is pinned on an offer, or the component is a nested recipe.
+    pub fn variant_id(&self) -> Option<VariantId> {
+        match self.content {
+            ComponentHeldContent::Ingredient { variant_id, .. } => variant_id,
+            ComponentHeldContent::Recipe { .. } => None,
+        }
+    }
+
     /// What is bought of an ingredient for its quantity to go into the recipe: the quantity
     /// divided by one minus its loss, the quantity itself without one, exact and in its unit.
     /// Nothing for a nested recipe, which is counted from its own recipe.
@@ -372,7 +416,16 @@ impl Component {
                 .loss
                 .clone()
                 .unwrap_or_else(|| self.loss().map(|loss| loss.percentage().clone())),
-            offer_id: change.offer.unwrap_or_else(|| self.offer_id()),
+            offer_id: match (change.offer, change.variant) {
+                (Some(offer), _) => offer,
+                (None, Some(Some(_))) => None,
+                (None, _) => self.offer_id(),
+            },
+            variant_id: match (change.variant, change.offer) {
+                (Some(variant), _) => variant,
+                (None, Some(Some(_))) => None,
+                (None, _) => self.variant_id(),
+            },
             position: self.position,
         })?;
         let changed_fields: Vec<ComponentField> = [
@@ -380,6 +433,7 @@ impl Component {
             (self.note != component.note).then_some(ComponentField::Note),
             (self.loss() != component.loss()).then_some(ComponentField::Loss),
             (self.offer_id() != component.offer_id()).then_some(ComponentField::Offer),
+            (self.variant_id() != component.variant_id()).then_some(ComponentField::Variant),
         ]
         .into_iter()
         .flatten()

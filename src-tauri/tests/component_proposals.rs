@@ -686,10 +686,11 @@ fn cpt_07_23_ac3_asks_as_many_reads_of_each_context_with_ten_articles_and_recipe
     let a_hundred = reads_with(100);
 
     // Of Recipes, every recipe and their ingredients; of Purchasing, the articles, the preferred
-    // offers and every offer, which a line pinned on one is costed at. Every recipe but the last
-    // may be held by it: ten articles and nine recipes, then twenty of each.
-    assert_eq!(ten, ((2, 3), 19));
-    assert_eq!(a_hundred, ((2, 3), 40));
+    // offers and every offer, which a line pinned on one is costed at, and every variant, read
+    // with the articles and with the variants a line asks for. Every recipe but the last may be
+    // held by it: ten articles and nine recipes, then twenty of each.
+    assert_eq!(ten, ((2, 6), 19));
+    assert_eq!(a_hundred, ((2, 6), 40));
 }
 
 #[test]

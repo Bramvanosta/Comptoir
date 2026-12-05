@@ -103,6 +103,7 @@ pub fn flour() -> Article {
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
         icon: icon("wheat"),
+        variants: Vec::new(),
     }
 }
 
@@ -114,6 +115,7 @@ pub fn a_box() -> Article {
         r#type: ArticleType::Packaging,
         unit: Unit::Piece,
         icon: icon("package"),
+        variants: Vec::new(),
     }
 }
 
@@ -125,6 +127,7 @@ pub fn jam() -> Article {
         r#type: ArticleType::ResoldAsItIs,
         unit: Unit::Kilogram,
         icon: icon("the"),
+        variants: Vec::new(),
     }
 }
 

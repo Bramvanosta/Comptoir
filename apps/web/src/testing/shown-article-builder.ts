@@ -41,7 +41,14 @@ class ShownArticleBuilder {
     icon: "farine",
     offerCount: 1,
     offersShown: "1 offre",
-    preferredOffer: { supplierName: "Minoterie exemple", packName: "sac", packSize: "25 kg" },
+    variantCount: 0,
+    variantsShown: null,
+    preferredOffer: {
+      supplierName: "Minoterie exemple",
+      packName: "sac",
+      packSize: "25 kg",
+      variantName: null,
+    },
     unitPrice: pricedUnit("0,92 € / kg", "3 nov. 2026"),
   };
 
@@ -75,7 +82,7 @@ class ShownArticleBuilder {
       ...this.#article,
       offerCount,
       offersShown: `${offerCount} ${offerCount >= 2 ? "offres" : "offre"}`,
-      preferredOffer: { supplierName, packName, packSize },
+      preferredOffer: { supplierName, packName, packSize, variantName: null },
     };
     return this;
   }

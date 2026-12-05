@@ -77,6 +77,7 @@ where
         pack_name: first_offer.pack_name,
         is_preferred: false,
         details: OfferDetails::default(),
+        variant: None,
     }) {
         Ok(offer) => offer,
         Err(refusal) => {

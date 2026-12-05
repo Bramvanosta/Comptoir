@@ -579,6 +579,8 @@ impl ComptoirMcp {
             label: input.label,
             link: input.link,
             note: input.note,
+            // The assistant does not offer the variants yet: an article with variants refuses it.
+            variant_id: None,
         };
         answer_of(add_offer_inner(&self.purchasing().ports(), input.article_id, addition).await)
     }

@@ -17,17 +17,18 @@ use super::{
     station_time,
 };
 use crate::OfferDetails;
-use crate::testing::{OfferBuilder, a_supplier, an_article, an_offer, day};
+use crate::testing::{OfferBuilder, a_supplier, a_variant, an_article, an_offer, day};
 use crate::{
     AddOfferOutcome, AddOfferPorts, AddOfferRequest, AddPurchasePricePorts,
     AddPurchasePriceRequest, ArticleId, ArticleRepository, ArticleUse, ArticleUses,
-    ChangeOfferPorts, ChangeOfferRequest, ChoosePreferredOfferOutcome, ChoosePreferredOfferPorts,
-    ChoosePreferredOfferRequest, DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest,
-    DeleteOfferOutcome, DeleteOfferPorts, DeleteOfferRequest, DeleteSupplierOutcome,
-    DeleteSupplierPorts, DeleteSupplierRequest, Offer, OfferChange, OfferCounts, OfferId,
-    OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository, PurchasePriceReading,
-    SupplierId, SupplierRepository, SupplierUses, add_offer, add_purchase_price, change_offer,
-    choose_preferred_offer, delete_article, delete_offer, delete_supplier,
+    ArticlesByIdentifier, ArticlesKeptFromDeletion, ChangeOfferPorts, ChangeOfferRequest,
+    ChoosePreferredOfferOutcome, ChoosePreferredOfferPorts, ChoosePreferredOfferRequest,
+    DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, DeleteOfferOutcome,
+    DeleteOfferPorts, DeleteOfferRequest, DeleteSupplierOutcome, DeleteSupplierPorts,
+    DeleteSupplierRequest, Offer, OfferChange, OfferCounts, OfferId, OfferOfArticle,
+    OfferOfSupplier, OfferReading, OfferRepository, PurchasePriceReading, SupplierId,
+    SupplierRepository, SupplierUses, Variant, VariantId, add_offer, add_purchase_price,
+    change_offer, choose_preferred_offer, delete_article, delete_offer, delete_supplier,
 };
 
 /// How many offers the case of the additions at the same time adds.
@@ -602,6 +603,7 @@ fn adding(kept: &Kept) -> AddOfferRequest {
         pack_name: None,
         actor: an_actor(),
         details: OfferDetails::default(),
+        variant_id: None,
     }
 }
 
@@ -1220,6 +1222,129 @@ pub async fn refuses_to_delete_a_supplier_and_an_article_that_have_an_offer_and_
     assert_eq!(prices, []);
 }
 
+// The variants of an article, kept beside its offers.
+
+fn variant_id(case: u128, number: u128) -> VariantId {
+    id(0x7, case, number).into()
+}
+
+/// The variants of the article as a unit reads them, by their name.
+async fn variants_kept_of<H: PurchasingHarness>(harness: &H, article: ArticleId) -> Vec<Variant> {
+    let mut kept = read_in_a_unit(harness, async |stores: &mut H::Stores| {
+        stores.list_variants_of_article(article).await
+    })
+    .await;
+    kept.sort_by(|one, other| one.name().value().cmp(other.name().value()));
+    kept
+}
+
+/// Keeps two variants of an article, one weighing a litre, finds one for a change, replaces it
+/// renamed without its weight, removes the other, then says it removed none the second time; each
+/// read, inside a unit and outside any, by article, by articles and every variant, sees the same.
+pub async fn keeps_the_variants_of_an_article_replaces_one_and_removes_the_other<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let kept = article_and_suppliers(&harness, 33).await;
+    let seventy = a_variant()
+        .with_id(variant_id(33, 1))
+        .of_article(kept.article)
+        .weighing_a_litre(Quantity::of(1300, Unit::Gram))
+        .build();
+    let sixty_four = a_variant()
+        .with_id(variant_id(33, 2))
+        .of_article(kept.article)
+        .named("64 %")
+        .build();
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_variant(&seventy).await?;
+        stores.add_variant(&sixty_four).await
+    })
+    .await;
+
+    assert_eq!(
+        variants_kept_of(&harness, kept.article).await,
+        [sixty_four.clone(), seventy.clone()]
+    );
+    let read_outside = read(
+        harness.unit().variants_of_article(kept.article).await,
+        "the variants",
+    );
+    assert_eq!(read_outside.len(), 2);
+    let by_articles = read(
+        harness
+            .unit()
+            .find_variants_of_articles(&[kept.article])
+            .await,
+        "the variants of the articles",
+    );
+    assert_eq!(by_articles.len(), 2);
+    let every = read(harness.unit().every_variant().await, "every variant");
+    assert!(every.contains(&seventy) && every.contains(&sixty_four));
+
+    let renamed = a_variant()
+        .with_id(variant_id(33, 1))
+        .of_article(kept.article)
+        .named("72 %")
+        .build();
+    let (found, replaced, kept_from_deletion, removed, removed_again) =
+        in_a_unit(&harness, async |stores: &mut H::Stores| {
+            let found = stores.find_variant_for_change(seventy.id()).await?;
+            let replaced = stores.replace_variant(&renamed).await?;
+            let kept_from_deletion = stores
+                .find_variants_of_articles_kept_from_deletion(&[kept.article])
+                .await?;
+            let removed = stores.remove_variant(sixty_four.id()).await?;
+            let removed_again = stores.remove_variant(sixty_four.id()).await?;
+            Ok((found, replaced, kept_from_deletion, removed, removed_again))
+        })
+        .await;
+
+    assert_eq!(found, Some(seventy));
+    assert!(replaced);
+    assert_eq!(kept_from_deletion.len(), 2);
+    assert!(removed);
+    assert!(!removed_again);
+    assert_eq!(variants_kept_of(&harness, kept.article).await, [renamed]);
+}
+
+/// Keeps an offer in a variant, the preferred offer of its variant and of its article, then
+/// replaces it preferred in neither: each is read back as it was kept.
+pub async fn keeps_the_variant_of_an_offer_and_whether_it_is_its_preferred_offer<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let kept = article_and_suppliers(&harness, 34).await;
+    let variant = a_variant()
+        .with_id(variant_id(34, 1))
+        .of_article(kept.article)
+        .build();
+    let offer = kept
+        .offer(1)
+        .preferred()
+        .of_variant(variant.id(), true)
+        .build();
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_variant(&variant).await?;
+        stores.add_offer(&offer).await
+    })
+    .await;
+
+    let found = find(&harness, offer.id()).await;
+    assert_eq!(
+        found.as_ref().and_then(Offer::variant_id),
+        Some(variant.id())
+    );
+    assert_eq!(found.map(|o| o.is_preferred_in_variant()), Some(true));
+
+    let in_neither = kept.offer(1).of_variant(variant.id(), false).build();
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.replace_offer(&in_neither).await
+    })
+    .await;
+    assert_eq!(kept_of(&harness, kept.article).await, [in_neither]);
+}
+
 /// The tests of every case of this suite for a harness: `offers_contract!(Harness, #[test] with
 /// at_once)` or `offers_contract!(Harness, #[tokio::test] async)`.
 #[macro_export]
@@ -1248,6 +1373,8 @@ macro_rules! offers_contract {
             applies_the_choice_of_an_offer_and_its_deletion_one_after_the_other,
             applies_the_deletion_of_the_only_offer_and_the_addition_of_another_one_after_the_other,
             refuses_to_delete_a_supplier_and_an_article_that_have_an_offer_and_deletes_them_once_it_is_deleted_with_its_prices,
+            keeps_the_variants_of_an_article_replaces_one_and_removes_the_other,
+            keeps_the_variant_of_an_offer_and_whether_it_is_its_preferred_offer,
         );
     };
 }

@@ -183,6 +183,7 @@ pub enum JournalSaid {
     Article,
     Supplier,
     Offer,
+    Variant,
     PurchasePrice,
     Recipe,
     Component,

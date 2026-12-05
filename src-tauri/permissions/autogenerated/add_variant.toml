@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-add-variant"
+description = "Enables the add_variant command without any pre-configured scope."
+commands.allow = ["add_variant"]
+
+[[permission]]
+identifier = "deny-add-variant"
+description = "Denies the add_variant command without any pre-configured scope."
+commands.deny = ["add_variant"]

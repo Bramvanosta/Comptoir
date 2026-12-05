@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use super::quantity::{Dimension, Quantity, Ratio, TypedQuantity, Unit};
 use super::reading::{given, present};
+use super::variants::ShownVariant;
 
 /// What an article is bought for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
@@ -155,13 +156,16 @@ pub struct ArticleFilter {
 }
 
 /// The preferred offer of an article as its line in the list shows it: the name of its supplier,
-/// the name of its pack, `null` when it has none, and the size of its pack written (`1 kg`).
+/// the name of its pack, `null` when it has none, the size of its pack written (`1 kg`), and the
+/// name of its variant, which its detail starts with (`64 %, sachet de 1 kg`), `null` for an
+/// article without variants.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownPreferredOffer {
     pub supplier_name: String,
     pub pack_name: Option<String>,
     pub pack_size: String,
+    pub variant_name: Option<String>,
 }
 
 /// Why an article has no unit price, as its line in the list says it: no offer, no price, the
@@ -209,7 +213,8 @@ pub enum ShownUnitPrice {
 
 /// An article as its line in the list shows it: its name, its type and the key of its icon, how
 /// many offers it has, as
-/// a number the screen decides by and written (`2 offres`), its preferred offer, `null` without an
+/// a number the screen decides by and written (`2 offres`), how many variants it has, the same way
+/// (`3 variantes`, `null` for an article without variants), its preferred offer, `null` without an
 /// offer, and its unit price today at the venue.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -221,6 +226,8 @@ pub struct ShownArticle {
     pub icon: String,
     pub offer_count: u32,
     pub offers_shown: String,
+    pub variant_count: u32,
+    pub variants_shown: Option<String>,
     pub preferred_offer: Option<ShownPreferredOffer>,
     pub unit_price: ShownUnitPrice,
 }
@@ -266,7 +273,8 @@ pub enum Conversion {
 /// not known; and the conversions its form shows, in their order: the weight of a piece unless the
 /// article is dosed by volume, the weight of a litre unless it is dosed in pieces, since no
 /// conversion links a volume and pieces, and a weight it holds whatever its unit, so that it can be
-/// seen and removed.
+/// seen and removed. Its variants, the variant for the article first, then by name in the order of
+/// French; none for an article without variants.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ArticleOnItsPage {
@@ -280,6 +288,7 @@ pub struct ArticleOnItsPage {
     pub piece_weight: Option<ShownWeight>,
     pub litre_weight: Option<ShownWeight>,
     pub conversions: Vec<Conversion>,
+    pub variants: Vec<ShownVariant>,
 }
 
 /// What creates an article: its name as typed, which the core trims and whose runs of spaces it

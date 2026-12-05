@@ -94,6 +94,7 @@ fn component_of(component: &ExampleComponent) -> ComponentToCost {
             article_id: ArticleId::from(ingredient.article_id),
             quantity_bought: bought(&ingredient.quantity, ingredient.loss.as_ref()),
             offer_id: None,
+            variant_id: None,
         }),
     }
 }
@@ -124,6 +125,7 @@ pub fn example_set_to_cost(day: Option<CalendarDay>) -> ExampleSetToCost {
                 priced_on: None,
                 conversions: conversions_of(article),
                 offers: Vec::new(),
+                variants: Vec::new(),
             })
             .collect(),
     }

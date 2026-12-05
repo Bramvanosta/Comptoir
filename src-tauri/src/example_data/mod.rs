@@ -439,6 +439,7 @@ impl Loader {
             pack_name: Some(offer.pack_name.to_string()),
             actor: self.actor(),
             details: OfferDetails::default(),
+            variant_id: None,
         };
         let ports = AddOfferPorts {
             writes: self.purchasing.ports().unit,

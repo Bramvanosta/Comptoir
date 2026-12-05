@@ -139,7 +139,7 @@ export function answerTheInspector(
   return answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [article.id],
-    answer: { offers: [...offers] },
+    answer: { offers: [...offers], variants: [] },
   });
 }
 

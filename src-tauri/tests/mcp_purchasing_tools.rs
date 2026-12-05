@@ -113,6 +113,7 @@ async fn a_priced_offer(purchasing: &Purchasing, article: Uuid, supplier: Uuid) 
             label: None,
             link: None,
             note: None,
+            variant_id: None,
         },
     )
     .await

@@ -3,7 +3,10 @@ use comptoir_kernel::{Refusal, said_in_use};
 
 use super::article_ports::{ArticleRepository, ArticleUse, ArticleUses};
 use super::article_writes::{JOURNALED_ARTICLE, said_uses, unknown_article_message};
+use super::offer_ports::OfferRepository;
+use super::variant_writes::write_variants_with_their_entries;
 use crate::domain::article::{Article, ArticleField, ArticleId};
+use crate::domain::offer::VariantsToWrite;
 
 /// Why deleting an article is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,14 +36,15 @@ type Deletion = Result<(), Refusal<DeleteArticleOutcome>>;
 /// Deletes an article that nothing uses, and records its deletion in the change journal with the
 /// value every field had, both as one unit. What uses the article is asked through the stores of
 /// the unit, the article kept from any other change until it ends; an article in use is refused,
-/// and the refusal names what uses it.
+/// and the refusal names what uses it. Its variants, which hold no offer once the article has none,
+/// are deleted before it, each with its entry.
 pub async fn delete_article<U, A>(
     ports: DeleteArticlePorts<'_, U, A>,
     request: DeleteArticleRequest,
 ) -> Result<Deletion, WriteFailure<U::Error>>
 where
     U: WriteUnit,
-    U::Stores: ArticleRepository<Error = U::Error>,
+    U::Stores: ArticleRepository<Error = U::Error> + OfferRepository<Error = U::Error>,
     A: ArticleUses<U::Stores, Error = U::Error>,
 {
     let DeleteArticleRequest { id, actor } = request;
@@ -58,10 +62,10 @@ async fn delete_with_its_entry<S, A>(
     entries: &mut Entries,
     uses: &A,
     id: ArticleId,
-) -> Result<Outcome<Deletion>, S::Error>
+) -> Result<Outcome<Deletion>, <S as ArticleRepository>::Error>
 where
-    S: ArticleRepository,
-    A: ArticleUses<S, Error = S::Error>,
+    S: ArticleRepository + OfferRepository<Error = <S as ArticleRepository>::Error>,
+    A: ArticleUses<S, Error = <S as ArticleRepository>::Error>,
 {
     let Some(before) = stores.find_article_for_change(id).await? else {
         return Ok(Outcome::Undo(Err(unknown_article(id))));
@@ -73,6 +77,12 @@ where
             uses_of_the_article,
         ))));
     }
+    let variants = stores.list_variants_of_article(id).await?;
+    let to_write = VariantsToWrite {
+        to_remove: variants,
+        ..VariantsToWrite::default()
+    };
+    write_variants_with_their_entries(stores, entries, &to_write).await?;
     if !stores.remove_article(id).await? {
         return Ok(Outcome::Undo(Err(unknown_article(id))));
     }

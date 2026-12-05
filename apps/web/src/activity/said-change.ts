@@ -22,6 +22,7 @@ const OBJECT_OF: Readonly<Record<JournalSaid, keyof JournalNamesShown | undefine
   article: "name",
   supplier: "name",
   offer: "article",
+  variant: "article",
   purchasePrice: "article",
   recipe: "name",
   component: "recipe",

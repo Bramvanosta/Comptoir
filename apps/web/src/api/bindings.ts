@@ -55,6 +55,19 @@ export const commands = {
 	changeOffer: (id: string, change: OfferChange, options?: InvokeOptions) => typedError<Offer, ErrorDto>(__TAURI_INVOKE("change_offer", { id, change }, options)),
 	/**  Deletes an offer with its prices. */
 	deleteOffer: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("delete_offer", { id }, options)),
+	/**  Makes the first two variants of an article, and answers it as its page shows it. */
+	createVariants: (articleId: string, creation: VariantsCreation, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE("create_variants", { articleId, creation }, options)),
+	/**  Adds a variant to an article that has variants, and answers it as its page shows it. */
+	addVariant: (articleId: string, addition: VariantAddition, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE("add_variant", { articleId, addition }, options)),
+	/**  Changes the fields given of a variant, and answers its article as its page shows it. */
+	changeVariant: (id: string, change: VariantChange, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE("change_variant", { id, change }, options)),
+	/**  Makes a variant the variant for its article, and answers its article as its page shows it. */
+	chooseVariantForArticle: (id: string, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE("choose_variant_for_article", { id }, options)),
+	/**
+	 *  Deletes a variant that holds no offer and that no recipe asks for, and answers its article
+	 *  as its page shows it.
+	 */
+	deleteVariant: (id: string, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE("delete_variant", { id }, options)),
 	/**  Opens the page of the product of an offer in the default browser of the Mac. */
 	openProductPage: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_product_page", { id }, options)),
 	/**  The purchase prices of an offer as the panel of the prices shows them, from the earliest. */
@@ -350,7 +363,8 @@ export type ArticleNameAlreadyUsed = {
  *  not known; and the conversions its form shows, in their order: the weight of a piece unless the
  *  article is dosed by volume, the weight of a litre unless it is dosed in pieces, since no
  *  conversion links a volume and pieces, and a weight it holds whatever its unit, so that it can be
- *  seen and removed.
+ *  seen and removed. Its variants, the variant for the article first, then by name in the order of
+ *  French; none for an article without variants.
  */
 export type ArticleOnItsPage = {
 	id: string,
@@ -362,6 +376,7 @@ export type ArticleOnItsPage = {
 	pieceWeight: ShownWeight | null,
 	litreWeight: ShownWeight | null,
 	conversions: Conversion[],
+	variants: ShownVariant[],
 };
 
 /**  What an article is bought for. */
@@ -517,6 +532,7 @@ export type ComponentChange = {
 	note?: string | null,
 	loss?: string | null,
 	offerId?: string | null,
+	variantId?: string | null,
 };
 
 /**
@@ -743,8 +759,25 @@ export type ErrorDto =
 { kind: "unknown_offer"; message: string } | 
 /**  Recipes are costed at the offer, one of their ingredients pinned on it: it is kept. */
 { kind: "offer_in_use"; message: string; data: UsesOfAnArticle } | 
-/**  The offer is the preferred one of an article that has other offers: it is kept. */
+/**
+ *  The offer is the preferred one of an article, or of a variant, that has other offers: it is
+ *  kept.
+ */
 { kind: "offer_is_preferred"; message: string } | 
+/**  No variant has the identifier, or the article has no variant that has it. */
+{ kind: "unknown_variant"; message: string } | 
+/**  Another variant of the article has the name, whatever the case of its letters. */
+{ kind: "variant_name_already_used"; message: string } | 
+/**  The article already has variants: they are added one at a time. */
+{ kind: "article_has_variants"; message: string } | 
+/**  The article has no variants: its first two are created together. */
+{ kind: "article_without_variants"; message: string } | 
+/**  The variant has no offer, which the article could be costed at. */
+{ kind: "variant_without_offer"; message: string } | 
+/**  The variant holds offers: it is kept. */
+{ kind: "variant_has_offers"; message: string } | 
+/**  Recipes ask for the variant, one of their ingredients: it is kept, and they are named. */
+{ kind: "variant_in_use"; message: string; data: UsesOfAnArticle } | 
 /**  No purchase price has the identifier. */
 { kind: "unknown_purchase_price"; message: string } | 
 /**  The offer already has a purchase price for the date: nothing is kept. */
@@ -887,7 +920,8 @@ export type Ingredient = {
 /**
  *  A component that is an ingredient: `note` is `null` when it has none, and so is `loss`, the
  *  percentage of the ingredient lost in its preparation, and `offerId`, the offer of its article
- *  it is pinned on, `null` for the preferred one.
+ *  it is pinned on, `null` for the preferred one, and `variantId`, the variant of its article it
+ *  asks for, `null` for any.
  */
 export type IngredientComponent = {
 	id: string,
@@ -897,6 +931,7 @@ export type IngredientComponent = {
 	ingredient: Ingredient,
 	loss: Ratio | null,
 	offerId: string | null,
+	variantId: string | null,
 };
 
 /**  The word of a component that is an ingredient. */
@@ -944,6 +979,8 @@ export type IngredientOnItsPage = {
 	lossValue: string | null,
 	/**  The offer of its article the ingredient is pinned on, `null` for the preferred one. */
 	offerId: string | null,
+	/**  The variant of its article the ingredient asks for, by its name, `null` for any. */
+	variant: Named | null,
 };
 
 /**
@@ -1031,7 +1068,7 @@ export type JournalQuery = {
  *  Which sentences of the catalog say a change, by the kind of its object: `other` for a kind the
  *  journal does not tell.
  */
-export type JournalSaid = "article" | "supplier" | "offer" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "other";
+export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "other";
 
 /**
  *  The last export written from this station: its day at the station written (`4 déc. 2026`), its
@@ -1130,7 +1167,9 @@ export type NotPriced = "not_priced";
 
 /**
  *  An offer: a supplier and a pack for one article. `packName` is `null` when the pack has no
- *  name, and `currentPrice` when the offer has no purchase price dated today or before.
+ *  name, and `currentPrice` when the offer has no purchase price dated today or before. The
+ *  variant of its article it belongs to, `null` for an article without variants, and whether it is
+ *  the preferred offer of that variant.
  */
 export type Offer = {
 	id: string,
@@ -1140,12 +1179,15 @@ export type Offer = {
 	isPreferred: boolean,
 	currentPrice: CurrentPrice | null,
 	details: OfferDetails,
+	variantId: string | null,
+	isPreferredInVariant: boolean,
 };
 
 /**
  *  What adds an offer to an article: its supplier, which does not change afterwards, the quantity
  *  it is sold in as typed, above zero, in any unit, and what the pack is called as typed, if
- *  anything, empty for nothing, and its details as typed, each left out or empty for none.
+ *  anything, empty for nothing, and its details as typed, each left out or empty for none, and the variant of the article it
+ *  belongs to.
  */
 export type OfferAddition = {
 	supplierId: string,
@@ -1156,6 +1198,11 @@ export type OfferAddition = {
 	label?: string,
 	link?: string,
 	note?: string,
+	/**
+	 *  The variant of the article the offer belongs to: required when the article has variants,
+	 *  refused when it has none.
+	 */
+	variantId?: string,
 };
 
 /**
@@ -1216,7 +1263,8 @@ export type OfferOfSupplier = {
 
 /**
  *  An offer as the list of the offers of its article answers it: the offer, and the unit price
- *  the article has from it today at the venue.
+ *  the article has from it today at the venue, an offer of a variant converting with the weights
+ *  of its variant. Its variant as `Offer` gives it.
  */
 export type OfferWithItsUnitPrice = {
 	id: string,
@@ -1227,6 +1275,8 @@ export type OfferWithItsUnitPrice = {
 	currentPrice: CurrentPrice | null,
 	unitPrice: ArticleUnitPrice,
 	details: OfferDetails,
+	variantId: string | null,
+	isPreferredInVariant: boolean,
 };
 
 /**
@@ -1685,7 +1735,8 @@ export type ShareOfALine = {
 /**
  *  An article as its line in the list shows it: its name, its type and the key of its icon, how
  *  many offers it has, as
- *  a number the screen decides by and written (`2 offres`), its preferred offer, `null` without an
+ *  a number the screen decides by and written (`2 offres`), how many variants it has, the same way
+ *  (`3 variantes`, `null` for an article without variants), its preferred offer, `null` without an
  *  offer, and its unit price today at the venue.
  */
 export type ShownArticle = {
@@ -1695,6 +1746,8 @@ export type ShownArticle = {
 	icon: string,
 	offerCount: number,
 	offersShown: string,
+	variantCount: number,
+	variantsShown: string | null,
 	preferredOffer: ShownPreferredOffer | null,
 	unitPrice: ShownUnitPrice,
 };
@@ -1781,7 +1834,8 @@ export type ShownJournalPage = {
  *  price the article has from it, and its difference to the preferred offer, `null` for the
  *  preferred offer itself, for an offer or a preferred offer without a unit price, and when the
  *  preferred offer costs nothing, which no percentage compares with. The size of its pack and its
- *  name as the fields of its change hold them (`2,5` and `kilogram`, `seau`), and its details.
+ *  name as the fields of its change hold them (`2,5` and `kilogram`, `seau`), its details, and its
+ *  variant as `Offer` gives it.
  */
 export type ShownOffer = {
 	id: string,
@@ -1795,24 +1849,31 @@ export type ShownOffer = {
 	unitPrice: ShownUnitPrice,
 	difference: OfferDifference | null,
 	details: OfferDetails,
+	variantId: string | null,
+	isPreferredInVariant: boolean,
 };
 
 /**
  *  The offers of one article as its page shows them, in the order of their list: the preferred one
- *  first, then by the name of the supplier whatever the case of its letters, then by the pack.
+ *  first, then by the name of the supplier whatever the case of its letters, then by the pack. And
+ *  the variants of the article, as the page of the article shows them.
  */
 export type ShownOffers = {
 	offers: ShownOffer[],
+	variants: ShownVariant[],
 };
 
 /**
  *  The preferred offer of an article as its line in the list shows it: the name of its supplier,
- *  the name of its pack, `null` when it has none, and the size of its pack written (`1 kg`).
+ *  the name of its pack, `null` when it has none, the size of its pack written (`1 kg`), and the
+ *  name of its variant, which its detail starts with (`64 %, sachet de 1 kg`), `null` for an
+ *  article without variants.
  */
 export type ShownPreferredOffer = {
 	supplierName: string,
 	packName: string | null,
 	packSize: string,
+	variantName: string | null,
 };
 
 /**
@@ -1944,6 +2005,24 @@ export type ShownUnitPrice =
 daysOld: number }) & { reason?: never } | 
 /**  The kind of the reason the article has no unit price. */
 ({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; daysOld?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never };
+
+/**
+ *  A variant of an article as the page of its article shows it, every value written: its name,
+ *  how many offers it has (`2 offres`, `1 offre`, `aucune offre`), whether it is the variant for the
+ *  article, the one whose preferred offer is the article's, each weight it holds of its own, its
+ *  value as a field holds it, and the unit price of the article at its preferred offer
+ *  (`13,95 € / kg`), `null` without offer or without a unit price.
+ */
+export type ShownVariant = {
+	id: string,
+	name: string,
+	offerCount: number,
+	offersShown: string,
+	isForTheArticle: boolean,
+	pieceWeight: ShownWeight | null,
+	litreWeight: ShownWeight | null,
+	unitPrice: string | null,
+};
 
 /**
  *  A weight of an article as its conversions show it: its value as a field holds it (`60`, `1,032`)
@@ -2161,6 +2240,38 @@ export type UsesAsAnIngredient = {
 export type UsesOfAnArticle = {
 	uses: ArticleUse[],
 	usesShown: string,
+};
+
+/**
+ *  What adds a variant to an article that has variants: its name as typed, and each weight as
+ *  typed when it weighs otherwise than its article, left out for none.
+ */
+export type VariantAddition = {
+	name: string,
+	pieceWeight?: TypedQuantity,
+	litreWeight?: TypedQuantity,
+};
+
+/**
+ *  What changes a variant: only the fields given change, the name and the weights as typed, a
+ *  weight given as `null` or blank is removed, so that the article's counts.
+ */
+export type VariantChange = {
+	name?: string,
+	pieceWeight?: TypedQuantity | null,
+	litreWeight?: TypedQuantity | null,
+};
+
+/**
+ *  What creates the first variants of an article that has none: the name of the variant every
+ *  current offer of the article goes into, and the name of a new variant, without offer yet, with
+ *  each weight as typed when it weighs otherwise than its article, left out for none.
+ */
+export type VariantsCreation = {
+	firstName: string,
+	name: string,
+	pieceWeight?: TypedQuantity,
+	litreWeight?: TypedQuantity,
 };
 
 /* Tauri Specta runtime */

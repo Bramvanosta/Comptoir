@@ -5,7 +5,8 @@ use super::article_ports::ArticleRepository;
 use super::article_writes::unknown_article_message;
 use super::offer_ports::OfferRepository;
 use super::offer_writes::{
-    offers_for_change_of, unknown_offer_of_the_article_message, write_with_their_entries,
+    offers_and_variants_for_change_of, unknown_offer_of_the_article_message,
+    write_with_their_entries,
 };
 use crate::domain::article::ArticleId;
 use crate::domain::offer::{OfferChoiceOutcome, OfferId};
@@ -36,7 +37,9 @@ pub struct ChoosePreferredOfferRequest {
 type Choice = Result<(), Refusal<ChoosePreferredOfferOutcome>>;
 
 /// Chooses an offer of an article as its preferred offer, and records in the change journal that
-/// the one that was stopped being it, then that the one chosen is, each with an entry of its own,
+/// the one that was stopped being it, then that the one chosen is; an offer of a variant becomes
+/// the preferred offer of its variant, and of the article when its variant is the variant for the
+/// article, each with an entry of its own,
 /// all as one unit. What is written is decided by the offers of the article, read once the article
 /// is read for a change. Choosing the offer that is preferred already keeps nothing and records
 /// nothing. The article is judged before the offer. The offers of the article as they are now are
@@ -72,7 +75,7 @@ async fn choose_with_their_entries<S, E>(
 where
     S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
 {
-    let Some(of_the_article) = offers_for_change_of(stores, article_id).await? else {
+    let Some(of_the_article) = offers_and_variants_for_change_of(stores, article_id).await? else {
         return Ok(undone(
             ChoosePreferredOfferOutcome::UnknownArticle,
             unknown_article_message(article_id),

@@ -138,10 +138,10 @@ fn cpt_08_5_ac3_reads_the_cost_of_one_recipe_and_every_cost_in_as_many_reads_of_
     let a_hundred = reads_with(100);
 
     // One recipe: the recipe and every recipe below it, their ingredients, the articles, the
-    // preferred offers, every offer. Every cost: every recipe, their ingredients, the articles,
-    // the preferred offers, every offer.
-    assert_eq!(ten, [(5, 2), (5, 10)]);
-    assert_eq!(a_hundred, [(5, 2), (5, 100)]);
+    // preferred offers, every offer, every variant. Every cost: every recipe, their ingredients,
+    // the articles, the preferred offers, every offer, every variant.
+    assert_eq!(ten, [(8, 2), (8, 10)]);
+    assert_eq!(a_hundred, [(8, 2), (8, 100)]);
 }
 
 #[test]

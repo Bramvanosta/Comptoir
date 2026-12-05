@@ -21,8 +21,9 @@ use comptoir_purchasing::{
     AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, ArticleChange,
     ArticleType, ChangeArticlePorts, ChangeArticleRequest, ChangeSupplierPorts,
     ChangeSupplierRequest, CreateArticlePorts, CreateArticleRequest, CreateSupplierPorts,
-    CreateSupplierRequest, OfferDetails, SupplierChange, add_offer, add_purchase_price,
-    change_article, change_supplier, create_article, create_supplier,
+    CreateSupplierRequest, CreateVariantsPorts, CreateVariantsRequest, OfferDetails,
+    SupplierChange, add_offer, add_purchase_price, change_article, change_supplier, create_article,
+    create_supplier, create_variants,
 };
 use comptoir_recipes::testing::{InMemoryIngredients, InMemoryRecipes};
 use comptoir_recipes::{
@@ -292,6 +293,7 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
             pack_name: None,
             actor: person(),
             details: OfferDetails::default(),
+            variant_id: None,
         },
     )))
     .offer;
@@ -329,6 +331,7 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
         r#type: comptoir_recipes::ArticleType::Ingredient,
         unit: Unit::Gram,
         icon: sugar.icon(),
+        variants: Vec::new(),
     });
     let component = done(at_once(add_component(
         AddComponentPorts {
@@ -405,5 +408,63 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
             ],
             vec![vec![tart_then.clone()], vec![tart_then]],
         ]
+    );
+}
+
+#[test]
+fn a_variant_is_named_by_the_name_its_article_had_then() {
+    let c = contexts();
+    let chocolate = done(at_once(create_article(
+        CreateArticlePorts {
+            articles: &c.purchasing,
+            writes: &c.purchasing,
+            ids: c.ids(),
+        },
+        CreateArticleRequest {
+            name: "Chocolat noir exemple".to_string(),
+            article_type: ArticleType::Ingredient,
+            unit: Unit::Gram,
+            piece_weight: None,
+            litre_weight: None,
+            icon: None,
+            actor: person(),
+        },
+    )));
+    let (first, second) = done(at_once(create_variants(
+        CreateVariantsPorts {
+            writes: &c.purchasing,
+            ids: c.ids(),
+        },
+        CreateVariantsRequest {
+            article_id: chocolate.id(),
+            first_name: "70 %".to_string(),
+            name: "64 %".to_string(),
+            piece_weight: None,
+            litre_weight: None,
+            actor: person(),
+        },
+    )));
+    done(at_once(change_article(
+        ChangeArticlePorts {
+            articles: &c.purchasing,
+            writes: &c.purchasing,
+            uses: &InMemoryArticleUses::default(),
+        },
+        ChangeArticleRequest {
+            id: chocolate.id(),
+            change: ArticleChange {
+                name: Some("Chocolat de couverture exemple".to_string()),
+                ..ArticleChange::default()
+            },
+            actor: person(),
+        },
+    )));
+
+    let page = c.listed();
+
+    let then = named("article", chocolate.id(), "Chocolat noir exemple");
+    assert_eq!(
+        [names_of(&page, first.id()), names_of(&page, second.id())],
+        [vec![vec![then.clone()]], vec![vec![then]]]
     );
 }

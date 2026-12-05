@@ -35,6 +35,10 @@ use crate::commands::{
     set_old_price_after_inner, start_photo_reading_inner,
 };
 use crate::commands::{
+    add_variant_inner, change_variant_inner, choose_variant_for_article_inner,
+    create_variants_inner, delete_variant_inner,
+};
+use crate::commands::{
     choose_automatic_update_check_inner, read_update_ready_inner, read_updates_inner,
 };
 use crate::commands::{
@@ -153,6 +157,19 @@ routes! { shell;
         answer(change_offer_inner(&shell.purchasing.ports(), id, change).await)
     };
     "delete_offer" (id) => answer(delete_offer_inner(&shell.purchasing.ports(), id).await);
+    "create_variants" (article_id, creation) => {
+        answer(create_variants_inner(&shell.purchasing.ports(), article_id, creation).await)
+    };
+    "add_variant" (article_id, addition) => {
+        answer(add_variant_inner(&shell.purchasing.ports(), article_id, addition).await)
+    };
+    "change_variant" (id, change) => {
+        answer(change_variant_inner(&shell.purchasing.ports(), id, change).await)
+    };
+    "choose_variant_for_article" (id) => {
+        answer(choose_variant_for_article_inner(&shell.purchasing.ports(), id).await)
+    };
+    "delete_variant" (id) => answer(delete_variant_inner(&shell.purchasing.ports(), id).await);
     // The page of the journeys opens no browser: the link of the offer is read, and opened nowhere.
     "open_product_page" (id) => {
         answer(

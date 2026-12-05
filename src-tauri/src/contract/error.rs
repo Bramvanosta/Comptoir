@@ -57,8 +57,26 @@ pub enum ErrorDto {
         message: String,
         data: UsesOfAnArticle,
     },
-    /// The offer is the preferred one of an article that has other offers: it is kept.
+    /// The offer is the preferred one of an article, or of a variant, that has other offers: it is
+    /// kept.
     OfferIsPreferred { message: String },
+    /// No variant has the identifier, or the article has no variant that has it.
+    UnknownVariant { message: String },
+    /// Another variant of the article has the name, whatever the case of its letters.
+    VariantNameAlreadyUsed { message: String },
+    /// The article already has variants: they are added one at a time.
+    ArticleHasVariants { message: String },
+    /// The article has no variants: its first two are created together.
+    ArticleWithoutVariants { message: String },
+    /// The variant has no offer, which the article could be costed at.
+    VariantWithoutOffer { message: String },
+    /// The variant holds offers: it is kept.
+    VariantHasOffers { message: String },
+    /// Recipes ask for the variant, one of their ingredients: it is kept, and they are named.
+    VariantInUse {
+        message: String,
+        data: UsesOfAnArticle,
+    },
     /// No purchase price has the identifier.
     UnknownPurchasePrice { message: String },
     /// The offer already has a purchase price for the date: nothing is kept.

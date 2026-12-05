@@ -14,7 +14,7 @@ use comptoir_kernel::{Clock, IdGenerator, StationTime};
 use comptoir_purchasing::{
     ArticleId, ArticleReading, ArticleRepository, ArticleUse, ArticleUses, ArticleUsesReading,
     OfferCounts, OfferId, OfferReading, OfferRepository, PurchasePriceReading,
-    PurchasePriceRepository, SupplierReading, SupplierRepository, SupplierUses,
+    PurchasePriceRepository, SupplierReading, SupplierRepository, SupplierUses, VariantId,
 };
 use comptoir_recipes::{NamedRecipe, RecipeRepository};
 use comptoir_sqlite::{Database, SqliteReadUnit, SqliteWriteUnit};
@@ -124,6 +124,23 @@ where
     ) -> Result<Vec<ArticleUse>, Self::Error> {
         let recipes = stores
             .recipes_pinned_on_offer(Uuid::from(offer_id).into())
+            .await?;
+        let as_uses = recipes
+            .into_iter()
+            .map(|NamedRecipe { id, name }| ArticleUse::Recipe {
+                id: Uuid::from(id).into(),
+                name,
+            });
+        Ok(as_uses.collect())
+    }
+
+    async fn uses_of_variant(
+        &self,
+        stores: &mut S,
+        variant_id: VariantId,
+    ) -> Result<Vec<ArticleUse>, Self::Error> {
+        let recipes = stores
+            .recipes_asking_for_variant(Uuid::from(variant_id).into())
             .await?;
         let as_uses = recipes
             .into_iter()

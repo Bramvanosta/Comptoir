@@ -30,6 +30,7 @@ mod sidebar;
 mod steps;
 mod suppliers;
 mod updates;
+mod variants;
 
 pub use about::About;
 pub use appearance::{Appearance, AppearanceSetting};
@@ -109,3 +110,4 @@ pub use suppliers::{
     SupplierCreation, SupplierInUse, SupplierNameAlreadyUsed, Suppliers,
 };
 pub use updates::{ReadyUpdate, UpdateStatusShown, UpdatesShown};
+pub use variants::{ShownVariant, VariantAddition, VariantChange, VariantsCreation};

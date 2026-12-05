@@ -63,6 +63,8 @@ class ShownOfferBuilder {
     unitPrice: pricedUnit("9,40 € / kg", "12 nov. 2026"),
     difference: null,
     details: noDetails(),
+    variantId: null,
+    isPreferredInVariant: false,
   };
 
   withId(id: string): this {

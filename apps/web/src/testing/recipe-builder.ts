@@ -112,6 +112,7 @@ class RecipeBuilder {
       note: extras.note ?? null,
       lossValue: extras.lossValue ?? null,
       offerId: extras.offerId ?? null,
+      variant: null,
     });
   }
 

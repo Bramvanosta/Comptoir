@@ -5,7 +5,8 @@ use super::article_ports::{ArticleRepository, ArticleUse, ArticleUses};
 use super::article_writes::said_uses;
 use super::offer_ports::OfferRepository;
 use super::offer_writes::{
-    offers_for_change_of_the_article_of, unknown_offer_message, write_with_their_entries,
+    offers_and_variants_for_change_of_the_article_of, unknown_offer_message,
+    write_with_their_entries,
 };
 use super::purchase_price_ports::PurchasePriceRepository;
 use super::purchase_price_writes::remove_prices_of_offer_with_their_entries;
@@ -17,7 +18,8 @@ pub enum DeleteOfferOutcome {
     /// `offer_in_use`: these recipes are costed at the offer, one of their ingredients pinned on
     /// it.
     OfferInUse { uses: Vec<ArticleUse> },
-    /// `offer_is_preferred`: the offer is the preferred one of an article that has others.
+    /// `offer_is_preferred`: the offer is the preferred one of an article, or of a variant, that
+    /// has others.
     OfferIsPreferred,
     /// `unknown_offer`: no offer has the identifier.
     UnknownOffer,
@@ -80,7 +82,8 @@ where
         + PurchasePriceRepository<Error = E>,
     A: ArticleUses<S, Error = E>,
 {
-    let Some(of_the_article) = offers_for_change_of_the_article_of(stores, id).await? else {
+    let Some(of_the_article) = offers_and_variants_for_change_of_the_article_of(stores, id).await?
+    else {
         return Ok(undone(
             DeleteOfferOutcome::UnknownOffer,
             unknown_offer_message(id),

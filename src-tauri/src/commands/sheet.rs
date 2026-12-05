@@ -12,7 +12,7 @@ use comptoir_kernel::{
 use comptoir_purchasing::{OfferDetail, OfferDetails, OfferReading};
 use comptoir_recipes::{
     ComponentRead, ComponentWithIngredient, ComponentWithNestedRecipe, RecipeAndWhatItHoldsReading,
-    RecipeWithComponents, read_recipe,
+    RecipeWithComponents, VariantId, read_recipe,
 };
 use uuid::Uuid;
 
@@ -94,6 +94,7 @@ where
                 PinnedOffer {
                     supplier: one.supplier_name.value().to_string(),
                     tags: tags_of(one.offer.details()),
+                    variant_id: one.offer.variant_id().map(|id| Uuid::from(id).into()),
                 },
             );
         }
@@ -101,10 +102,12 @@ where
     Ok(sheet_of(&recipe, &suppliers, &shown_day(&today), printing))
 }
 
-/// The offer an ingredient is pinned on, as the sheet says it: its supplier and its tags.
+/// The offer an ingredient is pinned on, as the sheet says it: its supplier and its tags, and the
+/// variant of its article it belongs to, which names the ingredient.
 struct PinnedOffer {
     supplier: String,
     tags: Vec<String>,
+    variant_id: Option<VariantId>,
 }
 
 /// The brand, the range and the label of an offer, in this order, those it has.
@@ -209,11 +212,21 @@ fn ingredient_of(
     let pinned = component
         .offer_id()
         .and_then(|offer_id| suppliers.get(&Uuid::from(offer_id)));
+    // The variant the line asks for, or the one of the offer it is pinned on, follows the name of
+    // the article: `Chocolat noir 70 %`.
+    let variant = component
+        .variant_id()
+        .or_else(|| pinned.and_then(|offer| offer.variant_id))
+        .and_then(|id| ingredient.variant_name(id));
+    let name = match variant {
+        Some(variant) => format!("{} {variant}", ingredient.name),
+        None => ingredient.name.clone(),
+    };
     Some(IngredientOnASheet {
         id: component.id().to_string(),
         article_type: article_type_of(ingredient.r#type),
         icon: ingredient.icon.as_str().to_string(),
-        name_shown: with_its_note(&ingredient.name, component.note()),
+        name_shown: with_its_note(&name, component.note()),
         quantity_shown: shown_quantity(component.quantity()),
         offer_shown: pinned.map(|offer| offer.supplier.clone()),
         offer_tags: pinned.map(|offer| offer.tags.clone()).unwrap_or_default(),

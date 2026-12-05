@@ -27,6 +27,10 @@ pub enum ChangeComponentOutcome {
     InvalidOffer,
     /// `unknown_offer`: the offer given is not one of the article of the ingredient.
     UnknownOffer,
+    /// `invalid_variant`: a variant given to a nested recipe, or beside an offer.
+    InvalidVariant,
+    /// `unknown_variant`: the variant given is not one of the article of the ingredient.
+    UnknownVariant,
     /// `unknown_recipe`: no recipe has the identifier.
     UnknownRecipe,
     /// `unknown_component`: the recipe has no component with the identifier, one of another
@@ -42,6 +46,7 @@ impl ChangeComponentOutcome {
             Self::InvalidNote => Some(ComponentField::Note),
             Self::InvalidLoss => Some(ComponentField::Loss),
             Self::InvalidOffer | Self::UnknownOffer => Some(ComponentField::Offer),
+            Self::InvalidVariant | Self::UnknownVariant => Some(ComponentField::Variant),
             Self::UnknownRecipe | Self::UnknownComponent => None,
         }
     }
@@ -54,6 +59,7 @@ impl From<ComponentOutcome> for ChangeComponentOutcome {
             ComponentOutcome::InvalidNote => Self::InvalidNote,
             ComponentOutcome::InvalidLoss => Self::InvalidLoss,
             ComponentOutcome::InvalidOffer => Self::InvalidOffer,
+            ComponentOutcome::InvalidVariant => Self::InvalidVariant,
         }
     }
 }
@@ -95,7 +101,8 @@ pub struct NudgeComponentQuantityRequest {
 
 type Changing = Result<ChangedComponent, Refusal<ChangeComponentOutcome>>;
 
-/// Changes the quantity, the note, the loss and the offer pinned of a component of a recipe, and records in the
+/// Changes the quantity, the note, the loss, the offer pinned and the variant asked for of a
+/// component of a recipe, and records in the
 /// change journal the fields whose value differs, each with its value before and after, both as
 /// one unit. What it is a quantity of does not change: the component is removed and another
 /// added. The unit reads the recipe for a change first, so that two changes of one component
@@ -223,6 +230,16 @@ where
                 return Ok(refused(
                     ChangeComponentOutcome::UnknownOffer,
                     format!("the article of the ingredient has no offer {offer_id}"),
+                ));
+            }
+            if let Some(Some(variant_id)) = change.variant
+                && !ingredients
+                    .variant_of_article_kept_from_deletion(stores, article_id, variant_id)
+                    .await?
+            {
+                return Ok(refused(
+                    ChangeComponentOutcome::UnknownVariant,
+                    format!("the article of the ingredient has no variant {variant_id}"),
                 ));
             }
             let changed = match recipe.change_component(component_id, change, None) {

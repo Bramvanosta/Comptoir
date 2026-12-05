@@ -70,6 +70,9 @@ import {
   type TypedStepAddition,
   type TypedStepChange,
   type UpdatesShown,
+  type VariantAddition,
+  type VariantChange,
+  type VariantsCreation,
 } from "./bindings.ts";
 import type { Answer } from "./sent.ts";
 
@@ -126,6 +129,13 @@ const KINDS_OF_THE_CORE = {
   unknown_offer: "unknown_offer",
   offer_in_use: "offer_in_use",
   offer_is_preferred: "offer_is_preferred",
+  unknown_variant: "unknown_variant",
+  variant_name_already_used: "variant_name_already_used",
+  article_has_variants: "article_has_variants",
+  article_without_variants: "article_without_variants",
+  variant_without_offer: "variant_without_offer",
+  variant_has_offers: "variant_has_offers",
+  variant_in_use: "variant_in_use",
   unknown_purchase_price: "unknown_purchase_price",
   date_already_priced: "date_already_priced",
   unknown_recipe: "unknown_recipe",
@@ -319,6 +329,24 @@ export const desktopApi = {
   openProductPage: (id: string): Promise<null> => answered(() => commands.openProductPage(id)),
   /** Deletes an offer with its prices. */
   deleteOffer: (id: string): Promise<null> => answered(() => commands.deleteOffer(id)),
+  /**
+   * Makes the first two variants of an article: the one its current offers go into, and a new one
+   * without offer. Answers the article as its page shows it.
+   */
+  createVariants: (articleId: string, creation: VariantsCreation): Promise<ArticleOnItsPage> =>
+    answered(() => commands.createVariants(articleId, creation)),
+  /** Adds a variant to an article that has variants, and answers the article. */
+  addVariant: (articleId: string, addition: VariantAddition): Promise<ArticleOnItsPage> =>
+    answered(() => commands.addVariant(articleId, addition)),
+  /** Changes the fields given of a variant, and answers its article. */
+  changeVariant: (id: string, change: VariantChange): Promise<ArticleOnItsPage> =>
+    answered(() => commands.changeVariant(id, change)),
+  /** Makes a variant the variant for its article, and answers its article. */
+  chooseVariantForArticle: (id: string): Promise<ArticleOnItsPage> =>
+    answered(() => commands.chooseVariantForArticle(id)),
+  /** Deletes a variant that holds no offer and that no recipe asks for, and answers its article. */
+  deleteVariant: (id: string): Promise<ArticleOnItsPage> =>
+    answered(() => commands.deleteVariant(id)),
   /**
    * The purchase prices of an offer as the panel of the prices shows them, from the earliest, each
    * with where it stands, its values written and what its point is drawn with, and today.

@@ -16,6 +16,9 @@ pub use application::add_offer::{AddOfferOutcome, AddOfferPorts, AddOfferRequest
 pub use application::add_purchase_price::{
     AddPurchasePriceOutcome, AddPurchasePricePorts, AddPurchasePriceRequest, add_purchase_price,
 };
+pub use application::add_variant::{
+    AddVariantOutcome, AddVariantPorts, AddVariantRequest, add_variant,
+};
 pub use application::article_ports::{
     ArticleAddition, ArticleReading, ArticleReplacement, ArticleRepository, ArticleUse,
     ArticleUses, ArticleUsesReading, ArticlesByIdentifier, ArticlesKeptFromDeletion,
@@ -31,9 +34,16 @@ pub use application::change_offer::{
 pub use application::change_supplier::{
     ChangeSupplierOutcome, ChangeSupplierPorts, ChangeSupplierRequest, change_supplier,
 };
+pub use application::change_variant::{
+    ChangeVariantOutcome, ChangeVariantPorts, ChangeVariantRequest, ChangedVariant, change_variant,
+};
 pub use application::choose_preferred_offer::{
     ChoosePreferredOfferOutcome, ChoosePreferredOfferPorts, ChoosePreferredOfferRequest,
     choose_preferred_offer,
+};
+pub use application::choose_variant_for_article::{
+    ChooseVariantForArticleOutcome, ChooseVariantForArticlePorts, ChooseVariantForArticleRequest,
+    choose_variant_for_article,
 };
 pub use application::correct_purchase_price::{
     CorrectPurchasePriceOutcome, CorrectPurchasePricePorts, CorrectPurchasePriceRequest,
@@ -50,6 +60,10 @@ pub use application::create_article_with_an_offer::{
 pub use application::create_supplier::{
     CreateSupplierOutcome, CreateSupplierPorts, CreateSupplierRequest, create_supplier,
 };
+pub use application::create_variants::{
+    CreateVariantsOutcome, CreateVariantsPorts, CreateVariantsRequest, CreatedVariants,
+    create_variants,
+};
 pub use application::delete_article::{
     DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, delete_article,
 };
@@ -58,6 +72,9 @@ pub use application::delete_offer::{
 };
 pub use application::delete_supplier::{
     DeleteSupplierOutcome, DeleteSupplierPorts, DeleteSupplierRequest, delete_supplier,
+};
+pub use application::delete_variant::{
+    DeleteVariantOutcome, DeleteVariantPorts, DeleteVariantRequest, delete_variant,
 };
 pub use application::offer_ports::{
     OfferFault, OfferOfArticle, OfferReading, OfferRepository, PreferredOfferOfArticle,
@@ -72,7 +89,8 @@ pub use application::read_articles::{
     ReadArticleOutcome, list_articles, read_article, read_article_uses,
 };
 pub use application::read_offers::{
-    ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer, list_offers_of_article,
+    ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer, ListedVariant, OffersAndVariants,
+    list_offers_and_variants_of_article, list_offers_of_article,
 };
 pub use application::read_purchase_prices::{
     ListPurchasePricesOfOfferPorts, ListPurchasePricesOutcome, PurchasePricesOfOffer,
@@ -85,8 +103,9 @@ pub use application::read_suppliers::{
 };
 pub use application::read_unit_prices::{
     ArticleWithItsUnitPrice, ArticlesKept, ListOfArticles, OfferWithItsUnitPrice, PreferredOffer,
-    ReadUnitPriceOutcome, ReadUnitPricePorts, list_articles_with_their_unit_prices,
-    list_offers_with_their_unit_prices, list_the_articles_kept, read_unit_price_of_article,
+    ReadUnitPriceOutcome, ReadUnitPricePorts, VariantWithItsUnitPrice, as_the_variant_of,
+    list_articles_with_their_unit_prices, list_offers_with_their_unit_prices,
+    list_the_articles_kept, list_variants_with_their_unit_prices, read_unit_price_of_article,
 };
 pub use application::remove_purchase_price::{
     RemovePurchasePriceOutcome, RemovePurchasePricePorts, RemovePurchasePriceRequest,
@@ -97,6 +116,7 @@ pub use application::supplier_ports::{
     SupplierRepository, SupplierUses, in_the_order_named,
 };
 pub use application::supplier_writes::SUPPLIER_OBJECT_KIND;
+pub use application::variant_writes::VARIANT_OBJECT_KIND;
 pub use domain::article::{
     Article, ArticleChange, ArticleChanging, ArticleDefinitionOutcome, ArticleDescription,
     ArticleField, ArticleId, ArticleType, WeightField,
@@ -107,7 +127,8 @@ pub use domain::named;
 pub use domain::offer::{
     ArticleOffers, ArticleOffersOutcome, Offer, OfferAdding, OfferChange, OfferChanging,
     OfferChoiceOutcome, OfferDefinitionOutcome, OfferDescription, OfferField, OfferId,
-    OfferReplacement, OffersToWrite,
+    OfferReplacement, OfferVariant, OfferVariantOutcome, OffersToWrite, VariantReplacement,
+    VariantsOutcome, VariantsToWrite,
 };
 pub use domain::offer_details::{
     MAXIMUM_DETAIL_LENGTH, MAXIMUM_LINK_LENGTH, MAXIMUM_OFFER_NOTE_LENGTH, OfferDetail,
@@ -126,4 +147,8 @@ pub use domain::recipe::RecipeId;
 pub use domain::supplier::{
     MAXIMUM_NOTE_LENGTH, Supplier, SupplierChange, SupplierChanging, SupplierDefinitionOutcome,
     SupplierDescription, SupplierField, SupplierId,
+};
+pub use domain::variant::{
+    Variant, VariantChange, VariantChanging, VariantDefinitionOutcome, VariantDescription,
+    VariantField, VariantId,
 };

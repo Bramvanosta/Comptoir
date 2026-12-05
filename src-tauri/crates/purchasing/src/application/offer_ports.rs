@@ -9,6 +9,7 @@ use super::supplier_ports::OfferCounts;
 use crate::domain::article::ArticleId;
 use crate::domain::offer::{Offer, OfferId};
 use crate::domain::purchase_price::PurchasePrice;
+use crate::domain::variant::{Variant, VariantId};
 
 /// An offer of an article with the name of its supplier and its current price, as it is shown
 /// beside the others.
@@ -106,12 +107,25 @@ pub trait OfferReading: OfferCounts {
         &self,
         today: &CalendarDay,
     ) -> impl Future<Output = Result<Vec<OfferOfArticle>, Self::Error>>;
+
+    /// Every variant of the article, in no order that is promised: none for an article without
+    /// variants. Read beside the offers, which belong to them.
+    fn variants_of_article(
+        &self,
+        article_id: ArticleId,
+    ) -> impl Future<Output = Result<Vec<Variant>, Self::Error>>;
+
+    /// Every variant of every article, in no order that is promised: one read whatever the number
+    /// of variants.
+    fn every_variant(&self) -> impl Future<Output = Result<Vec<Variant>, Self::Error>>;
 }
 
-/// The offers as a use case writes them, a port of the stores of a write unit, where a write is
-/// kept with its entry in the change journal. Every use case that writes an offer first reads its
-/// article for a change, so that the writes of the offers of one article follow each other: no
-/// method here keeps anything from a change of its own.
+/// The offers and the variants they belong to as a use case writes them, a port of the stores of a
+/// write unit, where a write is kept with its entry in the change journal. Every use case that
+/// writes an offer or a variant first reads its article for a change, so that the writes of the
+/// offers and the variants of one article follow each other: no method here keeps anything from a
+/// change of its own. The variants are written through the port of the offers, whose rules they
+/// share (`ArticleOffers`), so that a unit that reads one reads the other.
 pub trait OfferRepository {
     type Error;
 
@@ -152,6 +166,33 @@ pub trait OfferRepository {
         &mut self,
         article_id: ArticleId,
     ) -> impl Future<Output = Result<Vec<ArticleUse>, Self::Error>>;
+
+    /// The variant as it is now, read to learn its article, whose variants are then read again
+    /// once the article is read for a change.
+    fn find_variant_for_change(
+        &mut self,
+        id: VariantId,
+    ) -> impl Future<Output = Result<Option<Variant>, Self::Error>>;
+
+    /// Every variant of the article, in no order that is promised.
+    fn list_variants_of_article(
+        &mut self,
+        article_id: ArticleId,
+    ) -> impl Future<Output = Result<Vec<Variant>, Self::Error>>;
+
+    /// Keeps the variant. Its article is read by the unit before, and its name is another than
+    /// those of the other variants of the article, which the repository holds too.
+    fn add_variant(&mut self, variant: &Variant) -> impl Future<Output = Result<(), Self::Error>>;
+
+    /// Keeps the variant in the place of the one that has its identifier, and says whether it did:
+    /// `false` when none has it, which a unit that read the variant takes for a fault.
+    fn replace_variant(
+        &mut self,
+        variant: &Variant,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// Removes the variant, and says whether it did: `false` when none has the identifier.
+    fn remove_variant(&mut self, id: VariantId) -> impl Future<Output = Result<bool, Self::Error>>;
 }
 
 /// A fault of the code met by a write of an offer, which no person can cause: no refusal, but an
@@ -165,6 +206,11 @@ pub enum OfferFault {
     NotRemoved(OfferId),
     /// The offer is kept without its supplier, which the store holds should never be.
     KeptWithoutItsSupplier(OfferId),
+    /// The store answered that it replaced nothing, although the variant was just read in the
+    /// unit.
+    VariantNotReplaced(VariantId),
+    /// The store answered that it removed nothing, although the variant was just read in the unit.
+    VariantNotRemoved(VariantId),
 }
 
 impl fmt::Display for OfferFault {
@@ -178,6 +224,18 @@ impl fmt::Display for OfferFault {
             }
             Self::KeptWithoutItsSupplier(id) => {
                 write!(f, "the offer {id} is kept without its supplier")
+            }
+            Self::VariantNotReplaced(id) => {
+                write!(
+                    f,
+                    "the variant {id}, read in the same unit, was not replaced"
+                )
+            }
+            Self::VariantNotRemoved(id) => {
+                write!(
+                    f,
+                    "the variant {id}, read in the same unit, was not removed"
+                )
             }
         }
     }

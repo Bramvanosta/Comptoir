@@ -636,6 +636,7 @@ const RECIPE: &str = "00000000-0000-4000-8000-0000000000a4";
 const COMPONENT: &str = "00000000-0000-4000-8000-0000000000a5";
 const STEP: &str = "00000000-0000-4000-8000-0000000000a6";
 const PRICE: &str = "00000000-0000-4000-8000-0000000000a7";
+const VARIANT: &str = "00000000-0000-4000-8000-0000000000a8";
 
 fn ratio(numerator: &str, denominator: &str) -> Value {
     json!({ "numerator": numerator, "denominator": denominator })
@@ -1002,6 +1003,74 @@ async fn ac4_writes_the_heading_of_a_step_the_period_of_a_detail_and_sans_nom() 
                 )),
             ]
         )
+    );
+}
+
+/// A variant is said by its kind, named by its article, its own name said by its detail; an offer
+/// that becomes the preferred one of its variant, and a line that asks for a variant, say so.
+#[tokio::test]
+async fn a_variant_is_said_named_by_its_article_and_a_line_that_asks_for_one_says_it() {
+    let changes = vec![
+        (
+            "article",
+            ARTICLE,
+            vec![FieldChange::created("name", json!("Chocolat noir exemple"))],
+            "created",
+        ),
+        (
+            "variant",
+            VARIANT,
+            vec![
+                FieldChange::created("articleId", json!(ARTICLE)),
+                FieldChange::created("name", json!("70 %")),
+                FieldChange::created("pieceWeight", Value::Null),
+                FieldChange::created("litreWeight", Value::Null),
+            ],
+            "created",
+        ),
+        (
+            "offer",
+            OFFER,
+            vec![FieldChange::changed(
+                "isPreferredInVariant",
+                json!(false),
+                json!(true),
+            )],
+            "changed",
+        ),
+        (
+            "recipe-component",
+            COMPONENT,
+            vec![FieldChange::changed(
+                "variantId",
+                Value::Null,
+                json!(VARIANT),
+            )],
+            "changed",
+        ),
+    ];
+    let journal = InMemory::holding(entries_on("2026-03-02", 0x680, changes));
+
+    let page = journal.shown(json!({})).await;
+
+    let said = every(&page, "said");
+    let details = every(&page, "detailShown");
+    assert_eq!(said[2], json!("variant"));
+    assert_eq!(
+        every(&page, "namesShown")[2]["article"],
+        json!("Chocolat noir exemple")
+    );
+    assert_eq!(
+        details[..3].to_vec(),
+        [
+            json!(format!(
+                "sans nom{NARROW}: Variante{NARROW}: toute variante devient une variante retenue."
+            )),
+            json!(format!(
+                "Retenue dans sa variante{NARROW}: non devient oui."
+            )),
+            json!(format!("Nom{NARROW}: 70 %.")),
+        ]
     );
 }
 

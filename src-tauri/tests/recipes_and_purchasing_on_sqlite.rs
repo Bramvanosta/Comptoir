@@ -579,6 +579,7 @@ async fn ac4_reads_through_the_write_unit_an_article_of_each_type_as_purchasing_
             r#type: article_type,
             unit,
             icon,
+            variants: Vec::new(),
         });
     }
     let no_article = ArticleId::from(Uuid::from_u128(0xc9));

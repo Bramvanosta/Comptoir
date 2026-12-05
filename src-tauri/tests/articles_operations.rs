@@ -1193,10 +1193,13 @@ async fn cpt_23_4_ac3_answers_each_unit_price_written_for_its_reference_quantity
             "icon": "wheat",
             "offerCount": 1,
             "offersShown": "1 offre",
+            "variantCount": 0,
+            "variantsShown": null,
             "preferredOffer": {
                 "supplierName": "Grossiste exemple",
                 "packName": "plaque",
                 "packSize": "1 kg",
+                "variantName": null,
             },
             "unitPrice": priced("9,40\u{a0}€ / kg"),
         })
@@ -1285,6 +1288,7 @@ async fn cpt_23_5_answers_the_article_on_its_page_with_the_values_of_its_convers
             "pieceWeight": { "value": "60", "unit": "gram" },
             "litreWeight": { "value": "1,032", "unit": "kilogram" },
             "conversions": ["pieceWeight", "litreWeight"],
+            "variants": [],
         }))
     );
     assert_eq!(

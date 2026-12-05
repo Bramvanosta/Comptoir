@@ -251,6 +251,7 @@ where
         pack_name: pack_name.map(str::to_string),
         actor: Actor::Person,
         details: OfferDetails::default(),
+        variant_id: None,
     };
     let ports = AddOfferPorts {
         writes: ports.unit,

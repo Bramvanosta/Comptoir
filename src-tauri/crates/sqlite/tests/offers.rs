@@ -81,6 +81,7 @@ async fn add_through<U: WriteUnit<Stores = SqliteStores, Error = sqlx::Error>>(
         pack_name: Some("plaque".to_string()),
         details: OfferDetails::default(),
         actor: Actor::Person,
+        variant_id: None,
     };
     add_offer(ports, request)
         .await

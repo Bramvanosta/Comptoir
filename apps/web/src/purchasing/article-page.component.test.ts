@@ -761,6 +761,7 @@ test("CPT-23.5: an offer added is said by its supplier when a choice made meanwh
     arguments: [BUTTER.id],
     answer: {
       offers: [DAIRY, WHOLESALER, plaquette().differing(more("5,1", "0,48\u00a0€")).build()],
+      variants: [],
     },
   });
 
@@ -977,7 +978,7 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
   const firstRead = answerCommandOnceReleased(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: wholesalerChosen },
+    answer: { offers: wholesalerChosen, variants: [] },
   });
 
   await page
@@ -987,7 +988,7 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
   answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: thirdChosen },
+    answer: { offers: thirdChosen, variants: [] },
   });
   await page
     .getByRole("button", { name: "Retenir l'offre Crémerie exemple, plaquette de 500 g" })

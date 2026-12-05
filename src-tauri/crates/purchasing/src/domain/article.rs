@@ -5,6 +5,7 @@ use comptoir_kernel::{Conversion, Dimension, Name, Quantity, Refusal, Sign, Unit
 use uuid::Uuid;
 
 use super::named;
+use super::variant::Variant;
 
 /// The identifier of an article, made by the core (UUID v7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -168,7 +169,7 @@ pub struct ArticleChanging {
     pub changed_fields: Vec<ArticleField>,
 }
 
-fn refusal_of_weight(
+pub(super) fn refusal_of_weight(
     weight: Option<&Quantity>,
     field: WeightField,
 ) -> Option<Refusal<ArticleDefinitionOutcome>> {
@@ -333,6 +334,23 @@ impl Article {
             .into_iter()
             .chain(conversion_of(self.litre_weight.as_ref(), Unit::Litre))
             .collect()
+    }
+
+    /// The article as an offer of one of its variants converts: the weight of a piece and of a
+    /// litre of the variant where it has them, the article's where it has none. Its name, its type
+    /// and its unit stay the article's.
+    pub fn as_its_variant(&self, variant: &Variant) -> Self {
+        Self {
+            piece_weight: variant
+                .piece_weight()
+                .cloned()
+                .or_else(|| self.piece_weight.clone()),
+            litre_weight: variant
+                .litre_weight()
+                .cloned()
+                .or_else(|| self.litre_weight.clone()),
+            ..self.clone()
+        }
     }
 
     /// Whether a field has the same value in the other article: a name as it is written, a weight

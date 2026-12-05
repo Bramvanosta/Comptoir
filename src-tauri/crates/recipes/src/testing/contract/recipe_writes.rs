@@ -434,6 +434,7 @@ pub async fn keeps_the_components_and_the_entry_of_each_write_together_added_cha
         note: Some(None),
         loss: None,
         offer: None,
+        variant: None,
     };
     let requantified = change_a_component(&harness, &articles, (tart, first), requantified).await;
     let between = find(&harness, tart).await;

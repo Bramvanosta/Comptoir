@@ -333,6 +333,7 @@ fn of_flour() -> AddOfferRequest {
         pack_name: None,
         details: OfferDetails::default(),
         actor: an_actor(),
+        variant_id: None,
     }
 }
 

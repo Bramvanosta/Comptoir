@@ -32,6 +32,7 @@ mod steps;
 mod suppliers;
 mod unit_prices;
 mod updates;
+mod variants;
 
 pub use about::{StationSource, about_inner};
 pub use appearance::{choose_appearance_inner, read_appearance_inner};
@@ -108,6 +109,10 @@ pub use updates::{
     checked_shown, choose_automatic_update_check_inner, read_update_ready_inner,
     read_updates_inner, status_shown,
 };
+pub use variants::{
+    add_variant_inner, change_variant_inner, choose_variant_for_article_inner,
+    create_variants_inner, delete_variant_inner,
+};
 
 /// The commands of the interface, registered in the application (`desktop.rs`) and written as
 /// TypeScript by `tests/codegen.rs`. A command added here is also allowed to the window that calls
@@ -140,6 +145,11 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             offers::tauri_commands::choose_preferred_offer,
             offers::tauri_commands::change_offer,
             offers::tauri_commands::delete_offer,
+            variants::tauri_commands::create_variants,
+            variants::tauri_commands::add_variant,
+            variants::tauri_commands::change_variant,
+            variants::tauri_commands::choose_variant_for_article,
+            variants::tauri_commands::delete_variant,
             offers::tauri_commands::open_product_page,
             purchase_prices::tauri_commands::list_purchase_prices_of_offer,
             purchase_prices::tauri_commands::add_purchase_price,
