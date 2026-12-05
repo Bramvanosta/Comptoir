@@ -1074,3 +1074,12 @@ Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5, shown a brioche 
 Bram validated its mockup the same day (proposals-rc5.mjs, the screen Cout-lectures): a line "Ce mois-ci" under the key, the month's readings and the last one, their cost in dollars as Anthropic bills them, the bill of Anthropic's console being what counts.
 
 On the reading of a sheet, Bram validated the same day that a range of times is proposed at its upper bound ("1 h à 1 h 15" proposes a rest of 1 h 15, what was read kept under it), and that a refusal of the category to create is said as a failure of the form rather than on its field.
+
+### The price history in the inspector of an article
+
+Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5 (entry 32), shown a mockup of the section "Prix de l'offre retenue" for one price, two or three, and thirty over two years (docs/design/prune-a/build/price-history-rc5.html; assets/rc5/Prix-historique-*.png). It changes the `PriceChart` of mockup 25.20, which labelled every step with its amount and its day:
+
+- The whole section is in the unit of the figure (€ / kg, € / l, € / pièce): the core sends each price in that unit, its change from the one before (way, amount and percentage written) and the days the axis may mark; the line under the figure gives the offer, its pack and the price of the pack ("Grossiste exemple, plaquette de 250 g à 2,23 € HT"). A pack that does not convert leaves the section in the prices of the pack.
+- One price: no chart, "Prix inchangé depuis le …"; the figure opens the price to correct or remove it.
+- Two prices: no chart, the change under the figure ("▼ -0,18 € (-4,1 %) depuis le 2 déc., avant 4,36 € / l"), a rise in the tone that warns, a fall in the good one; the figure and the price before each open theirs.
+- From three prices, a compact chart 124 high titled with its unit: only the current price, the lowest and the highest carry an amount, the other changes are small points that open their price, the axis marks four days at most, and a tooltip says the day and the price of the point under the pointer. A history of more than three prices over more than six months chooses its period ("6 mois", "1 an", the default, "Tout"), and from four prices "Derniers prix" lists the last three, each opening its price, "Voir tout" the rest.

@@ -1,4 +1,6 @@
 import type {
+  MarkOfTheAxis,
+  PriceChange,
   PriceStanding,
   PurchasePrice,
   ShownPurchasePrice,
@@ -25,16 +27,53 @@ export function aPrice(id: string, date: string, cents: number): PurchasePrice {
  * An example price as the core writes it for the panel, each value given as the core answers it:
  * its amount and its value in a field (`9,40 €`, `9,40`), its day and its day of the year
  * (`12 nov. 2026`, `12 nov.`), and the numbers its point is drawn with, its days since 1 January
- * 1970 and its amount in cents.
+ * 1970 and its amount in the unit of the figure in hundredths of a cent; then, when they are not
+ * those of a pack of 1 kg the first of its offer, its amount in the unit of the figure, its day
+ * beside a figure and its change from the price before.
  */
 export function aShownPrice(
   id: string,
   standing: PriceStanding,
   [amount, value]: readonly [string, string],
   [day, dayOfTheYear]: readonly [string, string],
-  [drawnDay, drawnAmount]: readonly [number, number],
+  [drawnDay, drawnShown]: readonly [number, number],
+  {
+    shown = amount,
+    dayBeside = dayOfTheYear,
+    change = null,
+  }: { shown?: string; dayBeside?: string; change?: PriceChange | null } = {},
 ): ShownPurchasePrice {
-  return { id, standing, amount, value, day, dayOfTheYear, drawnDay, drawnAmount };
+  return {
+    id,
+    standing,
+    amount,
+    value,
+    day,
+    dayOfTheYear,
+    dayBeside,
+    shown,
+    change,
+    drawnDay,
+    drawnShown,
+  };
+}
+
+/** A change of a price as the core writes it: its way, its amount and its percentage. */
+export function aChange(
+  way: PriceChange["way"],
+  amount: string,
+  percent: string | null,
+): PriceChange {
+  return { way, amount, percent };
+}
+
+/** A day the axis may mark, as the core writes it. */
+export function aMark(
+  drawnDay: number,
+  [day, month, monthOfTheYear]: readonly [string, string, string],
+  [isFirstOfAMonth, drawnYear]: readonly [boolean, number],
+): MarkOfTheAxis {
+  return { drawnDay, day, month, monthOfTheYear, isFirstOfAMonth, drawnYear };
 }
 
 /** A price of an example standing otherwise, as the core says it after a change. */
@@ -62,21 +101,23 @@ export const SHOWN_PRICES_OF_THE_MOCKUP = {
     "past",
     ["8,95 €", "8,95"],
     ["4 sept. 2026", "4 sept."],
-    [20_700, 895],
+    [20_700, 89_500],
   ),
   ofOctober: aShownPrice(
     ID_OF.ofOctober,
     "past",
     ["9,10 €", "9,10"],
     ["2 oct. 2026", "2 oct."],
-    [20_728, 910],
+    [20_728, 91_000],
+    { change: aChange("more", "+0,15\u00a0€", "+1,7\u00a0%") },
   ),
   ofNovember: aShownPrice(
     ID_OF.ofNovember,
     "current",
     ["9,40 €", "9,40"],
     ["12 nov. 2026", "12 nov."],
-    [20_769, 940],
+    [20_769, 94_000],
+    { change: aChange("more", "+0,30\u00a0€", "+3,3\u00a0%") },
   ),
 } as const;
 
@@ -97,14 +138,38 @@ class OfferPricesBuilder {
       SHOWN_PRICES_OF_THE_MOCKUP.ofOctober,
       SHOWN_PRICES_OF_THE_MOCKUP.ofNovember,
     ],
+    countShown: "3",
+    per: "kg",
     today: "2026-11-30",
     todayShown: "30 nov. 2026",
     drawnToday: 20_787,
+    marks: [
+      aMark(20_711, ["15 sept.", "sept.", "sept. 2026"], [false, 2026]),
+      aMark(20_727, ["1 oct.", "oct.", "oct. 2026"], [true, 2026]),
+      aMark(20_741, ["15 oct.", "oct.", "oct. 2026"], [false, 2026]),
+      aMark(20_758, ["1 nov.", "nov.", "nov. 2026"], [true, 2026]),
+      aMark(20_772, ["15 nov.", "nov.", "nov. 2026"], [false, 2026]),
+    ],
   };
 
-  /** The prices, from the earliest, each with its standing, as the core answers them. */
-  listing(prices: readonly ShownPurchasePrice[]): this {
-    this.#prices = { ...this.#prices, prices: [...prices] };
+  /**
+   * The prices, from the earliest, each with its standing, as the core answers them, and how many
+   * they are, written.
+   */
+  listing(prices: readonly ShownPurchasePrice[], countShown = `${prices.length}`): this {
+    this.#prices = { ...this.#prices, prices: [...prices], countShown };
+    return this;
+  }
+
+  /** The word of the unit of the figure, `null` for a pack that does not convert. */
+  per(per: string | null): this {
+    this.#prices = { ...this.#prices, per };
+    return this;
+  }
+
+  /** The days the axis may mark, as the core writes them. */
+  marking(marks: readonly MarkOfTheAxis[]): this {
+    this.#prices = { ...this.#prices, marks: [...marks] };
     return this;
   }
 

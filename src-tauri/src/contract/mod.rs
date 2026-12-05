@@ -74,8 +74,9 @@ pub use offers::{
 pub use old_prices::OldPriceSetting;
 pub use photo_reading::{FailureShown, PhotoGiven, PhotoReading, ReadingFailureKind, ReadingPhoto};
 pub use purchase_prices::{
-    DateAlreadyPriced, OfferPurchasePrices, PriceStanding, PurchasePrice, PurchasePriceAddition,
-    PurchasePriceCorrection, ShownPurchasePrice, ShownPurchasePrices,
+    DateAlreadyPriced, MarkOfTheAxis, OfferPurchasePrices, PriceChange, PriceStanding,
+    PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection, ShownPurchasePrice,
+    ShownPurchasePrices,
 };
 pub use quantity::{Dimension, Quantity, Ratio, TypedQuantity, Unit};
 pub use reading::{InvalidInput, TypedRefusal};

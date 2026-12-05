@@ -819,3 +819,17 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: Keep both: what leaves the Mac is said wherever the reading is turned on (CPT-24.2).
 - Mockup: assets/rc5/Cout-lectures.png
 - Built: evidence/rc5/settings-assistant-default-light-600.png
+
+### G-rc5-12
+- Ticket: Recette rc.5, entry 32
+- Gap: The mockup draws the section in an inspector 440 wide, its chart 392 wide and the columns of "Derniers prix" 104 and 128; the inspector of D0 is 352 wide (`--size-inspector`), so the chart is 304 wide, the columns 92 and 116, and the line of the offer and the line of the change wrap where the mockup keeps them on one line ("… à 27,65 € HT", "depuis le 2 déc., avant 54,00 € / kg" under the pill).
+- Followed: Keep the width every inspector has; the chart, its margins, its labels and its marks are those of the mockup, scaled to the width.
+- Mockup: assets/rc5/Prix-historique-4.png
+- Built: evidence/rc5/article-prices-history-many-light-1280.png
+
+### G-rc5-13
+- Ticket: Recette rc.5, entry 32
+- Gap: The line "Cliquer pour corriger" of the tooltip is in the muted colour, where the mockup draws it faint; the title of "Derniers prix" stands on a line of 24, "Voir tout" a target of 24, where the mockup gives it 19 and 2 under it. "Voir tout (30)" lists every price in place, then reads "Voir moins", which the mockup does not draw.
+- Followed: The faint colour does not hold the contrast of a text on the surface, and a target is 24 high (WCAG 2.5.8); the list grows in place, as the section shows the rest.
+- Mockup: assets/rc5/Prix-historique-4.png
+- Built: evidence/rc5/article-prices-history-tooltip-light-1280.png

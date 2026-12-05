@@ -839,14 +839,50 @@ export const catalog = {
         title: "Prix de l'offre retenue",
         // The unit price after the figure of the price: `/ kg`.
         per: "/ {{unit}}",
-        // The supplier, the pack and the day the current price holds since:
-        // `Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026`.
-        since: "{{supplier}}, {{pack}}, depuis le {{day}}",
+        // An amount in the unit of the figure, with it: `4,36 € / l`.
+        inTheUnit: "{{amount}} / {{unit}}",
+        // The supplier, the pack and the price of the pack under the figure:
+        // `Grossiste exemple, plaquette de 250 g à 2,23 € HT`.
+        source: "{{supplier}}, {{pack}} à {{amount}} HT",
         // The same for an article with variants, after the variant of the offer, then the line it
-        // prices: `64 %, Supermarché exemple, sachet de 1 kg, depuis le 20 nov. 2026. Le prix d'une
-        // ligne qui demande Chocolat noir, sans variante.`.
-        sinceOfVariant: "{{variant}}, {{supplier}}, {{pack}}, depuis le {{day}}",
+        // prices: `64 %, Supermarché exemple, sachet de 1 kg à 13,95 € HT. Le prix d'une ligne
+        // qui demande Chocolat noir, sans variante.`.
+        sourceOfVariant: "{{variant}}, {{supplier}}, {{pack}} à {{amount}} HT",
         anyVariant: "{{since}}. Le prix d'une ligne qui demande {{name}}, sans variante.",
+        // How the current price moved (recette rc.5, entry 32): unchanged since its day, or its
+        // change from the price before, which opens it: `▼ -0,18 € (-4,1 %)`, `depuis le
+        // 2 déc., avant 4,36 € / l`.
+        unchangedSince: "Prix inchangé depuis le {{day}}",
+        change: {
+          both: "{{arrow}} {{amount}} ({{percent}})",
+          amount: "{{arrow}} {{amount}}",
+        },
+        arrow: { more: "▲", less: "▼", same: "=" },
+        changedOn: "depuis le {{day}}, ",
+        before: "avant {{amount}}",
+        // The chart of a history of three prices or more, in the unit of the figure, and the
+        // periods of a long one.
+        evolution: "Évolution, en € / {{unit}} HT",
+        evolutionOfThePack: "Évolution, en € HT",
+        period: {
+          label: "Période de la courbe",
+          sixMonths: "6 mois",
+          oneYear: "1 an",
+          all: "Tout",
+        },
+        // The labels of the lowest and the highest price on the curve, and what a click on a
+        // point does, under its day and its amount in its tooltip.
+        lowest: "min",
+        highest: "max",
+        tipHint: "Cliquer pour corriger",
+        // The last prices of a long history, from the latest, each with its change.
+        last: "Derniers prix",
+        all: "Voir tout ({{total}})",
+        fewer: "Voir moins",
+        lastChange: {
+          both: "{{amount}} ({{percent}})",
+          amount: "{{amount}}",
+        },
         noCurrent: "Aucun prix actuel",
         // The current price grown old, older than the days the station sets.
         old: {

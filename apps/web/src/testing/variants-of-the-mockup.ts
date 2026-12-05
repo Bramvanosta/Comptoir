@@ -97,7 +97,7 @@ export const DARK_CHOCOLATE = {
 export const THE_DARK_CHOCOLATE: ArticleHeld = {
   article: DARK_CHOCOLATE,
   offers: [SUPERMARKET_64, DELICATESSEN_70, WHOLESALER_64],
-  prices: itsPriceAlone(["13,95 €", "13,95"], ["20 nov. 2026", "20 nov."], [20_777, 1_395]),
+  prices: itsPriceAlone(["13,95 €", "13,95"], ["20 nov. 2026", "20 nov."], [20_777, 139_500]),
   uses: usesOf(
     [SUPERMARKET_64, DELICATESSEN_70, WHOLESALER_64],
     [
@@ -127,7 +127,7 @@ export const PLAIN_FLOUR = {
 export const THE_FLOUR: ArticleHeld = {
   article: PLAIN_FLOUR,
   offers: [MILL],
-  prices: itsPriceAlone(["23,00 €", "23,00"], ["3 nov. 2026", "3 nov."], [20_760, 2_300]),
+  prices: itsPriceAlone(["23,00 €", "23,00"], ["3 nov. 2026", "3 nov."], [20_760, 230_000]),
   uses: usesOf(
     [MILL],
     [

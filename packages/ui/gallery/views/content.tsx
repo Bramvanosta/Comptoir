@@ -34,6 +34,7 @@ import {
   MilkIcon,
   NameCell,
   PackageIcon,
+  Popover,
   PriceCell,
   PriceChart,
   Rate,
@@ -49,6 +50,7 @@ import {
   Text,
   TextSize,
   TextTone,
+  TriggerLook,
   TruckIcon,
   WheatIcon,
 } from "../../src/index.ts";
@@ -57,6 +59,54 @@ import type { View } from "../views.tsx";
 
 const SHOWN = { isFixture: false, interaction: Interaction.None } as const;
 const MARKS = { ...SHOWN, holdsNoControl: true } as const;
+
+/**
+ * A history of five prices whose points each open their price, the first under the pointer once
+ * the view is visited: its tooltip says its day and its value.
+ */
+function PricesToCorrect(): ReactElement {
+  const prices = [
+    { day: 20, value: 9.1, text: "9,10 €", date: "2 mars 2026" },
+    { day: 70, value: 8.6, text: "8,60 €", date: "21 avr. 2026" },
+    { day: 130, value: 9.4, text: "9,40 €", date: "20 juin 2026" },
+    { day: 200, value: 9.0, text: "9,00 €", date: "29 août 2026" },
+    { day: 260, value: 9.2, text: "9,20 €", date: "28 oct. 2026" },
+  ];
+  return (
+    <PriceChart
+      label="Prix du beurre doux depuis février"
+      actionsLabel="Les points de la courbe, chacun ouvre son prix"
+      tipHint="Cliquer pour corriger"
+      days={300}
+      ticks={[
+        { day: 59, text: "avr. 2026" },
+        { day: 150, text: "juil." },
+        { day: 242, text: "oct." },
+      ]}
+      points={[
+        { day: 0, value: 8.9, text: "8,90 €", isCarried: true },
+        ...prices.map((price) => ({
+          ...price,
+          tip: (
+            <>
+              {`${price.date}, `}
+              <b>{price.text}</b>
+              {" / kg"}
+            </>
+          ),
+          action: (
+            <Popover
+              trigger={{ look: TriggerLook.Point, label: `${price.text} le ${price.date}` }}
+              label={`Prix du ${price.date}`}
+            >
+              <p>{price.text}</p>
+            </Popover>
+          ),
+        })),
+      ]}
+    />
+  );
+}
 const nothing = (): void => {};
 
 // Examples, on a fictional case: a tea room, its recipes, its articles and its suppliers.
@@ -592,16 +642,25 @@ export const CONTENT_VIEWS: readonly View[] = [
     render: () => (
       <PriceChart
         label="Prix du beurre doux depuis juin"
-        min={8}
-        max={9.4}
         days={90}
+        ticks={[
+          { day: 29, text: "juil." },
+          { day: 60, text: "août" },
+        ]}
         points={[
-          { day: 0, value: 8.2, text: "8,20 €", date: "3 juin" },
-          { day: 34, value: 8.6, text: "8,60 €", date: "7 juil." },
-          { day: 71, value: 8.9, text: "8,90 €", date: "12 août" },
+          { day: 0, value: 8.2, text: "8,20 €" },
+          { day: 34, value: 8.6, text: "8,60 €" },
+          { day: 71, value: 8.9, text: "8,90 €" },
         ]}
       />
     ),
+  },
+  {
+    ...SHOWN,
+    interaction: Interaction.Hover,
+    component: "price-chart",
+    state: "tooltip",
+    render: () => <PricesToCorrect />,
   },
   {
     ...SHOWN,

@@ -10,10 +10,10 @@ use comptoir_kernel::{
     Amount, CalendarDay, DrawnPart, Duration, Quantity, Ratio, Unit, UnitPrice, drawn_bar,
     joined_in_french, listed_in_french, share_for_drawing, shown_amount,
     shown_amount_per_reference_unit, shown_amount_value, shown_by_reference_unit, shown_count,
-    shown_day, shown_day_beside, shown_day_of_the_year, shown_duration, shown_minutes,
-    shown_number, shown_per_reference_unit, shown_percent, shown_percentage, shown_quantity,
-    shown_quantity_value, shown_reference_unit, shown_share, shown_unit, shown_unit_price,
-    shown_unit_price_amount, shown_with_its_noun,
+    shown_day, shown_day_beside, shown_day_of_the_year, shown_duration, shown_minutes, shown_month,
+    shown_month_of_the_year, shown_number, shown_per_reference_unit, shown_percent,
+    shown_percentage, shown_quantity, shown_quantity_value, shown_reference_unit, shown_share,
+    shown_unit, shown_unit_price, shown_unit_price_amount, shown_with_its_noun,
 };
 
 // What French writes between the groups of three digits, and before the symbol of the euro.
@@ -165,6 +165,24 @@ fn ac1_a_day_as_a_screen_shows_it() {
         ("2025-12-31", "31 d\u{E9}c. 2025"),
     ] {
         assert_eq!(shown_day(&day(text)), shown, "writes {text} as {shown}");
+    }
+}
+
+/// Recette rc.5, entry 32: the axis of the curve of the prices marks a month alone, and the
+/// first month it shows of a year with its year.
+#[test]
+fn a_month_as_the_axis_of_a_curve_marks_it() {
+    for (text, month, of_the_year) in [
+        ("2026-03-01", "mars", "mars 2026"),
+        ("2026-02-15", "f\u{E9}vr.", "f\u{E9}vr. 2026"),
+        ("2025-12-01", "d\u{E9}c.", "d\u{E9}c. 2025"),
+    ] {
+        assert_eq!(shown_month(&day(text)), month, "writes {text}");
+        assert_eq!(
+            shown_month_of_the_year(&day(text)),
+            of_the_year,
+            "writes {text}"
+        );
     }
 }
 

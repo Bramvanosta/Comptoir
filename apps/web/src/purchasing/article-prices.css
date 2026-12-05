@@ -1,7 +1,186 @@
-/* The prices of the preferred offer, in the inspector: Prune A's `Figure`, the line under it, the
-   `PriceChart`, then the form of a new price. */
+/* The prices of the preferred offer, in the inspector: Prune A's `Figure`, the line under it, how
+   the price moved, the `PriceChart` and the last prices, then the form of a new price (mockup of
+   the price history, acceptance of 0.1.0-rc.5). */
 .article-prices-current {
   margin: 0;
+}
+
+/* The figure opens the current price: drawn as the figure alone. */
+.article-prices-figure {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-6);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.ui-keys-focus .article-prices-figure:focus,
+.ui-keys-focus .article-prices-before:focus,
+.ui-keys-focus .article-prices-all:focus,
+.ui-keys-focus .article-prices-last li > button:focus {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}
+
+/* The change from the price before: a pill in the tone of its way, the day and the price before,
+   underlined dotted, which opens it. */
+/* A line of text, which wraps after the pill in the width of the inspector. */
+.article-prices-change {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 19px;
+}
+
+.article-prices-pill {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  height: 20px;
+  margin-right: var(--space-8);
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.article-prices-pill[data-way="more"] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.article-prices-pill[data-way="less"] {
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+/* Dotted, as Safari 13.1 draws no dotted underline: a border under the text. */
+.article-prices-before {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dotted currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 16px;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .article-prices-before:hover {
+    color: var(--fg);
+  }
+}
+
+/* The title of the chart, in the unit of the figure, and the choice of its period. */
+.article-prices-evolution {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 22px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+
+.article-prices-evolution + .price-curve {
+  margin-top: var(--space-8);
+}
+
+/* The last prices of a long history: the day, the amount and the change of each, a row that
+   opens it. */
+.article-prices-last {
+  margin-top: 14px;
+}
+
+.article-prices-last-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 24px;
+  font-size: var(--caption-size);
+}
+
+.article-prices-last-head > h3 {
+  margin: 0;
+  font-size: var(--caption-size);
+  font-weight: 600;
+}
+
+/* 24 pixels high, the target a pointer finds (WCAG 2.5.8), the height of its line. */
+.article-prices-all {
+  margin: 0;
+  padding: 4px 0;
+  line-height: 16px;
+  border: 0;
+  background: transparent;
+  color: var(--raspberry);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 500;
+}
+
+.article-prices-last > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.article-prices-last li > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px 116px;
+  align-items: center;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--caption-size);
+  text-align: left;
+  cursor: default;
+}
+
+.article-prices-last li:last-child > button {
+  border-bottom: 0;
+}
+
+.article-prices-last-day {
+  color: var(--muted);
+}
+
+.article-prices-last-amount,
+.article-prices-last-change {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.article-prices-last-amount {
+  color: var(--muted);
+}
+
+.article-prices-last-amount > b {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.article-prices-last-change[data-way="more"] {
+  color: var(--warn);
+}
+
+.article-prices-last-change[data-way="less"] {
+  color: var(--good);
 }
 
 /* Prune A's `.pa-isec-text`. */
@@ -11,11 +190,6 @@
   color: var(--muted);
   font-size: var(--caption-size);
   line-height: 19px;
-}
-
-.article-prices-since + .price-curve,
-.article-prices-none + .price-curve {
-  margin-top: var(--space-16);
 }
 
 /* The chart, its points the buttons Prune A's `PriceChart` places over it. */
@@ -56,4 +230,9 @@
 /* The current price grown old, said in a callout under the day it holds since. */
 .article-prices-old {
   margin: var(--space-12) 0 var(--space-4);
+}
+
+/* The line that says the price unchanged follows the one of its offer, as in the mockup. */
+.article-prices-since + .article-prices-since {
+  margin-top: 0;
 }

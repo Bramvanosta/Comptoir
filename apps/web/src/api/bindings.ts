@@ -1107,6 +1107,21 @@ export type LineOfRecipes = {
 	recipes: ShownRecipe[],
 };
 
+/**
+ *  A day the axis of the curve of the prices may mark, the first or the fifteenth of a month:
+ *  the number it is drawn at, as the days of the prices are, the day without its year (`1 mars`),
+ *  its month alone (`mars`) and with its year (`mars 2026`), whether it is the first of its
+ *  month, and its year as a number, never shown, which tells the marks of two years apart.
+ */
+export type MarkOfTheAxis = {
+	drawnDay: number,
+	day: string,
+	month: string,
+	monthOfTheYear: string,
+	isFirstOfAMonth: boolean,
+	drawnYear: number,
+};
+
 /**  The word of a line without a cost. */
 export type Missing = "missing";
 
@@ -1330,6 +1345,18 @@ export type PhotoReading = { state: "none" } | { state: "reading" } | { state: "
 /**  What chooses the preferred offer of an article: one of its offers, which becomes it. */
 export type PreferredOfferChoice = {
 	offerId: string,
+};
+
+/**
+ *  How a price changed from the one before it, in the unit of the figure: its way, up, down or
+ *  the same once its percentage is written to one decimal, and its difference written with its
+ *  sign, in euros (`-0,18 €`, `+1,30 €`) and in percent of the price before it (`-4,1 %`),
+ *  `null` when the price before it was zero, which no percentage compares with.
+ */
+export type PriceChange = {
+	way: DifferenceWay,
+	amount: string,
+	percent: string | null,
 };
 
 /**  Where a price stands in time: past, the current price, or waiting for its day. */
@@ -1922,11 +1949,15 @@ export type ShownPreferredOffer = {
 };
 
 /**
- *  A purchase price as the panel of the prices shows it: where it stands, its amount written
- *  (`9,40 €`) and as a field holds it (`9,40`), its day written (`12 nov. 2026`) and without its
- *  year (`12 nov.`), and what its point is drawn with, never shown: its day as a whole number of
- *  days since 1 January 1970 and its amount as a whole number of cents, rounded half away from
- *  zero.
+ *  A purchase price as the panel of the prices shows it: where it stands, the amount of its pack
+ *  written (`2,23 €`) and as a field holds it (`2,23`), its day written (`12 nov. 2026`), without
+ *  its year (`12 nov.`) and as a line writes it beside a figure, without its year when it is of
+ *  this year at the venue; its amount in the unit of the figure of the section (`8,92 €`, for
+ *  the reference quantity of the article, the amount of the pack when the pack does not convert),
+ *  its change from the price before it in that unit, `null` for the first; and what its point
+ *  is drawn with, never shown: its day as a whole number of days since 1 January 1970 and its
+ *  amount in the unit of the figure as a whole number of hundredths of a cent, rounded half away
+ *  from zero.
  */
 export type ShownPurchasePrice = {
 	id: string,
@@ -1935,21 +1966,30 @@ export type ShownPurchasePrice = {
 	value: string,
 	day: string,
 	dayOfTheYear: string,
+	dayBeside: string,
+	shown: string,
+	change: PriceChange | null,
 	drawnDay: number,
-	drawnAmount: number,
+	drawnShown: number,
 };
 
 /**
  *  The purchase prices of one offer as the panel of the prices shows them, from the earliest to the
- *  latest, a price that waits included; `today`, the day at the venue the standings are read for,
- *  as the wire writes it (`2026-11-30`), the same written as the field of the day of a price holds
- *  it (`30 nov. 2026`), and as a number of days to draw with.
+ *  latest, a price that waits included, and how many they are, written (`30`); the word of the
+ *  reference unit of the article their amounts in the unit of the figure are for (`kg`, `l`,
+ *  `pièce`), `null` when the pack does not convert and those amounts are the pack's; `today`, the
+ *  day at the venue the standings are read for, as the wire writes it (`2026-11-30`), the same
+ *  written as the field of the day of a price holds it (`30 nov. 2026`), and as a number of days
+ *  to draw with; and the days the axis of the curve may mark, from the first price to today.
  */
 export type ShownPurchasePrices = {
 	prices: ShownPurchasePrice[],
+	countShown: string,
+	per: string | null,
 	today: string,
 	todayShown: string,
 	drawnToday: number,
+	marks: MarkOfTheAxis[],
 };
 
 /**

@@ -312,7 +312,7 @@ const eggOffer = () =>
 const EGG_PRICES = itsPriceAlone(
   ["18,00\u00a0€", "18,00"],
   ["3 nov. 2026", "3 nov."],
-  [20_760, 1800],
+  [20_760, 180_000],
 );
 const EGG_HELD: ArticleHeld = {
   article: EGG,

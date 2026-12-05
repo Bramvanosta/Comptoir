@@ -46,7 +46,7 @@ export const ITS_CURRENT_PRICE: ShownPurchasePrices = thePricesOfAnOffer()
       "current",
       ["9,40 €", "9,40"],
       ["12 nov. 2026", "12 nov."],
-      [20_769, 940],
+      [20_769, 94_000],
     ),
   ])
   .build();

@@ -448,6 +448,17 @@ pub fn shown_day_of_the_year(day: &CalendarDay) -> String {
     format!("{} {}", day.day(), month_of(day))
 }
 
+/// The month of a day alone, as the axis of a curve marks it: `mars`, `févr.`.
+pub fn shown_month(day: &CalendarDay) -> &'static str {
+    month_of(day)
+}
+
+/// The month of a day and its year, as the axis of a curve marks the first month it shows of a
+/// year: `mars 2026`, `févr. 2026`.
+pub fn shown_month_of_the_year(day: &CalendarDay) -> String {
+    format!("{} {}", month_of(day), day.year())
+}
+
 /// A day of the calendar as a line of a list writes it beside a figure: without its year when it
 /// is of the year of `today`, `12 nov.`, whole otherwise, `12 nov. 2025`.
 pub fn shown_day_beside(day: &CalendarDay, today: &CalendarDay) -> String {

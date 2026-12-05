@@ -108,9 +108,7 @@ test("CPT-25.20 AC2: the address of an article selects its row, and the inspecto
   await expect(inspector(page).locator(".ui-tag", { hasText: "6 recettes" })).toBeVisible();
   const prices = inspector(page).getByRole("region", { name: "Prix de l'offre retenue" });
   await expect(prices.locator(".ui-figure")).toHaveText("9,40 € / kg");
-  await expect(
-    prices.getByText("Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026"),
-  ).toBeVisible();
+  await expect(prices.getByText("Laiterie exemple, plaque de 1 kg à 9,40 € HT")).toBeVisible();
   const offers = inspector(page).getByRole("region", { name: /^Offres/u });
   await expect(offers.getByRole("listitem")).toHaveCount(2);
   await expect(offers.getByRole("listitem").first()).toContainText("Retenue");
@@ -637,7 +635,7 @@ const OLD_BUTTER_HELD = {
         "current",
         ["9,40 €", "9,40"],
         ["28 juil. 2026", "28 juil."],
-        [20_662, 940],
+        [20_662, 94_000],
       ),
     ])
     .build(),
@@ -692,7 +690,7 @@ test("Recette rc.5 E: a price as old as the days of the station is not old yet, 
           "current",
           ["9,40 €", "9,40"],
           ["31 août 2026", "31 août"],
-          [20_697, 940],
+          [20_697, 94_000],
         ),
       ])
       .build(),
@@ -737,7 +735,7 @@ test("Recette rc.5 J: an article with variants says how many in its line and its
   ]);
   const prices = inspector(page).getByRole("region", { name: "Prix de l'offre retenue" });
   await expect(prices.locator(".article-prices-since").first()).toHaveText(
-    "64 %, Supermarché exemple, sachet de 1 kg, depuis le 20 nov. 2026. Le prix d'une ligne qui demande Chocolat noir, sans variante.",
+    "64 %, Supermarché exemple, sachet de 1 kg à 13,95 € HT. Le prix d'une ligne qui demande Chocolat noir, sans variante.",
   );
   const variants = inspector(page).getByRole("region", { name: /^Variantes/u });
   await expect(variants.getByRole("heading", { level: 2 })).toHaveText("Variantes 3");
