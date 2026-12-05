@@ -1,10 +1,12 @@
-//! The harness of the contract suites of Purchasing on SQLite: each case on a migrated database
-//! of its own, the write unit of the product on its pool.
+//! The harness of the contract suites of Purchasing, and of the fixed charges and the settings of
+//! the work of Profitability, on SQLite: each case on a migrated database of its own, the write
+//! unit of the product on its pool.
 
 use std::sync::Arc;
 
 use comptoir_journal::testing::IdsInOrder;
 use comptoir_journal::{ChangeRecorder, RecordedEntry};
+use comptoir_profitability::testing::contract::{FixedChargesHarness, WorkSettingsHarness};
 use comptoir_purchasing::testing::contract::{PurchasingHarness, recorder};
 use comptoir_purchasing::{
     ArticleId, ArticleUse, ArticleUses, OfferId, OfferRepository, VariantId,
@@ -85,6 +87,71 @@ impl PurchasingHarness for Sqlite {
 
     fn a_failure(&self) -> sqlx::Error {
         sqlx::Error::Protocol("an example of a failure after the two writes".to_string())
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.database.recorded().await
+    }
+}
+
+/// The harness of Profitability's suites: the one of Purchasing, under a name of its own so that
+/// the methods of the harnesses never meet on one type.
+#[allow(dead_code, reason = "used by the files of Profitability alone")]
+pub struct ProfitabilityOnSqlite(pub Sqlite);
+
+impl std::ops::Deref for ProfitabilityOnSqlite {
+    type Target = Sqlite;
+
+    fn deref(&self) -> &Sqlite {
+        &self.0
+    }
+}
+
+/// A database of its own for the cases of Profitability, its entries at the time of their
+/// contract.
+#[allow(dead_code, reason = "used by the files of Profitability alone")]
+pub async fn profitability_on_sqlite() -> ProfitabilityOnSqlite {
+    let recorder = comptoir_profitability::testing::contract::recorder();
+    ProfitabilityOnSqlite(<Sqlite as PurchasingHarness>::new(recorder).await)
+}
+
+impl FixedChargesHarness for ProfitabilityOnSqlite {
+    type Error = sqlx::Error;
+    type Stores = SqliteStores;
+    type Unit = SqliteWriteUnit;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        Self(<Sqlite as PurchasingHarness>::new(recorder).await)
+    }
+
+    fn unit(&self) -> &SqliteWriteUnit {
+        &self.unit
+    }
+
+    fn a_failure(&self) -> sqlx::Error {
+        self.0.a_failure()
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.database.recorded().await
+    }
+}
+
+impl WorkSettingsHarness for ProfitabilityOnSqlite {
+    type Error = sqlx::Error;
+    type Stores = SqliteStores;
+    type Unit = SqliteWriteUnit;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        Self(<Sqlite as PurchasingHarness>::new(recorder).await)
+    }
+
+    fn unit(&self) -> &SqliteWriteUnit {
+        &self.unit
+    }
+
+    fn a_failure(&self) -> sqlx::Error {
+        self.0.a_failure()
     }
 
     async fn recorded(&self) -> Vec<RecordedEntry> {
