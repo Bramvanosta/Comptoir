@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "update",
+  "description": "The window of the notes of an update's own: where the updates stand, the install, the window's own close, and the start of a drag of the window (`core:window:allow-start-dragging`), which its top moves it by; no plugin and no other API of the core. The window is built and shown from Rust.",
+  "windows": ["update"],
+  "permissions": [
+    "allow-read-updates",
+    "allow-restart-to-update",
+    "allow-close-update-notes",
+    "core:window:allow-start-dragging"
+  ]
+}

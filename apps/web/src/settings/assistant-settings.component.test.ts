@@ -2,8 +2,8 @@ import type { Page } from "@playwright/test";
 import type { AssistantSettings, JournalActors, ShownJournalPage } from "../api/bindings.ts";
 import { answerCommand, failCommand } from "../testing/command-answers.ts";
 import {
-  aPersonActor,
   anAssistantActor,
+  aPersonActor,
   aShownChange,
   THIS_STATION,
 } from "../testing/journal-change-builder.ts";

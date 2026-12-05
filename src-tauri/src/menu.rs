@@ -136,6 +136,9 @@ impl Submenu {
 /// The id of "Réglages…" in the menu of the application, which opens the window Réglages or brings
 /// it to the front.
 pub const SETTINGS_MENU_ITEM: &str = "settings";
+/// The id of "Rechercher les mises à jour…" in the menu of the application, which reads the feed
+/// now and opens the window of the notes of an update on its outcome.
+pub const CHECK_FOR_UPDATES_MENU_ITEM: &str = "check-for-updates";
 /// The id of "Nouvelle recette" in Fichier.
 pub const NEW_RECIPE_MENU_ITEM: &str = "new-recipe";
 /// The id of "Nouvel article" in Fichier.
@@ -198,6 +201,12 @@ pub fn menu_bar() -> Vec<Submenu> {
             PRODUCT_NAME,
             vec![
                 native(NativeItem::About, &format!("À propos de {PRODUCT_NAME}")),
+                own(
+                    CHECK_FOR_UPDATES_MENU_ITEM,
+                    "Rechercher les mises à jour…",
+                    None,
+                    None,
+                ),
                 Entry::Separator,
                 own(SETTINGS_MENU_ITEM, "Réglages…", Some("CmdOrCtrl+,"), None),
                 Entry::Separator,
@@ -396,8 +405,8 @@ pub fn recipe_card_menu(menu: &RecipeCardMenu) -> Vec<Entry> {
 }
 
 /// Whether the choice of an item is sent to the window: an item of the application's own in the
-/// bar, but the export, the import and Réglages, which the shell runs itself, or an item of the
-/// menu of a recipe card.
+/// bar, but the export, the import, Réglages and the check of the updates, which the shell runs
+/// itself, or an item of the menu of a recipe card.
 pub fn is_sent_to_the_window(id: &str) -> bool {
     if id.starts_with(RECIPE_CARD_ITEM) {
         return true;
@@ -405,6 +414,7 @@ pub fn is_sent_to_the_window(id: &str) -> bool {
     id != EXPORT_MENU_ITEM
         && id != IMPORT_MENU_ITEM
         && id != SETTINGS_MENU_ITEM
+        && id != CHECK_FOR_UPDATES_MENU_ITEM
         && menu_bar()
             .iter()
             .flat_map(Submenu::items)

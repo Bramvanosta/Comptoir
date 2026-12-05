@@ -5,12 +5,13 @@
 //! ([`Updater`]) that Tauri's updater plugin implements in the desktop shell (`shell.rs`) and a
 //! stand-in in the tests.
 //!
-//! Only the start of the application calls these operations, once a day at most
-//! ([`check_at_start`]): an update found is offered in a native dialog, and nothing installs
-//! without a press on its button "Installer et redémarrer". No command of the interface reaches
-//! them.
+//! The check runs at the start of the application, once a day at most and only while "Rechercher
+//! automatiquement" is on, or when a person asks for it ([`UpdatesInBackground`]): an update found
+//! is downloaded without a word, its signature verified, and installed when the application quits,
+//! or at once on "Redémarrer" or "Installer et redémarrer".
 
 mod app_bundle;
+mod background;
 mod schedule;
 #[cfg(feature = "desktop")]
 mod shell;
@@ -24,9 +25,13 @@ use semver::Version;
 pub use app_bundle::{
     ReadOnlyPlace, Relaunch, RunningPlace, on_read_only_volume, relaunch_arguments,
 };
-pub use schedule::{AtStart, CheckDayFile, CheckDays, LAST_CHECK_FILE, check_at_start};
+pub use background::{AtStart, UpdateStatus, UpdatesInBackground};
+pub use schedule::{
+    AUTOMATIC_CHECK_FILE, AutomaticCheckFile, CheckRecord, CheckRecordFile, CheckRecords,
+    LAST_CHECK_FILE,
+};
 #[cfg(feature = "desktop")]
-pub use shell::check_for_an_update_at_start;
+pub use shell::{DesktopUpdates, check_for_updates_from_the_menu, start_the_updates};
 
 use crate::PRODUCT_NAME;
 
@@ -128,25 +133,11 @@ impl UpdateRefusal {
     }
 }
 
-/// The title of the dialog that offers an update.
-pub const OFFER_TITLE: &str = "Une mise à jour est disponible";
-
-/// The button that installs the update and starts the application again, the one that installs.
-pub const INSTALL_BUTTON: &str = "Installer et redémarrer";
-
-/// The button that leaves the update for another day.
-pub const LATER_BUTTON: &str = "Plus tard";
+/// The event every window is sent when where the updates stand changes: it reads them again.
+pub const UPDATES_EVENT: &str = "comptoir:updates";
 
 /// The title of the dialog that says an update could not be installed, above its reason.
 pub const FAILED_TITLE: &str = "La mise à jour n'a pas pu être installée.";
-
-/// What the dialog that offers `update` says under its title.
-pub fn offer_message(update: &Update) -> String {
-    format!(
-        "{PRODUCT_NAME} {} est prêt à être installé. L'application redémarrera.",
-        update.version
-    )
-}
 
 /// The update the feed offers an application at the version `running`: its newest release when it
 /// is newer, compared as semantic versions (`0.1.0-rc.2` is newer than `0.1.0-rc.1`, `0.1.0` than
@@ -172,31 +163,58 @@ pub async fn check_for_update(
     })
 }
 
-/// Installs `update` over the application at the version `running`, which runs from `place`.
-/// Refused before anything is downloaded when the place cannot be replaced or the update is not
-/// newer; the archive is installed only once its signature is verified. Once it answers `Ok`, the
-/// caller starts the application again.
-pub async fn install_update(
+/// The archive of `update` for the application at the version `running`, which runs from `place`,
+/// its signature verified: refused before anything is downloaded when the place cannot be replaced
+/// or the update is not newer.
+pub async fn download_update(
     updater: &impl Updater,
     running: &Version,
     place: &RunningPlace,
     update: &Update,
-) -> Result<(), UpdateRefusal> {
+) -> Result<Archive, UpdateRefusal> {
     if let Some(read_only) = place.read_only() {
         return Err(UpdateRefusal::ReadOnlyPlace(read_only));
     }
     if update.version <= *running {
         return Err(UpdateRefusal::NoUpdate);
     }
-    let archive = updater
+    updater
         .download(update)
         .await
         .map_err(|failure| match failure {
             DownloadFailure::Failed(said) => UpdateRefusal::DownloadFailed(said),
             DownloadFailure::SignatureRefused(said) => UpdateRefusal::SignatureRefused(said),
-        })?;
+        })
+}
+
+/// Installs `update` over the application at the version `running`, which runs from `place`: its
+/// archive downloaded and its signature verified first ([`download_update`]), so that an archive
+/// whose signature does not verify is never installed. Once it answers `Ok`, the caller starts the
+/// application again.
+pub async fn install_update(
+    updater: &impl Updater,
+    running: &Version,
+    place: &RunningPlace,
+    update: &Update,
+) -> Result<(), UpdateRefusal> {
+    let archive = download_update(updater, running, place, update).await?;
     updater
         .install(update, archive)
         .await
         .map_err(UpdateRefusal::InstallFailed)
+}
+
+/// The notes of a release as the feed writes them, one news a line: each line that holds a text,
+/// without the mark of a list it may start with (`-`, `*` or `•`).
+pub fn notes_of(notes: &str) -> Vec<String> {
+    notes
+        .lines()
+        .map(|line| {
+            let line = line.trim();
+            line.strip_prefix(['-', '*', '•'])
+                .map_or(line, str::trim_start)
+                .to_string()
+        })
+        .filter(|line| !line.is_empty())
+        .collect()
 }

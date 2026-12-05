@@ -86,13 +86,19 @@ export type SidebarProps = {
   readonly currentSubEntry?: string;
   /** The link of an entry, the router's: a plain anchor without one. */
   readonly link?: ComponentType<SidebarLinkProps>;
+  /**
+   * What the application says at the foot of the sidebar, under the entries: the card of an update
+   * ready, with its buttons.
+   */
+  readonly foot?: ReactNode;
 };
 
 /**
  * Prune A's `Sidebar`: the plum column under the traffic lights, the name of the application, the
  * areas and, under the current one, its sub-entries with their hue and their count; the current
- * entry is a pill and `aria-current`. It navigates only: no action sits in it. The room of the
- * traffic lights and the name are where the window is dragged from.
+ * entry is a pill and `aria-current`. It navigates only: no action sits among its entries; what
+ * the application says at its foot comes under them. The room of the traffic lights and the name
+ * are where the window is dragged from.
  */
 export function Sidebar({
   label,
@@ -101,6 +107,7 @@ export function Sidebar({
   current,
   currentSubEntry,
   link: Link = Anchor,
+  foot,
 }: SidebarProps): ReactElement {
   return (
     <nav className="ui-sidebar" aria-label={label}>
@@ -155,6 +162,7 @@ export function Sidebar({
           );
         })}
       </ul>
+      {foot === undefined ? null : <div className="ui-sidebar-foot">{foot}</div>}
     </nav>
   );
 }

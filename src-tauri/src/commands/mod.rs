@@ -29,6 +29,7 @@ mod sidebar;
 mod steps;
 mod suppliers;
 mod unit_prices;
+mod updates;
 
 pub use about::{StationSource, about_inner};
 pub use appearance::{choose_appearance_inner, read_appearance_inner};
@@ -99,12 +100,16 @@ pub use suppliers::{
     list_shown_suppliers_inner, list_suppliers_inner, read_supplier_inner,
 };
 pub use unit_prices::read_unit_price_of_article_inner;
+pub use updates::{
+    checked_shown, choose_automatic_update_check_inner, read_update_ready_inner,
+    read_updates_inner, status_shown,
+};
 
 /// The commands of the interface, registered in the application (`desktop.rs`) and written as
 /// TypeScript by `tests/codegen.rs`. A command added here is also allowed to the window that calls
 /// it: its name in `COMMANDS` of `build.rs` and its `allow-` permission in the capability of that
 /// window, `capabilities/default.json` for the main window, `capabilities/settings.json` for
-/// Réglages.
+/// Réglages, `capabilities/update.json` for the window of the notes of an update.
 #[cfg(feature = "desktop")]
 pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
@@ -143,6 +148,13 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             settings_window::tauri_commands::read_assistant_entry,
             settings_window::tauri_commands::copy_assistant_entry,
             settings_window::tauri_commands::open_settings,
+            updates::tauri_commands::read_updates,
+            updates::tauri_commands::read_update_ready,
+            updates::tauri_commands::check_for_updates,
+            updates::tauri_commands::choose_automatic_update_check,
+            updates::tauri_commands::restart_to_update,
+            updates::tauri_commands::open_update_notes,
+            updates::tauri_commands::close_update_notes,
             search::tauri_commands::search_everything,
             menus::tauri_commands::enable_menu_items,
             menus::tauri_commands::open_recipe_card_menu,

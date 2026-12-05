@@ -112,6 +112,8 @@ export const PackageIcon = iconOf("package");
 export const PlusIcon = iconOf("plus");
 /** What prints a page: the technical sheet of a recipe. */
 export const PrinterIcon = iconOf("printer");
+/** An update of the application: the pane Mises à jour and the card of an update ready. */
+export const RefreshIcon = iconOf("refresh-cw");
 /** The batch of a recipe, what it yields. */
 export const ScaleIcon = iconOf("scale");
 /** The entry Achats of the navigation. */

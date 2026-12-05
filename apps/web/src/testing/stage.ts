@@ -34,6 +34,9 @@ export const SCREENSHOTS_FOLDER = fileURLToPath(
  */
 const SETTINGS_WINDOW: WindowSize = { width: 600, height: 520 };
 
+/** The window of the notes of an update at the size `tauri.conf.json` gives it: 540 by 262. */
+const UPDATE_WINDOW: WindowSize = { width: 540, height: 262 };
+
 /**
  * The screens the stage shows, each by its name in a file and the path the application has it at,
  * and the size of its window when it is not the main one.
@@ -59,6 +62,9 @@ export const Screen = {
   SettingsGeneral: { name: "settings-general", path: Path.Settings, window: SETTINGS_WINDOW },
   SettingsData: { name: "settings-data", path: Path.Settings, window: SETTINGS_WINDOW },
   SettingsAssistant: { name: "settings-assistant", path: Path.Settings, window: SETTINGS_WINDOW },
+  SettingsUpdates: { name: "settings-updates", path: Path.Settings, window: SETTINGS_WINDOW },
+  // The window of the notes of an update (CPT-25.29).
+  UpdateNotes: { name: "update-notes", path: Path.UpdateNotes, window: UPDATE_WINDOW },
   // An example of a path the application has no screen for.
   NotFound: { name: "not-found", path: "/une-page-inconnue" },
   // The frame of the application, on the fixture screen of an area (Recipes unless the test asks
@@ -117,7 +123,8 @@ const windowsOfShownScreens = new WeakMap<Page, WindowSize>();
  * `testOfABuiltPage`). The page has the global Tauri defines in its webview, whose `invoke` hands
  * each command to the test, which answers it with the typed answers of command-answers.ts; a
  * command it answered nothing to fails, and fails the test, with its name and its arguments; but
- * `enable_menu_items`, which the stage answers to every screen, having no menu bar.
+ * `enable_menu_items`, which the stage answers to every screen, having no menu bar, and
+ * `read_update_ready`, answered with no update.
  */
 export const test = testOfTheStage.extend({
   page: async ({ page }, use) => {
@@ -126,6 +133,9 @@ export const test = testOfTheStage.extend({
     await keepTheCommandsForTypedAnswers(page, (call) => unanswered.push(call));
     // The stage shows no menu bar: the items a screen says apply are answered for every screen.
     answerEveryCall(page, "enable_menu_items");
+    // No update is downloaded on the stage: the frame of every screen reads none, a test answering
+    // an update ready of its own after it.
+    answerEveryCall(page, "read_update_ready");
     // Runs in the page before its own scripts, as Tauri's own script does in its webview.
     await standInForTheIpc(page);
     await use(page);

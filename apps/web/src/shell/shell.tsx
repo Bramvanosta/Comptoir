@@ -22,6 +22,7 @@ import { CREATES_A_RECIPE } from "../recipes/creates-a-recipe.ts";
 import { PendingRemovalsBanner } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
 import type { ApplicationScreen } from "../routes/screens.tsx";
+import { UpdateCard, useReadyUpdate } from "../updates/update-card.tsx";
 import { GoTo } from "./go-to.tsx";
 import { MenuItemsProvider, useMenuItem } from "./menu-events.tsx";
 import { MenuItem } from "./menu-items.ts";
@@ -102,7 +103,8 @@ function RouterLink({ href, children, ...link }: SidebarLinkProps): ReactElement
  * sent yet lies over the bottom of the screen, whichever screen it was asked on. "Aller à…" (⌘K)
  * opens over the content, from any screen. The sidebar is hidden while there is no entry. The
  * items of the menu bar run what the screen shown does for them, and WebKit's own menu never shows
- * on a right click but in a field.
+ * on a right click but in a field. Once an update is downloaded, its card sits at the foot of the
+ * sidebar.
  */
 export function Shell({ screens, children }: ShellProps): ReactElement {
   const { t } = useTranslation();
@@ -110,6 +112,7 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
   const current = areaAt(screens, pathname);
   const isSplit = children === undefined && isSplitAt(screens, pathname);
   const content = useRef<HTMLElement>(null);
+  const ready = useReadyUpdate();
   const [given, setGiven] = useState<SubEntriesOfAnArea | undefined>(undefined);
   const subEntries = given !== undefined && given.area === current ? given : undefined;
   const entries: readonly SidebarEntry[] = entriesWithAScreen(screens).map((entry) => ({
@@ -145,6 +148,7 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
                 ? {}
                 : { currentSubEntry: subEntries.current })}
               link={RouterLink}
+              {...(ready === undefined ? {} : { foot: <UpdateCard ready={ready} /> })}
             />
             <Main id={CONTENT_ID} tabIndex={-1} ref={content}>
               <OverlayLayer>

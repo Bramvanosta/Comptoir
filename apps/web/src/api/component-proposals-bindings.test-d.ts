@@ -1,5 +1,5 @@
-import { describe, expectTypeOf, it } from "vitest";
 import type { FilterChip } from "@comptoir/ui";
+import { describe, expectTypeOf, it } from "vitest";
 import type { commands } from "./bindings.ts";
 
 // The command of the proposals of components, generated from the core. The route it replaced went

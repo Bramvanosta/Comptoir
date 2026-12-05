@@ -25,8 +25,8 @@ import {
   type FoundIcons,
   type InvalidInput,
   type JournalActors,
-  type LastExportShown,
   type JournalQuery,
+  type LastExportShown,
   type Offer,
   type OfferAddition,
   type OffersWithTheirUnitPrices,
@@ -38,6 +38,7 @@ import {
   type PurchasePriceCorrection,
   type QuantityNudge,
   type ReadingPhoto,
+  type ReadyUpdate,
   type Recipe,
   type RecipeCardMenu,
   type RecipeChange,
@@ -66,6 +67,7 @@ import {
   type TypedQuantity,
   type TypedStepAddition,
   type TypedStepChange,
+  type UpdatesShown,
 } from "./bindings.ts";
 import type { Answer } from "./sent.ts";
 
@@ -367,6 +369,21 @@ export const desktopApi = {
   copyAssistantEntry: (): Promise<null> => answered(() => commands.copyAssistantEntry()),
   /** Opens the window Réglages, or brings it to the front. */
   openSettings: (): Promise<null> => answered(() => commands.openSettings()),
+  /** Where the updates of the application stand: the version, the last check, its outcome. */
+  readUpdates: (): Promise<UpdatesShown> => answered(() => commands.readUpdates()),
+  /** The update downloaded, which installs when the application quits; none before it is. */
+  readUpdateReady: (): Promise<ReadyUpdate | null> => answered(() => commands.readUpdateReady()),
+  /** Reads the feed now and downloads an update it offers: where the updates stand after it. */
+  checkForUpdates: (): Promise<UpdatesShown> => answered(() => commands.checkForUpdates()),
+  /** Keeps "Rechercher automatiquement", read at the next start. */
+  chooseAutomaticUpdateCheck: (automatic: boolean): Promise<null> =>
+    answered(() => commands.chooseAutomaticUpdateCheck(automatic)),
+  /** Installs the update now and starts the application again. */
+  restartToUpdate: (): Promise<null> => answered(() => commands.restartToUpdate()),
+  /** Opens the window of the notes of the update, or brings it to the front. */
+  openUpdateNotes: (): Promise<null> => answered(() => commands.openUpdateNotes()),
+  /** Closes the window of the notes of the update. */
+  closeUpdateNotes: (): Promise<null> => answered(() => commands.closeUpdateNotes()),
   /**
    * The results of "Aller à…" for a text, grouped, ordered and written by the core: the recipes,
    * the categories, the articles and the commands whose names hold it.

@@ -60,6 +60,12 @@
   margin-top: var(--space-2);
 }
 
+/* What the application says at the foot of the sidebar, under the entries. */
+.ui-sidebar-foot {
+  flex: none;
+  margin-top: var(--space-12);
+}
+
 /* An entry apart from the areas, at the foot of the sidebar. */
 .ui-sidebar-entries > .ui-sidebar-entry[data-foot] {
   margin-top: auto;

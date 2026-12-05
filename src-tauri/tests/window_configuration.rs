@@ -148,6 +148,11 @@ fn cpt_25_28_ac4_the_capability_of_reglages_grants_only_the_commands_of_its_pane
             "allow-read-assistant-settings",
             "allow-save-assistant-key",
             "allow-remove-assistant-key",
+            // Mises à jour
+            "allow-read-updates",
+            "allow-check-for-updates",
+            "allow-choose-automatic-update-check",
+            "allow-restart-to-update",
             // Its toolbar moves the window.
             "core:window:allow-start-dragging",
         ]
@@ -177,4 +182,48 @@ fn cpt_25_28_ac4_the_main_window_keeps_none_of_the_settings_alone_and_opens_regl
         main.split(' ')
             .any(|granted| granted == "allow-open-settings")
     );
+}
+
+#[test]
+fn cpt_25_29_the_window_of_the_notes_is_one_window_built_by_the_shell_540_wide_on_its_route() {
+    let update = window("update");
+    assert_eq!(update["create"], false);
+    assert_eq!(update["url"], "mise-a-jour");
+    assert_eq!(update["width"], 540);
+    assert_eq!(update["resizable"], false);
+    assert_eq!(update["minimizable"], false);
+    assert_eq!(update["maximizable"], false);
+    assert_eq!(update["titleBarStyle"], "Overlay");
+    assert_eq!(update["hiddenTitle"], true);
+    assert_eq!(update["backgroundColor"], main_window()["backgroundColor"]);
+}
+
+#[test]
+fn cpt_25_29_each_window_is_granted_what_it_does_of_the_updates_alone() {
+    let capability = read("capabilities/update.json");
+    assert_eq!(capability["windows"], serde_json::json!(["update"]));
+    assert_eq!(
+        permissions_of(&capability),
+        [
+            "allow-read-updates",
+            "allow-restart-to-update",
+            "allow-close-update-notes",
+            "core:window:allow-start-dragging",
+        ]
+    );
+    let main = permissions_of(&read("capabilities/default.json")).join(" ");
+    for (permission, granted) in [
+        ("allow-read-update-ready", true),
+        ("allow-restart-to-update", true),
+        ("allow-open-update-notes", true),
+        ("allow-read-updates", false),
+        ("allow-check-for-updates", false),
+        ("allow-choose-automatic-update-check", false),
+    ] {
+        assert_eq!(
+            main.split(' ').any(|given| given == permission),
+            granted,
+            "the main window and {permission}"
+        );
+    }
 }

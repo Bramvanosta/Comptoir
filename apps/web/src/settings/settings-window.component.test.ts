@@ -52,7 +52,12 @@ test("CPT-25.28 AC1: the window shows its panes as the tabs of its toolbar, Gén
 }) => {
   await openOnGeneral(page, "panes");
 
-  await expect(toolbar(page).getByRole("tab")).toHaveText(["Général", "Données", "Assistant"]);
+  await expect(toolbar(page).getByRole("tab")).toHaveText([
+    "Général",
+    "Données",
+    "Assistant",
+    "Mises à jour",
+  ]);
   await expect(tab(page, "Général")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Général");
   // The window has no frame of the application: no sidebar.

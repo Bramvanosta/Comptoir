@@ -523,7 +523,7 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 ### G-25.27-1
 - Ticket: CPT-25.27
 - Gap: The menu Comptoir has no "Rechercher les mises à jour…".
-- Followed: Leave it to CPT-25.29, whose window of the notes it opens (P-25).
+- Followed: Leave it to CPT-25.29, whose window of the notes it opens (P-25); done in CPT-25.29: "Rechercher les mises à jour…" follows "À propos de Comptoir", reads the feed now and opens the window of the notes on its outcome.
 - Mockup: assets/25.27/mockup-menus-file-light-1280.png
 - Built: evidence/25.27.md (a native menu, checked once on the Mac)
 
@@ -609,7 +609,7 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 ### G-25.28-2
 - Ticket: CPT-25.28
 - Gap: The toolbar has three panes, without "Mises à jour".
-- Followed: Leave the pane to CPT-25.29, which adds its tab.
+- Followed: Leave the pane to CPT-25.29, which adds its tab; done in CPT-25.29: the toolbar has its four panes, Mises à jour last (evidence/25.29/settings-updates-default-light-600.png).
 - Mockup: assets/25.28/mockup-settings-general-light-1280.png
 - Built: evidence/25.28/settings-general-default-light-600.png
 
@@ -668,3 +668,61 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: Keep the tokens: the check of the stylesheets refuses a colour outside them, and the blue is the one the menus already use for the system's accent.
 - Mockup: assets/25.28/mockup-settings-general-light-1280.png
 - Built: evidence/25.28/settings-general-default-light-600.png
+
+## CPT-25.29, updates in the background
+
+### G-25.29-1
+- Ticket: CPT-25.29
+- Gap: The screenshots show the window of the notes and the window Réglages alone, at their own sizes (540 by 262, 600 by 520), without their lights, which macOS draws, and without the main window behind them.
+- Followed: Keep the windows of their own, as for Réglages (G-25.28-3): the lights of the window of the notes, its close alone lit, are checked on the Mac.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: evidence/25.29/update-notes-available-light-540.png
+
+### G-25.29-2
+- Ticket: CPT-25.29
+- Gap: The notes are under "Nouveautés", in the window and in the pane, where the mockups write "Nouveautés, exemple".
+- Followed: Write "Nouveautés": the mockups mark their notes as an example, which the notes of a release are not.
+- Mockup: assets/25.29/mockup-settings-update-available-light-1280.png
+- Built: evidence/25.29/settings-updates-available-light-600.png
+
+### G-25.29-3
+- Ticket: CPT-25.29
+- Gap: The notes shown are those the feed carries, one news a line, and the feed of CPT-18.7 writes `Comptoir <version>` as its notes (`scripts/publish-update.mjs`): until a release writes its notes in French, the window and the pane show that one line under "Nouveautés", where the mockups draw three news.
+- Followed: Show the feed's notes as they are, a line a news without the mark of a list; the notes in French are written at the publication of a release, which a ticket of the releases brings, not the interface.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: evidence/25.29/update-notes-available-light-540.png
+
+### G-25.29-4
+- Ticket: CPT-25.29
+- Gap: "Installer et redémarrer" in the window of the notes and the switch "Rechercher automatiquement" take the blue of the tokens, `--menu-highlight` (#0a68d8), where the mockups draw #0a6ff0; "Plus tard" takes `--menu-line` on `--menu-fg`.
+- Followed: Keep the tokens, as G-25.28-10: the check of the stylesheets refuses a colour outside them.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: evidence/25.29/update-notes-available-light-540.png
+
+### G-25.29-5
+- Ticket: CPT-25.29
+- Gap: The card at the foot of the sidebar takes the tokens of the sidebar: its ground `--side-raised` (white at 8 %) where the mockup draws 10 %, its texts and "Redémarrer" in `--side-fg` (#ffffff) where the mockup draws #fbf4f1, the second line in `--side-muted` (72 %) where the mockup lowers it to 75 %, and the ring of "Nouveautés" in `--side-muted` where the mockup draws 40 %.
+- Followed: Keep the tokens of the sidebar, the nearest of each colour: no token holds the others.
+- Mockup: assets/25.29/mockup-update-ready-light-1280.png
+- Built: evidence/25.29/recipes-list-update-ready-light-1280.png
+
+### G-25.29-6
+- Ticket: CPT-25.29
+- Gap: The icon of the application in the window of the notes is drawn with the tokens: its corners at `--radius-12` where the mockup rounds them at 23 % (14.7), its square in `--side` (#3a1f3d) where the mockup draws #3a1840, its last line in `--raspberry-on-side` (#d9577a) where it draws #d2557d.
+- Followed: Keep the tokens, the icon held in its light colours in both appearances, as the icon of the application stays.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: evidence/25.29/update-notes-available-dark-540.png
+
+### G-25.29-7
+- Ticket: CPT-25.29
+- Gap: The mockups draw the update found alone; the window of the notes also says the check under way ("Recherche des mises à jour…"), that Comptoir is up to date ("Comptoir est à jour", "Tu as la version 0.1.0, la plus récente.", "OK") and a failure (the title of CPT-18.8, its reason, "Comptoir et tes données n'ont pas changé."), and the pane says "Pas encore vérifié", "Recherche en cours…" and a failure with the time of the last check.
+- Followed: Draw them in the form of the mockups, the title and the hint of the window, the row of the pane, with the words of CPT-18.8 and of the screen `Mise-a-jour-echec` of the redesign; "Rechercher les mises à jour…" opens the window on them.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: evidence/25.29/update-notes-up-to-date-light-540.png
+
+### G-25.29-8
+- Ticket: CPT-25.29
+- Gap: No bar of the download nor of the install (the screens `Mise-a-jour-telechargement` and `Mise-a-jour-installation` of the redesign, not among the mockups of this ticket): the download runs in the background before the card shows, and "Installer et redémarrer" says "Installation en cours…" until Comptoir starts again.
+- Followed: Keep the download in the background, as P-25 decided, without a bar: the card shows once the update is downloaded; an update found but not downloaded yet installs from "Installer et redémarrer" after its download, the button saying it.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: evidence/25.29.md (the download, the install at quit and the start again are checked once on the Mac)
