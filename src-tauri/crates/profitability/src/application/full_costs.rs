@@ -28,7 +28,7 @@ pub struct FullCostPorts<'a, R, A, C, S, K> {
 }
 
 /// The settings of the venue the full cost needs, each with its history.
-async fn settings_to_cost<R, A, C, S, K>(
+pub(super) async fn settings_to_cost<R, A, C, S, K>(
     ports: &FullCostPorts<'_, R, A, C, S, K>,
 ) -> Result<SettingsToCost, CostReadFailure<C::Error>>
 where

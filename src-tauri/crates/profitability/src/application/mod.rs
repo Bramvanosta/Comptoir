@@ -1,5 +1,6 @@
 pub mod appliance_ports;
 pub mod appliances;
+pub mod channel_full_costs;
 pub mod channel_ports;
 pub mod channels;
 pub mod copy_sales;

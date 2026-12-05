@@ -52,6 +52,11 @@
 //! the batch and per unit of the yield with and without labour, exact; what it misses gathers the
 //! causes of the four parts with their paths, their steps and their settings; read today at the
 //! venue for one recipe and for every recipe through the ports of the costs and of the settings.
+//! The full cost of a product on a channel, per piece: the full cost per piece of a recipe, or the
+//! purchase price of one piece of an article resold as it is, plus the costs of the channel, with
+//! and without labour, exact; what it misses gathers the causes of the recipe, the purchase price
+//! missing and each packaging left out; read today at the venue for one product on every channel
+//! and for every product of one channel.
 
 mod application;
 mod domain;
@@ -65,6 +70,9 @@ pub use application::appliances::{
     APPLIANCE_OBJECT_KIND, AppliancePorts, ApplianceWithIdsPorts, ChangeApplianceRequest,
     CreateApplianceRequest, RenameApplianceRequest, change_appliance, create_appliance,
     create_appliance_in_a_unit, read_appliances, rename_appliance, rename_appliance_in_a_unit,
+};
+pub use application::channel_full_costs::{
+    ChannelFullCostPorts, read_full_costs_of_product, read_full_costs_on_channel,
 };
 pub use application::channel_ports::{
     ChannelAddition, ChannelReading, ChannelReplacement, ChannelRepository,
@@ -150,6 +158,10 @@ pub use domain::channel::{
 };
 pub use domain::channel_costs::{
     ChannelCostPart, ChannelCosts, MissingPackaging, PackagingPart, channel_costs_of,
+};
+pub use domain::channel_full_cost::{
+    ChannelFullCost, ChannelFullCostCause, ChannelFullCostTotal, CostBeforeTheChannel,
+    PurchasePricePart, channel_full_costs_of,
 };
 pub use domain::energy_cost::{
     Energy, EnergyCause, EnergyCost, EnergyFromABase, StepEnergy, StepWithoutAnAppliance,

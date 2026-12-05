@@ -2,7 +2,12 @@
 //! piece and the flat amount of Marché at 0,15 € make 0,43 € for one tart, two parts each named;
 //! a packaging without a unit price is left out, the costs incomplete, naming the article and the
 //! reason. Computed by the pure function and read through the use case on what is kept in memory.
-//! Examples of a fictional tea room.
+//! Then the full cost of a product on a channel (CPT-14.6 AC1 to AC4) read through its use cases,
+//! for one product on every channel and for every product of one channel, on the example data set
+//! kept in memory. Examples of a fictional tea room.
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
 
 use std::sync::Arc;
 
@@ -404,5 +409,329 @@ fn read(
         Ok(read) => read,
         Err(CostReadFailure::Reading(error)) => panic!("the read: {error}"),
         Err(CostReadFailure::Fault(fault)) => panic!("{fault}"),
+    }
+}
+
+/// The full cost of a product on a channel (CPT-14.6) read through its use cases on the example
+/// data set: its recipes and articles to cost, its venue's settings, channels and sales kept as
+/// the units commit them, and its products to sell, read today at the venue.
+mod full_cost_on_a_channel {
+    use std::sync::Arc;
+
+    use comptoir_example_data::{article_id, channel_id, recipe_id};
+    use comptoir_journal::ChangeRecorder;
+    use comptoir_journal::testing::contract::{example_station, time};
+    use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, at_once};
+    use comptoir_kernel::testing::FixedStationTime;
+    use comptoir_kernel::{Amount, Ratio, Refusal, Unit};
+    use comptoir_profitability::testing::{
+        InMemoryChannels, InMemoryCostsToRead, InMemoryFixedCharges, InMemoryKwhPrices,
+        InMemoryProductsToSell, InMemoryVenueSettings, InMemoryWorkSettings, a_packaging_id,
+        a_sale, a_sale_id,
+    };
+    use comptoir_profitability::{
+        ArticleId, ArticleToCost, ArticleToSell, ArticleTypeToSell, ChannelFullCost,
+        ChannelFullCostCause, ChannelId, CostReadFailure, FullCostCause, Labour, MissingItemReason,
+        MissingPackaging, NamedToCost, NoUnitPriceReason, Product, ProductToSell, RecipeId, Sale,
+        SaleOutcome, read_full_costs_of_product, read_full_costs_on_channel,
+        unknown_channel_message,
+    };
+
+    use super::support::channel_cost_cases::{
+        assert_channel_cost_as_the_case_writes, channels_of_the_set, products_of_the_set_to_sell,
+        sales_of_the_set,
+    };
+    use super::support::example_set::{
+        example_set_to_cost, recipes_of_the_set_linked, settings_of_the_set,
+    };
+    use super::support::full_cost_cases::{case_of, shown};
+    use super::support::id;
+
+    type TheVenue = InMemoryWriteUnit<InMemoryVenueSettings>;
+
+    /// The venue in Paris on the set's today, 30 November 2026.
+    fn on_the_sets_today() -> FixedStationTime {
+        FixedStationTime::at(time("2026-11-30T10:00:00Z"), 1)
+    }
+
+    fn the_costs() -> InMemoryCostsToRead {
+        InMemoryCostsToRead::holding(
+            recipes_of_the_set_linked(),
+            example_set_to_cost(None).articles,
+        )
+    }
+
+    /// The venue of the set, its settings, its channels and the sales given.
+    fn a_venue_selling(sales: &[Sale]) -> TheVenue {
+        let settings = settings_of_the_set();
+        let stores = InMemoryVenueSettings {
+            charges: InMemoryFixedCharges::holding(&settings.fixed_charges),
+            work: InMemoryWorkSettings::holding(
+                settings.target_hourly_rate.values(),
+                settings.production_hours.values(),
+            ),
+            kwh_prices: InMemoryKwhPrices::holding(settings.kwh_price.values()),
+            channels: InMemoryChannels::holding(&channels_of_the_set()).selling(sales),
+            ..InMemoryVenueSettings::default()
+        };
+        let recorder = ChangeRecorder::new(
+            Arc::new(FixedClock::at(time("2026-11-30T10:00:00Z"))),
+            Arc::new(IdsInOrder::default()),
+            example_station(),
+        );
+        InMemoryWriteUnit::new(stores, recorder)
+    }
+
+    fn of_product(
+        costs: &InMemoryCostsToRead,
+        venue: &TheVenue,
+        products: &InMemoryProductsToSell,
+        product: Product,
+    ) -> Vec<ChannelFullCost> {
+        let today = on_the_sets_today();
+        let ports = costs.channel_full_cost_ports(venue, products, &today);
+        match at_once(read_full_costs_of_product(ports, product)) {
+            Ok(read) => read,
+            Err(CostReadFailure::Reading(error)) => panic!("the read: {error}"),
+            Err(CostReadFailure::Fault(fault)) => panic!("{fault}"),
+        }
+    }
+
+    fn on_channel(
+        costs: &InMemoryCostsToRead,
+        venue: &TheVenue,
+        products: &InMemoryProductsToSell,
+        channel: ChannelId,
+    ) -> Result<Vec<ChannelFullCost>, Refusal<SaleOutcome>> {
+        let today = on_the_sets_today();
+        let ports = costs.channel_full_cost_ports(venue, products, &today);
+        match at_once(read_full_costs_on_channel(ports, channel)) {
+            Ok(read) => read,
+            Err(CostReadFailure::Reading(error)) => panic!("the read: {error}"),
+            Err(CostReadFailure::Fault(fault)) => panic!("{fault}"),
+        }
+    }
+
+    fn the_tart() -> Product {
+        Product::Recipe(RecipeId::from(recipe_id::TARTELETTE))
+    }
+
+    fn the_lemonade() -> Product {
+        Product::Article(ArticleId::from(article_id::LIMONADE))
+    }
+
+    fn per_piece_shown(costs: &[ChannelFullCost], labour: Labour) -> Vec<String> {
+        costs
+            .iter()
+            .map(|cost| shown(&cost.total(labour).per_piece))
+            .collect()
+    }
+
+    #[test]
+    fn ac1_and_ac3_the_tart_on_every_channel_costs_3_74_on_salon_de_the_4_02_on_commande_and_4_17_on_marche_1_74_without_labour_on_salon_de_the()
+     {
+        let venue = a_venue_selling(&sales_of_the_set());
+
+        let costs = of_product(
+            &the_costs(),
+            &venue,
+            &products_of_the_set_to_sell(),
+            the_tart(),
+        );
+
+        let channels: Vec<ChannelId> = costs.iter().map(|cost| cost.channel_id).collect();
+        assert_eq!(
+            channels,
+            [
+                channel_id::SALON_DE_THE,
+                channel_id::COMMANDE,
+                channel_id::MARCHE
+            ]
+            .map(ChannelId::from),
+            "in the order the channels were created, Événement selling nothing"
+        );
+        assert_eq!(
+            per_piece_shown(&costs, Labour::Included),
+            ["3,74 €", "4,02 €", "4,17 €"]
+        );
+        assert_eq!(
+            per_piece_shown(&costs, Labour::LeftOut)[0],
+            "1,74 €",
+            "the tart on Salon de thé without labour"
+        );
+        let case = case_of("Tartelette citron meringuée");
+        for (cost, on) in costs.iter().zip(&case.channels) {
+            assert_channel_cost_as_the_case_writes(cost, &case, on);
+        }
+    }
+
+    #[test]
+    fn ac2_the_lemonade_on_every_channel_costs_1_10_on_commande_and_1_25_on_marche() {
+        let venue = a_venue_selling(&sales_of_the_set());
+
+        let costs = of_product(
+            &the_costs(),
+            &venue,
+            &products_of_the_set_to_sell(),
+            the_lemonade(),
+        );
+
+        assert_eq!(
+            per_piece_shown(&costs, Labour::Included),
+            ["1,10 €", "1,25 €"]
+        );
+        assert_eq!(
+            per_piece_shown(&costs, Labour::LeftOut),
+            ["1,10 €", "1,25 €"]
+        );
+        let case = case_of("Limonade 33 cl");
+        for (cost, on) in costs.iter().zip(&case.channels) {
+            assert_channel_cost_as_the_case_writes(cost, &case, on);
+        }
+    }
+
+    #[test]
+    fn ac1_and_ac2_every_product_of_marche_in_the_order_of_their_names_the_tart_at_4_17_and_the_lemonade_at_1_25()
+     {
+        let venue = a_venue_selling(&sales_of_the_set());
+        let products = products_of_the_set_to_sell();
+
+        let costs = on_channel(
+            &the_costs(),
+            &venue,
+            &products,
+            ChannelId::from(channel_id::MARCHE),
+        )
+        .expect("Marché is a channel");
+
+        let named: Vec<Product> = costs.iter().map(|cost| cost.product).collect();
+        assert_eq!(
+            named,
+            [
+                Product::Recipe(RecipeId::from(recipe_id::COOKIE)),
+                Product::Recipe(RecipeId::from(recipe_id::FINANCIER)),
+                Product::Recipe(RecipeId::from(recipe_id::FLAN)),
+                the_lemonade(),
+                the_tart(),
+            ]
+        );
+        assert_eq!(shown(&costs[4].with_labour.per_piece), "4,17 €");
+        assert_eq!(shown(&costs[3].with_labour.per_piece), "1,25 €");
+        assert!(costs.iter().all(|cost| cost.with_labour.is_complete()));
+    }
+
+    fn the_entremets_box_id() -> ArticleId {
+        ArticleId::from(id(0xb1))
+    }
+
+    #[test]
+    fn ac4_the_entremets_whose_box_has_no_price_is_incomplete_on_commande_naming_the_box_beside_the_causes_of_the_recipe()
+     {
+        let entremets = Product::Recipe(RecipeId::from(recipe_id::ENTREMETS));
+        let mut sales: Vec<Sale> = sales_of_the_set()
+            .into_iter()
+            .filter(|sale| sale.product() != entremets)
+            .collect();
+        sales.push(
+            a_sale()
+                .with_id(a_sale_id(99))
+                .of(entremets)
+                .on(ChannelId::from(channel_id::COMMANDE))
+                .at(Amount::of_cents(4800))
+                .packed_in(a_packaging_id(99), the_entremets_box_id(), Ratio::from(1))
+                .build(),
+        );
+        let venue = a_venue_selling(&sales);
+        let name = "Boîte à entremets exemple".to_string();
+        let products =
+            products_of_the_set_to_sell().holding(ProductToSell::Article(ArticleToSell {
+                id: the_entremets_box_id(),
+                name: name.clone(),
+                article_type: ArticleTypeToSell::Packaging,
+                unit: Unit::Piece,
+            }));
+        let mut costs = example_set_to_cost(None).articles;
+        costs.push(ArticleToCost {
+            id: the_entremets_box_id(),
+            name: name.clone(),
+            price: Err(NoUnitPriceReason::NoOffer),
+            conversions: Vec::new(),
+        });
+        let kept = InMemoryCostsToRead::holding(recipes_of_the_set_linked(), costs);
+
+        let read = of_product(&kept, &venue, &products, entremets);
+
+        let [on_commande] = read.as_slice() else {
+            panic!("the entremets is sold on Commande alone: {read:?}");
+        };
+        let missing = &on_commande.with_labour.missing;
+        assert!(
+            matches!(
+                missing.as_slice(),
+                [
+                    ChannelFullCostCause::Recipe(FullCostCause::Article(_)),
+                    ChannelFullCostCause::Recipe(FullCostCause::NameWithoutAnAppliance { .. }),
+                    ChannelFullCostCause::Packaging(_),
+                ]
+            ),
+            "{missing:?}"
+        );
+        assert_eq!(
+            missing[2],
+            ChannelFullCostCause::Packaging(MissingPackaging {
+                article: NamedToCost {
+                    id: the_entremets_box_id(),
+                    name,
+                },
+                reason: MissingItemReason::NoOffer,
+            })
+        );
+        assert_eq!(shown(&on_commande.with_labour.per_piece), "16,65 €");
+    }
+
+    #[test]
+    fn a_product_sold_nowhere_has_no_full_cost_on_any_channel() {
+        let venue = a_venue_selling(&[]);
+
+        let costs = of_product(
+            &the_costs(),
+            &venue,
+            &InMemoryProductsToSell::default(),
+            the_tart(),
+        );
+
+        assert!(costs.is_empty());
+    }
+
+    #[test]
+    fn a_channel_nothing_is_sold_on_has_no_full_cost() {
+        let venue = a_venue_selling(&sales_of_the_set());
+
+        let costs = on_channel(
+            &the_costs(),
+            &venue,
+            &products_of_the_set_to_sell(),
+            ChannelId::from(channel_id::EVENEMENT),
+        )
+        .expect("Événement is a channel");
+
+        assert!(costs.is_empty());
+    }
+
+    #[test]
+    fn refuses_a_channel_none_has() {
+        let venue = a_venue_selling(&sales_of_the_set());
+        let unknown = ChannelId::from(id(0xc9));
+
+        let refusal = on_channel(
+            &the_costs(),
+            &venue,
+            &products_of_the_set_to_sell(),
+            unknown,
+        )
+        .expect_err("no such channel");
+
+        assert_eq!(refusal.outcome, SaleOutcome::UnknownChannel);
+        assert_eq!(refusal.message, unknown_channel_message(unknown));
     }
 }

@@ -3,6 +3,7 @@
 //! and changed by one call, and the amounts, quantities, conversions and unit prices an example
 //! writes. Identifiers and names are examples.
 
+pub mod channel_cost_cases;
 pub mod example_set;
 pub mod full_cost_cases;
 
