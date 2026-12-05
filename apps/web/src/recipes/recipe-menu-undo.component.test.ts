@@ -456,11 +456,14 @@ test("CPT-07.12 AC3, AC4: the deletion of a recipe is sent once its banner on th
   await close(page).click();
 
   await expect(page.getByText("Pas encore de recette")).toBeVisible();
-  // Without the menu bar's items, which the empty list tells the shell no longer apply.
+  // Without the menu bar's items, which the empty list tells the shell no longer apply, and the
+  // settings of the assistant, which it reads to offer a recipe from a photo.
   await expect
     .poll(() =>
       commandsCalledBy(page)
-        .filter((command) => command !== "enable_menu_items")
+        .filter(
+          (command) => command !== "enable_menu_items" && command !== "read_assistant_settings",
+        )
         .slice(-3),
     )
     .toEqual(["delete_recipe", "list_recipes", "read_sidebar"]);

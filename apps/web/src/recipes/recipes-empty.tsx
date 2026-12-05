@@ -17,6 +17,7 @@ import type { RecipesInTheSidebar } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { Path } from "../routes/paths.ts";
 import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
+import { NewRecipeMenu, useReadingIsOn } from "./new-recipe-menu.tsx";
 
 /** How many categories the empty state shows the badges of, at most: the five of the mockup. */
 const MARKS_SHOWN = 5;
@@ -37,7 +38,8 @@ function marksOf(sidebar: RecipesInTheSidebar | undefined) {
  * The list with no recipe at all: the badges of the categories, where to begin, "Nouvelle recette"
  * and "Importer des données…", which starts the import of the menu Fichier, its dialogs the
  * shell's; then the one step of M1, the articles and their prices, whose "Commencer" opens
- * Articles. An import that does not start is said under the buttons.
+ * Articles. While the reading of a photo is on, "Nouvelle recette" offers its ways, as the one of the
+ * toolbar does. An import that does not start is said under the buttons.
  */
 export function RecipesEmpty({
   sidebar,
@@ -49,6 +51,7 @@ export function RecipesEmpty({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [hasImportFailed, setHasImportFailed] = useState(false);
+  const isReadingOn = useReadingIsOn();
 
   function startImport(): void {
     setHasImportFailed(false);
@@ -62,10 +65,14 @@ export function RecipesEmpty({
       text={t("recipes.list.empty.text")}
     >
       <div className="recipes-empty-actions">
-        <Button variant={ButtonVariant.Primary} onClick={onCreate}>
-          <PlusIcon />
-          {t("recipes.list.newRecipe")}
-        </Button>
+        {isReadingOn ? (
+          <NewRecipeMenu onEmpty={onCreate} />
+        ) : (
+          <Button variant={ButtonVariant.Primary} onClick={onCreate}>
+            <PlusIcon />
+            {t("recipes.list.newRecipe")}
+          </Button>
+        )}
         <Button onClick={startImport}>
           <DownloadIcon />
           {t("recipes.list.empty.import")}

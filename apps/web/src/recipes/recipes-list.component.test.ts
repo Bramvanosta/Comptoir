@@ -1130,3 +1130,22 @@ test("Recette rc.5, entry 3: the search stands 8 points before Nouvelle recette"
 
   expect(await roomAcross(actions.nth(-2), actions.last())).toBe(8);
 });
+
+test("Recette rc.5, entry 5: with no recipe and the reading of a photo on, the Nouvelle recette of the empty list offers its ways too", async ({
+  page,
+}) => {
+  answerNoRecipe(page);
+  answerTheReadingOn(page);
+  answerCommand(page, { command: "readPhotoReading", arguments: [], answer: { state: "none" } });
+  await openTheRecipes(page, "empty-new-recipe-menu");
+
+  await page.getByRole("main").getByRole("button", { name: NEW_RECIPE_BUTTON }).last().click();
+
+  const menu = page.getByRole("menu", { name: NEW_RECIPE_BUTTON });
+  await expect(menu.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo…⌥⌘N"]);
+  await keepScreen(page);
+  await menu.getByRole("menuitem", { name: "Depuis une photo…" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Nouvelle recette depuis une photo" }),
+  ).toBeVisible();
+});

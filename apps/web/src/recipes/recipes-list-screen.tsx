@@ -5,8 +5,6 @@ import {
   ButtonVariant,
   CardGrid,
   EmptyState,
-  Menu,
-  PlusIcon,
   Section,
   SectionHeader,
   TriangleAlertIcon,
@@ -21,7 +19,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import type { RecipesInTheSidebar, ShownRecipes } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
@@ -33,6 +31,7 @@ import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { useSubEntriesInTheSidebar } from "../shell/sidebar-sub-entries.tsx";
 import { asksTheCreation } from "./creates-a-recipe.ts";
 import { useListedRecipes } from "./listed-recipes.ts";
+import { NewRecipeMenu, useReadingIsOn } from "./new-recipe-menu.tsx";
 import { RecipeCardLink } from "./recipe-card.tsx";
 import { RecipeCreationSheet } from "./recipe-creation-sheet.tsx";
 import { RecipesEmpty } from "./recipes-empty.tsx";
@@ -62,32 +61,6 @@ function useSummaryOf({ count, countShown, toCompleteShown }: ShownRecipes): str
     : t("recipes.list.summaryToComplete", { summary: countShown, toComplete: toCompleteShown });
 }
 
-/** The ways of the menu of Nouvelle recette. */
-const NewRecipeWay = { Empty: "empty", FromAPhoto: "from-a-photo" } as const;
-
-/**
- * Whether the reading of a photo is on, as the core says it: off until it answers, and off when it
- * does not, so that the button stays the one of today.
- */
-function useReadingIsOn(): boolean {
-  const [isOn, setIsOn] = useState(false);
-  useEffect(() => {
-    let isShown = true;
-    desktopApi.readAssistantSettings().then(
-      (settings) => {
-        if (isShown) {
-          setIsOn(settings.on);
-        }
-      },
-      () => undefined,
-    );
-    return () => {
-      isShown = false;
-    };
-  }, []);
-  return isOn;
-}
-
 /** Whether the sheet of a new recipe is open, and what opens and closes it. */
 type Creation = {
   readonly isOpen: boolean;
@@ -99,12 +72,10 @@ type Creation = {
 /**
  * "Nouvelle recette", which opens its sheet; while the reading of a photo is on, it opens Prune A's
  * context menu of its ways instead: an empty recipe (⌘N), then, after a separator, from a photo
- * (⌥⌘N, the keys of its item in Fichier), whose sheet shows over the list at its own address. Each sheet gives the focus back to
- * the button once it closes.
+ * (⌥⌘N, the keys of its item in Fichier), whose sheet shows over the list at its own address. Each
+ * sheet gives the focus back to the button once it closes.
  */
 function NewRecipeButton({ creation }: { readonly creation: Creation }): ReactElement {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
   const isReadingOn = useReadingIsOn();
   const isFromAPhoto = useLocation().pathname === Path.RecipeFromAPhoto;
   const opener = useRef<HTMLElement>(null);
@@ -113,30 +84,7 @@ function NewRecipeButton({ creation }: { readonly creation: Creation }): ReactEl
   }
   return (
     <>
-      <Menu
-        trigger={{
-          label: t("recipes.list.newRecipe"),
-          icon: PlusIcon,
-          variant: ButtonVariant.Primary,
-        }}
-        items={[
-          { value: NewRecipeWay.Empty, label: t("recipes.list.emptyRecipe"), shortcut: "⌘N" },
-          {
-            value: NewRecipeWay.FromAPhoto,
-            label: t("recipes.list.fromAPhoto"),
-            shortcut: "⌥⌘N",
-            isSeparated: true,
-          },
-        ]}
-        onChoose={(way) => {
-          if (way === NewRecipeWay.FromAPhoto) {
-            void navigate(Path.RecipeFromAPhoto);
-          } else {
-            creation.onOpenChange(true);
-          }
-        }}
-        triggerRef={opener}
-      />
+      <NewRecipeMenu onEmpty={() => creation.onOpenChange(true)} triggerRef={opener} />
       <RecipeCreationSheet {...creation} opener={opener} />
       {isFromAPhoto ? <RecipePhotoSheet opener={opener} /> : null}
     </>
