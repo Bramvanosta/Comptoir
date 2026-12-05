@@ -334,7 +334,7 @@ pub mod tauri_commands {
         article_id: Uuid,
         creation: VariantsCreation,
     ) -> Result<ArticleOnItsPage, ErrorDto> {
-        super::create_variants_inner(&purchasing.ports(), article_id, creation).await
+        super::create_variants_inner(&purchasing.ports().await, article_id, creation).await
     }
 
     /// Adds a variant to an article that has variants, and answers it as its page shows it.
@@ -345,7 +345,7 @@ pub mod tauri_commands {
         article_id: Uuid,
         addition: VariantAddition,
     ) -> Result<ArticleOnItsPage, ErrorDto> {
-        super::add_variant_inner(&purchasing.ports(), article_id, addition).await
+        super::add_variant_inner(&purchasing.ports().await, article_id, addition).await
     }
 
     /// Changes the fields given of a variant, and answers its article as its page shows it.
@@ -356,7 +356,7 @@ pub mod tauri_commands {
         id: Uuid,
         change: VariantChange,
     ) -> Result<ArticleOnItsPage, ErrorDto> {
-        super::change_variant_inner(&purchasing.ports(), id, change).await
+        super::change_variant_inner(&purchasing.ports().await, id, change).await
     }
 
     /// Makes a variant the variant for its article, and answers its article as its page shows it.
@@ -366,7 +366,7 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         id: Uuid,
     ) -> Result<ArticleOnItsPage, ErrorDto> {
-        super::choose_variant_for_article_inner(&purchasing.ports(), id).await
+        super::choose_variant_for_article_inner(&purchasing.ports().await, id).await
     }
 
     /// Deletes a variant that holds no offer and that no recipe asks for, and answers its article
@@ -377,6 +377,6 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         id: Uuid,
     ) -> Result<ArticleOnItsPage, ErrorDto> {
-        super::delete_variant_inner(&purchasing.ports(), id).await
+        super::delete_variant_inner(&purchasing.ports().await, id).await
     }
 }

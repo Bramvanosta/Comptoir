@@ -753,7 +753,7 @@ pub mod tauri_commands {
         recipes: State<'_, RecipesOfTheStation>,
         filter: RecipeFilter,
     ) -> Result<ShownRecipes, ErrorDto> {
-        let (purchasing, recipes) = (purchasing.ports(), recipes.ports());
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         crate::commands::list_shown_recipes_inner(&CostsPorts::of(&purchasing, &recipes), filter)
             .await
     }

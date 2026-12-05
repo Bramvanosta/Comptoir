@@ -4,7 +4,7 @@
 //! and the start again under the same Dock tile.
 
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use comptoir_kernel::{Clock, StationTime, TimeAtTheStation};
@@ -18,7 +18,7 @@ use super::{
     RunningPlace, UPDATES_EVENT, Update, UpdateRefusal, Updater, UpdatesInBackground,
     on_read_only_volume, relaunch_arguments,
 };
-use crate::adapters::{SystemClock, SystemStationTime};
+use crate::adapters::SystemClock;
 use crate::commands::read_updates_inner;
 use crate::contract::{ErrorDto, UpdatesShown};
 use crate::startup::Build;
@@ -34,17 +34,18 @@ const FEED_TIMEOUT: Duration = Duration::from_secs(30);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 /// The updates of the application, its state: where they stand, the updater that reads the feed and
-/// keeps the update it found, and the folder of the data, where the last check and "Rechercher
-/// automatiquement" are kept.
+/// keeps the update it found, the folder of the data, where the last check and "Rechercher
+/// automatiquement" are kept, and the time at the venue, which says the day of a check.
 pub struct DesktopUpdates {
     in_background: UpdatesInBackground,
     updater: PluginUpdater,
     folder: PathBuf,
+    station_time: Arc<dyn StationTime>,
 }
 
 impl DesktopUpdates {
     /// The updates of the application at its version, each change told to its windows.
-    fn new(app: &AppHandle, folder: PathBuf) -> Self {
+    fn new(app: &AppHandle, folder: PathBuf, station_time: Arc<dyn StationTime>) -> Self {
         let running = app.package_info().version.clone();
         let told = app.clone();
         Self {
@@ -52,6 +53,7 @@ impl DesktopUpdates {
                 .telling(move || tell_the_windows(&told)),
             updater: PluginUpdater::new(app.clone()),
             folder,
+            station_time,
         }
     }
 
@@ -60,12 +62,13 @@ impl DesktopUpdates {
         &self.in_background
     }
 
-    /// Where the updates stand, written for the windows, today at the station.
+    /// Where the updates stand, written for the windows, today at the venue, in the time zone last
+    /// read for it.
     pub fn shown(&self) -> Result<UpdatesShown, ErrorDto> {
         read_updates_inner(
             &self.in_background,
             AutomaticCheckFile::in_folder(&self.folder).read(),
-            SystemStationTime::new(SystemClock).today(),
+            self.station_time.today(),
         )
     }
 
@@ -75,12 +78,18 @@ impl DesktopUpdates {
         self.in_background
             .check(
                 Build::CURRENT,
-                now_at_the_station(),
+                self.now_at_the_venue().await,
                 &CheckRecordFile::in_folder(&self.folder),
                 &self.updater,
                 &running_place(),
             )
             .await;
+    }
+
+    /// The day and the time it is now at the venue, its time zone read again.
+    async fn now_at_the_venue(&self) -> TimeAtTheStation {
+        self.station_time.read_again().await;
+        self.station_time.at_the_station(SystemClock.now())
     }
 
     /// Installs the update now, then starts the application again; a failure is said in the dialog
@@ -108,8 +117,8 @@ impl DesktopUpdates {
 /// off the main thread and with nothing waiting for it, the check of the feed, at most once a day
 /// and only while "Rechercher automatiquement" is on, and the download of an update found, without
 /// a word.
-pub fn start_the_updates(app: &AppHandle, folder: PathBuf) {
-    app.manage(DesktopUpdates::new(app, folder));
+pub fn start_the_updates(app: &AppHandle, folder: PathBuf, station_time: Arc<dyn StationTime>) {
+    app.manage(DesktopUpdates::new(app, folder, station_time));
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let updates = app.state::<DesktopUpdates>();
@@ -120,7 +129,7 @@ pub fn start_the_updates(app: &AppHandle, folder: PathBuf) {
             .at_start(
                 Build::CURRENT,
                 automatic,
-                now_at_the_station(),
+                updates.now_at_the_venue().await,
                 &records,
                 &updates.updater,
                 &running_place(),
@@ -144,11 +153,6 @@ pub fn check_for_updates_from_the_menu(app: &AppHandle) {
             updates.check_now().await;
         }
     });
-}
-
-/// The day and the time it is now at the station.
-fn now_at_the_station() -> TimeAtTheStation {
-    SystemStationTime::new(SystemClock).at_the_station(SystemClock.now())
 }
 
 /// Sends every window the event of the updates, so that what it shows of them is read again.

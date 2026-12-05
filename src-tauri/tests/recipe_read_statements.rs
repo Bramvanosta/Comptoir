@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use comptoir_lib::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{add_component_inner, create_article_inner, create_recipe_inner};
 use comptoir_lib::contract::{
     ArticleCreation, ArticleType, ComponentAddition, RecipeCreation, TypedQuantity, Unit,
@@ -77,7 +77,7 @@ async fn a_recipe_read_at_one_time_asks_as_many_statements_with_one_ingredient_a
         station,
         Arc::new(SystemClock),
         Arc::new(UuidV7Generator),
-        Arc::new(SystemStationTime::new(SystemClock)),
+        Arc::new(VenueTime::reading(&database, Arc::new(SystemClock))),
     );
     let recipes = Recipes::of_the_person_at_the_station(
         &database,
@@ -89,7 +89,7 @@ async fn a_recipe_read_at_one_time_asks_as_many_statements_with_one_ingredient_a
     let mut bases = Vec::new();
     for number in 1..=10 {
         let article = create_article_inner(
-            &purchasing.ports(),
+            &purchasing.ports().await,
             ArticleCreation {
                 name: format!("Article exemple {number:02}"),
                 article_type: ArticleType::Ingredient,

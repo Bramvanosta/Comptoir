@@ -8,8 +8,8 @@ mod mcp_support;
 use std::path::Path;
 use std::sync::Arc;
 
-use comptoir_kernel::{CalendarDay, StationTime};
-use comptoir_lib::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use comptoir_kernel::{CalendarDay, Clock};
+use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime, system_time_zone};
 use comptoir_lib::commands::{
     add_offer_inner, add_purchase_price_inner, create_article_inner, create_supplier_inner,
     list_articles_inner, list_offers_and_variants_of_article_inner, list_offers_of_article_inner,
@@ -43,7 +43,7 @@ async fn opened(folder: &Path) -> (Database, Purchasing) {
         station,
         Arc::new(SystemClock),
         Arc::new(UuidV7Generator),
-        Arc::new(SystemStationTime::new(SystemClock)),
+        Arc::new(VenueTime::reading(&database, Arc::new(SystemClock))),
     );
     (database, purchasing)
 }
@@ -68,7 +68,7 @@ fn id_of(text: &str) -> Uuid {
 
 /// How many days before today at the venue the day is, as a read answers it beside a date.
 fn days_old(day: &str) -> u32 {
-    let today = SystemStationTime::new(SystemClock).today();
+    let today = system_time_zone().at(SystemClock.now()).day;
     CalendarDay::parse(day).expect("a day").days_before(&today)
 }
 
@@ -91,7 +91,7 @@ fn without_days_old(mut value: Value) -> Value {
 
 async fn a_supplier(purchasing: &Purchasing, name: &str) -> Uuid {
     let supplier = create_supplier_inner(
-        &purchasing.ports(),
+        &purchasing.ports().await,
         SupplierCreation {
             name: name.to_string(),
             note: None,
@@ -104,7 +104,7 @@ async fn a_supplier(purchasing: &Purchasing, name: &str) -> Uuid {
 
 async fn an_article(purchasing: &Purchasing, name: &str) -> Uuid {
     let article = create_article_inner(
-        &purchasing.ports(),
+        &purchasing.ports().await,
         ArticleCreation {
             name: name.to_string(),
             article_type: ArticleType::Ingredient,
@@ -123,7 +123,7 @@ async fn an_article(purchasing: &Purchasing, name: &str) -> Uuid {
 /// An offer of 25 kg of the article by the supplier, priced 9,40 € from 2020-01-01.
 async fn a_priced_offer(purchasing: &Purchasing, article: Uuid, supplier: Uuid) -> Uuid {
     let offer = add_offer_inner(
-        &purchasing.ports(),
+        &purchasing.ports().await,
         article,
         OfferAddition {
             supplier_id: supplier,
@@ -144,7 +144,7 @@ async fn a_priced_offer(purchasing: &Purchasing, article: Uuid, supplier: Uuid) 
     .expect("the offer is added");
     let offer = id_of(&offer.id);
     add_purchase_price_inner(
-        &purchasing.ports(),
+        &purchasing.ports().await,
         offer,
         PurchasePriceAddition {
             date: "2020-01-01".to_string(),
@@ -232,7 +232,7 @@ async fn ac2_the_reading_tools_return_what_the_operations_return() {
     let priced = an_article(&purchasing, "Farine exemple").await;
     let without_offer = an_article(&purchasing, "Sucre exemple").await;
     let offer = a_priced_offer(&purchasing, priced, supplier).await;
-    let ports = purchasing.ports();
+    let ports = purchasing.ports().await;
     let articles = list_articles_inner(&ports).await.expect("the articles");
     let suppliers = list_suppliers_inner(&ports).await.expect("the suppliers");
     let prices = list_purchase_prices_of_offer_inner(&ports, offer)
@@ -407,7 +407,7 @@ async fn ac3_each_writing_tool_writes_what_the_operations_read_journaled_as_the_
         json!({"numerator": "25001", "denominator": "20", "rounded": "1250,05"})
     );
     let (database, purchasing) = opened(folder.path()).await;
-    let ports = purchasing.ports();
+    let ports = purchasing.ports().await;
     let article_id = id_of(article_id.as_str().expect("an identifier"));
     let read = read_article_inner(&ports, article_id)
         .await
@@ -506,7 +506,7 @@ async fn ac4_a_refused_write_writes_nothing_and_says_which_rule_with_its_kind() 
     let supplier = a_supplier(&purchasing, "Fournisseur exemple").await;
     let article = an_article(&purchasing, "Farine exemple").await;
     let offer = a_priced_offer(&purchasing, article, supplier).await;
-    let price = list_purchase_prices_of_offer_inner(&purchasing.ports(), offer)
+    let price = list_purchase_prices_of_offer_inner(&purchasing.ports().await, offer)
         .await
         .expect("its prices")
         .prices[0]
@@ -714,7 +714,7 @@ async fn the_suppliers_and_the_prices_of_an_offer_are_read_in_pages_of_fifty_too
     // 2020-01-01 is priced already: fifty days more, in February and March.
     for day in 0..50 {
         add_purchase_price_inner(
-            &purchasing.ports(),
+            &purchasing.ports().await,
             offer,
             PurchasePriceAddition {
                 date: format!("2020-{:02}-{:02}", 2 + day / 28, 1 + day % 28),
@@ -724,7 +724,7 @@ async fn the_suppliers_and_the_prices_of_an_offer_are_read_in_pages_of_fifty_too
         .await
         .expect("the price is added");
     }
-    let prices = list_purchase_prices_of_offer_inner(&purchasing.ports(), offer)
+    let prices = list_purchase_prices_of_offer_inner(&purchasing.ports().await, offer)
         .await
         .expect("its prices")
         .prices;

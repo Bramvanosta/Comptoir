@@ -1,0 +1,105 @@
+//! The contract suites of the ports of Profitability that a store answers, written once and run on
+//! every adapter: the store in memory and that of the database. An adapter gives a harness: an
+//! empty store, the unit that writes into it, composed with the clock, the identifiers and the
+//! station of the case, a failure of its own, and the entries it kept, read back as it stores
+//! them. Each case takes a harness of its own, so an adapter of a database gives each its own
+//! database. The names of the cases are written once, in the macro of each suite
+//! (`venue_contract!`), which an adapter's test file calls with its harness and the form of its
+//! tests: a case added to a suite runs on every adapter.
+
+pub mod venue;
+
+use std::sync::Arc;
+
+use comptoir_journal::testing::contract::{example_station, time};
+use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit};
+use comptoir_journal::{ChangeRecorder, RecordedEntry, WriteUnit};
+
+use crate::testing::InMemoryVenue;
+use crate::{VenueReading, VenueRepository};
+
+/// What the contract needs of an adapter of the ports of the venue.
+// Test support only, awaited where it is called: no bound on its futures is needed.
+#[allow(async_fn_in_trait)]
+pub trait VenueHarness: Sized {
+    type Error: std::error::Error + Send + Sync + 'static;
+    /// The stores of a unit.
+    type Stores: VenueRepository<Error = Self::Error>;
+    /// The write unit, which also reads outside any unit.
+    type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
+        + VenueReading<Error = Self::Error>;
+
+    /// An empty store, and the unit that writes into it, which makes its entries with `recorder`.
+    async fn new(recorder: ChangeRecorder) -> Self;
+    fn unit(&self) -> &Self::Unit;
+    /// A failure of the adapter, which a work returns to fail its unit.
+    fn a_failure(&self) -> Self::Error;
+    /// The entries kept, in the order of their recording numbers, read back from the store.
+    async fn recorded(&self) -> Vec<RecordedEntry>;
+}
+
+/// The harness of the venue in memory, written through the in-memory write unit of the journal.
+pub struct InMemory {
+    unit: InMemoryWriteUnit<InMemoryVenue>,
+}
+
+impl VenueHarness for InMemory {
+    type Error = InMemoryFailure;
+    type Stores = InMemoryVenue;
+    type Unit = InMemoryWriteUnit<InMemoryVenue>;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        Self {
+            unit: InMemoryWriteUnit::new(InMemoryVenue::default(), recorder),
+        }
+    }
+
+    fn unit(&self) -> &Self::Unit {
+        &self.unit
+    }
+
+    fn a_failure(&self) -> InMemoryFailure {
+        InMemoryFailure("an example of a failure after the two writes".to_string())
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.unit.recorded()
+    }
+}
+
+/// The time of the entries of these cases.
+pub const NOW: &str = "2026-12-02T00:00:00.123Z";
+
+/// A recorder at the time of these cases, on the example station, its entries under identifiers
+/// in order.
+pub fn recorder() -> ChangeRecorder {
+    ChangeRecorder::new(
+        Arc::new(FixedClock::at(time(NOW))),
+        Arc::new(IdsInOrder::default()),
+        example_station(),
+    )
+}
+
+/// The tests of the cases of a suite, for a harness, in one of two forms: `async` tests under an
+/// attribute that runs them (`#[tokio::test] async`), or tests that run each case with a function
+/// (`#[test] with at_once`). Called by the macro of each suite, which names its cases.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __profitability_contract_tests {
+    ($suite:ident; [$harness:ty, #[$attr:meta] async]; $($case:ident),* $(,)?) => {
+        $(
+            #[$attr]
+            async fn $case() {
+                $crate::testing::contract::$suite::$case::<$harness>().await;
+            }
+        )*
+    };
+    ($suite:ident; [$harness:ty, #[$attr:meta] with $run:path]; $($case:ident),* $(,)?) => {
+        $(
+            #[$attr]
+            fn $case() {
+                $run($crate::testing::contract::$suite::$case::<$harness>());
+            }
+        )*
+    };
+}
