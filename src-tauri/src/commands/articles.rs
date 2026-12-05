@@ -38,6 +38,7 @@ use crate::contract::{
     TypedRefusal, UsesAsAnIngredient, UsesOfAnArticle, sentence_of,
 };
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
+use crate::sales::SoldOnNoChannel;
 
 /// Every article, sorted by its name whatever the case of its letters, each with the number of its
 /// offers, its preferred offer and its unit price today at the venue.
@@ -398,6 +399,7 @@ where
         articles: ports.unit,
         writes: ports.unit,
         uses: ports.uses,
+        sales: &SoldOnNoChannel::<E>::new(),
     };
     let changed = change_article(ports, request).await.map_err(failed)?;
     changed.map(|changing| changing.article).map_err(|refusal| {
@@ -419,6 +421,12 @@ where
                     data: uses_as_an_ingredient(&uses),
                 }
             }
+            // Not met until CPT-13.9 composes the sales (`SoldOnNoChannel`), which gives it its
+            // kind and the channels as data; until then it says its message as a use would.
+            ChangeArticleOutcome::ArticleSold { .. } => ErrorDto::ArticleUsedAsAnIngredient {
+                message,
+                data: uses_as_an_ingredient(&[]),
+            },
             ChangeArticleOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
         }
     })
@@ -442,6 +450,7 @@ where
     let deletion_ports = DeleteArticlePorts {
         writes: ports.unit,
         uses: ports.uses,
+        sales: &SoldOnNoChannel::<E>::new(),
     };
     let Err(refusal) = delete_article(deletion_ports, request)
         .await
@@ -460,6 +469,12 @@ where
                 data: uses_of_an_article(&uses, &offers),
             })
         }
+        // Not met until CPT-13.9 composes the sales (`SoldOnNoChannel`), which gives it its kind
+        // and the channels as data; until then it says its message as a use would.
+        DeleteArticleOutcome::ArticleSold { .. } => Err(ErrorDto::ArticleInUse {
+            message,
+            data: uses_of_an_article(&[], &[]),
+        }),
         DeleteArticleOutcome::UnknownArticle => Err(ErrorDto::UnknownArticle { message }),
     }
 }

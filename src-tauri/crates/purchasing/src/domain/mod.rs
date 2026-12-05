@@ -1,4 +1,5 @@
 pub mod article;
+pub mod channel;
 pub mod named;
 pub mod offer;
 pub mod offer_price;

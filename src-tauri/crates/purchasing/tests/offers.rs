@@ -15,8 +15,8 @@ use comptoir_journal::{
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, Dimension, Name, Quantity, Refusal, Unit};
 use comptoir_purchasing::testing::{
-    InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing, a_purchase_price,
-    a_supplier, an_article, an_offer,
+    InMemoryArticleSales, InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing,
+    a_purchase_price, a_supplier, an_article, an_offer,
 };
 use comptoir_purchasing::{
     AddOfferOutcome, AddOfferPorts, AddOfferRequest, Article, ArticleId, ArticleReading,
@@ -272,6 +272,7 @@ impl Given {
         let ports = DeleteArticlePorts {
             writes: &self.unit,
             uses: &self.uses,
+            sales: &InMemoryArticleSales::default(),
         };
         let request = DeleteArticleRequest {
             id,

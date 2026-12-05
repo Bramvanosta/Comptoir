@@ -37,6 +37,7 @@ use crate::contract::{
     Recipes, Step, StepTotals, TypedRefusal, UsesAsAComponent, sentence_of,
 };
 use crate::recipes::{RecipesPorts, RecipesUnit};
+use crate::sales::SoldOnNoChannel;
 
 /// The longest noun of a piece of a yield read, a little above its longest, as a name is.
 pub(super) const LONGEST_YIELD_NOUN_READ: usize =
@@ -299,6 +300,7 @@ where
     let change_ports = ChangeRecipePorts {
         recipes: ports.unit,
         writes: ports.unit,
+        sales: &SoldOnNoChannel::<E>::new(),
     };
     let changed = change_recipe(change_ports, request).await.map_err(failed)?;
     changed.map_err(|refusal| {
@@ -324,6 +326,15 @@ where
                     },
                 }
             }
+            // Not met until CPT-13.9 composes the sales (`SoldOnNoChannel`), which gives it its
+            // kind and the channels as data; until then it says its message as a use would.
+            ChangeRecipeOutcome::RecipeSold { .. } => ErrorDto::RecipeUsedAsAComponent {
+                message,
+                data: {
+                    let RecipeUses { uses, uses_shown } = uses_of(&[]);
+                    UsesAsAComponent { uses, uses_shown }
+                },
+            },
             ChangeRecipeOutcome::UnknownRecipe => ErrorDto::UnknownRecipe { message },
             ChangeRecipeOutcome::UnknownCategory => ErrorDto::UnknownCategory { message },
         }
@@ -377,9 +388,11 @@ where
         id: id.into(),
         actor: ports.actor.clone(),
     };
-    let deleted = delete_recipe(DeleteRecipePorts { writes: ports.unit }, request)
-        .await
-        .map_err(failed)?;
+    let delete_ports = DeleteRecipePorts {
+        writes: ports.unit,
+        sales: &SoldOnNoChannel::<E>::new(),
+    };
+    let deleted = delete_recipe(delete_ports, request).await.map_err(failed)?;
     deleted.map_err(|refusal| {
         let message = sentence_of(&refusal.message);
         match refusal.outcome {
@@ -387,6 +400,12 @@ where
             DeleteRecipeOutcome::RecipeInUse { uses } => ErrorDto::RecipeInUse {
                 message,
                 data: uses_of(&uses),
+            },
+            // Not met until CPT-13.9 composes the sales (`SoldOnNoChannel`), which gives it its
+            // kind and the channels as data; until then it says its message as a use would.
+            DeleteRecipeOutcome::RecipeSold { .. } => ErrorDto::RecipeInUse {
+                message,
+                data: uses_of(&[]),
             },
         }
     })

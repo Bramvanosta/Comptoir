@@ -10,14 +10,14 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, These
 use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, FieldChange, ObjectChange};
 use comptoir_kernel::{Quantity, Ratio, Refusal, Unit, compare_texts};
 use comptoir_recipes::testing::{
-    InMemoryAppliances, InMemoryIngredients, InMemoryRecipes, RecipeBuilder, a_category,
-    a_component, a_recipe, a_step, an_ingredient_article,
+    InMemoryAppliances, InMemoryIngredients, InMemoryRecipeSales, InMemoryRecipes, RecipeBuilder,
+    a_category, a_component, a_recipe, a_step, an_ingredient_article,
 };
 use comptoir_recipes::{
-    Article, ArticleId, CategoryId, ComponentId, DeleteRecipeOutcome, DeleteRecipePorts,
+    Article, ArticleId, CategoryId, ChannelId, ComponentId, DeleteRecipeOutcome, DeleteRecipePorts,
     DeleteRecipeRequest, DuplicateRecipeOutcome, DuplicateRecipePorts, DuplicateRecipeRequest,
-    NamedRecipe, ReadRecipeOutcome, ReadRecipePorts, Recipe, RecipeId, RecipeReading, StepId,
-    delete_recipe, duplicate_recipe, list_recipes, read_recipe,
+    NamedChannel, NamedRecipe, ReadRecipeOutcome, ReadRecipePorts, Recipe, RecipeId, RecipeReading,
+    StepId, delete_recipe, duplicate_recipe, list_recipes, read_recipe,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -190,6 +190,7 @@ fn tart() -> RecipeBuilder {
 struct Given {
     unit: InMemoryWriteUnit<InMemoryRecipes>,
     ingredients: InMemoryIngredients,
+    sales: InMemoryRecipeSales,
     ids: TheseIds,
 }
 
@@ -212,7 +213,16 @@ impl Given {
             ingredients: InMemoryIngredients::default()
                 .holding_article(an_ingredient_article())
                 .holding_article(butter),
+            sales: InMemoryRecipeSales::default(),
             ids: TheseIds::new(copy_ids()),
+        }
+    }
+
+    /// The examples, sold where the port of the sales says.
+    fn sold(sales: InMemoryRecipeSales) -> Self {
+        Self {
+            sales,
+            ..Self::examples()
         }
     }
 
@@ -233,7 +243,10 @@ impl Given {
     }
 
     fn delete(&self, id: RecipeId) -> Result<(), Refusal<DeleteRecipeOutcome>> {
-        let ports = DeleteRecipePorts { writes: &self.unit };
+        let ports = DeleteRecipePorts {
+            writes: &self.unit,
+            sales: &self.sales,
+        };
         let request = DeleteRecipeRequest {
             id,
             actor: an_actor(),
@@ -802,4 +815,53 @@ fn refuses_to_delete_a_recipe_no_one_has_the_identifier_of_and_deletes_and_journ
         names(&["Crème exemple", "Tarte exemple"])
     );
     assert_eq!(given.journaled(), []);
+}
+
+/// The channels Profitability would answer: Marché, then Commande, neither in the order of their
+/// names.
+fn the_market_and_the_order() -> [NamedChannel; 2] {
+    [
+        NamedChannel {
+            id: ChannelId::from(id(0x0c03)),
+            name: "Marché".to_string(),
+        },
+        NamedChannel {
+            id: ChannelId::from(id(0x0c02)),
+            name: "Commande".to_string(),
+        },
+    ]
+}
+
+#[test]
+fn cpt_13_2_ac5_refuses_to_delete_a_recipe_sold_on_two_channels_naming_both_in_the_order_of_their_names_and_deletes_and_journals_nothing()
+ {
+    let channels = the_market_and_the_order();
+    let given = Given::sold(InMemoryRecipeSales::default().sold_on(tart_id(), &channels));
+    let [market, order] = channels;
+
+    let result = given.delete(tart_id());
+
+    assert_eq!(
+        result,
+        Err(refused(
+            DeleteRecipeOutcome::RecipeSold {
+                channels: vec![order, market],
+            },
+            "the recipe \"Tarte exemple\" cannot be deleted: it is sold on the channel \"Commande\", the channel \"Marché\"",
+        ))
+    );
+    assert_eq!(given.kept_whole(tart_id()), Some(tart().build()));
+    assert_eq!(given.journaled(), []);
+}
+
+#[test]
+fn cpt_13_2_ac5_deletes_a_recipe_once_it_is_sold_nowhere_however_others_are_sold() {
+    let given = Given::sold(
+        InMemoryRecipeSales::default().sold_on(cream_id(), &the_market_and_the_order()),
+    );
+
+    let result = given.delete(tart_id());
+
+    assert_eq!(result, Ok(()));
+    assert_eq!(given.kept_whole(tart_id()), None);
 }
