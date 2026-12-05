@@ -1,5 +1,9 @@
+pub mod appliance_ports;
+pub mod appliances;
 pub mod fixed_charge_ports;
 pub mod fixed_charges;
+pub mod kwh_price;
+pub mod kwh_price_ports;
 pub mod recipe_costs;
 pub mod venue;
 pub mod venue_ports;

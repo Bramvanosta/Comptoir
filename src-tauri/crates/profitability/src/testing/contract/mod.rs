@@ -4,11 +4,14 @@
 //! station of the case, a failure of its own, and the entries it kept, read back as it stores
 //! them. Each case takes a harness of its own, so an adapter of a database gives each its own
 //! database. The names of the cases are written once, in the macro of each suite
-//! (`venue_contract!`, `fixed_charges_contract!`, `work_settings_contract!`), which an adapter's
+//! (`venue_contract!`, `fixed_charges_contract!`, `work_settings_contract!`,
+//! `appliances_contract!`, `kwh_prices_contract!`), which an adapter's
 //! test file calls with its harness and the form of its tests: a case added to a suite runs on
 //! every adapter.
 
+pub mod appliances;
 pub mod fixed_charges;
+pub mod kwh_prices;
 pub mod venue;
 pub mod work_settings;
 
@@ -18,9 +21,13 @@ use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit};
 use comptoir_journal::{ChangeRecorder, RecordedEntry, WriteUnit};
 
-use crate::testing::{InMemoryFixedCharges, InMemoryVenue, InMemoryWorkSettings};
+use crate::testing::{
+    InMemoryAppliances, InMemoryFixedCharges, InMemoryKwhPrices, InMemoryVenue,
+    InMemoryWorkSettings,
+};
 use crate::{
-    FixedChargeReading, FixedChargeRepository, VenueReading, VenueRepository, WorkSettingReading,
+    ApplianceReading, ApplianceRepository, FixedChargeReading, FixedChargeRepository,
+    KwhPriceReading, KwhPriceRepository, VenueReading, VenueRepository, WorkSettingReading,
     WorkSettingRepository,
 };
 
@@ -157,6 +164,106 @@ impl WorkSettingsHarness for InMemorySettings {
     async fn new(recorder: ChangeRecorder) -> Self {
         Self {
             unit: InMemoryWriteUnit::new(InMemoryWorkSettings::default(), recorder),
+        }
+    }
+
+    fn unit(&self) -> &Self::Unit {
+        &self.unit
+    }
+
+    fn a_failure(&self) -> InMemoryFailure {
+        InMemoryFailure("an example of a failure after the two writes".to_string())
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.unit.recorded()
+    }
+}
+
+/// What the contract needs of an adapter of the ports of the appliances.
+// Test support only, awaited where it is called: no bound on its futures is needed.
+#[allow(async_fn_in_trait)]
+pub trait AppliancesHarness: Sized {
+    type Error: std::error::Error + Send + Sync + 'static;
+    /// The stores of a unit.
+    type Stores: ApplianceRepository<Error = Self::Error>;
+    /// The write unit, which also reads outside any unit.
+    type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
+        + ApplianceReading<Error = Self::Error>;
+
+    /// An empty store, and the unit that writes into it, which makes its entries with `recorder`.
+    async fn new(recorder: ChangeRecorder) -> Self;
+    fn unit(&self) -> &Self::Unit;
+    /// A failure of the adapter, which a work returns to fail its unit.
+    fn a_failure(&self) -> Self::Error;
+    /// The entries kept, in the order of their recording numbers, read back from the store.
+    async fn recorded(&self) -> Vec<RecordedEntry>;
+}
+
+/// The harness of the appliances in memory, written through the in-memory write unit of the
+/// journal.
+pub struct InMemoryAppliancesHarness {
+    unit: InMemoryWriteUnit<InMemoryAppliances>,
+}
+
+impl AppliancesHarness for InMemoryAppliancesHarness {
+    type Error = InMemoryFailure;
+    type Stores = InMemoryAppliances;
+    type Unit = InMemoryWriteUnit<InMemoryAppliances>;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        Self {
+            unit: InMemoryWriteUnit::new(InMemoryAppliances::default(), recorder),
+        }
+    }
+
+    fn unit(&self) -> &Self::Unit {
+        &self.unit
+    }
+
+    fn a_failure(&self) -> InMemoryFailure {
+        InMemoryFailure("an example of a failure after the two writes".to_string())
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.unit.recorded()
+    }
+}
+
+/// What the contract needs of an adapter of the ports of the price of the kWh.
+// Test support only, awaited where it is called: no bound on its futures is needed.
+#[allow(async_fn_in_trait)]
+pub trait KwhPricesHarness: Sized {
+    type Error: std::error::Error + Send + Sync + 'static;
+    /// The stores of a unit.
+    type Stores: KwhPriceRepository<Error = Self::Error>;
+    /// The write unit, which also reads outside any unit.
+    type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
+        + KwhPriceReading<Error = Self::Error>;
+
+    /// An empty store, and the unit that writes into it, which makes its entries with `recorder`.
+    async fn new(recorder: ChangeRecorder) -> Self;
+    fn unit(&self) -> &Self::Unit;
+    /// A failure of the adapter, which a work returns to fail its unit.
+    fn a_failure(&self) -> Self::Error;
+    /// The entries kept, in the order of their recording numbers, read back from the store.
+    async fn recorded(&self) -> Vec<RecordedEntry>;
+}
+
+/// The harness of the price of the kWh in memory, written through the in-memory write unit of the
+/// journal.
+pub struct InMemoryKwhPricesHarness {
+    unit: InMemoryWriteUnit<InMemoryKwhPrices>,
+}
+
+impl KwhPricesHarness for InMemoryKwhPricesHarness {
+    type Error = InMemoryFailure;
+    type Stores = InMemoryKwhPrices;
+    type Unit = InMemoryWriteUnit<InMemoryKwhPrices>;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        Self {
+            unit: InMemoryWriteUnit::new(InMemoryKwhPrices::default(), recorder),
         }
     }
 
