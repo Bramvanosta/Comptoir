@@ -47,6 +47,7 @@ use std::time::Duration;
 use sqlx::SqlitePool;
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteSynchronous};
+use sqlx::{ConnectOptions, Connection};
 
 /// How long a connection waits for the lock of writing that another holds (a unit of the
 /// application or of the MCP server, two processes on one file) before it fails: far longer than a
@@ -290,6 +291,16 @@ impl Database {
     /// Closes every connection, the journal written back into the file.
     pub async fn close(self) {
         self.pool.close().await;
+        // The connections of the pool may close at the same moment, each seeing another still
+        // open, and leave the journal beside the file. One last connection, closed alone, writes
+        // it back and removes it.
+        if let Ok(connection) = SqliteConnectOptions::new()
+            .filename(&self.path)
+            .connect()
+            .await
+        {
+            let _ = connection.close().await;
+        }
     }
 }
 
