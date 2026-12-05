@@ -106,6 +106,10 @@ impl ApplianceRepository for InMemoryAppliances {
             .map(|position| self.appliances[position].clone()))
     }
 
+    async fn every_appliance_for_change(&mut self) -> Result<Vec<Appliance>, InMemoryFailure> {
+        Ok(self.every_appliance())
+    }
+
     async fn add_appliance(
         &mut self,
         appliance: &Appliance,

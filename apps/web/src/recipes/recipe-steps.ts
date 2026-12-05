@@ -11,8 +11,11 @@ import type { Recipe } from "./recipe-page.ts";
 /** A step as the page of its recipe shows it: its number, its text and its times, written. */
 export type Step = Bindings.StepOnItsPage;
 
-/** The times of a step as they were typed in its form, each sent as it is. */
-export type TypedTimes = Required<Omit<Bindings.TypedStepChange, "text">>;
+/**
+ * The times of a step as they were typed in its form, each sent as it is; the appliance by the
+ * name typed, its choice among the venue's appliances being the screen of CPT-11.7.
+ */
+export type TypedTimes = Required<Omit<Bindings.TypedStepChange, "text" | "applianceId">>;
 
 /** A field of the form of the times of a step. */
 export type TimeField = keyof TypedTimes;

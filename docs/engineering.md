@@ -1473,9 +1473,20 @@ appliance by its identifier and a name without an appliance by its name, never o
 On SQLite, `recipe_step` gains `appliance_id`, a foreign key to `appliance` (migration
 `0025_add_appliance_to_recipe_step.sql`, the table made again as `0014` did), the name and the
 identifier never both; every step of M1 keeps its name without an appliance, none linked by the
-migration. The contract suite `step_appliances_contract!` runs on both adapters. Until CPT-11.9
-composes Recipes with Profitability, the application answers that the venue has no appliance
-(`NoApplianceOfTheVenue`, `src/recipes.rs`), so the steps behave as in M1.
+migration. The contract suite `step_appliances_contract!` runs on both adapters. CPT-11.9 composes
+those ports with Profitability's appliances.
+
+Since CPT-11.9 the app crate fulfils Recipes' ports of the appliances from Profitability
+(`AppliancesOfProfitability`, `src/recipes.rs`): inside a unit through Profitability's
+`ApplianceRepository`, outside any through its `ApplianceReading`, each appliance a recipe holds
+read once by its name of now. Creating or renaming an appliance links the steps of its name in the
+same write unit: Profitability gives `create_appliance_in_a_unit` and `rename_appliance_in_a_unit`,
+Recipes gives `link_steps_in_a_unit`, and the operations of `src/commands/appliances.rs` run both
+through a port of the venue's ports (`StepsNamingAnAppliance`, `src/venue.rs`; `StepsOfRecipes` on
+SQLite, a double in memory), as Purchasing asks what uses an article. A write of a step that fails
+undoes the appliance with it. `link_name_to_appliance` links a name without an appliance to an
+appliance and answers the steps linked; the step commands and tools take an appliance by its
+identifier (`applianceId`) or by a name (`appliance`), and every step answered carries both.
 
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the

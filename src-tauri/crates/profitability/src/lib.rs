@@ -33,7 +33,7 @@ pub use application::appliance_ports::{
 pub use application::appliances::{
     APPLIANCE_OBJECT_KIND, AppliancePorts, ApplianceWithIdsPorts, ChangeApplianceRequest,
     CreateApplianceRequest, RenameApplianceRequest, change_appliance, create_appliance,
-    read_appliances, rename_appliance,
+    create_appliance_in_a_unit, read_appliances, rename_appliance, rename_appliance_in_a_unit,
 };
 pub use application::fixed_charge_ports::{
     FixedChargeAddition, FixedChargeAmountAddition, FixedChargeReading, FixedChargeRenaming,

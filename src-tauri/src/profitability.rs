@@ -261,9 +261,9 @@ pub struct CostsPorts<'a, P, R, I> {
 
 impl<'a, P, R, I> CostsPorts<'a, P, R, I> {
     /// The ports of the costs on those of Purchasing and of Recipes, as each context is composed.
-    pub fn of<A, U, J, S>(
+    pub fn of<A, U, J, S, L>(
         purchasing: &PurchasingPorts<'a, P, A, U>,
-        recipes: &'a RecipesPorts<'a, R, J, I, S>,
+        recipes: &'a RecipesPorts<'a, R, J, I, S, L>,
     ) -> Self {
         Self {
             purchasing: purchasing.unit,

@@ -32,7 +32,13 @@ const RULE_OF_A_TIME: &str = "is a whole number of minutes from 1 to 43200 (30 d
 
 /// Every time of a step left out, as a step answers it.
 fn no_time() -> Value {
-    json!({ "workingTime": null, "appliance": null, "applianceTime": null, "restingTime": null })
+    json!({
+        "workingTime": null,
+        "appliance": null,
+        "applianceId": null,
+        "applianceTime": null,
+        "restingTime": null,
+    })
 }
 
 fn step(id: &str, text: &str, times: Value) -> Value {
@@ -528,5 +534,138 @@ async fn reads_in_lower_case_the_identifier_of_a_step_written_in_upper_case_as_t
     assert_eq!(
         station.writes().pop().map(|write| write.object_id),
         Some(SECOND.to_string())
+    );
+}
+
+/// The appliance of the venue "Four ventilé" (CPT-11.9), as the port of the appliances answers it.
+const FOUR_VENTILE: &str = "00000000-0000-4000-8000-000000000f01";
+
+/// The example tart and its three steps, the appliances of the venue holding "Four ventilé".
+async fn with_four_ventile() -> InMemory {
+    let station = with_three_steps()
+        .await
+        .holding_appliance(comptoir_recipes::Appliance {
+            id: id_of(FOUR_VENTILE).into(),
+            name: comptoir_kernel::Name::parse("Four ventil\u{E9}", "an appliance")
+                .expect("a name"),
+        });
+    assert_eq!(station.steps_read().await, [FIRST, SECOND, THIRD]);
+    station
+}
+
+/// A step that uses "Four ventilé" for 25 minutes, as a step answers it.
+fn using_four_ventile(id: &str, text: &str) -> Value {
+    step(
+        id,
+        text,
+        json!({
+            "appliance": "Four ventil\u{E9}",
+            "applianceId": FOUR_VENTILE,
+            "applianceTime": 25,
+        }),
+    )
+}
+
+#[tokio::test]
+async fn cpt_11_9_ac3_a_step_given_an_appliance_by_its_identifier_or_by_its_name_uses_it_and_the_answer_names_it()
+ {
+    let station = with_four_ventile().await;
+
+    let by_its_identifier = station
+        .add(
+            TART,
+            json!({ "text": "Cuire.", "applianceId": FOUR_VENTILE, "applianceTime": 25 }),
+        )
+        .await;
+    let by_its_name = station
+        .change(
+            TART,
+            FIRST,
+            json!({ "appliance": "FOUR VENTILE", "applianceTime": 25 }),
+        )
+        .await;
+    let by_its_identifier_changed = station
+        .change(TART, SECOND, json!({ "applianceId": FOUR_VENTILE }))
+        .await;
+    let another_name = station
+        .change(
+            TART,
+            THIRD,
+            json!({ "appliance": "Four \u{E0} sole", "applianceTime": 35 }),
+        )
+        .await;
+
+    assert_eq!(by_its_identifier, Ok(using_four_ventile(NEXT, "Cuire.")));
+    assert_eq!(
+        by_its_name,
+        Ok(using_four_ventile(FIRST, "Foncer les cercles."))
+    );
+    let second = by_its_identifier_changed.expect("the second step changed");
+    assert_eq!(
+        (&second["appliance"], &second["applianceId"]),
+        (&json!("Four ventil\u{E9}"), &json!(FOUR_VENTILE))
+    );
+    let third = another_name.expect("the third step changed");
+    assert_eq!(
+        (&third["appliance"], &third["applianceId"]),
+        (&json!("Four \u{E0} sole"), &Value::Null),
+        "a name that matches no appliance stays a name without an appliance"
+    );
+    let read = station.read(TART).await;
+    assert_eq!(
+        read["stepTotals"]["applianceTimes"],
+        json!([
+            { "appliance": "Four ventil\u{E9}", "time": 75 },
+            { "appliance": "Four \u{E0} sole", "time": 35 },
+        ])
+    );
+}
+
+#[tokio::test]
+async fn cpt_11_9_ac3_an_identifier_no_appliance_has_is_refused_as_unknown_appliance_on_its_field_and_writes_nothing()
+ {
+    let station = with_four_ventile().await;
+    let entries = station.entry_count();
+    let unknown = json!({
+        "kind": "unknown_appliance",
+        "message": format!("No appliance of the venue has the identifier {UNKNOWN}."),
+        "data": { "field": "applianceId" },
+    });
+
+    let added = station
+        .add(
+            TART,
+            json!({ "text": "Cuire.", "applianceId": UNKNOWN, "applianceTime": 25 }),
+        )
+        .await;
+    let changed = station
+        .change(TART, SECOND, json!({ "applianceId": UNKNOWN }))
+        .await;
+    let both = station
+        .add(
+            TART,
+            json!({
+                "text": "Cuire.",
+                "appliance": "Four ventil\u{E9}",
+                "applianceId": FOUR_VENTILE,
+                "applianceTime": 25,
+            }),
+        )
+        .await;
+
+    assert_eq!([added, changed], [Err(unknown.clone()), Err(unknown)]);
+    assert_eq!(
+        both,
+        Err(invalid(
+            "appliance",
+            "The appliance of a step is an appliance of the venue or a name, never both."
+        ))
+    );
+    assert_eq!(station.steps_read().await, [FIRST, SECOND, THIRD]);
+    assert_eq!(station.entry_count(), entries);
+    assert_eq!(
+        station.read(TART).await["steps"][1]["appliance"],
+        json!(OVEN),
+        "the step keeps its name"
     );
 }

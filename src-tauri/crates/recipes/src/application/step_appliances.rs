@@ -68,7 +68,8 @@ pub struct LinkStepsRequest {
     pub actor: Actor,
 }
 
-type Linking = Result<Vec<StepOfARecipe>, Refusal<LinkStepsOutcome>>;
+/// The steps linked, or why they are not.
+pub type Linking = Result<Vec<StepOfARecipe>, Refusal<LinkStepsOutcome>>;
 
 /// Links every step whose name without an appliance is the name given, without regard to its
 /// accents or the case of its letters, whatever its recipe, to the appliance of the venue: each
@@ -102,47 +103,70 @@ where
     };
     let appliances = ports.appliances;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        if appliances
-            .find_appliance(stores, appliance_id)
-            .await?
-            .is_none()
-        {
-            return Ok(Outcome::Undo(Err(Refusal {
-                outcome: LinkStepsOutcome::UnknownAppliance,
-                message: unknown_appliance_message(appliance_id),
-            })));
-        }
-        let folded = folded_for_a_search(name.value());
-        let mut named: Vec<StepOfARecipe> = stores
-            .steps_with_an_appliance_for_change()
-            .await?
-            .into_iter()
-            .filter(|of_a_recipe| {
-                of_a_recipe
-                    .step
-                    .name_without_an_appliance()
-                    .is_some_and(|held| folded_for_a_search(held.value()) == folded)
-            })
-            .collect();
-        named.sort_by(in_the_order_of_their_recipes);
-        let mut linked = Vec::with_capacity(named.len());
-        for StepOfARecipe { recipe, step } in named {
-            let after = step.using(appliance_id);
-            stores.replace_step(recipe.id, &after).await?;
-            entries.record(step_changed(
-                recipe.id,
-                &step,
-                &after,
-                &[StepField::Appliance],
-            ));
-            linked.push(StepOfARecipe {
-                recipe,
-                step: after,
-            });
-        }
-        Ok(Outcome::Commit(Ok(linked)))
+        Ok(
+            match link_steps_in_a_unit(stores, entries, appliances, &name, appliance_id).await? {
+                Ok(linked) => Outcome::Commit(Ok(linked)),
+                Err(refusal) => Outcome::Undo(Err(refusal)),
+            },
+        )
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Links every step of the name to the appliance as `link_steps_to_appliance` does, one entry per
+/// step, through the stores of a unit the caller runs beside writes of its own, such as the
+/// appliance of that name created or renamed in the same unit (CPT-11.9). Gives the steps linked,
+/// or the appliance the port does not know, which writes nothing: the caller then undoes the unit.
+pub async fn link_steps_in_a_unit<S, A>(
+    stores: &mut S,
+    entries: &mut Entries,
+    appliances: &A,
+    name: &Name,
+    appliance_id: ApplianceId,
+) -> Result<Linking, S::Error>
+where
+    S: RecipeRepository,
+    A: Appliances<S, Error = S::Error>,
+{
+    if appliances
+        .find_appliance(stores, appliance_id)
+        .await?
+        .is_none()
+    {
+        return Ok(Err(Refusal {
+            outcome: LinkStepsOutcome::UnknownAppliance,
+            message: unknown_appliance_message(appliance_id),
+        }));
+    }
+    let folded = folded_for_a_search(name.value());
+    let mut named: Vec<StepOfARecipe> = stores
+        .steps_with_an_appliance_for_change()
+        .await?
+        .into_iter()
+        .filter(|of_a_recipe| {
+            of_a_recipe
+                .step
+                .name_without_an_appliance()
+                .is_some_and(|held| folded_for_a_search(held.value()) == folded)
+        })
+        .collect();
+    named.sort_by(in_the_order_of_their_recipes);
+    let mut linked = Vec::with_capacity(named.len());
+    for StepOfARecipe { recipe, step } in named {
+        let after = step.using(appliance_id);
+        stores.replace_step(recipe.id, &after).await?;
+        entries.record(step_changed(
+            recipe.id,
+            &step,
+            &after,
+            &[StepField::Appliance],
+        ));
+        linked.push(StepOfARecipe {
+            recipe,
+            step: after,
+        });
+    }
+    Ok(Ok(linked))
 }
 
 /// The order of steps of several recipes: by the names of their recipes in French, then by the
