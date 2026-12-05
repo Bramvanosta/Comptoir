@@ -19,9 +19,10 @@ use crate::commands::{
     choose_preferred_offer_inner, correct_purchase_price_inner, create_article_inner,
     create_category_inner, create_recipe_from_draft_inner, create_recipe_inner,
     create_supplier_inner, delete_article_inner, delete_offer_inner, delete_recipe_inner,
-    delete_supplier_inner, duplicate_recipe_inner, forgotten_once_created, list_actors_inner,
-    list_categories_inner, list_component_proposals_inner, list_draft_proposals_inner,
-    list_shown_articles_inner, list_shown_changes_inner, list_shown_offers_of_article_inner,
+    delete_supplier_inner, duplicate_recipe_inner, forgotten_once_created,
+    link_name_to_appliance_inner, list_actors_inner, list_categories_inner,
+    list_component_proposals_inner, list_draft_proposals_inner, list_shown_articles_inner,
+    list_shown_changes_inner, list_shown_offers_of_article_inner,
     list_shown_purchase_prices_of_offer_inner, list_shown_recipes_inner,
     list_shown_suppliers_inner, move_category_inner, move_step_on_its_page_inner,
     nudge_component_quantity_inner, read_appearance_inner, read_article_on_its_page_inner,
@@ -291,6 +292,9 @@ routes! { shell;
     "remove_step" (recipe_id, id) => {
         let ports = shell.recipes.ports();
         answer(remove_step_on_its_page_inner(&ports, recipe_id, id).await)
+    };
+    "link_name_to_appliance" (linking) => {
+        answer(link_name_to_appliance_inner(&shell.recipes.ports(), linking).await)
     };
     "list_categories" () => answer(list_categories_inner(&shell.recipes.ports()).await);
     "create_category" (creation) => {

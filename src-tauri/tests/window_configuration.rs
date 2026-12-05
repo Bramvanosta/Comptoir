@@ -301,3 +301,24 @@ fn cpt_11_8_the_commands_of_the_appliances_and_of_the_kwh_are_granted_to_the_mai
         }
     }
 }
+
+/// CPT-11.9: the link of a name to an appliance is granted to the main window alone.
+#[test]
+fn cpt_11_9_the_link_of_a_name_to_an_appliance_is_granted_to_the_main_window_alone() {
+    let main = read("capabilities/default.json");
+    let permission = "allow-link-name-to-appliance";
+    assert!(
+        permissions_of(&main).contains(&permission),
+        "the main window does not grant {permission}"
+    );
+    for other in [
+        read("capabilities/settings.json"),
+        read("capabilities/update.json"),
+    ] {
+        assert!(
+            !permissions_of(&other).contains(&permission),
+            "{} grants {permission}",
+            other["identifier"]
+        );
+    }
+}

@@ -70,3 +70,39 @@ fn ac5_a_snapshot_that_differs_or_is_missing_fails_saying_how_to_write_it_again(
     }
     assert_eq!(difference(Some(&listed), &listed), None);
 }
+
+/// CPT-11.9 AC4: the tools that add and change a step take its appliance by a name or by the
+/// identifier of an appliance of the venue, both in the snapshot.
+#[test]
+fn cpt_11_9_ac4_the_tools_of_a_step_take_its_appliance_as_an_identifier_or_a_name() {
+    let listed: serde_json::Value = serde_json::from_str(&listed()).expect("the tools in JSON");
+    let committed = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(SNAPSHOT))
+        .expect("the snapshot");
+    let committed: serde_json::Value = serde_json::from_str(&committed).expect("the snapshot");
+
+    for tools in [&listed["tools"], &committed["tools"]] {
+        for name in ["add_step", "change_step"] {
+            let tool = tools
+                .as_array()
+                .expect("the tools")
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap_or_else(|| panic!("the tool {name}"));
+            let properties = &tool["inputSchema"]["properties"];
+            assert!(
+                properties["appliance"]["type"]
+                    .to_string()
+                    .contains("string"),
+                "{name}: {properties}"
+            );
+            assert_eq!(
+                (
+                    &properties["applianceId"]["type"],
+                    &properties["applianceId"]["format"]
+                ),
+                (&serde_json::json!("string"), &serde_json::json!("uuid")),
+                "{name}"
+            );
+        }
+    }
+}

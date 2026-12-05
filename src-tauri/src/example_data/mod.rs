@@ -46,7 +46,7 @@ use uuid::Uuid;
 
 use crate::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use crate::purchasing::{Purchasing, SqliteFailure};
-use crate::recipes::{NoApplianceOfTheVenue, Recipes};
+use crate::recipes::Recipes;
 
 /// The name of the system that writes the example data, which every entry of its load names.
 pub use crate::journal::EXAMPLE_DATA_LOADER as LOADER;
@@ -532,7 +532,7 @@ impl Loader {
             let add = AddStepPorts {
                 writes: ports.unit,
                 ids: &self.ids,
-                appliances: &NoApplianceOfTheVenue::new(),
+                appliances: &ports.appliances,
             };
             self.with_id(step.id, "the step", add_step(add, request))
                 .await?;

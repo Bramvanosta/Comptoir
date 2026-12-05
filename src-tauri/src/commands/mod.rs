@@ -29,6 +29,7 @@ mod search;
 mod settings_window;
 mod sheet;
 mod sidebar;
+mod step_appliances;
 mod steps;
 mod suppliers;
 mod unit_prices;
@@ -107,6 +108,7 @@ pub use settings_window::{
 };
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
 pub use sidebar::read_sidebar_inner;
+pub use step_appliances::link_name_to_appliance_inner;
 pub use steps::{
     add_step_inner, add_step_on_its_page_inner, change_step_inner, change_step_on_its_page_inner,
     move_step_inner, move_step_on_its_page_inner, remove_step_inner, remove_step_on_its_page_inner,
@@ -201,6 +203,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             steps::tauri_commands::change_step,
             steps::tauri_commands::move_step,
             steps::tauri_commands::remove_step,
+            step_appliances::tauri_commands::link_name_to_appliance,
             categories::tauri_commands::list_categories,
             categories::tauri_commands::create_category,
             categories::tauri_commands::change_category,
