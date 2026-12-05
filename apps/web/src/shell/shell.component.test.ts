@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
 import { answerCommand, failToReachCommand } from "../testing/command-answers.ts";
+import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { AreaFixturePath } from "../testing/stage/fixture-paths.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import { MenuItem } from "./menu-items.ts";
 
 // The stage adds a fixture screen of each area to the screens of the application, so the
 // navigation shows every entry.
@@ -245,8 +247,7 @@ test("CPT-24.2 AC4: the event of Réglages… (⌘,) in the menu opens the Régl
   });
   await openScreen(page, { screen: Screen.Shell, state: "default" });
 
-  // What the desktop shell runs in the window when the item is chosen (src-tauri/src/desktop.rs).
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("comptoir:open-settings")));
+  await chooseInTheMenu(page, MenuItem.Settings);
 
   await expect(page).toHaveURL(/\/reglages$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Réglages");

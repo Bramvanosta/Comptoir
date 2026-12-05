@@ -3,6 +3,9 @@ import { type ReactElement, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useLocation, useNavigate } from "react-router";
 import { Path } from "../routes/paths.ts";
+import { useMenuItem } from "../shell/menu-events.tsx";
+import { MenuItem } from "../shell/menu-items.ts";
+import { PRINT_ASKED } from "./print-asked.ts";
 
 /** The two modes of the page of a recipe, each at its path. */
 export const RecipeMode = {
@@ -22,6 +25,8 @@ function isSwitched(state: unknown): boolean {
  * The mode switch of the page of a recipe (CPT-07.7): its technical sheet or its editing, each at
  * its own path, so that a link opens either. Choosing the other mode opens its path; the switch of
  * the mode opened then takes the focus back on the mode chosen, where the keyboard left it.
+ * "Fiche technique ou édition" (⌘E) in the menu Présentation chooses the other mode; in editing,
+ * "Imprimer la fiche technique…" (⌘P) in Fichier opens the sheet, which then prints.
  */
 export function RecipeModeSwitch({
   recipeId,
@@ -35,6 +40,19 @@ export function RecipeModeSwitch({
   const { state } = useLocation();
   const frame = useRef<HTMLDivElement>(null);
   const wasSwitched = isSwitched(state);
+  const open = (chosen: string) =>
+    navigate(generatePath(chosen, { id: recipeId }), { state: { [SWITCHED]: true } });
+  useMenuItem(
+    MenuItem.SheetOrEditing,
+    () => void open(mode === RecipeMode.Sheet ? RecipeMode.Editing : RecipeMode.Sheet),
+  );
+  useMenuItem(
+    MenuItem.PrintSheet,
+    mode === RecipeMode.Editing
+      ? () =>
+          void navigate(generatePath(Path.RecipeSheet, { id: recipeId }), { state: PRINT_ASKED })
+      : undefined,
+  );
 
   useEffect(() => {
     if (wasSwitched) {
@@ -51,9 +69,7 @@ export function RecipeModeSwitch({
           { value: RecipeMode.Editing, label: t("recipes.mode.editing") },
         ]}
         value={mode}
-        onValueChange={(chosen) =>
-          navigate(generatePath(chosen, { id: recipeId }), { state: { [SWITCHED]: true } })
-        }
+        onValueChange={(chosen) => void open(chosen)}
       />
     </div>
   );

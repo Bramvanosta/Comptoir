@@ -1,0 +1,43 @@
+import type { ScreenAction } from "../api/bindings.ts";
+
+/**
+ * The event the desktop shell sends the window when an item of the application's own is chosen in
+ * a menu, `MENU_ITEM_EVENT` of `src-tauri/src/menu.rs`: its `detail` is the id of the item.
+ */
+export const MENU_ITEM_EVENT = "comptoir:menu-item";
+
+/** The items of the menu bar the window does, by their ids in `src-tauri/src/menu.rs`. */
+export const MenuItem = {
+  Settings: "settings",
+  NewRecipe: "new-recipe",
+  NewArticle: "new-article",
+  RecipeFromAPhoto: "recipe-from-a-photo",
+  GoTo: "go-to",
+  PrintSheet: "print-sheet",
+  AddComponent: "add-component",
+  AddStep: "add-step",
+  EnterNewPrice: "enter-new-price",
+  Duplicate: "duplicate",
+  Delete: "delete",
+  Search: "search",
+  Recipes: "recipes",
+  Purchasing: "purchasing",
+  Activity: "activity",
+  SheetOrEditing: "sheet-or-editing",
+} as const;
+export type MenuItem = (typeof MenuItem)[keyof typeof MenuItem];
+
+/**
+ * The action of a screen each item waits for, the core's word for it: the shell greys such an
+ * item until a screen says it applies. The others always apply.
+ */
+export const ACTION_OF: Partial<Record<MenuItem, ScreenAction>> = {
+  [MenuItem.PrintSheet]: "print_sheet",
+  [MenuItem.AddComponent]: "add_component",
+  [MenuItem.AddStep]: "add_step",
+  [MenuItem.EnterNewPrice]: "enter_new_price",
+  [MenuItem.Duplicate]: "duplicate",
+  [MenuItem.Delete]: "delete",
+  [MenuItem.Search]: "search",
+  [MenuItem.SheetOrEditing]: "sheet_or_editing",
+};

@@ -31,6 +31,8 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { TYPE_SHOWN } from "../purchasing/article-types.ts";
+import { useMenuItem } from "../shell/menu-events.tsx";
+import { MenuItem } from "../shell/menu-items.ts";
 import { CATEGORY_COLOUR } from "./category-shown.ts";
 import { addition, type Chosen, chosenOf, firstUnitOf, unitsOf } from "./component-adding.ts";
 import type { BadgeShown } from "./component-line.tsx";
@@ -436,6 +438,20 @@ export function ComponentAdder({ shown, onAdded }: ComponentAdderProps): ReactEl
       to.querySelector<HTMLElement>(".ui-row-add")?.focus();
     }
   }, [chosen, stage]);
+
+  // "Ajouter un composant" (⇧⌘A) in the menu Recette opens the search as the row at rest does, or
+  // brings the focus back to it; a component being dosed is left as it is.
+  useMenuItem(MenuItem.AddComponent, () => {
+    if (chosen !== undefined) {
+      return;
+    }
+    focusTo.current = "search";
+    if (stage === Stage.Searching) {
+      search.current?.focus();
+    } else {
+      setStage(Stage.Searching);
+    }
+  });
 
   function backToSearch(emptied: boolean): void {
     focusTo.current = "search";

@@ -10,16 +10,15 @@ import {
   LeafIcon,
   PackageIcon,
   PlusIcon,
-  SearchField,
   Select,
   Split,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Created, useCreationAsked } from "../creation/creation-asked.ts";
 import { generatePath, useNavigate, useParams } from "react-router";
 import { desktopApi } from "../api/desktop-client.ts";
+import { Created, useCreationAsked } from "../creation/creation-asked.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
@@ -33,6 +32,7 @@ import { type ListedArticles, useListedArticles } from "./listed-articles.ts";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
 import "./article-page.css";
 import "./purchasing.css";
+import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 
 /**
  * How many articles there are, and how many have no price when some have none, as the core
@@ -218,7 +218,7 @@ function ListedArticlesShown({
       {isEmpty ? null : (
         <>
           <TypeFilter filter={filter} onChange={onFilter} />
-          <SearchField
+          <ScreenSearchField
             label={t("purchasing.articles.search")}
             value={filter.search}
             onValueChange={(search) => onFilter({ ...filter, search })}

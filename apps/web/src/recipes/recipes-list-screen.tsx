@@ -7,12 +7,19 @@ import {
   EmptyState,
   Menu,
   PlusIcon,
-  SearchField,
   Section,
   SectionHeader,
   TriangleAlertIcon,
 } from "@comptoir/ui";
-import { type ReactElement, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactElement,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import type { RecipesInTheSidebar, ShownRecipes } from "../api/bindings.ts";
@@ -41,6 +48,8 @@ import {
   withoutTheHidden,
 } from "./recipes-groups.ts";
 import "./recipes.css";
+import { ScreenSearchField } from "../shell/screen-search-field.tsx";
+import { type CardClicked, useRecipeCardMenu } from "./recipe-card-menu.ts";
 
 /** How many recipes there are, and how many are to complete when some are, as the core writes them. */
 function useSummaryOf({ count, countShown, toCompleteShown }: ShownRecipes): string {
@@ -90,7 +99,7 @@ type Creation = {
 /**
  * "Nouvelle recette", which opens its sheet; while the reading of a photo is on, it opens Prune A's
  * context menu of its ways instead: an empty recipe (⌘N), then, after a separator, from a photo
- * (⇧⌘N), whose sheet shows over the list at its own address. Each sheet gives the focus back to
+ * (⌥⌘N, the keys of its item in Fichier), whose sheet shows over the list at its own address. Each sheet gives the focus back to
  * the button once it closes.
  */
 function NewRecipeButton({ creation }: { readonly creation: Creation }): ReactElement {
@@ -115,7 +124,7 @@ function NewRecipeButton({ creation }: { readonly creation: Creation }): ReactEl
           {
             value: NewRecipeWay.FromAPhoto,
             label: t("recipes.list.fromAPhoto"),
-            shortcut: "⇧⌘N",
+            shortcut: "⌥⌘N",
             isSeparated: true,
           },
         ]}
@@ -134,8 +143,17 @@ function NewRecipeButton({ creation }: { readonly creation: Creation }): ReactEl
   );
 }
 
-/** A section of the list: its badge, its title and its count, then its cards four to a row. */
-function RecipesGroup({ section }: { readonly section: RecipesSection }): ReactElement {
+/**
+ * A section of the list: its badge, its title and its count, then its cards four to a row, each
+ * opening its menu on a right click.
+ */
+function RecipesGroup({
+  section,
+  menuOf,
+}: {
+  readonly section: RecipesSection;
+  readonly menuOf: (card: CardClicked) => (event: MouseEvent) => void;
+}): ReactElement {
   return (
     <Section>
       <SectionHeader
@@ -145,7 +163,15 @@ function RecipesGroup({ section }: { readonly section: RecipesSection }): ReactE
       />
       <CardGrid label={section.title}>
         {section.cards.map((card) => (
-          <RecipeCardLink key={card.recipe.id} {...card} />
+          <RecipeCardLink
+            key={card.recipe.id}
+            {...card}
+            onContextMenu={menuOf({
+              id: card.recipe.id,
+              name: card.recipe.name,
+              categoryId: card.categoryId,
+            })}
+          />
         ))}
       </CardGrid>
     </Section>
@@ -241,6 +267,7 @@ function ListedRecipes({
   search,
   onSearch,
   onReadAgain,
+  onChanged,
   creation,
 }: {
   readonly listed: ShownRecipes;
@@ -252,17 +279,27 @@ function ListedRecipes({
   readonly onSearch: (search: string) => void;
   /** Asks the core again for the filter of now. */
   readonly onReadAgain: () => void;
+  /** Reads the list and the counts of the sidebar again, once a recipe changed. */
+  readonly onChanged: () => void;
   readonly creation: Creation;
 }): ReactElement {
   const { t } = useTranslation();
   const summary = useSummaryOf(listed);
   const sections = useSections(listed, group);
   const isEmpty = listed.count === 0;
+  const [said, setSaid] = useState<string | undefined>(undefined);
+  const menuOf = useRecipeCardMenu({
+    categories:
+      sidebar?.categories.map(({ category }) => category) ??
+      listed.lines.flatMap(({ category }) => (category === null ? [] : [category])),
+    onSaid: setSaid,
+    onChanged,
+  });
   return (
     <>
       <ScreenToolbar title={t("recipes.title")} subtitle={summary}>
         {isEmpty ? null : (
-          <SearchField
+          <ScreenSearchField
             label={t("recipes.list.search")}
             value={search}
             onValueChange={onSearch}
@@ -281,8 +318,14 @@ function ListedRecipes({
             hasFailed={hasFailed}
             onReadAgain={onReadAgain}
           />
+          {said === undefined ? null : (
+            // An alert, which assistive technology says as it arrives.
+            <p className="recipes-said" role="alert">
+              {said}
+            </p>
+          )}
           {sections.map((section) => (
-            <RecipesGroup key={section.key} section={section} />
+            <RecipesGroup key={section.key} section={section} menuOf={menuOf} />
           ))}
         </>
       )}
@@ -360,6 +403,10 @@ function RecipesList({ onRetry }: { readonly onRetry: () => void }): ReactElemen
         search={search}
         onSearch={setSearch}
         onReadAgain={readAgain}
+        onChanged={() => {
+          readAgain();
+          sidebar.readAgain();
+        }}
         creation={creation}
       />
     );

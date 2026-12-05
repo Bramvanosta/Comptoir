@@ -1,23 +1,23 @@
 import { PRODUCT_NAME } from "../product-name.ts";
 import {
   type About,
-  type AssistantSettings,
   type Article,
   type ArticleChange,
   type ArticleCreation,
   type ArticleFilter,
   type ArticleOnItsPage,
   type ArticleUses,
+  type AssistantSettings,
   type Categories,
   type Category,
   type CategoryChange,
   type CategoryCreation,
   type CategoryMove,
-  commands,
-  type ComponentOnItsPage,
   type ComponentAddition,
   type ComponentChange,
+  type ComponentOnItsPage,
   type ComponentProposals,
+  commands,
   type DraftCreation,
   type ErrorDto,
   type FoundIcons,
@@ -36,6 +36,7 @@ import {
   type QuantityNudge,
   type ReadingPhoto,
   type Recipe,
+  type RecipeCardMenu,
   type RecipeChange,
   type RecipeCostOnItsPage,
   type RecipeCreatedFromDraft,
@@ -43,13 +44,14 @@ import {
   type RecipeFilter,
   type RecipeOnItsPage,
   type RecipeUses,
+  type ScreenAction,
   type SearchResults,
   type ShownArticles,
   type ShownJournalPage,
   type ShownOffers,
   type ShownPurchasePrices,
-  type ShownRecipes,
   type ShownRecipeSheet,
+  type ShownRecipes,
   type ShownSuppliers,
   type Sidebar,
   type StepMove,
@@ -213,6 +215,18 @@ export function refusedArgument({ field }: InvalidInput): string {
 export const desktopApi = {
   /** The version of the application and the identifier of the station. */
   about: (): Promise<About> => answered(() => commands.about()),
+  /**
+   * Enables the items of the menu bar that apply to the screen shown, by the action each does, and
+   * greys the others that wait for a screen.
+   */
+  enableMenuItems: (applying: readonly ScreenAction[]): Promise<null> =>
+    answered(() => commands.enableMenuItems([...applying])),
+  /**
+   * Shows the native menu of a right click on a recipe card, with the categories it offers; the
+   * item chosen comes back as the event of the menus.
+   */
+  openRecipeCardMenu: (menu: RecipeCardMenu): Promise<null> =>
+    answered(() => commands.openRecipeCardMenu(menu)),
   /**
    * A page of the change journal as the Activité page shows it, the latest change first, of one
    * actor when the query names it, after the page whose mark it gives: its changes grouped by day
