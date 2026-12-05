@@ -89,8 +89,7 @@ impl InMemoryChannels {
     }
 
     /// The store with these sales too, after those it holds, as if units had made them in that
-    /// order: a test gives a sale its VAT rate and its packaging this way until their use cases
-    /// exist (CPT-13.3, CPT-13.4).
+    /// order: a test gives a sale its packaging this way until its use cases exist (CPT-13.4).
     pub fn selling(mut self, sales: &[Sale]) -> Self {
         self.sales.extend_from_slice(sales);
         self
