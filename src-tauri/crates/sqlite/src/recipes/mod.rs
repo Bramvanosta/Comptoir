@@ -1,6 +1,6 @@
 //! Recipes on SQLite: the recipes, their components, their steps and their categories, in the
 //! tables `recipe`, `recipe_component`, `recipe_step` and `category` (migrations 0007, 0008, 0010,
-//! 0011, 0016, 0018 and 0021),
+//! 0011, 0016, 0018 and 0025),
 //! read and written through the transaction of a unit (`SqliteStores`), and read outside any unit
 //! on the pool of the write unit (`SqliteWriteUnit`). A unit holds the lock of writing from its
 //! first statement (`BEGIN IMMEDIATE`), so a read for a change is a plain read: no other unit writes
