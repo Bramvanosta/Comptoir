@@ -60,6 +60,23 @@ describe("a change of the venue and its settings", () => {
     ]);
   });
 
+  it("CPT-13.8 AC3: a channel, a sale and a packaging are said with the product and the channel", () => {
+    const sale = { channel: "Commande", product: "Limonade exemple" };
+    const sentences = [
+      aShownChange().saying("channel", "created", { name: "Traiteur" }),
+      aShownChange().saying("sale", "created", sale),
+      aShownChange().saying("sale", "deleted", sale),
+      aShownChange().saying("salePackaging", "created", { ...sale, article: "Gobelet exemple" }),
+    ].map((change) => said(change.build()));
+
+    expect(sentences).toEqual([
+      "a créé le canal Traiteur",
+      "a mis en vente Limonade exemple sur le canal Commande",
+      "a arrêté la vente de Limonade exemple sur le canal Commande",
+      "a ajouté l'emballage Gobelet exemple à Limonade exemple sur le canal Commande",
+    ]);
+  });
+
   it("CPT-12.8 AC4: made at the opening, says the system by its French name", () => {
     expect(saidActor(aSystemActor("opening", "Ouverture"))).toBe("Ouverture");
   });

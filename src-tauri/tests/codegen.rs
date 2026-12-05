@@ -230,3 +230,64 @@ fn cpt_11_9_ac3_the_bindings_carry_the_link_of_a_name_and_the_appliance_of_a_ste
         );
     }
 }
+
+const COMMANDS_OF_THE_CHANNELS: [(&str, &str); 11] = [
+    ("list_channels", ""),
+    ("read_channel", "{ id }"),
+    ("create_channel", "{ creation }"),
+    ("change_channel", "{ id, change }"),
+    ("sell_product", "{ channelId, sale }"),
+    ("change_selling_price", "{ channelId, product, change }"),
+    ("change_product_vat_rate", "{ channelId, product, change }"),
+    ("stop_selling", "{ channelId, product }"),
+    ("add_packaging", "{ channelId, product, packaging }"),
+    (
+        "change_packaging_quantity",
+        "{ channelId, product, articleId, change }",
+    ),
+    ("remove_packaging", "{ channelId, product, articleId }"),
+];
+
+/// CPT-13.8 AC4: the bindings carry each command of the channels and of the sales with the keys of
+/// its arguments and the shapes they send and answer, and each kind of refusal of this epic is a
+/// member of the typed error.
+#[test]
+fn cpt_13_8_ac4_the_bindings_carry_the_commands_of_the_channels_and_the_sales_with_their_shapes() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for (command, arguments) in COMMANDS_OF_THE_CHANNELS {
+        let call = if arguments.is_empty() {
+            format!("__TAURI_INVOKE(\"{command}\", undefined, options)")
+        } else {
+            format!("__TAURI_INVOKE(\"{command}\", {arguments}, options)")
+        };
+        assert!(bindings.contains(&call), "the bindings do not call {call}");
+    }
+    for carried in [
+        "export type ShownChannel = {\n\tid: string,\n\tname: string,\n\tdefaultVatRate: string | null,\n\tdefaultVatRateValue: string | null,\n\tflatAmountPerPiece: string | null,\n\tflatAmountPerPieceValue: string | null,\n\ttargetMarginRate: string | null,\n\ttargetMarginRateValue: string | null,\n};",
+        "export type ChannelChange = {\n\tname?: string,\n\tdefaultVatRate?: string,\n\tflatAmountPerPiece?: string,\n\ttargetMarginRate?: string,\n};",
+        "export type SaleCreation = {\n\tproduct: SoldProduct,\n\tprice: string,\n\tvatRate: string,\n\tpackaging: TypedPackaging[],\n};",
+        "export type SoldProduct = {\n\tkind: ProductKind,\n\tid: string,\n};",
+        "export type ProductKind = \"recipe\" | \"article\";",
+        "export type ShownSale = {\n\tid: string,\n\tchannelId: string,\n\tproduct: SoldProduct,\n\tprice: string,\n\tpriceValue: string,\n\tvatRate: string | null,\n\tvatRateValue: string | null,\n\tpackaging: ShownPackaging[],\n};",
+        "{ kind: \"channel_name_already_used\"; message: string; data: RefusedField }",
+        "{ kind: \"unknown_channel\"; message: string; data: RefusedField }",
+        "{ kind: \"product_not_counted_in_pieces\"; message: string }",
+        "{ kind: \"product_already_sold\"; message: string }",
+        "{ kind: \"product_not_sold\"; message: string }",
+        "{ kind: \"article_not_packaging\"; message: string }",
+        "{ kind: \"article_already_packing\"; message: string }",
+        "{ kind: \"article_not_packing\"; message: string }",
+        "{ kind: \"article_is_packaging\"; message: string }",
+        "\"channel\"",
+        "\"salePackaging\"",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

@@ -141,6 +141,25 @@ pub enum ErrorDto {
     /// No appliance has the identifier: the field it was given by, `applianceId` for the
     /// appliance of a step, `id` for the appliance a command addresses.
     UnknownAppliance { message: String, data: RefusedField },
+    /// Another channel has the name, whatever its accents and the case of its letters: the field
+    /// it is on, `name`.
+    ChannelNameAlreadyUsed { message: String, data: RefusedField },
+    /// No channel has the identifier: the field it was given by, `id` for the channel a command
+    /// addresses, `channelId` for the channel of a sale.
+    UnknownChannel { message: String, data: RefusedField },
+    /// The product is not counted in pieces, a recipe whose yield is a mass or a volume or an
+    /// article dosed in one: it is not sold in M2.
+    ProductNotCountedInPieces { message: String },
+    /// The product has a price on the channel already: its price is changed, not given again.
+    ProductAlreadySold { message: String },
+    /// The product has no price on the channel.
+    ProductNotSold { message: String },
+    /// Only an article of the type packaging packs a product on a channel.
+    ArticleNotPackaging { message: String },
+    /// The article packs the product on the channel already: its quantity is changed instead.
+    ArticleAlreadyPacking { message: String },
+    /// The article does not pack the product on the channel.
+    ArticleNotPacking { message: String },
     /// The provider of the assistant refused its key: nothing is kept.
     KeyRefused { message: String },
     /// The provider of the assistant could not be reached: nothing is kept.

@@ -300,6 +300,28 @@ export const commands = {
 	correctKwhPrice: (id: string, correction: KwhPriceCorrection, options?: InvokeOptions) => typedError<ShownKwhPrice, ErrorDto>(__TAURI_INVOKE("correct_kwh_price", { id, correction }, options)),
 	/**  Removes a dated price of the kWh. */
 	removeKwhPrice: (id: string, options?: InvokeOptions) => typedError<ShownKwhPrice, ErrorDto>(__TAURI_INVOKE("remove_kwh_price", { id }, options)),
+	/**  Every channel, in the order they were created. */
+	listChannels: (options?: InvokeOptions) => typedError<ShownChannel[], ErrorDto>(__TAURI_INVOKE("list_channels", undefined, options)),
+	/**  The channel that has the identifier. */
+	readChannel: (id: string, options?: InvokeOptions) => typedError<ShownChannel, ErrorDto>(__TAURI_INVOKE("read_channel", { id }, options)),
+	/**  Creates a channel by its name. */
+	createChannel: (creation: ChannelCreation, options?: InvokeOptions) => typedError<ShownChannel, ErrorDto>(__TAURI_INVOKE("create_channel", { creation }, options)),
+	/**  Changes the name or a setting of a channel. */
+	changeChannel: (id: string, change: ChannelChange, options?: InvokeOptions) => typedError<ShownChannel, ErrorDto>(__TAURI_INVOKE("change_channel", { id, change }, options)),
+	/**  Sells a product on a channel with its price, its rate of its own and its packaging. */
+	sellProduct: (channelId: string, sale: SaleCreation, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("sell_product", { channelId, sale }, options)),
+	/**  Changes the price of a product on a channel. */
+	changeSellingPrice: (channelId: string, product: SoldProduct, change: SellingPriceChange, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("change_selling_price", { channelId, product, change }, options)),
+	/**  Gives a product a VAT rate of its own on a channel, or removes it. */
+	changeProductVatRate: (channelId: string, product: SoldProduct, change: ProductVatRateChange, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("change_product_vat_rate", { channelId, product, change }, options)),
+	/**  Takes a product off a channel. */
+	stopSelling: (channelId: string, product: SoldProduct, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("stop_selling", { channelId, product }, options)),
+	/**  Adds an article as packaging of a product on a channel. */
+	addPackaging: (channelId: string, product: SoldProduct, packaging: TypedPackaging, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("add_packaging", { channelId, product, packaging }, options)),
+	/**  Changes the quantity per piece of a packaging of a product on a channel. */
+	changePackagingQuantity: (channelId: string, product: SoldProduct, articleId: string, change: PackagingQuantityChange, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("change_packaging_quantity", { channelId, product, articleId, change }, options)),
+	/**  Removes the packaging of an article of a product on a channel. */
+	removePackaging: (channelId: string, product: SoldProduct, articleId: string, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("remove_packaging", { channelId, product, articleId }, options)),
 };
 
 /* Types */
@@ -585,6 +607,23 @@ export type CategoryNameAlreadyUsed = {
  */
 export type CategoryOffered = {
 	id: string,
+	name: string,
+};
+
+/**
+ *  What changes a channel, as typed: only the fields given change. A name is changed, never
+ *  removed; a setting typed blank is emptied. The rates are in percent (`10`, `5,5 %`), the flat
+ *  amount in euros excluding tax (`0,15`, `0,15 €`).
+ */
+export type ChannelChange = {
+	name?: string,
+	defaultVatRate?: string,
+	flatAmountPerPiece?: string,
+	targetMarginRate?: string,
+};
+
+/**  What creates a channel: its name as typed. Its settings are typed afterwards. */
+export type ChannelCreation = {
 	name: string,
 };
 
@@ -957,6 +996,31 @@ export type ErrorDto =
  *  appliance of a step, `id` for the appliance a command addresses.
  */
 { kind: "unknown_appliance"; message: string; data: RefusedField } | 
+/**
+ *  Another channel has the name, whatever its accents and the case of its letters: the field
+ *  it is on, `name`.
+ */
+{ kind: "channel_name_already_used"; message: string; data: RefusedField } | 
+/**
+ *  No channel has the identifier: the field it was given by, `id` for the channel a command
+ *  addresses, `channelId` for the channel of a sale.
+ */
+{ kind: "unknown_channel"; message: string; data: RefusedField } | 
+/**
+ *  The product is not counted in pieces, a recipe whose yield is a mass or a volume or an
+ *  article dosed in one: it is not sold in M2.
+ */
+{ kind: "product_not_counted_in_pieces"; message: string } | 
+/**  The product has a price on the channel already: its price is changed, not given again. */
+{ kind: "product_already_sold"; message: string } | 
+/**  The product has no price on the channel. */
+{ kind: "product_not_sold"; message: string } | 
+/**  Only an article of the type packaging packs a product on a channel. */
+{ kind: "article_not_packaging"; message: string } | 
+/**  The article packs the product on the channel already: its quantity is changed instead. */
+{ kind: "article_already_packing"; message: string } | 
+/**  The article does not pack the product on the channel. */
+{ kind: "article_not_packing"; message: string } | 
 /**  The provider of the assistant refused its key: nothing is kept. */
 { kind: "key_refused"; message: string } | 
 /**  The provider of the assistant could not be reached: nothing is kept. */
@@ -1251,7 +1315,8 @@ export type JournalActors = {
  *  The names the sentence of a change says, as they were then, each written: the object itself (a
  *  dated value of a setting by its day, `1er nov. 2026`), the article and the supplier it refers
  *  to, the recipe a component or a step belongs to, what a component is (its article or the recipe
- *  it nests), and the fixed charge an amount belongs to; `sans nom` for one no entry named.
+ *  it nests), the fixed charge an amount belongs to, and the channel and the product a sale or a
+ *  packaging is of, the article a packaging is then; `sans nom` for one no entry named.
  */
 export type JournalNamesShown = {
 	name: string,
@@ -1260,6 +1325,8 @@ export type JournalNamesShown = {
 	recipe: string,
 	component: string,
 	charge: string,
+	channel: string,
+	product: string,
 };
 
 /**
@@ -1277,7 +1344,7 @@ export type JournalQuery = {
  *  Which sentences of the catalog say a change, by the kind of its object: `other` for a kind the
  *  journal does not tell.
  */
-export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "venue" | "fixedCharge" | "fixedChargeAmount" | "targetHourlyRate" | "productionHours" | "appliance" | "kwhPrice" | "other";
+export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "venue" | "fixedCharge" | "fixedChargeAmount" | "targetHourlyRate" | "productionHours" | "appliance" | "kwhPrice" | "channel" | "sale" | "salePackaging" | "other";
 
 /**  What corrects a dated price of the kWh: its amount as typed. Its date does not change. */
 export type KwhPriceCorrection = {
@@ -1556,6 +1623,11 @@ export type OldPriceSetting = {
 /**  The word of an article whose pack does not convert to its unit. */
 export type PackDoesNotConvert = "pack_does_not_convert";
 
+/**  What changes the quantity per piece of a packaging of a product on a channel, as typed. */
+export type PackagingQuantityChange = {
+	quantityPerPiece: string,
+};
+
 /**  An action "Aller à…" runs, which the interface does as its button or its menu item does. */
 export type PaletteAction = "new_recipe" | "new_article" | "new_supplier" | "export" | "import" | "settings";
 
@@ -1599,6 +1671,17 @@ export type PricedLineOnItsPage = {
 	componentId: string,
 	outcome: Priced,
 	costShown: string,
+};
+
+/**  What a product is: a recipe, or an article resold as it is. */
+export type ProductKind = "recipe" | "article";
+
+/**
+ *  What changes the VAT rate of its own of a product on a channel: the rate as typed, blank to
+ *  take the default of the channel again.
+ */
+export type ProductVatRateChange = {
+	vatRate: string,
 };
 
 /**  A purchase price: the dated price of an offer, the amount of its pack from `date`. */
@@ -1998,6 +2081,18 @@ export type ResultGroup = "recipes" | "articles" | "actions";
 export type ReviewReason = "illegible" | "no_quantity" | "unknown_unit" | "another_dimension";
 
 /**
+ *  What sells a product on a channel, all kept at once: the product, its price including tax as
+ *  typed (`3,50`, `3,50 €`), its VAT rate of its own as typed (`10 %`), blank to take the default
+ *  of the channel, and its packaging, in its order.
+ */
+export type SaleCreation = {
+	product: SoldProduct,
+	price: string,
+	vatRate: string,
+	packaging: TypedPackaging[],
+};
+
+/**
  *  An item of the menu bar that applies on some screens only, greyed on the others: the screen
  *  shown says which apply (`enable_menu_items`).
  */
@@ -2036,6 +2131,11 @@ export type SearchResult = {
 /**  The results of a search, grouped, a group kept only with a result; none when nothing matches. */
 export type SearchResults = {
 	groups: GroupOfResults[],
+};
+
+/**  What changes the price including tax of a product on a channel: the price as typed. */
+export type SellingPriceChange = {
+	price: string,
 };
 
 /**
@@ -2101,6 +2201,21 @@ export type ShownArticles = {
 	 *  window counts those grown old.
 	 */
 	daysOldOfEveryPrice: number[],
+};
+
+/**
+ *  A channel as its settings show it: its name, and each setting written (`10 %`, `0,15 €`,
+ *  `35 %`) and as its field holds it (`10`, `0,15`, `35`), `null` until it is typed.
+ */
+export type ShownChannel = {
+	id: string,
+	name: string,
+	defaultVatRate: string | null,
+	defaultVatRateValue: string | null,
+	flatAmountPerPiece: string | null,
+	flatAmountPerPieceValue: string | null,
+	targetMarginRate: string | null,
+	targetMarginRateValue: string | null,
 };
 
 /**
@@ -2281,6 +2396,16 @@ export type ShownOffers = {
 };
 
 /**
+ *  A packaging of a product on a channel: its article and the quantity of it each piece takes, in
+ *  the unit the article is dosed in, written as its field holds it (`1`, `0,5`).
+ */
+export type ShownPackaging = {
+	id: string,
+	articleId: string,
+	quantityPerPiece: string,
+};
+
+/**
  *  The preferred offer of an article as its line in the list shows it: the name of its supplier,
  *  the name of its pack, `null` when it has none, the size of its pack written (`1 kg`), and the
  *  name of its variant, which its detail starts with (`64 %, sachet de 1 kg`), `null` for an
@@ -2422,6 +2547,23 @@ export type ShownRecipes = {
 };
 
 /**
+ *  The sale of a product on a channel, as a write answers it: its channel and its product, its
+ *  price including tax written (`3,50 €`) and as its field holds it (`3,50`), its VAT rate of its
+ *  own written (`10 %`) and as its field holds it (`10`), `null` when it takes the default of the
+ *  channel, and its packaging, in its order.
+ */
+export type ShownSale = {
+	id: string,
+	channelId: string,
+	product: SoldProduct,
+	price: string,
+	priceValue: string,
+	vatRate: string | null,
+	vatRateValue: string | null,
+	packaging: ShownPackaging[],
+};
+
+/**
  *  A supplier as its line in the list of the screen shows it: its name, its note, `null` when it
  *  has none, the number of its offers written (`4 offres`), and whether it has any: one without
  *  is deleted behind the banner that brings it back, one with offers is refused at once.
@@ -2554,6 +2696,12 @@ export type Sidebar = {
 	purchasing: PurchasingInTheSidebar,
 };
 
+/**  A product sold on a channel, by its kind and the identifier of its recipe or its article. */
+export type SoldProduct = {
+	kind: ProductKind,
+	id: string,
+};
+
 /**
  *  A step of the method of a recipe, its times in whole minutes: a time it does not have is
  *  `null`, and so is an appliance. Its appliance is named as it is written now, and an appliance
@@ -2669,6 +2817,15 @@ export type TimeOfAStep = {
 export type TypedChargeAmount = {
 	amount: string,
 	period: ChargePeriod,
+};
+
+/**
+ *  An article given as packaging of a product on a channel, as it is sold or afterwards, and the
+ *  quantity of it each piece takes, as typed, in the unit the article is dosed in (`1`, `0,5`).
+ */
+export type TypedPackaging = {
+	articleId: string,
+	quantityPerPiece: string,
 };
 
 /**  A quantity as a person types it: a decimal text and its unit. */

@@ -12,8 +12,9 @@ use comptoir_kernel::{
     shown_with_its_noun,
 };
 use comptoir_profitability::{
-    APPLIANCE_OBJECT_KIND, FIXED_CHARGE_AMOUNT_OBJECT_KIND, FIXED_CHARGE_OBJECT_KIND,
-    KWH_PRICE_OBJECT_KIND, PRODUCTION_HOURS_OBJECT_KIND, TARGET_HOURLY_RATE_OBJECT_KIND,
+    APPLIANCE_OBJECT_KIND, CHANNEL_OBJECT_KIND, FIXED_CHARGE_AMOUNT_OBJECT_KIND,
+    FIXED_CHARGE_OBJECT_KIND, KWH_PRICE_OBJECT_KIND, PRODUCTION_HOURS_OBJECT_KIND,
+    SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND, TARGET_HOURLY_RATE_OBJECT_KIND,
     VENUE_OBJECT_KIND,
 };
 use comptoir_purchasing::{
@@ -78,8 +79,11 @@ enum Shape {
     WeeksPerYear,
     /// The rated power of an appliance: `6 kW`.
     Kilowatts,
-    /// The utilisation of an appliance, as it was typed: `60 %`, `62,5 %`.
-    Utilisation,
+    /// A rate in percent, as it was typed: the utilisation of an appliance, `60 %`, `62,5 %`, a
+    /// rate of a channel or of a product on it, `5,5 %`.
+    PercentAsTyped,
+    /// A number as it was typed, the quantity of a packaging a piece takes: `1`, `0,5`.
+    Number,
     /// A price of the kWh, as its bill gives it: `0,2516 €`.
     AmountOfABill,
 }
@@ -127,7 +131,7 @@ struct Kind {
     named_by: Option<&'static str>,
 }
 
-static KINDS: [Kind; 16] = [
+static KINDS: [Kind; 19] = [
     Kind {
         kind: ARTICLE_OBJECT_KIND,
         said: JournalSaid::Article,
@@ -274,7 +278,7 @@ static KINDS: [Kind; 16] = [
         fields: &[
             NAME,
             labelled("power", Shape::Kilowatts, "Puissance"),
-            labelled("utilisation", Shape::Utilisation, "Utilisation"),
+            labelled("utilisation", Shape::PercentAsTyped, "Utilisation"),
         ],
         named_by: Some("name"),
     },
@@ -283,6 +287,44 @@ static KINDS: [Kind; 16] = [
         said: JournalSaid::KwhPrice,
         fields: &[unlabelled(AMOUNT, Shape::AmountOfABill)],
         named_by: Some(DATE),
+    },
+    Kind {
+        kind: CHANNEL_OBJECT_KIND,
+        said: JournalSaid::Channel,
+        fields: &[
+            NAME,
+            labelled(
+                "defaultVatRate",
+                Shape::PercentAsTyped,
+                "TVA par d\u{E9}faut",
+            ),
+            labelled(
+                "flatAmountPerPiece",
+                Shape::AmountOfABill,
+                "Forfait par pi\u{E8}ce",
+            ),
+            labelled("targetMarginRate", Shape::PercentAsTyped, "Marge cible"),
+        ],
+        named_by: Some("name"),
+    },
+    Kind {
+        kind: SALE_OBJECT_KIND,
+        said: JournalSaid::Sale,
+        fields: &[
+            labelled("price", Shape::AmountOfABill, "Prix"),
+            labelled("vatRate", Shape::PercentAsTyped, "TVA"),
+        ],
+        named_by: None,
+    },
+    Kind {
+        kind: SALE_PACKAGING_OBJECT_KIND,
+        said: JournalSaid::SalePackaging,
+        fields: &[labelled(
+            "quantityPerPiece",
+            Shape::Number,
+            "Quantit\u{E9} par pi\u{E8}ce",
+        )],
+        named_by: None,
     },
 ];
 
@@ -304,9 +346,23 @@ fn said_name(named: Option<&ObjectName>) -> String {
 /// The names the sentence and the detail of a change say, read by the kind of what they name,
 /// `sans nom` for one no entry named; a dated value of a setting by its day. A component is named by its recipe, then by its article or
 /// the recipe it nests, which may be of the same kind: there alone the order of the names tells
-/// them apart.
+/// them apart. A sale is named by its channel, then by its product, a recipe or an article; a
+/// packaging by the same two, then by its article, last, which may be of the kind of the product.
 pub fn names_shown(kind: &str, names: &[ObjectName]) -> JournalNamesShown {
     let of_kind = |kind: &str| said_name(names.iter().find(|named| named.kind == kind));
+    let packaging = (kind == SALE_PACKAGING_OBJECT_KIND)
+        .then(|| {
+            names
+                .iter()
+                .rposition(|named| named.kind == ARTICLE_OBJECT_KIND)
+        })
+        .flatten();
+    // Only a sale and its packaging sell a product: the recipe of a step is no product.
+    let sold = [SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND].contains(&kind);
+    let product = names.iter().enumerate().find(|(place, named)| {
+        sold && Some(*place) != packaging
+            && [RECIPE_OBJECT_KIND, ARTICLE_OBJECT_KIND].contains(&named.kind.as_str())
+    });
     let recipe = names
         .iter()
         .position(|named| named.kind == RECIPE_OBJECT_KIND);
@@ -324,7 +380,12 @@ pub fn names_shown(kind: &str, names: &[ObjectName]) -> JournalNamesShown {
             _ => name,
         },
         charge: of_kind(FIXED_CHARGE_OBJECT_KIND),
-        article: of_kind(ARTICLE_OBJECT_KIND),
+        channel: of_kind(CHANNEL_OBJECT_KIND),
+        product: said_name(product.map(|(_, named)| named)),
+        article: match packaging {
+            Some(place) => said_name(names.get(place)),
+            None => of_kind(ARTICLE_OBJECT_KIND),
+        },
         supplier: of_kind(SUPPLIER_OBJECT_KIND),
         recipe: said_name(recipe.and_then(|place| names.get(place))),
         component: said_name(
@@ -430,9 +491,10 @@ fn value_said(shape: Shape, value: Option<&Value>, companion: Option<&Value>) ->
         Shape::Kilowatts => {
             ratio_of(value).map(|power| format!("{}\u{A0}kW", shown_quantity_value(&power)))
         }
-        Shape::Utilisation => {
+        Shape::PercentAsTyped => {
             ratio_of(value).map(|percent| format!("{}\u{A0}%", shown_quantity_value(&percent)))
         }
+        Shape::Number => ratio_of(value).map(|number| shown_quantity_value(&number)),
         Shape::AmountOfABill => {
             ratio_of(value).map(|euros| shown_amount_of_a_bill(&Amount::of_euros(euros)))
         }

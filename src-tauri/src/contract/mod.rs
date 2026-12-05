@@ -9,6 +9,7 @@ mod appliances;
 mod articles;
 mod assistant;
 mod categories;
+mod channels;
 mod component_proposals;
 mod costs;
 mod error;
@@ -52,6 +53,11 @@ pub use assistant::{AssistantSettings, ReadingsOfTheMonth};
 pub use categories::{
     Categories, Category, CategoryChange, CategoryColour, CategoryCreation, CategoryMove,
     CategoryNameAlreadyUsed, CategoryWithRecipes, RecipesByCategory,
+};
+pub use channels::{
+    ChannelChange, ChannelCreation, PackagingQuantityChange, ProductKind, ProductVatRateChange,
+    SaleCreation, SellingPriceChange, ShownChannel, ShownPackaging, ShownSale, SoldProduct,
+    TypedPackaging,
 };
 pub use component_proposals::{
     ComponentProposal, ComponentProposals, IngredientProposal, RecipeProposal,
