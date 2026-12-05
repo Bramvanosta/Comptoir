@@ -1026,3 +1026,15 @@ Claude's calls, 2026-12-05, for CPT-12.1; Bram can reverse each. Nothing of them
 - A name another charge has is refused without naming that charge.
 - Deleting a charge journals the deletion of each amount, from the latest, then of the charge, as deleting an offer does with its prices.
 - The read of the charges gives every charge with all its amounts, in the order of their names in French, and their total per month on the day asked, or today at the venue (`StationTime::today`) when none is; a charge whose first amount comes later counts for nothing.
+
+### The target hourly rate and the production hours in the core
+
+Claude's calls, 2026-12-05, for CPT-12.2; Bram can reverse each. Nothing of them shows on a screen yet: the settings have no table until CPT-12.7, no command until CPT-12.8 and no screen until CPT-12.4.
+
+- Each setting is a history of dated values (`History<TargetHourlyRate>`, `History<ProductionHours>`), one per day, listed from the latest, each value with an identifier of its own (UUID v7), as an amount of a fixed charge has: the journal names a value by it, and a correction or a removal addresses it. The production hours are one value of two fields, the hours per week and the weeks worked per year, changed together from a date, as the mockup shows them on one line.
+- The hours per week are an exact ratio, so 37,5 h is typed as it is, above zero and 168 at most; the weeks worked per year a whole number from 1 to 52; the rate an amount above zero. The hours are checked before the weeks, so one refusal names one field.
+- A value has no bound on its date: a rise is typed ahead and counts from its day. Correcting a value changes its value, never its date; a wrong date is a new value, then the wrong one removed, as for the amounts of a fixed charge.
+- Removing a value is allowed even for the last one of a setting, unlike the only amount of a fixed charge: a venue has no rate and no production hours until they are typed, so a history may be empty, and the setting then reads as missing (`MissingWorkSetting`), which CPT-11.3 and CPT-12.3 turn into a cost said incomplete.
+- The history says each value with its first day and its last, the day before the next value (`held_values`), so the screen of CPT-12.4 writes "du 1er sept. au 31 oct." without computing it.
+- One outcome for every refusal of both settings (`WorkSettingOutcome`), each with its field (`date`, `amount`, `hoursPerWeek`, `weeksPerYear`); a second value on a day names the setting and the day.
+- One port for both settings (`WorkSettingRepository`, `WorkSettingReading`) with the methods of each named for it, as the other ports are, so that CPT-12.7 writes one adapter; the use cases share one body for both through a private trait of the application.
