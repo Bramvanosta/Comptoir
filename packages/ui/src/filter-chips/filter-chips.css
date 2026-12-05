@@ -29,8 +29,10 @@
   margin: var(--space-4);
 }
 
+/* The badge of a chip (22 pixels) is as far from its left edge as from its top and its bottom,
+   inside the border of one pixel. */
 .ui-chip[data-badged] {
-  padding-left: 3px;
+  padding-left: calc((var(--size-control) - 22px) / 2 - 1px);
 }
 
 /* The badge before the label and the count after it, a gap apart. In a pill the badge is a circle,

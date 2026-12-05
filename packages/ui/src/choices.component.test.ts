@@ -177,3 +177,23 @@ for (const { state, label, first, second, last } of [
     await expectChecked(last);
   });
 }
+
+test("A chip's badge is as far from its left edge as from its top and its bottom", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "choices", state: "filter-chips" });
+  const chip = shown.getByRole("radio", { name: "Tartes et flans 2" });
+  const gaps = await chip.evaluate((element) => {
+    const outer = element.getBoundingClientRect();
+    const badge = element.querySelector(".ui-badge")?.getBoundingClientRect();
+    if (badge === undefined) throw new Error("the chip has no badge");
+    return {
+      left: Math.round(badge.left - outer.left),
+      top: Math.round(badge.top - outer.top),
+      bottom: Math.round(outer.bottom - badge.bottom),
+    };
+  });
+
+  expect(gaps.left).toBe(gaps.top);
+  expect(gaps.bottom).toBe(gaps.top);
+});
