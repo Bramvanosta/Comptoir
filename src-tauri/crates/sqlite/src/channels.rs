@@ -1,4 +1,4 @@
-//! The channels of Profitability on SQLite, in the table `channel` (migration 0022), read back
+//! The channels of Profitability on SQLite, in the table `channel` (migration 0026), read back
 //! through the domain in the order they were created, that of their positions: a row the domain
 //! refuses, a name longer than one line holds among them, is a corrupted one, whose read fails
 //! rather than give a value half read. A unit holds the lock of writing from its first statement

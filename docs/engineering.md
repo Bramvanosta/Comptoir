@@ -1582,15 +1582,15 @@ or of its unit while it is (`article_used_as_packaging`, `said_packaging_on`); t
 answers none until CPT-13.9.
 
 Since CPT-13.7 the channels and the sales are kept on SQLite (`src/channels.rs`, `src/sales.rs` of
-`comptoir-sqlite`). A channel is a row of `channel` (migration `0022_create_channel.sql`), its name
+`comptoir-sqlite`). A channel is a row of `channel` (migration `0026_create_channel.sql`), its name
 and its `folded_name`, unique (`channel_folded_name_unique`), its `position`, unique, which keeps
 the order of creation the read promises, and its three settings as two `TEXT` columns each, null
 together when not typed, a rate checked 0 or more and below 100 on its digits. A sale is a row of
-`sale` (migration `0023_create_sale.sql`), its channel and its product by foreign keys, `recipe_id`
+`sale` (migration `0027_create_sale.sql`), its channel and its product by foreign keys, `recipe_id`
 or `article_id`, exactly one of them (`sale_a_recipe_or_an_article`), one per product and channel
 (`sale_one_per_channel_and_recipe`, `sale_one_per_channel_and_article`), its price above zero and
 its rate of its own as two nullable columns; its packaging, rows of `sale_packaging` (migration
-`0024_create_sale_packaging.sql`), each with its article, its quantity per piece and its position in
+`0028_create_sale_packaging.sql`), each with its article, its quantity per piece and its position in
 its sale, one per article and sale. No foreign key cascades: `remove_sale` deletes the packaging,
 then the sale. A sale is read with its packaging in one statement, through the domain, so a row it
 refuses fails the read naming the sale. Their contract suites (`channels_contract!`,
