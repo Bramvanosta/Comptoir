@@ -1,23 +1,24 @@
 //! Profitability composed at the root of the application: the recipes and the articles to cost, in
 //! its words, read from the use cases of Recipes and Purchasing, the one place where the three
 //! contexts meet for a cost. A recipe is read expanded, every recipe in one read of Recipes (the
-//! recipes with their components, then their ingredients); the articles with their unit prices
+//! recipes with their components and their steps, then their ingredients); the articles with their unit prices
 //! today at the venue in one read of Purchasing (the articles, then the preferred offers with their
 //! current prices): as many reads whatever the number of recipes and articles. The reads of the
 //! two contexts are not one transaction: a rename between them shows the later name.
 
 use comptoir_kernel::{StationTime, UnitPrice};
 use comptoir_profitability::{
-    ArticleToCost, ArticlesToCost, ComponentToCost, IngredientToCost, NestedRecipeToCost,
-    NoUnitPriceReason, RecipeId, RecipeToCost, RecipesToCost,
+    ApplianceOfAStepToCost, ArticleToCost, ArticlesToCost, ComponentToCost, IngredientToCost,
+    NestedRecipeToCost, NoUnitPriceReason, RecipeId, RecipeToCost, RecipesToCost,
+    StepApplianceToCost, StepToCost,
 };
 use comptoir_purchasing::{
     ArticleReading, ArticleWithItsUnitPrice, OfferReading, ReadUnitPricePorts,
     list_articles_with_their_unit_prices,
 };
 use comptoir_recipes::{
-    ExpandedComponent, IngredientReading, ReadRecipeOutcome, ReadRecipePorts, RecipeAmongExpanded,
-    RecipeReading, list_expanded_recipes, read_expanded_recipe,
+    ApplianceOfAStep, ExpandedComponent, IngredientReading, ReadRecipeOutcome, ReadRecipePorts,
+    RecipeAmongExpanded, RecipeReading, Step, list_expanded_recipes, read_expanded_recipe,
 };
 use uuid::Uuid;
 
@@ -52,6 +53,26 @@ fn component_to_cost(read: &ExpandedComponent) -> ComponentToCost {
     }
 }
 
+/// The times of a step of Recipes, in the words of Profitability: its appliance of the venue by
+/// its identifier, or its name without an appliance as it is written.
+fn step_to_cost(step: &Step) -> StepToCost {
+    let appliance = step.appliance().map(|used| StepApplianceToCost {
+        appliance: match &used.appliance {
+            ApplianceOfAStep::Appliance(id) => {
+                ApplianceOfAStepToCost::Appliance(Uuid::from(*id).into())
+            }
+            ApplianceOfAStep::NameWithoutAnAppliance(name) => {
+                ApplianceOfAStepToCost::NameWithoutAnAppliance(name.value().to_string())
+            }
+        },
+        time: used.time,
+    });
+    StepToCost {
+        working_time: step.working_time(),
+        appliance,
+    }
+}
+
 /// A recipe of the expanded read of Recipes, in the words of Profitability.
 pub(crate) fn recipe_to_cost(recipe: &RecipeAmongExpanded) -> RecipeToCost {
     RecipeToCost {
@@ -59,6 +80,7 @@ pub(crate) fn recipe_to_cost(recipe: &RecipeAmongExpanded) -> RecipeToCost {
         name: recipe.name.value().to_string(),
         r#yield: recipe.r#yield.quantity().clone(),
         components: recipe.components.iter().map(component_to_cost).collect(),
+        steps: recipe.steps.iter().map(step_to_cost).collect(),
     }
 }
 
@@ -108,7 +130,7 @@ where
         let read = list_expanded_recipes(ReadRecipePorts {
             recipes: self.recipes,
             ingredients: self.ingredients,
-            // A read expanded carries no step: it reads no appliance.
+            // The costs take a step's appliance by its identifier: they read no name of one.
             appliances: &(),
         })
         .await?;

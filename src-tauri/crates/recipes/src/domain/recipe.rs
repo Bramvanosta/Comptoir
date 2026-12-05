@@ -540,16 +540,6 @@ impl Recipe {
         &self.steps
     }
 
-    /// This recipe without its steps, as the reads of the recipes expanded and of every recipe
-    /// with its components give it: the stores in memory answer as the database does.
-    #[cfg(feature = "test-support")]
-    pub(crate) fn without_steps(self) -> Self {
-        Self {
-            steps: Vec::new(),
-            ..self
-        }
-    }
-
     /// This recipe with the name, the yield, the category and the icon a change gives, and which
     /// of its fields differ: none when every field given has the value it had, and the recipe is
     /// then this one. Its components and its steps stay as they are; a new name or a new category

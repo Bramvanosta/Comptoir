@@ -20,7 +20,10 @@
 //! until it is known; created, renamed and changed through their use cases, never deleted in M2,
 //! each write journaled as `appliance`. The price of the kWh excluding tax, dated with its
 //! history as the settings of the work are; set from a day, corrected, removed and read on a day
-//! through its use cases, each write journaled as `kwh-price`.
+//! through its use cases, each write journaled as `kwh-price`. The working time of the reference
+//! batch of a recipe, its own steps and what each recipe it contains brings pro rata of what it
+//! takes of its batch, through every level, exact; and its labour cost at the target hourly rate,
+//! or what makes it incomplete: no working time at all, or the rate missing with labour included.
 
 mod application;
 mod domain;
@@ -93,6 +96,10 @@ pub use domain::fixed_charge::{
 };
 pub use domain::incomplete_cost::{MissingItem, MissingItemReason, NamedToCost, PathToCost};
 pub use domain::kwh_price::{KWH_PRICE_NOT_ABOVE_ZERO_MESSAGE, KwhPrice, KwhPriceId};
+pub use domain::labour_cost::{
+    ApplianceOfAStepToCost, Labour, LabourCause, LabourCost, NO_WORKING_TIME_MESSAGE,
+    StepApplianceToCost, StepToCost, TimeFromABase, WorkingTime, labour_cost_of, working_times_of,
+};
 pub use domain::material_cost::{
     ArticlePrice, ArticleToCost, ComponentToCost, CostFault, CostLine, IngredientLine,
     IngredientToCost, LineCost, MaterialCost, MissingCost, NestedRecipeLine, NestedRecipeToCost,

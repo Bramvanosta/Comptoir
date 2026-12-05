@@ -119,6 +119,7 @@ fn bases() -> impl Strategy<Value = Vec<RecipeToCost>> {
                     name: format!("Base exemple {index}"),
                     r#yield,
                     components,
+                    steps: Vec::new(),
                 }
             })
         })
@@ -171,6 +172,7 @@ fn recipes() -> impl Strategy<Value = Given> {
                     name: "Recette exemple".to_string(),
                     r#yield,
                     components,
+                    steps: Vec::new(),
                 },
                 bases,
                 articles,

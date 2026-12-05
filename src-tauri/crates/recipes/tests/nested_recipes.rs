@@ -401,6 +401,7 @@ fn among(recipe: &Recipe, components: Vec<ExpandedComponent>) -> RecipeAmongExpa
         category_id: recipe.category_id(),
         icon: recipe.icon(),
         components,
+        steps: recipe.steps().to_vec(),
     }
 }
 

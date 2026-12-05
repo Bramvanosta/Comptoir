@@ -2,7 +2,8 @@
 //! composes them: every cost, and the cost of the recipe that holds every other, are read in as
 //! many reads of the stores whatever the number of recipes and articles. The case of the
 //! TypeScript routes (removed in CPT-08.6) that counted the queries of PostgreSQL, counted here on
-//! the reads asked of the stores.
+//! the reads asked of the stores; and every recipe to cost carries the times of its steps, read in
+//! as many reads (CPT-11.3).
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod costs_support;
@@ -10,14 +11,17 @@ mod costs_support;
 use std::cell::Cell;
 
 use comptoir_journal::testing::at_once;
-use comptoir_kernel::{Amount, Quantity, Unit};
+use comptoir_kernel::{Amount, Duration, Quantity, Unit};
 use comptoir_lib::commands::{
     list_recipe_costs_inner, read_recipe_cost_inner, read_recipe_cost_on_its_page_inner,
 };
 use comptoir_lib::contract::ErrorDto;
 use comptoir_lib::profitability::CostsPorts;
+use comptoir_profitability::{
+    ApplianceOfAStepToCost, RecipeToCost, RecipesToCost, StepApplianceToCost, StepToCost,
+};
 use comptoir_purchasing::testing::{a_purchase_price, a_supplier, an_article, an_offer};
-use comptoir_recipes::testing::{a_component, a_recipe};
+use comptoir_recipes::testing::{StepBuilder, a_component, a_recipe, a_step};
 use costs_support::{Counted, Kept};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -38,9 +42,66 @@ fn recipe_id(number: u128) -> Uuid {
     example_id(0x2_0000 + number)
 }
 
+/// The oven of the venue the second step of every recipe uses.
+fn oven() -> Uuid {
+    example_id(0x8_0000)
+}
+
+/// The three steps of the recipe of a number, given last to first: a working time of that many
+/// minutes and one, the oven for 25 minutes, then "Four à sole exemple", a name without an
+/// appliance, for 15 minutes.
+fn steps_of(number: u128) -> [StepBuilder; 3] {
+    let step = |position: u128| {
+        a_step()
+            .with_id(example_id(0x7_0000 + number * 4 + position).into())
+            .at(i64::try_from(position).expect("a position"))
+    };
+    [
+        step(3)
+            .saying("Dorer.")
+            .using("Four \u{E0} sole exemple", 15),
+        step(2)
+            .saying("Cuire.")
+            .using_the_appliance(oven().into(), 25),
+        step(1)
+            .saying("Peser.")
+            .working(i64::try_from(number + 1).expect("minutes")),
+    ]
+}
+
+/// The times of the steps of the recipe of a number, in their order, as the costs read them.
+fn times_of_the_steps(number: u128) -> Vec<StepToCost> {
+    let minutes = |count: u128| {
+        let count = i64::try_from(count).expect("minutes");
+        Duration::of_minutes(count, "a time").unwrap_or_else(|r| panic!("{r:?}"))
+    };
+    vec![
+        StepToCost {
+            working_time: Some(minutes(number + 1)),
+            appliance: None,
+        },
+        StepToCost {
+            working_time: None,
+            appliance: Some(StepApplianceToCost {
+                appliance: ApplianceOfAStepToCost::Appliance(oven().into()),
+                time: minutes(25),
+            }),
+        },
+        StepToCost {
+            working_time: None,
+            appliance: Some(StepApplianceToCost {
+                appliance: ApplianceOfAStepToCost::NameWithoutAnAppliance(
+                    "Four \u{E0} sole exemple".to_string(),
+                ),
+                time: minutes(15),
+            }),
+        },
+    ]
+}
+
 /// Examples of a fictional pastry shop: `count` articles, each with an offer of 1 kg at 2 € from
-/// one supplier, and `count` recipes of 1 kg, each with 100 g of its own article and, but the
-/// first, 500 g of the recipe before it: the last holds every other.
+/// one supplier, and `count` recipes of 1 kg, each with 100 g of its own article, its three steps
+/// and, but the first, 500 g of the recipe before it: the last holds every other.
 fn kept_with(count: u128) -> Kept {
     let mut kept = Kept::default().holding_supplier(
         a_supplier()
@@ -83,7 +144,8 @@ fn kept_with(count: u128) -> Kept {
             .with_id(recipe_id(number).into())
             .named(&format!("Recette exemple numéro {number}"))
             .yielding(Quantity::of(1, Unit::Kilogram), None)
-            .with([ingredient]);
+            .with([ingredient])
+            .with_steps(steps_of(number));
         let recipe = match number.checked_sub(1) {
             None => recipe,
             Some(before) => recipe.with([a_component()
@@ -142,6 +204,82 @@ fn cpt_08_5_ac3_reads_the_cost_of_one_recipe_and_every_cost_in_as_many_reads_of_
     // offers.
     assert_eq!(ten, [(4, 2), (4, 10)]);
     assert_eq!(a_hundred, [(4, 2), (4, 100)]);
+}
+
+/// The reads asked of the stores of Recipes while every recipe to cost is read, then the last
+/// with every recipe below it, with what each read gave.
+fn recipes_to_cost_read_with(count: u128) -> [(usize, Vec<RecipeToCost>); 2] {
+    let station = kept_with(count).on(TODAY);
+    let reads = Cell::new(0);
+    let recipes = Counted {
+        stores: &station.recipes,
+        reads: &reads,
+    };
+    let ingredients = Counted {
+        stores: &station.ingredients,
+        reads: &reads,
+    };
+    let ports = CostsPorts {
+        purchasing: &station.purchasing,
+        station_time: &station.station_time,
+        recipes: &recipes,
+        ingredient_reading: &ingredients,
+    };
+    let to_cost = ports.recipes_to_cost();
+
+    let every = at_once(to_cost.every_recipe_to_cost()).expect("every recipe");
+    let every_read = reads.replace(0);
+    let below =
+        at_once(to_cost.recipe_to_cost_with_every_recipe_below(recipe_id(count - 1).into()));
+    let below = below.expect("the recipes below").expect("the last");
+    let below_read = reads.replace(0);
+
+    [(every_read, every), (below_read, below)]
+}
+
+/// Holds that every recipe read carries the times of its steps in their order.
+#[track_caller]
+fn assert_each_carries_its_steps(read: &[RecipeToCost], count: u128) {
+    assert_eq!(
+        read.len(),
+        usize::try_from(count).expect("a count"),
+        "the recipes read"
+    );
+    for number in 0..count {
+        let id = recipe_id(number).into();
+        let recipe = read
+            .iter()
+            .find(|recipe| recipe.id == id)
+            .unwrap_or_else(|| panic!("the recipe {number} among those read"));
+        assert_eq!(
+            recipe.steps,
+            times_of_the_steps(number),
+            "the steps of {number}"
+        );
+    }
+}
+
+#[test]
+fn cpt_11_3_ac5_every_recipe_to_cost_carries_the_times_of_its_steps_in_their_order_in_as_many_reads_with_ten_recipes_as_with_a_hundred()
+ {
+    let [(every_of_ten, ten), (below_of_ten, ten_below)] = recipes_to_cost_read_with(10);
+    let [
+        (every_of_a_hundred, a_hundred),
+        (below_of_a_hundred, a_hundred_below),
+    ] = recipes_to_cost_read_with(100);
+
+    for (read, count) in [
+        (&ten, 10),
+        (&ten_below, 10),
+        (&a_hundred, 100),
+        (&a_hundred_below, 100),
+    ] {
+        assert_each_carries_its_steps(read, count);
+    }
+    // Every recipe with its components and its steps, then their ingredients; the same for the
+    // last and every recipe below it.
+    assert_eq!([every_of_ten, below_of_ten], [2, 2]);
+    assert_eq!([every_of_a_hundred, below_of_a_hundred], [2, 2]);
 }
 
 #[test]
