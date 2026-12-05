@@ -1343,6 +1343,26 @@ object kind `fixed-charge`, field `name`; `fixed-charge-amount`, fields `chargeI
 `amount` (the exact wire form of a ratio) and `period` (`month`, `year`). Their contract suite
 (`fixed_charges_contract!`) runs in memory; its SQLite adapter is CPT-12.7, its commands CPT-12.8.
 
+Since CPT-12.2 the settings of the work of the venue are dated values of `comptoir-profitability`,
+each with its history (`History`): the target hourly rate (`TargetHourlyRate`), an amount of an
+hour above zero, and the production hours (`ProductionHours`), hours per week above zero and 168
+at most, exact, with the weeks worked per year, from 1 to 52, which give the hours of a month,
+hours per week times weeks divided by twelve, exact (`hours_of_a_month`). A dated value
+(`Dated`) has its identifier, the day it applies from and its value; a history holds one per day,
+from the latest, and may be empty. The value on a day is the latest dated that day or before, or
+the setting missing that day (`MissingWorkSetting`, naming the setting); `held_values` gives each
+value with its first day and its last, the day before the next. A value is set from a day, the
+days before keeping theirs; corrected, its date kept; or removed, the days it held taking the
+value before it or none. The use cases (`application/work_settings.rs`) set, correct and remove
+a value of each setting, each in one unit that reads the history for a change first
+(`WorkSettingRepository`), and read each setting with its history on the day asked or today at
+the venue (`WorkSettingReading`). Each refusal is a `WorkSettingOutcome` with its field. Both
+settings share one body of each use case, through a private trait over the port per setting.
+Journaled: object kind `target-hourly-rate`, fields `date` and `amount`; `production-hours`,
+fields `date`, `hoursPerWeek` (the exact wire form of a ratio) and `weeksPerYear` (a whole
+number). Their contract suite (`work_settings_contract!`) runs in memory; its SQLite adapter is
+CPT-12.7, its commands CPT-12.8.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;
