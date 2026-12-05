@@ -1046,4 +1046,5 @@ Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5, on the proposals
 - The assistant still deletes nothing until M3 (Q-209). It creates, changes and moves categories since entry 35 of the acceptance.
 
 Bram validated the mockups of the note and the details of an offer, and of a price grown old, the same day (docs/design/prune-a/build/proposals-rc5.mjs): both come in this pull request. A price grows old after 90 days by default, a preference of the station set in Réglages, Général; it stays counted in the cost, which says it. He then asked for the card of an offer to be drawn again, its lines cut by its actions, and for a mockup of the offer on a line of a recipe: both are proposed in the same file.
+The card drawn again was validated the same day: its name and its actions on one line, what it says on the whole width under it. The mockup of the offer on a line was asked again with the details of the offer, on the line, in the menu and on the technical sheet.
 
