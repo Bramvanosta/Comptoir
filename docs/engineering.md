@@ -1565,6 +1565,22 @@ the rate with its sale and its channel (`read_product_vat_rate`, through `VenueR
 `ChannelReading` and `SaleReading`), refusing a product not sold there (`not_sold`) and a station
 without a venue (`no_venue`).
 
+Since CPT-13.4 the packaging of a product on a channel has its use cases
+(`application/packaging.rs`): `add_packaging` adds an article of the type packaging
+(`ArticleToSell::may_pack`, read through `ProductsToSell` inside the unit) with its quantity per
+piece, counted in the unit the article is dosed in, above zero; `change_packaging_quantity` and
+`remove_packaging` change and remove it, the packaging named by its article, which packs a sale
+once. Each is journaled as `sale-packaging`, through the writes of a packaging of
+`SaleRepository` (`add_packaging`, `replace_packaging`, `remove_packaging`). The costs of a channel
+for one piece (`domain/channel_costs.rs`, `channel_costs_of`; `read_channel_costs` through
+`ChannelReading`, `SaleReading`, `ProductToSellReading` and `ArticlesToCost`) are its packaging at
+the unit prices of their articles, converted as a component is, then the flat amount of the
+channel, each a `ChannelCostPart`, exact; a packaging without a unit price is left out and named
+(`MissingPackaging`), the costs incomplete. Purchasing asks where an article is packaging through
+`ArticleSales::channels_using_article_as_packaging`, and refuses its deletion, a change of its type
+or of its unit while it is (`article_used_as_packaging`, `said_packaging_on`); the app crate
+answers none until CPT-13.9.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;

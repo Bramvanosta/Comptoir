@@ -1,5 +1,5 @@
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
-use comptoir_kernel::{Refusal, said_in_use, said_sold_on};
+use comptoir_kernel::{Refusal, said_in_use, said_packaging_on, said_sold_on};
 
 use super::article_ports::{ArticleRepository, ArticleUse, ArticleUses};
 use super::article_writes::{JOURNALED_ARTICLE, said_uses, unknown_article_message};
@@ -18,6 +18,9 @@ pub enum DeleteArticleOutcome {
     /// `article_sold`: the article has a price on these channels; they are named each once, in
     /// the order of their names in French.
     ArticleSold { channels: Vec<NamedChannel> },
+    /// `article_used_as_packaging`: the article packs a product on these channels; they are named
+    /// each once, in the order of their names in French.
+    ArticleUsedAsPackaging { channels: Vec<NamedChannel> },
     /// `unknown_article`: no article has the identifier.
     UnknownArticle,
 }
@@ -43,8 +46,9 @@ type Deletion = Result<(), Refusal<DeleteArticleOutcome>>;
 /// value every field had, both as one unit. What uses the article is asked through the stores of
 /// the unit, the article kept from any other change until it ends; an article in use is refused,
 /// and the refusal names what uses it; then an article sold on a channel, and the refusal names the
-/// channels (Q-804). Its variants, which hold no offer once the article has none, are deleted
-/// before it, each with its entry.
+/// channels (Q-804); then an article that packs a product on a channel, and the refusal names the
+/// channels. Its variants, which hold no offer once the article has none, are deleted before it,
+/// each with its entry.
 pub async fn delete_article<U, A, C>(
     ports: DeleteArticlePorts<'_, U, A, C>,
     request: DeleteArticleRequest,
@@ -90,6 +94,14 @@ where
     if !channels.is_empty() {
         return Ok(Outcome::Undo(Err(article_sold(&before, channels))));
     }
+    let channels = sales
+        .channels_using_article_as_packaging(stores, id)
+        .await?;
+    if !channels.is_empty() {
+        return Ok(Outcome::Undo(Err(article_used_as_packaging(
+            &before, channels,
+        ))));
+    }
     let variants = stores.list_variants_of_article(id).await?;
     let to_write = VariantsToWrite {
         to_remove: variants,
@@ -132,5 +144,22 @@ fn article_sold(article: &Article, channels: Vec<NamedChannel>) -> Refusal<Delet
     Refusal {
         message: said_sold_on(&refused, &said),
         outcome: DeleteArticleOutcome::ArticleSold { channels },
+    }
+}
+
+fn article_used_as_packaging(
+    article: &Article,
+    channels: Vec<NamedChannel>,
+) -> Refusal<DeleteArticleOutcome> {
+    let channels = channels_in_the_order_of_their_names(channels);
+    let said = said_channels(&channels);
+    let said: Vec<&str> = said.iter().map(String::as_str).collect();
+    let refused = format!(
+        "the article \"{}\" cannot be deleted",
+        article.name().value()
+    );
+    Refusal {
+        message: said_packaging_on(&refused, &said),
+        outcome: DeleteArticleOutcome::ArticleUsedAsPackaging { channels },
     }
 }

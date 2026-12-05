@@ -6,6 +6,7 @@ pub mod fixed_charge_ports;
 pub mod fixed_charges;
 pub mod kwh_price;
 pub mod kwh_price_ports;
+pub mod packaging;
 pub mod recipe_costs;
 pub mod sale_ports;
 pub mod sales;

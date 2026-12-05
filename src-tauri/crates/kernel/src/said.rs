@@ -43,6 +43,13 @@ pub fn said_sold_on(refused: &str, channels: &[&str]) -> String {
     said_with(refused, "it is sold on", channels)
 }
 
+/// The message of a refusal that names the channels an article packs a product on, after what is
+/// refused of it, `the article "Boîte exemple" cannot be deleted`: each channel as it is said,
+/// named as `said_in_use` names the uses.
+pub fn said_packaging_on(refused: &str, channels: &[&str]) -> String {
+    said_with(refused, "it is packaging on", channels)
+}
+
 fn said_with(refused: &str, why: &str, named: &[&str]) -> String {
     let first = named
         .iter()

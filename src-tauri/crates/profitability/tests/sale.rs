@@ -193,3 +193,42 @@ fn a_vat_rate_of_its_own_or_a_packaging_out_of_bounds_is_refused() {
     assert_eq!(kept.vat_rate(), Some(&Ratio::of(10, 1)));
     assert_eq!(kept.packaging()[0].quantity_per_piece, Ratio::of(1, 2));
 }
+
+#[test]
+fn an_article_packs_a_sale_once_and_its_quantity_changes_in_its_place() {
+    let (box_id, bag_id): (ArticleId, ArticleId) = (id(0xc2).into(), id(0xc4).into());
+    let twice = Sale::define(SaleDescription {
+        id: a_sale_id(1),
+        channel_id: a_channel_id(1),
+        product: Product::Recipe(tart_id()),
+        price: Amount::of_cents(690),
+        vat_rate: None,
+        packaging: [1, 2]
+            .map(|number| comptoir_profitability::Packaging {
+                id: a_packaging_id(number),
+                article_id: box_id,
+                quantity_per_piece: Ratio::of(1, 1),
+            })
+            .to_vec(),
+    });
+    let packed = a_sale()
+        .packed_in(a_packaging_id(1), box_id, Ratio::of(1, 1))
+        .packed_in(a_packaging_id(2), bag_id, Ratio::of(1, 1))
+        .build();
+
+    let changed = packed.with_packaging_quantity(box_id, Ratio::of(2, 1));
+    let same = packed.with_packaging_quantity(box_id, Ratio::of(2, 2));
+
+    assert_eq!(
+        twice.map(|_| ()).map_err(|refusal| refusal.outcome),
+        Err(SaleOutcome::AlreadyPacking)
+    );
+    let Ok(Some((after, before, changed))) = changed else {
+        panic!("the quantity changed: {changed:?}");
+    };
+    assert_eq!(before.quantity_per_piece, Ratio::of(1, 1));
+    assert_eq!(changed.quantity_per_piece, Ratio::of(2, 1));
+    assert_eq!(after.packaging()[0], changed, "in its place");
+    assert_eq!(after.packaging()[1].article_id, bag_id);
+    assert_eq!(same, Ok(None));
+}
