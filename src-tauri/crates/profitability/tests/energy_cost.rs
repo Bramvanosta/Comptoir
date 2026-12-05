@@ -17,7 +17,7 @@ use comptoir_profitability::{
     Appliance, CostFault, Dated, Energy, EnergyCause, EnergyCost, History, KwhPrice,
     MissingWorkSetting, RecipeId, StepWithoutAnAppliance, WorkSetting, energies_of, energy_cost_of,
 };
-use support::example_set::{example_set_to_cost, linked_to};
+use support::example_set::{appliances_of_the_set, example_set_to_cost, linked_to};
 use support::{a_nested_recipe, a_recipe_to_cost, euros, id};
 use uuid::Uuid;
 
@@ -92,7 +92,7 @@ fn a_tart_and_its_base() -> Vec<comptoir_profitability::RecipeToCost> {
 #[test]
 fn ac1_the_oven_of_the_example_data_6_kw_at_60_percent_for_25_minutes_costs_0_375_euros_at_0_25_euros_a_kwh()
  {
-    let recipes = linked_to(example_set_to_cost(None).recipes, &[the_oven()]);
+    let recipes = linked_to(example_set_to_cost(None).recipes, &appliances_of_the_set());
     let tart = energy_of(recipe_id::TARTELETTE, &energies(&recipes));
 
     let cost = cost_on(Arc::clone(&tart), "2026-11-30");
@@ -101,12 +101,17 @@ fn ac1_the_oven_of_the_example_data_6_kw_at_60_percent_for_25_minutes_costs_0_37
         panic!("the oven step alone: {:?}", tart.steps);
     };
     assert_eq!(step.number, 2);
-    assert_eq!(step.appliance, the_oven());
+    assert_eq!(step.appliance.name().value(), the_oven().name().value());
+    assert_eq!(
+        (step.appliance.power(), step.appliance.utilisation()),
+        (the_oven().power(), the_oven().utilisation())
+    );
     assert_eq!(step.time, Duration::of_minutes(25, "").expect("25 minutes"));
     assert_eq!(step.kwh, Ratio::of(3, 2));
     assert_eq!(cost.of_kwh(&step.kwh), euros(375, 1000));
-    assert_eq!(cost.amount, euros(375, 1000));
-    assert_eq!(tart.kwh_from_bases(), Ratio::zero());
+    // Since CPT-14.9 its bases cook on the hob and whip in the mixer: 0,625 kWh more, 0,15625 €.
+    assert_eq!(tart.kwh_from_bases(), Ratio::of(5, 8));
+    assert_eq!(cost.amount, euros(53_125, 100_000));
     assert!(cost.is_complete(), "{:?}", cost.missing);
 }
 

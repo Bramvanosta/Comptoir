@@ -98,7 +98,7 @@ onTheExampleData(
     ]);
     const toComplete = page.getByRole("list", { name: "À compléter", exact: true });
     await expect(toComplete.getByRole("link")).toHaveText([
-      /^Tartelette citron meringuée12 piècesincomplet0,77\s€\/ pièceau moins/u,
+      /^Entremets framboise pistache2 entremetsincomplet9,40\s€\/ pièceau moins/u,
     ]);
     await expect(
       page.getByRole("list", { name: "Bases", exact: true }).getByRole("link"),

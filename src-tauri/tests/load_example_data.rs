@@ -1,13 +1,14 @@
 //! The loading of the example data (`comptoir_lib::example_data`, binary `load-example-data`), on
 //! a SQLite of the test helper (`TestDatabase`): the set written through the use cases of
-//! Purchasing and Recipes under its identifiers, written once, and refused onto other data.
+//! Purchasing, Recipes and Profitability under its identifiers, written once, and refused onto
+//! other data.
 
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
-use comptoir_example_data::{ExampleComponent, ExampleData, example_data};
+use comptoir_example_data::{ExampleComponent, ExampleData, ExampleProduct, example_data};
 use comptoir_journal::{Actor, StationId};
 use comptoir_kernel::{StationTime, Unit};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator, VenueTime};
@@ -16,6 +17,11 @@ use comptoir_lib::example_data::{
 };
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
+use comptoir_lib::venue::VenueSettings;
+use comptoir_profitability::{
+    ReadFixedChargesPorts, ReadWorkSettingPorts, SaleReading, read_appliances, read_channels,
+    read_fixed_charges, read_kwh_price, read_production_hours, read_target_hourly_rate,
+};
 use comptoir_purchasing::{
     CreateSupplierPorts, CreateSupplierRequest, DeleteSupplierPorts, DeleteSupplierRequest,
     ListOffersOfArticlePorts, ListPurchasePricesOfOfferPorts, SupplierId, create_supplier,
@@ -133,11 +139,20 @@ fn lines_of_the_set(set: &ExampleData) -> Vec<String> {
             });
         }
         for (step, at) in recipe.steps.iter().zip(1..) {
+            // A step naming an appliance of the set is linked to it as it is added, the
+            // appliances being loaded first; a name without an appliance stays a name.
+            let appliance = set
+                .appliances
+                .iter()
+                .find(|appliance| step.appliance == Some(appliance.name));
             let content = StepContent {
                 text: step.text.to_string(),
                 working_time: step.working_time,
-                appliance: step.appliance.map(str::to_string),
-                appliance_id: None,
+                appliance: step
+                    .appliance
+                    .filter(|_| appliance.is_none())
+                    .map(str::to_string),
+                appliance_id: appliance.map(|appliance| appliance.id.into()),
                 appliance_time: step.appliance_time,
                 resting_time: step.resting_time,
             };
@@ -272,6 +287,260 @@ async fn lines_read_back(
     lines
 }
 
+/// The data of M2 in the set, one object a line: the settings of the venue, its appliances, its
+/// channels and what they sell, every identifier and figure the domain keeps of them.
+fn lines_of_m2_of_the_set(set: &ExampleData) -> Vec<String> {
+    let mut lines = Vec::new();
+    for rate in &set.target_hourly_rates {
+        lines.push(format!("rate {} {} {:?}", rate.id, rate.date, rate.amount));
+    }
+    for hours in &set.production_hours {
+        lines.push(format!(
+            "hours {} {} {:?} a week {} weeks",
+            hours.id, hours.date, hours.hours_per_week, hours.weeks_per_year
+        ));
+    }
+    for price in &set.kwh_prices {
+        lines.push(format!(
+            "kwh {} {} {:?}",
+            price.id, price.date, price.amount
+        ));
+    }
+    for charge in &set.fixed_charges {
+        lines.push(format!("charge {} {:?}", charge.id, charge.name));
+        for amount in &charge.amounts {
+            lines.push(format!(
+                "  amount {} {} {:?} a {}",
+                amount.id,
+                amount.date,
+                amount.amount,
+                amount.period.key()
+            ));
+        }
+    }
+    for appliance in &set.appliances {
+        lines.push(format!(
+            "appliance {} {:?} {:?} kW {:?} %",
+            appliance.id, appliance.name, appliance.power, appliance.utilisation
+        ));
+    }
+    for channel in &set.channels {
+        lines.push(format!(
+            "channel {} {:?} vat {:?} flat {:?} target {:?}",
+            channel.id,
+            channel.name,
+            channel.default_vat_rate,
+            channel.flat_amount_per_piece,
+            channel.target_margin_rate
+        ));
+    }
+    for sale in &set.sales {
+        lines.push(format!(
+            // Every product of the set takes the VAT rate of its channel.
+            "sale {} on {} of {} {} at {:?} vat None",
+            sale.id,
+            sale.channel_id,
+            sale.product.kind(),
+            sale.product.id(),
+            sale.price
+        ));
+        for packaging in &sale.packaging {
+            lines.push(format!(
+                "  packaging {} {} {:?}",
+                packaging.id, packaging.article_id, packaging.quantity_per_piece
+            ));
+        }
+    }
+    lines.sort();
+    lines
+}
+
+/// What the database holds of the data of M2, read back through the use cases of Profitability
+/// and written as `lines_of_m2_of_the_set` writes them.
+async fn lines_of_m2_read_back(database: &Database, station: StationId) -> Vec<String> {
+    let ShellTime {
+        clock,
+        station_time,
+    } = ShellTime::starting(Some(example_data().today), SystemClock, database)
+        .await
+        .expect("a noon");
+    let venue = VenueSettings::of_the_person_at_the_station(
+        database,
+        station,
+        clock,
+        Arc::new(UuidV7Generator),
+        station_time,
+    );
+    let ports = venue.ports().await;
+    let (unit, station_time) = (ports.unit, ports.station_time);
+    let settings = || ReadWorkSettingPorts {
+        settings: unit,
+        station_time,
+    };
+    let mut lines = Vec::new();
+    let rates = read_target_hourly_rate(settings(), None)
+        .await
+        .expect("rates");
+    for held in rates.history {
+        let rate = held.value;
+        lines.push(format!(
+            "rate {} {} {:?}",
+            rate.id(),
+            rate.date(),
+            rate.value().amount()
+        ));
+    }
+    let hours = read_production_hours(settings(), None)
+        .await
+        .expect("hours");
+    for held in hours.history {
+        let hours = held.value;
+        lines.push(format!(
+            "hours {} {} {:?} a week {} weeks",
+            hours.id(),
+            hours.date(),
+            hours.value().hours_per_week(),
+            hours.value().weeks_per_year()
+        ));
+    }
+    let prices = read_kwh_price(settings(), None).await.expect("the kWh");
+    for held in prices.history {
+        let price = held.value;
+        lines.push(format!(
+            "kwh {} {} {:?}",
+            price.id(),
+            price.date(),
+            price.value().amount()
+        ));
+    }
+    let charges = ReadFixedChargesPorts {
+        charges: unit,
+        station_time,
+    };
+    for charge in read_fixed_charges(charges, None)
+        .await
+        .expect("charges")
+        .charges
+    {
+        lines.push(format!(
+            "charge {} {:?}",
+            charge.id(),
+            charge.name().value()
+        ));
+        for amount in charge.amounts() {
+            lines.push(format!(
+                "  amount {} {} {:?} a {}",
+                amount.id(),
+                amount.date(),
+                amount.amount(),
+                amount.period().name()
+            ));
+        }
+    }
+    for appliance in read_appliances(unit).await.expect("appliances") {
+        lines.push(format!(
+            "appliance {} {:?} {:?} kW {:?} %",
+            appliance.id(),
+            appliance.name().value(),
+            appliance.power(),
+            appliance.utilisation()
+        ));
+    }
+    for channel in read_channels(unit).await.expect("channels") {
+        lines.push(format!(
+            "channel {} {:?} vat {:?} flat {:?} target {:?}",
+            channel.id(),
+            channel.name().value(),
+            channel.default_vat_rate(),
+            channel.flat_amount_per_piece(),
+            channel.target_margin_rate()
+        ));
+        for sale in unit
+            .sales_on_channel(channel.id())
+            .await
+            .expect("its sales")
+        {
+            lines.push(format!(
+                "sale {} on {} of {} {} at {:?} vat {:?}",
+                sale.id(),
+                sale.channel_id(),
+                sale.product().kind_word(),
+                sale.product().said_id(),
+                sale.price(),
+                sale.vat_rate()
+            ));
+            for packaging in sale.packaging() {
+                lines.push(format!(
+                    "  packaging {} {} {:?}",
+                    packaging.id, packaging.article_id, packaging.quantity_per_piece
+                ));
+            }
+        }
+    }
+    lines.sort();
+    lines
+}
+
+#[tokio::test]
+async fn cpt_14_9_ac2_an_empty_database_takes_the_data_of_m2_each_entry_naming_example_data_and_a_second_load_adds_nothing()
+ {
+    let (database, station) = a_fresh_station().await;
+    let set = example_data();
+
+    let loaded = load_example_data(database.database(), station, &set).await;
+    let again = load_example_data(database.database(), station, &set).await;
+
+    assert!(matches!(loaded, Ok(Loaded::Written)), "{loaded:?}");
+    assert_eq!(
+        lines_of_m2_read_back(database.database(), station).await,
+        lines_of_m2_of_the_set(&set)
+    );
+    let system = Actor::System {
+        name: "example-data".to_string(),
+    };
+    let entries = database.recorded().await;
+    let held = database
+        .database()
+        .held_data()
+        .await
+        .expect("what it holds");
+    let tables_of_m2 = [
+        "fixed_charge",
+        "fixed_charge_amount",
+        "target_hourly_rate",
+        "production_hours",
+        "appliance",
+        "kwh_price",
+        "channel",
+        "sale",
+        "sale_packaging",
+    ];
+    let rows_of_m2: Vec<_> = held
+        .rows
+        .iter()
+        .filter(|row| tables_of_m2.contains(&row.table.as_str()))
+        .collect();
+    assert_eq!(
+        tables_of_m2.map(|table| rows_of_m2.iter().filter(|row| row.table == table).count()),
+        [7, 8, 2, 1, 4, 1, 4, 12, 4],
+        "the rows of M2"
+    );
+    for row in rows_of_m2 {
+        assert!(
+            entries
+                .iter()
+                .any(|recorded| recorded.entry.object_id() == row.id
+                    && recorded.entry.actor() == &system),
+            "the {} {} has no entry naming the system example-data",
+            row.table,
+            row.id
+        );
+    }
+    assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");
+    assert_eq!(database.recorded().await.len(), entries.len());
+    assert_eq!(database.database().held_data().await.expect("after"), held);
+}
+
 #[tokio::test]
 async fn ac1_an_empty_database_takes_the_set_its_objects_under_the_sets_identifiers() {
     let (database, station) = a_fresh_station().await;
@@ -297,10 +566,10 @@ async fn ac1_an_empty_database_takes_the_set_its_objects_under_the_sets_identifi
         "the identifiers held are not the set's"
     );
     assert_eq!(ids.len(), held.rows.len(), "an identifier in two tables");
-    assert_eq!(rows_by_table("recipe_step"), 16, "the steps of the set");
+    assert_eq!(rows_by_table("recipe_step"), 31, "the steps of the set");
     assert_eq!(
         rows_by_table("recipe_component"),
-        39,
+        40,
         "the components of the set"
     );
     assert!(
@@ -486,6 +755,13 @@ async fn ac3_a_database_holding_part_of_the_set_is_refused_naming_what_is_missin
     let set = example_data();
     let mut part = set.clone();
     let last = part.recipes.pop().expect("a recipe");
+    // What sells the recipe goes with it.
+    let (sold, kept) = part
+        .sales
+        .into_iter()
+        .partition(|sale| sale.product == ExampleProduct::Recipe(last.id));
+    part.sales = kept;
+    let sold: Vec<_> = sold;
     load_example_data(database.database(), station, &part)
         .await
         .expect("part of the set");
@@ -496,7 +772,13 @@ async fn ac3_a_database_holding_part_of_the_set_is_refused_naming_what_is_missin
     let Err(LoadFailure::OtherData(why)) = &refused else {
         panic!("not refused as other data: {refused:?}");
     };
-    let missing = 1 + last.components.len() + last.steps.len();
+    let missing = 1
+        + last.components.len()
+        + last.steps.len()
+        + sold
+            .iter()
+            .map(|sale| 1 + sale.packaging.len())
+            .sum::<usize>();
     assert!(
         why.starts_with(&format!(
             "part of the set alone, {missing} object(s) of it missing, the first "

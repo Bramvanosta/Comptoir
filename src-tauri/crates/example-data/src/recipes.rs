@@ -1,8 +1,8 @@
-//! The recipes of the pastry shop of the mockups (mockups/m1.html, Recettes): ten recipes in five
-//! categories. What the mockups show is kept as they show it: the names, the categories, the
-//! yields, and the components and the steps of the tart. The rest is an example written so that
-//! each cost is the one the mockups show; reference-cases.md, beside this crate's sources, writes
-//! them out.
+//! The recipes of the pastry shop of the mockups (mockups/m1.html, Recettes, and the Prune A
+//! mockups of M2): ten recipes in five categories. What the mockups show is kept as they show it:
+//! the names, the categories, the yields, the components and the steps of the tart, the appliances
+//! of its bases and the steps of the entremets. The rest is an example written so that each cost is
+//! the one the mockups show; reference-cases.md, beside this crate's sources, writes them out.
 
 use comptoir_kernel::{Quantity, Ratio, Unit};
 use uuid::Uuid;
@@ -111,6 +111,21 @@ fn working(text: &'static str, minutes: i64) -> StepOf {
     }
 }
 
+/// A step that uses an appliance, named as the step names it, for its time.
+fn using(step: StepOf, appliance: &'static str, minutes: i64) -> StepOf {
+    StepOf {
+        appliance: Some(appliance),
+        appliance_time: Some(minutes),
+        ..step
+    }
+}
+
+const FOUR_VENTILE: &str = "Four ventilé";
+const PLAQUE_A_INDUCTION: &str = "Plaque à induction";
+const BATTEUR_MELANGEUR: &str = "Batteur mélangeur";
+/// A name no appliance of the venue has: the step's energy is left out.
+const FOUR_A_SOLE: &str = "Four à sole";
+
 /// A recipe before the identifiers of its components and its steps.
 struct RecipeOf {
     /// The count of the recipe in its identifier, which numbers its components and its steps.
@@ -204,6 +219,7 @@ fn of_pieces(count: u32, noun: &'static str) -> ExampleYield {
 
 const MINUTES_IN_AN_HOUR: i64 = 60;
 const TWO_HOURS: i64 = 2 * MINUTES_IN_AN_HOUR;
+const FOUR_HOURS: i64 = 4 * MINUTES_IN_AN_HOUR;
 
 fn creme_patissiere() -> ExampleRecipe {
     use article_id::{FARINE, OEUFS, SUCRE};
@@ -279,8 +295,12 @@ fn creme_citron() -> ExampleRecipe {
         ],
         steps: vec![
             working("Zester et presser les citrons.", 10),
-            working(
-                "Cuire le jus avec le sucre et les oeufs jusqu'à ce que la crème nappe, puis lisser la crème pâtissière dedans.",
+            using(
+                working(
+                    "Cuire le jus avec le sucre et les oeufs jusqu'à ce que la crème nappe, puis lisser la crème pâtissière dedans.",
+                    10,
+                ),
+                PLAQUE_A_INDUCTION,
                 10,
             ),
             StepOf {
@@ -304,10 +324,18 @@ fn meringue() -> ExampleRecipe {
         r#yield: of_mass(grams(600)),
         components: vec![ingredient(SUCRE, grams(500)), ingredient(OEUFS, grams(375))],
         steps: vec![
-            working("Cuire le sucre avec un peu d'eau jusqu'à 118 °C.", 10),
-            working(
-                "Verser le sucre cuit en filet sur les blancs montés, puis fouetter jusqu'à ce qu'elle tiédisse.",
-                18,
+            using(
+                working("Cuire le sucre avec un peu d'eau jusqu'à 118 °C.", 10),
+                PLAQUE_A_INDUCTION,
+                10,
+            ),
+            using(
+                working(
+                    "Verser le sucre cuit en filet sur les blancs montés, puis fouetter jusqu'à ce qu'elle tiédisse.",
+                    18,
+                ),
+                BATTEUR_MELANGEUR,
+                15,
             ),
         ],
     })
@@ -336,7 +364,7 @@ fn tartelette() -> ExampleRecipe {
             ),
             StepOf {
                 text: "Cuire à blanc à 160 °C, four ventilé, sur plaque perforée, jusqu'à une couleur blonde uniforme. Décercler à la sortie du four et laisser refroidir sur grille.",
-                appliance: Some("Four ventilé"),
+                appliance: Some(FOUR_VENTILE),
                 appliance_time: Some(25),
                 ..StepOf::default()
             },
@@ -374,7 +402,25 @@ fn flan() -> ExampleRecipe {
             ingredient(OEUFS, grams(410)),
             ingredient(SUCRE, grams(100)),
         ],
-        steps: Vec::new(),
+        steps: vec![
+            working(
+                "Détendre la crème pâtissière au fouet avec les oeufs et le sucre, puis garnir le cercle chemisé.",
+                10,
+            ),
+            using(
+                StepOf {
+                    text: "Cuire à 170 °C, four ventilé, jusqu'à ce que le dessus soit bien coloré.",
+                    ..StepOf::default()
+                },
+                FOUR_VENTILE,
+                50,
+            ),
+            StepOf {
+                text: "Laisser refroidir, puis réserver au froid avant de découper.",
+                resting_time: Some(FOUR_HOURS),
+                ..StepOf::default()
+            },
+        ],
     })
 }
 
@@ -393,7 +439,21 @@ fn cookie() -> ExampleRecipe {
             ingredient(OEUFS, grams(200)),
             ingredient(CHOCOLAT, grams(350)),
         ],
-        steps: Vec::new(),
+        steps: vec![
+            working(
+                "Crémer le beurre avec le sucre, ajouter les oeufs, la farine, puis le chocolat concassé.",
+                15,
+            ),
+            working("Bouler la pâte en pièces de 75 g sur les plaques.", 12),
+            using(
+                StepOf {
+                    text: "Cuire à 175 °C, four ventilé, en gardant le coeur moelleux.",
+                    ..StepOf::default()
+                },
+                FOUR_VENTILE,
+                12,
+            ),
+        ],
     })
 }
 
@@ -411,7 +471,21 @@ fn financier() -> ExampleRecipe {
             ingredient(FARINE, grams(200)),
             ingredient(OEUFS, grams(600)),
         ],
-        steps: Vec::new(),
+        steps: vec![
+            working(
+                "Cuire le beurre noisette, puis le verser tiède sur le sucre, la farine et les oeufs mélangés.",
+                12,
+            ),
+            working("Garnir les moules à la poche.", 14),
+            using(
+                StepOf {
+                    text: "Cuire à 180 °C, four ventilé, jusqu'à ce que les bords dorent.",
+                    ..StepOf::default()
+                },
+                FOUR_VENTILE,
+                15,
+            ),
+        ],
     })
 }
 
@@ -429,12 +503,31 @@ fn paris_brest() -> ExampleRecipe {
             ingredient(FARINE, grams(200)),
             ingredient(OEUFS, grams(850)),
         ],
-        steps: Vec::new(),
+        steps: vec![
+            working(
+                "Porter le beurre à ébullition avec l'eau, dessécher la farine, puis incorporer les oeufs.",
+                15,
+            ),
+            using(
+                working(
+                    "Pocher dix couronnes et les cuire à 170 °C, four ventilé, sans ouvrir la porte.",
+                    10,
+                ),
+                FOUR_VENTILE,
+                40,
+            ),
+            working(
+                "Couper les couronnes refroidies et les garnir de crème pâtissière.",
+                8,
+            ),
+        ],
     })
 }
 
+/// The entremets of the mockups whose cost is incomplete: its purée de framboise has no offer and
+/// its third step names "Four à sole", which no appliance of the venue is.
 fn entremets() -> ExampleRecipe {
-    use article_id::{CHOCOLAT, FARINE, OEUFS, SUCRE};
+    use article_id::{CHOCOLAT, FARINE, OEUFS, PUREE_DE_FRAMBOISE, SUCRE};
     recipe(RecipeOf {
         count: 10,
         id: recipe_id::ENTREMETS,
@@ -446,8 +539,26 @@ fn entremets() -> ExampleRecipe {
             ingredient(SUCRE, grams(320)),
             ingredient(FARINE, grams(200)),
             ingredient(OEUFS, grams(800)),
+            ingredient(PUREE_DE_FRAMBOISE, grams(400)),
         ],
-        steps: Vec::new(),
+        steps: vec![
+            working(
+                "Mixer la purée de framboise avec le sucre, chauffer à 40 °C et incorporer la gélatine.",
+                15,
+            ),
+            working(
+                "Monter les oeufs avec le sucre, puis incorporer la farine et le chocolat fondu.",
+                15,
+            ),
+            using(
+                StepOf {
+                    text: "Cuire le biscuit au four à sole, 35 min à 170 °C.",
+                    ..StepOf::default()
+                },
+                FOUR_A_SOLE,
+                35,
+            ),
+        ],
     })
 }
 
