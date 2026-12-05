@@ -26,6 +26,7 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
+import { roomAcross } from "../testing/geometry.ts";
 import { expect, keepScreen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional articles of the mockup (Prune A, Articles): the core is the test's, in
@@ -579,4 +580,16 @@ test("CPT-25.20 AC4: an import that does not start is said under its button", as
   await expect(page.getByRole("alert")).toHaveText(
     "L'import n'a pas pu commencer. Réessaie dans un instant.",
   );
+});
+
+test("Recette rc.5, entry 26: the search stands 8 points before Nouvel article", async ({
+  page,
+}) => {
+  listing(page, OF_THE_MOCKUP, MOCKUP_COUNTS);
+  await openTheArticles(page, "search-apart");
+
+  const actions = page.locator(".ui-toolbar-actions > *");
+  await expect(actions.last()).toHaveText("Nouvel article");
+
+  expect(await roomAcross(actions.nth(-2), actions.last())).toBe(8);
 });
