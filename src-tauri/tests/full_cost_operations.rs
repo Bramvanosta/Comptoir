@@ -217,11 +217,12 @@ fn cpt_14_12_ac5_reads_every_full_cost_and_the_tiles_of_a_channel_in_as_many_rea
     let ten = reads_with(10);
     let a_hundred = reads_with(100);
 
-    // Reads of Purchasing, Recipes and the venue. Every full cost: the articles and the preferred
-    // offers; every recipe and their ingredients; the venue's settings, its appliances and its
-    // kWh price. The tiles: the margins on the channel (the channel, its sales, the recipes sold
-    // and their full costs) and every full cost beside them.
-    assert_eq!(ten.map(|(reads, _)| reads), [[2, 2, 5], [4, 5, 13]]);
+    // Reads of Purchasing, Recipes and the venue. Every full cost: the articles with their unit
+    // prices, their offers and their variants, as the material cost of main reads them (six);
+    // every recipe and their ingredients; the venue's settings, its appliances and its kWh price.
+    // The tiles: the margins on the channel (the channel, its sales, the recipes sold and their
+    // full costs) and every full cost beside them.
+    assert_eq!(ten.map(|(reads, _)| reads), [[6, 2, 5], [12, 5, 13]]);
     assert_eq!(
         ten.map(|(reads, _)| reads),
         a_hundred.map(|(reads, _)| reads)
