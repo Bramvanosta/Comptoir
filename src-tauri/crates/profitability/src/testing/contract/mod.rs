@@ -5,7 +5,7 @@
 //! them. Each case takes a harness of its own, so an adapter of a database gives each its own
 //! database. The names of the cases are written once, in the macro of each suite
 //! (`venue_contract!`, `fixed_charges_contract!`, `work_settings_contract!`,
-//! `appliances_contract!`, `kwh_prices_contract!`, `channels_contract!`), which an adapter's
+//! `appliances_contract!`, `kwh_prices_contract!`, `channels_contract!`, `sales_contract!`), which an adapter's
 //! test file calls with its harness and the form of its tests: a case added to a suite runs on
 //! every adapter.
 
@@ -13,6 +13,7 @@ pub mod appliances;
 pub mod channels;
 pub mod fixed_charges;
 pub mod kwh_prices;
+pub mod sales;
 pub mod venue;
 pub mod work_settings;
 
@@ -28,8 +29,8 @@ use crate::testing::{
 };
 use crate::{
     ApplianceReading, ApplianceRepository, ChannelReading, ChannelRepository, FixedChargeReading,
-    FixedChargeRepository, KwhPriceReading, KwhPriceRepository, VenueReading, VenueRepository,
-    WorkSettingReading, WorkSettingRepository,
+    FixedChargeRepository, KwhPriceReading, KwhPriceRepository, ProductToSell, SaleReading,
+    SaleRepository, VenueReading, VenueRepository, WorkSettingReading, WorkSettingRepository,
 };
 
 /// What the contract needs of an adapter of the ports of the venue.
@@ -324,6 +325,64 @@ impl ChannelsHarness for InMemoryChannelsHarness {
 
     fn a_failure(&self) -> InMemoryFailure {
         InMemoryFailure("an example of a failure after the two writes".to_string())
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.unit.recorded()
+    }
+}
+
+/// What the contract needs of an adapter of the ports of the sales: the channels they are on, and
+/// the products they sell, which Recipes and Purchasing keep.
+// Test support only, awaited where it is called: no bound on its futures is needed.
+#[allow(async_fn_in_trait)]
+pub trait SalesHarness: Sized {
+    type Error: std::error::Error + Send + Sync + 'static;
+    /// The stores of a unit: the channels and their sales.
+    type Stores: ChannelRepository<Error = Self::Error> + SaleRepository<Error = Self::Error>;
+    /// The write unit, which also reads the channels and the sales outside any unit.
+    type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
+        + ChannelReading<Error = Self::Error>
+        + SaleReading<Error = Self::Error>;
+
+    /// Empty stores, and the unit that writes into them, which makes its entries with `recorder`.
+    async fn new(recorder: ChangeRecorder) -> Self;
+    fn unit(&self) -> &Self::Unit;
+    /// From now on Recipes or Purchasing keeps the product, a recipe or an article: a database
+    /// keeps its row, which the foreign key of a sale or of a packaging asks for.
+    async fn keep_product(&self, product: &ProductToSell);
+    /// A failure of the adapter, which a work returns to fail its unit.
+    fn a_failure(&self) -> Self::Error;
+    /// The entries kept, in the order of their recording numbers, read back from the store.
+    async fn recorded(&self) -> Vec<RecordedEntry>;
+}
+
+/// The harness of the sales in memory, beside the channels, written through the in-memory write
+/// unit of the journal. Recipes and Purchasing keep nothing there: the stores in memory ask no
+/// product of a sale.
+pub struct InMemorySalesHarness {
+    unit: InMemoryWriteUnit<InMemoryChannels>,
+}
+
+impl SalesHarness for InMemorySalesHarness {
+    type Error = InMemoryFailure;
+    type Stores = InMemoryChannels;
+    type Unit = InMemoryWriteUnit<InMemoryChannels>;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        Self {
+            unit: InMemoryWriteUnit::new(InMemoryChannels::default(), recorder),
+        }
+    }
+
+    fn unit(&self) -> &Self::Unit {
+        &self.unit
+    }
+
+    async fn keep_product(&self, _: &ProductToSell) {}
+
+    fn a_failure(&self) -> InMemoryFailure {
+        InMemoryFailure("an example of a failure after the writes".to_string())
     }
 
     async fn recorded(&self) -> Vec<RecordedEntry> {

@@ -1,14 +1,16 @@
 //! The harness of the contract suites of Purchasing, and of the fixed charges, the settings of the
-//! work, the appliances and the price of the kWh of Profitability, on SQLite: each case on a migrated database of its own, the write
-//! unit of the product on its pool.
+//! work, the appliances, the price of the kWh, the channels and the sales of Profitability, on
+//! SQLite: each case on a migrated database of its own, the write unit of the product on its pool.
 
 use std::sync::Arc;
 
 use comptoir_journal::testing::IdsInOrder;
 use comptoir_journal::{ChangeRecorder, RecordedEntry};
 use comptoir_profitability::testing::contract::{
-    AppliancesHarness, FixedChargesHarness, KwhPricesHarness, WorkSettingsHarness,
+    AppliancesHarness, ChannelsHarness, FixedChargesHarness, KwhPricesHarness, SalesHarness,
+    WorkSettingsHarness,
 };
+use comptoir_profitability::{ArticleTypeToSell, ProductToSell};
 use comptoir_purchasing::testing::contract::{PurchasingHarness, recorder};
 use comptoir_purchasing::{ArticleId, ArticleUse, ArticleUses, OfferRepository};
 use comptoir_sqlite::test_database::TestDatabase;
@@ -185,6 +187,99 @@ impl KwhPricesHarness for ProfitabilityOnSqlite {
     async fn recorded(&self) -> Vec<RecordedEntry> {
         self.database.recorded().await
     }
+}
+
+impl ChannelsHarness for ProfitabilityOnSqlite {
+    type Error = sqlx::Error;
+    type Stores = SqliteStores;
+    type Unit = SqliteWriteUnit;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        Self(<Sqlite as PurchasingHarness>::new(recorder).await)
+    }
+
+    fn unit(&self) -> &SqliteWriteUnit {
+        &self.unit
+    }
+
+    fn a_failure(&self) -> sqlx::Error {
+        self.0.a_failure()
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.database.recorded().await
+    }
+}
+
+impl SalesHarness for ProfitabilityOnSqlite {
+    type Error = sqlx::Error;
+    type Stores = SqliteStores;
+    type Unit = SqliteWriteUnit;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        Self(<Sqlite as PurchasingHarness>::new(recorder).await)
+    }
+
+    fn unit(&self) -> &SqliteWriteUnit {
+        &self.unit
+    }
+
+    /// The row of the recipe, its yield one of its unit, or of the article, its name folded as
+    /// Recipes and Purchasing fold it.
+    async fn keep_product(&self, product: &ProductToSell) {
+        keep_product(&self.database, product).await;
+    }
+
+    fn a_failure(&self) -> sqlx::Error {
+        self.0.a_failure()
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.database.recorded().await
+    }
+}
+
+/// Keeps the row of a product as Recipes or Purchasing would: a recipe, its yield one of its
+/// unit, a piece called `pièce`; an article of its type and its unit.
+#[allow(dead_code, reason = "used by the files of Profitability alone")]
+pub async fn keep_product(database: &TestDatabase, product: &ProductToSell) {
+    let name = product.name();
+    let folded = comptoir_kernel::folded_for_a_search(name);
+    let kept = match product {
+        ProductToSell::Recipe(recipe) => {
+            let unit = recipe.yield_unit;
+            let noun = (unit == comptoir_kernel::Unit::Piece).then_some("pièce");
+            sqlx::query(
+                "INSERT INTO recipe (id, name, folded_name, yield_numerator, yield_denominator, \
+                 yield_unit, yield_noun) VALUES (?, ?, ?, '1', '1', ?, ?)",
+            )
+            .bind(recipe.id.to_string())
+            .bind(name)
+            .bind(folded)
+            .bind(unit.name())
+            .bind(noun)
+            .execute(database.pool())
+            .await
+        }
+        ProductToSell::Article(article) => {
+            let r#type = match article.article_type {
+                ArticleTypeToSell::Ingredient => "ingredient",
+                ArticleTypeToSell::Packaging => "packaging",
+                ArticleTypeToSell::ResoldAsItIs => "resold_as_it_is",
+            };
+            sqlx::query(
+                "INSERT INTO article (id, name, folded_name, type, unit) VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(article.id.to_string())
+            .bind(name)
+            .bind(folded)
+            .bind(r#type)
+            .bind(article.unit.name())
+            .execute(database.pool())
+            .await
+        }
+    };
+    kept.unwrap_or_else(|e| panic!("the product {name}: {e}"));
 }
 
 /// Inserts a row past the application and past the CHECK constraints of the tables, on a
