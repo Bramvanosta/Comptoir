@@ -459,6 +459,48 @@ pub(crate) fn enable_menu_items(
     Ok(())
 }
 
+/// Says the preferences of the station in Présentation: "Avec la main d'oeuvre" checked as the
+/// preference, and the channels under "Marge sur le canal" built again, the one chosen checked,
+/// the submenu greyed while there is none. A click on a check item of macOS turns its mark itself:
+/// each choice says it again, whatever the item showed.
+pub(crate) fn show_presentation(
+    handle: &AppHandle,
+    presentation: &crate::menu::Presentation,
+) -> tauri::Result<()> {
+    let Some(view) = handle
+        .menu()
+        .and_then(|bar| bar.get(crate::menu::VIEW_SUBMENU))
+    else {
+        return Ok(());
+    };
+    let Some(view) = view.as_submenu() else {
+        return Ok(());
+    };
+    for entry in crate::menu::presentation_entries(presentation) {
+        match entry {
+            Entry::Item(item) => {
+                if let Some(MenuItemKind::Check(native)) = view.get(item.id.as_str()) {
+                    native.set_checked(item.behaviour == Behaviour::Checked)?;
+                }
+            }
+            Entry::Submenu(channels) => {
+                let Some(MenuItemKind::Submenu(native)) = view.get(channels.id) else {
+                    continue;
+                };
+                for _ in native.items()? {
+                    native.remove_at(0)?;
+                }
+                for channel in &channels.entries {
+                    native.append(native_entry(handle, channel)?.as_ref())?;
+                }
+                native.set_enabled(!channels.entries.is_empty())?;
+            }
+            Entry::Separator => {}
+        }
+    }
+    Ok(())
+}
+
 fn native_submenu(handle: &AppHandle, submenu: &Submenu) -> tauri::Result<NativeSubmenu<Wry>> {
     let native = NativeSubmenu::with_id(
         handle,
@@ -484,12 +526,12 @@ fn native_entry(handle: &AppHandle, entry: &Entry) -> tauri::Result<Box<dyn IsMe
                 item.applies_on.is_none(),
                 item.shortcut,
             )?),
-            Behaviour::Checked => Box::new(CheckMenuItem::with_id(
+            Behaviour::Checked | Behaviour::Unchecked => Box::new(CheckMenuItem::with_id(
                 handle,
                 item.id.as_str(),
                 &item.title,
                 true,
-                true,
+                item.behaviour == Behaviour::Checked,
                 item.shortcut,
             )?),
             Behaviour::Native(kind) => Box::new(native_item(handle, kind, &item.title)?),

@@ -142,6 +142,12 @@ export const commands = {
 	 *  logged.
 	 */
 	openRecipeCardMenu: (menu: RecipeCardMenu, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_recipe_card_menu", { menu }, options)),
+	/**  Whether the figures count labour, and the channel last chosen. */
+	readStationPreferences: (options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("read_station_preferences", undefined, options)),
+	/**  Keeps whether the figures count labour. */
+	chooseLabour: (labour: Labour, options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("choose_labour", { labour }, options)),
+	/**  Keeps the channel chosen. */
+	chooseChannel: (channelId: string, options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("choose_channel", { channelId }, options)),
 	/**  The icons of the catalogue a text finds. */
 	searchIcons: (text: string, options?: InvokeOptions) => typedError<FoundIcons, ErrorDto>(__TAURI_INVOKE("search_icons", { text }, options)),
 	/**  One recipe as its page shows it, its yield, its batch and its components written. */
@@ -2878,6 +2884,16 @@ export type Sidebar = {
 export type SoldProduct = {
 	kind: ProductKind,
 	id: string,
+};
+
+/**
+ *  The preferences of the station as the screens read them: whether the figures count labour, and
+ *  the channel last chosen by its identifier, `null` while none is chosen or when the one chosen no
+ *  longer exists, after an import.
+ */
+export type StationPreferences = {
+	labour: Labour,
+	channelId: string | null,
 };
 
 /**

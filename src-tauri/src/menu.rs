@@ -6,7 +6,7 @@
 //! and Réglages by their ids, and sends the window the choice of every other item of its own.
 
 use crate::PRODUCT_NAME;
-use crate::contract::{RecipeCardMenu, ScreenAction};
+use crate::contract::{Labour, RecipeCardMenu, ScreenAction};
 use crate::export::{EXPORT_MENU_ITEM, EXPORT_MENU_LABEL};
 use crate::import::{IMPORT_MENU_ITEM, IMPORT_MENU_LABEL};
 
@@ -91,6 +91,9 @@ pub enum Behaviour {
     Own,
     /// An item of the application's own drawn with a check mark: what is chosen now.
     Checked,
+    /// An item of the application's own that a check mark may come to, without one now: a choice
+    /// that can be turned on.
+    Unchecked,
 }
 
 /// An item of a submenu.
@@ -169,6 +172,12 @@ pub const PURCHASING_MENU_ITEM: &str = "purchasing";
 pub const ACTIVITY_MENU_ITEM: &str = "activity";
 /// The id of "Fiche technique ou édition" in Présentation.
 pub const SHEET_OR_EDITING_MENU_ITEM: &str = "sheet-or-editing";
+/// The id of "Avec la main d'oeuvre" in Présentation, checked while the figures count labour.
+pub const LABOUR_MENU_ITEM: &str = "labour";
+/// The id of the submenu "Marge sur le canal" in Présentation.
+pub const CHANNEL_SUBMENU: &str = "channel-of-the-margins";
+/// What the id of a channel under "Marge sur le canal" starts with, its identifier after it.
+pub const CHANNEL_MENU_ITEM: &str = "channel:";
 
 /// The event the window is sent when an item of the application's own is chosen, other than the
 /// export and the import, which the shell runs itself: its `detail` is the id of the item, and the
@@ -192,9 +201,96 @@ pub const RECIPE_CARD_CATEGORY: &str = "recipe-card:category:";
 /// The id of the submenu "Changer de catégorie".
 pub const RECIPE_CARD_CATEGORIES_SUBMENU: &str = "recipe-card-categories";
 
+/// A channel offered under "Marge sur le canal", by its identifier and its name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChannelOffered {
+    pub id: String,
+    pub name: String,
+}
+
+/// What Présentation shows of the preferences of the station: whether the figures count labour,
+/// the channels the core lists in their order, and the one chosen, if any.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Presentation {
+    pub labour: Labour,
+    pub channels: Vec<ChannelOffered>,
+    pub chosen: Option<String>,
+}
+
+impl Presentation {
+    /// Présentation as the shell builds it before the window read the preferences: labour
+    /// included, no channel.
+    pub fn at_first() -> Self {
+        Self {
+            labour: Labour::Included,
+            channels: Vec::new(),
+            chosen: None,
+        }
+    }
+}
+
+/// The items of Présentation that say the preferences of the station: "Avec la main d'oeuvre"
+/// (⇧⌘L), checked while the figures count labour, and "Marge sur le canal", the channels with the
+/// one chosen checked, greyed while there is none.
+pub fn presentation_entries(presentation: &Presentation) -> Vec<Entry> {
+    let channels = presentation
+        .channels
+        .iter()
+        .map(|channel| {
+            let is_chosen = presentation.chosen.as_deref() == Some(channel.id.as_str());
+            Entry::Item(Item {
+                id: format!("{CHANNEL_MENU_ITEM}{}", channel.id),
+                title: channel.name.clone(),
+                behaviour: if is_chosen {
+                    Behaviour::Checked
+                } else {
+                    Behaviour::Own
+                },
+                shortcut: None,
+                applies_on: None,
+            })
+        })
+        .collect();
+    vec![
+        Entry::Item(Item {
+            id: LABOUR_MENU_ITEM.to_string(),
+            title: "Avec la main d'oeuvre".to_string(),
+            behaviour: match presentation.labour {
+                Labour::Included => Behaviour::Checked,
+                Labour::LeftOut => Behaviour::Unchecked,
+            },
+            shortcut: Some("Shift+CmdOrCtrl+L"),
+            applies_on: None,
+        }),
+        Entry::Submenu(submenu(CHANNEL_SUBMENU, "Marge sur le canal", channels)),
+    ]
+}
+
 /// The menu bar: the application's menu, Fichier, Recette, Article, Édition, Présentation, Fenêtre
-/// and Aide.
+/// and Aide, Présentation as the shell builds it first.
 pub fn menu_bar() -> Vec<Submenu> {
+    menu_bar_showing(&Presentation::at_first())
+}
+
+/// The menu bar, Présentation saying the preferences given.
+pub fn menu_bar_showing(presentation: &Presentation) -> Vec<Submenu> {
+    let mut view = vec![
+        own(RECIPES_MENU_ITEM, "Recettes", Some("CmdOrCtrl+1"), None),
+        own(PURCHASING_MENU_ITEM, "Achats", Some("CmdOrCtrl+2"), None),
+        own(ACTIVITY_MENU_ITEM, "Activité", Some("CmdOrCtrl+4"), None),
+        Entry::Separator,
+        own(
+            SHEET_OR_EDITING_MENU_ITEM,
+            "Fiche technique ou édition",
+            Some("CmdOrCtrl+E"),
+            Some(ScreenAction::SheetOrEditing),
+        ),
+    ];
+    view.extend(presentation_entries(presentation));
+    view.extend([
+        Entry::Separator,
+        native(NativeItem::Fullscreen, "Plein écran"),
+    ]);
     vec![
         submenu(
             APPLICATION_SUBMENU,
@@ -314,24 +410,7 @@ pub fn menu_bar() -> Vec<Submenu> {
                 ),
             ],
         ),
-        submenu(
-            VIEW_SUBMENU,
-            "Présentation",
-            vec![
-                own(RECIPES_MENU_ITEM, "Recettes", Some("CmdOrCtrl+1"), None),
-                own(PURCHASING_MENU_ITEM, "Achats", Some("CmdOrCtrl+2"), None),
-                own(ACTIVITY_MENU_ITEM, "Activité", Some("CmdOrCtrl+4"), None),
-                Entry::Separator,
-                own(
-                    SHEET_OR_EDITING_MENU_ITEM,
-                    "Fiche technique ou édition",
-                    Some("CmdOrCtrl+E"),
-                    Some(ScreenAction::SheetOrEditing),
-                ),
-                Entry::Separator,
-                native(NativeItem::Fullscreen, "Plein écran"),
-            ],
-        ),
+        submenu(VIEW_SUBMENU, "Présentation", view),
         submenu(
             WINDOW_SUBMENU,
             "Fenêtre",
@@ -406,9 +485,9 @@ pub fn recipe_card_menu(menu: &RecipeCardMenu) -> Vec<Entry> {
 
 /// Whether the choice of an item is sent to the window: an item of the application's own in the
 /// bar, but the export, the import, Réglages and the check of the updates, which the shell runs
-/// itself, or an item of the menu of a recipe card.
+/// itself, a channel under "Marge sur le canal", or an item of the menu of a recipe card.
 pub fn is_sent_to_the_window(id: &str) -> bool {
-    if id.starts_with(RECIPE_CARD_ITEM) {
+    if id.starts_with(RECIPE_CARD_ITEM) || id.starts_with(CHANNEL_MENU_ITEM) {
         return true;
     }
     id != EXPORT_MENU_ITEM
@@ -418,7 +497,7 @@ pub fn is_sent_to_the_window(id: &str) -> bool {
         && menu_bar()
             .iter()
             .flat_map(Submenu::items)
-            .any(|item| item.id == id && item.behaviour == Behaviour::Own)
+            .any(|item| item.id == id && !matches!(item.behaviour, Behaviour::Native(_)))
 }
 
 /// Each item of the bar that waits for a screen, by its id, with whether it applies to what the

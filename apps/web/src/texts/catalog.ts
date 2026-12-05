@@ -515,6 +515,13 @@ export const catalog = {
       },
     },
   },
+  profitability: {
+    labour: {
+      name: "Main d'oeuvre",
+      included: "Les coûts comptent la main d'oeuvre",
+      leftOut: "Les coûts sont sans la main d'oeuvre",
+    },
+  },
   purchasing: {
     title: "Achats",
     // The details of an offer on one line, as a menu says it under the offer: its brand, range and

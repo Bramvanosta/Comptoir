@@ -7,6 +7,7 @@ import {
   EmptyState,
   Section,
   SectionHeader,
+  ToolbarSeparator,
   TriangleAlertIcon,
 } from "@comptoir/ui";
 import { type MouseEvent, type ReactElement, useMemo, useRef, useState } from "react";
@@ -19,6 +20,7 @@ import { RecipePhotoSheet } from "../photo/recipe-photo-sheet.tsx";
 import { usePendingRemovals, useReadAfterARemoval } from "../removal/pending-removal.tsx";
 import { Area } from "../routes/areas.ts";
 import { Path } from "../routes/paths.ts";
+import { LabourButton } from "../profitability/labour-button.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { useSubEntriesInTheSidebar } from "../shell/sidebar-sub-entries.tsx";
 import { asksTheCreation } from "./creates-a-recipe.ts";
@@ -195,8 +197,8 @@ function useRecipesInTheSidebar(
 }
 
 /**
- * The recipes the core kept, under the toolbar with how many there are, the search and "Nouvelle
- * recette": "À compléter" first, then a section per category; with no recipe at all, the empty
+ * The recipes the core kept, under the toolbar with how many there are, the labour switch "Main
+ * d'oeuvre", the search and "Nouvelle recette": "À compléter" first, then a section per category; with no recipe at all, the empty
  * state in their place.
  */
 function ListedRecipes({
@@ -238,6 +240,12 @@ function ListedRecipes({
   return (
     <>
       <ScreenToolbar title={t("recipes.title")} subtitle={summary}>
+        {isEmpty ? null : (
+          <>
+            <LabourButton />
+            <ToolbarSeparator />
+          </>
+        )}
         {isEmpty ? null : (
           <ScreenSearchField
             label={t("recipes.list.search")}
