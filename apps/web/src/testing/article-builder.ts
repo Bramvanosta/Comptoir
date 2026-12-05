@@ -15,6 +15,7 @@ class ArticleBuilder {
     id: "00000000-0000-4000-8000-0000000007a1",
     name: "Beurre doux 82 %",
     type: "ingredient",
+    icon: "beurre",
     unit: "gram",
     pieceWeight: null,
     litreWeight: null,

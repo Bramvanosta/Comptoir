@@ -18,6 +18,8 @@ comptoir-purchasing = { workspace = true }
 # Recipes: the ports of its recipes, their components, their steps and their categories, which
 # this crate implements.
 comptoir-recipes = { workspace = true }
+# The icon an article kept before its column is given: the one its name suggests.
+comptoir-icons = { workspace = true }
 # The time of an entry, written in RFC 3339.
 chrono = { workspace = true, features = ["alloc"] }
 uuid = { workspace = true }

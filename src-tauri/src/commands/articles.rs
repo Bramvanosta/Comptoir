@@ -103,6 +103,7 @@ fn shown_article(listed: &ArticleWithItsUnitPrice) -> ShownArticle {
         id: listed.article.id().to_string(),
         name: listed.article.name().value().to_string(),
         article_type: listed.article.article_type().into(),
+        icon: listed.article.icon().as_str().to_string(),
         offer_count: counted(listed.offer_count),
         offers_shown: shown_count(counted(listed.offer_count).into(), "offre", "offres"),
         preferred_offer: listed
@@ -229,6 +230,7 @@ where
         name: creation.name,
         article_type: creation.article_type.into(),
         unit: creation.unit.into(),
+        icon: creation.icon,
         actor: ports.actor.clone(),
     };
     let ports = CreateArticlePorts {
@@ -247,6 +249,9 @@ where
                 }
                 CreateArticleOutcome::InvalidWeight { field } => {
                     weights.refused(field, &refusal.message)
+                }
+                CreateArticleOutcome::InvalidIcon => {
+                    ErrorDto::invalid_input("icon", &refusal.message)
                 }
                 CreateArticleOutcome::NameAlreadyUsed { existing } => {
                     name_already_used(message, existing)
@@ -315,6 +320,7 @@ where
             name: change.name,
             article_type: change.article_type.map(Into::into),
             unit: change.unit.map(Into::into),
+            icon: change.icon,
         },
         actor: ports.actor.clone(),
     };
@@ -333,6 +339,7 @@ where
             ChangeArticleOutcome::InvalidWeight { field } => {
                 weights.refused(field, &refusal.message)
             }
+            ChangeArticleOutcome::InvalidIcon => ErrorDto::invalid_input("icon", &refusal.message),
             ChangeArticleOutcome::NameAlreadyUsed { existing } => {
                 name_already_used(message, existing)
             }
@@ -544,6 +551,7 @@ pub fn article_of(article: &purchasing::Article) -> Article {
         unit: article.unit().into(),
         piece_weight: article.piece_weight().map(Quantity::of),
         litre_weight: article.litre_weight().map(Quantity::of),
+        icon: article.icon().as_str().to_string(),
     }
 }
 
@@ -565,6 +573,7 @@ fn article_on_its_page(article: &purchasing::Article) -> ArticleOnItsPage {
         id: article.id().to_string(),
         name: article.name().value().to_string(),
         article_type: article.article_type().into(),
+        icon: article.icon().as_str().to_string(),
         unit: article.unit().into(),
         reference_unit: article.unit().reference_quantity().unit().into(),
         piece_weight: article.piece_weight().map(weight),
@@ -581,6 +590,7 @@ fn listed_article(listed: ArticleWithItsUnitPrice) -> ListedArticle {
         unit,
         piece_weight,
         litre_weight,
+        icon,
     } = article_of(&listed.article);
     ListedArticle {
         id,
@@ -589,6 +599,7 @@ fn listed_article(listed: ArticleWithItsUnitPrice) -> ListedArticle {
         unit,
         piece_weight,
         litre_weight,
+        icon,
         offer_count: counted(listed.offer_count),
         preferred_offer: listed.preferred_offer.map(|preferred| PreferredOffer {
             id: preferred.offer.id().to_string(),

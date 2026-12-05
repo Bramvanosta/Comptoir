@@ -15,12 +15,13 @@ fn name_of(field: ArticleField) -> &'static str {
         ArticleField::Unit => "unit",
         ArticleField::PieceWeight => "pieceWeight",
         ArticleField::LitreWeight => "litreWeight",
+        ArticleField::Icon => "icon",
     }
 }
 
 /// The value of a field of an article as the change journal keeps it: the name as it is written,
 /// the type and the unit by their word, a weight in the exact wire form of a quantity, or `null`
-/// when the article has none.
+/// when the article has none, the icon by its key.
 fn value_of(article: &Article, field: ArticleField) -> Value {
     match field {
         ArticleField::Name => json!(article.name().value()),
@@ -28,6 +29,7 @@ fn value_of(article: &Article, field: ArticleField) -> Value {
         ArticleField::Unit => json!(article.unit().name()),
         ArticleField::PieceWeight => journaled_quantity(article.piece_weight()),
         ArticleField::LitreWeight => journaled_quantity(article.litre_weight()),
+        ArticleField::Icon => json!(article.icon().as_str()),
     }
 }
 

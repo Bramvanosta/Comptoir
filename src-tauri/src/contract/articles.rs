@@ -19,7 +19,8 @@ pub enum ArticleType {
 }
 
 /// An article. `pieceWeight` is what a piece of it weighs and `litreWeight` what a litre of it
-/// weighs, `null` when it is not known.
+/// weighs, `null` when it is not known; `icon` the key of its icon in the catalogue of
+/// `packages/icons`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Article {
@@ -30,6 +31,7 @@ pub struct Article {
     pub unit: Unit,
     pub piece_weight: Option<Quantity>,
     pub litre_weight: Option<Quantity>,
+    pub icon: String,
 }
 
 /// An object by its identifier and its name as it is written.
@@ -126,6 +128,7 @@ pub struct ListedArticle {
     pub unit: Unit,
     pub piece_weight: Option<Quantity>,
     pub litre_weight: Option<Quantity>,
+    pub icon: String,
     pub offer_count: u32,
     pub preferred_offer: Option<PreferredOffer>,
     pub unit_price: ArticleUnitPrice,
@@ -190,7 +193,8 @@ pub enum ShownUnitPrice {
     },
 }
 
-/// An article as its line in the list shows it: its name and its type, how many offers it has, as
+/// An article as its line in the list shows it: its name, its type and the key of its icon, how
+/// many offers it has, as
 /// a number the screen decides by and written (`2 offres`), its preferred offer, `null` without an
 /// offer, and its unit price today at the venue.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -200,6 +204,7 @@ pub struct ShownArticle {
     pub name: String,
     #[serde(rename = "type")]
     pub article_type: ArticleType,
+    pub icon: String,
     pub offer_count: u32,
     pub offers_shown: String,
     pub preferred_offer: Option<ShownPreferredOffer>,
@@ -237,7 +242,7 @@ pub enum Conversion {
     LitreWeight,
 }
 
-/// An article as its page shows it: its name, its type, its unit, the unit of its reference
+/// An article as its page shows it: its name, its type, the key of its icon, its unit, the unit of its reference
 /// quantity (`kilogram` for an article in grams), which an offer is first given in, and its
 /// conversions written, what a piece of it weighs and what a litre of it weighs, `null` when it is
 /// not known; and the conversions its form shows, in their order: the weight of a piece unless the
@@ -251,6 +256,7 @@ pub struct ArticleOnItsPage {
     pub name: String,
     #[serde(rename = "type")]
     pub article_type: ArticleType,
+    pub icon: String,
     pub unit: Unit,
     pub reference_unit: Unit,
     pub piece_weight: Option<ShownWeight>,
@@ -259,7 +265,8 @@ pub struct ArticleOnItsPage {
 }
 
 /// What creates an article: its name as typed, which the core trims and whose runs of spaces it
-/// makes one, and each weight as typed, a mass above zero, in grams or kilograms.
+/// makes one, each weight as typed, a mass above zero, in grams or kilograms, and the key of its
+/// icon in the catalogue, left out for the icon its name suggests, or its type's.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ArticleCreation {
@@ -273,10 +280,13 @@ pub struct ArticleCreation {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = TypedQuantity, optional)]
     pub litre_weight: Option<TypedQuantity>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub icon: Option<String>,
 }
 
-/// What changes an article: only the fields given change, the name and the weights as typed, and
-/// a weight given as `null` is removed.
+/// What changes an article: only the fields given change, the name and the weights as typed, a
+/// weight given as `null` is removed, and the icon is a key of the catalogue.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ArticleChange {
@@ -295,6 +305,9 @@ pub struct ArticleChange {
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<TypedQuantity>, optional)]
     pub litre_weight: Option<Option<TypedQuantity>>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub icon: Option<String>,
 }
 
 /// What uses an article: one of its offers, or a recipe it is a component of.

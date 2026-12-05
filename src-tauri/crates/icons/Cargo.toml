@@ -1,0 +1,16 @@
+# The catalogue of the icons a recipe or an article takes, read from `packages/icons`, and its
+# lexicon: the icon a name suggests, and the icons a search finds. Pure: no shell, no wire format,
+# no I/O (see tests/dependency_rules.rs); the catalogue is embedded at build.
+[package]
+name = "comptoir-icons"
+description = "The catalogue of the icons of Comptoir, the icon a name suggests and the icons a search finds"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# A name folded as a search folds it: without accents, ligatures or capitals.
+comptoir-kernel = { workspace = true }
+# The catalogue, read from its JSON.
+serde_json = { workspace = true }

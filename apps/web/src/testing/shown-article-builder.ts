@@ -15,6 +15,7 @@ class ShownArticleBuilder {
     id: "00000000-0000-4000-8000-0000000006a1",
     name: "Farine T55",
     type: "ingredient",
+    icon: "farine",
     offerCount: 1,
     offersShown: "1 offre",
     preferredOffer: { supplierName: "Minoterie exemple", packName: "sac", packSize: "25 kg" },

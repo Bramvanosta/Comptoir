@@ -1,5 +1,6 @@
 use std::fmt;
 
+use comptoir_icons::{IconKey, suggested_for};
 use comptoir_kernel::{Conversion, Dimension, Name, Quantity, Refusal, Sign, Unit};
 use uuid::Uuid;
 
@@ -47,6 +48,17 @@ impl ArticleType {
             Self::ResoldAsItIs => "resold_as_it_is",
         }
     }
+
+    /// The icon of an article of the type whose name suggests none: the wheat of an ingredient,
+    /// the parcel of packaging, the tea of a product resold as it is.
+    pub fn icon(self) -> IconKey {
+        let key = match self {
+            Self::Ingredient => "wheat",
+            Self::Packaging => "package",
+            Self::ResoldAsItIs => "the",
+        };
+        IconKey::of(key).expect("the icon of a type is in the catalogue")
+    }
 }
 
 /// The fields of an article a person sets.
@@ -57,16 +69,18 @@ pub enum ArticleField {
     Unit,
     PieceWeight,
     LitreWeight,
+    Icon,
 }
 
 impl ArticleField {
     /// Every field, in the order a change lists those that differ.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Name,
         Self::Type,
         Self::Unit,
         Self::PieceWeight,
         Self::LitreWeight,
+        Self::Icon,
     ];
 }
 
@@ -102,6 +116,8 @@ pub enum ArticleDefinitionOutcome {
     InvalidName,
     /// `invalid_weight`: the weight of a piece or of a litre is not a mass above zero.
     InvalidWeight { field: WeightField },
+    /// `invalid_icon`: the key is none of the catalogue of the icons.
+    InvalidIcon,
 }
 
 impl ArticleDefinitionOutcome {
@@ -110,6 +126,7 @@ impl ArticleDefinitionOutcome {
         match self {
             Self::InvalidName => ArticleField::Name,
             Self::InvalidWeight { field } => field.into(),
+            Self::InvalidIcon => ArticleField::Icon,
         }
     }
 }
@@ -126,6 +143,9 @@ pub struct ArticleDescription {
     pub piece_weight: Option<Quantity>,
     /// What a litre of the article weighs, when it is known.
     pub litre_weight: Option<Quantity>,
+    /// The key of its icon in the catalogue; none for the icon its name suggests, or its type's
+    /// when its name suggests none.
+    pub icon: Option<String>,
 }
 
 /// What a person changes of an article: only the fields given change. A weight given as
@@ -137,6 +157,8 @@ pub struct ArticleChange {
     pub unit: Option<Unit>,
     pub piece_weight: Option<Option<Quantity>>,
     pub litre_weight: Option<Option<Quantity>>,
+    /// The key of its icon in the catalogue.
+    pub icon: Option<String>,
 }
 
 /// The article once changed, with the fields whose value differs.
@@ -174,7 +196,8 @@ fn conversion_of(weight: Option<&Quantity>, weighed: Unit) -> Option<Conversion>
 
 /// Anything bought: an ingredient, a packaging or a product resold as it is, dosed in a unit, with
 /// what a piece and what a litre of it weigh when they are known. Both weights mean something
-/// whatever the unit: a fruit dosed in grams has a weight per piece. Never changed: a change gives
+/// whatever the unit: a fruit dosed in grams has a weight per piece. It has an icon of the
+/// catalogue, which its name suggests when it is defined without one. Never changed: a change gives
 /// another article.
 #[derive(Debug, Clone)]
 pub struct Article {
@@ -184,6 +207,7 @@ pub struct Article {
     unit: Unit,
     piece_weight: Option<Quantity>,
     litre_weight: Option<Quantity>,
+    icon: IconKey,
 }
 
 /// Two articles are equal when every field is, the name as it is written: `Name` alone is equal
@@ -197,8 +221,8 @@ impl PartialEq for Article {
 impl Eq for Article {}
 
 impl Article {
-    /// The article a description defines, or the refusal of a name that is not one, or of a
-    /// weight that is not a mass above zero.
+    /// The article a description defines, or the refusal of a name that is not one, of a weight
+    /// that is not a mass above zero, or of a key that is none of the catalogue of the icons.
     pub fn define(
         description: ArticleDescription,
     ) -> Result<Self, Refusal<ArticleDefinitionOutcome>> {
@@ -214,6 +238,13 @@ impl Article {
         if let Some(refusal) = refusal {
             return Err(refusal);
         }
+        let icon = match description.icon {
+            Some(key) => IconKey::of(&key).ok_or_else(|| Refusal {
+                outcome: ArticleDefinitionOutcome::InvalidIcon,
+                message: format!("the icon \"{key}\" is none of the catalogue"),
+            })?,
+            None => suggested_for(name.value()).unwrap_or(description.article_type.icon()),
+        };
         Ok(Self {
             id: description.id,
             name,
@@ -221,6 +252,7 @@ impl Article {
             unit: description.unit,
             piece_weight: description.piece_weight,
             litre_weight: description.litre_weight,
+            icon,
         })
     }
 
@@ -251,9 +283,14 @@ impl Article {
         self.litre_weight.as_ref()
     }
 
+    /// The icon of the article, a key of the catalogue.
+    pub fn icon(&self) -> IconKey {
+        self.icon
+    }
+
     /// This article with the fields a change gives, and which of them differ: none when every
-    /// field given has the value it had, and the article is then this one. Refused as a
-    /// definition is.
+    /// field given has the value it had, and the article is then this one. A new name keeps the
+    /// icon. Refused as a definition is.
     pub fn changed_by(
         &self,
         change: ArticleChange,
@@ -269,6 +306,11 @@ impl Article {
             litre_weight: change
                 .litre_weight
                 .unwrap_or_else(|| self.litre_weight.clone()),
+            icon: Some(
+                change
+                    .icon
+                    .unwrap_or_else(|| self.icon.as_str().to_string()),
+            ),
         })?;
         let changed_fields: Vec<ArticleField> = ArticleField::ALL
             .into_iter()
@@ -302,6 +344,7 @@ impl Article {
             ArticleField::Unit => self.unit == other.unit,
             ArticleField::PieceWeight => self.piece_weight == other.piece_weight,
             ArticleField::LitreWeight => self.litre_weight == other.litre_weight,
+            ArticleField::Icon => self.icon == other.icon,
         }
     }
 }

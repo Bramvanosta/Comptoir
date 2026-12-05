@@ -55,11 +55,18 @@ const IO_CRATES: &[&str] = &[
 /// The members (folders under `crates/`) that are adapters, and so may list a crate of I/O.
 const IO_ADAPTERS: &[&str] = &["sqlite", "claude-api"];
 
-/// The members that are not bounded contexts: the kernel and the journal, which every context may
-/// list, the adapters, and the test crates, which the tests of every context may list. Every other
+/// The members that are not bounded contexts: the kernel, the journal and the catalogue of the
+/// icons, which every context may list, the adapters, and the test crates, which the tests of every context may list. Every other
 /// member, the crate `comptoir-<member>`, is a context, which lists no other and no store. The app
 /// crate, the root of the workspace, is no member under `crates/`.
-const NOT_CONTEXTS: &[&str] = &["kernel", "journal", "sqlite", "claude-api", "example-data"];
+const NOT_CONTEXTS: &[&str] = &[
+    "kernel",
+    "journal",
+    "icons",
+    "sqlite",
+    "claude-api",
+    "example-data",
+];
 
 /// The members that are test and development code: the example data. No production build holds
 /// one, and one lists no store and no context, as a context does not.

@@ -360,6 +360,7 @@ where
                     unit: (*unit).into(),
                     piece_weight: None,
                     litre_weight: None,
+                    icon: None,
                 })
                 .map_err(|refusal| name_refused(&field, name, &refusal.message))?;
                 let folded = article.name().folded().to_string();

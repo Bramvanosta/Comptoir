@@ -237,6 +237,7 @@ impl Composed {
                 unit: None,
                 piece_weight: None,
                 litre_weight: None,
+                icon: None,
             },
             actor: Actor::Person,
         };

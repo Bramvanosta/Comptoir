@@ -182,7 +182,8 @@ export type ApplianceTime = {
 
 /**
  *  An article. `pieceWeight` is what a piece of it weighs and `litreWeight` what a litre of it
- *  weighs, `null` when it is not known.
+ *  weighs, `null` when it is not known; `icon` the key of its icon in the catalogue of
+ *  `packages/icons`.
  */
 export type Article = {
 	id: string,
@@ -191,11 +192,12 @@ export type Article = {
 	unit: Unit,
 	pieceWeight: Quantity | null,
 	litreWeight: Quantity | null,
+	icon: string,
 };
 
 /**
- *  What changes an article: only the fields given change, the name and the weights as typed, and
- *  a weight given as `null` is removed.
+ *  What changes an article: only the fields given change, the name and the weights as typed, a
+ *  weight given as `null` is removed, and the icon is a key of the catalogue.
  */
 export type ArticleChange = {
 	name?: string,
@@ -203,6 +205,7 @@ export type ArticleChange = {
 	unit?: Unit,
 	pieceWeight?: TypedQuantity | null,
 	litreWeight?: TypedQuantity | null,
+	icon?: string,
 };
 
 /**  An article a draft created, by its identifier and its name. */
@@ -213,7 +216,8 @@ export type ArticleCreatedFromDraft = {
 
 /**
  *  What creates an article: its name as typed, which the core trims and whose runs of spaces it
- *  makes one, and each weight as typed, a mass above zero, in grams or kilograms.
+ *  makes one, each weight as typed, a mass above zero, in grams or kilograms, and the key of its
+ *  icon in the catalogue, left out for the icon its name suggests, or its type's.
  */
 export type ArticleCreation = {
 	name: string,
@@ -221,6 +225,7 @@ export type ArticleCreation = {
 	unit: Unit,
 	pieceWeight?: TypedQuantity,
 	litreWeight?: TypedQuantity,
+	icon?: string,
 };
 
 /**
@@ -242,7 +247,7 @@ export type ArticleNameAlreadyUsed = {
 };
 
 /**
- *  An article as its page shows it: its name, its type, its unit, the unit of its reference
+ *  An article as its page shows it: its name, its type, the key of its icon, its unit, the unit of its reference
  *  quantity (`kilogram` for an article in grams), which an offer is first given in, and its
  *  conversions written, what a piece of it weighs and what a litre of it weighs, `null` when it is
  *  not known; and the conversions its form shows, in their order: the weight of a piece unless the
@@ -254,6 +259,7 @@ export type ArticleOnItsPage = {
 	id: string,
 	name: string,
 	type: ArticleType,
+	icon: string,
 	unit: Unit,
 	referenceUnit: Unit,
 	pieceWeight: ShownWeight | null,
@@ -1306,7 +1312,8 @@ export type ShareOfALine = {
 };
 
 /**
- *  An article as its line in the list shows it: its name and its type, how many offers it has, as
+ *  An article as its line in the list shows it: its name, its type and the key of its icon, how
+ *  many offers it has, as
  *  a number the screen decides by and written (`2 offres`), its preferred offer, `null` without an
  *  offer, and its unit price today at the venue.
  */
@@ -1314,6 +1321,7 @@ export type ShownArticle = {
 	id: string,
 	name: string,
 	type: ArticleType,
+	icon: string,
 	offerCount: number,
 	offersShown: string,
 	preferredOffer: ShownPreferredOffer | null,
