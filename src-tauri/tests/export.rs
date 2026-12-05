@@ -319,7 +319,8 @@ async fn cpt_25_14_ac1_an_export_cancelled_or_refused_keeps_the_last_one() {
 }
 
 /// CPT-12.7 AC4: the fixed charges with their amounts, the target hourly rates and the production
-/// hours travel in the export, each row of their tables in the file as it is in the database.
+/// hours travel in the export, each row of their tables in the file as it is in the database; the
+/// appliances and the prices of the kWh too (CPT-11.8).
 #[tokio::test]
 async fn cpt_12_7_ac4_the_file_holds_the_charges_their_amounts_the_rates_and_the_production_hours()
 {
@@ -353,6 +354,8 @@ async fn cpt_12_7_ac4_the_file_holds_the_charges_their_amounts_the_rates_and_the
         "fixed_charge_amount",
         "target_hourly_rate",
         "production_hours",
+        "appliance",
+        "kwh_price",
     ];
     for table in tables {
         let statement = format!("SELECT * FROM {table} ORDER BY id");

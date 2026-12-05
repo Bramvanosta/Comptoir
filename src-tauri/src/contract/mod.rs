@@ -5,6 +5,7 @@
 
 mod about;
 mod appearance;
+mod appliances;
 mod articles;
 mod assistant;
 mod categories;
@@ -33,6 +34,10 @@ mod venue;
 
 pub use about::About;
 pub use appearance::{Appearance, AppearanceSetting};
+pub use appliances::{
+    ApplianceChange, ApplianceCreation, ApplianceRenaming, KwhPriceCorrection, KwhPriceSetting,
+    ShownAppliance, ShownKwhPrice, ShownKwhPriceValue,
+};
 pub use articles::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,
     ArticleOnItsPage, ArticleType, ArticleUnitPrice, ArticleUse, ArticleUseKind, ArticleUses,

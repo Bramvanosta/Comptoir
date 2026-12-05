@@ -148,6 +148,8 @@ const KINDS_OF_THE_CORE = {
   charge_without_amount: "charge_without_amount",
   date_already_has_a_value: "date_already_has_a_value",
   unknown_dated_value: "unknown_dated_value",
+  appliance_name_already_used: "appliance_name_already_used",
+  unknown_appliance: "unknown_appliance",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };

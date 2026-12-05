@@ -256,6 +256,22 @@ export const commands = {
 	removeFixedChargeAmount: (chargeId: string, id: string, options?: InvokeOptions) => typedError<ShownFixedCharges, ErrorDto>(__TAURI_INVOKE("remove_fixed_charge_amount", { chargeId, id }, options)),
 	/**  Checks an amount being typed into its amount per month; writes nothing. */
 	checkFixedChargeAmount: (amount: TypedChargeAmount, options?: InvokeOptions) => typedError<CheckedChargeAmount, ErrorDto>(__TAURI_INVOKE("check_fixed_charge_amount", { amount }, options)),
+	/**  Every appliance of the venue, in the order of their names. */
+	listAppliances: (options?: InvokeOptions) => typedError<ShownAppliance[], ErrorDto>(__TAURI_INVOKE("list_appliances", undefined, options)),
+	/**  Creates an appliance. */
+	createAppliance: (creation: ApplianceCreation, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("create_appliance", { creation }, options)),
+	/**  Renames an appliance. */
+	renameAppliance: (id: string, renaming: ApplianceRenaming, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("rename_appliance", { id, renaming }, options)),
+	/**  Changes the power or the utilisation of an appliance. */
+	changeAppliance: (id: string, change: ApplianceChange, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("change_appliance", { id, change }, options)),
+	/**  The price of the kWh today at the venue, with its history. */
+	readKwhPrice: (options?: InvokeOptions) => typedError<ShownKwhPrice, ErrorDto>(__TAURI_INVOKE("read_kwh_price", undefined, options)),
+	/**  Sets the price of the kWh from a day. */
+	setKwhPrice: (setting: KwhPriceSetting, options?: InvokeOptions) => typedError<ShownKwhPrice, ErrorDto>(__TAURI_INVOKE("set_kwh_price", { setting }, options)),
+	/**  Corrects the amount of a dated price of the kWh. */
+	correctKwhPrice: (id: string, correction: KwhPriceCorrection, options?: InvokeOptions) => typedError<ShownKwhPrice, ErrorDto>(__TAURI_INVOKE("correct_kwh_price", { id, correction }, options)),
+	/**  Removes a dated price of the kWh. */
+	removeKwhPrice: (id: string, options?: InvokeOptions) => typedError<ShownKwhPrice, ErrorDto>(__TAURI_INVOKE("remove_kwh_price", { id }, options)),
 };
 
 /* Types */
@@ -285,10 +301,34 @@ export type AppearanceSetting = {
 	choosable: boolean,
 };
 
+/**
+ *  What changes the power or the utilisation of an appliance, as typed: only the fields given
+ *  change, its name has its own command.
+ */
+export type ApplianceChange = {
+	power?: string,
+	utilisation?: string,
+};
+
+/**
+ *  What creates an appliance: its name, its rated power in kW (`6`, `3,5 kW`) and its utilisation
+ *  in percent (`60`, `60 %`), each as typed; a utilisation left blank is 100 %.
+ */
+export type ApplianceCreation = {
+	name: string,
+	power: string,
+	utilisation: string,
+};
+
 /**  The appliance a step uses as its page shows it: its name as it is written, and its time. */
 export type ApplianceOfAStep = {
 	name: string,
 	time: TimeOfAStep,
+};
+
+/**  What renames an appliance: its name as typed. */
+export type ApplianceRenaming = {
+	name: string,
 };
 
 /**
@@ -811,6 +851,13 @@ export type ErrorDto =
 { kind: "date_already_has_a_value"; message: string; data: DateTaken } | 
 /**  The setting has no dated value that has the identifier. */
 { kind: "unknown_dated_value"; message: string } | 
+/**
+ *  Another appliance has the name, whatever its accents and the case of its letters: the
+ *  field it is on, `name`.
+ */
+{ kind: "appliance_name_already_used"; message: string; data: RefusedField } | 
+/**  No appliance has the identifier. */
+{ kind: "unknown_appliance"; message: string } | 
 /**  The provider of the assistant refused its key: nothing is kept. */
 { kind: "key_refused"; message: string } | 
 /**  The provider of the assistant could not be reached: nothing is kept. */
@@ -1110,7 +1157,21 @@ export type JournalQuery = {
  *  Which sentences of the catalog say a change, by the kind of its object: `other` for a kind the
  *  journal does not tell.
  */
-export type JournalSaid = "article" | "supplier" | "offer" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "venue" | "fixedCharge" | "fixedChargeAmount" | "targetHourlyRate" | "productionHours" | "other";
+export type JournalSaid = "article" | "supplier" | "offer" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "venue" | "fixedCharge" | "fixedChargeAmount" | "targetHourlyRate" | "productionHours" | "appliance" | "kwhPrice" | "other";
+
+/**  What corrects a dated price of the kWh: its amount as typed. Its date does not change. */
+export type KwhPriceCorrection = {
+	amount: string,
+};
+
+/**
+ *  What sets the price of the kWh from a day: the day as typed in French (`1er août 2026`) or as
+ *  the wire writes it, and the amount as typed, above zero (`0,25`, `0,2516 €`).
+ */
+export type KwhPriceSetting = {
+	date: string,
+	amount: string,
+};
 
 /**
  *  The last export written from this station: its day at the station written (`4 déc. 2026`), its
@@ -1738,6 +1799,19 @@ export type ShareOfALine = {
 };
 
 /**
+ *  An appliance of the venue: its name, its rated power written (`6 kW`) and as its field holds it
+ *  (`6`), and its utilisation written (`60 %`) and as its field holds it (`60`).
+ */
+export type ShownAppliance = {
+	id: string,
+	name: string,
+	power: string,
+	powerValue: string,
+	utilisation: string,
+	utilisationValue: string,
+};
+
+/**
  *  An article as its line in the list shows it: its name, its type and the key of its icon, how
  *  many offers it has, as
  *  a number the screen decides by and written (`2 offres`), its preferred offer, `null` without an
@@ -1883,6 +1957,31 @@ export type ShownJournalPage = {
 	days: ShownJournalDay[],
 	next: string | null,
 	addedShown: string | null,
+};
+
+/**
+ *  The price of the kWh, excluding tax, on a day, today at the venue: that day as the wire writes
+ *  it, the price of that day (`0,25 €`), `null` without one, and its history, from the latest.
+ *  Each write of the price answers it read again.
+ */
+export type ShownKwhPrice = {
+	day: string,
+	amount: string | null,
+	values: ShownKwhPriceValue[],
+};
+
+/**
+ *  A dated price of the kWh as its history shows it: its amount written as the bill gives it
+ *  (`0,25 €`, `0,2516 €`) and as its field holds it (`0,25`), and the days it holds (`depuis le 1er
+ *  août 2026`, `du 1er mars au 31 juil.`, `à partir du 1er janv. 2027`).
+ */
+export type ShownKwhPriceValue = {
+	id: string,
+	date: string,
+	amount: string,
+	value: string,
+	held: string,
+	standing: HeldStanding,
 };
 
 /**

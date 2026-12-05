@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-create-appliance"
+description = "Enables the create_appliance command without any pre-configured scope."
+commands.allow = ["create_appliance"]
+
+[[permission]]
+identifier = "deny-create-appliance"
+description = "Denies the create_appliance command without any pre-configured scope."
+commands.deny = ["create_appliance"]

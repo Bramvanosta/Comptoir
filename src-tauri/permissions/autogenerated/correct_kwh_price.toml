@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-correct-kwh-price"
+description = "Enables the correct_kwh_price command without any pre-configured scope."
+commands.allow = ["correct_kwh_price"]
+
+[[permission]]
+identifier = "deny-correct-kwh-price"
+description = "Denies the correct_kwh_price command without any pre-configured scope."
+commands.deny = ["correct_kwh_price"]

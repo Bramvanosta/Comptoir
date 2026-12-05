@@ -8,11 +8,12 @@
 use comptoir_journal::{ChangeAction, FieldChange, ObjectName};
 use comptoir_kernel::{
     Amount, CalendarDay, Duration, QuantityWireForm, RatioWireForm, Unit, said_day, shown_amount,
-    shown_minutes, shown_percentage, shown_quantity, shown_quantity_value,
+    shown_amount_of_a_bill, shown_minutes, shown_percentage, shown_quantity, shown_quantity_value,
 };
 use comptoir_profitability::{
-    FIXED_CHARGE_AMOUNT_OBJECT_KIND, FIXED_CHARGE_OBJECT_KIND, PRODUCTION_HOURS_OBJECT_KIND,
-    TARGET_HOURLY_RATE_OBJECT_KIND, VENUE_OBJECT_KIND,
+    APPLIANCE_OBJECT_KIND, FIXED_CHARGE_AMOUNT_OBJECT_KIND, FIXED_CHARGE_OBJECT_KIND,
+    KWH_PRICE_OBJECT_KIND, PRODUCTION_HOURS_OBJECT_KIND, TARGET_HOURLY_RATE_OBJECT_KIND,
+    VENUE_OBJECT_KIND,
 };
 use comptoir_purchasing::{
     ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND, SUPPLIER_OBJECT_KIND,
@@ -67,6 +68,12 @@ enum Shape {
     HoursPerWeek,
     /// The weeks worked in a year: `46 semaines par an`.
     WeeksPerYear,
+    /// The rated power of an appliance: `6 kW`.
+    Kilowatts,
+    /// The utilisation of an appliance, as it was typed: `60 %`, `62,5 %`.
+    Utilisation,
+    /// A price of the kWh, as its bill gives it: `0,2516 €`.
+    AmountOfABill,
 }
 
 /// A field a detail says: its shape, and its label unless its value says what it is.
@@ -112,7 +119,7 @@ struct Kind {
     named_by: Option<&'static str>,
 }
 
-static KINDS: [Kind; 13] = [
+static KINDS: [Kind; 15] = [
     Kind {
         kind: ARTICLE_OBJECT_KIND,
         said: JournalSaid::Article,
@@ -230,6 +237,22 @@ static KINDS: [Kind; 13] = [
         ],
         named_by: Some(DATE),
     },
+    Kind {
+        kind: APPLIANCE_OBJECT_KIND,
+        said: JournalSaid::Appliance,
+        fields: &[
+            NAME,
+            labelled("power", Shape::Kilowatts, "Puissance"),
+            labelled("utilisation", Shape::Utilisation, "Utilisation"),
+        ],
+        named_by: Some("name"),
+    },
+    Kind {
+        kind: KWH_PRICE_OBJECT_KIND,
+        said: JournalSaid::KwhPrice,
+        fields: &[unlabelled(AMOUNT, Shape::AmountOfABill)],
+        named_by: Some(DATE),
+    },
 ];
 
 fn kind_of(kind: &str) -> Option<&'static Kind> {
@@ -257,7 +280,12 @@ pub fn names_shown(kind: &str, names: &[ObjectName]) -> JournalNamesShown {
         .iter()
         .position(|named| named.kind == RECIPE_OBJECT_KIND);
     // A dated value of a setting of the work is named by its day, said as a sentence says it.
-    let dated = [TARGET_HOURLY_RATE_OBJECT_KIND, PRODUCTION_HOURS_OBJECT_KIND].contains(&kind);
+    let dated = [
+        TARGET_HOURLY_RATE_OBJECT_KIND,
+        PRODUCTION_HOURS_OBJECT_KIND,
+        KWH_PRICE_OBJECT_KIND,
+    ]
+    .contains(&kind);
     let name = of_kind(kind);
     JournalNamesShown {
         name: match CalendarDay::parse(&name) {
@@ -368,6 +396,15 @@ fn value_said(shape: Shape, value: Option<&Value>, companion: Option<&Value>) ->
             ratio_of(value).map(|hours| format!("{} h par semaine", shown_quantity_value(&hours)))
         }
         Shape::WeeksPerYear => safe_integer(value).map(|weeks| format!("{weeks} semaines par an")),
+        Shape::Kilowatts => {
+            ratio_of(value).map(|power| format!("{}\u{A0}kW", shown_quantity_value(&power)))
+        }
+        Shape::Utilisation => {
+            ratio_of(value).map(|percent| format!("{}\u{A0}%", shown_quantity_value(&percent)))
+        }
+        Shape::AmountOfABill => {
+            ratio_of(value).map(|euros| shown_amount_of_a_bill(&Amount::of_euros(euros)))
+        }
         Shape::Percent => ratio_of(value).map(|percent| shown_percentage(&percent)),
         Shape::Minutes => safe_integer(value)
             .and_then(|minutes| Duration::of_minutes(minutes, "a time of the journal").ok())

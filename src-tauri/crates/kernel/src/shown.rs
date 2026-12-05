@@ -197,6 +197,33 @@ pub fn shown_amount_value(amount: &Amount) -> String {
     shown_decimal(amount.euros(), CENTS)
 }
 
+/// The most decimals an amount typed from a bill is written with: a price of the kWh is given to
+/// the ten-thousandth of a euro (`0,2516`), and two more keep what a person might type.
+const DECIMALS_OF_A_BILL: u32 = 6;
+
+/// An amount in euros as a bill writes it, without its symbol: to the cent at least, with the
+/// decimals it has beyond, six at most, the zeros after the cents dropped: `0,25`, `0,2516`. What
+/// a field holds for a person to change a price of the kWh.
+pub fn shown_amount_of_a_bill_value(amount: &Amount) -> String {
+    let shown = shown_decimal(amount.euros(), DECIMALS_OF_A_BILL);
+    let Some((whole, fraction)) = shown.split_once(DECIMAL_SEPARATOR) else {
+        return shown;
+    };
+    let cents = usize::try_from(CENTS).expect("two decimals fit a usize");
+    let trimmed = fraction.trim_end_matches('0');
+    let fraction = if trimmed.len() < cents {
+        &fraction[..cents]
+    } else {
+        trimmed
+    };
+    format!("{whole}{DECIMAL_SEPARATOR}{fraction}")
+}
+
+/// An amount in euros as a bill writes it: `0,25 €`, `0,2516 €`.
+pub fn shown_amount_of_a_bill(amount: &Amount) -> String {
+    format!("{}{EURO}", shown_amount_of_a_bill_value(amount))
+}
+
 /// The decimals that show the first two significant digits of a number below one cent and above
 /// zero (`0,0045`): its first significant decimal, then one more.
 fn decimals_of_two_significant_digits(value: &Ratio) -> u32 {
