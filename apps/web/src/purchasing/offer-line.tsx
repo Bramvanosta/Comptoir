@@ -83,6 +83,7 @@ export function OfferLine({
       title={offer.supplier.name}
       subtitle={descriptionOf(t, offer)}
       isWrapped
+      isEndUnderTitle
       isSelected={offer.isPreferred}
       {...(ref === undefined ? {} : { ref })}
     >

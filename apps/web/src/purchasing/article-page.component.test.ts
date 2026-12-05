@@ -1053,6 +1053,23 @@ test("CPT-06.7 AC4, rc5 entry 30: the deletion of the preferred offer of an arti
   await keepScreen(page);
 });
 
+test("Recette rc.5: the name of a supplier takes the whole width of its offer, Retenir and the bin beside the subtitle under it", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-name-whole", OF_THE_MOCKUP);
+
+  const line = offerLines(page).nth(1);
+  const name = line.locator(".ui-row-text > b");
+  await expect(name).toHaveText("Grossiste exemple");
+  const nameBox = await name.boundingBox();
+  const lineHeight = await name.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).lineHeight),
+  );
+  expect(nameBox?.height).toBeLessThanOrEqual(lineHeight);
+  const choose = await line.getByRole("button", { name: /^Retenir/u }).boundingBox();
+  expect(choose?.y).toBeGreaterThanOrEqual((nameBox?.y ?? 0) + (nameBox?.height ?? 0));
+});
+
 // The states of an article on the screen of the mockup (Prune A, CPT-25.21): its fifteen
 // articles, the butter selected with its two offers, its three prices and its six recipes.
 

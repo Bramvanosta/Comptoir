@@ -71,6 +71,11 @@ export type ListRowProps = {
    */
   readonly isWrapped?: boolean;
   /**
+   * The controls beside the subtitle rather than beside the title, which then takes the whole width
+   * of the row: for a title the controls would cut short.
+   */
+  readonly isEndUnderTitle?: boolean;
+  /**
    * What chooses the object of the row, to open it in the inspector: the whole row is then a
    * button, `aria-current` on the one selected, and holds no control of its own.
    */
@@ -103,11 +108,13 @@ export function ListRow({
   isFlagged = false,
   isTop = false,
   isWrapped = false,
+  isEndUnderTitle = false,
   onSelect,
   selectRef,
   children,
   ref,
 }: ListRowProps): ReactElement {
+  const end = children === undefined ? null : <span className="ui-row-end">{children}</span>;
   const parts = (
     <>
       {number === undefined ? null : <span className="ui-row-number">{number}</span>}
@@ -117,8 +124,9 @@ export function ListRow({
         subtitle={subtitle}
         subtitleTone={subtitleTone}
         isWrapped={isWrapped}
+        {...(isEndUnderTitle ? { end } : {})}
       />
-      {children === undefined ? null : <span className="ui-row-end">{children}</span>}
+      {isEndUnderTitle ? null : end}
       {value === undefined ? null : (
         <span className={isFigure ? "ui-row-figure" : "ui-row-value"} data-tone={toneOf(valueTone)}>
           {value}
@@ -160,16 +168,28 @@ export function RowText({
   subtitle,
   subtitleTone = RowTone.Plain,
   isWrapped = false,
+  end,
 }: {
   readonly title: ReactNode;
   readonly subtitle?: ReactNode;
   readonly subtitleTone?: RowTone;
   readonly isWrapped?: boolean;
+  /** The controls of the row, beside the subtitle, under a title as wide as the row. */
+  readonly end?: ReactNode;
 }): ReactElement {
+  const under =
+    subtitle === undefined ? null : <small data-tone={toneOf(subtitleTone)}>{subtitle}</small>;
   return (
     <span className="ui-row-text" data-wrapped={isWrapped ? "" : undefined}>
       <b>{title}</b>
-      {subtitle === undefined ? null : <small data-tone={toneOf(subtitleTone)}>{subtitle}</small>}
+      {end === undefined ? (
+        under
+      ) : (
+        <span className="ui-row-under">
+          {under}
+          {end}
+        </span>
+      )}
     </span>
   );
 }
