@@ -1,5 +1,7 @@
 /* The styles of every component of the package, in one entry. They read the tokens, which the
-   application brings with `tokens.css`. */
+   application brings with `tokens.css`. The motions of the icons come with them, played when what
+   holds an icon is hovered. */
+@import "@comptoir/icons/motions.css";
 @import "./label.css";
 @import "./segmented.css";
 @import "./popup.css";

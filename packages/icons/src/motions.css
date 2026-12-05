@@ -1,0 +1,488 @@
+/* The motions of the icons. Written by `pnpm icons:write` from docs/design/prune-a/build, never by hand.
+   An icon plays its motion once when what holds it ([data-icon-holder]) is hovered: the motion of
+   its group on the whole icon, or its own moves on its parts, and none when the system asks to
+   reduce motion. */
+.icon[data-motion] {
+  transform-origin: 50% 75%;
+}
+.icon .icon-m-buzz {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-beat {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-beat-late {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-whisk {
+  transform-box: view-box;
+  transform-origin: 12px 22px;
+}
+.icon .icon-m-stir {
+  transform-box: view-box;
+  transform-origin: 10px 9px;
+}
+.icon .icon-m-jiggle {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.icon .icon-m-press {
+  transform-box: view-box;
+  transform-origin: 12px 13px;
+}
+.icon .icon-m-blink {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-lid {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.icon .icon-m-sift {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-fall {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+}
+.icon .icon-m-heat {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-heat-late {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-hop {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.icon .icon-m-hop-late {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.icon .icon-m-spread {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-roll {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-squeeze {
+  transform-box: view-box;
+  transform-origin: 18px 18px;
+}
+.icon .icon-m-pour {
+  transform-box: view-box;
+  transform-origin: 4px 12px;
+}
+.icon .icon-m-steam {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.icon .icon-m-peak {
+  transform-box: view-box;
+  transform-origin: 12px 12.5px;
+}
+.icon .icon-m-flicker {
+  transform-box: view-box;
+  transform-origin: 12px 21px;
+}
+.icon .icon-m-turn {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+.icon .icon-m-tick {
+  transform-box: view-box;
+  transform-origin: 12px 14px;
+}
+.icon .icon-m-flip {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+.icon .icon-m-flip-up {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-crown {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.icon .icon-m-lift {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.icon .icon-m-salt {
+  transform-box: view-box;
+  transform-origin: 12px 14px;
+}
+.icon .icon-m-dunk {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-sip {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-chop {
+  transform-box: view-box;
+  transform-origin: 21px 12px;
+}
+.icon .icon-m-press-cut {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-torch {
+  transform-box: view-box;
+  transform-origin: 17px 7px;
+}
+.icon .icon-m-rock {
+  transform-box: view-box;
+  transform-origin: 12px 21px;
+}
+.icon .icon-m-pulse {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-turn72 {
+  transform-box: view-box;
+  transform-origin: 12px 12.6px;
+}
+.icon .icon-m-turn45 {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+.icon .icon-m-drive {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-swing-tag {
+  transform-box: view-box;
+  transform-origin: 7.5px 7.5px;
+}
+.icon .icon-m-squish {
+  transform-box: view-box;
+  transform-origin: 12px 20px;
+}
+.icon .icon-m-sprinkle {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-wiggle {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.icon .icon-m-spin {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-spin-v {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+.icon .icon-m-slide {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-swim {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+.icon .icon-m-dangle {
+  transform-box: view-box;
+  transform-origin: 12px 3px;
+}
+.icon .icon-m-grow {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.icon .icon-m-drip {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+}
+.icon .icon-m-toast {
+  transform-box: view-box;
+  transform-origin: 12px 22px;
+}
+.icon .icon-m-snip-a {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+.icon .icon-m-snip-b {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+.icon .icon-m-print {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.icon .icon-m-swing {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+.icon .icon-m-sway-stalk {
+  transform-box: view-box;
+  transform-origin: 3px 21px;
+}
+.icon .icon-m-flutter {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-icon-holder]:hover .icon[data-motion] {
+    animation: icon-pop .5s ease-out;
+  }
+  [data-icon-holder]:hover .icon[data-motion="hop"] {
+    animation: icon-hop .6s cubic-bezier(.3, .7, .4, 1);
+  }
+  [data-icon-holder]:hover .icon[data-motion="sway"] {
+    animation: icon-sway .8s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon[data-motion="tilt"] {
+    animation: icon-tilt .7s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon[data-motion="shake"] {
+    animation: icon-shake .6s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon[data-motion="own"] {
+    animation: none;
+  }
+  [data-icon-holder]:hover .icon .icon-m-buzz {
+    animation: icon-m-buzz .08s linear 8;
+  }
+  [data-icon-holder]:hover .icon .icon-m-beat {
+    animation: icon-m-beat .16s linear 4;
+  }
+  [data-icon-holder]:hover .icon .icon-m-beat-late {
+    animation: icon-m-beat-late .16s linear .08s 4;
+  }
+  [data-icon-holder]:hover .icon .icon-m-whisk {
+    animation: icon-m-whisk .32s ease-in-out 2;
+  }
+  [data-icon-holder]:hover .icon .icon-m-stir {
+    animation: icon-m-stir .22s ease-in-out 3;
+  }
+  [data-icon-holder]:hover .icon .icon-m-jiggle {
+    animation: icon-m-jiggle .22s ease-in-out 3;
+  }
+  [data-icon-holder]:hover .icon .icon-m-press {
+    animation: icon-m-press .6s cubic-bezier(.3,.7,.4,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-blink {
+    animation: icon-m-blink .24s linear 3;
+  }
+  [data-icon-holder]:hover .icon .icon-m-lid {
+    animation: icon-m-lid .16s ease-in-out 4;
+  }
+  [data-icon-holder]:hover .icon .icon-m-sift {
+    animation: icon-m-sift .14s linear 4;
+  }
+  [data-icon-holder]:hover .icon .icon-m-fall {
+    animation: icon-m-fall .55s ease-in 2;
+  }
+  [data-icon-holder]:hover .icon .icon-m-heat {
+    animation: icon-m-heat .5s ease-in-out 2;
+  }
+  [data-icon-holder]:hover .icon .icon-m-heat-late {
+    animation: icon-m-heat-late .5s ease-in-out .2s 2;
+  }
+  [data-icon-holder]:hover .icon .icon-m-hop {
+    animation: icon-m-hop .4s cubic-bezier(.3,.7,.4,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-hop-late {
+    animation: icon-m-hop-late .4s cubic-bezier(.3,.7,.4,1) .15s;
+  }
+  [data-icon-holder]:hover .icon .icon-m-spread {
+    animation: icon-m-spread .45s ease-in-out 2;
+  }
+  [data-icon-holder]:hover .icon .icon-m-roll {
+    animation: icon-m-roll .5s ease-in-out 2;
+  }
+  [data-icon-holder]:hover .icon .icon-m-squeeze {
+    animation: icon-m-squeeze .35s ease-in-out 2;
+  }
+  [data-icon-holder]:hover .icon .icon-m-pour {
+    animation: icon-m-pour .9s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-steam {
+    animation: icon-m-steam .6s ease-out 2;
+  }
+  [data-icon-holder]:hover .icon .icon-m-peak {
+    animation: icon-m-peak .26s ease-in-out 3;
+  }
+  [data-icon-holder]:hover .icon .icon-m-flicker {
+    animation: icon-m-flicker .24s linear 3;
+  }
+  [data-icon-holder]:hover .icon .icon-m-turn {
+    animation: icon-m-turn .8s cubic-bezier(.3,.7,.4,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-tick {
+    animation: icon-m-tick .9s cubic-bezier(.5,0,.3,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-flip {
+    animation: icon-m-flip .8s cubic-bezier(.5,0,.3,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-flip-up {
+    animation: icon-m-flip-up .7s cubic-bezier(.3,.7,.4,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-crown {
+    animation: icon-m-crown .7s cubic-bezier(.3,.7,.4,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-lift {
+    animation: icon-m-lift .7s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-salt {
+    animation: icon-m-salt 1s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-dunk {
+    animation: icon-m-dunk .35s ease-in-out 2;
+  }
+  [data-icon-holder]:hover .icon .icon-m-sip {
+    animation: icon-m-sip .8s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-chop {
+    animation: icon-m-chop .22s ease-in 3;
+  }
+  [data-icon-holder]:hover .icon .icon-m-press-cut {
+    animation: icon-m-press-cut .45s cubic-bezier(.3,.7,.4,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-torch {
+    animation: icon-m-torch .2s linear 4;
+  }
+  [data-icon-holder]:hover .icon .icon-m-rock {
+    animation: icon-m-rock .3s ease-in-out 3;
+  }
+  [data-icon-holder]:hover .icon .icon-m-pulse {
+    animation: icon-m-pulse .8s ease-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-turn72 {
+    animation: icon-m-turn72 .8s cubic-bezier(.3,.7,.4,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-turn45 {
+    animation: icon-m-turn45 .9s cubic-bezier(.3,.7,.4,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-drive {
+    animation: icon-m-drive .6s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-swing-tag {
+    animation: icon-m-swing-tag .9s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-squish {
+    animation: icon-m-squish .55s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-sprinkle {
+    animation: icon-m-sprinkle .45s ease-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-wiggle {
+    animation: icon-m-wiggle .26s ease-in-out 3;
+  }
+  [data-icon-holder]:hover .icon .icon-m-spin {
+    animation: icon-m-spin .9s cubic-bezier(.4,0,.2,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-spin-v {
+    animation: icon-m-spin-v .9s cubic-bezier(.4,0,.2,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-slide {
+    animation: icon-m-slide .7s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-swim {
+    animation: icon-m-swim .3s ease-in-out 3;
+  }
+  [data-icon-holder]:hover .icon .icon-m-dangle {
+    animation: icon-m-dangle .9s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-grow {
+    animation: icon-m-grow .6s cubic-bezier(.3,.7,.4,1);
+  }
+  [data-icon-holder]:hover .icon .icon-m-drip {
+    animation: icon-m-drip .6s ease-in-out 2;
+  }
+  [data-icon-holder]:hover .icon .icon-m-toast {
+    animation: icon-m-toast .7s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-snip-a {
+    animation: icon-m-snip-a .2s ease-in-out 3;
+  }
+  [data-icon-holder]:hover .icon .icon-m-snip-b {
+    animation: icon-m-snip-b .2s ease-in-out 3;
+  }
+  [data-icon-holder]:hover .icon .icon-m-print {
+    animation: icon-m-print .6s ease-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-swing {
+    animation: icon-m-swing .8s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-sway-stalk {
+    animation: icon-m-sway-stalk .8s ease-in-out;
+  }
+  [data-icon-holder]:hover .icon .icon-m-flutter {
+    animation: icon-m-flutter .9s ease-in-out;
+  }
+}
+@keyframes icon-hop { 0% { transform: none; } 30% { transform: translateY(-3px) scale(1.06, .95); } 55% { transform: translateY(0) scale(.95, 1.05); } 75% { transform: translateY(-1px); } 100% { transform: none; } }
+@keyframes icon-sway { 0%, 100% { transform: none; } 25% { transform: rotate(-10deg); } 60% { transform: rotate(7deg); } 85% { transform: rotate(-3deg); } }
+@keyframes icon-tilt { 0%, 100% { transform: none; } 35% { transform: rotate(-12deg) translateY(-1px); } 70% { transform: rotate(4deg); } }
+@keyframes icon-shake { 0%, 100% { transform: none; } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(4deg); } }
+@keyframes icon-pop { 0%, 100% { transform: none; } 40% { transform: scale(1.16); } 70% { transform: scale(.96); } }
+@keyframes icon-m-buzz { 0%,100%{transform:none}25%{transform:translate(-.4px,.3px)}50%{transform:translate(.4px,-.3px)}75%{transform:translate(-.3px,-.3px)} }
+@keyframes icon-m-beat { 0%,100%{transform:none}50%{transform:scaleX(-1)} }
+@keyframes icon-m-beat-late { 0%,100%{transform:none}50%{transform:scaleX(-1)} }
+@keyframes icon-m-whisk { 0%,100%{transform:none}25%{transform:rotate(-16deg)}75%{transform:rotate(16deg)} }
+@keyframes icon-m-stir { 0%,100%{transform:none}25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)} }
+@keyframes icon-m-jiggle { 0%,100%{transform:none}50%{transform:scaleY(.94)} }
+@keyframes icon-m-press { 0%,100%{transform:none}35%{transform:translateY(1.6px)}65%{transform:translateY(-.4px)} }
+@keyframes icon-m-blink { 0%,100%{opacity:1}50%{opacity:.15} }
+@keyframes icon-m-lid { 0%,100%{transform:none}50%{transform:translateY(-1.4px) rotate(-8deg)} }
+@keyframes icon-m-sift { 0%,100%{transform:none}25%{transform:translateX(-1px)}75%{transform:translateX(1px)} }
+@keyframes icon-m-fall { 0%{transform:translateY(-2px);opacity:0}30%{opacity:1}100%{transform:translateY(2.5px);opacity:0} }
+@keyframes icon-m-heat { 0%,100%{transform:none}50%{transform:scale(1.14)} }
+@keyframes icon-m-heat-late { 0%,100%{transform:none}50%{transform:scale(1.18)} }
+@keyframes icon-m-hop { 0%,100%{transform:none}40%{transform:translateY(-2.2px)} }
+@keyframes icon-m-hop-late { 0%,100%{transform:none}40%{transform:translateY(-2.2px)} }
+@keyframes icon-m-spread { 0%,100%{transform:none}30%{transform:translateX(-1.6px)}70%{transform:translateX(1.6px)} }
+@keyframes icon-m-roll { 0%,100%{transform:none}30%{transform:translate(-1.6px,1.6px)}70%{transform:translate(1.6px,-1.6px)} }
+@keyframes icon-m-squeeze { 0%,100%{transform:none}45%{transform:scale(.9)} }
+@keyframes icon-m-pour { 0%,100%{transform:none}35%,65%{transform:rotate(-16deg)} }
+@keyframes icon-m-steam { 0%{transform:none;opacity:1}100%{transform:translateY(-2.5px);opacity:0} }
+@keyframes icon-m-peak { 0%,100%{transform:none}25%{transform:rotate(-12deg)}75%{transform:rotate(10deg)} }
+@keyframes icon-m-flicker { 0%,100%{transform:none}25%{transform:scale(1.05,.88)}50%{transform:scale(.96,1.06)}75%{transform:scale(1.03,.94)} }
+@keyframes icon-m-turn { 0%{transform:none}100%{transform:rotate(60deg)} }
+@keyframes icon-m-tick { 0%{transform:none}100%{transform:rotate(360deg)} }
+@keyframes icon-m-flip { 0%{transform:none}100%{transform:rotate(180deg)} }
+@keyframes icon-m-flip-up { 0%,100%{transform:none}50%{transform:translateY(-3.5px) scaleY(-1)} }
+@keyframes icon-m-crown { 0%,100%{transform:none}35%{transform:translateY(-3px) rotate(-8deg)}65%{transform:translateY(-1px) rotate(5deg)} }
+@keyframes icon-m-lift { 0%,100%{transform:none}40%,60%{transform:translateY(-2.5px)} }
+@keyframes icon-m-salt { 0%,100%{transform:none}25%{transform:rotate(-150deg)}40%{transform:rotate(-135deg)}55%{transform:rotate(-150deg)}70%{transform:rotate(-135deg)} }
+@keyframes icon-m-dunk { 0%,100%{transform:none}50%{transform:translateY(2px)} }
+@keyframes icon-m-sip { 0%,100%{transform:none}50%{transform:translateY(2.5px)} }
+@keyframes icon-m-chop { 0%,100%{transform:none}50%{transform:rotate(-10deg)} }
+@keyframes icon-m-press-cut { 0%,100%{transform:none}40%{transform:translateY(1.5px) scale(.92)} }
+@keyframes icon-m-torch { 0%,100%{transform:none}25%{transform:scale(1.15,.85)}50%{transform:scale(.9,1.12)}75%{transform:scale(1.1,.92)} }
+@keyframes icon-m-rock { 0%,100%{transform:none}25%{transform:rotate(-10deg)}75%{transform:rotate(10deg)} }
+@keyframes icon-m-pulse { 0%,100%{transform:none}20%{transform:scale(1.2)}40%{transform:scale(.95)}60%{transform:scale(1.14)} }
+@keyframes icon-m-turn72 { 0%{transform:none}100%{transform:rotate(72deg)} }
+@keyframes icon-m-turn45 { 0%{transform:none}100%{transform:rotate(90deg)} }
+@keyframes icon-m-drive { 0%,100%{transform:none}30%{transform:translateX(-1.5px)}60%{transform:translateX(2px)} }
+@keyframes icon-m-swing-tag { 0%,100%{transform:none}25%{transform:rotate(14deg)}60%{transform:rotate(-8deg)}85%{transform:rotate(3deg)} }
+@keyframes icon-m-squish { 0%,100%{transform:none}30%{transform:scale(1.07,.9)}60%{transform:scale(.96,1.05)} }
+@keyframes icon-m-sprinkle { 0%,100%{transform:none}40%{transform:scale(1.8)} }
+@keyframes icon-m-wiggle { 0%,100%{transform:none}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)} }
+@keyframes icon-m-spin { 0%{transform:none}100%{transform:rotate(360deg)} }
+@keyframes icon-m-spin-v { 0%{transform:none}100%{transform:rotate(360deg)} }
+@keyframes icon-m-slide { 0%,100%{transform:none}40%,60%{transform:translateX(2px)} }
+@keyframes icon-m-swim { 0%,100%{transform:none}25%{transform:translateX(-1px) rotate(-7deg)}75%{transform:translateX(1px) rotate(7deg)} }
+@keyframes icon-m-dangle { 0%,100%{transform:none}25%{transform:rotate(-10deg)}60%{transform:rotate(7deg)}85%{transform:rotate(-3deg)} }
+@keyframes icon-m-grow { 0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:none} }
+@keyframes icon-m-drip { 0%,100%{transform:none}50%{transform:scaleY(1.5)} }
+@keyframes icon-m-toast { 0%,100%{transform:none}30%{transform:rotate(-14deg)}50%{transform:rotate(-10deg)} }
+@keyframes icon-m-snip-a { 0%,100%{transform:none}50%{transform:rotate(9deg)} }
+@keyframes icon-m-snip-b { 0%,100%{transform:none}50%{transform:rotate(-9deg)} }
+@keyframes icon-m-print { 0%{transform:translateY(-3px);opacity:.3}60%{transform:translateY(.5px);opacity:1}100%{transform:none} }
+@keyframes icon-m-swing { 0%,100%{transform:none}25%{transform:rotate(-14deg)}60%{transform:rotate(10deg)}85%{transform:rotate(-4deg)} }
+@keyframes icon-m-sway-stalk { 0%,100%{transform:none}30%{transform:rotate(-7deg)}70%{transform:rotate(5deg)} }
+@keyframes icon-m-flutter { 0%,100%{transform:none}30%{transform:translate(1px,1.5px) rotate(12deg)}65%{transform:translate(-1px,2.5px) rotate(-8deg)} }

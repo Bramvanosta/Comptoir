@@ -1,7 +1,9 @@
-import TriangleAlertIcon from "lucide-react/icons/triangle-alert";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
+import { iconOf } from "../icons.tsx";
 import { Badge, BadgeColour } from "./badge.tsx";
+
+const TriangleAlertIcon = iconOf("triangle-alert");
 
 it("a badge without a label is hidden from assistive technology, icon included", () => {
   const markup = renderToStaticMarkup(

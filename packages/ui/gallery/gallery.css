@@ -174,3 +174,18 @@ h1 {
 .rows li:last-child {
   border-bottom: 0;
 }
+
+/* The catalogue of the icons, group by group, each under its name. */
+.catalogue {
+  display: grid;
+  row-gap: var(--space-16);
+  width: 1160px;
+  max-width: 100%;
+}
+
+.catalogue h2 {
+  margin: 0 0 var(--space-8);
+  font-size: var(--caption-size);
+  font-weight: 600;
+  color: var(--muted);
+}

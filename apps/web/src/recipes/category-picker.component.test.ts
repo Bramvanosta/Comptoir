@@ -153,7 +153,10 @@ test("CPT-07.13 AC1: another category chosen is the recipe's: the header, its ba
     "data-colour",
     "cat-copper",
   );
-  await expect(page.locator(".recipe-page-title .ui-badge svg")).toHaveClass(/lucide-croissant/u);
+  await expect(page.locator(".recipe-page-title .ui-badge svg")).toHaveAttribute(
+    "data-icon",
+    "croissant",
+  );
 
   answerTheRecipes(page, {
     lines: [
