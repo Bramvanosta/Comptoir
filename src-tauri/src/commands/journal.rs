@@ -231,6 +231,27 @@ fn person_shown(station: StationId, this_station: StationId) -> String {
     format!("{ANOTHER_STATION} {}", &identifier[end..])
 }
 
+/// The name the screen says of a client of Claude, whatever the client declared.
+const CLAUDE: &str = "Claude";
+
+/// How the names a client of Claude declares begin (`claude-ai`, `claude-code`, `Claude Desktop`,
+/// `local-agent-mode-comptoir`), compared without case.
+const CLIENTS_OF_CLAUDE: [&str; 2] = ["claude", "local-agent-mode"];
+
+/// The name the screen says of an assistant: `Claude` for a client of Claude, the name it declared
+/// otherwise, which the journal keeps in either case.
+fn assistant_shown(declared: &str) -> String {
+    let declared_lowercase = declared.to_lowercase();
+    if CLIENTS_OF_CLAUDE
+        .iter()
+        .any(|start| declared_lowercase.starts_with(start))
+    {
+        CLAUDE.to_string()
+    } else {
+        declared.to_string()
+    }
+}
+
 fn actor_of(actor: &ActorKey, this_station: StationId) -> JournalActor {
     let key = actor.to_string();
     match actor {
@@ -243,6 +264,7 @@ fn actor_of(actor: &ActorKey, this_station: StationId) -> JournalActor {
             key,
             name: name.clone(),
             station: station.uuid().hyphenated().to_string(),
+            name_shown: assistant_shown(name),
         },
         ActorKey::System { name } => JournalActor::System {
             key,
@@ -364,5 +386,27 @@ pub mod tauri_commands {
     #[specta::specta]
     pub async fn list_actors(journal: State<'_, Journal>) -> Result<JournalActors, ErrorDto> {
         super::list_actors_inner(&journal.ports().await?).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::assistant_shown;
+
+    #[test]
+    fn a_client_of_claude_is_said_claude_whatever_it_declared() {
+        for declared in [
+            "local-agent-mode-comptoir",
+            "claude-ai",
+            "claude-code",
+            "Claude Desktop",
+        ] {
+            assert_eq!(assistant_shown(declared), "Claude", "{declared}");
+        }
+    }
+
+    #[test]
+    fn another_assistant_is_said_by_the_name_it_declared() {
+        assert_eq!(assistant_shown("Assistant exemple"), "Assistant exemple");
     }
 }

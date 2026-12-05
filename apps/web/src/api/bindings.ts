@@ -936,8 +936,11 @@ export type JournalAction = "created" | "changed" | "deleted";
 export type JournalActor = 
 /**  The person at a station, named as a change says it: `Ce poste`, `Autre poste 0002`. */
 { kind: "person"; key: string; station: string; nameShown: string } | 
-/**  An assistant on a station, with the name it declared, as it was then. */
-{ kind: "assistant"; key: string; name: string; station: string } | 
+/**
+ *  An assistant on a station, with the name it declared, as it was then, and the name the screen
+ *  says: `Claude` for a client of Claude, the name declared otherwise.
+ */
+{ kind: "assistant"; key: string; name: string; station: string; nameShown: string } | 
 /**  The system, named after what acted. */
 { kind: "system"; key: string; name: string };
 

@@ -14,7 +14,7 @@ export type { JournalActor, ShownJournalChange };
 
 /** The name of an actor, as the sentence and its chip say it, written by the core. */
 export function saidActor(actor: JournalActor): string {
-  return actor.kind === "person" ? actor.nameShown : actor.name;
+  return actor.kind === "system" ? actor.name : actor.nameShown;
 }
 
 /** Which of the names of a change is its object, said last: none for an object of no kind known. */

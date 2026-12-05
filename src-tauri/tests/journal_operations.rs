@@ -150,6 +150,7 @@ fn assistant_actor() -> Value {
         "key": format!("assistant:{STATION}:Assistant exemple"),
         "name": "Assistant exemple",
         "station": STATION,
+        "nameShown": "Assistant exemple",
     })
 }
 

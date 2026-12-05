@@ -35,7 +35,7 @@ const askForLastChange = async (): Promise<LastChange | null> => {
   const change = day?.changes[0];
   return day === undefined || change === undefined
     ? null
-    : { name: assistant.name, day: day.headingShown, time: change.time };
+    : { name: assistant.nameShown, day: day.headingShown, time: change.time };
 };
 
 const askForEntry = (): Promise<string> => desktopApi.readAssistantEntry();

@@ -1020,3 +1020,7 @@ Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5, shown that a pri
 ### The mode switch stays on the right
 
 Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5: the mode switch "Fiche technique / Édition" tried in the middle of the toolbar, as the choice of a view of Calendar ("je ne l'aime pas centré"). It stays among the actions on the right, as the mockups of 25.17 and 25.19 draw it.
+
+### An assistant of Claude said "Claude"
+
+Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5, shown that Activité named the assistant "local-agent-mode-comptoir", the name its client declared: a name a person reads, the clients known recognised. The journal keeps the name the client declared, in the key of the actor as before; the core writes beside it the name the screen says (`name_shown` of `JournalActor::Assistant`): "Claude" for a client of Claude, whose declared name begins with "claude" or "local-agent-mode" whatever its case (`claude-ai`, `claude-code`, `Claude Desktop`, `local-agent-mode-comptoir`), the name declared otherwise. Activité, its chips and Réglages say that name.
