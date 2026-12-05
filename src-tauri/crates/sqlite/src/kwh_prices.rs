@@ -1,5 +1,5 @@
 //! The price of the kWh of Profitability on SQLite, a history of dated values in the table
-//! `kwh_price` (migration 0020), kept and read as the settings of the work are
+//! `kwh_price` (migration 0024), kept and read as the settings of the work are
 //! (`work_settings.rs`): a row the domain refuses is a corrupted one, whose read fails rather than
 //! give a value half read. A unit holds the lock of writing from its first statement (`BEGIN
 //! IMMEDIATE`), so a read for a change is a plain read.

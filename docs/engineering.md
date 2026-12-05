@@ -1438,10 +1438,10 @@ name in French (`system_shown` in `src/journal.rs`).
 
 Since CPT-11.8 the appliances and the price of the kWh are kept on SQLite (`src/appliances.rs`,
 `src/kwh_prices.rs` of `comptoir-sqlite`). An appliance is a row of `appliance` (migration
-`0019_create_appliance.sql`), its name and its `folded_name`, unique (`appliance_folded_name_unique`)
+`0023_create_appliance.sql`), its name and its `folded_name`, unique (`appliance_folded_name_unique`)
 as a fixed charge's, its power in kW and its utilisation in percent each as two `TEXT` columns above
 zero; a utilisation above 100 % is held by the domain on each read, as a corrupted row. The price
-of the kWh is a row of `kwh_price` (migration `0020_create_kwh_price.sql`) per date, kept and read as
+of the kWh is a row of `kwh_price` (migration `0024_create_kwh_price.sql`) per date, kept and read as
 the target hourly rate is. Their contract suites run on both adapters
 (`tests/appliances_and_kwh_prices.rs` of `comptoir-sqlite`,
 `tests/appliances_and_kwh_prices_in_memory.rs` of `comptoir-profitability`). `VenueSettings` and

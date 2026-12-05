@@ -1,5 +1,5 @@
 -- The price of the kWh of the venue in Profitability (CPT-11.2, CPT-11.8), excluding tax, a history
--- of dated values as the settings of the work are (migration 0018): a value holds from its date
+-- of dated values as the settings of the work are (migration 0022): a value holds from its date
 -- on, until the next; the old ones are kept. The price of a day is the latest dated that day or
 -- before, which the application reads with the day given, never the date of the database. The
 -- identifiers are UUIDs written in lower case with hyphens, checked by their shape as in the table

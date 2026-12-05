@@ -1,4 +1,4 @@
-//! The appliances of Profitability on SQLite, in the table `appliance` (migration 0019), read back
+//! The appliances of Profitability on SQLite, in the table `appliance` (migration 0023), read back
 //! through the domain: a row the domain refuses, a utilisation above 100 % among them, is a
 //! corrupted one, whose read fails rather than give a value half read. A unit holds the lock of
 //! writing from its first statement (`BEGIN IMMEDIATE`), so a read for a change is a plain read.
