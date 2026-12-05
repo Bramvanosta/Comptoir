@@ -41,7 +41,7 @@ test("CPT-08.3 AC2 and AC3: a newer price saved on the preferred offer of the bu
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(BUTTER);
   await expect(page.getByText("Plaque de 1 kg à 9,40 €", { exact: true })).toBeVisible();
   await expect(prices(page).getByText("Plaque de 1 kg, depuis le 12 nov. 2026")).toBeVisible();
-  await expect(prices(page).getByLabel("Date", { exact: true })).toHaveValue("2026-11-30");
+  await expect(prices(page).getByLabel("Date", { exact: true })).toHaveValue("30 nov. 2026");
   await prices(page).getByRole("textbox", { name: "Nouveau prix" }).fill("11,40");
   await prices(page).getByRole("button", { name: "Enregistrer" }).click();
 

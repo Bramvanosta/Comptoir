@@ -189,12 +189,12 @@ test("CPT-06.8 AC4: a preferred offer without a price says so and shows the form
 
   await expect(panel(page)).toContainText("Aucun prix pour cette offre pour l'instant.");
   await expect(curve(page)).toHaveCount(0);
-  await expect(dateField(page)).toHaveValue("2026-11-30");
+  await expect(dateField(page)).toHaveValue("30 nov. 2026");
   await expect(amountField(page)).toBeVisible();
   await keepScreen(page);
 
   const first = aPrice(NEW_PRICE, "2026-11-30", 940);
-  adding(page, { date: "2026-11-30", amount: "9,40" }, first);
+  adding(page, { date: "30 nov. 2026", amount: "9,40" }, first);
   answerThePrices(
     page,
     thePricesOfAnOffer().listing([
@@ -277,7 +277,7 @@ test("CPT-06.8 AC2: a date and an amount saved with the form become the current 
 }) => {
   const offerReads = await openThePrices(page, "saved", OF_THE_MOCKUP);
   const ofToday = aPrice(NEW_PRICE, "2026-11-30", 960);
-  const added = adding(page, { date: "2026-11-30", amount: " 9,60 " }, ofToday);
+  const added = adding(page, { date: "30 nov. 2026", amount: " 9,60 " }, ofToday);
   answerThePrices(
     page,
     thePricesOfAnOffer().listing([
@@ -290,7 +290,7 @@ test("CPT-06.8 AC2: a date and an amount saved with the form become the current 
   const readsBefore = offerReads.length;
 
   // Today at the venue, as the core answered it, is the day by default.
-  await expect(dateField(page)).toHaveValue("2026-11-30");
+  await expect(dateField(page)).toHaveValue("30 nov. 2026");
   await amountField(page).fill(" 9,60 ");
   await panel(page).getByRole("button", { name: "Enregistrer" }).click();
 
@@ -382,6 +382,35 @@ test("CPT-06.8 AC2: a date that already has a price is said beside the date, and
   await expect(listedPrices(page)).toHaveCount(3);
 });
 
+test("CPT-25.12 AC3: the day of a price is a text field holding today written in French, sent as typed, and a day the core does not read is said beside it", async ({
+  page,
+}) => {
+  await openThePrices(page, "date-typed", OF_THE_MOCKUP);
+
+  await expect(dateField(page)).toHaveAttribute("type", "text");
+  await expect(dateField(page)).toHaveValue("30 nov. 2026");
+  await keepScreen(page);
+
+  failCommand(page, {
+    command: "addPurchasePrice",
+    arguments: [DAIRY.id, { date: "31 nov.", amount: "9,50" }],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "date", reason: "not_a_day" },
+    },
+  });
+  await dateField(page).fill("31 nov.");
+  await amountField(page).fill("9,50");
+  await amountField(page).press("Enter");
+
+  await expect(dateField(page)).toHaveAccessibleDescription(
+    "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
+  );
+  await expect(dateField(page)).toBeFocused();
+  await expect(listedPrices(page)).toHaveCount(3);
+});
+
 test("CPT-06.8 AC2 and CPT-23.6 AC4: an amount written 1.250, which could be a thousand or a decimal, is sent as typed and the core's refusal said beside its field", async ({
   page,
 }) => {
@@ -394,7 +423,7 @@ test("CPT-06.8 AC2 and CPT-23.6 AC4: an amount written 1.250, which could be a t
   ] as const) {
     const refused = failCommand(page, {
       command: "addPurchasePrice",
-      arguments: [DAIRY.id, { date: "2026-11-30", amount: typed }],
+      arguments: [DAIRY.id, { date: "30 nov. 2026", amount: typed }],
       refusal: { kind: "invalid_input", message: MESSAGE, data: { field: "amount", reason } },
     });
     await amountField(page).fill(typed);
@@ -562,7 +591,7 @@ test("CPT-06.8: the changes are sent one after the other, and a price saved twic
   const ofToday = aPrice(NEW_PRICE, "2026-11-30", 960);
   const added = answerCommandOnceReleased(page, {
     command: "addPurchasePrice",
-    arguments: [DAIRY.id, { date: "2026-11-30", amount: "9,60" }],
+    arguments: [DAIRY.id, { date: "30 nov. 2026", amount: "9,60" }],
     answer: ofToday,
   });
   const corrected = { ...ofOctober, amount: ratio("46", "5") };
@@ -625,7 +654,7 @@ test("CPT-06.8 AC2: an amount of zero is saved, and the day goes back to today, 
           [20_777, 0],
         ),
       ])
-      .on("2026-12-01", 20_788),
+      .on("2026-12-01", 20_788, "1 déc. 2026"),
   );
 
   await dateField(page).fill("2026-11-20");
@@ -637,7 +666,7 @@ test("CPT-06.8 AC2: an amount of zero is saved, and the day goes back to today, 
   );
   expect(added).toHaveLength(1);
   // The day the core answered with the prices read again, which turned to the next day.
-  await expect(dateField(page)).toHaveValue("2026-12-01");
+  await expect(dateField(page)).toHaveValue("1 déc. 2026");
 });
 
 test("CPT-06.8 AC3: the current price removed from its point, after a confirmation, leaves the curve; the earlier one is current and the offers follow", async ({
