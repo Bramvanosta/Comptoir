@@ -12,7 +12,7 @@ import {
   Trash2Icon,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, useEffect, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, Link } from "react-router";
 import type { ErrorDto, QuantityNudge } from "../api/bindings.ts";
@@ -20,6 +20,7 @@ import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { Path } from "../routes/paths.ts";
 import { LONGEST_NOTE } from "../typed-lengths.ts";
+import { MissingWeight } from "./missing-weight.tsx";
 import { OfferChoice } from "./offer-choice.tsx";
 import type { Component, ComponentChange, RecipeCost } from "./recipe-page.ts";
 
@@ -67,9 +68,14 @@ const errorOf = (refusal: Refusal, field: LineField) => {
 
 /**
  * What a line costs, as the core writes it, or why it has none, in the tone of a warning: the
- * price or the conversion it misses. Nothing while its cost is read again after it was added.
+ * price it misses, or the conversion, which opens the conversions of its article to type the
+ * weight it lacks. Nothing while its cost is read again after it was added.
  */
-function useAmountOf(line: CostLine | undefined): { value?: string; valueTone?: RowTone } {
+function useAmountOf(
+  line: CostLine | undefined,
+  component: Component,
+  onConverted: () => Promise<void>,
+): { value?: ReactNode; valueTone?: RowTone } {
   const { t } = useTranslation();
   if (line === undefined) {
     return {};
@@ -77,11 +83,20 @@ function useAmountOf(line: CostLine | undefined): { value?: string; valueTone?: 
   if (line.outcome === "priced") {
     return { value: line.costShown };
   }
+  if (line.misses === "price") {
+    return { value: t("recipes.page.withoutPrice"), valueTone: RowTone.Warn };
+  }
   return {
     value:
-      line.misses === "price"
-        ? t("recipes.page.withoutPrice")
-        : t("recipes.page.withoutConversion"),
+      component.kind === "ingredient" ? (
+        <MissingWeight
+          articleId={component.ingredient.id}
+          name={component.ingredient.name}
+          onChanged={onConverted}
+        />
+      ) : (
+        t("recipes.page.withoutConversion")
+      ),
     valueTone: RowTone.Warn,
   };
 }
@@ -153,7 +168,7 @@ export function ComponentLine({
   // The stepper, whose minus and plus are where the focus goes when minus is disabled under it, at
   // the smallest quantity.
   const stepper = useRef<HTMLSpanElement>(null);
-  const amount = useAmountOf(costLine);
+  const amount = useAmountOf(costLine, component, () => onChanged(component));
   // Whether minus can take a nudge, as the core last answered it: a nudge down queued behind one
   // that reached the smallest quantity is dropped, not sent to be refused.
   const canNudgeDown = useRef(component.canNudgeDown);

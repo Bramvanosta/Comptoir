@@ -395,6 +395,13 @@ export const catalog = {
       usedNow: "Elle est utilisée dans {{uses}}.",
       withoutPrice: "Sans prix",
       withoutConversion: "Sans conversion",
+      // What "Sans conversion" opens: the conversions of the article, the weight of a litre of
+      // water suggested, to be checked.
+      missingWeight: {
+        name: "Sans conversion, donner le poids de {{name}}",
+        title: "Conversions de {{name}}",
+        usualLitre: "1000 pour l'eau, à vérifier",
+      },
       // The material cost beside the components.
       cost: {
         title: "Coût matière",

@@ -1407,6 +1407,101 @@ test("CPT-07.6 AC4, CPT-25.17 AC2: an incomplete recipe has its line without a p
   await expect(page.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue("Lait entier");
 });
 
+/** The lime, an article counted in pieces that weighs nothing yet, answered from now on. */
+const LIME_ARTICLE = anArticle()
+  .withId(LIME.id)
+  .named(LIME.name)
+  .dosedIn("piece")
+  .typedIn("piece")
+  .holding(["pieceWeight"])
+  .build();
+const answerTheLimeArticle = (page: Page) =>
+  answerCommand(page, { command: "readArticle", arguments: [LIME.id], answer: LIME_ARTICLE });
+
+/** The full tart, its lime without a conversion, its butter priced. */
+function costWithoutTheLimeConversion() {
+  const [curd, pastry, meringue, butter] = SHARES_OF_THE_PRICED_TART;
+  return aRecipeCost()
+    .of(FULL_TART)
+    .withLine(CURD_LINE, "6,15 €", curd)
+    .withLine(PASTRY_LINE, "1,66 €", pastry)
+    .withLine(MERINGUE_LINE, "1,20 €", meringue)
+    .withLine(BUTTER_LINE, "0,19 €", butter)
+    .withMissingLine(LIME_LINE, "conversion")
+    .sayingTheShares(SHARES_SAID_OF_THE_PRICED_TART)
+    .incomplete()
+    .build();
+}
+
+const missingWeightOf = (page: Page, name: string) =>
+  page.getByRole("button", { name: `Sans conversion, donner le poids de ${name}` });
+
+test("Recette rc.5 G: Sans conversion opens the conversions of the article on the line, none set, and the cost is read again once its weight is saved", async ({
+  page,
+}) => {
+  answerTheLimeArticle(page);
+  await openTheFullTart(page, "missing-weight", {
+    ...THE_FULL_TART,
+    cost: costWithoutTheLimeConversion(),
+  });
+
+  await missingWeightOf(page, "Citron vert").click();
+  const weight = page.getByRole("textbox", { name: "Poids d'une pièce", exact: true });
+  await expect(weight).toBeFocused();
+  await expect(weight).toHaveValue("");
+  await expect(page.getByRole("dialog")).toContainText("Conversions de Citron vert");
+  await keepScreen(page);
+
+  const sent = answerCommand(page, {
+    command: "changeArticle",
+    arguments: [LIME.id, { pieceWeight: { value: "120", unit: "gram" } }],
+    answer: { ...LIME_ARTICLE, pieceWeight: { value: "120", unit: "gram" } },
+  });
+  const [curd, pastry, meringue, butter] = SHARES_OF_THE_PRICED_TART;
+  answerTheCost(
+    page,
+    aRecipeCost()
+      .of(FULL_TART)
+      .perUnit("0,80 €", "par pièce")
+      .totalling("9,60 €")
+      .withLine(CURD_LINE, "6,15 €", curd)
+      .withLine(PASTRY_LINE, "1,66 €", pastry)
+      .withLine(MERINGUE_LINE, "1,20 €", meringue)
+      .withLine(BUTTER_LINE, "0,19 €", butter)
+      .withLine(LIME_LINE, "0,40 €", ["4 %", "97.93", "4.00"])
+      .build(),
+  );
+  await weight.fill("120");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(lineOf(page, "Citron vert")).toContainText("0,40 €");
+});
+
+test("Recette rc.5 G: the weight of a litre is suggested in its field, that of water, to be checked", async ({
+  page,
+}) => {
+  answerCommand(page, {
+    command: "readArticle",
+    arguments: [LIME.id],
+    answer: { ...LIME_ARTICLE, conversions: ["pieceWeight", "litreWeight"] },
+  });
+  await openTheFullTart(page, "missing-weight-litre", {
+    ...THE_FULL_TART,
+    cost: costWithoutTheLimeConversion(),
+  });
+
+  await missingWeightOf(page, "Citron vert").click();
+
+  await expect(
+    page.getByRole("textbox", { name: "Poids d'un litre", exact: true }),
+  ).toHaveAttribute("placeholder", "1000 pour l'eau, à vérifier");
+  await expect(page.getByRole("textbox", { name: "Poids d'un litre", exact: true })).toHaveValue(
+    "",
+  );
+});
+
 test("CPT-23.8: a line says what it misses as the core answers it, a price or a conversion", async ({
   page,
 }) => {
@@ -1421,6 +1516,7 @@ test("CPT-23.8: a line says what it misses as the core answers it, a price or a 
     .sayingTheShares("Crème citron 67 %, Pâte sucrée 18 %, Meringue italienne 13 %")
     .incomplete()
     .build();
+  answerTheLimeArticle(page);
   await openTheFullTart(page, "line-misses", { ...THE_FULL_TART, cost });
 
   await expect(lineOf(page, "Beurre doux")).toContainText("Sans prix");

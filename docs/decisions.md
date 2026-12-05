@@ -1057,3 +1057,5 @@ The same day, on the page that bounced at its ends and drew the ground of the pa
 
 
 The price grown old is built as its mockup draws it, on the list of the articles, the inspector and the card of an offer, the line of a recipe, its subtitle, the heading of its components and its inspector, and in Réglages, Général. The core sends how many days old each price the cost is costed at is, down the nested recipes; the screens compare it with the days the station sets, so that the preference of one Mac never reaches the core nor the assistant. The inspector of D0 says "Prix anciens" under the material cost, until the full cost of M2 (gaps.md, G-rc5-3).
+
+The weight a line lacks (G) is built without a mockup of its own, from what was validated: "Sans conversion" on the line opens, where it is, the form of the conversions of the article that the tag of its unit opens on its page, titled with its name. No weight is set; the field of the weight of a litre suggests that of water, 1000 g, to be checked. Once the article has it, the cost is read again.

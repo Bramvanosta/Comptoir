@@ -77,12 +77,15 @@ function weightRefusedBy(
  * said beside it and takes the focus, and the form closes once the core has the change, or once
  * it is cancelled.
  */
-function ConversionsForm({
+export function ConversionsForm({
   article,
+  usual = {},
   onChanged,
   onCancel,
 }: {
   readonly article: Article;
+  /** The usual value of a weight, suggested in its field to be checked, never set. */
+  readonly usual?: Partial<Record<Weight, string>>;
   readonly onChanged: (article: Article) => void;
   readonly onCancel: () => void;
 }): ReactElement {
@@ -135,7 +138,7 @@ function ConversionsForm({
           <Field
             label={t(`purchasing.article.${weight}`)}
             type={FieldType.Decimal}
-            placeholder={t("purchasing.article.optional")}
+            placeholder={usual[weight] ?? t("purchasing.article.optional")}
             value={typed[weight].text}
             onValueChange={(text) => setTyped({ ...typed, [weight]: { ...typed[weight], text } })}
             ref={(input) => {
