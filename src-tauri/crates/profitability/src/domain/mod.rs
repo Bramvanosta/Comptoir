@@ -53,6 +53,7 @@ identifier!(
 
 pub mod appliance;
 pub mod channel;
+pub mod channel_costs;
 pub mod energy_cost;
 pub mod fixed_charge;
 pub mod incomplete_cost;

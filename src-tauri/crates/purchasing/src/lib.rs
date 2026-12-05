@@ -7,7 +7,9 @@
 //! read the prices of an offer, and that read the unit prices of the articles today at the venue,
 //! each write with its entries in the change journal, and the ports they read and write through.
 //! An article sold on a channel is neither deleted, made packaging nor dosed in a mass or a volume
-//! (Q-1102): where it is sold is asked of Profitability through a port of its own.
+//! (Q-1102), and one that packs a product on a channel is neither deleted, nor stops being
+//! packaging, nor changes its unit: where it is sold or packaging is asked of Profitability through
+//! a port of its own.
 
 mod application;
 mod domain;
