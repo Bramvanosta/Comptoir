@@ -200,6 +200,8 @@ pub enum JournalSaid {
     FixedChargeAmount,
     TargetHourlyRate,
     ProductionHours,
+    Appliance,
+    KwhPrice,
     Other,
 }
 

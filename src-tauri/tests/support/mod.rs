@@ -29,11 +29,13 @@ use comptoir_lib::venue::{
 };
 use comptoir_profitability::testing::{InMemoryVenue, InMemoryVenueSettings, a_venue};
 use comptoir_profitability::{
-    AddFixedChargeAmountRequest, ChargePeriod, CreateFixedChargeRequest, FixedCharge,
-    FixedChargeReading, FixedChargeWithIdsPorts, History, ProductionHours,
-    SetProductionHoursRequest, SetTargetHourlyRateRequest, TargetHourlyRate,
+    AddFixedChargeAmountRequest, Appliance, ApplianceReading, ApplianceWithIdsPorts, ChargePeriod,
+    CreateApplianceRequest, CreateFixedChargeRequest, FixedCharge, FixedChargeReading,
+    FixedChargeWithIdsPorts, History, KwhPrice, KwhPriceReading, ProductionHours,
+    SetKwhPriceRequest, SetProductionHoursRequest, SetTargetHourlyRateRequest, TargetHourlyRate,
     TypedFixedChargeAmount, WorkSettingReading, WorkSettingWithIdsPorts, add_fixed_charge_amount,
-    create_fixed_charge, set_production_hours, set_target_hourly_rate,
+    create_appliance, create_fixed_charge, set_kwh_price, set_production_hours,
+    set_target_hourly_rate,
 };
 use comptoir_purchasing::testing::{
     InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing, day,
@@ -332,19 +334,24 @@ pub fn of(value: i64, unit: Unit) -> Quantity {
 }
 
 /// The settings of the venue a database holds, read back outside any unit: its fixed charges in
-/// the order of their identifiers, each with its amounts, and the histories of its target hourly
-/// rate and of its production hours.
+/// the order of their identifiers, each with its amounts, the histories of its target hourly
+/// rate and of its production hours, its appliances in the order of their identifiers, and the
+/// history of its price of the kWh.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SettingsOfTheVenue {
     pub fixed_charges: Vec<FixedCharge>,
     pub target_hourly_rate: History<TargetHourlyRate>,
     pub production_hours: History<ProductionHours>,
+    pub appliances: Vec<Appliance>,
+    pub kwh_price: History<KwhPrice>,
 }
 
 /// Writes the settings of an example venue into `database` through their use cases, by the person
 /// at its station, at the time of these tests: a rent of 680,00 € a month from 1 September 2026
 /// raised to 714,50 € from 1 November, an insurance of 576,00 € a year, a rate of 18,00 € an hour
-/// then 20,00 € from 1 November, and 37,5 hours a week over 46 weeks.
+/// then 20,00 € from 1 November, 37,5 hours a week over 46 weeks, an oven of 6 kW used at 60 %
+/// and a plate of 3,5 kW at full utilisation, and a kWh at 0,2516 € from 1 March 2026 then
+/// 0,25 € from 1 August.
 pub async fn the_settings_of_a_venue(database: &Database) {
     let station = database
         .kept_station()
@@ -423,6 +430,39 @@ pub async fn the_settings_of_a_venue(database: &Database) {
         .await
         .expect("the unit")
         .unwrap_or_else(|refusal| panic!("the hours: {}", refusal.message));
+    for (name, power, utilisation) in [
+        ("Four exemple", Ratio::of(6, 1), Some(Ratio::of(60, 1))),
+        ("Plaque exemple", Ratio::of(7, 2), None),
+    ] {
+        let request = CreateApplianceRequest {
+            name: name.to_string(),
+            power,
+            utilisation,
+            actor: Actor::Person,
+        };
+        let ports = ApplianceWithIdsPorts {
+            writes: &unit,
+            ids: &ids,
+        };
+        create_appliance(ports, request)
+            .await
+            .expect("the unit")
+            .unwrap_or_else(|refusal| panic!("the appliance {name}: {}", refusal.message));
+    }
+    for (date, euros) in [
+        ("2026-03-01", Ratio::of(2516, 10000)),
+        ("2026-08-01", Ratio::of(1, 4)),
+    ] {
+        let request = SetKwhPriceRequest {
+            date: day(date),
+            amount: Amount::of_euros(euros),
+            actor: Actor::Person,
+        };
+        set_kwh_price(settings(), request)
+            .await
+            .expect("the unit")
+            .unwrap_or_else(|refusal| panic!("the price of the kWh: {}", refusal.message));
+    }
 }
 
 /// The settings of the venue `database` holds, read back outside any unit.
@@ -433,6 +473,8 @@ pub async fn settings_of_the_venue(database: &Database) -> SettingsOfTheVenue {
         .await
         .expect("the fixed charges");
     fixed_charges.sort_by_key(|charge| Uuid::from(charge.id()));
+    let mut appliances = reading.list_appliances().await.expect("the appliances");
+    appliances.sort_by_key(|appliance| Uuid::from(appliance.id()));
     SettingsOfTheVenue {
         fixed_charges,
         target_hourly_rate: reading
@@ -443,6 +485,11 @@ pub async fn settings_of_the_venue(database: &Database) -> SettingsOfTheVenue {
             .production_hours_history()
             .await
             .expect("the production hours"),
+        appliances,
+        kwh_price: reading
+            .kwh_price_history()
+            .await
+            .expect("the price of the kWh"),
     }
 }
 

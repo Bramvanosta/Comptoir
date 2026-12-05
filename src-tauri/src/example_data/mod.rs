@@ -253,6 +253,8 @@ fn said(row: &HeldRow) -> String {
         "fixed_charge_amount" => "the amount of a fixed charge",
         "target_hourly_rate" => "the target hourly rate",
         "production_hours" => "the production hours",
+        "appliance" => "the appliance",
+        "kwh_price" => "the price of the kWh",
         other => return format!("a row of the table {other}, {}", row.id),
     };
     format!("{word} {}", row.id)

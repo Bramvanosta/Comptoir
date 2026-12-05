@@ -1500,3 +1500,90 @@ async fn cpt_12_8_ac4_each_change_of_the_venue_and_its_settings_is_named_and_sai
     assert_eq!(actor["nameShown"], json!("Ouverture"));
     assert_eq!(actor["name"], json!("opening"));
 }
+
+const APPLIANCE: &str = "00000000-0000-4000-8000-0000000000c6";
+const KWH_PRICE: &str = "00000000-0000-4000-8000-0000000000c7";
+
+/// CPT-11.8: a change of an appliance and of a price of the kWh is each said by its own sentences,
+/// named (an appliance by its name, a price by its day as a sentence says it) and its detail
+/// written, a power in kW, a utilisation in percent as typed and a price as its bill gives it.
+#[tokio::test]
+async fn cpt_11_8_each_change_of_an_appliance_and_of_the_price_of_the_kwh_is_named_and_said() {
+    let changes = vec![
+        (
+            "appliance",
+            APPLIANCE,
+            vec![
+                FieldChange::created("name", json!("Four ventil\u{E9}")),
+                FieldChange::created("power", ratio("6", "1")),
+                FieldChange::created("utilisation", ratio("60", "1")),
+            ],
+            "created",
+        ),
+        (
+            "appliance",
+            APPLIANCE,
+            vec![
+                FieldChange::changed("power", ratio("6", "1"), ratio("15", "2")),
+                FieldChange::changed("utilisation", ratio("60", "1"), ratio("125", "2")),
+            ],
+            "changed",
+        ),
+        (
+            "kwh-price",
+            KWH_PRICE,
+            vec![
+                FieldChange::created("date", json!("2026-08-01")),
+                FieldChange::created("amount", ratio("629", "2500")),
+            ],
+            "created",
+        ),
+        (
+            "kwh-price",
+            KWH_PRICE,
+            vec![FieldChange::changed(
+                "amount",
+                ratio("629", "2500"),
+                ratio("1", "4"),
+            )],
+            "changed",
+        ),
+    ];
+    let journal = InMemory::holding(entries_on("2026-12-01", 0x900, changes));
+
+    let page = journal.shown(json!({})).await;
+
+    let euros = |amount: &str| format!("{amount}\u{A0}\u{20AC}");
+    let names: Vec<Value> = every(&page, "namesShown")
+        .iter()
+        .map(|names| names["name"].clone())
+        .collect();
+    assert_eq!(
+        every(&page, "said"),
+        ["kwhPrice", "kwhPrice", "appliance", "appliance"].map(|said| json!(said))
+    );
+    assert_eq!(
+        names,
+        [
+            "1er ao\u{FB}t 2026",
+            "1er ao\u{FB}t 2026",
+            "Four ventil\u{E9}",
+            "Four ventil\u{E9}",
+        ]
+        .map(|name| json!(name))
+    );
+    assert_eq!(
+        every(&page, "detailShown"),
+        [
+            json!(format!("{} devient {}.", euros("0,2516"), euros("0,25"))),
+            json!(format!("{}.", euros("0,2516"))),
+            json!(format!(
+                "Puissance{NARROW}: 6\u{A0}kW devient 7,5\u{A0}kW, Utilisation{NARROW}: 60\u{A0}% \
+                 devient 62,5\u{A0}%."
+            )),
+            json!(format!(
+                "Puissance{NARROW}: 6\u{A0}kW, Utilisation{NARROW}: 60\u{A0}%."
+            )),
+        ]
+    );
+}

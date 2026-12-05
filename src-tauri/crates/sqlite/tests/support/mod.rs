@@ -1,12 +1,14 @@
-//! The harness of the contract suites of Purchasing, and of the fixed charges and the settings of
-//! the work of Profitability, on SQLite: each case on a migrated database of its own, the write
+//! The harness of the contract suites of Purchasing, and of the fixed charges, the settings of the
+//! work, the appliances and the price of the kWh of Profitability, on SQLite: each case on a migrated database of its own, the write
 //! unit of the product on its pool.
 
 use std::sync::Arc;
 
 use comptoir_journal::testing::IdsInOrder;
 use comptoir_journal::{ChangeRecorder, RecordedEntry};
-use comptoir_profitability::testing::contract::{FixedChargesHarness, WorkSettingsHarness};
+use comptoir_profitability::testing::contract::{
+    AppliancesHarness, FixedChargesHarness, KwhPricesHarness, WorkSettingsHarness,
+};
 use comptoir_purchasing::testing::contract::{PurchasingHarness, recorder};
 use comptoir_purchasing::{
     ArticleId, ArticleUse, ArticleUses, OfferId, OfferRepository, VariantId,
@@ -138,6 +140,50 @@ impl FixedChargesHarness for ProfitabilityOnSqlite {
 }
 
 impl WorkSettingsHarness for ProfitabilityOnSqlite {
+    type Error = sqlx::Error;
+    type Stores = SqliteStores;
+    type Unit = SqliteWriteUnit;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        Self(<Sqlite as PurchasingHarness>::new(recorder).await)
+    }
+
+    fn unit(&self) -> &SqliteWriteUnit {
+        &self.unit
+    }
+
+    fn a_failure(&self) -> sqlx::Error {
+        self.0.a_failure()
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.database.recorded().await
+    }
+}
+
+impl AppliancesHarness for ProfitabilityOnSqlite {
+    type Error = sqlx::Error;
+    type Stores = SqliteStores;
+    type Unit = SqliteWriteUnit;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        Self(<Sqlite as PurchasingHarness>::new(recorder).await)
+    }
+
+    fn unit(&self) -> &SqliteWriteUnit {
+        &self.unit
+    }
+
+    fn a_failure(&self) -> sqlx::Error {
+        self.0.a_failure()
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.database.recorded().await
+    }
+}
+
+impl KwhPricesHarness for ProfitabilityOnSqlite {
     type Error = sqlx::Error;
     type Stores = SqliteStores;
     type Unit = SqliteWriteUnit;

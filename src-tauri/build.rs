@@ -113,6 +113,14 @@ const COMMANDS: &[&str] = &[
     "correct_fixed_charge_amount",
     "remove_fixed_charge_amount",
     "check_fixed_charge_amount",
+    "list_appliances",
+    "create_appliance",
+    "rename_appliance",
+    "change_appliance",
+    "read_kwh_price",
+    "set_kwh_price",
+    "correct_kwh_price",
+    "remove_kwh_price",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.
