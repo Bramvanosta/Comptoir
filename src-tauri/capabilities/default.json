@@ -31,6 +31,7 @@
     "allow-start-export",
     "allow-start-import",
     "allow-read-last-export",
+    "allow-search-everything",
     "allow-read-recipe",
     "allow-read-expanded-recipe",
     "allow-read-recipe-uses",

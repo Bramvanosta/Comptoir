@@ -30,6 +30,7 @@ const COMMANDS: &[&str] = &[
     "start_export",
     "start_import",
     "read_last_export",
+    "search_everything",
     "read_recipe",
     "read_expanded_recipe",
     "read_recipe_uses",

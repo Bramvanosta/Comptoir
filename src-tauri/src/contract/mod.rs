@@ -20,6 +20,7 @@ mod reading;
 mod recipe_draft;
 mod recipe_list;
 mod recipes;
+mod search;
 mod sheet;
 mod sidebar;
 mod steps;
@@ -86,6 +87,7 @@ pub use recipes::{
     RecipeUses, RecipeWouldContainItself, Recipes, Step, StepAddition, StepChange, StepMove,
     StepTotals, Steps, UsesAsAComponent,
 };
+pub use search::{Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult, SearchResults};
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};
 pub use sidebar::{PurchasingInTheSidebar, RecipesInTheSidebar, Sidebar};
 pub use steps::{
