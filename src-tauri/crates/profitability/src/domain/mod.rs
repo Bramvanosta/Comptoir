@@ -51,6 +51,7 @@ pub mod full_cost;
 pub mod incomplete_cost;
 pub mod kwh_price;
 pub mod labour_cost;
+pub mod margin;
 pub mod material_cost;
 pub mod sale;
 pub mod vat_rate;

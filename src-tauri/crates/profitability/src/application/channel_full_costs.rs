@@ -136,10 +136,34 @@ where
     L: SaleReading<Error = R::Error>,
     P: ProductToSellReading<Error = R::Error>,
 {
+    let (costs, _, _) = full_costs_of_product_with_their_sales(&ports, product).await?;
+    Ok(costs)
+}
+
+/// What a full cost of a product on a channel is computed from and its result: the full costs of
+/// the sales, the sales and the channels read for them.
+pub(super) type FullCostsWithTheirSales = (Vec<ChannelFullCost>, Vec<Sale>, Vec<Channel>);
+
+/// The full costs of `read_full_costs_of_product`, with the sales and the channels read for them;
+/// none of either for a product sold nowhere.
+pub(super) async fn full_costs_of_product_with_their_sales<R, A, C, S, K, H, L, P>(
+    ports: &ChannelFullCostPorts<'_, R, A, C, S, K, H, L, P>,
+    product: Product,
+) -> Result<FullCostsWithTheirSales, CostReadFailure<R::Error>>
+where
+    R: RecipesToCost,
+    A: ArticlesToCost<Error = R::Error>,
+    C: FixedChargeReading<Error = R::Error>,
+    S: WorkSettingReading<Error = R::Error>,
+    K: KwhPriceReading<Error = R::Error>,
+    H: ChannelReading<Error = R::Error>,
+    L: SaleReading<Error = R::Error>,
+    P: ProductToSellReading<Error = R::Error>,
+{
     let sales = ports.sales.sales_of_product(product);
     let mut sales = sales.await.map_err(CostReadFailure::Reading)?;
     if sales.is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Vec::new(), Vec::new()));
     }
     let channels = ports.channels.list_channels();
     let channels = channels.await.map_err(CostReadFailure::Reading)?;
@@ -152,8 +176,8 @@ where
         Product::Recipe(id) => RecipesToRead::Below(id),
         Product::Article(_) => RecipesToRead::Every,
     };
-    let (costs, _) = full_costs_of_the_sales(&ports, &sales, &channels, recipes).await?;
-    Ok(costs)
+    let (costs, _) = full_costs_of_the_sales(ports, &sales, &channels, recipes).await?;
+    Ok((costs, sales, channels))
 }
 
 /// The full cost of one piece of every product sold on a channel, today at the venue, in the order
@@ -164,6 +188,26 @@ pub async fn read_full_costs_on_channel<R, A, C, S, K, H, L, P>(
     ports: ChannelFullCostPorts<'_, R, A, C, S, K, H, L, P>,
     channel_id: ChannelId,
 ) -> Result<Result<Vec<ChannelFullCost>, Refusal<SaleOutcome>>, CostReadFailure<R::Error>>
+where
+    R: RecipesToCost,
+    A: ArticlesToCost<Error = R::Error>,
+    C: FixedChargeReading<Error = R::Error>,
+    S: WorkSettingReading<Error = R::Error>,
+    K: KwhPriceReading<Error = R::Error>,
+    H: ChannelReading<Error = R::Error>,
+    L: SaleReading<Error = R::Error>,
+    P: ProductToSellReading<Error = R::Error>,
+{
+    let read = full_costs_on_channel_with_their_sales(&ports, channel_id).await?;
+    Ok(read.map(|(costs, _, _)| costs))
+}
+
+/// The full costs of `read_full_costs_on_channel`, in its order, with the sales and the channels
+/// read for them.
+pub(super) async fn full_costs_on_channel_with_their_sales<R, A, C, S, K, H, L, P>(
+    ports: &ChannelFullCostPorts<'_, R, A, C, S, K, H, L, P>,
+    channel_id: ChannelId,
+) -> Result<Result<FullCostsWithTheirSales, Refusal<SaleOutcome>>, CostReadFailure<R::Error>>
 where
     R: RecipesToCost,
     A: ArticlesToCost<Error = R::Error>,
@@ -185,7 +229,7 @@ where
     let sales = ports.sales.sales_on_channel(channel_id);
     let sales = sales.await.map_err(CostReadFailure::Reading)?;
     let (costs, products) =
-        full_costs_of_the_sales(&ports, &sales, &channels, RecipesToRead::Every).await?;
+        full_costs_of_the_sales(ports, &sales, &channels, RecipesToRead::Every).await?;
     let mut listed: Vec<(Option<&ProductToSell>, ChannelFullCost)> = costs
         .into_iter()
         .map(|cost| {
@@ -200,5 +244,5 @@ where
         (first, second) => first.is_none().cmp(&second.is_none()),
     });
     let costs = listed.into_iter().map(|(_, cost)| cost).collect();
-    Ok(Ok(costs))
+    Ok(Ok((costs, sales, channels)))
 }

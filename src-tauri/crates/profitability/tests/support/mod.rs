@@ -6,6 +6,7 @@
 pub mod channel_cost_cases;
 pub mod example_set;
 pub mod full_cost_cases;
+pub mod margin_cases;
 
 use comptoir_kernel::{Amount, Conversion, Duration, Quantity, Ratio, Unit, UnitPrice};
 use comptoir_profitability::{
