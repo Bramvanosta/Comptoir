@@ -1,8 +1,9 @@
 //! Where Comptoir keeps its data: `comptoir.db`, a SQLite file in the folder the application is
 //! given for its data, opened through sqlx with the migrations of `migrations/`; the station it
 //! belongs to; the write unit of a change with its entries of the change journal, and the read
-//! unit of reads that span several stores, which reads the change journal too; the ledger of the
-//! readings by AI; the export of the data to a file, and its import.
+//! unit of reads that span several stores, which reads the change journal too; the stores of
+//! Purchasing, Recipes and Profitability (the venue, the fixed charges and the settings of the
+//! work); the ledger of the readings by AI; the export of the data to a file, and its import.
 //!
 //! The database runs in WAL mode with foreign keys on and `synchronous` at `FULL`: in WAL mode the
 //! default `NORMAL` may lose the last commits on a power cut, and a change the person saw saved
@@ -19,6 +20,7 @@
 
 mod data_watch;
 mod export;
+mod fixed_charges;
 mod held;
 mod import;
 mod journal_reading;
@@ -33,6 +35,7 @@ pub mod test_database;
 #[cfg(feature = "test-support")]
 pub mod testing;
 mod venue;
+mod work_settings;
 mod write_unit;
 
 pub use data_watch::DataWatch;
