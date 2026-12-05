@@ -26,6 +26,7 @@ const COMMANDS: &[&str] = &[
     "remove_purchase_price",
     "read_unit_price_of_article",
     "list_recipes",
+    "read_sidebar",
     "read_recipe",
     "read_expanded_recipe",
     "read_recipe_uses",

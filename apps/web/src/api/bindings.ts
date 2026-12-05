@@ -57,6 +57,8 @@ export const commands = {
 	 *  cost per unit written, and the counts and the chips of the list.
 	 */
 	listRecipes: (filter: RecipeFilter, options?: InvokeOptions) => typedError<ShownRecipes, ErrorDto>(__TAURI_INVOKE("list_recipes", { filter }, options)),
+	/**  The counts of the sidebar, written: asked again after a write. */
+	readSidebar: (options?: InvokeOptions) => typedError<Sidebar, ErrorDto>(__TAURI_INVOKE("read_sidebar", undefined, options)),
 	/**  One recipe as its page shows it, its yield, its batch and its components written. */
 	readRecipe: (id: string, options?: InvokeOptions) => typedError<RecipeOnItsPage, ErrorDto>(__TAURI_INVOKE("read_recipe", { id }, options)),
 	/**  One recipe expanded, with every recipe it contains. */
@@ -1039,6 +1041,12 @@ export type PurchasePriceCorrection = {
 	amount: string,
 };
 
+/**  Under Achats: the number of the articles and of the suppliers, each written (`15`). */
+export type PurchasingInTheSidebar = {
+	articlesShown: string,
+	suppliersShown: string,
+};
+
 /**  An exact value in a unit. */
 export type Quantity = {
 	value: Ratio,
@@ -1307,6 +1315,16 @@ export type RecipeWouldContainItself = {
 };
 
 /**
+ *  Under Recettes: "À compléter" with the number of the recipes whose material cost is incomplete
+ *  written (`0` for none), then each category, in its order, with its hue, its icon and the number
+ *  of its recipes written, a category without a recipe included (`0`).
+ */
+export type RecipesInTheSidebar = {
+	toCompleteShown: string,
+	categories: CategoryChip[],
+};
+
+/**
  *  Why a line of the draft is to review: a line read as illegible, a line without a quantity, a
  *  unit the core does not count in (such as "sachet"), or pieces of an article dosed in another
  *  dimension.
@@ -1572,6 +1590,12 @@ export type ShownUnitPrice =
 export type ShownWeight = {
 	value: string,
 	unit: Unit,
+};
+
+/**  The sub-entries of Recettes and of Achats with their counts written, read together. */
+export type Sidebar = {
+	recipes: RecipesInTheSidebar,
+	purchasing: PurchasingInTheSidebar,
 };
 
 /**

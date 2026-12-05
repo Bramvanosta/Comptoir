@@ -1,0 +1,64 @@
+//! The read of the sidebar: the counts under Recettes and under Achats, written, read together so
+//! the sidebar shows them whichever area is open. Recipes, Profitability and Purchasing meet here.
+
+use std::fmt::Display;
+
+use comptoir_kernel::shown_number;
+use comptoir_recipes::{CategoryReading, IngredientReading, RecipeReading};
+
+use super::articles::list_shown_articles_inner;
+use super::recipe_list::recipes_counted_inner;
+use super::suppliers::list_shown_suppliers_inner;
+use crate::contract::{ArticleFilter, ErrorDto, PurchasingInTheSidebar, Sidebar};
+use crate::profitability::CostsPorts;
+use crate::purchasing::{PurchasingPorts, PurchasingUnit};
+use crate::recipes::RecipesPorts;
+
+/// Under Recettes, "À compléter" and each category with its count; under Achats, the number of
+/// the articles and of the suppliers; each count written.
+pub async fn read_sidebar_inner<'a, U, A, Q, R, J, I, S, E>(
+    purchasing: &PurchasingPorts<'a, U, A, Q>,
+    recipes: &'a RecipesPorts<'a, R, J, I, S>,
+) -> Result<Sidebar, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    E: Display,
+{
+    let recipes_counted = recipes_counted_inner(&CostsPorts::of(purchasing, recipes)).await?;
+    let every_article = ArticleFilter {
+        search: String::new(),
+        article_type: None,
+    };
+    let articles = list_shown_articles_inner(purchasing, every_article).await?;
+    let suppliers = list_shown_suppliers_inner(purchasing).await?;
+    let suppliers_count = u32::try_from(suppliers.suppliers.len())
+        .expect("suppliers are created one by one: far fewer than 2^32");
+    Ok(Sidebar {
+        recipes: recipes_counted,
+        purchasing: PurchasingInTheSidebar {
+            articles_shown: shown_number(articles.count.into()),
+            suppliers_shown: shown_number(suppliers_count.into()),
+        },
+    })
+}
+
+#[cfg(feature = "desktop")]
+pub mod tauri_commands {
+    use tauri::State;
+
+    use crate::contract::{ErrorDto, Sidebar};
+    use crate::purchasing::Purchasing;
+    use crate::recipes::Recipes as RecipesOfTheStation;
+
+    /// The counts of the sidebar, written: asked again after a write.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn read_sidebar(
+        purchasing: State<'_, Purchasing>,
+        recipes: State<'_, RecipesOfTheStation>,
+    ) -> Result<Sidebar, ErrorDto> {
+        super::read_sidebar_inner(&purchasing.ports(), &recipes.ports()).await
+    }
+}

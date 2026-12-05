@@ -27,7 +27,7 @@ use crate::commands::{
     nudge_component_quantity_inner, read_article_on_its_page_inner, read_article_uses_inner,
     read_assistant_settings_inner, read_expanded_recipe_inner, read_photo_reading_inner,
     read_reading_photo_inner, read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner,
-    read_recipe_uses_inner, read_shown_recipe_sheet_inner, read_supplier_inner,
+    read_recipe_uses_inner, read_shown_recipe_sheet_inner, read_sidebar_inner, read_supplier_inner,
     read_unit_price_of_article_inner, remove_assistant_key_inner, remove_component_inner,
     remove_purchase_price_inner, remove_step_on_its_page_inner, save_assistant_key_inner,
     start_photo_reading_inner,
@@ -140,6 +140,10 @@ routes! { shell;
     "list_recipes" (filter) => {
         let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
         answer(list_shown_recipes_inner(&CostsPorts::of(&purchasing, &recipes), filter).await)
+    };
+    "read_sidebar" () => {
+        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        answer(read_sidebar_inner(&purchasing, &recipes).await)
     };
     "read_recipe" (id) => answer(read_recipe_on_its_page_inner(&shell.recipes.ports(), id).await);
     "read_expanded_recipe" (id) => {

@@ -19,6 +19,7 @@ mod recipe_draft;
 mod recipe_list;
 mod recipes;
 mod sheet;
+mod sidebar;
 mod steps;
 mod suppliers;
 mod unit_prices;
@@ -66,13 +67,14 @@ pub use recipe_draft::{
     DraftCreationPorts, KnownToADraft, create_recipe_from_draft_inner, draft_of_a_sheet_inner,
     draft_shown, known_to_a_draft,
 };
-pub use recipe_list::list_shown_recipes_inner;
+pub use recipe_list::{list_shown_recipes_inner, recipes_counted_inner};
 pub use recipes::{
     change_recipe_inner, change_recipe_on_its_page_inner, create_recipe_inner, delete_recipe_inner,
     duplicate_recipe_inner, list_recipes_inner, read_expanded_recipe_inner, read_recipe_inner,
     read_recipe_on_its_page_inner, read_recipe_uses_inner,
 };
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
+pub use sidebar::read_sidebar_inner;
 pub use steps::{
     add_step_inner, add_step_on_its_page_inner, change_step_inner, change_step_on_its_page_inner,
     move_step_inner, move_step_on_its_page_inner, remove_step_inner, remove_step_on_its_page_inner,
@@ -113,6 +115,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             purchase_prices::tauri_commands::remove_purchase_price,
             unit_prices::tauri_commands::read_unit_price_of_article,
             recipes::tauri_commands::list_recipes,
+            sidebar::tauri_commands::read_sidebar,
             recipes::tauri_commands::read_recipe,
             recipes::tauri_commands::read_expanded_recipe,
             recipes::tauri_commands::read_recipe_uses,

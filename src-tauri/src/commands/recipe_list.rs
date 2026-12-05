@@ -5,6 +5,7 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::fmt::Display;
+use std::sync::Arc;
 
 use comptoir_kernel::{
     AT_LEAST, folded_for_a_search, holds_the_search, in_french_order, shown_count, shown_number,
@@ -16,15 +17,15 @@ use comptoir_profitability::{
 use comptoir_purchasing::{ArticleReading, OfferReading};
 use comptoir_recipes::{
     CategoryReading, IngredientReading, ListRecipesByCategoryPorts, ListedRecipe, RecipeReading,
-    list_recipes_by_category,
+    RecipesByCategory, list_recipes_by_category,
 };
 use uuid::Uuid;
 
 use super::categories::category_of;
 use super::recipes::batch_shown;
 use crate::contract::{
-    CategoryChip, ErrorDto, LineOfRecipes, RecipeChips, RecipeFilter, ShownCostPerUnit,
-    ShownRecipe, ShownRecipes,
+    CategoryChip, ErrorDto, LineOfRecipes, RecipeChips, RecipeFilter, RecipesInTheSidebar,
+    ShownCostPerUnit, ShownRecipe, ShownRecipes,
 };
 use crate::profitability::CostsPorts;
 
@@ -60,6 +61,72 @@ where
     I: IngredientReading<Error = E>,
     E: Display,
 {
+    let read = read_the_list(ports).await?;
+    Ok(shown_recipes(&read.lines(), &filter))
+}
+
+/// Each category, in its order, with the number of its recipes written, none left out; and the
+/// number of the recipes whose cost is incomplete written, `0` for none: what the sidebar counts.
+pub async fn recipes_counted_inner<P, R, I, E>(
+    ports: &CostsPorts<'_, P, R, I>,
+) -> Result<RecipesInTheSidebar, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    E: Display,
+{
+    let read = read_the_list(ports).await?;
+    let lines = read.lines();
+    let to_complete = lines
+        .iter()
+        .flat_map(|line| &line.recipes)
+        .filter(|listed| listed.is_incomplete())
+        .count();
+    let categories = lines
+        .iter()
+        .filter_map(|line| {
+            line.category.map(|category| CategoryChip {
+                category: category_of(category),
+                count_shown: number_shown(line.recipes.len()),
+            })
+        })
+        .collect();
+    Ok(RecipesInTheSidebar {
+        categories,
+        to_complete_shown: number_shown(to_complete),
+    })
+}
+
+/// The recipes under their categories and their material costs, read once.
+struct ListRead {
+    by_category: RecipesByCategory,
+    cost_of: HashMap<RecipeId, Arc<MaterialCost>>,
+}
+
+impl ListRead {
+    /// A line per category, in its order, empty or not, then the line of the recipes in none.
+    fn lines(&self) -> Vec<Line<'_>> {
+        self.by_category
+            .categories
+            .iter()
+            .map(|listed| line_of(Some(&listed.category), &listed.recipes, &self.cost_of))
+            .chain([line_of(
+                None,
+                &self.by_category.without_category,
+                &self.cost_of,
+            )])
+            .collect()
+    }
+}
+
+async fn read_the_list<P, R, I, E>(ports: &CostsPorts<'_, P, R, I>) -> Result<ListRead, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    E: Display,
+{
     let by_category = list_recipes_by_category(ListRecipesByCategoryPorts {
         recipes: ports.recipes,
         categories: ports.recipes,
@@ -73,18 +140,14 @@ where
     })
     .await
     .map_err(ErrorDto::database)?;
-    let cost_of: HashMap<RecipeId, &MaterialCost> = costs
-        .iter()
-        .map(|cost| (cost.recipe_id, cost.as_ref()))
+    let cost_of = costs
+        .into_iter()
+        .map(|cost| (cost.recipe_id, cost))
         .collect();
-    let lines: Vec<Line> = by_category
-        .categories
-        .iter()
-        .map(|listed| line_of(Some(&listed.category), &listed.recipes, &cost_of))
-        .chain([line_of(None, &by_category.without_category, &cost_of)])
-        .filter(|line| !line.recipes.is_empty())
-        .collect();
-    Ok(shown_recipes(&lines, &filter))
+    Ok(ListRead {
+        by_category,
+        cost_of,
+    })
 }
 
 /// A line of every recipe, its recipes with their costs in the order of French, sorted stably over
@@ -92,13 +155,15 @@ where
 fn line_of<'a>(
     category: Option<&'a comptoir_recipes::Category>,
     recipes: &'a [ListedRecipe],
-    cost_of: &HashMap<RecipeId, &'a MaterialCost>,
+    cost_of: &'a HashMap<RecipeId, Arc<MaterialCost>>,
 ) -> Line<'a> {
     let mut recipes: Vec<_> = recipes
         .iter()
         .map(|recipe| RecipeOfTheList {
             recipe,
-            cost: cost_of.get(&Uuid::from(recipe.id).into()).copied(),
+            cost: cost_of
+                .get(&Uuid::from(recipe.id).into())
+                .map(AsRef::as_ref),
         })
         .collect();
     recipes.sort_by(|first, second| {
@@ -112,6 +177,10 @@ fn line_of<'a>(
 
 /// The list written: the lines the filter keeps, the counts and the chips.
 fn shown_recipes(lines: &[Line], filter: &RecipeFilter) -> ShownRecipes {
+    let lines: Vec<&Line> = lines
+        .iter()
+        .filter(|line| !line.recipes.is_empty())
+        .collect();
     let every = lines.iter().flat_map(|line| &line.recipes);
     let count = every.clone().count();
     let to_complete = every.filter(|listed| listed.is_incomplete()).count();
@@ -286,9 +355,9 @@ mod tests {
      {
         let recipes = [listed(FLAN, "Flan exemple"), listed(TART, "Tarte exemple")];
         let (tart, deleted) = (cost_of(TART), cost_of(DELETED));
-        let costs: HashMap<RecipeId, &MaterialCost> = [&tart, &deleted]
+        let costs: HashMap<RecipeId, Arc<MaterialCost>> = [tart, deleted]
             .into_iter()
-            .map(|cost| (cost.recipe_id, cost))
+            .map(|cost| (cost.recipe_id, Arc::new(cost)))
             .collect();
         let lines = [line_of(None, &recipes, &costs)];
 
