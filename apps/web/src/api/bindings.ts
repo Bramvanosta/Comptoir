@@ -187,6 +187,16 @@ export const commands = {
 	 *  misses.
 	 */
 	readRecipeCost: (id: string, options?: InvokeOptions) => typedError<RecipeCostOnItsPage, ErrorDto>(__TAURI_INVOKE("read_recipe_cost", { id }, options)),
+	/**  The full cost of one recipe as its panel shows it, with labour or without it. */
+	readFullCost: (id: string, labour: Labour, options?: InvokeOptions) => typedError<ShownFullCost, ErrorDto>(__TAURI_INVOKE("read_full_cost", { id, labour }, options)),
+	/**  The full cost of every recipe, with labour or without it. */
+	listFullCosts: (labour: Labour, options?: InvokeOptions) => typedError<ShownFullCost[], ErrorDto>(__TAURI_INVOKE("list_full_costs", { labour }, options)),
+	/**  The margins of one product on every channel, with labour or without it. */
+	readMarginsOfProduct: (product: SoldProduct, labour: Labour, options?: InvokeOptions) => typedError<ShownChannelOfAProduct[], ErrorDto>(__TAURI_INVOKE("read_margins_of_product", { product, labour }, options)),
+	/**  The margins of every product of one channel, with labour or without it. */
+	readMarginsOnChannel: (channelId: string, labour: Labour, options?: InvokeOptions) => typedError<ShownMargin[], ErrorDto>(__TAURI_INVOKE("read_margins_on_channel", { channelId, labour }, options)),
+	/**  The tiles of every recipe on one channel, with labour or without it. */
+	listRecipeTilesOnChannel: (channelId: string, labour: Labour, options?: InvokeOptions) => typedError<ShownRecipeTile[], ErrorDto>(__TAURI_INVOKE("list_recipe_tiles_on_channel", { channelId, labour }, options)),
 	/**  What a recipe may take as a component, from a few letters of its name. */
 	listComponentProposals: (recipeId: string, search: string, options?: InvokeOptions) => typedError<ComponentProposals, ErrorDto>(__TAURI_INVOKE("list_component_proposals", { recipeId, search }, options)),
 	/**  What the draft of a recipe read from a photo may take for a line. */
@@ -904,6 +914,16 @@ export type DraftYield = {
 };
 
 /**
+ *  Where a part is drawn on a bar of 100, as numbers of SVG (`drawnStart`, `drawnWidth`, `53.5`),
+ *  and its share said for assistive technology (`54 %`).
+ */
+export type DrawnShare = {
+	shown: string,
+	drawnStart: string,
+	drawnWidth: string,
+};
+
+/**
  *  The one shape a failed operation answers, whatever the shell: its kind, which the interface
  *  tells apart without reading the message, a message the interface may show as it is, and, for a
  *  refusal that names something, its data, typed per kind. A refusal's kind is the code of the
@@ -1167,6 +1187,9 @@ export type FoundIcons = {
 	icons: FoundIcon[],
 };
 
+/**  A part of the full cost of a recipe, in the order the panel lists them. */
+export type FullCostPartKind = "material" | "labour" | "energy" | "workshop";
+
 /**  A group with its title (`Recettes`) and its results, in their order. */
 export type GroupOfResults = {
 	group: ResultGroup,
@@ -1386,6 +1409,9 @@ export type KwhPriceSetting = {
 	amount: string,
 };
 
+/**  Whether the figures count labour, as the labour switch says (Q-1006): `included` or `left_out`. */
+export type Labour = "included" | "left_out";
+
 /**
  *  The last export written from this station: its day at the station written (`4 déc. 2026`), its
  *  file whole, and the name of that file alone.
@@ -1416,6 +1442,13 @@ export type LinkedStep = {
 	id: string,
 	number: string,
 };
+
+/**
+ *  Where a margin stands against the target of its channel (Q-1009): reached at the target or
+ *  above, under it, incomplete when the cost misses something, without a target on the channel, or
+ *  without a VAT rate, so that the margin is not known.
+ */
+export type MarginStateShown = "reached" | "under" | "incomplete" | "no_target" | "no_vat_rate";
 
 /**
  *  A day the axis of the curve of the prices may mark, the first or the fifteenth of a month:
@@ -2245,6 +2278,17 @@ export type ShownChannel = {
 };
 
 /**
+ *  A channel as the page of a product shows it: its name, its target (`Objectif 40 %`, `null`
+ *  until typed), and the margin of the product on it, `null` when it is not sold there.
+ */
+export type ShownChannelOfAProduct = {
+	channelId: string,
+	name: string,
+	targetShown: string | null,
+	margin: ShownMargin | null,
+};
+
+/**
  *  The material cost per unit of a recipe as its tile shows it: the amount for the reference
  *  quantity of its yield (`0,77 €`), that quantity (`/ pièce`), and what the cost misses, the
  *  articles without a price then the conversions missing, each counted (`1 ingrédient sans prix,
@@ -2303,6 +2347,42 @@ export type ShownFixedCharges = {
 	totalSaid: string,
 	charges: ShownFixedCharge[],
 	workshopHourlyCost: ShownWorkshopHourlyCost,
+};
+
+/**
+ *  The full cost of a recipe as the panel of its page shows it, every value written: the cost for
+ *  the reference quantity of its yield (`3,74 €`, `au moins 3,70 €` when incomplete) and that
+ *  quantity (`par pièce`, `par kg`), the batch (`44,93 €`) and its yield (`12 pièces`), its four
+ *  parts with their shares of the cost stack, said in one text for assistive technology (`Matière
+ *  21 %, Main d'oeuvre 53 %, ...`), and what it misses.
+ */
+export type ShownFullCost = {
+	recipeId: string,
+	labour: Labour,
+	costShown: string,
+	perShown: string,
+	batchShown: string,
+	yieldShown: string,
+	isIncomplete: boolean,
+	parts: ShownFullCostPart[],
+	sharesShown: string,
+	missing: ShownMissing[],
+};
+
+/**
+ *  A part of the full cost as the panel of the recipe shows it: its kind, what it is made of
+ *  written (`1 h 12 de travail à 20,00 € de l'heure`), its amount for the reference quantity of the
+ *  yield (`2,00 €`), whether the total counts it (labour left out is shown struck through), whether
+ *  it misses something (a setting of the venue, a price), and its part of the cost stack, `null`
+ *  when it is not counted or the total is nothing.
+ */
+export type ShownFullCostPart = {
+	part: FullCostPartKind,
+	detailShown: string,
+	valueShown: string,
+	isCounted: boolean,
+	isIncomplete: boolean,
+	share: DrawnShare | null,
 };
 
 /**
@@ -2383,6 +2463,48 @@ export type ShownKwhPriceValue = {
 	value: string,
 	held: string,
 	standing: HeldStanding,
+};
+
+/**
+ *  The margin of a product on a channel, per piece, as its card and its row show it, every value
+ *  written: its price typed (`6,90 €`), its VAT rate (`10 %`, `null` at a venue not subject to VAT
+ *  or when it is missing), its price excluding tax (`6,27 €`), the cost of the recipe or of the
+ *  article before the channel (`3,74 €`), its packaging and the flat amount of the channel (`0,28
+ *  €`, `aucun`), the full cost on the channel (`4,02 €`, `au moins 4,02 €`), the margin (`1,19 €`)
+ *  and its rate (`22,8 %`), `au plus` before both when the cost is incomplete, its state, where the
+ *  rate and the target are drawn on a bar of 100, and the note of its minimum price (`Il faudrait
+ *  6,54 € TTC pour atteindre 35 %.`). The margin, its rate and the price excluding tax are `null`
+ *  when the VAT rate is missing.
+ */
+export type ShownMargin = {
+	channelId: string,
+	product: SoldProduct,
+	labour: Labour,
+	priceShown: string,
+	vatRateShown: string | null,
+	priceExcludingTaxShown: string | null,
+	costBeforeTheChannelShown: string,
+	packagingShown: string,
+	flatAmountShown: string,
+	fullCostShown: string,
+	marginShown: string | null,
+	rateShown: string | null,
+	atMostShown: string | null,
+	state: MarginStateShown,
+	rateDrawn: string | null,
+	targetDrawn: string | null,
+	noteShown: string | null,
+	missing: ShownMissing[],
+};
+
+/**
+ *  What a cost misses, said: what is missing by its name (`Purée de framboise`, `Four à sole`,
+ *  `Prix du kWh`) and why (`aucune offre`, `appareil inconnu, étape 3`, `réglage de l'établissement,
+ *  non saisi`).
+ */
+export type ShownMissing = {
+	name: string,
+	saidShown: string,
 };
 
 /**
@@ -2514,6 +2636,17 @@ export type ShownRate = {
 };
 
 /**
+ *  The margin rate of a tile: written (`11,9 %`, `incomplet`), its state, and where the rate and
+ *  the target are drawn on a bar of 100.
+ */
+export type ShownRateOfATile = {
+	rateShown: string,
+	state: MarginStateShown,
+	rateDrawn: string | null,
+	targetDrawn: string | null,
+};
+
+/**
  *  A recipe as its tile shows it: its name, its batch written (`12 pièces`, `8 parts`, `1,2 kg`),
  *  and its material cost per unit, `null` for a recipe created between the read of the recipes and
  *  that of their costs.
@@ -2553,6 +2686,25 @@ export type ShownRecipeSheet = {
 	dayShown: string,
 	/**  Whether the window can print on the system it runs on: `Imprimer` shows only then. */
 	printAvailable: boolean,
+};
+
+/**
+ *  The tile of a recipe in the list of recipes on a channel: what it is there, its cost (the full
+ *  cost on the channel of a recipe sold, its own full cost otherwise, a base's per kilogram or
+ *  litre), with `au moins` when incomplete, the word of its unit (`pièce`, `kg`), its rate when it
+ *  is sold, none for a recipe not sold or a base, its foot (`Pas vendue ici`, `Au moins : Purée de
+ *  framboise, aucune offre`), and whether it is among those to look at (under the target, or
+ *  incomplete), which come first.
+ */
+export type ShownRecipeTile = {
+	recipeId: string,
+	onTheChannel: TileOnAChannel,
+	costShown: string,
+	unitShown: string,
+	isIncomplete: boolean,
+	rate: ShownRateOfATile | null,
+	footShown: string | null,
+	isToLookAt: boolean,
 };
 
 /**
@@ -2826,6 +2978,12 @@ export type SupplierInUse = {
 export type SupplierNameAlreadyUsed = {
 	supplier?: Named,
 };
+
+/**
+ *  What a tile of a recipe shows on a channel: the recipe sold there, not sold there, or a base,
+ *  whose yield is a mass or a volume and which no channel sells.
+ */
+export type TileOnAChannel = "sold" | "not_sold" | "base";
 
 /**
  *  A time of a step as its page shows it: its minutes as the field holds them (`120`), and the

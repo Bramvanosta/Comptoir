@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-full-costs"
+description = "Enables the list_full_costs command without any pre-configured scope."
+commands.allow = ["list_full_costs"]
+
+[[permission]]
+identifier = "deny-list-full-costs"
+description = "Denies the list_full_costs command without any pre-configured scope."
+commands.deny = ["list_full_costs"]

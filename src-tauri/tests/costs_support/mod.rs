@@ -2,22 +2,27 @@
 //! costs as the application composes them on SQLite (`CostsPorts`): the articles, the suppliers,
 //! the offers and their prices kept by Purchasing, the recipes by Recipes, each article told to
 //! Recipes as it reads it from Purchasing, the appliances of the venue their steps use, and today
-//! at the venue. And the example data set kept that way, and a port of the
-//! stores that counts the reads asked of it (`Counted`).
+//! at the venue. And the example data set kept that way, with the steps of its recipes or without
+//! them, and a port of the stores that counts the reads asked of it (`Counted`), of Purchasing, of
+//! Recipes and of the venue's stores of Profitability.
 
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use comptoir_example_data::{ExampleArticleType, ExampleComponent, example_data};
+use comptoir_example_data::{ExampleArticleType, ExampleComponent, ExampleRecipe, example_data};
 use comptoir_journal::ChangeRecorder;
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit};
 use comptoir_kernel::testing::FixedStationTime;
-use comptoir_kernel::{CalendarDay, Name};
+use comptoir_kernel::{CalendarDay, Name, folded_for_a_search};
 use comptoir_lib::profitability::CostsPorts;
-use comptoir_profitability::Appliance;
 use comptoir_profitability::testing::InMemoryAppliances;
+use comptoir_profitability::{
+    Appliance, ApplianceReading, Channel, ChannelReading, FixedCharge, FixedChargeReading, History,
+    KwhPrice, KwhPriceReading, Product, ProductionHours, Sale, SaleReading, TargetHourlyRate,
+    Venue, VenueReading, WorkSettingReading,
+};
 use comptoir_purchasing::testing::{
     InMemoryPurchasing, a_purchase_price, a_supplier, an_article, an_offer,
 };
@@ -25,7 +30,9 @@ use comptoir_purchasing::{
     Article, ArticleId, ArticleReading, ArticleType, Offer, OfferCounts, OfferId, OfferOfArticle,
     OfferReading, PreferredOfferOfArticle, PurchasePrice, Supplier, SupplierId, Variant,
 };
-use comptoir_recipes::testing::{InMemoryIngredients, InMemoryRecipes, a_component, a_recipe};
+use comptoir_recipes::testing::{
+    InMemoryIngredients, InMemoryRecipes, StepBuilder, a_component, a_recipe, a_step,
+};
 use comptoir_recipes::{
     Category, Ingredient, IngredientReading, ListedRecipe, NamedRecipe, NestedRecipe, Recipe,
     RecipeId, RecipeReading, StepOfARecipe,
@@ -154,6 +161,52 @@ impl Station {
 /// The example data set kept by Purchasing and Recipes, its recipes without their categories and
 /// their steps, which a cost does not read.
 pub fn the_example_set() -> Kept {
+    example_set(false)
+}
+
+/// The example data set kept by Purchasing and Recipes, its recipes with their steps, each step
+/// whose appliance is a name of an appliance of the set linked to it, whatever its accents and the
+/// case of its letters, as the loader links them (CPT-14.9): "Four à sole" alone stays a name
+/// without an appliance. The appliances are kept by the venue, not here.
+pub fn the_example_set_with_its_steps() -> Kept {
+    example_set(true)
+}
+
+/// The steps of a recipe of the set, linked to the appliances of the set.
+fn steps_of(recipe: &ExampleRecipe) -> Vec<StepBuilder> {
+    let appliances = example_data().appliances;
+    recipe
+        .steps
+        .iter()
+        .zip(1..)
+        .map(|(step, at)| {
+            let built = a_step().with_id(step.id.into()).saying(step.text).at(at);
+            let built = match step.working_time {
+                Some(minutes) => built.working(minutes),
+                None => built,
+            };
+            let built = match (step.appliance, step.appliance_time) {
+                (Some(name), Some(minutes)) => {
+                    let folded = folded_for_a_search(name);
+                    match appliances
+                        .iter()
+                        .find(|appliance| folded_for_a_search(appliance.name) == folded)
+                    {
+                        Some(appliance) => built.using_the_appliance(appliance.id.into(), minutes),
+                        None => built.using(name, minutes),
+                    }
+                }
+                _ => built,
+            };
+            match step.resting_time {
+                Some(minutes) => built.resting(minutes),
+                None => built,
+            }
+        })
+        .collect()
+}
+
+fn example_set(with_steps: bool) -> Kept {
     let set = example_data();
     let mut kept = Kept::default();
     for supplier in &set.suppliers {
@@ -228,6 +281,11 @@ pub fn the_example_set() -> Kept {
             .named(recipe.name)
             .yielding(recipe.r#yield.quantity.clone(), recipe.r#yield.noun)
             .with(components);
+        let built = if with_steps {
+            built.with_steps(steps_of(recipe))
+        } else {
+            built
+        };
         kept = kept.holding_recipe(&built.build());
     }
     kept
@@ -352,5 +410,72 @@ impl<T: IngredientReading> IngredientReading for Counted<'_, T> {
         ids: &[comptoir_recipes::ArticleId],
     ) -> Result<Vec<Ingredient>, T::Error> {
         self.read().ingredients_of_components(ids).await
+    }
+}
+
+impl<T: ApplianceReading> ApplianceReading for Counted<'_, T> {
+    type Error = T::Error;
+
+    async fn list_appliances(&self) -> Result<Vec<Appliance>, T::Error> {
+        self.read().list_appliances().await
+    }
+}
+
+impl<T: FixedChargeReading> FixedChargeReading for Counted<'_, T> {
+    type Error = T::Error;
+
+    async fn list_fixed_charges(&self) -> Result<Vec<FixedCharge>, T::Error> {
+        self.read().list_fixed_charges().await
+    }
+}
+
+impl<T: WorkSettingReading> WorkSettingReading for Counted<'_, T> {
+    type Error = T::Error;
+
+    async fn target_hourly_rate_history(&self) -> Result<History<TargetHourlyRate>, T::Error> {
+        self.read().target_hourly_rate_history().await
+    }
+
+    async fn production_hours_history(&self) -> Result<History<ProductionHours>, T::Error> {
+        self.read().production_hours_history().await
+    }
+}
+
+impl<T: KwhPriceReading> KwhPriceReading for Counted<'_, T> {
+    type Error = T::Error;
+
+    async fn kwh_price_history(&self) -> Result<History<KwhPrice>, T::Error> {
+        self.read().kwh_price_history().await
+    }
+}
+
+impl<T: ChannelReading> ChannelReading for Counted<'_, T> {
+    type Error = T::Error;
+
+    async fn list_channels(&self) -> Result<Vec<Channel>, T::Error> {
+        self.read().list_channels().await
+    }
+}
+
+impl<T: SaleReading> SaleReading for Counted<'_, T> {
+    type Error = T::Error;
+
+    async fn sales_on_channel(
+        &self,
+        channel_id: comptoir_profitability::ChannelId,
+    ) -> Result<Vec<Sale>, T::Error> {
+        self.read().sales_on_channel(channel_id).await
+    }
+
+    async fn sales_of_product(&self, product: Product) -> Result<Vec<Sale>, T::Error> {
+        self.read().sales_of_product(product).await
+    }
+}
+
+impl<T: VenueReading> VenueReading for Counted<'_, T> {
+    type Error = T::Error;
+
+    async fn find_venue(&self) -> Result<Option<Venue>, T::Error> {
+        self.read().find_venue().await
     }
 }

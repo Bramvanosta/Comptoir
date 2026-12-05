@@ -351,7 +351,7 @@ fn component_id_of(line: &profitability::CostLine) -> String {
 
 /// Why an article is missing, as the notice says it: its price, its offer, or the weight that
 /// converts between the two dimensions.
-fn reason_said(reason: &MissingItemReason) -> &'static str {
+pub(super) fn reason_said(reason: &MissingItemReason) -> &'static str {
     match reason {
         MissingItemReason::NoOffer => "aucune offre",
         MissingItemReason::NoPrice => "aucun prix",
@@ -373,7 +373,7 @@ fn reason_said(reason: &MissingItemReason) -> &'static str {
 /// recipe itself does not hold it, the nested recipes down to the one that holds it, each path
 /// joined by `›` and the paths joined as French joins them: `aucun prix (dans Pâte › Crème et
 /// Meringue)`.
-fn missing_on_its_page(item: &profitability::MissingItem) -> MissingOnItsPage {
+pub(super) fn missing_on_its_page(item: &profitability::MissingItem) -> MissingOnItsPage {
     let nested: Vec<String> = item
         .paths
         .iter()

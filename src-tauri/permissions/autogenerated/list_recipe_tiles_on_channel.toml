@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-recipe-tiles-on-channel"
+description = "Enables the list_recipe_tiles_on_channel command without any pre-configured scope."
+commands.allow = ["list_recipe_tiles_on_channel"]
+
+[[permission]]
+identifier = "deny-list-recipe-tiles-on-channel"
+description = "Denies the list_recipe_tiles_on_channel command without any pre-configured scope."
+commands.deny = ["list_recipe_tiles_on_channel"]
