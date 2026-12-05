@@ -21,6 +21,7 @@ import { answerTheArticle } from "../testing/article-page-answered.ts";
 import { aListedRecipe, aRatio } from "../testing/listed-recipe-builder.ts";
 import { aRecipe, type LineQuantity, nudgedTo } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
+import { aShownOffer } from "../testing/shown-offer-builder.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
 import { answerNoRecipe } from "../testing/recipes-answered.ts";
 import { boxOf, roomAcross } from "../testing/geometry.ts";
@@ -963,6 +964,63 @@ test("CPT-07.6 AC2, CPT-23.9 AC2: a loss changed in place is sent as typed, one 
   await lossField(page, "Citron vert").press("Enter");
   await expect.poll(() => removed.length).toBe(1);
   expect(changed).toHaveLength(1);
+});
+
+// The offers of the butter, as listOffersOfArticle answers them: the plaque of the dairy, the
+// preferred one, and the carton of the wholesaler, without a price.
+const DAIRY_PLAQUE = aShownOffer().build();
+const WHOLESALER_CARTON = aShownOffer()
+  .withId("00000000-0000-4000-8000-0000000007b2")
+  .from("Grossiste exemple")
+  .inAPack("carton de 10 kg", "Carton de 10 kg")
+  .withoutAPrice()
+  .notPreferred()
+  .build();
+const offerOf = (page: Page, name: string) =>
+  lineOf(page, name).getByRole("button", { name: new RegExp(`^Offre de ${name}`) });
+
+test("Recette rc.5 A: the offer of an ingredient is said under the pointer, its menu lists the offers of its article with their unit prices, and an offer chosen is sent and said with a lock", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "offer-choice");
+  answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [BUTTER.id],
+    answer: { offers: [DAIRY_PLAQUE, WHOLESALER_CARTON] },
+  });
+  const pinnedLine: ComponentOnItsPage =
+    BUTTER_LINE.kind === "ingredient"
+      ? { ...BUTTER_LINE, offerId: WHOLESALER_CARTON.id }
+      : BUTTER_LINE;
+  const chosen = answerTheLineChange(
+    page,
+    BUTTER_LINE,
+    { offerId: WHOLESALER_CARTON.id },
+    pinnedLine,
+  );
+  answerTheCost(page, THE_FULL_TART.cost);
+  const offer = lineOf(page, "Beurre doux").locator(".component-line-offer");
+
+  await expect(offer).toHaveCSS("opacity", "0");
+  await lineOf(page, "Beurre doux").hover();
+  await expect(offer).toHaveCSS("opacity", "1");
+  await expect(offerOf(page, "Beurre doux")).toHaveText("offre retenue");
+  await offerOf(page, "Beurre doux").click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitemradio")).toHaveText([
+    /L'offre retenue de l'article.*Laiterie exemple aujourd'hui.*9,40/,
+    /Laiterie exemple, plaque de 1 kg.*9,40/,
+    /Grossiste exemple, carton de 10 kg.*sans prix/,
+  ]);
+  await expect(menu.getByRole("menuitemradio", { checked: true })).toHaveCount(1);
+  await keepScreen(page);
+  await menu.getByRole("menuitemradio", { name: /Grossiste exemple/ }).click();
+
+  await expect.poll(() => chosen.length).toBe(1);
+  await expect(offerOf(page, "Beurre doux")).toHaveText("Grossiste exemple, sans prix");
+  await expect(offer).toHaveAttribute("data-tone", "warn");
+  await page.mouse.move(0, 0);
+  await expect(offer).toHaveCSS("opacity", "1");
 });
 
 test("CPT-07.6 AC2, CPT-23.9 AC4: a quantity the core refuses is said beside the field", async ({

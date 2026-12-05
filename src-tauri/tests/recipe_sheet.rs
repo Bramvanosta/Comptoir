@@ -5,9 +5,14 @@
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod recipes_support;
 
-use comptoir_journal::testing::contract::time;
+use std::sync::Arc;
+
+use comptoir_journal::ChangeRecorder;
+use comptoir_journal::testing::contract::{example_station, time};
+use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::commands::{Printing, add_step_inner, read_shown_recipe_sheet_inner};
+use comptoir_purchasing::testing::InMemoryPurchasing;
 use recipes_support::{
     FIRST_CREATED, FLOUR, InMemory, JAM, NOW, TART, arguments, id, id_of, typed, unknown_recipe,
 };
@@ -18,6 +23,17 @@ fn at_the_station() -> FixedStationTime {
     FixedStationTime::at(time(NOW), 1)
 }
 
+/// Purchasing in memory without an offer: no ingredient of these sheets is pinned on one, which
+/// the sheets of the recipes on SQLite show.
+fn no_offer() -> InMemoryWriteUnit<InMemoryPurchasing> {
+    let recorder = ChangeRecorder::new(
+        Arc::new(FixedClock::at(time(NOW))),
+        Arc::new(IdsInOrder::default()),
+        example_station(),
+    );
+    InMemoryWriteUnit::new(InMemoryPurchasing::default(), recorder)
+}
+
 impl InMemory {
     async fn sheet(&self, recipe: &str) -> Result<Value, Value> {
         self.sheet_where(recipe, Printing::Available).await
@@ -26,6 +42,7 @@ impl InMemory {
     async fn sheet_where(&self, recipe: &str, printing: Printing) -> Result<Value, Value> {
         self.call(read_shown_recipe_sheet_inner(
             &self.ports(),
+            &no_offer(),
             &at_the_station(),
             printing,
             id_of(recipe),

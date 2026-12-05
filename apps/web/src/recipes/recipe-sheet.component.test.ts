@@ -72,6 +72,7 @@ const TART: ShownRecipeSheet = {
       icon: "beurre",
       nameShown: "Beurre doux, pour les moules",
       quantityShown: "20 g",
+      offerShown: null,
     },
     {
       id: "00000000-0000-4000-8000-0000000008b5",
@@ -79,6 +80,7 @@ const TART: ShownRecipeSheet = {
       icon: "citron",
       nameShown: "Citron vert, zestes",
       quantityShown: "1 pièce",
+      offerShown: null,
     },
   ],
   ingredientsShown: "2 ingrédients",
@@ -140,6 +142,7 @@ const DOUGH: ShownRecipeSheet = {
       icon: "farine",
       nameShown: "Farine T55",
       quantityShown: "475 g",
+      offerShown: null,
     },
   ],
   ingredientsShown: "1 ingrédient",
@@ -299,6 +302,25 @@ test("CPT-07.7 AC2: nothing on the sheet changes the recipe and no cost shows: n
   await expect(page.getByRole("main")).not.toContainText("Coût");
   expect(commandsCalledBy(page)).toContain("read_recipe_sheet");
   expect(commandsCalledBy(page)).not.toContain("read_recipe_cost");
+});
+
+test("Recette rc.5 A: an ingredient pinned on an offer says its supplier on the sheet, which the cook buys, in the place of its type", async ({
+  page,
+}) => {
+  const [butter, lime] = TART.ingredients;
+  if (butter === undefined || lime === undefined) {
+    throw new Error("The tart has two ingredients.");
+  }
+  await openTheSheet(page, "offer-pinned", {
+    ...TART,
+    ingredients: [{ ...butter, offerShown: "Crémerie exemple" }, lime],
+  });
+
+  await expect(toWeigh(page).getByRole("listitem")).toHaveText([
+    "Beurre doux, pour les moulesCrémerie exemple20 g",
+    "Citron vert, zestesIngrédient1 pièce",
+  ]);
+  await keepScreen(page);
 });
 
 test("CPT-07.7 AC3: following the link of a base opens the sheet of that recipe", async ({

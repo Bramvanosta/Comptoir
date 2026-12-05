@@ -20,6 +20,7 @@ import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { Path } from "../routes/paths.ts";
 import { sent } from "../api/sent.ts";
 import { LONGEST_NOTE } from "../typed-lengths.ts";
+import { OfferChoice } from "./offer-choice.tsx";
 import type { Component, ComponentChange, RecipeCost } from "./recipe-page.ts";
 
 type CostLine = RecipeCost["lines"][number];
@@ -28,7 +29,7 @@ type CostLine = RecipeCost["lines"][number];
 export type BadgeShown = { readonly colour: BadgeColour; readonly icon: Icon };
 
 /** The fields of a line a refusal is said on. */
-type LineField = "quantity" | "note" | "loss";
+type LineField = "quantity" | "note" | "loss" | "offer";
 
 /** The name of a component as a person knows it: the article of an ingredient, or the recipe. */
 export function nameOfComponent(component: Component): string {
@@ -226,6 +227,19 @@ export function ComponentLine({
       subtitle={
         <span className="component-line-kind">
           {kind}
+          {component.kind === "ingredient" ? (
+            <OfferChoice
+              articleId={component.ingredient.id}
+              name={name}
+              offerId={component.offerId}
+              onChoose={(offerId) => commit("offer", { offerId })}
+            />
+          ) : null}
+          {refusal.offer === undefined ? null : (
+            <span className="component-line-refusal" role="alert">
+              {refusal.offer}
+            </span>
+          )}
           {component.kind === "ingredient" ? (
             <span
               className="component-line-loss"

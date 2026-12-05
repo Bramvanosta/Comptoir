@@ -498,6 +498,22 @@
   opacity: 0;
 }
 
+/* The offer of an ingredient (mockup Offre-recette-choix): the preferred one of the article is said
+   under the pointer and on the line that holds the focus alone; an offer chosen always, after a
+   lock, in the tone of a warning without a price. */
+.component-lines .ui-row:not(:hover, :focus-within) .component-line-offer[data-preferred] {
+  opacity: 0;
+}
+
+.component-line-offer[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.component-line-refusal {
+  margin-left: var(--space-8);
+  color: var(--bad);
+}
+
 .component-lines .ui-row:not(:hover, :focus-within) .component-line-name .ui-inline-input:placeholder-shown {
   width: 24px;
 }

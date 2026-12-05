@@ -895,6 +895,11 @@ export type IngredientOnASheet = {
 	icon: string,
 	nameShown: string,
 	quantityShown: string,
+	/**
+	 *  The supplier of the offer the ingredient is pinned on, which the cook reads; `null` for the
+	 *  preferred offer of its article.
+	 */
+	offerShown: string | null,
 };
 
 /**

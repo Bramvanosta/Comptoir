@@ -356,6 +356,19 @@ export const catalog = {
       lossAfter: "% de perte",
       lossPlaceholder: "0",
       lossRefused: "Écris un pourcentage d'au moins 0 et de moins de 100, comme 20.",
+      offerRefused: "Cette offre n'est plus une offre de l'article. Choisis-en une autre.",
+      // The offer a line is costed at, in the line of what it is: `Ingrédient, offre retenue`.
+      offer: {
+        before: ", ",
+        preferredShort: "offre retenue",
+        chosen: "offre choisie",
+        supplierWithoutPrice: "{{supplier}}, sans prix",
+        name: "Offre de {{name}} : {{offer}}",
+        preferred: "L'offre retenue de l'article",
+        today: "{{supplier}} aujourd'hui",
+        named: "{{supplier}}, {{pack}}",
+        withoutPrice: "sans prix",
+      },
       remove: "Retirer {{name}} de la recette",
       // The banner of a component removed, and what is said when the removal did not go through.
       removed: "{{name}} retiré de la recette",

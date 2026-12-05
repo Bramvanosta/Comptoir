@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
 import { ButtonSize, ButtonVariant } from "../button/button.tsx";
-import type { Icon } from "../icons.tsx";
+import { ChevronDownIcon, type Icon } from "../icons.tsx";
 
 /**
  * How the control that opens a menu, a popover or a dialog looks: a button, a chip as the facts
@@ -70,6 +70,10 @@ export type TextTrigger = {
   readonly label: string;
   /** The name assistive technology hears, for a text that alone does not say what it changes. */
   readonly name?: string;
+  /** An icon before the text, as the lock of an offer chosen on a line. */
+  readonly icon?: Icon;
+  /** A chevron after the text, underlined dotted, as a pop-up in a line of text is drawn. */
+  readonly isPopUp?: boolean;
 };
 
 /** A trigger drawn as a `Tag` of a header, as Prune A draws the facts of an article: "En grammes". */
@@ -172,7 +176,17 @@ export function TriggerContent({ trigger }: { readonly trigger: Trigger }): Reac
     return <span className="ui-point-mark" aria-hidden="true" />;
   }
   if (trigger.look === TriggerLook.Text) {
-    return <span className="ui-text-trigger-label">{trigger.label}</span>;
+    const { icon: TextIcon, isPopUp = false } = trigger;
+    if (TextIcon === undefined && !isPopUp) {
+      return <span className="ui-text-trigger-label">{trigger.label}</span>;
+    }
+    return (
+      <span className="ui-text-trigger-label" data-pop-up={isPopUp ? "" : undefined}>
+        {TextIcon === undefined ? null : <TextIcon aria-hidden />}
+        <span className="ui-text-trigger-text">{trigger.label}</span>
+        {isPopUp ? <ChevronDownIcon aria-hidden /> : null}
+      </span>
+    );
   }
   if (trigger.look === TriggerLook.Tag) {
     return <>{trigger.label}</>;

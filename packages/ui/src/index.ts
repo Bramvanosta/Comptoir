@@ -110,6 +110,7 @@ export {
   MilkIcon,
   MinusIcon,
   PackageIcon,
+  LockIcon,
   PencilIcon,
   PlusIcon,
   PrinterIcon,

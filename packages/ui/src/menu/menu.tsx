@@ -32,6 +32,15 @@ export type MenuItem = {
   readonly shortcut?: string;
   /** Drawn after a separator, apart from the entries before it: another kind of action. */
   readonly isSeparated?: boolean;
+  /** A line under the label, small and muted: what the entry says beside its name. */
+  readonly detail?: string;
+  /** A figure at the end of the entry, as a price, in the place of keys. */
+  readonly figure?: string;
+  /**
+   * Whether the entry is the one chosen among its own, as a pop-up of macOS marks it: an entry
+   * that has the field is one of a choice (`menuitemradio`), marked when it is true.
+   */
+  readonly isChecked?: boolean;
 };
 
 export type MenuProps = {
@@ -40,10 +49,14 @@ export type MenuProps = {
   readonly onChoose: (value: string) => void;
   /** The button of the menu, for what an entry opens and gives the focus back to once closed. */
   readonly triggerRef?: Ref<HTMLElement>;
+  /** Aligned on the left edge of its trigger, as a choice in a line of text, not on its right. */
+  readonly isAlignedOnTheStart?: boolean;
+  /** The menu opens: its owner may read its entries then, which it shows once given. */
+  readonly onOpen?: () => void;
 };
 
-// The menu drops under its trigger, aligned on its right edge, at the gap of the mockup's `.menu`.
-const UNDER_AT_THE_END = { side: Side.Bottom, align: Align.End, gap: 6 } as const;
+// The menu drops under its trigger at the gap of the mockup's `.menu`, aligned on an edge of it.
+const UNDER = { side: Side.Bottom, gap: 6 } as const;
 
 /** Which entry takes the focus when the menu opens: the first, or the last (ArrowUp). */
 const From = { First: "first", Last: "last" } as const;
@@ -61,7 +74,14 @@ type Focused = { readonly value: string; readonly isByKeyboard: boolean };
  * press outside close it without choosing. Closed, the focus is back on the trigger. Assistive
  * technology hears a menu of items, named by the trigger.
  */
-export function Menu({ trigger, items, onChoose, triggerRef }: MenuProps): ReactElement {
+export function Menu({
+  trigger,
+  items,
+  onChoose,
+  triggerRef,
+  isAlignedOnTheStart = false,
+  onOpen,
+}: MenuProps): ReactElement {
   const [opened, setOpened] = useState<From | undefined>(undefined);
   const [focused, setFocused] = useState<Focused | undefined>(undefined);
   // Whether what moves the focus next is a key, so that the entry draws its ring (Safari 13.1 has
@@ -76,7 +96,7 @@ export function Menu({ trigger, items, onChoose, triggerRef }: MenuProps): React
   };
   const layer = useLayer({
     isOpen,
-    placement: UNDER_AT_THE_END,
+    placement: { ...UNDER, align: isAlignedOnTheStart ? Align.Start : Align.End },
     onEscape: close,
     onPressOutside: close,
   });
@@ -86,6 +106,8 @@ export function Menu({ trigger, items, onChoose, triggerRef }: MenuProps): React
   const menuId = `${id}menu`;
   const entries = useRef(new Map<string, HTMLElement>());
   const values = items.map(({ value }) => value);
+  // A choice keeps a column for its mark on every entry, as a pop-up of macOS does.
+  const isAChoice = items.some((item) => item.isChecked !== undefined);
   const giveTheTrigger = useElementRef(triggerRef);
   const holdTheTrigger = layer.trigger;
   const triggerOf = useCallback(
@@ -119,6 +141,7 @@ export function Menu({ trigger, items, onChoose, triggerRef }: MenuProps): React
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       isByKeyboard.current = true;
+      onOpen?.();
       setOpened(event.key === "ArrowDown" ? From.First : From.Last);
     }
   };
@@ -160,6 +183,7 @@ export function Menu({ trigger, items, onChoose, triggerRef }: MenuProps): React
             close();
           } else {
             isByKeyboard.current = event.detail === 0;
+            onOpen?.();
             setOpened(From.First);
           }
         }}
@@ -187,6 +211,9 @@ export function Menu({ trigger, items, onChoose, triggerRef }: MenuProps): React
                       tone = MenuItemTone.Plain,
                       shortcut,
                       isSeparated = false,
+                      detail,
+                      figure,
+                      isChecked,
                     },
                     index,
                   ) => (
@@ -198,6 +225,7 @@ export function Menu({ trigger, items, onChoose, triggerRef }: MenuProps): React
                           items[index - 1]?.tone !== MenuItemTone.Danger)) ? (
                         <hr className="ui-menu-separator" />
                       ) : null}
+                      {/* biome-ignore lint/a11y/noStaticElementInteractions: its role is an item of the menu, `menuitemradio` in a choice, which the rule reads only when written alone. */}
                       <div
                         ref={(element) => {
                           if (element === null) {
@@ -206,9 +234,11 @@ export function Menu({ trigger, items, onChoose, triggerRef }: MenuProps): React
                             entries.current.set(value, element);
                           }
                         }}
-                        role="menuitem"
+                        role={isChecked === undefined ? "menuitem" : "menuitemradio"}
+                        {...(isChecked === undefined ? {} : { "aria-checked": isChecked })}
                         tabIndex={-1}
                         className="ui-popup-item"
+                        data-detailed={detail === undefined ? undefined : ""}
                         data-tone={tone}
                         data-highlighted={focused?.value === value ? "" : undefined}
                         data-focus-visible={
@@ -224,8 +254,23 @@ export function Menu({ trigger, items, onChoose, triggerRef }: MenuProps): React
                         onKeyDown={(event) => onEntryKey(event, value)}
                         onClick={() => choose(value)}
                       >
+                        {isAChoice ? (
+                          <span className="ui-menu-check" aria-hidden>
+                            {isChecked === true ? "\u2713" : ""}
+                          </span>
+                        ) : null}
                         {ItemIcon === undefined ? null : <ItemIcon aria-hidden />}
-                        {label}
+                        {detail === undefined ? (
+                          label
+                        ) : (
+                          <span className="ui-menu-label">
+                            {label}
+                            <small className="ui-menu-detail">{detail}</small>
+                          </span>
+                        )}
+                        {figure === undefined ? null : (
+                          <span className="ui-menu-figure">{figure}</span>
+                        )}
                         {shortcut === undefined ? null : (
                           <kbd className="ui-menu-shortcut" aria-hidden>
                             {shortcut}

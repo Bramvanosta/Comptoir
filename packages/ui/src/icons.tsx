@@ -104,6 +104,8 @@ export const SnowflakeIcon = iconOf("snowflake");
 export const ImageIcon = iconOf("image");
 /** What turns in a busy button. */
 export const SpinnerIcon = iconOf("loader-circle");
+/** An offer chosen on a line of a recipe, which the line keeps in the place of the preferred one. */
+export const LockIcon = iconOf("lock");
 /** What renames. */
 export const PencilIcon = iconOf("pencil");
 /** Packaging. */

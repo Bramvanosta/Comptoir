@@ -57,6 +57,9 @@ pub struct IngredientOnASheet {
     pub icon: String,
     pub name_shown: String,
     pub quantity_shown: String,
+    /// The supplier of the offer the ingredient is pinned on, which the cook reads; `null` for the
+    /// preferred offer of its article.
+    pub offer_shown: Option<String>,
 }
 
 /// The technical sheet of a recipe, every value written: its name, its category, `null` when it is

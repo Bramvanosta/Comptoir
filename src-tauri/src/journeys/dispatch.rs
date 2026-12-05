@@ -235,7 +235,16 @@ routes! { shell;
         let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
         // The browser of the journeys prints the page itself.
         let printing = Printing::Available;
-        answer(read_shown_recipe_sheet_inner(&recipes, purchasing.station_time, printing, id).await)
+        answer(
+            read_shown_recipe_sheet_inner(
+                &recipes,
+                purchasing.unit,
+                purchasing.station_time,
+                printing,
+                id,
+            )
+            .await,
+        )
     };
     "add_component" (recipe_id, addition) => {
         let ports = shell.recipes.ports();

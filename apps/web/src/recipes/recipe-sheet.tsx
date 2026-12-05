@@ -77,14 +77,17 @@ function BaseRow({
   );
 }
 
-/** An article to weigh: its own badge, the name of its type, its quantity as a figure. */
+/**
+ * An article to weigh: its own badge, the name of its type, or the supplier of the offer it is
+ * pinned on, which the cook buys (mockup Offre-recette-fiche), its quantity as a figure.
+ */
 function IngredientRow({ ingredient }: { readonly ingredient: Ingredient }): ReactElement {
   const { t } = useTranslation();
   return (
     <ListRow
       badge={badgeOfArticle(ingredient)}
       title={ingredient.nameShown}
-      subtitle={t(TYPE_SHOWN[ingredient.type].label)}
+      subtitle={ingredient.offerShown ?? t(TYPE_SHOWN[ingredient.type].label)}
       value={ingredient.quantityShown}
       isFigure
     />

@@ -3,11 +3,13 @@
 //! the day at the station, without a cost. The window alone reads it; the local MCP server reads a
 //! recipe through `read_recipe_inner`.
 
+use std::collections::HashMap;
 use std::fmt::Display;
 
 use comptoir_kernel::{
     StationTime, shown_count, shown_day, shown_quantity, shown_quantity_value, shown_unit,
 };
+use comptoir_purchasing::OfferReading;
 use comptoir_recipes::{
     ComponentRead, ComponentWithIngredient, ComponentWithNestedRecipe, RecipeAndWhatItHoldsReading,
     RecipeWithComponents, read_recipe,
@@ -46,9 +48,11 @@ impl Printing {
 }
 
 /// The technical sheet of the recipe that has the identifier, on the day it is at the station,
-/// saying whether it can be printed there.
-pub async fn read_shown_recipe_sheet_inner<U, I, R, S, E>(
+/// saying whether it can be printed there. An ingredient pinned on an offer says the supplier of
+/// that offer, read from Purchasing for the articles of those ingredients alone.
+pub async fn read_shown_recipe_sheet_inner<U, I, R, S, P, E>(
     ports: &RecipesPorts<'_, U, I, R, S>,
+    offers: &P,
     station_time: &dyn StationTime,
     printing: Printing,
     id: Uuid,
@@ -56,28 +60,53 @@ pub async fn read_shown_recipe_sheet_inner<U, I, R, S, E>(
 where
     U: RecipesUnit<E>,
     S: RecipeAndWhatItHoldsReading<Error = E>,
+    P: OfferReading<Error = E>,
     E: Display,
 {
     let read = read_recipe(&ports.recipe_reading, id.into())
         .await
         .map_err(ErrorDto::database)?;
     let recipe = read.map_err(unknown_read)?;
-    Ok(sheet_of(
-        &recipe,
-        &shown_day(&station_time.today()),
-        printing,
-    ))
+    let today = station_time.today();
+    let mut suppliers: HashMap<Uuid, String> = HashMap::new();
+    for read in &recipe.components {
+        let ComponentRead::WithIngredient(ComponentWithIngredient {
+            component,
+            ingredient,
+        }) = read
+        else {
+            continue;
+        };
+        let Some(offer_id) = component.offer_id().map(Uuid::from) else {
+            continue;
+        };
+        if suppliers.contains_key(&offer_id) {
+            continue;
+        }
+        let of_the_article = offers
+            .offers_of_article(Uuid::from(ingredient.id).into(), &today)
+            .await
+            .map_err(ErrorDto::database)?;
+        for one in of_the_article {
+            suppliers.insert(one.offer.id().into(), one.supplier_name.value().to_string());
+        }
+    }
+    Ok(sheet_of(&recipe, &suppliers, &shown_day(&today), printing))
 }
 
 /// The sheet of a recipe read, its foot on the day written.
 fn sheet_of(
     recipe: &RecipeWithComponents,
+    suppliers: &HashMap<Uuid, String>,
     day_shown: &str,
     printing: Printing,
 ) -> ShownRecipeSheet {
     let bases: Vec<BaseOnASheet> = recipe.components.iter().filter_map(base_of).collect();
-    let ingredients: Vec<IngredientOnASheet> =
-        recipe.components.iter().filter_map(ingredient_of).collect();
+    let ingredients: Vec<IngredientOnASheet> = recipe
+        .components
+        .iter()
+        .filter_map(|read| ingredient_of(read, suppliers))
+        .collect();
     ShownRecipeSheet {
         id: recipe.id.to_string(),
         name: recipe.name.value().to_string(),
@@ -143,8 +172,12 @@ fn base_of(read: &ComponentRead) -> Option<BaseOnASheet> {
     })
 }
 
-/// A component that is an ingredient, as the sheet lists it; none for a nested recipe.
-fn ingredient_of(read: &ComponentRead) -> Option<IngredientOnASheet> {
+/// A component that is an ingredient, as the sheet lists it, with the supplier of the offer it is
+/// pinned on among those given; none for a nested recipe.
+fn ingredient_of(
+    read: &ComponentRead,
+    suppliers: &HashMap<Uuid, String>,
+) -> Option<IngredientOnASheet> {
     let ComponentRead::WithIngredient(ComponentWithIngredient {
         component,
         ingredient,
@@ -158,6 +191,9 @@ fn ingredient_of(read: &ComponentRead) -> Option<IngredientOnASheet> {
         icon: ingredient.icon.as_str().to_string(),
         name_shown: with_its_note(&ingredient.name, component.note()),
         quantity_shown: shown_quantity(component.quantity()),
+        offer_shown: component
+            .offer_id()
+            .and_then(|offer_id| suppliers.get(&Uuid::from(offer_id)).cloned()),
     })
 }
 
@@ -183,6 +219,7 @@ pub mod tauri_commands {
         let purchasing = purchasing.ports();
         super::read_shown_recipe_sheet_inner(
             &recipes.ports(),
+            purchasing.unit,
             purchasing.station_time,
             printing_of_this_system(),
             id,

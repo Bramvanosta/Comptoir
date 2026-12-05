@@ -16,14 +16,14 @@ use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::time;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
-    add_component_inner, add_offer_inner, add_step_inner, change_article_inner,
+    Printing, add_component_inner, add_offer_inner, add_step_inner, change_article_inner,
     change_category_inner, change_component_inner, change_recipe_inner, change_step_inner,
     create_article_inner, create_category_inner, create_recipe_inner, create_supplier_inner,
     delete_article_inner, delete_offer_inner, delete_recipe_inner, duplicate_recipe_inner,
     list_categories_inner, list_recipes_by_category_inner, list_recipes_inner,
     list_shown_recipes_inner, move_category_inner, move_step_inner, read_article_uses_inner,
-    read_expanded_recipe_inner, read_recipe_inner, read_recipe_uses_inner, remove_component_inner,
-    remove_step_inner,
+    read_expanded_recipe_inner, read_recipe_inner, read_recipe_uses_inner,
+    read_shown_recipe_sheet_inner, remove_component_inner, remove_step_inner,
 };
 use comptoir_lib::contract::ErrorDto;
 use comptoir_lib::profitability::CostsPorts;
@@ -1287,6 +1287,17 @@ async fn an_ingredient_pinned_on_an_offer_keeps_it_its_deletion_refused_naming_t
         .change_component(&tart, &component, json!({ "offerId": of_the_box }))
         .await;
     let read = on.read(&tart).await.expect("the recipe");
+    let purchasing = on.purchasing.ports();
+    let sheet = on
+        .answer(read_shown_recipe_sheet_inner(
+            &on.recipes.ports(),
+            purchasing.unit,
+            purchasing.station_time,
+            Printing::Available,
+            id_of(&tart),
+        ))
+        .await
+        .expect("the sheet");
     let refused = on
         .answer(delete_offer_inner(&on.purchasing.ports(), id_of(&offer)))
         .await;
@@ -1303,6 +1314,10 @@ async fn an_ingredient_pinned_on_an_offer_keeps_it_its_deletion_refused_naming_t
         json!("invalid_input")
     );
     assert_eq!(read["components"][0]["offerId"], json!(offer));
+    assert_eq!(
+        sheet["ingredients"][0]["offerShown"],
+        json!("Moulin exemple")
+    );
     assert_eq!(
         refused,
         Err(json!({
