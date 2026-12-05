@@ -173,7 +173,7 @@ fn by_the_person(actions: &[&str]) -> Vec<(String, String)> {
 }
 
 fn the_ingredient(flour: &str) -> Value {
-    json!({ "id": flour, "name": "Farine exemple", "unit": "gram" })
+    json!({ "id": flour, "name": "Farine exemple", "unit": "gram", "icon": "farine" })
 }
 
 #[tokio::test]

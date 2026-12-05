@@ -155,6 +155,7 @@ fn ingredient_of(read: &ComponentRead) -> Option<IngredientOnASheet> {
     Some(IngredientOnASheet {
         id: component.id().to_string(),
         article_type: article_type_of(ingredient.r#type),
+        icon: ingredient.icon.as_str().to_string(),
         name_shown: with_its_note(&ingredient.name, component.note()),
         quantity_shown: shown_quantity(component.quantity()),
     })

@@ -518,7 +518,7 @@ async fn cpt_07_1_ac4_refuses_an_article_of_the_type_packaging_saying_that_packa
     assert_eq!(entries_after_the_refusal, entries);
     assert_eq!(
         resold["ingredient"],
-        json!({ "id": id(JAM), "name": "Confiture exemple", "unit": "kilogram" })
+        json!({ "id": id(JAM), "name": "Confiture exemple", "unit": "kilogram", "icon": "the" })
     );
     assert_eq!(
         station.components_of(TART).await[0]["ingredient"]["id"],

@@ -836,13 +836,14 @@ export type GroupOfResults = {
 };
 
 /**
- *  The article an ingredient is: its identifier, its name as it is written and the unit it is
- *  dosed in.
+ *  The article an ingredient is: its identifier, its name as it is written, the unit it is dosed
+ *  in and the key of its icon in the catalogue of `packages/icons`.
  */
 export type Ingredient = {
 	id: string,
 	name: string,
 	unit: Unit,
+	icon: string,
 };
 
 /**
@@ -863,13 +864,15 @@ export type IngredientKind = "ingredient";
 
 /**
  *  An article the recipe of the sheet holds, as the sheet lists it under what to weigh: the
- *  identifier of its component, the type of its article, which draws its badge, its name followed
+ *  identifier of its component, the type of its article and the key of its icon, which draw its
+ *  badge, its name followed
  *  by the note of its component (`Beurre doux, pour les moules`), and its quantity written
  *  (`20 g`, `1 pièce`).
  */
 export type IngredientOnASheet = {
 	id: string,
 	type: ArticleType,
+	icon: string,
 	nameShown: string,
 	quantityShown: string,
 };

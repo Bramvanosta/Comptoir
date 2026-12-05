@@ -1337,3 +1337,18 @@ test("Recette rc.5, entry 7: the loss stands against its « % de perte », the r
 
   await expect(lossField(page, "Citron vert")).toHaveCSS("text-align", "right");
 });
+
+test("Recette rc.5, entry 6: an ingredient's badge is its article's own icon in its hue, as in Articles", async ({
+  page,
+}) => {
+  const butter = aRecipe()
+    .withId(TART_ID)
+    .withIngredient({ ...BUTTER, icon: "beurre" }, ["20", "gram", "g"])
+    .counting("1")
+    .build();
+  await openTheFullTart(page, "article-icon", { ...THE_FULL_TART, recipe: butter });
+
+  const badge = lineOf(page, "Beurre doux").locator(".ui-badge");
+  await expect(badge.locator("[data-icon]")).toHaveAttribute("data-icon", "beurre");
+  await expect(badge).toHaveAttribute("data-colour", "gold");
+});

@@ -7,7 +7,6 @@ import {
   ChefHatIcon,
   Field,
   FieldType,
-  hueOfIcon,
   iconOfKey,
   LayersIcon,
   ListAddRow,
@@ -30,7 +29,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { TYPE_SHOWN } from "../purchasing/article-types.ts";
+import { badgeOfArticle, TYPE_SHOWN } from "../purchasing/article-types.ts";
 import { useMenuItem } from "../shell/menu-events.tsx";
 import { MenuItem } from "../shell/menu-items.ts";
 import { CATEGORY_COLOUR } from "./category-shown.ts";
@@ -68,8 +67,7 @@ function badgeOfChosen(chosen: Chosen, { categories }: RecipeShown): BadgeShown 
     return TYPE_SHOWN.ingredient;
   }
   if (chosen.kind === "ingredient") {
-    const { colour, icon } = TYPE_SHOWN[chosen.type];
-    return { colour: hueOfIcon(chosen.icon, colour), icon: iconOfKey(chosen.icon, icon) };
+    return badgeOfArticle(chosen);
   }
   const category = chosen.categoryId === null ? undefined : categories.get(chosen.categoryId);
   return {

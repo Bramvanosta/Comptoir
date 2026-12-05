@@ -15,6 +15,7 @@ fn article(number: u128, name: &str, unit: Unit) -> Article {
         name: name.to_string(),
         r#type: ArticleType::Ingredient,
         unit,
+        icon: comptoir_recipes::testing::wheat(),
     }
 }
 

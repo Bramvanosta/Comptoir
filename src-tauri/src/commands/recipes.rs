@@ -569,6 +569,7 @@ pub(super) fn component_on_its_page(read: &ComponentRead) -> ComponentOnItsPage 
                 id: ingredient.id.to_string(),
                 name: ingredient.name.clone(),
                 unit: ingredient.unit.into(),
+                icon: ingredient.icon.as_str().to_string(),
             },
             article_type: article_type_of(ingredient.r#type),
             quantity: quantity_of_a_line(component.quantity()),
@@ -631,6 +632,7 @@ pub(super) fn ingredient_component_of(read: &ComponentWithIngredient) -> Ingredi
             id: ingredient.id.to_string(),
             name: ingredient.name.clone(),
             unit: ingredient.unit.into(),
+            icon: ingredient.icon.as_str().to_string(),
         },
         loss: component.loss().map(|loss| Ratio::of(loss.percentage())),
     }

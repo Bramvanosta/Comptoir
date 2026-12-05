@@ -9,7 +9,7 @@ import type {
 
 type Named = { readonly id: string; readonly name: string };
 /** An article as a component names it: its identifier, its name and the unit it is dosed in. */
-export type ArticleOfAComponent = Named & { readonly unit: Unit };
+export type ArticleOfAComponent = Named & { readonly unit: Unit; readonly icon?: string };
 /** A recipe as a component nests it: its identifier, its name and its yield. */
 export type NestedRecipe = Named &
   Pick<NestedByTheCore, "yield" | "yieldNoun"> &
@@ -98,7 +98,12 @@ class RecipeBuilder {
     return this.#with({
       id: this.#nextComponentId(),
       kind: "ingredient",
-      ingredient: { id: article.id, name: article.name, unit: article.unit },
+      ingredient: {
+        id: article.id,
+        name: article.name,
+        unit: article.unit,
+        icon: article.icon ?? "wheat",
+      },
       type: extras.type ?? "ingredient",
       quantity: lineQuantity(quantity),
       canNudgeDown: extras.canNudgeDown ?? true,

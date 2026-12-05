@@ -22,7 +22,7 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 ### G-25.19-2
 - Ticket: CPT-25.19
 - Gap: An ingredient's badge is its type's green wheat, where the mockup draws the article's own icon (gold butter, green lemon): the sheet's answer from the core carries no icon.
-- Followed: Add the article's icon to the sheet's line in the core in a later ticket.
+- Followed: Add the article's icon to the sheet's line in the core in a later ticket. Closed at the acceptance of 0.1.0-rc.5: the core gives the icon of the article on the sheet and on the page of a recipe.
 - Mockup: assets/25.19/mockup-recipe-sheet-default-light-1280.png
 - Built: evidence/25.19/recipe-sheet-default-light-1280.png
 

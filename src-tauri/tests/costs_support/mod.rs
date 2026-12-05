@@ -49,6 +49,7 @@ fn as_recipes_read_it(article: &Article) -> comptoir_recipes::Article {
         name: article.name().value().to_string(),
         r#type,
         unit: article.unit(),
+        icon: article.icon(),
     }
 }
 

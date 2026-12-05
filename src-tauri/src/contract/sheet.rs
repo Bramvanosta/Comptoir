@@ -44,7 +44,8 @@ pub struct BaseOnASheet {
 }
 
 /// An article the recipe of the sheet holds, as the sheet lists it under what to weigh: the
-/// identifier of its component, the type of its article, which draws its badge, its name followed
+/// identifier of its component, the type of its article and the key of its icon, which draw its
+/// badge, its name followed
 /// by the note of its component (`Beurre doux, pour les moules`), and its quantity written
 /// (`20 g`, `1 pièce`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -53,6 +54,7 @@ pub struct IngredientOnASheet {
     pub id: String,
     #[serde(rename = "type")]
     pub article_type: ArticleType,
+    pub icon: String,
     pub name_shown: String,
     pub quantity_shown: String,
 }

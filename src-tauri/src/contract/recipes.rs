@@ -56,13 +56,14 @@ pub struct NestedRecipe {
     pub icon: String,
 }
 
-/// The article an ingredient is: its identifier, its name as it is written and the unit it is
-/// dosed in.
+/// The article an ingredient is: its identifier, its name as it is written, the unit it is dosed
+/// in and the key of its icon in the catalogue of `packages/icons`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct Ingredient {
     pub id: String,
     pub name: String,
     pub unit: Unit,
+    pub icon: String,
 }
 
 /// A component that is an ingredient: `note` is `null` when it has none, and so is `loss`, the

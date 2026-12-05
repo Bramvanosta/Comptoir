@@ -1,17 +1,20 @@
 use std::future::Future;
 
+use comptoir_icons::IconKey;
 use comptoir_kernel::Unit;
 
 use crate::domain::ingredient::{Article, ArticleId, ArticleType};
 
 /// An article of Purchasing as a recipe shows it beside a component: its identifier, its name as
-/// it is written, its type, which the line of the component shows, and the unit it is dosed in.
+/// it is written, its type and its icon, which the line of the component shows, and the unit it is
+/// dosed in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ingredient {
     pub id: ArticleId,
     pub name: String,
     pub r#type: ArticleType,
     pub unit: Unit,
+    pub icon: IconKey,
 }
 
 impl From<&Article> for Ingredient {
@@ -21,6 +24,7 @@ impl From<&Article> for Ingredient {
             name: article.name.clone(),
             r#type: article.r#type,
             unit: article.unit,
+            icon: article.icon,
         }
     }
 }

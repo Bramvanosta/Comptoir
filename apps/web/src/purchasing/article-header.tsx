@@ -9,7 +9,7 @@ import { ArticleConversions } from "./article-conversions.tsx";
 import { type ArticleChangeNotDone, ArticleName } from "./article-name.tsx";
 import type { Article } from "./article-page.ts";
 import { ARTICLE_TYPES, type ArticleType, TYPE_SHOWN } from "./article-types.ts";
-import { badgeOfArticle } from "./articles-table.tsx";
+import { badgeOfArticle } from "./article-types.ts";
 
 /** What is said in the choice of the type when the core refused it, or did not answer. */
 function refusalOfAType(t: TFunction, failed: ArticleChangeNotDone): string {

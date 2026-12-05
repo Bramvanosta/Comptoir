@@ -1,3 +1,4 @@
+use comptoir_icons::IconKey;
 use comptoir_kernel::Unit;
 
 identifier!(
@@ -22,4 +23,6 @@ pub struct Article {
     pub r#type: ArticleType,
     /// The unit the article is dosed in.
     pub unit: Unit,
+    /// The icon of the article, which the line of a component shows.
+    pub icon: IconKey,
 }

@@ -17,7 +17,7 @@ import {
 import { type ReactElement, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, Link, useLocation, useNavigate } from "react-router";
-import { TYPE_SHOWN } from "../purchasing/article-types.ts";
+import { badgeOfArticle, TYPE_SHOWN } from "../purchasing/article-types.ts";
 import { Path } from "../routes/paths.ts";
 import { useMenuItem } from "../shell/menu-events.tsx";
 import { MenuItem } from "../shell/menu-items.ts";
@@ -76,15 +76,14 @@ function BaseRow({
   );
 }
 
-/** An article to weigh: the badge and the name of its type, its quantity as a figure. */
+/** An article to weigh: its own badge, the name of its type, its quantity as a figure. */
 function IngredientRow({ ingredient }: { readonly ingredient: Ingredient }): ReactElement {
   const { t } = useTranslation();
-  const { colour, icon, label } = TYPE_SHOWN[ingredient.type];
   return (
     <ListRow
-      badge={{ colour, icon }}
+      badge={badgeOfArticle(ingredient)}
       title={ingredient.nameShown}
-      subtitle={t(label)}
+      subtitle={t(TYPE_SHOWN[ingredient.type].label)}
       value={ingredient.quantityShown}
       isFigure
     />

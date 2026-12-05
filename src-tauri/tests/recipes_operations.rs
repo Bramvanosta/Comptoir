@@ -653,7 +653,7 @@ async fn cpt_07_2_ac3_reads_the_first_of_five_recipes_nested_one_in_the_next_exp
             json!({
                 "id": lines[depth][1],
                 "kind": "ingredient",
-                "ingredient": { "id": id(JAM), "name": "Confiture exemple", "unit": "kilogram" },
+                "ingredient": { "id": id(JAM), "name": "Confiture exemple", "unit": "kilogram", "icon": "the" },
                 "loss": null,
                 "quantity": quantity("2", "piece"),
                 "note": "à part",
@@ -862,7 +862,7 @@ async fn reads_a_recipe_with_its_ingredients_from_purchasing_and_its_nested_reci
                         {
                             "id": flour_line,
                             "kind": "ingredient",
-                            "ingredient": { "id": id(FLOUR), "name": "Farine exemple T55", "unit": "gram" },
+                            "ingredient": { "id": id(FLOUR), "name": "Farine exemple T55", "unit": "gram", "icon": "wheat" },
                             "loss": null,
                             "quantity": quantity("250", "gram"),
                             "note": null,

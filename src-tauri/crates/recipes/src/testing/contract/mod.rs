@@ -198,6 +198,7 @@ pub async fn articles_of<H: RecipesHarness>(harness: &H, case: u32) -> ArticlesO
         name,
         r#type: ArticleType::Ingredient,
         unit,
+        icon: crate::testing::wheat(),
     };
     let flour = article(1, format!("Farine exemple {case}"), Unit::Gram);
     let egg = article(2, format!("Oeuf exemple {case}"), Unit::Piece);

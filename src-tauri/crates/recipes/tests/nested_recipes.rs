@@ -121,6 +121,7 @@ fn flour() -> Ingredient {
         name: "Farine exemple T55".to_string(),
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
+        icon: comptoir_recipes::testing::wheat(),
     }
 }
 
@@ -130,6 +131,7 @@ fn butter() -> Ingredient {
         name: "Beurre exemple".to_string(),
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
+        icon: comptoir_recipes::testing::wheat(),
     }
 }
 
@@ -213,6 +215,7 @@ impl Given {
             name: "Beurre exemple".to_string(),
             r#type: ArticleType::Ingredient,
             unit: Unit::Gram,
+            icon: comptoir_recipes::testing::wheat(),
         };
         Self {
             unit: InMemoryWriteUnit::new(stores, recorder),

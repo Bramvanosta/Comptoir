@@ -1,26 +1,10 @@
-import {
-  ColumnAlign,
-  hueOfIcon,
-  iconOfKey,
-  NameCell,
-  PriceCell,
-  Rate,
-  RateTone,
-  RowText,
-  Table,
-} from "@comptoir/ui";
+import { ColumnAlign, NameCell, PriceCell, Rate, RateTone, RowText, Table } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShownArticle } from "../api/bindings.ts";
-import { TYPE_SHOWN } from "./article-types.ts";
+import { badgeOfArticle, TYPE_SHOWN } from "./article-types.ts";
 import { REASONS } from "./unit-price-reasons.ts";
-
-/** The badge of an article: its own icon in the hue the catalogue gives it, or its type's. */
-export function badgeOfArticle(article: { readonly type: ShownArticle["type"]; icon: string }) {
-  const { colour, icon } = TYPE_SHOWN[article.type];
-  return { colour: hueOfIcon(article.icon, colour), icon: iconOfKey(article.icon, icon) };
-}
 
 /**
  * The preferred offer of an article: its supplier, then its pack under it, its size written by the

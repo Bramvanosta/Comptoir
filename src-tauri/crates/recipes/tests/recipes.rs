@@ -117,6 +117,7 @@ fn flour() -> Ingredient {
         name: "Farine exemple T55".to_string(),
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
+        icon: comptoir_recipes::testing::wheat(),
     }
 }
 
@@ -126,6 +127,7 @@ fn butter() -> Ingredient {
         name: "Beurre exemple".to_string(),
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
+        icon: comptoir_recipes::testing::wheat(),
     }
 }
 
@@ -135,6 +137,7 @@ fn article(id: ArticleId, name: &str, r#type: ArticleType, unit: Unit) -> Articl
         name: name.to_string(),
         r#type,
         unit,
+        icon: comptoir_recipes::testing::wheat(),
     }
 }
 

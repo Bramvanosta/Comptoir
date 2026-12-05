@@ -327,6 +327,7 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
         name: "Sucre exemple".to_string(),
         r#type: comptoir_recipes::ArticleType::Ingredient,
         unit: Unit::Gram,
+        icon: sugar.icon(),
     });
     let component = done(at_once(add_component(
         AddComponentPorts {

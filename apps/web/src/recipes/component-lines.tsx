@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
-import { TYPE_SHOWN } from "../purchasing/article-types.ts";
+import { badgeOfArticle, TYPE_SHOWN } from "../purchasing/article-types.ts";
 import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
 import { CATEGORY_COLOUR } from "./category-shown.ts";
 import { ComponentAdder } from "./component-adder.tsx";
@@ -79,13 +79,15 @@ export function ComponentLines({
   }
   /**
    * What a component is, said under its name, and its badge, by what its line carries: the type
-   * of its article, or "Recette" and the category of the recipe it nests, its own icon in the hue
+   * of its article and its own icon, or "Recette" and the category of the recipe it nests, its own icon in the hue
    * of that category, grey out of one.
    */
   function kindOf(component: Component): { readonly kind: string; readonly badge: BadgeShown } {
     if (component.kind === "ingredient") {
-      const { label, colour, icon } = TYPE_SHOWN[component.type];
-      return { kind: t(label), badge: { colour, icon } };
+      return {
+        kind: t(TYPE_SHOWN[component.type].label),
+        badge: badgeOfArticle({ type: component.type, icon: component.ingredient.icon }),
+      };
     }
     const category =
       component.categoryId === null ? undefined : shown.categories.get(component.categoryId);

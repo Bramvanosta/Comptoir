@@ -69,12 +69,14 @@ const TART: ShownRecipeSheet = {
     {
       id: "00000000-0000-4000-8000-0000000008b4",
       type: "ingredient",
+      icon: "beurre",
       nameShown: "Beurre doux, pour les moules",
       quantityShown: "20 g",
     },
     {
       id: "00000000-0000-4000-8000-0000000008b5",
       type: "ingredient",
+      icon: "citron",
       nameShown: "Citron vert, zestes",
       quantityShown: "1 pièce",
     },
@@ -135,6 +137,7 @@ const DOUGH: ShownRecipeSheet = {
     {
       id: "00000000-0000-4000-8000-0000000008c1",
       type: "ingredient",
+      icon: "farine",
       nameShown: "Farine T55",
       quantityShown: "475 g",
     },
@@ -411,4 +414,14 @@ test("Recette rc.5, entry 24: Imprimer stands 12 points after the separator, as 
 
   expect(await roomAcross(actions.nth(0), actions.nth(1))).toBe(12);
   expect(await roomAcross(actions.nth(1), actions.nth(2))).toBe(12);
+});
+
+test("Recette rc.5, entry 6: what to weigh shows each article's own icon", async ({ page }) => {
+  await openTheSheet(page, "article-icons");
+
+  const icons = toWeigh(page).locator(".ui-badge [data-icon]");
+  await expect(icons).toHaveCount(2);
+  expect(
+    await icons.evaluateAll((all) => all.map((icon) => icon.getAttribute("data-icon"))),
+  ).toEqual(["beurre", "citron"]);
 });

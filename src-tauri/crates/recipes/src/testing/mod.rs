@@ -69,6 +69,11 @@ pub fn a_component() -> ComponentBuilder {
     })
 }
 
+/// The icon of an example ingredient, the wheat of its type.
+pub fn wheat() -> comptoir_icons::IconKey {
+    comptoir_icons::IconKey::of("wheat").expect("the wheat is in the catalogue")
+}
+
 /// An example article as the recipes read it from Purchasing: the example flour, an ingredient
 /// dosed in grams. `Article { name: "Boîte exemple".to_string(), r#type: ArticleType::Packaging,
 /// ..an_ingredient_article() }`.
@@ -78,6 +83,7 @@ pub fn an_ingredient_article() -> Article {
         name: "Farine exemple T55".to_string(),
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
+        icon: wheat(),
     }
 }
 
