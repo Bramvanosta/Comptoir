@@ -37,7 +37,11 @@
 //! there; sold, its price changed and taken off a channel through their use cases, each write
 //! journaled as `sale` or `sale-packaging`, and the products of a channel and the channels of a
 //! product read through their ports; a recipe and an article read through a port of the products
-//! to sell, which the app crate composes from Recipes and Purchasing.
+//! to sell, which the app crate composes from Recipes and Purchasing. The VAT rate of a product on
+//! a channel: its rate of its own, given and removed through their use cases, each journaled as a
+//! change of the `sale`, else the default of the channel, else missing, naming the channel, none
+//! applying at a venue not subject to VAT; and its price excluding tax, the price including tax
+//! divided by one plus that rate, exact.
 
 mod application;
 mod domain;
@@ -89,6 +93,10 @@ pub use application::sales::{
     ProductsOfChannelPorts, SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND, SalePorts,
     SellProductPorts, SellProductRequest, StopSellingRequest, change_selling_price,
     read_channels_of_product, read_products_of_channel, sell_product, stop_selling,
+};
+pub use application::vat_rates::{
+    RemoveProductVatRateRequest, SetProductVatRateRequest, VatRateOfAProduct, VatRatePorts,
+    read_product_vat_rate, remove_product_vat_rate, set_product_vat_rate,
 };
 pub use application::venue::{
     ChangeVenueOutcome, ChangeVenuePorts, ChangeVenueRequest, JOURNALED_VENUE, MakeVenuePorts,
@@ -150,6 +158,7 @@ pub use domain::sale::{
     Packaging, PackagingId, Product, ProductToSell, RecipeToSell, Sale, SaleDescription, SaleField,
     SaleId, SaleOutcome, YIELD_IN_PIECES_MESSAGE, not_sold_message, unknown_product_message,
 };
+pub use domain::vat_rate::{MissingVatRate, VatRateOnAChannel};
 pub use domain::venue::{
     SAID_OF_AN_UNKNOWN_TIME_ZONE, Venue, VenueChange, VenueChanging, VenueDefinitionOutcome,
     VenueDescription, VenueField, VenueId,
