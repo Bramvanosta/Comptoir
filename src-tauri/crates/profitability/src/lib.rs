@@ -27,7 +27,11 @@
 //! The energy of the reference batch of a recipe, each step using an appliance of the venue at its
 //! power, for its time, at its utilisation, and what each recipe it contains brings pro rata,
 //! exact; and its cost at the price of the kWh, or what makes it incomplete: a step whose appliance
-//! is a name without an appliance, left out, or the price of the kWh missing.
+//! is a name without an appliance, left out, or the price of the kWh missing. The channels, each a
+//! way of selling: a name, and its default VAT rate, its flat amount per piece excluding tax and
+//! its target margin rate, each none until it is typed, the default rate not used at a venue not
+//! subject to VAT; created by their name, changed through their use cases, read in the order they
+//! were created, never deleted in M2, each write journaled as `channel`.
 
 mod application;
 mod domain;
@@ -41,6 +45,13 @@ pub use application::appliances::{
     APPLIANCE_OBJECT_KIND, AppliancePorts, ApplianceWithIdsPorts, ChangeApplianceRequest,
     CreateApplianceRequest, RenameApplianceRequest, change_appliance, create_appliance,
     create_appliance_in_a_unit, read_appliances, rename_appliance, rename_appliance_in_a_unit,
+};
+pub use application::channel_ports::{
+    ChannelAddition, ChannelReading, ChannelReplacement, ChannelRepository,
+};
+pub use application::channels::{
+    CHANNEL_OBJECT_KIND, ChangeChannelRequest, ChannelPorts, ChannelWithIdsPorts,
+    CreateChannelRequest, change_channel, create_channel, read_channels,
 };
 pub use application::fixed_charge_ports::{
     FixedChargeAddition, FixedChargeAmountAddition, FixedChargeReading, FixedChargeRenaming,
@@ -89,6 +100,11 @@ pub use domain::appliance::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, Appliance, ApplianceChange, ApplianceDescription,
     ApplianceField, ApplianceId, ApplianceOutcome, FULL_UTILISATION_PERCENT,
     POWER_NOT_ABOVE_ZERO_MESSAGE, UTILISATION_MESSAGE, unknown_appliance_message,
+};
+pub use domain::channel::{
+    CHANNEL_NAME_ALREADY_USED_MESSAGE, Channel, ChannelChange, ChannelChanging, ChannelDescription,
+    ChannelField, ChannelId, ChannelOutcome, FLAT_AMOUNT_MESSAGE, TARGET_MARGIN_RATE_MESSAGE,
+    VAT_RATE_MESSAGE, unknown_channel_message,
 };
 pub use domain::energy_cost::{
     Energy, EnergyCause, EnergyCost, EnergyFromABase, StepEnergy, StepWithoutAnAppliance,
