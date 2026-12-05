@@ -408,7 +408,7 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         article_id: Uuid,
     ) -> Result<ShownOffers, ErrorDto> {
-        super::list_shown_offers_of_article_inner(&purchasing.ports(), article_id).await
+        super::list_shown_offers_of_article_inner(&purchasing.ports().await, article_id).await
     }
 
     /// Adds an offer to an article.
@@ -419,7 +419,7 @@ pub mod tauri_commands {
         article_id: Uuid,
         addition: OfferAddition,
     ) -> Result<Offer, ErrorDto> {
-        super::add_offer_inner(&purchasing.ports(), article_id, addition).await
+        super::add_offer_inner(&purchasing.ports().await, article_id, addition).await
     }
 
     /// Chooses the preferred offer of an article, and answers its offers.
@@ -430,7 +430,7 @@ pub mod tauri_commands {
         article_id: Uuid,
         choice: PreferredOfferChoice,
     ) -> Result<OffersWithTheirUnitPrices, ErrorDto> {
-        super::choose_preferred_offer_inner(&purchasing.ports(), article_id, choice).await
+        super::choose_preferred_offer_inner(&purchasing.ports().await, article_id, choice).await
     }
 
     /// Changes the pack of an offer.
@@ -441,13 +441,13 @@ pub mod tauri_commands {
         id: Uuid,
         change: OfferChange,
     ) -> Result<Offer, ErrorDto> {
-        super::change_offer_inner(&purchasing.ports(), id, change).await
+        super::change_offer_inner(&purchasing.ports().await, id, change).await
     }
 
     /// Deletes an offer with its prices.
     #[tauri::command]
     #[specta::specta]
     pub async fn delete_offer(purchasing: State<'_, Purchasing>, id: Uuid) -> Result<(), ErrorDto> {
-        super::delete_offer_inner(&purchasing.ports(), id).await
+        super::delete_offer_inner(&purchasing.ports().await, id).await
     }
 }

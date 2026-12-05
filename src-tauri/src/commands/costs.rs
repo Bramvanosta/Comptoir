@@ -404,7 +404,7 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         id: Uuid,
     ) -> Result<RecipeCostOnItsPage, ErrorDto> {
-        let (purchasing, recipes) = (purchasing.ports(), recipes.ports());
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         super::read_recipe_cost_on_its_page_inner(&CostsPorts::of(&purchasing, &recipes), id).await
     }
 }

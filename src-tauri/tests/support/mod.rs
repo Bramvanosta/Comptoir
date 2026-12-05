@@ -12,11 +12,12 @@ use comptoir_journal::{
     Actor, ActorKind, ChangeAction, ChangeRecorder, FieldChange, RecordedEntry,
 };
 use comptoir_kernel::testing::FixedStationTime;
-use comptoir_kernel::{Amount, IdGenerator, Quantity, Unit};
+use comptoir_kernel::{Amount, IdGenerator, Quantity, TimeZone, Unit};
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::purchasing::{
     Purchasing, PurchasingPorts, PurchasingUnit, WhatUsesAnArticle, WhereAnArticleIsUsed,
 };
+use comptoir_lib::venue::VenueMakingPorts;
 use comptoir_purchasing::testing::{
     InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing, day,
 };
@@ -33,6 +34,21 @@ use uuid::Uuid;
 
 /// The time of these tests: today is 2 March 2026 at the example venue, one hour ahead of UTC.
 pub const NOW: &str = "2026-03-02T08:30:00Z";
+
+/// The time zone of the system in the cases that make a venue: an example, Europe/Paris.
+pub fn the_systems_zone() -> TimeZone {
+    TimeZone::parse("Europe/Paris").expect("the tz database knows Europe/Paris")
+}
+
+/// What the core makes a venue with in these cases: their time, identifiers of the machine, and
+/// `zone` as the system's.
+pub fn venue_making(zone: &TimeZone) -> VenueMakingPorts<'_> {
+    VenueMakingPorts {
+        clock: Arc::new(FixedClock::at(time(NOW))),
+        ids: Arc::new(UuidV7Generator),
+        time_zone: zone,
+    }
+}
 
 /// The identifier of an example object, as the route tests wrote them:
 /// `00000000-0000-4000-8000-0000000000c1` is `example_id(0xc1)`.
@@ -184,10 +200,10 @@ impl OnSqlite {
         }
     }
 
-    pub fn ports(
+    pub async fn ports(
         &self,
     ) -> PurchasingPorts<'_, SqliteWriteUnit, WhatUsesAnArticle, WhereAnArticleIsUsed> {
-        self.purchasing.ports()
+        self.purchasing.ports().await
     }
 
     /// The entries of the change journal of an object, in the order of their recording.

@@ -18,7 +18,7 @@ use comptoir_lib::import::{
 };
 use comptoir_sqlite::{DATABASE_FILE, Database};
 use serde_json::json;
-use support::{NOW, OnSqlite, arguments};
+use support::{NOW, OnSqlite, arguments, the_systems_zone, venue_making};
 use tempfile::TempDir;
 
 /// The dialogs as a person would answer them: the open dialog gives `file`, the confirmation
@@ -85,7 +85,7 @@ async fn a_station_holding(names: &[&str]) -> OnSqlite {
     let station = OnSqlite::new().await;
     for name in names {
         create_article_inner(
-            &station.ports(),
+            &station.ports().await,
             arguments(json!({ "name": name, "type": "ingredient", "unit": "gram" })),
         )
         .await
@@ -170,7 +170,13 @@ async fn ac1_the_confirmation_cancelled_changes_nothing() {
     let files_before = files_of(&folder);
     let dialogs = DialogsStandIn::answering(file, false);
 
-    import_from_the_menu(&station.database, &dialogs, &the_day_at_the_station()).await;
+    import_from_the_menu(
+        &station.database,
+        &dialogs,
+        &the_day_at_the_station(),
+        venue_making(&the_systems_zone()),
+    )
+    .await;
 
     assert_eq!(
         dialogs.asked(),
@@ -199,7 +205,13 @@ async fn the_confirmation_given_replaces_the_data_keeps_a_copy_and_reloads_the_w
         .expect("a station made");
     let dialogs = DialogsStandIn::answering(file, true);
 
-    import_from_the_menu(&station.database, &dialogs, &the_day_at_the_station()).await;
+    import_from_the_menu(
+        &station.database,
+        &dialogs,
+        &the_day_at_the_station(),
+        venue_making(&the_systems_zone()),
+    )
+    .await;
 
     assert_eq!(dialogs.asked().len(), 1);
     assert_eq!(dialogs.refused(), Vec::<String>::new());

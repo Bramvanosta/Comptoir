@@ -284,7 +284,7 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         offer_id: Uuid,
     ) -> Result<ShownPurchasePrices, ErrorDto> {
-        super::list_shown_purchase_prices_of_offer_inner(&purchasing.ports(), offer_id).await
+        super::list_shown_purchase_prices_of_offer_inner(&purchasing.ports().await, offer_id).await
     }
 
     /// Adds a dated purchase price to an offer.
@@ -295,7 +295,7 @@ pub mod tauri_commands {
         offer_id: Uuid,
         addition: PurchasePriceAddition,
     ) -> Result<PurchasePrice, ErrorDto> {
-        super::add_purchase_price_inner(&purchasing.ports(), offer_id, addition).await
+        super::add_purchase_price_inner(&purchasing.ports().await, offer_id, addition).await
     }
 
     /// Corrects the amount of a purchase price.
@@ -306,7 +306,7 @@ pub mod tauri_commands {
         id: Uuid,
         correction: PurchasePriceCorrection,
     ) -> Result<PurchasePrice, ErrorDto> {
-        super::correct_purchase_price_inner(&purchasing.ports(), id, correction).await
+        super::correct_purchase_price_inner(&purchasing.ports().await, id, correction).await
     }
 
     /// Removes a purchase price.
@@ -316,6 +316,6 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         id: Uuid,
     ) -> Result<(), ErrorDto> {
-        super::remove_purchase_price_inner(&purchasing.ports(), id).await
+        super::remove_purchase_price_inner(&purchasing.ports().await, id).await
     }
 }

@@ -8,7 +8,7 @@ mod mcp_support;
 use std::path::Path;
 use std::sync::Arc;
 
-use comptoir_lib::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
     add_component_inner, add_offer_inner, add_purchase_price_inner, add_step_inner,
     change_recipe_inner, create_article_inner, create_category_inner, create_recipe_inner,
@@ -51,7 +51,7 @@ impl Station {
             station,
             Arc::new(SystemClock),
             Arc::new(UuidV7Generator),
-            Arc::new(SystemStationTime::new(SystemClock)),
+            Arc::new(VenueTime::reading(&database, Arc::new(SystemClock))),
         );
         let recipes = Recipes::of_the_person_at_the_station(
             &database,
@@ -74,7 +74,7 @@ impl Station {
     /// An ingredient counted in kilograms.
     async fn article(&self, name: &str) -> Uuid {
         let article = create_article_inner(
-            &self.purchasing.ports(),
+            &self.purchasing.ports().await,
             ArticleCreation {
                 name: name.to_string(),
                 article_type: ArticleType::Ingredient,
@@ -93,7 +93,7 @@ impl Station {
     /// An offer of 25 kg of the article, priced 9,40 € from 2020-01-01.
     async fn priced(&self, article: Uuid) {
         let supplier = create_supplier_inner(
-            &self.purchasing.ports(),
+            &self.purchasing.ports().await,
             SupplierCreation {
                 name: "Fournisseur exemple".to_string(),
                 note: None,
@@ -102,7 +102,7 @@ impl Station {
         .await
         .expect("the supplier is created");
         let offer = add_offer_inner(
-            &self.purchasing.ports(),
+            &self.purchasing.ports().await,
             article,
             OfferAddition {
                 supplier_id: id_of(&supplier.id),
@@ -116,7 +116,7 @@ impl Station {
         .await
         .expect("the offer is added");
         add_purchase_price_inner(
-            &self.purchasing.ports(),
+            &self.purchasing.ports().await,
             id_of(&offer.id),
             PurchasePriceAddition {
                 date: "2020-01-01".to_string(),
@@ -158,7 +158,7 @@ impl Station {
     }
 
     async fn cost(&self, recipe: Uuid) -> Value {
-        let (purchasing, recipes) = (self.purchasing.ports(), self.recipes.ports());
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let costs = CostsPorts::of(&purchasing, &recipes);
         json_of(
             read_recipe_cost_inner(&costs, recipe)

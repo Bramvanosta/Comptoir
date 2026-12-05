@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use comptoir_lib::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
     add_component_inner, change_article_inner, create_article_inner, create_recipe_inner,
     delete_recipe_inner, read_recipe_inner, remove_component_inner,
@@ -70,7 +70,7 @@ async fn a_recipe_is_read_as_it_was_at_the_first_read_whatever_is_written_meanwh
         station,
         Arc::new(SystemClock),
         Arc::new(UuidV7Generator),
-        Arc::new(SystemStationTime::new(SystemClock)),
+        Arc::new(VenueTime::reading(&database, Arc::new(SystemClock))),
     );
     let recipes = Recipes::of_the_person_at_the_station(
         &database,
@@ -79,7 +79,7 @@ async fn a_recipe_is_read_as_it_was_at_the_first_read_whatever_is_written_meanwh
         Arc::new(UuidV7Generator),
     );
     let flour = create_article_inner(
-        &purchasing.ports(),
+        &purchasing.ports().await,
         ArticleCreation {
             name: "Farine exemple".to_string(),
             article_type: ArticleType::Ingredient,
@@ -141,7 +141,7 @@ async fn a_recipe_is_read_as_it_was_at_the_first_read_whatever_is_written_meanwh
                 .await
                 .expect("the base is deleted");
             change_article_inner(
-                &purchasing.ports(),
+                &purchasing.ports().await,
                 flour,
                 ArticleChange {
                     name: Some("Farine exemple renommée".to_string()),

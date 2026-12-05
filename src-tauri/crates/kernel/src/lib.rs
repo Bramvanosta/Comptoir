@@ -3,8 +3,9 @@
 //! calendar days and the durations; the names, their search and their order in French, the lines
 //! and texts a person types, the order of texts the interface gives, and what a refusal says of an
 //! object; every value a screen shows, written in French; the ports a use case is given, so that a
-//! test fixes the time and the identifiers: the clock, the time at the station (an instant to its
-//! day and its time there, and today there) and the generator of identifiers.
+//! test fixes the time and the identifiers: the clock, the time at the venue (an instant to its
+//! day and its time there, and today there) and the generator of identifiers; the time zones of
+//! the tz database, an instant read in one.
 
 mod amount;
 mod calendar_day;
@@ -22,6 +23,7 @@ mod station_time;
 #[cfg(feature = "test-support")]
 pub mod testing;
 mod text_order;
+mod time_zone;
 mod typed_day;
 mod unit_price;
 mod wire_form;
@@ -53,6 +55,7 @@ pub use shown::{
 };
 pub use station_time::{StationTime, TimeAtTheStation};
 pub use text_order::compare_texts;
+pub use time_zone::{TimeZone, TimeZoneOutcome};
 pub use typed_day::typed_day;
 pub use unit_price::{UnitPrice, UnitPriceDefinitionOutcome};
 pub use wire_form::{MOST_DIGITS_OF_A_WIRE_FORM, QuantityWireForm, RatioWireForm, WireFormOutcome};

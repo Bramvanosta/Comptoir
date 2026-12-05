@@ -76,35 +76,35 @@ impl Composed {
         }
     }
 
-    fn ports(
+    async fn ports(
         &self,
     ) -> PurchasingPorts<'_, SqliteWriteUnit, WhatUsesAnArticle, WhereAnArticleIsUsed> {
-        self.purchasing.ports()
+        self.purchasing.ports().await
     }
 
     /// The one write unit of both contexts.
-    fn unit(&self) -> &SqliteWriteUnit {
-        self.ports().unit
+    async fn unit(&self) -> &SqliteWriteUnit {
+        self.ports().await.unit
     }
 
     /// Creates an example ingredient dosed in grams: its identifier.
     async fn ingredient(&self, name: &str) -> String {
         let creation = arguments(json!({ "name": name, "type": "ingredient", "unit": "gram" }));
-        let created = create_article_inner(&self.ports(), creation).await;
+        let created = create_article_inner(&self.ports().await, creation).await;
         id_in(as_json(created))
     }
 
     async fn supplier(&self, name: &str) -> String {
         let created =
-            create_supplier_inner(&self.ports(), arguments(json!({ "name": name }))).await;
+            create_supplier_inner(&self.ports().await, arguments(json!({ "name": name }))).await;
         id_in(as_json(created))
     }
 
     /// Creates an example recipe yielding a kilogram: its identifier.
     async fn recipe(&self, name: &str) -> RecipeId {
         let ports = CreateRecipePorts {
-            recipes: self.unit(),
-            writes: self.unit(),
+            recipes: self.unit().await,
+            writes: self.unit().await,
             ids: &self.ids,
         };
         let request = CreateRecipeRequest {
@@ -155,7 +155,7 @@ impl Composed {
 
     /// Adds a component and gives its identifier, or panics: what a test arranges is not judged.
     async fn component(&self, recipe_id: RecipeId, article: &str) -> RemoveComponentRequest {
-        match self.adding(self.unit(), recipe_id, article).await {
+        match self.adding(self.unit().await, recipe_id, article).await {
             Ok(added) => RemoveComponentRequest {
                 recipe_id,
                 component_id: added.component.id(),
@@ -167,7 +167,7 @@ impl Composed {
 
     async fn removed(&self, component: RemoveComponentRequest) {
         let ports = RemoveComponentPorts {
-            writes: self.unit(),
+            writes: self.unit().await,
         };
         match remove_component(ports, component).await {
             Ok(Ok(())) => {}
@@ -180,7 +180,7 @@ impl Composed {
     /// outside any unit, then its ingredients through the composition. `read_recipe` asks for the
     /// nested recipes too, which SQLite keeps from CPT-07.30.
     async fn ingredients_of(&self, recipe_id: RecipeId) -> Vec<String> {
-        let recipe = RecipeReading::find_recipe(self.unit(), recipe_id)
+        let recipe = RecipeReading::find_recipe(self.unit().await, recipe_id)
             .await
             .expect("the read")
             .expect("the recipe");
@@ -189,7 +189,7 @@ impl Composed {
             .iter()
             .filter_map(Component::article_id)
             .collect();
-        let ingredients = IngredientsReadFromPurchasing::new(self.unit())
+        let ingredients = IngredientsReadFromPurchasing::new(self.unit().await)
             .ingredients_of_components(&held)
             .await
             .expect("the ingredients");
@@ -227,7 +227,7 @@ impl Composed {
         U: WriteUnit<Stores = SqliteStores, Error = sqlx::Error>,
     {
         let ports = ChangeArticlePorts {
-            articles: self.unit(),
+            articles: self.unit().await,
             writes,
             uses: &WhatUsesAnArticle,
         };
@@ -252,7 +252,7 @@ impl Composed {
     }
 
     async fn type_of(&self, article: &str) -> Value {
-        as_json(read_article_inner(&self.ports(), id_of(article)).await).expect("the article")
+        as_json(read_article_inner(&self.ports().await, id_of(article)).await).expect("the article")
             ["type"]
             .clone()
     }
@@ -296,7 +296,7 @@ async fn given(case: &str) -> Given {
     let second = station.recipe(&format!("abricotier exemple {case}")).await;
     let supplier = station.supplier(&format!("Moulin exemple {case}")).await;
     let offer = offer_added(
-        &station.ports(),
+        &station.ports().await,
         &article,
         &supplier,
         of(1, Unit::Kilogram),
@@ -328,11 +328,12 @@ async fn ac1_refuses_to_delete_an_article_recipes_use_naming_its_offers_then_the
         station.component(second, &article).await,
     ];
 
-    let in_use = as_json(delete_article_inner(&station.ports(), id_of(&article)).await);
+    let in_use = as_json(delete_article_inner(&station.ports().await, id_of(&article)).await);
     for component in added {
         station.removed(component).await;
     }
-    let still_offered = as_json(delete_article_inner(&station.ports(), id_of(&article)).await);
+    let still_offered =
+        as_json(delete_article_inner(&station.ports().await, id_of(&article)).await);
 
     let the_offer =
         json!({ "kind": "offer", "id": offer, "name": "Moulin exemple usages, sac, 1 kg" });
@@ -378,13 +379,13 @@ async fn ac2_refuses_that_an_article_recipes_use_becomes_packaging_naming_the_re
     let changing = || arguments(json!({ "type": "packaging" }));
 
     let refused =
-        as_json(change_article_inner(&station.ports(), id_of(&article), changing()).await);
+        as_json(change_article_inner(&station.ports().await, id_of(&article), changing()).await);
     let kept = station.type_of(&article).await;
     for component in added {
         station.removed(component).await;
     }
     let changed =
-        as_json(change_article_inner(&station.ports(), id_of(&article), changing()).await);
+        as_json(change_article_inner(&station.ports().await, id_of(&article), changing()).await);
 
     assert_eq!(
         refused,
@@ -413,9 +414,9 @@ async fn ac3_keeps_the_component_and_refuses_the_deletion_naming_the_recipe_when
     } = given("ajout d'abord").await;
 
     let (addition, deletion) = one_after_the_other(
-        station.unit(),
+        station.unit().await,
         async |holding| station.adding(holding, recipe, &article).await,
-        async || station.deleting(station.unit(), &article).await,
+        async || station.deleting(station.unit().await, &article).await,
     )
     .await;
 
@@ -452,11 +453,11 @@ async fn ac3_keeps_the_component_and_refuses_that_the_article_becomes_packaging_
     } = given("ajout, emballage").await;
 
     let (addition, change) = one_after_the_other(
-        station.unit(),
+        station.unit().await,
         async |holding| station.adding(holding, recipe, &article).await,
         async || {
             station
-                .turning_into_packaging(station.unit(), &article)
+                .turning_into_packaging(station.unit().await, &article)
                 .await
         },
     )
@@ -490,9 +491,9 @@ async fn ac3_turns_the_article_into_packaging_and_answers_the_addition_that_the_
     } = given("emballage, ajout").await;
 
     let (change, addition) = one_after_the_other(
-        station.unit(),
+        station.unit().await,
         async |holding| station.turning_into_packaging(holding, &article).await,
-        async || station.adding(station.unit(), recipe, &article).await,
+        async || station.adding(station.unit().await, recipe, &article).await,
     )
     .await;
 
@@ -517,9 +518,9 @@ async fn ac3_deletes_the_article_and_answers_the_addition_that_no_article_has_th
     let recipe = station.recipe("Tarte exemple suppression d'abord").await;
 
     let (deletion, addition) = one_after_the_other(
-        station.unit(),
+        station.unit().await,
         async |holding| station.deleting(holding, &article).await,
-        async || station.adding(station.unit(), recipe, &article).await,
+        async || station.adding(station.unit().await, recipe, &article).await,
     )
     .await;
 
@@ -561,7 +562,7 @@ async fn ac4_reads_through_the_write_unit_an_article_of_each_type_as_purchasing_
     ] {
         let creation = arguments(json!({ "name": name, "type": word, "unit": unit.name() }));
         let id = id_in(as_json(
-            create_article_inner(&station.ports(), creation).await,
+            create_article_inner(&station.ports().await, creation).await,
         ));
         kept.push(Article {
             id: article_id(&id),
@@ -575,6 +576,7 @@ async fn ac4_reads_through_the_write_unit_an_article_of_each_type_as_purchasing_
 
     let read = station
         .unit()
+        .await
         .run(
             &Actor::Person,
             async |stores: &mut SqliteStores, _: &mut Entries| {
@@ -618,7 +620,7 @@ async fn reads_the_ingredients_of_components_by_their_identifiers_through_purcha
     let station = Composed::new().await;
     let flour = station.ingredient("Farine exemple lecture").await;
     let sugar = station.ingredient("Sucre exemple lecture").await;
-    let reading = IngredientsReadFromPurchasing::new(station.unit());
+    let reading = IngredientsReadFromPurchasing::new(station.unit().await);
     let no_article = ArticleId::from(Uuid::from_u128(0xc9));
 
     let mut read = reading
@@ -659,7 +661,7 @@ async fn cpt_07_2_ac4_names_what_uses_an_article_its_offer_then_its_recipes_each
     let sugar = station.ingredient("Sucre exemple").await;
     let supplier = station.supplier("Moulin exemple").await;
     let offer = offer_added(
-        &station.ports(),
+        &station.ports().await,
         &flour,
         &supplier,
         of(500, Unit::Gram),
@@ -685,6 +687,7 @@ async fn cpt_07_2_ac4_names_what_uses_an_article_its_offer_then_its_recipes_each
         .build();
     station
         .unit()
+        .await
         .run(
             &Actor::Person,
             async |stores: &mut SqliteStores, entries: &mut Entries| {
@@ -696,9 +699,11 @@ async fn cpt_07_2_ac4_names_what_uses_an_article_its_offer_then_its_recipes_each
         .await
         .expect("the nesting");
 
-    let uses =
-        as_json(read_article_uses_inner(&station.ports(), id_of(&flour.to_uppercase())).await);
-    let of_the_unused = as_json(read_article_uses_inner(&station.ports(), id_of(&sugar)).await);
+    let uses = as_json(
+        read_article_uses_inner(&station.ports().await, id_of(&flour.to_uppercase())).await,
+    );
+    let of_the_unused =
+        as_json(read_article_uses_inner(&station.ports().await, id_of(&sugar)).await);
 
     let as_a_recipe = |name: &str| {
         let index = names.iter().position(|n| *n == name).expect("a name");

@@ -40,6 +40,11 @@
 //! gained an entry since the count, every write recording one, before the copy and again inside the
 //! unit, so that nothing is replaced that the person was not asked about or the copy does not hold.
 //!
+//! The venue the core made and the entries the system journaled of it are not data (CPT-12.5): a
+//! station that holds nothing else imports as one without data, its venue and those entries
+//! deleted, the journal's triggers dropped and created again, before the file's rows are copied.
+//! Either way the station then holds the file's venue, or none, which the application makes.
+//!
 //! Each file of the work is reached through a pool of one connection, so that the migrations run
 //! through sqlx's documented `Migrator::run` and `run_to`; the file system is touched on the
 //! blocking threads of the runtime.
@@ -110,6 +115,28 @@ const COLUMNS: &str = "SELECT name FROM pragma_table_info(?1, 'main') ORDER BY c
 
 /// The table whose single row holds the station.
 const STATION_TABLE: &str = "station";
+
+/// The table whose single row holds the venue, which the core makes at the opening of a database
+/// that has none: it is replaced by the file's, as the data is, but a station that holds only the
+/// venue the core made, and its entries, holds no data (`held::an_entry_of_data`).
+const VENUE_TABLE: &str = "venue";
+
+/// The table of the change journal.
+const JOURNAL_TABLE: &str = "change_entry";
+
+/// Whether the rows of a table are data that make a station hold data by themselves: every table
+/// but the station's, the venue's and the journal's, whose entries are data but those of the
+/// system on the venue.
+fn holds_data_by_its_rows(table: &str) -> bool {
+    ![STATION_TABLE, VENUE_TABLE, JOURNAL_TABLE].contains(&table)
+}
+
+/// Whether the journal of `main` holds an entry that is data.
+const AN_ENTRY_OF_DATA_IN_MAIN: &str = concat!(
+    "EXISTS (SELECT 1 FROM main.change_entry WHERE ",
+    crate::held::an_entry_of_data!(),
+    ")"
+);
 
 /// The primary result codes of SQLite the import tells apart.
 const SQLITE_CORRUPT: i64 = 11;
@@ -295,11 +322,11 @@ impl Database {
         let tables = tables_in_foreign_key_order(&mut connection).await?;
         let any = tables
             .iter()
-            .filter(|table| *table != STATION_TABLE)
+            .filter(|table| holds_data_by_its_rows(table))
             .map(|table| format!("EXISTS (SELECT 1 FROM main.{})", quoted(table)))
+            .chain([AN_ENTRY_OF_DATA_IN_MAIN.to_string()])
             .collect::<Vec<_>>()
             .join(" OR ");
-        let any = if any.is_empty() { "0".to_string() } else { any };
         // The names come from the schema of `main`, which the application's migrations made.
         let (articles, recipes, entries, last_entry, any): (i64, i64, i64, i64, bool) =
             sqlx::query_as(AssertSqlSafe(format!(
@@ -408,7 +435,8 @@ pub struct HeldCounts {
     pub articles: u64,
     pub recipes: u64,
     pub entries: u64,
-    /// Whether any table of the data holds a row, `station` left out.
+    /// Whether any table of the data holds a row, `station` and the venue as the core made it left
+    /// out.
     any: bool,
     /// The recording number of the last entry: every write records one, so the data are those
     /// counted as long as it stays.
@@ -557,12 +585,14 @@ fn owner_only(_path: &Path) -> io::Result<()> {
 
 /// The unit of the import on the live database: refused when the station has data, else the rows
 /// of every table of the attached database, the station's row replaced when the file holds one.
+/// The venue the core made and its entries, which are no data, are replaced too: the journal's
+/// triggers, which refuse a deletion, are dropped and created again inside the unit.
 async fn into_empty_in_one_unit(
     connection: &mut SqliteConnection,
 ) -> Result<Option<StationId>, ImportError> {
     let tables = tables_in_foreign_key_order(connection).await?;
     in_one_unit(connection, async |unit: &mut SqliteConnection| {
-        for table in tables.iter().filter(|table| *table != STATION_TABLE) {
+        for table in tables.iter().filter(|table| holds_data_by_its_rows(table)) {
             let held: bool = sqlx::query_scalar(AssertSqlSafe(format!(
                 "SELECT EXISTS (SELECT 1 FROM main.{})",
                 quoted(table)
@@ -573,15 +603,63 @@ async fn into_empty_in_one_unit(
                 return Err(ImportError::StationHasData);
             }
         }
+        let journal_held: bool =
+            sqlx::query_scalar(AssertSqlSafe(format!("SELECT {AN_ENTRY_OF_DATA_IN_MAIN}")))
+                .fetch_one(&mut *unit)
+                .await?;
+        if journal_held {
+            return Err(ImportError::StationHasData);
+        }
+        without_the_journal_triggers(unit).await?;
+        for table in [JOURNAL_TABLE, VENUE_TABLE] {
+            sqlx::query(AssertSqlSafe(format!("DELETE FROM main.{}", quoted(table))))
+                .execute(&mut *unit)
+                .await?;
+        }
+        sqlx::query("DELETE FROM main.sqlite_sequence")
+            .execute(&mut *unit)
+            .await?;
         sqlx::query("DELETE FROM main.station WHERE EXISTS (SELECT 1 FROM import.station)")
             .execute(&mut *unit)
             .await?;
         for table in &tables {
             copy_rows(unit, table, "import").await?;
         }
-        Ok(())
+        with_the_journal_triggers_again(unit).await
     })
     .await
+}
+
+/// Drops the triggers of the journal of `main`, which refuse a deletion of an entry.
+async fn without_the_journal_triggers(unit: &mut SqliteConnection) -> Result<(), ImportError> {
+    let triggers: Vec<String> = sqlx::query_scalar(JOURNAL_TRIGGERS_OF_MAIN)
+        .fetch_all(&mut *unit)
+        .await?;
+    for trigger in &triggers {
+        sqlx::query(AssertSqlSafe(format!(
+            "DROP TRIGGER main.{}",
+            quoted(trigger)
+        )))
+        .execute(&mut *unit)
+        .await?;
+    }
+    Ok(())
+}
+
+/// Creates the triggers of the journal again as the migrations made them, which the attached
+/// database holds. SQLite's schema changes are part of the transaction: a failure leaves the
+/// triggers as they were.
+async fn with_the_journal_triggers_again(unit: &mut SqliteConnection) -> Result<(), ImportError> {
+    let definitions: Vec<String> = sqlx::query_scalar(JOURNAL_TRIGGERS_OF_THE_MIGRATIONS)
+        .fetch_all(&mut *unit)
+        .await?;
+    for definition in definitions {
+        // The definitions of the database the application's migrations made in the work folder.
+        sqlx::query(AssertSqlSafe(definition))
+            .execute(&mut *unit)
+            .await?;
+    }
+    Ok(())
 }
 
 /// The unit of the import onto a station that has data: refused when its journal holds an entry
@@ -602,17 +680,7 @@ async fn replacing_in_one_unit(
         if last != last_entry {
             return Err(ImportError::ChangedMeanwhile);
         }
-        let triggers: Vec<String> = sqlx::query_scalar(JOURNAL_TRIGGERS_OF_MAIN)
-            .fetch_all(&mut *unit)
-            .await?;
-        for trigger in &triggers {
-            sqlx::query(AssertSqlSafe(format!(
-                "DROP TRIGGER main.{}",
-                quoted(trigger)
-            )))
-            .execute(&mut *unit)
-            .await?;
-        }
+        without_the_journal_triggers(unit).await?;
         let station_made: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM main.station)")
             .fetch_one(&mut *unit)
             .await?;
@@ -632,16 +700,7 @@ async fn replacing_in_one_unit(
         for table in tables.iter().filter(replaced) {
             copy_rows(unit, table, "import").await?;
         }
-        let definitions: Vec<String> = sqlx::query_scalar(JOURNAL_TRIGGERS_OF_THE_MIGRATIONS)
-            .fetch_all(&mut *unit)
-            .await?;
-        for definition in definitions {
-            // The definitions of the database the application's migrations made in the work folder.
-            sqlx::query(AssertSqlSafe(definition))
-                .execute(&mut *unit)
-                .await?;
-        }
-        Ok(())
+        with_the_journal_triggers_again(unit).await
     })
     .await
 }

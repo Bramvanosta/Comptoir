@@ -274,7 +274,7 @@ impl ComptoirMcp {
             Ok(input) => input,
             Err(refusal) => return refused(&refusal),
         };
-        let listed = list_articles_inner(&self.purchasing().ports()).await;
+        let listed = list_articles_inner(&self.purchasing().ports().await).await;
         answer_of(listed.and_then(|listed| {
             let (articles, next) = page_of(listed.articles, input.after.as_deref())?;
             Ok(ArticlesPage { articles, next })
@@ -305,7 +305,7 @@ impl ComptoirMcp {
             Err(refusal) => return refused(&refusal),
         };
         let purchasing = self.purchasing();
-        let ports = purchasing.ports();
+        let ports = purchasing.ports().await;
         let read = async {
             let article = read_article_inner(&ports, input.id).await?;
             let unit_price = read_unit_price_of_article_inner(&ports, input.id).await?;
@@ -342,7 +342,8 @@ impl ComptoirMcp {
             Err(refusal) => return refused(&refusal),
         };
         let listed =
-            list_purchase_prices_of_offer_inner(&self.purchasing().ports(), input.offer_id).await;
+            list_purchase_prices_of_offer_inner(&self.purchasing().ports().await, input.offer_id)
+                .await;
         answer_of(listed.and_then(|listed| {
             let (prices, next) = page_of(listed.prices, input.after.as_deref())?;
             Ok(PurchasePricesPage {
@@ -376,7 +377,7 @@ impl ComptoirMcp {
             Ok(input) => input,
             Err(refusal) => return refused(&refusal),
         };
-        let listed = list_suppliers_inner(&self.purchasing().ports()).await;
+        let listed = list_suppliers_inner(&self.purchasing().ports().await).await;
         answer_of(listed.and_then(|listed| {
             let (suppliers, next) = page_of(listed.suppliers, input.after.as_deref())?;
             Ok(SuppliersPage { suppliers, next })
@@ -414,7 +415,7 @@ impl ComptoirMcp {
             icon: input.icon,
             first_offer: None,
         };
-        answer_of(create_article_inner(&self.purchasing().ports(), creation).await)
+        answer_of(create_article_inner(&self.purchasing().ports().await, creation).await)
     }
 
     /// `change_article_inner`.
@@ -447,7 +448,7 @@ impl ComptoirMcp {
             unit: input.unit,
             icon: input.icon,
         };
-        answer_of(change_article_inner(&self.purchasing().ports(), input.id, change).await)
+        answer_of(change_article_inner(&self.purchasing().ports().await, input.id, change).await)
     }
 
     /// `create_supplier_inner`.
@@ -476,7 +477,7 @@ impl ComptoirMcp {
             name: input.name,
             note: input.note,
         };
-        answer_of(create_supplier_inner(&self.purchasing().ports(), creation).await)
+        answer_of(create_supplier_inner(&self.purchasing().ports().await, creation).await)
     }
 
     /// `change_supplier_inner`.
@@ -505,7 +506,7 @@ impl ComptoirMcp {
             name: input.name,
             note: input.note,
         };
-        answer_of(change_supplier_inner(&self.purchasing().ports(), input.id, change).await)
+        answer_of(change_supplier_inner(&self.purchasing().ports().await, input.id, change).await)
     }
 
     /// `add_offer_inner`.
@@ -535,7 +536,9 @@ impl ComptoirMcp {
             pack_size: input.pack_size,
             pack_name: input.pack_name,
         };
-        answer_of(add_offer_inner(&self.purchasing().ports(), input.article_id, addition).await)
+        answer_of(
+            add_offer_inner(&self.purchasing().ports().await, input.article_id, addition).await,
+        )
     }
 
     /// `change_offer_inner`.
@@ -564,7 +567,7 @@ impl ComptoirMcp {
             pack_size: input.pack_size,
             pack_name: input.pack_name,
         };
-        answer_of(change_offer_inner(&self.purchasing().ports(), input.id, change).await)
+        answer_of(change_offer_inner(&self.purchasing().ports().await, input.id, change).await)
     }
 
     /// `choose_preferred_offer_inner`.
@@ -593,8 +596,12 @@ impl ComptoirMcp {
             offer_id: input.offer_id,
         };
         answer_of(
-            choose_preferred_offer_inner(&self.purchasing().ports(), input.article_id, choice)
-                .await,
+            choose_preferred_offer_inner(
+                &self.purchasing().ports().await,
+                input.article_id,
+                choice,
+            )
+            .await,
         )
     }
 
@@ -625,7 +632,8 @@ impl ComptoirMcp {
             date: input.date,
         };
         answer_of(
-            add_purchase_price_inner(&self.purchasing().ports(), input.offer_id, addition).await,
+            add_purchase_price_inner(&self.purchasing().ports().await, input.offer_id, addition)
+                .await,
         )
     }
 
@@ -655,7 +663,8 @@ impl ComptoirMcp {
             amount: input.amount,
         };
         answer_of(
-            correct_purchase_price_inner(&self.purchasing().ports(), input.id, correction).await,
+            correct_purchase_price_inner(&self.purchasing().ports().await, input.id, correction)
+                .await,
         )
     }
 }

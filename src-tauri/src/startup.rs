@@ -1,16 +1,22 @@
 //! What the application does at start before its window opens: it opens the database in the
-//! folder of its data, and when that database cannot be opened it says why in a native dialog and
+//! folder of its data, and makes the venue when the database has none, in the time zone of the
+//! system (CPT-12.5); when that database cannot be opened it says why in a native dialog and
 //! quits, rather than open a window that would show nothing. The dialog and the exit are ports,
 //! given by the desktop shell (`desktop.rs`) and by the tests (`tests/startup.rs`).
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use comptoir_journal::StationId;
+use std::sync::Arc;
+
+use comptoir_journal::{StationId, WriteFailure};
+use comptoir_kernel::TimeZone;
 use comptoir_sqlite::{Database, OpenError};
 
 use crate::PRODUCT_NAME;
-use crate::adapters::UuidV7Generator;
+use crate::adapters::{SystemClock, UuidV7Generator, system_time_zone};
+use crate::purchasing::SqliteFailure;
+use crate::venue::{MADE_AT_THE_OPENING, VenueMakingPorts, venue_made_when_none};
 
 /// How the application was built: a developer's build (`debug_assertions`) or the one that ships.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,17 +129,28 @@ pub struct OpenedData {
     pub station: StationId,
 }
 
-/// Opens the database in `folder`, creating the folder when it is missing, and reads its station,
-/// made at the first opening. When it cannot be opened or read, shows why in the dialog, asks the
-/// exit once the dialog is closed, and gives nothing: the caller opens no window. The database is
-/// left as it was (see `comptoir_sqlite`).
+/// Opens the database in `folder`, creating the folder when it is missing, reads its station,
+/// made at the first opening, and makes its venue in the time zone of the system when it has none.
+/// When it cannot be opened or read, shows why in the dialog, asks the exit once the dialog is
+/// closed, and gives nothing: the caller opens no window. The database is left as it was (see
+/// `comptoir_sqlite`).
 pub async fn open_data(
     folder: &Path,
     dialog: &impl RefusalDialog,
     exit: impl Exit,
 ) -> Option<OpenedData> {
+    open_data_in(folder, &system_time_zone(), dialog, exit).await
+}
+
+/// `open_data` with the system in the time zone given, which a venue made at this opening takes.
+pub async fn open_data_in(
+    folder: &Path,
+    system_zone: &TimeZone,
+    dialog: &impl RefusalDialog,
+    exit: impl Exit,
+) -> Option<OpenedData> {
     let opened = match std::fs::create_dir_all(folder) {
-        Ok(()) => opened_with_its_station(folder).await,
+        Ok(()) => opened_with_its_station(folder, system_zone).await,
         Err(e) => Err(format!(
             "Le dossier de tes données n'a pas pu être créé : {e}."
         )),
@@ -150,15 +167,45 @@ pub async fn open_data(
     }
 }
 
-/// The database of `folder` and its station, or why they could not be read, in the words of the
-/// interface.
-async fn opened_with_its_station(folder: &Path) -> Result<OpenedData, String> {
+/// The database of `folder` and its station, its venue made in `system_zone` when it has none, or
+/// why they could not be read, in the words of the interface: the opening of the application, and
+/// of the journeys' shell, which opens its data as the application does.
+pub async fn opened_with_its_station(
+    folder: &Path,
+    system_zone: &TimeZone,
+) -> Result<OpenedData, String> {
     let database = Database::open(folder).await.map_err(|e| reason_of(&e))?;
-    match database.station(&UuidV7Generator).await {
+    let station = async {
+        let station = database
+            .station(&UuidV7Generator)
+            .await
+            .map_err(|e| reason_of(&OpenError::Database(e)))?;
+        let ports = VenueMakingPorts {
+            clock: Arc::new(SystemClock),
+            ids: Arc::new(UuidV7Generator),
+            time_zone: system_zone,
+        };
+        venue_made_when_none(&database, station, MADE_AT_THE_OPENING, ports)
+            .await
+            .map_err(|e| reason_of_the_venue(&e))?;
+        Ok(station)
+    }
+    .await;
+    match station {
         Ok(station) => Ok(OpenedData { database, station }),
-        Err(e) => {
+        Err(reason) => {
             database.close().await;
-            Err(reason_of(&OpenError::Database(e)))
+            Err(reason)
+        }
+    }
+}
+
+/// Why the venue could not be made, in the words of the interface.
+fn reason_of_the_venue(error: &WriteFailure<SqliteFailure>) -> String {
+    match error {
+        WriteFailure::Failed(e) => format!("Le système refuse de les ouvrir ou de les lire : {e}."),
+        WriteFailure::Refused(_) | WriteFailure::Unrecorded => {
+            "L'établissement n'a pas pu être créé.".to_string()
         }
     }
 }

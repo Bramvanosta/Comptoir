@@ -4,7 +4,8 @@
 //! file's station; onto a station that has data it first asks to confirm, saying how many articles,
 //! recipes and entries of the journal it replaces, the cancel button the default, and keeps a copy
 //! of the database beside it. It then either says in a dialog why the file is refused or reloads the
-//! window on the imported data. The dialogs and the window are a port, given by the desktop shell
+//! window on the imported data. A file that holds no venue (an export of M1) leaves the station
+//! with the venue the core makes, in the time zone of the system (`venue.rs`). The dialogs and the window are a port, given by the desktop shell
 //! (`desktop.rs`) and by the tests (`tests/import.rs`, `tests/import_confirmation.rs`).
 
 use std::future::Future;
@@ -12,12 +13,14 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use comptoir_journal::StationId;
 use comptoir_kernel::{
     StationTime, fitted_line_of, joined_in_french, listed_in_french, shown_count,
 };
 use comptoir_sqlite::{CheckedExport, Database, HeldCounts, ImportError, SchemaObject};
 
 use crate::PRODUCT_NAME;
+use crate::venue::{MADE_AFTER_AN_IMPORT, VenueMakingPorts, venue_made_when_none};
 
 /// The identifier of the item of the menu, which its event carries.
 pub const IMPORT_MENU_ITEM: &str = "import-data";
@@ -99,17 +102,26 @@ impl Drop for ImportRunning<'_> {
 
 /// Asks for a file, checks it, imports it into the station and reloads the window, or says why it
 /// is refused. Onto a station that has data, it asks first and keeps a copy of the database, named
-/// after the day at the station. Cancelled, at either dialog, it changes and says nothing.
+/// after the day at the venue. Cancelled, at either dialog, it changes and says nothing. Imported
+/// from a file that holds no venue, the station gets the venue the core makes with `venue`, its
+/// entry naming the import; a venue that could not be made then is made at the next opening.
 pub async fn import_from_the_menu(
     database: &Database,
     dialogs: &impl ImportDialogs,
     station_time: &dyn StationTime,
+    venue: VenueMakingPorts<'_>,
 ) {
     let Some(file) = dialogs.ask_file().await else {
         return;
     };
     match imported(database, dialogs, station_time, &file).await {
-        Ok(Imported::Done) => dialogs.reload(),
+        Ok(Imported::Done(station)) => {
+            if let Err(e) = venue_made_after(database, station, venue).await {
+                // What SQLite said goes to the standard error alone: the import is done.
+                eprintln!("the venue was not made after the import: {e}");
+            }
+            dialogs.reload();
+        }
         Ok(Imported::Cancelled) => {}
         Err(e) => {
             // What SQLite or the system said goes to the standard error alone.
@@ -121,8 +133,29 @@ pub async fn import_from_the_menu(
 
 /// How an import asked from the menu ended, when it was not refused.
 enum Imported {
-    Done,
+    /// Done, the station the database holds after, if any.
+    Done(Option<StationId>),
     Cancelled,
+}
+
+/// Makes the venue of the station imported when the file held none: on the station the database
+/// holds after the import, made when it held none.
+async fn venue_made_after(
+    database: &Database,
+    station: Option<StationId>,
+    venue: VenueMakingPorts<'_>,
+) -> Result<(), String> {
+    let station = match station {
+        Some(station) => station,
+        None => database
+            .station(&*venue.ids)
+            .await
+            .map_err(|e| e.to_string())?,
+    };
+    venue_made_when_none(database, station, MADE_AFTER_AN_IMPORT, venue)
+        .await
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 async fn imported(
@@ -140,17 +173,17 @@ async fn imported(
         }
     };
     if held.is_empty() {
-        checked.into_empty(database).await?;
-        return Ok(Imported::Done);
+        let station = checked.into_empty(database).await?;
+        return Ok(Imported::Done(station));
     }
     if !dialogs.confirm_replacing(&replacing_asked(&held)).await {
         checked.discard().await;
         return Ok(Imported::Cancelled);
     }
-    checked
+    let replaced = checked
         .replacing(database, &held, station_time.today())
         .await?;
-    Ok(Imported::Done)
+    Ok(Imported::Done(replaced.station))
 }
 
 /// What the dialog that asks to confirm says: what the station holds that the import replaces, that

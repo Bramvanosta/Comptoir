@@ -6,6 +6,7 @@
 use std::sync::{Arc, OnceLock};
 
 use comptoir_journal::StationId;
+use comptoir_kernel::Clock;
 use comptoir_sqlite::Database;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::tool::ToolCallContext;
@@ -23,7 +24,7 @@ use super::actor::assistant_declaring;
 use super::answers::{answer_of, input_of, input_schema_of, refused};
 use super::calls::Calls;
 use crate::PRODUCT_NAME;
-use crate::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use crate::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use crate::commands::{StationSource, about_inner};
 use crate::contract::ErrorDto;
 use crate::purchasing::Purchasing;
@@ -70,6 +71,10 @@ pub struct ComptoirMcp {
 struct Shared {
     database: Database,
     station: StationId,
+    /// The clock of the writes, and the time at the venue, whose zone each call reads again
+    /// (`Purchasing::ports`).
+    clock: Arc<dyn Clock>,
+    station_time: Arc<VenueTime>,
     /// Purchasing and Recipes written by the assistant, composed once its client declared its
     /// name.
     writes: OnceLock<Writes>,
@@ -82,12 +87,20 @@ struct Shared {
 }
 
 impl ComptoirMcp {
-    /// The server on `database`, the database of `station`.
+    /// The server on `database`, the database of `station`, at the time of the system.
     pub fn new(database: Database, station: StationId) -> Self {
+        Self::on_the_clock(database, station, Arc::new(SystemClock))
+    }
+
+    /// The server on `database`, the database of `station`, at the time `clock` reads.
+    pub fn on_the_clock(database: Database, station: StationId, clock: Arc<dyn Clock>) -> Self {
+        let station_time = Arc::new(VenueTime::reading(&database, clock.clone()));
         Self {
             shared: Arc::new(Shared {
                 database,
                 station,
+                clock,
+                station_time,
                 writes: OnceLock::new(),
                 calls: Calls::default(),
                 #[cfg(feature = "test-support")]
@@ -154,15 +167,15 @@ impl ComptoirMcp {
                 purchasing: Purchasing::on(
                     database,
                     station,
-                    Arc::new(SystemClock),
+                    self.shared.clock.clone(),
                     Arc::new(UuidV7Generator),
-                    Arc::new(SystemStationTime::new(SystemClock)),
+                    self.shared.station_time.clone(),
                     assistant.clone(),
                 ),
                 recipes: Recipes::on(
                     database,
                     station,
-                    Arc::new(SystemClock),
+                    self.shared.clock.clone(),
                     Arc::new(UuidV7Generator),
                     assistant,
                 ),

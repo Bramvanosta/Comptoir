@@ -18,6 +18,7 @@ pub mod purchasing;
 pub mod recipes;
 pub mod shells;
 pub mod updates;
+pub mod venue;
 
 pub use comptoir_kernel as kernel;
 

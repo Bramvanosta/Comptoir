@@ -199,10 +199,12 @@ impl Purchasing {
         }
     }
 
-    /// The ports the operations take.
-    pub fn ports(
+    /// The ports the operations take, the time at the venue read again first (`read_again`), so
+    /// that the operation reads the venue's zone as it is now.
+    pub async fn ports(
         &self,
     ) -> PurchasingPorts<'_, SqliteWriteUnit, WhatUsesAnArticle, WhereAnArticleIsUsed> {
+        self.station_time.read_again().await;
         PurchasingPorts {
             unit: &self.unit,
             uses: &self.uses,

@@ -59,6 +59,6 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         recipes: State<'_, RecipesOfTheStation>,
     ) -> Result<Sidebar, ErrorDto> {
-        super::read_sidebar_inner(&purchasing.ports(), &recipes.ports()).await
+        super::read_sidebar_inner(&purchasing.ports().await, &recipes.ports()).await
     }
 }

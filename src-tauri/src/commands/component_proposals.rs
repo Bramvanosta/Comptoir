@@ -298,7 +298,7 @@ pub mod tauri_commands {
         recipe_id: Uuid,
         search: String,
     ) -> Result<ComponentProposals, ErrorDto> {
-        let (purchasing, recipes) = (purchasing.ports(), recipes.ports());
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         super::list_component_proposals_inner(
             &CostsPorts::of(&purchasing, &recipes),
             recipe_id,
@@ -315,7 +315,7 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         search: String,
     ) -> Result<ComponentProposals, ErrorDto> {
-        let (purchasing, recipes) = (purchasing.ports(), recipes.ports());
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         super::list_draft_proposals_inner(&CostsPorts::of(&purchasing, &recipes), search).await
     }
 }

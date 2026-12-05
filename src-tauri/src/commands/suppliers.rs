@@ -314,7 +314,7 @@ pub mod tauri_commands {
     pub async fn list_suppliers(
         purchasing: State<'_, Purchasing>,
     ) -> Result<ShownSuppliers, ErrorDto> {
-        super::list_shown_suppliers_inner(&purchasing.ports()).await
+        super::list_shown_suppliers_inner(&purchasing.ports().await).await
     }
 
     /// One supplier.
@@ -324,7 +324,7 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         id: Uuid,
     ) -> Result<Supplier, ErrorDto> {
-        super::read_supplier_inner(&purchasing.ports(), id).await
+        super::read_supplier_inner(&purchasing.ports().await, id).await
     }
 
     /// Creates a supplier.
@@ -334,7 +334,7 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         creation: SupplierCreation,
     ) -> Result<Supplier, ErrorDto> {
-        super::create_supplier_inner(&purchasing.ports(), creation).await
+        super::create_supplier_inner(&purchasing.ports().await, creation).await
     }
 
     /// Changes the fields given of a supplier.
@@ -345,7 +345,7 @@ pub mod tauri_commands {
         id: Uuid,
         change: SupplierChange,
     ) -> Result<Supplier, ErrorDto> {
-        super::change_supplier_inner(&purchasing.ports(), id, change).await
+        super::change_supplier_inner(&purchasing.ports().await, id, change).await
     }
 
     /// Deletes a supplier that has no offer.
@@ -355,6 +355,6 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         id: Uuid,
     ) -> Result<(), ErrorDto> {
-        super::delete_supplier_inner(&purchasing.ports(), id).await
+        super::delete_supplier_inner(&purchasing.ports().await, id).await
     }
 }

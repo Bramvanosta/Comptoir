@@ -175,7 +175,7 @@ pub async fn load_example_data(
             Some(why) => Err(LoadFailure::OtherData(why)),
         };
     }
-    Loader::on(database, station, set)?.load(set).await?;
+    Loader::on(database, station, set).await?.load(set).await?;
     Ok(Loaded::Written)
 }
 
@@ -287,7 +287,7 @@ impl IdGenerator for TheSetsIdentifier {
 }
 
 /// Purchasing and Recipes composed on the database as the application composes them, their
-/// actor the system `example-data`, their clock and today at the station those of the set's today.
+/// actor the system `example-data`, their clock and today at the venue those of the set's today.
 /// The entries of the journal take identifiers of their own; the objects, the set's.
 struct Loader {
     purchasing: Purchasing,
@@ -298,11 +298,16 @@ struct Loader {
 type Written<T, O> = Result<Result<T, Refusal<O>>, WriteFailure<SqliteFailure>>;
 
 impl Loader {
-    fn on(database: &Database, station: StationId, set: &ExampleData) -> Result<Self, LoadFailure> {
+    async fn on(
+        database: &Database,
+        station: StationId,
+        set: &ExampleData,
+    ) -> Result<Self, LoadFailure> {
         let ShellTime {
             clock,
             station_time,
-        } = ShellTime::starting(Some(set.today), SystemClock)
+        } = ShellTime::starting(Some(set.today), SystemClock, database)
+            .await
             .map_err(|e| LoadFailure::Failed(e.to_string()))?;
         let actor = Actor::System {
             name: LOADER.to_string(),
@@ -330,7 +335,7 @@ impl Loader {
                 note: supplier.note.map(str::to_string),
                 actor: self.actor(),
             };
-            let unit = self.purchasing.ports().unit;
+            let unit = self.purchasing.ports().await.unit;
             let ports = CreateSupplierPorts {
                 suppliers: unit,
                 writes: unit,
@@ -352,7 +357,7 @@ impl Loader {
                 actor: self.actor(),
             };
             let ports = ChoosePreferredOfferPorts {
-                writes: self.purchasing.ports().unit,
+                writes: self.purchasing.ports().await.unit,
             };
             let chosen = choose_preferred_offer(ports, request).await;
             written(offer.id, "the preferred offer", chosen)?;
@@ -364,7 +369,7 @@ impl Loader {
                 amount: price.amount.clone(),
                 actor: self.actor(),
             };
-            let ports = self.purchasing.ports();
+            let ports = self.purchasing.ports().await;
             let ports = AddPurchasePricePorts {
                 writes: ports.unit,
                 ids: &self.ids,
@@ -400,7 +405,9 @@ impl Loader {
     }
 
     fn actor(&self) -> Actor {
-        self.purchasing.ports().actor.clone()
+        Actor::System {
+            name: LOADER.to_string(),
+        }
     }
 
     async fn create_article(&self, article: &ExampleArticle) -> Result<(), LoadFailure> {
@@ -421,7 +428,7 @@ impl Loader {
             icon: None,
             actor: self.actor(),
         };
-        let unit = self.purchasing.ports().unit;
+        let unit = self.purchasing.ports().await.unit;
         let ports = CreateArticlePorts {
             articles: unit,
             writes: unit,
@@ -440,7 +447,7 @@ impl Loader {
             actor: self.actor(),
         };
         let ports = AddOfferPorts {
-            writes: self.purchasing.ports().unit,
+            writes: self.purchasing.ports().await.unit,
             ids: &self.ids,
         };
         self.with_id(offer.id, "the offer", add_offer(ports, request))
