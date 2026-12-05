@@ -103,10 +103,10 @@ export type StepperProps = {
   readonly downLabel: string;
   readonly upLabel: string;
   /**
-   * Asks for a step: the screen asks the core, which writes the new quantity. The stepper never
-   * computes one: it shows the value it is given.
+   * Asks for a step, the finest one when the Option key is held: the screen asks the core, which
+   * writes the new quantity. The stepper never computes one: it shows the value it is given.
    */
-  readonly onStep: (direction: StepDirection) => void;
+  readonly onStep: (direction: StepDirection, isFine: boolean) => void;
   readonly isDownDisabled?: boolean;
   readonly isUpDisabled?: boolean;
 };
@@ -122,7 +122,10 @@ export function Stepper({
   isUpDisabled = false,
 }: StepperProps): ReactElement {
   const valueId = useId();
-  const step = (direction: StepDirection) => () => onStep(direction);
+  const step =
+    (direction: StepDirection) =>
+    ({ altKey }: { readonly altKey: boolean }) =>
+      onStep(direction, altKey);
   return (
     // A group of its own rather than a fieldset, which Safari 13.1 does not lay out as a flex box.
     // biome-ignore lint/a11y/useSemanticElements: a fieldset is no flex container in Safari 13.1

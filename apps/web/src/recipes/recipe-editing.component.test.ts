@@ -1352,3 +1352,28 @@ test("Recette rc.5, entry 6: an ingredient's badge is its article's own icon in 
   await expect(badge.locator("[data-icon]")).toHaveAttribute("data-icon", "beurre");
   await expect(badge).toHaveAttribute("data-colour", "gold");
 });
+
+test("Recette rc.5, entry 17: minus and plus with Option held ask the core for the finest nudge", async ({
+  page,
+}) => {
+  const butter = aRecipe()
+    .withId(TART_ID)
+    .withIngredient(BUTTER, ["600", "gram", "g"])
+    .counting("1")
+    .build();
+  await openTheFullTart(page, "fine-nudge", { ...THE_FULL_TART, recipe: butter });
+  const line = butter.components[0] ?? BUTTER_LINE;
+  const up = answerTheNudge(page, line, "fine_up", nudgedTo(line, ["601", "gram", "g"]));
+  const down = answerTheNudge(page, line, "fine_down", nudgedTo(line, ["599", "gram", "g"]));
+  answerTheCost(page, THE_FULL_TART.cost);
+
+  await page
+    .getByRole("button", { name: "Augmenter la quantité de Beurre doux" })
+    .click({ modifiers: ["Alt"] });
+  await expect.poll(() => up.length).toBe(1);
+  await expect(quantityField(page, "Beurre doux")).toHaveValue("601");
+  await page
+    .getByRole("button", { name: "Diminuer la quantité de Beurre doux" })
+    .click({ modifiers: ["Alt"] });
+  await expect.poll(() => down.length).toBe(1);
+});

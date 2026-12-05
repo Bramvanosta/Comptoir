@@ -62,18 +62,28 @@ impl ComponentOutcome {
     }
 }
 
-/// Which way minus and plus move the quantity of a component: one nudge of its unit down, or up.
+/// Which way minus and plus move the quantity of a component, and how far: one nudge of the size
+/// of its value down or up, or, with the Option key held, the finest nudge of its unit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum QuantityNudge {
     Down,
     Up,
+    FineDown,
+    FineUp,
 }
 
-/// What one nudge moves a quantity by, in its unit: 10 grams or millilitres, a tenth of a kilogram
-/// or a litre, one piece, the steps of the quantities of the mockups (600 g, 20 g, 1 pièce).
-fn nudge_of(unit: Unit) -> Ratio {
-    match unit {
-        Unit::Gram | Unit::Millilitre => Ratio::from(10),
+/// What one nudge moves a quantity by, in its unit, from the value it moves from, as decided by
+/// Bram on 2026-12-05: in grams or millilitres 1 under 100, 10 under 1 000, 100 from there; in
+/// kilograms or litres a hundredth under 1, a tenth from there; one piece. A fine nudge is the
+/// finest of these.
+fn nudge_of(quantity: &Quantity, is_fine: bool) -> Ratio {
+    let value = quantity.value();
+    let is_under = |bound: Ratio| value.compare(&bound) == Sign::Negative;
+    match quantity.unit() {
+        Unit::Gram | Unit::Millilitre if is_fine || is_under(Ratio::from(100)) => Ratio::one(),
+        Unit::Gram | Unit::Millilitre if is_under(Ratio::from(1000)) => Ratio::from(10),
+        Unit::Gram | Unit::Millilitre => Ratio::from(100),
+        Unit::Kilogram | Unit::Litre if is_fine || is_under(Ratio::one()) => Ratio::of(1, 100),
         Unit::Kilogram | Unit::Litre => Ratio::of(1, 10),
         Unit::Piece => Ratio::one(),
     }
@@ -232,13 +242,14 @@ impl Component {
         &self.quantity
     }
 
-    /// Its quantity moved one nudge of its unit down or up, in that unit: what minus and plus ask
-    /// for. A nudge down may leave a quantity that is not above zero, which a change refuses.
+    /// Its quantity moved one nudge down or up, in its unit: what minus and plus ask for. A nudge
+    /// down may leave a quantity that is not above zero, which a change refuses.
     pub fn quantity_nudged(&self, nudge: QuantityNudge) -> Quantity {
-        let by = nudge_of(self.quantity.unit());
+        let is_fine = matches!(nudge, QuantityNudge::FineDown | QuantityNudge::FineUp);
+        let by = nudge_of(&self.quantity, is_fine);
         let value = match nudge {
-            QuantityNudge::Down => self.quantity.value().minus(&by),
-            QuantityNudge::Up => self.quantity.value().plus(&by),
+            QuantityNudge::Down | QuantityNudge::FineDown => self.quantity.value().minus(&by),
+            QuantityNudge::Up | QuantityNudge::FineUp => self.quantity.value().plus(&by),
         };
         Quantity::of(value, self.quantity.unit())
     }

@@ -221,12 +221,15 @@ pub struct RecipeOnItsPage {
     pub step_totals: Option<String>,
 }
 
-/// Which way minus and plus move the quantity of a component: one nudge of its unit down, or up.
+/// Which way minus and plus move the quantity of a component, and how far: one nudge of the size
+/// of its value down or up, or the finest nudge of its unit, minus and plus with the Option key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum QuantityNudge {
     Down,
     Up,
+    FineDown,
+    FineUp,
 }
 
 /// A recipe named by its identifier alone, which is among the recipes of an expanded read.

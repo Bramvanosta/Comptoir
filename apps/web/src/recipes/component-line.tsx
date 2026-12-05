@@ -85,6 +85,14 @@ function useAmountOf(line: CostLine | undefined): { value?: string; valueTone?: 
   };
 }
 
+/** The nudge minus or plus asks for, of the size of the quantity or, with Option, the finest. */
+const NUDGES: Readonly<
+  Record<StepDirection, { readonly sized: QuantityNudge; readonly fine: QuantityNudge }>
+> = {
+  [StepDirection.Down]: { sized: "down", fine: "fine_down" },
+  [StepDirection.Up]: { sized: "up", fine: "fine_up" },
+};
+
 /** The buttons minus and plus of the stepper of a line, which the line finds in it. */
 function buttonsOf(stepper: HTMLElement | null): {
   minus: HTMLElement | undefined;
@@ -111,7 +119,7 @@ export type ComponentLineProps = {
 /**
  * A component as a row of the list of the recipe: its badge, its name, which links to its article
  * or to its recipe, its note and, for an ingredient, its loss, each changed in place; its quantity
- * changed in place in its stepper or by minus and plus, each a nudge of its unit the core takes
+ * changed in place in its stepper or by minus and plus, each a nudge of its size the core takes
  * from the quantity it has; its bin, which hides it at once behind the banner that undoes it
  * (CPT-07.12); and what it costs, or what it misses in the tone of a warning.
  * Every value is the core's, written; what is typed is sent as typed, and the core's
@@ -179,11 +187,12 @@ export function ComponentLine({
         canNudgeDown.current = answered.canNudgeDown;
         // Only when minus still has the focus: a click elsewhere meanwhile keeps where it went.
         const { minus, plus } = buttonsOf(stepper.current);
-        if (way === "down" && !answered.canNudgeDown && document.activeElement === minus) {
+        const isDown = way === "down" || way === "fine_down";
+        if (isDown && !answered.canNudgeDown && document.activeElement === minus) {
           plus?.focus();
         }
       },
-      () => way === "up" || canNudgeDown.current,
+      () => way === "up" || way === "fine_up" || canNudgeDown.current,
     );
   }
 
@@ -261,8 +270,8 @@ export function ComponentLine({
           downLabel={t("recipes.page.less", { name })}
           upLabel={t("recipes.page.more", { name })}
           isDownDisabled={!component.canNudgeDown}
-          onStep={(direction) => {
-            void nudge(direction === StepDirection.Down ? "down" : "up");
+          onStep={(direction, isFine) => {
+            void nudge(NUDGES[direction][isFine ? "fine" : "sized"]);
           }}
         />
       </span>

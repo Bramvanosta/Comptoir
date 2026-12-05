@@ -1234,8 +1234,11 @@ export type Quantity = {
 	unit: Unit,
 };
 
-/**  Which way minus and plus move the quantity of a component: one nudge of its unit down, or up. */
-export type QuantityNudge = "down" | "up";
+/**
+ *  Which way minus and plus move the quantity of a component, and how far: one nudge of the size
+ *  of its value down or up, or the finest nudge of its unit, minus and plus with the Option key.
+ */
+export type QuantityNudge = "down" | "up" | "fine_down" | "fine_up";
 
 /**
  *  The quantity of a component as the line of its recipe shows it: its value written as its field
