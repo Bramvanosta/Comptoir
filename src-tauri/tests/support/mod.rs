@@ -12,12 +12,19 @@ use comptoir_journal::{
     Actor, ActorKind, ChangeAction, ChangeRecorder, FieldChange, RecordedEntry,
 };
 use comptoir_kernel::testing::FixedStationTime;
-use comptoir_kernel::{Amount, IdGenerator, Quantity, TimeZone, Unit};
+use comptoir_kernel::{Amount, IdGenerator, Quantity, Ratio, TimeZone, Unit};
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::purchasing::{
     Purchasing, PurchasingPorts, PurchasingUnit, WhatUsesAnArticle, WhereAnArticleIsUsed,
 };
 use comptoir_lib::venue::VenueMakingPorts;
+use comptoir_profitability::{
+    AddFixedChargeAmountRequest, ChargePeriod, CreateFixedChargeRequest, FixedCharge,
+    FixedChargeReading, FixedChargeWithIdsPorts, History, ProductionHours,
+    SetProductionHoursRequest, SetTargetHourlyRateRequest, TargetHourlyRate,
+    TypedFixedChargeAmount, WorkSettingReading, WorkSettingWithIdsPorts, add_fixed_charge_amount,
+    create_fixed_charge, set_production_hours, set_target_hourly_rate,
+};
 use comptoir_purchasing::testing::{
     InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing, day,
 };
@@ -25,7 +32,7 @@ use comptoir_purchasing::{
     AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest,
     PurchasePriceRepository, add_offer, add_purchase_price,
 };
-use comptoir_sqlite::{Database, SqliteWriteUnit};
+use comptoir_sqlite::{Database, SqliteReadUnit, SqliteWriteUnit};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -310,4 +317,119 @@ pub async fn price_added<U, A, R, E>(
 /// A quantity of a whole number of a unit.
 pub fn of(value: i64, unit: Unit) -> Quantity {
     Quantity::of(value, unit)
+}
+
+/// The settings of the venue a database holds, read back outside any unit: its fixed charges in
+/// the order of their identifiers, each with its amounts, and the histories of its target hourly
+/// rate and of its production hours.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SettingsOfTheVenue {
+    pub fixed_charges: Vec<FixedCharge>,
+    pub target_hourly_rate: History<TargetHourlyRate>,
+    pub production_hours: History<ProductionHours>,
+}
+
+/// Writes the settings of an example venue into `database` through their use cases, by the person
+/// at its station, at the time of these tests: a rent of 680,00 € a month from 1 September 2026
+/// raised to 714,50 € from 1 November, an insurance of 576,00 € a year, a rate of 18,00 € an hour
+/// then 20,00 € from 1 November, and 37,5 hours a week over 46 weeks.
+pub async fn the_settings_of_a_venue(database: &Database) {
+    let station = database
+        .kept_station()
+        .await
+        .expect("the station")
+        .expect("a station made");
+    let recorder = ChangeRecorder::new(
+        Arc::new(FixedClock::at(time(NOW))),
+        Arc::new(UuidV7Generator),
+        station,
+    );
+    let unit = SqliteWriteUnit::new(database.pool().clone(), recorder);
+    let ids = UuidV7Generator;
+    let charges = || FixedChargeWithIdsPorts {
+        writes: &unit,
+        ids: &ids,
+    };
+    let typed = |date: &str, cents: i64, period: ChargePeriod| TypedFixedChargeAmount {
+        date: day(date),
+        amount: Amount::of_cents(cents),
+        period,
+    };
+    let mut created = Vec::new();
+    for (name, amount) in [
+        (
+            "Loyer exemple",
+            typed("2026-09-01", 68000, ChargePeriod::Month),
+        ),
+        (
+            "Assurance exemple",
+            typed("2026-09-01", 57600, ChargePeriod::Year),
+        ),
+    ] {
+        let request = CreateFixedChargeRequest {
+            name: name.to_string(),
+            first_amount: amount,
+            actor: Actor::Person,
+        };
+        let charge = create_fixed_charge(charges(), request)
+            .await
+            .expect("the unit")
+            .unwrap_or_else(|refusal| panic!("the charge {name}: {}", refusal.message));
+        created.push(charge);
+    }
+    let request = AddFixedChargeAmountRequest {
+        charge_id: created[0].id(),
+        amount: typed("2026-11-01", 71450, ChargePeriod::Month),
+        actor: Actor::Person,
+    };
+    add_fixed_charge_amount(charges(), request)
+        .await
+        .expect("the unit")
+        .unwrap_or_else(|refusal| panic!("the raise: {}", refusal.message));
+    let settings = || WorkSettingWithIdsPorts {
+        writes: &unit,
+        ids: &ids,
+    };
+    for (date, cents) in [("2026-09-01", 1800), ("2026-11-01", 2000)] {
+        let request = SetTargetHourlyRateRequest {
+            date: day(date),
+            amount: Amount::of_cents(cents),
+            actor: Actor::Person,
+        };
+        set_target_hourly_rate(settings(), request)
+            .await
+            .expect("the unit")
+            .unwrap_or_else(|refusal| panic!("the rate: {}", refusal.message));
+    }
+    let request = SetProductionHoursRequest {
+        date: day("2026-09-01"),
+        hours_per_week: Ratio::of(75, 2),
+        weeks_per_year: 46,
+        actor: Actor::Person,
+    };
+    set_production_hours(settings(), request)
+        .await
+        .expect("the unit")
+        .unwrap_or_else(|refusal| panic!("the hours: {}", refusal.message));
+}
+
+/// The settings of the venue `database` holds, read back outside any unit.
+pub async fn settings_of_the_venue(database: &Database) -> SettingsOfTheVenue {
+    let reading = SqliteReadUnit::new(database.pool().clone());
+    let mut fixed_charges = reading
+        .list_fixed_charges()
+        .await
+        .expect("the fixed charges");
+    fixed_charges.sort_by_key(|charge| Uuid::from(charge.id()));
+    SettingsOfTheVenue {
+        fixed_charges,
+        target_hourly_rate: reading
+            .target_hourly_rate_history()
+            .await
+            .expect("the target hourly rate"),
+        production_hours: reading
+            .production_hours_history()
+            .await
+            .expect("the production hours"),
+    }
 }

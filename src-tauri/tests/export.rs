@@ -2,6 +2,9 @@
 //! answers the save dialog and records what the application asks and says; the file is read back
 //! with SQL. The native menu and dialogs are checked once by a person (`evidence/21.1.md`, AC4).
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
+
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -313,4 +316,74 @@ async fn cpt_25_14_ac1_an_export_cancelled_or_refused_keeps_the_last_one() {
     chosen_in_the_menu(&database, &DialogsStandIn::answering(Some(gone))).await;
 
     assert_eq!(read_last_export_inner(folder).expect("the read"), first);
+}
+
+/// CPT-12.7 AC4: the fixed charges with their amounts, the target hourly rates and the production
+/// hours travel in the export, each row of their tables in the file as it is in the database.
+#[tokio::test]
+async fn cpt_12_7_ac4_the_file_holds_the_charges_their_amounts_the_rates_and_the_production_hours()
+{
+    let data = TempDir::new().expect("a data folder");
+    let database = Database::open(data.path()).await.expect("the database");
+    database
+        .station(&ExampleStation)
+        .await
+        .expect("the station");
+    support::the_settings_of_a_venue(&database).await;
+    let elsewhere = TempDir::new().expect("a folder for the export");
+    let destination = elsewhere.path().join("Comptoir 2026-12-02.comptoir");
+    let dialogs = DialogsStandIn::answering(Some(destination.clone()));
+
+    chosen_in_the_menu(&database, &dialogs).await;
+
+    assert_eq!(
+        dialogs.said(),
+        [ExportSaid::Done {
+            destination: destination.clone()
+        }]
+    );
+    let options = SqliteConnectOptions::new()
+        .filename(&destination)
+        .read_only(true);
+    let mut file = SqliteConnection::connect_with(&options)
+        .await
+        .expect("the file opens");
+    let tables = [
+        "fixed_charge",
+        "fixed_charge_amount",
+        "target_hourly_rate",
+        "production_hours",
+    ];
+    for table in tables {
+        let statement = format!("SELECT * FROM {table} ORDER BY id");
+        let in_the_file = rows_of(&mut file, &statement).await;
+        let mut in_the_database = database.pool().acquire().await.expect("a connection");
+        let in_the_database = rows_of(&mut in_the_database, &statement).await;
+        assert!(!in_the_file.is_empty(), "{table} is empty in the file");
+        assert_eq!(in_the_file, in_the_database, "{table}");
+    }
+    file.close().await.expect("the file closes");
+}
+
+/// Every row a statement reads, each column read as its text.
+async fn rows_of(connection: &mut SqliteConnection, statement: &str) -> Vec<Vec<Option<String>>> {
+    use sqlx::Row;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(statement.to_string()))
+        .fetch_all(&mut *connection)
+        .await
+        .expect("the rows");
+    rows.iter()
+        .map(|row| {
+            (0..row.columns().len())
+                .map(|at| {
+                    row.try_get::<Option<String>, _>(at)
+                        .or_else(|_| {
+                            row.try_get::<Option<i64>, _>(at)
+                                .map(|number| number.map(|n| n.to_string()))
+                        })
+                        .expect("a text or a whole number")
+                })
+                .collect()
+        })
+        .collect()
 }
