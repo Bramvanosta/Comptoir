@@ -8,7 +8,9 @@ pub mod contract;
 mod in_memory;
 mod sheet_reading;
 
-pub use in_memory::{InMemoryAppliances, InMemoryIngredients, InMemoryRecipes};
+pub use in_memory::{
+    InMemoryAppliances, InMemoryIngredients, InMemoryRecipeSales, InMemoryRecipes,
+};
 pub use sheet_reading::ScriptedSheetReading;
 
 use comptoir_kernel::{Quantity, Ratio, Refusal, Unit};

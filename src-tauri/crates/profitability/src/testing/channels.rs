@@ -1,5 +1,5 @@
-//! The builder of a channel and the store of the channels in memory, written through the
-//! in-memory write unit of the journal.
+//! The builder of a channel and the store of the channels and their sales in memory, written
+//! through the in-memory write unit of the journal.
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
 use comptoir_kernel::{Amount, Ratio};
@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::{
     Channel, ChannelAddition, ChannelDescription, ChannelId, ChannelReading, ChannelReplacement,
-    ChannelRepository,
+    ChannelRepository, Sale,
 };
 
 /// The identifier of an example channel: `0x…0c00` plus `number`.
@@ -70,10 +70,13 @@ impl ChannelBuilder {
 }
 
 /// The channels kept in memory, as the units committed them, in the order they were created; a
-/// name belongs to one channel, whatever its accents and the case of its letters.
+/// name belongs to one channel, whatever its accents and the case of its letters. Beside them, the
+/// sales of the products on the channels, each with its VAT rate and its packaging, in the order
+/// they were made.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InMemoryChannels {
     channels: Vec<Channel>,
+    pub(super) sales: Vec<Sale>,
 }
 
 impl InMemoryChannels {
@@ -81,7 +84,16 @@ impl InMemoryChannels {
     pub fn holding(channels: &[Channel]) -> Self {
         Self {
             channels: channels.to_vec(),
+            sales: Vec::new(),
         }
+    }
+
+    /// The store with these sales too, after those it holds, as if units had made them in that
+    /// order: a test gives a sale its VAT rate and its packaging this way until their use cases
+    /// exist (CPT-13.3, CPT-13.4).
+    pub fn selling(mut self, sales: &[Sale]) -> Self {
+        self.sales.extend_from_slice(sales);
+        self
     }
 
     fn position_of(&self, id: ChannelId) -> Option<usize> {
