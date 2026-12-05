@@ -31,8 +31,8 @@ use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 /// The offers of the article that has the identifier, the preferred one first, then by the name
 /// of the supplier, then by the pack, each with its current price and the unit price the article
 /// has from it today at the venue.
-pub async fn list_offers_of_article_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn list_offers_of_article_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     article_id: Uuid,
 ) -> Result<OffersWithTheirUnitPrices, ErrorDto>
 where
@@ -48,8 +48,8 @@ where
 /// The offers of the article that has the identifier as its page shows them, in the order of their
 /// list, each value written: its pack, its current price, its unit price and its difference to the
 /// preferred offer.
-pub async fn list_shown_offers_of_article_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn list_shown_offers_of_article_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     article_id: Uuid,
 ) -> Result<ShownOffers, ErrorDto>
 where
@@ -77,8 +77,8 @@ where
 }
 
 /// The offers of the article that has the identifier, in the order of their list, or its refusal.
-pub(super) async fn offers_of_article<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub(super) async fn offers_of_article<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     article_id: Uuid,
 ) -> Result<Vec<ListedOffer>, ErrorDto>
 where
@@ -104,8 +104,8 @@ where
 
 /// Adds an offer of a supplier to the article that has the identifier, its creation journaled with
 /// the actor of the ports. The first offer of an article is its preferred one.
-pub async fn add_offer_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn add_offer_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     article_id: Uuid,
     addition: OfferAddition,
 ) -> Result<Offer, ErrorDto>
@@ -147,8 +147,8 @@ where
 /// Chooses an offer of the article that has the identifier as its preferred offer, each change
 /// journaled with the actor of the ports, then answers the offers of the article as they are now,
 /// the one chosen first, as their list answers them.
-pub async fn choose_preferred_offer_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn choose_preferred_offer_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     article_id: Uuid,
     choice: PreferredOfferChoice,
 ) -> Result<OffersWithTheirUnitPrices, ErrorDto>
@@ -176,8 +176,8 @@ where
 
 /// Changes the pack of the offer that has the identifier, the fields the change gives, each change
 /// journaled with the actor of the ports.
-pub async fn change_offer_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn change_offer_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
     change: OfferChange,
 ) -> Result<Offer, ErrorDto>
@@ -229,8 +229,8 @@ where
 
 /// Deletes the offer that has the identifier with its prices, when it is not the preferred one of
 /// an article that has others, each deletion journaled with the actor of the ports.
-pub async fn delete_offer_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn delete_offer_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
 ) -> Result<(), ErrorDto>
 where

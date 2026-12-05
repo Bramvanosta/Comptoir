@@ -602,6 +602,17 @@ export type ChannelCreation = {
 	name: string,
 };
 
+/**
+ *  The channels a recipe or an article is sold on, or an article packs a product on, as a refusal
+ *  to delete it or to change what it is names them: each once, in the order of their names, by
+ *  its identifier and its name as it is written, and their names joined as French writes a list
+ *  (`« Commande » et « Marché »`), which a page says.
+ */
+export type ChannelsNamed = {
+	channels: Named[],
+	channelsShown: string,
+};
+
 /**  What an amount of a fixed charge is typed for: a month or a year. */
 export type ChargePeriod = "month" | "year";
 
@@ -876,6 +887,21 @@ export type ErrorDto =
 { kind: "recipe_used_as_a_component"; message: string; data: UsesAsAComponent } | 
 /**  Other recipes hold the recipe as a component: it is kept, and they are named. */
 { kind: "recipe_in_use"; message: string; data: RecipeUses } | 
+/**
+ *  The recipe has a price on these channels, which are named: it is kept, deleted or given a
+ *  yield of a mass or a volume only once it is sold nowhere.
+ */
+{ kind: "recipe_sold"; message: string; data: ChannelsNamed } | 
+/**
+ *  The article has a price on these channels, which are named: it is kept, deleted, made
+ *  packaging or dosed in a mass or a volume only once it is sold nowhere.
+ */
+{ kind: "article_sold"; message: string; data: ChannelsNamed } | 
+/**
+ *  The article packs a product on these channels, which are named: it is kept, deleted or
+ *  given another type or another unit only once it packs nothing.
+ */
+{ kind: "article_used_as_packaging"; message: string; data: ChannelsNamed } | 
 /**  The station has no venue yet: the core makes it at the opening. */
 { kind: "no_venue"; message: string } | 
 /**

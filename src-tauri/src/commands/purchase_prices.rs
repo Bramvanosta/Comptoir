@@ -27,8 +27,8 @@ use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 
 /// The purchase prices of the offer that has the identifier, from the latest to the earliest, the
 /// one that is its current price today at the venue, and that day.
-pub async fn list_purchase_prices_of_offer_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn list_purchase_prices_of_offer_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     offer_id: Uuid,
 ) -> Result<OfferPurchasePrices, ErrorDto>
 where
@@ -49,8 +49,8 @@ where
 /// from the earliest to the latest, each with where it stands today at the venue, its values
 /// written and what its point is drawn with: the current price, the prices before it past, and
 /// those after it waiting, every price waiting when none is current.
-pub async fn list_shown_purchase_prices_of_offer_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn list_shown_purchase_prices_of_offer_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     offer_id: Uuid,
 ) -> Result<ShownPurchasePrices, ErrorDto>
 where
@@ -88,8 +88,8 @@ where
 }
 
 /// The prices of the offer that has the identifier, or its refusal.
-async fn prices_of_offer<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+async fn prices_of_offer<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     offer_id: Uuid,
 ) -> Result<purchasing::PurchasePricesOfOffer, ErrorDto>
 where
@@ -115,8 +115,8 @@ where
 
 /// Adds a dated purchase price to the offer that has the identifier, its creation journaled with
 /// the actor of the ports.
-pub async fn add_purchase_price_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn add_purchase_price_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     offer_id: Uuid,
     addition: PurchasePriceAddition,
 ) -> Result<PurchasePrice, ErrorDto>
@@ -160,8 +160,8 @@ where
 
 /// Corrects the amount of the purchase price that has the identifier, the correction journaled
 /// with the actor of the ports.
-pub async fn correct_purchase_price_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn correct_purchase_price_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
     correction: PurchasePriceCorrection,
 ) -> Result<PurchasePrice, ErrorDto>
@@ -195,8 +195,8 @@ pub(super) fn amount_refused(message: &str) -> ErrorDto {
 
 /// Removes the purchase price that has the identifier, its deletion journaled with the actor of
 /// the ports.
-pub async fn remove_purchase_price_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn remove_purchase_price_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
 ) -> Result<(), ErrorDto>
 where

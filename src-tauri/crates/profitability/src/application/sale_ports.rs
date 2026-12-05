@@ -1,6 +1,7 @@
 use std::future::Future;
 
-use crate::domain::channel::ChannelId;
+use crate::domain::ArticleId;
+use crate::domain::channel::{Channel, ChannelId};
 use crate::domain::sale::{Packaging, PackagingId, Product, ProductToSell, Sale, SaleId};
 
 /// What adding a sale gives.
@@ -69,6 +70,25 @@ pub trait SaleRepository {
         channel_id: ChannelId,
         product: Product,
     ) -> impl Future<Output = Result<Option<Sale>, Self::Error>>;
+
+    /// The channels the product has a price on, as they are now, kept from any other change until
+    /// the unit ends, each once, in no order that is promised: none when it is sold nowhere.
+    /// Recipes and Purchasing ask it, through the app crate, before they delete the product or
+    /// change what it is (CPT-13.9), so that a sale made meanwhile is either met here or meets the
+    /// product as that unit leaves it.
+    fn channels_selling_for_change(
+        &mut self,
+        product: Product,
+    ) -> impl Future<Output = Result<Vec<Channel>, Self::Error>>;
+
+    /// The channels the article packs a product on, as they are now, kept from any other change
+    /// until the unit ends, each once, in no order that is promised: none when it packs nothing.
+    /// Purchasing asks it, through the app crate, before it deletes the article or changes its
+    /// type or its unit (CPT-13.9).
+    fn channels_packed_with_for_change(
+        &mut self,
+        article_id: ArticleId,
+    ) -> impl Future<Output = Result<Vec<Channel>, Self::Error>>;
 
     /// Keeps the sale with its VAT rate and its packaging, unless the product has a sale on the
     /// channel already: the stores hold that a product is sold once per channel, and answer it as

@@ -15,11 +15,11 @@ use comptoir_recipes::{
     ComponentRead, ComponentWithIngredient, ComponentWithNestedRecipe, CreateRecipeOutcome,
     CreateRecipePorts, CreateRecipeRequest, DeleteRecipeOutcome, DeleteRecipePorts,
     DeleteRecipeRequest, DuplicateRecipeOutcome, DuplicateRecipePorts, DuplicateRecipeRequest,
-    ExpandedComponent as ExpandedRead, IngredientReading, MAXIMUM_YIELD_NOUN_LENGTH, NamedRecipe,
-    ReadRecipeOutcome, ReadRecipePorts, RecipeAndWhatItHoldsReading, RecipeField,
-    RecipeWithComponents, Yield, YieldDescription, change_recipe, create_recipe, delete_recipe,
-    duplicate_recipe, judged_recipe_name, list_recipes, read_expanded_recipe, read_recipe,
-    read_recipe_uses, step_totals_of,
+    ExpandedComponent as ExpandedRead, IngredientReading, MAXIMUM_YIELD_NOUN_LENGTH, NamedChannel,
+    NamedRecipe, ReadRecipeOutcome, ReadRecipePorts, RecipeAndWhatItHoldsReading, RecipeField,
+    RecipeSales, RecipeWithComponents, Yield, YieldDescription, change_recipe, create_recipe,
+    delete_recipe, duplicate_recipe, judged_recipe_name, list_recipes, read_expanded_recipe,
+    read_recipe, read_recipe_uses, step_totals_of,
 };
 use uuid::Uuid;
 
@@ -29,15 +29,14 @@ use super::input::{
 };
 use super::steps::{step_totals_shown, steps_on_its_page};
 use crate::contract::{
-    ApplianceTime, ArticleType, Component, ComponentOnItsPage, ErrorDto, ExpandedComponent,
-    ExpandedRecipe, ExpandedRecipeComponent, Ingredient, IngredientComponent, IngredientKind,
-    IngredientOnItsPage, ListedRecipe, Named, NestedRecipe, NestedRecipeOnItsPage, Quantity,
-    QuantityOfALine, Ratio, Recipe, RecipeAmongExpanded, RecipeById, RecipeChange, RecipeComponent,
-    RecipeCreation, RecipeKind, RecipeNameAlreadyUsed, RecipeOnItsPage, RecipeUse, RecipeUses,
-    Recipes, Step, StepTotals, TypedRefusal, UsesAsAComponent, sentence_of,
+    ApplianceTime, ArticleType, ChannelsNamed, Component, ComponentOnItsPage, ErrorDto,
+    ExpandedComponent, ExpandedRecipe, ExpandedRecipeComponent, Ingredient, IngredientComponent,
+    IngredientKind, IngredientOnItsPage, ListedRecipe, Named, NestedRecipe, NestedRecipeOnItsPage,
+    Quantity, QuantityOfALine, Ratio, Recipe, RecipeAmongExpanded, RecipeById, RecipeChange,
+    RecipeComponent, RecipeCreation, RecipeKind, RecipeNameAlreadyUsed, RecipeOnItsPage, RecipeUse,
+    RecipeUses, Recipes, Step, StepTotals, TypedRefusal, UsesAsAComponent, sentence_of,
 };
 use crate::recipes::{RecipesPorts, RecipesUnit};
-use crate::sales::SoldOnNoChannel;
 
 /// The longest noun of a piece of a yield read, a little above its longest, as a name is.
 pub(super) const LONGEST_YIELD_NOUN_READ: usize =
@@ -48,8 +47,8 @@ const NOUN_WITHOUT_ITS_YIELD: &str = "the noun of a piece of a yield is given wi
 
 /// Every recipe with its name, its yield and its category, without its components, sorted by its
 /// name whatever the case of its letters.
-pub async fn list_recipes_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn list_recipes_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
 ) -> Result<Recipes, ErrorDto>
 where
     U: RecipesUnit<E>,
@@ -63,8 +62,8 @@ where
 
 /// The recipe that has the identifier, with its components in their order, each with its
 /// ingredient or the recipe it nests, and its steps in their order with their totals.
-pub async fn read_recipe_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn read_recipe_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     id: Uuid,
 ) -> Result<Recipe, ErrorDto>
 where
@@ -80,8 +79,8 @@ where
 
 /// The recipe that has the identifier as its page shows it: its yield and its batch written, and
 /// each component with its quantity written and whether minus can take a nudge from it.
-pub async fn read_recipe_on_its_page_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn read_recipe_on_its_page_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     id: Uuid,
 ) -> Result<RecipeOnItsPage, ErrorDto>
 where
@@ -98,8 +97,8 @@ where
 
 /// The recipe that has the identifier, expanded: it and every recipe it contains, each once with
 /// its own components, a nested recipe by its identifier.
-pub async fn read_expanded_recipe_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn read_expanded_recipe_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     id: Uuid,
 ) -> Result<ExpandedRecipe, ErrorDto>
 where
@@ -139,8 +138,8 @@ where
 
 /// What uses the recipe that has the identifier: the recipes that hold it as a component,
 /// directly, each once, in the order of their names.
-pub async fn read_recipe_uses_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn read_recipe_uses_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     id: Uuid,
 ) -> Result<RecipeUses, ErrorDto>
 where
@@ -154,8 +153,8 @@ where
 }
 
 /// Creates a recipe without a component, its creation journaled with the actor of the ports.
-pub async fn create_recipe_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn create_recipe_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     creation: RecipeCreation,
 ) -> Result<Recipe, ErrorDto>
 where
@@ -221,13 +220,14 @@ where
 
 /// Changes the fields the change gives of the recipe that has the identifier, each change
 /// journaled with the actor of the ports, then reads the recipe as `read_recipe_inner` reads it.
-pub async fn change_recipe_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn change_recipe_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     id: Uuid,
     change: RecipeChange,
 ) -> Result<Recipe, ErrorDto>
 where
     U: RecipesUnit<E>,
+    C: RecipeSales<U::Stores, Error = E>,
     S: RecipeAndWhatItHoldsReading<Error = E>,
     E: Display,
 {
@@ -238,13 +238,14 @@ where
 
 /// Changes the fields the change gives of the recipe that has the identifier as
 /// `change_recipe_inner` does, then reads it as its page shows it.
-pub async fn change_recipe_on_its_page_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn change_recipe_on_its_page_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     id: Uuid,
     change: RecipeChange,
 ) -> Result<RecipeOnItsPage, ErrorDto>
 where
     U: RecipesUnit<E>,
+    C: RecipeSales<U::Stores, Error = E>,
     S: RecipeAndWhatItHoldsReading<Error = E>,
     E: Display,
 {
@@ -253,13 +254,14 @@ where
 }
 
 /// Judges the change whole, then changes the recipe, or answers why not.
-async fn recipe_changed<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+async fn recipe_changed<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     id: Uuid,
     change: RecipeChange,
 ) -> Result<(), ErrorDto>
 where
     U: RecipesUnit<E>,
+    C: RecipeSales<U::Stores, Error = E>,
     E: Display,
 {
     if let Some(name) = &change.name {
@@ -300,7 +302,7 @@ where
     let change_ports = ChangeRecipePorts {
         recipes: ports.unit,
         writes: ports.unit,
-        sales: &SoldOnNoChannel::<E>::new(),
+        sales: ports.sales,
     };
     let changed = change_recipe(change_ports, request).await.map_err(failed)?;
     changed.map_err(|refusal| {
@@ -326,14 +328,9 @@ where
                     },
                 }
             }
-            // Not met until CPT-13.9 composes the sales (`SoldOnNoChannel`), which gives it its
-            // kind and the channels as data; until then it says its message as a use would.
-            ChangeRecipeOutcome::RecipeSold { .. } => ErrorDto::RecipeUsedAsAComponent {
+            ChangeRecipeOutcome::RecipeSold { channels } => ErrorDto::RecipeSold {
                 message,
-                data: {
-                    let RecipeUses { uses, uses_shown } = uses_of(&[]);
-                    UsesAsAComponent { uses, uses_shown }
-                },
+                data: channels_named(&channels),
             },
             ChangeRecipeOutcome::UnknownRecipe => ErrorDto::UnknownRecipe { message },
             ChangeRecipeOutcome::UnknownCategory => ErrorDto::UnknownCategory { message },
@@ -345,8 +342,8 @@ where
 /// Makes a copy of the recipe that has the identifier, with its category, its yield, its
 /// components and its steps, each creation journaled with the actor of the ports, then reads the
 /// copy as `read_recipe_inner` reads it.
-pub async fn duplicate_recipe_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn duplicate_recipe_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     id: Uuid,
 ) -> Result<Recipe, ErrorDto>
 where
@@ -376,12 +373,13 @@ where
 
 /// Deletes the recipe that has the identifier when no other holds it, with its components and its
 /// steps, each deletion journaled with the actor of the ports.
-pub async fn delete_recipe_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn delete_recipe_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     id: Uuid,
 ) -> Result<(), ErrorDto>
 where
     U: RecipesUnit<E>,
+    C: RecipeSales<U::Stores, Error = E>,
     E: Display,
 {
     let request = DeleteRecipeRequest {
@@ -390,7 +388,7 @@ where
     };
     let delete_ports = DeleteRecipePorts {
         writes: ports.unit,
-        sales: &SoldOnNoChannel::<E>::new(),
+        sales: ports.sales,
     };
     let deleted = delete_recipe(delete_ports, request).await.map_err(failed)?;
     deleted.map_err(|refusal| {
@@ -401,14 +399,22 @@ where
                 message,
                 data: uses_of(&uses),
             },
-            // Not met until CPT-13.9 composes the sales (`SoldOnNoChannel`), which gives it its
-            // kind and the channels as data; until then it says its message as a use would.
-            DeleteRecipeOutcome::RecipeSold { .. } => ErrorDto::RecipeInUse {
+            DeleteRecipeOutcome::RecipeSold { channels } => ErrorDto::RecipeSold {
                 message,
-                data: uses_of(&[]),
+                data: channels_named(&channels),
             },
         }
     })
+}
+
+/// The channels a refusal of a recipe sold names, in the order the refusal gives them: each once,
+/// in the order of their names.
+fn channels_named(channels: &[NamedChannel]) -> ChannelsNamed {
+    ChannelsNamed::of(
+        channels
+            .iter()
+            .map(|channel| (channel.id.to_string(), channel.name.as_str())),
+    )
 }
 
 /// The failure of a unit, which the database's message says.
