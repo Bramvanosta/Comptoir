@@ -500,6 +500,7 @@ async fn cpt_07_4_ac2_puts_a_recipe_in_a_category_given_in_upper_case_answers_an
         "yield": quantity("8", "piece"),
         "yieldNoun": "parts",
         "categoryId": BASES,
+        "icon": "creme",
     });
     assert_eq!(
         by_category,

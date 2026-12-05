@@ -278,7 +278,7 @@ pub fn a_tart() -> Value {
 
 /// The example tart as a read answers it, its yield read.
 pub fn the_tart_read() -> Value {
-    json!({ "name": "Tarte exemple", "yield": quantity("8", "piece"), "yieldNoun": "parts" })
+    json!({ "name": "Tarte exemple", "yield": quantity("8", "piece"), "yieldNoun": "parts", "icon": "tarte" })
 }
 
 /// 250 g of the example flour.

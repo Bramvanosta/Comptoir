@@ -44,6 +44,8 @@ pub struct ShownCostPerUnit {
 pub struct ShownRecipe {
     pub id: String,
     pub name: String,
+    /// The key of its icon, `layers` or one of the catalogue of the icons.
+    pub icon: String,
     pub batch_shown: String,
     pub cost: Option<ShownCostPerUnit>,
 }

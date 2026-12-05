@@ -323,6 +323,8 @@ export type BaseOnASheet = {
 	id: string,
 	recipeId: string,
 	categoryId: string | null,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 	nameShown: string,
 	quantityShown: string,
 };
@@ -865,6 +867,8 @@ export type NestedRecipe = {
 	name: string,
 	yield: Quantity,
 	yieldNoun: string | null,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 };
 
 /**
@@ -1089,6 +1093,8 @@ export type Recipe = {
 	yield: Quantity,
 	yieldNoun: string | null,
 	categoryId: string | null,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 	components: Component[],
 	steps: Step[],
 	stepTotals: StepTotals,
@@ -1111,13 +1117,14 @@ export type RecipeById = {
 /**
  *  What changes a recipe, as a person typed it: only the fields given change. A yield is given
  *  whole, a decimal text in a unit, `yieldNoun` with `yield`; `categoryId` given as `null` takes
- *  the recipe out of its category.
+ *  the recipe out of its category; `icon` is the key of its icon.
  */
 export type RecipeChange = {
 	name?: string,
 	yield?: TypedQuantity,
 	yieldNoun?: string | null,
 	categoryId?: string | null,
+	icon?: string,
 };
 
 /**
@@ -1176,12 +1183,16 @@ export type RecipeCreatedFromDraft = {
 
 /**
  *  What creates a recipe, without a component, as a person typed it: its name, its yield, a
- *  decimal text in a unit, and `yieldNoun`, which names a piece of a yield in pieces.
+ *  decimal text in a unit, `yieldNoun`, which names a piece of a yield in pieces, the category it
+ *  is created in, and the key of its icon, none for the one its name suggests, or else its
+ *  category's.
  */
 export type RecipeCreation = {
 	name: string,
 	yield: TypedQuantity,
 	yieldNoun?: string,
+	categoryId?: string,
+	icon?: string,
 };
 
 /**
@@ -1241,6 +1252,8 @@ export type RecipeOnItsPage = {
 	yieldNoun: string | null,
 	batchShown: string,
 	categoryId: string | null,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 	componentsShown: string,
 	components: ComponentOnItsPage[],
 	steps: StepOnItsPage[],
@@ -1262,6 +1275,8 @@ export type RecipeProposal = {
 	yield: Quantity,
 	yieldNoun: string | null,
 	categoryId: string | null,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 	costPerUnit: CostUnitPrice,
 	costIsComplete: boolean,
 	costPerUnitShown: string,
@@ -1469,6 +1484,8 @@ export type ShownPurchasePrices = {
 export type ShownRecipe = {
 	id: string,
 	name: string,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 	batchShown: string,
 	cost: ShownCostPerUnit | null,
 };
@@ -1486,6 +1503,8 @@ export type ShownRecipeSheet = {
 	id: string,
 	name: string,
 	categoryId: string | null,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 	batchShown: string,
 	facts: FactOfASheet[],
 	bases: BaseOnASheet[],

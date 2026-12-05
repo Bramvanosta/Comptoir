@@ -45,6 +45,8 @@ pub struct RecipeProposal {
     pub r#yield: Quantity,
     pub yield_noun: Option<String>,
     pub category_id: Option<String>,
+    /// The key of its icon, `layers` or one of the catalogue of the icons.
+    pub icon: String,
     pub cost_per_unit: CostUnitPrice,
     pub cost_is_complete: bool,
     pub cost_per_unit_shown: String,

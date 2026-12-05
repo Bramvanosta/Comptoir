@@ -113,6 +113,8 @@ impl Composed {
                 quantity: of(1, Unit::Kilogram),
                 noun: None,
             },
+            category_id: None,
+            icon: None,
             actor: Actor::Person,
         };
         match create_recipe(ports, request).await {

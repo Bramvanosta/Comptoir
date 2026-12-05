@@ -212,6 +212,7 @@ async fn cpt_07_1_ac1_creates_a_recipe_refuses_the_same_name_in_another_letter_c
             tart,
             json!({
                 "id": null,
+                "icon": "tarte",
                 "yield": quantity("8", "piece"),
                 "categoryId": null,
                 "components": [],
@@ -248,13 +249,14 @@ async fn lists_the_recipes_sorted_by_name_whatever_the_case_of_their_letters_eac
     assert_eq!(
         listed,
         Ok(json!({ "recipes": [
-            with(in_kilograms, json!({ "id": second, "yield": quantity("2", "kilogram"), "yieldNoun": null, "categoryId": null })),
+            with(in_kilograms, json!({ "id": second, "yield": quantity("2", "kilogram"), "yieldNoun": null, "categoryId": null, "icon": "chef-hat" })),
             {
                 "id": tart,
                 "name": "Tarte exemple",
                 "yield": quantity("8", "piece"),
                 "yieldNoun": "parts",
                 "categoryId": null,
+                "icon": "tarte",
             },
         ] }))
     );
@@ -293,6 +295,7 @@ async fn reads_a_recipe_with_its_components_in_their_order_each_with_its_ingredi
             "yield": quantity("8", "piece"),
             "yieldNoun": "parts",
             "categoryId": null,
+            "icon": "tarte",
             "steps": [],
             "stepTotals": { "workingTime": 0, "applianceTimes": [], "restingTime": 0 },
             "components": [
@@ -589,7 +592,7 @@ async fn cpt_07_2_ac1_ac2_adds_a_recipe_whose_yield_is_a_mass_refuses_another_di
         (&added["kind"], &added["recipe"], &added["note"]),
         (
             &json!("recipe"),
-            &json!({ "id": pastry, "name": "Pâte sucrée exemple", "yield": quantity_over("6", "5", "kilogram"), "yieldNoun": null }),
+            &json!({ "id": pastry, "name": "Pâte sucrée exemple", "yield": quantity_over("6", "5", "kilogram"), "yieldNoun": null, "icon": "pot-pate" }),
             &json!("abaisse")
         )
     );
@@ -1861,13 +1864,14 @@ async fn cpt_07_4_ac3_lists_the_categories_in_their_order_each_with_its_recipes_
             "yield": quantity("8", "piece"),
             "yieldNoun": "parts",
             "categoryId": bases,
+            "icon": "pot-pate",
         }])
     );
     assert_eq!(
         listed["withoutCategory"],
         json!([with(
             a_recipe_named("Tarte exemple par catégorie"),
-            json!({ "id": tart, "yield": quantity("8", "piece"), "categoryId": null })
+            json!({ "id": tart, "yield": quantity("8", "piece"), "categoryId": null, "icon": "tarte" })
         )])
     );
 }

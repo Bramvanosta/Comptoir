@@ -754,3 +754,13 @@ Claude's calls, 2026-12-04, for CPT-25.8; Bram can reverse each.
 - The table keeps checking the colour, now one of eight, and no longer checks the icon: the application checks it against the catalogue it was built with, as it does the icon of an article. A check listing the 171 keys would have to be rewritten by a migration at each change of the catalogue.
 - SQLite changes no constraint, so the migration rebuilds the table. A recipe's category is set aside and given back around the drop of the old table, rather than turning the foreign keys off: that cannot be done inside the transaction of a migration, and a foreign key broken by the drop counts even when its check is deferred.
 - On the wire the icon of a category is a text, the key, rather than an enum of 172 names; the interface draws a key it does not know as the layers. The form of a new category still offers the eight icons of before, until the grid of the catalogue (CPT-25.18, CPT-25.24).
+
+### The icon of a recipe
+
+Claude's calls, 2026-12-04, for CPT-25.9; Bram can reverse each.
+
+- A recipe given no icon takes the one its name suggests, by the lexicon of the articles, or else its category's, which may be `layers`, or else, in no category, the chef's hat (`chef-hat`, "Toque"), the icon of the catalogue that says a recipe.
+- A recipe can be created in a category: `create_recipe`, the command and the MCP tool, takes `categoryId` and `icon`, so that the icon of its category is known at its creation. A category given that no one has is refused (`unknown_category`). The example data creates each recipe in its category rather than creating it and then putting it in one.
+- The icon is changed through the field `icon` of `change_recipe`, as for an article, rather than by a command of its own: one change is one entry of the journal. A new name or a new category keeps the icon.
+- A copy keeps the icon of its original rather than the one its name suggests: the name of a copy is that of its original with a number, and an icon chosen by hand would otherwise be lost. A recipe from a draft takes the one its name suggests, or its category's.
+- The migration (0015) adds the column, null for the recipes kept before it; the application gives each its icon as it opens the database after its migrations and as an import brings an export to the current schema, without a journal entry.

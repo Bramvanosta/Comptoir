@@ -351,6 +351,8 @@ fn of_the_tart(name: &str, quantity: Quantity, noun: Option<&str>) -> CreateReci
     CreateRecipeRequest {
         name: name.to_string(),
         r#yield: the_yield(quantity, noun),
+        category_id: None,
+        icon: None,
         actor: an_actor(),
     }
 }
@@ -419,6 +421,7 @@ fn cpt_07_1_ac1_creates_a_recipe_with_a_name_and_a_yield_of_8_parts_which_exists
             components: vec![],
             steps: vec![],
             category_id: None,
+            icon: created.icon(),
         })
     );
     assert_eq!(given.list(), [ListedRecipe::from(&created)]);
@@ -433,6 +436,7 @@ fn cpt_07_1_ac1_creates_a_recipe_with_a_name_and_a_yield_of_8_parts_which_exists
                 FieldChange::created("yield", eight_pieces_kept()),
                 FieldChange::created("yieldNoun", json!("parts")),
                 FieldChange::created("categoryId", Value::Null),
+                FieldChange::created("icon", json!("tarte")),
             ],
         )]
     );
@@ -522,6 +526,7 @@ fn renames_a_recipe_and_sets_its_yield_keeps_its_components_and_journals_the_fie
             name: Some("Tarte exemple aux pommes".to_string()),
             r#yield: Some(the_yield(grams(900), None)),
             category_id: None,
+            icon: None,
         },
     );
 
@@ -641,6 +646,7 @@ fn keeps_and_journals_nothing_when_a_change_gives_a_recipe_the_name_and_the_yiel
             name: Some("Tarte exemple".to_string()),
             r#yield: Some(the_yield(eight_pieces(), Some("parts"))),
             category_id: None,
+            icon: None,
         },
     );
 
@@ -682,6 +688,7 @@ fn refuses_the_name_another_recipe_has_in_another_letter_case_names_that_recipe_
             name: Some("CRÈME exemple".to_string()),
             r#yield: Some(the_yield(grams(900), None)),
             category_id: None,
+            icon: None,
         },
     );
 
@@ -824,6 +831,7 @@ fn reads_a_recipe_with_its_components_in_their_order_each_with_the_identifier_th
             id: tart_id(),
             name: tart.name().clone(),
             r#yield: tart.r#yield().clone(),
+            icon: tart.icon(),
             components: vec![
                 with_ingredient(a_component().with_id(first()).at(2).build(), flour()),
                 with_ingredient(

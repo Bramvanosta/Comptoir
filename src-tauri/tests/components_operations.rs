@@ -749,6 +749,7 @@ fn the_pastry_listed() -> Value {
         "name": "Pâte sucrée exemple",
         "yield": quantity_over("6", "5", "kilogram"),
         "yieldNoun": null,
+        "icon": "pot-pate",
     })
 }
 

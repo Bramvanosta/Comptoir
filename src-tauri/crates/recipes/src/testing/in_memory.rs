@@ -35,6 +35,8 @@ fn description_of_recipe(recipe: &Recipe) -> RecipeDescription {
             noun: recipe.r#yield().noun().map(str::to_string),
         },
         category_id: recipe.category_id(),
+        icon: Some(recipe.icon().name().to_string()),
+        category_icon: None,
     }
 }
 
@@ -102,6 +104,7 @@ fn nested_recipe_of(recipe: &Recipe) -> NestedRecipe {
         name: recipe.name().clone(),
         r#yield: recipe.r#yield().clone(),
         category_id: recipe.category_id(),
+        icon: recipe.icon(),
     }
 }
 

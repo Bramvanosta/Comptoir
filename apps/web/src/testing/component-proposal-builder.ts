@@ -91,6 +91,7 @@ class RecipeProposalBuilder {
     yield: aQuantity(aRatio("3", "2"), "kilogram"),
     yieldNoun: null,
     categoryId: null,
+    icon: "creme",
     costPerUnit: { amount: aRatio("41", "4"), per: aQuantity(aRatio("1"), "kilogram") },
     costIsComplete: true,
     costPerUnitShown: "10,25\u00a0€ / kg",

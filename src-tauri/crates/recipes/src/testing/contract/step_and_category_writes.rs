@@ -687,6 +687,7 @@ pub async fn keeps_a_whole_copy_of_a_recipe_and_the_entry_of_the_creation_of_eac
                 FieldChange::created("yield", kept("8", "piece")),
                 FieldChange::created("yieldNoun", json!("parts")),
                 FieldChange::created("categoryId", json!(whole.category.to_string())),
+                FieldChange::created("icon", json!("tarte")),
             ],
         )]
     );
@@ -833,6 +834,7 @@ pub async fn deletes_a_whole_recipe_with_the_entry_of_the_deletion_of_each_the_s
                 FieldChange::deleted("yield", kept("8", "piece")),
                 FieldChange::deleted("yieldNoun", json!("parts")),
                 FieldChange::deleted("categoryId", json!(whole.category.to_string())),
+                FieldChange::deleted("icon", json!("tarte")),
             ],
         )]
     );

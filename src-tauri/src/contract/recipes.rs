@@ -34,6 +34,8 @@ pub struct ListedRecipe {
     pub r#yield: Quantity,
     pub yield_noun: Option<String>,
     pub category_id: Option<String>,
+    /// The key of its icon, `layers` or one of the catalogue of the icons.
+    pub icon: String,
 }
 
 /// Every recipe, sorted by its name whatever the case of its letters.
@@ -50,6 +52,8 @@ pub struct NestedRecipe {
     pub name: String,
     pub r#yield: Quantity,
     pub yield_noun: Option<String>,
+    /// The key of its icon, `layers` or one of the catalogue of the icons.
+    pub icon: String,
 }
 
 /// The article an ingredient is: its identifier, its name as it is written and the unit it is
@@ -131,6 +135,8 @@ pub struct Recipe {
     pub r#yield: Quantity,
     pub yield_noun: Option<String>,
     pub category_id: Option<String>,
+    /// The key of its icon, `layers` or one of the catalogue of the icons.
+    pub icon: String,
     pub components: Vec<Component>,
     pub steps: Vec<Step>,
     pub step_totals: StepTotals,
@@ -206,6 +212,8 @@ pub struct RecipeOnItsPage {
     pub yield_noun: Option<String>,
     pub batch_shown: String,
     pub category_id: Option<String>,
+    /// The key of its icon, `layers` or one of the catalogue of the icons.
+    pub icon: String,
     pub components_shown: String,
     pub components: Vec<ComponentOnItsPage>,
     pub steps: Vec<StepOnItsPage>,
@@ -291,7 +299,9 @@ pub struct UsesAsAComponent {
 }
 
 /// What creates a recipe, without a component, as a person typed it: its name, its yield, a
-/// decimal text in a unit, and `yieldNoun`, which names a piece of a yield in pieces.
+/// decimal text in a unit, `yieldNoun`, which names a piece of a yield in pieces, the category it
+/// is created in, and the key of its icon, none for the one its name suggests, or else its
+/// category's.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RecipeCreation {
@@ -300,11 +310,17 @@ pub struct RecipeCreation {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub yield_noun: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = Uuid, optional)]
+    pub category_id: Option<Uuid>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub icon: Option<String>,
 }
 
 /// What changes a recipe, as a person typed it: only the fields given change. A yield is given
 /// whole, a decimal text in a unit, `yieldNoun` with `yield`; `categoryId` given as `null` takes
-/// the recipe out of its category.
+/// the recipe out of its category; `icon` is the key of its icon.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RecipeChange {
@@ -320,6 +336,9 @@ pub struct RecipeChange {
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<Uuid>, optional)]
     pub category_id: Option<Option<Uuid>>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub icon: Option<String>,
 }
 
 /// What adds a component to a recipe, after those it has, as a person typed it: an ingredient by

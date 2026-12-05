@@ -108,10 +108,11 @@ pub use domain::name_of_a_copy::{FIRST_COPY, name_of_a_copy};
 pub use domain::nesting::{NamedRecipe, Nesting, NestingOutcome, nesting_of};
 pub use domain::recipe::{
     ComponentAddingOutcome, ComponentAddition, ComponentChanged, ComponentChangedOutcome,
-    ComponentRemovingOutcome, NestedRecipe, NestedRecipeAddingOutcome, NestedRecipeAddition,
-    Recipe, RecipeChange, RecipeChanging, RecipeDescription, RecipeField, RecipeId, RecipeOutcome,
-    RecipeWithComponentsOutcome, StepAddition, StepChanged, StepChangedOutcome, StepMoving,
-    StepMovingOutcome, StepRemoving, StepRemovingOutcome, YieldDescription, judged_recipe_name,
+    ComponentRemovingOutcome, ICON_OF_A_RECIPE, NestedRecipe, NestedRecipeAddingOutcome,
+    NestedRecipeAddition, Recipe, RecipeChange, RecipeChanging, RecipeDescription, RecipeField,
+    RecipeId, RecipeOutcome, RecipeWithComponentsOutcome, StepAddition, StepChanged,
+    StepChangedOutcome, StepMoving, StepMovingOutcome, StepRemoving, StepRemovingOutcome,
+    YieldDescription, icon_suggested_for_a_recipe, judged_recipe_name,
 };
 pub use domain::recipe_draft::{
     DraftContent, DraftLine, DraftStep, DraftYield, RecipeDraft, RecipeNamed, ReviewReason,

@@ -32,6 +32,7 @@ class ListedRecipeBuilder {
     yield: aQuantity(aRatio("12"), "piece"),
     yieldNoun: "pièces",
     categoryId: null,
+    icon: "tarte",
   };
 
   withId(id: string): this {

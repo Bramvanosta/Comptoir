@@ -680,6 +680,7 @@ function created(yielded: Quantity, noun: string | null) {
     yield: yielded,
     yieldNoun: noun,
     categoryId: null,
+    icon: "chef-hat",
     components: [],
     steps: [],
     stepTotals: { workingTime: 0, applianceTimes: [], restingTime: 0 },

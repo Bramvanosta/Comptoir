@@ -523,3 +523,85 @@ async fn cpt_25_8_ac3_an_export_before_the_hues_and_icons_of_a_category_imported
         .collect();
     assert_eq!(read, table);
 }
+
+/// The recipes an export written before the icon of a recipe adds to those of the fixture: one in
+/// the third category, its icon the citrus, and one in none, whose names suggest nothing.
+const RECIPES_WITHOUT_A_SUGGESTION: [(&str, &str, Option<&str>); 2] = [
+    (
+        "00000000-0000-4000-8000-0000000000d1",
+        "Exemple 42",
+        Some("00000000-0000-4000-8000-0000000000c3"),
+    ),
+    ("00000000-0000-4000-8000-0000000000d2", "Exemple 43", None),
+];
+
+/// The export at the thirteenth migration, with the recipes of `RECIPES_WITHOUT_A_SUGGESTION`.
+async fn an_export_before_the_icon_of_a_recipe(folder: &Path) -> PathBuf {
+    let file = an_export_at_schema_13(folder).await;
+    let options = SqliteConnectOptions::new()
+        .filename(&file)
+        .foreign_keys(true)
+        .journal_mode(SqliteJournalMode::Delete);
+    let mut connection = SqliteConnection::connect_with(&options)
+        .await
+        .expect("the export opens");
+    for (id, name, category) in RECIPES_WITHOUT_A_SUGGESTION {
+        sqlx::query(
+            "INSERT INTO recipe (id, name, folded_name, yield_numerator, yield_denominator, \
+             yield_unit, yield_noun, category_id) VALUES (?, ?, ?, '1', '1', 'kilogram', NULL, ?)",
+        )
+        .bind(id)
+        .bind(name)
+        .bind(name.to_lowercase())
+        .bind(category)
+        .execute(&mut connection)
+        .await
+        .expect("a recipe of the export");
+    }
+    connection.close().await.expect("the export closes");
+    file
+}
+
+async fn recipe_icons_kept(database: &Database) -> Vec<(String, Option<String>)> {
+    sqlx::query_as("SELECT name, icon FROM recipe ORDER BY name")
+        .fetch_all(database.pool())
+        .await
+        .expect("the icons of the recipes")
+}
+
+#[tokio::test]
+async fn cpt_25_9_ac3_every_recipe_of_a_database_before_the_icon_of_a_recipe_has_the_icon_its_name_or_its_category_suggests_once_opened_or_imported()
+ {
+    let folder = TempDir::new().expect("a folder");
+    let file = an_export_before_the_icon_of_a_recipe(folder.path()).await;
+    let station = an_empty_station().await;
+    let opened_folder = TempDir::new().expect("a data folder");
+    std::fs::copy(&file, opened_folder.path().join("comptoir.db")).expect("the older database");
+
+    station
+        .database
+        .import_into_empty(&file)
+        .await
+        .expect("the import");
+    let opened = Database::open(opened_folder.path())
+        .await
+        .expect("the older database, migrated");
+
+    // "Pâte" is a keyword of the praliné, "Tarte" of the tart; "Exemple 42" takes the citrus of
+    // its category, "Exemple 43", in none, the chef's hat.
+    let icons = vec![
+        ("Exemple 42".to_string(), Some("citrus".to_string())),
+        ("Exemple 43".to_string(), Some("chef-hat".to_string())),
+        ("Pâte exemple".to_string(), Some("pot-pate".to_string())),
+        ("Tarte exemple".to_string(), Some("tarte".to_string())),
+    ];
+    assert_eq!(recipe_icons_kept(&station.database).await, icons);
+    assert_eq!(recipe_icons_kept(&opened).await, icons);
+    let read = json_of(
+        read_recipe_inner(&station.recipes.ports(), id_of(TART))
+            .await
+            .expect("the tart"),
+    );
+    assert_eq!(read["icon"], "tarte");
+    opened.close().await;
+}

@@ -1,7 +1,7 @@
 use comptoir_kernel::Name;
 
 use super::ingredient_ports::Ingredient;
-use crate::domain::category::CategoryId;
+use crate::domain::category::{CategoryIcon, CategoryId};
 use crate::domain::component::Component;
 use crate::domain::recipe::{NestedRecipe, RecipeId};
 use crate::domain::recipe_yield::Yield;
@@ -48,6 +48,8 @@ pub struct RecipeWithComponents {
     pub r#yield: Yield,
     /// The category the recipe is in, by its identifier; none when it is in none.
     pub category_id: Option<CategoryId>,
+    /// Its icon: `layers` or a key of the catalogue of the icons.
+    pub icon: CategoryIcon,
     pub components: Vec<ComponentRead>,
     pub steps: Vec<Step>,
 }
@@ -58,6 +60,7 @@ impl PartialEq for RecipeWithComponents {
             && self.name.value() == other.name.value()
             && self.r#yield == other.r#yield
             && self.category_id == other.category_id
+            && self.icon == other.icon
             && self.components == other.components
             && self.steps == other.steps
     }
@@ -100,6 +103,8 @@ pub struct RecipeAmongExpanded {
     pub r#yield: Yield,
     /// The category the recipe is in, by its identifier; none when it is in none.
     pub category_id: Option<CategoryId>,
+    /// Its icon: `layers` or a key of the catalogue of the icons.
+    pub icon: CategoryIcon,
     pub components: Vec<ExpandedComponent>,
 }
 
@@ -109,6 +114,7 @@ impl PartialEq for RecipeAmongExpanded {
             && self.name.value() == other.name.value()
             && self.r#yield == other.r#yield
             && self.category_id == other.category_id
+            && self.icon == other.icon
             && self.components == other.components
     }
 }

@@ -34,6 +34,8 @@ async fn a_recipe(recipes: &Recipes, name: &str) -> Uuid {
             name: name.to_string(),
             r#yield: kilogram(),
             yield_noun: None,
+            category_id: None,
+            icon: None,
         },
     )
     .await
