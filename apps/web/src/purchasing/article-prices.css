@@ -52,3 +52,8 @@
 .price-curve-point > .article-popover-title {
   margin-bottom: 0;
 }
+
+/* The current price grown old, said in a callout under the day it holds since. */
+.article-prices-old {
+  margin: var(--space-12) 0 var(--space-4);
+}

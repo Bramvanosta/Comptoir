@@ -106,6 +106,8 @@ export const ImageIcon = iconOf("image");
 export const SpinnerIcon = iconOf("loader-circle");
 /** An offer chosen on a line of a recipe, which the line keeps in the place of the preferred one. */
 export const LockIcon = iconOf("lock");
+/** A price grown old: older than the days the station sets. */
+export const ClockIcon = iconOf("clock");
 /** A page of the web, which a link opens in the browser. */
 export const GlobeIcon = iconOf("globe");
 /** What renames. */

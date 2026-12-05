@@ -20,6 +20,8 @@
     "allow-add-offer",
     "allow-choose-preferred-offer",
     "allow-change-offer",
+    "allow-open-product-page",
+    "allow-read-old-price-setting",
     "allow-delete-offer",
     "allow-list-purchase-prices-of-offer",
     "allow-add-purchase-price",

@@ -28,6 +28,7 @@ import { ALL_TYPES, type ArticleFilter, isFiltering, NO_FILTER } from "./article
 import { ArticleInspector } from "./article-inspector.tsx";
 import { ARTICLE_TYPES } from "./article-types.ts";
 import { ArticlesTable } from "./articles-table.tsx";
+import { isOld, useOldPriceDays } from "./old-prices.ts";
 import { type ListedArticles, useListedArticles } from "./listed-articles.ts";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
 import "./article-page.css";
@@ -36,18 +37,25 @@ import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 
 /**
  * How many articles there are, and how many have no price when some have none, as the core
- * counts and writes them; that there is none.
+ * counts and writes them, then how many prices grew old when some did; that there is none.
  */
-function summaryOf({ count, countShown, withoutPriceShown }: ListedArticles, t: TFunction): string {
+function summaryOf(
+  { count, countShown, withoutPriceShown, daysOldOfEveryPrice }: ListedArticles,
+  oldAfter: number,
+  t: TFunction,
+): string {
   if (count === 0) {
     return t("purchasing.articles.none");
   }
-  return withoutPriceShown === null
-    ? countShown
-    : t("purchasing.articles.summaryWithoutPrice", {
-        summary: countShown,
-        withoutPrice: withoutPriceShown,
-      });
+  const summary =
+    withoutPriceShown === null
+      ? countShown
+      : t("purchasing.articles.summaryWithoutPrice", {
+          summary: countShown,
+          withoutPrice: withoutPriceShown,
+        });
+  const old = daysOldOfEveryPrice.filter((daysOld) => isOld(daysOld, oldAfter)).length;
+  return old === 0 ? summary : t("purchasing.articles.summaryOld", { summary, count: old });
 }
 
 /**
@@ -212,9 +220,10 @@ function ListedArticlesShown({
   const articles = listed.articles.filter(({ id }) => !isHidden(id));
   const isEmpty = listed.count === 0;
   const selected = selectedOf(articles, chosen);
+  const oldAfter = useOldPriceDays();
 
   const toolbar = (
-    <ScreenToolbar title={t("purchasing.tabs.articles")} subtitle={summaryOf(listed, t)}>
+    <ScreenToolbar title={t("purchasing.tabs.articles")} subtitle={summaryOf(listed, oldAfter, t)}>
       {isEmpty ? null : (
         <>
           <TypeFilter filter={filter} onChange={onFilter} />
@@ -247,6 +256,7 @@ function ListedArticlesShown({
             <ArticlesTable
               articles={articles}
               selected={selected}
+              oldAfter={oldAfter}
               onSelect={(id) =>
                 void navigate(generatePath(Path.Article, { id }), { replace: true })
               }

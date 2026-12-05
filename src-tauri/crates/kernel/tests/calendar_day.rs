@@ -138,3 +138,11 @@ fn counts_the_days_from_1_january_1970_below_zero_before_it() {
     assert_eq!(day("0001-01-01").days_since_1970(), -719_162);
     assert_eq!(day("9999-12-31").days_since_1970(), 2_932_896);
 }
+
+#[test]
+fn counts_the_days_a_day_is_before_another_none_for_that_day_or_one_after_it() {
+    assert_eq!(day("2026-07-28").days_before(&day("2026-12-05")), 130);
+    assert_eq!(day("2025-12-31").days_before(&day("2026-01-01")), 1);
+    assert_eq!(day("2026-12-05").days_before(&day("2026-12-05")), 0);
+    assert_eq!(day("2026-12-06").days_before(&day("2026-12-05")), 0);
+}

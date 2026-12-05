@@ -17,6 +17,10 @@ export const commands = {
 	 *  that could not be kept still applies until the application quits.
 	 */
 	chooseAppearance: (appearance: Appearance, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("choose_appearance", { appearance }, options)),
+	/**  The number of days after which a price is old. */
+	readOldPriceSetting: (options?: InvokeOptions) => typedError<OldPriceSetting, ErrorDto>(__TAURI_INVOKE("read_old_price_setting", undefined, options)),
+	/**  Keeps the number of days typed after which a price is old. */
+	setOldPriceAfter: (days: string, options?: InvokeOptions) => typedError<OldPriceSetting, ErrorDto>(__TAURI_INVOKE("set_old_price_after", { days }, options)),
 	/**  Gives a name to an assistant, which the screens say from their next reading. */
 	nameAssistant: (declared: string, name: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("name_assistant", { declared, name }, options)),
 	/**  The articles the filter keeps, in the order of the list, each as its line shows it. */
@@ -588,6 +592,20 @@ export type CurrentPrice = {
 export type DateAlreadyPriced = {
 	date: string,
 	day: string,
+};
+
+/**
+ *  A purchase price the cost of a recipe is costed at, as its page says it once grown old: the
+ *  component whose line holds it, its article, the nested recipes that lead to the one holding it
+ *  (`Pâte sucrée`, `Pâte › Crème`), `null` for an ingredient of the recipe itself, its day beside
+ *  today (`28 juil.`, `2 juin 2025`) and how many days before today it is.
+ */
+export type DatedPriceOnItsPage = {
+	componentId: string,
+	article: Named,
+	throughShown: string | null,
+	dayShown: string,
+	daysOld: number,
 };
 
 /**
@@ -1219,6 +1237,14 @@ export type OffersWithTheirUnitPrices = {
 	offers: OfferWithItsUnitPrice[],
 };
 
+/**
+ *  The number of days after which a purchase price is old: the articles, their offers and the
+ *  recipes say it then, until the next price.
+ */
+export type OldPriceSetting = {
+	days: number,
+};
+
 /**  The word of an article whose pack does not convert to its unit. */
 export type PackDoesNotConvert = "pack_does_not_convert";
 
@@ -1441,6 +1467,8 @@ export type RecipeCostOnItsPage = {
 	parts: CostPart[],
 	lines: CostLineOnItsPage[],
 	missing: MissingOnItsPage[],
+	/**  Each purchase price the cost is costed at, with its day: the window says those grown old. */
+	datedPrices: DatedPriceOnItsPage[],
 };
 
 /**
@@ -1676,7 +1704,8 @@ export type ShownArticle = {
  *  those without a unit price first, then in the order of French; `count` the number of every
  *  article, whatever the filter keeps, and written (`9 articles`), `keptShown` the number of the
  *  articles kept written, and `withoutPriceShown` the number of every article without a unit
- *  price written (`1`), `null` when every article has one.
+ *  price written (`1`), `null` when every article has one, and the age in days of the price of
+ *  every article that has one.
  */
 export type ShownArticles = {
 	articles: ShownArticle[],
@@ -1684,6 +1713,11 @@ export type ShownArticles = {
 	countShown: string,
 	keptShown: string,
 	withoutPriceShown: string | null,
+	/**
+	 *  How many days before today the price of every article that has one is, kept or not: the
+	 *  window counts those grown old.
+	 */
+	daysOldOfEveryPrice: number[],
 };
 
 /**
@@ -1899,11 +1933,17 @@ export type ShownUnitPrice =
  *  The unit price for the reference quantity, written (`9,40 € / kg`), and the day its price
  *  applies from, written (`12 nov. 2026`); the same apart, as a table or a figure draws them:
  *  its amount (`9,40 €`), the word of its reference unit (`kg`), and its day as a line writes it
- *  beside the price, without its year when it is of this year at the venue (`12 nov.`).
+ *  beside the price, without its year when it is of this year at the venue (`12 nov.`), and
+ *  how many days before today that day is.
  */
-({ outcome: Priced; shown: string; since: string; amountShown: string; referenceUnitShown: string; sinceBeside: string }) & { reason?: never } | 
+({ outcome: Priced; shown: string; since: string; amountShown: string; referenceUnitShown: string; sinceBeside: string; 
+/**
+ *  How many days before today at the venue its price is: the window says it old past the
+ *  days the station sets.
+ */
+daysOld: number }) & { reason?: never } | 
 /**  The kind of the reason the article has no unit price. */
-({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never };
+({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; daysOld?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never };
 
 /**
  *  A weight of an article as its conversions show it: its value as a field holds it (`60`, `1,032`)

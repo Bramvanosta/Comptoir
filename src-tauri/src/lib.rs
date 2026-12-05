@@ -13,6 +13,7 @@ pub mod import;
 pub mod journal;
 pub mod journal_to_read;
 pub mod menu;
+pub mod old_prices;
 pub mod photo_reading;
 pub mod profitability;
 pub mod purchasing;

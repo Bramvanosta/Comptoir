@@ -342,8 +342,25 @@ fn cpt_23_8_ac2_answers_the_total_the_cost_per_unit_and_each_line_its_cost_its_s
                 a_priced_line(0x6_0002, "1,39\u{A0}\u{20AC}"),
             ],
             "missing": [],
+            // Each price the cost is costed at, with its day, 28 days before the day at the
+            // station: the butter down the pastry on the line of the pastry.
+            "datedPrices": [
+                a_dated_price(0x5_0001, 1, "Farine exemple", None),
+                a_dated_price(0x5_0002, 2, "Sucre exemple", None),
+                a_dated_price(0x6_0002, 3, "Beurre exemple", Some("P\u{E2}te exemple")),
+            ],
         }))
     );
+}
+
+fn a_dated_price(component: u128, article: u128, name: &str, through: Option<&str>) -> Value {
+    json!({
+        "componentId": example_id(component).to_string(),
+        "article": { "id": article_id(article).to_string(), "name": name },
+        "throughShown": through,
+        "dayShown": "2 nov.",
+        "daysOld": 28,
+    })
 }
 
 #[test]

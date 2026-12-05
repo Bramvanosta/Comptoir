@@ -10,13 +10,13 @@ use std::sync::Arc;
 use comptoir_example_data::{ReferenceCase, example_data, reference_cases};
 use comptoir_kernel::{Amount, CalendarDay, Dimension, Quantity, Ratio, Unit};
 use comptoir_profitability::{
-    CostFault, CostLine, MaterialCost, MissingCost, NoUnitPriceReason, PricedCost, RecipeId,
-    material_costs_of,
+    CostFault, CostLine, DatedPrice, MaterialCost, MissingCost, NoUnitPriceReason, PricedCost,
+    RecipeId, material_costs_of,
 };
 use support::example_set::{ExampleSetToCost, assert_costs_as_written, example_set_to_cost};
 use support::{
     a_nested_recipe, a_recipe_to_cost, an_article_to_cost, an_ingredient, conversion, euros, id,
-    per_kilogram, unit_price,
+    line_of, per_kilogram, unit_price,
 };
 use uuid::Uuid;
 
@@ -164,6 +164,71 @@ fn costs_an_ingredient_pinned_on_an_offer_at_that_offer_alone_and_a_pinned_offer
     );
     assert_eq!(priced(&cost.lines[2]).cost, euros(3375, 10000));
     assert_eq!(cost.total, euros(8375, 10000));
+}
+
+#[test]
+fn rc5_e_gives_the_day_of_each_purchase_price_the_cost_is_costed_at_on_its_line_and_down_a_nested_recipe_none_for_a_line_without_a_price()
+ {
+    let (in_june, in_july) = (day("2026-06-02"), day("2026-07-28"));
+    // The preferred offer of the sugar is priced from 2 June, its bags from 28 July, its bulk
+    // without a price.
+    let sugar = sugar()
+        .named("Sucre exemple")
+        .priced_on(in_june)
+        .with_offer_priced_on(
+            id(SUGAR_IN_BAGS),
+            Ok(unit_price(euros(2, 1), &per_kilogram())),
+            in_july,
+        )
+        .with_offer(id(SUGAR_IN_BULK), Err(NoUnitPriceReason::NoPrice));
+    let base = a_recipe_to_cost()
+        .with_id(id(BASE))
+        .named("Sirop exemple")
+        .yielding(Quantity::of(1, Unit::Kilogram))
+        .with(sugar_line());
+    let recipe = a_recipe_to_cost()
+        .with(
+            a_nested_recipe()
+                .with_id(line_of(id(0xa1)))
+                .of(id(BASE))
+                .using(Quantity::of(300, Unit::Gram)),
+        )
+        .with(
+            sugar_line()
+                .with_id(line_of(id(0xa2)))
+                .pinned_on(id(SUGAR_IN_BAGS)),
+        )
+        .with(
+            sugar_line()
+                .with_id(line_of(id(0xa3)))
+                .pinned_on(id(SUGAR_IN_BULK)),
+        );
+
+    let cost = first_cost(&[recipe.build(), base.build()], &[sugar.build()]);
+
+    assert_eq!(
+        cost.dated_prices(),
+        vec![
+            DatedPrice {
+                line: line_of(id(0xa1)),
+                article_id: id(SUGAR).into(),
+                name: "Sucre exemple".to_string(),
+                through: vec!["Sirop exemple".to_string()],
+                day: in_june,
+            },
+            DatedPrice {
+                line: line_of(id(0xa2)),
+                article_id: id(SUGAR).into(),
+                name: "Sucre exemple".to_string(),
+                through: Vec::new(),
+                day: in_july,
+            },
+        ]
+    );
+}
+
+fn day(text: &str) -> CalendarDay {
+    CalendarDay::parse(text).unwrap_or_else(|refusal| panic!("{}", refusal.message))
 }
 
 #[test]

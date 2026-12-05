@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use comptoir_kernel::{Name, Refusal, StationTime, holds_the_search, in_french_order};
+use comptoir_kernel::{CalendarDay, Name, Refusal, StationTime, holds_the_search, in_french_order};
 
 use super::article_ports::ArticleReading;
 use super::article_writes::unknown_article_message;
@@ -189,6 +189,9 @@ pub struct ListOfArticles {
     pub kept: Vec<ArticleWithItsUnitPrice>,
     pub count: usize,
     pub count_without_price: usize,
+    /// The day of the price behind the unit price of every article that has one, kept or not, in
+    /// no order that is promised.
+    pub priced_on: Vec<CalendarDay>,
 }
 
 /// The articles the list keeps, each as `list_articles_with_their_unit_prices` gives it, in the
@@ -206,6 +209,11 @@ where
     let listed = list_articles_with_their_unit_prices(ports).await?;
     let count = listed.len();
     let count_without_price = listed.iter().filter(|one| one.unit_price.is_err()).count();
+    let priced_on = listed
+        .iter()
+        .filter_map(|one| one.unit_price.as_ref().ok())
+        .map(|priced| *priced.price.date())
+        .collect();
     let mut shown: Vec<ArticleWithItsUnitPrice> = listed
         .into_iter()
         .filter(|one| kept.keeps(&one.article))
@@ -223,5 +231,6 @@ where
         kept: shown,
         count,
         count_without_price,
+        priced_on,
     })
 }

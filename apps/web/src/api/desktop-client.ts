@@ -3,6 +3,7 @@ import {
   type About,
   type Appearance,
   type AppearanceSetting,
+  type OldPriceSetting,
   type Article,
   type ArticleChange,
   type ArticleCreation,
@@ -366,6 +367,12 @@ export const desktopApi = {
   /** Applies the appearance chosen at once, then keeps it for the next start. */
   chooseAppearance: (appearance: Appearance): Promise<null> =>
     answered(() => commands.chooseAppearance(appearance)),
+  /** The number of days after which a purchase price is old, 90 before any is set. */
+  readOldPriceSetting: (): Promise<OldPriceSetting> =>
+    answered(() => commands.readOldPriceSetting()),
+  /** Keeps the number of days typed after which a price is old; another text is refused. */
+  setOldPriceAfter: (days: string): Promise<OldPriceSetting> =>
+    answered(() => commands.setOldPriceAfter(days)),
   nameAssistant: (declared: string, name: string): Promise<null> =>
     answered(() => commands.nameAssistant(declared, name)),
   /** The folder of the data of this station, written from the home folder (`~/Library/…`). */

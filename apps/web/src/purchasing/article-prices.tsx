@@ -1,9 +1,10 @@
-import { Figure } from "@comptoir/ui";
+import { Callout, ClockIcon, Figure } from "@comptoir/ui";
 import { type ReactElement, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { type Offer, PageStatus } from "./article-page.ts";
-import { type OfferPrices, useOfferPrices } from "./offer-prices.ts";
+import { isOld, useOldPriceDays } from "./old-prices.ts";
+import { type OfferPrices, type PurchasePrice, useOfferPrices } from "./offer-prices.ts";
 import { PriceAdditionForm } from "./price-addition-form.tsx";
 import { usePriceChanges } from "./price-changes.ts";
 import { type PriceChanges, PriceCurve } from "./price-curve.tsx";
@@ -13,19 +14,23 @@ import "./article-prices.css";
 
 /**
  * The unit price of the preferred offer, large, as Prune A's `Figure`, with its supplier, its pack
- * and the day it holds since under it, and the price that waits for its day; or that there is none
+ * and the day it holds since under it, then, when it grew old, how many days ago it was taken
+ * (mockup Prix-ancien-article), and the price that waits for its day; or that there is none
  * yet. An offer whose pack does not convert shows its current price without a unit. Which price is
  * current is the core's to say.
  */
 function CurrentPrice({
   offer,
   read,
+  oldAfter,
 }: {
   readonly offer: Offer;
   readonly read: OfferPrices;
+  readonly oldAfter: number;
 }): ReactElement {
   const { t } = useTranslation();
-  const current = read.prices.find(({ standing }) => standing === PriceStanding.Current);
+  const current = currentOf(read);
+  const daysOld = current === undefined ? 0 : read.drawnToday - current.drawnDay;
   // A price is dated tomorrow at the latest: one at most waits.
   const waiting = read.prices.find(({ standing }) => standing === PriceStanding.Waiting);
   const { unitPrice } = offer;
@@ -52,6 +57,17 @@ function CurrentPrice({
               day: current.day,
             })}
           </p>
+          {isOld(daysOld, oldAfter) ? (
+            <div className="article-prices-old">
+              <Callout
+                isCompact
+                icon={ClockIcon}
+                title={t("purchasing.article.prices.old.title", { days: oldAfter })}
+              >
+                <p>{t("purchasing.article.prices.old.text", { count: daysOld })}</p>
+              </Callout>
+            </div>
+          ) : null}
         </>
       )}
       {waiting === undefined ? null : (
@@ -66,15 +82,22 @@ function CurrentPrice({
   );
 }
 
+/** The current price among the prices of an offer, as the core says which it is. */
+function currentOf(read: OfferPrices): PurchasePrice | undefined {
+  return read.prices.find(({ standing }) => standing === PriceStanding.Current);
+}
+
 /** The prices once read: the current one and the curve, or that the offer has none. */
 function PricesShown({
   offer,
   read,
   changes,
+  oldAfter,
 }: {
   readonly offer: Offer;
   readonly read: OfferPrices;
   readonly changes: PriceChanges;
+  readonly oldAfter: number;
 }): ReactElement {
   const { t } = useTranslation();
   const { isHidden } = usePendingRemovals();
@@ -85,7 +108,7 @@ function PricesShown({
   }
   return (
     <>
-      <CurrentPrice offer={offer} read={shown} />
+      <CurrentPrice offer={offer} read={shown} oldAfter={oldAfter} />
       <PriceCurve read={shown} changes={changes} />
     </>
   );
@@ -117,6 +140,15 @@ export function ArticlePrices({
   const prices = useOfferPrices(offer.id);
   const { changes, add, notice } = usePriceChanges({ prices, onPricesChanged, onSaid, heading });
   const { read, retry } = prices;
+  const oldAfter = useOldPriceDays();
+  const current = read.status === PageStatus.Shown ? currentOf(read) : undefined;
+  // The price of the day, when the current one grew old: its amount again, from today.
+  const unchanged =
+    read.status === PageStatus.Shown &&
+    current !== undefined &&
+    isOld(read.drawnToday - current.drawnDay, oldAfter)
+      ? current.value
+      : undefined;
   return (
     <section className="article-inspector-section" aria-labelledby={headingId}>
       <h2 id={headingId} className="article-inspector-heading" ref={heading} tabIndex={-1}>
@@ -127,8 +159,13 @@ export function ArticlePrices({
       ) : null}
       {read.status === PageStatus.Shown ? (
         <>
-          <PricesShown offer={offer} read={read} changes={changes} />
-          <PriceAdditionForm offerId={offer.id} today={read.todayShown} send={add} />
+          <PricesShown offer={offer} read={read} changes={changes} oldAfter={oldAfter} />
+          <PriceAdditionForm
+            offerId={offer.id}
+            today={read.todayShown}
+            send={add}
+            {...(unchanged === undefined ? {} : { unchanged })}
+          />
         </>
       ) : null}
       {notice === undefined ? null : (

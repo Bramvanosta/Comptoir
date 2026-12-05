@@ -18,6 +18,7 @@ mod journal;
 mod journal_said;
 mod menus;
 mod offers;
+mod old_prices;
 mod photo_reading;
 mod purchase_prices;
 mod recipe_draft;
@@ -66,6 +67,7 @@ pub use offers::{
     add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
     list_offers_of_article_inner, list_shown_offers_of_article_inner, product_page_of_offer_inner,
 };
+pub use old_prices::{read_old_price_setting_inner, set_old_price_after_inner};
 #[cfg(feature = "desktop")]
 pub use photo_reading::tauri_commands as photo_reading_commands;
 pub use photo_reading::{
@@ -119,6 +121,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             about::about,
             appearance::tauri_commands::read_appearance,
             appearance::tauri_commands::choose_appearance,
+            old_prices::tauri_commands::read_old_price_setting,
+            old_prices::tauri_commands::set_old_price_after,
             assistant_names::tauri_commands::name_assistant,
             articles::tauri_commands::list_articles,
             articles::tauri_commands::read_article,

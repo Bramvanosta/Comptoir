@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
-use comptoir_kernel::{Amount, Conversion, Dimension, Quantity, UnitPrice};
+use comptoir_kernel::{Amount, CalendarDay, Conversion, Dimension, Quantity, UnitPrice};
 
 use super::incomplete_cost::{
     MissingItem, MissingItemReason, NamedToCost, joined_items, missing_through,
@@ -33,6 +33,8 @@ pub type ArticlePrice = Result<UnitPrice, NoUnitPriceReason>;
 pub struct OfferToCost {
     pub id: OfferId,
     pub price: ArticlePrice,
+    /// The day of the purchase price its unit price is of, none without one.
+    pub priced_on: Option<CalendarDay>,
 }
 
 /// What the material cost needs of an article: its unit price, the unit price at each of its
@@ -44,6 +46,8 @@ pub struct ArticleToCost {
     pub name: String,
     /// The unit price at the preferred offer.
     pub price: ArticlePrice,
+    /// The day of the purchase price of the preferred offer its unit price is of, none without one.
+    pub priced_on: Option<CalendarDay>,
     /// The unit price at each offer of the article, the preferred one included: what an ingredient
     /// pinned on one of them costs.
     pub offers: Vec<OfferToCost>,
@@ -120,6 +124,8 @@ pub struct IngredientLine {
     /// The name of its article, as the share of the line names it.
     pub name: String,
     pub line_cost: LineCost,
+    /// The day of the purchase price the line is costed at, none when it has no price.
+    pub priced_on: Option<CalendarDay>,
 }
 
 /// The line of a nested recipe, with the material cost of that recipe, the one the costs of the
@@ -161,6 +167,66 @@ pub struct MaterialCost {
     pub per_unit: UnitPrice,
     /// What the cost misses, at any depth: empty when it is complete, otherwise it is incomplete.
     pub missing: Vec<MissingItem>,
+}
+
+/// A purchase price a material cost is costed at, with its day: on a line of the recipe, or down a
+/// nested recipe of that line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DatedPrice {
+    /// The component of the recipe whose line holds it.
+    pub line: ComponentId,
+    pub article_id: ArticleId,
+    /// The name of the article.
+    pub name: String,
+    /// The nested recipes from that line down to the one that holds the ingredient, empty for an
+    /// ingredient of the recipe itself.
+    pub through: Vec<String>,
+    pub day: CalendarDay,
+}
+
+impl MaterialCost {
+    /// The purchase prices the cost is costed at, with their days, in the order of the lines, those
+    /// down a nested recipe in the order of its own lines.
+    #[must_use]
+    pub fn dated_prices(&self) -> Vec<DatedPrice> {
+        let mut dated = Vec::new();
+        for line in &self.lines {
+            let id = match line {
+                CostLine::Ingredient(ingredient) => ingredient.component.id,
+                CostLine::NestedRecipe(nested) => nested.component.id,
+            };
+            dated_prices_of(line, id, &[], &mut dated);
+        }
+        dated
+    }
+}
+
+fn dated_prices_of(
+    line: &CostLine,
+    held_by: ComponentId,
+    through: &[String],
+    dated: &mut Vec<DatedPrice>,
+) {
+    match line {
+        CostLine::Ingredient(ingredient) => {
+            if let Some(day) = &ingredient.priced_on {
+                dated.push(DatedPrice {
+                    line: held_by,
+                    article_id: ingredient.component.article_id,
+                    name: ingredient.name.clone(),
+                    through: through.to_vec(),
+                    day: *day,
+                });
+            }
+        }
+        CostLine::NestedRecipe(nested) => {
+            let mut down = through.to_vec();
+            down.push(nested.name.clone());
+            for below in &nested.nested_cost.lines {
+                dated_prices_of(below, held_by, &down, dated);
+            }
+        }
+    }
 }
 
 /// A fault of the inputs, which Recipes and Purchasing never read: what a recipe holds was not
@@ -236,6 +302,7 @@ fn ingredient_line(
     component: &IngredientToCost,
     article: &ArticleToCost,
     price: &ArticlePrice,
+    priced_on: Option<&CalendarDay>,
 ) -> IngredientLine {
     let line_cost = match price {
         Err(reason) => Err(MissingCost::NoUnitPrice(*reason)),
@@ -245,6 +312,7 @@ fn ingredient_line(
         component: component.clone(),
         name: article.name.clone(),
         line_cost,
+        priced_on: price.is_ok().then(|| priced_on.cloned()).flatten(),
     }
 }
 
@@ -373,20 +441,22 @@ impl<'a> MaterialCosts<'a> {
                             recipe: recipe.id,
                             article: component.article_id,
                         })?;
-                let price = match component.offer_id {
-                    None => &article.price,
+                let (price, priced_on) = match component.offer_id {
+                    None => (&article.price, article.priced_on.as_ref()),
                     Some(offer_id) => {
-                        let pinned = article.offers.iter().find(|offer| offer.id == offer_id);
-                        &pinned
+                        let pinned = article
+                            .offers
+                            .iter()
+                            .find(|offer| offer.id == offer_id)
                             .ok_or(CostFault::OfferNotGiven {
                                 recipe: recipe.id,
                                 offer: offer_id,
-                            })?
-                            .price
+                            })?;
+                        (&pinned.price, pinned.priced_on.as_ref())
                     }
                 };
                 Ok(CostLine::Ingredient(ingredient_line(
-                    component, article, price,
+                    component, article, price, priced_on,
                 )))
             }
         }

@@ -185,11 +185,19 @@ export const articlesWritten = (count: number) => `${count} ${count >= 2 ? "arti
  * How many articles the core counts, and how many of them have no price, whatever it keeps, as
  * it writes them.
  */
-export type Counts = Pick<ShownArticles, "count" | "countShown" | "withoutPriceShown">;
-export const countsOf = (count: number, withoutPrice: number): Counts => ({
+export type Counts = Pick<
+  ShownArticles,
+  "count" | "countShown" | "withoutPriceShown" | "daysOldOfEveryPrice"
+>;
+export const countsOf = (
+  count: number,
+  withoutPrice: number,
+  daysOldOfEveryPrice: readonly number[] = [],
+): Counts => ({
   count,
   countShown: articlesWritten(count),
   withoutPriceShown: withoutPrice === 0 ? null : `${withoutPrice}`,
+  daysOldOfEveryPrice: [...daysOldOfEveryPrice],
 });
 // How many articles the core counts in the mockup, and how many have no price.
 export const MOCKUP_COUNTS = countsOf(15, 1);

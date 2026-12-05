@@ -83,6 +83,7 @@ fn articles() -> impl Strategy<Value = Vec<ArticleToCost>> {
                 id: article_id_of(index),
                 name: format!("Article exemple {index}"),
                 price,
+                priced_on: None,
                 conversions: of_a_piece.into_iter().chain(of_a_litre).collect(),
                 offers: Vec::new(),
             })

@@ -99,9 +99,12 @@ class ShownOfferBuilder {
     return this;
   }
 
-  /** The unit price for the reference quantity and the day of its price, written. */
-  unitPricedAt(shown: string, since: string): this {
-    this.#offer = { ...this.#offer, unitPrice: pricedUnit(shown, since) };
+  /**
+   * The unit price for the reference quantity and the day of its price, written, and how many
+   * days before today that day is.
+   */
+  unitPricedAt(shown: string, since: string, daysOld?: number): this {
+    this.#offer = { ...this.#offer, unitPrice: pricedUnit(shown, since, daysOld) };
     return this;
   }
 

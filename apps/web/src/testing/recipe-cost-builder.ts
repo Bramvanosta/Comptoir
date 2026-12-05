@@ -1,5 +1,6 @@
 import type {
   ComponentOnItsPage,
+  DatedPriceOnItsPage,
   MissingOfALine,
   MissingOnItsPage,
   RecipeCostOnItsPage,
@@ -43,6 +44,7 @@ class RecipeCostBuilder {
   #lines: readonly Line[] = [];
   #parts: readonly Part[] = [];
   #missing: readonly MissingOnItsPage[] = [];
+  #datedPrices: readonly DatedPriceOnItsPage[] = [];
 
   /** The recipe costed. */
   of(recipe: Named): this {
@@ -114,6 +116,25 @@ class RecipeCostBuilder {
     return this;
   }
 
+  /**
+   * A purchase price the cost is costed at, on the line of the component given: its article, its
+   * day beside today (`28 juil.`), how many days before today it is, and the nested recipes down
+   * to the one that holds it (`Pâte sucrée`), none for an ingredient of the recipe.
+   */
+  datedPrice(
+    component: ComponentOnItsPage,
+    article: Named,
+    dayShown: string,
+    daysOld: number,
+    throughShown: string | null = null,
+  ): this {
+    this.#datedPrices = [
+      ...this.#datedPrices,
+      { componentId: component.id, article, throughShown, dayShown, daysOld },
+    ];
+    return this;
+  }
+
   #articleNamed(article: string | Named): Named {
     if (typeof article !== "string") {
       return { id: article.id, name: article.name };
@@ -134,6 +155,7 @@ class RecipeCostBuilder {
       parts: [...this.#parts],
       lines: [...this.#lines],
       missing: [...this.#missing],
+      datedPrices: [...this.#datedPrices],
     };
   }
 }

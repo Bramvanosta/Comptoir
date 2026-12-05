@@ -21,10 +21,11 @@ use uuid::Uuid;
 
 use crate::contract::{
     ConversionMissing, ConversionMissingReason, CostLine, CostLineOnItsPage, CostPart,
-    CostUnitPrice, ErrorDto, IngredientKind, Missing, MissingIngredientLine, MissingItem,
-    MissingLineOnItsPage, MissingOfALine, MissingOnItsPage, MissingPrice, Named, NestedRecipeLine,
-    NoUnitPriceReason, Priced, PricedIngredientLine, PricedLineOnItsPage, Quantity, Ratio,
-    RecipeCost, RecipeCostOnItsPage, RecipeCosts, RecipeKind, ShareOfALine, sentence_of,
+    CostUnitPrice, DatedPriceOnItsPage, ErrorDto, IngredientKind, Missing, MissingIngredientLine,
+    MissingItem, MissingLineOnItsPage, MissingOfALine, MissingOnItsPage, MissingPrice, Named,
+    NestedRecipeLine, NoUnitPriceReason, Priced, PricedIngredientLine, PricedLineOnItsPage,
+    Quantity, Ratio, RecipeCost, RecipeCostOnItsPage, RecipeCosts, RecipeKind, ShareOfALine,
+    sentence_of,
 };
 use crate::profitability::CostsPorts;
 
@@ -57,7 +58,11 @@ where
     I: IngredientReading<Error = E>,
     E: Display,
 {
-    Ok(cost_on_its_page(material_cost(ports, id).await?.as_ref()))
+    let today = ports.station_time.today();
+    Ok(cost_on_its_page(
+        material_cost(ports, id).await?.as_ref(),
+        &today,
+    ))
 }
 
 /// The material cost of the recipe that has the identifier, or the refusal of one no recipe has.
@@ -369,7 +374,7 @@ fn named_cost_of_a_line(line: &profitability::CostLine) -> Option<(&str, &kernel
 /// A material cost as the page of its recipe shows it: the parts of its bar (`parts_of`), the
 /// shares said in their order, and each line. An incomplete cost is an at least, said before its
 /// amounts.
-fn cost_on_its_page(cost: &MaterialCost) -> RecipeCostOnItsPage {
+fn cost_on_its_page(cost: &MaterialCost, today: &kernel::CalendarDay) -> RecipeCostOnItsPage {
     let parts = parts_of(cost);
     let lines = cost
         .lines
@@ -409,6 +414,28 @@ fn cost_on_its_page(cost: &MaterialCost) -> RecipeCostOnItsPage {
         parts,
         lines,
         missing: cost.missing.iter().map(missing_on_its_page).collect(),
+        dated_prices: cost
+            .dated_prices()
+            .iter()
+            .map(|dated| dated_price_on_its_page(dated, today))
+            .collect(),
+    }
+}
+
+/// A purchase price the cost is costed at, as its page says it, on the day it is read.
+fn dated_price_on_its_page(
+    dated: &profitability::DatedPrice,
+    today: &kernel::CalendarDay,
+) -> DatedPriceOnItsPage {
+    DatedPriceOnItsPage {
+        component_id: dated.line.to_string(),
+        article: Named {
+            id: dated.article_id.to_string(),
+            name: dated.name.clone(),
+        },
+        through_shown: (!dated.through.is_empty()).then(|| dated.through.join(" \u{203A} ")),
+        day_shown: kernel::shown_day_beside(&dated.day, today),
+        days_old: dated.day.days_before(today),
     }
 }
 

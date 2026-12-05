@@ -4,7 +4,7 @@
 
 pub mod example_set;
 
-use comptoir_kernel::{Amount, Conversion, Quantity, Ratio, Unit, UnitPrice};
+use comptoir_kernel::{Amount, CalendarDay, Conversion, Quantity, Ratio, Unit, UnitPrice};
 use comptoir_profitability::{
     ArticleId, ArticlePrice, ArticleToCost, ComponentId, ComponentToCost, IngredientToCost,
     NestedRecipeToCost, NoUnitPriceReason, OfferId, OfferToCost, RecipeId, RecipeToCost,
@@ -57,6 +57,7 @@ pub fn an_article_to_cost() -> ArticleToCostBuilder {
             Amount::of_cents(EXAMPLE_PRICE_CENTS),
             &per_kilogram(),
         )),
+        priced_on: None,
         conversions: Vec::new(),
         offers: Vec::new(),
     })
@@ -97,6 +98,29 @@ impl ArticleToCostBuilder {
         self.0.offers.push(OfferToCost {
             id: OfferId::from(offer),
             price,
+            priced_on: None,
+        });
+        self
+    }
+
+    /// The day of the purchase price of its preferred offer.
+    pub fn priced_on(mut self, day: CalendarDay) -> Self {
+        self.0.priced_on = Some(day);
+        self
+    }
+
+    /// An offer of the article after those given before, with the unit price at that offer and
+    /// the day of its purchase price.
+    pub fn with_offer_priced_on(
+        mut self,
+        offer: Uuid,
+        price: ArticlePrice,
+        day: CalendarDay,
+    ) -> Self {
+        self.0.offers.push(OfferToCost {
+            id: OfferId::from(offer),
+            price,
+            priced_on: Some(day),
         });
         self
     }

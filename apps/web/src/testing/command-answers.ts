@@ -282,11 +282,16 @@ function give<Name extends CommandName>(
 }
 
 /**
- * Answers every call of a command with nothing from now on, whatever its arguments: for the stage,
- * which answers `enable_menu_items` to every screen since it shows no menu bar, a test answering a
- * call of its own after it. The command is named as the core names it.
+ * Answers every call of a command with nothing, or with the answer given, from now on, whatever
+ * its arguments: for the stage, which answers `enable_menu_items` to every screen since it shows
+ * no menu bar, a test answering a call of its own after it. The command is named as the core
+ * names it.
  */
-export function answerEveryCall(page: Page, command: CoreCommandName): void {
+export function answerEveryCall(
+  page: Page,
+  command: CoreCommandName,
+  answer: unknown = null,
+): void {
   const given = answersOf.get(page);
   if (given === undefined) {
     throw new Error(
@@ -296,7 +301,7 @@ export function answerEveryCall(page: Page, command: CoreCommandName): void {
   given.push({
     invocation: { command, args: {} },
     isForEveryCall: true,
-    handBack: () => Promise.resolve({ answer: null }),
+    handBack: () => Promise.resolve({ answer }),
   });
 }
 

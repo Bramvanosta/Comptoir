@@ -183,7 +183,8 @@ pub enum ShownUnitPrice {
     /// The unit price for the reference quantity, written (`9,40 € / kg`), and the day its price
     /// applies from, written (`12 nov. 2026`); the same apart, as a table or a figure draws them:
     /// its amount (`9,40 €`), the word of its reference unit (`kg`), and its day as a line writes it
-    /// beside the price, without its year when it is of this year at the venue (`12 nov.`).
+    /// beside the price, without its year when it is of this year at the venue (`12 nov.`), and
+    /// how many days before today that day is.
     Priced {
         outcome: Priced,
         shown: String,
@@ -194,6 +195,10 @@ pub enum ShownUnitPrice {
         reference_unit_shown: String,
         #[serde(rename = "sinceBeside")]
         since_beside: String,
+        /// How many days before today at the venue its price is: the window says it old past the
+        /// days the station sets.
+        #[serde(rename = "daysOld")]
+        days_old: u32,
     },
     /// The kind of the reason the article has no unit price.
     NotPriced {
@@ -224,7 +229,8 @@ pub struct ShownArticle {
 /// those without a unit price first, then in the order of French; `count` the number of every
 /// article, whatever the filter keeps, and written (`9 articles`), `keptShown` the number of the
 /// articles kept written, and `withoutPriceShown` the number of every article without a unit
-/// price written (`1`), `null` when every article has one.
+/// price written (`1`), `null` when every article has one, and the age in days of the price of
+/// every article that has one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownArticles {
@@ -233,6 +239,9 @@ pub struct ShownArticles {
     pub count_shown: String,
     pub kept_shown: String,
     pub without_price_shown: Option<String>,
+    /// How many days before today the price of every article that has one is, kept or not: the
+    /// window counts those grown old.
+    pub days_old_of_every_price: Vec<u32>,
 }
 
 /// A weight of an article as its conversions show it: its value as a field holds it (`60`, `1,032`)

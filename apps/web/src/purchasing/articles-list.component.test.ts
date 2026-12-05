@@ -1,11 +1,12 @@
 import type { Page } from "@playwright/test";
 import { REST_BEFORE_ASKING } from "../listing/asked-listing.ts";
 import { anArticle } from "../testing/article-builder.ts";
-import { answerTheInspector } from "../testing/article-page-answered.ts";
+import { answerTheInspector, rowOf } from "../testing/article-page-answered.ts";
 import {
   answerOf,
   article,
   BOX,
+  BUTTER_HELD,
   BUTTER_ROW,
   countsOf,
   FLOUR,
@@ -27,11 +28,14 @@ import {
   failToReachCommand,
 } from "../testing/command-answers.ts";
 import { boxOf, roomAcross } from "../testing/geometry.ts";
+import { aPrice, aShownPrice, thePricesOfAnOffer } from "../testing/offer-prices-builder.ts";
+import { aShownOffer } from "../testing/shown-offer-builder.ts";
 import { expect, keepScreen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional articles of the mockup (Prune A, Articles): the core is the test's, in
 // the stage. The core keeps, orders and writes the articles; the screen shows what it answers.
 const MESSAGE = "An example of a message.";
+const OLD_PRICE_ID = "00000000-0000-4000-8000-0000000007c9";
 
 const table = (page: Page) => page.getByRole("table", { name: "Articles" });
 const rows = (page: Page) => table(page).getByRole("row");
@@ -607,4 +611,93 @@ test("Recette rc.5, entry 28: the badge of the article in its inspector stands o
   ]);
 
   expect(Math.round(badge.y)).toBe(Math.round(name.y));
+});
+
+// The butter of the mockup, its plaque priced on 28 July 2026, 125 days before today at the
+// venue, 30 November 2026: older than the 90 days a price grows old after.
+const OLD_PLAQUE = aShownOffer()
+  .pricedAt("9,40\u00a0€")
+  .unitPricedAt("9,40\u00a0€ / kg", "28 juil. 2026", 125)
+  .build();
+const OLD_BUTTER_HELD = {
+  ...BUTTER_HELD,
+  offers: [OLD_PLAQUE],
+  prices: thePricesOfAnOffer()
+    .listing([
+      aShownPrice(
+        OLD_PRICE_ID,
+        "current",
+        ["9,40 €", "9,40"],
+        ["28 juil. 2026", "28 juil."],
+        [20_662, 940],
+      ),
+    ])
+    .build(),
+};
+
+test("Recette rc.5 E: a price older than the days of the station says ancien in the list, which counts it, its inspector says how old it is and saves it again from today, and its card says it", async ({
+  page,
+}) => {
+  const oldButter = rowOf(OLD_BUTTER_HELD);
+  const articles = OF_THE_MOCKUP.map((one) => (one.id === oldButter.id ? oldButter : one));
+  listing(page, articles, countsOf(15, 1, [125, 30, 18]));
+  answerTheInspector(page, OLD_BUTTER_HELD);
+  const saved = answerCommand(page, {
+    command: "addPurchasePrice",
+    arguments: [OLD_PLAQUE.id, { date: "30 nov. 2026", amount: "9,40" }],
+    answer: aPrice(OLD_PRICE_ID, "2026-11-30", 940),
+  });
+  await openTheArticles(page, "old-price", oldButter);
+
+  await expect(page.getByText("15 articles, 1 sans prix, 1 ancien")).toBeVisible();
+  await expect(cellsOf(page, "Beurre doux 82 %").nth(2)).toHaveText(
+    /9,40\s€\s\/ kg\s*ancien, du 28 juil\./u,
+  );
+  await expect(cellsOf(page, "Boîte à tartelette").nth(2)).toContainText("depuis le 8 sept.");
+  const prices = inspector(page).getByRole("region", { name: "Prix de l'offre retenue" });
+  await expect(prices.getByRole("status")).toHaveText(
+    "Prix de plus de 90 joursRelevé il y a 125 jours. Saisis le prix du jour, même s'il n'a pas changé\u202f: les recettes cesseront de le signaler.",
+  );
+  const offers = inspector(page).getByRole("region", { name: /^Offres/u });
+  await expect(offers.locator(".offer-card-old")).toHaveText("Prix du 28 juil. 2026, ancien");
+  await keepScreen(page);
+
+  await prices.getByRole("button", { name: "Le prix n'a pas changé" }).click();
+  await expect.poll(() => saved.length).toBe(1);
+});
+
+test("Recette rc.5 E: a price as old as the days of the station is not old yet, and says the day it holds since", async ({
+  page,
+}) => {
+  const held = {
+    ...OLD_BUTTER_HELD,
+    offers: [
+      aShownOffer()
+        .pricedAt("9,40\u00a0€")
+        .unitPricedAt("9,40\u00a0€ / kg", "31 août 2026", 90)
+        .build(),
+    ],
+    prices: thePricesOfAnOffer()
+      .listing([
+        aShownPrice(
+          OLD_PRICE_ID,
+          "current",
+          ["9,40 €", "9,40"],
+          ["31 août 2026", "31 août"],
+          [20_697, 940],
+        ),
+      ])
+      .build(),
+  };
+  const butter = rowOf(held);
+  listing(page, [butter], countsOf(1, 0, [90]));
+  answerTheInspector(page, held);
+  await openTheArticles(page, "price-not-old-yet", butter);
+
+  await expect(page.getByText("1 article", { exact: true })).toBeVisible();
+  await expect(cellsOf(page, "Beurre doux 82 %").nth(2)).toContainText("depuis le 31 août");
+  await expect(inspector(page).getByRole("button", { name: "Le prix n'a pas changé" })).toHaveCount(
+    0,
+  );
+  await expect(inspector(page).locator(".offer-card-old")).toHaveCount(0);
 });

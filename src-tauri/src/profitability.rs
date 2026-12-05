@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use comptoir_kernel::{StationTime, UnitPrice};
+use comptoir_kernel::{CalendarDay, StationTime, UnitPrice};
 use comptoir_profitability::{
     ArticlePrice, ArticleToCost, ArticlesToCost, ComponentToCost, IngredientToCost,
     NestedRecipeToCost, NoUnitPriceReason, OfferToCost, RecipeId, RecipeToCost, RecipesToCost,
@@ -87,6 +87,11 @@ fn price_to_cost(read: &ArticleUnitPrice) -> ArticlePrice {
     }
 }
 
+/// The day of the purchase price a unit price is of, none without one.
+fn priced_on(read: &ArticleUnitPrice) -> Option<CalendarDay> {
+    read.as_ref().ok().map(|priced| *priced.price.date())
+}
+
 /// The articles with their unit prices as Purchasing reads them, in the words of Profitability,
 /// each with the unit price at each of its offers among those given.
 pub(crate) fn articles_to_cost(
@@ -119,12 +124,14 @@ fn article_to_cost(
         id: Uuid::from(read.article.id()).into(),
         name: read.article.name().value().to_string(),
         price: price_to_cost(&read.unit_price),
+        priced_on: priced_on(&read.unit_price),
         offers: offers
             .iter()
             .filter(|offer| offer.article_id == read.article.id())
             .map(|offer| OfferToCost {
                 id: Uuid::from(offer.offer_id).into(),
                 price: price_to_cost(&offer.unit_price),
+                priced_on: priced_on(&offer.unit_price),
             })
             .collect(),
         conversions: read.article.conversions(),

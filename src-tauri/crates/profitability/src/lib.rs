@@ -18,7 +18,7 @@ pub use application::recipe_costs::{
 
 pub use domain::incomplete_cost::{MissingItem, MissingItemReason, NamedToCost, PathToCost};
 pub use domain::material_cost::{
-    ArticlePrice, ArticleToCost, ComponentToCost, CostFault, CostLine, IngredientLine,
+    ArticlePrice, ArticleToCost, ComponentToCost, CostFault, CostLine, DatedPrice, IngredientLine,
     IngredientToCost, LineCost, MaterialCost, MissingCost, NestedRecipeLine, NestedRecipeToCost,
     NoUnitPriceReason, OfferToCost, PricedCost, RecipeToCost, material_costs_of,
 };

@@ -196,6 +196,20 @@ pub struct MissingOnItsPage {
     pub said_shown: String,
 }
 
+/// A purchase price the cost of a recipe is costed at, as its page says it once grown old: the
+/// component whose line holds it, its article, the nested recipes that lead to the one holding it
+/// (`Pâte sucrée`, `Pâte › Crème`), `null` for an ingredient of the recipe itself, its day beside
+/// today (`28 juil.`, `2 juin 2025`) and how many days before today it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DatedPriceOnItsPage {
+    pub component_id: String,
+    pub article: Named,
+    pub through_shown: Option<String>,
+    pub day_shown: String,
+    pub days_old: u32,
+}
+
 /// The material cost of a recipe as its page shows it, every value written: the total of the
 /// batch (`9,20 €`, `au moins 9,20 €` when incomplete), the cost for the reference quantity of its
 /// yield (`0,77 €`, `0,0045 €` below a cent), what comes before it when the cost is incomplete
@@ -217,6 +231,8 @@ pub struct RecipeCostOnItsPage {
     pub parts: Vec<CostPart>,
     pub lines: Vec<CostLineOnItsPage>,
     pub missing: Vec<MissingOnItsPage>,
+    /// Each purchase price the cost is costed at, with its day: the window says those grown old.
+    pub dated_prices: Vec<DatedPriceOnItsPage>,
 }
 
 /// The cost of every recipe, each computed once, in no order that is promised.

@@ -77,16 +77,23 @@ function refusalOf(
  * (`30 nov. 2026`) until the person types another, and again once a price is saved; and its amount
  * in euros as French writes it. Both are sent as they were typed: an amount the core
  * does not read is said beside its field, a day it refuses, or that already has a price, beside
- * the day. Once the core has the price, the amount is emptied.
+ * the day. Once the core has the price, the amount is emptied. A current price grown old adds "Le
+ * prix n'a pas changé", which saves its amount again from today.
  */
 export function PriceAdditionForm({
   offerId,
   today,
+  unchanged,
   send,
 }: {
   readonly offerId: string;
   /** Today at the venue, written as the core answered it with the prices: `30 nov. 2026`. */
   readonly today: string;
+  /**
+   * The amount of the current price, as a field holds it (`74,00`), when it grew old: "Le prix
+   * n'a pas changé" saves it again from today.
+   */
+  readonly unchanged?: string;
   /** Sends a change once those before it are answered, and tells the panel what it added. */
   readonly send: (change: () => Promise<AddedPrice | undefined>) => Promise<void>;
 }): ReactElement {
@@ -122,16 +129,20 @@ export function PriceAdditionForm({
     return undefined;
   }
 
-  async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function sendOnce(addition: PurchasePriceAddition): Promise<void> {
     if (isUnderWay.current) {
       return;
     }
     isUnderWay.current = true;
     setIsSending(true);
-    await send(() => add({ date, amount }));
+    await send(() => add(addition));
     isUnderWay.current = false;
     setIsSending(false);
+  }
+
+  async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    await sendOnce({ date, amount });
   }
 
   return (
@@ -158,6 +169,11 @@ export function PriceAdditionForm({
         />
       </FieldGrid>
       <div className="article-inspector-actions">
+        {unchanged === undefined ? null : (
+          <Button onClick={() => void sendOnce({ date: today, amount: unchanged })}>
+            {t("purchasing.article.prices.unchanged")}
+          </Button>
+        )}
         <Button
           type={ButtonType.Submit}
           variant={ButtonVariant.Primary}

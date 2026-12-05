@@ -219,6 +219,7 @@ test("CPT-25.20 and CPT-25.22: Articles and Fournisseurs are the sub-entries of 
       countShown: "0 article",
       keptShown: "0 article",
       withoutPriceShown: null,
+      daysOldOfEveryPrice: [],
     },
   });
   await openTheSuppliers(page, "sub-entries");

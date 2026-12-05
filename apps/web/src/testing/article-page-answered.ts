@@ -89,7 +89,7 @@ export function rowOf({ article, offers = [] }: ArticleHeld): ShownArticle {
   row.offeredBy(preferred.supplier.name, preferred.pack, null, offers.length);
   const { unitPrice } = preferred;
   if (unitPrice.outcome === "priced") {
-    return row.pricedAt(unitPrice.shown, unitPrice.since).build();
+    return row.pricedAt(unitPrice.shown, unitPrice.since, unitPrice.daysOld).build();
   }
   return unitPrice.reason === "no_offer"
     ? row.withoutAnOffer().build()
@@ -162,6 +162,7 @@ export function answerTheArticle(
       countShown: "1 article",
       withoutPriceShown: row.unitPrice.outcome === "priced" ? null : "1",
       keptShown: "1 article",
+      daysOldOfEveryPrice: row.unitPrice.outcome === "priced" ? [row.unitPrice.daysOld] : [],
     },
   });
   answerTheSidebarOfPurchasing(page, { articlesShown: "1", suppliersShown: "0" });

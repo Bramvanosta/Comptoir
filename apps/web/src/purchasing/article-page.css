@@ -441,3 +441,9 @@
 .offer-edit-pack-fields > .ui-field:first-child .ui-input {
   text-align: right;
 }
+
+/* The day of a price grown old, under the pack, in the tone of a warning. */
+.offer-card-old {
+  display: block;
+  color: var(--warn);
+}

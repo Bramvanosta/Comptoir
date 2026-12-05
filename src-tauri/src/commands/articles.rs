@@ -97,6 +97,11 @@ where
         kept_shown: articles_shown(list.kept.len()),
         without_price_shown: (list.count_without_price > 0)
             .then(|| shown_number(counted(list.count_without_price).into())),
+        days_old_of_every_price: list
+            .priced_on
+            .iter()
+            .map(|day| day.days_before(&today))
+            .collect(),
     })
 }
 
@@ -148,6 +153,7 @@ pub(super) fn shown_unit_price_of(
                 amount_shown: shown_unit_price_amount(&priced.amount),
                 reference_unit_shown: shown_reference_unit(priced.per.unit()).to_string(),
                 since_beside: shown_day_beside(priced.price.date(), today),
+                days_old: priced.price.date().days_before(today),
             };
         }
         Err(NoUnitPriceReason::NoOffer) => NoUnitPriceKind::NoOffer,

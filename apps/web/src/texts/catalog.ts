@@ -513,6 +513,9 @@ export const catalog = {
     },
     articles: {
       summaryWithoutPrice: "{{summary}}, {{withoutPrice}} sans prix",
+      // After the count of the articles, those whose price grew old: `15 articles, 2 anciens`.
+      summaryOld_one: "{{summary}}, {{count}} ancien",
+      summaryOld_other: "{{summary}}, {{count}} anciens",
       column: {
         article: "Article",
         preferredOffer: "Offre retenue",
@@ -520,6 +523,8 @@ export const catalog = {
       },
       // The day a unit price holds since, under it in the table: `depuis le 12 nov.`.
       since: "depuis le {{day}}",
+      // A unit price grown old, under it in the table: `ancien, du 28 juil.`.
+      sinceOld: "ancien, du {{day}}",
       typeAndOffers: "{{type}}, {{offers}}",
       offer: "{{supplier}}, {{pack}}",
       namedPack: "{{name}} de {{size}}",
@@ -632,6 +637,8 @@ export const catalog = {
       productPage: "Page du produit",
       pageNotOpened: "La page du produit n'a pas pu être ouverte.",
       offerChanged: "L'offre de {{supplier}} est enregistrée.",
+      // The price of an offer grown old, under its pack: `Prix du 28 juil. 2026, ancien`.
+      priceOld: "Prix du {{day}}, ancien",
       offerEdit: {
         open: "Modifier l'offre…",
         title: "Offre de {{supplier}}",
@@ -711,6 +718,13 @@ export const catalog = {
         // `Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026`.
         since: "{{supplier}}, {{pack}}, depuis le {{day}}",
         noCurrent: "Aucun prix actuel",
+        // The current price grown old, older than the days the station sets.
+        old: {
+          title: "Prix de plus de {{days}} jours",
+          text: "Relevé il y a {{count}} jours. Saisis le prix du jour, même s'il n'a pas changé\u202f: les recettes cesseront de le signaler.",
+        },
+        // Saves the current amount again from today, as the price of the day.
+        unchanged: "Le prix n'a pas changé",
         // A price dated tomorrow, which waits until its day.
         waiting: "Puis {{amount}} à partir du {{day}}.",
         none: "Aucun prix pour cette offre pour l'instant.",

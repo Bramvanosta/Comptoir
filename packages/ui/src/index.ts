@@ -111,6 +111,7 @@ export {
   MinusIcon,
   PackageIcon,
   LockIcon,
+  ClockIcon,
   GlobeIcon,
   PencilIcon,
   PlusIcon,

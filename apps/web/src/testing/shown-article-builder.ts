@@ -8,9 +8,9 @@ import type {
 /**
  * A unit price as the core writes it, from the whole (`9,40 € / kg`) and its day (`12 nov.
  * 2026`): the same apart, as the core writes them, the day without its year in 2026, the year of
- * the examples' today.
+ * the examples' today, and how many days before today it is: 30 by default, a price not old yet.
  */
-export function pricedUnit(shown: string, since: string): ShownUnitPrice {
+export function pricedUnit(shown: string, since: string, daysOld = 30): ShownUnitPrice {
   const [amountShown = shown, referenceUnitShown = ""] = shown.split(" / ");
   return {
     outcome: "priced",
@@ -19,6 +19,7 @@ export function pricedUnit(shown: string, since: string): ShownUnitPrice {
     amountShown,
     referenceUnitShown,
     sinceBeside: since.replace(/ 2026$/u, ""),
+    daysOld,
   };
 }
 
@@ -80,8 +81,8 @@ class ShownArticleBuilder {
   }
 
   /** The unit price for the reference quantity and the day of its price, written: `9,40 € / kg`. */
-  pricedAt(shown: string, since: string): this {
-    this.#article = { ...this.#article, unitPrice: pricedUnit(shown, since) };
+  pricedAt(shown: string, since: string, daysOld?: number): this {
+    this.#article = { ...this.#article, unitPrice: pricedUnit(shown, since, daysOld) };
     return this;
   }
 

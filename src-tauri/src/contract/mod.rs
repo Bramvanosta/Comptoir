@@ -16,6 +16,7 @@ mod icons;
 mod journal;
 mod menus;
 mod offers;
+mod old_prices;
 mod photo_reading;
 mod purchase_prices;
 mod quantity;
@@ -50,9 +51,10 @@ pub use component_proposals::{
 };
 pub use costs::{
     ConversionMissing, ConversionMissingReason, CostLine, CostLineOnItsPage, CostPart,
-    CostUnitPrice, Missing, MissingIngredientLine, MissingItem, MissingLineOnItsPage,
-    MissingOfALine, MissingOnItsPage, MissingPrice, NestedRecipeLine, PricedIngredientLine,
-    PricedLineOnItsPage, RecipeCost, RecipeCostOnItsPage, RecipeCosts, ShareOfALine,
+    CostUnitPrice, DatedPriceOnItsPage, Missing, MissingIngredientLine, MissingItem,
+    MissingLineOnItsPage, MissingOfALine, MissingOnItsPage, MissingPrice, NestedRecipeLine,
+    PricedIngredientLine, PricedLineOnItsPage, RecipeCost, RecipeCostOnItsPage, RecipeCosts,
+    ShareOfALine,
 };
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
 pub use exports::LastExportShown;
@@ -68,6 +70,7 @@ pub use offers::{
     OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice, ShownOffer,
     ShownOffers,
 };
+pub use old_prices::OldPriceSetting;
 pub use photo_reading::{FailureShown, PhotoGiven, PhotoReading, ReadingFailureKind, ReadingPhoto};
 pub use purchase_prices::{
     DateAlreadyPriced, OfferPurchasePrices, PriceStanding, PurchasePrice, PurchasePriceAddition,

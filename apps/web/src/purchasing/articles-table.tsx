@@ -4,6 +4,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShownArticle } from "../api/bindings.ts";
 import { badgeOfArticle, TYPE_SHOWN } from "./article-types.ts";
+import { isOld } from "./old-prices.ts";
 import { REASONS } from "./unit-price-reasons.ts";
 
 /**
@@ -28,13 +29,20 @@ function offerCell(t: TFunction, { preferredOffer, unitPrice }: ShownArticle): R
  * The unit price of an article: its amount, its unit and the day it holds since; or, for an
  * article with an offer and no price, why.
  */
-function priceCell(t: TFunction, { preferredOffer, unitPrice }: ShownArticle): ReactNode {
+function priceCell(
+  t: TFunction,
+  { preferredOffer, unitPrice }: ShownArticle,
+  oldAfter: number,
+): ReactNode {
   if (unitPrice.outcome === "priced") {
+    const since = isOld(unitPrice.daysOld, oldAfter)
+      ? "purchasing.articles.sinceOld"
+      : "purchasing.articles.since";
     return (
       <PriceCell
         price={unitPrice.amountShown}
         unit={unitPrice.referenceUnitShown}
-        since={t("purchasing.articles.since", { day: unitPrice.sinceBeside })}
+        since={t(since, { day: unitPrice.sinceBeside })}
       />
     );
   }
@@ -52,10 +60,13 @@ function priceCell(t: TFunction, { preferredOffer, unitPrice }: ShownArticle): R
 export function ArticlesTable({
   articles,
   selected,
+  oldAfter,
   onSelect,
 }: {
   readonly articles: readonly ShownArticle[];
   readonly selected: string | undefined;
+  /** The number of days after which a price is old, said "ancien" under it. */
+  readonly oldAfter: number;
   readonly onSelect: (id: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -75,7 +86,7 @@ export function ArticlesTable({
           subtitle={kind}
         />,
         offerCell(t, article),
-        priceCell(t, article),
+        priceCell(t, article, oldAfter),
       ],
     };
   });

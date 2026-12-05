@@ -121,6 +121,7 @@ pub fn example_set_to_cost(day: Option<CalendarDay>) -> ExampleSetToCost {
                 id: ArticleId::from(article.id),
                 name: article.name.to_string(),
                 price: price_of(&set, article, day),
+                priced_on: None,
                 conversions: conversions_of(article),
                 offers: Vec::new(),
             })

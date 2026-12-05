@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import type { Offer } from "./article-page.ts";
+import { isOld } from "./old-prices.ts";
 import { OfferTags, tagsOf } from "./offer-details.tsx";
 import { OfferEditForm } from "./offer-edit-form.tsx";
 import { REASONS } from "./unit-price-reasons.ts";
@@ -59,6 +60,8 @@ function DifferenceOf({ offer }: { readonly offer: Offer }): ReactElement | null
 
 export type OfferLineProps = {
   readonly offer: Offer;
+  /** The number of days after which a price is old: its price then says it. */
+  readonly oldAfter: number;
   /** The offer being made the preferred one, if any. */
   readonly isChoosing: boolean;
   readonly onChoose: () => void;
@@ -77,11 +80,13 @@ export type OfferLineProps = {
  * one, then its menu "…": "Modifier l'offre…", which opens its form in a popover beside the card,
  * "Ouvrir la page du produit" when it has a link, and "Supprimer l'offre", behind the banner that
  * brings it back. Below, on the whole width of the card: its pack and its current price, its unit
- * price on the right, or why it has none; its difference to the preferred offer; its brand, range
+ * price on the right, or why it has none; the day of its price when it grew old (mockup
+ * Prix-ancien-article); its difference to the preferred offer; its brand, range
  * and label as tags, then the link to the page of its product; its note in an inset.
  */
 export function OfferLine({
   offer,
+  oldAfter,
   isChoosing,
   onChoose,
   onDelete,
@@ -191,6 +196,11 @@ export function OfferLine({
             <Rate tone={RateTone.Warn}>{t(REASONS[unitPrice.reason])}</Rate>
           )}
         </div>
+        {unitPrice.outcome === "priced" && isOld(unitPrice.daysOld, oldAfter) ? (
+          <span className="offer-card-old">
+            {t("purchasing.article.priceOld", { day: unitPrice.since })}
+          </span>
+        ) : null}
         <DifferenceOf offer={offer} />
         {tags.length === 0 && details.link === null ? null : (
           <div className="offer-card-details">

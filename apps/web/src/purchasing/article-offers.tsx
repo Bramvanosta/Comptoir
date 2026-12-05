@@ -8,6 +8,7 @@ import { sent } from "../api/sent.ts";
 import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
 import type { Article, Offer } from "./article-page.ts";
 import { OfferAdditionForm } from "./offer-addition-form.tsx";
+import { useOldPriceDays } from "./old-prices.ts";
 import { OfferLine } from "./offer-line.tsx";
 
 export type ArticleOffersProps = {
@@ -63,6 +64,7 @@ export function ArticleOffers({
   const headingId = useId();
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const [choosing, setChoosing] = useState<string | undefined>(undefined);
+  const oldAfter = useOldPriceDays();
   const [isAdding, setIsAdding] = useState(false);
   // How many times the form closed: the button that opens it takes the focus once it is drawn
   // again, which an answer of the core may come before.
@@ -159,6 +161,7 @@ export function ArticleOffers({
             <OfferLine
               key={offer.id}
               offer={offer}
+              oldAfter={oldAfter}
               isChoosing={choosing === offer.id}
               onChoose={() => choose(offer)}
               onDelete={() => remove(offer)}

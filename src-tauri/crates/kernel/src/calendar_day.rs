@@ -113,6 +113,13 @@ impl CalendarDay {
             .expect("the days from 1970 to a day of the years 1 to 9999 fit an i32")
     }
 
+    /// How many days the day is before another, as the age of a price on the day it is read:
+    /// none for that day or one after it.
+    #[must_use]
+    pub fn days_before(&self, later: &Self) -> u32 {
+        u32::try_from(later.days_since_1970() - self.days_since_1970()).unwrap_or(0)
+    }
+
     /// The day before this one: the last of the previous month before the first of a month.
     pub fn previous(&self) -> Self {
         Self(

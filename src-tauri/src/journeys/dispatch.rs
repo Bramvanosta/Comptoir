@@ -24,14 +24,15 @@ use crate::commands::{
     list_shown_articles_inner, list_shown_changes_inner, list_shown_offers_of_article_inner,
     list_shown_purchase_prices_of_offer_inner, list_shown_recipes_inner,
     list_shown_suppliers_inner, move_category_inner, move_step_on_its_page_inner,
-    name_assistant_inner, nudge_component_quantity_inner, read_appearance_inner,
-    read_article_on_its_page_inner, read_article_uses_inner, read_assistant_settings_inner,
-    read_expanded_recipe_inner, read_last_export_inner, read_photo_reading_inner,
-    read_reading_photo_inner, read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner,
-    read_recipe_uses_inner, read_shown_recipe_sheet_inner, read_sidebar_inner, read_supplier_inner,
+    name_assistant_inner, nudge_component_quantity_inner, product_page_of_offer_inner,
+    read_appearance_inner, read_article_on_its_page_inner, read_article_uses_inner,
+    read_assistant_settings_inner, read_expanded_recipe_inner, read_last_export_inner,
+    read_old_price_setting_inner, read_photo_reading_inner, read_reading_photo_inner,
+    read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner,
+    read_shown_recipe_sheet_inner, read_sidebar_inner, read_supplier_inner,
     read_unit_price_of_article_inner, remove_assistant_key_inner, remove_component_inner,
     remove_purchase_price_inner, remove_step_on_its_page_inner, save_assistant_key_inner,
-    start_photo_reading_inner,
+    set_old_price_after_inner, start_photo_reading_inner,
 };
 use crate::commands::{
     choose_automatic_update_check_inner, read_update_ready_inner, read_updates_inner,
@@ -103,6 +104,13 @@ routes! { shell;
         let folder = crate::export::folder_of_the_data(&shell.database);
         answer(choose_appearance_inner(folder, appearance))
     };
+    "read_old_price_setting" () => {
+        answer(read_old_price_setting_inner(crate::export::folder_of_the_data(&shell.database)))
+    };
+    "set_old_price_after" (days) => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        answer(set_old_price_after_inner(folder, String::as_str(&days)))
+    };
     "name_assistant" (declared, name) => {
         let folder = crate::export::folder_of_the_data(&shell.database);
         answer(name_assistant_inner(folder, String::as_str(&declared), String::as_str(&name)))
@@ -145,6 +153,12 @@ routes! { shell;
         answer(change_offer_inner(&shell.purchasing.ports(), id, change).await)
     };
     "delete_offer" (id) => answer(delete_offer_inner(&shell.purchasing.ports(), id).await);
+    // The page of the journeys opens no browser: the link of the offer is read, and opened nowhere.
+    "open_product_page" (id) => {
+        answer(
+            product_page_of_offer_inner(&shell.purchasing.ports(), id).await.map(|_link| ()),
+        )
+    };
     "list_purchase_prices_of_offer" (offer_id) => {
         answer(list_shown_purchase_prices_of_offer_inner(&shell.purchasing.ports(), offer_id).await)
     };
