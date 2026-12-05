@@ -19,6 +19,21 @@ export const catalog = {
     activity: "Activité",
     settings: "Réglages",
   },
+  // "Aller à…" (⌘K), its palette over the content (CPT-25.25).
+  goTo: {
+    label: "Aller à",
+    field: "Chercher une recette, une catégorie, un article ou une commande",
+    close: "Échap",
+    open: "Ouvrir",
+    choose: "↑ ↓ pour choisir",
+    opens: "⏎ pour ouvrir",
+    found_one: "{{count}} résultat",
+    found_other: "{{count}} résultats",
+    none: "Aucun résultat",
+    failed: "La recherche n'a pas pu se faire. Réessaie dans un instant.",
+    exportFailed: "L'export n'a pas pu commencer. Réessaie dans un instant.",
+    importFailed: "L'import n'a pas pu commencer. Réessaie dans un instant.",
+  },
   notFound: {
     title: "Page introuvable",
     home: "Revenir à l'accueil",

@@ -12,6 +12,7 @@
 @import "./inline-field/inline-field.css";
 @import "./select/select.css";
 @import "./proposal-field/proposal-field.css";
+@import "./command-palette/command-palette.css";
 @import "./panel/panel.css";
 @import "./section/section.css";
 @import "./list/list.css";

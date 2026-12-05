@@ -1075,7 +1075,7 @@ export type OffersWithTheirUnitPrices = {
 export type PackDoesNotConvert = "pack_does_not_convert";
 
 /**  An action "Aller à…" runs, which the interface does as its button or its menu item does. */
-export type PaletteAction = "new_recipe" | "new_article" | "new_category" | "new_supplier" | "export" | "import" | "settings";
+export type PaletteAction = "new_recipe" | "new_article" | "new_supplier" | "export" | "import" | "settings";
 
 /**
  *  A photo given to read: by the path of a file the open panel answered, or by its bytes in base
@@ -1420,8 +1420,11 @@ export type RecipesInTheSidebar = {
 	categories: CategoryChip[],
 };
 
-/**  A group of results, in the order the search answers them. */
-export type ResultGroup = "recipes" | "categories" | "articles" | "actions";
+/**
+ *  A group of results, in the order the search answers them; the categories found are in the
+ *  group of the recipes, after them, as Prune A draws them.
+ */
+export type ResultGroup = "recipes" | "articles" | "actions";
 
 /**
  *  Why a line of the draft is to review: a line read as illegible, a line without a quantity, a
@@ -1432,13 +1435,16 @@ export type ReviewReason = "illegible" | "no_quantity" | "unknown_unit" | "anoth
 
 /**
  *  A result: what it opens or runs, the key of its icon, its name, and its detail written
- *  (`catégorie, 4 recettes`, `0,28 € / pièce`), `null` when it has none.
+ *  (`catégorie, 4 recettes`, `0,28 € / pièce`), `null` when it has none. `colour` is the colour of
+ *  the category of a recipe, or of a category found, which its badge takes; `null` for a recipe in
+ *  no category, an article (its icon gives its hue) and an action.
  */
 export type SearchResult = {
 	found: Found,
 	icon: string,
 	name: string,
 	detail: string | null,
+	colour: CategoryColour | null,
 };
 
 /**  The results of a search, grouped, a group kept only with a result; none when nothing matches. */

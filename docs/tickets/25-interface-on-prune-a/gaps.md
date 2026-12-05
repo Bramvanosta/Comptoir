@@ -428,7 +428,7 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 ### G-25.25-1
 - Ticket: CPT-25.25
 - Gap: A category found has its own group "Catégories" in the core, where the mockup puts it under "Recettes".
-- Followed: Follow the mockup: the core puts the categories under "Recettes".
+- Followed: Follow the mockup: the core puts the categories under "Recettes", after the recipes, done when CPT-25.25 was chained on CPT-25.24.
 - Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
 - Built: evidence/25.25/recipes-list-palette-light-1280.png
 
@@ -442,7 +442,7 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 ### G-25.25-3
 - Ticket: CPT-25.25
 - Gap: The core lists "Nouvelle catégorie", but no screen creates a category outside a recipe; the palette hides it.
-- Followed: The core stops listing it until such a place exists.
+- Followed: The core stops listing it until such a place exists, done when CPT-25.25 was chained on CPT-25.24.
 - Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
 - Built: evidence/25.25/recipes-list-palette-light-1280.png
 

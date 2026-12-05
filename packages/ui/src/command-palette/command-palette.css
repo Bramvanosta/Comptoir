@@ -1,0 +1,172 @@
+/* Prune A's `CommandPalette` (`pa-palette`): 640 wide, 112 points under the top of the window,
+   centred on the content column, the sidebar's width left of it; its results scroll inside it past
+   the height of the window. Safari 13.1 has no gap in a flex container: the margins space it. */
+.ui-palette {
+  position: fixed;
+  top: 112px;
+  left: calc(50% + var(--size-sidebar) / 2);
+  z-index: var(--layer-overlay);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 640px;
+  max-height: calc(100vh - 112px - var(--space-24));
+  margin-left: -320px;
+  overflow: hidden;
+  border-radius: var(--radius-12);
+  background: var(--surface);
+  box-shadow: var(--shadow-sheet);
+  color: var(--fg);
+  outline: 0;
+}
+
+/* The glass, the text typed at 20 with the accent's caret, and the key that closes it. */
+.ui-palette-query {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 56px;
+  padding: 0 var(--space-16) 0 var(--space-20);
+  border-bottom: 1px solid var(--line);
+}
+
+.ui-palette-search {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-right: var(--space-12);
+}
+
+.ui-palette-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  caret-color: var(--accent);
+  font: inherit;
+  font-size: 20px;
+  outline: 0;
+  -webkit-appearance: none;
+}
+
+.ui-palette-query > .ui-kbd {
+  flex: none;
+  margin-left: var(--space-12);
+}
+
+.ui-palette-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  outline: 0;
+}
+
+/* The title of a group: `pa-palette h6`. */
+.ui-palette-title {
+  margin: var(--space-12) var(--space-20) var(--space-6);
+  color: var(--muted);
+  font-size: var(--caption-size);
+  font-weight: 600;
+  line-height: 16px;
+}
+
+/* A result, 44 high, its badge or its icon, its name, and at its end its detail and its keys. */
+.ui-palette-result {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin: 0 var(--space-8);
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-8);
+  cursor: pointer;
+}
+
+/* The result Return chooses, in the soft accent. */
+.ui-palette-result[data-highlighted] {
+  background: var(--selected);
+}
+
+.ui-palette-result > .ui-badge {
+  flex: none;
+  margin-right: var(--space-12);
+}
+
+/* A command's icon, bare, 18 wide with 3 points on each side. */
+.ui-palette-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0 calc(3px + var(--space-12)) 0 3px;
+  color: var(--muted);
+}
+
+.ui-palette-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-palette-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: var(--space-12);
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+
+.ui-palette-detail + .ui-kbd {
+  margin-left: var(--space-6);
+}
+
+/* Nothing found, or what could not be done, where the results would be. */
+.ui-palette-none,
+.ui-palette-notice {
+  margin: var(--space-12) var(--space-20) 0;
+  font-size: var(--caption-size);
+  line-height: 16px;
+}
+
+.ui-palette-none {
+  color: var(--muted);
+}
+
+.ui-palette-notice {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+/* What the keys do, at its foot: `pa-palette-foot`. */
+.ui-palette-hints {
+  display: flex;
+  flex: none;
+  margin: var(--space-8) 0 0;
+  padding: var(--space-10) var(--space-20);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 16px;
+}
+
+.ui-palette-hints > * + * {
+  margin-left: var(--space-16);
+}
+
+/* Said to assistive technology alone: the palette shows the results. */
+.ui-palette-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
