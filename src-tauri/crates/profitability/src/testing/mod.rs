@@ -1,15 +1,20 @@
 //! For tests only (feature `test-support`): the recipes and the articles to cost kept in memory, as
-//! Recipes and Purchasing would read them; the builders of the venue, of a fixed charge and of the
-//! dated settings of the work, their stores in memory and the contract suites every adapter of
-//! their ports passes; the three kept behind one unit, as one database keeps them.
+//! Recipes and Purchasing would read them; the builders of the venue, of a fixed charge, of the
+//! dated settings of the work, of an appliance and of a dated price of the kWh, their stores in
+//! memory and the contract suites every adapter of their ports passes; the venue, the fixed charges
+//! and the settings of the work kept behind one unit, as one database keeps them.
 
+mod appliances;
 pub mod contract;
 mod fixed_charges;
+mod kwh_prices;
 mod venue;
 mod venue_settings;
 mod work_settings;
 
+pub use appliances::{ApplianceBuilder, InMemoryAppliances, an_appliance, an_appliance_id};
 pub use fixed_charges::{FixedChargeBuilder, InMemoryFixedCharges, a_fixed_charge, an_amount_id};
+pub use kwh_prices::{InMemoryKwhPrices, a_kwh_price_id, kwh_price_from, kwh_price_of};
 pub use venue::{InMemoryVenue, VenueBuilder, a_venue};
 pub use venue_settings::InMemoryVenueSettings;
 pub use work_settings::{

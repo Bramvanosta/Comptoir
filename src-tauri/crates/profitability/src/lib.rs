@@ -15,13 +15,26 @@
 //! removed and read on a day through their use cases, each write journaled as
 //! `target-hourly-rate` or `production-hours`. The hourly cost of the workshop on a day: the fixed
 //! charges per month of that day divided by the production hours of the month of that day, exact,
-//! with its two parts, read through its use case, or the production hours missing that day.
+//! with its two parts, read through its use case, or the production hours missing that day. The
+//! appliances of the venue: each a name, a rated power in kW and a utilisation in percent, 100 %
+//! until it is known; created, renamed and changed through their use cases, never deleted in M2,
+//! each write journaled as `appliance`. The price of the kWh excluding tax, dated with its
+//! history as the settings of the work are; set from a day, corrected, removed and read on a day
+//! through its use cases, each write journaled as `kwh-price`.
 
 mod application;
 mod domain;
 #[cfg(feature = "test-support")]
 pub mod testing;
 
+pub use application::appliance_ports::{
+    ApplianceAddition, ApplianceReading, ApplianceRenaming, ApplianceRepository,
+};
+pub use application::appliances::{
+    APPLIANCE_OBJECT_KIND, AppliancePorts, ApplianceWithIdsPorts, ChangeApplianceRequest,
+    CreateApplianceRequest, RenameApplianceRequest, change_appliance, create_appliance,
+    read_appliances, rename_appliance,
+};
 pub use application::fixed_charge_ports::{
     FixedChargeAddition, FixedChargeAmountAddition, FixedChargeReading, FixedChargeRenaming,
     FixedChargeRepository,
@@ -34,6 +47,11 @@ pub use application::fixed_charges::{
     add_fixed_charge_amount, correct_fixed_charge_amount, create_fixed_charge, delete_fixed_charge,
     read_fixed_charges, remove_fixed_charge_amount, rename_fixed_charge,
 };
+pub use application::kwh_price::{
+    CorrectKwhPriceRequest, KWH_PRICE_OBJECT_KIND, RemoveKwhPriceRequest, SetKwhPriceRequest,
+    correct_kwh_price, read_kwh_price, remove_kwh_price, set_kwh_price,
+};
+pub use application::kwh_price_ports::{KwhPriceReading, KwhPriceRepository};
 pub use application::recipe_costs::{
     ArticlesToCost, CostReadFailure, ReadRecipeCostOutcome, RecipeCostPorts, RecipesToCost,
     list_recipe_costs, read_recipe_cost, unknown_recipe_to_cost_message,
@@ -60,6 +78,11 @@ pub use application::work_settings::{
 pub use application::workshop_hourly_cost::{
     ReadWorkshopHourlyCostPorts, WorkshopHourlyCostOnADay, read_workshop_hourly_cost,
 };
+pub use domain::appliance::{
+    APPLIANCE_NAME_ALREADY_USED_MESSAGE, Appliance, ApplianceChange, ApplianceDescription,
+    ApplianceField, ApplianceId, ApplianceOutcome, FULL_UTILISATION_PERCENT,
+    POWER_NOT_ABOVE_ZERO_MESSAGE, UTILISATION_MESSAGE, unknown_appliance_message,
+};
 pub use domain::fixed_charge::{
     ChargePeriod, FixedCharge, FixedChargeAmount, FixedChargeAmountCorrection,
     FixedChargeAmountDescription, FixedChargeAmountId, FixedChargeAmountRemoval,
@@ -69,6 +92,7 @@ pub use domain::fixed_charge::{
     unknown_fixed_charge_message,
 };
 pub use domain::incomplete_cost::{MissingItem, MissingItemReason, NamedToCost, PathToCost};
+pub use domain::kwh_price::{KWH_PRICE_NOT_ABOVE_ZERO_MESSAGE, KwhPrice, KwhPriceId};
 pub use domain::material_cost::{
     ArticlePrice, ArticleToCost, ComponentToCost, CostFault, CostLine, IngredientLine,
     IngredientToCost, LineCost, MaterialCost, MissingCost, NestedRecipeLine, NestedRecipeToCost,

@@ -1364,6 +1364,26 @@ fields `date`, `hoursPerWeek` (the exact wire form of a ratio) and `weeksPerYear
 number). Their contract suite (`work_settings_contract!`) runs in memory and on SQLite (see
 "Since CPT-12.7"); their commands are CPT-12.8.
 
+Since CPT-11.2 the appliances of the venue are objects of `comptoir-profitability`
+(`domain/appliance.rs`): an appliance (`Appliance`) holds a name of one line, which belongs to one
+appliance whatever its accents and the case of its letters (`folded_name`), its rated power in kW
+above zero and its utilisation in percent above 0 and 100 at most, 100 when none is given, both
+exact ratios; `share_of_its_power` gives the utilisation as a share. The use cases
+(`application/appliances.rs`) create an appliance, rename it and change its power and its
+utilisation (`change_appliance`, a field not given keeping its value), each in one unit that reads
+the appliance for a change first (`ApplianceRepository`), and read the appliances in the order of
+their names (`ApplianceReading`). No appliance is deleted in M2 (Q-1105). Each refusal is an
+`ApplianceOutcome` with its field. Journaled: object kind `appliance`, fields `name`, `power` and
+`utilisation`, the two numbers in the exact wire form of a ratio. The price of the kWh
+(`domain/kwh_price.rs`, `KwhPrice`) is a third dated setting of the venue (`WorkSetting::KwhPrice`),
+an amount excluding tax above zero with its history (`History<KwhPrice>`), the price of a day the
+latest dated that day or before, or missing (`MissingWorkSetting`); its use cases
+(`application/kwh_price.rs`) share the body of those of the settings of the work through their
+private traits, behind ports of their own (`KwhPriceRepository`, `KwhPriceReading`). Journaled:
+object kind `kwh-price`, fields `date` and `amount`. Their contract suites
+(`appliances_contract!`, `kwh_prices_contract!`) run in memory; their SQLite adapters, operations
+and commands are CPT-11.8.
+
 Since CPT-12.3 the hourly cost of the workshop is a value of `comptoir-profitability`
 (`WorkshopHourlyCost`), computed and never stored: on a day, the fixed charges per month of that
 day (`total_per_month_on`) divided by the production hours of the month of that day

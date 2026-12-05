@@ -20,7 +20,7 @@ pub fn a_production_hours_id(number: u16) -> ProductionHoursId {
     Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0b00 + u128::from(number)).into()
 }
 
-fn day(text: &str) -> CalendarDay {
+pub(super) fn day(text: &str) -> CalendarDay {
     CalendarDay::parse(text).unwrap_or_else(|refusal| panic!("{text}: {}", refusal.message))
 }
 
@@ -71,7 +71,7 @@ pub(super) fn history_of<V: WorkSettingValue>(
     History::of(values.to_vec()).map_err(|refusal| InMemoryFailure(refusal.message))
 }
 
-fn add<V: WorkSettingValue>(
+pub(super) fn add<V: WorkSettingValue>(
     values: &mut Vec<Dated<V>>,
     value: &Dated<V>,
 ) -> Result<DatedValueAddition, InMemoryFailure> {
@@ -88,7 +88,7 @@ fn add<V: WorkSettingValue>(
     Ok(DatedValueAddition::Added)
 }
 
-fn replace<V: WorkSettingValue>(values: &mut [Dated<V>], value: &Dated<V>) -> bool {
+pub(super) fn replace<V: WorkSettingValue>(values: &mut [Dated<V>], value: &Dated<V>) -> bool {
     match values.iter_mut().find(|kept| kept.id() == value.id()) {
         Some(kept) => {
             *kept = value.clone();
@@ -98,7 +98,7 @@ fn replace<V: WorkSettingValue>(values: &mut [Dated<V>], value: &Dated<V>) -> bo
     }
 }
 
-fn remove<V: WorkSettingValue>(values: &mut Vec<Dated<V>>, id: V::Id) -> bool {
+pub(super) fn remove<V: WorkSettingValue>(values: &mut Vec<Dated<V>>, id: V::Id) -> bool {
     let before = values.len();
     values.retain(|kept| kept.id() != id);
     values.len() != before
