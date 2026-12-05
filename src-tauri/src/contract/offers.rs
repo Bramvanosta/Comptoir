@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
 
-use super::articles::{ArticleUnitPrice, Named, ShownUnitPrice};
+use super::articles::{ArticleUnitPrice, Named, ShownUnitPrice, ShownWeight};
 use super::quantity::{Quantity, Ratio, TypedQuantity};
 use super::reading::{given, present};
 
@@ -92,7 +92,8 @@ pub struct OfferDifference {
 /// (`Plaque de 1 kg`), the amount of its current price (`9,40 €`), `null` without one, the unit
 /// price the article has from it, and its difference to the preferred offer, `null` for the
 /// preferred offer itself, for an offer or a preferred offer without a unit price, and when the
-/// preferred offer costs nothing, which no percentage compares with.
+/// preferred offer costs nothing, which no percentage compares with. The size of its pack and its
+/// name as the fields of its change hold them (`2,5` and `kilogram`, `seau`), and its details.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownOffer {
@@ -100,6 +101,8 @@ pub struct ShownOffer {
     pub supplier: Named,
     pub is_preferred: bool,
     pub pack: String,
+    pub pack_size_held: ShownWeight,
+    pub pack_name: Option<String>,
     pub pack_starting_a_sentence: String,
     pub current_price: Option<String>,
     pub unit_price: ShownUnitPrice,

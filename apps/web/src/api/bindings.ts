@@ -51,6 +51,8 @@ export const commands = {
 	changeOffer: (id: string, change: OfferChange, options?: InvokeOptions) => typedError<Offer, ErrorDto>(__TAURI_INVOKE("change_offer", { id, change }, options)),
 	/**  Deletes an offer with its prices. */
 	deleteOffer: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("delete_offer", { id }, options)),
+	/**  Opens the page of the product of an offer in the default browser of the Mac. */
+	openProductPage: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_product_page", { id }, options)),
 	/**  The purchase prices of an offer as the panel of the prices shows them, from the earliest. */
 	listPurchasePricesOfOffer: (offerId: string, options?: InvokeOptions) => typedError<ShownPurchasePrices, ErrorDto>(__TAURI_INVOKE("list_purchase_prices_of_offer", { offerId }, options)),
 	/**  Adds a dated purchase price to an offer. */
@@ -1739,13 +1741,16 @@ export type ShownJournalPage = {
  *  (`Plaque de 1 kg`), the amount of its current price (`9,40 €`), `null` without one, the unit
  *  price the article has from it, and its difference to the preferred offer, `null` for the
  *  preferred offer itself, for an offer or a preferred offer without a unit price, and when the
- *  preferred offer costs nothing, which no percentage compares with.
+ *  preferred offer costs nothing, which no percentage compares with. The size of its pack and its
+ *  name as the fields of its change hold them (`2,5` and `kilogram`, `seau`), and its details.
  */
 export type ShownOffer = {
 	id: string,
 	supplier: Named,
 	isPreferred: boolean,
 	pack: string,
+	packSizeHeld: ShownWeight,
+	packName: string | null,
 	packStartingASentence: string,
 	currentPrice: string | null,
 	unitPrice: ShownUnitPrice,

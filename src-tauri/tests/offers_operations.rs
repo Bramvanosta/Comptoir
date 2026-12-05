@@ -13,7 +13,7 @@ use comptoir_kernel::Unit;
 use comptoir_lib::commands::{
     add_offer_inner, add_purchase_price_inner, change_offer_inner, choose_preferred_offer_inner,
     create_article_inner, create_supplier_inner, delete_offer_inner, list_offers_of_article_inner,
-    list_shown_offers_of_article_inner, read_article_inner,
+    list_shown_offers_of_article_inner, product_page_of_offer_inner, read_article_inner,
 };
 use comptoir_lib::contract::{ErrorDto, OfferAddition, OfferChange, PreferredOfferChoice};
 use serde_json::{Value, json};
@@ -661,7 +661,14 @@ async fn rc5_b_changes_the_details_of_an_offer_answers_them_and_refuses_a_link_t
     )
     .await;
     let too_long = changed(&station, FIRST_OFFER, json!({ "brand": "a".repeat(61) })).await;
-    let removed = changed(&station, FIRST_OFFER, json!({ "note": null, "label": "" })).await;
+    let page = as_json(product_page_of_offer_inner(&station.ports(), id_of(FIRST_OFFER)).await);
+    let removed = changed(
+        &station,
+        FIRST_OFFER,
+        json!({ "note": null, "label": "", "link": null }),
+    )
+    .await;
+    let no_page = as_json(product_page_of_offer_inner(&station.ports(), id_of(FIRST_OFFER)).await);
 
     assert_eq!(
         change.map(|offer| offer["details"].clone()),
@@ -687,9 +694,14 @@ async fn rc5_b_changes_the_details_of_an_offer_answers_them_and_refuses_a_link_t
             "brand": "Marque exemple",
             "range": "Inaya 65 %, pistoles",
             "label": null,
-            "link": "https://epicerie-exemple.fr/inaya-65",
+            "link": null,
             "note": null,
         }))
+    );
+    assert_eq!(page, Ok(json!("https://epicerie-exemple.fr/inaya-65")));
+    assert_eq!(
+        no_page.map_err(|refusal| refusal["data"].clone()),
+        Err(json!({ "field": "link" }))
     );
 }
 
@@ -854,6 +866,8 @@ async fn cpt_23_5_ac1_ac3_answers_each_offer_its_pack_its_price_and_unit_price_w
             "isPreferred": true,
             "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
             "pack": "plaque de 1 kg",
+            "packSizeHeld": { "value": "1", "unit": "kilogram" },
+            "packName": "plaque",
             "packStartingASentence": "Plaque de 1 kg",
             "currentPrice": "9,40\u{a0}€",
             "unitPrice": {
@@ -883,6 +897,8 @@ async fn cpt_23_5_ac1_ac3_answers_each_offer_its_pack_its_price_and_unit_price_w
             "isPreferred": false,
             "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
             "pack": "500 g",
+            "packSizeHeld": { "value": "500", "unit": "gram" },
+            "packName": null,
             "packStartingASentence": "500 g",
             "currentPrice": "4,94\u{a0}€",
             "unitPrice": {

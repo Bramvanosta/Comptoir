@@ -29,6 +29,7 @@ import {
   type LastExportShown,
   type Offer,
   type OfferAddition,
+  type OfferChange,
   type OffersWithTheirUnitPrices,
   type PhotoGiven,
   type PhotoReading,
@@ -310,6 +311,11 @@ export const desktopApi = {
     choice: PreferredOfferChoice,
   ): Promise<OffersWithTheirUnitPrices> =>
     answered(() => commands.choosePreferredOffer(articleId, choice)),
+  /** Changes the fields given of an offer, its pack and its details, and answers it. */
+  changeOffer: (id: string, change: OfferChange): Promise<Offer> =>
+    answered(() => commands.changeOffer(id, change)),
+  /** Opens the page of the product of an offer in the default browser. */
+  openProductPage: (id: string): Promise<null> => answered(() => commands.openProductPage(id)),
   /** Deletes an offer with its prices. */
   deleteOffer: (id: string): Promise<null> => answered(() => commands.deleteOffer(id)),
   /**

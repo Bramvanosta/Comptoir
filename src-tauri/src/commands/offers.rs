@@ -8,7 +8,8 @@ use std::fmt::Display;
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
     Amount, CalendarDay, Name, Ratio as Exact, Refusal, Sign, Unit, shown_amount,
-    shown_by_reference_unit, shown_percent, shown_quantity, shown_unit_price_amount,
+    shown_by_reference_unit, shown_percent, shown_quantity, shown_quantity_value,
+    shown_unit_price_amount,
 };
 use comptoir_purchasing::{
     self as purchasing, AddOfferOutcome, AddOfferPorts, AddOfferRequest, ArticleUses as UsesPort,
@@ -30,7 +31,7 @@ use super::unit_prices::unit_price_of;
 use crate::contract::{
     CurrentPrice, DifferenceWay, ErrorDto, Named, Offer, OfferAddition, OfferChange, OfferDetails,
     OfferDifference, OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice,
-    Quantity, Ratio, ShownOffer, ShownOffers, TypedRefusal, sentence_of,
+    Quantity, Ratio, ShownOffer, ShownOffers, ShownWeight, TypedRefusal, sentence_of,
 };
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 
@@ -269,6 +270,35 @@ where
                 ChangeOfferOutcome::UnknownOffer => ErrorDto::UnknownOffer { message },
             }
         })
+}
+
+/// The link to the page of the product of the offer that has the identifier, as the core keeps
+/// it: an address of the web, `https://` or `http://`; the refusal of an offer unknown, or that has
+/// no link.
+pub async fn product_page_of_offer_inner<U, A, R, E>(
+    ports: &PurchasingPorts<'_, U, A, R>,
+    id: Uuid,
+) -> Result<String, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    E: Display,
+{
+    let offer_id = id.into();
+    let offer = ports
+        .unit
+        .find_offer(offer_id)
+        .await
+        .map_err(ErrorDto::database)?;
+    let Some(offer) = offer else {
+        return Err(ErrorDto::UnknownOffer {
+            message: sentence_of(&format!("no offer has the identifier {id}")),
+        });
+    };
+    offer
+        .details()
+        .link
+        .clone()
+        .ok_or_else(|| ErrorDto::invalid_input("link", "the offer has no link to a page"))
 }
 
 /// Deletes the offer that has the identifier with its prices, when it is not the preferred one of
@@ -511,6 +541,11 @@ fn shown_offer(listed: &ListedOffer, preferred: Option<&Exact>, today: &Calendar
             name: listed.supplier_name.value().to_string(),
         },
         is_preferred: listed.offer.is_preferred(),
+        pack_size_held: ShownWeight {
+            value: shown_quantity_value(listed.offer.pack().size().value()),
+            unit: listed.offer.pack().size().unit().into(),
+        },
+        pack_name: listed.offer.pack().name().map(str::to_string),
         pack_starting_a_sentence: starting_a_sentence(&pack),
         pack,
         current_price: listed
@@ -577,6 +612,21 @@ pub mod tauri_commands {
         change: OfferChange,
     ) -> Result<Offer, ErrorDto> {
         super::change_offer_inner(&purchasing.ports(), id, change).await
+    }
+
+    /// Opens the page of the product of an offer in the default browser of the Mac.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn open_product_page(
+        app: tauri::AppHandle,
+        purchasing: State<'_, Purchasing>,
+        id: Uuid,
+    ) -> Result<(), ErrorDto> {
+        use tauri_plugin_opener::OpenerExt;
+        let link = super::product_page_of_offer_inner(&purchasing.ports(), id).await?;
+        app.opener()
+            .open_url(link, None::<&str>)
+            .map_err(|error| ErrorDto::invalid_input("link", &error.to_string()))
     }
 
     /// Deletes an offer with its prices.

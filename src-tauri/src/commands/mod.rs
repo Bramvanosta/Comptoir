@@ -64,7 +64,7 @@ pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inne
 pub use menus::{enable_menu_items_inner, open_recipe_card_menu_inner};
 pub use offers::{
     add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
-    list_offers_of_article_inner, list_shown_offers_of_article_inner,
+    list_offers_of_article_inner, list_shown_offers_of_article_inner, product_page_of_offer_inner,
 };
 #[cfg(feature = "desktop")]
 pub use photo_reading::tauri_commands as photo_reading_commands;
@@ -136,6 +136,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             offers::tauri_commands::choose_preferred_offer,
             offers::tauri_commands::change_offer,
             offers::tauri_commands::delete_offer,
+            offers::tauri_commands::open_product_page,
             purchase_prices::tauri_commands::list_purchase_prices_of_offer,
             purchase_prices::tauri_commands::add_purchase_price,
             purchase_prices::tauri_commands::correct_purchase_price,

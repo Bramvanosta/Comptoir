@@ -616,6 +616,31 @@ export const catalog = {
       choosing: "Choix en cours…",
       chosen: "L'offre {{offer}} est retenue.",
       deleteOfferNamed: "Supprimer l'offre {{offer}}",
+      // The menu "…" of an offer, its entries, the link of its card, and its form in a popover.
+      offerActions: "Autres actions, l'offre {{offer}}",
+      deleteOffer: "Supprimer l'offre",
+      openProductPage: "Ouvrir la page du produit",
+      productPage: "Page du produit",
+      pageNotOpened: "La page du produit n'a pas pu être ouverte.",
+      offerChanged: "L'offre de {{supplier}} est enregistrée.",
+      offerEdit: {
+        open: "Modifier l'offre…",
+        title: "Offre de {{supplier}}",
+        packName: "Nom du conditionnement",
+        brand: "Marque",
+        range: "Gamme",
+        label: "Label",
+        labelHint: "Bio, Label Rouge, AOP… Un texte libre.",
+        link: "Page du produit",
+        note: "Note",
+        refused: {
+          brand: "Écris une marque d'une ligne, de 60 caractères au plus.",
+          range: "Écris une gamme d'une ligne, de 60 caractères au plus.",
+          label: "Écris un label d'une ligne, de 60 caractères au plus.",
+          link: "Écris l'adresse d'une page, comme https://exemple.fr/produit.",
+          note: "Écris une note d'une ligne, de 120 caractères au plus.",
+        },
+      },
       offerIsPreferred:
         "L'offre retenue ne peut pas être supprimée tant que l'article a d'autres offres : retiens-en d'abord une autre.",
       // The recipes an ingredient of is costed at the offer, as the core writes them.

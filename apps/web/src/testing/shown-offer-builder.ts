@@ -56,6 +56,8 @@ class ShownOfferBuilder {
     supplier: { id: "00000000-0000-4000-8000-0000000007f1", name: "Laiterie exemple" },
     isPreferred: true,
     pack: "plaque de 1 kg",
+    packSizeHeld: { value: "1", unit: "kilogram" },
+    packName: "plaque",
     packStartingASentence: "Plaque de 1 kg",
     currentPrice: "9,40 €",
     unitPrice: pricedUnit("9,40 € / kg", "12 nov. 2026"),
@@ -82,6 +84,12 @@ class ShownOfferBuilder {
   /** The pack as the core writes it, and as it writes it at the start of a sentence. */
   inAPack(pack: string, packStartingASentence: string): this {
     this.#offer = { ...this.#offer, pack, packStartingASentence };
+    return this;
+  }
+
+  /** The size of its pack and its name as the fields of its change hold them: `heldAs("3", "kilogram", "seau")`. */
+  heldAs(value: string, unit: ShownOffer["packSizeHeld"]["unit"], packName: string | null): this {
+    this.#offer = { ...this.#offer, packSizeHeld: { value, unit }, packName };
     return this;
   }
 

@@ -103,6 +103,16 @@ export function ArticleOffers({
     lines.current.get(offer.id)?.focus();
   }
 
+  /** Reads the offers again once one is changed, and says so, the focus back on its card. */
+  async function changed(offer: Offer): Promise<void> {
+    setRefusal(undefined);
+    if ((await onChanged()) === undefined) {
+      return;
+    }
+    onSaid(t("purchasing.article.offerChanged", { supplier: offer.supplier.name }));
+    lines.current.get(offer.id)?.focus();
+  }
+
   /**
    * Hides the offer at once behind the banner that brings it back, as the deletion of an article
    * (decisions.md, "Every deletion behind its banner"); the deletion is sent once the banner
@@ -152,6 +162,10 @@ export function ArticleOffers({
               isChoosing={choosing === offer.id}
               onChoose={() => choose(offer)}
               onDelete={() => remove(offer)}
+              onChanged={() => {
+                void changed(offer);
+              }}
+              onNotOpened={() => setRefusal(t("purchasing.article.pageNotOpened"))}
               ref={(line) => {
                 if (line === null) {
                   lines.current.delete(offer.id);

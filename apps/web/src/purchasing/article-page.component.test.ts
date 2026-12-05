@@ -94,12 +94,25 @@ const chip = (page: Page, name: string) =>
 /** The lines of the offers, in their order. */
 const offerLines = (page: Page) =>
   page.getByRole("region", { name: /^Offres/u }).getByRole("listitem");
-/** What a line says under its supplier, as its text is, spaces that never break included. */
+/**
+ * What a card says under its supplier, its pack and its price then its difference on a line of its
+ * own, as their text is, spaces that never break included.
+ */
 const descriptionOf = (page: Page, line: number) =>
   offerLines(page)
     .nth(line)
-    .locator(".ui-row-text small")
-    .evaluate((element) => element.textContent);
+    .locator(".offer-card-body")
+    .evaluate((body) =>
+      [body.querySelector(".offer-card-pack > span"), body.querySelector(".offer-difference")]
+        .map((element) => element?.textContent)
+        .filter((text) => text !== undefined)
+        .join("\n"),
+    );
+/** Deletes an offer from its menu "…", named by its supplier and its pack. */
+async function deleteTheOffer(page: Page, offer: string): Promise<void> {
+  await page.getByRole("button", { name: `Autres actions, l'offre ${offer}` }).click();
+  await page.getByRole("menuitem", { name: "Supprimer l'offre" }).click();
+}
 /** What the inspector says of a change, to assistive technology. */
 const said = (page: Page) =>
   page.getByRole("region", { name: "Inspecteur de l'article" }).getByRole("status");
@@ -991,14 +1004,12 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
 
 const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 
-test("rc5 entry 30: an offer whose bin is pressed leaves at once behind the banner, without a question; Annuler brings it back and sends nothing", async ({
+test("rc5 entry 30: an offer deleted from its menu leaves at once behind the banner, without a question; Annuler brings it back and sends nothing", async ({
   page,
 }) => {
   await openTheArticle(page, "offer-deletion-cancelled", OF_THE_MOCKUP);
 
-  await page
-    .getByRole("button", { name: "Supprimer l'offre Grossiste exemple, carton de 10 kg" })
-    .click();
+  await deleteTheOffer(page, "Grossiste exemple, carton de 10 kg");
 
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(banner(page)).toContainText("Offre supprimée : Grossiste exemple, carton de 10 kg.");
@@ -1022,9 +1033,7 @@ test("CPT-06.7 AC4, rc5 entry 30: an offer that is not the preferred one is dele
   });
   const readAgain = answerTheArticle(page, { ...OF_THE_MOCKUP, offers: [DAIRY] });
 
-  await page
-    .getByRole("button", { name: "Supprimer l'offre Grossiste exemple, carton de 10 kg" })
-    .click();
+  await deleteTheOffer(page, "Grossiste exemple, carton de 10 kg");
   await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
   await expect.poll(() => deleted.length).toBe(1);
@@ -1043,9 +1052,7 @@ test("CPT-06.7 AC4, rc5 entry 30: the deletion of the preferred offer of an arti
     refusal: { kind: "offer_is_preferred", message: MESSAGE },
   });
 
-  await page
-    .getByRole("button", { name: "Supprimer l'offre Laiterie exemple, plaque de 1 kg" })
-    .click();
+  await deleteTheOffer(page, "Laiterie exemple, plaque de 1 kg");
   await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
   await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
@@ -1074,9 +1081,7 @@ test("Recette rc.5 A: the deletion of an offer a recipe is costed at is refused 
     },
   });
 
-  await page
-    .getByRole("button", { name: "Supprimer l'offre Grossiste exemple, carton de 10 kg" })
-    .click();
+  await deleteTheOffer(page, "Grossiste exemple, carton de 10 kg");
   await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
   await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
@@ -1085,13 +1090,13 @@ test("Recette rc.5 A: the deletion of an offer a recipe is costed at is refused 
   await expect(offerLines(page)).toHaveCount(2);
 });
 
-test("Recette rc.5: the name of a supplier takes the whole width of its offer, Retenir and the bin beside the subtitle under it", async ({
+test("Recette rc.5 B: the name of a supplier is on one line with Retenir and the menu of its offer, what the offer says below on the whole width of its card", async ({
   page,
 }) => {
   await openTheArticle(page, "offer-name-whole", OF_THE_MOCKUP);
 
   const line = offerLines(page).nth(1);
-  const name = line.locator(".ui-row-text > b");
+  const name = line.locator(".offer-card-name");
   await expect(name).toHaveText("Grossiste exemple");
   const nameBox = await name.boundingBox();
   const lineHeight = await name.evaluate((element) =>
@@ -1099,7 +1104,14 @@ test("Recette rc.5: the name of a supplier takes the whole width of its offer, R
   );
   expect(nameBox?.height).toBeLessThanOrEqual(lineHeight);
   const choose = await line.getByRole("button", { name: /^Retenir/u }).boundingBox();
-  expect(choose?.y).toBeGreaterThanOrEqual((nameBox?.y ?? 0) + (nameBox?.height ?? 0));
+  const menu = await line.getByRole("button", { name: /^Autres actions/u }).boundingBox();
+  const pack = await line.locator(".offer-card-pack").boundingBox();
+  const card = await line.boundingBox();
+  expect(choose?.y).toBeLessThan((nameBox?.y ?? 0) + (nameBox?.height ?? 0));
+  expect(menu?.x).toBeGreaterThan(choose?.x ?? 0);
+  expect(pack?.y).toBeGreaterThanOrEqual((nameBox?.y ?? 0) + (nameBox?.height ?? 0));
+  // The width of the card within its padding of 16 on each side.
+  expect(pack?.width).toBeGreaterThanOrEqual((card?.width ?? 0) - 2 * 16 - 8);
 });
 
 test("Recette rc.5, entry 27: Sert dans shows each recipe as a row, its icon in the hue of its category, its category and the quantity of the article under its name, the whole row its link", async ({
@@ -1161,7 +1173,8 @@ async function openTheButterOfTheMockup(page: Page, state: string): Promise<void
   await openTheArticles(page, state, BUTTER_ROW);
 }
 
-const menuButton = (page: Page) => page.getByRole("button", { name: "Autres actions" });
+const menuButton = (page: Page) =>
+  page.getByRole("button", { name: "Autres actions", exact: true });
 const deleteEntry = (page: Page) => page.getByRole("menuitem", { name: "Supprimer l'article" });
 const rowsOfTheTable = (page: Page) =>
   page.getByRole("table", { name: "Articles" }).locator("tbody tr td:first-child b");
@@ -1543,7 +1556,7 @@ test("Recette rc.5, entry 31: the difference of an offer is read whole on its ow
   });
 
   for (const line of [1, 2]) {
-    const subtitle = offerLines(page).nth(line).locator(".ui-row-text small");
+    const subtitle = offerLines(page).nth(line).locator(".offer-card-body");
     expect(await subtitle.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
       true,
     );
@@ -1567,4 +1580,177 @@ test("Recette rc.5, entry 31: the difference of an offer is read whole on its ow
     await dearerDifference.evaluate((e) => getComputedStyle(e).color),
   );
   await keepScreen(page);
+});
+
+// B of the acceptance of 0.1.0-rc.5: the details of an offer, on the fictional chocolate of the
+// mockups Offre-menu and Offre-modifier.
+const CHOCOLATE = anArticle().named("Chocolat noir 64 %").build();
+const SUPERMARKET = aShownOffer()
+  .from("Supermarché exemple")
+  .inAPack("sachet de 1 kg", "Sachet de 1 kg")
+  .heldAs("1", "kilogram", "sachet")
+  .pricedAt("13,95 €")
+  .unitPricedAt("13,95 € / kg", "20 nov. 2026")
+  .detailed({ brand: "Marque exemple", range: "Dessert 64 %" })
+  .build();
+const DELICATESSEN = aShownOffer()
+  .withId("00000000-0000-4000-8000-0000000007b6")
+  .from("Épicerie fine exemple")
+  .inAPack("seau de 3 kg", "Seau de 3 kg")
+  .heldAs("3", "kilogram", "seau")
+  .pricedAt("52,62 €")
+  .unitPricedAt("17,54 € / kg", "20 nov. 2026")
+  .differing(more("25,7", "3,59 €"))
+  .detailed({
+    brand: "Marque exemple",
+    range: "Inaya 65 %, pistoles",
+    label: "bio",
+    link: "https://epicerie-exemple.fr/inaya-65",
+    note: "Épuisé en décembre",
+  })
+  .notPreferred()
+  .build();
+const CARTON = wholesaler()
+  .inAPack("carton de 5 kg", "Carton de 5 kg")
+  .pricedAt("74,00 €")
+  .unitPricedAt("14,80 € / kg", "3 nov. 2026")
+  .differing(more("6,1", "0,85 €"))
+  .build();
+const THE_CHOCOLATE: ArticleHeld = {
+  article: CHOCOLATE,
+  offers: [SUPERMARKET, DELICATESSEN, CARTON],
+  prices: itsPriceAlone(["13,95 €", "13,95"], ["20 nov. 2026", "20 nov."], [20_769, 1_395]),
+};
+const ITS_MENU = "Autres actions, l'offre Épicerie fine exemple, seau de 3 kg";
+
+test("Recette rc.5 B: an offer shows its brand, its range and its label as tags, the page of its product and its note, and its menu, as in the mockup Offre-menu", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-details", THE_CHOCOLATE);
+
+  const card = offerLines(page).nth(1);
+  await expect(card.locator(".offer-card-tag")).toHaveText([
+    "Marque exemple",
+    "Inaya 65 %, pistoles",
+    "bio",
+  ]);
+  await expect(card.getByRole("button", { name: "Page du produit" })).toBeVisible();
+  await expect(card.locator(".offer-card-note")).toHaveText("Épuisé en décembre");
+  await expect(offerLines(page).nth(0).locator(".offer-card-tag")).toHaveText([
+    "Marque exemple",
+    "Dessert 64 %",
+  ]);
+  await expect(offerLines(page).nth(2).locator(".offer-card-details")).toHaveCount(0);
+
+  await page.getByRole("button", { name: ITS_MENU }).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Modifier l'offre…",
+    "Ouvrir la page du produit",
+    "Supprimer l'offre",
+  ]);
+  await keepScreen(page);
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: "Autres actions, l'offre Grossiste exemple, carton de 5 kg" })
+    .click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Modifier l'offre…", "Supprimer l'offre"]);
+});
+
+test("Recette rc.5 B: the page of the product opens from the menu and from the link of the card", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-page", THE_CHOCOLATE);
+  const opened = answerCommand(page, {
+    command: "openProductPage",
+    arguments: [DELICATESSEN.id],
+    answer: null,
+  });
+
+  await page.getByRole("button", { name: ITS_MENU }).click();
+  await page.getByRole("menuitem", { name: "Ouvrir la page du produit" }).click();
+  await offerLines(page).nth(1).getByRole("button", { name: "Page du produit" }).click();
+
+  await expect.poll(() => opened.length).toBe(2);
+});
+
+const inThePopover = (page: Page) =>
+  page.getByRole("dialog", { name: "Offre de Épicerie fine exemple" });
+
+test("Recette rc.5 B: Modifier l'offre opens its form beside the card, each value as the offer holds it, as in the mockup Offre-modifier", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-edit", THE_CHOCOLATE);
+
+  await page.getByRole("button", { name: ITS_MENU }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
+
+  const form = inThePopover(page);
+  await expect(form.getByRole("textbox", { name: "Taille" })).toHaveValue("3");
+  await expect(form.getByRole("combobox", { name: "Unité" })).toHaveText(/kg/u);
+  await expect(form.getByRole("textbox", { name: "Nom du conditionnement" })).toHaveValue("seau");
+  await expect(form.getByRole("textbox", { name: "Marque" })).toHaveValue("Marque exemple");
+  await expect(form.getByRole("textbox", { name: "Gamme" })).toHaveValue("Inaya 65 %, pistoles");
+  await expect(form.getByRole("textbox", { name: "Label" })).toHaveValue("bio");
+  await expect(form.getByRole("textbox", { name: "Label" })).toHaveAccessibleDescription(
+    "Bio, Label Rouge, AOP… Un texte libre.",
+  );
+  await expect(form.getByRole("textbox", { name: "Page du produit" })).toHaveValue(
+    "https://epicerie-exemple.fr/inaya-65",
+  );
+  await expect(form.getByRole("textbox", { name: "Note" })).toHaveValue("Épuisé en décembre");
+  const popover = await form.boundingBox();
+  const card = await offerLines(page).nth(1).boundingBox();
+  expect((popover?.x ?? 0) + (popover?.width ?? 0)).toBeLessThanOrEqual(card?.x ?? 0);
+  await form.getByRole("textbox", { name: "Marque" }).focus();
+  await keepScreen(page);
+});
+
+test("Recette rc.5 B: what differs is sent as typed, a detail emptied removed, and the offers are read again", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-edited", THE_CHOCOLATE);
+  const changed = answerCommand(page, {
+    command: "changeOffer",
+    arguments: [DELICATESSEN.id, { brand: "Autre marque exemple", note: "" }],
+    answer: anOffer().withId(DELICATESSEN.id).build(),
+  });
+  const readAgain = answerTheArticle(page, THE_CHOCOLATE);
+
+  await page.getByRole("button", { name: ITS_MENU }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
+  const form = inThePopover(page);
+  await form.getByRole("textbox", { name: "Marque" }).fill("Autre marque exemple");
+  await form.getByRole("textbox", { name: "Note" }).fill("");
+  await form.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect.poll(() => changed.length).toBe(1);
+  await expect(form).toHaveCount(0);
+  await expect.poll(() => readAgain.length).toBe(1);
+  await expect(said(page)).toHaveText("L'offre de Épicerie fine exemple est enregistrée.");
+});
+
+test("Recette rc.5 B: a link the core refuses as no page is said beside its field, which takes the focus", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-link-refused", THE_CHOCOLATE);
+  failCommand(page, {
+    command: "changeOffer",
+    arguments: [DELICATESSEN.id, { link: "epicerie-exemple.fr" }],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "link", reason: "not_a_link" },
+    },
+  });
+
+  await page.getByRole("button", { name: ITS_MENU }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
+  const link = inThePopover(page).getByRole("textbox", { name: "Page du produit" });
+  await link.fill("epicerie-exemple.fr");
+  await inThePopover(page).getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(link).toHaveAccessibleDescription(
+    "Écris l'adresse d'une page, comme https://exemple.fr/produit.",
+  );
+  await expect(link).toBeFocused();
 });
