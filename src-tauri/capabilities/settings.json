@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "settings",
+  "description": "The window Réglages' own: only the commands its panes call, each by its own permission (Général: the appearance; Données: the folder of the data, the last export, the export and the import; Assistant: the entry of the local MCP server, the last change of an assistant read from the journal, the key of IA1), and the start of a drag of the window (`core:window:allow-start-dragging`), which its toolbar moves it by; no plugin and no other API of the core. The window is built and shown from Rust.",
+  "windows": ["settings"],
+  "permissions": [
+    "allow-read-appearance",
+    "allow-choose-appearance",
+    "allow-read-data-folder",
+    "allow-show-data-folder",
+    "allow-read-last-export",
+    "allow-start-export",
+    "allow-start-import",
+    "allow-read-assistant-entry",
+    "allow-copy-assistant-entry",
+    "allow-list-actors",
+    "allow-list-changes",
+    "allow-read-assistant-settings",
+    "allow-save-assistant-key",
+    "allow-remove-assistant-key",
+    "core:window:allow-start-dragging"
+  ]
+}

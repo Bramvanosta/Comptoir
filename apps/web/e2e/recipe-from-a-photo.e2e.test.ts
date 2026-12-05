@@ -28,13 +28,16 @@ test("CPT-24.9 AC5: a photo dropped is read into a draft, corrected and created,
   page,
   exampleStation,
 }) => {
+  // The key is saved in the window Réglages, its pane Assistant (CPT-25.28), then the main
+  // window opens on Recettes.
   await page.goto(exampleStation.address("/reglages"));
-  await page.getByRole("switch", { name: "Lire une recette depuis une photo" }).click();
+  await page.getByRole("tab", { name: "Assistant" }).click();
+  await page.getByRole("switch", { name: "Lecture par IA" }).click();
   await page.getByLabel("Clé API Anthropic").fill(KEY);
   await page.getByRole("button", { name: "Enregistrer la clé" }).click();
-  await expect(page.getByText("Clé enregistrée")).toBeVisible();
+  await expect(page.getByText("se termine par", { exact: false })).toBeVisible();
 
-  await page.getByRole("navigation").getByRole("link", { name: "Recettes" }).first().click();
+  await page.goto(exampleStation.address("/"));
   await page.getByRole("button", { name: "Nouvelle recette" }).click();
   await page.getByRole("menuitem", { name: /Depuis une photo/u }).click();
   await expect(page.getByRole("heading", { name: "Dépose la photo de la fiche" })).toBeVisible();

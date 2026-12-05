@@ -19,7 +19,10 @@ export const Path = {
   Article: "/achats/articles/:id",
   /** The journal of changes (CPT-09.3): the entry Activité leads there. */
   Activity: "/activite",
-  /** The settings of this station (CPT-24.2): the entry Réglages and the menu Réglages… lead there. */
+  /**
+   * The window Réglages (CPT-25.28), the settings of this station: the shell opens its own window
+   * at this path (`tauri.conf.json`), on "Réglages…" (⌘,) and from "Aller à…".
+   */
   Settings: "/reglages",
 } as const;
 export type Path = (typeof Path)[keyof typeof Path];

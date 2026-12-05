@@ -3,7 +3,7 @@ import { generatePath } from "react-router";
 import type { SearchResult, SearchResults, ShownRecipes } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { aCategory } from "../testing/category-builder.ts";
-import { answerCommand, failCommand } from "../testing/command-answers.ts";
+import { answerCommand, failCommand, failToReachCommand } from "../testing/command-answers.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
@@ -293,4 +293,22 @@ test("CPT-25.25 AC3: Return opens the page of the result highlighted or runs its
   await results(page).filter({ hasText: "Nouvelle recette" }).click();
   await expect(palette(page)).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Nouvelle recette" })).toBeVisible();
+});
+
+test("CPT-25.28 AC1: Réglages… opens the window Réglages through the shell and closes the palette, and says so when it does not open", async ({
+  page,
+}) => {
+  await openThePalette(page, "palette-settings");
+  failToReachCommand(page, { command: "openSettings", arguments: [] });
+
+  await results(page).filter({ hasText: "Réglages…" }).click();
+  await expect(
+    palette(page).getByText("Les réglages n'ont pas pu s'ouvrir.", { exact: false }),
+  ).toBeVisible();
+
+  const opened = answerCommand(page, { command: "openSettings", arguments: [], answer: null });
+  await results(page).filter({ hasText: "Réglages…" }).click();
+  await expect(palette(page)).toHaveCount(0);
+  expect(opened).toHaveLength(1);
+  await expect(page).not.toHaveURL(/\/reglages$/u);
 });

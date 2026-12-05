@@ -4,7 +4,7 @@ import { ArticlesScreen } from "../purchasing/articles-screen.tsx";
 import { SuppliersScreen } from "../purchasing/suppliers-screen.tsx";
 import { RecipePageScreen } from "../recipes/recipe-page-screen.tsx";
 import { RecipesListScreen } from "../recipes/recipes-list-screen.tsx";
-import { SettingsScreen } from "../settings/settings-screen.tsx";
+import { SettingsWindow } from "../settings/settings-window.tsx";
 import { Area } from "./areas.ts";
 import { Path } from "./paths.ts";
 
@@ -40,5 +40,6 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   { path: Path.Article, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
   { path: Path.Suppliers, area: Area.Purchasing, isSplit: true, element: <SuppliersScreen /> },
   { path: Path.Activity, area: Area.Activity, element: <ActivityScreen /> },
-  { path: Path.Settings, area: Area.Settings, element: <SettingsScreen /> },
+  // The window Réglages, a window of its own and no frame.
+  { path: Path.Settings, isBare: true, element: <SettingsWindow /> },
 ];

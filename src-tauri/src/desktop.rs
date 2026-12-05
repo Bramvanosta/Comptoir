@@ -1,4 +1,5 @@
-//! The desktop shell: Tauri, its plugins and the one window on the interface of `apps/web`.
+//! The desktop shell: Tauri, its plugins and the windows on the interface of `apps/web`: the main
+//! one, and Réglages, opened on "Réglages…" (⌘,).
 
 use std::future::Future;
 use std::path::PathBuf;
@@ -29,13 +30,18 @@ use crate::import::{
     REFUSED_TITLE, REPLACE_BUTTON, REPLACING_TITLE, import_from_the_menu,
 };
 use crate::journal::Journal;
-use crate::menu::{Behaviour, Entry, NativeItem, Submenu, WINDOW_EVENTS, menu_bar};
+use crate::menu::{
+    Behaviour, Entry, NativeItem, SETTINGS_MENU_ITEM, Submenu, WINDOW_EVENTS, menu_bar,
+};
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
 use crate::startup::{self, Exit, OpenedData, QUIT_BUTTON, REFUSAL_TITLE, Refusal, RefusalDialog};
 
 /// The label of the window, as `tauri.conf.json` and the capabilities name it.
 pub(crate) const MAIN_WINDOW: &str = "main";
+
+/// The label of the window Réglages, as `tauri.conf.json` and `capabilities/settings.json` name it.
+pub(crate) const SETTINGS_WINDOW: &str = "settings";
 
 /// The desktop application. A second launch brings the window of the first to the front. At
 /// start it opens the database in the folder of its data (`startup::data_folder`), then creates
@@ -44,7 +50,8 @@ pub(crate) const MAIN_WINDOW: &str = "main";
 /// native dialog and no window opens. The appearance kept in that folder is applied to the
 /// application before the window is made, its ground following the theme then and whenever the
 /// theme changes (`crate::appearance`). The menu bar is the one `menu::menu_bar` describes, in
-/// French, the export and the import found by their ids. Once the window is made, the feed of the
+/// French, the export, the import and Réglages found by their ids: Réglages is a second window,
+/// one at most (`open_settings_window`). Once the window is made, the feed of the
 /// updates is read at most once a day and an update found offered in a native dialog
 /// (`updates::check_for_an_update_at_start`).
 pub fn run() {
@@ -64,7 +71,9 @@ pub fn run() {
         .invoke_handler(commands.invoke_handler())
         .menu(menu)
         .on_menu_event(|app, event| {
-            if event.id() == EXPORT_MENU_ITEM {
+            if event.id() == SETTINGS_MENU_ITEM {
+                let _ = open_settings_window(app);
+            } else if event.id() == EXPORT_MENU_ITEM {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move { export(app).await });
             } else if event.id() == IMPORT_MENU_ITEM {
@@ -74,7 +83,7 @@ pub fn run() {
                 && let Some(window) = app.get_webview_window(MAIN_WINDOW)
             {
                 // The interface listens for the event and opens the screen in place: the
-                // Réglages, the creation of a recipe or the screen of a photo.
+                // creation of a recipe or the screen of a photo.
                 let _ = window.eval(format!("window.dispatchEvent(new CustomEvent({sent:?}))"));
             }
         })
@@ -173,7 +182,7 @@ pub(crate) fn appearance_is_choosable_here() -> bool {
 pub(crate) fn apply_appearance(app: &AppHandle, chosen: Appearance) {
     let theme = theme_of(chosen, appearance_is_choosable_here());
     app.set_theme(theme.map(tauri_theme));
-    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+    for window in app.webview_windows().into_values() {
         match theme {
             Some(held) => {
                 let _ = window.set_background_color(Some(ground_of_theme(held)));
@@ -182,6 +191,36 @@ pub(crate) fn apply_appearance(app: &AppHandle, chosen: Appearance) {
             None => follow_the_ground(&window),
         }
     }
+}
+
+/// Opens the window Réglages from its description in `tauri.conf.json` (`create: false`), shown
+/// once its page has loaded; when it is open, brings it to the front instead, so that there is
+/// never more than one.
+pub(crate) fn open_settings_window(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window(SETTINGS_WINDOW) {
+        window.unminimize()?;
+        window.show()?;
+        return window.set_focus();
+    }
+    let window = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == SETTINGS_WINDOW)
+        .ok_or_else(|| tauri::Error::WindowNotFound)?
+        .clone();
+    let built = WebviewWindowBuilder::from_config(app, &window)?.build()?;
+    follow_the_ground(&built);
+    built.set_focus()
+}
+
+/// The window a dialog is attached to: Réglages when it is in front, where the export or the import
+/// was started, the main window otherwise.
+fn window_in_front(app: &AppHandle) -> Option<WebviewWindow> {
+    app.get_webview_window(SETTINGS_WINDOW)
+        .filter(|settings| settings.is_focused().unwrap_or(false))
+        .or_else(|| app.get_webview_window(MAIN_WINDOW))
 }
 
 /// Sets the ground of the window from the theme it is drawn in now.
@@ -329,7 +368,7 @@ impl ExportDialogs for NativeExportDialogs {
                     .set_title(SAVE_DIALOG_TITLE)
                     .set_file_name(suggested)
                     .add_filter(EXPORT_FILE_KIND, &[EXPORT_EXTENSION]);
-                if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                if let Some(window) = window_in_front(&app) {
                     dialog = dialog.set_parent(&window);
                 }
                 dialog.blocking_save_file()
@@ -352,7 +391,7 @@ impl ExportDialogs for NativeExportDialogs {
             .message(said.message())
             .title(said.title())
             .kind(kind);
-        if let Some(window) = self.0.get_webview_window(MAIN_WINDOW) {
+        if let Some(window) = window_in_front(&self.0) {
             dialog = dialog.parent(&window);
         }
         dialog.show(|_| {});
@@ -401,7 +440,7 @@ impl ImportDialogs for NativeImportDialogs {
                     .file()
                     .set_title(OPEN_DIALOG_TITLE)
                     .add_filter(EXPORT_FILE_KIND, &[EXPORT_EXTENSION]);
-                if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                if let Some(window) = window_in_front(&app) {
                     dialog = dialog.set_parent(&window);
                 }
                 dialog.blocking_pick_file()
@@ -432,7 +471,7 @@ impl ImportDialogs for NativeImportDialogs {
                         CANCEL_BUTTON.to_string(),
                         REPLACE_BUTTON.to_string(),
                     ));
-                if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                if let Some(window) = window_in_front(&app) {
                     dialog = dialog.set_parent(&window);
                 }
                 let pressed = dialog.show();
@@ -454,7 +493,7 @@ impl ImportDialogs for NativeImportDialogs {
             .message(reason)
             .title(REFUSED_TITLE)
             .kind(MessageDialogKind::Error);
-        if let Some(window) = self.0.get_webview_window(MAIN_WINDOW) {
+        if let Some(window) = window_in_front(&self.0) {
             dialog = dialog.parent(&window);
         }
         dialog.show(|_| {});

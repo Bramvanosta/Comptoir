@@ -219,10 +219,6 @@ fn cpt_24_8_the_two_ways_of_a_new_recipe_are_in_fichier_and_sent_to_the_window()
     let sent: Vec<&str> = WINDOW_EVENTS.iter().map(|(_, event)| *event).collect();
     assert_eq!(
         sent,
-        vec![
-            "comptoir:open-settings",
-            "comptoir:new-recipe",
-            "comptoir:recipe-from-a-photo"
-        ]
+        vec!["comptoir:new-recipe", "comptoir:recipe-from-a-photo"]
     );
 }

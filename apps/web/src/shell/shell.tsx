@@ -30,12 +30,6 @@ import "./shell.css";
 const CONTENT_ID = "contenu";
 
 /**
- * The event the desktop shell sends the window when "Réglages…" (⌘,) is chosen in the menu of the
- * application, `OPEN_SETTINGS_EVENT` of `src-tauri/src/menu.rs`: the shell opens the Réglages.
- */
-export const OPEN_SETTINGS_EVENT = "comptoir:open-settings";
-
-/**
  * The event the desktop shell sends when "Nouvelle recette" (⌘N) is chosen in Fichier,
  * `NEW_RECIPE_EVENT` of `src-tauri/src/menu.rs`: the list of recipes opens on the creation of one.
  */
@@ -87,14 +81,12 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
     label: t(entry.label),
     href: entry.path,
     icon: entry.icon,
-    ...(entry.isAtFoot ? { isAtFoot: true } : {}),
     ...(entry.area === subEntries?.area ? { subEntries: subEntries.subEntries } : {}),
   }));
 
   const navigate = useNavigate();
   useEffect(() => {
     const opened: readonly (readonly [string, () => void])[] = [
-      [OPEN_SETTINGS_EVENT, () => void navigate(Path.Settings)],
       [NEW_RECIPE_EVENT, () => void navigate(Path.Home, { state: CREATES_A_RECIPE })],
       [RECIPE_FROM_A_PHOTO_EVENT, () => void navigate(Path.RecipeFromAPhoto)],
     ];

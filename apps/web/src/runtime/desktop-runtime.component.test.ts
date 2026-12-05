@@ -4,7 +4,7 @@ import { answerTheReadingOff } from "../testing/recipes-answered.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // The stage adds a fixture screen of each area to the screens of the application.
-const ENTRIES_OF_THE_DESKTOP = ["Recettes", "Achats", "Activité", "Réglages"];
+const ENTRIES_OF_THE_DESKTOP = ["Recettes", "Achats", "Activité"];
 
 /**
  * Refuses the command of the list of recipes as Tauri refuses one: it calls the core since

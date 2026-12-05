@@ -91,6 +91,7 @@ export {
   CookieIcon,
   CopyIcon,
   CroissantIcon,
+  DatabaseIcon,
   DownloadIcon,
   EggIcon,
   EllipsisIcon,
@@ -113,6 +114,7 @@ export {
   PrinterIcon,
   ScaleIcon,
   SearchIcon,
+  SettingsIcon,
   ShoppingBasketIcon,
   SlidersHorizontalIcon,
   SnowflakeIcon,
@@ -221,6 +223,7 @@ export {
 export {
   type Tab,
   TabList,
+  TabLook,
   type TabListProps,
   TabPanel,
   type TabPanelProps,

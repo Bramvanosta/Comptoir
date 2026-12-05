@@ -82,7 +82,7 @@ function foundBy(answered: SearchResults | undefined, key: string): SearchResult
 async function goTo(
   { found }: SearchResult,
   navigate: NavigateFunction,
-): Promise<"done" | "exportFailed" | "importFailed"> {
+): Promise<"done" | "settingsFailed" | "exportFailed" | "importFailed"> {
   switch (found.kind) {
     case "recipe":
       await navigate(generatePath(Path.Recipe, { id: found.id }));
@@ -101,7 +101,7 @@ async function goTo(
 async function run(
   action: PaletteAction,
   navigate: NavigateFunction,
-): Promise<"done" | "exportFailed" | "importFailed"> {
+): Promise<"done" | "settingsFailed" | "exportFailed" | "importFailed"> {
   switch (action) {
     case "new_recipe":
       await navigate(Path.Home, { state: CREATES_A_RECIPE });
@@ -113,8 +113,10 @@ async function run(
       await navigate(Path.Suppliers, { state: creationAsked(Created.Supplier) });
       return "done";
     case "settings":
-      await navigate(Path.Settings);
-      return "done";
+      return desktopApi.openSettings().then(
+        () => "done",
+        () => "settingsFailed",
+      );
     case "export":
       return desktopApi.startExport().then(
         () => "done",
@@ -138,7 +140,9 @@ function GoToPalette({ onClose }: { readonly onClose: () => void }): ReactElemen
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [text, setText] = useState("");
-  const [failure, setFailure] = useState<"exportFailed" | "importFailed" | undefined>(undefined);
+  const [failure, setFailure] = useState<
+    "settingsFailed" | "exportFailed" | "importFailed" | undefined
+  >(undefined);
   const { listed, hasFailed, answeredFor } = useAskedListing(
     () => desktopApi.searchEverything(text),
     { resting: text },

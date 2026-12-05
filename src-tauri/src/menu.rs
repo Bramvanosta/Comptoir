@@ -1,8 +1,8 @@
 //! The menu bar of the application, in French, described as data: its submenus and their items,
 //! each with a title and an id, outside the feature `desktop` so that `tests/menu.rs` reads it
 //! without a window. The desktop shell (`desktop.rs`) builds the native menu from it, a native
-//! item of the system keeping its behaviour and its shortcut, and finds the export and the import
-//! by their ids.
+//! item of the system keeping its behaviour and its shortcut, and finds the export, the import and
+//! Réglages by their ids.
 
 use crate::PRODUCT_NAME;
 use crate::export::{EXPORT_MENU_ITEM, EXPORT_MENU_LABEL};
@@ -92,11 +92,9 @@ pub struct Item {
     pub shortcut: Option<&'static str>,
 }
 
-/// The id of "Réglages…" in the menu of the application.
+/// The id of "Réglages…" in the menu of the application, which opens the window Réglages or brings
+/// it to the front.
 pub const SETTINGS_MENU_ITEM: &str = "settings";
-
-/// The event the window is sent when "Réglages…" is chosen: the interface opens the Réglages.
-pub const OPEN_SETTINGS_EVENT: &str = "comptoir:open-settings";
 
 /// The id of "Nouvelle recette" in Fichier.
 pub const NEW_RECIPE_MENU_ITEM: &str = "new-recipe";
@@ -113,8 +111,7 @@ pub const RECIPE_FROM_A_PHOTO_MENU_ITEM: &str = "recipe-from-a-photo";
 pub const RECIPE_FROM_A_PHOTO_EVENT: &str = "comptoir:recipe-from-a-photo";
 
 /// The items of the application whose choice the window is sent as an event, with that event.
-pub const WINDOW_EVENTS: [(&str, &str); 3] = [
-    (SETTINGS_MENU_ITEM, OPEN_SETTINGS_EVENT),
+pub const WINDOW_EVENTS: [(&str, &str); 2] = [
     (NEW_RECIPE_MENU_ITEM, NEW_RECIPE_EVENT),
     (RECIPE_FROM_A_PHOTO_MENU_ITEM, RECIPE_FROM_A_PHOTO_EVENT),
 ];

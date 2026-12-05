@@ -75,6 +75,19 @@ export const commands = {
 	startImport: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("start_import", undefined, options)),
 	/**  The last export written from this station; none before the first. */
 	readLastExport: (options?: InvokeOptions) => typedError<LastExportShown | null, ErrorDto>(__TAURI_INVOKE("read_last_export", undefined, options)),
+	/**  The folder of the data, the home folder written `~`. */
+	readDataFolder: (options?: InvokeOptions) => typedError<string, ErrorDto>(__TAURI_INVOKE("read_data_folder", undefined, options)),
+	/**  Shows the folder of the data in the Finder. */
+	showDataFolder: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("show_data_folder", undefined, options)),
+	/**  The entry to paste into an assistant's configuration, the server beside this application. */
+	readAssistantEntry: (options?: InvokeOptions) => typedError<string, ErrorDto>(__TAURI_INVOKE("read_assistant_entry", undefined, options)),
+	/**
+	 *  Puts the entry of `read_assistant_entry` on the pasteboard: the shell copies the text it
+	 *  writes itself, never one the page gives.
+	 */
+	copyAssistantEntry: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("copy_assistant_entry", undefined, options)),
+	/**  Opens the window Réglages, or brings it to the front when it is open. */
+	openSettings: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_settings", undefined, options)),
 	/**  The results of "Aller à…" for a text, grouped and written. */
 	searchEverything: (text: string, options?: InvokeOptions) => typedError<SearchResults, ErrorDto>(__TAURI_INVOKE("search_everything", { text }, options)),
 	/**  The icons of the catalogue a text finds, eight at most. */
@@ -691,7 +704,12 @@ export type ErrorDto =
  *  A preference of the station could not be written to the folder of the data: it holds until
  *  the application quits.
  */
-{ kind: "preference_not_kept"; message: string };
+{ kind: "preference_not_kept"; message: string } | 
+/**
+ *  macOS did not do what the shell asked of it: show a folder in the Finder, put a text on the
+ *  pasteboard.
+ */
+{ kind: "system_refused"; message: string };
 
 /**  A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier. */
 export type ExpandedComponent = IngredientComponent | ExpandedRecipeComponent;

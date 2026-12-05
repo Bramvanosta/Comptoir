@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-assistant-entry"
+description = "Enables the read_assistant_entry command without any pre-configured scope."
+commands.allow = ["read_assistant_entry"]
+
+[[permission]]
+identifier = "deny-read-assistant-entry"
+description = "Denies the read_assistant_entry command without any pre-configured scope."
+commands.deny = ["read_assistant_entry"]

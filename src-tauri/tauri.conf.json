@@ -26,6 +26,23 @@
         "center": true,
         "visible": false,
         "dragDropEnabled": false
+      },
+      {
+        "label": "settings",
+        "create": false,
+        "url": "reglages",
+        "title": "Réglages",
+        "width": 600,
+        "height": 520,
+        "resizable": false,
+        "maximizable": false,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 14, "y": 20 },
+        "backgroundColor": "#fbf4f1",
+        "center": true,
+        "visible": false,
+        "dragDropEnabled": false
       }
     ],
     "security": {

@@ -1,6 +1,8 @@
 import { PRODUCT_NAME } from "../product-name.ts";
 import {
   type About,
+  type Appearance,
+  type AppearanceSetting,
   type AssistantSettings,
   type Article,
   type ArticleChange,
@@ -23,6 +25,7 @@ import {
   type FoundIcons,
   type InvalidInput,
   type JournalActors,
+  type LastExportShown,
   type JournalQuery,
   type Offer,
   type OfferAddition,
@@ -132,6 +135,7 @@ const KINDS_OF_THE_CORE = {
   provider_unreachable: "provider_unreachable",
   keychain: "keychain",
   preference_not_kept: "preference_not_kept",
+  system_refused: "system_refused",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };
@@ -332,6 +336,23 @@ export const desktopApi = {
    * is started: the dialogs that follow are the shell's.
    */
   startExport: (): Promise<null> => answered(() => commands.startExport()),
+  /** The last export written from this station, its day and its file written; none before the first. */
+  readLastExport: (): Promise<LastExportShown | null> => answered(() => commands.readLastExport()),
+  /** The appearance chosen, and whether this Mac lets it be chosen. */
+  readAppearance: (): Promise<AppearanceSetting> => answered(() => commands.readAppearance()),
+  /** Applies the appearance chosen at once, then keeps it for the next start. */
+  chooseAppearance: (appearance: Appearance): Promise<null> =>
+    answered(() => commands.chooseAppearance(appearance)),
+  /** The folder of the data of this station, written from the home folder (`~/Library/…`). */
+  readDataFolder: (): Promise<string> => answered(() => commands.readDataFolder()),
+  /** Shows the folder of the data in the Finder. */
+  showDataFolder: (): Promise<null> => answered(() => commands.showDataFolder()),
+  /** The entry to paste into an assistant's configuration to start the local MCP server. */
+  readAssistantEntry: (): Promise<string> => answered(() => commands.readAssistantEntry()),
+  /** Puts that entry on the pasteboard of the Mac. */
+  copyAssistantEntry: (): Promise<null> => answered(() => commands.copyAssistantEntry()),
+  /** Opens the window Réglages, or brings it to the front. */
+  openSettings: (): Promise<null> => answered(() => commands.openSettings()),
   /**
    * The results of "Aller à…" for a text, grouped, ordered and written by the core: the recipes,
    * the categories, the articles and the commands whose names hold it.

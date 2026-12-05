@@ -7,10 +7,16 @@ import { brokenAccessibilityRules } from "./accessibility.ts";
 // on Prune A, lot 12", P-1): every screen is checked and kept in both.
 const THEMES = ["light", "dark"] as const;
 
+/** The size of a window, in points. */
+export interface WindowSize {
+  readonly width: number;
+  readonly height: number;
+}
+
 // The window of the Mac application at its default size; a Mac application has no phone layout
 // (docs/decisions.md, "The redesign on Prune A, lot 12", P-12). The height only sets what is seen
 // without scrolling: the screenshot takes the whole page.
-const VIEWPORTS = [{ width: 1280, height: 800 }] as const;
+const MAIN_WINDOW: WindowSize = { width: 1280, height: 800 };
 
 /**
  * A screen as a test shows it: `home` and `empty` give the files `home-empty-light-*.png` and
@@ -55,7 +61,8 @@ async function requireWidth(page: Page, asked: number, shown: ScreenState): Prom
 
 /**
  * Checks the accessibility of the page as it is and keeps it as screenshots, whole, at the width
- * of the window, `<screen>-<state>-<theme>-<width>.png` in the folder, in the system's light then in
+ * of the window (the main window's unless another is given, the window Réglages'),
+ * `<screen>-<state>-<theme>-<width>.png` in the folder, in the system's light then in
  * its dark (`prefers-color-scheme`), then gives the page back at the size and in the appearance it
  * had. It fails if the page does not have the asked width when the rules are checked or once the
  * screenshot is taken. A screen that breaks a rule in an appearance at a width fails with each rule
@@ -67,6 +74,7 @@ export async function checkAndKeepScreenIn(
   folder: string,
   page: Page,
   shown: ScreenState,
+  viewport: WindowSize = MAIN_WINDOW,
 ): Promise<void> {
   const sizeBefore = page.viewportSize();
   const themeBefore = await page.evaluate(() =>
@@ -76,19 +84,17 @@ export async function checkAndKeepScreenIn(
   const failures: string[] = [];
   for (const theme of THEMES) {
     await page.emulateMedia({ colorScheme: theme });
-    for (const viewport of VIEWPORTS) {
-      await page.setViewportSize(viewport);
-      await requireWidth(page, viewport.width, shown);
-      const broken = await brokenAccessibilityRules(page);
-      if (broken.length > 0) {
-        failures.push(`In ${theme}, at the width ${viewport.width}:`, ...broken);
-      }
-      screenshots.push({
-        file: join(folder, `${nameOfScreen(shown)}-${theme}-${viewport.width}.png`),
-        image: await page.screenshot({ fullPage: true }),
-      });
-      await requireWidth(page, viewport.width, shown);
+    await page.setViewportSize(viewport);
+    await requireWidth(page, viewport.width, shown);
+    const broken = await brokenAccessibilityRules(page);
+    if (broken.length > 0) {
+      failures.push(`In ${theme}, at the width ${viewport.width}:`, ...broken);
     }
+    screenshots.push({
+      file: join(folder, `${nameOfScreen(shown)}-${theme}-${viewport.width}.png`),
+      image: await page.screenshot({ fullPage: true }),
+    });
+    await requireWidth(page, viewport.width, shown);
   }
   await page.emulateMedia({ colorScheme: themeBefore });
   if (sizeBefore !== null) {

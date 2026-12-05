@@ -201,6 +201,9 @@ function criterionOf(view: View): string {
   if (view.component === "sheet") {
     return "CPT-25.5 AC1";
   }
+  if (view.component === "tabs" && view.state.startsWith("toolbar")) {
+    return "CPT-25.28 AC2";
+  }
   if (view.component === "command-palette") {
     return "CPT-25.25 AC1";
   }
