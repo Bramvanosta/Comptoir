@@ -26,7 +26,7 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
-import { roomAcross } from "../testing/geometry.ts";
+import { boxOf, roomAcross } from "../testing/geometry.ts";
 import { expect, keepScreen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional articles of the mockup (Prune A, Articles): the core is the test's, in
@@ -592,4 +592,19 @@ test("Recette rc.5, entry 26: the search stands 8 points before Nouvel article",
   await expect(actions.last()).toHaveText("Nouvel article");
 
   expect(await roomAcross(actions.nth(-2), actions.last())).toBe(8);
+});
+
+test("Recette rc.5, entry 28: the badge of the article in its inspector stands on the top of its name", async ({
+  page,
+}) => {
+  listing(page, OF_THE_MOCKUP, MOCKUP_COUNTS);
+  await openTheArticles(page, "badge-on-top");
+
+  const head = inspector(page).locator(".article-inspector-head");
+  const [badge, name] = await Promise.all([
+    boxOf(head.locator("> .ui-badge")),
+    boxOf(inspectedName(page)),
+  ]);
+
+  expect(Math.round(badge.y)).toBe(Math.round(name.y));
 });

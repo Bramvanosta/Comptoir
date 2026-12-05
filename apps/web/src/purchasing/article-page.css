@@ -9,10 +9,11 @@
   min-width: 0;
 }
 
-/* Prune A's `.pa-ihead`: the badge, then the name and the tags under it. */
+/* Prune A's `.pa-ihead`: the badge, then the name and the tags under it, the badge on the top of
+   the name (decided by Bram at the acceptance of 0.1.0-rc.5, G-25.20-15). */
 .article-inspector-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   min-width: 0;
 }
 

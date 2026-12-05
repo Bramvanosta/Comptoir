@@ -154,6 +154,13 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
 - Built: evidence/25.20/articles-list-default-light-1280.png
 
+### G-25.20-15
+- Ticket: CPT-25.20
+- Gap: The badge of the article stands on the top of its name, where the mockup centres it on the name and its tags; Bram found the mockup wrong at the acceptance of 0.1.0-rc.5.
+- Followed: The badge on the top of the name.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
 ## CPT-25.21, the sheets and states of an article
 
 ### G-25.21-1
