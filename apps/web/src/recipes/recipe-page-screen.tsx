@@ -1,4 +1,4 @@
-import { Banner, BannerClosing } from "@comptoir/ui";
+import { BannerClosing, UndoBanner } from "@comptoir/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -152,7 +152,7 @@ function CreatedFromAPhoto({ said }: { readonly said: string }): ReactElement | 
   const { pathname } = useLocation();
   return (
     <div className="recipe-page-created">
-      <Banner
+      <UndoBanner
         message={said}
         action={t("recipes.page.createdFromAPhoto.articles")}
         closeLabel={t("recipes.page.createdFromAPhoto.close")}

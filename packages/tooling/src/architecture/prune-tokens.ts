@@ -51,8 +51,6 @@ const APPLICATION = `/* What the application keeps of its own. */
      and the sheet laid on the page */
   --print-fg: #111111; --print-sub: #6a5a66; --print-muted: #555555; --print-line: #999999;
   --shadow-print: 0 10px 30px -12px rgba(0,0,0,.3);
-  /* what dims the page under a dialog */
-  --backdrop: rgba(44,26,46,.4);
   /* the focus ring of every control, its gap, and the ring of a control on the side colour */
   --focus-ring: 2px solid var(--focus); --focus-ring-offset: 2px;
   --focus-ring-on-side: 2px solid var(--side-fg);

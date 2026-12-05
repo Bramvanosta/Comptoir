@@ -1,15 +1,16 @@
-/* The banner after a removal, which the mockup describes and does not draw: a band in the colour of
-   the navigation, its message, its action and its close button on one line, the two at the end. Its region is in
-   the page before its message is (banner.tsx), and draws nothing while it is empty. */
+/* Prune A's `UndoBanner`: a band in the colour of the sidebar, its icon, its message, its action,
+   its shortcut and its close button on one line, the last three at the end. Its region is in the
+   page before its message is (banner.tsx), and draws nothing while it is empty. The gaps are
+   margins: Safari 13.1 has no gap in a flex container. */
 .ui-banner {
   box-sizing: border-box;
   display: flex;
   align-items: center;
   padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16);
-  border-radius: var(--radius-12);
+  border-radius: var(--radius-10);
   background: var(--side);
   color: var(--side-fg);
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--shadow-float);
 }
 
 /* Empty, the region draws nothing and stays in the page and in the accessibility tree: neither
@@ -21,6 +22,13 @@
   box-shadow: none;
 }
 
+.ui-banner > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: var(--space-12);
+}
+
 .ui-banner-message {
   flex: 1 1 auto;
   min-width: 0;
@@ -30,62 +38,72 @@
 .ui-banner-actions {
   display: flex;
   flex: none;
+  align-items: center;
   margin-left: var(--space-12);
 }
 
-.ui-banner-action {
-  box-sizing: border-box;
-  flex: none;
-  margin: 0;
-  padding: var(--space-10) var(--space-16);
-  border: 0;
-  border-radius: var(--radius-10);
-  background: var(--side-selected);
-  color: var(--side-fg);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+.ui-banner-actions > * + * {
+  margin-left: var(--space-8);
 }
 
-/* The close button, as high as the action and as wide as it is high, lighter than it: no
-   background until the pointer is over it. */
+/* Its action, a button of Prune A raised on the sidebar's colour. */
+.ui-banner-action {
+  box-sizing: border-box;
+  height: var(--size-control);
+  margin: 0;
+  padding: 0 var(--space-12);
+  border: 0;
+  border-radius: var(--radius-6);
+  background: var(--side-raised);
+  color: var(--side-fg);
+  font: inherit;
+  font-weight: 500;
+  cursor: default;
+}
+
+.ui-banner-actions > .ui-kbd {
+  border-color: var(--side-raised);
+  color: var(--side-muted);
+}
+
+/* The close button, as high as the action and square, lighter than it: no background until the
+   pointer is over it. */
 .ui-banner-close {
   box-sizing: border-box;
   display: grid;
   flex: none;
   place-items: center;
+  width: var(--size-control);
+  height: var(--size-control);
   margin: 0;
-  padding: 0 var(--space-10);
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-10);
+  border-radius: var(--radius-6);
   background: none;
-  color: var(--side-fg);
-  cursor: pointer;
-}
-
-.ui-banner-actions > .ui-banner-close {
-  margin-left: var(--space-4);
+  color: var(--side-muted);
+  cursor: default;
 }
 
 .ui-banner-close svg {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
 }
 
-/* The states the description does not draw, in the colours of the band: inverted under the
-   pointer and pressed, a ring in the colour of its text when reached with the keyboard. */
+/* The states Prune A does not draw, in the colours of the band: raised again under the pointer,
+   the sidebar's selection pressed, a ring in the colour of its text when reached with the
+   keyboard. */
 @media (hover: hover) {
   .ui-banner-action:hover,
   .ui-banner-close:hover {
-    background: var(--side-fg);
-    color: var(--side);
+    background: var(--side-selected);
+    color: var(--side-fg);
   }
 }
 
 .ui-banner-action:active,
 .ui-banner-close:active {
-  background: var(--side-fg);
-  color: var(--side);
+  background: var(--side-selected);
+  color: var(--side-fg);
 }
 
 .ui-keys-focus .ui-banner-action:focus,

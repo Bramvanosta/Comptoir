@@ -2,8 +2,6 @@ import { type ReactElement, useRef, useState } from "react";
 import {
   Badge,
   BadgeColour,
-  Banner,
-  type BannerClock,
   type BannerClosing,
   Button,
   ButtonVariant,
@@ -18,13 +16,15 @@ import {
   TabPanel,
   Tabs,
   TwoWaySwitch,
+  UndoBanner,
   iconOf,
 } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
 import { DeletionOfARecipe } from "./confirmation-dialog.tsx";
 import { CATEGORIES } from "./filter-chips.tsx";
-import { MenuOfARecipe } from "./menu.tsx";
+import { KeyedMenuOfARecipe, MenuOfARecipe } from "./menu.tsx";
+import { NewSupplier } from "./sheet.tsx";
 import { CategoryOfARecipe } from "./popover.tsx";
 import { KindOfArticle } from "./select.tsx";
 import { Purchasing } from "./tabs.tsx";
@@ -195,6 +195,28 @@ function ToldMenu(): ReactElement {
   );
 }
 
+/** The creation of a supplier in a sheet, which says the name it last created. */
+function ToldSupplier(): ReactElement {
+  const [told, setTold] = useState("");
+  return (
+    <div className="room-for-a-dialog">
+      <NewSupplier onCreate={setTold} />
+      <output>{told}</output>
+    </div>
+  );
+}
+
+/** The menu of a recipe with its keys, which says what it last told its owner. */
+function ToldKeyedMenu(): ReactElement {
+  const [told, setTold] = useState("");
+  return (
+    <div className="room-for-a-popup at-the-end">
+      <KeyedMenuOfARecipe onChoose={setTold} />
+      <output>{told}</output>
+    </div>
+  );
+}
+
 /**
  * A menu of four actions on a recipe, two of which start with the same letter, which says what it
  * last told its owner: an example.
@@ -245,16 +267,12 @@ function DeletionOnALongPage(): ReactElement {
   );
 }
 
-// The time of the page, which the test of the banner moves with Playwright's clock.
-const TIME_OF_THE_PAGE: BannerClock = { now: () => new Date() };
-const EIGHT_SECONDS = 8;
-
 /**
- * A removal that shows a banner each time it is pressed, as a screen does, of eight seconds or
- * without a time, and says everything the banners told it, in order. A banner that closes with the
- * focus inside gives it to the removal, an element the owner chose.
+ * A removal that shows a banner each time it is pressed, as a screen does, and says everything the
+ * banners told it, in order. A banner that closes with the focus inside gives it to the removal,
+ * an element the owner chose.
  */
-function ToldBanner({ seconds }: { readonly seconds?: number }): ReactElement {
+function ToldBanner(): ReactElement {
   const [removals, setRemovals] = useState(0);
   const [told, setTold] = useState<readonly BannerClosing[]>([]);
   const removal = useRef<HTMLElement>(null);
@@ -264,9 +282,8 @@ function ToldBanner({ seconds }: { readonly seconds?: number }): ReactElement {
         Supprimer la tarte au citron
       </Button>
       {removals > 0 ? (
-        <Banner
+        <UndoBanner
           key={removals}
-          {...(seconds === undefined ? {} : { clock: TIME_OF_THE_PAGE, seconds })}
           message="Tarte au citron supprimée."
           action="Annuler"
           closeLabel="Fermer"
@@ -361,6 +378,8 @@ export const FIXTURE_VIEWS: readonly View[] = [
   { ...FIXTURE, component: "choices", state: "tabs", render: () => <ToldPurchasing /> },
   { ...FIXTURE, component: "choices", state: "two-way-switch", render: () => <ToldMode /> },
   { ...FIXTURE, component: "overlays", state: "menu", render: () => <ToldMenu /> },
+  { ...FIXTURE, component: "overlays", state: "context-menu", render: () => <ToldKeyedMenu /> },
+  { ...FIXTURE, component: "sheet", state: "created", render: () => <ToldSupplier /> },
   {
     ...FIXTURE,
     component: "overlays",
@@ -407,13 +426,7 @@ export const FIXTURE_VIEWS: readonly View[] = [
       </div>
     ),
   },
-  {
-    ...FIXTURE,
-    component: "banner",
-    state: "told",
-    render: () => <ToldBanner seconds={EIGHT_SECONDS} />,
-  },
-  { ...FIXTURE, component: "banner", state: "told-untimed", render: () => <ToldBanner /> },
+  { ...FIXTURE, component: "banner", state: "told", render: () => <ToldBanner /> },
   { ...FIXTURE, component: "busy", state: "once-pressed", render: () => <ButtonBusyOncePressed /> },
   {
     ...KEYBOARD,

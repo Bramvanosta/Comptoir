@@ -1,11 +1,9 @@
 export { BADGE_HUES, Badge, BadgeColour, type BadgeProps, BadgeSize } from "./badge/badge.tsx";
 export {
-  Banner,
-  type BannerClock,
   type BannerClosed,
   BannerClosing,
-  type BannerProps,
-  type BannerTime,
+  UndoBanner,
+  type UndoBannerProps,
 } from "./banner/banner.tsx";
 export {
   Button,
@@ -20,6 +18,15 @@ export {
   ConfirmationDialog,
   type ConfirmationDialogProps,
 } from "./confirmation-dialog/confirmation-dialog.tsx";
+export {
+  Sheet,
+  SheetActions,
+  SheetPart,
+  type SheetPartProps,
+  type SheetProps,
+  SheetRole,
+  SheetWidth,
+} from "./sheet/sheet.tsx";
 export { Field, type FieldProps, FieldType } from "./field/field.tsx";
 export {
   type FilterChip,
