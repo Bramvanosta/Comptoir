@@ -12,6 +12,8 @@ export const catalog = {
   navigation: {
     name: "Navigation",
     skipToContent: "Aller au contenu",
+    back: "Précédent",
+    forward: "Suivant",
     recipes: "Recettes",
     purchasing: "Achats",
     activity: "Activité",

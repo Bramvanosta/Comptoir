@@ -9,11 +9,6 @@
 }
 
 /* The mockup's `.sub`. */
-.settings-subtitle {
-  margin: var(--space-2) 0 0;
-  color: var(--muted);
-}
-
 .settings-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

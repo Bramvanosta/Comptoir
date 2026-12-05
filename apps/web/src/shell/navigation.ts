@@ -16,24 +16,39 @@ export type Entry = {
   readonly label: (typeof ENTRIES)[number]["label"];
   readonly icon: Icon;
   readonly path: Path;
+  /** That the entry sits at the foot of the sidebar, apart from the areas. */
+  readonly isAtFoot: boolean;
 };
 
 /** The entries of the navigation, in their order, each declared here alone. */
 const ENTRIES = [
-  { area: Area.Recipes, label: "navigation.recipes", icon: BookOpenIcon, path: Path.Home },
+  {
+    area: Area.Recipes,
+    label: "navigation.recipes",
+    icon: BookOpenIcon,
+    path: Path.Home,
+    isAtFoot: false,
+  },
   {
     area: Area.Purchasing,
     label: "navigation.purchasing",
     icon: ShoppingBasketIcon,
     path: Path.Purchasing,
+    isAtFoot: false,
   },
-  { area: Area.Activity, label: "navigation.activity", icon: HistoryIcon, path: Path.Activity },
-  // Shown at the foot of the navigation (shell.css).
+  {
+    area: Area.Activity,
+    label: "navigation.activity",
+    icon: HistoryIcon,
+    path: Path.Activity,
+    isAtFoot: false,
+  },
   {
     area: Area.Settings,
     label: "navigation.settings",
     icon: SlidersHorizontalIcon,
     path: Path.Settings,
+    isAtFoot: true,
   },
 ] as const;
 

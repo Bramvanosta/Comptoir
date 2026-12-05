@@ -7,24 +7,6 @@
   min-width: 0;
 }
 
-/* The mockup's `.head`: the label and the title, Annuler at the end. The gaps are margins: Safari
-   13.1 has no gap in a flex container. */
-.photo-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin: calc(-1 * var(--space-8)) 0 0 calc(-1 * var(--space-16));
-}
-
-.photo-head > * {
-  margin: var(--space-8) 0 0 var(--space-16);
-}
-
-.photo-head h1 {
-  margin: 0;
-}
-
 .photo-unreachable {
   margin: 0;
   color: var(--bad);
@@ -175,21 +157,6 @@
 
 .photo-actions > * {
   margin: var(--space-4);
-}
-
-/* Once the draft shows: the line under the title, and the two actions of the head side by side. */
-.photo-subtitle {
-  margin: var(--space-4) 0 0;
-  color: var(--muted);
-  font-size: var(--body-size);
-}
-
-.photo-head-actions {
-  display: flex;
-}
-
-.photo-head .photo-head-actions > * + * {
-  margin-left: var(--space-8);
 }
 
 /* The mockup's `.photo .cap`: the name of the file, and "Changer de photo" at the end. */

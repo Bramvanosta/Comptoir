@@ -195,6 +195,9 @@ function criterionOf(view: View): string {
   if (view.component === "icon") {
     return "CPT-25.2";
   }
+  if (view.component === "frame") {
+    return "CPT-25.6 AC1";
+  }
   if (view.component === "sheet") {
     return "CPT-25.5 AC1";
   }

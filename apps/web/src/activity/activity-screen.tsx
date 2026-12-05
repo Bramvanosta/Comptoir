@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import type { ShownJournalDay } from "../api/bindings.ts";
 import { ListingStatus, useListing } from "../listing/listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import {
   type JournalActor,
   type ShownJournalChange,
@@ -246,10 +247,7 @@ export function ActivityScreen(): ReactElement {
   const [tries, setTries] = useState(0);
   return (
     <div className="activity">
-      <div>
-        <h1>{t("activity.title")}</h1>
-        <p className="activity-subtitle">{t("activity.subtitle")}</p>
-      </div>
+      <ScreenToolbar title={t("activity.title")} subtitle={t("activity.subtitle")} />
       <Activity key={tries} onRetry={() => setTries((count) => count + 1)} />
     </div>
   );

@@ -4,8 +4,8 @@ import type {
   Category,
   CategoryChange,
   CategoryCreation,
-  RecipeOnItsPage,
   RecipeChange,
+  RecipeOnItsPage,
   ShownRecipe,
 } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
@@ -17,12 +17,12 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
+import { isWiderThanTheWindow, ONE_LONG_WORD, textBoxOf } from "../testing/long-word.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
 import { answerTheRecipes } from "../testing/recipes-answered.ts";
 import { aShownRecipe } from "../testing/shown-recipe-builder.ts";
-import { isWiderThanTheWindow, ONE_LONG_WORD, textBoxOf } from "../testing/long-word.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tart and categories of the mockup (m1.html, view 3, the popover of
@@ -148,15 +148,9 @@ test("CPT-07.13 AC1: another category chosen is the recipe's: the header, its ba
   await expect(categoryChip(page, "Choux")).toBeFocused();
   expect(sent).toHaveLength(1);
   await expect.poll(() => costs.length).toBe(1);
-  // The badge of the title is drawn in the colour of the category, with its icon.
-  await expect(page.locator(".recipe-page-title .ui-badge")).toHaveAttribute(
-    "data-colour",
-    "copper",
-  );
-  await expect(page.locator(".recipe-page-title .ui-badge svg")).toHaveAttribute(
-    "data-icon",
-    "croissant",
-  );
+  // The badge of the toolbar is drawn in the colour of the category, with its icon.
+  await expect(page.locator(".ui-toolbar .ui-badge")).toHaveAttribute("data-colour", "copper");
+  await expect(page.locator(".ui-toolbar .ui-badge svg")).toHaveAttribute("data-icon", "croissant");
 
   answerTheRecipes(page, {
     lines: [

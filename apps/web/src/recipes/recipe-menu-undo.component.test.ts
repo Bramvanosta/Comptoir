@@ -132,7 +132,7 @@ const removals = (page: Page, command: string) =>
 const answerTheLineRemoval = (page: Page, id: string) =>
   answerCommand(page, { command: "removeComponent", arguments: [TART_ID, id], answer: null });
 
-test("CPT-07.12: the menu of the recipe sits on the right of its head, with Dupliquer and Supprimer la recette", async ({
+test("CPT-07.12: the menu of the recipe sits on the right of its toolbar, with Dupliquer and Supprimer la recette", async ({
   page,
 }) => {
   await openTheTart(page, "menu");
@@ -142,10 +142,11 @@ test("CPT-07.12: the menu of the recipe sits on the right of its head, with Dupl
   await expect(page.getByRole("menu", { name: "Autres actions" }).getByRole("menuitem")).toHaveText(
     ["Dupliquer", "Supprimer la recette"],
   );
-  const head = await page.locator(".recipe-page-head").boundingBox();
+  // Last of the actions of the toolbar, 16 points from its right edge (CPT-25.6).
+  const toolbar = await page.locator(".ui-toolbar").boundingBox();
   const button = await menuButton(page).boundingBox();
   expect((button?.x ?? 0) + (button?.width ?? 0)).toBeCloseTo(
-    (head?.x ?? 0) + (head?.width ?? 0),
+    (toolbar?.x ?? 0) + (toolbar?.width ?? 0) - 16,
     0,
   );
   await keepScreen(page);

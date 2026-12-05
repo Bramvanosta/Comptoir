@@ -3,6 +3,7 @@ import { type ReactElement, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMatch, useNavigate } from "react-router";
 import { Path } from "../routes/paths.ts";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ArticlesTab } from "./articles-tab.tsx";
 import { SuppliersTab } from "./suppliers-tab.tsx";
 import "./purchasing.css";
@@ -52,13 +53,10 @@ export function PurchasingScreen(): ReactElement {
       }}
     >
       <div className="purchasing">
-        <div className="purchasing-head">
-          <div>
-            <h1>{t("purchasing.title")}</h1>
-            {summary?.tab === tab && summary.text !== "" ? (
-              <p className="purchasing-summary">{summary.text}</p>
-            ) : null}
-          </div>
+        <ScreenToolbar
+          title={t("purchasing.title")}
+          subtitle={summary?.tab === tab && summary.text !== "" ? summary.text : undefined}
+        >
           <TabList
             label={t("purchasing.title")}
             tabs={[
@@ -66,7 +64,7 @@ export function PurchasingScreen(): ReactElement {
               { value: PurchasingTab.Suppliers, label: t("purchasing.tabs.suppliers") },
             ]}
           />
-        </div>
+        </ScreenToolbar>
         <TabPanel value={PurchasingTab.Articles}>
           <ArticlesTab onSummary={onArticlesSummary} />
         </TabPanel>

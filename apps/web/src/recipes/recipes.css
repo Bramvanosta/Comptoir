@@ -8,36 +8,6 @@
   min-width: 0;
 }
 
-/* The mockup's `.head`: the title and its count, the tools on the right while they fit, half a gap
-   on each side of each, the head drawn half a gap out on each side. */
-.recipes-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin: calc(0px - var(--space-6)) calc(0px - var(--space-8));
-}
-
-.recipes-head > :nth-child(n) {
-  margin: var(--space-6) var(--space-8);
-}
-
-/* The mockup's `.tools`: the search and the creation of a recipe, half a gap on each side of each,
-   the row drawn half its gap out inside its half gap of the head. */
-.recipes-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.recipes-head > .recipes-tools {
-  margin: calc(var(--space-6) - var(--space-4)) calc(var(--space-8) - var(--space-4));
-}
-
-.recipes-tools > :nth-child(n) {
-  margin: var(--space-4);
-}
-
 /* The mockup's `.newrecipe`: the button of today, and while the reading of a photo is on its arrow
    joined to it, the two one shape split by a line. */
 .recipes-new {
@@ -70,12 +40,6 @@
 
 .recipes-results {
   margin: 0;
-  color: var(--muted);
-}
-
-/* The mockup's `.sub`. */
-.recipes-summary {
-  margin: var(--space-2) 0 0;
   color: var(--muted);
 }
 

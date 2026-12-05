@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { answerCommand } from "../testing/command-answers.ts";
-import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import { AreaFixturePath } from "../testing/stage/fixture-paths.ts";
+import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // The stage adds a fixture screen of each area to the screens of the application, so the
 // navigation shows every entry.
@@ -48,6 +48,100 @@ test("CPT-05.1 AC2: a screen of no area marks no entry as current", async ({ pag
 
   await expect(navigationOf(page).getByRole("link")).toHaveText(ENTRIES);
   await expect(navigationOf(page).locator("[aria-current]")).toHaveCount(0);
+});
+
+test("CPT-25.6 AC1: a screen sits beside the sidebar under its toolbar, which holds its title and subtitle, and its content keeps the left line of the title", async ({
+  page,
+}) => {
+  await openScreen(page, { screen: Screen.Shell, state: "frame" });
+
+  const navigation = navigationOf(page);
+  const main = page.getByRole("main");
+  const title = main.getByRole("heading", { level: 1, name: "Exemple de recettes" });
+  const toolbar = main
+    .locator("header")
+    .filter({ has: page.getByRole("heading", { level: 1, name: "Exemple de recettes" }) });
+  await expect(toolbar).toContainText("Exemple de sous-titre");
+  const boxOf = async (located: ReturnType<Page["locator"]>) => {
+    const box = await located.boundingBox();
+    if (box === null) {
+      throw new Error("an element of the frame is not drawn");
+    }
+    return box;
+  };
+  const sidebar = await boxOf(navigation);
+  const bar = await boxOf(toolbar);
+  const viewport = page.viewportSize();
+  // The sidebar against the left edge and as high as the window, the toolbar at the top beside it.
+  expect(sidebar.x).toBe(0);
+  expect(sidebar.height).toBe(viewport?.height);
+  expect(bar.y).toBe(0);
+  expect(bar.x).toBe(sidebar.width);
+  expect(bar.height).toBe(52);
+  expect((await boxOf(title)).x).toBe((await boxOf(main.getByText("Exemple de contenu"))).x);
+  await keepScreen(page);
+});
+
+test("CPT-25.6 AC1: the toolbar stays at the top of the window while the screen scrolls under it", async ({
+  page,
+}) => {
+  await openScreen(page, {
+    screen: Screen.Shell,
+    state: "scrolled",
+    path: AreaFixturePath.Activity,
+  });
+
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const title = page.getByRole("heading", { level: 1, name: "Exemple d'activité" });
+  await expect(title).toBeInViewport();
+  await expect(navigationOf(page).getByRole("link", { name: "Recettes" })).toBeInViewport();
+});
+
+test("CPT-25.6 AC2: a page reached from a list goes back to the list, and forward to the page again", async ({
+  page,
+}) => {
+  await openScreen(page, {
+    screen: Screen.Shell,
+    state: "history",
+    path: AreaFixturePath.Purchasing,
+  });
+  const titled = (name: string) => page.getByRole("heading", { level: 1, name });
+
+  await page.getByRole("link", { name: "Exemple d'article" }).click();
+  await expect(titled("Exemple d'article")).toBeVisible();
+  const back = page.getByRole("button", { name: "Précédent" });
+  const forward = page.getByRole("button", { name: "Suivant" });
+  await expect(forward).toBeDisabled();
+  await checkScreen(page);
+
+  await back.click();
+  await expect(titled("Exemple d'achats")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${AreaFixturePath.Purchasing}$`));
+  await checkScreen(page);
+
+  await forward.click();
+  await expect(titled("Exemple d'article")).toBeVisible();
+  await expect(forward).toBeDisabled();
+});
+
+test("CPT-25.6 AC2: a list has no history in its toolbar, and a page opened anew from it leaves none forward", async ({
+  page,
+}) => {
+  await openScreen(page, {
+    screen: Screen.Shell,
+    state: "history-dropped",
+    path: AreaFixturePath.Purchasing,
+  });
+
+  await expect(page.getByRole("button", { name: "Précédent" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Exemple d'article" }).click();
+  await page.getByRole("button", { name: "Précédent" }).click();
+  await expect(page.getByRole("button", { name: "Suivant" })).toBeEnabled();
+  // Opened anew from the list, the page drops what was forward of it.
+  await page.getByRole("link", { name: "Exemple d'article" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Exemple d'article" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Suivant" })).toBeDisabled();
 });
 
 test("a bare screen shows no navigation and its own single main", async ({ page }) => {

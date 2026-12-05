@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import type { ErrorDto } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
-import type { Article } from "./article-page.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
+import type { Article } from "./article-page.ts";
 
 /** A change of an article the core refused, or did not answer. */
 export type ArticleChangeNotDone = Exclude<Sent<Article, ErrorDto>, { data: Article }>;
@@ -61,8 +61,6 @@ export function ArticleName({
 
   return (
     <>
-      {/* The title as assistive technology reads it; the field shows it to the eye. */}
-      <h1 className="visually-hidden">{article.name}</h1>
       <InlineField
         label={t("purchasing.article.name")}
         value={article.name}

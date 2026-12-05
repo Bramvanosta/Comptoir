@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window's own: the commands of the core the interface calls, each by its own permission, and the print of its page (`core:webview:allow-print`), which the technical sheet goes to paper through; no plugin and no other API of the core. The window is shown from Rust.",
+  "description": "The main window's own: the commands of the core the interface calls, each by its own permission, and the print of its page (`core:webview:allow-print`), which the technical sheet goes to paper through, and the start of a drag of the window (`core:window:allow-start-dragging`), which its toolbar and the top of its sidebar move it by; no plugin and no other API of the core. The window is shown from Rust.",
   "windows": ["main"],
   "permissions": [
     "allow-about",
@@ -62,6 +62,7 @@
     "allow-read-reading-photo",
     "allow-cancel-photo-reading",
     "allow-create-recipe-from-draft",
-    "core:webview:allow-print"
+    "core:webview:allow-print",
+    "core:window:allow-start-dragging"
   ]
 }

@@ -25,12 +25,13 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
+import type { LineOfRecipes, RecipeFilter, ShownRecipes } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { ListInvitation } from "../listing/list-invitation.tsx";
 import { ListingFailure } from "../listing/listing-failure.tsx";
-import type { LineOfRecipes, RecipeFilter, ShownRecipes } from "../api/bindings.ts";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
 import { asksTheCreation } from "./creates-a-recipe.ts";
 import { useListedRecipes } from "./listed-recipes.ts";
@@ -242,13 +243,9 @@ function RecipesHead({
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <div className="recipes-head">
-      <div>
-        <h1>{t("recipes.title")}</h1>
-        {summary === undefined ? null : <p className="recipes-summary">{summary}</p>}
-      </div>
+    <ScreenToolbar title={t("recipes.title")} subtitle={summary}>
       {summary === undefined ? null : (
-        <div className="recipes-tools">
+        <>
           <div className="recipes-search">
             <Field
               label={t("recipes.list.search")}
@@ -259,9 +256,9 @@ function RecipesHead({
             />
           </div>
           <NewRecipeButton onCreate={onCreate} newRecipe={newRecipe} />
-        </div>
+        </>
       )}
-    </div>
+    </ScreenToolbar>
   );
 }
 
@@ -392,7 +389,7 @@ function RecipesList({ onRetry }: { readonly onRetry: () => void }): ReactElemen
   }
   return (
     <>
-      <h1>{t("recipes.title")}</h1>
+      <ScreenToolbar title={t("recipes.title")} />
       {hasFailed ? (
         <ListingFailure message={t("recipes.list.loadFailed")} onRetry={onRetry} />
       ) : null}

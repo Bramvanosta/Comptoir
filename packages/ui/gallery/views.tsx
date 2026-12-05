@@ -3,22 +3,23 @@ import type { Interaction, ViewName } from "./view.ts";
 import { BADGE_VIEWS } from "./views/badge.tsx";
 import { BANNER_VIEWS } from "./views/banner.tsx";
 import { BUTTON_VIEWS } from "./views/button.tsx";
-import { CONTENT_VIEWS } from "./views/content.tsx";
 import { DIALOG_VIEWS } from "./views/confirmation-dialog.tsx";
+import { CONTENT_VIEWS } from "./views/content.tsx";
 import { FIELD_VIEWS } from "./views/field.tsx";
+import { FILTER_CHIPS_VIEWS } from "./views/filter-chips.tsx";
+import { FIXTURE_VIEWS } from "./views/fixtures.tsx";
+import { FRAME_VIEWS } from "./views/frame.tsx";
+import { ICON_VIEWS } from "./views/icon.tsx";
 import { INLINE_FIELD_VIEWS } from "./views/inline-field.tsx";
 import { INPUT_VIEWS, STEPPER_FIXTURE } from "./views/inputs.tsx";
 import { LAYER_VIEWS } from "./views/layer.tsx";
 import { MARK_VIEWS } from "./views/marks.tsx";
-import { FILTER_CHIPS_VIEWS } from "./views/filter-chips.tsx";
-import { FIXTURE_VIEWS } from "./views/fixtures.tsx";
-import { ICON_VIEWS } from "./views/icon.tsx";
 import { MENU_VIEWS } from "./views/menu.tsx";
 import { PANEL_VIEWS } from "./views/panel.tsx";
 import { POPOVER_VIEWS } from "./views/popover.tsx";
 import { PROPOSAL_FIELD_VIEWS } from "./views/proposal-field.tsx";
-import { SHEET_VIEWS } from "./views/sheet.tsx";
 import { SELECT_VIEWS } from "./views/select.tsx";
+import { SHEET_VIEWS } from "./views/sheet.tsx";
 import { TABS_VIEWS } from "./views/tabs.tsx";
 import { TAG_VIEWS } from "./views/tag.tsx";
 import { SEGMENTED_VIEWS, TWO_WAY_SWITCH_VIEWS } from "./views/two-way-switch.tsx";
@@ -72,6 +73,7 @@ export const VIEWS: readonly View[] = [
   ...DIALOG_VIEWS,
   ...SHEET_VIEWS,
   ...BANNER_VIEWS,
+  ...FRAME_VIEWS,
   ...FIXTURE_VIEWS,
   ...LAYER_VIEWS,
 ];

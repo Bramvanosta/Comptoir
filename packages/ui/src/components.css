@@ -5,6 +5,7 @@
 @import "./label.css";
 @import "./segmented.css";
 @import "./popup.css";
+@import "./frame/frame.css";
 @import "./button/button.css";
 @import "./field/field.css";
 @import "./inputs/inputs.css";

@@ -39,6 +39,10 @@ export const CameraIcon = iconOf("camera");
 export const CandyIcon = iconOf("candy");
 export const CheckIcon = iconOf("check");
 export const ChevronDownIcon = iconOf("chevron-down");
+/** Back, in the history of the toolbar. */
+export const ChevronLeftIcon = iconOf("chevron-left");
+/** Forward, in the history of the toolbar. */
+export const ChevronRightIcon = iconOf("chevron-right");
 /** What says a control opens a list to choose from: a pop-up button. */
 export const ChevronsUpDownIcon = iconOf("chevrons-up-down");
 /** What searches. */

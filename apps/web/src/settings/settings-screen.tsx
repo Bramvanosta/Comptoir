@@ -1,6 +1,7 @@
 import { TabList, TabPanel, Tabs } from "@comptoir/ui";
 import { type ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { AssistantSettingsTab } from "./assistant-settings.tsx";
 import "./settings.css";
 
@@ -17,10 +18,7 @@ export function SettingsScreen(): ReactElement {
   const [tries, setTries] = useState(0);
   return (
     <div className="settings">
-      <div>
-        <h1>{t("settings.title")}</h1>
-        <p className="settings-subtitle">{t("settings.subtitle")}</p>
-      </div>
+      <ScreenToolbar title={t("settings.title")} subtitle={t("settings.subtitle")} />
       <Tabs defaultValue={ASSISTANT_TAB}>
         <TabList
           label={t("settings.tabs")}

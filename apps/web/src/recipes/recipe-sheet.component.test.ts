@@ -165,6 +165,14 @@ const section = (page: Page, name: RegExp) => page.getByRole("region", { name })
 const bases = (page: Page) => section(page, /^Bases à préparer/u);
 const toWeigh = (page: Page) => section(page, /^À peser/u);
 const method = (page: Page) => section(page, /^Déroulé/u);
+/** The names of the buttons of the screen, in its order: the back and forward of the toolbar first. */
+const buttonsOf = (page: Page) =>
+  page
+    .getByRole("main")
+    .getByRole("button")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim()),
+    );
 const modeSwitch = (page: Page) => page.getByRole("radiogroup", { name: "Mode de la recette" });
 
 test("CPT-07.7 AC1: the bases show under « Bases à préparer » and the ingredients under « À peser », with their notes, the counts and the quantities as the core wrote them, right-aligned in one column", async ({
@@ -223,7 +231,7 @@ test("CPT-07.7 AC2: nothing on the sheet changes the recipe and no cost shows: n
   await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("combobox")).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("spinbutton")).toHaveCount(0);
-  await expect(page.getByRole("main").getByRole("button")).toHaveText(["Imprimer"]);
+  await expect.poll(() => buttonsOf(page)).toEqual(["Précédent", "Suivant", "Imprimer"]);
   await expect(modeSwitch(page).getByRole("radio")).toHaveText(["Fiche technique", "Édition"]);
   await expect(modeSwitch(page).getByRole("radio", { name: "Fiche technique" })).toBeChecked();
   await expect(page.getByRole("main")).not.toContainText("€");
@@ -271,7 +279,7 @@ test("CPT-07.7: on a system whose window cannot print, as the core says, the she
   await openTheSheet(page, "no-print", { ...TART, printAvailable: false });
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(TART.name);
-  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+  await expect.poll(() => buttonsOf(page)).toEqual(["Précédent", "Suivant"]);
   await expect(modeSwitch(page).getByRole("radio")).toHaveText(["Fiche technique", "Édition"]);
 });
 

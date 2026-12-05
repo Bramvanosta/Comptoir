@@ -39,10 +39,6 @@
   min-width: 0;
 }
 
-.article-page-title > :not(:first-child) {
-  margin-left: var(--space-16);
-}
-
 /* The name takes the width of what it holds, as the mockup's dotted line does. */
 .article-page-names {
   display: flex;
