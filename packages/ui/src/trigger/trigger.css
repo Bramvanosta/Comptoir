@@ -1,7 +1,8 @@
 /* What a trigger adds to the button or the chip it is drawn as (button.css, filter-chips.css). */
 
-/* A chip that opens something, under the pointer and while what it opened is open: the soft
-   accent, as a filter chip has it under the pointer. The mockup does not draw it. */
+/* A chip that opens something: under the pointer the soft accent, as a filter chip has it; while
+   what it opened is open, filled with the accent, as the mockup's `.chip.is-on` (decided by Bram,
+   2026-12-04). */
 @media (hover: hover) {
   .ui-chip.ui-trigger:hover {
     background: var(--selected);
@@ -9,7 +10,14 @@
 }
 
 .ui-chip.ui-trigger[data-popup-open] {
-  background: var(--selected);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.ui-chip.ui-trigger[data-popup-open] .ui-chip-detail {
+  color: inherit;
+  opacity: 0.75;
 }
 
 /* A button that opens something stays as pressed while what it opened is open. */

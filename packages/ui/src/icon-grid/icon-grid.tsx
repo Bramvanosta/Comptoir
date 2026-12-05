@@ -1,4 +1,4 @@
-import { Icon as Drawn, type IconName } from "@comptoir/icons";
+import { CATALOGUE, Icon as Drawn, type IconName } from "@comptoir/icons";
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -16,6 +16,30 @@ export type IconChoice = {
   readonly name: string;
   readonly hue: BadgeColour;
 };
+
+/**
+ * The icons of a group of the catalogue (`Pâtisseries et viennoiseries`), in its order, each with
+ * its French name and its hue: none for a group it does not hold.
+ */
+export function iconsOfTheGroup(group: string): readonly IconChoice[] {
+  return CATALOGUE.filter((entry) => entry.group === group).map(({ key, name, hue }) => ({
+    key,
+    name,
+    hue,
+  }));
+}
+
+const HUE_OF_A_KEY: ReadonlyMap<string, BadgeColour> = new Map(
+  CATALOGUE.map(({ key, hue }) => [key, hue]),
+);
+
+/**
+ * The hue the catalogue gives an icon by its key, kept as a text as the API answers it: `otherwise`
+ * for a key it does not hold, which a newer version could have written.
+ */
+export function hueOfIcon(key: string, otherwise: BadgeColour): BadgeColour {
+  return HUE_OF_A_KEY.get(key) ?? otherwise;
+}
 
 /** How many tiles a row of the grid holds. */
 export const IconColumns = { Six: "6", Eight: "8" } as const;

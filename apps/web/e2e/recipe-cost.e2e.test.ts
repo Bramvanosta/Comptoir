@@ -40,6 +40,7 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1: a recipe created with 200 g of butter
   await expect(cost(page).getByText("0,00 € la fournée", { exact: true })).toBeVisible();
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-created" });
 
+  await page.getByRole("button", { name: /^Ajouter un article ou une recette/u }).click();
   await page.getByRole("combobox", { name: "Ajouter un article ou une recette" }).fill("Beurre");
   await page
     .getByRole("listbox", { name: "Propositions" })
@@ -56,7 +57,10 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1: a recipe created with 200 g of butter
   ).toHaveValue("200");
   await expect(cost(page).getByText("1,88 € la fournée", { exact: true })).toBeVisible();
   await expect(cost(page).locator(".ui-figure")).toHaveText("0,19 € par pièce");
-  const lines = page.getByRole("list", { name: "Composants" }).getByRole("listitem");
+  // The lines, without the row that adds one, last.
+  const lines = page
+    .getByRole("list", { name: "Composants" })
+    .locator("li.ui-row:not([data-add], [data-sunken])");
   await expect(lines).toHaveCount(1);
   await expect(lines).toContainText("1,88 €");
   await expect(inspector(page).getByRole("heading", { name: "Les temps" })).toBeVisible();

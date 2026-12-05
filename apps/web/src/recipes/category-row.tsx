@@ -210,6 +210,7 @@ export function CategoryRow({
   return (
     <li
       className="category-picker-row"
+      data-current={isCurrent ? "" : undefined}
       // Escape in the name typed in place ends the renaming alone: the popover stays open.
       onKeyDown={(event) => isRenamed && event.key === "Escape" && event.stopPropagation()}
     >

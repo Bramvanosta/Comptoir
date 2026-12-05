@@ -1,5 +1,5 @@
-/* The mockup's `.adder3`: a field that proposes, its proposals dropping under it, on the soft
-   accent, each an entry on the surface. */
+/* Prune A's adder (`scrAdder` of its screens): a field that proposes, its proposals dropping
+   under it in a popover, each a row with its badge, its name, what it is and its value. */
 .ui-proposal-field {
   position: relative;
   min-width: 0;
@@ -8,85 +8,119 @@
   border: 0;
 }
 
-.ui-proposal-input {
-  padding: var(--space-10) var(--space-16);
-  border-color: var(--accent);
-  font-size: var(--title-section-size);
-}
-
-/* The mockup's `.drop`, over what follows the field, below what opens over the page. The list
-   scrolls inside it past a height, and the proposal the arrows are on is scrolled into view,
-   the window too, above what the page keeps clear at its foot (its `scroll-padding-bottom`). */
+/* Prune A's `pop`, 420 wide or the width of the field, over what follows the field, below what
+   opens over the page. The list scrolls inside it past a height, and the proposal the arrows are
+   on is scrolled into view, the window too, above what the page keeps clear at its foot (its
+   `scroll-padding-bottom`). */
 .ui-proposal-popup {
   position: absolute;
   top: calc(100% + var(--space-6));
-  right: 0;
   left: 0;
   z-index: calc(var(--layer-overlay) - 1);
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-8);
-  padding: var(--space-10);
-  border: 1px solid var(--accent);
+  row-gap: var(--space-12);
+  width: 420px;
+  max-width: 100%;
+  padding: var(--space-16);
+  border: 1px solid var(--line);
   border-radius: var(--radius-12);
-  background: var(--selected);
-  box-shadow: var(--shadow-menu);
+  background: var(--surface);
+  box-shadow: var(--shadow-sheet);
   outline: 0;
 }
 
+/* The rows reach 6 points into the padding of the popover on each side, as drawn. */
 .ui-proposal-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-6);
+  row-gap: var(--space-2);
+  margin: 0 calc(0px - var(--space-6));
   /* About six proposals, past which the list scrolls. */
   max-height: 300px;
   overflow-y: auto;
 }
 
-/* The mockup's `.pick li`. */
+/* A row of `scrAdder`'s `prop`: its badge, its text, its value at the end. */
 .ui-proposal {
   box-sizing: border-box;
   display: flex;
   flex: none;
   align-items: center;
-  min-height: var(--space-40);
-  padding: var(--space-8) var(--space-8) var(--space-8) var(--space-12);
-  border-radius: var(--radius-10);
-  background: var(--surface);
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-8);
   cursor: pointer;
   outline: 0;
 }
 
-/* The mockup's `.pick li.on`: the proposal Enter chooses. */
+/* The proposal Enter chooses, in the soft accent. */
 .ui-proposal[data-highlighted] {
-  box-shadow: inset 0 0 0 2px var(--accent);
+  background: var(--selected);
 }
 
-/* The badge before the text, a gap apart. */
-.ui-proposal > .ui-badge {
-  margin-right: var(--space-10);
+/* The badge or the mark before the text, a gap apart: Safari 13.1 has no gap in a flex container. */
+.ui-proposal > .ui-badge,
+.ui-proposal-mark {
+  flex: none;
+  margin-right: var(--space-12);
+}
+
+.ui-proposal-mark {
+  width: 16px;
+  height: 16px;
 }
 
 .ui-proposal-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
 
-/* The mockup's `.kind`. */
+/* What it is, under its name. */
 .ui-proposal-detail {
   color: var(--muted);
   font-size: var(--caption-size);
 }
 
-/* What could not be done, in the red of a refusal, on the surface: on the soft accent it would
-   not stand out enough. */
+/* Its value or its keys at the end, a gap after the text. */
+.ui-proposal-value,
+.ui-proposal > .ui-kbd {
+  flex: none;
+  margin-left: var(--space-12);
+}
+
+.ui-proposal-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What the list holds, said above it: `pa-muted` at 12. */
+.ui-proposal-heading {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+
+/* What the keys do, at the foot: `pa-hint`, 12 points between two where it draws 14, the nearest
+   step. */
+.ui-proposal-hints {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 16px;
+}
+
+.ui-proposal-hints > * + * {
+  margin-left: var(--space-12);
+}
+
+/* What could not be done, in the red of a refusal. */
 .ui-proposal-notice {
   margin: 0;
-  padding: var(--space-8) var(--space-12);
-  border-radius: var(--radius-10);
-  background: var(--surface);
   color: var(--bad);
   font-weight: 600;
 }

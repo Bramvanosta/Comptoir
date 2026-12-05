@@ -856,3 +856,27 @@ Claude's calls, 2026-12-04, for CPT-25.17; Bram can reverse each.
 - The adder of a step is the last row of the list, its keys ⇧⌘E shown; the keys of the menu of the recipe (⌘D, ⌘⌫) are shown before the menus that bind them (P-4, as ⌘F in CPT-25.16). The menu of the recipe has no icons and no tone of danger, as drawn.
 - The banner of a component removed says "Beurre doux retiré de la recette" (for example), the words of the mockup (P-21).
 - A `Figure` writes a space between its value and its unit, so that its text reads "0,77 € par pièce"; nothing changes to the eye.
+
+### The adder and the category of a recipe
+
+Claude's calls, 2026-12-04, for CPT-25.18; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- A proposal of an ingredient answers the key of its article's icon (`icon` of `IngredientProposal`), as a proposal of a recipe already did: the adder draws the icon of each article (redesign, section 5).
+- The badge of an article proposed is its icon in the hue the catalogue gives that icon, its type's for a key this version does not draw; a recipe proposed has its own icon in the hue of its category, grey in none, as its line on the page has. `packages/ui` gives the hue of a key (`hueOfIcon`) and the icons of a group of the catalogue (`iconsOfTheGroup`).
+- `ProposalField` takes Prune A's look for both its screens, the adder and the line of a draft read from a photo: a value and keys at the end of a proposal, a bare icon in place of a badge, a line above the list and the hints of the keys at its foot.
+
+### The gaps of the adder and the category with their mockups
+
+Decided by Bram on 2026-12-04, asked about the nine gaps of CPT-25.18 with each recommendation: "Oui, toutes".
+
+- The row that creates an article stays under the proposals, whatever they are, so that "Citron" can be created beside "Citron jaune"; the mockup draws it only when nothing matches.
+- The menu of the units names them whole ("Gramme"), where the mockup writes "g".
+- A new article's badge is the wheat of an ingredient, its icon unknown until it is created; the mockup draws a leaf.
+- The category is a chip of the toolbar, as the mockup of the category and redesign 2.2 draw it, not the text of the subtitle the mockups of the adder still show.
+- The chip is filled with the accent while its popover is open, as the mockup draws it (`packages/ui`, the trigger drawn as a chip).
+- The popover opens from the chip's left edge.
+- The row of the current category keeps its pencil beside its check, so that it can be renamed.
+- The grid of icons shows every icon of the group until the core's search of the icons proposes eight (CPT-25.24).
+- Escape or leaving the field empty puts the adder's row back at rest; ⇧⌘A is shown and bound with the menus (P-4).
+
+Decided by Bram on the same day, asked whether a square badge in a pill chip stays as the mockup draws it: "Rond dans les puces". The badge of a chip is a circle; everywhere else it keeps its square, as the Prune A mockup now draws it (`Chip`, its badge `round`, on design/idea-nutrition).

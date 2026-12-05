@@ -68,7 +68,10 @@ test("CPT-07.11 AC5: Tab reaches the chips inside the list, the arrows choose on
   await expect(chips.first()).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(chips.nth(1)).toBeChecked();
-  await expect(proposalsOf(shown)).toHaveText(["Crème citron Recette, 10,25 € / kg"]);
+  await expect(proposalsOf(shown)).toHaveText([
+    "Citron jaune Ingrédient 3,20 € / kg",
+    "Citron vert Ingrédient, déjà dans la recette sans prix",
+  ]);
   await page.keyboard.press("Escape");
 
   await expect(shown.getByRole("listbox", { name: "Propositions" })).toBeHidden();
@@ -288,4 +291,31 @@ test("CPT-23.14 AC1: back from the chips, the field has its first proposal activ
   await page.keyboard.press("Shift+Tab");
 
   await expectActive(shown, 0);
+});
+
+test("CPT-25.18: a proposal shows its value at its end, and the keys are said at the foot of the list", async ({
+  page,
+}) => {
+  const shown = await typed(page);
+
+  await expect(proposalsOf(shown).first().locator(".ui-proposal-value")).toHaveText("3,20 € / kg");
+  await expect(shown.locator(".ui-proposal-hints")).toHaveText(
+    "↑ ↓ pour choisir ⏎ pour doser ⇥ pour les types",
+  );
+});
+
+test("CPT-25.18: a name that matches nothing says so above the list, its creation shown with its mark and its keys", async ({
+  page,
+}) => {
+  const shown = await openView(page, REST);
+  await reachWithTab(page, fieldOf(shown));
+  await page.keyboard.type("Citron confit");
+
+  await expect(shown.locator(".ui-proposal-heading")).toHaveText("Aucune proposition");
+  await expect(proposalsOf(shown)).toHaveText([
+    "Créer l'article « Citron confit » Un nouvel ingrédient, en grammes⏎",
+  ]);
+  await expect(proposalsOf(shown).locator(".ui-proposal-mark")).toBeVisible();
+  await expect(proposalsOf(shown).locator(".ui-kbd")).toHaveText("⏎");
+  await expect(shown.getByRole("radiogroup")).toHaveCount(0);
 });

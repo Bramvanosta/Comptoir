@@ -118,8 +118,11 @@ const entry = (page: Page, name: string) => page.getByRole("menuitem", { name })
 const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 const undo = (page: Page) => page.getByRole("button", { name: "Annuler", exact: true });
 const close = (page: Page) => page.getByRole("button", { name: "Fermer", exact: true });
+/** The lines of the components, without the row that adds one, last. */
 const lines = (page: Page) =>
-  page.getByRole("region", { name: /^Composants/u }).getByRole("listitem");
+  page
+    .getByRole("region", { name: /^Composants/u })
+    .locator("li.ui-row:not([data-add], [data-sunken])");
 const binOfLine = (page: Page, name: string) =>
   page.getByRole("button", { name: `Retirer ${name} de la recette` });
 const numbers = (page: Page) =>

@@ -243,6 +243,7 @@ fn cpt_07_11_ac1_proposes_for_a_few_letters_the_ingredients_with_their_unit_pric
             "id": id.to_string(),
             "name": name,
             "type": "ingredient",
+            "icon": "citron",
             "unit": "gram",
             "unitPrice": unit_price,
             "unitPriceShown": null,

@@ -790,17 +790,19 @@ export type IngredientOnItsPage = {
 };
 
 /**
- *  An article that is not packaging, which the recipe may take as an ingredient, with its unit
- *  price today at the venue as `read_unit_price_of_article` answers it and written for its
- *  reference quantity (`3,20 € / kg`, `null` without a price), whether the recipe already has it
- *  among its components, and the units a quantity of it may be typed in, its own first, then every
- *  other, whether or not it converts.
+ *  An article that is not packaging, which the recipe may take as an ingredient, with the key of
+ *  its icon, its unit price today at the venue as `read_unit_price_of_article` answers it and
+ *  written for its reference quantity (`3,20 € / kg`, `null` without a price), whether the recipe
+ *  already has it among its components, and the units a quantity of it may be typed in, its own
+ *  first, then every other, whether or not it converts.
  */
 export type IngredientProposal = {
 	kind: IngredientKind,
 	id: string,
 	name: string,
 	type: ArticleType,
+	/**  The key of its icon in the catalogue of the icons. */
+	icon: string,
 	unit: Unit,
 	unitPrice: ArticleUnitPrice,
 	unitPriceShown: string | null,

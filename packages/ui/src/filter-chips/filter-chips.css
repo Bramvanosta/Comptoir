@@ -34,9 +34,12 @@
   padding-left: 3px;
 }
 
-/* The badge before the label and the count after it, a gap apart. */
+/* The badge before the label and the count after it, a gap apart. In a pill the badge is a circle,
+   its curve following the pill's, where it is a square everywhere else, as Prune A's `Chip` draws
+   it (decided by Bram, 2026-12-04). */
 .ui-chip > .ui-badge {
   margin-right: var(--space-8);
+  border-radius: var(--radius-pill);
 }
 
 .ui-chip > .ui-chip-count,
