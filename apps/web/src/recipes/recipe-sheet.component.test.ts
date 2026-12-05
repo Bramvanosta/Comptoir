@@ -7,6 +7,7 @@ import { answerCommand, commandsCalledBy, failCommand } from "../testing/command
 import { aRecipe, aStep } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
+import { roomAcross } from "../testing/geometry.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tart of the mockup (Prune A's `Recette-fiche`): the core is the test's,
@@ -399,4 +400,15 @@ test("CPT-07.7: a sheet the core could not read says it failed", async ({ page }
   });
 
   await expect(page.getByText("La recette n'a pas pu être chargée.")).toBeVisible();
+});
+
+test("Recette rc.5, entry 24: Imprimer stands 12 points after the separator, as far as the mode switch before it", async ({
+  page,
+}) => {
+  await openTheSheet(page, "print-apart");
+
+  const actions = page.locator(".ui-toolbar-actions > *");
+
+  expect(await roomAcross(actions.nth(0), actions.nth(1))).toBe(12);
+  expect(await roomAcross(actions.nth(1), actions.nth(2))).toBe(12);
 });
