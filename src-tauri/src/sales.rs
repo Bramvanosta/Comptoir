@@ -4,7 +4,8 @@
 //! changes its type or its unit (CPT-13.4): read from the sales of Profitability through the
 //! stores of the unit that deletes or changes it (`SalesOfProfitability`, CPT-13.9), under its
 //! write lock, so that a sale or a packaging made meanwhile is either met there or meets the
-//! recipe or the article as that unit leaves it. Recipes and Purchasing never name Profitability:
+//! recipe or the article as that unit leaves it. The sales of a recipe are copied onto its copy
+//! in the unit that duplicates it (CPT-13.6). Recipes and Purchasing never name Profitability:
 //! a channel is restated here in the words of each.
 //!
 //! The products to sell as Profitability asks them of Recipes and Purchasing in the unit that sells
@@ -12,12 +13,14 @@
 //! with its name, its type and the unit it is dosed in, each read for a change through the stores
 //! of that unit, so that the write lock of the unit keeps it as it is read until the unit ends.
 
+use comptoir_journal::Entries;
+use comptoir_kernel::IdGenerator;
 use comptoir_profitability::{
-    ArticleToSell, ArticleTypeToSell, Channel, Product, ProductToSell, ProductsToSell,
-    RecipeToSell, SaleRepository,
+    ArticleToSell, ArticleTypeToSell, Channel, ChannelRepository, Product, ProductToSell,
+    ProductsToSell, RecipeToSell, SaleRepository, copy_sales_in_a_unit,
 };
 use comptoir_purchasing::{ArticleRepository, ArticleSales, ArticleType};
-use comptoir_recipes::{RecipeRepository, RecipeSales};
+use comptoir_recipes::{RecipeRepository, RecipeSales, SalesNotCopied};
 use comptoir_sqlite::SqliteStores;
 use uuid::Uuid;
 
@@ -48,18 +51,39 @@ fn as_purchasing_names_it(channel: &Channel) -> comptoir_purchasing::NamedChanne
 
 impl<S> RecipeSales<S> for SalesOfProfitability
 where
-    S: SaleRepository,
+    S: SaleRepository + ChannelRepository<Error = <S as SaleRepository>::Error>,
+    RecipesAndPurchasing: ProductsToSell<S, Error = <S as SaleRepository>::Error>,
 {
-    type Error = S::Error;
+    type Error = <S as SaleRepository>::Error;
 
     async fn channels_selling_recipe(
         &self,
         stores: &mut S,
         id: comptoir_recipes::RecipeId,
-    ) -> Result<Vec<comptoir_recipes::NamedChannel>, S::Error> {
+    ) -> Result<Vec<comptoir_recipes::NamedChannel>, Self::Error> {
         let product = Product::Recipe(Uuid::from(id).into());
         let channels = stores.channels_selling_for_change(product).await?;
         Ok(channels.iter().map(as_recipes_name_it).collect())
+    }
+
+    /// The sales of the original copied onto the copy by Profitability (`copy_sales_in_a_unit`),
+    /// the copy read as a product to sell through the same stores, kept as the unit holds it.
+    async fn copy_sales(
+        &self,
+        stores: &mut S,
+        entries: &mut Entries,
+        ids: &dyn IdGenerator,
+        original: comptoir_recipes::RecipeId,
+        copy: comptoir_recipes::RecipeId,
+    ) -> Result<Result<(), SalesNotCopied>, Self::Error> {
+        let original = Product::Recipe(Uuid::from(original).into());
+        let copy = Product::Recipe(Uuid::from(copy).into());
+        let copied =
+            copy_sales_in_a_unit(stores, entries, &RecipesAndPurchasing, ids, original, copy)
+                .await?;
+        Ok(copied.map(|_| ()).map_err(|refusal| SalesNotCopied {
+            message: refusal.message,
+        }))
     }
 }
 
