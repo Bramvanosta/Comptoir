@@ -5,7 +5,7 @@ use comptoir_journal::testing::TheseIds;
 use comptoir_journal::{
     Actor, ChangeAction, Entries, FieldChange, ObjectChange, Outcome, WriteFailure, WriteUnit,
 };
-use comptoir_kernel::{Amount, Ratio, Refusal};
+use comptoir_kernel::{Amount, Ratio, RatioWireForm, Refusal};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -188,6 +188,57 @@ pub async fn keeps_channels_in_the_order_they_were_added_whatever_their_names_an
     })
     .await;
     assert_eq!(for_a_change, Some(market));
+}
+
+/// A ratio of forty digits above and below, the most a table keeps, in lowest terms.
+pub fn of_forty_digits(numerator: &str, denominator: &str) -> Ratio {
+    let wire = RatioWireForm {
+        numerator: numerator.to_string(),
+        denominator: denominator.to_string(),
+    };
+    let ratio = wire
+        .read()
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    assert_eq!(RatioWireForm::of(&ratio), wire, "a ratio in lowest terms");
+    ratio
+}
+
+/// AC2 of CPT-13.7: a default VAT rate, a flat amount and a target of forty digits above and
+/// below are kept and read back exactly, as they were written.
+pub async fn keeps_rates_and_an_amount_of_forty_digits_above_and_below_exactly<
+    H: ChannelsHarness,
+>() {
+    let harness = harness::<H>().await;
+    let vat_rate = of_forty_digits(
+        &format!("1{}1", "0".repeat(38)),
+        &format!("1{}2", "0".repeat(38)),
+    );
+    let flat_amount = of_forty_digits(&"9".repeat(40), &format!("5{}", "0".repeat(39)));
+    let target = of_forty_digits(
+        &format!("3{}1", "0".repeat(38)),
+        &format!("7{}", "0".repeat(39)),
+    );
+    let market = a_channel()
+        .named("Marché")
+        .with_vat_rate(vat_rate.clone())
+        .with_flat_amount(Amount::of_euros(flat_amount.clone()))
+        .aiming_at(target.clone())
+        .build();
+
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.add_channel(&market).await
+    })
+    .await;
+
+    let read = channels(&harness).await;
+    assert_eq!(read, [market]);
+    let wire = |ratio: Option<&Ratio>| ratio.map(RatioWireForm::of);
+    assert_eq!(wire(read[0].default_vat_rate()), wire(Some(&vat_rate)));
+    assert_eq!(
+        wire(read[0].flat_amount_per_piece().map(Amount::euros)),
+        wire(Some(&flat_amount))
+    );
+    assert_eq!(wire(read[0].target_margin_rate()), wire(Some(&target)));
 }
 
 /// A name belongs to one channel whatever its accents and the case of its letters: a second
@@ -491,6 +542,7 @@ macro_rules! channels_contract {
         $crate::__profitability_contract_tests!(channels; [$($form)*];
             reads_no_channel_before_one_is_added,
             keeps_channels_in_the_order_they_were_added_whatever_their_names_and_identifiers,
+            keeps_rates_and_an_amount_of_forty_digits_above_and_below_exactly,
             refuses_a_channel_whose_name_another_has_whatever_its_accents_and_case,
             replaces_a_channel_in_its_place_unless_another_has_the_name_and_says_when_none_has_its_identifier,
             keeps_neither_a_channel_nor_an_entry_when_the_work_fails_after_both,
