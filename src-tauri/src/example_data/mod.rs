@@ -255,6 +255,9 @@ fn said(row: &HeldRow) -> String {
         "production_hours" => "the production hours",
         "appliance" => "the appliance",
         "kwh_price" => "the price of the kWh",
+        "channel" => "the channel",
+        "sale" => "the sale",
+        "sale_packaging" => "the packaging",
         other => return format!("a row of the table {other}, {}", row.id),
     };
     format!("{word} {}", row.id)
