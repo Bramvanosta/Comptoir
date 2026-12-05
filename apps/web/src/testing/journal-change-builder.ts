@@ -40,6 +40,8 @@ const UNNAMED: NamesShown = {
   recipe: "sans nom",
   component: "sans nom",
   charge: "sans nom",
+  channel: "sans nom",
+  product: "sans nom",
 };
 
 /**

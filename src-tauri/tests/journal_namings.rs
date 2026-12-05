@@ -16,6 +16,7 @@ use comptoir_kernel::TimeZone;
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, CalendarDay, IdGenerator, Quantity, Ratio, Unit};
 use comptoir_lib::journal_to_read::OBJECT_NAMINGS;
+use comptoir_profitability::testing::InMemoryProductsToSell;
 use comptoir_profitability::testing::{InMemoryVenue, InMemoryVenueSettings};
 use comptoir_profitability::{
     AddFixedChargeAmountRequest, ChangeVenuePorts, ChangeVenueRequest, ChargePeriod,
@@ -30,6 +31,12 @@ use comptoir_profitability::{
 use comptoir_profitability::{
     AppliancePorts, ApplianceWithIdsPorts, CreateApplianceRequest, RenameApplianceRequest,
     SetKwhPriceRequest, create_appliance, rename_appliance, set_kwh_price,
+};
+use comptoir_profitability::{
+    ArticleToSell, ArticleTypeToSell, ChangeChannelRequest, ChannelChange, ChannelPorts,
+    ChannelWithIdsPorts, CreateChannelRequest, PackagingToAdd, Product, ProductToSell,
+    SellProductPorts, SellProductWithItsPackagingRequest, change_channel, create_channel,
+    sell_product_with_its_packaging,
 };
 use comptoir_purchasing::testing::InMemoryPurchasing;
 use comptoir_purchasing::testing::{InMemoryArticleSales, InMemoryArticleUses};
@@ -661,5 +668,118 @@ fn cpt_11_8_names_an_appliance_by_its_name_and_a_price_of_the_kwh_by_its_day() {
     assert_eq!(
         names_of(&page, price.id()),
         [vec![named("kwh-price", price.id(), "2026-08-01")]]
+    );
+}
+
+/// CPT-13.8 AC3: a channel is named by its name, a sale by its channel then its product, an
+/// article here, as its kind tells, and a packaging by its sale's two then its article, as they
+/// were named then: after the channel is renamed, the entries before keep its name of then.
+#[test]
+fn cpt_13_8_ac3_names_a_channel_by_its_name_a_sale_by_its_channel_and_its_product_and_a_packaging_by_both_and_its_article()
+ {
+    let c = contexts();
+    let article = |name: &str, article_type| {
+        done(at_once(create_article(
+            CreateArticlePorts {
+                articles: &c.purchasing,
+                writes: &c.purchasing,
+                ids: c.ids(),
+            },
+            CreateArticleRequest {
+                name: name.to_string(),
+                article_type,
+                unit: Unit::Piece,
+                piece_weight: None,
+                litre_weight: None,
+                icon: None,
+                actor: person(),
+            },
+        )))
+    };
+    let lemonade = article("Limonade exemple", ArticleType::ResoldAsItIs);
+    let cup = article("Gobelet exemple", ArticleType::Packaging);
+    let to_sell = |id: Uuid, name: &str, article_type| {
+        ProductToSell::Article(ArticleToSell {
+            id: id.into(),
+            name: name.to_string(),
+            article_type,
+            unit: Unit::Piece,
+        })
+    };
+    let products = InMemoryProductsToSell::default()
+        .holding(to_sell(
+            lemonade.id().into(),
+            "Limonade exemple",
+            ArticleTypeToSell::ResoldAsItIs,
+        ))
+        .holding(to_sell(
+            cup.id().into(),
+            "Gobelet exemple",
+            ArticleTypeToSell::Packaging,
+        ));
+    let channel = done(at_once(create_channel(
+        ChannelWithIdsPorts {
+            writes: &c.settings,
+            ids: c.ids(),
+        },
+        CreateChannelRequest {
+            name: "Commande".to_string(),
+            actor: person(),
+        },
+    )));
+    let sale = done(at_once(sell_product_with_its_packaging(
+        SellProductPorts {
+            writes: &c.settings,
+            products: &products,
+            ids: c.ids(),
+        },
+        SellProductWithItsPackagingRequest {
+            channel_id: channel.id(),
+            product: Product::Article(Uuid::from(lemonade.id()).into()),
+            price: Amount::of_cents(350),
+            vat_rate: None,
+            packaging: vec![PackagingToAdd {
+                article_id: Uuid::from(cup.id()).into(),
+                quantity_per_piece: Ratio::of(1, 1),
+            }],
+            actor: person(),
+        },
+    )));
+    done(at_once(change_channel(
+        ChannelPorts {
+            writes: &c.settings,
+        },
+        ChangeChannelRequest {
+            id: channel.id(),
+            change: ChannelChange {
+                name: Some("Commande en ligne".to_string()),
+                ..ChannelChange::default()
+            },
+            actor: person(),
+        },
+    )));
+
+    let page = c.listed();
+
+    let commande = named("channel", channel.id(), "Commande");
+    let the_lemonade = named("article", lemonade.id(), "Limonade exemple");
+    assert_eq!(
+        names_of(&page, channel.id()),
+        [
+            vec![named("channel", channel.id(), "Commande en ligne")],
+            vec![commande.clone()],
+        ]
+    );
+    assert_eq!(
+        names_of(&page, sale.id()),
+        [vec![commande.clone(), the_lemonade.clone()]]
+    );
+    assert_eq!(
+        names_of(&page, sale.packaging()[0].id),
+        [vec![
+            commande,
+            the_lemonade,
+            named("article", cup.id(), "Gobelet exemple"),
+        ]]
     );
 }

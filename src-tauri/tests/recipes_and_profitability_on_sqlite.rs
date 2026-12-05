@@ -2,7 +2,7 @@
 //! appliances of Profitability inside a unit and outside any (`AppliancesOfProfitability`), a
 //! recipe read at one time names its steps' appliances as they are now (`RecipeReadAtOneTime`),
 //! and the steps of a name are linked in the unit that creates or renames the appliance
-//! (`StepsOfRecipes`), kept with it or undone with it. Examples of a fictional tea room.
+//! (`RecipesAndPurchasing`), kept with it or undone with it. Examples of a fictional tea room.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
@@ -15,7 +15,7 @@ use comptoir_lib::commands::{
     Printing, list_appliances_inner, read_recipe_on_its_page_inner, read_shown_recipe_sheet_inner,
     rename_appliance_inner,
 };
-use comptoir_lib::recipes::{AppliancesOfProfitability, StepsOfRecipes};
+use comptoir_lib::recipes::{AppliancesOfProfitability, RecipesAndPurchasing};
 use comptoir_lib::venue::StepsNamingAnAppliance;
 use comptoir_profitability::testing::an_appliance;
 use comptoir_profitability::{ApplianceAddition, create_appliance_in_a_unit};
@@ -121,7 +121,7 @@ async fn ac1_the_steps_of_a_name_are_linked_in_the_unit_that_creates_the_applian
         async move |stores: &mut SqliteStores, entries: &mut Entries| {
             let added = create_appliance_in_a_unit(stores, entries, &oven).await?;
             assert_eq!(added, ApplianceAddition::Added);
-            StepsOfRecipes
+            RecipesAndPurchasing
                 .link_steps_named_as(stores, entries, &oven)
                 .await?;
             Ok(if keep {
