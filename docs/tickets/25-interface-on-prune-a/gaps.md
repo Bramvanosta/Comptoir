@@ -740,3 +740,19 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: Keep the download in the background, as P-25 decided, without a bar: the card shows once the update is downloaded; an update found but not downloaded yet installs from "Installer et redémarrer" after its download, the button saying it.
 - Mockup: assets/25.29/mockup-update-offer-light-1280.png
 - Built: evidence/25.29.md (the download, the install at quit and the start again are checked once on the Mac)
+
+## Recette 0.1.0-rc.5, the offers and their details
+
+### G-rc5-1
+- Ticket: Recette rc.5 B
+- Gap: The form of "Modifier l'offre…" opens in a popover on the left of the card, its top on the top of the card, where the mockup raises it above the card to centre it on the window.
+- Followed: Place it as every popover anchored on a row is placed, its top on the row, kept inside the window: it moves with its card and never hides the head of the card.
+- Mockup: assets/rc5/Offre-modifier.png
+- Built: evidence/rc5/article-offers-offer-edit-light-1280.png
+
+### G-rc5-2
+- Ticket: Recette rc.5 A
+- Gap: The mockup draws the full cost of M2 beside the components ("Coût de revient complet", its line "Matière" saying "au prix des offres retenues, 2 offres choisies sur la recette", its notice "Citron vert, offre sans prix"); the panel of D0 is the material cost, which says the lime under what it misses, "aucun prix", with "Donner un prix".
+- Followed: Keep the material cost of D0 and say the offers chosen in the heading of the components ("5, dont 1 sur une offre choisie"); the full cost of M2 says the line "Matière" and the offer without a price when it lands.
+- Mockup: assets/rc5/Offre-recette-choisie.png
+- Built: evidence/rc5/recipe-editing-offer-details-light-1280.png

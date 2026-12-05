@@ -1058,6 +1058,9 @@ test("Recette rc.5 A: a line pinned on an offer says its tags and its note under
   await openTheTartPinnedOnTheCarton(page, "offer-details");
   const butter = lineOf(page, "Beurre doux");
 
+  await expect(page.getByRole("heading", { level: 2, name: /^Composants/u })).toHaveAccessibleName(
+    "Composants 5, dont 1 sur une offre choisie",
+  );
   await expect(butter.locator(".offer-tag")).toHaveText(["Marque exemple", "Baratte", "bio"]);
   await expect(butter.locator(".component-line-offer-note")).toHaveText("Épuisé en décembre");
   await expect(lineOf(page, "Citron vert").locator(".component-line-offer-details")).toHaveCount(0);

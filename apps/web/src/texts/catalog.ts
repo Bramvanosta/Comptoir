@@ -337,6 +337,9 @@ export const catalog = {
       unknownExplanation: "Cette recette n'existe pas, ou plus.",
       backToRecipes: "Revenir aux recettes",
       components: "Composants",
+      // After the count of the components, those pinned on an offer: `5, dont 2 sur une offre
+      // choisie`. The words stay the same whatever the count.
+      pinnedOnAnOffer: ", dont {{count}} sur une offre choisie",
       noComponent: "Aucun composant pour l'instant.",
       nestedRecipe: "Recette",
       // A nested recipe in a category: `Recette, Bases`.

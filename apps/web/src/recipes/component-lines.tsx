@@ -101,12 +101,19 @@ export function ComponentLines({
   }
 
   const lineOf = new Map(cost.lines.map((line) => [line.componentId, line]));
+  // Counted as the core counts the components: a line hidden until its removal is sent counts.
+  const pinned = recipe.components.filter(
+    (component) => component.kind === "ingredient" && component.offerId !== null,
+  ).length;
   return (
     <section className="component-lines" aria-labelledby="components-heading">
       <h2 id="components-heading" className="recipe-page-heading" ref={heading} tabIndex={-1}>
         <span className="recipe-page-heading-line">
           <span>{t("recipes.page.components")} </span>
-          <small>{recipe.componentsShown}</small>
+          <small>
+            {recipe.componentsShown}
+            {pinned === 0 ? null : t("recipes.page.pinnedOnAnOffer", { count: pinned })}
+          </small>
         </span>
       </h2>
       {components.length === 0 ? (
