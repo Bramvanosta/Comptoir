@@ -12,17 +12,19 @@
 use std::cmp::Ordering;
 
 use comptoir_example_data::{
-    ExampleArticle, ExampleComponent, ExampleData, ExampleRecipe, ExampleStep, ReferenceLine,
-    example_data,
+    ExampleArticle, ExampleChargePeriod, ExampleComponent, ExampleData, ExampleRecipe, ExampleStep,
+    ReferenceLine, example_data,
 };
 use comptoir_kernel::{
     CalendarDay, Conversion, Duration, Quantity, QuantityOutcome, Ratio, Sign, Unit,
     folded_for_a_search,
 };
 use comptoir_profitability::{
-    Appliance, ApplianceOfAStepToCost, ArticleId, ArticlePrice, ArticleToCost, ComponentId,
-    ComponentToCost, CostLine, IngredientToCost, NestedRecipeToCost, NoUnitPriceReason, RecipeId,
-    RecipeToCost, StepApplianceToCost, StepToCost,
+    Appliance, ApplianceOfAStepToCost, ArticleId, ArticlePrice, ArticleToCost, ChargePeriod,
+    ComponentId, ComponentToCost, CostLine, Dated, FixedCharge, FixedChargeAmountDescription,
+    FixedChargeDescription, History, IngredientToCost, KwhPrice, NestedRecipeToCost,
+    NoUnitPriceReason, ProductionHours, RecipeId, RecipeToCost, SettingsToCost,
+    StepApplianceToCost, StepToCost, TargetHourlyRate,
 };
 
 use super::{conversion, unit_price};
@@ -190,6 +192,68 @@ pub fn linked_to(mut recipes: Vec<RecipeToCost>, appliances: &[Appliance]) -> Ve
         }
     }
     recipes
+}
+
+/// The recipes of the example data set with their steps linked to the appliances of the set, as
+/// the application reads them: "Four à sole" alone stays a name without an appliance.
+pub fn recipes_of_the_set_linked() -> Vec<RecipeToCost> {
+    linked_to(example_set_to_cost(None).recipes, &appliances_of_the_set())
+}
+
+fn history_of<V: comptoir_profitability::WorkSettingValue>(values: Vec<Dated<V>>) -> History<V> {
+    History::of(values).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// The settings of the venue of the example data set, each with its history, as the venue keeps
+/// them.
+pub fn settings_of_the_set() -> SettingsToCost {
+    let set = example_data();
+    let fixed_charges = set
+        .fixed_charges
+        .iter()
+        .map(|charge| {
+            let amounts = charge
+                .amounts
+                .iter()
+                .map(|amount| FixedChargeAmountDescription {
+                    id: amount.id.into(),
+                    date: amount.date,
+                    amount: amount.amount.clone(),
+                    period: match amount.period {
+                        ExampleChargePeriod::Month => ChargePeriod::Month,
+                        ExampleChargePeriod::Year => ChargePeriod::Year,
+                    },
+                })
+                .collect();
+            FixedCharge::define(FixedChargeDescription {
+                id: charge.id.into(),
+                name: charge.name.to_string(),
+                amounts,
+            })
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+        })
+        .collect();
+    let rates = set.target_hourly_rates.iter().map(|rate| {
+        let value = TargetHourlyRate::of(rate.amount.clone())
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+        Dated::new(rate.id.into(), rate.date, value)
+    });
+    let hours = set.production_hours.iter().map(|hours| {
+        let value = ProductionHours::of(hours.hours_per_week.clone(), hours.weeks_per_year)
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+        Dated::new(hours.id.into(), hours.date, value)
+    });
+    let prices = set.kwh_prices.iter().map(|price| {
+        let value = KwhPrice::of(price.amount.clone())
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+        Dated::new(price.id.into(), price.date, value)
+    });
+    SettingsToCost {
+        target_hourly_rate: history_of(rates.collect()),
+        production_hours: history_of(hours.collect()),
+        fixed_charges,
+        kwh_price: history_of(prices.collect()),
+    }
 }
 
 /// Whether two quantities are the same, whatever units of one dimension they are written in.
