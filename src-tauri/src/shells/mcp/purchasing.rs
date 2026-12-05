@@ -539,7 +539,8 @@ impl ComptoirMcp {
             Err(refusal) => return refused(&refusal),
         };
         let listed =
-            list_purchase_prices_of_offer_inner(&self.purchasing().ports().await, input.offer_id).await;
+            list_purchase_prices_of_offer_inner(&self.purchasing().ports().await, input.offer_id)
+                .await;
         let today = self.today().await;
         answer_of(listed.and_then(|listed| {
             let (prices, next) = page_of(listed.prices, input.after.as_deref())?;
@@ -812,9 +813,12 @@ impl ComptoirMcp {
         let choice = PreferredOfferChoice {
             offer_id: input.offer_id,
         };
-        let chosen =
-            choose_preferred_offer_inner(&self.purchasing().ports().await, input.article_id, choice)
-                .await;
+        let chosen = choose_preferred_offer_inner(
+            &self.purchasing().ports().await,
+            input.article_id,
+            choice,
+        )
+        .await;
         aged_answer_of(chosen, &self.today().await)
     }
 
@@ -910,7 +914,8 @@ impl ComptoirMcp {
             litre_weight: input.litre_weight,
         };
         let created =
-            create_variants_inner(&self.purchasing().ports().await, input.article_id, creation).await;
+            create_variants_inner(&self.purchasing().ports().await, input.article_id, creation)
+                .await;
         self.article_after(created).await
     }
 
@@ -941,7 +946,8 @@ impl ComptoirMcp {
             piece_weight: input.piece_weight,
             litre_weight: input.litre_weight,
         };
-        let added = add_variant_inner(&self.purchasing().ports().await, input.article_id, addition).await;
+        let added =
+            add_variant_inner(&self.purchasing().ports().await, input.article_id, addition).await;
         self.article_after(added).await
     }
 
@@ -972,7 +978,8 @@ impl ComptoirMcp {
             piece_weight: input.piece_weight,
             litre_weight: input.litre_weight,
         };
-        let changed = change_variant_inner(&self.purchasing().ports().await, input.id, change).await;
+        let changed =
+            change_variant_inner(&self.purchasing().ports().await, input.id, change).await;
         self.article_after(changed).await
     }
 
@@ -998,7 +1005,8 @@ impl ComptoirMcp {
             Ok(input) => input,
             Err(refusal) => return refused(&refusal),
         };
-        let chosen = choose_variant_for_article_inner(&self.purchasing().ports().await, input.id).await;
+        let chosen =
+            choose_variant_for_article_inner(&self.purchasing().ports().await, input.id).await;
         self.article_after(chosen).await
     }
 }
