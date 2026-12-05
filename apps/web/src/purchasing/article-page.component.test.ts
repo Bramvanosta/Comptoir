@@ -466,7 +466,7 @@ const wholesaler = () =>
     .pricedAt("89,00\u00a0€")
     .unitPricedAt("8,90\u00a0€ / kg", "3 nov. 2026")
     .notPreferred();
-const WHOLESALER = wholesaler().differing(less("5,3")).build();
+const WHOLESALER = wholesaler().differing(less("5,3", "0,50\u00a0€")).build();
 const OF_THE_MOCKUP: ArticleHeld = { article: BUTTER, offers: [DAIRY, WHOLESALER] };
 // The offers as the core holds them, which a choice of the preferred one answers.
 const DAIRY_HELD = anOffer().build();
@@ -516,7 +516,9 @@ test("CPT-06.7 AC2: the preferred offer is selected, and the other shows its uni
   await expect(preferred).toContainText("Retenue");
   await expect(preferred).toHaveAttribute("data-selected", "");
   await expect(other).toContainText("Grossiste exemple");
-  expect(await descriptionOf(page, 1)).toBe("Carton de 10 kg à 89,00\u00a0€, 5,3\u00a0% de moins");
+  expect(await descriptionOf(page, 1)).toBe(
+    "Carton de 10 kg à 89,00\u00a0€\n0,50\u00a0€ de moins par kg (5,3\u00a0%)",
+  );
   await expect(other).not.toContainText("Retenue");
   await expect(other).not.toHaveAttribute("data-selected");
   await expect(
@@ -534,7 +536,7 @@ test("CPT-06.7 AC2: an offer dearer than the preferred one says how much more, a
     .inAPack("500 g", "500 g")
     .pricedAt("4,94\u00a0€")
     .unitPricedAt("9,88\u00a0€ / kg", "20 nov. 2026")
-    .differing(more("5,1"))
+    .differing(more("5,1", "0,48\u00a0€"))
     .notPreferred()
     .build();
   const unpriced = aShownOffer()
@@ -557,7 +559,8 @@ test("CPT-06.7 AC2: an offer dearer than the preferred one says how much more, a
     offers: [DAIRY, dearer, unpriced, inPieces],
   });
 
-  await expect(offerLines(page).nth(1)).toContainText("500 g à 4,94 €, 5,1 % de plus");
+  await expect(offerLines(page).nth(1)).toContainText("500 g à 4,94 €");
+  await expect(offerLines(page).nth(1)).toContainText("0,48 € de plus par kg (5,1 %)");
   await expect(offerLines(page).nth(2)).toContainText("Bloc de 2 kg");
   await expect(offerLines(page).nth(2)).toContainText("Aucun prix");
   await expect(offerLines(page).nth(3)).toContainText("Lot de 20 pièces à 15,00 €");
@@ -581,7 +584,11 @@ test("CPT-06.7 AC2: the difference in percent keeps a space that never breaks be
     .build();
   await openTheArticle(page, "same-price", {
     article: BUTTER,
-    offers: [atAThousand.build(), aCentMore, wholesaler().differing(less("99,1")).build()],
+    offers: [
+      atAThousand.build(),
+      aCentMore,
+      wholesaler().differing(less("99,1", "9,31\u00a0€")).build(),
+    ],
     prices: itsPriceAlone(
       ["1\u202f000,00\u00a0€", "1\u202f000,00"],
       ["12 nov. 2026", "12 nov."],
@@ -589,8 +596,10 @@ test("CPT-06.7 AC2: the difference in percent keeps a space that never breaks be
     ),
   });
 
-  expect(await descriptionOf(page, 1)).toBe("Plaque de 1 kg à 1\u202f000,01\u00a0€, au même prix");
-  expect(await descriptionOf(page, 2)).toBe("Carton de 10 kg à 89,00\u00a0€, 99,1\u00a0% de moins");
+  expect(await descriptionOf(page, 1)).toBe("Plaque de 1 kg à 1\u202f000,01\u00a0€\nAu même prix");
+  expect(await descriptionOf(page, 2)).toBe(
+    "Carton de 10 kg à 89,00\u00a0€\n9,31\u00a0€ de moins par kg (99,1\u00a0%)",
+  );
 });
 
 test("CPT-06.7 AC2: when the preferred offer costs nothing, the other offers show no difference in percent", async ({
@@ -665,7 +674,7 @@ test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
 
   await expect(offerLines(page)).toHaveCount(2);
-  await expect(offerLines(page).nth(1)).toContainText("Carton de 10 kg à 89,00 €, 5,3 % de moins");
+  await expect(offerLines(page).nth(1)).toContainText("0,50 € de moins par kg (5,3 %)");
   await expect(packSize(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ajouter une offre" })).toBeFocused();
   await expect(said(page)).toHaveText("L'offre Grossiste exemple, carton de 10 kg est ajoutée.");
@@ -727,14 +736,16 @@ test("CPT-23.5: an offer added is said by its supplier when a choice made meanwh
   const third = plaquette().build();
   await openTheArticle(page, "addition-superseded", {
     ...OF_THE_MOCKUP,
-    offers: [DAIRY, plaquette().differing(more("5,1")).build()],
+    offers: [DAIRY, plaquette().differing(more("5,1", "0,48\u00a0€")).build()],
   });
   listingTheSuppliers(page);
   addingTheCarton(page);
   const readAfterTheAddition = answerCommandOnceReleased(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: [DAIRY, WHOLESALER, plaquette().differing(more("5,1")).build()] },
+    answer: {
+      offers: [DAIRY, WHOLESALER, plaquette().differing(more("5,1", "0,48\u00a0€")).build()],
+    },
   });
 
   await addTheCarton(page);
@@ -754,8 +765,8 @@ test("CPT-23.5: an offer added is said by its supplier when a choice made meanwh
     article: BUTTER,
     offers: [
       { ...third, ...preferred },
-      { ...DAIRY, ...notPreferred, difference: less("4,9") },
-      wholesaler().differing(less("9,9")).build(),
+      { ...DAIRY, ...notPreferred, difference: less("4,9", "0,46\u00a0€") },
+      wholesaler().differing(less("9,9", "0,93\u00a0€")).build(),
     ],
     prices: PLAQUETTE_PRICES,
   });
@@ -868,7 +879,7 @@ test("CPT-06.7 AC3: when another offer is made the preferred one, the selection 
   const third = plaquette().build();
   const reads = await openTheArticle(page, "choice", {
     ...OF_THE_MOCKUP,
-    offers: [DAIRY, WHOLESALER, plaquette().differing(more("5,1")).build()],
+    offers: [DAIRY, WHOLESALER, plaquette().differing(more("5,1", "0,48\u00a0€")).build()],
   });
   const chosen = answerCommand(page, {
     command: "choosePreferredOffer",
@@ -885,8 +896,8 @@ test("CPT-06.7 AC3: when another offer is made the preferred one, the selection 
     article: BUTTER,
     offers: [
       { ...third, ...preferred },
-      { ...DAIRY, ...notPreferred, difference: less("4,9") },
-      wholesaler().differing(less("9,9")).build(),
+      { ...DAIRY, ...notPreferred, difference: less("4,9", "0,46\u00a0€") },
+      wholesaler().differing(less("9,9", "0,93\u00a0€")).build(),
     ],
     prices: PLAQUETTE_PRICES,
   });
@@ -901,7 +912,7 @@ test("CPT-06.7 AC3: when another offer is made the preferred one, the selection 
   await expect(offerLines(page).nth(0)).toBeFocused();
   await expect(offerLines(page).nth(1)).toContainText("Laiterie exemple");
   await expect(offerLines(page).nth(1)).not.toHaveAttribute("data-selected");
-  await expect(offerLines(page).nth(1)).toContainText("Plaque de 1 kg à 9,40 €, 4,9 % de moins");
+  await expect(offerLines(page).nth(1)).toContainText("0,46 € de moins par kg (4,9 %)");
   await expect(said(page)).toHaveText("L'offre Crémerie exemple, plaquette de 500 g est retenue.");
   expect(chosen).toHaveLength(1);
   expect(reads).toHaveLength(1);
@@ -917,13 +928,13 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
   // As the core answers each choice, and the offers it reads again after it.
   const wholesalerChosen = [
     { ...wholesaler().build(), ...preferred },
-    { ...DAIRY, ...notPreferred, difference: more("5,6") },
-    plaquette().differing(more("11,0")).build(),
+    { ...DAIRY, ...notPreferred, difference: more("5,6", "0,53\u00a0€") },
+    plaquette().differing(more("11,0", "1,03\u00a0€")).build(),
   ];
   const thirdChosen = [
     { ...third, ...preferred },
-    { ...DAIRY, ...notPreferred, difference: less("4,9") },
-    wholesaler().differing(less("9,9")).build(),
+    { ...DAIRY, ...notPreferred, difference: less("4,9", "0,46\u00a0€") },
+    wholesaler().differing(less("9,9", "0,93\u00a0€")).build(),
   ];
   for (const [chosen, offers] of [
     [
@@ -1421,4 +1432,49 @@ test("CPT-25.21 AC2: a pack typed without a supplier is refused on the supplier,
   await expect(supplier).toHaveAccessibleDescription("Choisis le fournisseur de l'offre.");
   await expect(supplier).toBeFocused();
   expect(commandsCalledBy(page)).not.toContain("create_article");
+});
+
+test("Recette rc.5, entry 31: the difference of an offer is read whole on its own line, in euros and in percent, dearer in the tone of an alert and cheaper in the tone of a good outcome", async ({
+  page,
+}) => {
+  const dearer = aShownOffer()
+    .withId("00000000-0000-4000-8000-0000000007b3")
+    .from("Crémerie exemple")
+    .inAPack("500 g", "500 g")
+    .pricedAt("4,94\u00a0€")
+    .unitPricedAt("9,88\u00a0€ / kg", "20 nov. 2026")
+    .differing(more("5,1", "0,48\u00a0€"))
+    .notPreferred()
+    .build();
+  await page.setViewportSize({ width: 1180, height: 800 });
+  await openTheArticle(page, "difference-whole", {
+    ...OF_THE_MOCKUP,
+    offers: [DAIRY, WHOLESALER, dearer],
+  });
+
+  for (const line of [1, 2]) {
+    const subtitle = offerLines(page).nth(line).locator(".ui-row-text small");
+    expect(await subtitle.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+  }
+  const cheaper = offerLines(page).nth(1).locator(".offer-difference");
+  const dearerDifference = offerLines(page).nth(2).locator(".offer-difference");
+  await expect(cheaper).toHaveText("0,50\u00a0€ de moins par kg (5,3\u00a0%)");
+  await expect(dearerDifference).toHaveText("0,48\u00a0€ de plus par kg (5,1\u00a0%)");
+  const [good, warn] = await Promise.all(
+    ["--good", "--warn"].map((token) =>
+      page.evaluate(
+        (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(),
+        token,
+      ),
+    ),
+  );
+  expect(good).not.toBe("");
+  expect(warn).not.toBe("");
+  await expect(cheaper).not.toHaveCSS(
+    "color",
+    await dearerDifference.evaluate((e) => getComputedStyle(e).color),
+  );
+  await keepScreen(page);
 });

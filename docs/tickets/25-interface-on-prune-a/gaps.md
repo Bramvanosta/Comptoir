@@ -154,6 +154,13 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
 - Built: evidence/25.20/articles-list-default-light-1280.png
 
+### G-25.20-16
+- Ticket: CPT-25.20
+- Gap: The pack, the price and the difference of an offer wrap rather than end in an ellipsis, the difference on its own line in euros for the reference quantity and in percent (`0,50 € de moins par kg (5,3 %)`), dearer in the tone of an alert, cheaper in the tone of a good outcome; the mockup cuts them on one line ("Carton de 10 kg, 5,3 % …"). Bram reversed the mockup at the acceptance of 0.1.0-rc.5: "garder le pourcentage et ajouter l'écart en euros".
+- Followed: The difference whole on its own line; the core writes its amount (`OfferDifference.amount`, `per`).
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
 ### G-25.20-15
 - Ticket: CPT-25.20
 - Gap: The badge of the article stands on the top of its name, where the mockup centres it on the name and its tags; Bram found the mockup wrong at the acceptance of 0.1.0-rc.5.

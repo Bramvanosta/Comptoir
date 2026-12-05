@@ -590,11 +590,12 @@ export const catalog = {
       noOffer: "Aucune offre pour l'instant.",
       // The pack of an offer and its current price: `Plaque de 1 kg à 9,40 €`.
       packAt: "{{pack}} à {{price}}",
-      // The difference of the unit price of an offer to the one of the preferred offer.
+      // The difference of the unit price of an offer to the one of the preferred offer, on its own
+      // line under its pack and its price: `0,19 € de plus par kg (8,5 %)`.
       difference: {
-        less: "{{description}}, {{percent}} % de moins",
-        more: "{{description}}, {{percent}} % de plus",
-        same: "{{description}}, au même prix",
+        less: "{{amount}} de moins {{per}} ({{percent}} %)",
+        more: "{{amount}} de plus {{per}} ({{percent}} %)",
+        same: "Au même prix",
       },
       preferred: "Retenue",
       choose: "Retenir",

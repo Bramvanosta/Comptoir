@@ -61,12 +61,16 @@ pub enum DifferenceWay {
     Same,
 }
 
-/// The difference of the unit price of an offer to the one of the preferred offer: its way, and
-/// its size in percent of the latter, written to one decimal without a sign (`5,3`).
+/// The difference of the unit price of an offer to the one of the preferred offer: its way, its
+/// size in percent of the latter, written to one decimal without a sign (`5,3`), and in euros for
+/// the reference quantity of the article, without a sign (`0,19 €`), with that quantity as a
+/// sentence ends with it (`par kg`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct OfferDifference {
     pub way: DifferenceWay,
     pub percent: String,
+    pub amount: String,
+    pub per: String,
 }
 
 /// An offer as the page of its article shows it, every value written: its pack as a person names

@@ -799,7 +799,7 @@ async fn cpt_23_5_ac1_ac3_answers_each_offer_its_pack_its_price_and_unit_price_w
     );
     assert_eq!(
         offer_in(&list, &cheaper)["difference"],
-        json!({ "way": "less", "percent": "5,3" })
+        json!({ "way": "less", "percent": "5,3", "amount": "0,50\u{a0}€", "per": "par kg" })
     );
     assert_eq!(
         offer_in(&list, &cheaper)["packStartingASentence"],
@@ -822,7 +822,7 @@ async fn cpt_23_5_ac1_ac3_answers_each_offer_its_pack_its_price_and_unit_price_w
                 "referenceUnitShown": "kg",
                 "sinceBeside": "12 févr.",
             },
-            "difference": { "way": "more", "percent": "5,1" },
+            "difference": { "way": "more", "percent": "5,1", "amount": "0,48\u{a0}€", "per": "par kg" },
         })
     );
     assert_eq!(offer_in(&list, &unpriced)["currentPrice"], Value::Null);
@@ -880,7 +880,7 @@ async fn cpt_23_5_ac1_answers_no_difference_when_the_preferred_offer_costs_nothi
 
     assert_eq!(
         offer_in(&list, &a_cent_more)["difference"],
-        json!({ "way": "same", "percent": "0,0" })
+        json!({ "way": "same", "percent": "0,0", "amount": "0,01\u{a0}€", "per": "par kg" })
     );
     assert_eq!(
         offer_in(&list, &a_cent_more)["currentPrice"],

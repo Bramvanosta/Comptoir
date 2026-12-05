@@ -11,11 +11,29 @@ export function aShownOffer(): ShownOfferBuilder {
   return new ShownOfferBuilder();
 }
 
-/** An example difference to the preferred offer, its percentage written: `less("5,3")`. */
-export const less = (percent: string): OfferDifference => ({ way: "less", percent });
-export const more = (percent: string): OfferDifference => ({ way: "more", percent });
+/**
+ * An example difference to the preferred offer, its percentage and its amount per kilogram
+ * written: `less("5,3", "0,50 €")`.
+ */
+export const less = (percent: string, amount: string): OfferDifference => ({
+  way: "less",
+  percent,
+  amount,
+  per: "par kg",
+});
+export const more = (percent: string, amount: string): OfferDifference => ({
+  way: "more",
+  percent,
+  amount,
+  per: "par kg",
+});
 /** A difference written `0,0`, which the core says is the same price. */
-export const same = (): OfferDifference => ({ way: "same", percent: "0,0" });
+export const same = (): OfferDifference => ({
+  way: "same",
+  percent: "0,0",
+  amount: "0,00 €",
+  per: "par kg",
+});
 
 class ShownOfferBuilder {
   #offer: ShownOffer = {

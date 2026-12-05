@@ -11,29 +11,43 @@ import {
   TruckIcon,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import type { ReactElement, Ref } from "react";
+import type { ReactElement, ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import type { Offer } from "./article-page.ts";
 import { REASONS } from "./unit-price-reasons.ts";
 
 /**
  * What a line says under the supplier: the pack and its current price, `Plaque de 1 kg à 9,40 €`,
- * then, for an offer the core compares with the preferred one, its difference to it,
- * `5,3 % de moins`.
+ * then, on a line of its own, for an offer the core compares with the preferred one, its
+ * difference to it in euros and in percent, `0,50 € de moins par kg (5,3 %)`: in the tone of an
+ * alert when it costs more, of a good outcome when it costs less. Every word read, never cut.
  */
-function descriptionOf(t: TFunction, offer: Offer): string {
+function descriptionOf(t: TFunction, offer: Offer): ReactNode {
   const pack = offer.packStartingASentence;
   const priced =
     offer.currentPrice === null
       ? pack
       : t("purchasing.article.packAt", { pack, price: offer.currentPrice });
   const { difference } = offer;
-  return difference === null
-    ? priced
-    : t(`purchasing.article.difference.${difference.way}`, {
-        description: priced,
-        percent: difference.percent,
-      });
+  if (difference === null) {
+    return priced;
+  }
+  const { way } = difference;
+  return (
+    <>
+      {priced}
+      {"\n"}
+      <span className="offer-difference" data-way={way}>
+        {way === "same"
+          ? t("purchasing.article.difference.same")
+          : t(`purchasing.article.difference.${way}`, {
+              amount: difference.amount,
+              per: difference.per,
+              percent: difference.percent,
+            })}
+      </span>
+    </>
+  );
 }
 
 export type OfferLineProps = {
@@ -67,6 +81,7 @@ export function OfferLine({
       badge={{ colour: BadgeColour.TypeFournisseur, icon: TruckIcon }}
       title={offer.supplier.name}
       subtitle={descriptionOf(t, offer)}
+      isWrapped
       isSelected={offer.isPreferred}
       {...(ref === undefined ? {} : { ref })}
     >

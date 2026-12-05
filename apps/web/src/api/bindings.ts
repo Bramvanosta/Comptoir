@@ -1111,12 +1111,16 @@ export type OfferChange = {
 };
 
 /**
- *  The difference of the unit price of an offer to the one of the preferred offer: its way, and
- *  its size in percent of the latter, written to one decimal without a sign (`5,3`).
+ *  The difference of the unit price of an offer to the one of the preferred offer: its way, its
+ *  size in percent of the latter, written to one decimal without a sign (`5,3`), and in euros for
+ *  the reference quantity of the article, without a sign (`0,19 €`), with that quantity as a
+ *  sentence ends with it (`par kg`).
  */
 export type OfferDifference = {
 	way: DifferenceWay,
 	percent: string,
+	amount: string,
+	per: string,
 };
 
 /**

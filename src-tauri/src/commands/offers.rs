@@ -7,7 +7,8 @@ use std::fmt::Display;
 
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
-    CalendarDay, Name, Ratio as Exact, Refusal, Sign, shown_amount, shown_percent, shown_quantity,
+    Amount, CalendarDay, Name, Ratio as Exact, Refusal, Sign, Unit, shown_amount,
+    shown_by_reference_unit, shown_percent, shown_quantity, shown_unit_price_amount,
 };
 use comptoir_purchasing::{
     self as purchasing, AddOfferOutcome, AddOfferPorts, AddOfferRequest, ChangeOfferOutcome,
@@ -336,10 +337,17 @@ fn starting_a_sentence(text: &str) -> String {
 const NO_PERCENT: &str = "0,0";
 
 /// The difference of a unit price to the one of the preferred offer, in percent of the latter
-/// written to one decimal, and its way; none when the preferred offer costs nothing, which no
-/// percentage compares with. A difference written as nothing is the same price.
-fn difference_to(unit_price: &Exact, preferred: &Exact) -> Option<OfferDifference> {
+/// written to one decimal, its amount in euros for the reference quantity of `unit`, and its way;
+/// none when the preferred offer costs nothing, which no percentage compares with. A difference
+/// written as nothing is the same price.
+fn difference_to(unit_price: &Exact, preferred: &Exact, unit: Unit) -> Option<OfferDifference> {
     let share = unit_price.divided_by(preferred).ok()?;
+    let gap = unit_price.minus(preferred);
+    let gap = if gap.sign() == Sign::Negative {
+        gap.times(&Exact::from(-1))
+    } else {
+        gap
+    };
     let change = share.minus(&Exact::one()).times(&Exact::from(100));
     let way = match change.sign() {
         Sign::Negative => DifferenceWay::Less,
@@ -357,7 +365,12 @@ fn difference_to(unit_price: &Exact, preferred: &Exact) -> Option<OfferDifferenc
     } else {
         way
     };
-    Some(OfferDifference { way, percent })
+    Some(OfferDifference {
+        way,
+        percent,
+        amount: shown_unit_price_amount(&Amount::of_euros(gap)),
+        per: shown_by_reference_unit(unit),
+    })
 }
 
 /// An offer as the page of its article shows it, compared with the unit price of the preferred
@@ -366,7 +379,7 @@ fn shown_offer(listed: &ListedOffer, preferred: Option<&Exact>, today: &Calendar
     let pack = shown_pack(listed.offer.pack());
     let difference = match (&listed.unit_price, preferred) {
         (Ok(priced), Some(preferred)) if !listed.offer.is_preferred() => {
-            difference_to(priced.amount.euros(), preferred)
+            difference_to(priced.amount.euros(), preferred, priced.per.unit())
         }
         _ => None,
     };

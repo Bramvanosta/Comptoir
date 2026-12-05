@@ -219,3 +219,13 @@
   width: 14px;
   height: 14px;
 }
+
+/* The difference of an offer to the preferred one, on its own line: dearer in the tone of an
+   alert, cheaper in the tone of a good outcome. */
+.offer-difference[data-way="more"] {
+  color: var(--warn);
+}
+
+.offer-difference[data-way="less"] {
+  color: var(--good);
+}

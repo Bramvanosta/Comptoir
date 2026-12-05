@@ -32,7 +32,7 @@ export const WHOLESALER = aShownOffer()
   .pricedAt("89,00\u00a0€")
   .unitPricedAt("8,90\u00a0€ / kg", "3 nov. 2026")
   .notPreferred()
-  .differing(less("5,3"))
+  .differing(less("5,3", "0,50\u00a0€"))
   .build();
 export const RECIPES_OF_THE_BUTTER = [
   "Tartelette citron meringuée",
