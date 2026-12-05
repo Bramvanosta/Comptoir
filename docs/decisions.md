@@ -1032,3 +1032,16 @@ Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5, with "An assista
 ### The screens follow what the assistant writes
 
 Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5, shown that nothing moved on the screen while the assistant wrote through the MCP server, another process on the same database: the core watches the database and the screens read again, without a notice of who wrote. Every second the application asks its own connection `PRAGMA data_version`, which SQLite changes once another connection committed a change and which reads no data; when it changed, every window gets the event `comptoir:data-changed`. The lists, the sidebar and its counts, "Sert dans", the page of a recipe and its cost, its sheet and the page of an article read again what they show; so do they when the window takes the focus again. A value being typed is kept: a field takes a value read again only when it differs from the one it was given. The application's own writes raise the event as well, a read more, which costs nothing. The steps of a recipe and the settings are not read again. The notice "Mis à jour par l'assistant" was not kept.
+
+### The trial of the assistant on real recipes
+
+Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5, on the proposals of a session that wrote many recipes through the MCP server and looked prices up on the web:
+
+- An offer pinned on a component of a recipe comes in this pull request, its migration with it. A component without one costs at the preferred offer of its article, as before; a component with one costs at that offer. A pinned offer without a price says so on the line and never falls back on another offer. An offer pinned on a component is not deleted: the refusal names the recipes, as for an article in use. This changes the rule of the material cost (epic 08), which took the preferred offer alone.
+- A note on an offer, its brand, its range, its label as free text and the link to the page of the product come in this pull request, once Bram has validated their mockup. The label stays a text until milestone AL.
+- The comparison of the offers of an article stays CPT-15.1 of M3, whose mockup was validated on 2026-12-04.
+- An alert on a price older than a number of days is mocked up first; it is decided on its mockup.
+- A component whose unit needs the weight of a litre or of a piece its article lacks offers to type it on the line, in this pull request. No weight is set by default: a usual one may be suggested in the field, to be checked.
+- Moving an offer to another article and merging two articles is CPT-15.4, titled in epic 15.
+- The assistant still deletes nothing until M3 (Q-209). It creates, changes and moves categories since entry 35 of the acceptance.
+
