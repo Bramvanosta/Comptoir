@@ -48,6 +48,7 @@ import {
   TART,
   TARTS,
 } from "../testing/recipes-of-the-mockup.ts";
+import { roomAcross } from "../testing/geometry.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional recipes of the mockup (m1.html, view 2, and Prune A's Recettes): the
@@ -1116,4 +1117,16 @@ test("CPT-24.8: Nouvelle recette in the menu Fichier opens the list on the creat
   await chooseInTheMenu(page, MenuItem.NewRecipe);
 
   await expect(sheet(page)).toBeVisible();
+});
+
+test("Recette rc.5, entry 3: the search stands 8 points before Nouvelle recette", async ({
+  page,
+}) => {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  await openTheRecipes(page, "search-apart");
+
+  const actions = page.locator(".ui-toolbar-actions > *");
+  await expect(actions.last()).toHaveText("Nouvelle recette");
+
+  expect(await roomAcross(actions.nth(-2), actions.last())).toBe(8);
 });
