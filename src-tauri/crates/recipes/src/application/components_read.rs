@@ -104,8 +104,8 @@ impl ExpandedComponent {
     }
 }
 
-/// One recipe of an expanded read, with its category and its components in their order. Equal to
-/// another when every field is, its name compared as written.
+/// One recipe of an expanded read, with its category, its components and its steps in their order.
+/// Equal to another when every field is, its name compared as written.
 #[derive(Debug, Clone)]
 pub struct RecipeAmongExpanded {
     pub id: RecipeId,
@@ -116,6 +116,9 @@ pub struct RecipeAmongExpanded {
     /// Its icon: `layers` or a key of the catalogue of the icons.
     pub icon: CategoryIcon,
     pub components: Vec<ExpandedComponent>,
+    /// Its steps in their order, with their times: what the working time and the energy of the
+    /// recipe are computed from (CPT-11.3).
+    pub steps: Vec<Step>,
 }
 
 impl PartialEq for RecipeAmongExpanded {
@@ -126,6 +129,7 @@ impl PartialEq for RecipeAmongExpanded {
             && self.category_id == other.category_id
             && self.icon == other.icon
             && self.components == other.components
+            && self.steps == other.steps
     }
 }
 

@@ -2,17 +2,19 @@
 //! (`CostsPorts::of` the ports of Purchasing and of Recipes on one database): each case of the
 //! contract tests of the routes of the TypeScript (removed in CPT-08.6) that is not about HTTP,
 //! every object arranged through the operations of the two contexts. A missing price is answered as
-//! a cost, never as a refusal. Examples of a fictional pastry shop.
+//! a cost, never as a refusal. And the recipes to cost read with the times of their steps, in as
+//! many statements whatever their number (CPT-11.3). Examples of a fictional pastry shop.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
 
+use std::process::Command;
 use std::sync::Arc;
 
 use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::time;
-use comptoir_kernel::StationTime;
 use comptoir_kernel::testing::FixedStationTime;
+use comptoir_kernel::{Duration, StationTime};
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
     add_component_inner, add_offer_inner, add_purchase_price_inner, create_article_inner,
@@ -21,9 +23,15 @@ use comptoir_lib::commands::{
 use comptoir_lib::contract::ErrorDto;
 use comptoir_lib::profitability::CostsPorts;
 use comptoir_lib::recipes::Recipes;
+use comptoir_profitability::{
+    ApplianceOfAStepToCost, RecipeToCost, RecipesToCost, StepApplianceToCost, StepToCost,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
-use support::{NOW, OnSqlite, arguments, id_of, json_of};
+use support::{
+    FIRST_OF_DECEMBER, NOW, OnSqlite, RecipesAndVenueOnSqlite, arguments, id_of, json_of,
+};
+use uuid::Uuid;
 
 const PRICE_DATE: &str = "2025-11-12";
 const NOTHING: &str = "00000000-0000-4000-8000-0000000000b9";
@@ -545,5 +553,183 @@ async fn names_an_article_whose_preferred_pack_does_not_convert_to_its_unit_with
                 "paths": [path_of(&[&flan.named])],
             }],
         })
+    );
+}
+
+/// The variable that tells the count of the statements of AC5 that it runs in its child process.
+const COUNTING_CHILD: &str = "COMPTOIR_COSTS_STATEMENTS_CHILD";
+
+/// The times of the steps of the recipe of a number, as the costs read them: a working time of
+/// that many minutes and one, the oven of the venue for 25 minutes, and "Four à sole exemple",
+/// a name without an appliance, for 15 minutes.
+fn times_of_the_steps(number: i64, oven: Uuid) -> Vec<StepToCost> {
+    let minutes =
+        |count: i64| Duration::of_minutes(count, "a time").unwrap_or_else(|r| panic!("{r:?}"));
+    vec![
+        StepToCost {
+            working_time: Some(minutes(number + 1)),
+            appliance: None,
+        },
+        StepToCost {
+            working_time: None,
+            appliance: Some(StepApplianceToCost {
+                appliance: ApplianceOfAStepToCost::Appliance(oven.into()),
+                time: minutes(25),
+            }),
+        },
+        StepToCost {
+            working_time: None,
+            appliance: Some(StepApplianceToCost {
+                appliance: ApplianceOfAStepToCost::NameWithoutAnAppliance(
+                    "Four \u{E0} sole exemple".to_string(),
+                ),
+                time: minutes(15),
+            }),
+        },
+    ]
+}
+
+/// The recipes of the numbers given, each of 1 kg with its three steps, written through the
+/// commands, and, but the first, 500 g of the recipe before it: the last holds every other.
+async fn recipes_with_their_steps(
+    station: &RecipesAndVenueOnSqlite,
+    numbers: std::ops::Range<i64>,
+    oven: Uuid,
+    ids: &mut Vec<Uuid>,
+) {
+    for number in numbers {
+        let id = station
+            .recipe(&format!("Recette exemple temps {number}"))
+            .await;
+        if let Some(&before) = ids.last() {
+            let nesting = json!({ "recipeId": before, "quantity": typed("500", "gram") });
+            add_component_inner(&station.recipes.ports(), id, arguments(nesting))
+                .await
+                .expect("the component");
+        }
+        station
+            .step(id, json!({ "text": "Peser.", "workingTime": number + 1 }))
+            .await;
+        station
+            .step(
+                id,
+                json!({ "text": "Cuire.", "applianceId": oven, "applianceTime": 25 }),
+            )
+            .await;
+        station
+            .step(
+                id,
+                json!({
+                    "text": "Dorer.",
+                    "appliance": "Four \u{E0} sole exemple",
+                    "applianceTime": 15,
+                }),
+            )
+            .await;
+        ids.push(id);
+    }
+}
+
+/// The statements asked while every recipe to cost is read, then the recipe holding every other
+/// with every recipe below it, after a first read of each; and the recipes each read gave.
+async fn statements_reading(
+    station: &RecipesAndVenueOnSqlite,
+    last: Uuid,
+) -> ([usize; 2], [Vec<RecipeToCost>; 2]) {
+    let ports = station.recipes.ports();
+    let station_time = FixedStationTime::at(time(NOW), 1);
+    let costs = CostsPorts {
+        purchasing: &(),
+        station_time: &station_time,
+        recipes: ports.unit,
+        ingredient_reading: &ports.ingredient_reading,
+    };
+    let recipes = costs.recipes_to_cost();
+    let every = async || recipes.every_recipe_to_cost().await.expect("every recipe");
+    let below = async || {
+        let read = recipes.recipe_to_cost_with_every_recipe_below(last.into());
+        read.await.expect("the recipes below").expect("the last")
+    };
+    every().await;
+    below().await;
+    let (every, every_asked) = comptoir_sqlite::testing::statements::counted(every).await;
+    let (below, below_asked) = comptoir_sqlite::testing::statements::counted(below).await;
+    ([every_asked, below_asked], [every, below])
+}
+
+/// Holds that every recipe read carries the times of its steps in their order.
+#[track_caller]
+fn assert_each_carries_its_steps(read: &[RecipeToCost], ids: &[Uuid], oven: Uuid) {
+    assert_eq!(read.len(), ids.len(), "the recipes read");
+    for (number, id) in (0..).zip(ids) {
+        let recipe = read
+            .iter()
+            .find(|recipe| recipe.id == (*id).into())
+            .unwrap_or_else(|| panic!("the recipe {number} among those read"));
+        assert_eq!(
+            recipe.steps,
+            times_of_the_steps(number, oven),
+            "the steps of the recipe {number}"
+        );
+    }
+}
+
+/// CPT-11.3 AC5, the count itself: alone in a child process of this binary, since the statements
+/// are counted for the whole process.
+#[tokio::test]
+#[ignore = "run alone in a child process by cpt_11_3_ac5_every_recipe_to_cost_carries_the_times_of_its_steps_in_their_order_in_as_many_statements_with_ten_recipes_as_with_a_hundred"]
+async fn counts_the_statements_of_the_recipes_to_cost_with_ten_recipes_then_a_hundred() {
+    assert!(
+        std::env::var_os(COUNTING_CHILD).is_some(),
+        "run by its parent test alone in its process"
+    );
+    let station = RecipesAndVenueOnSqlite::at(FIRST_OF_DECEMBER).await;
+    let oven = station
+        .appliance("Four ventil\u{E9} exemple", "6 kW", "60 %")
+        .await;
+    let mut ids = Vec::new();
+    recipes_with_their_steps(&station, 0..10, oven, &mut ids).await;
+
+    let (with_ten, [every_of_ten, below_of_ten]) =
+        statements_reading(&station, *ids.last().expect("a recipe")).await;
+    recipes_with_their_steps(&station, 10..100, oven, &mut ids).await;
+    let (with_a_hundred, [every_of_a_hundred, below_of_a_hundred]) =
+        statements_reading(&station, *ids.last().expect("a recipe")).await;
+
+    assert_each_carries_its_steps(&every_of_ten, &ids[..10], oven);
+    assert_each_carries_its_steps(&below_of_ten, &ids[..10], oven);
+    assert_each_carries_its_steps(&every_of_a_hundred, &ids, oven);
+    assert_each_carries_its_steps(&below_of_a_hundred, &ids, oven);
+    assert!(
+        with_ten.iter().all(|&asked| asked > 0),
+        "no statement was counted"
+    );
+    assert_eq!(with_a_hundred, with_ten, "the statements asked");
+}
+
+#[test]
+fn cpt_11_3_ac5_every_recipe_to_cost_carries_the_times_of_its_steps_in_their_order_in_as_many_statements_with_ten_recipes_as_with_a_hundred()
+ {
+    let binary = std::env::current_exe().expect("the test binary");
+    let output = Command::new(binary)
+        .args([
+            "counts_the_statements_of_the_recipes_to_cost_with_ten_recipes_then_a_hundred",
+            "--exact",
+            "--ignored",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env(COUNTING_CHILD, "1")
+        .output()
+        .expect("the child process");
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    assert!(
+        output.status.success() && said.contains("1 passed"),
+        "the count in its child process:\n{said}"
     );
 }
