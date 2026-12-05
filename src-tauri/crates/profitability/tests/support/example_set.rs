@@ -12,19 +12,23 @@
 use std::cmp::Ordering;
 
 use comptoir_example_data::{
-    ExampleArticle, ExampleComponent, ExampleData, ExampleRecipe, ReferenceLine, example_data,
+    ExampleArticle, ExampleComponent, ExampleData, ExampleRecipe, ExampleStep, ReferenceLine,
+    example_data,
 };
-use comptoir_kernel::{CalendarDay, Conversion, Quantity, QuantityOutcome, Ratio, Sign, Unit};
+use comptoir_kernel::{
+    CalendarDay, Conversion, Duration, Quantity, QuantityOutcome, Ratio, Sign, Unit,
+};
 use comptoir_profitability::{
-    ArticleId, ArticlePrice, ArticleToCost, ComponentId, ComponentToCost, CostLine,
-    IngredientToCost, NestedRecipeToCost, NoUnitPriceReason, RecipeId, RecipeToCost,
+    ApplianceOfAStepToCost, ArticleId, ArticlePrice, ArticleToCost, ComponentId, ComponentToCost,
+    CostLine, IngredientToCost, NestedRecipeToCost, NoUnitPriceReason, RecipeId, RecipeToCost,
+    StepApplianceToCost, StepToCost,
 };
 
 use super::{conversion, unit_price};
 
 const PERCENT: i32 = 100;
 
-/// The recipes and the articles of the example data set, as the material cost takes them.
+/// The recipes and the articles of the example data set, as the costs take them.
 pub struct ExampleSetToCost {
     /// Every recipe of the set, each after every recipe it holds.
     pub recipes: Vec<RecipeToCost>,
@@ -99,12 +103,35 @@ fn component_of(component: &ExampleComponent) -> ComponentToCost {
     }
 }
 
+/// A time of a step of the example data, in whole minutes as a person types it.
+fn duration_of(minutes: i64) -> Duration {
+    Duration::of_minutes(minutes, "a time of a step of the example data")
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// The times of a step: its appliance is a name, matched to an appliance of the venue by the
+/// application alone, so a name without an appliance here.
+fn step_of(step: &ExampleStep) -> StepToCost {
+    let appliance = step
+        .appliance
+        .zip(step.appliance_time)
+        .map(|(name, minutes)| StepApplianceToCost {
+            appliance: ApplianceOfAStepToCost::NameWithoutAnAppliance(name.to_string()),
+            time: duration_of(minutes),
+        });
+    StepToCost {
+        working_time: step.working_time.map(duration_of),
+        appliance,
+    }
+}
+
 fn recipe_of(recipe: &ExampleRecipe) -> RecipeToCost {
     RecipeToCost {
         id: RecipeId::from(recipe.id),
         name: recipe.name.to_string(),
         r#yield: recipe.r#yield.quantity.clone(),
         components: recipe.components.iter().map(component_of).collect(),
+        steps: recipe.steps.iter().map(step_of).collect(),
     }
 }
 
