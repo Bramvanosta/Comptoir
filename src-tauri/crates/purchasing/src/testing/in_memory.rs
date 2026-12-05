@@ -1,16 +1,18 @@
 use std::collections::HashMap;
+use std::marker::PhantomData;
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
 use comptoir_kernel::{CalendarDay, Name};
 
 use crate::{
     Article, ArticleAddition, ArticleId, ArticleReading, ArticleReplacement, ArticleRepository,
-    ArticleUse, ArticleUses, ArticleUsesReading, ArticlesByIdentifier, ArticlesKeptFromDeletion,
-    Offer, OfferCounts, OfferFault, OfferId, OfferOfArticle, OfferOfSupplier, OfferReading,
-    OfferRepository, PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition,
-    PurchasePriceFault, PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, Supplier,
-    SupplierAddition, SupplierId, SupplierReading, SupplierReplacement, SupplierRepository,
-    SupplierUses, current_price_among, in_the_order_named, in_the_order_of_their_names,
+    ArticleSales, ArticleUse, ArticleUses, ArticleUsesReading, ArticlesByIdentifier,
+    ArticlesKeptFromDeletion, NamedChannel, Offer, OfferCounts, OfferFault, OfferId,
+    OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository, PreferredOfferOfArticle,
+    PurchasePrice, PurchasePriceAddition, PurchasePriceFault, PurchasePriceId,
+    PurchasePriceReading, PurchasePriceRepository, Supplier, SupplierAddition, SupplierId,
+    SupplierReading, SupplierReplacement, SupplierRepository, SupplierUses, current_price_among,
+    in_the_order_named, in_the_order_of_their_names,
 };
 
 /// The stores of Purchasing in memory, as the stores of the database will be: the articles, the
@@ -599,5 +601,54 @@ impl ArticleUsesReading for InMemoryArticleUsesReading {
             return Ok(None);
         }
         Ok(Some(self.uses.uses_of(&mut stores, id).await?))
+    }
+}
+
+/// Where the articles are sold, as a test tells it: nowhere until a test sells one. It reads
+/// nothing of the stores it is given, where the app crate's reads the sales of Profitability, and
+/// never fails, so that it answers with the error of any adapter (`E`).
+pub struct InMemoryArticleSales<E = InMemoryFailure> {
+    sold: Vec<(ArticleId, NamedChannel)>,
+    error: PhantomData<fn() -> E>,
+}
+
+impl<E> InMemoryArticleSales<E> {
+    /// These sales, and the article sold on these channels too, in the order told.
+    pub fn sold_on(mut self, article_id: ArticleId, channels: &[NamedChannel]) -> Self {
+        let told = channels.iter().map(|channel| (article_id, channel.clone()));
+        self.sold.extend(told);
+        self
+    }
+}
+
+impl<E> Default for InMemoryArticleSales<E> {
+    fn default() -> Self {
+        Self {
+            sold: Vec::new(),
+            error: PhantomData,
+        }
+    }
+}
+
+impl<E> Clone for InMemoryArticleSales<E> {
+    fn clone(&self) -> Self {
+        Self {
+            sold: self.sold.clone(),
+            error: PhantomData,
+        }
+    }
+}
+
+/// In memory the units run one after the other: nothing sells an article meanwhile.
+impl<S, E> ArticleSales<S> for InMemoryArticleSales<E> {
+    type Error = E;
+
+    async fn channels_selling_article(
+        &self,
+        _: &mut S,
+        id: ArticleId,
+    ) -> Result<Vec<NamedChannel>, E> {
+        let of_the_article = self.sold.iter().filter(|(sold, _)| *sold == id);
+        Ok(of_the_article.map(|(_, channel)| channel.clone()).collect())
     }
 }

@@ -31,8 +31,8 @@ use comptoir_profitability::{
     AppliancePorts, ApplianceWithIdsPorts, CreateApplianceRequest, RenameApplianceRequest,
     SetKwhPriceRequest, create_appliance, rename_appliance, set_kwh_price,
 };
-use comptoir_purchasing::testing::InMemoryArticleUses;
 use comptoir_purchasing::testing::InMemoryPurchasing;
+use comptoir_purchasing::testing::{InMemoryArticleSales, InMemoryArticleUses};
 use comptoir_purchasing::{
     AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, ArticleChange,
     ArticleType, ChangeArticlePorts, ChangeArticleRequest, ChangeSupplierPorts,
@@ -40,7 +40,9 @@ use comptoir_purchasing::{
     CreateSupplierRequest, SupplierChange, add_offer, add_purchase_price, change_article,
     change_supplier, create_article, create_supplier,
 };
-use comptoir_recipes::testing::{InMemoryAppliances, InMemoryIngredients, InMemoryRecipes};
+use comptoir_recipes::testing::{
+    InMemoryAppliances, InMemoryIngredients, InMemoryRecipeSales, InMemoryRecipes,
+};
 use comptoir_recipes::{
     AddComponentPorts, AddComponentRequest, AddNestedRecipePorts, AddNestedRecipeRequest,
     AddStepPorts, AddStepRequest, CategoryChange, ChangeCategoryPorts, ChangeCategoryRequest,
@@ -238,6 +240,7 @@ fn ac3_names_a_category_by_its_name_then_a_component_made_of_a_nested_recipe_by_
             ChangeRecipePorts {
                 recipes: &c.recipes,
                 writes: &c.recipes,
+                sales: &InMemoryRecipeSales::default(),
             },
             ChangeRecipeRequest {
                 id,
@@ -372,6 +375,7 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
             articles: &c.purchasing,
             writes: &c.purchasing,
             uses: &InMemoryArticleUses::default(),
+            sales: &InMemoryArticleSales::default(),
         },
         ChangeArticleRequest {
             id: sugar.id(),
@@ -397,7 +401,10 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
         },
     )));
     done(at_once(delete_recipe(
-        DeleteRecipePorts { writes: &c.recipes },
+        DeleteRecipePorts {
+            writes: &c.recipes,
+            sales: &InMemoryRecipeSales::default(),
+        },
         DeleteRecipeRequest {
             id: tart.id(),
             actor: person(),

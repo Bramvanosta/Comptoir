@@ -15,14 +15,15 @@ use comptoir_journal::{
 };
 use comptoir_kernel::{Quantity, Ratio, Refusal, Unit};
 use comptoir_purchasing::testing::{
-    InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing, an_article,
+    InMemoryArticleSales, InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing,
+    an_article,
 };
 use comptoir_purchasing::{
     Article, ArticleChange, ArticleChanging, ArticleField, ArticleId, ArticleReading, ArticleType,
-    ArticleUse, ChangeArticleOutcome, ChangeArticlePorts, ChangeArticleRequest,
+    ArticleUse, ChangeArticleOutcome, ChangeArticlePorts, ChangeArticleRequest, ChannelId,
     CreateArticleOutcome, CreateArticlePorts, CreateArticleRequest, DeleteArticleOutcome,
-    DeleteArticlePorts, DeleteArticleRequest, ReadArticleOutcome, WeightField, change_article,
-    create_article, delete_article, list_articles, read_article, read_article_uses,
+    DeleteArticlePorts, DeleteArticleRequest, NamedChannel, ReadArticleOutcome, WeightField,
+    change_article, create_article, delete_article, list_articles, read_article, read_article_uses,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -85,6 +86,7 @@ fn a_recipe_use(name: &str) -> ArticleUse {
 struct Given {
     unit: InMemoryWriteUnit<InMemoryPurchasing>,
     uses: InMemoryArticleUses,
+    sales: InMemoryArticleSales,
     ids: TheseIds,
 }
 
@@ -100,6 +102,14 @@ impl Given {
         Self::with(InMemoryPurchasing::default(), uses)
     }
 
+    /// No use, the articles sold where the port of the sales says.
+    fn sold(sales: InMemoryArticleSales) -> Self {
+        Self {
+            sales,
+            ..Self::new()
+        }
+    }
+
     fn with(stores: InMemoryPurchasing, uses: InMemoryArticleUses) -> Self {
         let recorder = ChangeRecorder::new(
             Arc::new(FixedClock::at(time(NOW))),
@@ -109,6 +119,7 @@ impl Given {
         Self {
             unit: InMemoryWriteUnit::new(stores, recorder),
             uses,
+            sales: InMemoryArticleSales::default(),
             ids: TheseIds::new([id(0xc1), id(0xc2)]),
         }
     }
@@ -147,6 +158,7 @@ impl Given {
             articles: &self.unit,
             writes: &self.unit,
             uses: &self.uses,
+            sales: &self.sales,
         };
         let request = ChangeArticleRequest { id, change, actor };
         at_once(change_article(ports, request))
@@ -160,6 +172,7 @@ impl Given {
         let ports = DeleteArticlePorts {
             writes: &self.unit,
             uses: &self.uses,
+            sales: &self.sales,
         };
         at_once(delete_article(ports, DeleteArticleRequest { id, actor }))
             .unwrap_or_else(|e| panic!("the deletion: {e}"))
@@ -975,4 +988,121 @@ fn refuses_to_tell_where_an_article_no_one_has_is_used() {
             message: format!("no article has the identifier {}", unknown_id()),
         })
     );
+}
+
+// An article sold on channels (CPT-13.2).
+
+/// The channels Profitability would answer: Marché, then Commande, neither in the order of their
+/// names.
+fn the_market_and_the_order() -> [NamedChannel; 2] {
+    [
+        NamedChannel {
+            id: ChannelId::from(id(0x0c03)),
+            name: "Marché".to_string(),
+        },
+        NamedChannel {
+            id: ChannelId::from(id(0x0c02)),
+            name: "Commande".to_string(),
+        },
+    ]
+}
+
+/// The lemonade, an article resold as it is and dosed in pieces, sold on Marché and Commande.
+fn the_lemonade_sold_on_two_channels() -> Given {
+    let given = Given::sold(
+        InMemoryArticleSales::default().sold_on(flour_id(), &the_market_and_the_order()),
+    );
+    given
+        .create(CreateArticleRequest {
+            article_type: ArticleType::ResoldAsItIs,
+            unit: Unit::Piece,
+            ..flour_named("Limonade exemple")
+        })
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    given
+}
+
+fn sold_on_both(becomes: &str) -> String {
+    format!(
+        "the article \"Limonade exemple\" cannot {becomes}: it is sold on the channel \"Commande\", \
+         the channel \"Marché\""
+    )
+}
+
+#[test]
+fn cpt_13_2_ac5_refuses_to_delete_an_article_sold_on_two_channels_naming_both_in_the_order_of_their_names_and_deletes_and_journals_nothing()
+ {
+    let given = the_lemonade_sold_on_two_channels();
+    let [market, order] = the_market_and_the_order();
+
+    let result = given.delete(flour_id());
+
+    assert_eq!(
+        result,
+        Err(Refusal {
+            outcome: DeleteArticleOutcome::ArticleSold {
+                channels: vec![order, market],
+            },
+            message: sold_on_both("be deleted"),
+        })
+    );
+    assert!(given.read(flour_id()).is_ok());
+    assert_eq!(given.entries().len(), 1);
+}
+
+#[test]
+fn cpt_13_2_ac5_refuses_to_make_packaging_or_to_dose_in_grams_an_article_sold_on_two_channels_naming_both_and_keeps_and_journals_nothing()
+ {
+    let given = the_lemonade_sold_on_two_channels();
+    let [market, order] = the_market_and_the_order();
+    let in_grams = ArticleChange {
+        unit: Some(Unit::Gram),
+        ..ArticleChange::default()
+    };
+    let in_litres = ArticleChange {
+        unit: Some(Unit::Litre),
+        ..ArticleChange::default()
+    };
+
+    let cases = [
+        (typed(ArticleType::Packaging), "become packaging"),
+        (in_grams, "be dosed in grams"),
+        (in_litres, "be dosed in litres"),
+    ];
+
+    for (change, becomes) in cases {
+        assert_eq!(
+            given.change(flour_id(), change),
+            Err(Refusal {
+                outcome: ChangeArticleOutcome::ArticleSold {
+                    channels: vec![order.clone(), market.clone()],
+                },
+                message: sold_on_both(becomes),
+            })
+        );
+    }
+    let kept = given.read(flour_id()).ok();
+    assert_eq!(
+        kept.map(|article| (article.article_type(), article.unit())),
+        Some((ArticleType::ResoldAsItIs, Unit::Piece))
+    );
+    assert_eq!(given.entries().len(), 1);
+}
+
+#[test]
+fn cpt_13_2_an_article_sold_keeps_its_other_changes_and_one_sold_nowhere_becomes_packaging() {
+    let given = the_lemonade_sold_on_two_channels();
+    given.create(flour_named("Boîte exemple")).ok();
+
+    let renamed = given.change(
+        flour_id(),
+        ArticleChange {
+            name: Some("Limonade exemple au citron".to_string()),
+            ..typed(ArticleType::Ingredient)
+        },
+    );
+    let made_packaging = given.change(second_id(), typed(ArticleType::Packaging));
+
+    assert!(renamed.is_ok(), "{renamed:?}");
+    assert!(made_packaging.is_ok(), "{made_packaging:?}");
 }

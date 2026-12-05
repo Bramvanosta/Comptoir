@@ -38,7 +38,7 @@ use comptoir_journal::testing::TheseIds;
 use comptoir_journal::{ChangeAction, FieldChange};
 use comptoir_kernel::{Quantity, Unit};
 use comptoir_recipes::testing::contract::{an_actor, example_id, in_a_unit};
-use comptoir_recipes::testing::{a_category, a_recipe, a_step};
+use comptoir_recipes::testing::{InMemoryRecipeSales, a_category, a_recipe, a_step};
 use comptoir_recipes::{
     CategoryId, CategoryReading, CategoryRepository, ChangeRecipeOutcome, ChangeRecipePorts,
     ChangeRecipeRequest, CreateRecipePorts, CreateRecipeRequest, DuplicateRecipePorts,
@@ -923,6 +923,7 @@ async fn a_renaming_asked_while_a_copy_holds_the_lock_is_refused_the_name_of_the
             let ports = ChangeRecipePorts {
                 recipes: &*harness.unit,
                 writes: &*harness.unit,
+                sales: &InMemoryRecipeSales::default(),
             };
             let request = ChangeRecipeRequest {
                 id: recipe_id(53, 1),

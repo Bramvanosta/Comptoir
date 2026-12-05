@@ -1,10 +1,12 @@
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
-use comptoir_kernel::{Name, Refusal, said_used_by};
+use comptoir_kernel::{Dimension, Name, Refusal, said_sold_on, said_used_by};
 
 use super::category_ports::CategoryRepository;
 use super::category_writes::unknown_category_message;
 use super::recipe_ports::{ListedRecipe, RecipeReading, RecipeReplacement, RecipeRepository};
 use super::recipe_writes::{JOURNALED_RECIPE, name_already_used, refused, unknown_recipe_message};
+use super::sale_ports::RecipeSales;
+use crate::domain::channel::{NamedChannel, in_the_order_of_their_names, said_channels};
 use crate::domain::nesting::NamedRecipe;
 use crate::domain::recipe::{
     Recipe, RecipeChange, RecipeChanging, RecipeField, RecipeId, RecipeOutcome,
@@ -30,6 +32,10 @@ pub enum ChangeRecipeOutcome {
     /// the recipe, each holding a quantity of the dimension it has; they are named each once, in
     /// the order of their names whatever the case of their letters.
     RecipeUsedAsAComponent { uses: Vec<NamedRecipe> },
+    /// `recipe_sold`: the yield would become a mass or a volume while the recipe has a price on
+    /// these channels, where only what counts in pieces is sold (Q-1102); they are named each
+    /// once, in the order of their names in French.
+    RecipeSold { channels: Vec<NamedChannel> },
     /// `unknown_recipe`: no recipe has the identifier.
     UnknownRecipe,
     /// `unknown_category`: no category has the identifier the recipe is put in.
@@ -46,6 +52,7 @@ impl ChangeRecipeOutcome {
             Self::InvalidIcon => Some(RecipeField::Icon),
             Self::NameAlreadyUsed { .. }
             | Self::RecipeUsedAsAComponent { .. }
+            | Self::RecipeSold { .. }
             | Self::UnknownRecipe
             | Self::UnknownCategory => None,
         }
@@ -63,10 +70,12 @@ impl From<RecipeOutcome> for ChangeRecipeOutcome {
     }
 }
 
-/// What changing a recipe goes through: the recipes read outside any unit, and the write unit.
-pub struct ChangeRecipePorts<'a, R, U> {
+/// What changing a recipe goes through: the recipes read outside any unit, the write unit, and
+/// where a recipe is sold, asked through the stores of the unit.
+pub struct ChangeRecipePorts<'a, R, U, C> {
     pub recipes: &'a R,
     pub writes: &'a U,
+    pub sales: &'a C,
 }
 
 /// The recipe a person changes, what changes of it, and who changes it, as the change journal
@@ -95,21 +104,24 @@ enum Changing {
 /// changes made at the same time follow each other. A change that gives every field the value it
 /// had keeps nothing and records nothing. Its components stay as they are. The yield of a recipe
 /// keeps its dimension while other recipes hold the recipe as a component: the refusal names them.
-/// Another quantity or another unit of the same dimension is accepted. The category a recipe is put
+/// Another quantity or another unit of the same dimension is accepted. A recipe sold on a channel
+/// keeps a yield of pieces: the refusal names the channels (Q-1102). The category a recipe is put
 /// in is read after the recipe, kept from deletion until the unit ends; an unknown one is refused
 /// before the yield and the name are judged against the other recipes.
-pub async fn change_recipe<R, U>(
-    ports: ChangeRecipePorts<'_, R, U>,
+pub async fn change_recipe<R, U, C>(
+    ports: ChangeRecipePorts<'_, R, U, C>,
     request: ChangeRecipeRequest,
 ) -> Result<Result<RecipeChanging, Refusal<ChangeRecipeOutcome>>, WriteFailure<U::Error>>
 where
     U: WriteUnit,
     U::Stores: RecipeRepository<Error = U::Error> + CategoryRepository<Error = U::Error>,
     R: RecipeReading<Error = U::Error>,
+    C: RecipeSales<U::Stores, Error = U::Error>,
 {
     let ChangeRecipeRequest { id, change, actor } = request;
+    let sales = ports.sales;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        change_with_its_entry(stores, entries, id, &change).await
+        change_with_its_entry(stores, entries, sales, id, &change).await
     };
     match ports.writes.run(&actor, work).await? {
         Changing::Changed(changing) => Ok(Ok(*changing)),
@@ -126,14 +138,16 @@ where
 
 /// The work of the unit: reads the recipe for a change, then the category it is put in, changes
 /// it unless it is refused, and records the fields that differ.
-async fn change_with_its_entry<S>(
+async fn change_with_its_entry<S, C>(
     stores: &mut S,
     entries: &mut Entries,
+    sales: &C,
     id: RecipeId,
     change: &RecipeChange,
 ) -> Result<Outcome<Changing>, <S as RecipeRepository>::Error>
 where
     S: RecipeRepository + CategoryRepository<Error = <S as RecipeRepository>::Error>,
+    C: RecipeSales<S, Error = <S as RecipeRepository>::Error>,
 {
     let Some(before) = stores.find_recipe_for_change(id).await? else {
         return Ok(undone(unknown_recipe(id)));
@@ -156,6 +170,9 @@ where
         }));
     }
     if let Some(refusal) = refusal_of_another_dimension(stores, &before, after).await? {
+        return Ok(undone(refusal));
+    }
+    if let Some(refusal) = refusal_of_a_yield_not_sold(stores, sales, &before, after).await? {
         return Ok(undone(refusal));
     }
     if changing.changed_fields.is_empty() {
@@ -201,6 +218,38 @@ async fn refusal_of_another_dimension<S: RecipeRepository>(
     Ok(Some(Refusal {
         message: said_used_by(&refused, &said),
         outcome: ChangeRecipeOutcome::RecipeUsedAsAComponent { uses },
+    }))
+}
+
+/// The refusal of a yield that becomes a mass or a volume while the recipe is sold on a channel,
+/// or nothing: only what counts in pieces is sold in M2 (Q-1102). Asked under the lock the unit
+/// holds on the recipe, which a sale of the recipe waits for, then meets the yield as it is kept.
+async fn refusal_of_a_yield_not_sold<S, C: RecipeSales<S>>(
+    stores: &mut S,
+    sales: &C,
+    before: &Recipe,
+    after: &Recipe,
+) -> Result<Option<Refusal<ChangeRecipeOutcome>>, C::Error> {
+    let leaves_pieces = after.r#yield().quantity().dimension() != Dimension::Piece
+        && !after.r#yield().has_same_dimension_as(before.r#yield());
+    if !leaves_pieces {
+        return Ok(None);
+    }
+    let channels = sales.channels_selling_recipe(stores, before.id()).await?;
+    if channels.is_empty() {
+        return Ok(None);
+    }
+    let channels = in_the_order_of_their_names(channels);
+    let refused = format!(
+        "the yield of the recipe \"{}\" cannot become {}",
+        before.name().value(),
+        after.r#yield().said_dimension()
+    );
+    let said = said_channels(&channels);
+    let said: Vec<&str> = said.iter().map(String::as_str).collect();
+    Ok(Some(Refusal {
+        message: said_sold_on(&refused, &said),
+        outcome: ChangeRecipeOutcome::RecipeSold { channels },
     }))
 }
 

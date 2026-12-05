@@ -49,6 +49,7 @@ pub mod incomplete_cost;
 pub mod kwh_price;
 pub mod labour_cost;
 pub mod material_cost;
+pub mod sale;
 pub mod venue;
 pub mod work_settings;
 pub mod workshop_hourly_cost;

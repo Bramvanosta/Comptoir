@@ -6,6 +6,8 @@
 //! add, change, choose, delete and read the offers of an article, that add, correct, remove and
 //! read the prices of an offer, and that read the unit prices of the articles today at the venue,
 //! each write with its entries in the change journal, and the ports they read and write through.
+//! An article sold on a channel is neither deleted, made packaging nor dosed in a mass or a volume
+//! (Q-1102): where it is sold is asked of Profitability through a port of its own.
 
 mod application;
 mod domain;
@@ -92,6 +94,7 @@ pub use application::remove_purchase_price::{
     RemovePurchasePriceOutcome, RemovePurchasePricePorts, RemovePurchasePriceRequest,
     remove_purchase_price,
 };
+pub use application::sale_ports::ArticleSales;
 pub use application::supplier_ports::{
     OfferCounts, OfferOfSupplier, SupplierAddition, SupplierReading, SupplierReplacement,
     SupplierRepository, SupplierUses, in_the_order_named,
@@ -103,6 +106,7 @@ pub use domain::article::{
 };
 /// How the names of what Purchasing names are called in a refusal, for an adapter that reads a
 /// name alone through `Name::parse`.
+pub use domain::channel::{ChannelId, NamedChannel, channels_in_the_order_of_their_names};
 pub use domain::named;
 pub use domain::offer::{
     ArticleOffers, ArticleOffersOutcome, Offer, OfferAdding, OfferChanging, OfferChoiceOutcome,

@@ -12,7 +12,8 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, These
 use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, FieldChange, ObjectChange};
 use comptoir_kernel::{Quantity, Refusal, Unit};
 use comptoir_recipes::testing::{
-    InMemoryAppliances, InMemoryIngredients, InMemoryRecipes, a_category, a_component, a_recipe,
+    InMemoryAppliances, InMemoryIngredients, InMemoryRecipeSales, InMemoryRecipes, a_category,
+    a_component, a_recipe,
 };
 use comptoir_recipes::{
     Category, CategoryChange, CategoryChanging, CategoryColour, CategoryField, CategoryIcon,
@@ -181,6 +182,7 @@ impl Given {
         let ports = ChangeRecipePorts {
             recipes: &self.unit,
             writes: &self.unit,
+            sales: &InMemoryRecipeSales::default(),
         };
         let request = ChangeRecipeRequest {
             id,

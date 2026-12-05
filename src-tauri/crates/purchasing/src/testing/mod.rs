@@ -8,7 +8,9 @@
 pub mod contract;
 mod in_memory;
 
-pub use in_memory::{InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing};
+pub use in_memory::{
+    InMemoryArticleSales, InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing,
+};
 
 use comptoir_kernel::{Amount, CalendarDay, Quantity, Unit};
 use uuid::Uuid;

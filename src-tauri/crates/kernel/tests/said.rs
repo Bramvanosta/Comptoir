@@ -1,7 +1,7 @@
 //! The cases of `said-identifier.test.ts`, and those of the uses a refusal names
 //! (`said-in-use.ts`), of the TypeScript kernel (removed in CPT-05.9).
 
-use comptoir_kernel::{said_identifier, said_in_use, said_used_by};
+use comptoir_kernel::{said_identifier, said_in_use, said_sold_on, said_used_by};
 
 #[test]
 fn an_identifier_is_repeated_whole_and_no_more_of_a_longer_text_than_an_identifier_has() {
@@ -63,5 +63,23 @@ fn the_refusal_that_names_the_uses_of_an_object_counts_a_fourth_use_as_one_more(
             &["a", "b", "c", "d"]
         ),
         "the article \"Farine exemple T55\" cannot become packaging: it is used by a, b, c and 1 more"
+    );
+}
+
+#[test]
+fn the_refusal_that_names_the_channels_an_object_is_sold_on_names_three_then_counts_the_others() {
+    assert_eq!(
+        said_sold_on(
+            "the recipe \"Tarte exemple\" cannot be deleted",
+            &["the channel \"Commande\"", "the channel \"Marché\""]
+        ),
+        "the recipe \"Tarte exemple\" cannot be deleted: it is sold on the channel \"Commande\", the channel \"Marché\""
+    );
+    assert_eq!(
+        said_sold_on(
+            "the article \"Limonade exemple\" cannot become packaging",
+            &["a", "b", "c", "d"]
+        ),
+        "the article \"Limonade exemple\" cannot become packaging: it is sold on a, b, c and 1 more"
     );
 }

@@ -1,5 +1,5 @@
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
-use comptoir_kernel::{Name, Refusal, said_used_by};
+use comptoir_kernel::{Dimension, Name, Refusal, said_sold_on, said_used_by};
 
 use super::article_ports::{
     ArticleReading, ArticleReplacement, ArticleRepository, ArticleUse, ArticleUses,
@@ -7,10 +7,12 @@ use super::article_ports::{
 use super::article_writes::{
     JOURNALED_ARTICLE, name_already_used, refused, said_uses, unknown_article_message,
 };
+use super::sale_ports::ArticleSales;
 use crate::domain::article::{
     Article, ArticleChange, ArticleChanging, ArticleDefinitionOutcome, ArticleField, ArticleId,
     ArticleType, WeightField,
 };
+use crate::domain::channel::{NamedChannel, channels_in_the_order_of_their_names, said_channels};
 
 /// Why changing an article is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +30,10 @@ pub enum ChangeArticleOutcome {
     /// `article_used_as_an_ingredient`: the article would become packaging while these use it as
     /// an ingredient.
     ArticleUsedAsAnIngredient { uses: Vec<ArticleUse> },
+    /// `article_sold`: the article would become packaging, or be dosed in a mass or a volume,
+    /// while it has a price on these channels, where only what counts in pieces and is not
+    /// packaging is sold (Q-1102); they are named each once, in the order of their names in French.
+    ArticleSold { channels: Vec<NamedChannel> },
     /// `unknown_article`: no article has the identifier.
     UnknownArticle,
 }
@@ -41,6 +47,7 @@ impl ChangeArticleOutcome {
             Self::InvalidIcon => Some(ArticleField::Icon),
             Self::NameAlreadyUsed { .. }
             | Self::ArticleUsedAsAnIngredient { .. }
+            | Self::ArticleSold { .. }
             | Self::UnknownArticle => None,
         }
     }
@@ -57,11 +64,13 @@ impl From<ArticleDefinitionOutcome> for ChangeArticleOutcome {
 }
 
 /// What changing an article goes through: the articles read outside any unit, the write unit,
-/// and what tells what uses an article, asked through the stores of the unit.
-pub struct ChangeArticlePorts<'a, R, U, A> {
+/// what tells what uses an article and where it is sold, both asked through the stores of the
+/// unit.
+pub struct ChangeArticlePorts<'a, R, U, A, C> {
     pub articles: &'a R,
     pub writes: &'a U,
     pub uses: &'a A,
+    pub sales: &'a C,
 }
 
 /// The article a person changes, what changes of it, and who changes it, as the change journal
@@ -87,9 +96,10 @@ enum Changing {
 /// before is read inside the unit, the article kept from any other change until it ends. A change
 /// that gives every field the value it had keeps nothing and records nothing. An article does not
 /// become packaging while something uses it as an ingredient: the refusal names what uses it. Its
-/// offers do not prevent it.
-pub async fn change_article<R, U, A>(
-    ports: ChangeArticlePorts<'_, R, U, A>,
+/// offers do not prevent it. An article sold on a channel becomes neither packaging nor dosed in a
+/// mass or a volume: the refusal names the channels (Q-1102).
+pub async fn change_article<R, U, A, C>(
+    ports: ChangeArticlePorts<'_, R, U, A, C>,
     request: ChangeArticleRequest,
 ) -> Result<Result<ArticleChanging, Refusal<ChangeArticleOutcome>>, WriteFailure<U::Error>>
 where
@@ -97,11 +107,12 @@ where
     U::Stores: ArticleRepository<Error = U::Error>,
     R: ArticleReading<Error = U::Error>,
     A: ArticleUses<U::Stores, Error = U::Error>,
+    C: ArticleSales<U::Stores, Error = U::Error>,
 {
     let ChangeArticleRequest { id, change, actor } = request;
-    let uses = ports.uses;
+    let (uses, sales) = (ports.uses, ports.sales);
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        change_with_its_entry(stores, entries, uses, id, change).await
+        change_with_its_entry(stores, entries, (uses, sales), id, change).await
     };
     let changing = ports.writes.run(&actor, work).await?;
     match changing {
@@ -116,16 +127,17 @@ where
 
 /// The work of the unit: reads the article for a change, changes it unless it is refused, and
 /// records the fields that differ.
-async fn change_with_its_entry<S, A>(
+async fn change_with_its_entry<S, A, C>(
     stores: &mut S,
     entries: &mut Entries,
-    uses: &A,
+    (uses, sales): (&A, &C),
     id: ArticleId,
     change: ArticleChange,
 ) -> Result<Outcome<Changing>, S::Error>
 where
     S: ArticleRepository,
     A: ArticleUses<S, Error = S::Error>,
+    C: ArticleSales<S, Error = S::Error>,
 {
     let Some(before) = stores.find_article_for_change(id).await? else {
         return Ok(undone(unknown_article(id)));
@@ -136,6 +148,9 @@ where
     };
     let after = &changing.article;
     if let Some(refusal) = refusal_to_become_packaging(uses, stores, &before, after).await? {
+        return Ok(undone(refusal));
+    }
+    if let Some(refusal) = refusal_of_what_is_not_sold(sales, stores, &before, after).await? {
         return Ok(undone(refusal));
     }
     if changing.changed_fields.is_empty() {
@@ -213,5 +228,41 @@ async fn refusal_to_become_packaging<S, A: ArticleUses<S>>(
         outcome: ChangeArticleOutcome::ArticleUsedAsAnIngredient {
             uses: as_an_ingredient,
         },
+    }))
+}
+
+/// The refusal of an article sold on a channel that would become packaging or be dosed in a mass
+/// or a volume, or nothing: only what counts in pieces and is not packaging is sold in M2
+/// (Q-1102). Asked under the lock the unit holds on the article, which a sale of the article
+/// waits for, then meets the article as it is kept.
+async fn refusal_of_what_is_not_sold<S, C: ArticleSales<S>>(
+    sales: &C,
+    stores: &mut S,
+    before: &Article,
+    after: &Article,
+) -> Result<Option<Refusal<ChangeArticleOutcome>>, C::Error> {
+    let becomes_packaging = after.article_type() == ArticleType::Packaging
+        && before.article_type() != ArticleType::Packaging;
+    let leaves_pieces = after.unit().dimension() != Dimension::Piece
+        && before.unit().dimension() == Dimension::Piece;
+    if !becomes_packaging && !leaves_pieces {
+        return Ok(None);
+    }
+    let channels = sales.channels_selling_article(stores, before.id()).await?;
+    if channels.is_empty() {
+        return Ok(None);
+    }
+    let channels = channels_in_the_order_of_their_names(channels);
+    let becomes = if becomes_packaging {
+        "become packaging".to_string()
+    } else {
+        format!("be dosed in {}s", after.unit().name())
+    };
+    let refused = format!("the article \"{}\" cannot {becomes}", before.name().value());
+    let said = said_channels(&channels);
+    let said: Vec<&str> = said.iter().map(String::as_str).collect();
+    Ok(Some(Refusal {
+        message: said_sold_on(&refused, &said),
+        outcome: ChangeArticleOutcome::ArticleSold { channels },
     }))
 }

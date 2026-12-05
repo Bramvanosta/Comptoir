@@ -23,5 +23,6 @@ pub mod read_purchase_prices;
 pub mod read_suppliers;
 pub mod read_unit_prices;
 pub mod remove_purchase_price;
+pub mod sale_ports;
 pub mod supplier_ports;
 pub mod supplier_writes;
