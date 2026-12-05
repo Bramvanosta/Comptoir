@@ -23,6 +23,7 @@ import { aRecipe, type LineQuantity, nudgedTo } from "../testing/recipe-builder.
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
 import { answerNoRecipe } from "../testing/recipes-answered.ts";
+import { roomAcross } from "../testing/geometry.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tart of the mockup (m1.html, view 3): the core is the test's, in the
@@ -1317,3 +1318,14 @@ for (const [name, quantity, button, nudged] of STEPS) {
     await expect(lineOf(page, "Beurre doux")).toContainText(nudged[2]);
   });
 }
+
+test("Recette rc.5, entry 4: the mode switch stands 8 points before the menu of the recipe", async ({
+  page,
+}) => {
+  await openTheTart(page, "menu-apart");
+
+  const actions = page.locator(".ui-toolbar-actions > *");
+  await expect(actions).toHaveCount(4);
+
+  expect(await roomAcross(actions.nth(2), actions.nth(3))).toBe(8);
+});
