@@ -7,7 +7,7 @@ export const SCREENSHOTS_FOLDER = fileURLToPath(new URL("../screenshots", import
 
 /**
  * Checks the accessibility of the page as it is and keeps it as screenshots of the journeys, at
- * the widths of a computer and of a phone (see `checkAndKeepScreenIn`). Every journey keeps its
+ * the width of the window (see `checkAndKeepScreenIn`). Every journey keeps its
  * screens through this, so that none is kept unchecked and all are named the same way.
  */
 export function checkAndKeepScreen(page: Page, shown: ScreenState): Promise<void> {

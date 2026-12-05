@@ -7,7 +7,7 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--badge-square);
   color: var(--badge-icon);
 }
@@ -31,7 +31,7 @@
 .ui-badge[data-size="large"] {
   width: 56px;
   height: 56px;
-  border-radius: var(--radius-16);
+  border-radius: var(--radius-12);
 }
 
 .ui-badge[data-size="large"] svg {
@@ -40,56 +40,56 @@
 }
 
 .ui-badge[data-colour="cat-amber"] {
-  --badge-square: var(--cat-amber-square);
-  --badge-icon: var(--cat-amber-icon);
+  --badge-square: var(--hue-amber-soft);
+  --badge-icon: var(--hue-amber-ink);
 }
 
 .ui-badge[data-colour="cat-gold"] {
-  --badge-square: var(--cat-gold-square);
-  --badge-icon: var(--cat-gold-icon);
+  --badge-square: var(--hue-gold-soft);
+  --badge-icon: var(--hue-gold-ink);
 }
 
 .ui-badge[data-colour="cat-copper"] {
-  --badge-square: var(--cat-copper-square);
-  --badge-icon: var(--cat-copper-icon);
+  --badge-square: var(--hue-copper-soft);
+  --badge-icon: var(--hue-copper-ink);
 }
 
 .ui-badge[data-colour="cat-rose"] {
-  --badge-square: var(--cat-rose-square);
-  --badge-icon: var(--cat-rose-icon);
+  --badge-square: var(--hue-rose-soft);
+  --badge-icon: var(--hue-rose-ink);
 }
 
 .ui-badge[data-colour="cat-lavender"] {
-  --badge-square: var(--cat-lavender-square);
-  --badge-icon: var(--cat-lavender-icon);
+  --badge-square: var(--hue-lavender-soft);
+  --badge-icon: var(--hue-lavender-ink);
 }
 
 .ui-badge[data-colour="type-ingredient"] {
-  --badge-square: var(--type-ingredient-square);
-  --badge-icon: var(--type-ingredient-icon);
+  --badge-square: var(--hue-green-soft);
+  --badge-icon: var(--hue-green-ink);
 }
 
 .ui-badge[data-colour="type-emballage"] {
-  --badge-square: var(--type-emballage-square);
-  --badge-icon: var(--type-emballage-icon);
+  --badge-square: var(--hue-blue-soft);
+  --badge-icon: var(--hue-blue-ink);
 }
 
 .ui-badge[data-colour="type-revendu"] {
-  --badge-square: var(--type-revendu-square);
-  --badge-icon: var(--type-revendu-icon);
+  --badge-square: var(--hue-copper-soft);
+  --badge-icon: var(--hue-copper-ink);
 }
 
 .ui-badge[data-colour="type-fournisseur"] {
-  --badge-square: var(--type-fournisseur-square);
-  --badge-icon: var(--type-fournisseur-icon);
+  --badge-square: var(--hue-slate-soft);
+  --badge-icon: var(--hue-slate-ink);
 }
 
 .ui-badge[data-colour="type-assistant"] {
-  --badge-square: var(--type-assistant-square);
-  --badge-icon: var(--type-assistant-icon);
+  --badge-square: var(--hue-blue-soft);
+  --badge-icon: var(--hue-blue-ink);
 }
 
 .ui-badge[data-colour="incomplete"] {
-  --badge-square: var(--incomplete-square);
-  --badge-icon: var(--incomplete-icon);
+  --badge-square: var(--warn-soft);
+  --badge-icon: var(--warn);
 }

@@ -3,9 +3,9 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
-  font-family: var(--font);
-  font-size: var(--text-14);
-  line-height: var(--leading);
+  font-family: var(--font-ui);
+  font-size: var(--body-size);
+  line-height: 1.45;
 }
 
 /* On paper, the page is the white of the paper. */
@@ -19,8 +19,8 @@ h1 {
   margin: 0;
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-32);
-  line-height: var(--leading-display);
+  font-size: var(--figure-xl-size);
+  line-height: 1.1;
   letter-spacing: var(--font-display-tracking);
 }
 
@@ -31,7 +31,7 @@ a {
 /* A screen outside the frame of the application, a bare one, keeps the padding of the page; a
    screen in the frame has the padding of the frame. */
 #root > main {
-  padding: var(--pad);
+  padding: var(--space-24);
 }
 
 /* What assistive technology reads and the eye does not see: the title of a page whose field shows

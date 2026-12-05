@@ -1,16 +1,9 @@
-/* The mockup's `.cols` of view 7: the list, then the panel of the supplier selected beside it while
-   they fit, under it on a phone. */
+/* The mockup's `.cols` of view 7: the list, then the panel of the supplier selected beside it. */
 .suppliers-columns {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   align-items: start;
   gap: var(--space-16);
-}
-
-@media (max-width: 860px) {
-  .suppliers-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* The panel of the supplier selected, or the creation, in the second column. */
@@ -44,9 +37,9 @@
   box-sizing: border-box;
   width: 100%;
   margin: 0;
-  padding: calc(var(--space-10) - var(--space-6) / 2) calc(var(--space-8) - var(--space-7));
+  padding: calc(var(--space-10) - var(--space-6) / 2) calc(var(--space-8) - var(--space-6));
   border: 0;
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -55,7 +48,7 @@
 }
 
 .suppliers-line > :nth-child(n) {
-  margin: calc(var(--space-6) / 2) var(--space-7);
+  margin: calc(var(--space-6) / 2) var(--space-6);
 }
 
 .suppliers-line:hover {
@@ -98,7 +91,7 @@
 .suppliers-note {
   display: block;
   color: var(--muted);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   white-space: pre-line;
   word-break: break-word;
 }
@@ -108,7 +101,7 @@
 .supplier-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-14);
+  row-gap: var(--space-16);
   min-width: 0;
 }
 
@@ -127,7 +120,7 @@
 /* The refusal of a deletion: what keeps the supplier, and the way to each of its offers. */
 .supplier-refusal {
   padding: var(--space-10) var(--space-12);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--warn-soft);
   color: var(--warn);
 }
@@ -138,7 +131,7 @@
 
 .supplier-refusal > ul {
   margin: var(--space-6) 0 0;
-  padding-left: var(--space-18);
+  padding-left: var(--space-20);
 }
 
 /* A link of the list, a target a pointer finds (WCAG 2.5.8). */

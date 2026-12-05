@@ -39,11 +39,11 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  row-gap: var(--space-14);
+  row-gap: var(--space-16);
   min-height: 320px;
   padding: var(--space-28);
   border: 2px dashed var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-12);
   background: var(--surface);
   text-align: center;
 }
@@ -60,15 +60,15 @@
 
 /* The mockup's `.foot` and `.leaves`. */
 .photo-small {
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
 }
 
 .photo-leaves {
   margin: 0;
   padding: var(--space-10) var(--space-12);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   color: var(--muted);
-  font-size: var(--text-13);
+  font-size: var(--body-size);
 }
 
 /* The mockup's `.reading`: the photo at the start, its reading beside it. */
@@ -83,10 +83,10 @@
 /* The mockup's `.photo`: the sheet on a dark board, its name under it. */
 .photo-sheet {
   margin: 0;
-  padding: var(--space-14);
-  border-radius: var(--radius);
+  padding: var(--space-16);
+  border-radius: var(--radius-12);
   background: var(--side);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-float);
 }
 
 .photo-sheet img {
@@ -107,7 +107,7 @@
 .photo-sheet figcaption {
   margin-top: var(--space-10);
   color: var(--side-fg);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   overflow-wrap: break-word;
 }
 
@@ -153,8 +153,8 @@
    ground would not stand out enough to be read (WCAG 1.4.3). */
 .photo-state .photo-failure {
   max-width: 52ch;
-  padding: var(--space-12) var(--space-14);
-  border-radius: var(--radius-s);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-10);
   background: var(--bad-soft);
   color: var(--fg);
   text-align: left;
@@ -177,21 +177,11 @@
   margin: var(--space-4);
 }
 
-@media (max-width: 760px) {
-  .photo-reading {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .photo-sheet-blank {
-    height: 160px;
-  }
-}
-
 /* Once the draft shows: the line under the title, and the two actions of the head side by side. */
 .photo-subtitle {
   margin: var(--space-4) 0 0;
   color: var(--muted);
-  font-size: var(--text-13);
+  font-size: var(--body-size);
 }
 
 .photo-head-actions {

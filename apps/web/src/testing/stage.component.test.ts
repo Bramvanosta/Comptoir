@@ -67,16 +67,14 @@ test("a screen the policy of the page refuses something fails the test that open
   );
 });
 
-test("a screen that is kept is written as a file at the width of a computer and at the width of a phone", async ({
-  page,
-}) => {
+test("a screen that is kept is written as a file at the width of the window", async ({ page }) => {
   answerCommand(page, { command: "about", arguments: [], answer: ABOUT });
   await openScreen(page, { screen: Screen.CommandCalled, state: "kept" });
   await expect(page.getByText(ABOUT_SHOWN)).toBeVisible();
 
   await keepScreen(page);
 
-  for (const width of [1280, 390]) {
+  for (const width of [1280]) {
     const file = `fixture-kept-light-${width}.png`;
     const screenshot = await readFile(join(SCREENSHOTS_FOLDER, file));
     expect(widthOfPng(screenshot), file).toBe(width);

@@ -22,7 +22,7 @@
   column-gap: var(--space-10);
   padding: var(--space-10) var(--space-12);
   border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--surface);
 }
 
@@ -64,7 +64,7 @@
   width: 28px;
   height: 28px;
   border-radius: var(--radius-pill);
-  background: var(--accent-soft);
+  background: var(--selected);
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
 }
@@ -112,9 +112,9 @@
   padding: var(--space-2) var(--space-8);
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  background: var(--accent-soft);
+  background: var(--selected);
   font-weight: 700;
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   white-space: nowrap;
 }
 
@@ -146,7 +146,7 @@
 .recipe-step-times-hint {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
 }
 
 .recipe-step-times-actions {
@@ -170,7 +170,7 @@
   height: 28px;
   padding: var(--space-6);
   border-radius: var(--radius-pill);
-  background: var(--accent-soft);
+  background: var(--selected);
   color: var(--fg);
 }
 
@@ -186,17 +186,4 @@
 
 .recipe-steps-refusal:empty {
   display: none;
-}
-
-/* On a phone, the mockup's narrower columns. */
-@media (max-width: 760px) {
-  .recipe-step {
-    grid-template-columns: 14px 26px minmax(0, 1fr) auto;
-    column-gap: var(--space-8);
-    padding: var(--space-10) var(--space-8);
-  }
-
-  .recipe-step-adder {
-    grid-template-columns: 26px minmax(0, 1fr);
-  }
 }

@@ -22,12 +22,7 @@ import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
 import { answerTheRecipes } from "../testing/recipes-answered.ts";
 import { aShownRecipe } from "../testing/shown-recipe-builder.ts";
-import {
-  isWiderThanTheWindow,
-  ONE_LONG_WORD,
-  SCREENSHOT_PHONE,
-  textBoxOf,
-} from "../testing/long-word.ts";
+import { isWiderThanTheWindow, ONE_LONG_WORD, textBoxOf } from "../testing/long-word.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tart and categories of the mockup (m1.html, view 3, the popover of
@@ -114,7 +109,7 @@ test("CPT-07.13 AC1: the chip of the category opens the categories in their orde
   await keepScreen(page);
 });
 
-test("CPT-23.17 AC3: on a phone, a category named by one long word breaks it inside its choice, which keeps the width of the others", async ({
+test("CPT-23.17 AC3: in the window, a category named by one long word breaks it inside its choice, which keeps the width of the others", async ({
   page,
 }) => {
   const long = aCategory()
@@ -124,7 +119,6 @@ test("CPT-23.17 AC3: on a phone, a category named by one long word breaks it ins
     .withIcon("cookie")
     .build();
   await openTheTart(page, "category-long-word", { ...THE_TART, categories: [...CATEGORIES, long] });
-  await page.setViewportSize(SCREENSHOT_PHONE);
 
   await openThePopover(page, "Tartes et flans");
 

@@ -18,12 +18,7 @@ import {
   aSystemActor,
   THIS_STATION,
 } from "../testing/journal-change-builder.ts";
-import {
-  isWiderThanTheWindow,
-  ONE_LONG_WORD,
-  SCREENSHOT_PHONE,
-  textBoxOf,
-} from "../testing/long-word.ts";
+import { isWiderThanTheWindow, ONE_LONG_WORD, textBoxOf } from "../testing/long-word.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional pastry shop of the mockup (m1.html, view 7 bis), its accounts made
@@ -454,7 +449,7 @@ test("CPT-24.5 AC3: the entries of a recipe created from a photo open their deta
   ]);
 });
 
-test("CPT-23.17 AC3: on a phone, a name of one long word, an article's or in a step's detail, breaks inside its line, which keeps its width", async ({
+test("CPT-23.17 AC3: in the window, a name of one long word, an article's or in a step's detail, breaks inside its line, which keeps its width", async ({
   page,
 }) => {
   const article = change(40)
@@ -472,7 +467,6 @@ test("CPT-23.17 AC3: on a phone, a name of one long word, an article's or in a s
     actors: [THIS_PERSON, OTHER_PERSON],
     journal: pageOf([dayOf("Aujourd'hui", [article, step]), dayOf("Hier", [STEP_DELETED])]),
   });
-  await page.setViewportSize(SCREENSHOT_PHONE);
   const said = (text: string) => lineSaying(page, text).locator(".activity-said");
 
   const short = await textBoxOf(said("Laisser tiédir"));

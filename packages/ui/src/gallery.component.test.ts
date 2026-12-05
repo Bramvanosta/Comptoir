@@ -11,12 +11,6 @@ import {
   openWithKey,
 } from "./harness/testing/select.ts";
 
-// A phone. The height only sets what is seen without scrolling.
-const PHONE = { width: 390, height: 844 } as const;
-
-// Under a finger, on a phone: the token --touch-min, for the width and for the height.
-const SMALLEST_CONTROL_IN_PIXELS = 40;
-
 /** Waits until the element matches the selector, a state the page alone can tell (`:hover`). */
 async function expectToMatch(element: Locator, selector: string): Promise<void> {
   await expect
@@ -184,13 +178,6 @@ function criterionOf(view: View): string {
 
 const CONTROLS = "button, input:not([aria-hidden]), textarea, [role=option]";
 
-/** The width and the height of each control the page shows, the options of an open list included. */
-async function sizesOfControls(page: Page): Promise<{ width: number; height: number }[]> {
-  const controls = await page.locator(CONTROLS).filter({ visible: true }).all();
-  const boxes = await Promise.all(controls.map((control) => control.boundingBox()));
-  return boxes.map((box) => ({ width: box?.width ?? 0, height: box?.height ?? 0 }));
-}
-
 for (const view of VIEWS.filter((declared) => !declared.isFixture)) {
   const name = nameOfView(view);
 
@@ -198,30 +185,13 @@ for (const view of VIEWS.filter((declared) => !declared.isFixture)) {
     page,
   }) => {
     await inItsState(page, view, async (shown) => {
-      // What the view declares is held to what it shows: the pass on a phone relies on it.
+      // What the view declares is held to what it shows.
       const controls = await shown.locator(CONTROLS).filter({ visible: true }).count();
       expect(controls === 0, `the view shows ${controls} controls`).toBe(
         view.holdsNoControl === true,
       );
       // On a developer's machine the view is opened and checked, never compared.
       await expectToMatchItsReference(shown, view);
-    });
-  });
-
-  // A view that declares no control (a tag, a panel of text) has nothing for a finger to find.
-  if (view.holdsNoControl === true) {
-    continue;
-  }
-
-  test(`CPT-05.3: the view ${name} passes the checks on a phone, where a finger finds each control`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(PHONE);
-    await inItsState(page, view, async () => {
-      for (const { width, height } of await sizesOfControls(page)) {
-        expect(width).toBeGreaterThanOrEqual(SMALLEST_CONTROL_IN_PIXELS);
-        expect(height).toBeGreaterThanOrEqual(SMALLEST_CONTROL_IN_PIXELS);
-      }
     });
   });
 }

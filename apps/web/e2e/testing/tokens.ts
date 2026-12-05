@@ -33,7 +33,13 @@ export async function tokenFamilies(name: string): Promise<readonly string[]> {
   return familiesOf(await tokenValue(name));
 }
 
-/** The families of a font stack, as the tokens file or a browser writes it. */
+/**
+ * The families of a font stack, as the tokens file or a browser writes it. WebKit computes
+ * `BlinkMacSystemFont`, the name Chrome gives the system font, as `system-ui`: both are written so.
+ */
 export function familiesOf(stack: string): readonly string[] {
-  return stack.split(",").map((family) => family.trim().replace(/^["']|["']$/g, ""));
+  return stack
+    .split(",")
+    .map((family) => family.trim().replace(/^["']|["']$/g, ""))
+    .map((family) => (family === "BlinkMacSystemFont" ? "system-ui" : family));
 }

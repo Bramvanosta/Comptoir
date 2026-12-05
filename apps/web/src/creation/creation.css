@@ -3,14 +3,14 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   align-items: start;
-  gap: var(--space-14);
+  gap: var(--space-16);
 }
 
 .creation-form-refusal {
   grid-column: 1 / -1;
   margin: 0;
   padding: var(--space-10) var(--space-12);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--warn-soft);
   color: var(--warn);
 }

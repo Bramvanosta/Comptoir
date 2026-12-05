@@ -4,27 +4,27 @@
    accent, as a filter chip has it under the pointer. The mockup does not draw it. */
 @media (hover: hover) {
   .ui-chip.ui-trigger:hover {
-    background: var(--accent-soft);
+    background: var(--selected);
   }
 }
 
 .ui-chip.ui-trigger[data-popup-open] {
-  background: var(--accent-soft);
+  background: var(--selected);
 }
 
 /* A button that opens something stays as pressed while what it opened is open. */
 .ui-button.ui-trigger[data-variant="secondary"][data-popup-open] {
-  background: var(--accent-soft);
+  background: var(--selected);
 }
 
 /* The detail after the label of a chip: the mockup's `.chip small`. */
 .ui-chip-detail {
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   font-weight: 500;
   color: var(--muted);
 }
 
-/* A point of a curve: a round target of 40 pixels, which a finger finds on a phone, with the mark
+/* A point of a curve: a round target of 40 pixels, which the pointer finds easily, with the mark
    of the point in its middle; the target shows under the pointer, while what it opened is open,
    and with the focus ring. */
 .ui-point {
@@ -43,12 +43,12 @@
 
 @media (hover: hover) {
   .ui-point:hover {
-    background: var(--accent-soft);
+    background: var(--selected);
   }
 }
 
 .ui-point[data-popup-open] {
-  background: var(--accent-soft);
+  background: var(--selected);
 }
 
 .ui-keys-focus .ui-point:focus {

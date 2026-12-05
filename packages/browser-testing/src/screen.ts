@@ -6,12 +6,10 @@ import { brokenAccessibilityRules } from "./accessibility.ts";
 // The one theme so far.
 const THEME = "light";
 
-// A computer and a phone. The height only sets what is seen without scrolling: the screenshot
-// takes the whole page.
-const VIEWPORTS = [
-  { width: 1280, height: 800 },
-  { width: 390, height: 844 },
-] as const;
+// The window of the Mac application at its default size; a Mac application has no phone layout
+// (docs/decisions.md, "The redesign on Prune A, lot 12", P-12). The height only sets what is seen
+// without scrolling: the screenshot takes the whole page.
+const VIEWPORTS = [{ width: 1280, height: 800 }] as const;
 
 /** A screen as a test shows it: `home` and `empty` give the files `home-empty-light-*.png`. */
 export interface ScreenState {
@@ -52,8 +50,8 @@ async function requireWidth(page: Page, asked: number, shown: ScreenState): Prom
 }
 
 /**
- * Checks the accessibility of the page as it is and keeps it as screenshots, whole, at the widths
- * of a computer and of a phone, `<screen>-<state>-<theme>-<width>.png` in the folder, then gives
+ * Checks the accessibility of the page as it is and keeps it as screenshots, whole, at the width
+ * of the window, `<screen>-<state>-<theme>-<width>.png` in the folder, then gives
  * the page back at the size it had. It fails if the page does not have the asked width when the
  * rules are checked or once the screenshot is taken. A screen that breaks a rule at a width fails
  * with each rule and each element, and leaves no screenshot. The journeys and the component tests

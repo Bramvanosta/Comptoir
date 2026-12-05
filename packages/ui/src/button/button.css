@@ -8,9 +8,9 @@
   justify-content: center;
   text-align: center;
   margin: 0;
-  padding: var(--space-9) var(--space-14);
+  padding: var(--space-10) var(--space-16);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--surface);
   color: var(--fg);
   font: inherit;
@@ -29,13 +29,13 @@
    before. */
 .ui-button:not([data-square]) > svg,
 .ui-button:not([data-square]) > .ui-button-held > svg {
-  margin-right: var(--space-7);
+  margin-right: var(--space-6);
 }
 
 .ui-button[data-variant="primary"] {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--accent-fg);
+  color: var(--on-accent);
 }
 
 .ui-button[data-variant="danger"] {
@@ -51,8 +51,8 @@
 }
 
 .ui-button[data-size="small"] {
-  padding: var(--space-5) var(--space-10);
-  font-size: var(--text-13);
+  padding: var(--space-6) var(--space-10);
+  font-size: var(--body-size);
 }
 
 .ui-button[data-square] {
@@ -74,7 +74,7 @@
 }
 
 .ui-button:not([data-disabled]):active {
-  background: var(--accent-soft);
+  background: var(--selected);
 }
 
 .ui-button[data-variant="primary"]:not([data-disabled]):active {
@@ -85,7 +85,7 @@
 .ui-button[data-variant="danger"]:not([data-disabled]):active {
   border-color: var(--bad);
   background: var(--bad);
-  color: var(--accent-fg);
+  color: var(--on-accent);
 }
 
 .ui-keys-focus .ui-button:focus {
@@ -140,12 +140,5 @@
 @keyframes ui-button-turn {
   to {
     transform: rotate(1turn);
-  }
-}
-
-@media (max-width: 760px) {
-  .ui-button {
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
   }
 }

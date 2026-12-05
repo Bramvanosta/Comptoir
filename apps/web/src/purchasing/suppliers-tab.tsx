@@ -209,7 +209,7 @@ function ListedSuppliers({
                   onSelect={() => {
                     setIsCreating(false);
                     shown.chosen(supplier);
-                    // On a phone the panel is under the list: brought into view, above the bar.
+                    // The panel is brought into view, when the list has scrolled it away.
                     requestAnimationFrame(() =>
                       place.current?.scrollIntoView({ block: "nearest" }),
                     );

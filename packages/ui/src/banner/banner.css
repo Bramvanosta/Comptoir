@@ -6,10 +6,10 @@
   display: flex;
   align-items: center;
   padding: var(--space-8) var(--space-8) var(--space-8) var(--space-16);
-  border-radius: var(--radius);
+  border-radius: var(--radius-12);
   background: var(--side);
   color: var(--side-fg);
-  box-shadow: var(--shadow-drop);
+  box-shadow: var(--shadow-menu);
 }
 
 /* Empty, the region draws nothing and stays in the page and in the accessibility tree: neither
@@ -37,10 +37,10 @@
   box-sizing: border-box;
   flex: none;
   margin: 0;
-  padding: var(--space-9) var(--space-14);
+  padding: var(--space-10) var(--space-16);
   border: 0;
-  border-radius: var(--radius-s);
-  background: var(--side-soft);
+  border-radius: var(--radius-10);
+  background: var(--side-selected);
   color: var(--side-fg);
   font: inherit;
   font-weight: 600;
@@ -55,9 +55,9 @@
   flex: none;
   place-items: center;
   margin: 0;
-  padding: 0 var(--space-9);
+  padding: 0 var(--space-10);
   border: 0;
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: none;
   color: var(--side-fg);
   cursor: pointer;
@@ -92,12 +92,4 @@
 .ui-keys-focus .ui-banner-close:focus {
   outline: var(--focus-ring-on-side);
   outline-offset: var(--focus-ring-offset);
-}
-
-@media (max-width: 760px) {
-  .ui-banner-action,
-  .ui-banner-close {
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
-  }
 }

@@ -10,7 +10,7 @@
 
 .draft h2 {
   margin: var(--space-8) 0 var(--space-10);
-  font-size: var(--text-18);
+  font-size: var(--title-window-size);
 }
 
 /* The mockup's `.warnbar`. */
@@ -18,8 +18,8 @@
   display: flex;
   align-items: flex-start;
   margin: 0;
-  padding: var(--space-10) var(--space-14);
-  border-radius: var(--radius-s);
+  padding: var(--space-10) var(--space-16);
+  border-radius: var(--radius-10);
   background: var(--warn-soft);
   color: var(--warn);
 }
@@ -61,14 +61,14 @@
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   column-gap: var(--space-12);
   align-items: center;
-  padding: var(--space-10) var(--space-14);
+  padding: var(--space-10) var(--space-16);
   border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--surface);
 }
 
 .draft-line[data-review] {
-  border-color: var(--incomplete);
+  border-color: var(--warn);
   border-left-width: 4px;
   background: var(--warn-soft);
 }
@@ -120,7 +120,7 @@
 
 .draft-line-read {
   color: var(--muted);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
 }
 
 .draft-line[data-review] .draft-line-read {
@@ -130,7 +130,7 @@
 .draft-line-refusal,
 .draft-refusal {
   color: var(--bad);
-  font-size: var(--text-13);
+  font-size: var(--body-size);
 }
 
 .draft-refusal {
@@ -165,13 +165,13 @@
   min-width: 48px;
   margin-left: var(--space-6);
   color: var(--muted);
-  font-size: var(--text-13);
+  font-size: var(--body-size);
 }
 
 .draft-hint {
   margin: var(--space-10) 0 0;
   color: var(--muted);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
 }
 
 /* The mockup's `.step`: its number, its text and the pills of its times. */
@@ -179,9 +179,9 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--space-12);
-  padding: var(--space-12) var(--space-14);
+  padding: var(--space-12) var(--space-16);
   border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--surface);
 }
 
@@ -195,9 +195,9 @@
   width: 26px;
   height: 26px;
   border-radius: var(--radius-pill);
-  background: var(--accent-soft);
+  background: var(--selected);
   font-weight: 700;
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
 }
 
 .draft-step-pills {
@@ -224,24 +224,5 @@
 
 .draft-foot-count {
   color: var(--muted);
-  font-size: var(--text-12);
-}
-
-@media (max-width: 760px) {
-  .draft-fields {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .draft-name {
-    grid-column: 1 / -1;
-  }
-
-  .draft-line {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    row-gap: var(--space-8);
-  }
-
-  .draft-line-quantity {
-    grid-column: 2;
-  }
+  font-size: var(--caption-size);
 }

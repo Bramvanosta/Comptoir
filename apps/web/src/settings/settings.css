@@ -46,7 +46,7 @@
 .settings-kind {
   margin-top: var(--space-2);
   color: var(--muted);
-  font-size: var(--text-13);
+  font-size: var(--body-size);
 }
 
 /* The mockup's `.switch`: a track whose knob goes to the end once on. */
@@ -112,7 +112,7 @@
 .settings-foot {
   margin: var(--space-8) 0 0;
   color: var(--muted);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
 }
 
 /* The mockup's `.okline`. */
@@ -137,10 +137,10 @@
 .settings-leaves {
   margin: 0;
   padding: var(--space-10) var(--space-12);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--bg);
   color: var(--muted);
-  font-size: var(--text-13);
+  font-size: var(--body-size);
 }
 
 .settings-leaves strong {

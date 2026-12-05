@@ -38,9 +38,6 @@ test("CPT-03.1 AC3: a screen that breaks an accessibility rule fails naming the 
       "At the width 1280:",
       "button-name: Buttons must have discernible text",
       "  #planted-violation",
-      "At the width 390:",
-      "button-name: Buttons must have discernible text",
-      "  #planted-violation",
     ].join("\n"),
   );
 });

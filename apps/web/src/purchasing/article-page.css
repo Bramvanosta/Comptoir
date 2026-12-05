@@ -17,11 +17,11 @@
   align-items: flex-end;
   justify-content: space-between;
   min-width: 0;
-  margin: calc(0px - var(--space-5)) calc(0px - var(--space-8));
+  margin: calc(0px - var(--space-6)) calc(0px - var(--space-8));
 }
 
 .article-page-head > :nth-child(n) {
-  margin: var(--space-5) var(--space-8);
+  margin: var(--space-6) var(--space-8);
 }
 
 .article-page-facts {
@@ -40,7 +40,7 @@
 }
 
 .article-page-title > :not(:first-child) {
-  margin-left: var(--space-14);
+  margin-left: var(--space-16);
 }
 
 /* The name takes the width of what it holds, as the mockup's dotted line does. */
@@ -67,7 +67,7 @@
 .article-page-refusal {
   margin: 0;
   padding: var(--space-10) var(--space-12);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--warn-soft);
   color: var(--warn);
 }
@@ -76,14 +76,14 @@
 .article-page-conversions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-14);
+  row-gap: var(--space-16);
   max-width: 340px;
 }
 
 .article-page-conversions-sentence {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
 }
 
 .article-page-weight {
@@ -122,7 +122,7 @@
   margin: 0;
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-18);
+  font-size: var(--title-window-size);
   letter-spacing: var(--font-display-tracking);
 }
 
@@ -141,9 +141,9 @@
 
 .article-page-offers-heading small {
   color: var(--muted);
-  font-family: var(--font);
+  font-family: var(--font-ui);
   font-weight: 500;
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   letter-spacing: normal;
 }
 
@@ -175,7 +175,7 @@
   gap: var(--space-4) var(--space-12);
   padding: var(--space-10) var(--space-12);
   border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--surface);
 }
 
@@ -203,12 +203,12 @@
 .offer-line-kind {
   display: block;
   color: var(--muted);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
 }
 
 /* The mockup's `.qty`: the unit price in a pill. */
 .offer-line-price {
-  padding: var(--space-5) var(--space-12);
+  padding: var(--space-6) var(--space-12);
   border-radius: var(--radius-pill);
   background: var(--bg);
   font-weight: 700;
@@ -230,29 +230,5 @@
 
 .offer-line-actions > :not(:first-child) {
   margin-left: var(--space-8);
-}
-
-@media (max-width: 860px) {
-  .article-page-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 760px) {
-  /* The mockup's line on a phone: the supplier and its pack beside the unit price, the actions
-     under them. */
-  .offer-line {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: start;
-  }
-
-  .offer-line > .ui-badge {
-    grid-row: span 2;
-  }
-
-  .offer-line-actions {
-    grid-column: 2 / -1;
-    justify-content: flex-start;
-  }
 }
 

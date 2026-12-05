@@ -7,21 +7,13 @@ import {
   failToReachCommand,
 } from "../testing/command-answers.ts";
 import { quantityOf } from "../testing/quantities.ts";
-import {
-  isWiderThanTheWindow,
-  ONE_LONG_WORD,
-  SCREENSHOT_PHONE,
-  textBoxOf,
-} from "../testing/long-word.ts";
+import { isWiderThanTheWindow, ONE_LONG_WORD, textBoxOf } from "../testing/long-word.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import { aSupplier } from "../testing/supplier-builder.ts";
 
 // Examples, on the fictional suppliers of the mockup (m1.html, view 7): the core is the test's, in
 // the stage.
 const MESSAGE = "An example of a message.";
-// The width of a small phone, narrower than the 390 pixels the screenshots are taken at.
-const PHONE = { width: 375, height: 667 };
-
 const supplier = (number: number) =>
   aSupplier().withId(`00000000-0000-4000-8000-0000000007f${number}`);
 
@@ -157,26 +149,11 @@ test("CPT-06.6 AC1: each line says it controls the panel of the supplier, and ch
   await expect(status).toHaveText("Le fournisseur « Laiterie exemple » est ouvert.");
 });
 
-test("CPT-06.6 AC1: on a phone, a supplier chosen in the list brings its panel into view, above the bar of the navigation", async ({
-  page,
-}) => {
-  await openTheSuppliers(page, "phone");
-  await page.setViewportSize(PHONE);
-
-  await lineOf(page, "Primeur exemple").click();
-
-  await expect(nameField(page)).toBeInViewport();
-  const field = await nameField(page).boundingBox();
-  const bar = await page.getByRole("navigation").boundingBox();
-  expect((field?.y ?? 0) + (field?.height ?? 0)).toBeLessThanOrEqual(bar?.y ?? 0);
-});
-
-test("CPT-23.17 AC3: on a phone, a supplier named and noted by one long word breaks it inside its line, which keeps its width", async ({
+test("CPT-23.17 AC3: in the window, a supplier named and noted by one long word breaks it inside its line, which keeps its width", async ({
   page,
 }) => {
   const long = supplier(8).named(ONE_LONG_WORD).noted(ONE_LONG_WORD).build();
   await openTheSuppliers(page, "long-word", [CHOCOLATIER, long]);
-  await page.setViewportSize(SCREENSHOT_PHONE);
   const shortLine = await textBoxOf(lineOf(page, "Chocolatier exemple"));
   const shortName = await textBoxOf(names(page).first());
 

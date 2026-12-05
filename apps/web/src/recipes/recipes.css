@@ -15,11 +15,11 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  margin: calc(0px - var(--space-5)) calc(0px - var(--space-8));
+  margin: calc(0px - var(--space-6)) calc(0px - var(--space-8));
 }
 
 .recipes-head > :nth-child(n) {
-  margin: var(--space-5) var(--space-8);
+  margin: var(--space-6) var(--space-8);
 }
 
 /* The mockup's `.tools`: the search and the creation of a recipe, half a gap on each side of each,
@@ -31,7 +31,7 @@
 }
 
 .recipes-head > .recipes-tools {
-  margin: calc(var(--space-5) - var(--space-4)) calc(var(--space-8) - var(--space-4));
+  margin: calc(var(--space-6) - var(--space-4)) calc(var(--space-8) - var(--space-4));
 }
 
 .recipes-tools > :nth-child(n) {
@@ -83,7 +83,7 @@
 .recipes-lines {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-14);
+  row-gap: var(--space-16);
 }
 
 /* The mockup's `.group`. */
@@ -102,7 +102,7 @@
   margin: calc(0px - var(--space-4));
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-20);
+  font-size: var(--title-inspector-size);
   letter-spacing: -0.01em;
 }
 
@@ -116,9 +116,9 @@
 
 .recipes-line-heading small {
   color: var(--muted);
-  font-family: var(--font);
+  font-family: var(--font-ui);
   font-weight: 500;
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   letter-spacing: 0;
 }
 
@@ -147,9 +147,9 @@
   padding: var(--space-12);
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-12);
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-float);
   color: inherit;
   text-decoration: none;
 }
@@ -165,23 +165,23 @@
 }
 
 .recipe-tile[data-colour="cat-amber"] {
-  --tile-colour: var(--cat-amber);
+  --tile-colour: var(--hue-amber);
 }
 
 .recipe-tile[data-colour="cat-gold"] {
-  --tile-colour: var(--cat-gold);
+  --tile-colour: var(--hue-gold);
 }
 
 .recipe-tile[data-colour="cat-copper"] {
-  --tile-colour: var(--cat-copper);
+  --tile-colour: var(--hue-copper);
 }
 
 .recipe-tile[data-colour="cat-rose"] {
-  --tile-colour: var(--cat-rose);
+  --tile-colour: var(--hue-rose);
 }
 
 .recipe-tile[data-colour="cat-lavender"] {
-  --tile-colour: var(--cat-lavender);
+  --tile-colour: var(--hue-lavender);
 }
 
 .recipe-tile:hover .recipe-tile-name {
@@ -201,7 +201,7 @@
   overflow: hidden;
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-16);
+  font-size: var(--title-section-size);
   line-height: 1.15;
   letter-spacing: -0.01em;
   -webkit-box-orient: vertical;
@@ -239,7 +239,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -248,7 +248,7 @@
 .recipe-tile-missing {
   overflow: hidden;
   color: var(--warn);
-  font-size: var(--text-11);
+  font-size: var(--micro-size);
   font-weight: 600;
   text-align: right;
   text-overflow: ellipsis;
@@ -263,7 +263,7 @@
 .recipe-tile-cost b {
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-18);
+  font-size: var(--title-window-size);
   letter-spacing: var(--font-display-tracking);
   font-variant-numeric: tabular-nums;
 }
@@ -271,17 +271,5 @@
 .recipe-tile-cost small {
   color: var(--muted);
   font-weight: 500;
-  font-size: var(--text-11);
-}
-
-/* On a phone, a tile takes the width of the screen. */
-@media (max-width: 520px) {
-  .recipes-tiles {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .recipes-tiles > li,
-  .recipe-tile {
-    width: 100%;
-  }
+  font-size: var(--micro-size);
 }

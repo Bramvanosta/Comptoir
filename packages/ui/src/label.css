@@ -1,7 +1,7 @@
 /* The small label above a control and at the head of a panel: the mockup's `.label`. */
 .ui-label {
   margin: 0;
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   font-weight: 600;
   color: var(--muted);
   text-transform: uppercase;
@@ -20,7 +20,7 @@
 .ui-hint,
 .ui-error {
   margin: 0;
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   color: var(--muted);
 }
 
