@@ -23,13 +23,16 @@ const MOST_WEEKS_IN_A_YEAR: u32 = 52;
 /// The months in a year: the production hours of a month are those of a year divided by twelve.
 const MONTHS_IN_A_YEAR: i32 = 12;
 
-/// A setting of the work of the venue, typed with its date of change.
+/// A dated setting of the venue, typed with its date of change: a setting of its work, or the
+/// price of the energy it buys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WorkSetting {
     /// `targetHourlyRate`: what an hour of work is valued at.
     TargetHourlyRate,
     /// `productionHours`: the hours of work planned per week, with the weeks worked per year.
     ProductionHours,
+    /// `kwhPrice`: the price of a kWh excluding tax (`KwhPrice`).
+    KwhPrice,
 }
 
 impl WorkSetting {
@@ -38,6 +41,7 @@ impl WorkSetting {
         match self {
             Self::TargetHourlyRate => "targetHourlyRate",
             Self::ProductionHours => "productionHours",
+            Self::KwhPrice => "kwhPrice",
         }
     }
 
@@ -46,6 +50,7 @@ impl WorkSetting {
         match self {
             Self::TargetHourlyRate => "target hourly rate",
             Self::ProductionHours => "production hours",
+            Self::KwhPrice => "price of the kWh",
         }
     }
 }
@@ -62,7 +67,7 @@ pub enum WorkSettingField {
 /// Why a write of a dated value of a setting of the work is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WorkSettingOutcome {
-    /// `invalid_amount`: the target hourly rate is zero or below.
+    /// `invalid_amount`: the target hourly rate, or the price of the kWh, is zero or below.
     InvalidAmount,
     /// `invalid_hours_per_week`: the hours per week are zero or below, or above 168.
     InvalidHoursPerWeek,
