@@ -57,6 +57,8 @@ export const CakeSliceIcon = iconOf("cake-slice");
 export const CameraIcon = iconOf("camera");
 export const CandyIcon = iconOf("candy");
 export const CheckIcon = iconOf("check");
+/** A recipe, the chef's hat of the catalogue: the icon of a recipe in no category. */
+export const ChefHatIcon = iconOf("chef-hat");
 export const ChevronDownIcon = iconOf("chevron-down");
 /** Back, in the history of the toolbar. */
 export const ChevronLeftIcon = iconOf("chevron-left");
@@ -71,6 +73,8 @@ export const CookieIcon = iconOf("cookie");
 /** What makes a copy. */
 export const CopyIcon = iconOf("copy");
 export const CroissantIcon = iconOf("croissant");
+/** Data brought in from a file: "Importer des données…". */
+export const DownloadIcon = iconOf("download");
 export const EggIcon = iconOf("egg");
 /** What opens the other actions of what a screen shows: the menu "…". */
 export const EllipsisIcon = iconOf("ellipsis");

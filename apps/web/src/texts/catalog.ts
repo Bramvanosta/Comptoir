@@ -49,23 +49,37 @@ export const catalog = {
     list: {
       // How many recipes there are and how many are to complete, as the core writes them.
       summaryToComplete: "{{summary}}, {{toComplete}} à compléter",
+      // The subtitle of the toolbar with no recipe at all.
+      none: "Aucune recette",
       withoutCategory: "Sans catégorie",
-      incomplete: "Incomplet\u202f: {{missing}}",
-      loadFailed: "Les recettes n'ont pas pu être chargées.",
-      search: "Chercher une recette",
-      chips: "Catégorie",
-      all: "Toutes",
+      // The group of the recipes whose cost is incomplete, first, and the number of its recipes.
       toComplete: "À compléter",
+      toCompleteCount_one: "{{count}} recette",
+      toCompleteCount_other: "{{count}} recettes",
+      // On the card of a recipe whose cost is incomplete: where the rate will be, then its foot,
+      // the words the core writes before such a cost and what it misses.
+      incomplete: "incomplet",
+      atLeast: "{{atLeast}}\u202f: {{missing}}",
+      loadFailed: "Les recettes n'ont pas pu être chargées.",
+      notLoaded: "Les recettes n'ont pas pu être chargées",
+      search: "Chercher une recette",
       noMatch: "Aucune recette ne correspond.",
       newRecipe: "Nouvelle recette",
-      none: "Aucune recette pour l'instant.",
-      noneInvitation:
-        "Crée la première\u202f: son nom et ce qu'elle donne, puis ses ingrédients sur sa page.",
-      createFirst: "Créer la première recette",
       // The menu of Nouvelle recette, while the reading of a photo is on (CPT-24.8).
       otherWays: "Autres façons de créer une recette",
       emptyRecipe: "Recette vide",
       fromAPhoto: "Depuis une photo…",
+      // The first launch, with no recipe at all.
+      empty: {
+        title: "Pas encore de recette",
+        text: "Une recette prend son coût dans les prix des articles que tu achètes. Le plus simple est de commencer par eux, ou de reprendre les données d'un autre poste.",
+        import: "Importer des données…",
+        importFailed: "L'import n'a pas pu commencer. Réessaie dans un instant.",
+        steps: "Par où commencer",
+        articles: "Les articles et leurs prix",
+        articlesWhere: "Achats, Articles",
+        start: "Commencer",
+      },
     },
     // A new recipe from the photo of its sheet (CPT-24.8).
     photo: {
@@ -133,6 +147,7 @@ export const catalog = {
     },
     creation: {
       title: "Nouvelle recette",
+      text: "Son nom et ce qu'elle donne.",
       name: "Nom",
       create: "Créer la recette",
       creating: "Création en cours…",

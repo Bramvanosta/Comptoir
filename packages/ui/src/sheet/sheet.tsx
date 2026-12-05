@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
 import type { Icon } from "../icons.tsx";
 import { useLayer } from "../layer/layer.ts";
-import { useOverlayContainer } from "../overlay-layer/overlay-layer.tsx";
+import { OverlayLayer, useOverlayContainer } from "../overlay-layer/overlay-layer.tsx";
 import { attributesOf, type Trigger, TriggerContent } from "../trigger/trigger.tsx";
 
 /** How wide a sheet is: a question asked, a short form, a form of several parts. */
@@ -39,7 +39,8 @@ export type SheetProps = {
  * goes to its first control (or `initialFocus`) and Tab and Shift Tab stay inside it, the rest of
  * the page is hidden from assistive technology and does not scroll, and a press beside it does
  * nothing. Escape closes it, the focus back on its trigger. A macOS sheet dims nothing: neither
- * does this one.
+ * does this one. What opens from a control of the sheet, the list of a select, opens inside it,
+ * where its focus and its presses are kept and assistive technology reaches it.
  */
 export function Sheet({
   trigger,
@@ -114,7 +115,7 @@ export function Sheet({
                       )}
                     </div>
                   </div>
-                  {children}
+                  <OverlayLayer>{children}</OverlayLayer>
                 </div>
               </div>
             </>,

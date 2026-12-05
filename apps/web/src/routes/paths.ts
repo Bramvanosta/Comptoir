@@ -23,3 +23,11 @@ export const Path = {
   Settings: "/reglages",
 } as const;
 export type Path = (typeof Path)[keyof typeof Path];
+
+/**
+ * The parameters of the home page that keep one group of the recipes, which the sub-entries of
+ * Recettes lead to: `?a-completer` the recipes whose cost is incomplete, `?categorie=<id>` the
+ * recipes of one category.
+ */
+export const HomeParameter = { ToComplete: "a-completer", Category: "categorie" } as const;
+export type HomeParameter = (typeof HomeParameter)[keyof typeof HomeParameter];

@@ -172,9 +172,9 @@ test("CPT-07.13 AC1: another category chosen is the recipe's: the header, its ba
   });
   await page.getByRole("link", { name: "Recettes" }).click();
   await expect(
-    page.getByRole("region", { name: /^Choux/u }).getByRole("link", { name: /^Tartelette/u }),
+    page.getByRole("list", { name: "Choux" }).getByRole("link", { name: /^Tartelette/u }),
   ).toBeVisible();
-  await expect(page.getByRole("region", { name: /^Tartes et flans/u })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Tartes et flans" })).toHaveCount(0);
 });
 
 test("CPT-07.13 AC1: a recipe in no category is put in one from its chip", async ({ page }) => {

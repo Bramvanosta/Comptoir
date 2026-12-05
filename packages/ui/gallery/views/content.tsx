@@ -607,7 +607,7 @@ export const CONTENT_VIEWS: readonly View[] = [
             rate="72 %"
             rateTone={RateTone.Good}
             cost="0,94 €"
-            unit="part"
+            per="/ part"
             foot="Vendue en salle"
           />
           <RecipeCard
@@ -617,7 +617,7 @@ export const CONTENT_VIEWS: readonly View[] = [
             rate="61 %"
             rateTone={RateTone.Warn}
             cost="0,62 €"
-            unit="part"
+            per="/ part"
           />
           <RecipeCard
             colour={BadgeColour.Lavender}
@@ -625,7 +625,7 @@ export const CONTENT_VIEWS: readonly View[] = [
             name="Pâte sucrée"
             batch="1,2 kg"
             cost="4,10 €"
-            unit="kg"
+            per="/ kg"
             foot="Utilisée dans 3 recettes"
           />
           <RecipeCard
@@ -633,7 +633,7 @@ export const CONTENT_VIEWS: readonly View[] = [
             name="Tartelette exemple au citron et à la meringue italienne"
             batch="12 pièces"
             cost="à fixer"
-            unit="pièce"
+            per="/ pièce"
             foot="Il manque le prix des œufs"
             footTone={CardFootTone.Warn}
           />

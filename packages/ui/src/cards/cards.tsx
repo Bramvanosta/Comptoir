@@ -42,9 +42,9 @@ export type RecipeCardProps = {
   /** The rate of the recipe and its tone, against the target of the channel. */
   readonly rate?: string;
   readonly rateTone?: RateTone;
-  /** The cost per unit and the unit: "0,77 €", "pièce". */
+  /** The cost per unit, and the unit after it as the core writes it: "0,77 €", "/ pièce". */
   readonly cost: string;
-  readonly unit: string;
+  readonly per: string;
   /** Where a base is used, or what an incomplete recipe misses. */
   readonly foot?: ReactNode;
   readonly footTone?: CardFootTone;
@@ -67,7 +67,7 @@ export function RecipeCard({
   rate,
   rateTone = RateTone.Plain,
   cost,
-  unit,
+  per,
   foot,
   footTone = CardFootTone.Plain,
   children = (content) => <div>{content}</div>,
@@ -84,7 +84,7 @@ export function RecipeCard({
       </span>
       <span className="ui-card-cost">
         <b>{cost}</b>
-        <span>/ {unit}</span>
+        <span>{per}</span>
       </span>
       <span
         className="ui-card-foot"
@@ -105,8 +105,8 @@ export type EmptyStateProps = {
   /** The badges of what the area will hold. */
   readonly marks: readonly { readonly colour: BadgeColour; readonly icon: Icon }[];
   readonly title: string;
-  /** One sentence on where to begin. */
-  readonly text: string;
+  /** One sentence on where to begin; none for a list that could not be loaded. */
+  readonly text?: string;
   /** The actions, then the steps to follow. */
   readonly children?: ReactNode;
 };
@@ -126,7 +126,7 @@ export function EmptyState({ marks, title, text, children }: EmptyStateProps): R
         ))}
       </div>
       <h2 className="ui-empty-title">{title}</h2>
-      <p className="ui-empty-text">{text}</p>
+      {text === undefined ? null : <p className="ui-empty-text">{text}</p>}
       {children}
     </div>
   );

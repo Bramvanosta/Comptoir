@@ -38,3 +38,20 @@ test("CPT-25.5 AC2: an open sheet keeps the focus past its last control, and Esc
   await expect(trigger).toBeFocused();
   await expect(shown.locator("output")).toHaveText("");
 });
+
+test("CPT-25.16: the list of a select in a sheet opens inside the sheet, and a press on an option chooses it, the sheet open", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "sheet", state: "with-a-select" });
+  await shown.getByRole("button", { name: "Nouvelle recette" }).click();
+  const sheet = page.getByRole("dialog", { name: "Nouvelle recette" });
+  const select = sheet.getByRole("combobox", { name: "Type d'article" });
+
+  await select.click();
+  await expect(sheet.getByRole("listbox")).toBeVisible();
+  await sheet.getByRole("option", { name: "Emballages" }).click();
+
+  await expect(select).toHaveText("Emballages");
+  await expect(sheet.getByRole("listbox")).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+});

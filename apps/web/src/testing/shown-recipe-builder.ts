@@ -28,6 +28,12 @@ class ShownRecipeBuilder {
     return this;
   }
 
+  /** The key of its icon in the catalogue: `tarte`, `flan`, `layers`. */
+  withIcon(icon: string): this {
+    this.#recipe = { ...this.#recipe, icon };
+    return this;
+  }
+
   /** The batch, written: `12 pièces`, `8 parts`, `1,2 kg`. */
   ofBatch(batchShown: string): this {
     this.#recipe = { ...this.#recipe, batchShown };
