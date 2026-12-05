@@ -13,7 +13,9 @@
 //! dated with its history: the target hourly rate, and the production hours per week with the
 //! weeks worked per year, which give the hours of a month, exact; set from a day, corrected,
 //! removed and read on a day through their use cases, each write journaled as
-//! `target-hourly-rate` or `production-hours`.
+//! `target-hourly-rate` or `production-hours`. The hourly cost of the workshop on a day: the fixed
+//! charges per month of that day divided by the production hours of the month of that day, exact,
+//! with its two parts, read through its use case, or the production hours missing that day.
 
 mod application;
 mod domain;
@@ -55,6 +57,9 @@ pub use application::work_settings::{
     remove_production_hours, remove_target_hourly_rate, set_production_hours,
     set_target_hourly_rate,
 };
+pub use application::workshop_hourly_cost::{
+    ReadWorkshopHourlyCostPorts, WorkshopHourlyCostOnADay, read_workshop_hourly_cost,
+};
 pub use domain::fixed_charge::{
     ChargePeriod, FixedCharge, FixedChargeAmount, FixedChargeAmountCorrection,
     FixedChargeAmountDescription, FixedChargeAmountId, FixedChargeAmountRemoval,
@@ -79,4 +84,5 @@ pub use domain::work_settings::{
     TargetHourlyRateId, WEEKS_PER_YEAR_MESSAGE, WorkSetting, WorkSettingField, WorkSettingOutcome,
     WorkSettingValue, date_already_has_a_value_message, unknown_dated_value_message,
 };
+pub use domain::workshop_hourly_cost::{WorkshopHourlyCost, workshop_hourly_cost_on};
 pub use domain::{ArticleId, ComponentId, OfferId, RecipeId, VariantId};

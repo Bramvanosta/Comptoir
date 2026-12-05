@@ -1364,6 +1364,17 @@ fields `date`, `hoursPerWeek` (the exact wire form of a ratio) and `weeksPerYear
 number). Their contract suite (`work_settings_contract!`) runs in memory; its SQLite adapter is
 CPT-12.7, its commands CPT-12.8.
 
+Since CPT-12.3 the hourly cost of the workshop is a value of `comptoir-profitability`
+(`WorkshopHourlyCost`), computed and never stored: on a day, the fixed charges per month of that
+day (`total_per_month_on`) divided by the production hours of the month of that day
+(`hours_of_a_month`), exact, with both parts kept beside the cost per hour
+(`workshop_hourly_cost_on`). Production hours missing that day give the setting missing
+(`MissingWorkSetting`); no fixed charge gives zero per hour. Its use case
+(`application/workshop_hourly_cost.rs`, `read_workshop_hourly_cost`) reads the charges
+(`FixedChargeReading`) and the production hours (`WorkSettingReading`), whose errors are of one
+type, on the day asked or today at the venue. Nothing is written, so nothing is journaled; its
+command is CPT-12.8.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;
