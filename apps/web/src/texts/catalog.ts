@@ -380,6 +380,32 @@ export const catalog = {
         named: "{{supplier}}, {{pack}}",
         withoutPrice: "sans prix",
       },
+      // What a line of an article with variants asks for (J of the acceptance of 0.1.0-rc.5): any
+      // variant, a variant, or an offer of one, in a popover from its subtitle.
+      variant: {
+        any: "toute variante",
+        // A variant asked for whose preferred offer has no price, or that has no offer.
+        withoutPrice: "{{variant}}, sans prix",
+        withoutOffer: "{{variant}}, aucune offre",
+        name: "Variante de {{name}}\u202f: {{asked}}",
+        title: "{{name}} de cette ligne",
+        variant: "Variante",
+        offer: "Offre",
+        // The pop-ups, named with what they show: `Variante : 70 %`.
+        variantChosen: "Variante\u202f: {{chosen}}",
+        offerChosen: "Offre\u202f: {{chosen}}",
+        anyVariant: "Toute variante",
+        anyDetail: "l'offre retenue de l'article",
+        noOffer: "aucune offre",
+        preferredOfTheVariant: "La retenue de la variante",
+        preferredOfTheArticle: "La retenue de l'article",
+        // What any variant costs: `Toute variante : l'offre retenue de l'article, aujourd'hui 64 %
+        // chez Supermarché exemple, 13,95 € / kg.`.
+        anyToday:
+          "Toute variante\u202f: l'offre retenue de l'article, aujourd'hui {{variant}} chez {{supplier}}, {{price}}.",
+        apply: "Appliquer",
+        cancel: "Annuler",
+      },
       remove: "Retirer {{name}} de la recette",
       // The banner of a component removed, and what is said when the removal did not go through.
       removed: "{{name}} retiré de la recette",
@@ -553,6 +579,9 @@ export const catalog = {
       sinceOld: "ancien, du {{day}}",
       typeAndOffers: "{{type}}, {{offers}}",
       offer: "{{supplier}}, {{pack}}",
+      // The pack of the preferred offer of an article with variants, after the name of its
+      // variant: `64 %, sachet de 1 kg`.
+      ofItsVariant: "{{variant}}, {{pack}}",
       namedPack: "{{name}} de {{size}}",
       noOffer: "Aucune offre",
       noPrice: "Aucun prix",
@@ -735,6 +764,71 @@ export const catalog = {
       recipesUseIt_other: "Ces {{recipes}} l'utilisent.",
       offersUseIt: "Ses offres l'utilisent\u202f: supprime-les d'abord.",
       ok: "OK",
+      // The tag of the variants of an article, in its head: `3 variantes`.
+      variantsTag_one: "{{count}} variante",
+      variantsTag_other: "{{count}} variantes",
+      // The variants of an article (J of the acceptance of 0.1.0-rc.5), in its inspector.
+      variants: {
+        title: "Variantes",
+        forTheArticle: "Pour l'article",
+        // The menu "…" of a variant and its entries.
+        actions: "Autres actions, la variante {{name}}",
+        addOffer: "Ajouter une offre",
+        rename: "Renommer la variante…",
+        chooseForTheArticle: "Retenir pour l'article",
+        weights: "Poids d'un litre ou d'une pièce…",
+        delete: "Supprimer la variante",
+        noOffer: "Pas encore de prix pour cette variante.",
+        addOfferTo: "Ajouter une offre à la variante {{name}}",
+        // The offers of a variant, and the form of a new one in it.
+        offersOf: "Offres de la variante {{name}}",
+        add: "Ajouter une variante",
+        // The first variants of an article that had none.
+        first: {
+          title: "Des variantes pour {{name}}",
+          text: "L'offre actuelle va dans une première variante. Les recettes qui demandent {{name}} gardent leur prix.",
+          current: "Offre actuelle",
+          name: "Nouvelle variante",
+          create: "Créer les variantes",
+          creating: "Création en cours…",
+        },
+        // A variant added to an article that has variants.
+        addition: {
+          title: "Nouvelle variante de {{name}}",
+          name: "Nom",
+          add: "Ajouter la variante",
+          adding: "Ajout en cours…",
+        },
+        renaming: {
+          title: "Renommer la variante {{name}}",
+          name: "Nom",
+        },
+        weighing: {
+          title: "Poids de la variante {{name}}",
+        },
+        // The weight of a variant that weighs as its article: its field left empty.
+        likeTheArticle: "comme l'article",
+        weightHint: "Seulement si la variante pèse autrement.",
+        gram: "g",
+        nameMissing: "Écris le nom de la variante.",
+        nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
+        nameUsed: "Une autre variante de l'article a déjà ce nom.",
+        withoutOffer: "Cette variante n'a pas encore d'offre\u202f: ajoute-en une d'abord.",
+        // What the status region says once a change is made.
+        created: "Les variantes de {{name}} sont créées.",
+        added: "La variante {{name}} est ajoutée.",
+        renamed: "La variante s'appelle maintenant {{name}}.",
+        weightsSaved: "Les poids de la variante {{name}} sont enregistrés.",
+        chosen: "La variante {{name}} est retenue pour l'article.",
+        // The banner of a variant deleted, and what it says when the core kept the variant.
+        removed: "Variante supprimée\u202f: {{name}}.",
+        notDeleted: "La variante «\u202f{{name}}\u202f» n'a pas été supprimée. {{why}}",
+        hasOffers:
+          "Cette variante ne peut pas être supprimée tant qu'elle a des offres\u202f: supprime-les d'abord.",
+        // The recipes that ask for the variant, as the core writes them.
+        inUse:
+          "Cette variante ne peut pas être supprimée tant qu'une recette la demande\u202f: {{uses}}.",
+      },
       // The prices of the preferred offer, beside the offers (CPT-06.8).
       prices: {
         title: "Prix de l'offre retenue",
@@ -743,6 +837,11 @@ export const catalog = {
         // The supplier, the pack and the day the current price holds since:
         // `Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026`.
         since: "{{supplier}}, {{pack}}, depuis le {{day}}",
+        // The same for an article with variants, after the variant of the offer, then the line it
+        // prices: `64 %, Supermarché exemple, sachet de 1 kg, depuis le 20 nov. 2026. Le prix d'une
+        // ligne qui demande Chocolat noir, sans variante.`.
+        sinceOfVariant: "{{variant}}, {{supplier}}, {{pack}}, depuis le {{day}}",
+        anyVariant: "{{since}}. Le prix d'une ligne qui demande {{name}}, sans variante.",
         noCurrent: "Aucun prix actuel",
         // The current price grown old, older than the days the station sets.
         old: {

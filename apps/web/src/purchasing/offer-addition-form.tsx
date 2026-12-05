@@ -52,6 +52,7 @@ type Typed = {
 function additionOf(
   t: TFunction,
   typed: Typed,
+  variantId: string | undefined,
 ): { readonly body: OfferAddition } | { readonly refusal: CreationRefusal<AdditionField> } {
   if (typed.supplierId === "") {
     return { refusal: { supplier: t("purchasing.article.supplierMissing") } };
@@ -61,6 +62,7 @@ function additionOf(
       supplierId: typed.supplierId,
       packSize: { value: typed.size, unit: typed.unit },
       packName: typed.packName,
+      ...(variantId === undefined ? {} : { variantId }),
     },
   };
 }
@@ -97,14 +99,18 @@ const FIELDS: readonly AdditionField[] = ["supplier", "size", "packName"];
  * "Nouvelle offre", its supplier, chosen among the suppliers, the size of its pack in a unit, the
  * reference unit of the article at first, and the name of its pack, optional. A supplier not chosen is said beside its select before anything is sent; what the
  * core refuses of what was typed is said beside its field, and the first field refused takes the
- * focus; once the core has the offer, the form closes.
+ * focus; once the core has the offer, the form closes. An offer of an article with variants is
+ * added to the variant it was asked from.
  */
 export function OfferAdditionForm({
   article,
+  variantId,
   onAdded,
   onCancel,
 }: {
   readonly article: Article;
+  /** The variant the offer goes into, for an article with variants. */
+  readonly variantId?: string;
   /** Told the offer the core added, which the page names. */
   readonly onAdded: (added: AddedOffer) => Promise<void>;
   readonly onCancel: () => void;
@@ -144,7 +150,7 @@ export function OfferAdditionForm({
 
   async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    const read = additionOf(t, typed);
+    const read = additionOf(t, typed, variantId);
     if ("refusal" in read) {
       setRefusal(read.refusal);
       focusTheFirstRefused(read.refusal);

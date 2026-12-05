@@ -242,6 +242,7 @@ export {
   type ChipTrigger,
   PointTone,
   type PointTrigger,
+  type PopUpTrigger,
   type TagTrigger,
   type TextTrigger,
   type Trigger,

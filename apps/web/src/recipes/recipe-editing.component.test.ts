@@ -23,6 +23,19 @@ import { aListedRecipe, aRatio } from "../testing/listed-recipe-builder.ts";
 import { aRecipe, type LineQuantity, nudgedTo } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { aShownOffer } from "../testing/shown-offer-builder.ts";
+import {
+  DARK_CHOCOLATE,
+  DELICATESSEN_70,
+  FIFTY,
+  MILL,
+  PLAIN_FLOUR,
+  SEVENTY,
+  SIXTY_FOUR,
+  SUPERMARKET_64,
+  T45,
+  T55,
+  WHOLESALER_64,
+} from "../testing/variants-of-the-mockup.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
 import { answerNoRecipe } from "../testing/recipes-answered.ts";
 import { boxOf, roomAcross } from "../testing/geometry.ts";
@@ -1745,4 +1758,246 @@ test("Recette rc.5, entry 29: a popover is drawn on the material of the menu, wi
   const badge = page.locator(".ui-toolbar").getByRole("button", { name: /^Icône :/u });
   await badge.click();
   await expect(badge).toHaveCSS("filter", "brightness(0.9)");
+});
+
+// The tart of the mockups of the variants (J of the acceptance of 0.1.0-rc.5): its three bases,
+// then the dark chocolate, whose variants are 64 % for the article, 50 % without offer and 70 %,
+// in shavings and in a ganache, and the flour of the base, whose variants are T55 and T45.
+const DARK_CHOCOLATE_LINE_ARTICLE = {
+  id: DARK_CHOCOLATE.id,
+  name: DARK_CHOCOLATE.name,
+  unit: "gram",
+  icon: "chocolat",
+} as const;
+const FLOUR_OF_THE_BASE = {
+  id: PLAIN_FLOUR.id,
+  name: PLAIN_FLOUR.name,
+  unit: "gram",
+  icon: "farine",
+} as const;
+const OFFERS_OF_THE_DARK_CHOCOLATE = {
+  offers: [SUPERMARKET_64, DELICATESSEN_70, WHOLESALER_64],
+  variants: [SIXTY_FOUR, FIFTY, SEVENTY],
+};
+const OFFERS_OF_THE_FLOUR = {
+  offers: [{ ...MILL, variantId: T55.id, isPreferredInVariant: true }],
+  variants: [T55, T45],
+};
+
+/** The tart whose shavings of dark chocolate ask for any variant, as Variante-recette-choix. */
+const TART_OF_THE_CHOICE = aRecipe()
+  .withId(TART_ID)
+  .inCategory(TARTS)
+  .withRecipe(LEMON_CURD, ["600", "gram", "g"], { category: BASES })
+  .withRecipe(PASTRY, ["360", "gram", "g"], { category: BASES })
+  .withRecipe(MERINGUE, ["300", "gram", "g"], { category: BASES })
+  .withIngredient(DARK_CHOCOLATE_LINE_ARTICLE, ["40", "gram", "g"], { note: "copeaux" })
+  .withIngredient(LIME, ["1", "piece", "pièce"], { note: "zestes" })
+  .counting("5")
+  .build();
+
+/** The tart of Variante-recette-lignes: shavings pinned on the 70 %, a ganache asking the 50 %. */
+const TART_OF_THE_LINES = aRecipe()
+  .withId(TART_ID)
+  .inCategory(TARTS)
+  .withRecipe(LEMON_CURD, ["600", "gram", "g"], { category: BASES })
+  .withRecipe(PASTRY, ["360", "gram", "g"], { category: BASES })
+  .withRecipe(MERINGUE, ["300", "gram", "g"], { category: BASES })
+  .withIngredient(DARK_CHOCOLATE_LINE_ARTICLE, ["40", "gram", "g"], {
+    note: "copeaux",
+    offerId: DELICATESSEN_70.id,
+  })
+  .withIngredient(DARK_CHOCOLATE_LINE_ARTICLE, ["120", "gram", "g"], {
+    note: "ganache",
+    variant: { id: FIFTY.id, name: FIFTY.name },
+  })
+  .withIngredient(FLOUR_OF_THE_BASE, ["200", "gram", "g"], { note: "pour le fond" })
+  .counting("6")
+  .build();
+
+/** The cost of a tart of the variants, each of its lines priced but those given. */
+function costOfATartOfTheVariants(
+  recipe: RecipeOnItsPage,
+  costs: readonly string[],
+  missed: readonly number[] = [],
+) {
+  const builder = aRecipeCost().of(recipe).perUnit("0,77 €", "par pièce");
+  recipe.components.forEach((line, place) => {
+    if (missed.includes(place)) {
+      builder.withMissingLine(line);
+    } else {
+      builder.withLine(line, costs[place] ?? "0,00 €");
+    }
+  });
+  return builder;
+}
+
+async function openATartOfTheVariants(
+  page: Page,
+  state: string,
+  recipe: RecipeOnItsPage,
+  cost = costOfATartOfTheVariants(recipe, [
+    "6,15 €",
+    "1,66 €",
+    "1,20 €",
+    "0,56 €",
+    "0,40 €",
+  ]).build(),
+): Promise<void> {
+  answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [DARK_CHOCOLATE.id],
+    answer: OFFERS_OF_THE_DARK_CHOCOLATE,
+  });
+  answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [PLAIN_FLOUR.id],
+    answer: OFFERS_OF_THE_FLOUR,
+  });
+  await openTheFullTart(page, state, { recipe, cost, categories: [TARTS, BASES] });
+}
+
+/** The line of an ingredient of the tart at a place, from 0. */
+function lineAt(recipe: RecipeOnItsPage, place: number) {
+  const line = recipe.components[place];
+  if (line?.kind !== "ingredient") {
+    throw new Error(`The tart has no ingredient at ${place}.`);
+  }
+  return line;
+}
+
+// The notes of the lines are in their fields, which a text filter does not read: the lines of the
+// dark chocolate are found by their place.
+const SHAVINGS = 3;
+const GANACHE = 4;
+const FLOUR_LINE = 5;
+const askedOn = (page: Page, place: number) =>
+  lines(page)
+    .nth(place)
+    .getByRole("button", { name: /^Variante de /u });
+const popUp = (page: Page, name: string) =>
+  page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${name}\\s:`, "u") });
+
+test("Recette rc.5 J: a line of an article with variants says toute variante, and its popover chooses a variant, sent with no offer", async ({
+  page,
+}) => {
+  await openATartOfTheVariants(page, "variant-choice", TART_OF_THE_CHOICE);
+  const shavings = lineAt(TART_OF_THE_CHOICE, SHAVINGS);
+  const chosen = answerTheLineChange(
+    page,
+    shavings,
+    { offerId: null, variantId: SEVENTY.id },
+    {
+      ...shavings,
+      variant: { id: SEVENTY.id, name: SEVENTY.name },
+    },
+  );
+  answerTheCost(page, costOfATartOfTheVariants(TART_OF_THE_CHOICE, []).build());
+
+  await expect(askedOn(page, SHAVINGS)).toHaveText("toute variante");
+  await askedOn(page, SHAVINGS).click();
+  const popover = page.getByRole("dialog", { name: "Chocolat noir de cette ligne" });
+  await expect(popover).toBeVisible();
+  await popUp(page, "Variante").click();
+  await expect(page.getByRole("menu").getByRole("menuitemradio")).toHaveText([
+    /Toute variante.*l'offre retenue de l'article.*13,95 € \/ kg/u,
+    /64 %.*13,95 € \/ kg/u,
+    /50 %.*aucune offre/u,
+    /70 %.*19,40 € \/ kg/u,
+  ]);
+  await page.getByRole("menuitemradio", { name: /^70 %/u }).click();
+  await expect(popUp(page, "Variante")).toHaveText("70 %");
+  await expect(popover).toContainText("19,40 € / kg");
+  await popUp(page, "Variante").click();
+  await expect(page.getByRole("menuitemradio", { checked: true })).toHaveText(/70 %/u);
+  await keepScreen(page);
+  await page.keyboard.press("Escape");
+  await popover.getByRole("button", { name: "Appliquer" }).click();
+
+  await expect.poll(() => chosen.length).toBe(1);
+  await expect(popover).toBeHidden();
+  await expect(askedOn(page, SHAVINGS)).toHaveText("70 %");
+});
+
+test("Recette rc.5 J: an offer of a variant chosen in the popover pins the line on it, sent with no variant", async ({
+  page,
+}) => {
+  await openATartOfTheVariants(page, "variant-choice-offer", TART_OF_THE_CHOICE);
+  const shavings = lineAt(TART_OF_THE_CHOICE, SHAVINGS);
+  const chosen = answerTheLineChange(
+    page,
+    shavings,
+    { offerId: WHOLESALER_64.id, variantId: null },
+    { ...shavings, offerId: WHOLESALER_64.id },
+  );
+
+  await askedOn(page, SHAVINGS).click();
+  await popUp(page, "Variante").click();
+  await page.getByRole("menuitemradio", { name: /^64 %/u }).click();
+  await popUp(page, "Offre").click();
+  await expect(page.getByRole("menu").getByRole("menuitemradio")).toHaveText([
+    /La retenue de la variante.*13,95 € \/ kg/u,
+    /Supermarché exemple, sachet de 1 kg.*13,95 € \/ kg/u,
+    /Grossiste exemple, carton de 5 kg.*14,80 € \/ kg/u,
+  ]);
+  await page.getByRole("menuitemradio", { name: /^Grossiste exemple/u }).click();
+  await page.getByRole("button", { name: "Appliquer" }).click();
+
+  await expect.poll(() => chosen.length).toBe(1);
+  await expect(askedOn(page, SHAVINGS)).toHaveText("64 %");
+});
+
+test("Recette rc.5 J: a line pinned on an offer of a variant says the variant after a lock and the supplier first among its tags; a line asking a variant without offer says so as a warning, its cost missing; another article with variants says toute variante", async ({
+  page,
+}) => {
+  const cost = costOfATartOfTheVariants(
+    TART_OF_THE_LINES,
+    ["6,15 €", "1,66 €", "1,20 €", "0,78 €", "", "0,18 €"],
+    [4],
+  )
+    .missing(DARK_CHOCOLATE_LINE_ARTICLE, "50 %, aucune offre")
+    .incomplete()
+    .build();
+  await openATartOfTheVariants(page, "variant-lines", TART_OF_THE_LINES, cost);
+  const shavings = lines(page).nth(SHAVINGS);
+  const ganache = lines(page).nth(GANACHE);
+
+  await expect(askedOn(page, SHAVINGS)).toHaveText("70 %");
+  await expect(shavings.locator(".offer-tag")).toHaveText([
+    "Épicerie fine exemple",
+    "Guanaja 70 %",
+    "pistoles",
+  ]);
+  await expect(askedOn(page, GANACHE)).toHaveText("50 %, aucune offre");
+  await expect(ganache.locator(".component-line-offer")).toHaveAttribute("data-tone", "warn");
+  await expect(askedOn(page, FLOUR_LINE)).toHaveAccessibleName(
+    /^Variante de Farine\s:\stoute variante$/u,
+  );
+  await keepScreen(page);
+});
+
+test("Recette rc.5 J: toute variante chosen on a line that asked a variant is sent as neither offer nor variant", async ({
+  page,
+}) => {
+  const cost = costOfATartOfTheVariants(TART_OF_THE_LINES, [], [4]).incomplete().build();
+  await openATartOfTheVariants(page, "variant-any", TART_OF_THE_LINES, cost);
+  const ganacheLine = lineAt(TART_OF_THE_LINES, GANACHE);
+  const chosen = answerTheLineChange(
+    page,
+    ganacheLine,
+    { offerId: null, variantId: null },
+    {
+      ...ganacheLine,
+      variant: null,
+    },
+  );
+
+  await askedOn(page, GANACHE).click();
+  await expect(popUp(page, "Variante")).toHaveText("50 %");
+  await popUp(page, "Variante").click();
+  await page.getByRole("menuitemradio", { name: /^Toute variante/u }).click();
+  await page.getByRole("button", { name: "Appliquer" }).click();
+
+  await expect.poll(() => chosen.length).toBe(1);
+  await expect(askedOn(page, GANACHE)).toHaveText("toute variante");
 });

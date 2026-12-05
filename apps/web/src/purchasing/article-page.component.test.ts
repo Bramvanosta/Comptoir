@@ -35,6 +35,14 @@ import { aRecipe } from "../testing/recipe-builder.ts";
 import { aShownOffer, less, more, same } from "../testing/shown-offer-builder.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import { aSupplier } from "../testing/supplier-builder.ts";
+import {
+  DARK_CHOCOLATE,
+  FIFTY,
+  SEVENTY,
+  SIXTY_FOUR,
+  THE_DARK_CHOCOLATE,
+  WHOLESALER_64,
+} from "../testing/variants-of-the-mockup.ts";
 
 // Examples, on the fictional butter of the mockup (m1.html, view 6): the core is the test's, in
 // the stage.
@@ -1755,4 +1763,251 @@ test("Recette rc.5 B: a link the core refuses as no page is said beside its fiel
     "Écris l'adresse d'une page, comme https://exemple.fr/produit.",
   );
   await expect(link).toBeFocused();
+});
+
+// J of the acceptance of 0.1.0-rc.5: the variants of the fictional dark chocolate of the mockup
+// Variante-article.
+const variantsOf = (page: Page) => page.getByRole("region", { name: /^Variantes/u });
+/** Chooses an entry of the menu "…" of a variant. */
+async function chooseForTheVariant(page: Page, variant: string, entry: string): Promise<void> {
+  await page.getByRole("button", { name: `Autres actions, la variante ${variant}` }).click();
+  await page.getByRole("menuitem", { name: entry }).click();
+}
+/** The chocolate as the core answers it once a change of its variants is made. */
+const chocolateWith = (variants: Article["variants"]): Article => ({ ...DARK_CHOCOLATE, variants });
+
+test("Recette rc.5 J: Retenir chooses an offer in its variant; Retenir pour l'article sends the variant, greyed on the one for the article and on one without offer", async ({
+  page,
+}) => {
+  await openTheArticle(page, "variant-chosen", THE_DARK_CHOCOLATE);
+  const offerChosen = answerCommand(page, {
+    command: "choosePreferredOffer",
+    arguments: [DARK_CHOCOLATE.id, { offerId: WHOLESALER_64.id }],
+    answer: { offers: [] },
+  });
+  const seventyForTheArticle = { ...SEVENTY, isForTheArticle: true };
+  const variantChosen = answerCommand(page, {
+    command: "chooseVariantForArticle",
+    arguments: [SEVENTY.id],
+    answer: chocolateWith([seventyForTheArticle, { ...SIXTY_FOUR, isForTheArticle: false }, FIFTY]),
+  });
+
+  await variantsOf(page)
+    .getByRole("button", { name: /^Retenir l'offre Grossiste/u })
+    .click();
+  await expect.poll(() => offerChosen.length).toBe(1);
+
+  await page.getByRole("button", { name: "Autres actions, la variante 50 %" }).click();
+  await expect(page.getByRole("menuitem", { name: "Retenir pour l'article" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  // Greyed, it is chosen in vain: the menu stays, and nothing is sent.
+  await page.getByRole("menuitem", { name: "Retenir pour l'article" }).click({ force: true });
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  answerTheArticle(page, {
+    ...THE_DARK_CHOCOLATE,
+    article: chocolateWith([
+      seventyForTheArticle,
+      { ...SIXTY_FOUR, isForTheArticle: false },
+      FIFTY,
+    ]),
+  });
+  await chooseForTheVariant(page, "70 %", "Retenir pour l'article");
+
+  await expect.poll(() => variantChosen.length).toBe(1);
+  await expect(said(page)).toHaveText("La variante 70 % est retenue pour l'article.");
+  await expect(variantsOf(page).locator(".article-variant-head").first()).toHaveText(
+    /^70 %1 offrePour l'article/u,
+  );
+  expect(commandsCalledBy(page)).not.toContain("delete_variant");
+});
+
+test("Recette rc.5 J: Renommer la variante opens its name beside its head, sent as typed; a name another variant has is said beside it", async ({
+  page,
+}) => {
+  await openTheArticle(page, "variant-renamed", THE_DARK_CHOCOLATE);
+  failCommand(page, {
+    command: "changeVariant",
+    arguments: [SEVENTY.id, { name: "64 %" }],
+    refusal: { kind: "variant_name_already_used", message: MESSAGE },
+  });
+  const renamed = answerCommand(page, {
+    command: "changeVariant",
+    arguments: [SEVENTY.id, { name: "72 %" }],
+    answer: chocolateWith([SIXTY_FOUR, FIFTY, { ...SEVENTY, name: "72 %" }]),
+  });
+
+  await chooseForTheVariant(page, "70 %", "Renommer la variante…");
+  const form = page.getByRole("dialog", { name: "Renommer la variante 70 %" });
+  const name = form.getByRole("textbox", { name: "Nom" });
+  await expect(name).toHaveValue("70 %");
+  await name.fill("64 %");
+  await form.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(name).toHaveAccessibleDescription("Une autre variante de l'article a déjà ce nom.");
+  await expect(name).toBeFocused();
+  await keepScreen(page);
+
+  answerTheArticle(page, {
+    ...THE_DARK_CHOCOLATE,
+    article: chocolateWith([SIXTY_FOUR, FIFTY, { ...SEVENTY, name: "72 %" }]),
+  });
+  await name.fill("72 %");
+  await form.getByRole("button", { name: "Enregistrer" }).click();
+  await expect.poll(() => renamed.length).toBe(1);
+  await expect(form).toHaveCount(0);
+  await expect(said(page)).toHaveText("La variante s'appelle maintenant 72 %.");
+});
+
+test("Recette rc.5 J: Poids d'un litre ou d'une pièce opens the weights of the variant, comme l'article when it has none, sent to the variant", async ({
+  page,
+}) => {
+  await openTheArticle(page, "variant-weights", THE_DARK_CHOCOLATE);
+  const weighed = answerCommand(page, {
+    command: "changeVariant",
+    arguments: [SEVENTY.id, { litreWeight: { value: "1100", unit: "gram" } }],
+    answer: chocolateWith([
+      SIXTY_FOUR,
+      FIFTY,
+      { ...SEVENTY, litreWeight: { value: "1100", unit: "gram" } },
+    ]),
+  });
+
+  await chooseForTheVariant(page, "70 %", "Poids d'un litre ou d'une pièce…");
+  const form = page.getByRole("dialog", { name: "Poids de la variante 70 %" });
+  await expect(form.getByRole("textbox", { name: "Poids d'une pièce" })).toHaveAttribute(
+    "placeholder",
+    "comme l'article",
+  );
+  await form.getByRole("textbox", { name: "Poids d'un litre" }).fill("1100");
+  await keepScreen(page);
+  await form.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect.poll(() => weighed.length).toBe(1);
+  await expect(said(page)).toHaveText("Les poids de la variante 70 % sont enregistrés.");
+});
+
+test("Recette rc.5 J, entry 30: a variant deleted leaves at once behind the banner, without a question; one with offers or that recipes ask for comes back once refused, and why is said", async ({
+  page,
+}) => {
+  await openTheArticle(page, "variant-deletion-refused", THE_DARK_CHOCOLATE);
+  failCommand(page, {
+    command: "deleteVariant",
+    arguments: [SEVENTY.id],
+    refusal: { kind: "variant_has_offers", message: MESSAGE },
+  });
+  failCommand(page, {
+    command: "deleteVariant",
+    arguments: [FIFTY.id],
+    refusal: {
+      kind: "variant_in_use",
+      message: MESSAGE,
+      data: {
+        uses: [
+          { kind: "recipe", id: "00000000-0000-4000-8000-0000000007a1", name: "Tarte exemple" },
+        ],
+        usesShown: "la recette « Tarte exemple »",
+      },
+    },
+  });
+
+  await chooseForTheVariant(page, "50 %", "Supprimer la variante");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(banner(page)).toContainText("Variante supprimée : 50 %.");
+  await expect(variantsOf(page).locator(".article-variant-head")).toHaveCount(2);
+  expect(commandsCalledBy(page)).not.toContain("delete_variant");
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
+    "La variante « 50 % » n'a pas été supprimée. Cette variante ne peut pas être supprimée tant qu'une recette la demande : la recette « Tarte exemple ».",
+  );
+  await expect(variantsOf(page).locator(".article-variant-head")).toHaveCount(3);
+  await keepScreen(page);
+
+  await chooseForTheVariant(page, "70 %", "Supprimer la variante");
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
+    "La variante « 70 % » n'a pas été supprimée. Cette variante ne peut pas être supprimée tant qu'elle a des offres : supprime-les d'abord.",
+  );
+});
+
+test("Recette rc.5 J: a variant without offer is deleted once its banner closes, and the article is read again", async ({
+  page,
+}) => {
+  await openTheArticle(page, "variant-deletion", THE_DARK_CHOCOLATE);
+  const deleted = answerCommand(page, {
+    command: "deleteVariant",
+    arguments: [FIFTY.id],
+    answer: chocolateWith([SIXTY_FOUR, SEVENTY]),
+  });
+  const readAgain = answerTheArticle(page, {
+    ...THE_DARK_CHOCOLATE,
+    article: chocolateWith([SIXTY_FOUR, SEVENTY]),
+  });
+
+  await chooseForTheVariant(page, "50 %", "Supprimer la variante");
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+
+  await expect.poll(() => deleted.length).toBe(1);
+  await expect.poll(() => readAgain.length).toBe(1);
+  await expect(variantsOf(page).getByRole("heading", { level: 2 })).toHaveText("Variantes 2");
+});
+
+test("Recette rc.5 J: Ajouter une offre of a variant without offer adds the offer to that variant", async ({
+  page,
+}) => {
+  listingTheSuppliersOfTheMockup(page);
+  await openTheArticle(page, "variant-offer-added", THE_DARK_CHOCOLATE);
+  const added = answerCommand(page, {
+    command: "addOffer",
+    arguments: [
+      DARK_CHOCOLATE.id,
+      {
+        supplierId: "00000000-0000-4000-8000-0000000007f2",
+        packSize: { value: "5", unit: "kilogram" },
+        packName: "seau",
+        variantId: FIFTY.id,
+      },
+    ],
+    answer: (({ unitPrice: _, ...offer }) => ({ ...offer, variantId: FIFTY.id }))(
+      anOffer().build(),
+    ),
+  });
+
+  await page.getByRole("button", { name: "Ajouter une offre à la variante 50 %" }).click();
+  await page.getByRole("combobox", { name: "Fournisseur" }).click();
+  await page.getByRole("option", { name: "Grossiste exemple" }).click();
+  await page.getByRole("textbox", { name: "Taille" }).fill("5");
+  await page.getByRole("textbox", { name: "Conditionnement" }).fill("seau");
+  await keepScreen(page);
+  await page.getByRole("button", { name: "Ajouter l'offre" }).click();
+
+  await expect.poll(() => added.length).toBe(1);
+});
+
+test("Recette rc.5 J: Ajouter une variante at the end adds a variant, with the weight of a litre typed in grams", async ({
+  page,
+}) => {
+  await openTheArticle(page, "variant-added", THE_DARK_CHOCOLATE);
+  const ninety = { ...FIFTY, id: "00000000-0000-4000-8000-0000000009a4", name: "90 %" };
+  const added = answerCommand(page, {
+    command: "addVariant",
+    arguments: [DARK_CHOCOLATE.id, { name: "90 %", litreWeight: { value: "1200", unit: "gram" } }],
+    answer: chocolateWith([SIXTY_FOUR, FIFTY, SEVENTY, ninety]),
+  });
+
+  await variantsOf(page).getByRole("button", { name: "Ajouter une variante" }).click();
+  const form = page.getByRole("dialog", { name: "Nouvelle variante de Chocolat noir" });
+  await form.getByRole("textbox", { name: "Nom" }).fill("90 %");
+  await form.getByRole("textbox", { name: "Poids d'un litre" }).fill("1200");
+  await keepScreen(page);
+  answerTheArticle(page, {
+    ...THE_DARK_CHOCOLATE,
+    article: chocolateWith([SIXTY_FOUR, FIFTY, SEVENTY, ninety]),
+  });
+  await form.getByRole("button", { name: "Ajouter la variante" }).click();
+
+  await expect.poll(() => added.length).toBe(1);
+  await expect(said(page)).toHaveText("La variante 90 % est ajoutée.");
+  await expect(variantsOf(page).getByRole("heading", { level: 2 })).toHaveText("Variantes 4");
 });

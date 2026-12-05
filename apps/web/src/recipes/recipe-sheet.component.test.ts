@@ -357,6 +357,51 @@ test("Recette rc.5 A: the offer an ingredient is pinned on says its brand, range
   await keepScreen(page);
 });
 
+test("Recette rc.5 J: an ingredient that asks a variant, or is pinned on an offer of one, is named with its variant on the sheet, as the core names it", async ({
+  page,
+}) => {
+  await openTheSheet(page, "variants", {
+    ...TART,
+    ingredients: [
+      {
+        id: "00000000-0000-4000-8000-0000000008b4",
+        type: "ingredient",
+        icon: "chocolat",
+        nameShown: "Chocolat noir 70 %, copeaux",
+        quantityShown: "40 g",
+        offerShown: "Épicerie fine exemple",
+        offerTags: ["Guanaja 70 %", "pistoles"],
+      },
+      {
+        id: "00000000-0000-4000-8000-0000000008b5",
+        type: "ingredient",
+        icon: "chocolat",
+        nameShown: "Chocolat noir 50 %, ganache",
+        quantityShown: "120 g",
+        offerShown: null,
+        offerTags: [],
+      },
+      {
+        id: "00000000-0000-4000-8000-0000000008b6",
+        type: "ingredient",
+        icon: "farine",
+        nameShown: "Farine, pour le fond",
+        quantityShown: "200 g",
+        offerShown: null,
+        offerTags: [],
+      },
+    ],
+    ingredientsShown: "3 ingrédients",
+  });
+
+  await expect(toWeigh(page).getByRole("listitem")).toHaveText([
+    "Chocolat noir 70 %, copeauxÉpicerie fine exempleGuanaja 70 %pistoles40 g",
+    "Chocolat noir 50 %, ganacheIngrédient120 g",
+    "Farine, pour le fondIngrédient200 g",
+  ]);
+  await keepScreen(page);
+});
+
 test("CPT-07.7 AC3: following the link of a base opens the sheet of that recipe", async ({
   page,
 }) => {

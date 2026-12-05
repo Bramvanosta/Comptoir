@@ -509,6 +509,79 @@
   color: var(--warn);
 }
 
+/* Any variant of an article with variants is said always, as a fact of the line; its chevron and
+   its dotted line under the pointer alone (mockup Variante-recette-lignes). */
+.component-lines .ui-row:not(:hover, :focus-within) .component-line-offer[data-any] .ui-text-trigger-text {
+  border-bottom-color: transparent;
+}
+
+.component-lines .ui-row:not(:hover, :focus-within) .component-line-offer[data-any] svg {
+  visibility: hidden;
+}
+
+/* What a line of an article with variants asks for, in its popover (mockup Variante-recette-choix):
+   a pop-up a row, its label on its left and its price on its right, then what any variant costs. */
+.variant-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-8);
+  width: 412px;
+  max-width: 100%;
+}
+
+.variant-choice-title {
+  margin: 0 0 var(--space-4);
+  font-weight: 600;
+}
+
+.variant-choice-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 76px;
+  column-gap: var(--space-8);
+  align-items: center;
+}
+
+.variant-choice-row > .ui-label {
+  justify-self: end;
+  margin: 0;
+  color: var(--menu-fg);
+  font-weight: 400;
+}
+
+.variant-choice-pop-up {
+  display: flex;
+  min-width: 0;
+}
+
+.variant-choice-pop-up > .ui-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.variant-choice-price {
+  color: var(--muted);
+  font-size: var(--caption-size);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.variant-choice-note {
+  margin: var(--space-2) 0 0 120px;
+  color: var(--muted);
+  font-size: var(--micro-size);
+}
+
+.variant-choice-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-6);
+}
+
+.variant-choice-actions > * + * {
+  margin-left: var(--space-8);
+}
+
 /* The details of the offer a line is pinned on, last in its subtitle, on lines of their own: its
    tags, then its note after a pencil (mockup Offre-recette-choisie). */
 .component-line-offer-details {

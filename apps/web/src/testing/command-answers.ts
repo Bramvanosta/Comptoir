@@ -305,6 +305,30 @@ export function answerEveryCall(
   });
 }
 
+/**
+ * Answers every call of a command with the answer given, whatever its arguments, unless an answer
+ * given before or after it matches the call: the answer a screen gets when its test cares for
+ * none, as the offers of each line of a recipe, read once the line shows. The command is named as
+ * the core names it.
+ */
+export function answerEveryCallUnlessAnswered(
+  page: Page,
+  command: CoreCommandName,
+  answer: unknown,
+): void {
+  const given = answersOf.get(page);
+  if (given === undefined) {
+    throw new Error(
+      "A component test of a screen takes `test` from src/testing/stage.ts, whose page keeps the commands for the typed answers.",
+    );
+  }
+  given.unshift({
+    invocation: { command, args: {} },
+    isForEveryCall: true,
+    handBack: () => Promise.resolve({ answer }),
+  });
+}
+
 /** Answers the calls of a command with these arguments from now on; returns the arguments of each call answered. */
 export function answerCommand<Name extends CommandName>(
   page: Page,

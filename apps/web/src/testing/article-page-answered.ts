@@ -74,7 +74,7 @@ export type ArticleHeld = {
 
 /**
  * The row of an article in the list, as the core would write it from the article and its
- * offers: its preferred offer, its pack, and its unit price or why it has none.
+ * offers: its preferred offer, its pack, its variants, and its unit price or why it has none.
  */
 export function rowOf({ article, offers = [] }: ArticleHeld): ShownArticle {
   const preferred = offers.find(({ isPreferred }) => isPreferred);
@@ -87,6 +87,10 @@ export function rowOf({ article, offers = [] }: ArticleHeld): ShownArticle {
     return row.withoutAnOffer().build();
   }
   row.offeredBy(preferred.supplier.name, preferred.pack, null, offers.length);
+  const ofThePreferred = article.variants.find(({ id }) => id === preferred.variantId);
+  if (ofThePreferred !== undefined) {
+    row.withVariants(article.variants.length, ofThePreferred.name);
+  }
   const { unitPrice } = preferred;
   if (unitPrice.outcome === "priced") {
     return row.pricedAt(unitPrice.shown, unitPrice.since, unitPrice.daysOld).build();
@@ -139,7 +143,7 @@ export function answerTheInspector(
   return answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [article.id],
-    answer: { offers: [...offers], variants: [] },
+    answer: { offers: [...offers], variants: [...article.variants] },
   });
 }
 

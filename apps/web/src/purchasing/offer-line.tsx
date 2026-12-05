@@ -76,8 +76,8 @@ export type OfferLineProps = {
 
 /**
  * An offer as a card of Prune A's `List` (mockup Offre-menu): on the line of its name, the pill
- * "Retenue" for the preferred offer, selected, or the button that makes another the preferred
- * one, then its menu "…": "Modifier l'offre…", which opens its form in a popover beside the card,
+ * "Retenue" for the preferred offer, selected, and for the preferred offer of a variant, or the
+ * button that makes another the preferred one, of its variant for an article with variants, then its menu "…": "Modifier l'offre…", which opens its form in a popover beside the card,
  * "Ouvrir la page du produit" when it has a link, and "Supprimer l'offre", behind the banner that
  * brings it back. Below, on the whole width of the card: its pack and its current price, its unit
  * price on the right, or why it has none; the day of its price when it grew old (mockup
@@ -138,7 +138,7 @@ export function OfferLine({
     >
       <div className="offer-card-head">
         <b className="offer-card-name">{offer.supplier.name}</b>
-        {offer.isPreferred ? (
+        {offer.isPreferred || offer.isPreferredInVariant ? (
           <Rate tone={RateTone.Good}>{t("purchasing.article.preferred")}</Rate>
         ) : (
           <Button

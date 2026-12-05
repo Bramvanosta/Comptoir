@@ -87,6 +87,21 @@ class ShownArticleBuilder {
     return this;
   }
 
+  /**
+   * Its variants counted as the core writes them (`3 variantes`), and the variant of its preferred
+   * offer, which the detail of the offer starts with.
+   */
+  withVariants(variantCount: number, variantName: string): this {
+    const { preferredOffer } = this.#article;
+    this.#article = {
+      ...this.#article,
+      variantCount,
+      variantsShown: `${variantCount} variantes`,
+      preferredOffer: preferredOffer === null ? null : { ...preferredOffer, variantName },
+    };
+    return this;
+  }
+
   /** The unit price for the reference quantity and the day of its price, written: `9,40 € / kg`. */
   pricedAt(shown: string, since: string, daysOld?: number): this {
     this.#article = { ...this.#article, unitPrice: pricedUnit(shown, since, daysOld) };

@@ -6,8 +6,9 @@ import { useLocation } from "react-router";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
-import type { Article, Offer } from "./article-page.ts";
-import { OfferAdditionForm } from "./offer-addition-form.tsx";
+import type { Article, Offer, Variant } from "./article-page.ts";
+import { NewVariant, VariantAddition, VariantHead } from "./article-variants.tsx";
+import { type AddedOffer, OfferAdditionForm } from "./offer-addition-form.tsx";
 import { useOldPriceDays } from "./old-prices.ts";
 import { OfferLine } from "./offer-line.tsx";
 
@@ -15,6 +16,10 @@ export type ArticleOffersProps = {
   readonly article: Article;
   /** The offers, each with what the core writes of it. */
   readonly offers: readonly Offer[];
+  /** The variants of the article, the one for the article first; none for an article without. */
+  readonly variants: readonly Variant[];
+  /** Shows the article as the core answered a change of its variants. */
+  readonly onArticleChanged: (article: Article) => void;
   /**
    * Reads the offers again with their unit prices, after an offer is chosen, added or deleted;
    * answers them when that read is the one the page shows, nothing when it failed or a later one
@@ -46,14 +51,52 @@ async function deletionOf(t: TFunction, offer: Offer): Promise<string | undefine
 }
 
 /**
+ * What is said when the deletion of a variant was refused, or did not reach the core; nothing once
+ * it is deleted, or once the core no longer has it.
+ */
+async function deletionOfAVariant(
+  t: TFunction,
+  variant: Variant,
+): Promise<{ readonly refused: string } | { readonly article: Article | undefined }> {
+  const deleted = await sent(() => answerOrError(desktopApi.deleteVariant(variant.id)));
+  if ("isUnreachable" in deleted) {
+    return { refused: t("purchasing.article.unreachable") };
+  }
+  if ("data" in deleted) {
+    return { article: deleted.data };
+  }
+  const { failure } = deleted;
+  if (failure.kind === "unknown_variant") {
+    return { article: undefined };
+  }
+  if (failure.kind === "variant_has_offers") {
+    return { refused: t("purchasing.article.variants.hasOffers") };
+  }
+  if (failure.kind === "variant_in_use") {
+    return { refused: t("purchasing.article.variants.inUse", { uses: failure.data.usesShown }) };
+  }
+  return { refused: t("purchasing.article.changeFailed") };
+}
+
+/** Where the form of a new offer is open: nowhere, among the offers, or in a variant. */
+const AMONG_THE_OFFERS = "";
+
+/**
  * The offers of the article in the inspector, "Offres" and how many: rows of Prune A's `List`, the
  * preferred one first and selected, each other with its difference to the preferred one; the
  * button that adds an offer, and its form, the last row of the list. Making an offer the preferred one moves the selection
- * to it and the focus to its row; a refusal is said under the rows.
+ * to it and the focus to its row; a refusal is said under the rows. "Ajouter une variante" beside
+ * "Ajouter une offre" makes the first variants of an article that has offers (mockup
+ * Variante-premiere). An
+ * article with variants shows "Variantes" instead (mockup Variante-article): each variant its head
+ * and its offers, "Retenir" choosing the preferred offer of its variant, or a dashed row and
+ * "Ajouter une offre" for a variant without offer; "Ajouter une variante" at the end.
  */
 export function ArticleOffers({
   article,
   offers,
+  variants,
+  onArticleChanged,
   onChanged,
   onSaid,
 }: ArticleOffersProps): ReactElement {
@@ -65,11 +108,13 @@ export function ArticleOffers({
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const [choosing, setChoosing] = useState<string | undefined>(undefined);
   const oldAfter = useOldPriceDays();
-  const [isAdding, setIsAdding] = useState(false);
+  // Where the form of a new offer is open: among the offers, in the variant of its identifier.
+  const [addingTo, setAddingTo] = useState<string | undefined>(undefined);
   // How many times the form closed: the button that opens it takes the focus once it is drawn
   // again, which an answer of the core may come before.
   const [additionsClosed, setAdditionsClosed] = useState(0);
   const lines = useRef(new Map<string, HTMLLIElement>());
+  const heads = useRef(new Map<string, HTMLDivElement>());
   const heading = useRef<HTMLHeadingElement>(null);
   const addition = useRef<HTMLElement>(null);
 
@@ -78,6 +123,101 @@ export function ArticleOffers({
       addition.current?.focus();
     }
   }, [additionsClosed]);
+
+  /** Shows the article a change of its variants answered, reads the offers again, and says it. */
+  async function variantsChanged(changed: Article, said: string): Promise<void> {
+    setRefusal(undefined);
+    onArticleChanged(changed);
+    if ((await onChanged()) !== undefined) {
+      onSaid(said);
+    }
+  }
+
+  async function chooseForTheArticle(variant: Variant): Promise<void> {
+    setRefusal(undefined);
+    const chosen = await sent(() => answerOrError(desktopApi.chooseVariantForArticle(variant.id)));
+    if ("data" in chosen) {
+      await variantsChanged(
+        chosen.data,
+        t("purchasing.article.variants.chosen", { name: variant.name }),
+      );
+      heads.current.get(variant.id)?.focus();
+      return;
+    }
+    setRefusal(
+      "isUnreachable" in chosen
+        ? t("purchasing.article.unreachable")
+        : chosen.failure.kind === "variant_without_offer"
+          ? t("purchasing.article.variants.withoutOffer")
+          : t("purchasing.article.changeFailed"),
+    );
+  }
+
+  /**
+   * Hides the variant at once behind the banner that brings it back, as an offer; the deletion is
+   * sent once the banner closes, and a variant the core keeps shows again with why.
+   */
+  function removeTheVariant(variant: Variant): void {
+    setRefusal(undefined);
+    removeLater({
+      id: variant.id,
+      message: t("purchasing.article.variants.removed", { name: variant.name }),
+      page: pathname,
+      send: async () => {
+        const deleted = await deletionOfAVariant(t, variant);
+        if ("refused" in deleted) {
+          return t("purchasing.article.variants.notDeleted", {
+            name: variant.name,
+            why: deleted.refused,
+          });
+        }
+        if (isDrawn.current) {
+          if (deleted.article !== undefined) {
+            onArticleChanged(deleted.article);
+          }
+          await onChanged();
+        }
+        return undefined;
+      },
+      focusWhenBack: () => heads.current.get(variant.id)?.focus(),
+    });
+    heading.current?.focus();
+  }
+
+  /** Closes the form of a new offer, and says the offer added. */
+  async function added(offer: AddedOffer): Promise<void> {
+    setAddingTo(undefined);
+    // The offer added is named as the core writes it once the offers are read again; when that
+    // read failed or a later one superseded it, by its supplier alone: the addition is said
+    // either way, so that it is not made twice.
+    const shown = (await onChanged())?.find(({ id }) => id === offer.id);
+    onSaid(
+      shown === undefined
+        ? t("purchasing.article.addedOfSupplier", { supplier: offer.supplier.name })
+        : t("purchasing.article.added", {
+            offer: t("purchasing.articles.offer", {
+              supplier: shown.supplier.name,
+              pack: shown.pack,
+            }),
+          }),
+    );
+    if (offer.variantId === null) {
+      setAdditionsClosed((count) => count + 1);
+    } else {
+      lines.current.get(offer.id)?.focus();
+    }
+  }
+
+  /** Closes the form of a new offer without adding it, the focus back where it was asked. */
+  function cancelTheAddition(): void {
+    const variant = addingTo;
+    setAddingTo(undefined);
+    if (variant === undefined || variant === AMONG_THE_OFFERS) {
+      setAdditionsClosed((count) => count + 1);
+    } else {
+      heads.current.get(variant)?.focus();
+    }
+  }
 
   async function choose(offer: Offer): Promise<void> {
     setChoosing(offer.id);
@@ -146,7 +286,110 @@ export function ArticleOffers({
   }
 
   const shown = offers.filter(({ id }) => !isHidden(id));
+  const variantsShown = variants.filter(({ id }) => !isHidden(id));
 
+  /** The card of an offer, which keeps its line to be focused. */
+  const card = (offer: Offer) => (
+    <OfferLine
+      key={offer.id}
+      offer={offer}
+      oldAfter={oldAfter}
+      isChoosing={choosing === offer.id}
+      onChoose={() => choose(offer)}
+      onDelete={() => remove(offer)}
+      onChanged={() => {
+        void changed(offer);
+      }}
+      onNotOpened={() => setRefusal(t("purchasing.article.pageNotOpened"))}
+      ref={(line) => {
+        if (line === null) {
+          lines.current.delete(offer.id);
+        } else {
+          lines.current.set(offer.id, line);
+        }
+      }}
+    />
+  );
+  const additionIn = (variantId?: string) => (
+    <OfferAdditionForm
+      article={article}
+      {...(variantId === undefined ? {} : { variantId })}
+      onAdded={added}
+      onCancel={cancelTheAddition}
+    />
+  );
+  const refused =
+    refusal === undefined ? null : (
+      <p className="article-page-refusal" role="alert">
+        {refusal}
+      </p>
+    );
+
+  if (variants.length > 0) {
+    return (
+      <section className="article-inspector-section" aria-labelledby={headingId}>
+        <h2 id={headingId} className="article-inspector-heading" ref={heading} tabIndex={-1}>
+          {t("purchasing.article.variants.title")}
+          <small> {variantsShown.length}</small>
+        </h2>
+        {variantsShown.map((variant) => {
+          const ofTheVariant = shown.filter(({ variantId }) => variantId === variant.id);
+          const isAddingHere = addingTo === variant.id;
+          return (
+            <div key={variant.id} className="article-variant">
+              <VariantHead
+                article={article}
+                variant={variant}
+                ref={(head) => {
+                  if (head === null) {
+                    heads.current.delete(variant.id);
+                  } else {
+                    heads.current.set(variant.id, head);
+                  }
+                }}
+                onChoose={() => void chooseForTheArticle(variant)}
+                onAddOffer={() => setAddingTo(variant.id)}
+                onDelete={() => removeTheVariant(variant)}
+                onChanged={(changedArticle, said) => {
+                  void variantsChanged(changedArticle, said).then(() =>
+                    heads.current.get(variant.id)?.focus(),
+                  );
+                }}
+              />
+              {ofTheVariant.length === 0 && !isAddingHere ? (
+                <div className="article-variant-empty">
+                  <span>{t("purchasing.article.variants.noOffer")}</span>
+                  <Button
+                    size={ButtonSize.Small}
+                    aria-label={t("purchasing.article.variants.addOfferTo", { name: variant.name })}
+                    onClick={() => setAddingTo(variant.id)}
+                  >
+                    <PlusIcon />
+                    {t("purchasing.article.variants.addOffer")}
+                  </Button>
+                </div>
+              ) : (
+                <List label={t("purchasing.article.variants.offersOf", { name: variant.name })}>
+                  {ofTheVariant.map(card)}
+                  {isAddingHere ? additionIn(variant.id) : null}
+                </List>
+              )}
+            </div>
+          );
+        })}
+        {refused}
+        <div className="article-inspector-actions" data-start="">
+          <VariantAddition
+            article={article}
+            kind={NewVariant.Another}
+            onAdded={(changedArticle, said) => void variantsChanged(changedArticle, said)}
+          />
+        </div>
+      </section>
+    );
+  }
+
+  const isAdding = addingTo === AMONG_THE_OFFERS;
   return (
     <section className="article-inspector-section" aria-labelledby={headingId}>
       <h2 id={headingId} className="article-inspector-heading" ref={heading} tabIndex={-1}>
@@ -157,67 +400,29 @@ export function ArticleOffers({
         <p className="article-inspector-none">{t("purchasing.article.noOffer")}</p>
       ) : (
         <List label={t("purchasing.article.offers")}>
-          {shown.map((offer) => (
-            <OfferLine
-              key={offer.id}
-              offer={offer}
-              oldAfter={oldAfter}
-              isChoosing={choosing === offer.id}
-              onChoose={() => choose(offer)}
-              onDelete={() => remove(offer)}
-              onChanged={() => {
-                void changed(offer);
-              }}
-              onNotOpened={() => setRefusal(t("purchasing.article.pageNotOpened"))}
-              ref={(line) => {
-                if (line === null) {
-                  lines.current.delete(offer.id);
-                } else {
-                  lines.current.set(offer.id, line);
-                }
-              }}
-            />
-          ))}
-          {isAdding ? (
-            <OfferAdditionForm
-              article={article}
-              onAdded={async (added) => {
-                setIsAdding(false);
-                // The offer added is named as the core writes it once the offers are read again;
-                // when that read failed or a later one superseded it, by its supplier alone: the
-                // addition is said either way, so that it is not made twice.
-                const shown = (await onChanged())?.find(({ id }) => id === added.id);
-                onSaid(
-                  shown === undefined
-                    ? t("purchasing.article.addedOfSupplier", { supplier: added.supplier.name })
-                    : t("purchasing.article.added", {
-                        offer: t("purchasing.articles.offer", {
-                          supplier: shown.supplier.name,
-                          pack: shown.pack,
-                        }),
-                      }),
-                );
-                setAdditionsClosed((count) => count + 1);
-              }}
-              onCancel={() => {
-                setIsAdding(false);
-                setAdditionsClosed((count) => count + 1);
-              }}
-            />
-          ) : null}
+          {shown.map(card)}
+          {isAdding ? additionIn() : null}
         </List>
       )}
-      {refusal === undefined ? null : (
-        <p className="article-page-refusal" role="alert">
-          {refusal}
-        </p>
-      )}
+      {refused}
       {isAdding ? null : (
         <div className="article-inspector-actions" data-start="">
-          <Button size={ButtonSize.Small} onClick={() => setIsAdding(true)} ref={addition}>
+          <Button
+            size={ButtonSize.Small}
+            onClick={() => setAddingTo(AMONG_THE_OFFERS)}
+            ref={addition}
+          >
             <PlusIcon />
             {t("purchasing.article.addOffer")}
           </Button>
+          {/* The current offers go into the first variant: an article without one has none to make. */}
+          {shown.length === 0 ? null : (
+            <VariantAddition
+              article={article}
+              kind={NewVariant.First}
+              onAdded={(changedArticle, said) => void variantsChanged(changedArticle, said)}
+            />
+          )}
         </div>
       )}
     </section>

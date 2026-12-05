@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { Category, RecipeCostOnItsPage, RecipeOnItsPage } from "../api/bindings.ts";
-import { answerCommand } from "./command-answers.ts";
+import { answerCommand, answerEveryCallUnlessAnswered } from "./command-answers.ts";
 
 /**
  * What the core holds for the page of a recipe, for a test: the recipe and its cost, and the
@@ -15,7 +15,8 @@ export type RecipePageHeld = {
 
 /**
  * Answers the three commands the page of a recipe starts with, from now on: the recipe and its
- * cost, read by the identifier of the recipe, and the categories; and the sidebar, which the page
+ * cost, read by the identifier of the recipe, and the categories; the offers of the article of each
+ * line, none unless the test answers them; and the sidebar, which the page
  * reads once it shows, as the core counts the recipe alone: in its category, to complete when its
  * cost is incomplete. A test that wants other counts answers the sidebar after.
  */
@@ -24,6 +25,9 @@ export function answerTheRecipePage(
   { recipe, cost, categories = [] }: RecipePageHeld,
 ): void {
   answerCommand(page, { command: "readRecipe", arguments: [recipe.id], answer: recipe });
+  // The offers and the variants of the article of each line, read once the line shows: none,
+  // unless the test answers them.
+  answerEveryCallUnlessAnswered(page, "list_offers_of_article", { offers: [], variants: [] });
   answerCommand(page, { command: "readRecipeCost", arguments: [recipe.id], answer: cost });
   answerCommand(page, {
     command: "listCategories",

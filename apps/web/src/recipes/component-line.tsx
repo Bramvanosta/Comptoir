@@ -262,7 +262,8 @@ export function ComponentLine({
               articleId={component.ingredient.id}
               name={name}
               offerId={component.offerId}
-              onChoose={(offerId) => commit("offer", { offerId })}
+              variant={component.variant}
+              onChoose={(asked) => commit("offer", asked)}
               onDetailed={setIsOfferDetailed}
             />
           ) : null}

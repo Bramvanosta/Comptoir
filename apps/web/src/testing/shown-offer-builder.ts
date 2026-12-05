@@ -146,6 +146,15 @@ class ShownOfferBuilder {
     return this;
   }
 
+  /**
+   * The variant of its article it belongs to, and whether it is the preferred offer of that
+   * variant: `ofVariant(SIXTY_FOUR.id, true)`.
+   */
+  ofVariant(variantId: string, isPreferredInVariant = false): this {
+    this.#offer = { ...this.#offer, variantId, isPreferredInVariant };
+    return this;
+  }
+
   build(): ShownOffer {
     return this.#offer;
   }

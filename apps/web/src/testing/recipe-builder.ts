@@ -35,6 +35,8 @@ type Extras = {
   readonly lossValue?: string;
   /** The offer the ingredient is pinned on, none for the preferred one. */
   readonly offerId?: string;
+  /** The variant of its article the ingredient asks for, by its name, none for any. */
+  readonly variant?: Named;
   readonly type?: ArticleType;
   readonly category?: { readonly id: string };
   readonly canNudgeDown?: boolean;
@@ -112,7 +114,7 @@ class RecipeBuilder {
       note: extras.note ?? null,
       lossValue: extras.lossValue ?? null,
       offerId: extras.offerId ?? null,
-      variant: null,
+      variant: extras.variant ?? null,
     });
   }
 

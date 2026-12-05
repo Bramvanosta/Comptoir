@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { REST_BEFORE_ASKING } from "../listing/asked-listing.ts";
 import { anArticle } from "../testing/article-builder.ts";
-import { answerTheInspector, rowOf } from "../testing/article-page-answered.ts";
+import { type ArticleHeld, answerTheInspector, rowOf } from "../testing/article-page-answered.ts";
 import {
   answerOf,
   article,
@@ -31,6 +31,14 @@ import { boxOf, roomAcross } from "../testing/geometry.ts";
 import { aPrice, aShownPrice, thePricesOfAnOffer } from "../testing/offer-prices-builder.ts";
 import { aShownOffer } from "../testing/shown-offer-builder.ts";
 import { expect, keepScreen, test } from "../testing/stage.ts";
+import {
+  MILL,
+  PLAIN_FLOUR,
+  T45,
+  T55,
+  THE_DARK_CHOCOLATE,
+  THE_FLOUR,
+} from "../testing/variants-of-the-mockup.ts";
 
 // Examples, on the fictional articles of the mockup (Prune A, Articles): the core is the test's, in
 // the stage. The core keeps, orders and writes the articles; the screen shows what it answers.
@@ -700,4 +708,127 @@ test("Recette rc.5 E: a price as old as the days of the station is not old yet, 
     0,
   );
   await expect(inspector(page).locator(".offer-card-old")).toHaveCount(0);
+});
+
+// J of the acceptance of 0.1.0-rc.5: the variants of an article, on the fictional dark chocolate
+// and flour of the mockups Variante-article and Variante-premiere.
+const withTheRowOf = (held: ArticleHeld) => {
+  const row = rowOf(held);
+  return { row, articles: OF_THE_MOCKUP.map((one) => (one.id === row.id ? row : one)) };
+};
+
+test("Recette rc.5 J: an article with variants says how many in its line and its tags, its preferred offer after its variant, and its inspector its offers by variant, as in the mockup Variante-article", async ({
+  page,
+}) => {
+  const { row, articles } = withTheRowOf(THE_DARK_CHOCOLATE);
+  listing(page, articles, MOCKUP_COUNTS);
+  answerTheInspector(page, THE_DARK_CHOCOLATE);
+  await openTheArticles(page, "variants", row);
+
+  await expect(cellsOf(page, "Chocolat noir").nth(0)).toHaveText(/Ingrédient, 3 variantes/u);
+  await expect(cellsOf(page, "Chocolat noir").nth(1)).toHaveText(
+    /Supermarché exemple\s*64 %, sachet de 1 kg/u,
+  );
+  await expect(inspector(page).locator(".article-inspector-tags .ui-tag")).toHaveText([
+    "Ingrédient",
+    "En grammes",
+    "3 variantes",
+    "5 recettes",
+  ]);
+  const prices = inspector(page).getByRole("region", { name: "Prix de l'offre retenue" });
+  await expect(prices.locator(".article-prices-since").first()).toHaveText(
+    "64 %, Supermarché exemple, sachet de 1 kg, depuis le 20 nov. 2026. Le prix d'une ligne qui demande Chocolat noir, sans variante.",
+  );
+  const variants = inspector(page).getByRole("region", { name: /^Variantes/u });
+  await expect(variants.getByRole("heading", { level: 2 })).toHaveText("Variantes 3");
+  await expect(variants.locator(".article-variant-head")).toHaveText([
+    /^64 %2 offresPour l'article/u,
+    /^50 %aucune offre/u,
+    /^70 %1 offre/u,
+  ]);
+  const sixtyFour = variants.getByRole("list", { name: "Offres de la variante 64 %" });
+  await expect(sixtyFour.getByRole("listitem")).toHaveCount(2);
+  await expect(sixtyFour.getByRole("listitem").first()).toContainText("Retenue");
+  await expect(sixtyFour.getByRole("listitem").first()).toHaveAttribute("data-selected", "");
+  await expect(
+    sixtyFour.getByRole("button", { name: /^Retenir l'offre Grossiste/u }),
+  ).toBeVisible();
+  await expect(variants.locator(".article-variant-empty")).toHaveText(
+    /Pas encore de prix pour cette variante\.\s*Ajouter une offre/u,
+  );
+  await expect(variants.getByRole("button", { name: "Ajouter une variante" })).toBeVisible();
+
+  // The variants on the top of the inspector, as the mockup draws them under the price.
+  await variants.getByRole("heading", { level: 2 }).evaluate((heading) => {
+    let scrolled = heading.parentElement;
+    while (scrolled !== null && scrolled.scrollHeight <= scrolled.clientHeight) {
+      scrolled = scrolled.parentElement;
+    }
+    if (scrolled !== null) {
+      const above = heading.getBoundingClientRect().top - scrolled.getBoundingClientRect().top;
+      scrolled.scrollTop += above - 24;
+    }
+  });
+  await variants.getByRole("button", { name: "Autres actions, la variante 64 %" }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Renommer la variante…",
+    "Retenir pour l'article",
+    "Poids d'un litre ou d'une pièce…",
+    "Ajouter une offre",
+    "Supprimer la variante",
+  ]);
+  await expect(menu.getByRole("menuitem", { name: "Retenir pour l'article" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await keepScreen(page);
+});
+
+test("Recette rc.5 J: Ajouter une variante beside Ajouter une offre asks for the variant of the current offer and the new one, as in the mockup Variante-premiere, and Créer les variantes sends them", async ({
+  page,
+}) => {
+  const { row, articles } = withTheRowOf(THE_FLOUR);
+  listing(page, articles, MOCKUP_COUNTS);
+  answerTheInspector(page, THE_FLOUR);
+  const created = answerCommand(page, {
+    command: "createVariants",
+    arguments: [PLAIN_FLOUR.id, { firstName: "T55", name: "T45" }],
+    answer: { ...PLAIN_FLOUR, variants: [T55, T45] },
+  });
+  await openTheArticles(page, "first-variant", row);
+
+  const offers = inspector(page).getByRole("region", { name: /^Offres/u });
+  await offers.getByRole("button", { name: "Ajouter une variante" }).click();
+  const form = page.getByRole("dialog", { name: "Des variantes pour Farine" });
+  await expect(form).toContainText(
+    "L'offre actuelle va dans une première variante. Les recettes qui demandent Farine gardent leur prix.",
+  );
+  await form.getByRole("textbox", { name: "Offre actuelle" }).fill("T55");
+  await form.getByRole("textbox", { name: "Nouvelle variante" }).fill("T45");
+  await expect(form.getByRole("textbox", { name: "Poids d'un litre" })).toHaveAttribute(
+    "placeholder",
+    "comme l'article",
+  );
+  await expect(form.getByRole("textbox", { name: "Poids d'un litre" })).toHaveAccessibleDescription(
+    "Seulement si la variante pèse autrement.",
+  );
+  await keepScreen(page);
+
+  answerTheInspector(page, {
+    ...THE_FLOUR,
+    article: { ...PLAIN_FLOUR, variants: [T55, T45] },
+    offers: [{ ...MILL, variantId: T55.id, isPreferredInVariant: true }],
+  });
+  await form.getByRole("button", { name: "Créer les variantes" }).click();
+
+  await expect.poll(() => created.length).toBe(1);
+  const variants = inspector(page).getByRole("region", { name: /^Variantes/u });
+  await expect(variants.locator(".article-variant-head")).toHaveText([
+    /^T551 offrePour l'article/u,
+    /^T45aucune offre/u,
+  ]);
+  await expect(inspector(page).getByRole("status").last()).toHaveText(
+    "Les variantes de Farine sont créées.",
+  );
 });

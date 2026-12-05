@@ -9,7 +9,8 @@ import { REASONS } from "./unit-price-reasons.ts";
 
 /**
  * The preferred offer of an article: its supplier, then its pack under it, its size written by the
- * core, `plaque de 1 kg`; or, without an offer, why it has no price.
+ * core, `plaque de 1 kg`, after the name of its variant for an article with variants, `64 %,
+ * sachet de 1 kg`; or, without an offer, why it has no price.
  */
 function offerCell(t: TFunction, { preferredOffer, unitPrice }: ShownArticle): ReactNode {
   if (preferredOffer === null) {
@@ -17,12 +18,21 @@ function offerCell(t: TFunction, { preferredOffer, unitPrice }: ShownArticle): R
       <Rate tone={RateTone.Warn}>{t(REASONS[unitPrice.reason])}</Rate>
     );
   }
-  const { supplierName, packName, packSize } = preferredOffer;
+  const { supplierName, packName, packSize, variantName } = preferredOffer;
   const pack =
     packName === null
       ? packSize
       : t("purchasing.articles.namedPack", { name: packName, size: packSize });
-  return <RowText title={supplierName} subtitle={pack} />;
+  return (
+    <RowText
+      title={supplierName}
+      subtitle={
+        variantName === null
+          ? pack
+          : t("purchasing.articles.ofItsVariant", { variant: variantName, pack })
+      }
+    />
+  );
 }
 
 /**
@@ -53,7 +63,8 @@ function priceCell(
 
 /**
  * The articles in Prune A's `Table`, those without a price first as the core orders them: each with
- * its icon, its name, its type and how many offers it has when it has more than one, its preferred
+ * its icon, its name, its type and how many variants it has, or how many offers when it has more
+ * than one, its preferred
  * offer and its unit price with the day it holds since. The row of the article in the inspector is
  * selected; a row chosen, by the pointer or the arrows, opens its article there.
  */
@@ -72,10 +83,13 @@ export function ArticlesTable({
   const { t } = useTranslation();
   const rows = articles.map((article) => {
     const type = t(TYPE_SHOWN[article.type].label);
+    // An article with variants says how many it has, rather than its offers.
+    const counted =
+      article.variantsShown ?? (article.offerCount > 1 ? article.offersShown : undefined);
     const kind =
-      article.offerCount > 1
-        ? t("purchasing.articles.typeAndOffers", { type, offers: article.offersShown })
-        : type;
+      counted === undefined
+        ? type
+        : t("purchasing.articles.typeAndOffers", { type, offers: counted });
     return {
       id: article.id,
       cells: [

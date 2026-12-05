@@ -770,3 +770,38 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: The photo on the top of the frame of the reading, its name and "Changer de photo" under it, as Bram asked at the acceptance of 0.1.0-rc.5.
 - Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
 - Built: evidence/rc5/recipe-photo-name-under-light-1280.png
+
+### G-rc5-5
+- Ticket: Recette rc.5 J
+- Gap: The mockups list the variants by name, 50 %, 64 %, 70 %, in the pop-up of a line; the core gives the variant for the article first, then the others by name, so the pop-up and the inspector show 64 %, 50 %, 70 %.
+- Followed: Show the variants in the order the core gives them, as every list of the interface does: the core sorts, the interface does not.
+- Mockup: assets/rc5/Variante-recette-choix.png
+- Built: evidence/rc5/recipe-editing-variant-choice-light-1280.png
+
+### G-rc5-6
+- Ticket: Recette rc.5 J
+- Gap: In the inspector, the offer preferred within its variant says "Retenue", where the mockup leaves "Retenir" on every offer; the menu "…" of a variant has one more entry, "Ajouter une offre", for a variant that has offers, and "Supprimer la variante" is in the tone of what removes; the chart of the prices stays above "Variantes", which so stands lower than in the mockup.
+- Followed: Say the offer each variant buys at, as the offers of an article without variants say theirs; give a variant with offers a way to take one more, since the button sits only on a variant without offer; keep the tone every removal has in a menu, and the chart of the prices every article shows.
+- Mockup: assets/rc5/Variante-article.png
+- Built: evidence/rc5/articles-list-variants-light-1280.png
+
+### G-rc5-7
+- Ticket: Recette rc.5 J
+- Gap: The mockup titles the popover "Des variantes pour la farine" and writes "de la farine" in its text; the weight field says "g" after it, which the mockup does not draw.
+- Followed: Use the name of the article as it is written, as every other text of the interface does: an article named by the person has no article the interface could know. The weight is typed in grams and the field says so.
+- Mockup: assets/rc5/Variante-premiere.png
+- Built: evidence/rc5/articles-list-first-variant-light-1280.png
+
+### G-rc5-8
+- Ticket: Recette rc.5 J
+- Gap: The mockup draws the full cost of M2 beside the components, its notice "Chocolat noir 50 %, aucune offre", and writes "manque" on the line of the ganache; D0 shows its material cost, which lists the chocolate under what it misses, "50 %, aucune offre", and the line says "Sans prix" as every line without a price does.
+- Followed: Keep the material cost of D0 and the word of every line without a price; the full cost of M2 says the variant without offer when it lands (as G-rc5-2).
+- Mockup: assets/rc5/Variante-recette-lignes.png
+- Built: evidence/rc5/recipe-editing-variant-lines-light-1280.png
+
+### G-rc5-9
+- Ticket: Recette rc.5 J
+- Gap: The mockup writes "Toute variante" under the flour of the sheet; the sheet of the core says nothing of the variant a line does not ask for, so the line says "Ingrédient".
+- Followed: Show what the core gives; "Toute variante" on the sheet needs a field of the core, left for its ticket.
+- Mockup: assets/rc5/Variante-fiche.png
+- Built: evidence/rc5/recipe-sheet-variants-light-1280.png

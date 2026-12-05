@@ -4,8 +4,6 @@ import {
   type ReactElement,
   type Ref,
   useCallback,
-  useEffect,
-  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -41,6 +39,11 @@ export type MenuItem = {
    * that has the field is one of a choice (`menuitemradio`), marked when it is true.
    */
   readonly isChecked?: boolean;
+  /**
+   * An entry that does not apply to what the menu acts on, as a menu of macOS greys it: it is
+   * reached by the keys and heard as disabled, and choosing it does nothing.
+   */
+  readonly isDisabled?: boolean;
 };
 
 export type MenuProps = {
@@ -99,6 +102,17 @@ export function Menu({
     placement: { ...UNDER, align: isAlignedOnTheStart ? Align.Start : Align.End },
     onEscape: close,
     onPressOutside: close,
+    // Opened, the focus goes to the entry the key asked once the menu is in its place, once per
+    // opening, not again when the owner gives new entries: not before, when the layer of the menu
+    // is not open yet, and a popover the menu is in would read the focus as gone outside it. A
+    // choice opened from its start goes to the entry checked, as a pop-up of macOS does.
+    onPlaced: () => {
+      const checked = items.find(({ isChecked }) => isChecked === true)?.value;
+      const first = opened === From.First ? (checked ?? values[0]) : values[values.length - 1];
+      if (opened !== undefined && first !== undefined) {
+        entries.current.get(first)?.focus();
+      }
+    },
   });
   const container = useOverlayContainer() ?? document.body;
   const id = useId();
@@ -118,21 +132,10 @@ export function Menu({
     [holdTheTrigger, giveTheTrigger],
   );
 
-  // Opened, the focus goes to the entry the key asked, once the entries are in the page: once per
-  // opening, not again when the owner gives new entries.
-  const focusFrom = useEffectEvent((from: From) => {
-    const first = from === From.First ? values[0] : values[values.length - 1];
-    if (first !== undefined) {
-      entries.current.get(first)?.focus();
-    }
-  });
-  useEffect(() => {
-    if (opened !== undefined) {
-      focusFrom(opened);
-    }
-  }, [opened]);
-
   const choose = (value: string): void => {
+    if (items.some((item) => item.value === value && item.isDisabled === true)) {
+      return;
+    }
     close();
     onChoose(value);
   };
@@ -214,6 +217,7 @@ export function Menu({
                       detail,
                       figure,
                       isChecked,
+                      isDisabled = false,
                     },
                     index,
                   ) => (
@@ -236,10 +240,12 @@ export function Menu({
                         }}
                         role={isChecked === undefined ? "menuitem" : "menuitemradio"}
                         {...(isChecked === undefined ? {} : { "aria-checked": isChecked })}
+                        {...(isDisabled ? { "aria-disabled": true } : {})}
                         tabIndex={-1}
                         className="ui-popup-item"
                         data-detailed={detail === undefined ? undefined : ""}
                         data-tone={tone}
+                        data-disabled={isDisabled ? "" : undefined}
                         data-highlighted={focused?.value === value ? "" : undefined}
                         data-focus-visible={
                           focused?.value === value && focused.isByKeyboard ? "" : undefined

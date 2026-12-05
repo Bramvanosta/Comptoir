@@ -43,6 +43,7 @@ function ShownArticle({
     return null;
   }
   const preferred = page.offers.find(({ isPreferred }) => isPreferred);
+  const variantOfThePreferred = page.variants.find(({ id }) => id === preferred?.variantId);
   // The tag of the recipes, only once a recipe uses the article.
   const usesARecipe = uses.listed?.uses.some(({ kind }) => kind === "recipe") === true;
 
@@ -63,6 +64,11 @@ function ShownArticle({
       <ArticleHeader
         article={page.article}
         recipesShown={usesARecipe ? uses.listed?.recipesShown : undefined}
+        {...(page.variants.length === 0
+          ? {}
+          : {
+              variantsShown: t("purchasing.article.variantsTag", { count: page.variants.length }),
+            })}
         menu={<ArticleMenu article={page.article} onSaid={setNotice} />}
         onChanged={(article) => {
           showArticle(article);
@@ -83,6 +89,9 @@ function ShownArticle({
         <ArticlePrices
           key={preferred.id}
           offer={preferred}
+          {...(variantOfThePreferred === undefined
+            ? {}
+            : { ofAVariant: { variant: variantOfThePreferred.name, name: page.article.name } })}
           onPricesChanged={readAgain}
           onSaid={setSaid}
         />
@@ -90,6 +99,11 @@ function ShownArticle({
       <ArticleOffers
         article={page.article}
         offers={page.offers}
+        variants={page.variants}
+        onArticleChanged={(article) => {
+          showArticle(article);
+          onListChanged();
+        }}
         onChanged={readAgain}
         onSaid={setSaid}
       />

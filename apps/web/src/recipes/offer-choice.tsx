@@ -2,10 +2,11 @@ import { LockIcon, Menu, type MenuItem, PencilIcon, TriggerLook } from "@comptoi
 import type { TFunction } from "i18next";
 import { type ReactElement, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ShownOffer } from "../api/bindings.ts";
+import type { Named, ShownOffer } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { detailLineOf, OfferTags, tagsOf } from "../purchasing/offer-details.tsx";
+import { type Asked, type OffersAndVariants, VariantChoice } from "./variant-choice.tsx";
 
 // The entry of the menu that goes back to the preferred offer of the article.
 const PREFERRED = "preferred";
@@ -57,8 +58,13 @@ export type OfferChoiceProps = {
   readonly name: string;
   /** The offer the line is pinned on, `null` for the preferred one of the article. */
   readonly offerId: string | null;
-  /** An offer was chosen, `null` for the preferred one: sends it, and says whether it was made. */
-  readonly onChoose: (offerId: string | null) => Promise<boolean>;
+  /** The variant of its article the line asks for, `null` for any. */
+  readonly variant: Named | null;
+  /**
+   * An offer was chosen, `null` for the preferred one, or a variant for an article with variants:
+   * sends it, and says whether it was made.
+   */
+  readonly onChoose: (asked: Partial<Asked>) => Promise<boolean>;
   /** Whether the details of the offer the line is pinned on are shown under its subtitle. */
   readonly onDetailed?: (isDetailed: boolean) => void;
 };
@@ -72,36 +78,48 @@ export type OfferChoiceProps = {
  * a line pinned on an offer, its brand, range and label as tags and its note after a pencil
  * (mockup Offre-recette-choisie), last in the subtitle. The offers are read when the line is
  * pinned, and when the menu opens.
+ *
+ * The line of an article with variants asks for any variant, a variant or an offer of one instead,
+ * in a popover (`VariantChoice`): the offers and the variants of its article are read once the line
+ * shows, to know whether it has variants, and again when the popover opens. The details of the
+ * offer it is pinned on then start with its supplier, which the subtitle no longer says.
  */
 export function OfferChoice({
   articleId,
   name,
   offerId,
+  variant,
   onChoose,
   onDetailed,
 }: OfferChoiceProps): ReactElement {
   const { t } = useTranslation();
-  const [offers, setOffers] = useState<readonly ShownOffer[] | undefined>(undefined);
+  const [listed, setListed] = useState<OffersAndVariants | undefined>(undefined);
   const isReading = useRef(false);
   const read = useCallback(async () => {
     if (isReading.current) {
       return;
     }
     isReading.current = true;
-    const listed = await sent(() => answerOrError(desktopApi.listOffersOfArticle(articleId)));
-    if ("data" in listed) {
-      setOffers(listed.data.offers);
-    } else {
-      isReading.current = false;
+    const answered = await sent(() => answerOrError(desktopApi.listOffersOfArticle(articleId)));
+    isReading.current = false;
+    if ("data" in answered) {
+      setListed({ offers: answered.data.offers, variants: answered.data.variants });
     }
   }, [articleId]);
   useEffect(() => {
-    if (offerId !== null) {
-      void read();
-    }
-  }, [offerId, read]);
+    void read();
+  }, [read]);
 
+  const offers = listed?.offers;
   const pinned = offers?.find((offer) => offer.id === offerId);
+  const hasVariants = variant !== null || (listed?.variants.length ?? 0) > 0;
+  // The supplier of the offer pinned on, first among its details, for an article with variants.
+  const tags =
+    pinned === undefined
+      ? []
+      : hasVariants
+        ? [pinned.supplier.name, ...tagsOf(pinned.details)]
+        : tagsOf(pinned.details);
   const isWithoutPrice = pinned !== undefined && pinned.unitPrice.outcome !== "priced";
   const label =
     offerId === null
@@ -111,11 +129,37 @@ export function OfferChoice({
         : isWithoutPrice
           ? t("recipes.page.offer.supplierWithoutPrice", { supplier: pinned.supplier.name })
           : pinned.supplier.name;
-  const hasDetails =
-    pinned !== undefined && (tagsOf(pinned.details).length > 0 || pinned.details.note !== null);
+  const hasDetails = pinned !== undefined && (tags.length > 0 || pinned.details.note !== null);
   useEffect(() => {
     onDetailed?.(hasDetails);
   }, [hasDetails, onDetailed]);
+  const details =
+    pinned === undefined || !hasDetails ? null : (
+      <span className="component-line-offer-details">
+        <OfferTags tags={tags} />
+        {pinned.details.note === null ? null : (
+          <span className="component-line-offer-note">
+            <PencilIcon />
+            {pinned.details.note}
+          </span>
+        )}
+      </span>
+    );
+  if (hasVariants) {
+    return (
+      <>
+        <VariantChoice
+          name={name}
+          offerId={offerId}
+          variant={variant}
+          listed={listed}
+          onOpen={() => void read()}
+          onChoose={onChoose}
+        />
+        {details}
+      </>
+    );
+  }
   return (
     <>
       <span
@@ -135,20 +179,10 @@ export function OfferChoice({
           isAlignedOnTheStart
           onOpen={() => void read()}
           items={itemsOf(t, offers ?? [], offerId)}
-          onChoose={(value) => void onChoose(value === PREFERRED ? null : value)}
+          onChoose={(value) => void onChoose({ offerId: value === PREFERRED ? null : value })}
         />
       </span>
-      {pinned === undefined || !hasDetails ? null : (
-        <span className="component-line-offer-details">
-          <OfferTags tags={tagsOf(pinned.details)} />
-          {pinned.details.note === null ? null : (
-            <span className="component-line-offer-note">
-              <PencilIcon />
-              {pinned.details.note}
-            </span>
-          )}
-        </span>
-      )}
+      {details}
     </>
   );
 }

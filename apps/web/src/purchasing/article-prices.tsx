@@ -21,10 +21,12 @@ import "./article-prices.css";
  */
 function CurrentPrice({
   offer,
+  ofAVariant,
   read,
   oldAfter,
 }: {
   readonly offer: Offer;
+  readonly ofAVariant: OfAVariant | undefined;
   readonly read: OfferPrices;
   readonly oldAfter: number;
 }): ReactElement {
@@ -51,11 +53,21 @@ function CurrentPrice({
             )}
           </p>
           <p className="article-prices-since">
-            {t("purchasing.article.prices.since", {
-              supplier: offer.supplier.name,
-              pack: offer.pack,
-              day: current.day,
-            })}
+            {ofAVariant === undefined
+              ? t("purchasing.article.prices.since", {
+                  supplier: offer.supplier.name,
+                  pack: offer.pack,
+                  day: current.day,
+                })
+              : t("purchasing.article.prices.anyVariant", {
+                  since: t("purchasing.article.prices.sinceOfVariant", {
+                    variant: ofAVariant.variant,
+                    supplier: offer.supplier.name,
+                    pack: offer.pack,
+                    day: current.day,
+                  }),
+                  name: ofAVariant.name,
+                })}
           </p>
           {isOld(daysOld, oldAfter) ? (
             <div className="article-prices-old">
@@ -82,6 +94,12 @@ function CurrentPrice({
   );
 }
 
+/**
+ * The preferred offer of an article with variants: the name of its variant, and the name of the
+ * article, which a line asks for without a variant.
+ */
+type OfAVariant = { readonly variant: string; readonly name: string };
+
 /** The current price among the prices of an offer, as the core says which it is. */
 function currentOf(read: OfferPrices): PurchasePrice | undefined {
   return read.prices.find(({ standing }) => standing === PriceStanding.Current);
@@ -90,11 +108,13 @@ function currentOf(read: OfferPrices): PurchasePrice | undefined {
 /** The prices once read: the current one and the curve, or that the offer has none. */
 function PricesShown({
   offer,
+  ofAVariant,
   read,
   changes,
   oldAfter,
 }: {
   readonly offer: Offer;
+  readonly ofAVariant: OfAVariant | undefined;
   readonly read: OfferPrices;
   readonly changes: PriceChanges;
   readonly oldAfter: number;
@@ -108,7 +128,7 @@ function PricesShown({
   }
   return (
     <>
-      <CurrentPrice offer={offer} read={shown} oldAfter={oldAfter} />
+      <CurrentPrice offer={offer} ofAVariant={ofAVariant} read={shown} oldAfter={oldAfter} />
       <PriceCurve read={shown} changes={changes} />
     </>
   );
@@ -117,6 +137,8 @@ function PricesShown({
 export type ArticlePricesProps = {
   /** The preferred offer of the article. */
   readonly offer: Offer;
+  /** For an article with variants, the variant of the offer and the name of the article. */
+  readonly ofAVariant?: OfAVariant;
   /** Reads the offers again, once the current price changed. */
   readonly onPricesChanged: () => Promise<unknown>;
   /** Says what changed in the status region of the page, which announces it. */
@@ -131,6 +153,7 @@ export type ArticlePricesProps = {
  */
 export function ArticlePrices({
   offer,
+  ofAVariant,
   onPricesChanged,
   onSaid,
 }: ArticlePricesProps): ReactElement {
@@ -159,7 +182,13 @@ export function ArticlePrices({
       ) : null}
       {read.status === PageStatus.Shown ? (
         <>
-          <PricesShown offer={offer} read={read} changes={changes} oldAfter={oldAfter} />
+          <PricesShown
+            offer={offer}
+            ofAVariant={ofAVariant}
+            read={read}
+            changes={changes}
+            oldAfter={oldAfter}
+          />
           <PriceAdditionForm
             offerId={offer.id}
             today={read.todayShown}
