@@ -793,6 +793,14 @@ export const catalog = {
       },
       notChoosable: `Ce Mac reste en clair\u202f: son macOS n'a pas d'apparence sombre.`,
       loadFailed: "L'apparence n'a pas pu être lue.",
+      // When a price grows old, a number of days typed beside "jours".
+      oldPrice: "Un prix devient ancien après",
+      oldPriceHint:
+        "Les articles, leurs offres et les recettes le signalent ensuite, jusqu'au prochain prix relevé.",
+      oldPriceDays: "Nombre de jours après lequel un prix devient ancien",
+      oldPriceAfter: "jours",
+      oldPriceRefused: "Écris un nombre entier de jours, de 1 à 3650.",
+      oldPriceLoadFailed: "Le nombre de jours n'a pas pu être lu.",
     },
     data: {
       tab: "Données",

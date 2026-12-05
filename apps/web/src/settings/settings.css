@@ -278,3 +278,17 @@
   min-width: 0;
   margin-right: var(--space-8);
 }
+
+/* The number of days after which a price is old: a field of 64 points, "jours" after it. */
+.settings-days {
+  width: 120px;
+  margin: 0;
+}
+
+.settings-days .ui-input {
+  width: 64px;
+}
+
+.settings-days input {
+  text-align: right;
+}
