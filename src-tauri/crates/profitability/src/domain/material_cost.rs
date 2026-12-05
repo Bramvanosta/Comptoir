@@ -172,6 +172,14 @@ pub enum CostFault {
     YieldNotAboveZero { recipe: RecipeId },
     /// The article of a packaging of a sale was not given.
     PackagingArticleNotGiven { sale: SaleId, article: ArticleId },
+    /// The product of a sale, its full cost for a recipe or its article to sell and to cost, was
+    /// not given.
+    SoldProductNotGiven { sale: SaleId },
+    /// The channel of a sale was not given.
+    SaleChannelNotGiven { sale: SaleId },
+    /// The product of a sale does not count in pieces: a recipe whose yield is no number of pieces,
+    /// or an article not dosed in pieces.
+    SoldProductNotInPieces { sale: SaleId },
 }
 
 impl fmt::Display for CostFault {
@@ -194,6 +202,24 @@ impl fmt::Display for CostFault {
                 return write!(
                     formatter,
                     "The costs of the channel of the sale {sale} are computed without the article {article}."
+                );
+            }
+            Self::SoldProductNotGiven { sale } => {
+                return write!(
+                    formatter,
+                    "The full cost of the sale {sale} is computed without its product."
+                );
+            }
+            Self::SaleChannelNotGiven { sale } => {
+                return write!(
+                    formatter,
+                    "The full cost of the sale {sale} is computed without its channel."
+                );
+            }
+            Self::SoldProductNotInPieces { sale } => {
+                return write!(
+                    formatter,
+                    "The full cost of the sale {sale} is computed for a product that does not count in pieces."
                 );
             }
         };

@@ -87,6 +87,18 @@ pub fn channel_costs_of(
         .collect();
     let prices: HashMap<ArticleId, &ArticleToCost> =
         prices.iter().map(|price| (price.id, price)).collect();
+    channel_costs_with(sale, channel, &articles, &prices)
+}
+
+/// The costs of the channel for one piece of the product of the sale, as `channel_costs_of` gives
+/// them, the articles and their prices found by their identifiers, so that the costs of many sales
+/// find them once.
+pub(crate) fn channel_costs_with(
+    sale: &Sale,
+    channel: &Channel,
+    articles: &HashMap<ArticleId, &ArticleToSell>,
+    prices: &HashMap<ArticleId, &ArticleToCost>,
+) -> Result<ChannelCosts, CostFault> {
     let mut parts = Vec::new();
     let mut missing = Vec::new();
     for packaging in sale.packaging() {

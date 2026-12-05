@@ -1665,6 +1665,22 @@ error type; `InMemoryCostsToRead` answers the in-memory error of the other store
 every recipe case of the second part of `reference-cases.md` (`tests/support/full_cost_cases.rs`).
 The composition on SQLite and the commands are CPT-14.12.
 
+Since CPT-14.6 `comptoir-profitability` computes the full cost of a product on a channel, per piece
+(`domain/channel_full_cost.rs`). `channel_full_costs_of` takes sales, the channels, the full costs
+of the recipes of a day, the articles to sell (the unit they are dosed in) and to cost, and gives
+each sale its cost before the channel (`CostBeforeTheChannel`: the full cost of its recipe, shared,
+or the purchase price of one piece of an article resold as it is, `PurchasePricePart`), the costs
+of its channel for one piece (`ChannelCosts`, `channel_costs_with` finding the articles once for
+every sale) and two totals (`ChannelFullCostTotal`), with labour and without it, each the exact
+amount per piece and what it misses (`ChannelFullCostCause`: the causes of the recipe, the purchase
+price missing, each packaging left out). A product, a channel or an article not given, or a product
+that does not count in pieces, is a fault (`CostFault`). The use cases `read_full_costs_of_product`
+and `read_full_costs_on_channel` read it today at the venue through `ChannelFullCostPorts` (the
+ports of the full costs, the channels, the sales and the products to sell, all on one error type);
+`InMemoryCostsToRead::channel_full_cost_ports` gives them on a venue in memory. The tests read every
+channel case of the second part of `reference-cases.md` (`tests/support/channel_cost_cases.rs`).
+The composition on SQLite and the commands are CPT-14.12.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;
