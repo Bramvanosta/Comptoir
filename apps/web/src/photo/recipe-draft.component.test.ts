@@ -261,7 +261,7 @@ test("CPT-24.9 AC3: a refusal of the core is said on the field it names, among t
     page.getByRole("textbox", { name: "Quantité de Beurre doux" }),
   ).toHaveAccessibleDescription("Tape une quantité au-dessus de zéro, comme 250 ou 1,5.");
   await expect(page.getByRole("textbox", { name: "Quantité de Farine T55" })).toHaveValue("250");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
     "Nouvelle recette depuis une photo",
   );
 });

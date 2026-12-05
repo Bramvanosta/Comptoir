@@ -1,5 +1,5 @@
-/* The mockup's `.editable`: a value with a dotted line under it, which is an input as wide as what
-   it holds. Its refusal follows it, on the line under it when the line is full, a gap under the
+/* A value edited in place, drawn as Prune A draws it: its text alone, a ground under the pointer
+   and the ring once focused (decided by Bram, 2026-12-04), an input as wide as what it holds. Its refusal follows it, on the line under it when the line is full, a gap under the
    line: a margin under each of what it holds, taken back under the field, since Safari 13.1 has
    no gap in a flex container. */
 .ui-inline-field {
@@ -36,8 +36,8 @@
   margin: 0;
   padding: 0 var(--space-2);
   border: 0;
-  border-bottom: 2px dotted var(--line-strong);
-  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-4);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -83,6 +83,12 @@
 .ui-inline-input::placeholder {
   color: var(--muted);
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .ui-inline-input:hover {
+    background: var(--track);
+  }
 }
 
 /* A control that takes what is typed shows its ring however it was focused, as `:focus-visible`

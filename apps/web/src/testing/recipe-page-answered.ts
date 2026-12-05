@@ -15,7 +15,9 @@ export type RecipePageHeld = {
 
 /**
  * Answers the three commands the page of a recipe starts with, from now on: the recipe and its
- * cost, read by the identifier of the recipe, and the categories.
+ * cost, read by the identifier of the recipe, and the categories; and the sidebar, which the page
+ * reads once it shows, as the core counts the recipe alone: in its category, to complete when its
+ * cost is incomplete. A test that wants other counts answers the sidebar after.
  */
 export function answerTheRecipePage(
   page: Page,
@@ -27,5 +29,19 @@ export function answerTheRecipePage(
     command: "listCategories",
     arguments: [],
     answer: { categories: [...categories] },
+  });
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: {
+      recipes: {
+        toCompleteShown: cost.isIncomplete ? "1" : "0",
+        categories: categories.map((category) => ({
+          category,
+          countShown: category.id === recipe.categoryId ? "1" : "0",
+        })),
+      },
+      purchasing: { articlesShown: "0", suppliersShown: "0" },
+    },
   });
 }

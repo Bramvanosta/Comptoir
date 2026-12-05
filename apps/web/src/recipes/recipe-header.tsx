@@ -1,4 +1,11 @@
-import { InlineField, InlineFieldSize, Popover, TriggerLook } from "@comptoir/ui";
+import {
+  BadgeColour,
+  ChefHatIcon,
+  iconOfKey,
+  InlineField,
+  Popover,
+  TriggerLook,
+} from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,7 +15,7 @@ import { type Sent, sent } from "../api/sent.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 import { CategoryPicker } from "./category-picker.tsx";
-import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
+import { CATEGORY_COLOUR } from "./category-shown.ts";
 import type { Category } from "./listed-recipes.ts";
 import { RecipeMenu } from "./recipe-menu.tsx";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
@@ -40,7 +47,7 @@ function refusalOfAName(
 }
 
 /**
- * The name of the recipe, edited where it is shown: the title of the page. What is typed is sent
+ * The name of the recipe, edited where it is shown: the title of the toolbar. What is typed is sent
  * as typed, and the core's refusal is said beside it.
  */
 function RecipeName({
@@ -67,22 +74,19 @@ function RecipeName({
   }
 
   return (
-    <>
-      <InlineField
-        label={t("recipes.page.name")}
-        value={recipe.name}
-        maxLength={LONGEST_NAME}
-        size={InlineFieldSize.Title}
-        onCommit={rename}
-        onRevert={() => setError(undefined)}
-        {...(error === undefined ? {} : { error })}
-      />
-    </>
+    <InlineField
+      label={t("recipes.page.name")}
+      value={recipe.name}
+      maxLength={LONGEST_NAME}
+      onCommit={rename}
+      onRevert={() => setError(undefined)}
+      {...(error === undefined ? {} : { error })}
+    />
   );
 }
 
-/** The chip of the yield, which opens the form that changes it. */
-function YieldChip({
+/** The yield in the subtitle, a text that opens the form that changes it. */
+function YieldOfTheRecipe({
   recipe,
   onChanged,
 }: {
@@ -94,9 +98,9 @@ function YieldChip({
   return (
     <Popover
       trigger={{
-        look: TriggerLook.Chip,
-        label: recipe.batchShown,
-        detail: t("recipes.page.perBatch"),
+        look: TriggerLook.Text,
+        label: t("recipes.page.batch", { batch: recipe.batchShown }),
+        name: t("recipes.page.batchName", { batch: recipe.batchShown }),
       }}
       label={t("recipes.page.yieldTitle")}
       open={isOpen}
@@ -114,66 +118,50 @@ function YieldChip({
 }
 
 /**
- * The head of the page: the badge of the category, the name edited in place, then the chips of
- * the category, which opens the choice of another, and of the yield, which changes from its chip;
- * on the right, the menu of the recipe, why what it was asked did not go through said under the
- * head. A recipe in no category shows no badge, and its chip says so.
+ * The toolbar of the page (P-15): back and forward, the recipe's own icon in the hue of its
+ * category, grey in none, its name edited in place, and under it its category, which opens the
+ * choice of another, and its batch, which opens the form of its yield; on the right, the mode
+ * switch and the menu of the recipe, which says why what it was asked did not go through.
  */
 export function RecipeHeader({
   recipe,
   categories,
   onChanged,
   onCategoriesChanged,
+  onSaid,
 }: {
   readonly recipe: Recipe;
   /** Every category, in its order. */
   readonly categories: readonly Category[];
   readonly onChanged: (recipe: Recipe) => Promise<void>;
   readonly onCategoriesChanged: (categories: readonly Category[]) => void;
+  readonly onSaid: (said: string | undefined) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const category = categories.find(({ id }) => id === recipe.categoryId);
-  const [said, setSaid] = useState<string | undefined>(undefined);
   return (
-    <header className="recipe-page-head">
-      <ScreenToolbar
-        title={recipe.name}
-        subtitle={t("recipes.title")}
-        isReachedFromAList
-        {...(category === undefined
-          ? {}
-          : {
-              badge: {
-                colour: CATEGORY_COLOUR[category.colour],
-                icon: categoryIcon(category.icon),
-              },
-            })}
-      >
-        <RecipeModeSwitch recipeId={recipe.id} mode={RecipeMode.Editing} />
-        <RecipeMenu recipe={recipe} onSaid={setSaid} />
-      </ScreenToolbar>
-      <div className="recipe-page-facts">
-        <div className="recipe-page-title">
-          <div className="recipe-page-name">
-            <RecipeName recipe={recipe} onChanged={onChanged} />
-          </div>
-        </div>
-        <div className="recipe-page-chips">
+    <ScreenToolbar
+      title={<RecipeName recipe={recipe} onChanged={onChanged} />}
+      subtitle={
+        <>
           <CategoryPicker
             recipe={recipe}
             categories={categories}
             onChanged={onChanged}
             onCategoriesChanged={onCategoriesChanged}
           />
-          <YieldChip recipe={recipe} onChanged={onChanged} />
-        </div>
-      </div>
-      {said === undefined ? null : (
-        // An alert, which assistive technology says as it arrives.
-        <p className="recipe-page-refusal recipe-page-said" role="alert">
-          {said}
-        </p>
-      )}
-    </header>
+          {t("recipes.page.factsSeparator")}
+          <YieldOfTheRecipe recipe={recipe} onChanged={onChanged} />
+        </>
+      }
+      isReachedFromAList
+      badge={{
+        colour: category === undefined ? BadgeColour.Grey : CATEGORY_COLOUR[category.colour],
+        icon: iconOfKey(recipe.icon, ChefHatIcon),
+      }}
+    >
+      <RecipeModeSwitch recipeId={recipe.id} mode={RecipeMode.Editing} />
+      <RecipeMenu recipe={recipe} onSaid={onSaid} />
+    </ScreenToolbar>
   );
 }

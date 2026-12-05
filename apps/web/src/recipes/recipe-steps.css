@@ -6,88 +6,18 @@
   min-width: 0;
 }
 
-.recipe-steps-list {
-  display: grid;
-  row-gap: var(--space-8);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A step: its handle, its number, its text over its times, its bin. */
-.recipe-step {
-  display: grid;
-  grid-template-columns: 18px 28px minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: var(--space-10);
-  padding: var(--space-10) var(--space-12);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-10);
-  background: var(--surface);
-}
-
-/* The mockup's `.grip`: muted, the pointer grabbing it. */
-.recipe-step-handle {
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-6);
-  background: none;
-  color: var(--line-strong);
-  cursor: grab;
-  touch-action: none;
-}
-
-.recipe-step-handle svg {
-  width: 16px;
-  height: 16px;
-}
-
-.recipe-step-handle[data-dragged] {
-  cursor: grabbing;
-}
-
-.recipe-step-handle:focus {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
-/* The mockup's number in its round. */
-.recipe-step-number {
-  display: grid;
-  place-items: center;
-  align-self: flex-start;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-pill);
-  background: var(--selected);
-  font-family: var(--font-display);
-  font-weight: var(--font-display-weight);
-}
-
-.recipe-step-body {
-  display: grid;
-  justify-items: stretch;
-  row-gap: var(--space-6);
-  min-width: 0;
-  line-height: 1.5;
-}
-
-.recipe-step-body > .ui-inline-field {
+/* The text of a step, edited in place, as wide as its row. */
+.recipe-steps .ui-step-text > .ui-inline-field {
   display: grid;
 }
 
-/* The pills of the times, which open the form that changes them. */
+/* The tags of the times, which open the form that changes them, and the form under them. */
+.recipe-step-times-place {
+  display: grid;
+  justify-items: start;
+}
+
 .recipe-step-times {
-  display: grid;
-  grid-auto-flow: column;
-  justify-content: flex-start;
-  column-gap: var(--space-6);
-  justify-self: flex-start;
   margin: 0;
   padding: 0;
   border: 0;
@@ -97,13 +27,14 @@
   cursor: pointer;
 }
 
-.recipe-step-times:focus {
+.ui-keys-focus .recipe-step-times:focus {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
   border-radius: var(--radius-pill);
 }
 
-/* The mockup's `.when span`: an icon and a time, bold and small, on a soft round. */
+/* The mockup's `.when span` of the technical sheet: an icon and a time, bold and small, on a soft
+   round. */
 .recipe-step-pill {
   display: grid;
   grid-auto-flow: column;
@@ -121,14 +52,6 @@
 .recipe-step-pill svg {
   width: 13px;
   height: 13px;
-}
-
-/* The mockup's `.when .none`: the invitation to add a time, dashed. */
-.recipe-step-pill-none {
-  border-color: var(--line-strong);
-  border-style: dashed;
-  background: none;
-  color: var(--muted);
 }
 
 .recipe-step-times-form {
@@ -156,26 +79,38 @@
   column-gap: var(--space-8);
 }
 
-/* The mockup's `li.add`: dashed and muted, a plus in the round of a number. */
+/* Prune A's `ListAddRow` of the steps: a plus, the text of the next step typed in place, and its
+   keys; plain, as the mockup draws it, rather than sunken. */
+.recipe-steps .ui-row[data-sunken] {
+  background: transparent;
+}
+
 .recipe-step-adder {
-  grid-template-columns: 28px minmax(0, 1fr);
-  border-style: dashed;
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  min-width: 0;
   color: var(--muted);
 }
 
+.recipe-step-adder > * + * {
+  margin-left: var(--space-12);
+}
+
 .recipe-step-adder-mark {
-  box-sizing: border-box;
-  align-self: flex-start;
-  width: 28px;
-  height: 28px;
-  padding: var(--space-6);
-  border-radius: var(--radius-pill);
-  background: var(--selected);
-  color: var(--fg);
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
 }
 
 .recipe-step-adder > .ui-inline-field {
-  display: grid;
+  flex: 1;
+}
+
+.recipe-step-adder > .ui-kbd {
+  flex: none;
+  margin-top: 3px;
 }
 
 .recipe-steps-none,

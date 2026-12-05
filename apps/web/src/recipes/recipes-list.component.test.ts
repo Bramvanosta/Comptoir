@@ -391,7 +391,7 @@ test("CPT-07.5 AC1: a card opens the page of its recipe", async ({ page }) => {
   await cardsOf(page, "Choux").click();
 
   await expect(page).toHaveURL(new RegExp(`/recettes/${PARIS_BREST.id}$`, "u"));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(PARIS_BREST.name);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(PARIS_BREST.name);
 });
 
 test("CPT-07.5 AC3, CPT-25.16: the card of a recipe whose cost is incomplete says incomplet, and at its foot what its cost is at least and what it misses", async ({
@@ -867,7 +867,7 @@ test("CPT-25.16 AC4, CPT-07.5 AC5: Nouvelle recette opens its sheet, and a recip
 
   await expect(page).toHaveURL(PAGE_OF_THE_NEW_RECIPE);
   expect(sent).toHaveLength(1);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(NEW_RECIPE.name);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(NEW_RECIPE.name);
 });
 
 test("CPT-07.5 AC5: a recipe created with a yield in kilograms is sent without a noun", async ({
@@ -1188,7 +1188,7 @@ test("CPT-24.8 AC1: with the reading of a photo on, the arrow of Nouvelle recett
   await expect(page.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo…⇧⌘N"]);
   await keepScreen(page);
   await page.getByRole("menuitem", { name: "Depuis une photo…" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
     "Nouvelle recette depuis une photo",
   );
 });

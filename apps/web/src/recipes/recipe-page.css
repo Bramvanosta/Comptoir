@@ -1,60 +1,11 @@
-/* The page of a recipe in editing: the mockup's view 3, its parts one under the other. A column is
-   a grid of one column, whose gap Safari 13.1 has; a row takes margins between what it holds,
-   since Safari 13.1 has no gap in a flex container. */
+/* The content of the page of a recipe in editing, under its toolbar and beside its inspector:
+   what the menu says, the components, then the steps, 32 points apart. A grid, whose gap Safari
+   13.1 has. */
 .recipe-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-16);
+  row-gap: var(--space-32);
   min-width: 0;
-}
-
-/* The mockup's `.head.nowrap`: on the left the title with its badge, then the chips of its facts;
-   on the right its `.tools.top`, the mode switch and the menu of the recipe; under them what the
-   menu says. */
-.recipe-page-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  min-width: 0;
-}
-
-/* The title over the chips: a grid, whose gap Safari 13.1 has. */
-.recipe-page-facts {
-  display: grid;
-  flex: 1 1 0;
-  row-gap: var(--space-10);
-  min-width: 0;
-}
-
-.recipe-page-said {
-  flex: 1 0 100%;
-  margin-top: var(--space-10);
-}
-
-/* The mockup's `.titleico`. */
-.recipe-page-title {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.recipe-page-name {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-/* The mockup's `.chips` of the head, half a gap on each side of each, the row drawn half a gap
-   out on each side. */
-.recipe-page-chips {
-  display: flex;
-  flex-wrap: wrap;
-  margin: calc(0px - var(--space-4));
-}
-
-.recipe-page-chips > :nth-child(n) {
-  margin: var(--space-4);
 }
 
 /* The mockup's `.catmenu`: the categories one under the other, each a choice as wide as the
@@ -284,15 +235,6 @@
   color: var(--bad);
 }
 
-/* The mockup's `.cols.even`: the components, then the cost beside them, one under the other on a
-   narrow screen. */
-.recipe-page-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-16);
-}
-
 /* The mockup's `h3` of a block, with its count, on a line that holds its margins. */
 .recipe-page-heading {
   display: flow-root;
@@ -301,6 +243,15 @@
   font-weight: var(--font-display-weight);
   font-size: var(--title-inspector-size);
   letter-spacing: -0.01em;
+}
+
+/* In editing, Prune A's `SectionHeader`: the components and the steps. */
+.recipe-page .recipe-page-heading {
+  font-family: var(--title-section-family);
+  font-weight: var(--title-section-weight);
+  font-size: var(--title-section-size);
+  line-height: var(--title-section-leading);
+  letter-spacing: var(--title-section-tracking);
 }
 
 /* The title and its count side by side while they fit, half a gap on each side of each, the line
@@ -347,46 +298,18 @@
   color: var(--muted);
 }
 
-/* The mockup's `.lines`. */
-.component-lines-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-8);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The mockup's `.line.edit`: the badge, what the line is, its quantity, its amount, its bin. */
-.component-line {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
-  grid-template-areas: "badge what quantity amount bin";
-  align-items: center;
-  gap: var(--space-4) var(--space-12);
-  padding: var(--space-10) var(--space-12);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-10);
-  background: var(--surface);
-}
-
-.component-line-badge {
-  grid-area: badge;
-  width: 36px;
-}
-
-.component-line-what {
-  grid-area: what;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+/* A component as a row of the list: its name and its note, what it is and its loss, wrapping
+   rather than cut, so that a field and its refusal show whole. */
+.component-lines .ui-row-text > b,
+.component-lines .ui-row-text > small {
+  overflow: visible;
+  white-space: normal;
 }
 
 .component-line-name {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  font-weight: 700;
 }
 
 .component-line-name .ui-inline-field {
@@ -406,49 +329,25 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  font-size: var(--caption-size);
-  color: var(--muted);
 }
 
 /* The refusal of a field of the line, on a line of its own under it. */
-.component-line .ui-inline-error-region:not(:empty) {
+.component-lines .ui-row .ui-inline-error-region:not(:empty) {
   flex-basis: 100%;
 }
 
-/* The mockup's `.stepper`. */
-.component-line-quantity {
-  grid-area: quantity;
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--bg);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+/* The quantity in its stepper, typed in place, its unit after it, a gap from minus and plus so that
+   each is a target a pointer finds beside the field (WCAG 2.5.8). */
+.component-line-stepper .ui-stepper-value {
+  margin: 0 var(--space-4);
 }
 
-.component-line-quantity > :not(:first-child) {
-  margin-left: var(--space-4);
-}
-
-.component-line-quantity .ui-inline-input {
+.component-line-stepper .ui-inline-input {
   text-align: right;
 }
 
-
-/* The mockup's `.amount`. */
-.component-line-amount {
-  grid-area: amount;
-  min-width: 64px;
-  text-align: right;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.component-line > .ui-button {
-  grid-area: bin;
+.component-line-stepper .ui-inline-after {
+  margin-left: var(--space-2);
 }
 
 .component-line-kind .ui-inline-field {
@@ -464,77 +363,67 @@
 /* As the mockup draws a line: an ingredient without a loss reads "Ingrédient" alone, and a line
    without a note its name alone. Both fields stay in their place, unseen until the line is under
    the pointer or holds the focus, which is how a loss or a note is added. */
-.component-line:not(:hover, :focus-within) .component-line-loss[data-empty] {
+.component-lines .ui-row:not(:hover, :focus-within) .component-line-loss[data-empty] {
   opacity: 0;
 }
 
-.component-line:not(:hover, :focus-within) .component-line-name .ui-inline-input:placeholder-shown {
+.component-lines .ui-row:not(:hover, :focus-within) .component-line-name .ui-inline-input:placeholder-shown {
   width: 24px;
-  border-bottom-color: transparent;
 }
 
 /* The copy that sizes the note (packages/ui, inline-field.css), as narrow as the note unseen. */
-.component-line:not(:hover, :focus-within)
+.component-lines
+  .ui-row:not(:hover, :focus-within)
   .component-line-name
   .ui-inline-input:placeholder-shown
   + .ui-inline-copy {
   width: 24px;
 }
 
-.component-line:not(:hover, :focus-within)
+.component-lines
+  .ui-row:not(:hover, :focus-within)
   .component-line-name
   .ui-inline-input:placeholder-shown::placeholder {
   color: transparent;
 }
 
-/* The mockup's `.hero`: the material cost beside the components. */
-.recipe-cost {
+/* The inspector: "Coût matière", then "Les temps" under a hairline, each part a grid whose gap
+   Safari 13.1 has. */
+.recipe-cost,
+.recipe-inspector-part {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--space-12);
   min-width: 0;
-  padding: var(--space-24);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-12);
-  background: var(--surface);
-  box-shadow: var(--shadow-float);
 }
 
-/* The mockup's `.costline`, half a gap on each side of each, the line drawn half a gap out on each
-   side. */
-.recipe-cost-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: calc(0px - var(--space-6) / 2) calc(0px - var(--space-8));
+.recipe-inspector-part {
+  margin-top: var(--space-24);
+  padding-top: var(--space-24);
+  border-top: 1px solid var(--line);
 }
 
-.recipe-cost-head > :nth-child(n) {
-  margin: calc(var(--space-6) / 2) var(--space-8);
-}
-
-.recipe-cost-batch {
-  color: var(--muted);
-}
-
-/* The mockup's `.big` of the hero. */
-.recipe-cost-per-unit {
+/* Prune A's title of a part of the inspector, and what follows it, muted. */
+.recipe-inspector-heading {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--font-display-weight);
-  font-size: var(--figure-xl-size);
-  line-height: 1;
-  letter-spacing: var(--font-display-tracking);
-  font-variant-numeric: tabular-nums;
+  font-family: var(--title-section-family);
+  font-weight: var(--title-section-weight);
+  font-size: var(--title-section-size);
+  line-height: var(--title-section-leading);
+  letter-spacing: var(--title-section-tracking);
 }
 
-.recipe-cost-per-unit small {
+.recipe-inspector-heading small {
+  color: var(--muted);
   font-family: var(--font-ui);
   font-weight: 500;
-  font-size: var(--body-size);
+  font-size: var(--caption-size);
   letter-spacing: 0;
-  color: var(--muted);
+}
+
+/* What an incomplete cost is at least, as the core writes it, its first letter a capital. */
+.recipe-cost-at-least::first-letter {
+  text-transform: uppercase;
 }
 
 /* The mockup's `.segbar`: the parts side by side, a line of the surface between two. */
@@ -601,29 +490,25 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The mockup's `.missing`. */
+/* Each article the cost misses, a line, a square of the warning before it. */
 .recipe-cost-missing {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-4);
-  padding: var(--space-10) var(--space-12);
-  border-radius: var(--radius-10);
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-
-.recipe-cost-missing p,
-.recipe-cost-missing ul {
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.recipe-cost-missing ul {
-  padding-left: var(--space-16);
+.recipe-cost-missing .ui-line-label::before {
+  content: "";
+  float: left;
+  width: 10px;
+  height: 10px;
+  margin: 4px var(--space-10) 0 0;
+  border-radius: var(--radius-dot);
+  background: var(--warn);
 }
 
-.recipe-cost-missing a {
-  color: inherit;
-  font-weight: 600;
+.recipe-cost-missing .ui-line-label > small {
+  margin-left: 20px;
 }
 
 /* The mockup's `.kind`, and what is chosen beside its badge. */

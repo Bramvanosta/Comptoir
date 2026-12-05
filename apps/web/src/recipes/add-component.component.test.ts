@@ -245,7 +245,7 @@ test("CPT-07.11 AC3: a name typed, Enter, a quantity and Enter add the line last
   await expect(lines(page).last()).toContainText("Citron jaune");
   await expect(field(page)).toHaveValue("");
   await expect(field(page)).toBeFocused();
-  await expect(costCard(page).getByText(/0,79\s€/u)).toHaveText("0,79 € par pièce");
+  await expect(costCard(page).locator(".ui-figure")).toHaveText("0,79 € par pièce");
   // The count is the core's, read again with the recipe after the addition.
   await expect(page.getByRole("heading", { name: "Composants 3" })).toBeVisible();
   expect(sent).toHaveLength(1);

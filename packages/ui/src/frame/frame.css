@@ -269,8 +269,12 @@
   text-overflow: ellipsis;
 }
 
+/* Its box is 8 pixels taller under its line, taken back by its margin, so that what it clips
+   holds a control of its line as high as a target a pointer finds (WCAG 2.5.8), clear of the
+   title: the text that opens the yield of a recipe. */
 .ui-toolbar-title > p {
-  margin: 0;
+  margin: 0 0 -8px;
+  padding: 0 0 8px;
   overflow: hidden;
   color: var(--muted);
   font-size: var(--caption-size);

@@ -5,10 +5,16 @@ import type { Icon } from "../icons.tsx";
 
 /**
  * How the control that opens a menu, a popover or a dialog looks: a button, a chip as the facts
- * of a header are (the category of a recipe, which opens the choice of another), or a point of a
- * curve (a price, which opens its correction).
+ * of a header are (the category of a recipe, which opens the choice of another), a point of a
+ * curve (a price, which opens its correction), or the text of the line it is in (the yield in the
+ * subtitle of a recipe, which opens its form).
  */
-export const TriggerLook = { Button: "button", Chip: "chip", Point: "point" } as const;
+export const TriggerLook = {
+  Button: "button",
+  Chip: "chip",
+  Point: "point",
+  Text: "text",
+} as const;
 export type TriggerLook = (typeof TriggerLook)[keyof typeof TriggerLook];
 
 /** A trigger drawn as a button: its label, with an icon before it, or its icon alone. */
@@ -52,8 +58,18 @@ export type PointTrigger = {
   readonly tone?: PointTone;
 };
 
+/**
+ * A trigger drawn as the text of the line it is in, as Prune A draws it: a fact of a subtitle, "12 pièces par fournée", which opens what changes it.
+ */
+export type TextTrigger = {
+  readonly look: typeof TriggerLook.Text;
+  readonly label: string;
+  /** The name assistive technology hears, for a text that alone does not say what it changes. */
+  readonly name?: string;
+};
+
 /** What a menu, a popover or a dialog is opened by, as its owner describes it. */
-export type Trigger = ButtonTrigger | ChipTrigger | PointTrigger;
+export type Trigger = ButtonTrigger | ChipTrigger | PointTrigger | TextTrigger;
 
 /** The attributes that give the element of a trigger its look and, for an icon alone, its name. */
 export type TriggerAttributes = {
@@ -79,6 +95,12 @@ export function attributesOf(trigger: Trigger): TriggerAttributes {
       "data-tone": trigger.tone ?? PointTone.Past,
     };
   }
+  if (trigger.look === TriggerLook.Text) {
+    return {
+      className: "ui-text-trigger ui-trigger",
+      ...(trigger.name === undefined ? {} : { "aria-label": trigger.name }),
+    };
+  }
   if (trigger.look === TriggerLook.Chip) {
     return {
       className: "ui-chip ui-trigger",
@@ -99,6 +121,9 @@ export function attributesOf(trigger: Trigger): TriggerAttributes {
 export function TriggerContent({ trigger }: { readonly trigger: Trigger }): ReactElement {
   if (trigger.look === TriggerLook.Point) {
     return <span className="ui-point-mark" aria-hidden="true" />;
+  }
+  if (trigger.look === TriggerLook.Text) {
+    return <span className="ui-text-trigger-label">{trigger.label}</span>;
   }
   if (trigger.look === TriggerLook.Chip) {
     return (

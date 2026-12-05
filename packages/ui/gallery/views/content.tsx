@@ -150,6 +150,7 @@ function MovedSteps(): ReactElement {
           text="Ajouter les œufs, fraser."
           moveLabel="Déplacer l'étape 2"
           onMove={(move) => setAsked((before) => [...before, `2 ${move}`])}
+          onDrop={() => setAsked((before) => [...before, "2 dropped"])}
           deleteLabel="Supprimer l'étape 2"
           onDelete={nothing}
           addTimeLabel="Ajouter un temps"

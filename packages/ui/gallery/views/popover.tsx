@@ -61,6 +61,28 @@ function PointsOfACurve(): ReactElement {
   );
 }
 
+/**
+ * The subtitle of a recipe, whose yield is a text that opens its form, as a screen would fill it.
+ * An example.
+ */
+function YieldInASubtitle(): ReactElement {
+  return (
+    <p className="ui-text" data-tone="muted">
+      Tartes et flans,{" "}
+      <Popover
+        trigger={{
+          look: TriggerLook.Text,
+          label: "12 pièces par fournée",
+          name: "Rendement : 12 pièces par fournée",
+        }}
+        label="Rendement"
+      >
+        <Field label="Rendement" type={FieldType.Decimal} defaultValue="12" />
+      </Popover>
+    </p>
+  );
+}
+
 export const POPOVER_VIEWS: readonly View[] = [
   { ...POPOVER, state: "rest", render: () => <CategoryOfARecipe /> },
   {
@@ -80,6 +102,13 @@ export const POPOVER_VIEWS: readonly View[] = [
         <CategoryOfARecipe />
       </div>
     ),
+  },
+  // A text of a subtitle that opens a popover, under the pointer.
+  {
+    ...POPOVER,
+    state: "text",
+    interaction: Interaction.Hover,
+    render: () => <YieldInASubtitle />,
   },
   // The points of a curve: the current one in the accent, one that waits open.
   { ...POPOVER, state: "points", render: () => <PointsOfACurve /> },
