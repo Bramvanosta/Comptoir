@@ -1,10 +1,12 @@
 //! For tests only (feature `test-support`): the recipes and the articles to cost kept in memory, as
-//! Recipes and Purchasing would read them; the builder of the venue, its store in memory and the
-//! contract suite every adapter of its ports passes.
+//! Recipes and Purchasing would read them; the builders of the venue and of a fixed charge, their
+//! stores in memory and the contract suites every adapter of their ports passes.
 
 pub mod contract;
+mod fixed_charges;
 mod venue;
 
+pub use fixed_charges::{FixedChargeBuilder, InMemoryFixedCharges, a_fixed_charge, an_amount_id};
 pub use venue::{InMemoryVenue, VenueBuilder, a_venue};
 
 use std::collections::HashMap;

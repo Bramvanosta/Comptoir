@@ -1013,3 +1013,16 @@ Claude's calls, 2026-12-05, for CPT-12.5; Bram can reverse each. Nothing of them
 - The time at the venue is read again before each operation rather than kept: `StationTime` gains `read_again`, provided and doing nothing, which `VenueTime` implements by reading the venue's zone, and which `Purchasing::ports` and `Journal::ports` await, as the journal already reads the station at each call. The two processes, the application and the MCP server, then agree on today at the venue at their next operation without a restart or a message between them. A read that fails keeps the zone read last; a database without a venue, which the MCP server may read before the application opened it after an update, is read in the system's zone.
 - The venue's table holds one row (`only_row = 1`), its zone checked not empty by SQLite and known by the domain when read, as a day is: a zone the database no longer knows reads as a corrupted row.
 - The venue is named in the journal by its name, none until one is typed; Activité says its entries with the sentence of an object it does not know (`other`) until CPT-12.4 gives it its own.
+
+### The fixed charges in the core
+
+Claude's calls, 2026-12-05, for CPT-12.1; Bram can reverse each. Nothing of them shows on a screen yet: the charges have no table until CPT-12.7, no command until CPT-12.8 and no screen until CPT-12.9.
+
+- A fixed charge is one object with its amounts (`FixedCharge`), one amount at least, one per day, listed from the latest; the domain refuses a second amount on a day, an amount below zero and a charge left without an amount, and the stores hold the name and the day again, answered as values, as the suppliers' names and the purchase prices' days are.
+- Two names are the same charge's when they are equal once folded as a search folds them (`folded_for_a_search`: without accents, in lower case, `œ` as `oe`), wider than the names of the articles and the suppliers, which differ by their accents; the stores keep that folded name, so CPT-12.7 can put a unique constraint on it.
+- An amount has no bound on its date: a charge that stops, or a rent that rises, is typed ahead, and counts from its day. Correcting an amount changes its amount and its period, never its date; a wrong date is a new amount, then the wrong one removed.
+- An amount is addressed with its charge (`charge_id` and `amount_id` in each request), so a write reads its charge for a change before it writes.
+- One outcome for every refusal of a charge or an amount (`FixedChargeOutcome`), each with its field (`name`, `date`, `amount`), rather than one per use case: the refusals overlap and a screen shows them on the same fields. The removal of the only amount is `without_amount`, on the amount; the message says to type an amount of zero from the day the charge stops, or to delete a charge typed by mistake.
+- A name another charge has is refused without naming that charge.
+- Deleting a charge journals the deletion of each amount, from the latest, then of the charge, as deleting an offer does with its prices.
+- The read of the charges gives every charge with all its amounts, in the order of their names in French, and their total per month on the day asked, or today at the venue (`StationTime::today`) when none is; a charge whose first amount comes later counts for nothing.

@@ -4,9 +4,10 @@
 //! station of the case, a failure of its own, and the entries it kept, read back as it stores
 //! them. Each case takes a harness of its own, so an adapter of a database gives each its own
 //! database. The names of the cases are written once, in the macro of each suite
-//! (`venue_contract!`), which an adapter's test file calls with its harness and the form of its
-//! tests: a case added to a suite runs on every adapter.
+//! (`venue_contract!`, `fixed_charges_contract!`), which an adapter's test file calls with its
+//! harness and the form of its tests: a case added to a suite runs on every adapter.
 
+pub mod fixed_charges;
 pub mod venue;
 
 use std::sync::Arc;
@@ -15,8 +16,8 @@ use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemoryWriteUnit};
 use comptoir_journal::{ChangeRecorder, RecordedEntry, WriteUnit};
 
-use crate::testing::InMemoryVenue;
-use crate::{VenueReading, VenueRepository};
+use crate::testing::{InMemoryFixedCharges, InMemoryVenue};
+use crate::{FixedChargeReading, FixedChargeRepository, VenueReading, VenueRepository};
 
 /// What the contract needs of an adapter of the ports of the venue.
 // Test support only, awaited where it is called: no bound on its futures is needed.
@@ -51,6 +52,56 @@ impl VenueHarness for InMemory {
     async fn new(recorder: ChangeRecorder) -> Self {
         Self {
             unit: InMemoryWriteUnit::new(InMemoryVenue::default(), recorder),
+        }
+    }
+
+    fn unit(&self) -> &Self::Unit {
+        &self.unit
+    }
+
+    fn a_failure(&self) -> InMemoryFailure {
+        InMemoryFailure("an example of a failure after the two writes".to_string())
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.unit.recorded()
+    }
+}
+
+/// What the contract needs of an adapter of the ports of the fixed charges.
+// Test support only, awaited where it is called: no bound on its futures is needed.
+#[allow(async_fn_in_trait)]
+pub trait FixedChargesHarness: Sized {
+    type Error: std::error::Error + Send + Sync + 'static;
+    /// The stores of a unit.
+    type Stores: FixedChargeRepository<Error = Self::Error>;
+    /// The write unit, which also reads outside any unit.
+    type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
+        + FixedChargeReading<Error = Self::Error>;
+
+    /// An empty store, and the unit that writes into it, which makes its entries with `recorder`.
+    async fn new(recorder: ChangeRecorder) -> Self;
+    fn unit(&self) -> &Self::Unit;
+    /// A failure of the adapter, which a work returns to fail its unit.
+    fn a_failure(&self) -> Self::Error;
+    /// The entries kept, in the order of their recording numbers, read back from the store.
+    async fn recorded(&self) -> Vec<RecordedEntry>;
+}
+
+/// The harness of the fixed charges in memory, written through the in-memory write unit of the
+/// journal.
+pub struct InMemoryCharges {
+    unit: InMemoryWriteUnit<InMemoryFixedCharges>,
+}
+
+impl FixedChargesHarness for InMemoryCharges {
+    type Error = InMemoryFailure;
+    type Stores = InMemoryFixedCharges;
+    type Unit = InMemoryWriteUnit<InMemoryFixedCharges>;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        Self {
+            unit: InMemoryWriteUnit::new(InMemoryFixedCharges::default(), recorder),
         }
     }
 
