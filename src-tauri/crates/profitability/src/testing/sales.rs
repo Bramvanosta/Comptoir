@@ -8,8 +8,9 @@ use uuid::Uuid;
 use super::a_channel_id;
 use super::channels::InMemoryChannels;
 use crate::{
-    ArticleId, ChannelId, Packaging, PackagingId, Product, ProductToSell, ProductToSellReading,
-    ProductsToSell, Sale, SaleAddition, SaleDescription, SaleId, SaleReading, SaleRepository,
+    ArticleId, ArticleToCost, ArticlesToCost, ChannelId, Packaging, PackagingAddition, PackagingId,
+    Product, ProductToSell, ProductToSellReading, ProductsToSell, Sale, SaleAddition,
+    SaleDescription, SaleId, SaleReading, SaleRepository,
 };
 
 /// The identifier of an example sale: `0x…5a00` plus `number`.
@@ -146,7 +147,17 @@ impl SaleRepository for InMemoryChannels {
         let Some(position) = self.sale_position(sale.id()) else {
             return Ok(false);
         };
-        self.sales[position] = sale.clone();
+        let kept = &self.sales[position];
+        // Its price and its rate, never its packaging, which has writes of its own.
+        let replaced = Sale::define(SaleDescription {
+            id: kept.id(),
+            channel_id: kept.channel_id(),
+            product: kept.product(),
+            price: sale.price().clone(),
+            vat_rate: sale.vat_rate().cloned(),
+            packaging: kept.packaging().to_vec(),
+        });
+        self.sales[position] = replaced.map_err(|refusal| InMemoryFailure(refusal.message))?;
         Ok(true)
     }
 
@@ -155,6 +166,77 @@ impl SaleRepository for InMemoryChannels {
             return Ok(false);
         };
         self.sales.remove(position);
+        Ok(true)
+    }
+
+    async fn add_packaging(
+        &mut self,
+        sale_id: SaleId,
+        packaging: &Packaging,
+    ) -> Result<PackagingAddition, InMemoryFailure> {
+        let packed_already = self
+            .sales
+            .iter()
+            .flat_map(Sale::packaging)
+            .any(|kept| kept.id == packaging.id);
+        if packed_already {
+            return Err(InMemoryFailure(format!(
+                "a packaging has the identifier {} already",
+                packaging.id
+            )));
+        }
+        let Some(position) = self.sale_position(sale_id) else {
+            return Ok(PackagingAddition::UnknownSale);
+        };
+        let sale = &self.sales[position];
+        if sale.packaging_of(packaging.article_id).is_some() {
+            return Ok(PackagingAddition::AlreadyPacking);
+        }
+        let packed = sale.packed_in(packaging.clone());
+        self.sales[position] = packed.map_err(|refusal| InMemoryFailure(refusal.message))?;
+        Ok(PackagingAddition::Added)
+    }
+
+    async fn replace_packaging(
+        &mut self,
+        sale_id: SaleId,
+        packaging: &Packaging,
+    ) -> Result<bool, InMemoryFailure> {
+        let Some(position) = self.sale_position(sale_id) else {
+            return Ok(false);
+        };
+        let sale = &self.sales[position];
+        let Some(kept) = sale.packaging_of(packaging.article_id) else {
+            return Ok(false);
+        };
+        if kept.id != packaging.id {
+            return Ok(false);
+        }
+        let quantity = packaging.quantity_per_piece.clone();
+        match sale.with_packaging_quantity(packaging.article_id, quantity) {
+            Ok(Some((replaced, _, _))) => self.sales[position] = replaced,
+            Ok(None) => {}
+            Err(refusal) => return Err(InMemoryFailure(refusal.message)),
+        }
+        Ok(true)
+    }
+
+    async fn remove_packaging(
+        &mut self,
+        sale_id: SaleId,
+        id: PackagingId,
+    ) -> Result<bool, InMemoryFailure> {
+        let Some(position) = self.sale_position(sale_id) else {
+            return Ok(false);
+        };
+        let sale = &self.sales[position];
+        let Some(kept) = sale.packaging().iter().find(|kept| kept.id == id) else {
+            return Ok(false);
+        };
+        let removed = sale.without_packaging(kept.article_id);
+        self.sales[position] = removed
+            .map(|(sale, _)| sale)
+            .map_err(|refusal| InMemoryFailure(refusal.message))?;
         Ok(true)
     }
 }
@@ -175,12 +257,13 @@ impl SaleReading for InMemoryWriteUnit<InMemoryChannels> {
 }
 
 /// The products to sell as Recipes and Purchasing would give them, inside a unit and outside any,
-/// as a test tells them. It reads nothing of the stores it is given, where the app crate's reads
-/// the recipes and the articles. Keeping a product again under its identifier is how a test
-/// changes it.
+/// and the articles to cost with their unit prices of one day, as a test tells them. It reads
+/// nothing of the stores it is given, where the app crate's reads the recipes and the articles.
+/// Keeping a product again under its identifier is how a test changes it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InMemoryProductsToSell {
     products: Vec<ProductToSell>,
+    prices: Vec<ArticleToCost>,
 }
 
 impl InMemoryProductsToSell {
@@ -189,6 +272,14 @@ impl InMemoryProductsToSell {
         self.products
             .retain(|kept| kept.product() != product.product());
         self.products.push(product);
+        self
+    }
+
+    /// These products, and this article to cost too, in the place of the one that had its
+    /// identifier.
+    pub fn priced(mut self, article: ArticleToCost) -> Self {
+        self.prices.retain(|kept| kept.id != article.id);
+        self.prices.push(article);
         self
     }
 
@@ -231,5 +322,13 @@ impl ProductToSellReading for InMemoryProductsToSell {
             }
         }
         Ok(found)
+    }
+}
+
+impl ArticlesToCost for InMemoryProductsToSell {
+    type Error = InMemoryFailure;
+
+    async fn every_article_to_cost(&self) -> Result<Vec<ArticleToCost>, InMemoryFailure> {
+        Ok(self.prices.clone())
     }
 }
