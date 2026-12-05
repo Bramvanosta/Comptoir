@@ -38,15 +38,24 @@ const artContent = X("Table", { columns: ["Article", "Offre retenue", { label: "
     chosen ? { price: "13,95 €", unit: "kg", since: "depuis le 20 nov." } : a[3] ? { price: a[3], unit: a[4], since: "depuis le " + a[5] } : ""] };
 }) });
 const offerMenu = X("ContextMenu", { x: 1000, y: 468, items: [{ label: "Modifier l'offre…", highlighted: true }, { label: "Ouvrir la page du produit" }, "-", { label: "Supprimer l'offre" }] });
-const twoCols = (...kids) => X("FieldGrid", { columns: "1fr 1fr" }, ...kids);
-const offerPop = pop(580, 300, 352,
-  popHead("Offre de Épicerie fine exemple"),
-  X("FieldGrid", { columns: "0.7fr 0.7fr 1.3fr" }, field("Taille", tf("3", { align: "end", numeric: true })), field("Unité", X("PopUpButton", { fill: true, value: "kg" })), field("Conditionnement", tf("seau"))),
-  twoCols(field("Marque", tf("Marque exemple", { focused: true })), field("Gamme", tf("Inaya 65 %, pistoles"))),
-  field("Label", tf("bio"), "Bio, Label Rouge, AOP… Un texte libre."),
-  field("Page du produit", tf("https://epicerie-exemple.fr/inaya-65")),
-  field("Note", tf("Épuisé en décembre")),
-  X("Actions", {}, B("Annuler"), B("Enregistrer", { variant: "primary" })));
+// a popover on the material of the menu (docs/decisions.md, entry 29 of the acceptance): the translucent
+// ground of the menu, its shadow, a radius of 8, padded 14, no arrow; each label on the left of its field,
+// right-aligned, as macOS lays out a form; a field focused in the blue of the system
+const MENU = { background: "rgba(247, 243, 246, 0.86)", backdropFilter: "blur(30px) saturate(1.8)", boxShadow: "0 0 0 0.5px rgba(0, 0, 0, 0.25), 0 12px 34px rgba(0, 0, 0, 0.24)", color: "#1d1d1f" };
+const mpop = (x, y, w, ...kids) => T("div", { style: { position: "absolute", zIndex: 30, left: x, top: y, width: w, padding: 14, boxSizing: "border-box", borderRadius: 8, ...MENU, display: "flex", flexDirection: "column", gap: 8 } }, ...kids);
+const beside = (lab, control, hint) => T("div", { style: { display: "grid", gridTemplateColumns: "112px minmax(0, 1fr)", columnGap: 8, alignItems: "center" } },
+  T("span", { style: { textAlign: "right", fontSize: 13 } }, lab), control,
+  hint ? T("span", { className: "pa-hint", style: { gridColumn: 2, marginTop: 2 } }, hint) : null);
+const sysFocus = (node) => T("div", { style: { "--accent": "#0a68d8", "--focus": "#0a68d8" } }, node);
+const offerPop = mpop(510, 286, 400,
+  T("b", { style: { fontSize: 13, marginBottom: 4 } }, "Offre de Épicerie fine exemple"),
+  beside("Conditionnement", T("div", { style: { display: "grid", gridTemplateColumns: "56px 64px minmax(0, 1fr)", gap: 6 } }, tf("3", { align: "end", numeric: true }), X("PopUpButton", { fill: true, value: "kg" }), tf("seau"))),
+  beside("Marque", sysFocus(tf("Marque exemple", { focused: true }))),
+  beside("Gamme", tf("Inaya 65 %, pistoles")),
+  beside("Label", tf("bio"), "Bio, Label Rouge, AOP… Un texte libre."),
+  beside("Page du produit", tf("https://epicerie-exemple.fr/inaya-65")),
+  beside("Note", tf("Épuisé en décembre")),
+  T("div", { style: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 } }, B("Annuler"), B("Enregistrer", { variant: "primary" })));
 const scrOfferMenu = () => screen({ nav: "ach", item: "art", toolbar: artToolbar, content: artContent, inspector: [CHOC, chocPrice, offersList(1)], over: offerMenu });
 const scrOfferEdit = () => screen({ nav: "ach", item: "art", toolbar: artToolbar, content: artContent, inspector: [CHOC, chocPrice, offersList(1)], over: offerPop });
 
