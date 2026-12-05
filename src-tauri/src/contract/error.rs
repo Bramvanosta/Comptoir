@@ -100,6 +100,9 @@ pub enum ErrorDto {
     ProviderUnreachable { message: String },
     /// The Keychain of macOS refused a read or a write of the key.
     Keychain { message: String },
+    /// A preference of the station could not be written to the folder of the data: it holds until
+    /// the application quits.
+    PreferenceNotKept { message: String },
 }
 
 /// The message of a failure of the database, the interface's own: what SQLite said (a path, a
@@ -114,12 +117,26 @@ pub const DATABASE_MESSAGE: &str = concat!(
 /// the log.
 pub const KEYCHAIN_MESSAGE: &str = "Le trousseau de macOS n'a pas pu être lu ou écrit.";
 
+/// The message of a preference of the station that could not be written, the interface's own: what
+/// the system said goes to the log.
+pub const PREFERENCE_MESSAGE: &str =
+    "Le réglage s'applique, mais n'a pas pu être gardé pour le prochain démarrage.";
+
 impl ErrorDto {
     /// A failure of the Keychain: its own message, what the system said written to the log.
     pub fn keychain(error: impl std::fmt::Display) -> Self {
         eprintln!("comptoir: the Keychain refused a request: {error}");
         Self::Keychain {
             message: KEYCHAIN_MESSAGE.to_string(),
+        }
+    }
+
+    /// A preference of the station not written: its own message, what the system said written to
+    /// the log.
+    pub fn preference_not_kept(error: impl std::fmt::Display) -> Self {
+        eprintln!("comptoir: a preference of the station could not be written: {error}");
+        Self::PreferenceNotKept {
+            message: PREFERENCE_MESSAGE.to_string(),
         }
     }
 

@@ -4,6 +4,7 @@
 //! of a route keeps its shape: its field names, the tags of its unions, a ratio as two texts.
 
 mod about;
+mod appearance;
 mod articles;
 mod assistant;
 mod categories;
@@ -28,6 +29,7 @@ mod steps;
 mod suppliers;
 
 pub use about::About;
+pub use appearance::{Appearance, AppearanceSetting};
 pub use articles::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,
     ArticleOnItsPage, ArticleType, ArticleUnitPrice, ArticleUse, ArticleUseKind, ArticleUses,
@@ -50,7 +52,7 @@ pub use costs::{
     MissingOnItsPage, MissingPrice, NestedRecipeLine, PricedIngredientLine, PricedLineOnItsPage,
     RecipeCost, RecipeCostOnItsPage, RecipeCosts, ShareOfALine,
 };
-pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, sentence_of};
+pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
 pub use exports::LastExportShown;
 pub use icons::{FoundIcon, FoundIcons};
 pub use journal::{

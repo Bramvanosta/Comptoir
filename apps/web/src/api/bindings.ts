@@ -10,6 +10,13 @@ export const commands = {
 	 *  database of the application.
 	 */
 	about: (options?: InvokeOptions) => typedError<About, ErrorDto>(__TAURI_INVOKE("about", undefined, options)),
+	/**  The appearance chosen, and whether it may be chosen on this Mac. */
+	readAppearance: (options?: InvokeOptions) => typedError<AppearanceSetting, ErrorDto>(__TAURI_INVOKE("read_appearance", undefined, options)),
+	/**
+	 *  Applies the appearance chosen to the window at once, then keeps it for the next start. One
+	 *  that could not be kept still applies until the application quits.
+	 */
+	chooseAppearance: (appearance: Appearance, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("choose_appearance", { appearance }, options)),
 	/**  The articles the filter keeps, in the order of the list, each as its line shows it. */
 	listArticles: (filter: ArticleFilter, options?: InvokeOptions) => typedError<ShownArticles, ErrorDto>(__TAURI_INVOKE("list_articles", { filter }, options)),
 	/**  One article, as its page shows it. */
@@ -185,6 +192,18 @@ export type About = {
  *  telling two apart, `blue` for an assistant, `grey` for the system.
  */
 export type ActorHue = "slate" | "blue" | "grey";
+
+/**  The appearance chosen for the window: Automatique follows the system, Clair and Sombre hold it. */
+export type Appearance = "automatic" | "light" | "dark";
+
+/**
+ *  The appearance chosen, and whether it may be chosen on the macOS the window runs on: not on
+ *  macOS 10.13, which has no dark appearance and where the setting is hidden.
+ */
+export type AppearanceSetting = {
+	chosen: Appearance,
+	choosable: boolean,
+};
 
 /**  The appliance a step uses as its page shows it: its name as it is written, and its time. */
 export type ApplianceOfAStep = {
@@ -667,7 +686,12 @@ export type ErrorDto =
 /**  The provider of the assistant could not be reached: nothing is kept. */
 { kind: "provider_unreachable"; message: string } | 
 /**  The Keychain of macOS refused a read or a write of the key. */
-{ kind: "keychain"; message: string };
+{ kind: "keychain"; message: string } | 
+/**
+ *  A preference of the station could not be written to the folder of the data: it holds until
+ *  the application quits.
+ */
+{ kind: "preference_not_kept"; message: string };
 
 /**  A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier. */
 export type ExpandedComponent = IngredientComponent | ExpandedRecipeComponent;

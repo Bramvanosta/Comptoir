@@ -35,10 +35,28 @@ const MOCKUP_ONLY = /^(?:traffic-|shadow-window$)/;
 // The application serves Bricolage Grotesque itself, as a variable font of that name.
 const SERVED_DISPLAY_FAMILY = '"Bricolage Grotesque Variable"';
 
+// The light values on the root and on what forces them.
+const LIGHT_SELECTOR = ':root, [data-theme="light"]';
+// The dark values on a screen whose system is in dark, unless forced light; paper stays light.
+const DARK_OF_THE_SYSTEM =
+  '@media screen and (prefers-color-scheme: dark) {\n  :root:not([data-theme="light"]) {';
+const DARK_FORCED = '[data-theme="dark"] {';
+
+/**
+ * The same dark declarations twice: under the query of the system on the root, which a forced light
+ * theme leaves out and a printed page never matches, then under the attribute that forces them. The
+ * WebKit of macOS 10.13 has the query and always answers light there, which has no dark appearance.
+ */
+function darkOnly(declarations: readonly string[]): string[] {
+  const nested = declarations.map((declaration) => `  ${declaration}`);
+  return [DARK_OF_THE_SYSTEM, ...nested, "  }", "}", DARK_FORCED, ...declarations, "}"];
+}
+
 const HEADER = `/* The design tokens of Comptoir, Prune A (docs/decisions.md, "Prune A for the macOS application").
    Written by \`pnpm tokens:write\` from ${PRUNE_TOKENS_SOURCE}, never by hand: \`pnpm check\` compares them.
    The only stylesheet that holds a literal colour, font or radius: \`pnpm check\` refuses one anywhere else.
-   The dark values apply under [data-theme="dark"] alone until the dark appearance (CPT-25.26). */`;
+   The dark values apply on a screen when the system is in dark (prefers-color-scheme), unless [data-theme="light"] forces
+   the light ones, and under [data-theme="dark"], which the gallery and the tests use to force them; paper stays light. */`;
 
 // What the application keeps of its own beside Prune A (docs/design/prune-a/redesign.md, 3.1).
 const APPLICATION = `/* What the application keeps of its own. */
@@ -63,10 +81,7 @@ const APPLICATION = `/* What the application keeps of its own. */
   /* the layer of what opens over the page, above anything a screen stacks with a z-index of its own */
   --layer-overlay: 1000;
 }
-[data-theme="dark"] {
-  --accent-hover: #ceacbf;
-  --on-bad: var(--on-accent);
-}
+${darkOnly(["  --accent-hover: #ceacbf;", "  --on-bad: var(--on-accent);"]).join("\n")}
 `;
 
 const declaration = (name: string, value: string) => `  --${name}: ${value};`;
@@ -105,8 +120,8 @@ function typeStyles(type: PruneTokens["type"]): string[] {
 /** The stylesheet of the tokens of the application, written from the tokens of Prune A. */
 export function tokensCss(tokens: PruneTokens): string {
   const colours = [...tokens.color.tokens, ...tokens.shadow.tokens];
-  const light = [":root {", "  color-scheme: light;", ...themed(colours, "light"), "}"];
-  const dark = ['[data-theme="dark"] {', "  color-scheme: dark;", ...themed(colours, "dark"), "}"];
+  const light = [`${LIGHT_SELECTOR} {`, "  color-scheme: light;", ...themed(colours, "light"), "}"];
+  const dark = darkOnly(["  color-scheme: dark;", ...themed(colours, "dark")]);
   const shared = [
     ":root {",
     ...plain(tokens.spacing.tokens),

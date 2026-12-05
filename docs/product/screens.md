@@ -25,7 +25,7 @@ Four entries, which hold in a phone's bar: Recipes, Purchasing, Profitability, A
 - The home screen is cards grouped by category, with a group "À regarder" on top.
 - On the recipe page, channels are side by side, one column per channel where the recipe is sold.
 - An incomplete cost is shown, marked incomplete, with the list of what is missing and a link to complete it.
-- A light theme only. Plain CSS with design tokens, shared by the mockups and the application.
+- A light and a dark appearance, the window following the system or held in one by a setting; macOS 10.13 stays light (decisions.md, "The redesign on Prune A, lot 12", P-1). Plain CSS with design tokens, shared by the mockups and the application.
 - Components are a package of our own on accessible unstyled primitives.
 - Texts are in French, in a catalog of texts, with the words of [`glossary.md`](glossary.md).
 

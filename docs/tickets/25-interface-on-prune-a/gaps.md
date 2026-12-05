@@ -480,3 +480,40 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: Keep it out.
 - Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
 - Built: evidence/25.25/recipes-list-palette-light-1280.png
+
+## CPT-25.26, the dark appearance
+
+### G-25.26-1
+- Ticket: CPT-25.26
+- Gap: In dark as in light, the list of recipes keeps the gaps of its M1 version (CPT-25.16): no pop-up "Marge sur", no rate and no margin bar on a card, "À compléter" where the mockup says "À regarder", the recipes of the example data rather than the mockup's seventeen.
+- Followed: Keep the M1 version in both appearances; the parts of M2 come with M2.
+- Mockup: assets/25.26/mockup-recipes-list-default-dark-1280.png
+- Built: evidence/25.26/recipes-list-default-dark-1280.png
+
+### G-25.26-2
+- Ticket: CPT-25.26
+- Gap: In dark as in light, the page of a recipe keeps the gaps of its M1 version (CPT-25.17, CPT-25.18): no "Main d'oeuvre" in the toolbar, no "Par canal", "Coût matière" and its components where the mockup draws the full cost and its four parts, the category's chip in the toolbar.
+- Followed: Keep the M1 version in both appearances; the parts of M2 come with M2.
+- Mockup: assets/25.26/mockup-recipe-editing-default-dark-1280.png
+- Built: evidence/25.26/recipe-editing-default-dark-1280.png
+
+### G-25.26-3
+- Ticket: CPT-25.26
+- Gap: In dark as in light, Articles keeps the gaps of CPT-25.20: the first article selected, the core's order of the rows, the lime's badge gold, a bin on each offer.
+- Followed: Keep them as G-25.20-1, G-25.20-2, G-25.20-4 and G-25.20-10 decided.
+- Mockup: assets/25.26/mockup-articles-list-default-dark-1280.png
+- Built: evidence/25.26/articles-list-default-dark-1280.png
+
+### G-25.26-4
+- Ticket: CPT-25.26
+- Gap: In dark as in light, the frame keeps its M1 gaps: no venue under "Comptoir", no Rentabilité, no pill on Activité, Réglages at the foot where the mockups draw the assistant's card.
+- Followed: Leave them to their own tickets and milestones (CPT-25.28 for Réglages).
+- Mockup: assets/25.26/mockup-recipes-list-default-dark-1280.png
+- Built: evidence/25.26/recipes-list-default-dark-1280.png
+
+### G-25.26-5
+- Ticket: CPT-25.26
+- Gap: A screenshot of a page longer than the window ends the sidebar at the window's height, the ground of the page below it, where the mockups are cut at 800; in the window the sidebar stays as high as the window while the page scrolls.
+- Followed: Keep the whole page in the screenshot, as the light ones do.
+- Mockup: assets/25.26/mockup-recipes-list-default-dark-1280.png
+- Built: evidence/25.26/recipes-list-default-dark-1280.png
