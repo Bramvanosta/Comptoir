@@ -5,3 +5,4 @@ pub mod venue;
 pub mod venue_ports;
 pub mod work_setting_ports;
 pub mod work_settings;
+pub mod workshop_hourly_cost;
