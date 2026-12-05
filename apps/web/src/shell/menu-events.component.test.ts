@@ -15,7 +15,7 @@ import { answerTheRecipes } from "../testing/recipes-answered.ts";
 import { aShownOffer } from "../testing/shown-offer-builder.ts";
 import { aShownRecipe } from "../testing/shown-recipe-builder.ts";
 import { checkScreen, expect, openScreen, Screen, test } from "../testing/stage.ts";
-import { MenuItem } from "./menu-items.ts";
+import { CHANNEL_MENU_ITEM, MenuItem } from "./menu-items.ts";
 
 // Examples, on the fictional tart of the mockups: the core is the test's, in the stage, and the
 // native menus are the desktop shell's, which tells the window the item chosen by its id
@@ -240,4 +240,44 @@ test("CPT-25.27 AC2: an article says Saisir un nouveau prix… and Supprimer app
   await chooseInTheMenu(page, MenuItem.EnterNewPrice);
 
   await expect(page.getByRole("textbox", { name: "Nouveau prix HT" })).toBeFocused();
+});
+
+test("CPT-14.8 AC4: Avec la main d'oeuvre and a channel of Marge sur le canal, chosen in Présentation, change the preferences as the button does", async ({
+  page,
+}) => {
+  const MARKET_ID = "00000000-0000-4000-8000-000000009703";
+  answerTheRecipes(page, WITH_THE_TART);
+  await openScreen(page, { screen: Screen.RecipesList, state: "menu-labour" });
+  const labourButton = page.getByRole("button", { name: "Main d'oeuvre" });
+  await expect(labourButton).toHaveAttribute("aria-pressed", "true");
+
+  // Avec la main d'oeuvre (⇧⌘L), checked while labour counts: chosen, labour is left out.
+  const leftOut = answerCommand(page, {
+    command: "chooseLabour",
+    arguments: ["left_out"],
+    answer: { labour: "left_out", channelId: null },
+  });
+  await chooseInTheMenu(page, MenuItem.Labour);
+  await expect(labourButton).toHaveAttribute("aria-pressed", "false");
+  expect(leftOut).toHaveLength(1);
+
+  // Chosen again, labour counts again.
+  const included = answerCommand(page, {
+    command: "chooseLabour",
+    arguments: ["included"],
+    answer: { labour: "included", channelId: null },
+  });
+  await chooseInTheMenu(page, MenuItem.Labour);
+  await expect(labourButton).toHaveAttribute("aria-pressed", "true");
+  expect(included).toHaveLength(1);
+
+  // Marché under Marge sur le canal: the channel chosen, as the pop-up chooses it.
+  const market = answerCommand(page, {
+    command: "chooseChannel",
+    arguments: [MARKET_ID],
+    answer: { labour: "included", channelId: MARKET_ID },
+  });
+  await chooseInTheMenu(page, `${CHANNEL_MENU_ITEM}${MARKET_ID}`);
+  await expect.poll(() => market.length).toBe(1);
+  await checkScreen(page);
 });

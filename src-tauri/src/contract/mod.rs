@@ -30,6 +30,7 @@ mod recipes;
 mod search;
 mod sheet;
 mod sidebar;
+mod station_preferences;
 mod steps;
 mod suppliers;
 mod updates;
@@ -120,6 +121,7 @@ pub use recipes::{
 pub use search::{Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult, SearchResults};
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};
 pub use sidebar::{PurchasingInTheSidebar, RecipesInTheSidebar, Sidebar};
+pub use station_preferences::StationPreferences;
 pub use steps::{
     ApplianceOfAStep, LinkedStep, NameLinking, StepOnItsPage, StepsLinked, StepsOnItsPage,
     TimeOfAStep, TypedStepAddition, TypedStepChange,

@@ -60,6 +60,7 @@ use crate::commands::{
 use crate::commands::{
     choose_automatic_update_check_inner, read_update_ready_inner, read_updates_inner,
 };
+use crate::commands::{choose_channel_inner, choose_labour_inner, read_station_preferences_inner};
 use crate::commands::{
     enable_menu_items_inner, mcp_server_beside_this_binary, open_recipe_card_menu_inner,
     read_assistant_entry_inner, read_data_folder_inner, search_everything_inner,
@@ -271,6 +272,20 @@ routes! { shell;
     // The journeys have no native menu: what the window asks is read, and nothing is shown.
     "enable_menu_items" (applying) => answer(enable_menu_items_inner(applying).map(|_| ()));
     "open_recipe_card_menu" (menu) => answer(open_recipe_card_menu_inner(&menu).map(|_| ()));
+    // The page of the journeys has no menu bar: the preferences are kept in the folder of the
+    // journey's data, as the desktop keeps them.
+    "read_station_preferences" () => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        answer(read_station_preferences_inner(folder, &shell.venue.ports().await).await)
+    };
+    "choose_labour" (labour) => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        answer(choose_labour_inner(folder, &shell.venue.ports().await, labour).await)
+    };
+    "choose_channel" (channel_id) => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        answer(choose_channel_inner(folder, &shell.venue.ports().await, channel_id).await)
+    };
     "search_icons" (text) => answer(search_icons_inner(String::as_str(&text)));
     "read_recipe" (id) => answer(read_recipe_on_its_page_inner(&shell.recipes.ports(), id).await);
     "read_expanded_recipe" (id) => {

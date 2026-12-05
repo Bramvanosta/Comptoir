@@ -20,6 +20,7 @@ pub mod purchasing;
 pub mod recipes;
 pub mod sales;
 pub mod shells;
+pub mod station_preferences;
 pub mod updates;
 pub mod venue;
 

@@ -4,19 +4,29 @@
 //! shows. The native menus are checked once by a person (`evidence/18.10.md`, AC2;
 //! `evidence/25.27.md`).
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
+
 use std::collections::HashSet;
 
 use comptoir_lib::PRODUCT_NAME;
-use comptoir_lib::commands::{enable_menu_items_inner, open_recipe_card_menu_inner};
-use comptoir_lib::contract::{CategoryOffered, RecipeCardMenu, ScreenAction};
+use comptoir_lib::commands::{
+    choose_channel_read, choose_labour_read, create_channel_inner, enable_menu_items_inner,
+    open_recipe_card_menu_inner, station_preferences_read,
+};
+use comptoir_lib::contract::{
+    CategoryOffered, ChannelCreation, Labour, RecipeCardMenu, ScreenAction,
+};
 use comptoir_lib::export::EXPORT_MENU_ITEM;
 use comptoir_lib::import::IMPORT_MENU_ITEM;
 use comptoir_lib::menu::{
     APPLICATION_SUBMENU, Behaviour, CHECK_FOR_UPDATES_MENU_ITEM, Entry, FILES_SUBMENU,
-    MENU_ITEM_EVENT, NEW_ARTICLE_MENU_ITEM, NEW_RECIPE_MENU_ITEM, NativeItem,
-    RECIPE_FROM_A_PHOTO_MENU_ITEM, SETTINGS_MENU_ITEM, Submenu, about_shown, is_sent_to_the_window,
-    keys_of, keys_shown, menu_bar,
+    LABOUR_MENU_ITEM, MENU_ITEM_EVENT, NEW_ARTICLE_MENU_ITEM, NEW_RECIPE_MENU_ITEM, NativeItem,
+    Presentation, RECIPE_FROM_A_PHOTO_MENU_ITEM, SETTINGS_MENU_ITEM, Submenu, VIEW_SUBMENU,
+    about_shown, is_sent_to_the_window, keys_of, keys_shown, menu_bar, menu_bar_showing,
 };
+use support::{FIRST_OF_DECEMBER, VenueInMemory};
+use tempfile::TempDir;
 
 /// The bar as titles: each submenu's title, then the titles of its items in order.
 fn titles(bar: &[Submenu]) -> Vec<(String, Vec<String>)> {
@@ -113,6 +123,7 @@ fn ac1_every_submenu_and_item_has_its_french_title() {
                     "Achats",
                     "Activité",
                     "Fiche technique ou édition",
+                    "Avec la main d'oeuvre",
                     "Plein écran",
                 ]),
             ),
@@ -160,6 +171,7 @@ fn cpt_25_27_ac1_the_items_of_the_application_have_their_shortcuts_in_their_menu
                     "Achats ⌘2",
                     "Activité ⌘4",
                     "Fiche technique ou édition ⌘E",
+                    "Avec la main d'oeuvre ⇧⌘L",
                 ]),
             ),
             ("Fenêtre".to_string(), Vec::new()),
@@ -242,7 +254,7 @@ fn the_items_of_editing_are_those_of_the_system() {
         .flat_map(Submenu::items)
         .filter_map(|item| match item.behaviour {
             Behaviour::Native(kind) => Some(kind),
-            Behaviour::Own | Behaviour::Checked => None,
+            Behaviour::Own | Behaviour::Checked | Behaviour::Unchecked => None,
         })
         .collect();
 
@@ -511,6 +523,129 @@ fn cpt_25_27_ac3_the_right_click_on_a_recipe_card_offers_its_actions_and_the_cat
         ])
     );
     assert!(ids.iter().all(|id| is_sent_to_the_window(id)), "{ids:?}");
+}
+
+/// Présentation as titles, from "Fiche technique ou édition" on, each checked item marked and a
+/// submenu's items after its title.
+fn presentation_titles(presentation: &Presentation) -> Vec<String> {
+    let bar = menu_bar_showing(presentation);
+    let view = bar
+        .iter()
+        .find(|submenu| submenu.id == VIEW_SUBMENU)
+        .expect("Présentation");
+    let titles = card_titles(&view.entries);
+    let from = titles
+        .iter()
+        .position(|title| title.starts_with("Fiche technique ou édition"))
+        .expect("Fiche technique ou édition");
+    titles[from..].to_vec()
+}
+
+/// The ids of the channels under "Marge sur le canal".
+fn channel_ids(presentation: &Presentation) -> Vec<String> {
+    let bar = menu_bar_showing(presentation);
+    bar.iter()
+        .flat_map(|submenu| submenu.entries.iter())
+        .filter_map(|entry| match entry {
+            Entry::Submenu(submenu) => Some(submenu.items().map(|item| item.id.clone())),
+            Entry::Item(_) | Entry::Separator => None,
+        })
+        .flatten()
+        .collect()
+}
+
+#[tokio::test]
+async fn cpt_14_8_ac4_presentation_has_labour_checked_as_the_preference_and_the_channels_the_core_lists()
+ {
+    let data = TempDir::new().expect("a data folder");
+    let venue = VenueInMemory::at(FIRST_OF_DECEMBER);
+    let ports = venue.ports();
+    let mut ids = Vec::new();
+    for name in ["Salon de thé", "Commande", "Marché"] {
+        let creation = ChannelCreation {
+            name: name.to_string(),
+        };
+        ids.push(
+            create_channel_inner(&ports, creation)
+                .await
+                .expect("the channel")
+                .id,
+        );
+    }
+
+    let at_first = station_preferences_read(data.path(), &ports)
+        .await
+        .expect("the preferences");
+
+    assert_eq!(
+        presentation_titles(&at_first.presentation),
+        owned(&[
+            "Fiche technique ou édition ⌘E",
+            "✓ Avec la main d'oeuvre",
+            "Marge sur le canal ›",
+            "  Salon de thé",
+            "  Commande",
+            "  Marché",
+            "—",
+            "Plein écran",
+        ])
+    );
+    assert_eq!(keys_of(LABOUR_MENU_ITEM).as_deref(), Some("⇧⌘L"));
+    let channel_items = channel_ids(&at_first.presentation);
+    assert_eq!(
+        channel_items,
+        ids.iter()
+            .map(|id| format!("channel:{id}"))
+            .collect::<Vec<_>>()
+    );
+    assert!(is_sent_to_the_window(LABOUR_MENU_ITEM));
+    assert!(
+        channel_items.iter().all(|id| is_sent_to_the_window(id)),
+        "{channel_items:?}"
+    );
+
+    // Labour left out and Marché chosen, as the button and the pop-up choose them.
+    choose_labour_read(data.path(), &ports, Labour::LeftOut)
+        .await
+        .expect("labour left out");
+    let market = ids[2].parse().expect("an identifier");
+    let chosen = choose_channel_read(data.path(), &ports, market)
+        .await
+        .expect("Marché chosen");
+
+    assert_eq!(
+        presentation_titles(&chosen.presentation),
+        owned(&[
+            "Fiche technique ou édition ⌘E",
+            "Avec la main d'oeuvre ⇧⌘L",
+            "Marge sur le canal ›",
+            "  Salon de thé",
+            "  Commande",
+            "  ✓ Marché",
+            "—",
+            "Plein écran",
+        ])
+    );
+    let labour = menu_bar_showing(&chosen.presentation)
+        .iter()
+        .flat_map(Submenu::items)
+        .find(|item| item.id == LABOUR_MENU_ITEM)
+        .map(|item| item.behaviour);
+    assert_eq!(labour, Some(Behaviour::Unchecked));
+}
+
+#[test]
+fn cpt_14_8_ac4_without_a_channel_marge_sur_le_canal_is_empty() {
+    assert_eq!(
+        presentation_titles(&Presentation::at_first()),
+        owned(&[
+            "Fiche technique ou édition ⌘E",
+            "✓ Avec la main d'oeuvre",
+            "Marge sur le canal ›",
+            "—",
+            "Plein écran",
+        ])
+    );
 }
 
 /// The version `Cargo.toml` declares, read from the file.
