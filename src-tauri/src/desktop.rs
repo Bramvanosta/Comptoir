@@ -15,7 +15,7 @@ use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, WindowEvent
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use crate::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
-use crate::appearance::{AppearanceFile, Theme, appearance_is_choosable_on_macos, theme_of};
+use crate::appearance::{AppearanceFile, Theme, theme_of};
 use crate::assistant::{
     ClaudeKeyCheck, ClaudeSheetReading, Keychain, SipsPreparation, keychain_service,
 };
@@ -163,7 +163,7 @@ pub fn run() {
 #[cfg(target_os = "macos")]
 pub(crate) fn appearance_is_choosable_here() -> bool {
     let version = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
-    appearance_is_choosable_on_macos(version.majorVersion, version.minorVersion)
+    crate::appearance::appearance_is_choosable_on_macos(version.majorVersion, version.minorVersion)
 }
 
 /// Another system has a dark appearance of its own.
