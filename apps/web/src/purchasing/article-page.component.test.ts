@@ -20,6 +20,7 @@ import {
   openTheArticles,
   RECIPES_OF_THE_BUTTER,
 } from "../testing/articles-of-the-mockup.ts";
+import { aCategory } from "../testing/category-builder.ts";
 import {
   answerCommand,
   answerCommandOnceReleased,
@@ -30,6 +31,7 @@ import {
 import { anOffer } from "../testing/offer-builder.ts";
 import { aShownPrice, thePricesOfAnOffer } from "../testing/offer-prices-builder.ts";
 import { quantityOf } from "../testing/quantities.ts";
+import { aRecipe } from "../testing/recipe-builder.ts";
 import { aShownOffer, less, more, same } from "../testing/shown-offer-builder.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import { aSupplier } from "../testing/supplier-builder.ts";
@@ -1068,6 +1070,55 @@ test("Recette rc.5: the name of a supplier takes the whole width of its offer, R
   expect(nameBox?.height).toBeLessThanOrEqual(lineHeight);
   const choose = await line.getByRole("button", { name: /^Retenir/u }).boundingBox();
   expect(choose?.y).toBeGreaterThanOrEqual((nameBox?.y ?? 0) + (nameBox?.height ?? 0));
+});
+
+test("Recette rc.5, entry 27: Sert dans shows each recipe as a row, its icon in the hue of its category, its category and the quantity of the article under its name, the whole row its link", async ({
+  page,
+}) => {
+  const tarts = aCategory().build();
+  const tart = aRecipe()
+    .withId("00000000-0000-4000-8000-00000000b000")
+    .named("Tartelette citron meringuée")
+    .inCategory(tarts)
+    .withIngredient(BUTTER, ["120", "gram", "g"])
+    .build();
+  const dough = aRecipe()
+    .withId("00000000-0000-4000-8000-00000000b010")
+    .named("Pâte sucrée")
+    .withIngredient(BUTTER, ["0,25", "kilogram", "kg"])
+    .build();
+  await openTheArticle(page, "uses-rows", {
+    article: BUTTER,
+    uses: {
+      uses: [
+        { kind: "recipe", id: tart.id, name: tart.name },
+        { kind: "recipe", id: dough.id, name: dough.name },
+      ],
+      recipesShown: "2 recettes",
+    },
+    recipesUsing: [tart, dough],
+    categories: [tarts],
+  });
+
+  const uses = page.getByRole("region", { name: /^Sert dans/u });
+  const rows = uses.getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("Tartes et flans, 120\u00a0g");
+  await expect(rows.nth(1)).toContainText("Sans catégorie, 0,25\u00a0kg");
+  await expect(rows.nth(0).locator(".ui-badge")).toHaveAttribute("data-colour", "gold");
+  await expect(rows.nth(1).locator(".ui-badge")).toHaveAttribute("data-colour", "grey");
+  await expect(uses.getByRole("link", { name: "Tartelette citron meringuée" })).toHaveAttribute(
+    "href",
+    `/recettes/${tart.id}`,
+  );
+  // The chevron, at the end of the row, is under its link.
+  const box = await rows.nth(0).boundingBox();
+  const under = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest("a")?.textContent ?? "",
+    [(box?.x ?? 0) + (box?.width ?? 0) - 8, (box?.y ?? 0) + (box?.height ?? 0) / 2],
+  );
+  expect(under).toBe("Tartelette citron meringuée");
+  await keepScreen(page);
 });
 
 // The states of an article on the screen of the mockup (Prune A, CPT-25.21): its fifteen

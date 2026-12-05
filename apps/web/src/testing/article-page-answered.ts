@@ -2,6 +2,8 @@ import type { Page } from "@playwright/test";
 import type {
   ArticleOnItsPage,
   ArticleUses,
+  Category,
+  RecipeOnItsPage,
   PurchasingInTheSidebar,
   ShownArticle,
   ShownOffer,
@@ -9,6 +11,7 @@ import type {
 } from "../api/bindings.ts";
 import { type ArgumentsOf, answerCommand } from "./command-answers.ts";
 import { aShownPrice, thePricesOfAnOffer } from "./offer-prices-builder.ts";
+import { aRecipe } from "./recipe-builder.ts";
 import { aShownArticle } from "./shown-article-builder.ts";
 
 /** What uses an article when a test gives nothing: no offer, no recipe, as the core writes it. */
@@ -60,6 +63,13 @@ export type ArticleHeld = {
   readonly prices?: ShownPurchasePrices;
   /** What uses it, as the inspector reads it: `NO_USE` unless said. */
   readonly uses?: ArticleUses;
+  /**
+   * The recipes that use it, as "Sert dans" reads each: by default each in no category, with 50 g
+   * of the article.
+   */
+  readonly recipesUsing?: readonly RecipeOnItsPage[];
+  /** The categories of the recipes, as "Sert dans" reads them: none unless said. */
+  readonly categories?: readonly Category[];
 };
 
 /**
@@ -93,10 +103,31 @@ export function rowOf({ article, offers = [] }: ArticleHeld): ShownArticle {
  */
 export function answerTheInspector(
   page: Page,
-  { article, offers = [], prices = ITS_CURRENT_PRICE, uses = NO_USE }: ArticleHeld,
+  {
+    article,
+    offers = [],
+    prices = ITS_CURRENT_PRICE,
+    uses = NO_USE,
+    recipesUsing = [],
+    categories = [],
+  }: ArticleHeld,
 ): readonly ArgumentsOf<"listOffersOfArticle">[] {
   answerCommand(page, { command: "readArticle", arguments: [article.id], answer: article });
   answerCommand(page, { command: "readArticleUses", arguments: [article.id], answer: uses });
+  const recipes = uses.uses.filter(({ kind }) => kind === "recipe");
+  if (recipes.length > 0) {
+    answerCommand(page, {
+      command: "listCategories",
+      arguments: [],
+      answer: { categories: [...categories] },
+    });
+  }
+  for (const { id, name } of recipes) {
+    const recipe =
+      recipesUsing.find((one) => one.id === id) ??
+      aRecipe().withId(id).named(name).withIngredient(article, ["50", "gram", "g"]).build();
+    answerCommand(page, { command: "readRecipe", arguments: [id], answer: recipe });
+  }
   const preferred = offers.find(({ isPreferred }) => isPreferred);
   if (preferred !== undefined) {
     answerCommand(page, {

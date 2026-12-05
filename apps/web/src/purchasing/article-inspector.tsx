@@ -93,7 +93,7 @@ function ShownArticle({
         onChanged={readAgain}
         onSaid={setSaid}
       />
-      <ArticleUsesShown uses={uses.listed} hasFailed={uses.hasFailed} />
+      <ArticleUsesShown articleId={page.article.id} uses={uses.listed} hasFailed={uses.hasFailed} />
       <p className="visually-hidden" role="status">
         {said}
       </p>

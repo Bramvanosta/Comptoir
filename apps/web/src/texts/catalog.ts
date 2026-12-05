@@ -710,6 +710,7 @@ export const catalog = {
         title: "Sert dans",
         none: "Aucune recette ne l'utilise.",
         loadFailed: "Les recettes qui l'utilisent n'ont pas pu être chargées.",
+        noCategory: "Sans catégorie",
       },
     },
   },
