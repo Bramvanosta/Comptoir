@@ -1,5 +1,5 @@
-//! The sales of Profitability on SQLite, in the tables `sale` and `sale_packaging` (migrations 0023
-//! and 0024): a sale names its recipe or its article by a foreign key, exactly one of the two, and
+//! The sales of Profitability on SQLite, in the tables `sale` and `sale_packaging` (migrations 0027
+//! and 0028): a sale names its recipe or its article by a foreign key, exactly one of the two, and
 //! keeps its VAT rate of its own beside its price; its packaging is a row each, in the order of
 //! their positions. A sale is read with its packaging in one statement, so at one time, and back
 //! through the domain: a row the domain refuses is a corrupted one, whose read fails rather than
