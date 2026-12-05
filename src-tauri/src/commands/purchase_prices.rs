@@ -30,8 +30,8 @@ use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 
 /// The purchase prices of the offer that has the identifier, from the latest to the earliest, the
 /// one that is its current price today at the venue, and that day.
-pub async fn list_purchase_prices_of_offer_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn list_purchase_prices_of_offer_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     offer_id: Uuid,
 ) -> Result<OfferPurchasePrices, ErrorDto>
 where
@@ -55,8 +55,8 @@ where
 /// unit of the figure of the section, the unit price it gives the article, and with its change
 /// from the one before it (recette rc.5, entry 32); a pack that does not convert to the unit of
 /// the article leaves them in the amounts of the pack.
-pub async fn list_shown_purchase_prices_of_offer_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn list_shown_purchase_prices_of_offer_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     offer_id: Uuid,
 ) -> Result<ShownPurchasePrices, ErrorDto>
 where
@@ -137,8 +137,8 @@ impl UnitOfTheFigure {
 /// The unit of the figure of the prices of the offer that has the identifier, one of its prices
 /// given: the reference unit of its article, when its pack converts to it; none when it does not,
 /// or without a price, the prices then said in the amounts of the pack.
-async fn unit_of_the_figure<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+async fn unit_of_the_figure<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     offer_id: Uuid,
     any_price: Option<&purchasing::PurchasePrice>,
 ) -> Result<Option<UnitOfTheFigure>, ErrorDto>
@@ -245,8 +245,8 @@ fn marks_between(first: &CalendarDay, today: &CalendarDay) -> Vec<MarkOfTheAxis>
 }
 
 /// The prices of the offer that has the identifier, or its refusal.
-async fn prices_of_offer<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+async fn prices_of_offer<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     offer_id: Uuid,
 ) -> Result<purchasing::PurchasePricesOfOffer, ErrorDto>
 where
@@ -272,8 +272,8 @@ where
 
 /// Adds a dated purchase price to the offer that has the identifier, its creation journaled with
 /// the actor of the ports.
-pub async fn add_purchase_price_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn add_purchase_price_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     offer_id: Uuid,
     addition: PurchasePriceAddition,
 ) -> Result<PurchasePrice, ErrorDto>
@@ -317,8 +317,8 @@ where
 
 /// Corrects the amount of the purchase price that has the identifier, the correction journaled
 /// with the actor of the ports.
-pub async fn correct_purchase_price_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn correct_purchase_price_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
     correction: PurchasePriceCorrection,
 ) -> Result<PurchasePrice, ErrorDto>
@@ -352,8 +352,8 @@ pub(super) fn amount_refused(message: &str) -> ErrorDto {
 
 /// Removes the purchase price that has the identifier, its deletion journaled with the actor of
 /// the ports.
-pub async fn remove_purchase_price_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn remove_purchase_price_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
 ) -> Result<(), ErrorDto>
 where

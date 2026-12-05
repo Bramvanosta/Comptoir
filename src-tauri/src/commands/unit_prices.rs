@@ -18,8 +18,8 @@ use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 
 /// The unit price of the article that has the identifier, from the current price of its preferred
 /// offer today at the venue, or why it has none.
-pub async fn read_unit_price_of_article_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn read_unit_price_of_article_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     article_id: Uuid,
 ) -> Result<ArticleUnitPrice, ErrorDto>
 where

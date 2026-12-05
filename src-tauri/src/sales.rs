@@ -1,19 +1,20 @@
 //! Where a recipe or an article is sold, as Recipes and Purchasing ask it before they delete it,
 //! change the yield of a recipe, or make an article packaging or dosed in a mass or a volume
 //! (CPT-13.2), and where an article is packaging, as Purchasing asks it before it deletes it or
-//! changes its type or its unit (CPT-13.4). Until CPT-13.9 composes the sales Profitability keeps
-//! on SQLite (CPT-13.7) for them, they answer that nothing is sold anywhere: every deletion and
-//! every change goes on as in M1.
+//! changes its type or its unit (CPT-13.4): read from the sales of Profitability through the
+//! stores of the unit that deletes or changes it (`SalesOfProfitability`, CPT-13.9), under its
+//! write lock, so that a sale or a packaging made meanwhile is either met there or meets the
+//! recipe or the article as that unit leaves it. Recipes and Purchasing never name Profitability:
+//! a channel is restated here in the words of each.
 //!
 //! The products to sell as Profitability asks them of Recipes and Purchasing in the unit that sells
 //! a product or packs it (CPT-13.8): a recipe with its name and the unit of its yield, an article
 //! with its name, its type and the unit it is dosed in, each read for a change through the stores
 //! of that unit, so that the write lock of the unit keeps it as it is read until the unit ends.
 
-use std::marker::PhantomData;
-
 use comptoir_profitability::{
-    ArticleToSell, ArticleTypeToSell, Product, ProductToSell, ProductsToSell, RecipeToSell,
+    ArticleToSell, ArticleTypeToSell, Channel, Product, ProductToSell, ProductsToSell,
+    RecipeToSell, SaleRepository,
 };
 use comptoir_purchasing::{ArticleRepository, ArticleSales, ArticleType};
 use comptoir_recipes::{RecipeRepository, RecipeSales};
@@ -23,51 +24,70 @@ use uuid::Uuid;
 use crate::purchasing::SqliteFailure;
 use crate::recipes::RecipesAndPurchasing;
 
-/// The sales as Recipes and Purchasing read them until CPT-13.9: none. The error is that of the
-/// stores it is asked through, which it never reads.
-pub struct SoldOnNoChannel<E>(PhantomData<fn() -> E>);
+/// The sales of Profitability as Recipes and Purchasing read them, through the stores `S` of the
+/// unit that deletes or changes a recipe or an article: the channels it is sold on, and those an
+/// article packs a product on, each by its identifier and its name as it is written now.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SalesOfProfitability;
 
-impl<E> SoldOnNoChannel<E> {
-    pub fn new() -> Self {
-        Self(PhantomData)
+/// A channel of Profitability by its identifier and its name, as Recipes names it.
+fn as_recipes_name_it(channel: &Channel) -> comptoir_recipes::NamedChannel {
+    comptoir_recipes::NamedChannel {
+        id: Uuid::from(channel.id()).into(),
+        name: channel.name().value().to_string(),
     }
 }
 
-impl<E> Default for SoldOnNoChannel<E> {
-    fn default() -> Self {
-        Self::new()
+/// A channel of Profitability by its identifier and its name, as Purchasing names it.
+fn as_purchasing_names_it(channel: &Channel) -> comptoir_purchasing::NamedChannel {
+    comptoir_purchasing::NamedChannel {
+        id: Uuid::from(channel.id()).into(),
+        name: channel.name().value().to_string(),
     }
 }
 
-impl<S, E> RecipeSales<S> for SoldOnNoChannel<E> {
-    type Error = E;
+impl<S> RecipeSales<S> for SalesOfProfitability
+where
+    S: SaleRepository,
+{
+    type Error = S::Error;
 
     async fn channels_selling_recipe(
         &self,
-        _: &mut S,
-        _: comptoir_recipes::RecipeId,
-    ) -> Result<Vec<comptoir_recipes::NamedChannel>, E> {
-        Ok(Vec::new())
+        stores: &mut S,
+        id: comptoir_recipes::RecipeId,
+    ) -> Result<Vec<comptoir_recipes::NamedChannel>, S::Error> {
+        let product = Product::Recipe(Uuid::from(id).into());
+        let channels = stores.channels_selling_for_change(product).await?;
+        Ok(channels.iter().map(as_recipes_name_it).collect())
     }
 }
 
-impl<S, E> ArticleSales<S> for SoldOnNoChannel<E> {
-    type Error = E;
+impl<S> ArticleSales<S> for SalesOfProfitability
+where
+    S: SaleRepository,
+{
+    type Error = S::Error;
 
     async fn channels_selling_article(
         &self,
-        _: &mut S,
-        _: comptoir_purchasing::ArticleId,
-    ) -> Result<Vec<comptoir_purchasing::NamedChannel>, E> {
-        Ok(Vec::new())
+        stores: &mut S,
+        id: comptoir_purchasing::ArticleId,
+    ) -> Result<Vec<comptoir_purchasing::NamedChannel>, S::Error> {
+        let product = Product::Article(Uuid::from(id).into());
+        let channels = stores.channels_selling_for_change(product).await?;
+        Ok(channels.iter().map(as_purchasing_names_it).collect())
     }
 
     async fn channels_using_article_as_packaging(
         &self,
-        _: &mut S,
-        _: comptoir_purchasing::ArticleId,
-    ) -> Result<Vec<comptoir_purchasing::NamedChannel>, E> {
-        Ok(Vec::new())
+        stores: &mut S,
+        id: comptoir_purchasing::ArticleId,
+    ) -> Result<Vec<comptoir_purchasing::NamedChannel>, S::Error> {
+        let channels = stores
+            .channels_packed_with_for_change(Uuid::from(id).into())
+            .await?;
+        Ok(channels.iter().map(as_purchasing_names_it).collect())
     }
 }
 
