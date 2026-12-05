@@ -49,10 +49,10 @@ pub use component_proposals::{
     ComponentProposal, ComponentProposals, IngredientProposal, RecipeProposal,
 };
 pub use costs::{
-    ConversionMissing, ConversionMissingReason, CostLine, CostLineOnItsPage, CostUnitPrice,
-    Missing, MissingIngredientLine, MissingItem, MissingLineOnItsPage, MissingOfALine,
-    MissingOnItsPage, MissingPrice, NestedRecipeLine, PricedIngredientLine, PricedLineOnItsPage,
-    RecipeCost, RecipeCostOnItsPage, RecipeCosts, ShareOfALine,
+    ConversionMissing, ConversionMissingReason, CostLine, CostLineOnItsPage, CostPart,
+    CostUnitPrice, Missing, MissingIngredientLine, MissingItem, MissingLineOnItsPage,
+    MissingOfALine, MissingOnItsPage, MissingPrice, NestedRecipeLine, PricedIngredientLine,
+    PricedLineOnItsPage, RecipeCost, RecipeCostOnItsPage, RecipeCosts, ShareOfALine,
 };
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
 pub use exports::LastExportShown;

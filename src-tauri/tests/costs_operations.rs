@@ -179,13 +179,17 @@ fn reads_neither_the_articles_nor_the_offers_for_the_cost_of_a_recipe_no_recipe_
 }
 
 /// The names of the example articles, by their number.
-const ARTICLES: [&str; 6] = [
+const ARTICLES: [&str; 10] = [
     "",
     "Farine exemple",
     "Sucre exemple",
     "Beurre exemple",
     "Vanille exemple",
     "Œuf exemple",
+    "Lait exemple",
+    "Crème exemple",
+    "Sel exemple",
+    "Levure exemple",
 ];
 
 /// An article of the example pastry shop dosed in `unit`, named by its number, with a preferred
@@ -287,10 +291,18 @@ fn on_its_page(kept: Kept, id: Uuid) -> Result<Value, ErrorDto> {
         .map(|cost| serde_json::to_value(cost).expect("the cost as JSON"))
 }
 
-fn a_priced_line(component: u128, cost: &str, share: Value) -> Value {
+fn a_priced_line(component: u128, cost: &str) -> Value {
     json!({
         "componentId": example_id(component).to_string(),
         "outcome": "priced",
+        "costShown": cost,
+    })
+}
+
+fn a_part(component: Option<u128>, name: &str, cost: &str, share: Value) -> Value {
+    json!({
+        "componentId": component.map(|last| example_id(last).to_string()),
+        "name": name,
         "costShown": cost,
         "share": share,
     })
@@ -312,16 +324,22 @@ fn cpt_23_8_ac2_answers_the_total_the_cost_per_unit_and_each_line_its_cost_its_s
             "isIncomplete": false,
             // The shares said for assistive technology, each by the name of its line.
             "sharesShown": "Farine exemple 67\u{A0}%, Sucre exemple 18\u{A0}%, P\u{E2}te exemple 15\u{A0}%",
-            "lines": [
-                a_priced_line(0x5_0001, "6,15\u{A0}\u{20AC}", json!({
+            // The parts of the bar, the costliest first.
+            "parts": [
+                a_part(Some(0x5_0001), "Farine exemple", "6,15\u{A0}\u{20AC}", json!({
                     "shown": "67\u{A0}%", "drawnStart": "0", "drawnWidth": "66.85",
                 })),
-                a_priced_line(0x5_0002, "1,66\u{A0}\u{20AC}", json!({
+                a_part(Some(0x5_0002), "Sucre exemple", "1,66\u{A0}\u{20AC}", json!({
                     "shown": "18\u{A0}%", "drawnStart": "66.85", "drawnWidth": "18.04",
                 })),
-                a_priced_line(0x6_0002, "1,39\u{A0}\u{20AC}", json!({
+                a_part(Some(0x6_0002), "P\u{E2}te exemple", "1,39\u{A0}\u{20AC}", json!({
                     "shown": "15\u{A0}%", "drawnStart": "84.89", "drawnWidth": "15.11",
                 })),
+            ],
+            "lines": [
+                a_priced_line(0x5_0001, "6,15\u{A0}\u{20AC}"),
+                a_priced_line(0x5_0002, "1,66\u{A0}\u{20AC}"),
+                a_priced_line(0x6_0002, "1,39\u{A0}\u{20AC}"),
             ],
             "missing": [],
         }))
@@ -401,7 +419,7 @@ fn cpt_23_8_ac2_answers_a_line_without_a_price_and_a_line_that_does_not_convert_
             "misses": "conversion",
         })
     );
-    assert_eq!(cost["lines"][0]["share"]["shown"], json!("67\u{A0}%"));
+    assert_eq!(cost["parts"][0]["share"]["shown"], json!("67\u{A0}%"));
 }
 
 #[test]
@@ -432,14 +450,66 @@ fn cpt_23_8_ac2_draws_no_share_when_the_total_is_zero() {
         [
             cost["totalShown"].clone(),
             cost["perShown"].clone(),
-            cost["lines"][0].clone()
+            cost["lines"][0].clone(),
+            cost["parts"].clone()
         ],
         [
             json!("0,00\u{A0}\u{20AC}"),
             json!("par kg"),
-            a_priced_line(0x5_0001, "0,00\u{A0}\u{20AC}", Value::Null),
+            a_priced_line(0x5_0001, "0,00\u{A0}\u{20AC}"),
+            json!([]),
         ]
     );
+}
+
+#[test]
+fn the_bar_of_a_cost_of_more_than_six_lines_shows_the_five_costliest_and_the_others_together() {
+    let mut kept = Kept::default();
+    let mut more = Vec::new();
+    for (number, cents) in [(6, 100), (7, 50), (8, 20), (9, 10)] {
+        kept = holding_an_article(kept, number, Unit::Kilogram, Some((a_kilogram(), cents)));
+        more.push(
+            a_component()
+                .with_id(example_id(0x5_0000 + number).into())
+                .of(article_id(number).into())
+                .measuring(a_kilogram())
+                .at(i64::try_from(number).expect("a small number")),
+        );
+    }
+
+    let cost = on_its_page(a_tart_of(kept, more), recipe_id(1)).expect("the cost");
+
+    let parts = cost["parts"].as_array().expect("the parts");
+    let named: Vec<(&Value, &Value)> = parts
+        .iter()
+        .map(|part| (&part["name"], &part["costShown"]))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            (&json!("Farine exemple"), &json!("6,15\u{A0}\u{20AC}")),
+            (&json!("Sucre exemple"), &json!("1,66\u{A0}\u{20AC}")),
+            (&json!("P\u{E2}te exemple"), &json!("1,39\u{A0}\u{20AC}")),
+            (&json!("Lait exemple"), &json!("1,00\u{A0}\u{20AC}")),
+            (&json!("Cr\u{E8}me exemple"), &json!("0,50\u{A0}\u{20AC}")),
+            (&json!("2 autres composants"), &json!("0,30\u{A0}\u{20AC}")),
+        ]
+    );
+    assert_eq!(parts[5]["componentId"], Value::Null);
+    // The last part ends the bar.
+    let start: f64 = parts[5]["share"]["drawnStart"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let width: f64 = parts[5]["share"]["drawnWidth"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((start + width - 100.0).abs() < 0.001);
+    // Every line is still answered, in the order of the components.
+    assert_eq!(cost["lines"].as_array().map(Vec::len), Some(7));
 }
 
 #[test]

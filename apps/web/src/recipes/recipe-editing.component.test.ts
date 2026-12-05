@@ -1160,6 +1160,32 @@ test("CPT-07.6 AC3: a recipe with four priced components shows its cost per piec
   await keepScreen(page);
 });
 
+test("A long recipe's cost shows the parts the core gives, the others together last, in the bar and in its legend", async ({
+  page,
+}) => {
+  const cost = costOfThePricedTart();
+  const withTheOthers: RecipePageHeld = {
+    ...THE_PRICED_TART,
+    cost: {
+      ...cost,
+      parts: [
+        ...cost.parts,
+        {
+          componentId: null,
+          name: "19 autres composants",
+          costShown: "2,40 €",
+          share: { shown: "4 %", drawnStart: "96", drawnWidth: "4" },
+        },
+      ],
+    },
+  };
+  await openTheFullTart(page, "default", withTheOthers);
+
+  await expect(costBar(page).locator("rect")).toHaveCount(5);
+  await expect(costBar(page).locator("rect").last()).toHaveAttribute("x", "96");
+  await expect(legend(page).last()).toHaveText("19 autres composants2,40 €");
+});
+
 test("CPT-07.6 AC4, CPT-25.17 AC2: an incomplete recipe has its line without a price in a warning, and its inspector says what the cost is at least and each article it misses, whose Donner un prix opens it in Articles", async ({
   page,
 }) => {

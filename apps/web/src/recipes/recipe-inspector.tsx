@@ -13,50 +13,14 @@ import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate } from "react-router";
 import { Path } from "../routes/paths.ts";
-import { nameOfComponent } from "./component-line.tsx";
 import type { RecipeShown } from "./recipe-page.ts";
 
 type Cost = RecipeShown["cost"];
 type Missing = Cost["missing"][number];
-type CostLine = Cost["lines"][number];
+type Part = Cost["parts"][number];
 
 /** How many colours the parts of the bar take in turn: the tokens `--seg-1` to `--seg-4`. */
 const COLOURS_OF_THE_BAR = 4;
-
-type Share = NonNullable<Extract<CostLine, { readonly outcome: "priced" }>["share"]>;
-
-/**
- * A part of the cost: the line of a component that has a cost and a share of the total, with the
- * name of its component.
- */
-type Part = {
-  readonly id: string;
-  readonly name: string;
-  readonly costShown: string;
-  readonly share: Share;
-};
-
-/**
- * The parts of the cost, in the order of the components: a line that misses has none, and none has
- * one when the total is nothing.
- */
-function partsOf({ recipe, cost }: RecipeShown): readonly Part[] {
-  const nameOf = new Map(
-    recipe.components.map((component) => [component.id, nameOfComponent(component)]),
-  );
-  return cost.lines.flatMap((line) =>
-    line.outcome === "priced" && line.share !== null
-      ? [
-          {
-            id: line.componentId,
-            name: nameOf.get(line.componentId) ?? "",
-            costShown: line.costShown,
-            share: line.share,
-          },
-        ]
-      : [],
-  );
-}
 
 /**
  * The bar of what each component weighs in the cost, one part per priced line, where the core
@@ -79,9 +43,9 @@ function CostBar({
       viewBox="0 0 100 10"
       preserveAspectRatio="none"
     >
-      {parts.map(({ id, share }, place) => (
+      {parts.map(({ componentId, share }, place) => (
         <rect
-          key={id}
+          key={componentId ?? "others"}
           x={share.drawnStart}
           y={0}
           width={share.drawnWidth}
@@ -175,7 +139,7 @@ export function RecipeInspector({
 }): ReactElement {
   const { t } = useTranslation();
   const { cost } = shown;
-  const parts = partsOf(shown);
+  const { parts } = cost;
   return (
     <Inspector label={t("recipes.page.inspector")}>
       <section className="recipe-cost" aria-labelledby="cost-heading">
@@ -191,8 +155,8 @@ export function RecipeInspector({
           <>
             <CostBar parts={parts} sharesShown={cost.sharesShown} />
             <ul className="recipe-cost-legend" aria-label={t("recipes.page.cost.legend")}>
-              {parts.map(({ id, name, costShown }, place) => (
-                <li key={id}>
+              {parts.map(({ componentId, name, costShown }, place) => (
+                <li key={componentId ?? "others"}>
                   <b data-part={(place % COLOURS_OF_THE_BAR) + 1} />
                   <span>{name}</span>
                   <span className="recipe-cost-amount">{costShown}</span>

@@ -544,6 +544,18 @@ export type Conversion = "pieceWeight" | "litreWeight";
 export type CostLineOnItsPage = PricedLineOnItsPage | MissingLineOnItsPage;
 
 /**
+ *  A part of the bar of a cost and of its legend: a line that has a cost, by its component and its
+ *  name, or the other lines together, `componentId` `null` and named by their number
+ *  (`19 autres composants`); its cost written and its share.
+ */
+export type CostPart = {
+	componentId: string | null,
+	name: string,
+	costShown: string,
+	share: ShareOfALine,
+};
+
+/**
  *  An exact amount in euros, excluding tax, never rounded, of the quantity `per`: one kilogram,
  *  one litre or one piece. The unit price of a line, the cost per unit of a recipe.
  */
@@ -1190,14 +1202,12 @@ export type Priced = "priced";
 
 /**
  *  A line that has a cost, an ingredient or a nested recipe, as the page of its recipe shows it:
- *  its cost written (`6,15 €`), and its share, `null` when the total is nothing, which no share
- *  is of.
+ *  its cost written (`6,15 €`).
  */
 export type PricedLineOnItsPage = {
 	componentId: string,
 	outcome: Priced,
 	costShown: string,
-	share: ShareOfALine | null,
 };
 
 /**  A purchase price: the dated price of an offer, the amount of its pack from `date`. */
@@ -1371,7 +1381,9 @@ export type RecipeComponent = {
  *  yield (`0,77 €`, `0,0045 €` below a cent), what comes before it when the cost is incomplete
  *  (`au moins`, `null` otherwise) and that quantity (`par pièce`, `par kg`), whether it is
  *  incomplete, the shares of the bar said for assistive technology (`Crème citron 67 %, Pâte
- *  sucrée 18 %`, empty without a share), each line, and each article it misses, said.
+ *  sucrée 18 %`, empty without a share), the parts of the bar, the costliest first, five of them
+ *  and the others together when there are more than six, none when the total is nothing, each
+ *  line, and each article it misses, said.
  */
 export type RecipeCostOnItsPage = {
 	recipeId: string,
@@ -1381,6 +1393,7 @@ export type RecipeCostOnItsPage = {
 	perShown: string,
 	isIncomplete: boolean,
 	sharesShown: string,
+	parts: CostPart[],
 	lines: CostLineOnItsPage[],
 	missing: MissingOnItsPage[],
 };

@@ -7,6 +7,7 @@ import type {
 
 type Named = { readonly id: string; readonly name: string };
 type Line = RecipeCostOnItsPage["lines"][number];
+type Part = RecipeCostOnItsPage["parts"][number];
 
 /**
  * The share of a line as the core writes it: in whole percent, then where its part of the bar
@@ -40,6 +41,7 @@ class RecipeCostBuilder {
   #isIncomplete = false;
   #sharesShown = "";
   #lines: readonly Line[] = [];
+  #parts: readonly Part[] = [];
   #missing: readonly MissingOnItsPage[] = [];
 
   /** The recipe costed. */
@@ -77,19 +79,23 @@ class RecipeCostBuilder {
     return this;
   }
 
-  /** The line of a component priced, in the order given: its cost written and its share. */
+  /**
+   * The line of a component priced, in the order given, its cost written; with a share, its part
+   * of the bar too, after the parts given before, named by its article or its recipe.
+   */
   withLine(component: ComponentOnItsPage, costShown: string, share: LineShare | null = null): this {
-    const [shown, drawnStart, drawnWidth] = share ?? [];
-    const line: Line = {
-      componentId: component.id,
-      outcome: "priced",
-      costShown,
-      share:
-        shown === undefined || drawnStart === undefined || drawnWidth === undefined
-          ? null
-          : { shown, drawnStart, drawnWidth },
-    };
-    this.#lines = [...this.#lines, line];
+    this.#lines = [...this.#lines, { componentId: component.id, outcome: "priced", costShown }];
+    if (share !== null) {
+      const name =
+        component.kind === "ingredient" ? component.ingredient.name : component.recipe.name;
+      this.#parts = [...this.#parts, partOf(component.id, name, costShown, share)];
+    }
+    return this;
+  }
+
+  /** The other lines together, the last part of the bar: `19 autres composants`. */
+  withTheOthers(name: string, costShown: string, share: LineShare): this {
+    this.#parts = [...this.#parts, partOf(null, name, costShown, share)];
     return this;
   }
 
@@ -125,8 +131,18 @@ class RecipeCostBuilder {
       perShown: this.#perShown,
       isIncomplete: this.#isIncomplete,
       sharesShown: this.#sharesShown,
+      parts: [...this.#parts],
       lines: [...this.#lines],
       missing: [...this.#missing],
     };
   }
+}
+
+function partOf(
+  componentId: string | null,
+  name: string,
+  costShown: string,
+  [shown, drawnStart, drawnWidth]: LineShare,
+): Part {
+  return { componentId, name, costShown, share: { shown, drawnStart, drawnWidth } };
 }
