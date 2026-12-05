@@ -90,6 +90,8 @@ export const catalog = {
       notLoaded: "Les recettes n'ont pas pu être chargées",
       search: "Chercher une recette",
       noMatch: "Aucune recette ne correspond.",
+      // The right click on a card, "Changer de catégorie", when the change did not go through.
+      notMoved: "La recette «\u202f{{name}}\u202f» n'a pas changé de catégorie. {{why}}",
       newRecipe: "Nouvelle recette",
       // The menu of Nouvelle recette, while the reading of a photo is on (CPT-24.8, CPT-25.23).
       emptyRecipe: "Recette vide",

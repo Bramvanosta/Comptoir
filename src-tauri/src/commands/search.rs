@@ -16,6 +16,7 @@ use crate::contract::{
     SearchResult, SearchResults, ShownArticle, ShownCostPerUnit, ShownRecipe, ShownUnitPrice,
 };
 use crate::journal::JournalPorts;
+use crate::menu::{NEW_ARTICLE_MENU_ITEM, NEW_RECIPE_MENU_ITEM, SETTINGS_MENU_ITEM, keys_of};
 use crate::profitability::CostsPorts;
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 use crate::recipes::RecipesPorts;
@@ -27,12 +28,13 @@ const MOST_RECENT: usize = 5;
 /// How far back in the journal the recent recipes are looked for.
 const ENTRIES_LOOKED_AT: usize = 500;
 
-/// An action with its name, the key of its icon and its keys written, in the order it is listed.
+/// An action with its name, the key of its icon and the item of the menu bar that does the same,
+/// whose keys it shows, in the order it is listed.
 struct ActionListed {
     action: PaletteAction,
     name: &'static str,
     icon: &'static str,
-    keys: Option<&'static str>,
+    menu_item: Option<&'static str>,
 }
 
 const ACTIONS: [ActionListed; 6] = [
@@ -40,37 +42,37 @@ const ACTIONS: [ActionListed; 6] = [
         action: PaletteAction::NewRecipe,
         name: "Nouvelle recette",
         icon: "plus",
-        keys: Some("⌘N"),
+        menu_item: Some(NEW_RECIPE_MENU_ITEM),
     },
     ActionListed {
         action: PaletteAction::NewArticle,
         name: "Nouvel article",
         icon: "plus",
-        keys: Some("⇧⌘N"),
+        menu_item: Some(NEW_ARTICLE_MENU_ITEM),
     },
     ActionListed {
         action: PaletteAction::NewSupplier,
         name: "Nouveau fournisseur",
         icon: "plus",
-        keys: None,
+        menu_item: None,
     },
     ActionListed {
         action: PaletteAction::Export,
         name: "Exporter les données…",
         icon: "download",
-        keys: None,
+        menu_item: None,
     },
     ActionListed {
         action: PaletteAction::Import,
         name: "Importer des données…",
         icon: "package-open",
-        keys: None,
+        menu_item: None,
     },
     ActionListed {
         action: PaletteAction::Settings,
         name: "Réglages…",
         icon: "settings",
-        keys: Some("⌘,"),
+        menu_item: Some(SETTINGS_MENU_ITEM),
     },
 ];
 
@@ -303,7 +305,7 @@ fn action_result(listed: &ActionListed) -> SearchResult {
     SearchResult {
         found: Found::Action {
             action: listed.action,
-            keys_shown: listed.keys.map(str::to_string),
+            keys_shown: listed.menu_item.and_then(keys_of),
         },
         icon: listed.icon.to_string(),
         name: listed.name.to_string(),

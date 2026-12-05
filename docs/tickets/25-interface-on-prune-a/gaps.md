@@ -435,7 +435,7 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 ### G-25.25-2
 - Ticket: CPT-25.25
 - Gap: "Saisir un nouveau prix ⌥⌘P" is not listed: it needs an article.
-- Followed: Keep it for an article's menus (CPT-25.27).
+- Followed: Keep it for an article's menus (CPT-25.27); done in CPT-25.27: the menu Article holds "Saisir un nouveau prix… ⌥⌘P", greyed but on an article, and the palette keeps to the actions that need no page.
 - Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
 - Built: evidence/25.25/recipes-list-palette-light-1280.png
 
@@ -470,7 +470,7 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 ### G-25.25-7
 - Ticket: CPT-25.25
 - Gap: "Nouvel article" shows ⇧⌘N (P-4) while the menu gives ⇧⌘N to "Nouvelle recette depuis une photo".
-- Followed: Settle it in CPT-25.27.
+- Followed: Settle it in CPT-25.27; done in CPT-25.27, following the mockup of the menus: "Nouvel article" takes ⇧⌘N in Fichier and the photo ⌥⌘N, and the palette reads its keys from the menu bar (G-25.27-2).
 - Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
 - Built: evidence/25.25/recipes-list-palette-light-1280.png
 
@@ -517,6 +517,85 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: Keep the whole page in the screenshot, as the light ones do.
 - Mockup: assets/25.26/mockup-recipes-list-default-dark-1280.png
 - Built: evidence/25.26/recipes-list-default-dark-1280.png
+
+## CPT-25.27, the menus and the right click
+
+### G-25.27-1
+- Ticket: CPT-25.27
+- Gap: The menu Comptoir has no "Rechercher les mises à jour…".
+- Followed: Leave it to CPT-25.29, whose window of the notes it opens (P-25).
+- Mockup: assets/25.27/mockup-menus-file-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-2
+- Ticket: CPT-25.27
+- Gap: Fichier has no "Nouvelle fenêtre ⌥⌘N" (P-8); in its place it holds "Nouvelle recette depuis une photo… ⌥⌘N", the item of IA1 the mockup does not draw, its ⇧⌘N given to "Nouvel article" as the mockup draws it.
+- Followed: Keep the photo in Fichier under ⌥⌘N, the keys the new window leaves free.
+- Mockup: assets/25.27/mockup-menus-file-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-3
+- Ticket: CPT-25.27
+- Gap: Recette has no "Monter ⌥⌘↑", "Descendre ⌥⌘↓", "Donner un prix sur un canal…" nor "Ajouter un emballage…": P-4 takes only "Ajouter un composant" and "Ajouter une étape", the channel and the packaging being M2.
+- Followed: Keep them out until their milestones.
+- Mockup: assets/25.27/mockup-menus-file-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-4
+- Ticket: CPT-25.27
+- Gap: Article holds "Saisir un nouveau prix… ⌥⌘P" alone: "Ajouter une offre… ⌥⌘O", "Retenir cette offre" and "Voir les recettes qui l'utilisent" are not among the items of P-4.
+- Followed: Keep them out; "Saisir un nouveau prix…" is in, for G-25.25-2.
+- Mockup: assets/25.27/mockup-menus-file-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-5
+- Ticket: CPT-25.27
+- Gap: Aide is empty, with the search field macOS gives it: no "Aide de Comptoir", "Raccourcis clavier ⌘/" nor "Brancher un assistant…" (the help is out of P-4).
+- Followed: Keep it empty until the help has a milestone.
+- Mockup: assets/25.27/mockup-menus-file-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-6
+- Ticket: CPT-25.27
+- Gap: Édition says the system's "Annuler", not "Annuler la suppression de Crème citron": the undo through the journal is M3.
+- Followed: Keep the system's undo.
+- Mockup: assets/25.27/mockup-menus-edit-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-7
+- Ticket: CPT-25.27
+- Gap: Présentation has no "Rentabilité ⌘3", "Avec la main d'oeuvre ⇧⌘L", "Marge sur le canal ›" (M2), nor "Masquer la barre latérale ⌃⌘S" and "Masquer l'inspecteur ⌥⌘I", which P-4 does not take.
+- Followed: Keep them out; ⌘3 stays free for Rentabilité.
+- Mockup: assets/25.27/mockup-menus-edit-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-8
+- Ticket: CPT-25.27
+- Gap: Fenêtre has no "Afficher l'onglet suivant" nor "Fusionner toutes les fenêtres": no tabs and no second window (P-8).
+- Followed: Keep them out; "Tout ramener au premier plan" is in.
+- Mockup: assets/25.27/mockup-menus-edit-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-9
+- Ticket: CPT-25.27
+- Gap: The right click on a card has no "Ouvrir dans une nouvelle fenêtre ⌘↩" (P-8); "Supprimer…" is written "Supprimer", since no question follows (P-16); "Changer de catégorie ›", whose submenu the mockup does not open, lists the categories with the recipe's own checked.
+- Followed: Keep the menu so.
+- Mockup: assets/25.27/mockup-recipes-list-right-click-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-10
+- Ticket: CPT-25.27
+- Gap: About says "© 2026 Bram van Osta" (P-21) where the mockup writes "© 2026 Exemple", and the build is the abbreviated commit, as "Version 0.1.0 (a1b2c3d)", where the mockup draws a number, "(12)": the application has no build number.
+- Followed: Keep the commit as the build until a release numbers its builds.
+- Mockup: assets/25.27/mockup-about-light-1280.png
+- Built: evidence/25.27.md (the native About panel, checked once on the Mac)
+
+### G-25.27-11
+- Ticket: CPT-25.27
+- Gap: The menu of "Nouvelle recette" says "Depuis une photo… ⌥⌘N", where the mockup of CPT-25.23 draws ⇧⌘N: the keys follow the item of Fichier (G-25.27-2).
+- Followed: Keep ⌥⌘N, the keys of the menu bar.
+- Mockup: assets/25.23/mockup-recipes-list-new-menu-light-1280.png
+- Built: evidence/25.27/recipes-list-new-recipe-menu-light-1280.png
 
 ## CPT-25.28, the Réglages window
 

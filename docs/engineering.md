@@ -809,7 +809,11 @@ structure once through JSON as the IPC carries them, the last answer given winni
 and the arguments the window sends are those the function of the bindings writes, run once in
 the test's process against a stand-in that keeps the call. A command the test did not answer
 is refused in the page as Tauri refuses one (a call not answered, for the client) and fails
-the test, naming the command of the core and its arguments. What is not held: a test that exposes a function of its own to the page or defines
+the test, naming the command of the core and its arguments. But `enable_menu_items`, by which a screen tells
+the shell which items of the menu bar apply: the stage answers it to every screen, having no menu
+bar (`answerEveryCall`), and a test that reads what a screen told answers the call it expects after
+it (CPT-25.27). An item of a native menu is chosen in a test as the shell tells the window, by
+`chooseInTheMenu` of `src/testing/menu-chosen.ts`. What is not held: a test that exposes a function of its own to the page or defines
 the global itself in an init script, each a line a review sees. The screens are compared
 with no reference, which stays for the components: the two kinds are told apart by their
 package (`packages/ui` compared, `apps/web` not). `pnpm check:component` runs both in the

@@ -11,7 +11,11 @@ import {
 } from "@comptoir/browser-testing";
 import { expect, type Page } from "@playwright/test";
 import { Path } from "../routes/paths.ts";
-import { keepTheCommandsForTypedAnswers, standInForTheIpc } from "./command-answers.ts";
+import {
+  answerEveryCall,
+  keepTheCommandsForTypedAnswers,
+  standInForTheIpc,
+} from "./command-answers.ts";
 import { AreaFixturePath, BARE_FIXTURE_PATH, FixturePath } from "./stage/fixture-paths.ts";
 
 const VITE_CONFIGURATION = fileURLToPath(new URL("../../vite.stage.config.ts", import.meta.url));
@@ -112,13 +116,16 @@ const windowsOfShownScreens = new WeakMap<Page, WindowSize>();
  * the page of the product, and its page records what the browser refuses under that policy (see
  * `testOfABuiltPage`). The page has the global Tauri defines in its webview, whose `invoke` hands
  * each command to the test, which answers it with the typed answers of command-answers.ts; a
- * command it answered nothing to fails, and fails the test, with its name and its arguments.
+ * command it answered nothing to fails, and fails the test, with its name and its arguments; but
+ * `enable_menu_items`, which the stage answers to every screen, having no menu bar.
  */
 export const test = testOfTheStage.extend({
   page: async ({ page }, use) => {
     const unanswered: string[] = [];
     unansweredCalls.set(page, unanswered);
     await keepTheCommandsForTypedAnswers(page, (call) => unanswered.push(call));
+    // The stage shows no menu bar: the items a screen says apply are answered for every screen.
+    answerEveryCall(page, "enable_menu_items");
     // Runs in the page before its own scripts, as Tauri's own script does in its webview.
     await standInForTheIpc(page);
     await use(page);

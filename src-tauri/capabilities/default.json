@@ -32,6 +32,8 @@
     "allow-start-import",
     "allow-open-settings",
     "allow-search-everything",
+    "allow-enable-menu-items",
+    "allow-open-recipe-card-menu",
     "allow-search-icons",
     "allow-read-recipe",
     "allow-read-expanded-recipe",

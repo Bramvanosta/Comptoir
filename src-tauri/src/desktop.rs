@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use comptoir_sqlite::Database;
 use tauri::menu::{
-    AboutMetadata, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu as NativeSubmenu,
+    AboutMetadata, CheckMenuItem, IsMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem,
+    Submenu as NativeSubmenu,
 };
 use tauri::webview::PageLoadEvent;
 use tauri::window::Color;
@@ -31,7 +32,8 @@ use crate::import::{
 };
 use crate::journal::Journal;
 use crate::menu::{
-    Behaviour, Entry, NativeItem, SETTINGS_MENU_ITEM, Submenu, WINDOW_EVENTS, menu_bar,
+    Behaviour, Entry, MENU_ITEM_EVENT, NativeItem, SETTINGS_MENU_ITEM, Submenu, about_shown,
+    is_sent_to_the_window, menu_bar,
 };
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
@@ -79,12 +81,12 @@ pub fn run() {
             } else if event.id() == IMPORT_MENU_ITEM {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move { import(app).await });
-            } else if let Some((_, sent)) = WINDOW_EVENTS.iter().find(|(id, _)| event.id() == *id)
+            } else if is_sent_to_the_window(event.id().as_ref())
                 && let Some(window) = app.get_webview_window(MAIN_WINDOW)
             {
-                // The interface listens for the event and opens the screen in place: the
-                // creation of a recipe or the screen of a photo.
-                let _ = window.eval(format!("window.dispatchEvent(new CustomEvent({sent:?}))"));
+                // The interface listens for the event and does what the item says, on the screen
+                // it shows.
+                let _ = window.eval(menu_item_chosen(event.id().as_ref()));
             }
         })
         .on_window_event(|window, event| {
@@ -274,8 +276,16 @@ impl Exit for AppExit {
     }
 }
 
+/// The script that tells the window an item was chosen: the event `MENU_ITEM_EVENT`, the id of the
+/// item as its detail, written as a JSON string.
+fn menu_item_chosen(id: &str) -> String {
+    let detail = serde_json::to_string(id).unwrap_or_else(|_| "\"\"".to_string());
+    format!("window.dispatchEvent(new CustomEvent({MENU_ITEM_EVENT:?}, {{ detail: {detail} }}))")
+}
+
 /// The menu bar `menu::menu_bar` describes, built with Tauri: a native item of the system with
-/// its behaviour and its shortcut, the application's own items with their ids.
+/// its behaviour and its shortcut, the application's own items with their ids, those that wait for
+/// a screen greyed until the screen says they apply.
 fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::new(handle)?;
     for submenu in menu_bar() {
@@ -284,25 +294,73 @@ fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
     Ok(menu)
 }
 
-fn native_submenu(handle: &AppHandle, submenu: &Submenu) -> tauri::Result<NativeSubmenu<Wry>> {
-    let native = NativeSubmenu::with_id(handle, submenu.id, &submenu.title, true)?;
-    for entry in &submenu.entries {
-        let item: Box<dyn IsMenuItem<Wry>> = match entry {
-            Entry::Separator => Box::new(PredefinedMenuItem::separator(handle)?),
-            Entry::Item(item) => match item.behaviour {
-                Behaviour::Own => Box::new(MenuItem::with_id(
-                    handle,
-                    item.id,
-                    &item.title,
-                    true,
-                    item.shortcut,
-                )?),
-                Behaviour::Native(kind) => Box::new(native_item(handle, kind, &item.title)?),
-            },
+/// A menu `menu.rs` describes as its entries, for a right click: shown under the pointer by the
+/// caller, the choice of an item coming back as a menu event.
+pub(crate) fn context_menu(handle: &AppHandle, entries: &[Entry]) -> tauri::Result<Menu<Wry>> {
+    let menu = Menu::new(handle)?;
+    for entry in entries {
+        menu.append(native_entry(handle, entry)?.as_ref())?;
+    }
+    Ok(menu)
+}
+
+/// Greys or enables each item of the bar by its id, as `menu::menu_items_enabled` answers.
+pub(crate) fn enable_menu_items(
+    handle: &AppHandle,
+    enabled: &[(String, bool)],
+) -> tauri::Result<()> {
+    let Some(bar) = handle.menu() else {
+        return Ok(());
+    };
+    for kind in bar.items()? {
+        let Some(submenu) = kind.as_submenu() else {
+            continue;
         };
-        native.append(item.as_ref())?;
+        for (id, is_enabled) in enabled {
+            if let Some(MenuItemKind::MenuItem(item)) = submenu.get(id.as_str()) {
+                item.set_enabled(*is_enabled)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn native_submenu(handle: &AppHandle, submenu: &Submenu) -> tauri::Result<NativeSubmenu<Wry>> {
+    let native = NativeSubmenu::with_id(
+        handle,
+        submenu.id,
+        &submenu.title,
+        submenu.id == crate::menu::HELP_SUBMENU || !submenu.entries.is_empty(),
+    )?;
+    for entry in &submenu.entries {
+        native.append(native_entry(handle, entry)?.as_ref())?;
     }
     Ok(native)
+}
+
+fn native_entry(handle: &AppHandle, entry: &Entry) -> tauri::Result<Box<dyn IsMenuItem<Wry>>> {
+    Ok(match entry {
+        Entry::Separator => Box::new(PredefinedMenuItem::separator(handle)?),
+        Entry::Submenu(submenu) => Box::new(native_submenu(handle, submenu)?),
+        Entry::Item(item) => match item.behaviour {
+            Behaviour::Own => Box::new(MenuItem::with_id(
+                handle,
+                item.id.as_str(),
+                &item.title,
+                item.applies_on.is_none(),
+                item.shortcut,
+            )?),
+            Behaviour::Checked => Box::new(CheckMenuItem::with_id(
+                handle,
+                item.id.as_str(),
+                &item.title,
+                true,
+                true,
+                item.shortcut,
+            )?),
+            Behaviour::Native(kind) => Box::new(native_item(handle, kind, &item.title)?),
+        },
+    })
 }
 
 fn native_item(
@@ -313,10 +371,14 @@ fn native_item(
     let text = Some(title);
     match kind {
         NativeItem::About => {
-            let package = handle.package_info();
+            let about = about_shown();
+            // macOS shows the version of the application as "Version 0.1.0" and the version of
+            // the build after it, between parentheses.
             let metadata = AboutMetadata {
-                name: Some(package.name.clone()),
-                version: Some(package.version.to_string()),
+                name: Some(handle.package_info().name.clone()),
+                version: Some(about.version),
+                short_version: about.build,
+                copyright: Some(about.copyright),
                 ..Default::default()
             };
             PredefinedMenuItem::about(handle, text, Some(metadata))
@@ -335,6 +397,7 @@ fn native_item(
         NativeItem::Fullscreen => PredefinedMenuItem::fullscreen(handle, text),
         NativeItem::Minimize => PredefinedMenuItem::minimize(handle, text),
         NativeItem::Zoom => PredefinedMenuItem::maximize(handle, text),
+        NativeItem::BringAllToFront => PredefinedMenuItem::bring_all_to_front(handle, text),
     }
 }
 

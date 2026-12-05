@@ -17,11 +17,14 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { Created, creationAsked } from "../creation/creation-asked.ts";
 import { CREATES_A_RECIPE } from "../recipes/creates-a-recipe.ts";
 import { PendingRemovalsBanner } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
 import type { ApplicationScreen } from "../routes/screens.tsx";
 import { GoTo } from "./go-to.tsx";
+import { MenuItemsProvider, useMenuItem } from "./menu-events.tsx";
+import { MenuItem } from "./menu-items.ts";
 import { areaAt, entriesWithAScreen, isSplitAt } from "./navigation.ts";
 import { ScreenHistoryProvider } from "./screen-history.tsx";
 import { GiveSubEntries, type SubEntriesOfAnArea } from "./sidebar-sub-entries.tsx";
@@ -29,24 +32,55 @@ import "./shell.css";
 
 const CONTENT_ID = "contenu";
 
-/**
- * The event the desktop shell sends when "Nouvelle recette" (⌘N) is chosen in Fichier,
- * `NEW_RECIPE_EVENT` of `src-tauri/src/menu.rs`: the list of recipes opens on the creation of one.
- */
-export const NEW_RECIPE_EVENT = "comptoir:new-recipe";
-
-/**
- * The event the desktop shell sends when "Nouvelle recette depuis une photo…" (⇧⌘N) is chosen in
- * Fichier, `RECIPE_FROM_A_PHOTO_EVENT` of `src-tauri/src/menu.rs`: the screen of the photo opens.
- */
-export const RECIPE_FROM_A_PHOTO_EVENT = "comptoir:recipe-from-a-photo";
-
 export type ShellProps = {
   /** The screens of the application, which say which entries show and which one is current. */
   readonly screens: readonly ApplicationScreen[];
   /** The screen to show, for a frame outside the routes: the screen of the route otherwise. */
   readonly children?: ReactNode;
 };
+
+/**
+ * The items of the menu bar that apply on every screen: Nouvelle recette (the list of recipes on
+ * the creation of one), Nouvel article (Articles on the creation of one), Nouvelle recette depuis
+ * une photo…, and the areas of Présentation. Réglages… is the shell's: it opens its own window.
+ */
+function ItemsOfEveryScreen(): null {
+  const navigate = useNavigate();
+  useMenuItem(MenuItem.NewRecipe, () => void navigate(Path.Home, { state: CREATES_A_RECIPE }));
+  useMenuItem(
+    MenuItem.NewArticle,
+    () => void navigate(Path.Purchasing, { state: creationAsked(Created.Article) }),
+  );
+  useMenuItem(MenuItem.RecipeFromAPhoto, () => void navigate(Path.RecipeFromAPhoto));
+  useMenuItem(MenuItem.Recipes, () => void navigate(Path.Home));
+  useMenuItem(MenuItem.Purchasing, () => void navigate(Path.Purchasing));
+  useMenuItem(MenuItem.Activity, () => void navigate(Path.Activity));
+  return null;
+}
+
+/** Whether a right click on this element keeps WebKit's menu: in a field, to cut, copy or paste. */
+function keepsTheMenuOfWebKit(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    target.closest("input, textarea, [contenteditable]:not([contenteditable='false'])") !== null
+  );
+}
+
+/**
+ * Keeps WebKit's own menu (Recharger, Inspecter l'élément) from a right click on the window, but
+ * in a field; a card that has its own menu shows it in its place.
+ */
+function useNoWebKitMenu(): void {
+  useEffect(() => {
+    const onContextMenu = (event: globalThis.MouseEvent): void => {
+      if (!keepsTheMenuOfWebKit(event.target)) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener("contextmenu", onContextMenu);
+    return () => window.removeEventListener("contextmenu", onContextMenu);
+  }, []);
+}
 
 /** The link of an entry of the sidebar, the router's. */
 function RouterLink({ href, children, ...link }: SidebarLinkProps): ReactElement {
@@ -65,8 +99,10 @@ function RouterLink({ href, children, ...link }: SidebarLinkProps): ReactElement
  * of the area of the screen is current, with the sub-entries its screen gives (the categories of
  * the list of recipes), the one the screen shows current in its place. A screen is shown in a
  * `Content`, but one that lays out its own, its content beside its inspector. The banner of a removal not
- * sent yet lies over the bottom of the screen, whichever screen it was asked on. ⌘K opens "Aller
- * à…" over the content, from any screen. The sidebar is hidden while there is no entry.
+ * sent yet lies over the bottom of the screen, whichever screen it was asked on. "Aller à…" (⌘K)
+ * opens over the content, from any screen. The sidebar is hidden while there is no entry. The
+ * items of the menu bar run what the screen shown does for them, and WebKit's own menu never shows
+ * on a right click but in a field.
  */
 export function Shell({ screens, children }: ShellProps): ReactElement {
   const { t } = useTranslation();
@@ -84,21 +120,7 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
     ...(entry.area === subEntries?.area ? { subEntries: subEntries.subEntries } : {}),
   }));
 
-  const navigate = useNavigate();
-  useEffect(() => {
-    const opened: readonly (readonly [string, () => void])[] = [
-      [NEW_RECIPE_EVENT, () => void navigate(Path.Home, { state: CREATES_A_RECIPE })],
-      [RECIPE_FROM_A_PHOTO_EVENT, () => void navigate(Path.RecipeFromAPhoto)],
-    ];
-    for (const [event, open] of opened) {
-      window.addEventListener(event, open);
-    }
-    return () => {
-      for (const [event, open] of opened) {
-        window.removeEventListener(event, open);
-      }
-    };
-  }, [navigate]);
+  useNoWebKitMenu();
 
   function skipToContent(event: MouseEvent<HTMLAnchorElement>): void {
     event.preventDefault();
@@ -106,32 +128,37 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
   }
 
   return (
-    <ScreenHistoryProvider>
-      <div className="shell" data-empty={entries.length === 0 ? "" : undefined}>
-        <a className="shell-skip" href={`#${CONTENT_ID}`} onClick={skipToContent}>
-          {t("navigation.skipToContent")}
-        </a>
-        <Window>
-          <Sidebar
-            label={t("navigation.name")}
-            name={t("productName")}
-            entries={entries}
-            {...(current === undefined ? {} : { current })}
-            {...(subEntries?.current === undefined ? {} : { currentSubEntry: subEntries.current })}
-            link={RouterLink}
-          />
-          <Main id={CONTENT_ID} tabIndex={-1} ref={content}>
-            <OverlayLayer>
-              <PendingRemovalsBanner content={content}>
-                <GiveSubEntries.Provider value={setGiven}>
-                  {isSplit ? <Outlet /> : <Content>{children ?? <Outlet />}</Content>}
-                </GiveSubEntries.Provider>
-              </PendingRemovalsBanner>
-              <GoTo />
-            </OverlayLayer>
-          </Main>
-        </Window>
-      </div>
-    </ScreenHistoryProvider>
+    <MenuItemsProvider>
+      <ItemsOfEveryScreen />
+      <ScreenHistoryProvider>
+        <div className="shell" data-empty={entries.length === 0 ? "" : undefined}>
+          <a className="shell-skip" href={`#${CONTENT_ID}`} onClick={skipToContent}>
+            {t("navigation.skipToContent")}
+          </a>
+          <Window>
+            <Sidebar
+              label={t("navigation.name")}
+              name={t("productName")}
+              entries={entries}
+              {...(current === undefined ? {} : { current })}
+              {...(subEntries?.current === undefined
+                ? {}
+                : { currentSubEntry: subEntries.current })}
+              link={RouterLink}
+            />
+            <Main id={CONTENT_ID} tabIndex={-1} ref={content}>
+              <OverlayLayer>
+                <PendingRemovalsBanner content={content}>
+                  <GiveSubEntries.Provider value={setGiven}>
+                    {isSplit ? <Outlet /> : <Content>{children ?? <Outlet />}</Content>}
+                  </GiveSubEntries.Provider>
+                </PendingRemovalsBanner>
+                <GoTo />
+              </OverlayLayer>
+            </Main>
+          </Window>
+        </div>
+      </ScreenHistoryProvider>
+    </MenuItemsProvider>
   );
 }

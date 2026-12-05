@@ -90,6 +90,17 @@ export const commands = {
 	openSettings: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_settings", undefined, options)),
 	/**  The results of "Aller à…" for a text, grouped and written. */
 	searchEverything: (text: string, options?: InvokeOptions) => typedError<SearchResults, ErrorDto>(__TAURI_INVOKE("search_everything", { text }, options)),
+	/**
+	 *  Greys the items of the bar that do not apply to the screen shown and enables those that do.
+	 *  A menu Tauri could not change is only logged: the screen has nothing to say of it.
+	 */
+	enableMenuItems: (applying: ScreenAction[], options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("enable_menu_items", { applying }, options)),
+	/**
+	 *  Shows the menu of a recipe card under the pointer. Answers once it is shown; the item
+	 *  chosen, if any, comes back as the event of the menus. A menu Tauri could not show is only
+	 *  logged.
+	 */
+	openRecipeCardMenu: (menu: RecipeCardMenu, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_recipe_card_menu", { menu }, options)),
 	/**  The icons of the catalogue a text finds, eight at most. */
 	searchIcons: (text: string, options?: InvokeOptions) => typedError<FoundIcons, ErrorDto>(__TAURI_INVOKE("search_icons", { text }, options)),
 	/**  One recipe as its page shows it, its yield, its batch and its components written. */
@@ -440,6 +451,15 @@ export type CategoryMove = {
  */
 export type CategoryNameAlreadyUsed = {
 	category?: Named,
+};
+
+/**
+ *  A category a recipe card's menu offers under "Changer de catégorie", by its identifier and its
+ *  name.
+ */
+export type CategoryOffered = {
+	id: string,
+	name: string,
 };
 
 /**  A component of a recipe: an ingredient or a nested recipe, told apart by `kind`. */
@@ -1261,6 +1281,15 @@ export type RecipeById = {
 };
 
 /**
+ *  The right click on a recipe card: the categories in their order, and the one the recipe is in,
+ *  `null` for none.
+ */
+export type RecipeCardMenu = {
+	categories: CategoryOffered[],
+	categoryId: string | null,
+};
+
+/**
  *  What changes a recipe, as a person typed it: only the fields given change. A yield is given
  *  whole, a decimal text in a unit, `yieldNoun` with `yield`; `categoryId` given as `null` takes
  *  the recipe out of its category; `icon` is the key of its icon.
@@ -1474,6 +1503,28 @@ export type ResultGroup = "recipes" | "articles" | "actions";
  *  dimension.
  */
 export type ReviewReason = "illegible" | "no_quantity" | "unknown_unit" | "another_dimension";
+
+/**
+ *  An item of the menu bar that applies on some screens only, greyed on the others: the screen
+ *  shown says which apply (`enable_menu_items`).
+ */
+export type ScreenAction = 
+/**  Imprimer la fiche technique…, on the page of a recipe. */
+"print_sheet" | 
+/**  Ajouter un composant, on a recipe in editing. */
+"add_component" | 
+/**  Ajouter une étape, on a recipe in editing. */
+"add_step" | 
+/**  Saisir un nouveau prix…, on an article whose preferred offer takes a price. */
+"enter_new_price" | 
+/**  Dupliquer, on a recipe in editing. */
+"duplicate" | 
+/**  Supprimer, on a recipe in editing or an article. */
+"delete" | 
+/**  Rechercher, on a list that has a search field. */
+"search" | 
+/**  Fiche technique ou édition, on the page of a recipe. */
+"sheet_or_editing";
 
 /**
  *  A result: what it opens or runs, the key of its icon, its name, and its detail written

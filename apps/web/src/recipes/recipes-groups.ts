@@ -88,8 +88,12 @@ export function subEntriesOf(
   return [toComplete, ...categories];
 }
 
-/** A recipe on its card, in the hue of its category: grey in none. */
-export type ShownCard = { readonly recipe: ShownRecipe; readonly colour: BadgeColour };
+/** A recipe on its card, in the hue of its category, grey in none, and that category's identifier. */
+export type ShownCard = {
+  readonly recipe: ShownRecipe;
+  readonly colour: BadgeColour;
+  readonly categoryId: string | null;
+};
 
 /** A section of the list: its title, its count written, its badge, and its cards. */
 export type RecipesSection = {
@@ -109,7 +113,7 @@ export type SectionWords = {
 
 const cardsOf = ({ category, recipes }: LineOfRecipes): readonly ShownCard[] => {
   const colour = category === null ? BadgeColour.Grey : CATEGORY_COLOUR[category.colour];
-  return recipes.map((recipe) => ({ recipe, colour }));
+  return recipes.map((recipe) => ({ recipe, colour, categoryId: category?.id ?? null }));
 };
 
 const isIncomplete = ({ recipe }: ShownCard): boolean =>

@@ -4,12 +4,14 @@ import type { SearchResult, SearchResults, ShownRecipes } from "../api/bindings.
 import { Path } from "../routes/paths.ts";
 import { aCategory } from "../testing/category-builder.ts";
 import { answerCommand, failCommand, failToReachCommand } from "../testing/command-answers.ts";
+import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
 import { answerTheRecipes } from "../testing/recipes-answered.ts";
 import { aShownRecipe } from "../testing/shown-recipe-builder.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import { MenuItem } from "./menu-items.ts";
 
 // Examples, on the fictional tea room of the mockup (Prune A's "Aller à…" over Recettes): the core
 // is the test's, in the stage, and answers the search as it groups and writes it.
@@ -174,12 +176,12 @@ function answerTheSearch(page: Page, text: string, answer: SearchResults): reado
   return answerCommand(page, { command: "searchEverything", arguments: [text], answer });
 }
 
-/** Opens the list of recipes, then "Aller à…" with ⌘K, the core answering an empty text. */
+/** Opens the list of recipes, then "Aller à…" by its item (⌘K), the core answering an empty text. */
 async function openThePalette(page: Page, state: string): Promise<void> {
   answerTheRecipes(page, RECIPES);
   answerTheSearch(page, "", FOUND_FOR_NOTHING);
   await openScreen(page, { screen: Screen.RecipesList, state });
-  await page.keyboard.press("Meta+k");
+  await chooseInTheMenu(page, MenuItem.GoTo);
   await expect(field(page)).toBeFocused();
 }
 
@@ -191,7 +193,7 @@ async function typeTar(page: Page): Promise<readonly unknown[]> {
   return asked;
 }
 
-test("CPT-25.25 AC1: ⌘K opens the palette on the content with its field focused, drawn as its mockup without the line of a new window", async ({
+test("CPT-25.25 AC1: Aller à… (⌘K) opens the palette on the content with its field focused, drawn as its mockup without the line of a new window", async ({
   page,
 }) => {
   await openThePalette(page, "palette");
@@ -272,7 +274,7 @@ test("CPT-25.25 AC3: Return opens the page of the result highlighted or runs its
   await expect(page).toHaveURL(new RegExp(`${generatePath(Path.Recipe, { id: TART_ID })}$`, "u"));
 
   // Escape closes it, the text typed forgotten the next time.
-  await page.keyboard.press("Meta+k");
+  await chooseInTheMenu(page, MenuItem.GoTo);
   await expect(field(page)).toHaveValue("");
   await page.keyboard.press("Escape");
   await expect(palette(page)).toHaveCount(0);
@@ -283,7 +285,7 @@ test("CPT-25.25 AC3: Return opens the page of the result highlighted or runs its
     arguments: [],
     refusal: { kind: "database", message: MESSAGE },
   });
-  await page.keyboard.press("Meta+k");
+  await chooseInTheMenu(page, MenuItem.GoTo);
   await results(page).filter({ hasText: "Exporter les données…" }).click();
   await expect(
     palette(page).getByText("L'export n'a pas pu commencer.", { exact: false }),

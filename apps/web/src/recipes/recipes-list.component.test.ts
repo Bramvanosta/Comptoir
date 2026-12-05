@@ -10,6 +10,7 @@ import type {
   Unit,
 } from "../api/bindings.ts";
 import { REST_BEFORE_ASKING } from "../listing/asked-listing.ts";
+import { MenuItem } from "../shell/menu-items.ts";
 import {
   answerCommand,
   answerCommandOnceReleased,
@@ -17,6 +18,7 @@ import {
   failToReachCommand,
   type RefusalOf,
 } from "../testing/command-answers.ts";
+import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
@@ -1077,7 +1079,7 @@ test("CPT-24.8 AC1, CPT-25.23 AC1: with the reading of a photo on, Nouvelle rece
   await page.getByRole("button", { name: NEW_RECIPE_BUTTON }).click();
 
   const menu = page.getByRole("menu", { name: NEW_RECIPE_BUTTON });
-  await expect(menu.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo…⇧⌘N"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo…⌥⌘N"]);
   await expect(menu.getByRole("separator")).toHaveCount(1);
   const fromAPhoto = menu.getByRole("menuitem", { name: "Depuis une photo…" });
   await fromAPhoto.hover();
@@ -1111,7 +1113,7 @@ test("CPT-24.8: Nouvelle recette in the menu Fichier opens the list on the creat
   answerTheRecipes(page, OF_THE_MOCKUP);
   await openTheRecipes(page, "menu-new-recipe");
 
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("comptoir:new-recipe")));
+  await chooseInTheMenu(page, MenuItem.NewRecipe);
 
   await expect(sheet(page)).toBeVisible();
 });
