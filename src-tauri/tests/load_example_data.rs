@@ -10,7 +10,7 @@ use std::sync::Arc;
 use comptoir_example_data::{ExampleComponent, ExampleData, example_data};
 use comptoir_journal::{Actor, StationId};
 use comptoir_kernel::{StationTime, Unit};
-use comptoir_lib::adapters::{ShellTime, SystemClock, SystemStationTime, UuidV7Generator};
+use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::example_data::{
     LOADER, LoadFailure, Loaded, identifiers_of, load_example_data, load_example_data_into,
 };
@@ -39,11 +39,13 @@ async fn a_fresh_station() -> (TestDatabase, StationId) {
 }
 
 /// Purchasing and Recipes as the person at the station writes and reads them, at the set's today.
-fn the_contexts(database: &Database, station: StationId) -> (Purchasing, Recipes) {
+async fn the_contexts(database: &Database, station: StationId) -> (Purchasing, Recipes) {
     let ShellTime {
         clock,
         station_time,
-    } = ShellTime::starting(Some(example_data().today), SystemClock).expect("a noon");
+    } = ShellTime::starting(Some(example_data().today), SystemClock, database)
+        .await
+        .expect("a noon");
     let purchasing = Purchasing::of_the_person_at_the_station(
         database,
         station,
@@ -152,8 +154,8 @@ async fn lines_read_back(
     station: StationId,
     set: &ExampleData,
 ) -> Vec<String> {
-    let (purchasing, recipes) = the_contexts(database, station);
-    let ports = purchasing.ports();
+    let (purchasing, recipes) = the_contexts(database, station).await;
+    let ports = purchasing.ports().await;
     let unit = ports.unit;
     let mut lines = Vec::new();
     for supplier in list_suppliers(unit).await.expect("the suppliers") {
@@ -324,7 +326,7 @@ async fn ac4_every_entry_names_the_system_example_data_at_the_sets_today() {
     };
     assert_eq!(LOADER, "example-data");
     assert!(!entries.is_empty(), "the load journals nothing");
-    let at_the_station = SystemStationTime::new(SystemClock);
+    let at_the_station = VenueTime::of(database.database(), Arc::new(SystemClock)).await;
     for recorded in &entries {
         let entry = &recorded.entry;
         assert_eq!(entry.actor(), &system, "{}", entry.object_id());
@@ -379,12 +381,12 @@ async fn ac2_the_set_changed_by_a_person_is_still_the_set_and_nothing_is_added()
     load_example_data(database.database(), station, &set)
         .await
         .expect("the first load");
-    let (purchasing, _) = the_contexts(database.database(), station);
+    let (purchasing, _) = the_contexts(database.database(), station).await;
     let first = set.suppliers[0].id;
     let renamed = comptoir_purchasing::change_supplier(
         comptoir_purchasing::ChangeSupplierPorts {
-            suppliers: purchasing.ports().unit,
-            writes: purchasing.ports().unit,
+            suppliers: purchasing.ports().await.unit,
+            writes: purchasing.ports().await.unit,
         },
         comptoir_purchasing::ChangeSupplierRequest {
             id: first.into(),
@@ -410,8 +412,8 @@ async fn ac2_the_set_changed_by_a_person_is_still_the_set_and_nothing_is_added()
 
 /// Creates a supplier of the example, not of the set, as the person at the station: other data.
 async fn a_supplier_of_a_person(database: &Database, station: StationId) -> SupplierId {
-    let (purchasing, _) = the_contexts(database, station);
-    let unit = purchasing.ports().unit;
+    let (purchasing, _) = the_contexts(database, station).await;
+    let unit = purchasing.ports().await.unit;
     let ports = CreateSupplierPorts {
         suppliers: unit,
         writes: unit,
@@ -510,10 +512,10 @@ async fn ac3_a_database_holding_part_of_the_set_is_refused_naming_what_is_missin
 async fn ac3_a_database_whose_journal_alone_holds_entries_is_refused() {
     let (database, station) = a_fresh_station().await;
     let supplier = a_supplier_of_a_person(database.database(), station).await;
-    let (purchasing, _) = the_contexts(database.database(), station);
+    let (purchasing, _) = the_contexts(database.database(), station).await;
     let deleted = delete_supplier(
         DeleteSupplierPorts {
-            writes: purchasing.ports().unit,
+            writes: purchasing.ports().await.unit,
         },
         DeleteSupplierRequest {
             id: supplier,

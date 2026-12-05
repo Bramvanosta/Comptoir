@@ -1,16 +1,21 @@
 //! The start of the application on data it cannot open: a database a newer version wrote, a
 //! folder the system refuses to write. Stand-ins of the dialog and of the exit record what the
-//! application shows and asks; the files are compared before and after.
+//! application shows and asks; the files are compared before and after. And the venue the core
+//! makes at the opening of a database that has none (CPT-12.5 AC1), the system's time zone given.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use comptoir_journal::StationId;
+use comptoir_kernel::TimeZone;
 use comptoir_lib::PRODUCT_NAME;
+use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::startup::{
-    self, Build, DataFolderRefusal, Exit, REFUSAL_EXIT_CODE, Refusal, RefusalDialog,
+    self, Build, DataFolderRefusal, Exit, OpenedData, REFUSAL_EXIT_CODE, Refusal, RefusalDialog,
 };
-use comptoir_sqlite::{DATABASE_FILE, Database};
+use comptoir_lib::venue::MADE_AT_THE_OPENING;
+use comptoir_profitability::{Venue, VenueReading};
+use comptoir_sqlite::{DATABASE_FILE, Database, SqliteReadUnit};
 use tempfile::TempDir;
 
 /// A migration version far above any Comptoir will ship: the mark of a newer version.
@@ -247,4 +252,98 @@ fn a_development_build_refuses_a_relative_folder_named_by_the_environment() {
             "an-example-folder"
         )))
     );
+}
+
+fn zone(name: &str) -> TimeZone {
+    TimeZone::parse(name).expect("an example zone")
+}
+
+/// The data of `folder` opened as the application opens them, the system in `system_zone`.
+async fn opened_in(folder: &Path, system_zone: &str) -> OpenedData {
+    let dialog = DialogStandIn::default();
+    let opened =
+        startup::open_data_in(folder, &zone(system_zone), &dialog, ExitStandIn::default()).await;
+    assert_eq!(dialog.shown.lock().expect("the dialog").len(), 0);
+    opened.expect("the data open")
+}
+
+/// The venue the database holds.
+async fn venue_of(database: &Database) -> Option<Venue> {
+    SqliteReadUnit::new(database.pool().clone())
+        .find_venue()
+        .await
+        .expect("the venue reads")
+}
+
+/// The entries of the venue: their action, actor kind and name, station, and fields.
+async fn entries_of_the_venue(
+    database: &Database,
+) -> Vec<(String, String, Option<String>, String, String)> {
+    sqlx::query_as(
+        "SELECT action, actor_kind, actor_name, station_id, fields FROM change_entry \
+         WHERE object_kind = 'venue' ORDER BY recording_number",
+    )
+    .fetch_all(database.pool())
+    .await
+    .expect("the entries")
+}
+
+#[tokio::test]
+async fn ac1_a_database_without_a_venue_opened_in_paris_gets_one_there_subject_to_vat_without_a_name_its_entry_naming_the_system()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    // A database of M1: a station, no venue.
+    let older = Database::open(folder.path()).await.expect("the database");
+    let station = older.station(&UuidV7Generator).await.expect("the station");
+    older.close().await;
+
+    let opened = opened_in(folder.path(), "Europe/Paris").await;
+
+    assert_eq!(opened.station, station);
+    let venue = venue_of(&opened.database).await.expect("a venue made");
+    assert_eq!(venue.time_zone().name(), "Europe/Paris");
+    assert!(venue.is_subject_to_vat());
+    assert_eq!(venue.name(), None);
+    let entries = entries_of_the_venue(&opened.database).await;
+    let station_id = station.uuid().hyphenated().to_string();
+    assert_eq!(entries.len(), 1);
+    let (action, actor_kind, actor_name, entry_station, fields) = &entries[0];
+    assert_eq!(
+        (
+            action.as_str(),
+            actor_kind.as_str(),
+            actor_name.as_deref(),
+            entry_station
+        ),
+        ("created", "system", Some(MADE_AT_THE_OPENING), &station_id)
+    );
+    let fields: serde_json::Value = serde_json::from_str(fields).expect("the fields");
+    assert_eq!(
+        fields,
+        serde_json::json!([
+            { "name": "name", "after": null },
+            { "name": "timeZone", "after": "Europe/Paris" },
+            { "name": "subjectToVat", "after": true }
+        ])
+    );
+    opened.database.close().await;
+}
+
+#[tokio::test]
+async fn ac1_a_second_opening_or_the_system_moved_to_another_zone_changes_nothing() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let first = opened_in(folder.path(), "Europe/Paris").await;
+    let venue = venue_of(&first.database).await;
+    let entries = entries_of_the_venue(&first.database).await;
+    first.database.close().await;
+
+    let second = opened_in(folder.path(), "Europe/Paris").await;
+    assert_eq!(venue_of(&second.database).await, venue);
+    assert_eq!(entries_of_the_venue(&second.database).await, entries);
+    second.database.close().await;
+
+    let moved = opened_in(folder.path(), "America/Montreal").await;
+    assert_eq!(venue_of(&moved.database).await, venue);
+    assert_eq!(entries_of_the_venue(&moved.database).await, entries);
+    moved.database.close().await;
 }

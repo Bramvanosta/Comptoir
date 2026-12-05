@@ -63,7 +63,7 @@ impl Station {
     /// An ingredient dosed in the unit given: its identifier.
     async fn article(&self, name: &str, unit: &str) -> String {
         let created = create_article_inner(
-            &self.purchasing.ports(),
+            &self.purchasing.ports().await,
             arguments(json!({ "name": name, "type": "ingredient", "unit": unit })),
         )
         .await

@@ -121,83 +121,83 @@ routes! { shell;
         answer(name_assistant_inner(folder, String::as_str(&declared), String::as_str(&name)))
     };
     "list_articles" (filter) => {
-        answer(list_shown_articles_inner(&shell.purchasing.ports(), filter).await)
+        answer(list_shown_articles_inner(&shell.purchasing.ports().await, filter).await)
     };
     "read_article" (id) => {
-        answer(read_article_on_its_page_inner(&shell.purchasing.ports(), id).await)
+        answer(read_article_on_its_page_inner(&shell.purchasing.ports().await, id).await)
     };
     "read_article_uses" (id) => {
-        answer(read_article_uses_inner(&shell.purchasing.ports(), id).await)
+        answer(read_article_uses_inner(&shell.purchasing.ports().await, id).await)
     };
     "create_article" (creation) => {
-        answer(create_article_inner(&shell.purchasing.ports(), creation).await)
+        answer(create_article_inner(&shell.purchasing.ports().await, creation).await)
     };
     "change_article" (id, change) => {
-        answer(change_article_on_its_page_inner(&shell.purchasing.ports(), id, change).await)
+        answer(change_article_on_its_page_inner(&shell.purchasing.ports().await, id, change).await)
     };
-    "delete_article" (id) => answer(delete_article_inner(&shell.purchasing.ports(), id).await);
-    "list_suppliers" () => answer(list_shown_suppliers_inner(&shell.purchasing.ports()).await);
-    "read_supplier" (id) => answer(read_supplier_inner(&shell.purchasing.ports(), id).await);
+    "delete_article" (id) => answer(delete_article_inner(&shell.purchasing.ports().await, id).await);
+    "list_suppliers" () => answer(list_shown_suppliers_inner(&shell.purchasing.ports().await).await);
+    "read_supplier" (id) => answer(read_supplier_inner(&shell.purchasing.ports().await, id).await);
     "create_supplier" (creation) => {
-        answer(create_supplier_inner(&shell.purchasing.ports(), creation).await)
+        answer(create_supplier_inner(&shell.purchasing.ports().await, creation).await)
     };
     "change_supplier" (id, change) => {
-        answer(change_supplier_inner(&shell.purchasing.ports(), id, change).await)
+        answer(change_supplier_inner(&shell.purchasing.ports().await, id, change).await)
     };
-    "delete_supplier" (id) => answer(delete_supplier_inner(&shell.purchasing.ports(), id).await);
+    "delete_supplier" (id) => answer(delete_supplier_inner(&shell.purchasing.ports().await, id).await);
     "list_offers_of_article" (article_id) => {
-        answer(list_shown_offers_of_article_inner(&shell.purchasing.ports(), article_id).await)
+        answer(list_shown_offers_of_article_inner(&shell.purchasing.ports().await, article_id).await)
     };
     "add_offer" (article_id, addition) => {
-        answer(add_offer_inner(&shell.purchasing.ports(), article_id, addition).await)
+        answer(add_offer_inner(&shell.purchasing.ports().await, article_id, addition).await)
     };
     "choose_preferred_offer" (article_id, choice) => {
-        answer(choose_preferred_offer_inner(&shell.purchasing.ports(), article_id, choice).await)
+        answer(choose_preferred_offer_inner(&shell.purchasing.ports().await, article_id, choice).await)
     };
     "change_offer" (id, change) => {
-        answer(change_offer_inner(&shell.purchasing.ports(), id, change).await)
+        answer(change_offer_inner(&shell.purchasing.ports().await, id, change).await)
     };
-    "delete_offer" (id) => answer(delete_offer_inner(&shell.purchasing.ports(), id).await);
+    "delete_offer" (id) => answer(delete_offer_inner(&shell.purchasing.ports().await, id).await);
     "create_variants" (article_id, creation) => {
-        answer(create_variants_inner(&shell.purchasing.ports(), article_id, creation).await)
+        answer(create_variants_inner(&shell.purchasing.ports().await, article_id, creation).await)
     };
     "add_variant" (article_id, addition) => {
-        answer(add_variant_inner(&shell.purchasing.ports(), article_id, addition).await)
+        answer(add_variant_inner(&shell.purchasing.ports().await, article_id, addition).await)
     };
     "change_variant" (id, change) => {
-        answer(change_variant_inner(&shell.purchasing.ports(), id, change).await)
+        answer(change_variant_inner(&shell.purchasing.ports().await, id, change).await)
     };
     "choose_variant_for_article" (id) => {
-        answer(choose_variant_for_article_inner(&shell.purchasing.ports(), id).await)
+        answer(choose_variant_for_article_inner(&shell.purchasing.ports().await, id).await)
     };
-    "delete_variant" (id) => answer(delete_variant_inner(&shell.purchasing.ports(), id).await);
+    "delete_variant" (id) => answer(delete_variant_inner(&shell.purchasing.ports().await, id).await);
     // The page of the journeys opens no browser: the link of the offer is read, and opened nowhere.
     "open_product_page" (id) => {
         answer(
-            product_page_of_offer_inner(&shell.purchasing.ports(), id).await.map(|_link| ()),
+            product_page_of_offer_inner(&shell.purchasing.ports().await, id).await.map(|_link| ()),
         )
     };
     "list_purchase_prices_of_offer" (offer_id) => {
-        answer(list_shown_purchase_prices_of_offer_inner(&shell.purchasing.ports(), offer_id).await)
+        answer(list_shown_purchase_prices_of_offer_inner(&shell.purchasing.ports().await, offer_id).await)
     };
     "add_purchase_price" (offer_id, addition) => {
-        answer(add_purchase_price_inner(&shell.purchasing.ports(), offer_id, addition).await)
+        answer(add_purchase_price_inner(&shell.purchasing.ports().await, offer_id, addition).await)
     };
     "correct_purchase_price" (id, correction) => {
-        answer(correct_purchase_price_inner(&shell.purchasing.ports(), id, correction).await)
+        answer(correct_purchase_price_inner(&shell.purchasing.ports().await, id, correction).await)
     };
     "remove_purchase_price" (id) => {
-        answer(remove_purchase_price_inner(&shell.purchasing.ports(), id).await)
+        answer(remove_purchase_price_inner(&shell.purchasing.ports().await, id).await)
     };
     "read_unit_price_of_article" (article_id) => {
-        answer(read_unit_price_of_article_inner(&shell.purchasing.ports(), article_id).await)
+        answer(read_unit_price_of_article_inner(&shell.purchasing.ports().await, article_id).await)
     };
     "list_recipes" (filter) => {
-        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         answer(list_shown_recipes_inner(&CostsPorts::of(&purchasing, &recipes), filter).await)
     };
     "read_sidebar" () => {
-        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         answer(read_sidebar_inner(&purchasing, &recipes).await)
     };
     "start_export" () => answer(Ok::<(), ErrorDto>(()));
@@ -241,7 +241,7 @@ routes! { shell;
     "close_update_notes" () => answer(Ok::<(), ErrorDto>(()));
     "search_everything" (text) => answer(match shell.journal.ports().await {
         Ok(journal) => {
-            let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+            let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
             search_everything_inner(&purchasing, &recipes, &journal, text).await
         }
         Err(failure) => Err(failure),
@@ -264,7 +264,7 @@ routes! { shell;
     "duplicate_recipe" (id) => answer(duplicate_recipe_inner(&shell.recipes.ports(), id).await);
     "delete_recipe" (id) => answer(delete_recipe_inner(&shell.recipes.ports(), id).await);
     "read_recipe_sheet" (id) => {
-        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         // The browser of the journeys prints the page itself.
         let printing = Printing::Available;
         answer(
@@ -295,17 +295,17 @@ routes! { shell;
         answer(remove_component_inner(&shell.recipes.ports(), recipe_id, id).await)
     };
     "read_recipe_cost" (id) => {
-        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let ports = CostsPorts::of(&purchasing, &recipes);
         answer(read_recipe_cost_on_its_page_inner(&ports, id).await)
     };
     "list_component_proposals" (recipe_id, search) => {
-        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let ports = CostsPorts::of(&purchasing, &recipes);
         answer(list_component_proposals_inner(&ports, recipe_id, search).await)
     };
     "list_draft_proposals" (search) => {
-        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let ports = CostsPorts::of(&purchasing, &recipes);
         answer(list_draft_proposals_inner(&ports, search).await)
     };
@@ -353,7 +353,7 @@ routes! { shell;
     // The open panel is a person's: a journey gives its photo by its bytes.
     "choose_recipe_photo" () => answer(Ok::<Option<String>, ErrorDto>(None));
     "start_photo_reading" (photo) => {
-        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let ports = CostsPorts::of(&purchasing, &recipes);
         answer(start_photo_reading_inner(&shell.photos, &shell.keys, &ports, photo).await)
     };

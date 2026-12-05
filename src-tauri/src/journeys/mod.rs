@@ -64,9 +64,9 @@ pub struct Shell {
 }
 
 impl Shell {
-    /// The shell on `database`, of `station`, at the system's time or, given a day, at that day:
-    /// its clock and today at the station both answer it (see `ShellTime`).
-    pub fn new(
+    /// The shell on `database`, of `station`, at the system's time or, given a day, at noon of that
+    /// day at the venue: its clock and today at the venue both answer it (see `ShellTime`).
+    pub async fn new(
         database: Database,
         station: StationId,
         day: Option<CalendarDay>,
@@ -74,7 +74,7 @@ impl Shell {
         let ShellTime {
             clock,
             station_time,
-        } = ShellTime::starting(day, SystemClock)?;
+        } = ShellTime::starting(day, SystemClock, &database).await?;
         let purchasing = Purchasing::of_the_person_at_the_station(
             &database,
             station,

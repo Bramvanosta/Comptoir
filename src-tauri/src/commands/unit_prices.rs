@@ -90,6 +90,6 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         article_id: Uuid,
     ) -> Result<ArticleUnitPrice, ErrorDto> {
-        super::read_unit_price_of_article_inner(&purchasing.ports(), article_id).await
+        super::read_unit_price_of_article_inner(&purchasing.ports().await, article_id).await
     }
 }

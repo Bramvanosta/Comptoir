@@ -1,7 +1,9 @@
 //! An export written at the first schema of M1, imported into an empty station: its rows brought
 //! to the current schema and read back through the operations of Purchasing, Recipes, the material
 //! cost and the journal, composed as the application composes them (AC2 of CPT-21.2). The export
-//! is built from `fixtures/export-at-schema-8.sql`, a text kept as it was written.
+//! is built from `fixtures/export-at-schema-8.sql`, a text kept as it was written. Imported from
+//! the menu into a station opened as the application opens it, the export, which holds no venue,
+//! leaves the station with the venue the core makes (CPT-12.5 AC1).
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
@@ -15,19 +17,23 @@ use comptoir_journal::testing::contract::time;
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
-    list_actors_inner, list_articles_inner, list_changes_inner, list_offers_of_article_inner,
-    list_purchase_prices_of_offer_inner, list_recipe_costs_inner, list_suppliers_inner,
-    read_recipe_cost_inner, read_recipe_inner,
+    create_supplier_inner, list_actors_inner, list_articles_inner, list_changes_inner,
+    list_offers_of_article_inner, list_purchase_prices_of_offer_inner, list_recipe_costs_inner,
+    list_suppliers_inner, read_recipe_cost_inner, read_recipe_inner,
 };
+use comptoir_lib::import::{ImportDialogs, import_from_the_menu};
 use comptoir_lib::journal::Journal;
 use comptoir_lib::profitability::CostsPorts;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
-use comptoir_sqlite::{Database, ImportError, MIGRATIONS};
+use comptoir_lib::startup::{self, Exit, OpenedData, Refusal, RefusalDialog};
+use comptoir_lib::venue::MADE_AFTER_AN_IMPORT;
+use comptoir_profitability::VenueReading;
+use comptoir_sqlite::{Database, ImportError, MIGRATIONS, SqliteReadUnit};
 use serde_json::{Value, json};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
 use sqlx::{AssertSqlSafe, Connection, SqliteConnection};
-use support::{NOW, arguments, id_of, json_of};
+use support::{NOW, arguments, id_of, json_of, the_systems_zone, venue_making};
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -153,7 +159,7 @@ async fn ac2_an_export_of_the_first_schema_is_brought_to_the_current_one_and_rea
     let exported_station = StationId::new(Uuid::parse_str(EXPORTED_STATION).expect("a UUID"));
     assert_eq!(imported, Some(exported_station));
 
-    let purchasing = station.purchasing.ports();
+    let purchasing = station.purchasing.ports().await;
     let articles = json_of(
         list_articles_inner(&purchasing)
             .await
@@ -369,7 +375,7 @@ async fn cpt_25_7_ac4_each_article_of_an_older_schema_keeps_the_icon_its_name_su
     assert_eq!(icons_kept(&station.database).await, suggested);
     assert_eq!(icons_kept(&opened).await, suggested);
     let listed = json_of(
-        list_articles_inner(&station.purchasing.ports())
+        list_articles_inner(&station.purchasing.ports().await)
             .await
             .expect("the articles"),
     );
@@ -608,4 +614,135 @@ async fn cpt_25_9_ac3_every_recipe_of_a_database_before_the_icon_of_a_recipe_has
     );
     assert_eq!(read["icon"], "tarte");
     opened.close().await;
+}
+
+/// The dialogs of an import as a person answers them: the file given, the replacing confirmed.
+struct Confirming(PathBuf);
+
+impl ImportDialogs for Confirming {
+    async fn ask_file(&self) -> Option<PathBuf> {
+        Some(self.0.clone())
+    }
+
+    async fn confirm_replacing(&self, _: &str) -> bool {
+        true
+    }
+
+    fn say_refused(&self, reason: &str) {
+        panic!("the file was refused: {reason}");
+    }
+
+    fn reload(&self) {}
+}
+
+/// No refusal is expected at the opening.
+struct NoRefusal;
+
+impl RefusalDialog for NoRefusal {
+    fn show(&self, refusal: &Refusal, _: Box<dyn FnOnce() + Send>) {
+        panic!("the data did not open: {}", refusal.reason);
+    }
+}
+
+impl Exit for NoRefusal {
+    fn exit(&self, code: i32) {
+        panic!("the exit was asked: {code}");
+    }
+}
+
+/// The venue of the database as its zone, VAT and name, and its entries as their action, actor
+/// and station.
+async fn the_venue_and_its_entries(
+    database: &Database,
+) -> (
+    (String, bool, Option<String>),
+    Vec<(String, String, Option<String>, String)>,
+) {
+    let venue = SqliteReadUnit::new(database.pool().clone())
+        .find_venue()
+        .await
+        .expect("the venue reads")
+        .expect("a venue");
+    let entries = sqlx::query_as(
+        "SELECT action, actor_kind, actor_name, station_id FROM change_entry \
+         WHERE object_kind = 'venue' ORDER BY recording_number",
+    )
+    .fetch_all(database.pool())
+    .await
+    .expect("the entries");
+    (
+        (
+            venue.time_zone().name().to_string(),
+            venue.is_subject_to_vat(),
+            venue.name().map(|name| name.value().to_string()),
+        ),
+        entries,
+    )
+}
+
+#[tokio::test]
+async fn ac1_an_export_of_m1_imported_into_a_station_without_data_or_onto_one_that_has_some_leaves_a_venue_made_as_at_the_opening()
+ {
+    let folder = TempDir::new().expect("a folder");
+    let file = the_older_export(folder.path()).await;
+    let exported = EXPORTED_STATION.to_string();
+    for holds_data in [false, true] {
+        let data = TempDir::new().expect("a data folder");
+        let OpenedData { database, station } =
+            startup::open_data_in(data.path(), &the_systems_zone(), &NoRefusal, NoRefusal)
+                .await
+                .expect("the data open");
+        if holds_data {
+            let (_, ours) = the_venue_and_its_entries(&database).await;
+            assert_eq!(ours.len(), 1, "the venue made at the opening");
+            let purchasing = Purchasing::of_the_person_at_the_station(
+                &database,
+                station,
+                Arc::new(FixedClock::at(time(NOW))),
+                Arc::new(UuidV7Generator),
+                Arc::new(FixedStationTime::at(time(NOW), 1)),
+            );
+            create_supplier_inner(
+                &purchasing.ports().await,
+                arguments(json!({ "name": "Fournisseur exemple" })),
+            )
+            .await
+            .expect("a supplier of the station");
+        }
+
+        // Into a station without data the import adopts the file's station; onto one that has
+        // some, the station keeps its own: the venue's entry is on the station held after.
+        let held_after = if holds_data {
+            station.uuid().hyphenated().to_string()
+        } else {
+            exported.clone()
+        };
+        import_from_the_menu(
+            &database,
+            &Confirming(file.clone()),
+            &FixedStationTime::at(time(NOW), 1),
+            venue_making(&the_systems_zone()),
+        )
+        .await;
+
+        assert_eq!(
+            the_venue_and_its_entries(&database).await,
+            (
+                ("Europe/Paris".to_string(), true, None),
+                vec![(
+                    "created".to_string(),
+                    "system".to_string(),
+                    Some(MADE_AFTER_AN_IMPORT.to_string()),
+                    held_after
+                )]
+            ),
+            "the station {}",
+            if holds_data {
+                "with data"
+            } else {
+                "without data"
+            }
+        );
+        database.close().await;
+    }
 }

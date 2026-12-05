@@ -36,7 +36,7 @@ async fn the_example_data() -> TheExampleData {
     load_example_data(database.database(), station, &example_data())
         .await
         .expect("the example data is loaded");
-    let (purchasing, recipes, journal) = the_contexts(database.database(), station);
+    let (purchasing, recipes, journal) = the_contexts(database.database(), station).await;
     TheExampleData {
         _database: database,
         purchasing,
@@ -45,11 +45,13 @@ async fn the_example_data() -> TheExampleData {
     }
 }
 
-fn the_contexts(database: &Database, station: StationId) -> (Purchasing, Recipes, Journal) {
+async fn the_contexts(database: &Database, station: StationId) -> (Purchasing, Recipes, Journal) {
     let ShellTime {
         clock,
         station_time,
-    } = ShellTime::starting(Some(example_data().today), SystemClock).expect("a noon");
+    } = ShellTime::starting(Some(example_data().today), SystemClock, database)
+        .await
+        .expect("a noon");
     let purchasing = Purchasing::of_the_person_at_the_station(
         database,
         station,
@@ -65,7 +67,7 @@ fn the_contexts(database: &Database, station: StationId) -> (Purchasing, Recipes
 
 /// The results of a text as the wire carries them.
 async fn searched(data: &TheExampleData, text: &str) -> Value {
-    let (purchasing, recipes) = (data.purchasing.ports(), data.recipes.ports());
+    let (purchasing, recipes) = (data.purchasing.ports().await, data.recipes.ports());
     let journal = data.journal.ports().await.expect("the journal");
     let results = search_everything_inner(&purchasing, &recipes, &journal, text.to_string())
         .await

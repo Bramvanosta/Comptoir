@@ -12,8 +12,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
-use comptoir_kernel::{CalendarDay, Clock, StationTime};
-use comptoir_lib::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use comptoir_kernel::{CalendarDay, Clock, StationTime, TimeZone};
+use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
     about_inner, add_purchase_price_inner, change_offer_inner, correct_purchase_price_inner,
     create_article_inner, list_component_proposals_inner, list_offers_of_article_inner,
@@ -26,6 +26,7 @@ use comptoir_lib::commands::{
 };
 use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
 use comptoir_lib::profitability::CostsPorts;
+use comptoir_lib::startup::{self, OpenedData};
 use comptoir_sqlite::Database;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -214,7 +215,11 @@ async fn shell_on(folder: &Path) -> (Arc<Shell>, SocketAddr) {
         .station(&UuidV7Generator)
         .await
         .expect("the station");
-    let shell = Arc::new(Shell::new(database, station, None).expect("the shell"));
+    let shell = Arc::new(
+        Shell::new(database, station, None)
+            .await
+            .expect("the shell"),
+    );
     let web = folder.join("web");
     std::fs::create_dir_all(&web).expect("the web folder");
     std::fs::write(web.join("index.html"), PAGE).expect("the page");
@@ -285,7 +290,7 @@ async fn cpt_06_16_ac5_each_command_of_the_articles_and_the_suppliers_asked_over
  {
     let folder = TempDir::new().expect("a temporary folder");
     let (shell, address) = shell_on(folder.path()).await;
-    let ports = shell.purchasing.ports();
+    let ports = shell.purchasing.ports().await;
     let flour = json!({ "name": "Farine exemple T55", "type": "ingredient", "unit": "gram" });
     let mill = json!({ "name": "Moulin exemple", "note": "Livre le mardi." });
 
@@ -411,7 +416,7 @@ async fn cpt_06_16_ac5_a_refusal_that_carries_data_asked_over_the_loopback_has_t
     let refused = invoke(address, "create_article", &creation).await;
 
     let operation = create_article_inner(
-        &shell.purchasing.ports(),
+        &shell.purchasing.ports().await,
         serde_json::from_value(flour).expect("the creation"),
     )
     .await;
@@ -480,7 +485,7 @@ async fn cpt_06_17_ac4_each_command_of_the_offers_the_prices_and_the_unit_price_
  {
     let folder = TempDir::new().expect("a temporary folder");
     let (shell, address) = shell_on(folder.path()).await;
-    let ports = shell.purchasing.ports();
+    let ports = shell.purchasing.ports().await;
     let uuid = |value: &Value| {
         value
             .as_str()
@@ -676,7 +681,7 @@ async fn cpt_06_17_ac4_a_second_price_for_a_date_asked_over_the_loopback_has_the
     let refused = invoke(address, "add_purchase_price", &arguments).await;
 
     let operation = add_purchase_price_inner(
-        &shell.purchasing.ports(),
+        &shell.purchasing.ports().await,
         serde_json::from_value(offer_id).expect("an identifier"),
         serde_json::from_value(price).expect("the addition"),
     )
@@ -836,15 +841,39 @@ impl Clock for At {
     }
 }
 
-#[test]
-fn ac3_started_with_a_day_the_clock_and_today_at_the_station_both_answer_that_day() {
+/// A venue far from the zone of any machine that runs the tests: Kiritimati, UTC+14.
+const FAR_ZONE: &str = "Pacific/Kiritimati";
+
+/// The data of `folder` opened as the application opens them, the system in `system_zone`: their
+/// venue made there.
+async fn data_opened_in(folder: &Path, system_zone: &str) -> OpenedData {
+    let zone = TimeZone::parse(system_zone).expect("an example zone");
+    startup::opened_with_its_station(folder, &zone)
+        .await
+        .expect("the data open")
+}
+
+#[tokio::test]
+async fn ac3_started_with_a_day_the_clock_and_today_at_the_station_both_answer_that_day_from_noon_at_the_venue()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let OpenedData { database, .. } = data_opened_in(folder.path(), FAR_ZONE).await;
     // An example of a day, months away from the instant of the machine's clock.
     let given = day("2027-03-28");
     let clock = At::new("2026-12-02T23:30:00Z");
 
-    let time = ShellTime::starting(Some(given), clock.clone()).expect("the time of the shell");
+    let time = ShellTime::starting(Some(given), clock.clone(), &database)
+        .await
+        .expect("the time of the shell");
 
     let start = time.clock.now();
+    // CPT-12.5 AC4: noon at the venue, in its zone, UTC+14, not the system's.
+    assert_eq!(
+        start,
+        DateTime::parse_from_rfc3339("2027-03-27T22:00:00Z")
+            .expect("an instant")
+            .to_utc()
+    );
     assert_eq!(time.station_time.at_the_station(start).day, given);
     assert_eq!(time.station_time.today(), given);
     // The clock runs on, still on that day an hour later.
@@ -867,7 +896,9 @@ async fn ac3_the_shell_started_with_a_day_answers_it_and_without_one_the_systems
         .station(&UuidV7Generator)
         .await
         .expect("the station");
-    let with_a_day = Shell::new(database, station, Some(given)).expect("the shell");
+    let with_a_day = Shell::new(database, station, Some(given))
+        .await
+        .expect("the shell");
     assert_eq!(
         with_a_day
             .station_time
@@ -877,8 +908,10 @@ async fn ac3_the_shell_started_with_a_day_answers_it_and_without_one_the_systems
     );
     assert_eq!(with_a_day.station_time.today(), given);
 
-    let without = Shell::new(with_a_day.database, station, None).expect("the shell");
-    let system = SystemStationTime::new(SystemClock);
+    let without = Shell::new(with_a_day.database, station, None)
+        .await
+        .expect("the shell");
+    let system = VenueTime::of(&without.database, Arc::new(SystemClock)).await;
     let before = Utc::now();
     let (now, today) = (without.clock.now(), without.station_time.today());
     let after = Utc::now();
@@ -948,6 +981,38 @@ async fn the_binary_serves_on_the_loopback_and_stops_when_its_input_closes() {
         .expect("the binary stops once its input is closed")
         .expect("its status");
     assert!(status.success(), "{status}");
+}
+
+#[tokio::test]
+async fn cpt_12_5_ac4_the_binary_started_with_a_day_writes_at_noon_at_the_venue() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let data = folder.path().join("data");
+    std::fs::create_dir_all(&data).expect("the data folder");
+    data_opened_in(&data, FAR_ZONE).await.database.close().await;
+    let (_shell, address) = binary_with_a_day(folder.path(), "2027-03-28").await;
+
+    let mill = json!({ "name": "Moulin exemple" });
+    let created = invoke(address, "create_supplier", &json!({ "creation": mill })).await;
+    assert_eq!(created.status, 200, "{}", created.body);
+
+    let database = Database::open(&data).await.expect("the database");
+    let written: String =
+        sqlx::query_scalar("SELECT happened_at FROM change_entry WHERE object_kind = 'supplier'")
+            .fetch_one(database.pool())
+            .await
+            .expect("the entry of the supplier");
+    database.close().await;
+    let written = DateTime::parse_from_rfc3339(&written)
+        .expect("an instant")
+        .to_utc();
+    // Noon on 28 March 2027 in Kiritimati, UTC+14, and the seconds the shell ran since.
+    let noon = DateTime::parse_from_rfc3339("2027-03-27T22:00:00Z")
+        .expect("an instant")
+        .to_utc();
+    assert!(
+        noon <= written && written < noon + TimeDelta::minutes(5),
+        "{written} is not noon at the venue"
+    );
 }
 
 #[tokio::test]
@@ -1090,7 +1155,7 @@ async fn cpt_07_21_ac4_each_command_of_the_recipes_and_the_components_asked_over
             .await,
             Some(as_json(
                 comptoir_lib::commands::list_shown_recipes_inner(
-                    &CostsPorts::of(&shell.purchasing.ports(), &ports),
+                    &CostsPorts::of(&shell.purchasing.ports().await, &ports),
                     serde_json::from_value(
                         json!({ "search": "tarte", "toComplete": false, "categoryId": null }),
                     )
@@ -1237,7 +1302,7 @@ async fn cpt_08_5_each_command_of_the_costs_asked_over_the_loopback_answers_as_i
     let (shell, address) = shell_on(folder.path()).await;
     let (offer, dough) = a_dough_of_one_article(address).await;
     priced(address, &offer, "2025-11-12", "9").await;
-    let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+    let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
     let ports = CostsPorts::of(&purchasing, &recipes);
     let dough_id = dough
         .as_str()
@@ -1285,7 +1350,7 @@ async fn cpt_07_23_the_command_of_the_proposals_asked_over_the_loopback_answers_
     let tart = invoke(address, "create_recipe", &json!({ "creation": tart })).await;
     assert_eq!(tart.status, 200, "{}", tart.body);
     let tart = tart.json()["id"].clone();
-    let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+    let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
     let ports = CostsPorts::of(&purchasing, &recipes);
     let tart_id = tart
         .as_str()

@@ -32,6 +32,7 @@ mod station;
 pub mod test_database;
 #[cfg(feature = "test-support")]
 pub mod testing;
+mod venue;
 mod write_unit;
 
 pub use data_watch::DataWatch;

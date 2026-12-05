@@ -1,7 +1,8 @@
 //! What a database holds of data, read at one time: the entries of its change journal, counted, and
 //! the identifier of every row of every other table; and, for a database not opened yet, the same
 //! with its schema, read without migrating it. The row of `station`, which every opened
-//! database holds, is no data, nor are the tables SQLite and sqlx keep for themselves. A tool that
+//! database holds, is no data, nor are the tables SQLite and sqlx keep for themselves, nor the
+//! venue as the core makes it (CPT-12.5): its row and the entries of the system on it. A tool that
 //! writes into a database only when it holds nothing, or only what that tool wrote, reads it here
 //! (the loading of the example data, CPT-05.2).
 
@@ -13,9 +14,21 @@ use sqlx::{AssertSqlSafe, Connection, SqlitePool};
 
 use crate::{BUSY_TIMEOUT, DATABASE_FILE, Database, Schema};
 
-/// The tables of a database that hold no data: the row of the station and the migrations applied.
-/// Those SQLite keeps (`sqlite_sequence`, `sqlite_stat1`) are left out by their prefix.
-const NOT_DATA: [&str; 2] = ["station", "_sqlx_migrations"];
+/// The tables of a database that hold no data: the row of the station, the row of the venue, which
+/// the core makes at the opening of a database that has none, and the migrations applied. Those
+/// SQLite keeps (`sqlite_sequence`, `sqlite_stat1`) are left out by their prefix.
+const NOT_DATA: [&str; 3] = ["station", "venue", "_sqlx_migrations"];
+
+/// The condition on an entry of the change journal that it is data: every entry but those of the
+/// system on the venue, which the core writes as it makes the venue of a database that has none,
+/// so that a database the application only opened holds no data. An entry of a person or of an
+/// assistant on the venue is data.
+macro_rules! an_entry_of_data {
+    () => {
+        "NOT (object_kind = 'venue' AND actor_kind = 'system')"
+    };
+}
+pub(crate) use an_entry_of_data;
 
 /// The change journal, whose entries are counted rather than named.
 const JOURNAL: &str = "change_entry";
@@ -23,7 +36,7 @@ const JOURNAL: &str = "change_entry";
 /// What a database holds of data.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HeldData {
-    /// The entries of the change journal.
+    /// The entries of the change journal, but those of the system on the venue.
     pub entries: i64,
     /// Every row of every other table, in the order of the tables' names, then of the identifiers.
     pub rows: Vec<HeldRow>,
@@ -62,9 +75,12 @@ impl Database {
             .filter(|table| !NOT_DATA.contains(&table.as_str()))
         {
             if table == JOURNAL {
-                held.entries = sqlx::query_scalar("SELECT count(*) FROM change_entry")
-                    .fetch_one(&mut *reading)
-                    .await?;
+                held.entries = sqlx::query_scalar(concat!(
+                    "SELECT count(*) FROM change_entry WHERE ",
+                    an_entry_of_data!()
+                ))
+                .fetch_one(&mut *reading)
+                .await?;
                 continue;
             }
             let ids: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(

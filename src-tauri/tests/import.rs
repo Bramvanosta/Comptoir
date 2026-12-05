@@ -23,7 +23,7 @@ use comptoir_lib::import::{ImportDialogs, import_from_the_menu, reason_of};
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_sqlite::{Database, ImportError, SchemaObject, SqliteWriteUnit};
 use serde_json::json;
-use support::{NOW, OnSqlite, arguments};
+use support::{NOW, OnSqlite, arguments, the_systems_zone, venue_making};
 use tempfile::TempDir;
 
 /// The dialogs as a person would answer them: the open dialog gives `answer`.
@@ -107,7 +107,7 @@ async fn an_empty_station() -> EmptyStation {
 async fn an_export(folder: &Path) -> (PathBuf, StationId) {
     let exported = OnSqlite::new().await;
     create_article_inner(
-        &exported.ports(),
+        &exported.ports().await,
         arguments(json!({ "name": "Farine exemple", "type": "ingredient", "unit": "gram" })),
     )
     .await
@@ -147,6 +147,7 @@ async fn a_file_chosen_is_imported_the_window_reloaded_and_the_station_goes_on_a
         &empty.database,
         &dialogs,
         &FixedStationTime::at(time(NOW), 1),
+        venue_making(&the_systems_zone()),
     )
     .await;
 
@@ -157,15 +158,17 @@ async fn a_file_chosen_is_imported_the_window_reloaded_and_the_station_goes_on_a
         Some(exported_station)
     );
     create_article_inner(
-        &empty.purchasing.ports(),
+        &empty.purchasing.ports().await,
         arguments(json!({ "name": "Miel exemple", "type": "ingredient", "unit": "gram" })),
     )
     .await
     .expect("an article written after the import, by Purchasing composed before it");
+    // The article of the file, the venue the core made after the import of a file that held
+    // none, the article written after it: each on the file's station.
     let station = exported_station.uuid().hyphenated().to_string();
     assert_eq!(
         stations_of_the_entries(&empty.database).await,
-        [station.clone(), station]
+        [station.clone(), station.clone(), station]
     );
 }
 
@@ -178,6 +181,7 @@ async fn an_open_dialog_cancelled_imports_and_says_nothing() {
         &empty.database,
         &dialogs,
         &FixedStationTime::at(time(NOW), 1),
+        venue_making(&the_systems_zone()),
     )
     .await;
 
@@ -201,6 +205,7 @@ async fn a_file_refused_is_said_and_the_window_is_not_reloaded() {
         &empty.database,
         &dialogs,
         &FixedStationTime::at(time(NOW), 1),
+        venue_making(&the_systems_zone()),
     )
     .await;
 
@@ -331,7 +336,7 @@ async fn the_source_of_an_entry_is_kept_through_an_export_and_an_import() {
     let elsewhere = TempDir::new().expect("a folder");
     let exported = OnSqlite::new().await;
     create_article_inner(
-        &exported.ports(),
+        &exported.ports().await,
         arguments(json!({ "name": "Farine exemple", "type": "ingredient", "unit": "gram" })),
     )
     .await
@@ -372,6 +377,7 @@ async fn the_source_of_an_entry_is_kept_through_an_export_and_an_import() {
         &empty.database,
         &dialogs,
         &FixedStationTime::at(time(NOW), 1),
+        venue_making(&the_systems_zone()),
     )
     .await;
 
@@ -385,7 +391,8 @@ async fn the_source_of_an_entry_is_kept_through_an_export_and_an_import() {
         sources,
         [
             ("article".to_string(), None),
-            ("recipe".to_string(), Some("photo".to_string()))
+            ("recipe".to_string(), Some("photo".to_string())),
+            ("venue".to_string(), None)
         ]
     );
 }

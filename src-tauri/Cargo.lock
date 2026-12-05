@@ -626,6 +626,7 @@ dependencies = [
  "comptoir-purchasing",
  "comptoir-recipes",
  "comptoir-sqlite",
+ "iana-time-zone",
  "libc",
  "minisign-verify",
  "objc2-foundation",
@@ -703,6 +704,7 @@ dependencies = [
  "icu_normalizer",
  "icu_properties",
  "icu_segmenter",
+ "jiff 1.1.0",
  "num-bigint",
  "num-rational",
  "proptest",
@@ -718,6 +720,7 @@ dependencies = [
  "comptoir-kernel",
  "comptoir-profitability",
  "proptest",
+ "serde_json",
  "uuid",
 ]
 
@@ -758,6 +761,7 @@ dependencies = [
  "comptoir-icons",
  "comptoir-journal",
  "comptoir-kernel",
+ "comptoir-profitability",
  "comptoir-purchasing",
  "comptoir-recipes",
  "comptoir-sqlite",
@@ -2439,6 +2443,7 @@ checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
 dependencies = [
  "jiff-core 1.1.0",
  "jiff-static 1.1.0",
+ "jiff-tzdb 1.0.0",
  "jiff-tzdb-platform 1.0.0",
  "log",
  "portable-atomic",

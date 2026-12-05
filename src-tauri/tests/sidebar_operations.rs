@@ -26,15 +26,17 @@ async fn the_example_data() -> (TestDatabase, Purchasing, Recipes) {
     load_example_data(database.database(), station, &example_data())
         .await
         .expect("the example data is loaded");
-    let (purchasing, recipes) = the_contexts(database.database(), station);
+    let (purchasing, recipes) = the_contexts(database.database(), station).await;
     (database, purchasing, recipes)
 }
 
-fn the_contexts(database: &Database, station: StationId) -> (Purchasing, Recipes) {
+async fn the_contexts(database: &Database, station: StationId) -> (Purchasing, Recipes) {
     let ShellTime {
         clock,
         station_time,
-    } = ShellTime::starting(Some(example_data().today), SystemClock).expect("a noon");
+    } = ShellTime::starting(Some(example_data().today), SystemClock, database)
+        .await
+        .expect("a noon");
     let purchasing = Purchasing::of_the_person_at_the_station(
         database,
         station,
@@ -49,7 +51,7 @@ fn the_contexts(database: &Database, station: StationId) -> (Purchasing, Recipes
 
 /// The sidebar as the wire carries it.
 async fn the_sidebar(purchasing: &Purchasing, recipes: &Recipes) -> Value {
-    let (purchasing, recipes) = (purchasing.ports(), recipes.ports());
+    let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
     let sidebar = read_sidebar_inner(&purchasing, &recipes)
         .await
         .expect("the sidebar is read");

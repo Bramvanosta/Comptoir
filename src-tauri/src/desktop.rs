@@ -6,6 +6,7 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use comptoir_kernel::StationTime;
 use comptoir_sqlite::{Database, SqliteReadingLedger};
 use std::time::Duration;
 use tauri::menu::{
@@ -17,7 +18,7 @@ use tauri::window::Color;
 use tauri::{AppHandle, Manager, RunEvent, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
-use crate::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use crate::adapters::{SystemClock, UuidV7Generator, VenueTime, system_time_zone};
 use crate::appearance::{AppearanceFile, Theme, theme_of};
 use crate::assistant::{
     ClaudeKeyCheck, ClaudeSheetReading, Keychain, ReadingsKept, SipsPreparation, keychain_service,
@@ -41,6 +42,7 @@ use crate::menu::{
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
 use crate::startup::{self, Exit, OpenedData, QUIT_BUTTON, REFUSAL_TITLE, Refusal, RefusalDialog};
+use crate::venue::VenueMakingPorts;
 
 /// The label of the window, as `tauri.conf.json` and the capabilities name it.
 pub(crate) const MAIN_WINDOW: &str = "main";
@@ -126,7 +128,13 @@ pub fn run() {
             let Some(OpenedData { database, station }) = opened else {
                 return Ok(());
             };
-            let station_time = Arc::new(SystemStationTime::new(SystemClock));
+            // Today is the day at the venue, in the time zone the database keeps for it, read
+            // again before each use case (`VenueTime`).
+            let station_time = Arc::new(tauri::async_runtime::block_on(VenueTime::of(
+                &database,
+                Arc::new(SystemClock),
+            )));
+            app.manage(station_time.clone());
             app.manage(Purchasing::of_the_person_at_the_station(
                 &database,
                 station,
@@ -158,7 +166,7 @@ pub fn run() {
             app.manage(ReadingsOfTheStation {
                 ledger: SqliteReadingLedger::on(&database),
                 clock: Arc::new(SystemClock),
-                station_time,
+                station_time: station_time.clone(),
             });
             app.manage(database);
             let mut window = app
@@ -179,7 +187,7 @@ pub fn run() {
             window.theme = theme.map(tauri_theme);
             let built = WebviewWindowBuilder::from_config(&handle, &window)?.build()?;
             follow_the_ground(&built);
-            crate::updates::start_the_updates(&handle, folder);
+            crate::updates::start_the_updates(&handle, folder, station_time);
             watch_the_data(&handle);
             Ok(())
         })
@@ -492,13 +500,16 @@ fn native_item(
 /// The export chosen in the menu, on the database of the application. Before the database is open,
 /// or when it could not be, there is nothing to export.
 pub(crate) async fn export(app: AppHandle) {
-    let Some(database) = app.try_state::<Database>() else {
+    let (Some(database), Some(station_time)) = (
+        app.try_state::<Database>(),
+        app.try_state::<Arc<VenueTime>>(),
+    ) else {
         return;
     };
-    let station_time = SystemStationTime::new(SystemClock);
+    station_time.read_again().await;
     let ports = ExportPorts {
         clock: &SystemClock,
-        station_time: &station_time,
+        station_time: station_time.inner().as_ref(),
     };
     export_from_the_menu(database.inner(), &NativeExportDialogs(app.clone()), ports).await;
 }
@@ -558,17 +569,26 @@ fn replacing_confirmed(pressed: &rfd::MessageDialogResult) -> bool {
 /// The import chosen in the menu, into the database of the application. Before the database is
 /// open, or when it could not be, there is nothing to import into.
 pub(crate) async fn import(app: AppHandle) {
-    let Some(database) = app.try_state::<Database>() else {
+    let (Some(database), Some(station_time)) = (
+        app.try_state::<Database>(),
+        app.try_state::<Arc<VenueTime>>(),
+    ) else {
         return;
     };
     let Some(_running) = IMPORTING.begun() else {
         return;
     };
-    let station_time = SystemStationTime::new(SystemClock);
+    station_time.read_again().await;
+    let venue = VenueMakingPorts {
+        clock: Arc::new(SystemClock),
+        ids: Arc::new(UuidV7Generator),
+        time_zone: &system_time_zone(),
+    };
     import_from_the_menu(
         database.inner(),
         &NativeImportDialogs(app.clone()),
-        &station_time,
+        station_time.inner().as_ref(),
+        venue,
     )
     .await;
 }

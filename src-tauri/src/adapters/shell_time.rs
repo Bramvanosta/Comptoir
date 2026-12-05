@@ -1,15 +1,16 @@
-//! The time of a tool that never ships: the system's, or that of a day it is started with, so that
-//! the journeys' shell reads a known today whatever the day they run, and the loading of the example
-//! data writes the set at its own today (`example_data`).
+//! The time of a tool that never ships: the system's, or that of a day it is started with, taken at
+//! noon at the venue, so that the journeys' shell reads a known today whatever the day they run,
+//! and the loading of the example data writes the set at its own today (`example_data`).
 
 use std::sync::Arc;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, Utc};
 use comptoir_kernel::{CalendarDay, Clock, StationTime};
+use comptoir_sqlite::Database;
 
-use crate::adapters::SystemStationTime;
+use crate::adapters::VenueTime;
 
-/// A day the station's calendar has no noon of: a day its time zone skipped.
+/// A day the venue's calendar has no noon of: a day its time zone skipped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DayWithoutNoon(pub CalendarDay);
 
@@ -18,7 +19,7 @@ impl std::fmt::Display for DayWithoutNoon {
         let day = self.0;
         write!(
             f,
-            "{:04}-{:02}-{:02} has no noon in the time zone of the system",
+            "{:04}-{:02}-{:02} has no noon in the time zone of the venue",
             day.year(),
             day.month(),
             day.day()
@@ -28,35 +29,40 @@ impl std::fmt::Display for DayWithoutNoon {
 
 impl std::error::Error for DayWithoutNoon {}
 
-/// The clock and the time at the station the shell's operations are given.
+/// The clock and the time at the venue the shell's operations are given.
 pub struct ShellTime {
     pub clock: Arc<dyn Clock>,
     pub station_time: Arc<dyn StationTime>,
 }
 
 impl ShellTime {
-    /// Without a day, `clock` and the time at the station read from it in the time zone of the
-    /// system. Given a day, a clock that starts at noon of that day at the station and runs on as
-    /// `clock` runs, and the time at the station read from that clock: the clock's day and today
-    /// at the station both answer that day, for twelve hours.
-    pub fn starting<C: Clock + Clone + 'static>(
+    /// Without a day, `clock` and the time at the venue of `database` read from it. Given a day, a
+    /// clock that starts at noon of that day at the venue, in the zone the venue has as the shell
+    /// starts, and runs on as `clock` runs, and the time at the venue read from that clock: the
+    /// clock's day and today at the venue both answer that day, for twelve hours.
+    pub async fn starting<C: Clock + Clone + 'static>(
         day: Option<CalendarDay>,
         clock: C,
+        database: &Database,
     ) -> Result<Self, DayWithoutNoon> {
         let Some(day) = day else {
+            let clock: Arc<dyn Clock> = Arc::new(clock);
+            let station_time = VenueTime::of(database, Arc::clone(&clock)).await;
             return Ok(Self {
-                clock: Arc::new(clock.clone()),
-                station_time: Arc::new(SystemStationTime::new(clock)),
+                clock,
+                station_time: Arc::new(station_time),
             });
         };
-        let noon = noon_at_the_station(day, &SystemStationTime::new(clock.clone()))?;
-        let shifted = Shifted {
+        let at_the_venue = VenueTime::of(database, Arc::new(clock.clone())).await;
+        let noon = noon_at_the_station(day, &at_the_venue)?;
+        let shifted: Arc<dyn Clock> = Arc::new(Shifted {
             offset: noon - clock.now(),
             clock,
-        };
+        });
+        let station_time = VenueTime::of(database, Arc::clone(&shifted)).await;
         Ok(Self {
-            clock: Arc::new(shifted.clone()),
-            station_time: Arc::new(SystemStationTime::new(shifted)),
+            clock: shifted,
+            station_time: Arc::new(station_time),
         })
     }
 }
@@ -74,8 +80,8 @@ impl<C: Clock> Clock for Shifted<C> {
     }
 }
 
-/// The instant it is noon of `day` at the station, found through the station's own reading of an
-/// instant, so that no other code reads the time zone of the system. Noon in UTC read at the
+/// The instant it is noon of `day` at the venue, found through the venue's own reading of an
+/// instant, so that no other code reads its time zone. Noon in UTC read at the
 /// station tells how far the station is ahead of UTC; a second reading, at the instant that first
 /// offset gives, takes the offset of that instant, so a zone whose offset changes between noon in
 /// UTC and its own noon still finds it. Refused when the station's calendar has no such noon.
