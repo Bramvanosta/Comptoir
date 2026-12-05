@@ -1016,3 +1016,7 @@ Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5 ("trop peu d'icô
 ### Every deletion behind its banner
 
 Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5, shown that a price, an offer and a supplier still asked "Supprimer… ?" before they went. P-16 extends to every deletion: nothing asks first, what is deleted leaves its place at once, and the banner at the bottom offers "Annuler"; the deletion is sent once the banner closes, is replaced by another, or its page is left, and what the core keeps comes back to its place with why under the banner. The banner says "Prix du 4 déc. 2026 supprimé.", "Offre supprimée : Fournisseur exemple, sac de 25 kg." or "Fournisseur supprimé : Fournisseur exemple." (examples). A supplier with offers is not hidden: the core is asked at once and refuses, the inspector naming each offer with the way to its article, as before; for that the core tells the screen whether a supplier has offers (`has_offers` of `ShownSupplier`). The list of suppliers, as those of the articles and the recipes, is read again once a deletion is sent. `ConfirmationDialog` stays in `packages/ui`, which no screen of Comptoir uses any more.
+
+### The mode switch stays on the right
+
+Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5: the mode switch "Fiche technique / Édition" tried in the middle of the toolbar, as the choice of a view of Calendar ("je ne l'aime pas centré"). It stays among the actions on the right, as the mockups of 25.17 and 25.19 draw it.
