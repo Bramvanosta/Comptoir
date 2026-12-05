@@ -75,6 +75,12 @@
   margin-bottom: var(--space-2);
 }
 
+/* A figure followed by its unit stands against it, as "0 % de perte": the least width of the
+   field opens on its left, not between the figure and its unit. */
+.ui-inline-field[data-figure] .ui-inline-input {
+  text-align: right;
+}
+
 /* What follows the input as part of the value, a space apart. */
 .ui-inline-after {
   margin-left: var(--space-4);

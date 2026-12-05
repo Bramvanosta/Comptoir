@@ -140,6 +140,7 @@ export function InlineField({
       className="ui-inline-field"
       data-size={size}
       data-multiline={isMultiline ? "" : undefined}
+      data-figure={type === FieldType.Decimal && after !== undefined ? "" : undefined}
     >
       <span className="ui-inline-lines">
         {isTextArea ? (

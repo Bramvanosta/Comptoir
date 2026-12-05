@@ -1329,3 +1329,11 @@ test("Recette rc.5, entry 4: the mode switch stands 8 points before the menu of 
 
   expect(await roomAcross(actions.nth(2), actions.nth(3))).toBe(8);
 });
+
+test("Recette rc.5, entry 7: the loss stands against its « % de perte », the room of the field on its left", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "loss-against");
+
+  await expect(lossField(page, "Citron vert")).toHaveCSS("text-align", "right");
+});
