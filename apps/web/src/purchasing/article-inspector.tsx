@@ -6,8 +6,8 @@ import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { Path } from "../routes/paths.ts";
-import { ArticleDeletion } from "./article-deletion.tsx";
 import { ArticleHeader } from "./article-header.tsx";
+import { ArticleMenu } from "./article-menu.tsx";
 import { ArticleOffers } from "./article-offers.tsx";
 import {
   type ArticlePageState,
@@ -20,8 +20,8 @@ import { ArticlePrices } from "./article-prices.tsx";
 import { ArticleUsesShown } from "./article-uses.tsx";
 
 /**
- * The article the core answered, in the inspector: its head, the prices of its preferred offer,
- * its offers, the recipes it serves in, and its deletion last.
+ * The article the core answered, in the inspector: its head with its menu, the prices of its
+ * preferred offer, its offers, and the recipes it serves in.
  */
 function ShownArticle({
   id,
@@ -63,6 +63,7 @@ function ShownArticle({
       <ArticleHeader
         article={page.article}
         recipesShown={usesARecipe ? uses.listed?.recipesShown : undefined}
+        menu={<ArticleMenu article={page.article} onSaid={setNotice} />}
         onChanged={(article) => {
           showArticle(article);
           onListChanged();
@@ -93,9 +94,6 @@ function ShownArticle({
         onSaid={setSaid}
       />
       <ArticleUsesShown uses={uses.listed} hasFailed={uses.hasFailed} />
-      <div className="article-inspector-foot">
-        <ArticleDeletion article={page.article} onRefused={setNotice} onDeleted={onListChanged} />
-      </div>
       <p className="visually-hidden" role="status">
         {said}
       </p>
@@ -139,7 +137,7 @@ function InspectedArticle({
  * article of the row selected, its name changed where it is shown, its type and its conversions
  * from their tags, the prices of its preferred offer with their chart and the form of a new price,
  * its offers, which are added, chosen and deleted there, the recipes it serves in, and its
- * deletion. A change that the row of the article shows reads the list again.
+ * deletion from its menu "…". A change that the row of the article shows reads the list again.
  */
 export function ArticleInspector({
   id,

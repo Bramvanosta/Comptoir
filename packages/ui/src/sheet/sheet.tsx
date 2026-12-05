@@ -1,4 +1,11 @@
-import { type ReactElement, type ReactNode, type RefObject, useId, useState } from "react";
+import {
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
 import type { Icon } from "../icons.tsx";
@@ -15,7 +22,11 @@ export const SheetRole = { Dialog: "dialog", AlertDialog: "alertdialog" } as con
 export type SheetRole = (typeof SheetRole)[keyof typeof SheetRole];
 
 export type SheetProps = {
-  readonly trigger: Trigger;
+  /**
+   * The button that opens the sheet; none for a sheet its owner opens from elsewhere, an entry of a
+   * menu, whose focus goes back to what had it when the sheet opened.
+   */
+  readonly trigger?: Trigger;
   /** The title of the sheet, which names it: "Nouveau fournisseur". */
   readonly title: string;
   /** What the sheet is for, in a sentence under its title, which describes it. */
@@ -66,22 +77,31 @@ export function Sheet({
   const sheetId = `${id}sheet`;
   const titleId = `${id}title`;
   const textId = `${id}text`;
+  const holdTrigger = layer.trigger;
+  // Without a trigger, what had the focus when the sheet opened takes it back once it closes.
+  useLayoutEffect(() => {
+    if (trigger === undefined && isOpen && document.activeElement instanceof HTMLElement) {
+      holdTrigger(document.activeElement);
+    }
+  }, [trigger, isOpen, holdTrigger]);
   return (
     <>
-      <button
-        ref={layer.trigger}
-        type="button"
-        {...attributesOf(trigger)}
-        // Without it, WebKit on macOS leaves a button out of Tab (see button.tsx).
-        tabIndex={0}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? sheetId : undefined}
-        data-popup-open={isOpen ? "" : undefined}
-        onClick={() => change(true)}
-      >
-        <TriggerContent trigger={trigger} />
-      </button>
+      {trigger === undefined ? null : (
+        <button
+          ref={layer.trigger}
+          type="button"
+          {...attributesOf(trigger)}
+          // Without it, WebKit on macOS leaves a button out of Tab (see button.tsx).
+          tabIndex={0}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? sheetId : undefined}
+          data-popup-open={isOpen ? "" : undefined}
+          onClick={() => change(true)}
+        >
+          <TriggerContent trigger={trigger} />
+        </button>
+      )}
       {isOpen
         ? createPortal(
             <>

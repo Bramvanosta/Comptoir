@@ -3,6 +3,13 @@ import type { PurchasePrice, PurchasePriceAddition, Ratio } from "../api/binding
 import { anArticle } from "../testing/article-builder.ts";
 import { type ArticleHeld, answerTheArticle } from "../testing/article-page-answered.ts";
 import {
+  OF_THE_MOCKUP as ARTICLES_OF_THE_MOCKUP,
+  BUTTER_ROW,
+  listing,
+  MOCKUP_COUNTS,
+  openTheArticles,
+} from "../testing/articles-of-the-mockup.ts";
+import {
   answerCommand,
   answerCommandOnceReleased,
   commandsCalledBy,
@@ -230,6 +237,8 @@ test("CPT-06.8: when the prices cannot be read, the panel says so and asks again
 const MESSAGE = "An example of a message.";
 const AMOUNT_REFUSED =
   "Écris un montant de zéro ou plus, avec une virgule avant les centimes, comme 9,40.";
+// What the mockup says of an amount written with a point that could separate thousands.
+const AMOUNT_AMBIGUOUS = "Une virgule avant les centimes, comme 9,40.";
 const UNREACHABLE = "Comptoir ne répond pas. Vérifie ta connexion à Internet, puis réessaie.";
 
 const dateField = (page: Page) => panel(page).getByLabel("À partir du", { exact: true });
@@ -427,10 +436,10 @@ test("CPT-06.8 AC2 and CPT-23.6 AC4: an amount written 1.250, which could be a t
 }) => {
   await openThePrices(page, "amount-refused", OF_THE_MOCKUP);
 
-  for (const [typed, reason] of [
-    ["1.250", "ambiguous"],
-    ["-2", "below_zero"],
-    ["neuf", "not_a_number"],
+  for (const [typed, reason, sentence] of [
+    ["1.250", "ambiguous", AMOUNT_AMBIGUOUS],
+    ["-2", "below_zero", AMOUNT_REFUSED],
+    ["neuf", "not_a_number", AMOUNT_REFUSED],
   ] as const) {
     const refused = failCommand(page, {
       command: "addPurchasePrice",
@@ -440,9 +449,7 @@ test("CPT-06.8 AC2 and CPT-23.6 AC4: an amount written 1.250, which could be a t
     await amountField(page).fill(typed);
     await amountField(page).press("Enter");
 
-    await expect(amountField(page)).toHaveAccessibleDescription(
-      "Écris un montant de zéro ou plus, avec une virgule avant les centimes, comme 9,40.",
-    );
+    await expect(amountField(page)).toHaveAccessibleDescription(sentence);
     expect(refused).toHaveLength(1);
   }
 });
@@ -462,15 +469,18 @@ test("CPT-06.8 AC3: a point opened with the keyboard corrects the amount of its 
   await point(page, "9,10 € le 2 oct. 2026").focus();
   await page.keyboard.press("Enter");
   const october = opened(page, "9,10 € le 2 oct. 2026");
-  const amount = october.getByRole("textbox", { name: "Montant du prix du 2 oct. 2026" });
+  const amount = october.getByRole("textbox", { name: "Montant HT" });
   await expect(amount).toBeFocused();
   await expect(amount).toHaveValue("9,10");
   await checkScreen(page);
   await amount.fill("9,20");
-  await amount.press("Enter");
+  await october.getByRole("button", { name: "Enregistrer" }).click();
 
   await expect(listedPrices(page).nth(1)).toHaveText("9,20 € le 2 oct. 2026");
   await expect(said(page)).toHaveText("Le prix du 2 oct. 2026 est maintenant de 9,20 €.");
+  // Kept, the price closes, the focus back on its point.
+  await expect(october).toHaveCount(0);
+  await expect(point(page, "9,20 € le 2 oct. 2026")).toBeFocused();
   await keepScreen(page);
   expect(sent).toHaveLength(1);
   expect(offerReads.length).toBe(readsBefore);
@@ -509,7 +519,7 @@ test("CPT-06.8 AC3: an amount the core refuses is said beside the amount of the 
   });
   await amount.fill("1.250");
   await amount.press("Enter");
-  await expect(amount).toHaveAccessibleDescription(AMOUNT_REFUSED);
+  await expect(amount).toHaveAccessibleDescription(AMOUNT_AMBIGUOUS);
   expect(sentFirst).toHaveLength(1);
   expect(sentAmbiguous).toHaveLength(1);
 
@@ -734,4 +744,51 @@ test("CPT-23.12: a point opened closes on Escape, the focus back on the point; a
   await expect(confirmation).toBeHidden();
   await expect(itsPrice).toBeVisible();
   await expect(itsPrice.getByRole("button", { name: "Supprimer ce prix" })).toBeFocused();
+});
+
+// The states of the prices on the screen of the mockup (Prune A, CPT-25.21): its fifteen
+// articles, the butter selected with its three prices.
+
+/** Opens Articles at the butter of the mockup, as its screenshots take it. */
+async function openTheButterOfTheMockup(page: Page, state: string): Promise<void> {
+  listing(page, ARTICLES_OF_THE_MOCKUP, MOCKUP_COUNTS);
+  await openTheArticles(page, state, BUTTER_ROW);
+}
+
+test("CPT-25.21 AC1: a point of the chart opens its price in a popover, its day as its title, its amount, Supprimer ce prix and Enregistrer, as in the mockup", async ({
+  page,
+}) => {
+  await openTheButterOfTheMockup(page, "price-corrected");
+
+  await point(page, "9,10 € le 2 oct. 2026").click();
+  const october = opened(page, "9,10 € le 2 oct. 2026");
+  await expect(october.getByText("Prix du 2 oct. 2026")).toBeVisible();
+  const amount = october.getByRole("textbox", { name: "Montant HT" });
+  await expect(amount).toBeFocused();
+  await expect(amount).toHaveValue("9,10");
+  await amount.fill("9,05");
+  await expect(october.getByRole("button")).toHaveText(["Supprimer ce prix", "Enregistrer"]);
+  await keepScreen(page);
+});
+
+test("CPT-25.21 AC1: a price refused is said on its field, as in the mockup", async ({ page }) => {
+  await openTheButterOfTheMockup(page, "price-refused");
+  const refused = failCommand(page, {
+    command: "addPurchasePrice",
+    arguments: [DAIRY.id, { date: "3 déc. 2026", amount: "1.234" }],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "amount", reason: "ambiguous" },
+    },
+  });
+
+  await dateField(page).fill("3 déc. 2026");
+  await amountField(page).fill("1.234");
+  await panel(page).getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(amountField(page)).toHaveAccessibleDescription(AMOUNT_AMBIGUOUS);
+  await expect(amountField(page)).toBeFocused();
+  expect(refused).toHaveLength(1);
+  await keepScreen(page);
 });

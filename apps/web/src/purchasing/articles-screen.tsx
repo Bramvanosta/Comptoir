@@ -15,14 +15,15 @@ import {
   Split,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, useEffect, useRef, useState } from "react";
+import { type ReactElement, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate, useParams } from "react-router";
 import { desktopApi } from "../api/desktop-client.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
-import { ArticleCreationForm } from "./article-creation-form.tsx";
+import { ArticleCreationSheet } from "./article-creation-sheet.tsx";
 import { ALL_TYPES, type ArticleFilter, isFiltering, NO_FILTER } from "./article-filter.ts";
 import { ArticleInspector } from "./article-inspector.tsx";
 import { ARTICLE_TYPES } from "./article-types.ts";
@@ -170,9 +171,12 @@ function ArticlesResults({
   );
 }
 
-/** The article the address names, or else the first the list shows; none in an empty list. */
-function selectedOf(listed: ListedArticles, chosen: string | undefined): string | undefined {
-  return chosen ?? listed.articles[0]?.id;
+/** The article the address names, or else the first the table shows; none in an empty table. */
+function selectedOf(
+  articles: ListedArticles["articles"],
+  chosen: string | undefined,
+): string | undefined {
+  return chosen ?? articles[0]?.id;
 }
 
 /**
@@ -201,15 +205,11 @@ function ListedArticlesShown({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [isCreating, setIsCreating] = useState(false);
-  const newArticle = useRef<HTMLButtonElement>(null);
+  const { isHidden } = usePendingRemovals();
+  // An article deleted behind its banner leaves the table at once.
+  const articles = listed.articles.filter(({ id }) => !isHidden(id));
   const isEmpty = listed.count === 0;
-  const selected = selectedOf(listed, chosen);
-
-  function stopCreating(): void {
-    setIsCreating(false);
-    // The button that opened the form, which the form leaves in its place.
-    requestAnimationFrame(() => newArticle.current?.focus());
-  }
+  const selected = selectedOf(articles, chosen);
 
   const toolbar = (
     <ScreenToolbar title={t("purchasing.tabs.articles")} subtitle={summaryOf(listed, t)}>
@@ -224,18 +224,14 @@ function ListedArticlesShown({
           />
         </>
       )}
-      <Button variant={ButtonVariant.Primary} onClick={() => setIsCreating(true)} ref={newArticle}>
-        <PlusIcon />
-        {t("purchasing.articles.newArticle")}
-      </Button>
+      <ArticleCreationSheet isOpen={isCreating} onOpenChange={setIsCreating} />
     </ScreenToolbar>
   );
-  const creation = isCreating ? <ArticleCreationForm onCancel={stopCreating} /> : null;
   if (isEmpty) {
     return (
       <Content>
         {toolbar}
-        {creation ?? <ArticlesEmpty onCreate={() => setIsCreating(true)} />}
+        <ArticlesEmpty onCreate={() => setIsCreating(true)} />
       </Content>
     );
   }
@@ -245,10 +241,9 @@ function ListedArticlesShown({
       <Content>
         <div className="purchasing-articles">
           <ArticlesResults listed={listed} hasFailed={hasFailed} onReadAgain={onReadAgain} />
-          {creation}
-          {listed.articles.length === 0 ? null : (
+          {articles.length === 0 ? null : (
             <ArticlesTable
-              articles={listed.articles}
+              articles={articles}
               selected={selected}
               onSelect={(id) =>
                 void navigate(generatePath(Path.Article, { id }), { replace: true })
@@ -265,6 +260,22 @@ function ListedArticlesShown({
 }
 
 /**
+ * Reads the articles again once a deletion is sent behind its banner, the sidebar's counts with
+ * them; the deletions sent before the list opened are in its first answer.
+ */
+function useReadAfterADeletion(readAgain: () => void): void {
+  const { sentCount } = usePendingRemovals();
+  const readAfterTheDeletion = useEffectEvent(readAgain);
+  const sentBefore = useRef(sentCount);
+  useEffect(() => {
+    if (sentCount !== sentBefore.current) {
+      sentBefore.current = sentCount;
+      readAfterTheDeletion();
+    }
+  }, [sentCount]);
+}
+
+/**
  * The list once asked: the toolbar alone while it loads, the articles, or the failure and a new
  * try. A failure after the first answer keeps the articles listed and says it beside them. The
  * counts of the sidebar are read once the list answered, and again with it. An article the
@@ -275,6 +286,7 @@ function ArticlesList({ onRetry }: { readonly onRetry: () => void }): ReactEleme
   const { id: chosen } = useParams();
   const [filter, setFilter] = useState(NO_FILTER);
   const { listed, hasFailed, readAgain } = useListedArticles(filter);
+  useReadAfterADeletion(readAgain);
   usePurchasingInTheSidebar(PurchasingSubEntry.Articles, {
     isAsked: listed !== undefined,
     counted: listed === undefined ? "" : `${listed.countShown} ${listed.withoutPriceShown}`,

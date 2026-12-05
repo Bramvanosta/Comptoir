@@ -42,7 +42,7 @@ async function deletionOf(t: TFunction, offer: Offer): Promise<string | undefine
 /**
  * The offers of the article in the inspector, "Offres" and how many: rows of Prune A's `List`, the
  * preferred one first and selected, each other with its difference to the preferred one; the
- * button that adds an offer, and its form. Making an offer the preferred one moves the selection
+ * button that adds an offer, and its form, the last row of the list. Making an offer the preferred one moves the selection
  * to it and the focus to its row; a refusal is said under the rows.
  */
 export function ArticleOffers({
@@ -113,7 +113,7 @@ export function ArticleOffers({
         {t("purchasing.article.offers")}
         {offers.length === 0 ? null : <small> {offers.length}</small>}
       </h2>
-      {offers.length === 0 ? (
+      {offers.length === 0 && !isAdding ? (
         <p className="article-inspector-none">{t("purchasing.article.noOffer")}</p>
       ) : (
         <List label={t("purchasing.article.offers")}>
@@ -133,6 +133,33 @@ export function ArticleOffers({
               }}
             />
           ))}
+          {isAdding ? (
+            <OfferAdditionForm
+              article={article}
+              onAdded={async (added) => {
+                setIsAdding(false);
+                // The offer added is named as the core writes it once the offers are read again;
+                // when that read failed or a later one superseded it, by its supplier alone: the
+                // addition is said either way, so that it is not made twice.
+                const shown = (await onChanged())?.find(({ id }) => id === added.id);
+                onSaid(
+                  shown === undefined
+                    ? t("purchasing.article.addedOfSupplier", { supplier: added.supplier.name })
+                    : t("purchasing.article.added", {
+                        offer: t("purchasing.articles.offer", {
+                          supplier: shown.supplier.name,
+                          pack: shown.pack,
+                        }),
+                      }),
+                );
+                setAdditionsClosed((count) => count + 1);
+              }}
+              onCancel={() => {
+                setIsAdding(false);
+                setAdditionsClosed((count) => count + 1);
+              }}
+            />
+          ) : null}
         </List>
       )}
       {refusal === undefined ? null : (
@@ -140,33 +167,7 @@ export function ArticleOffers({
           {refusal}
         </p>
       )}
-      {isAdding ? (
-        <OfferAdditionForm
-          article={article}
-          onAdded={async (added) => {
-            setIsAdding(false);
-            // The offer added is named as the core writes it once the offers are read again; when
-            // that read failed or a later one superseded it, by its supplier alone: the addition
-            // is said either way, so that it is not made twice.
-            const shown = (await onChanged())?.find(({ id }) => id === added.id);
-            onSaid(
-              shown === undefined
-                ? t("purchasing.article.addedOfSupplier", { supplier: added.supplier.name })
-                : t("purchasing.article.added", {
-                    offer: t("purchasing.articles.offer", {
-                      supplier: shown.supplier.name,
-                      pack: shown.pack,
-                    }),
-                  }),
-            );
-            setAdditionsClosed((count) => count + 1);
-          }}
-          onCancel={() => {
-            setIsAdding(false);
-            setAdditionsClosed((count) => count + 1);
-          }}
-        />
-      ) : (
+      {isAdding ? null : (
         <div className="article-inspector-actions" data-start="">
           <Button size={ButtonSize.Small} onClick={() => setIsAdding(true)} ref={addition}>
             <PlusIcon />

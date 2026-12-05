@@ -496,9 +496,19 @@ export const catalog = {
     },
     creation: {
       title: "Nouvel article",
+      text: "Un ingrédient, un emballage ou un article revendu tel quel. Sa première offre peut attendre.",
       name: "Nom",
       type: "Type",
-      unit: "Unité",
+      unit: "Se dose en",
+      dosedIn: {
+        gram: "Grammes",
+        piece: "Pièces",
+        litre: "Litres",
+      },
+      firstOffer: "Première offre, facultative",
+      // The supplier of no first offer, chosen until another is.
+      noSupplier: "Aucun",
+      amount: "Prix HT",
       create: "Créer l'article",
       creating: "Création en cours…",
       cancel: "Annuler",
@@ -532,8 +542,6 @@ export const catalog = {
         piece: "À la pièce",
       },
       conversionsTitle: "Conversions de l'article",
-      conversionsSentence:
-        "Ce que pèse une pièce ou un litre de l'article : une offre vendue dans une autre unité est ramenée à son prix avec.",
       pieceWeight: "Poids d'une pièce",
       litreWeight: "Poids d'un litre",
       pieceWeightUnit: "Unité du poids d'une pièce",
@@ -575,9 +583,18 @@ export const catalog = {
       addOffer: "Ajouter une offre",
       supplier: "Fournisseur",
       supplierPlaceholder: "Choisis un fournisseur",
-      packSize: "Taille du conditionnement",
+      newOffer: "Nouvelle offre",
+      packSize: "Taille",
       packUnit: "Unité",
-      packName: "Nom du conditionnement",
+      packName: "Conditionnement",
+      // The unit of a pack, in its pop-up, as the mockup writes it.
+      unitShort: {
+        gram: "g",
+        kilogram: "kg",
+        millilitre: "ml",
+        litre: "l",
+        piece: "pièce",
+      },
       packNameHint: "Comme plaque, sac ou carton.",
       supplierMissing: "Choisis le fournisseur de l'offre.",
       supplierUnknown: "Ce fournisseur n'existe plus. Choisis-en un autre.",
@@ -589,10 +606,19 @@ export const catalog = {
       add: "Ajouter l'offre",
       adding: "Ajout en cours…",
       deleteArticle: "Supprimer l'article",
-      deleteArticleTitle: "Supprimer l'article ?",
-      deleteArticleSentence: "L'article « {{name}} » sera supprimé.",
       articleInUse:
         "Cet article ne peut pas être supprimé tant que quelque chose l'utilise : {{uses}}.",
+      // The menu "…" of the inspector, and what its deletion says (P-16).
+      actions: "Autres actions",
+      deleted: "Article supprimé\u202f: {{name}}.",
+      notDeleted: "L'article «\u202f{{name}}\u202f» n'a pas été supprimé. {{why}}",
+      // The sheet of a deletion refused: `Beurre doux 82 % ne peut pas être supprimé`, then the
+      // recipes that use it as the core counts them, `Ces 6 recettes l'utilisent.`.
+      cannotBeDeleted: "{{name}} ne peut pas être supprimé",
+      recipesUseIt_one: "Cette recette l'utilise.",
+      recipesUseIt_other: "Ces {{recipes}} l'utilisent.",
+      offersUseIt: "Ses offres l'utilisent\u202f: supprime-les d'abord.",
+      ok: "OK",
       // The prices of the preferred offer, beside the offers (CPT-06.8).
       prices: {
         title: "Prix de l'offre retenue",
@@ -630,9 +656,12 @@ export const catalog = {
         amountMissing: "Écris le montant du prix, comme 9,40.",
         amountRefused:
           "Écris un montant de zéro ou plus, avec une virgule avant les centimes, comme 9,40.",
+        amountAmbiguous: "Une virgule avant les centimes, comme 9,40.",
         saved: "Le prix de {{amount}} du {{day}} est enregistré.",
         // A point of the curve opened: its amount corrected in place, or the price removed.
-        correction: "Montant du prix du {{day}}",
+        // What a point opens: `Prix du 2 oct. 2026`, its amount, and what saves it.
+        pointTitle: "Prix du {{day}}",
+        correction: "Montant HT",
         euro: "€",
         corrected: "Le prix du {{day}} est maintenant de {{amount}}.",
         remove: "Supprimer ce prix",

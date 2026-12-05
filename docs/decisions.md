@@ -891,3 +891,15 @@ Claude's calls, 2026-12-04, for CPT-25.20; Bram can reverse each.
 - A change in the inspector that the row of the article shows (its name, its type, its offers, its prices, its deletion) reads the list again; the inspector is keyed by the article, so another row reads its article afresh.
 - The sub-entries of Achats are given to the sidebar by each of its two screens, which reads `read_sidebar` once its own list answered and again when its count changes; Fournisseurs keeps its screen without the tabs, which the sidebar replaces.
 - A point of `PriceChart` that carries an action draws it over the drawing, a button in a target of 40 points whose mark shows under the pointer, with the focus and while open: the drawing stays an image, its controls apart and named (`actionsLabel`).
+
+### The states of an article and its new sheet
+
+Claude's calls, 2026-12-04, for CPT-25.21; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- "Supprimer l'article" first reads what uses the article (`read_article_uses`): recipes or offers keep it, said in the sheet; otherwise the article is hidden behind its banner and Articles opens at `/achats`, the deletion sent once the banner closes, is replaced or Articles is left, as a recipe is (CPT-07.12). A deletion the core refuses once sent brings the article back, the banner saying why.
+- The sentence of the sheet takes its form from the number of recipes listed (`Cette recette l'utilise.`, `Ces 6 recettes l'utilisent.`), the count itself the core's (`recipesShown`).
+- A `Sheet` of `packages/ui` may have no trigger, for a sheet opened from an entry of a menu: the focus goes back to what had it when the sheet opened.
+- A `Field` of `packages/ui` takes what its value is counted in after it (`after`, "€"), drawn at its end and not part of the value, which the core reads without it.
+- The amount of a price is refused with the mockup's sentence ("Une virgule avant les centimes, comme 9,40.") when the core says it is ambiguous, in the new price, in the correction of a point and in the first offer of a new article; any other refusal keeps its sentence.
+- A point of the chart sends its amount with "Enregistrer" or Enter and closes once the core kept it; leaving it puts a refused amount back.
+- The sheet of a new article sends its first offer only when a supplier is chosen; a pack or a price typed without one is refused on the supplier before anything is sent. The unit of the pack is the unit the article is dosed in until another is chosen.

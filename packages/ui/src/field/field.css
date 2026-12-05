@@ -65,3 +65,24 @@ textarea.ui-input:focus {
 .ui-input[data-disabled] {
   opacity: 0.45;
 }
+
+/* A field with what its value is counted in after it, "€": the text ends before it. */
+.ui-input-with-after {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+input.ui-input[data-after] {
+  padding-right: calc(var(--space-10) + var(--space-12));
+}
+
+.ui-input-after {
+  position: absolute;
+  top: 0;
+  right: var(--space-10);
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}

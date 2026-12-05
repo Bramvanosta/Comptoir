@@ -1,15 +1,17 @@
 import {
-  ButtonSize,
+  Button,
+  ButtonType,
+  ButtonVariant,
   ConfirmationDialog,
+  Field,
   FieldType,
-  InlineField,
   Popover,
   PriceChart,
   Trash2Icon,
   TriggerLook,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import type { ReactElement } from "react";
+import { type ReactElement, type SubmitEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OfferPrices, PurchasePrice } from "./offer-prices.ts";
 import { CHART_HEIGHT, CHART_WIDTH, chartOf } from "./price-curve.ts";
@@ -34,47 +36,77 @@ export type PriceChanges = {
 };
 
 /**
- * What a point opens: the amount of its price, corrected where it is shown, and the removal of
- * the price, which asks first.
+ * What a point opens, Prune A's popover of a price: its day as its title, its amount before tax,
+ * which "Enregistrer" or Enter sends as typed, and the removal of the price, which asks first. An
+ * amount the core refuses is said under it; once the core kept it, the popover closes.
  */
 function PriceOfThePoint({
   price,
   changes,
+  onCorrected,
 }: {
   readonly price: PurchasePrice;
   readonly changes: PriceChanges;
+  readonly onCorrected: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const { day } = price;
+  const [typed, setTyped] = useState(price.value);
+  const [isSending, setIsSending] = useState(false);
   const error = changes.refusalOf(price);
+
+  async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    setIsSending(true);
+    const isKept = await changes.onCorrect(price, typed);
+    setIsSending(false);
+    if (isKept) {
+      onCorrected();
+    }
+  }
+
   return (
-    <div className="price-curve-point">
-      <InlineField
-        label={t("purchasing.article.prices.correction", { day })}
-        value={price.value}
-        type={FieldType.Decimal}
-        after={t("purchasing.article.prices.euro")}
-        onCommit={(typed) => changes.onCorrect(price, typed)}
-        onRevert={changes.onRevert}
-        {...(error === undefined ? {} : { error })}
-      />
-      <ConfirmationDialog
-        trigger={{
-          label: t("purchasing.article.prices.remove"),
-          icon: Trash2Icon,
-          size: ButtonSize.Small,
-        }}
-        title={t("purchasing.article.prices.removeTitle")}
-        sentence={t("purchasing.article.prices.removeSentence", {
-          amount: price.amount,
-          day,
-        })}
-        confirmLabel={t("purchasing.article.prices.removeConfirm")}
-        cancelLabel={t("purchasing.article.cancel")}
-        isDestructive
-        onConfirm={() => changes.onRemove(price)}
-      />
-    </div>
+    <form className="price-curve-point" noValidate onSubmit={submit}>
+      <p className="article-popover-title" aria-hidden="true">
+        {t("purchasing.article.prices.pointTitle", { day })}
+      </p>
+      <div className="article-figure-field">
+        <Field
+          label={t("purchasing.article.prices.correction")}
+          type={FieldType.Decimal}
+          value={typed}
+          onValueChange={setTyped}
+          after={t("purchasing.article.prices.euro")}
+          required
+          {...(error === undefined ? {} : { error })}
+        />
+      </div>
+      <div className="price-curve-point-actions">
+        <ConfirmationDialog
+          trigger={{
+            label: t("purchasing.article.prices.remove"),
+            icon: Trash2Icon,
+            variant: ButtonVariant.Plain,
+          }}
+          title={t("purchasing.article.prices.removeTitle")}
+          sentence={t("purchasing.article.prices.removeSentence", {
+            amount: price.amount,
+            day,
+          })}
+          confirmLabel={t("purchasing.article.prices.removeConfirm")}
+          cancelLabel={t("purchasing.article.cancel")}
+          isDestructive
+          onConfirm={() => changes.onRemove(price)}
+        />
+        <Button
+          type={ButtonType.Submit}
+          variant={ButtonVariant.Primary}
+          busy={isSending ? t("purchasing.article.prices.saving") : undefined}
+        >
+          {t("purchasing.article.prices.save")}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -92,6 +124,8 @@ export function PriceCurve({
   readonly changes: PriceChanges;
 }): ReactElement | null {
   const { t } = useTranslation();
+  // The price whose point is open, one at a time.
+  const [opened, setOpened] = useState<string | undefined>(undefined);
   const chart = chartOf(read);
   if (chart === undefined) {
     return null;
@@ -108,8 +142,20 @@ export function PriceCurve({
         <Popover
           trigger={{ look: TriggerLook.Point, label: name, tone: price.standing }}
           label={name}
+          open={opened === price.id}
+          onOpenChange={(isOpen) => {
+            setOpened(isOpen ? price.id : undefined);
+            // A correction refused and left is put back.
+            if (!isOpen) {
+              changes.onRevert();
+            }
+          }}
         >
-          <PriceOfThePoint price={price} changes={changes} />
+          <PriceOfThePoint
+            price={price}
+            changes={changes}
+            onCorrected={() => setOpened(undefined)}
+          />
         </Popover>
       ),
     };
