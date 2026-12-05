@@ -221,6 +221,33 @@ function SheetWithASelect(): ReactElement {
   );
 }
 
+/**
+ * "Nouvelle recette" as a menu of the ways of creating one, the second after a separator, whose
+ * first entry opens a sheet with no trigger of its own: an example.
+ */
+function MenuThatOpensASheet(): ReactElement {
+  const [isOpen, setIsOpen] = useState(false);
+  const opener = useRef<HTMLElement>(null);
+  return (
+    <div className="room-for-a-popup at-the-end">
+      <Menu
+        trigger={{ label: "Nouvelle recette" }}
+        items={[
+          { value: "vide", label: "Recette vide", shortcut: "⌘N" },
+          { value: "photo", label: "Depuis une photo…", shortcut: "⇧⌘N", isSeparated: true },
+        ]}
+        onChoose={(way) => setIsOpen(way === "vide")}
+        triggerRef={opener}
+      />
+      <Sheet opener={opener} title="Nouvelle recette" open={isOpen} onOpenChange={setIsOpen}>
+        <SheetPart>
+          <Field label="Nom" />
+        </SheetPart>
+      </Sheet>
+    </div>
+  );
+}
+
 /** The menu of a recipe with its keys, which says what it last told its owner. */
 function ToldKeyedMenu(): ReactElement {
   const [told, setTold] = useState("");
@@ -396,6 +423,7 @@ export const FIXTURE_VIEWS: readonly View[] = [
   { ...FIXTURE, component: "overlays", state: "context-menu", render: () => <ToldKeyedMenu /> },
   { ...FIXTURE, component: "sheet", state: "created", render: () => <ToldSupplier /> },
   { ...FIXTURE, component: "sheet", state: "with-a-select", render: () => <SheetWithASelect /> },
+  { ...FIXTURE, component: "sheet", state: "from-a-menu", render: () => <MenuThatOpensASheet /> },
   {
     ...FIXTURE,
     component: "overlays",

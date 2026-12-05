@@ -13,12 +13,25 @@ import type { Chosen } from "../recipes/component-adding.ts";
 import { PIECE, type TypedYield } from "../recipes/typed-yield.ts";
 
 /**
- * What a line of the draft is a quantity of, as the person keeps it: an article or a recipe with
- * the units a quantity of it may be typed in, an ingredient to create, or nothing named yet.
+ * What a line of the draft is a quantity of, as the person keeps it: an article with its icon, a
+ * recipe with its icon and its category, an ingredient to create, with the icon the core suggests
+ * for the name it read and none for a name typed, or nothing named yet.
  */
 export type KeptContent =
-  | { readonly kind: "article" | "recipe"; readonly id: string; readonly name: string }
-  | { readonly kind: "new_ingredient"; readonly name: string }
+  | {
+      readonly kind: "article";
+      readonly id: string;
+      readonly name: string;
+      readonly icon: string;
+    }
+  | {
+      readonly kind: "recipe";
+      readonly id: string;
+      readonly name: string;
+      readonly icon: string;
+      readonly categoryId: string | null;
+    }
+  | { readonly kind: "new_ingredient"; readonly name: string; readonly icon?: string }
   | { readonly kind: "unknown" };
 
 /** A line of the draft as the person keeps it: what was read, and what they made of it. */
@@ -43,7 +56,14 @@ const UNIT_OF_A_NEW_INGREDIENT: Unit = "gram";
 
 function contentOf(line: DraftLine): KeptContent {
   const { content } = line;
-  return content.kind === "unknown" ? { kind: "unknown" } : content;
+  switch (content.kind) {
+    case "new_ingredient":
+      return { kind: content.kind, name: content.name, icon: content.icon };
+    case "unknown":
+      return { kind: "unknown" };
+    default:
+      return content;
+  }
 }
 
 function unitOf(line: DraftLine): Unit {
@@ -100,8 +120,12 @@ export function lineChosen(line: KeptLine, chosen: Chosen): KeptLine {
   }
   const units = chosen.units.length === 0 ? ARTICLE_UNITS : chosen.units;
   const unit = units.includes(line.unit) ? line.unit : (units[0] ?? line.unit);
-  const kind = chosen.kind === "ingredient" ? "article" : "recipe";
-  return { ...line, content: { kind, id: chosen.id, name: chosen.name }, unit };
+  const { id, name, icon } = chosen;
+  const content: KeptContent =
+    chosen.kind === "ingredient"
+      ? { kind: "article", id, name, icon }
+      : { kind: "recipe", id, name, icon, categoryId: chosen.categoryId };
+  return { ...line, content, unit };
 }
 
 /**

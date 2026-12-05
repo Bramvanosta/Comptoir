@@ -144,6 +144,8 @@ function CreationForm({ categoryId, nameField, onCancel }: CreationFormProps): R
 }
 
 export type RecipeCreationSheetProps = {
+  /** The control that opens the sheet, a menu's button: the sheet then draws no trigger. */
+  readonly opener?: RefObject<HTMLElement | null>;
   readonly isOpen: boolean;
   readonly onOpenChange: (isOpen: boolean) => void;
   /** The category the list shows, which the recipe is created in: none for every recipe. */
@@ -153,9 +155,10 @@ export type RecipeCreationSheetProps = {
 /**
  * "Nouvelle recette", the button of the toolbar, and the sheet it opens under the toolbar, its
  * name focused: the recipe by its name and its yield. Cancelled, or with Escape, the sheet closes
- * and the focus goes back to the button.
+ * and the focus goes back to the button, or to the control that opened it.
  */
 export function RecipeCreationSheet({
+  opener,
   isOpen,
   onOpenChange,
   categoryId,
@@ -164,11 +167,15 @@ export function RecipeCreationSheet({
   const nameField = useRef<HTMLElement>(null);
   return (
     <Sheet
-      trigger={{
-        label: t("recipes.list.newRecipe"),
-        icon: PlusIcon,
-        variant: ButtonVariant.Primary,
-      }}
+      {...(opener === undefined
+        ? {
+            trigger: {
+              label: t("recipes.list.newRecipe"),
+              icon: PlusIcon,
+              variant: ButtonVariant.Primary,
+            },
+          }
+        : { opener })}
       title={t("recipes.creation.title")}
       text={t("recipes.creation.text")}
       open={isOpen}

@@ -44,6 +44,14 @@
   width: 640px;
 }
 
+/* What is read beside what it was read from: longer than the window under the toolbar, it scrolls
+   inside, its foot a margin from the edge. */
+.ui-sheet[data-width="980"] {
+  width: 980px;
+  max-height: calc(100vh - var(--size-toolbar) - var(--space-16));
+  overflow-y: auto;
+}
+
 .ui-sheet-head {
   display: flex;
   align-items: flex-start;

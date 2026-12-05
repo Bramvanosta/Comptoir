@@ -3,23 +3,6 @@
   min-width: 0;
 }
 
-/* Prune A's "Nouvelle recette": the button, and while the reading of a photo is on its arrow
-   joined to it, the two one shape split by a line. */
-.recipes-new {
-  display: inline-flex;
-}
-
-.recipes-new[data-split] > .ui-button:first-child {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.recipes-new[data-split] > .ui-button:last-child {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  border-left: 1px solid var(--accent-hover);
-}
-
 /* What the search keeps, shown when none matches or the list failed, with its new try. */
 .recipes-results {
   display: flex;

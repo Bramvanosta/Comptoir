@@ -65,8 +65,7 @@ export const catalog = {
       search: "Chercher une recette",
       noMatch: "Aucune recette ne correspond.",
       newRecipe: "Nouvelle recette",
-      // The menu of Nouvelle recette, while the reading of a photo is on (CPT-24.8).
-      otherWays: "Autres façons de créer une recette",
+      // The menu of Nouvelle recette, while the reading of a photo is on (CPT-24.8, CPT-25.23).
       emptyRecipe: "Recette vide",
       fromAPhoto: "Depuis une photo…",
       // The first launch, with no recipe at all.
@@ -110,23 +109,22 @@ export const catalog = {
         name: "Nom",
         category: "Catégorie",
         noCategory: "Sans catégorie",
-        components: "Composants",
-        componentsHint: `Chaque ligne est rattachée par ${PRODUCT_NAME} à un article ou à une recette existante, par son nom. Un nom qu'il ne trouve pas devient un nouvel article, sans prix. Cliquer sur un nom le change pour un autre article ou une recette, comme dans l'ajout d'un composant.`,
+        // The labels of the parts of the draft, with how many lines and steps it holds.
+        components: "Composants, {{count}}",
         // After the name of a line, its note as it was read: `Beurre doux, fondu`.
         note: ", {{note}}",
-        newArticle: "Nouvel article",
+        newArticle: "à créer",
         illegible: "Ligne illisible",
         change: "Changer l'article de la ligne {{name}}",
         search: "Article ou recette de la ligne",
         quantity: "Quantité de {{name}}",
-        leave: "Laisser",
         leaveLine: "Laisser la ligne {{name}}",
         takeBack: "Reprendre",
         takeBackLine: "Reprendre la ligne {{name}}",
         left: "Laissée\u202f: pas ajoutée.",
-        steps: "Étapes",
-        stepsHint:
-          "Les temps ne sont repris que s'ils sont écrits sur la fiche. Tout se corrige ici, ou plus tard sur la page de la recette.",
+        steps: "Étapes, {{count}}",
+        // Between the times of a step, a time of work and one of an appliance.
+        timesSeparator: ", ",
         noTime: "Aucun temps",
         // The unit after the quantity of a line, as the mockup writes it.
         unit: {
