@@ -77,6 +77,19 @@ pub fn typed_euros(field: &str, text: &str) -> Result<Amount, ErrorDto> {
     typed_amount(field, without_the_symbol)
 }
 
+/// The number a person typed in `field` where a field shows its unit after it (`kW`, `%`): read as
+/// `typed_number` reads it, the unit, whatever the case of its letters, and the spaces before it
+/// left out (`3,5 kW` is `3,5`, `60 %` is `60`).
+pub fn typed_number_in(field: &str, text: &str, unit: &str) -> Result<kernel::Ratio, ErrorDto> {
+    let trimmed = text.trim();
+    let number = trimmed
+        .len()
+        .checked_sub(unit.len())
+        .filter(|&at| trimmed.is_char_boundary(at) && trimmed[at..].eq_ignore_ascii_case(unit))
+        .map_or(trimmed, |at| &trimmed[..at]);
+    typed_number(field, number)
+}
+
 /// The day a person typed in `field`, in French (`30 nov. 2026`, `1er déc.`, `30/11`) or as the
 /// wire writes it, read against today at the venue, or its refusal: empty, or no day, a day the
 /// calendar does not have (`31 nov.`) among them.

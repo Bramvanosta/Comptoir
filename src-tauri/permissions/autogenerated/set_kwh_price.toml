@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-kwh-price"
+description = "Enables the set_kwh_price command without any pre-configured scope."
+commands.allow = ["set_kwh_price"]
+
+[[permission]]
+identifier = "deny-set-kwh-price"
+description = "Denies the set_kwh_price command without any pre-configured scope."
+commands.deny = ["set_kwh_price"]

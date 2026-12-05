@@ -1153,6 +1153,16 @@ export const catalog = {
         changed: "a corrigé les heures de production du",
         deleted: "a retiré les heures de production du",
       },
+      appliance: {
+        created: "a créé l'appareil",
+        changed: "a modifié l'appareil",
+        deleted: "a supprimé l'appareil",
+      },
+      kwhPrice: {
+        created: "a fixé le prix du kWh à partir du",
+        changed: "a corrigé le prix du kWh du",
+        deleted: "a retiré le prix du kWh du",
+      },
       other: {
         created: "a créé un objet",
         changed: "a modifié un objet",

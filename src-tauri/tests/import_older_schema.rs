@@ -3,8 +3,9 @@
 //! cost and the journal, composed as the application composes them (AC2 of CPT-21.2). The export
 //! is built from `fixtures/export-at-schema-8.sql`, a text kept as it was written. Imported from
 //! the menu into a station opened as the application opens it, the export, which holds no venue,
-//! leaves the station with the venue the core makes (CPT-12.5 AC1), and with no fixed charge, no
-//! target hourly rate and no production hours (CPT-12.7 AC4).
+//! leaves the station with the venue the core makes (CPT-12.5 AC1), with no fixed charge, no
+//! target hourly rate and no production hours (CPT-12.7 AC4), and with no appliance and no price of
+//! the kWh (CPT-11.8 AC5).
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
@@ -30,7 +31,7 @@ use comptoir_lib::recipes::Recipes;
 use comptoir_lib::startup::{self, Exit, OpenedData, Refusal, RefusalDialog};
 use comptoir_lib::venue::MADE_AFTER_AN_IMPORT;
 use comptoir_profitability::VenueReading;
-use comptoir_sqlite::{Database, ImportError, MIGRATIONS, SqliteReadUnit};
+use comptoir_sqlite::{Database, ImportError, MIGRATIONS, Schema, SqliteReadUnit};
 use serde_json::{Value, json};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
 use sqlx::{AssertSqlSafe, Connection, SqliteConnection};
@@ -797,4 +798,83 @@ async fn cpt_12_7_ac4_an_export_of_m1_imports_with_no_fixed_charge_no_rate_and_n
         assert!(recipes > 0, "the file's recipes, {said}");
         database.close().await;
     }
+}
+
+/// CPT-11.8 AC5: the export at the first schema of M1, written before the appliances and the price
+/// of the kWh had their tables, is migrated as it is imported: into a station without data, and
+/// onto a station that has appliances and prices, it leaves none of either, and reads back as it
+/// was, the file's recipes and articles kept.
+#[tokio::test]
+async fn cpt_11_8_ac5_an_export_of_m1_is_migrated_with_no_appliance_and_no_price_of_the_kwh_and_reads_back_as_it_was()
+ {
+    let folder = TempDir::new().expect("a folder");
+    let file = the_older_export(folder.path()).await;
+    let in_the_file = rows_of_the_older_export(&file).await;
+    for holds_settings in [false, true] {
+        let data = TempDir::new().expect("a data folder");
+        let OpenedData { database, .. } =
+            startup::open_data_in(data.path(), &the_systems_zone(), &NoRefusal, NoRefusal)
+                .await
+                .expect("the data open");
+        if holds_settings {
+            the_settings_of_a_venue(&database).await;
+            let settings = settings_of_the_venue(&database).await;
+            assert_eq!(
+                (settings.appliances.len(), settings.kwh_price.values().len()),
+                (2, 2)
+            );
+        }
+
+        import_from_the_menu(
+            &database,
+            &Confirming(file.clone()),
+            &FixedStationTime::at(time(NOW), 1),
+            venue_making(&the_systems_zone()),
+        )
+        .await;
+
+        let said = if holds_settings {
+            "onto a station with appliances and prices"
+        } else {
+            "into a station without data"
+        };
+        assert_eq!(
+            database.schema(&MIGRATIONS).await.expect("the schema"),
+            Schema::Current,
+            "{said}"
+        );
+        let settings = settings_of_the_venue(&database).await;
+        assert_eq!(settings.appliances, [], "{said}");
+        assert_eq!(settings.kwh_price.values(), [], "{said}");
+        for (table, rows) in &in_the_file {
+            let statement = format!("SELECT id, name FROM {table} ORDER BY id");
+            let read: Vec<(String, String)> = sqlx::query_as(AssertSqlSafe(statement))
+                .fetch_all(database.pool())
+                .await
+                .expect("the rows");
+            assert_eq!(&read, rows, "{table}, {said}");
+        }
+        database.close().await;
+    }
+}
+
+/// The recipes and the articles of the older export, each by its identifier and its name, as the
+/// file holds them.
+async fn rows_of_the_older_export(file: &Path) -> Vec<(&'static str, Vec<(String, String)>)> {
+    let options = SqliteConnectOptions::new().filename(file).read_only(true);
+    let mut connection = SqliteConnection::connect_with(&options)
+        .await
+        .expect("the file opens");
+    let mut held = Vec::new();
+    for table in ["recipe", "article"] {
+        let statement = format!("SELECT id, name FROM {table} ORDER BY id");
+        let rows: Vec<(String, String)> = sqlx::query_as(AssertSqlSafe(statement))
+            .fetch_all(&mut connection)
+            .await
+            .expect("the rows");
+        assert!(!rows.is_empty(), "the file holds no {table}");
+        held.push((table, rows));
+    }
+    connection.close().await.expect("the file closes");
+    held
 }

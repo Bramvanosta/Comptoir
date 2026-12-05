@@ -402,7 +402,8 @@ async fn the_source_of_an_entry_is_kept_through_an_export_and_an_import() {
 
 /// CPT-12.7 AC4: a station with fixed charges, target hourly rates and production hours,
 /// exported and imported into an empty station, reads them back as they were, each charge with
-/// its amounts and each setting with its history.
+/// its amounts and each setting with its history; its appliances and its prices of the kWh too
+/// (CPT-11.8).
 #[tokio::test]
 async fn cpt_12_7_ac4_the_charges_the_rates_and_the_production_hours_exported_and_imported_read_back_as_they_were()
  {
@@ -414,9 +415,11 @@ async fn cpt_12_7_ac4_the_charges_the_rates_and_the_production_hours_exported_an
         (
             settings.fixed_charges.len(),
             settings.target_hourly_rate.values().len(),
-            settings.production_hours.values().len()
+            settings.production_hours.values().len(),
+            settings.appliances.len(),
+            settings.kwh_price.values().len()
         ),
-        (2, 2, 1)
+        (2, 2, 1, 2, 2)
     );
     let file = elsewhere.path().join("Comptoir 2026-03-02.comptoir");
     exported
