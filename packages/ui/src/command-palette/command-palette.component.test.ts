@@ -98,6 +98,7 @@ test("CPT-25.25 AC3: Return chooses the result highlighted, and Escape or a pres
   await page.keyboard.press("Enter");
   await resultsOf(page).last().click();
   await expect(page.locator("output")).toHaveText("nouvelle-recette");
+  await expect(button).toBeFocused();
 
   await page.keyboard.press("Enter");
   await expect(paletteOf(page)).toBeVisible();
