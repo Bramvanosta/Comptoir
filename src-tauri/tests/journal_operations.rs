@@ -594,7 +594,10 @@ fn ac3_the_bindings_type_the_actor_as_a_union_told_apart_by_its_kind_and_the_sho
         let end = rest.find(";\n\n").unwrap_or(rest.len());
         rest[..end]
             .lines()
-            .filter(|line| !line.trim_start().starts_with("/**"))
+            .filter(|line| {
+                let line = line.trim_start();
+                !(line.starts_with("/**") || line.starts_with('*'))
+            })
             .map(str::trim)
             .collect::<Vec<_>>()
             .join(" ")
@@ -605,7 +608,7 @@ fn ac3_the_bindings_type_the_actor_as_a_union_told_apart_by_its_kind_and_the_sho
         "export type JournalActor = { kind: \"person\"; key: string; station: string; \
          nameShown: string } | \
          { kind: \"assistant\"; key: string; name: string; station: string; nameShown: string } | \
-         { kind: \"system\"; key: string; name: string }"
+         { kind: \"system\"; key: string; name: string; nameShown: string }"
     );
     assert_eq!(
         declaration("ShownJournalPage"),
