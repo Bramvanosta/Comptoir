@@ -145,6 +145,7 @@ fn cpt_25_28_ac4_the_capability_of_reglages_grants_only_the_commands_of_its_pane
             "allow-copy-assistant-entry",
             "allow-list-actors",
             "allow-list-changes",
+            "allow-name-assistant",
             "allow-read-assistant-settings",
             "allow-save-assistant-key",
             "allow-remove-assistant-key",

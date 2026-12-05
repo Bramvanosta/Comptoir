@@ -16,6 +16,7 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, a_cha
 use comptoir_journal::{Actor, ChangeEntry, ChangeRecorder, FieldChange, Source};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::UuidV7Generator;
+use comptoir_lib::assistant_names::AssistantNames;
 use comptoir_lib::commands::{
     create_article_inner, list_actors_inner, list_changes_inner, list_shown_changes_inner,
 };
@@ -34,6 +35,7 @@ const STATION: &str = "01930000-0000-7000-8000-000000000001";
 struct InMemory {
     journal: InMemoryWriteUnit<()>,
     station_time: FixedStationTime,
+    assistant_names: AssistantNames,
 }
 
 impl InMemory {
@@ -46,6 +48,7 @@ impl InMemory {
         Self {
             journal: InMemoryWriteUnit::new((), recorder).holding_entries(entries),
             station_time: FixedStationTime::at(time(NOW), 1),
+            assistant_names: AssistantNames::default(),
         }
     }
 
@@ -54,6 +57,7 @@ impl InMemory {
             journal: &self.journal,
             station_time: &self.station_time,
             station: example_station(),
+            assistant_names: self.assistant_names.clone(),
         }
     }
 
@@ -600,7 +604,7 @@ fn ac3_the_bindings_type_the_actor_as_a_union_told_apart_by_its_kind_and_the_sho
         declaration("JournalActor"),
         "export type JournalActor = { kind: \"person\"; key: string; station: string; \
          nameShown: string } | \
-         { kind: \"assistant\"; key: string; name: string; station: string } | \
+         { kind: \"assistant\"; key: string; name: string; station: string; nameShown: string } | \
          { kind: \"system\"; key: string; name: string }"
     );
     assert_eq!(
@@ -1223,4 +1227,39 @@ async fn ac3_an_entry_from_a_photo_opens_its_detail_with_depuis_une_photo() {
         .map(|change| change["source"].clone())
         .collect();
     assert_eq!(sources, vec![Value::Null, json!("photo"), json!("photo")]);
+}
+
+/// Entry 34 of the acceptance of rc.5: an assistant the person gave a name is said by it, in the
+/// list of the actors as in each change, and the detail of its changes opens with the name it
+/// declared, which the journal keeps; an assistant said by the name it declared has its detail
+/// as it was.
+#[tokio::test]
+async fn an_assistant_given_a_name_is_said_by_it_and_its_detail_opens_with_the_name_it_declared() {
+    let unnamed = InMemory::holding(three_changes());
+    let detail_as_it_was = unnamed.shown(json!({})).await["days"][0]["changes"][1]["detailShown"]
+        .as_str()
+        .expect("the detail of the change of the assistant")
+        .to_string();
+    assert!(!detail_as_it_was.starts_with("D\u{e9}clar\u{e9}"));
+
+    let mut journal = InMemory::holding(three_changes());
+    journal
+        .assistant_names
+        .give("Assistant exemple", "Commis exemple");
+    let shown = journal.shown(json!({})).await;
+    let actors = as_json(list_actors_inner(&journal.ports()).await).expect("the actors");
+
+    let change = &shown["days"][0]["changes"][1];
+    assert_eq!(change["actor"]["nameShown"], json!("Commis exemple"));
+    assert_eq!(change["actor"]["name"], json!("Assistant exemple"));
+    assert_eq!(
+        change["detailShown"],
+        json!(format!(
+            "D\u{e9}clar\u{e9} comme Assistant exemple. {detail_as_it_was}"
+        ))
+    );
+    assert_eq!(
+        actors["actors"][1]["actor"]["nameShown"],
+        json!("Commis exemple")
+    );
 }

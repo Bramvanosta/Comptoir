@@ -5,6 +5,7 @@
 pub mod adapters;
 pub mod appearance;
 pub mod assistant;
+pub mod assistant_names;
 pub mod commands;
 pub mod contract;
 pub mod export;

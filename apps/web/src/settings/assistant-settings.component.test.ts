@@ -86,7 +86,9 @@ test("CPT-25.28 AC2: Assistant matches its mockup: the last change an assistant 
   await openWith(page, KEPT, "default");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Assistant");
-  await expect(page.getByText("Assistant exemple")).toBeVisible();
+  await expect(
+    page.locator(".settings-row").filter({ hasText: "Dernière modification" }),
+  ).toContainText("Assistant exemple");
   await expect(page.getByText("Dernière modification : Aujourd'hui, 14:12")).toBeVisible();
   await expect(page.locator("pre")).toHaveText(ENTRY);
   await expect(theSwitch(page)).toHaveAttribute("aria-checked", "true");
@@ -273,4 +275,72 @@ test("Recette rc.5, entry 2: Remplacer… and Retirer stand apart", async ({ pag
   const remove = page.getByRole("button", { name: "Retirer" });
 
   expect(await roomAcross(replace, remove)).toBe(8);
+});
+
+test("Entry 34 of rc.5: each assistant of the journal takes a name typed in Réglages, and an empty one gives back its name by default", async ({
+  page,
+}) => {
+  const claude = anAssistantActor("local-agent-mode-comptoir", THIS_STATION, "Claude");
+  answerCommand(page, {
+    command: "listChanges",
+    arguments: [{ actor: claude.key }],
+    answer: OF_THE_ASSISTANT,
+  });
+  await openWith(page, KEPT, "names", {
+    actors: [
+      { actor: claude, countShown: "3", hue: "blue" },
+      { actor: PERSON, countShown: "4", hue: "slate" },
+    ],
+    countShown: "7",
+  });
+  const field = page.getByLabel("Nom de local-agent-mode-comptoir");
+  await expect(field).toHaveValue("Claude");
+  await expect(page.getByText("Se déclare local-agent-mode-comptoir")).toBeVisible();
+  await keepScreen(page);
+
+  const named = answerCommand(page, {
+    command: "nameAssistant",
+    arguments: ["local-agent-mode-comptoir", "Claude du labo"],
+    answer: null,
+  });
+  answerCommand(page, {
+    command: "listActors",
+    arguments: [],
+    answer: {
+      actors: [
+        {
+          actor: anAssistantActor("local-agent-mode-comptoir", THIS_STATION, "Claude du labo"),
+          countShown: "3",
+          hue: "blue",
+        },
+      ],
+      countShown: "3",
+    },
+  });
+  await field.fill("Claude du labo");
+  await field.press("Enter");
+
+  await expect(page.locator(".settings-row").filter({ has: field })).toContainText(
+    "Claude du labo",
+  );
+  expect(named).toHaveLength(1);
+
+  const emptied = answerCommand(page, {
+    command: "nameAssistant",
+    arguments: ["local-agent-mode-comptoir", ""],
+    answer: null,
+  });
+  answerCommand(page, {
+    command: "listActors",
+    arguments: [],
+    answer: {
+      actors: [{ actor: claude, countShown: "3", hue: "blue" }],
+      countShown: "3",
+    },
+  });
+  await field.fill("");
+  await field.blur();
+
+  await expect(field).toHaveValue("Claude");
+  expect(emptied).toHaveLength(1);
 });

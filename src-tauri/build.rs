@@ -8,6 +8,7 @@ const COMMANDS: &[&str] = &[
     "about",
     "read_appearance",
     "choose_appearance",
+    "name_assistant",
     "list_articles",
     "read_article",
     "read_article_uses",

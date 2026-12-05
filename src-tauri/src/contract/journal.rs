@@ -84,8 +84,7 @@ pub enum JournalActor {
         station: String,
         name_shown: String,
     },
-    /// An assistant on a station, with the name it declared, as it was then, and the name the screen
-    /// says: `Claude` for a client of Claude, the name declared otherwise.
+    /// An assistant on a station: the name it declared, as it was then, and the one screens say.
     #[serde(rename_all = "camelCase")]
     Assistant {
         key: String,

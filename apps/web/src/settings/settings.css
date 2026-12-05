@@ -264,6 +264,10 @@
   min-width: 0;
 }
 
+.settings-name {
+  width: 180px;
+}
+
 .settings-key-row {
   display: flex;
   align-items: flex-end;

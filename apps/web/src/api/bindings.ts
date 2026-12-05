@@ -17,6 +17,8 @@ export const commands = {
 	 *  that could not be kept still applies until the application quits.
 	 */
 	chooseAppearance: (appearance: Appearance, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("choose_appearance", { appearance }, options)),
+	/**  Gives a name to an assistant, which the screens say from their next reading. */
+	nameAssistant: (declared: string, name: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("name_assistant", { declared, name }, options)),
 	/**  The articles the filter keeps, in the order of the list, each as its line shows it. */
 	listArticles: (filter: ArticleFilter, options?: InvokeOptions) => typedError<ShownArticles, ErrorDto>(__TAURI_INVOKE("list_articles", { filter }, options)),
 	/**  One article, as its page shows it. */
@@ -936,10 +938,7 @@ export type JournalAction = "created" | "changed" | "deleted";
 export type JournalActor = 
 /**  The person at a station, named as a change says it: `Ce poste`, `Autre poste 0002`. */
 { kind: "person"; key: string; station: string; nameShown: string } | 
-/**
- *  An assistant on a station, with the name it declared, as it was then, and the name the screen
- *  says: `Claude` for a client of Claude, the name declared otherwise.
- */
+/**  An assistant on a station: the name it declared, as it was then, and the one screens say. */
 { kind: "assistant"; key: string; name: string; station: string; nameShown: string } | 
 /**  The system, named after what acted. */
 { kind: "system"; key: string; name: string };

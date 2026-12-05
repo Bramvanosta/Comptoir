@@ -5,12 +5,14 @@
 //! the station the database keeps at each call, whose person a change is said to be by ("Ce
 //! poste"), so that it follows the station an import gave the database (CPT-21.2).
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use comptoir_journal::StationId;
 use comptoir_kernel::StationTime;
 use comptoir_sqlite::{Database, SqliteReadUnit};
 
+use crate::assistant_names::{AssistantNames, AssistantNamesFile};
 use crate::contract::ErrorDto;
 
 /// What the operations of the journal go through: its reading, the time at the station, which
@@ -20,6 +22,8 @@ pub struct JournalPorts<'a, J> {
     pub journal: &'a J,
     pub station_time: &'a dyn StationTime,
     pub station: StationId,
+    /// The names the person gave the assistants, which the screens say before their own.
+    pub assistant_names: AssistantNames,
 }
 
 /// The journal of the database of the station.
@@ -28,6 +32,8 @@ pub struct Journal {
     station_time: Arc<dyn StationTime>,
     /// The station read at the opening: only the fallback of a database that keeps none.
     opened: StationId,
+    /// The folder of the data, which keeps the names given to the assistants.
+    folder: PathBuf,
 }
 
 impl Journal {
@@ -38,6 +44,7 @@ impl Journal {
             reading: SqliteReadUnit::new(database.pool().clone()),
             station_time,
             opened: station,
+            folder: crate::export::folder_of_the_data(database).to_path_buf(),
         }
     }
 
@@ -52,6 +59,7 @@ impl Journal {
             journal: &self.reading,
             station_time: self.station_time.as_ref(),
             station: kept.unwrap_or(self.opened),
+            assistant_names: AssistantNamesFile::in_folder(&self.folder).read(),
         })
     }
 }

@@ -6,6 +6,7 @@ mod about;
 mod appearance;
 mod articles;
 mod assistant;
+mod assistant_names;
 mod categories;
 mod component_proposals;
 mod components;
@@ -41,6 +42,7 @@ pub use articles::{
 pub use assistant::{
     read_assistant_settings_inner, remove_assistant_key_inner, save_assistant_key_inner,
 };
+pub use assistant_names::name_assistant_inner;
 pub use categories::{
     change_category_inner, create_category_inner, list_categories_inner,
     list_recipes_by_category_inner, move_category_inner,
@@ -117,6 +119,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             about::about,
             appearance::tauri_commands::read_appearance,
             appearance::tauri_commands::choose_appearance,
+            assistant_names::tauri_commands::name_assistant,
             articles::tauri_commands::list_articles,
             articles::tauri_commands::read_article,
             articles::tauri_commands::read_article_uses,

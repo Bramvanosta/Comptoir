@@ -1,7 +1,7 @@
 import { Button, ButtonSize, ButtonType, ButtonVariant, Field, FieldType } from "@comptoir/ui";
 import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AssistantSettings, ErrorDto } from "../api/bindings.ts";
+import type { AssistantSettings, ErrorDto, JournalActor } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import {
@@ -37,6 +37,28 @@ const askForLastChange = async (): Promise<LastChange | null> => {
     ? null
     : { name: assistant.nameShown, day: day.headingShown, time: change.time };
 };
+
+/** An assistant as the journal names it: the name its client declared and the name screens say. */
+type AssistantNamed = { readonly declared: string; readonly shown: string };
+
+/**
+ * Each assistant of the journal once, by the name its client declared, the latest to act first:
+ * an assistant acting on two stations is one name to give.
+ */
+const askForAssistants = async (): Promise<readonly AssistantNamed[]> => {
+  const { actors } = await desktopApi.listActors();
+  const named = new Map<string, AssistantNamed>();
+  for (const { actor } of actors) {
+    if (isAnAssistant(actor) && !named.has(actor.name)) {
+      named.set(actor.name, { declared: actor.name, shown: actor.nameShown });
+    }
+  }
+  return [...named.values()];
+};
+
+const isAnAssistant = (
+  actor: JournalActor,
+): actor is Extract<JournalActor, { kind: "assistant" }> => actor.kind === "assistant";
 
 const askForEntry = (): Promise<string> => desktopApi.readAssistantEntry();
 
@@ -81,6 +103,79 @@ function LastAssistantChange({ last }: { readonly last: LastChange | null }): Re
         />
       )}
     </SettingsGroup>
+  );
+}
+
+/**
+ * The name of one assistant, typed in its field and given when the field is left or Entrée is
+ * pressed; an empty field gives back its name by default, which the field then shows.
+ */
+function AssistantNameRow({ assistant }: { readonly assistant: AssistantNamed }): ReactElement {
+  const { t } = useTranslation();
+  const asked = useAsked();
+  const [shown, setShown] = useState(assistant.shown);
+  const [typed, setTyped] = useState(assistant.shown);
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+
+  async function give(): Promise<void> {
+    if (typed === shown) {
+      return;
+    }
+    const failed = await asked(() => desktopApi.nameAssistant(assistant.declared, typed));
+    setFailure(failed);
+    if (failed !== undefined) {
+      return;
+    }
+    const read = await askForAssistants().catch(() => []);
+    const now = read.find(({ declared }) => declared === assistant.declared)?.shown ?? typed;
+    setShown(now);
+    setTyped(now);
+  }
+
+  return (
+    <SettingsRow
+      name={shown}
+      said={t("settings.assistant.declared", { declared: assistant.declared })}
+    >
+      <form
+        className="settings-name"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void give();
+        }}
+      >
+        <Field
+          label={t("settings.assistant.nameOf", { declared: assistant.declared })}
+          isLabelHidden
+          value={typed}
+          onValueChange={setTyped}
+          onBlur={() => void give()}
+          {...(failure === undefined ? {} : { error: failure })}
+        />
+      </form>
+    </SettingsRow>
+  );
+}
+
+/** The names of the assistants of the journal, none before an assistant has changed anything. */
+function AssistantNames({
+  assistants,
+}: {
+  readonly assistants: readonly AssistantNamed[];
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (assistants.length === 0) {
+    return null;
+  }
+  return (
+    <SettingsSection label={t("settings.assistant.names")}>
+      <SettingsGroup>
+        {assistants.map((assistant) => (
+          <AssistantNameRow key={assistant.declared} assistant={assistant} />
+        ))}
+      </SettingsGroup>
+      <p className="settings-hint">{t("settings.assistant.namesHint")}</p>
+    </SettingsSection>
   );
 }
 
@@ -288,7 +383,8 @@ function ReadingByAi({ read }: { readonly read: AssistantSettings }): ReactEleme
 }
 
 /**
- * The pane Assistant: the last change an assistant made, read from the journal; the entry to
+ * The pane Assistant: the last change an assistant made, read from the journal, and the name of
+ * each assistant there, which the person may change; the entry to
  * paste into an assistant, with Copier; then the reading by AI of IA1, moved here from the page
  * Réglages of the main window.
  */
@@ -299,6 +395,9 @@ export function AssistantPane(): ReactElement {
     <SettingsPane>
       <Reading ask={askForLastChange} failure={failure}>
         {(last) => <LastAssistantChange last={last} />}
+      </Reading>
+      <Reading ask={askForAssistants} failure={failure}>
+        {(assistants) => <AssistantNames assistants={assistants} />}
       </Reading>
       <Reading ask={askForEntry} failure={failure}>
         {(entry) => <AssistantEntry entry={entry} />}

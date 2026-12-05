@@ -359,6 +359,8 @@ export const desktopApi = {
   /** Applies the appearance chosen at once, then keeps it for the next start. */
   chooseAppearance: (appearance: Appearance): Promise<null> =>
     answered(() => commands.chooseAppearance(appearance)),
+  nameAssistant: (declared: string, name: string): Promise<null> =>
+    answered(() => commands.nameAssistant(declared, name)),
   /** The folder of the data of this station, written from the home folder (`~/Library/…`). */
   readDataFolder: (): Promise<string> => answered(() => commands.readDataFolder()),
   /** Shows the folder of the data in the Finder. */

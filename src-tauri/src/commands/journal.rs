@@ -16,6 +16,7 @@ use comptoir_kernel::{CalendarDay, shown_count, shown_day, shown_number};
 
 use super::input::bounded;
 use super::journal_said::{detail_shown, names_shown, said_of};
+use crate::assistant_names::AssistantNames;
 use crate::contract::{
     ActorHue, CountedActor, ErrorDto, JournalAction, JournalActor, JournalActors, JournalChange,
     JournalField, JournalObject, JournalObjectName, JournalPage, JournalQuery, ShownJournalChange,
@@ -86,7 +87,7 @@ where
         changes: page
             .changes
             .into_iter()
-            .map(|listed| change_of(listed, ports.station))
+            .map(|listed| change_of(listed, ports.station, &ports.assistant_names))
             .collect(),
         next: page.next.map(|next| next.to_string()),
     })
@@ -139,7 +140,7 @@ where
     let mut days: Vec<(CalendarDay, ShownJournalDay)> = Vec::new();
     for listed in page.changes {
         let day = listed.at_the_station.day;
-        let change = shown_change_of(listed, ports.station);
+        let change = shown_change_of(listed, ports.station, &ports.assistant_names);
         match days.last_mut() {
             Some((last, shown)) if *last == day => shown.changes.push(change),
             last => {
@@ -192,7 +193,7 @@ where
         actors: actors
             .iter()
             .map(|counted| CountedActor {
-                actor: actor_of(&counted.actor, ports.station),
+                actor: actor_of(&counted.actor, ports.station, &ports.assistant_names),
                 count_shown: shown_number(counted.entry_count),
                 hue: hue_of(&counted.actor),
             })
@@ -231,28 +232,7 @@ fn person_shown(station: StationId, this_station: StationId) -> String {
     format!("{ANOTHER_STATION} {}", &identifier[end..])
 }
 
-/// The name the screen says of a client of Claude, whatever the client declared.
-const CLAUDE: &str = "Claude";
-
-/// How the names a client of Claude declares begin (`claude-ai`, `claude-code`, `Claude Desktop`,
-/// `local-agent-mode-comptoir`), compared without case.
-const CLIENTS_OF_CLAUDE: [&str; 2] = ["claude", "local-agent-mode"];
-
-/// The name the screen says of an assistant: `Claude` for a client of Claude, the name it declared
-/// otherwise, which the journal keeps in either case.
-fn assistant_shown(declared: &str) -> String {
-    let declared_lowercase = declared.to_lowercase();
-    if CLIENTS_OF_CLAUDE
-        .iter()
-        .any(|start| declared_lowercase.starts_with(start))
-    {
-        CLAUDE.to_string()
-    } else {
-        declared.to_string()
-    }
-}
-
-fn actor_of(actor: &ActorKey, this_station: StationId) -> JournalActor {
+fn actor_of(actor: &ActorKey, this_station: StationId, names: &AssistantNames) -> JournalActor {
     let key = actor.to_string();
     match actor {
         ActorKey::Person { station } => JournalActor::Person {
@@ -264,7 +244,7 @@ fn actor_of(actor: &ActorKey, this_station: StationId) -> JournalActor {
             key,
             name: name.clone(),
             station: station.uuid().hyphenated().to_string(),
-            name_shown: assistant_shown(name),
+            name_shown: names.shown(name),
         },
         ActorKey::System { name } => JournalActor::System {
             key,
@@ -289,7 +269,11 @@ fn action_of(action: ChangeAction) -> JournalAction {
     }
 }
 
-fn shown_change_of(listed: ListedChange, this_station: StationId) -> ShownJournalChange {
+fn shown_change_of(
+    listed: ListedChange,
+    this_station: StationId,
+    given: &AssistantNames,
+) -> ShownJournalChange {
     let ListedChange {
         entry,
         actor,
@@ -304,18 +288,26 @@ fn shown_change_of(listed: ListedChange, this_station: StationId) -> ShownJourna
             .happened_at()
             .to_rfc3339_opts(SecondsFormat::Millis, true),
         time: at_the_station.time.format("%H:%M").to_string(),
-        actor: actor_of(&actor, this_station),
+        actor: actor_of(&actor, this_station, given),
         action: action_of(entry.action()),
         said: said_of(kind),
-        detail_shown: with_its_source(
-            entry.source(),
-            detail_shown(kind, entry.action(), entry.fields(), &names),
+        detail_shown: with_its_declared_name(
+            &actor,
+            given,
+            with_its_source(
+                entry.source(),
+                detail_shown(kind, entry.action(), entry.fields(), &names),
+            ),
         ),
         names_shown: names,
     }
 }
 
-fn change_of(listed: ListedChange, this_station: StationId) -> JournalChange {
+fn change_of(
+    listed: ListedChange,
+    this_station: StationId,
+    names: &AssistantNames,
+) -> JournalChange {
     let ListedChange {
         entry,
         actor,
@@ -329,7 +321,7 @@ fn change_of(listed: ListedChange, this_station: StationId) -> JournalChange {
             .to_rfc3339_opts(SecondsFormat::Millis, true),
         day: at_the_station.day.to_string(),
         time: at_the_station.time.format("%H:%M").to_string(),
-        actor: actor_of(&actor, this_station),
+        actor: actor_of(&actor, this_station, names),
         action: action_of(entry.action()),
         object: JournalObject {
             kind: entry.object_kind().to_string(),
@@ -363,6 +355,27 @@ fn with_its_source(source: Option<Source>, detail: Option<String>) -> Option<Str
     })
 }
 
+/// The detail of a change by an assistant the screens say by another name than the one it declared,
+/// opened by that name: `Déclaré comme local-agent-mode-comptoir.`, so that the journal's own word
+/// stays readable.
+fn with_its_declared_name(
+    actor: &ActorKey,
+    given: &AssistantNames,
+    detail: Option<String>,
+) -> Option<String> {
+    let ActorKey::Assistant { name, .. } = actor else {
+        return detail;
+    };
+    if given.shown(name) == *name {
+        return detail;
+    }
+    let said = format!("Déclaré comme {name}.");
+    Some(match detail {
+        Some(detail) => format!("{said} {detail}"),
+        None => said,
+    })
+}
+
 /// The Tauri commands of the journal, each its operation on the journal of the application.
 #[cfg(feature = "desktop")]
 pub mod tauri_commands {
@@ -386,27 +399,5 @@ pub mod tauri_commands {
     #[specta::specta]
     pub async fn list_actors(journal: State<'_, Journal>) -> Result<JournalActors, ErrorDto> {
         super::list_actors_inner(&journal.ports().await?).await
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::assistant_shown;
-
-    #[test]
-    fn a_client_of_claude_is_said_claude_whatever_it_declared() {
-        for declared in [
-            "local-agent-mode-comptoir",
-            "claude-ai",
-            "claude-code",
-            "Claude Desktop",
-        ] {
-            assert_eq!(assistant_shown(declared), "Claude", "{declared}");
-        }
-    }
-
-    #[test]
-    fn another_assistant_is_said_by_the_name_it_declared() {
-        assert_eq!(assistant_shown("Assistant exemple"), "Assistant exemple");
     }
 }
