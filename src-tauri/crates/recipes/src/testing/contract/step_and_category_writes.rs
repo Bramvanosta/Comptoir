@@ -592,6 +592,7 @@ pub async fn keeps_a_whole_copy_of_a_recipe_and_the_entry_of_the_creation_of_eac
 
     let ports = DuplicateRecipePorts {
         writes: harness.unit(),
+        sales: &InMemoryRecipeSales::default(),
         ids: &ids,
     };
     let request = DuplicateRecipeRequest {
@@ -737,9 +738,11 @@ pub async fn gives_distinct_names_to_two_copies_of_one_recipe_made_at_the_same_t
     let harness = harness::<H>().await;
     given_a_tart(&harness, 51).await;
     let ids = TheseIds::new((3..=4).map(|number| Uuid::from(recipe_id(51, number))));
+    let sales = InMemoryRecipeSales::default();
     let duplicating = || {
         let ports = DuplicateRecipePorts {
             writes: harness.unit(),
+            sales: &sales,
             ids: &ids,
         };
         let request = DuplicateRecipeRequest {
