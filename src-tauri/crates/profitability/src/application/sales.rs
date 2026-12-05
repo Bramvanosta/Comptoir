@@ -55,7 +55,7 @@ fn field_value(sale: &Sale, field: SaleField) -> Value {
     }
 }
 
-const JOURNALED_SALE: Journaled<Sale, SaleField> = Journaled {
+pub(super) const JOURNALED_SALE: Journaled<Sale, SaleField> = Journaled {
     object_kind: SALE_OBJECT_KIND,
     name_of: field_name,
     value_of: field_value,
@@ -100,13 +100,13 @@ const JOURNALED_PACKAGING: Journaled<(SaleId, Packaging), PackagingField> = Jour
     value_of: packaging_field_value,
 };
 
-type Written<T> = Result<T, Refusal<SaleOutcome>>;
+pub(super) type Written<T> = Result<T, Refusal<SaleOutcome>>;
 
 fn refusal(outcome: SaleOutcome, message: String) -> Refusal<SaleOutcome> {
     Refusal { outcome, message }
 }
 
-fn not_sold(channel_id: ChannelId, product: Product) -> Refusal<SaleOutcome> {
+pub(super) fn not_sold(channel_id: ChannelId, product: Product) -> Refusal<SaleOutcome> {
     refusal(SaleOutcome::NotSold, not_sold_message(channel_id, product))
 }
 
