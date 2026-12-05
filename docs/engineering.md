@@ -1515,6 +1515,23 @@ the price of the kWh of a day, or that price missing that day: incomplete for ea
 (`EnergyCause::NameWithoutAnAppliance`) and for the price missing (`EnergyCause::MissingSetting`).
 No use case reads it yet: the full cost is CPT-14.1.
 
+Since CPT-13.1 the channels are objects of `comptoir-profitability` (`domain/channel.rs`): a
+channel (`Channel`) holds a name of one line, which belongs to one channel whatever its accents
+and the case of its letters (`folded_name`), and three settings, each none until it is typed: its
+default VAT rate and its target margin rate in percent, 0 or more and below 100, and its flat
+amount per piece, an `Amount` excluding tax, zero or more, all exact. `default_vat_rate_at` gives
+none at a venue not subject to VAT (Q-1103), the rate kept. The use cases
+(`application/channels.rs`) create a channel by its name alone (`create_channel`) and change its
+name or any setting (`change_channel`, a `ChannelChange` whose field not given keeps its value and
+whose setting given as none is emptied), each in one unit that reads the channel for a change
+first (`ChannelRepository`, whose `replace_channel` writes the name and the settings at once), and
+read the channels in the order they were created (`ChannelReading`, which promises that order, the
+store keeping it). No channel is deleted in M2 (Q-1105). Each refusal is a `ChannelOutcome` with
+its field. Journaled: object kind `channel`, fields `name`, `defaultVatRate`,
+`flatAmountPerPiece` and `targetMarginRate`, the three numbers in the exact wire form of a ratio
+or `null`. Their contract suite (`channels_contract!`) runs in memory; their SQLite adapter is
+CPT-13.7, their operations and commands CPT-13.8.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;
