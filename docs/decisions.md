@@ -1047,4 +1047,9 @@ Decided by Bram on 2026-12-05, at the acceptance of 0.1.0-rc.5, on the proposals
 
 Bram validated the mockups of the note and the details of an offer, and of a price grown old, the same day (docs/design/prune-a/build/proposals-rc5.mjs): both come in this pull request. A price grows old after 90 days by default, a preference of the station set in Réglages, Général; it stays counted in the cost, which says it. He then asked for the card of an offer to be drawn again, its lines cut by its actions, and for a mockup of the offer on a line of a recipe: both are proposed in the same file.
 The card drawn again was validated the same day: its name and its actions on one line, what it says on the whole width under it. The mockup of the offer on a line was asked again with the details of the offer, on the line, in the menu and on the technical sheet.
+Bram validated that mockup the same day.
+
+The same day, Bram proposed the variants of an article (J): one "Chocolat noir" with its variants 50 %, 64 % and 70 %, each with its offers, its prices and its own conversion, a line of a recipe asking for the article (any variant), for a variant, or for an offer. They come in this pull request, once their mockup is validated (proposals-rc5.mjs, the screens Variante-*). No variant is the default: the preferred offer of the article belongs to one variant and costs a line that asks for any variant; a line that asks for a variant costs at the preferred offer of that variant, and never at another variant's. An article without variants stays as it is.
+
+The same day, on the page that bounced at its ends and drew the ground of the page above and under the sidebar: the main column scrolls on its own and the window never does, on every Mac, rather than `overscroll-behavior`, which Safari 13.1 lacks (this replaces the bounce accepted in "The CSS is written for Safari 13.1").
 
