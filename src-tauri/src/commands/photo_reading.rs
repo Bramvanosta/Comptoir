@@ -168,7 +168,7 @@ pub mod tauri_commands {
         recipes: State<'_, Recipes>,
         photo: PhotoGiven,
     ) -> Result<PhotoReading, ErrorDto> {
-        let (purchasing, recipes) = (purchasing.ports(), recipes.ports());
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
         super::start_photo_reading_inner(
             reader.inner(),
             keychain.inner(),

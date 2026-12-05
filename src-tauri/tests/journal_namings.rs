@@ -12,9 +12,15 @@ use comptoir_journal::{
     Actor, ChangeEntry, ChangeRecorder, ChangesPage, ListChangesPorts, ListChangesRequest,
     ObjectName, list_changes,
 };
+use comptoir_kernel::TimeZone;
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, CalendarDay, IdGenerator, Quantity, Ratio, Unit};
 use comptoir_lib::journal_to_read::OBJECT_NAMINGS;
+use comptoir_profitability::testing::InMemoryVenue;
+use comptoir_profitability::{
+    ChangeVenuePorts, ChangeVenueRequest, MakeVenuePorts, MakeVenueRequest, VenueChange,
+    change_the_venue, make_the_venue,
+};
 use comptoir_purchasing::testing::InMemoryArticleUses;
 use comptoir_purchasing::testing::InMemoryPurchasing;
 use comptoir_purchasing::{
@@ -35,11 +41,12 @@ use comptoir_recipes::{
 };
 use uuid::Uuid;
 
-/// Purchasing and Recipes in memory, each behind its unit, their entries timed by one clock and
+/// Purchasing, Recipes and the venue in memory, each behind its unit, their entries timed by one clock and
 /// identified by one generator, so that they merge in the order they were recorded.
 struct Contexts {
     purchasing: InMemoryWriteUnit<InMemoryPurchasing>,
     recipes: InMemoryWriteUnit<InMemoryRecipes>,
+    venue: InMemoryWriteUnit<InMemoryVenue>,
     ids: Arc<IdsInOrder>,
     station_time: FixedStationTime,
 }
@@ -53,7 +60,8 @@ fn contexts() -> Contexts {
     let recorder = ChangeRecorder::new(clock, ids.clone(), example_station());
     Contexts {
         purchasing: InMemoryWriteUnit::new(InMemoryPurchasing::default(), recorder.clone()),
-        recipes: InMemoryWriteUnit::new(InMemoryRecipes::default(), recorder),
+        recipes: InMemoryWriteUnit::new(InMemoryRecipes::default(), recorder.clone()),
+        venue: InMemoryWriteUnit::new(InMemoryVenue::default(), recorder),
         ids,
         station_time: FixedStationTime::at(now, 1),
     }
@@ -98,6 +106,7 @@ impl Contexts {
             .recorded()
             .into_iter()
             .chain(self.recipes.recorded())
+            .chain(self.venue.recorded())
             .map(|recorded| recorded.entry)
             .collect();
         entries.sort_by_key(ChangeEntry::happened_at);
@@ -402,6 +411,48 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
                 vec![tart_then.clone(), sugar_then],
             ],
             vec![vec![tart_then.clone()], vec![tart_then]],
+        ]
+    );
+}
+
+#[test]
+fn names_the_venue_by_its_name_once_it_has_one_and_by_none_as_the_core_made_it() {
+    let c = contexts();
+    let id = Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0e01);
+    at_once(make_the_venue(
+        MakeVenuePorts { writes: &c.venue },
+        MakeVenueRequest {
+            id: id.into(),
+            time_zone: TimeZone::parse("Europe/Paris").expect("an example zone"),
+            actor: Actor::System {
+                name: "opening".to_string(),
+            },
+        },
+    ))
+    .unwrap_or_else(|e| panic!("{e}"));
+    done(at_once(change_the_venue(
+        ChangeVenuePorts { writes: &c.venue },
+        ChangeVenueRequest {
+            change: VenueChange {
+                name: Some("Salon de thé exemple".to_string()),
+                ..VenueChange::default()
+            },
+            actor: person(),
+        },
+    )));
+
+    let page = c.listed();
+
+    let unnamed = ObjectName {
+        kind: "venue".to_string(),
+        id: id.to_string(),
+        name: None,
+    };
+    assert_eq!(
+        names_of(&page, id),
+        [
+            vec![named("venue", id, "Salon de thé exemple")],
+            vec![unnamed]
         ]
     );
 }

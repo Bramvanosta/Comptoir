@@ -1,3 +1,6 @@
+use std::future::Future;
+use std::pin::Pin;
+
 use chrono::{DateTime, NaiveDateTime, NaiveTime, Utc};
 
 use crate::calendar_day::CalendarDay;
@@ -20,14 +23,21 @@ impl TimeAtTheStation {
     }
 }
 
-/// What tells the time at the station: an instant to its day and its time there, and today
-/// there. Until the venue is an object of its own, with its time zone, the day of the venue is
-/// the day at the station, in the time zone of its system: a use case that reads today, or the day
-/// of an instant, is given this port, so that the venue replaces only its adapter. A test fixes it.
+/// What tells the time at the venue: an instant to its day and its time there, and today there,
+/// in the time zone of the venue (CPT-12.5). A use case that reads today, or the day of an
+/// instant, is given this port; a test fixes it.
 pub trait StationTime: Send + Sync {
-    /// The day and the time an instant is at the station.
+    /// The day and the time an instant is at the venue.
     fn at_the_station(&self, instant: DateTime<Utc>) -> TimeAtTheStation;
 
-    /// The day it is now at the station: today, as a purchase price and its date understand it.
+    /// The day it is now at the venue: today, as a purchase price and its date understand it.
     fn today(&self) -> CalendarDay;
+
+    /// Reads again what the time at the venue depends on and may change while a shell runs, the
+    /// time zone of the venue, which another process may have changed: a shell asks it before
+    /// each operation, so that the operation reads the venue as it is then. A time that cannot
+    /// change reads nothing, which is what is given.
+    fn read_again(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(std::future::ready(()))
+    }
 }

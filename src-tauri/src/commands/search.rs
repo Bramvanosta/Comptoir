@@ -333,7 +333,7 @@ pub mod tauri_commands {
         text: String,
     ) -> Result<SearchResults, ErrorDto> {
         super::search_everything_inner(
-            &purchasing.ports(),
+            &purchasing.ports().await,
             &recipes.ports(),
             &journal.ports().await?,
             text,

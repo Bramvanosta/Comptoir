@@ -704,7 +704,7 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         filter: ArticleFilter,
     ) -> Result<ShownArticles, ErrorDto> {
-        super::list_shown_articles_inner(&purchasing.ports(), filter).await
+        super::list_shown_articles_inner(&purchasing.ports().await, filter).await
     }
 
     /// One article, as its page shows it.
@@ -714,7 +714,7 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         id: Uuid,
     ) -> Result<ArticleOnItsPage, ErrorDto> {
-        super::read_article_on_its_page_inner(&purchasing.ports(), id).await
+        super::read_article_on_its_page_inner(&purchasing.ports().await, id).await
     }
 
     /// What uses an article, as its deletion names it.
@@ -724,7 +724,7 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         id: Uuid,
     ) -> Result<ArticleUses, ErrorDto> {
-        super::read_article_uses_inner(&purchasing.ports(), id).await
+        super::read_article_uses_inner(&purchasing.ports().await, id).await
     }
 
     /// Creates an article.
@@ -734,7 +734,7 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         creation: ArticleCreation,
     ) -> Result<Article, ErrorDto> {
-        super::create_article_inner(&purchasing.ports(), creation).await
+        super::create_article_inner(&purchasing.ports().await, creation).await
     }
 
     /// Changes the fields given of an article, and answers it as its page shows it.
@@ -745,7 +745,7 @@ pub mod tauri_commands {
         id: Uuid,
         change: ArticleChange,
     ) -> Result<ArticleOnItsPage, ErrorDto> {
-        super::change_article_on_its_page_inner(&purchasing.ports(), id, change).await
+        super::change_article_on_its_page_inner(&purchasing.ports().await, id, change).await
     }
 
     /// Deletes an article that nothing uses.
@@ -755,6 +755,6 @@ pub mod tauri_commands {
         purchasing: State<'_, Purchasing>,
         id: Uuid,
     ) -> Result<(), ErrorDto> {
-        super::delete_article_inner(&purchasing.ports(), id).await
+        super::delete_article_inner(&purchasing.ports().await, id).await
     }
 }

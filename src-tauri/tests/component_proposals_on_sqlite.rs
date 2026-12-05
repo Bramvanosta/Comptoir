@@ -71,7 +71,7 @@ impl Composed {
     /// An article dosed in grams, of the type given, without an offer: its identifier.
     async fn article_of_type(&self, name: &str, r#type: &str) -> String {
         let creation = json!({ "name": name, "type": r#type, "unit": "gram" });
-        create_article_inner(&self.purchasing.ports(), arguments(creation))
+        create_article_inner(&self.purchasing.ports().await, arguments(creation))
             .await
             .expect("the article")
             .id
@@ -86,7 +86,7 @@ impl Composed {
     async fn article_offered(&self, name: &str, euros: &str) -> (String, String) {
         let article = self.article(name).await;
         let supplier = create_supplier_inner(
-            &self.purchasing.ports(),
+            &self.purchasing.ports().await,
             arguments(json!({ "name": format!("Grossiste de {name}") })),
         )
         .await
@@ -96,7 +96,7 @@ impl Composed {
         let addition =
             json!({ "supplierId": supplier, "packSize": { "value": "1", "unit": "kilogram" } });
         let added = add_offer_inner(
-            &self.purchasing.ports(),
+            &self.purchasing.ports().await,
             id_of(&article),
             arguments(addition),
         )
@@ -107,9 +107,13 @@ impl Composed {
             .expect("an identifier")
             .to_string();
         let price = json!({ "date": PRICE_DATE, "amount": euros });
-        add_purchase_price_inner(&self.purchasing.ports(), id_of(&offer), arguments(price))
-            .await
-            .expect("the price");
+        add_purchase_price_inner(
+            &self.purchasing.ports().await,
+            id_of(&offer),
+            arguments(price),
+        )
+        .await
+        .expect("the price");
         (article, offer)
     }
 
@@ -136,7 +140,7 @@ impl Composed {
 
     /// The proposals of the recipe for the search, or the refusal, as JSON.
     async fn asked(&self, recipe: &str, search: &str) -> Result<Value, Value> {
-        let (purchasing, recipes) = (self.purchasing.ports(), self.recipes.ports());
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let ports = CostsPorts::of(&purchasing, &recipes);
         list_component_proposals_inner(&ports, id_of(recipe), search.to_string())
             .await

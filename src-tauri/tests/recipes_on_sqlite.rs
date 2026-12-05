@@ -76,7 +76,8 @@ impl Composed {
     /// An article of the example, created by Purchasing: its identifier.
     async fn article(&self, name: &str, r#type: &str, unit: &str) -> String {
         let creation = json!({ "name": name, "type": r#type, "unit": unit });
-        let created = create_article_inner(&self.purchasing.ports(), arguments(creation)).await;
+        let created =
+            create_article_inner(&self.purchasing.ports().await, arguments(creation)).await;
         created.expect("the article").id
     }
 
@@ -1196,14 +1197,14 @@ async fn cpt_07_21_the_uses_of_an_article_name_the_recipes_its_components_are_in
     let second = on.component(&tart, grams_of(&flour, "250")).await;
     // Kept after the components: the offer comes first whatever the order they were kept in.
     let supplier = create_supplier_inner(
-        &on.purchasing.ports(),
+        &on.purchasing.ports().await,
         arguments(json!({ "name": "Moulin exemple" })),
     )
     .await
     .expect("the supplier")
     .id;
     let offer = add_offer_inner(
-        &on.purchasing.ports(),
+        &on.purchasing.ports().await,
         id_of(&flour),
         arguments(json!({ "supplierId": supplier, "packSize": { "value": "25", "unit": "kilogram" }, "packName": "sac" })),
     )
@@ -1213,20 +1214,26 @@ async fn cpt_07_21_the_uses_of_an_article_name_the_recipes_its_components_are_in
 
     let uses = on
         .answer(read_article_uses_inner(
-            &on.purchasing.ports(),
+            &on.purchasing.ports().await,
             id_of(&flour),
         ))
         .await;
     let refused_deletion = on
-        .answer(delete_article_inner(&on.purchasing.ports(), id_of(&flour)))
+        .answer(delete_article_inner(
+            &on.purchasing.ports().await,
+            id_of(&flour),
+        ))
         .await;
     on.remove(&tart, &first).await.expect("the first removed");
     on.remove(&tart, &second).await.expect("the second removed");
-    delete_offer_inner(&on.purchasing.ports(), id_of(&offer))
+    delete_offer_inner(&on.purchasing.ports().await, id_of(&offer))
         .await
         .expect("the offer deleted");
     let deleted = on
-        .answer(delete_article_inner(&on.purchasing.ports(), id_of(&flour)))
+        .answer(delete_article_inner(
+            &on.purchasing.ports().await,
+            id_of(&flour),
+        ))
         .await;
 
     let uses_of_the_flour = json!([
@@ -1257,7 +1264,7 @@ async fn cpt_07_1_ac4_refuses_that_an_article_a_recipe_uses_becomes_packaging_na
     let on = Composed::new().await;
     let Tart { tart, flour, .. } = on.tart().await;
     let component = on.component(&tart, grams_of(&flour, "250")).await;
-    let purchasing = on.purchasing.ports();
+    let purchasing = on.purchasing.ports().await;
     let change = |body: Value| change_article_inner(&purchasing, id_of(&flour), arguments(body));
 
     let refused_change = on
@@ -1882,7 +1889,7 @@ async fn cpt_07_4_ac3_lists_the_categories_in_their_order_each_with_its_recipes_
 impl Composed {
     /// The list of the recipes the filter keeps, as the screen asks it.
     async fn shown_recipes(&self, filter: Value) -> Value {
-        let (purchasing, recipes) = (self.purchasing.ports(), self.recipes.ports());
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         self.answer(list_shown_recipes_inner(
             &CostsPorts::of(&purchasing, &recipes),
             arguments(filter),

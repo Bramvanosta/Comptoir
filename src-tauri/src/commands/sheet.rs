@@ -179,7 +179,7 @@ pub mod tauri_commands {
         recipes: State<'_, RecipesOfTheStation>,
         id: Uuid,
     ) -> Result<ShownRecipeSheet, ErrorDto> {
-        let purchasing = purchasing.ports();
+        let purchasing = purchasing.ports().await;
         super::read_shown_recipe_sheet_inner(
             &recipes.ports(),
             purchasing.station_time,

@@ -31,6 +31,10 @@ comptoir-assistant = { path = "crates/assistant" }
 claude-api = { path = "crates/claude-api" }
 # The type of a time, `DateTime<Utc>`, without the clock of the machine.
 chrono = { version = "=0.4.45", default-features = false }
+# The time zones of the tz database, for the kernel alone (tests/dependency_rules.rs): the copy of
+# the database jiff bundles (`tzdb-bundle-always`, tzdata 2026f through jiff-tzdb 1.0.0), never
+# the machine's, and without `std`, so without `Timestamp::now` nor the zone of the system.
+jiff = { version = "=1.1.0", default-features = false, features = ["alloc", "tzdb-bundle-always"] }
 # The type of an identifier. Without the feature `v7`: only the app crate's generator makes one.
 uuid = { version = "=1.29.3", default-features = false }
 # The values before and after of a field of an entry of the change journal, kept as JSON.
@@ -154,7 +158,7 @@ comptoir-purchasing = { workspace = true }
 # article.
 comptoir-recipes = { workspace = true }
 # Profitability: the use cases of the material costs, whose ports this crate composes from Recipes
-# and Purchasing.
+# and Purchasing, and those of the venue, whose time zone gives today at the venue.
 comptoir-profitability = { workspace = true }
 # The assistant: its key and the ports it is kept and checked through, which this crate adapts to
 # the Keychain and to Anthropic's API.
@@ -164,11 +168,14 @@ claude-api = { workspace = true }
 # The bytes of a photo dropped or pasted in the window, sent by the interface in base 64: the
 # version `claude-api` already builds, so that one is built.
 base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
-# The time of the machine, for the system clock (`Utc::now`), and the time zone of its system,
-# for the time at the station (`Local`): the feature `clock`, which turns on `now` and reads the
-# zone with `iana-time-zone`. This crate alone names it: tests/dependency_rules.rs holds the kernel,
-# the contexts and the adapters under crates/ to no clock of the machine.
-chrono = { workspace = true, features = ["clock"] }
+# The time of the machine, for the system clock (`Utc::now`): the feature `now`. This crate alone
+# names it: tests/dependency_rules.rs holds the kernel, the contexts and the adapters under crates/
+# to no clock of the machine.
+chrono = { workspace = true, features = ["now"] }
+# The name of the time zone the system is set to, which the venue is made in (`adapters/venue_time.rs`):
+# what chrono's `Local` reads the system's zone with, the version the lockfile already holds
+# (0.1.65, 2026-01-28). This crate alone names it (tests/dependency_rules.rs).
+iana-time-zone = { version = "=0.1.65", default-features = false }
 # The generator of identifiers: UUID v7, ordered by their time. Only this crate lists `v7`.
 # `serde`: the identifier an operation is given, read from its arguments.
 uuid = { workspace = true, features = ["std", "v7", "serde"] }
@@ -277,6 +284,8 @@ comptoir-sqlite = { workspace = true, features = ["test-support"] }
 # The stores of Recipes in memory, whose entries the namings of the journal name
 # (tests/journal_namings.rs), and the builders of Recipes.
 comptoir-recipes = { workspace = true, features = ["test-support"] }
+# The venue in memory, whose entries the namings of the journal name (tests/journal_namings.rs).
+comptoir-profitability = { workspace = true, features = ["test-support"] }
 # The key's store and its check in memory, for the operations of the assistant.
 comptoir-assistant = { workspace = true, features = ["test-support"] }
 # The example data set and its reference cases, read through the composed ports of the costs

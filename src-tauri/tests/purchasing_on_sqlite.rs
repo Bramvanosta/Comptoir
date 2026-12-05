@@ -51,7 +51,7 @@ fn id_in(answer: &Result<Value, Value>) -> String {
 
 async fn article_created(station: &OnSqlite, body: Value) -> Result<Value, Value> {
     let creation = arguments(body);
-    as_json(create_article_inner(&station.ports(), creation).await)
+    as_json(create_article_inner(&station.ports().await, creation).await)
 }
 
 /// Creates an example ingredient dosed in grams under a name: its identifier.
@@ -67,24 +67,24 @@ async fn ingredient(station: &OnSqlite, name: &str) -> String {
 
 async fn article_changed(station: &OnSqlite, id: &str, body: Value) -> Result<Value, Value> {
     let change = arguments(body);
-    as_json(change_article_inner(&station.ports(), id_of(id), change).await)
+    as_json(change_article_inner(&station.ports().await, id_of(id), change).await)
 }
 
 async fn article_deleted(station: &OnSqlite, id: &str) -> Result<Value, Value> {
-    as_json(delete_article_inner(&station.ports(), id_of(id)).await)
+    as_json(delete_article_inner(&station.ports().await, id_of(id)).await)
 }
 
 async fn article_read(station: &OnSqlite, id: &str) -> Result<Value, Value> {
-    as_json(read_article_inner(&station.ports(), id_of(id)).await)
+    as_json(read_article_inner(&station.ports().await, id_of(id)).await)
 }
 
 async fn uses_read(station: &OnSqlite, id: &str) -> Result<Value, Value> {
-    as_json(read_article_uses_inner(&station.ports(), id_of(id)).await)
+    as_json(read_article_uses_inner(&station.ports().await, id_of(id)).await)
 }
 
 async fn supplier_created(station: &OnSqlite, body: Value) -> Result<Value, Value> {
     let creation = arguments(body);
-    as_json(create_supplier_inner(&station.ports(), creation).await)
+    as_json(create_supplier_inner(&station.ports().await, creation).await)
 }
 
 /// Creates an example supplier under a name: its identifier.
@@ -94,17 +94,17 @@ async fn supplier(station: &OnSqlite, name: &str) -> String {
 
 async fn supplier_changed(station: &OnSqlite, id: &str, body: Value) -> Result<Value, Value> {
     let change = arguments(body);
-    as_json(change_supplier_inner(&station.ports(), id_of(id), change).await)
+    as_json(change_supplier_inner(&station.ports().await, id_of(id), change).await)
 }
 
 async fn supplier_deleted(station: &OnSqlite, id: &str) -> Result<Value, Value> {
-    as_json(delete_supplier_inner(&station.ports(), id_of(id)).await)
+    as_json(delete_supplier_inner(&station.ports().await, id_of(id)).await)
 }
 
 /// Deletes an offer as the person at the station.
 async fn offer_deleted(station: &OnSqlite, offer: &str) {
     let ports = DeleteOfferPorts {
-        writes: station.ports().unit,
+        writes: station.ports().await.unit,
     };
     let request = DeleteOfferRequest {
         id: id_of(offer).into(),
@@ -192,11 +192,11 @@ async fn cpt_06_5_ac1_lists_the_articles_sorted_by_name_each_with_its_preferred_
     let zest = ingredient(&station, "Zeste exemple").await;
     let apricot = ingredient(&station, "abricot exemple").await;
     let greengrocer = supplier(&station, "Primeur exemple liste").await;
-    let ports = station.ports();
+    let ports = station.ports().await;
     let offer = offer_added(&ports, &zest, &greengrocer, of(1, Unit::Kilogram), None).await;
     price_added(&ports, &offer, "2025-11-12", "12").await;
 
-    let list = as_json(list_articles_inner(&station.ports()).await).expect("the articles");
+    let list = as_json(list_articles_inner(&station.ports().await).await).expect("the articles");
 
     assert_eq!(
         names_in(&list, "articles"),
@@ -245,7 +245,7 @@ async fn cpt_07_2_ac4_reads_the_uses_of_an_article_with_its_offer_none_for_an_un
     let unused = ingredient(&station, "Sucre exemple usages").await;
     let dairy = supplier(&station, "Laiterie exemple usages").await;
     let plaquette = offer_added(
-        &station.ports(),
+        &station.ports().await,
         &id,
         &dairy,
         of(250, Unit::Gram),
@@ -285,7 +285,14 @@ async fn cpt_06_2_ac5_changes_an_article_keeping_the_weight_of_a_piece_refuses_a
     let id = ingredient(&station, "Noix exemple").await;
     ingredient(&station, "Noisette exemple").await;
     let mill = supplier(&station, "Moulin exemple").await;
-    offer_added(&station.ports(), &id, &mill, of(1, Unit::Kilogram), None).await;
+    offer_added(
+        &station.ports().await,
+        &id,
+        &mill,
+        of(1, Unit::Kilogram),
+        None,
+    )
+    .await;
 
     let changed =
         article_changed(&station, &id, json!({ "pieceWeight": typed("60", "gram") })).await;
@@ -318,7 +325,7 @@ async fn cpt_06_2_ac5_refuses_the_deletion_of_an_article_with_an_offer_naming_it
     let id = ingredient(&station, "Levure exemple").await;
     let mill = supplier(&station, "Moulin exemple").await;
     let offer = offer_added(
-        &station.ports(),
+        &station.ports().await,
         &id,
         &mill,
         of(500, Unit::Gram),
@@ -364,7 +371,7 @@ async fn reads_where_an_article_is_used_while_a_write_holds_the_lock_of_writing_
     let id = ingredient(&station, "Levure exemple").await;
     let mill = supplier(&station, "Moulin exemple").await;
     let offer = offer_added(
-        &station.ports(),
+        &station.ports().await,
         &id,
         &mill,
         of(500, Unit::Gram),
@@ -403,7 +410,14 @@ async fn cpt_06_16_ac2_refuses_the_deletion_of_an_article_used_by_more_than_thre
     let mut offers = Vec::new();
     for name in ["Atelier", "Brasserie", "Cave", "Dépôt", "Entrepôt"] {
         let seller = supplier(&station, &format!("{name} exemple")).await;
-        let offer = offer_added(&station.ports(), &id, &seller, of(1, Unit::Kilogram), None).await;
+        let offer = offer_added(
+            &station.ports().await,
+            &id,
+            &seller,
+            of(1, Unit::Kilogram),
+            None,
+        )
+        .await;
         offers
             .push(json!({ "kind": "offer", "id": offer, "name": format!("{name} exemple, 1 kg") }));
     }
@@ -478,7 +492,7 @@ async fn cpt_06_3_ac1_lists_the_suppliers_sorted_by_name_one_without_a_note() {
     let last = supplier(&station, "Zone exemple").await;
     supplier(&station, "atelier exemple").await;
 
-    let list = as_json(list_suppliers_inner(&station.ports()).await).expect("the suppliers");
+    let list = as_json(list_suppliers_inner(&station.ports().await).await).expect("the suppliers");
 
     assert_eq!(
         names_in(&list, "suppliers"),
@@ -498,7 +512,7 @@ async fn cpt_06_6_ac1_lists_each_supplier_with_the_number_of_its_offers_across_i
     let greengrocer = supplier(&station, "Primeur compté exemple").await;
     let butter = ingredient(&station, "Beurre compté").await;
     let cream = ingredient(&station, "Crème comptée").await;
-    let ports = station.ports();
+    let ports = station.ports().await;
     for (article, seller, pack) in [
         (&butter, &dairy, "plaque"),
         (&butter, &dairy, "motte"),
@@ -508,7 +522,7 @@ async fn cpt_06_6_ac1_lists_each_supplier_with_the_number_of_its_offers_across_i
         offer_added(&ports, article, seller, of(25, Unit::Kilogram), Some(pack)).await;
     }
 
-    let list = as_json(list_suppliers_inner(&station.ports()).await).expect("the suppliers");
+    let list = as_json(list_suppliers_inner(&station.ports().await).await).expect("the suppliers");
 
     let count = |id: &str| the_one(&list, "suppliers", id)["offerCount"].clone();
     assert_eq!(
@@ -522,8 +536,8 @@ async fn reads_a_supplier_and_answers_the_code_of_an_unknown_supplier() {
     let station = OnSqlite::new().await;
     let id = supplier(&station, "Cave exemple").await;
 
-    let read = as_json(read_supplier_inner(&station.ports(), id_of(&id)).await);
-    let unknown = as_json(read_supplier_inner(&station.ports(), id_of(NO_OBJECT)).await);
+    let read = as_json(read_supplier_inner(&station.ports().await, id_of(&id)).await);
+    let unknown = as_json(read_supplier_inner(&station.ports().await, id_of(NO_OBJECT)).await);
 
     assert_eq!(
         read,
@@ -568,7 +582,7 @@ async fn cpt_06_3_ac5_refuses_the_deletion_of_a_supplier_with_an_offer_naming_th
     let id = supplier(&station, "Minoterie exemple").await;
     let article = ingredient(&station, "Farine exemple T55").await;
     let offer = offer_added(
-        &station.ports(),
+        &station.ports().await,
         &article,
         &id,
         of(25, Unit::Kilogram),
@@ -604,7 +618,7 @@ async fn cpt_06_3_ac5_refuses_the_deletion_of_a_supplier_with_an_offer_naming_th
         json!("unknown_supplier")
     );
     assert_eq!(deleted, Ok(Value::Null));
-    let read = as_json(read_supplier_inner(&station.ports(), id_of(&id)).await);
+    let read = as_json(read_supplier_inner(&station.ports().await, id_of(&id)).await);
     assert_eq!(
         read.expect_err("deleted")["kind"],
         json!("unknown_supplier")
@@ -673,7 +687,7 @@ async fn article_and_suppliers_of(station: &OnSqlite, test: &str) -> ArticleAndS
 }
 
 async fn offer_of(station: &OnSqlite, article: &str, body: Value) -> Result<Value, Value> {
-    as_json(add_offer_inner(&station.ports(), id_of(article), arguments(body)).await)
+    as_json(add_offer_inner(&station.ports().await, id_of(article), arguments(body)).await)
 }
 
 /// Adds an offer of a pack of 1 kg from the supplier, named when a name is given: its identifier.
@@ -691,36 +705,36 @@ async fn offer_in_a_kilogram(
 }
 
 async fn offers_listed(station: &OnSqlite, article: &str) -> Result<Value, Value> {
-    as_json(list_offers_of_article_inner(&station.ports(), id_of(article)).await)
+    as_json(list_offers_of_article_inner(&station.ports().await, id_of(article)).await)
 }
 
 async fn chosen(station: &OnSqlite, article: &str, offer: &str) -> Result<Value, Value> {
     let choice = arguments(json!({ "offerId": offer }));
-    as_json(choose_preferred_offer_inner(&station.ports(), id_of(article), choice).await)
+    as_json(choose_preferred_offer_inner(&station.ports().await, id_of(article), choice).await)
 }
 
 async fn offer_removed(station: &OnSqlite, offer: &str) -> Result<Value, Value> {
-    as_json(delete_offer_inner(&station.ports(), id_of(offer)).await)
+    as_json(delete_offer_inner(&station.ports().await, id_of(offer)).await)
 }
 
 async fn price_of(station: &OnSqlite, offer: &str, body: Value) -> Result<Value, Value> {
-    as_json(add_purchase_price_inner(&station.ports(), id_of(offer), arguments(body)).await)
+    as_json(add_purchase_price_inner(&station.ports().await, id_of(offer), arguments(body)).await)
 }
 
 async fn prices_listed(station: &OnSqlite, offer: &str) -> Result<Value, Value> {
-    as_json(list_purchase_prices_of_offer_inner(&station.ports(), id_of(offer)).await)
+    as_json(list_purchase_prices_of_offer_inner(&station.ports().await, id_of(offer)).await)
 }
 
 async fn price_corrected(station: &OnSqlite, id: &str, body: Value) -> Result<Value, Value> {
-    as_json(correct_purchase_price_inner(&station.ports(), id_of(id), arguments(body)).await)
+    as_json(correct_purchase_price_inner(&station.ports().await, id_of(id), arguments(body)).await)
 }
 
 async fn price_removed(station: &OnSqlite, id: &str) -> Result<Value, Value> {
-    as_json(remove_purchase_price_inner(&station.ports(), id_of(id)).await)
+    as_json(remove_purchase_price_inner(&station.ports().await, id_of(id)).await)
 }
 
 async fn unit_price_read(station: &OnSqlite, article: &str) -> Result<Value, Value> {
-    as_json(read_unit_price_of_article_inner(&station.ports(), id_of(article)).await)
+    as_json(read_unit_price_of_article_inner(&station.ports().await, id_of(article)).await)
 }
 
 fn kind_of(answer: &Result<Value, Value>) -> Value {
@@ -907,7 +921,7 @@ async fn changes_the_pack_of_an_offer_and_answers_that_offer_alone_its_preferenc
 
     let repacked = as_json(
         change_offer_inner(
-            &station.ports(),
+            &station.ports().await,
             id_of(&id),
             arguments(json!({ "packName": "sac" })),
         )
@@ -915,7 +929,7 @@ async fn changes_the_pack_of_an_offer_and_answers_that_offer_alone_its_preferenc
     );
     let unknown = as_json(
         change_offer_inner(
-            &station.ports(),
+            &station.ports().await,
             id_of(NO_OBJECT),
             arguments(json!({ "packName": "sac" })),
         )
@@ -1531,7 +1545,7 @@ async fn cpt_25_7_ac2_and_ac3_an_article_keeps_the_icon_its_name_suggests_then_t
         json!("beurre")
     );
     let listed = json_of(
-        list_articles_inner(&station.ports())
+        list_articles_inner(&station.ports().await)
             .await
             .expect("the list"),
     );
@@ -1571,8 +1585,9 @@ async fn cpt_25_13_ac1_creates_an_article_its_first_offer_retained_and_its_price
     let article =
         id_in(&article_created(&station, an_article_with_its_first_offer(&supplier)).await);
 
-    let offers = as_json(list_offers_of_article_inner(&station.ports(), id_of(&article)).await)
-        .expect("the offers");
+    let offers =
+        as_json(list_offers_of_article_inner(&station.ports().await, id_of(&article)).await)
+            .expect("the offers");
     let offer = &offers["offers"][0];
     assert_eq!(
         (
@@ -1628,7 +1643,8 @@ async fn cpt_25_13_ac2_writes_nothing_on_sqlite_when_the_supplier_or_the_name_is
         taken.expect_err("a name taken")["kind"],
         json!("article_name_already_used")
     );
-    let articles = as_json(list_articles_inner(&station.ports()).await).expect("the articles");
+    let articles =
+        as_json(list_articles_inner(&station.ports().await).await).expect("the articles");
     assert_eq!(
         articles["articles"].as_array().map(Vec::len),
         Some(1),

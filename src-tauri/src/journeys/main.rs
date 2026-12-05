@@ -2,7 +2,8 @@
 //!
 //! comptoir-journeys --data <folder> --web <folder> [--day YYYY-MM-DD]
 //!
-//! Opens the SQLite of the data folder, creating it when missing, listens on the loopback alone
+//! Opens the SQLite of the data folder as the application does, creating it when missing and making
+//! the venue in the time zone of the system when it has none, listens on the loopback alone
 //! (127.0.0.1, on a free port), writes its address on its standard output, one
 //! line, then serves the built interface of the web folder and the commands until its standard
 //! input closes.
@@ -13,9 +14,9 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use comptoir_kernel::CalendarDay;
-use comptoir_lib::adapters::UuidV7Generator;
+use comptoir_lib::adapters::system_time_zone;
 use comptoir_lib::journeys::{self, Shell};
-use comptoir_sqlite::Database;
+use comptoir_lib::startup::{self, OpenedData};
 use tokio::io::AsyncReadExt;
 use tokio::net::TcpListener;
 
@@ -76,14 +77,15 @@ async fn main() -> ExitCode {
 async fn run(options: Options) -> Result<(), String> {
     let folder = &options.data;
     std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
-    let database = Database::open(folder)
-        .await
-        .map_err(|e| format!("{}: {e}", folder.display()))?;
-    let station = database
-        .station(&UuidV7Generator)
-        .await
-        .map_err(|e| format!("the station of {}: {e}", folder.display()))?;
-    let shell = Arc::new(Shell::new(database, station, options.day).map_err(|e| e.to_string())?);
+    let OpenedData { database, station } =
+        startup::opened_with_its_station(folder, &system_time_zone())
+            .await
+            .map_err(|e| format!("{}: {e}", folder.display()))?;
+    let shell = Arc::new(
+        Shell::new(database, station, options.day)
+            .await
+            .map_err(|e| e.to_string())?,
+    );
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .await
         .map_err(|e| format!("the loopback: {e}"))?;
