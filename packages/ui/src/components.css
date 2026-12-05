@@ -12,6 +12,13 @@
 @import "./select/select.css";
 @import "./proposal-field/proposal-field.css";
 @import "./panel/panel.css";
+@import "./section/section.css";
+@import "./list/list.css";
+@import "./table/table.css";
+@import "./step-row/step-row.css";
+@import "./price-chart/price-chart.css";
+@import "./cards/cards.css";
+@import "./icon-grid/icon-grid.css";
 @import "./tag/tag.css";
 @import "./badge/badge.css";
 @import "./marks/marks.css";

@@ -189,3 +189,19 @@ h1 {
   font-weight: 600;
   color: var(--muted);
 }
+
+/* The width of the content of a screen beside its inspector, and of a grid of cards. */
+.content {
+  width: 640px;
+  max-width: 100%;
+}
+
+.content.is-wide {
+  width: 900px;
+}
+
+/* What a fixture says it was asked, for its test to read. */
+.asked {
+  margin-top: var(--space-12);
+  color: var(--muted);
+}

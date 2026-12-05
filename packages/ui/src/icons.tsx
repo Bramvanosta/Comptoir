@@ -27,6 +27,8 @@ export function iconOf(name: IconName): Icon {
   return NamedIcon;
 }
 
+/** What a value became: the old one, this arrow, the new one. */
+export const ArrowRightIcon = iconOf("arrow-right");
 /** The entry Recettes of the navigation. */
 export const BookOpenIcon = iconOf("book-open");
 /** The assistant, as the actor of a change. */

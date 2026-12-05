@@ -176,9 +176,27 @@ const COMPONENTS_OF_CPT_25_3: ReadonlySet<string> = new Set([
   "stepper",
 ]);
 
+const COMPONENTS_OF_CPT_25_4: ReadonlySet<string> = new Set([
+  "section",
+  "list",
+  "event-row",
+  "lines",
+  "callout",
+  "text",
+  "table",
+  "step-row",
+  "price-chart",
+  "empty-state",
+  "recipe-card",
+  "icon-grid",
+]);
+
 function criterionOf(view: View): string {
   if (view.component === "icon") {
     return "CPT-25.2";
+  }
+  if (COMPONENTS_OF_CPT_25_4.has(view.component)) {
+    return "CPT-25.4 AC1";
   }
   if (COMPONENTS_OF_CPT_25_3.has(view.component)) {
     return "CPT-25.3 AC1";

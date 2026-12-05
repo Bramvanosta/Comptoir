@@ -1,0 +1,47 @@
+/* Prune A's `Section` and `SectionHeader`. The gaps are margins: Safari 13.1 has no gap in a flex
+   container. */
+.ui-section + .ui-section {
+  margin-top: var(--space-32);
+}
+
+.ui-section-header {
+  display: flex;
+  align-items: baseline;
+  min-height: 22px;
+  margin-bottom: var(--space-12);
+}
+
+.ui-section-header > * + * {
+  margin-left: var(--space-8);
+}
+
+.ui-section-header > .ui-badge {
+  align-self: center;
+}
+
+.ui-section-title {
+  margin-top: 0;
+  margin-bottom: 0;
+  font-family: var(--font-display);
+  font-size: var(--title-section-size);
+  font-weight: var(--title-section-weight);
+  line-height: var(--title-section-leading);
+  letter-spacing: var(--title-section-tracking);
+}
+
+.ui-section-meta {
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+.ui-section-actions {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  margin-left: auto;
+}
+
+.ui-section-actions > * + * {
+  margin-left: var(--space-8);
+}
