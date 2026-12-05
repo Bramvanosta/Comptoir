@@ -234,6 +234,9 @@ export const catalog = {
       ingredients: "À peser",
       method: "Déroulé",
       seeItsSheet: "Voir sa fiche",
+      // The subtitle of the toolbar, the category then the batch: `Tartes et flans, 12 pièces par
+      // fournée`; a recipe in no category says its batch alone (`recipes.page.batch`).
+      subtitle: "{{category}}, {{batch}} par fournée",
       noComponent: "Aucun composant pour l'instant.",
       noStep: "Aucune étape pour l'instant.",
       // The foot of the printed page, the day written by the core: `Fiche du 30 nov. 2026`.
