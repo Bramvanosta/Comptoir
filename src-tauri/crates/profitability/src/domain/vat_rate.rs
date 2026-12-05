@@ -89,15 +89,36 @@ impl VatRateOnAChannel {
             Self::Missing(missing) => Err(missing.clone()),
         }
     }
+
+    /// The price including tax of a price excluding tax at this rate: the price times one plus the
+    /// rate, exact and never rounded; the price itself when no rate applies; or what makes it
+    /// missing.
+    pub fn price_including_tax(
+        &self,
+        price_excluding_tax: &Amount,
+    ) -> Result<Amount, MissingVatRate> {
+        match self {
+            Self::OfItsOwn(rate) | Self::FromTheChannel(rate) => {
+                Ok(price_excluding_tax.times(&one_plus(rate)))
+            }
+            Self::NotSubjectToVat => Ok(price_excluding_tax.clone()),
+            Self::Missing(missing) => Err(missing.clone()),
+        }
+    }
 }
 
 /// The price including tax divided by one plus the rate in percent. A rate is 0 % or more, as
 /// a sale and a channel hold, so the divisor is one or more.
 fn excluding_tax(price_including_tax: &Amount, rate: &Ratio) -> Amount {
+    price_including_tax
+        .divided_by(&one_plus(rate))
+        .expect("one plus a rate of 0 % or more is not zero")
+}
+
+/// One plus a rate in percent: 1,1 for 10 %.
+fn one_plus(rate: &Ratio) -> Ratio {
     let share = rate
         .divided_by(&Ratio::from(PERCENT))
         .expect("a hundred is not zero");
-    price_including_tax
-        .divided_by(&Ratio::one().plus(&share))
-        .expect("one plus a rate of 0 % or more is not zero")
+    Ratio::one().plus(&share)
 }
