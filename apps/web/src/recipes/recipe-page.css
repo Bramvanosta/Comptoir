@@ -283,10 +283,8 @@
   --swatch: var(--hue-slate);
 }
 
-/* An icon of the catalogue, 24 with its icon at 15, muted; the one chosen filled with the hue
-   chosen; the last cell opens the whole catalogue. */
-.category-creation-icon,
-.category-creation-every {
+/* An icon offered, 24 with its icon at 15, muted; the one chosen filled with the hue chosen. */
+.category-creation-icon {
   box-sizing: border-box;
   display: grid;
   place-items: center;
@@ -300,8 +298,7 @@
   background: var(--track-on-soft);
 }
 
-.category-creation-icon > svg,
-.category-creation-every > svg {
+.category-creation-icon > svg {
   width: 15px;
   height: 15px;
 }
@@ -340,40 +337,6 @@
 
 .category-creation-icon[data-colour="slate"] {
   background: var(--hue-slate);
-}
-
-.category-creation-every {
-  align-self: center;
-  justify-self: center;
-  padding: 0;
-  border: 0;
-  background: var(--track-on-soft);
-  color: var(--menu-fg);
-  font: inherit;
-}
-
-.category-creation-every[aria-expanded="true"] {
-  background: var(--menu-highlight);
-  color: var(--on-accent-fixed);
-}
-
-.ui-keys-focus .category-creation-every:focus {
-  outline: var(--focus-ring-system);
-  outline-offset: 2px;
-}
-
-/* The whole catalogue, opened under the icons offered: the compact grid, lower than in its own
-   popover. */
-.category-creation-catalogue {
-  margin-top: var(--space-12);
-}
-
-.category-creation-catalogue .ui-search {
-  width: 100%;
-}
-
-.category-creation-catalogue .ui-icon-grid {
-  max-height: 200px;
 }
 
 /* The form of the yield, in its popover, as macOS lays one out: each label on the left of its

@@ -1,5 +1,6 @@
 import {
   Button,
+  ButtonSize,
   ButtonType,
   ButtonVariant,
   EllipsisIcon,
@@ -9,6 +10,7 @@ import {
   IconSearchLook,
   iconOfKey,
   LayersIcon,
+  Popover,
 } from "@comptoir/ui";
 import {
   type KeyboardEvent,
@@ -200,15 +202,6 @@ export function CategoryCreation({
     undefined,
   );
   const [isCatalogueOpen, setIsCatalogueOpen] = useState(false);
-  const everyButton = useRef<HTMLButtonElement>(null);
-  const catalogue = useRef<HTMLDivElement>(null);
-  // The catalogue opened, its search takes the focus, as the grid of an icon does.
-  useEffect(() => {
-    if (isCatalogueOpen) {
-      catalogue.current?.querySelector("input")?.focus();
-    }
-  }, [isCatalogueOpen]);
-  const catalogueId = useId();
   const offered = iconsInTheRow(useIconsOffered(typed.name), chosenInTheCatalogue);
   // The icons the catalogue answered, by key, for the name of the one chosen in it.
   const answered = useRef(new Map<string, IconChoice>());
@@ -233,15 +226,6 @@ export function CategoryCreation({
     setChosenInTheCatalogue(answered.current.get(key));
     setTyped((before) => ({ ...before, icon: key }));
     setIsCatalogueOpen(false);
-    everyButton.current?.focus();
-  }
-
-  function closeTheCatalogue(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key === "Escape") {
-      event.stopPropagation();
-      setIsCatalogueOpen(false);
-      everyButton.current?.focus();
-    }
   }
 
   async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
@@ -298,17 +282,30 @@ export function CategoryCreation({
             chosen={icon}
             onChosen={(icon) => setTyped({ ...typed, icon })}
             every={
-              <button
-                ref={everyButton}
-                type="button"
-                className="category-creation-every"
-                aria-label={t("recipes.category.everyIcon")}
-                aria-expanded={isCatalogueOpen}
-                aria-controls={isCatalogueOpen ? catalogueId : undefined}
-                onClick={() => setIsCatalogueOpen(!isCatalogueOpen)}
+              <Popover
+                trigger={{
+                  label: t("recipes.category.everyIcon"),
+                  icon: EllipsisIcon,
+                  isLabelHidden: true,
+                  size: ButtonSize.Small,
+                  variant: ButtonVariant.Quiet,
+                }}
+                label={t("recipes.category.everyIcon")}
+                open={isCatalogueOpen}
+                onOpenChange={setIsCatalogueOpen}
               >
-                <EllipsisIcon aria-hidden />
-              </button>
+                <div className="icon-picker-grid">
+                  <IconSearch
+                    label={t("icons.search")}
+                    gridLabel={t("icons.grid")}
+                    search={searchOfTheName}
+                    onChoose={chooseInTheCatalogue}
+                    current={icon}
+                    look={IconSearchLook.Compact}
+                    nothingFound={t("icons.nothingFound")}
+                  />
+                </div>
+              </Popover>
             }
           />
           {typed.name.trim() === "" ? null : (
@@ -316,25 +313,6 @@ export function CategoryCreation({
           )}
         </div>
       </div>
-      {isCatalogueOpen ? (
-        // biome-ignore lint/a11y/noStaticElementInteractions: Escape is caught on its way out of the search, which has the focus.
-        <div
-          ref={catalogue}
-          id={catalogueId}
-          className="category-creation-catalogue"
-          onKeyDown={closeTheCatalogue}
-        >
-          <IconSearch
-            label={t("icons.search")}
-            gridLabel={t("icons.grid")}
-            search={searchOfTheName}
-            onChoose={chooseInTheCatalogue}
-            current={icon}
-            look={IconSearchLook.Compact}
-            nothingFound={t("icons.nothingFound")}
-          />
-        </div>
-      ) : null}
       <div className="category-creation-actions">
         <Button
           type={ButtonType.Submit}
