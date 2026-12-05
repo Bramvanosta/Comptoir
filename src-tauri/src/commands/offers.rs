@@ -247,12 +247,12 @@ where
 }
 
 /// The refusal of a pack size the domain refused with its message: one that is not above zero.
-fn pack_size_refused(message: &str) -> ErrorDto {
+pub(super) fn pack_size_refused(message: &str) -> ErrorDto {
     ErrorDto::refused_as_typed("packSize", TypedRefusal::NotAboveZero, message)
 }
 
 /// The refusal of the name of a pack the domain refused with its message, and why.
-fn pack_name_refused(typed: &str, message: &str) -> ErrorDto {
+pub(super) fn pack_name_refused(typed: &str, message: &str) -> ErrorDto {
     line_refused("packName", typed, MAXIMUM_PACK_NAME_LENGTH, message)
 }
 

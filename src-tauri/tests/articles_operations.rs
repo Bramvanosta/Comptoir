@@ -1445,3 +1445,192 @@ async fn cpt_25_7_ac3_an_icon_changed_to_a_key_of_the_catalogue_is_read_and_jour
         )]]
     );
 }
+
+/// An article and its first offer, as the sheet "Nouvel article" sends them: a sack of 25 kg from
+/// the supplier given, at 23,50 € before tax.
+fn with_a_first_offer(supplier: &str, offer: Value) -> Value {
+    let first_offer = with(
+        json!({ "supplierId": supplier, "packSize": { "value": "25", "unit": "kilogram" }, "packName": "sac", "amount": "23,50" }),
+        offer,
+    );
+    with(flour(), json!({ "firstOffer": first_offer }))
+}
+
+/// What the journal holds, each entry its object's kind and its action, in their order.
+fn journaled(station: &InMemory) -> Vec<(String, ChangeAction)> {
+    station
+        .writes()
+        .into_iter()
+        .map(|write| (write.object_kind, write.action))
+        .collect()
+}
+
+#[tokio::test]
+async fn cpt_25_13_ac1_an_article_created_with_its_first_offer_keeps_the_offer_retained_and_its_price_in_one_unit_journaled()
+ {
+    let station = InMemory::new();
+    let supplier = supplier_created(&station, "Minoterie exemple").await;
+
+    let article = created(&station, with_a_first_offer(&supplier, json!({})))
+        .await
+        .expect("the article");
+
+    let id = article["id"].as_str().expect("an id").to_string();
+    let offers = as_json(
+        comptoir_lib::commands::list_offers_of_article_inner(&station.ports(), id_of(&id)).await,
+    )
+    .expect("the offers");
+    let offer = &offers["offers"][0];
+    assert_eq!(
+        offers["offers"].as_array().map(Vec::len),
+        Some(1),
+        "{offers}"
+    );
+    assert_eq!(
+        (
+            &offer["supplier"]["id"],
+            &offer["packName"],
+            &offer["isPreferred"],
+            &offer["currentPrice"]["date"],
+            &offer["currentPrice"]["amount"],
+        ),
+        (
+            &json!(supplier),
+            &json!("sac"),
+            &json!(true),
+            &json!("2026-03-02"),
+            &json!({ "numerator": "47", "denominator": "2" }),
+        ),
+        "{offers}"
+    );
+    assert_eq!(
+        journaled(&station),
+        [
+            ("supplier".to_string(), ChangeAction::Created),
+            ("article".to_string(), ChangeAction::Created),
+            ("offer".to_string(), ChangeAction::Created),
+            ("purchase-price".to_string(), ChangeAction::Created),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn cpt_25_13_ac2_an_offer_the_core_refuses_writes_nothing_and_names_the_field_of_the_offer() {
+    let unknown = example_id(0x5f).to_string();
+    for (what, offer, refusal) in [
+        (
+            "a pack of zero",
+            json!({ "packSize": { "value": "0", "unit": "kilogram" } }),
+            json!({ "kind": "invalid_input", "field": "packSize" }),
+        ),
+        (
+            "a pack that is no quantity",
+            json!({ "packSize": { "value": "vingt", "unit": "kilogram" } }),
+            json!({ "kind": "invalid_input", "field": "packSize.value" }),
+        ),
+        (
+            "an amount below zero",
+            json!({ "amount": "-1" }),
+            json!({ "kind": "invalid_input", "field": "amount" }),
+        ),
+        (
+            "an amount that is no number",
+            json!({ "amount": "neuf" }),
+            json!({ "kind": "invalid_input", "field": "amount" }),
+        ),
+        (
+            "a supplier no one has",
+            json!({ "supplierId": unknown }),
+            json!({ "kind": "unknown_supplier", "field": null }),
+        ),
+    ] {
+        let station = InMemory::new();
+        let supplier = supplier_created(&station, "Minoterie exemple").await;
+
+        let refused = created(&station, with_a_first_offer(&supplier, offer))
+            .await
+            .expect_err(what);
+
+        assert_eq!(
+            json!({ "kind": refused["kind"], "field": refused["data"]["field"] }),
+            refusal,
+            "{what}: {refused}"
+        );
+        assert_eq!(
+            journaled(&station),
+            [("supplier".to_string(), ChangeAction::Created)],
+            "{what}"
+        );
+        let articles = as_json(list_articles_inner(&station.ports()).await).expect("the articles");
+        assert_eq!(articles, json!({ "articles": [] }), "{what}");
+    }
+}
+
+#[tokio::test]
+async fn cpt_25_13_ac2_a_name_another_article_has_refuses_the_article_with_its_offer_and_writes_nothing()
+ {
+    let station = InMemory::new();
+    let supplier = supplier_created(&station, "Minoterie exemple").await;
+    created(&station, flour()).await.expect("the first flour");
+
+    let refused = created(&station, with_a_first_offer(&supplier, json!({})))
+        .await
+        .expect_err("a name used");
+
+    assert_eq!(
+        refused["kind"],
+        json!("article_name_already_used"),
+        "{refused}"
+    );
+    assert_eq!(
+        journaled(&station),
+        [
+            ("supplier".to_string(), ChangeAction::Created),
+            ("article".to_string(), ChangeAction::Created),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn cpt_25_13_ac3_an_article_created_without_an_offer_is_created_as_before_and_an_offer_without_a_price_has_none()
+ {
+    let station = InMemory::new();
+    let supplier = supplier_created(&station, "Minoterie exemple").await;
+
+    let without = created(&station, flour()).await.expect("the article");
+    let without_a_price = created(
+        &station,
+        json!({
+            "name": "Farine exemple T65",
+            "type": "ingredient",
+            "unit": "gram",
+            "firstOffer": { "supplierId": supplier, "packSize": { "value": "25", "unit": "kilogram" } },
+        }),
+    )
+    .await;
+
+    assert_eq!(without["name"], json!("Farine exemple T55"));
+    let offers_of = async |article: &Value| {
+        let id = article["id"].as_str().expect("an id").to_string();
+        as_json(
+            comptoir_lib::commands::list_offers_of_article_inner(&station.ports(), id_of(&id))
+                .await,
+        )
+        .expect("the offers")
+    };
+    assert_eq!(offers_of(&without).await["offers"], json!([]));
+    let without_a_price = without_a_price.expect("the article with an offer");
+    assert_eq!(
+        offers_of(&without_a_price).await["offers"][0]["currentPrice"],
+        Value::Null
+    );
+    assert_eq!(
+        journaled(&station),
+        [
+            ("supplier".to_string(), ChangeAction::Created),
+            ("article".to_string(), ChangeAction::Created),
+            ("article".to_string(), ChangeAction::Created),
+            ("offer".to_string(), ChangeAction::Created),
+        ]
+    );
+}

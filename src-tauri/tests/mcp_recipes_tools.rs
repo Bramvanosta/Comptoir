@@ -82,6 +82,7 @@ impl Station {
                 piece_weight: None,
                 litre_weight: None,
                 icon: None,
+                first_offer: None,
             },
         )
         .await

@@ -10,17 +10,24 @@ use comptoir_kernel::{
     shown_count, shown_day, shown_number, shown_quantity, shown_quantity_value,
 };
 use comptoir_purchasing::{
-    self as purchasing, ArticleUses as UsesPort, ArticleUsesReading, ArticleWithItsUnitPrice,
-    ArticlesKept, ChangeArticleOutcome, ChangeArticlePorts, ChangeArticleRequest,
-    CreateArticleOutcome, CreateArticlePorts, CreateArticleRequest, DeleteArticleOutcome,
-    DeleteArticlePorts, DeleteArticleRequest, ListedOffer, NoUnitPriceReason, ReadArticleOutcome,
-    ReadUnitPricePorts, WeightField, change_article, create_article, delete_article,
-    list_articles_with_their_unit_prices, list_the_articles_kept, read_article, read_article_uses,
+    self as purchasing, AddOfferOutcome, ArticleUses as UsesPort, ArticleUsesReading,
+    ArticleWithItsUnitPrice, ArticlesKept, ChangeArticleOutcome, ChangeArticlePorts,
+    ChangeArticleRequest, CreateArticleOutcome, CreateArticlePorts, CreateArticleRequest,
+    CreateArticleWithAnOfferOutcome, CreateArticleWithAnOfferPorts, DeleteArticleOutcome,
+    DeleteArticlePorts, DeleteArticleRequest, FirstOffer, ListedOffer, NoUnitPriceReason,
+    ReadArticleOutcome, ReadUnitPricePorts, WeightField, change_article, create_article,
+    create_article_with_an_offer, delete_article, list_articles_with_their_unit_prices,
+    list_the_articles_kept, read_article, read_article_uses,
 };
 use uuid::Uuid;
 
-use super::input::{LONGEST_NAME_READ, name_refused, typed_bounded, typed_quantity};
+use super::input::{
+    LONGEST_NAME_READ, LONGEST_PACK_NAME_READ, name_refused, typed_amount, typed_bounded,
+    typed_quantity,
+};
 use super::offers::{offers_of_article, shown_pack};
+use super::offers::{pack_name_refused, pack_size_refused};
+use super::purchase_prices::amount_refused;
 use super::unit_prices::unit_price_of;
 use crate::contract::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,
@@ -233,30 +240,76 @@ where
         icon: creation.icon,
         actor: ports.actor.clone(),
     };
-    let ports = CreateArticlePorts {
+    let article_refused = |refusal: Refusal<CreateArticleOutcome>| {
+        let message = sentence_of(&refusal.message);
+        match refusal.outcome {
+            CreateArticleOutcome::InvalidName => {
+                name_refused("name", &typed_name, &refusal.message)
+            }
+            CreateArticleOutcome::InvalidWeight { field } => {
+                weights.refused(field, &refusal.message)
+            }
+            CreateArticleOutcome::InvalidIcon => ErrorDto::invalid_input("icon", &refusal.message),
+            CreateArticleOutcome::NameAlreadyUsed { existing } => {
+                name_already_used(message, existing)
+            }
+        }
+    };
+    let Some(first_offer) = creation.first_offer else {
+        let ports = CreateArticlePorts {
+            articles: ports.unit,
+            writes: ports.unit,
+            ids: ports.ids,
+        };
+        let created = create_article(ports, request).await.map_err(failed)?;
+        return created
+            .map(|article| article_of(&article))
+            .map_err(article_refused);
+    };
+    if let Some(pack_name) = &first_offer.pack_name {
+        typed_bounded("packName", pack_name, LONGEST_PACK_NAME_READ)?;
+    }
+    let typed_pack_name = first_offer.pack_name.clone().unwrap_or_default();
+    let offer = FirstOffer {
+        supplier_id: first_offer.supplier_id.into(),
+        pack_size: typed_quantity("packSize", &first_offer.pack_size)?,
+        pack_name: first_offer.pack_name,
+        amount: first_offer
+            .amount
+            .as_deref()
+            .map(|amount| typed_amount("amount", amount))
+            .transpose()?,
+    };
+    let ports = CreateArticleWithAnOfferPorts {
         articles: ports.unit,
         writes: ports.unit,
         ids: ports.ids,
+        station_time: ports.station_time,
     };
-    let created = create_article(ports, request).await.map_err(failed)?;
+    let created = create_article_with_an_offer(ports, request, offer)
+        .await
+        .map_err(failed)?;
     created
         .map(|article| article_of(&article))
-        .map_err(|refusal| {
-            let message = sentence_of(&refusal.message);
-            match refusal.outcome {
-                CreateArticleOutcome::InvalidName => {
-                    name_refused("name", &typed_name, &refusal.message)
+        .map_err(|refusal| match refusal.outcome {
+            CreateArticleWithAnOfferOutcome::Article(outcome) => article_refused(Refusal {
+                outcome,
+                message: refusal.message,
+            }),
+            CreateArticleWithAnOfferOutcome::Offer(outcome) => match outcome {
+                AddOfferOutcome::InvalidPackSize => pack_size_refused(&refusal.message),
+                AddOfferOutcome::InvalidPackName => {
+                    pack_name_refused(&typed_pack_name, &refusal.message)
                 }
-                CreateArticleOutcome::InvalidWeight { field } => {
-                    weights.refused(field, &refusal.message)
-                }
-                CreateArticleOutcome::InvalidIcon => {
-                    ErrorDto::invalid_input("icon", &refusal.message)
-                }
-                CreateArticleOutcome::NameAlreadyUsed { existing } => {
-                    name_already_used(message, existing)
-                }
-            }
+                AddOfferOutcome::UnknownSupplier => ErrorDto::UnknownSupplier {
+                    message: sentence_of(&refusal.message),
+                },
+                // The article is kept in the unit before its offer: never met, said as it is.
+                AddOfferOutcome::UnknownArticle => ErrorDto::UnknownArticle {
+                    message: sentence_of(&refusal.message),
+                },
+            },
+            CreateArticleWithAnOfferOutcome::Price(_) => amount_refused(&refusal.message),
         })
 }
 

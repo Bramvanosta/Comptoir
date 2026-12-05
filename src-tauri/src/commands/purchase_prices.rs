@@ -196,7 +196,7 @@ where
 }
 
 /// The refusal of an amount the domain refused with its message: one below zero.
-fn amount_refused(message: &str) -> ErrorDto {
+pub(super) fn amount_refused(message: &str) -> ErrorDto {
     ErrorDto::refused_as_typed("amount", TypedRefusal::BelowZero, message)
 }
 

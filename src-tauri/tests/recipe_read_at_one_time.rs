@@ -87,6 +87,7 @@ async fn a_recipe_is_read_as_it_was_at_the_first_read_whatever_is_written_meanwh
             piece_weight: None,
             litre_weight: None,
             icon: None,
+            first_offer: None,
         },
     )
     .await

@@ -97,7 +97,7 @@ where
     Ok(Err(Refusal { outcome, message }))
 }
 
-fn defined(
+pub(super) fn defined(
     request: CreateArticleRequest,
     ids: &dyn IdGenerator,
 ) -> Result<Article, Refusal<ArticleDefinitionOutcome>> {
@@ -114,7 +114,7 @@ fn defined(
 
 /// The work of the unit: keeps the article and records its creation, or keeps nothing when its
 /// name is used.
-async fn add_with_its_entry<S: ArticleRepository>(
+pub(super) async fn add_with_its_entry<S: ArticleRepository>(
     stores: &mut S,
     entries: &mut Entries,
     article: &Article,

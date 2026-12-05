@@ -791,3 +791,12 @@ Claude's calls, 2026-12-04, for CPT-25.12; Bram can reverse each.
 - The form of the wire, `2026-11-30`, is still read, so the assistant's tools and every caller that sends it keep working.
 - A text no day is read from is refused on the field of the day with the reason `not_a_day` and the sentence "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11."; a day read but out of range keeps its sentence of before.
 - The prices of an offer answer `todayShown` (`30 nov. 2026`), which the field of the day holds, beside `today` as the wire writes it.
+
+### An article created with its first offer
+
+Claude's calls, 2026-12-04, for CPT-25.13; Bram can reverse each.
+
+- `create_article` takes an optional `firstOffer`: its supplier, its pack as typed, the name of the pack, and the amount of the pack before tax as typed. The amount is optional too: an offer can be created without a price, as today. The price is dated today at the venue; another day is set on the article's page.
+- The article, its offer, which becomes its preferred one as any first offer, and its price are written in one unit with their three entries in the journal, through the work each use case already does in a unit (`create_article_with_an_offer` in Purchasing). A refusal in the unit, an unknown supplier or a name taken, undoes all of it.
+- A refusal of the offer names its field as the form of an offer does (`packSize`, `packSize.value`, `packName`, `amount`); a supplier no one has keeps its kind `unknown_supplier`, the sheet choosing it from a list.
+- The MCP tool `create_article` does not take a first offer: the assistant adds an offer with its own tool.

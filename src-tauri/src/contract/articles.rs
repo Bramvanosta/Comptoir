@@ -4,6 +4,7 @@
 use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use uuid::Uuid;
 
 use super::quantity::{Dimension, Quantity, Ratio, TypedQuantity, Unit};
 use super::reading::{given, present};
@@ -283,6 +284,27 @@ pub struct ArticleCreation {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub icon: Option<String>,
+    /// Its first offer, created with it in one unit, then its preferred offer: none for an
+    /// article created without one.
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = FirstOfferCreation, optional)]
+    pub first_offer: Option<FirstOfferCreation>,
+}
+
+/// The first offer of an article created with it: its supplier, its pack as typed, and the amount
+/// of that pack before tax as typed (`9,40`), its price from today at the venue, none for an offer
+/// without a price yet.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FirstOfferCreation {
+    pub supplier_id: Uuid,
+    pub pack_size: TypedQuantity,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub pack_name: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub amount: Option<String>,
 }
 
 /// What changes an article: only the fields given change, the name and the weights as typed, a
