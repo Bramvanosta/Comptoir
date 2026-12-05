@@ -8,7 +8,7 @@ use std::fmt::Display;
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
     self as kernel, Refusal, length_of, listed_in_french, optional_line_of, shown_number,
-    shown_quantity, shown_quantity_value, shown_unit,
+    shown_quantity, shown_quantity_value, shown_unit, shown_with_its_noun,
 };
 use comptoir_recipes::{
     self as recipes, ChangeRecipeOutcome, ChangeRecipePorts, ChangeRecipeRequest, ComponentRead,
@@ -517,7 +517,7 @@ fn recipe_of(recipe: &RecipeWithComponents) -> Recipe {
 pub(super) fn batch_shown(r#yield: &Yield) -> String {
     let quantity = r#yield.quantity();
     match r#yield.noun() {
-        Some(noun) => format!("{} {noun}", shown_quantity_value(quantity.value())),
+        Some(noun) => shown_with_its_noun(quantity.value(), noun),
         None => shown_quantity(quantity),
     }
 }

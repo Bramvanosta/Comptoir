@@ -1386,7 +1386,8 @@ fn cpt_23_7_ac3_answers_each_batch_and_each_cost_per_unit_written_as_the_tile_sh
             ]),
             json!([
                 "E citron exemple",
-                "1 entremets",
+                // The singular drops the final s, which "entremets" keeps (2026-12-05).
+                "1 entremet",
                 cost(
                     "0,002\u{a0}€",
                     "/ pièce",

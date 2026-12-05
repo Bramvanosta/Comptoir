@@ -13,7 +13,7 @@ use comptoir_kernel::{
     shown_day, shown_day_beside, shown_day_of_the_year, shown_duration, shown_minutes,
     shown_number, shown_per_reference_unit, shown_percent, shown_percentage, shown_quantity,
     shown_quantity_value, shown_reference_unit, shown_share, shown_unit, shown_unit_price,
-    shown_unit_price_amount,
+    shown_unit_price_amount, shown_with_its_noun,
 };
 
 // What French writes between the groups of three digits, and before the symbol of the euro.
@@ -635,4 +635,21 @@ fn cpt_23_8_things_are_joined_as_french_joins_them_without_quotes() {
         joined_in_french(&["A".to_string(), "B".into(), "C".into()]),
         "A, B et C"
     );
+}
+
+#[test]
+fn a_number_of_pieces_takes_its_noun_in_the_singular_for_0_and_1_and_as_typed_from_2() {
+    let cases = [
+        (exact(1, 1), "pi\u{E8}ces", "1 pi\u{E8}ce"),
+        (exact(0, 1), "parts", "0 part"),
+        (exact(3, 2), "parts", "1,5 part"),
+        (exact(2, 1), "pi\u{E8}ces", "2 pi\u{E8}ces"),
+        (exact(12, 1), "parts", "12 parts"),
+        (exact(1, 1), "g\u{E2}teaux entiers", "1 g\u{E2}teau entiers"),
+        (exact(1, 1), "tartelette", "1 tartelette"),
+        (exact(1, 1), "s", "1 s"),
+    ];
+    for (value, noun, shown) in cases {
+        assert_eq!(shown_with_its_noun(&value, noun), shown, "{noun}");
+    }
 }

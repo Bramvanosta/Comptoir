@@ -8,7 +8,7 @@
 use comptoir_journal::{ChangeAction, FieldChange, ObjectName};
 use comptoir_kernel::{
     Amount, CalendarDay, Duration, QuantityWireForm, RatioWireForm, Unit, shown_amount, shown_day,
-    shown_minutes, shown_percentage, shown_quantity, shown_quantity_value,
+    shown_minutes, shown_percentage, shown_quantity, shown_with_its_noun,
 };
 use comptoir_purchasing::{
     ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND, SUPPLIER_OBJECT_KIND,
@@ -246,7 +246,7 @@ fn quantity_said(value: &Value, noun: Option<&Value>) -> Option<String> {
     .ok()?;
     match noun.and_then(Value::as_str) {
         Some(noun) if quantity.unit() == Unit::Piece => {
-            Some(format!("{} {noun}", shown_quantity_value(quantity.value())))
+            Some(shown_with_its_noun(quantity.value(), noun))
         }
         _ => Some(shown_quantity(&quantity)),
     }
