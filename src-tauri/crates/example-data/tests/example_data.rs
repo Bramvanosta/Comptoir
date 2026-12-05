@@ -1,19 +1,22 @@
-//! The example data set holds what the TypeScript set held and what the mockups show, and its
-//! reference cases are written from it; every rule of the domain the loading command meets accepts
-//! it. The cases of `example-data.test.ts` and `domain-rules.test.ts`, one test each.
+//! The example data set holds what the TypeScript set held and what the mockups show, those of M2
+//! included, and its reference cases are written from it; every rule of the domain the loading
+//! command meets accepts it. The cases of `example-data.test.ts` and `domain-rules.test.ts`, one
+//! test each, and those of CPT-14.9 AC1.
 
 use comptoir_example_data::{
-    ExampleArticle, ExampleComponent, ExampleData, ExampleOffer, ExamplePurchasePrice,
-    ExampleRecipe, ReferenceCase, ReferenceLine, example_data, reference_cases,
+    ExampleArticle, ExampleArticleType, ExampleChargePeriod, ExampleComponent, ExampleData,
+    ExampleOffer, ExampleProduct, ExamplePurchasePrice, ExampleRecipe, ReferenceCase,
+    ReferenceLine, example_data, reference_cases,
 };
 use comptoir_kernel::{
     Amount, BigInt, CalendarDay, Duration, Quantity, Ratio, Sign, Unit, UnitPrice,
 };
 use uuid::Uuid;
 
-/// The TypeScript set as it was when it was removed (CPT-08.6), written one object a line in the
-/// order of the set: every identifier, name and figure, a ratio as `numerator/denominator`, `-` for
-/// none.
+/// The TypeScript set as it was when it was removed (CPT-08.6), with what M2 changed of it
+/// (CPT-14.9): the offer of the citron vert, three articles, the appliances of the steps of the
+/// bases and the steps of every recipe sold. Written one object a line in the order of the set:
+/// every identifier, name and figure, a ratio as `numerator/denominator`, `-` for none.
 const THE_TYPESCRIPT_SET: &str = r#"
 venue | Pâtisserie exemple | Europe/Paris
 today | 2026-11-30
@@ -32,6 +35,9 @@ article | 20000000-0000-4000-8000-000000000006 | Citron jaune | ingredient | gra
 article | 20000000-0000-4000-8000-000000000007 | Chocolat noir 64 % | ingredient | gram | -
 article | 20000000-0000-4000-8000-000000000008 | Boîte à tartelette | packaging | piece | -
 article | 20000000-0000-4000-8000-000000000009 | Thé vert en vrac | resold_as_it_is | gram | -
+article | 20000000-0000-4000-8000-000000000010 | Purée de framboise | ingredient | gram | -
+article | 20000000-0000-4000-8000-000000000011 | Sachet kraft | packaging | piece | -
+article | 20000000-0000-4000-8000-000000000012 | Limonade 33 cl | resold_as_it_is | piece | -
 offer | 30000000-0000-4000-8000-000000000001 | 20000000-0000-4000-8000-000000000002 | 10000000-0000-4000-8000-000000000002 | 1 kilogram | plaque | preferred
 offer | 30000000-0000-4000-8000-000000000002 | 20000000-0000-4000-8000-000000000002 | 10000000-0000-4000-8000-000000000001 | 10 kilogram | carton | not preferred
 offer | 30000000-0000-4000-8000-000000000003 | 20000000-0000-4000-8000-000000000003 | 10000000-0000-4000-8000-000000000003 | 25 kilogram | sac | preferred
@@ -41,6 +47,9 @@ offer | 30000000-0000-4000-8000-000000000006 | 20000000-0000-4000-8000-000000000
 offer | 30000000-0000-4000-8000-000000000007 | 20000000-0000-4000-8000-000000000007 | 10000000-0000-4000-8000-000000000005 | 5 kilogram | sac | preferred
 offer | 30000000-0000-4000-8000-000000000008 | 20000000-0000-4000-8000-000000000008 | 10000000-0000-4000-8000-000000000006 | 100 piece | lot | preferred
 offer | 30000000-0000-4000-8000-000000000009 | 20000000-0000-4000-8000-000000000009 | 10000000-0000-4000-8000-000000000001 | 1 kilogram | sachet | preferred
+offer | 30000000-0000-4000-8000-000000000010 | 20000000-0000-4000-8000-000000000001 | 10000000-0000-4000-8000-000000000004 | 1 kilogram | filet | preferred
+offer | 30000000-0000-4000-8000-000000000011 | 20000000-0000-4000-8000-000000000011 | 10000000-0000-4000-8000-000000000006 | 500 piece | lot | preferred
+offer | 30000000-0000-4000-8000-000000000012 | 20000000-0000-4000-8000-000000000012 | 10000000-0000-4000-8000-000000000001 | 24 piece | pack | preferred
 purchase price | 40000000-0000-4000-8000-000000000001 | 30000000-0000-4000-8000-000000000001 | 2026-09-04 | 179/20 €
 purchase price | 40000000-0000-4000-8000-000000000002 | 30000000-0000-4000-8000-000000000001 | 2026-10-02 | 91/10 €
 purchase price | 40000000-0000-4000-8000-000000000003 | 30000000-0000-4000-8000-000000000001 | 2026-11-12 | 47/5 €
@@ -53,6 +62,9 @@ purchase price | 40000000-0000-4000-8000-000000000009 | 30000000-0000-4000-8000-
 purchase price | 40000000-0000-4000-8000-000000000010 | 30000000-0000-4000-8000-000000000007 | 2026-10-02 | 74 €
 purchase price | 40000000-0000-4000-8000-000000000011 | 30000000-0000-4000-8000-000000000008 | 2026-09-08 | 28 €
 purchase price | 40000000-0000-4000-8000-000000000012 | 30000000-0000-4000-8000-000000000009 | 2026-09-08 | 38 €
+purchase price | 40000000-0000-4000-8000-000000000013 | 30000000-0000-4000-8000-000000000010 | 2026-11-17 | 2 €
+purchase price | 40000000-0000-4000-8000-000000000014 | 30000000-0000-4000-8000-000000000011 | 2026-09-08 | 25 €
+purchase price | 40000000-0000-4000-8000-000000000015 | 30000000-0000-4000-8000-000000000012 | 2026-11-03 | 132/5 €
 category | 50000000-0000-4000-8000-000000000001 | Tartes et flans | gold | citrus
 category | 50000000-0000-4000-8000-000000000002 | Biscuits | amber | cookie
 category | 50000000-0000-4000-8000-000000000003 | Choux | copper | croissant
@@ -79,13 +91,13 @@ ingredient | 70000000-0000-4000-8000-000000000303 | 20000000-0000-4000-8000-0000
 ingredient | 70000000-0000-4000-8000-000000000304 | 20000000-0000-4000-8000-000000000004 | 400 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000305 | 20000000-0000-4000-8000-000000000005 | 225 gram | - | -
 step | 80000000-0000-4000-8000-000000000301 | Zester et presser les citrons. | 10 | - | - | -
-step | 80000000-0000-4000-8000-000000000302 | Cuire le jus avec le sucre et les oeufs jusqu'à ce que la crème nappe, puis lisser la crème pâtissière dedans. | 10 | - | - | -
+step | 80000000-0000-4000-8000-000000000302 | Cuire le jus avec le sucre et les oeufs jusqu'à ce que la crème nappe, puis lisser la crème pâtissière dedans. | 10 | Plaque à induction | 10 | -
 step | 80000000-0000-4000-8000-000000000303 | Incorporer le beurre en morceaux au mixeur, filmer au contact et réserver au froid. | 5 | - | - | 120
 recipe | 60000000-0000-4000-8000-000000000004 | Meringue italienne | 50000000-0000-4000-8000-000000000005 | 600 gram | -
 ingredient | 70000000-0000-4000-8000-000000000401 | 20000000-0000-4000-8000-000000000004 | 500 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000402 | 20000000-0000-4000-8000-000000000005 | 375 gram | - | -
-step | 80000000-0000-4000-8000-000000000401 | Cuire le sucre avec un peu d'eau jusqu'à 118 °C. | 10 | - | - | -
-step | 80000000-0000-4000-8000-000000000402 | Verser le sucre cuit en filet sur les blancs montés, puis fouetter jusqu'à ce qu'elle tiédisse. | 18 | - | - | -
+step | 80000000-0000-4000-8000-000000000401 | Cuire le sucre avec un peu d'eau jusqu'à 118 °C. | 10 | Plaque à induction | 10 | -
+step | 80000000-0000-4000-8000-000000000402 | Verser le sucre cuit en filet sur les blancs montés, puis fouetter jusqu'à ce qu'elle tiédisse. | 18 | Batteur mélangeur | 15 | -
 recipe | 60000000-0000-4000-8000-000000000005 | Tartelette citron meringuée | 50000000-0000-4000-8000-000000000001 | 12 piece | pièces
 nested recipe | 70000000-0000-4000-8000-000000000501 | 60000000-0000-4000-8000-000000000003 | 600 gram
 nested recipe | 70000000-0000-4000-8000-000000000502 | 60000000-0000-4000-8000-000000000002 | 360 gram
@@ -102,27 +114,43 @@ recipe | 60000000-0000-4000-8000-000000000006 | Flan vanille | 50000000-0000-400
 nested recipe | 70000000-0000-4000-8000-000000000601 | 60000000-0000-4000-8000-000000000001 | 720 gram
 ingredient | 70000000-0000-4000-8000-000000000602 | 20000000-0000-4000-8000-000000000005 | 410 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000603 | 20000000-0000-4000-8000-000000000004 | 100 gram | - | -
+step | 80000000-0000-4000-8000-000000000601 | Détendre la crème pâtissière au fouet avec les oeufs et le sucre, puis garnir le cercle chemisé. | 10 | - | - | -
+step | 80000000-0000-4000-8000-000000000602 | Cuire à 170 °C, four ventilé, jusqu'à ce que le dessus soit bien coloré. | - | Four ventilé | 50 | -
+step | 80000000-0000-4000-8000-000000000603 | Laisser refroidir, puis réserver au froid avant de découper. | - | - | - | 240
 recipe | 60000000-0000-4000-8000-000000000007 | Cookie chocolat noisette | 50000000-0000-4000-8000-000000000002 | 24 piece | pièces
 ingredient | 70000000-0000-4000-8000-000000000701 | 20000000-0000-4000-8000-000000000002 | 330 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000702 | 20000000-0000-4000-8000-000000000004 | 200 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000703 | 20000000-0000-4000-8000-000000000003 | 400 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000704 | 20000000-0000-4000-8000-000000000005 | 200 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000705 | 20000000-0000-4000-8000-000000000007 | 350 gram | - | -
+step | 80000000-0000-4000-8000-000000000701 | Crémer le beurre avec le sucre, ajouter les oeufs, la farine, puis le chocolat concassé. | 15 | - | - | -
+step | 80000000-0000-4000-8000-000000000702 | Bouler la pâte en pièces de 75 g sur les plaques. | 12 | - | - | -
+step | 80000000-0000-4000-8000-000000000703 | Cuire à 175 °C, four ventilé, en gardant le coeur moelleux. | - | Four ventilé | 12 | -
 recipe | 60000000-0000-4000-8000-000000000008 | Financier noisette | 50000000-0000-4000-8000-000000000002 | 30 piece | pièces
 ingredient | 70000000-0000-4000-8000-000000000801 | 20000000-0000-4000-8000-000000000002 | 500 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000802 | 20000000-0000-4000-8000-000000000004 | 560 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000803 | 20000000-0000-4000-8000-000000000003 | 200 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000804 | 20000000-0000-4000-8000-000000000005 | 600 gram | - | -
+step | 80000000-0000-4000-8000-000000000801 | Cuire le beurre noisette, puis le verser tiède sur le sucre, la farine et les oeufs mélangés. | 12 | - | - | -
+step | 80000000-0000-4000-8000-000000000802 | Garnir les moules à la poche. | 14 | - | - | -
+step | 80000000-0000-4000-8000-000000000803 | Cuire à 180 °C, four ventilé, jusqu'à ce que les bords dorent. | - | Four ventilé | 15 | -
 recipe | 60000000-0000-4000-8000-000000000009 | Paris-brest individuel | 50000000-0000-4000-8000-000000000003 | 10 piece | pièces
 nested recipe | 70000000-0000-4000-8000-000000000901 | 60000000-0000-4000-8000-000000000001 | 360 gram
 ingredient | 70000000-0000-4000-8000-000000000902 | 20000000-0000-4000-8000-000000000002 | 450 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000903 | 20000000-0000-4000-8000-000000000003 | 200 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000000904 | 20000000-0000-4000-8000-000000000005 | 850 gram | - | -
+step | 80000000-0000-4000-8000-000000000901 | Porter le beurre à ébullition avec l'eau, dessécher la farine, puis incorporer les oeufs. | 15 | - | - | -
+step | 80000000-0000-4000-8000-000000000902 | Pocher dix couronnes et les cuire à 170 °C, four ventilé, sans ouvrir la porte. | 10 | Four ventilé | 40 | -
+step | 80000000-0000-4000-8000-000000000903 | Couper les couronnes refroidies et les garnir de crème pâtissière. | 8 | - | - | -
 recipe | 60000000-0000-4000-8000-000000000010 | Entremets framboise pistache | 50000000-0000-4000-8000-000000000004 | 2 piece | entremets
 ingredient | 70000000-0000-4000-8000-000000001001 | 20000000-0000-4000-8000-000000000007 | 980 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000001002 | 20000000-0000-4000-8000-000000000004 | 320 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000001003 | 20000000-0000-4000-8000-000000000003 | 200 gram | - | -
 ingredient | 70000000-0000-4000-8000-000000001004 | 20000000-0000-4000-8000-000000000005 | 800 gram | - | -
+ingredient | 70000000-0000-4000-8000-000000001005 | 20000000-0000-4000-8000-000000000010 | 400 gram | - | -
+step | 80000000-0000-4000-8000-000000001001 | Mixer la purée de framboise avec le sucre, chauffer à 40 °C et incorporer la gélatine. | 15 | - | - | -
+step | 80000000-0000-4000-8000-000000001002 | Monter les oeufs avec le sucre, puis incorporer la farine et le chocolat fondu. | 15 | - | - | -
+step | 80000000-0000-4000-8000-000000001003 | Cuire le biscuit au four à sole, 35 min à 170 °C. | - | Four à sole | 35 | -
 "#;
 
 /// The set written as `THE_TYPESCRIPT_SET` writes it.
@@ -229,7 +257,8 @@ fn written(data: &ExampleData) -> Vec<String> {
 }
 
 #[test]
-fn the_set_holds_what_the_typescript_set_holds_the_same_identifiers_names_and_figures() {
+fn the_set_holds_what_the_typescript_set_holds_with_the_changes_of_m2_the_same_identifiers_names_and_figures()
+ {
     let expected: Vec<&str> = THE_TYPESCRIPT_SET.trim().lines().collect();
 
     assert_eq!(written(&example_data()), expected);
@@ -381,8 +410,12 @@ type ArticleOfTheMockup = (
     &'static str,
     Option<(&'static str, &'static str, &'static str, &'static str)>,
 );
-const ARTICLES_OF_THE_MOCKUP: [ArticleOfTheMockup; 9] = [
-    ("Citron vert", "ingredient", None),
+const ARTICLES_OF_THE_MOCKUP: [ArticleOfTheMockup; 12] = [
+    (
+        "Citron vert",
+        "ingredient",
+        Some(("Primeur exemple", "filet", "2,00 € / kg", "2026-11-17")),
+    ),
     (
         "Beurre doux 82 %",
         "ingredient",
@@ -423,6 +456,17 @@ const ARTICLES_OF_THE_MOCKUP: [ArticleOfTheMockup; 9] = [
         "resold_as_it_is",
         Some(("Grossiste exemple", "sachet", "38,00 € / kg", "2026-09-08")),
     ),
+    ("Purée de framboise", "ingredient", None),
+    (
+        "Sachet kraft",
+        "packaging",
+        Some(("Emballages exemple", "lot", "0,05 € / pièce", "2026-09-08")),
+    ),
+    (
+        "Limonade 33 cl",
+        "resold_as_it_is",
+        Some(("Grossiste exemple", "pack", "1,10 € / pièce", "2026-11-03")),
+    ),
 ];
 
 /// Achats, Fournisseurs: name, note and number of offers.
@@ -430,13 +474,13 @@ const SUPPLIERS_OF_THE_MOCKUP: [(&str, Option<&str>, usize); 6] = [
     (
         "Grossiste exemple",
         Some("Livraison le mardi et le vendredi"),
-        4,
+        5,
     ),
     ("Laiterie exemple", Some("Minimum de commande : 60 €"), 1),
     ("Minoterie exemple", None, 1),
-    ("Primeur exemple", Some("Au marché, le jeudi"), 1),
+    ("Primeur exemple", Some("Au marché, le jeudi"), 2),
     ("Chocolatier exemple", None, 1),
-    ("Emballages exemple", None, 1),
+    ("Emballages exemple", None, 2),
 ];
 
 /// Recettes: the categories in their order, with their colour and their icon.
@@ -448,7 +492,8 @@ const CATEGORIES_OF_THE_MOCKUP: [(&str, &str, &str); 5] = [
     ("Bases", "lavender", "layers"),
 ];
 
-/// Recettes: name, category, yield, noun of a piece, material cost per unit as a tile shows it.
+/// Recettes: name, category, yield, noun of a piece, material cost per unit as a tile shows it, the
+/// tart complete since its citron vert has an offer (CPT-14.9).
 type RecipeOfTheMockup = (
     &'static str,
     &'static str,
@@ -464,7 +509,7 @@ const RECIPES_OF_THE_MOCKUP: [RecipeOfTheMockup; 10] = [
         "12",
         Unit::Piece,
         Some("pièces"),
-        "0,77 €",
+        "0,80 €",
     ),
     (
         "Flan vanille",
@@ -569,7 +614,7 @@ const TIMES_OF_THE_TART_STEPS: [TimesOfAStep; 6] = [
 // CPT-05.5 AC1: the set holds the recipes, articles and suppliers of the mockups.
 
 #[test]
-fn holds_the_nine_articles_each_with_its_preferred_offer_and_its_current_price() {
+fn holds_the_twelve_articles_each_with_its_preferred_offer_and_its_current_price() {
     let data = example_data();
     let read: Vec<Vec<String>> = data
         .articles
@@ -733,7 +778,7 @@ fn holds_ten_recipes_and_no_other() {
 }
 
 #[test]
-fn holds_the_tart_as_its_page_shows_it_9_20_euros_the_batch() {
+fn holds_the_tart_as_its_page_shows_it_9_60_euros_the_batch() {
     let data = example_data();
     let tart = recipe_named(&data, "Tartelette citron meringuée");
     let components: Vec<(&str, Quantity, Option<&str>, Option<Ratio>)> = tart
@@ -777,7 +822,7 @@ fn holds_the_tart_as_its_page_shows_it_9_20_euros_the_batch() {
     assert_eq!(times, TIMES_OF_THE_TART_STEPS);
     assert_eq!(
         shown(&case_of(&reference_cases(), tart.name).total),
-        "9,20 €"
+        "9,60 €"
     );
 }
 
@@ -1053,4 +1098,552 @@ fn gives_every_quantity_above_zero_yields_components_packs_and_weights_of_a_piec
             .collect::<Vec<_>>(),
         Vec::<&Quantity>::new()
     );
+}
+
+// CPT-14.9 AC1: the set holds the data of M2 with the figures of the Prune A mockups
+// (docs/design/prune-a/build/screens-m2.mjs, and Canaux, Etablissement and Appareils of
+// screens.mjs), computed here from the set alone.
+
+const MINUTES_IN_AN_HOUR: i64 = 60;
+const MONTHS_IN_A_YEAR: i64 = 12;
+
+fn recipe_of(data: &ExampleData, id: Uuid) -> &ExampleRecipe {
+    found(
+        data.recipes.iter().find(|recipe| recipe.id == id),
+        &format!("recipe {id}"),
+    )
+}
+
+/// The share of its batch a nested recipe takes: its quantity over the yield of the recipe.
+fn share_of(data: &ExampleData, nested_recipe_id: Uuid, quantity: &Quantity) -> Ratio {
+    let r#yield = &recipe_of(data, nested_recipe_id).r#yield.quantity;
+    let taken = quantity
+        .in_unit(r#yield.unit(), None)
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+    taken
+        .value()
+        .divided_by(r#yield.value())
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+/// What a recipe's nested recipes bring of a figure, each pro rata of the share of its batch.
+fn from_its_bases(
+    data: &ExampleData,
+    recipe: &ExampleRecipe,
+    figure: &dyn Fn(&ExampleData, &ExampleRecipe) -> Ratio,
+) -> Ratio {
+    recipe
+        .components
+        .iter()
+        .filter_map(|component| match component {
+            ExampleComponent::Recipe(nested) => Some(
+                figure(data, recipe_of(data, nested.nested_recipe_id)).times(&share_of(
+                    data,
+                    nested.nested_recipe_id,
+                    &nested.quantity,
+                )),
+            ),
+            ExampleComponent::Ingredient(_) => None,
+        })
+        .fold(Ratio::zero(), |sum, brought| sum.plus(&brought))
+}
+
+/// The working time of a recipe's own steps, in minutes.
+fn own_minutes(recipe: &ExampleRecipe) -> Ratio {
+    Ratio::from(
+        recipe
+            .steps
+            .iter()
+            .filter_map(|step| step.working_time)
+            .sum::<i64>(),
+    )
+}
+
+/// The working time of the batch of a recipe, its bases pro rata, in minutes.
+fn minutes_of_work(data: &ExampleData, recipe: &ExampleRecipe) -> Ratio {
+    own_minutes(recipe).plus(&from_its_bases(data, recipe, &minutes_of_work))
+}
+
+/// The energy of the batch of a recipe, its bases pro rata, in kWh: each step whose appliance
+/// names an appliance of the venue, its power for its time at its utilisation.
+fn kwh_of(data: &ExampleData, recipe: &ExampleRecipe) -> Ratio {
+    let own = recipe
+        .steps
+        .iter()
+        .filter_map(|step| {
+            let appliance = data
+                .appliances
+                .iter()
+                .find(|appliance| Some(appliance.name) == step.appliance)?;
+            let hours = Ratio::of(step.appliance_time?, MINUTES_IN_AN_HOUR);
+            Some(
+                appliance
+                    .power
+                    .times(&hours)
+                    .times(&appliance.utilisation)
+                    .times(&Ratio::of(1, HUNDRED)),
+            )
+        })
+        .fold(Ratio::zero(), |sum, kwh| sum.plus(&kwh));
+    own.plus(&from_its_bases(data, recipe, &kwh_of))
+}
+
+/// The value of a dated setting on the set's today: the latest dated on that day or before.
+fn on_today<'set, T>(
+    data: &ExampleData,
+    dated: impl Iterator<Item = (&'set CalendarDay, &'set T)>,
+) -> &'set T {
+    found(
+        dated
+            .filter(|(date, _)| date.compare(&data.today) != Sign::Positive)
+            .max_by(|first, second| first.0.compare(second.0).into())
+            .map(|(_, value)| value),
+        "setting on its today",
+    )
+}
+
+fn target_hourly_rate_today(data: &ExampleData) -> Amount {
+    on_today(
+        data,
+        data.target_hourly_rates
+            .iter()
+            .map(|rate| (&rate.date, &rate.amount)),
+    )
+    .clone()
+}
+
+fn kwh_price_today(data: &ExampleData) -> Amount {
+    on_today(
+        data,
+        data.kwh_prices
+            .iter()
+            .map(|price| (&price.date, &price.amount)),
+    )
+    .clone()
+}
+
+/// What each fixed charge amounts to a month on the set's today, by its name.
+fn charges_per_month(data: &ExampleData) -> Vec<(&'static str, Amount)> {
+    data.fixed_charges
+        .iter()
+        .map(|charge| {
+            let amount = on_today(
+                data,
+                charge.amounts.iter().map(|amount| (&amount.date, amount)),
+            );
+            let per_month = match amount.period {
+                ExampleChargePeriod::Month => amount.amount.clone(),
+                ExampleChargePeriod::Year => amount
+                    .amount
+                    .divided_by(&Ratio::from(MONTHS_IN_A_YEAR))
+                    .unwrap_or_else(|refusal| panic!("{}", refusal.message)),
+            };
+            (charge.name, per_month)
+        })
+        .collect()
+}
+
+/// The production hours of a month on the set's today: the hours per week × the weeks worked per
+/// year ÷ 12.
+fn production_hours_per_month(data: &ExampleData) -> Ratio {
+    let hours = on_today(
+        data,
+        data.production_hours
+            .iter()
+            .map(|hours| (&hours.date, hours)),
+    );
+    hours
+        .hours_per_week
+        .times(&Ratio::from(hours.weeks_per_year))
+        .divided_by(&Ratio::from(MONTHS_IN_A_YEAR))
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+fn euros(text: &str) -> Amount {
+    Amount::of_euros(ratio(text))
+}
+
+#[test]
+fn cpt_14_9_ac1_the_tarts_batch_has_9_5976_euros_of_material_1_h_12_of_work_32_minutes_from_its_bases_and_0_53125_euros_of_energy()
+ {
+    let data = example_data();
+    let tart = recipe_named(&data, "Tartelette citron meringuée");
+
+    let minutes = minutes_of_work(&data, tart);
+    let energy = kwh_price_today(&data).times(&kwh_of(&data, tart));
+
+    assert_eq!(
+        case_of(&reference_cases(), tart.name).total,
+        euros("9,5976")
+    );
+    assert_eq!(minutes, Ratio::from(72), "1 h 12");
+    assert_eq!(minutes.minus(&own_minutes(tart)), Ratio::from(32));
+    assert_eq!(kwh_of(&data, tart), ratio("2,125"));
+    assert_eq!(energy, euros("0,53125"));
+}
+
+/// Établissement: the target hourly rates and the day each counts from, the production hours, the
+/// fixed charges a month, the price of the kWh.
+const TARGET_HOURLY_RATES_OF_THE_MOCKUP: [(&str, &str); 2] =
+    [("2026-09-01", "18,00 €"), ("2026-11-01", "20,00 €")];
+const CHARGES_OF_THE_MOCKUP: [(&str, &str); 7] = [
+    ("Loyer du laboratoire", "680,00 €"),
+    ("Assurance", "48,00 €"),
+    ("Expert-comptable", "95,00 €"),
+    ("Électricité", "55,00 €"),
+    ("Eau", "22,00 €"),
+    ("Abonnements", "35,00 €"),
+    ("Banque et terminal", "100,00 €"),
+];
+/// Appareils: the name, the power in kW and the utilisation in percent.
+const APPLIANCES_OF_THE_MOCKUP: [(&str, &str, &str); 4] = [
+    ("Four ventilé", "6", "60"),
+    ("Plaque à induction", "3,5", "100"),
+    ("Batteur mélangeur", "0,8", "100"),
+    ("Cellule de refroidissement", "1,2", "100"),
+];
+/// Canaux: the name, the default VAT rate, the flat amount per piece, the target margin rate.
+const CHANNELS_OF_THE_MOCKUP: [(&str, &str, Option<&str>, &str); 4] = [
+    ("Salon de thé", "10", None, "40"),
+    ("Commande", "5,5", None, "35"),
+    ("Marché", "5,5", Some("0,15"), "35"),
+    ("Événement", "10", None, "40"),
+];
+
+#[test]
+fn cpt_14_9_ac1_holds_the_settings_of_the_venue_of_the_mockup_20_euros_an_hour_115_hours_a_month_1_035_euros_of_charges_9_euros_of_workshop_and_the_kwh_at_0_25_euros()
+ {
+    let data = example_data();
+
+    let rates: Vec<(String, String)> = data
+        .target_hourly_rates
+        .iter()
+        .map(|rate| (rate.date.to_string(), shown(&rate.amount)))
+        .collect();
+    let charges = charges_per_month(&data);
+    let total = charges
+        .iter()
+        .fold(Amount::zero(), |sum, (_, amount)| sum.plus(amount));
+    let hours = production_hours_per_month(&data);
+    let workshop = total
+        .divided_by(&hours)
+        .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+
+    assert_eq!(
+        rates,
+        TARGET_HOURLY_RATES_OF_THE_MOCKUP
+            .map(|(date, amount)| (date.to_string(), amount.to_string()))
+    );
+    assert_eq!(shown(&target_hourly_rate_today(&data)), "20,00 €");
+    assert_eq!(
+        charges
+            .iter()
+            .map(|(name, amount)| (*name, shown(amount)))
+            .collect::<Vec<_>>(),
+        CHARGES_OF_THE_MOCKUP.map(|(name, amount)| (name, amount.to_string()))
+    );
+    assert_eq!(total, euros("1035"));
+    assert_eq!(hours, Ratio::from(115));
+    assert_eq!(workshop, euros("9"));
+    assert_eq!(kwh_price_today(&data), euros("0,25"));
+    assert_eq!(
+        data.kwh_prices
+            .iter()
+            .map(|price| price.date.to_string())
+            .collect::<Vec<_>>(),
+        ["2026-08-01"]
+    );
+}
+
+/// A channel as the mockup shows it: its name, its default VAT rate, its flat amount per piece and
+/// its target margin rate.
+type ChannelSettings<'set> = (&'set str, Option<Ratio>, Option<Amount>, Option<Ratio>);
+
+#[test]
+fn cpt_14_9_ac1_holds_the_four_appliances_and_the_four_channels_of_the_mockup() {
+    let data = example_data();
+
+    let appliances: Vec<(&str, Ratio, Ratio)> = data
+        .appliances
+        .iter()
+        .map(|appliance| {
+            (
+                appliance.name,
+                appliance.power.clone(),
+                appliance.utilisation.clone(),
+            )
+        })
+        .collect();
+    let channels: Vec<ChannelSettings> = data
+        .channels
+        .iter()
+        .map(|channel| {
+            (
+                channel.name,
+                channel.default_vat_rate.clone(),
+                channel.flat_amount_per_piece.clone(),
+                channel.target_margin_rate.clone(),
+            )
+        })
+        .collect();
+
+    assert_eq!(
+        appliances,
+        APPLIANCES_OF_THE_MOCKUP.map(|(name, power, utilisation)| (
+            name,
+            ratio(power),
+            ratio(utilisation)
+        ))
+    );
+    assert_eq!(
+        channels,
+        CHANNELS_OF_THE_MOCKUP.map(|(name, vat, flat, target)| (
+            name,
+            Some(ratio(vat)),
+            flat.map(euros),
+            Some(ratio(target))
+        ))
+    );
+}
+
+/// The products sold: the channel, the product, the price including tax, the packaging a piece
+/// takes there. The tart and the products of Marché as Canaux and the channel cards of the tart
+/// sell them, the paris-brest, the entremets, the flan and the lemonade as Commande sells them, and
+/// the paris-brest under the target of Salon de thé.
+const SALES_OF_THE_MOCKUP: [(&str, &str, &str, &[&str]); 12] = [
+    ("Salon de thé", "Tartelette citron meringuée", "6,90 €", &[]),
+    ("Salon de thé", "Paris-brest individuel", "4,60 €", &[]),
+    (
+        "Commande",
+        "Tartelette citron meringuée",
+        "5,50 €",
+        &["Boîte à tartelette"],
+    ),
+    (
+        "Commande",
+        "Paris-brest individuel",
+        "4,80 €",
+        &["Boîte à tartelette"],
+    ),
+    ("Commande", "Entremets framboise pistache", "48,00 €", &[]),
+    ("Commande", "Flan vanille", "3,80 €", &[]),
+    ("Commande", "Limonade 33 cl", "3,50 €", &[]),
+    (
+        "Marché",
+        "Tartelette citron meringuée",
+        "5,00 €",
+        &["Boîte à tartelette"],
+    ),
+    ("Marché", "Flan vanille", "3,80 €", &[]),
+    (
+        "Marché",
+        "Cookie chocolat noisette",
+        "2,20 €",
+        &["Sachet kraft"],
+    ),
+    ("Marché", "Financier noisette", "1,60 €", &[]),
+    ("Marché", "Limonade 33 cl", "3,00 €", &[]),
+];
+
+fn channel_name(data: &ExampleData, id: Uuid) -> &'static str {
+    found(
+        data.channels.iter().find(|channel| channel.id == id),
+        &format!("channel {id}"),
+    )
+    .name
+}
+
+#[test]
+fn cpt_14_9_ac1_sells_the_tart_on_three_channels_as_the_mockup_sells_it_and_the_paris_brest_under_the_target_of_salon_de_the()
+ {
+    let data = example_data();
+
+    let sales: Vec<(&str, &str, String, Vec<&str>)> = data
+        .sales
+        .iter()
+        .map(|sale| {
+            (
+                channel_name(&data, sale.channel_id),
+                name_of(&data, sale.product.id()),
+                shown(&sale.price),
+                sale.packaging
+                    .iter()
+                    .map(|packaging| {
+                        assert_eq!(packaging.quantity_per_piece, Ratio::one());
+                        name_of(&data, packaging.article_id)
+                    })
+                    .collect(),
+            )
+        })
+        .collect();
+
+    assert_eq!(
+        sales,
+        SALES_OF_THE_MOCKUP
+            .map(|(channel, product, price, packaging)| (
+                channel,
+                product,
+                price.to_string(),
+                packaging.to_vec()
+            ))
+            .to_vec()
+    );
+}
+
+// CPT-14.9: every rule of the domain the loading command meets accepts the data of M2, checked
+// with the kernel alone, so that a set the use cases would refuse fails here first.
+
+fn between(value: &Ratio, low: i64, high: i64) -> bool {
+    value.compare(&Ratio::from(low)) != Sign::Negative
+        && value.compare(&Ratio::from(high)) != Sign::Positive
+}
+
+#[test]
+fn gives_every_setting_of_the_venue_within_its_bounds_and_dated_on_the_sets_today_at_the_latest() {
+    let data = example_data();
+    let mut refused = Vec::new();
+    let mut days: Vec<(&str, CalendarDay)> = Vec::new();
+    for charge in &data.fixed_charges {
+        for amount in &charge.amounts {
+            if amount.amount.sign() == Sign::Negative {
+                refused.push(format!("{}: an amount below zero", charge.name));
+            }
+            days.push((charge.name, amount.date));
+        }
+    }
+    for rate in &data.target_hourly_rates {
+        if rate.amount.sign() != Sign::Positive {
+            refused.push(format!("{}: a rate of zero or below", rate.date));
+        }
+        days.push(("the target hourly rate", rate.date));
+    }
+    for hours in &data.production_hours {
+        if hours.hours_per_week.sign() != Sign::Positive || !between(&hours.hours_per_week, 0, 168)
+        {
+            refused.push(format!("{}: hours per week out of bounds", hours.date));
+        }
+        if !(1..=52).contains(&hours.weeks_per_year) {
+            refused.push(format!("{}: weeks out of bounds", hours.date));
+        }
+        days.push(("the production hours", hours.date));
+    }
+    for price in &data.kwh_prices {
+        if price.amount.sign() != Sign::Positive {
+            refused.push(format!("{}: a price of zero or below", price.date));
+        }
+        days.push(("the price of the kWh", price.date));
+    }
+    for appliance in &data.appliances {
+        if appliance.power.sign() != Sign::Positive
+            || appliance.utilisation.sign() != Sign::Positive
+            || !between(&appliance.utilisation, 0, HUNDRED.into())
+        {
+            refused.push(format!(
+                "{}: a power or a utilisation out of bounds",
+                appliance.name
+            ));
+        }
+    }
+    for channel in &data.channels {
+        let below_100 = |rate: &Option<Ratio>| {
+            rate.as_ref().is_none_or(|rate| {
+                rate.sign() != Sign::Negative
+                    && rate.compare(&Ratio::from(HUNDRED)) == Sign::Negative
+            })
+        };
+        let flat = channel
+            .flat_amount_per_piece
+            .as_ref()
+            .is_none_or(|flat| flat.sign() != Sign::Negative);
+        if !below_100(&channel.default_vat_rate) || !below_100(&channel.target_margin_rate) || !flat
+        {
+            refused.push(format!("{}: a setting out of bounds", channel.name));
+        }
+    }
+    refused.extend(
+        days.into_iter()
+            .filter(|(_, day)| day.compare(&data.today) == Sign::Positive)
+            .map(|(what, day)| format!("{what}: dated {day}, after the set's today")),
+    );
+
+    assert_eq!(refused, Vec::<String>::new());
+}
+
+#[test]
+fn names_each_appliance_channel_and_fixed_charge_once_and_dates_each_amount_of_a_charge_once() {
+    let data = example_data();
+    let folded = |name: &str| name.to_lowercase();
+    let mut names: Vec<String> = data
+        .appliances
+        .iter()
+        .map(|appliance| format!("appliance {}", folded(appliance.name)))
+        .chain(
+            data.channels
+                .iter()
+                .map(|channel| format!("channel {}", folded(channel.name))),
+        )
+        .chain(
+            data.fixed_charges
+                .iter()
+                .map(|charge| format!("charge {}", folded(charge.name))),
+        )
+        .chain(data.fixed_charges.iter().flat_map(|charge| {
+            charge
+                .amounts
+                .iter()
+                .map(move |amount| format!("amount of {} on {}", charge.name, amount.date))
+        }))
+        .collect();
+    let count = names.len();
+    names.sort();
+    names.dedup();
+
+    assert_eq!(names.len(), count);
+}
+
+#[test]
+fn sells_each_product_once_on_a_channel_a_recipe_in_pieces_with_working_time_or_an_article_resold_in_pieces_packed_in_packaging()
+ {
+    let data = example_data();
+    let mut refused = Vec::new();
+    let mut sold = Vec::new();
+    for sale in &data.sales {
+        let channel = channel_name(&data, sale.channel_id);
+        let product = name_of(&data, sale.product.id());
+        if sale.price.sign() != Sign::Positive {
+            refused.push(format!("{product} on {channel}: a price of zero or below"));
+        }
+        match sale.product {
+            ExampleProduct::Recipe(id) => {
+                let recipe = recipe_of(&data, id);
+                if recipe.r#yield.quantity.unit() != Unit::Piece {
+                    refused.push(format!("{product}: a yield that is no number of pieces"));
+                }
+                // A recipe without working time has an incomplete cost (Q-1008).
+                if own_minutes(recipe).sign() != Sign::Positive {
+                    refused.push(format!("{product}: sold without a working time"));
+                }
+            }
+            ExampleProduct::Article(id) => {
+                let article = article_named(&data, name_of(&data, id));
+                if article.r#type != ExampleArticleType::ResoldAsItIs || article.unit != Unit::Piece
+                {
+                    refused.push(format!("{product}: no article resold as it is in pieces"));
+                }
+            }
+        }
+        for packaging in &sale.packaging {
+            let article = article_named(&data, name_of(&data, packaging.article_id));
+            if article.r#type != ExampleArticleType::Packaging {
+                refused.push(format!("{} packs {product}: no packaging", article.name));
+            }
+        }
+        sold.push((sale.channel_id, sale.product));
+    }
+    let count = sold.len();
+    sold.sort_by_key(|(channel, product)| (*channel, product.id()));
+    sold.dedup();
+
+    assert_eq!(refused, Vec::<String>::new());
+    assert_eq!(sold.len(), count, "a product sold twice on a channel");
 }

@@ -159,6 +159,22 @@ pub fn example_set_to_cost(day: Option<CalendarDay>) -> ExampleSetToCost {
     }
 }
 
+/// The appliances of the example data, as the venue keeps them.
+pub fn appliances_of_the_set() -> Vec<Appliance> {
+    example_data()
+        .appliances
+        .iter()
+        .map(|appliance| {
+            comptoir_profitability::testing::an_appliance()
+                .with_id(appliance.id.into())
+                .named(appliance.name)
+                .of_power(appliance.power.clone())
+                .used_at(appliance.utilisation.clone())
+                .build()
+        })
+        .collect()
+}
+
 /// The recipes with each step whose appliance is a name linked to the appliance of that name,
 /// whatever its accents and the case of its letters, as the application links a name to an
 /// appliance of the venue; a name that matches none stays a name without an appliance.

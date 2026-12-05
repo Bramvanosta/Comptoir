@@ -1,8 +1,11 @@
 //! The identifiers of the example data: fixed UUIDs, so that the journeys and the loading command
 //! name an object of the set the same way on every run. The first digit says what the object is (1
 //! a supplier, 2 an article, 3 an offer, 4 a purchase price, 5 a category, 6 a recipe, 7 a
-//! component, 8 a step) and the last twelve count, written in decimal digits:
-//! `70000000-0000-4000-8000-000000000105` is the fifth component of the first recipe.
+//! component, 8 a step, 9 an object of Profitability, whose second digit says which: 1 a fixed
+//! charge, 2 an amount of a fixed charge, 3 a target hourly rate, 4 production hours, 5 an
+//! appliance, 6 a price of the kWh, 7 a channel, 8 a sale, 9 a packaging) and the last twelve
+//! count, written in decimal digits: `70000000-0000-4000-8000-000000000105` is the fifth component
+//! of the first recipe, `97000000-0000-4000-8000-000000000002` the second channel.
 
 use uuid::Uuid;
 
@@ -14,11 +17,23 @@ const CATEGORY: u128 = 5;
 const RECIPE: u128 = 6;
 const COMPONENT: u128 = 7;
 const STEP: u128 = 8;
+const PROFITABILITY: u128 = 9;
+const FIXED_CHARGE: u128 = 1;
+const FIXED_CHARGE_AMOUNT: u128 = 2;
+const TARGET_HOURLY_RATE: u128 = 3;
+const PRODUCTION_HOURS: u128 = 4;
+const APPLIANCE: u128 = 5;
+const KWH_PRICE: u128 = 6;
+const CHANNEL: u128 = 7;
+const SALE: u128 = 8;
+const PACKAGING: u128 = 9;
 /// A recipe counts its components and its steps from 1 to 99.
 const PLACES_IN_A_RECIPE: u128 = 100;
 
 /// The place of the first digit, the kind, in the 128 bits of a UUID.
 const KIND_AT: u32 = 124;
+/// The place of the second digit, which says what an object of Profitability is.
+const KIND_OF_PROFITABILITY_AT: u32 = 120;
 /// The version 4 and the variant of RFC 9562, at their places: `-4000-8000-`, as the TypeScript
 /// writes them, so that each identifier is a valid UUID.
 const VERSION_AND_VARIANT: u128 = (0x4000 << 64) | (0x8000 << 48);
@@ -41,6 +56,11 @@ const fn in_decimal_digits(count: u128) -> u128 {
 
 const fn identifier(kind: u128, count: u128) -> Uuid {
     Uuid::from_u128((kind << KIND_AT) | VERSION_AND_VARIANT | in_decimal_digits(count))
+}
+
+/// The identifier of an object of Profitability: 9, then the digit of its kind.
+const fn of_profitability(kind: u128, count: u128) -> Uuid {
+    Uuid::from_u128(identifier(PROFITABILITY, count).as_u128() | (kind << KIND_OF_PROFITABILITY_AT))
 }
 
 /// The suppliers.
@@ -70,6 +90,9 @@ pub mod article_id {
     pub const CHOCOLAT: Uuid = identifier(ARTICLE, 7);
     pub const BOITE_A_TARTELETTE: Uuid = identifier(ARTICLE, 8);
     pub const THE_VERT: Uuid = identifier(ARTICLE, 9);
+    pub const PUREE_DE_FRAMBOISE: Uuid = identifier(ARTICLE, 10);
+    pub const SACHET_KRAFT: Uuid = identifier(ARTICLE, 11);
+    pub const LIMONADE: Uuid = identifier(ARTICLE, 12);
 }
 
 /// The offers.
@@ -86,6 +109,9 @@ pub mod offer_id {
     pub const CHOCOLAT: Uuid = identifier(OFFER, 7);
     pub const BOITE_A_TARTELETTE: Uuid = identifier(OFFER, 8);
     pub const THE_VERT: Uuid = identifier(OFFER, 9);
+    pub const CITRON_VERT: Uuid = identifier(OFFER, 10);
+    pub const SACHET_KRAFT: Uuid = identifier(OFFER, 11);
+    pub const LIMONADE: Uuid = identifier(OFFER, 12);
 }
 
 /// The categories.
@@ -130,4 +156,70 @@ pub const fn component_id(recipe: u128, position: u128) -> Uuid {
 /// The identifier of a step, by the count of its recipe and its place in it, from 1.
 pub const fn step_id(recipe: u128, position: u128) -> Uuid {
     identifier(STEP, recipe * PLACES_IN_A_RECIPE + position)
+}
+
+/// The fixed charges.
+pub mod fixed_charge_id {
+    use super::{FIXED_CHARGE, of_profitability};
+    use uuid::Uuid;
+
+    pub const LOYER: Uuid = of_profitability(FIXED_CHARGE, 1);
+    pub const ASSURANCE: Uuid = of_profitability(FIXED_CHARGE, 2);
+    pub const EXPERT_COMPTABLE: Uuid = of_profitability(FIXED_CHARGE, 3);
+    pub const ELECTRICITE: Uuid = of_profitability(FIXED_CHARGE, 4);
+    pub const EAU: Uuid = of_profitability(FIXED_CHARGE, 5);
+    pub const ABONNEMENTS: Uuid = of_profitability(FIXED_CHARGE, 6);
+    pub const BANQUE: Uuid = of_profitability(FIXED_CHARGE, 7);
+}
+
+/// The appliances.
+pub mod appliance_id {
+    use super::{APPLIANCE, of_profitability};
+    use uuid::Uuid;
+
+    pub const FOUR_VENTILE: Uuid = of_profitability(APPLIANCE, 1);
+    pub const PLAQUE_A_INDUCTION: Uuid = of_profitability(APPLIANCE, 2);
+    pub const BATTEUR_MELANGEUR: Uuid = of_profitability(APPLIANCE, 3);
+    pub const CELLULE_DE_REFROIDISSEMENT: Uuid = of_profitability(APPLIANCE, 4);
+}
+
+/// The channels.
+pub mod channel_id {
+    use super::{CHANNEL, of_profitability};
+    use uuid::Uuid;
+
+    pub const SALON_DE_THE: Uuid = of_profitability(CHANNEL, 1);
+    pub const COMMANDE: Uuid = of_profitability(CHANNEL, 2);
+    pub const MARCHE: Uuid = of_profitability(CHANNEL, 3);
+    pub const EVENEMENT: Uuid = of_profitability(CHANNEL, 4);
+}
+
+/// The identifier of an amount of a fixed charge, by its count.
+pub const fn fixed_charge_amount_id(count: u128) -> Uuid {
+    of_profitability(FIXED_CHARGE_AMOUNT, count)
+}
+
+/// The identifier of a target hourly rate, by its count.
+pub const fn target_hourly_rate_id(count: u128) -> Uuid {
+    of_profitability(TARGET_HOURLY_RATE, count)
+}
+
+/// The identifier of production hours, by their count.
+pub const fn production_hours_id(count: u128) -> Uuid {
+    of_profitability(PRODUCTION_HOURS, count)
+}
+
+/// The identifier of a price of the kWh, by its count.
+pub const fn kwh_price_id(count: u128) -> Uuid {
+    of_profitability(KWH_PRICE, count)
+}
+
+/// The identifier of a sale, by its count.
+pub const fn sale_id(count: u128) -> Uuid {
+    of_profitability(SALE, count)
+}
+
+/// The identifier of a packaging, by its count.
+pub const fn packaging_id(count: u128) -> Uuid {
+    of_profitability(PACKAGING, count)
 }
