@@ -1,46 +1,27 @@
-/* The mockup's view 6, `.screen`: the head of the article, then its offers. A column is a grid of
-   one column, whose gap Safari 13.1 has; a row takes margins between what it holds, since Safari
-   13.1 has no gap in a flex container. */
-.article-page {
+/* Prune A's `Inspector` of an article: its `InspectorHeader`, then its `InspectorSection`s, a
+   space apart, a hairline between them. A column is a grid of one column, whose gap Safari 13.1
+   has; a row takes margins between what it holds, since Safari 13.1 has no gap in a flex
+   container. */
+.article-inspector {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-16);
+  row-gap: var(--space-24);
   min-width: 0;
 }
 
-/* The mockup's `.head`: the title and the chips on the left, what acts on the article on the
-   right while they fit, half a gap on each side of each, the head drawn half a gap out on each
-   side. */
-.article-page-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  min-width: 0;
-  margin: calc(0px - var(--space-6)) calc(0px - var(--space-8));
-}
-
-.article-page-head > :nth-child(n) {
-  margin: var(--space-6) var(--space-8);
-}
-
-.article-page-facts {
-  display: grid;
-  flex: 1 1 320px;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-10);
-  min-width: 0;
-}
-
-/* The mockup's `.titleico`: the badge of the type beside the label and the name. */
-.article-page-title {
+/* Prune A's `.pa-ihead`: the badge, then the name and the tags under it. */
+.article-inspector-head {
   display: flex;
   align-items: center;
   min-width: 0;
 }
 
-/* The name takes the width of what it holds, as a value edited in place does. */
-.article-page-names {
+.article-inspector-head > .ui-badge {
+  flex: none;
+  margin-right: var(--space-12);
+}
+
+.article-inspector-names {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -48,18 +29,66 @@
   min-width: 0;
 }
 
-/* The mockup's `.chips`, half a gap on each side of each, the row drawn half a gap out. */
-.article-page-chips {
+/* Prune A's `.pa-tags`, under the name. */
+.article-inspector-tags {
   display: flex;
   flex-wrap: wrap;
-  margin: calc(0px - var(--space-4));
+  margin-top: var(--space-8);
+  margin-bottom: calc(0px - var(--space-6));
 }
 
-.article-page-chips > :nth-child(n) {
-  margin: var(--space-4);
+.article-inspector-tags > :nth-child(n) {
+  margin: 0 var(--space-6) var(--space-6) 0;
 }
 
-/* A refusal said in what a chip opened, or under a form. */
+/* Prune A's `.pa-isec`, and the deletion of the article after the last. */
+.article-inspector-section,
+.article-inspector-foot {
+  min-width: 0;
+  padding-top: var(--space-24);
+  border-top: 1px solid var(--line);
+}
+
+/* Prune A's `SectionHeader` in a section: its title, then its meta, muted. */
+.article-inspector-heading {
+  margin: 0 0 var(--space-12);
+  font-family: var(--title-section-family);
+  font-weight: var(--title-section-weight);
+  font-size: var(--title-section-size);
+  line-height: var(--title-section-leading);
+  letter-spacing: var(--title-section-tracking);
+}
+
+.article-inspector-heading small {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: var(--caption-size);
+  letter-spacing: 0;
+}
+
+.ui-keys-focus .article-inspector-heading:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.article-inspector-none {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Prune A's `Actions`: the buttons that end a part, on the right, or on the left. */
+.article-inspector-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-12);
+}
+
+.article-inspector-actions[data-start] {
+  justify-content: flex-start;
+}
+
+/* A refusal said in what a tag opened, or under a form. */
 .article-page-refusal {
   margin: 0;
   padding: var(--space-10) var(--space-12);
@@ -68,7 +97,11 @@
   color: var(--warn);
 }
 
-/* The conversions of the article, in what its chip opens: each weight and its unit side by side. */
+.article-inspector-section > .article-page-refusal {
+  margin-top: var(--space-12);
+}
+
+/* The conversions of the article, in what its tag opens: each weight and its unit side by side. */
 .article-page-conversions {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -94,137 +127,3 @@
 .article-page-weight > .ui-field {
   flex: 1;
 }
-
-/* The mockup's `.cols`: the offers on the left, the prices of the preferred offer beside them
-   (CPT-06.8); one column on a narrow window. */
-.article-page-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-16);
-}
-
-/* The mockup's `.stack` of the offers. */
-.article-page-offers {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-16);
-  min-width: 0;
-}
-
-/* The mockup's `h3` and its `small`, on a line that holds its margins. */
-.article-page-offers-heading {
-  display: flow-root;
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--font-display-weight);
-  font-size: var(--title-window-size);
-  letter-spacing: var(--font-display-tracking);
-}
-
-/* The title and its `small` side by side while they fit, half a gap on each side of each, the line
-   drawn half a gap out on each side, inside the heading: its focus ring keeps the heading's box. */
-.article-page-offers-heading-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  margin: calc(0px - var(--space-4));
-}
-
-.article-page-offers-heading-line > * {
-  margin: var(--space-4);
-}
-
-.article-page-offers-heading small {
-  color: var(--muted);
-  font-family: var(--font-ui);
-  font-weight: 500;
-  font-size: var(--caption-size);
-  letter-spacing: normal;
-}
-
-.ui-keys-focus .article-page-offers-heading:focus {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.article-page-none {
-  margin: 0;
-  color: var(--muted);
-}
-
-/* The mockup's `.lines`. */
-.offer-lines {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-8);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The mockup's `.line`: the badge, the supplier and its pack, the unit price, then the actions. */
-.offer-line {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: var(--space-4) var(--space-12);
-  padding: var(--space-10) var(--space-12);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-10);
-  background: var(--surface);
-}
-
-/* The mockup's `.line.on`: the preferred offer, framed. */
-.offer-line[data-preferred] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-.ui-keys-focus .offer-line:focus {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.offer-line-names {
-  min-width: 0;
-}
-
-.offer-line-names strong {
-  display: block;
-  font-weight: 700;
-}
-
-/* The mockup's `.kind`. */
-.offer-line-kind {
-  display: block;
-  color: var(--muted);
-  font-size: var(--caption-size);
-}
-
-/* The mockup's `.qty`: the unit price in a pill. */
-.offer-line-price {
-  padding: var(--space-6) var(--space-12);
-  border-radius: var(--radius-pill);
-  background: var(--bg);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Why an offer has no unit price, its tag in place of the pill. */
-.offer-line-price[data-unpriced] {
-  padding: 0;
-  background: none;
-}
-
-.offer-line-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.offer-line-actions > :not(:first-child) {
-  margin-left: var(--space-8);
-}
-

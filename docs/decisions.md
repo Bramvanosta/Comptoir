@@ -880,3 +880,14 @@ Decided by Bram on 2026-12-04, asked about the nine gaps of CPT-25.18 with each 
 - Escape or leaving the field empty puts the adder's row back at rest; ⇧⌘A is shown and bound with the menus (P-4).
 
 Decided by Bram on the same day, asked whether a square badge in a pill chip stays as the mockup draws it: "Rond dans les puces". The badge of a chip is a circle; everywhere else it keeps its square, as the Prune A mockup now draws it (`Chip`, its badge `round`, on design/idea-nutrition).
+
+### Articles and their inspector
+
+Claude's calls, 2026-12-04, for CPT-25.20; Bram can reverse each.
+
+- The unit price of an article and of an offer is also written apart, as a table or a figure draws it: its amount (`amountShown`, `9,40 €`), the word of its reference unit (`referenceUnitShown`, `kg`) and its day as a line writes it beside a price (`sinceBeside`), without its year when it is of the year of today at the venue (`12 nov.`), whole otherwise (`8 sept. 2025`). The interface joins them and computes nothing (kernel `shown_reference_unit`, `shown_day_beside`).
+- `read_article_uses` also answers how many recipes use the article, written (`recipesShown`, `6 recettes`), which the inspector says; the interface reads it beside the article and its offers.
+- Articles is one element at `/achats` and at `/achats/articles/:id`: a row chosen, by the pointer or the arrows, replaces the address, so the back button leaves Articles rather than walking the rows. An address that names an article the list does not hold, one just created, reads the list again once.
+- A change in the inspector that the row of the article shows (its name, its type, its offers, its prices, its deletion) reads the list again; the inspector is keyed by the article, so another row reads its article afresh.
+- The sub-entries of Achats are given to the sidebar by each of its two screens, which reads `read_sidebar` once its own list answered and again when its count changes; Fournisseurs keeps its screen without the tabs, which the sidebar replaces.
+- A point of `PriceChart` that carries an action draws it over the drawing, a button in a target of 40 points whose mark shows under the pointer, with the focus and while open: the drawing stays an image, its controls apart and named (`actionsLabel`).

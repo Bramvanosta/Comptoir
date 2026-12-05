@@ -1,7 +1,36 @@
 import type { Page } from "@playwright/test";
-import type { ArticleOnItsPage, ShownOffer, ShownPurchasePrices } from "../api/bindings.ts";
+import type {
+  ArticleOnItsPage,
+  ArticleUses,
+  PurchasingInTheSidebar,
+  ShownArticle,
+  ShownOffer,
+  ShownPurchasePrices,
+} from "../api/bindings.ts";
 import { type ArgumentsOf, answerCommand } from "./command-answers.ts";
 import { aShownPrice, thePricesOfAnOffer } from "./offer-prices-builder.ts";
+import { aShownArticle } from "./shown-article-builder.ts";
+
+/** What uses an article when a test gives nothing: no offer, no recipe, as the core writes it. */
+export const NO_USE: ArticleUses = { uses: [], recipesShown: "0 recette" };
+
+/** The counts of Achats in the sidebar when a test gives none: nothing, which it does not show. */
+const NOTHING_PURCHASED: PurchasingInTheSidebar = { articlesShown: "0", suppliersShown: "0" };
+
+/**
+ * Answers `readSidebar` from now on with these counts under Achats, and none under Recettes, as
+ * the screens of Achats read it once they answered.
+ */
+export function answerTheSidebarOfPurchasing(
+  page: Page,
+  purchasing: PurchasingInTheSidebar = NOTHING_PURCHASED,
+): void {
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: { recipes: { toCompleteShown: "0", categories: [] }, purchasing },
+  });
+}
 
 /**
  * The prices of the preferred offer of the mockup when a test gives none: its current price
@@ -29,18 +58,45 @@ export type ArticleHeld = {
    * of the plaque of the mockup; a test of another preferred offer gives its own.
    */
   readonly prices?: ShownPurchasePrices;
+  /** What uses it, as the inspector reads it: `NO_USE` unless said. */
+  readonly uses?: ArticleUses;
 };
 
 /**
- * Answers the commands the page of an article starts with, from now on: the article, its offers,
- * and the prices of its preferred offer, if it has one; returns the arguments of each read of the
+ * The row of an article in the list, as the core would write it from the article and its
+ * offers: its preferred offer, its pack, and its unit price or why it has none.
+ */
+export function rowOf({ article, offers = [] }: ArticleHeld): ShownArticle {
+  const preferred = offers.find(({ isPreferred }) => isPreferred);
+  const row = aShownArticle()
+    .withId(article.id)
+    .named(article.name)
+    .ofType(article.type)
+    .withIcon(article.icon);
+  if (preferred === undefined) {
+    return row.withoutAnOffer().build();
+  }
+  row.offeredBy(preferred.supplier.name, preferred.pack, null, offers.length);
+  const { unitPrice } = preferred;
+  if (unitPrice.outcome === "priced") {
+    return row.pricedAt(unitPrice.shown, unitPrice.since).build();
+  }
+  return unitPrice.reason === "no_offer"
+    ? row.withoutAnOffer().build()
+    : row.notPriced(unitPrice.reason).build();
+}
+
+/**
+ * Answers the inspector of one article, from now on: the article, what uses it, its offers, and
+ * the prices of its preferred offer, if it has one; returns the arguments of each read of the
  * offers, which a change asks again.
  */
-export function answerTheArticle(
+export function answerTheInspector(
   page: Page,
-  { article, offers = [], prices = ITS_CURRENT_PRICE }: ArticleHeld,
+  { article, offers = [], prices = ITS_CURRENT_PRICE, uses = NO_USE }: ArticleHeld,
 ): readonly ArgumentsOf<"listOffersOfArticle">[] {
   answerCommand(page, { command: "readArticle", arguments: [article.id], answer: article });
+  answerCommand(page, { command: "readArticleUses", arguments: [article.id], answer: uses });
   const preferred = offers.find(({ isPreferred }) => isPreferred);
   if (preferred !== undefined) {
     answerCommand(page, {
@@ -54,4 +110,29 @@ export function answerTheArticle(
     arguments: [article.id],
     answer: { offers: [...offers] },
   });
+}
+
+/**
+ * Answers the commands the address of an article starts with, from now on: the list of the
+ * articles, which holds it alone, the sidebar, and its inspector (`answerTheInspector`); returns
+ * the arguments of each read of the offers, which a change asks again.
+ */
+export function answerTheArticle(
+  page: Page,
+  held: ArticleHeld,
+): readonly ArgumentsOf<"listOffersOfArticle">[] {
+  const row = rowOf(held);
+  answerCommand(page, {
+    command: "listArticles",
+    arguments: [{ search: "", type: null }],
+    answer: {
+      articles: [row],
+      count: 1,
+      countShown: "1 article",
+      withoutPriceShown: row.unitPrice.outcome === "priced" ? null : "1",
+      keptShown: "1 article",
+    },
+  });
+  answerTheSidebarOfPurchasing(page, { articlesShown: "1", suppliersShown: "0" });
+  return answerTheInspector(page, held);
 }

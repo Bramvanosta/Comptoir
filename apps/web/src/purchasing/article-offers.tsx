@@ -1,4 +1,4 @@
-import { Button, PlusIcon } from "@comptoir/ui";
+import { Button, ButtonSize, List, PlusIcon } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -40,10 +40,10 @@ async function deletionOf(t: TFunction, offer: Offer): Promise<string | undefine
 }
 
 /**
- * The offers of the article as lines, the preferred one first and framed, each other with its
- * unit price and its difference to the preferred one; the button that adds an offer, and its form.
- * Making an offer the preferred one moves the frame to it and the focus to its line; a refusal is
- * said under the lines.
+ * The offers of the article in the inspector, "Offres" and how many: rows of Prune A's `List`, the
+ * preferred one first and selected, each other with its difference to the preferred one; the
+ * button that adds an offer, and its form. Making an offer the preferred one moves the selection
+ * to it and the focus to its row; a refusal is said under the rows.
  */
 export function ArticleOffers({
   article,
@@ -108,17 +108,15 @@ export function ArticleOffers({
   }
 
   return (
-    <section className="article-page-offers" aria-labelledby={headingId}>
-      <h2 id={headingId} className="article-page-offers-heading" ref={heading} tabIndex={-1}>
-        <span className="article-page-offers-heading-line">
-          <span>{t("purchasing.article.offers")} </span>
-          <small>{t("purchasing.article.offersNote")}</small>
-        </span>
+    <section className="article-inspector-section" aria-labelledby={headingId}>
+      <h2 id={headingId} className="article-inspector-heading" ref={heading} tabIndex={-1}>
+        {t("purchasing.article.offers")}
+        {offers.length === 0 ? null : <small> {offers.length}</small>}
       </h2>
       {offers.length === 0 ? (
-        <p className="article-page-none">{t("purchasing.article.noOffer")}</p>
+        <p className="article-inspector-none">{t("purchasing.article.noOffer")}</p>
       ) : (
-        <ul className="offer-lines">
+        <List label={t("purchasing.article.offers")}>
           {offers.map((offer) => (
             <OfferLine
               key={offer.id}
@@ -135,7 +133,7 @@ export function ArticleOffers({
               }}
             />
           ))}
-        </ul>
+        </List>
       )}
       {refusal === undefined ? null : (
         <p className="article-page-refusal" role="alert">
@@ -169,8 +167,8 @@ export function ArticleOffers({
           }}
         />
       ) : (
-        <div>
-          <Button onClick={() => setIsAdding(true)} ref={addition}>
+        <div className="article-inspector-actions" data-start="">
+          <Button size={ButtonSize.Small} onClick={() => setIsAdding(true)} ref={addition}>
             <PlusIcon />
             {t("purchasing.article.addOffer")}
           </Button>

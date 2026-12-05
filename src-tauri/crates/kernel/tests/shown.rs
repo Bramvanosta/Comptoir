@@ -10,9 +10,10 @@ use comptoir_kernel::{
     Amount, CalendarDay, DrawnPart, Duration, Quantity, Ratio, Unit, UnitPrice, drawn_bar,
     joined_in_french, listed_in_french, share_for_drawing, shown_amount,
     shown_amount_per_reference_unit, shown_amount_value, shown_by_reference_unit, shown_count,
-    shown_day, shown_day_of_the_year, shown_duration, shown_minutes, shown_number,
-    shown_per_reference_unit, shown_percent, shown_percentage, shown_quantity,
-    shown_quantity_value, shown_share, shown_unit, shown_unit_price, shown_unit_price_amount,
+    shown_day, shown_day_beside, shown_day_of_the_year, shown_duration, shown_minutes,
+    shown_number, shown_per_reference_unit, shown_percent, shown_percentage, shown_quantity,
+    shown_quantity_value, shown_reference_unit, shown_share, shown_unit, shown_unit_price,
+    shown_unit_price_amount,
 };
 
 // What French writes between the groups of three digits, and before the symbol of the euro.
@@ -530,6 +531,21 @@ fn a_part_below_zero_is_drawn_back_from_where_the_one_before_ends() {
 fn a_bar_of_no_part_is_empty_and_a_whole_of_zero_draws_none() {
     assert_eq!(drawn_bar(&[], &exact(1, 1)), Some(vec![]));
     assert_eq!(drawn_bar(&[exact(1, 1)], &exact(0, 1)), None);
+}
+
+#[test]
+fn a_day_beside_a_figure_drops_its_year_in_the_year_of_today_alone() {
+    let today = day("2026-11-30");
+    assert_eq!(shown_day_beside(&day("2026-11-12"), &today), "12 nov.");
+    assert_eq!(shown_day_beside(&day("2026-01-01"), &today), "1 janv.");
+    assert_eq!(shown_day_beside(&day("2025-11-12"), &today), "12 nov. 2025");
+}
+
+#[test]
+fn the_reference_unit_of_a_unit_is_written_alone() {
+    assert_eq!(shown_reference_unit(Unit::Gram), "kg");
+    assert_eq!(shown_reference_unit(Unit::Millilitre), "l");
+    assert_eq!(shown_reference_unit(Unit::Piece), "pi\u{E8}ce");
 }
 
 #[test]

@@ -1,14 +1,14 @@
-import { Button, ButtonVariant, Popover, TriggerLook } from "@comptoir/ui";
+import { Badge, BadgeSize, Button, ButtonVariant, Popover, Tag, TriggerLook } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, type ReactNode, useState } from "react";
+import { type ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
-import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ArticleConversions } from "./article-conversions.tsx";
 import { type ArticleChangeNotDone, ArticleName } from "./article-name.tsx";
 import type { Article } from "./article-page.ts";
 import { ARTICLE_TYPES, type ArticleType, TYPE_SHOWN } from "./article-types.ts";
+import { badgeOfArticle } from "./articles-table.tsx";
 
 /** What is said in the choice of the type when the core refused it, or did not answer. */
 function refusalOfAType(t: TFunction, failed: ArticleChangeNotDone): string {
@@ -23,7 +23,7 @@ function refusalOfAType(t: TFunction, failed: ArticleChangeNotDone): string {
 }
 
 /**
- * The chip of the type of the article, which opens the choice of another: the type it has is
+ * The tag of the type of the article, which opens the choice of another: the type it has is
  * pressed, another is sent at once. A change to packaging the core refuses, since a recipe uses the
  * article as an ingredient, is said in the choice with the recipes named.
  */
@@ -63,11 +63,7 @@ function TypeChip({
 
   return (
     <Popover
-      trigger={{
-        look: TriggerLook.Chip,
-        label: t(shown.label),
-        badge: { colour: shown.colour, icon: shown.icon },
-      }}
+      trigger={{ look: TriggerLook.Tag, label: t(shown.label) }}
       label={t("purchasing.article.typeTitle")}
       open={isOpen}
       onOpenChange={open}
@@ -98,43 +94,34 @@ function TypeChip({
 }
 
 /**
- * The head of the page of an article: the toolbar with the badge of its type, its name and what
- * acts on the whole article; then its name changed where it is shown and the chips of its type and
- * of its unit, which open the choice of another type and the conversions of the article.
+ * The head of the inspector of an article, Prune A's `InspectorHeader`: the badge of its icon, its
+ * name changed where it is shown, and its tags: its type and its unit, which open the choice of
+ * another type and the conversions of the article, then how many recipes use it, as the core writes
+ * it, once read.
  */
 export function ArticleHeader({
   article,
+  recipesShown,
   onChanged,
   onConversionsChanged,
-  actions,
 }: {
   readonly article: Article;
+  /** How many recipes use the article, written: `6 recettes`; nothing while read, or for none. */
+  readonly recipesShown: string | undefined;
   readonly onChanged: (article: Article) => void;
   /** The article once its conversions changed, which change the unit prices of its offers. */
   readonly onConversionsChanged: (article: Article) => void;
-  readonly actions: ReactNode;
 }): ReactElement {
-  const { t } = useTranslation();
-  const shown = TYPE_SHOWN[article.type];
+  const badge = badgeOfArticle(article);
   return (
-    <header className="article-page-head">
-      <ScreenToolbar
-        title={article.name}
-        subtitle={t("purchasing.article.where")}
-        isReachedFromAList
-        badge={{ colour: shown.colour, icon: shown.icon }}
-      >
-        {actions}
-      </ScreenToolbar>
-      <div className="article-page-facts">
-        <div className="article-page-title">
-          <div className="article-page-names">
-            <ArticleName article={article} onChanged={onChanged} />
-          </div>
-        </div>
-        <div className="article-page-chips">
+    <header className="article-inspector-head">
+      <Badge colour={badge.colour} icon={badge.icon} size={BadgeSize.Large} />
+      <div className="article-inspector-names">
+        <ArticleName article={article} onChanged={onChanged} />
+        <div className="article-inspector-tags">
           <TypeChip article={article} onChanged={onChanged} />
           <ArticleConversions article={article} onChanged={onConversionsChanged} />
+          {recipesShown === undefined ? null : <Tag>{recipesShown}</Tag>}
         </div>
       </div>
     </header>

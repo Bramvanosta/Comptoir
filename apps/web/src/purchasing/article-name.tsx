@@ -33,7 +33,7 @@ function refusalOf(t: TFunction, failed: ArticleChangeNotDone): string {
 }
 
 /**
- * The name of the article, changed where it is shown: the title of the page, an inline field.
+ * The name of the article, changed where it is shown: the title of its inspector, an inline field.
  * What is typed is sent as typed, and the core's refusal is said beside it.
  */
 export function ArticleName({
@@ -65,7 +65,7 @@ export function ArticleName({
         label={t("purchasing.article.name")}
         value={article.name}
         maxLength={LONGEST_NAME}
-        size={InlineFieldSize.Title}
+        size={InlineFieldSize.Inspector}
         onCommit={rename}
         onRevert={() => setError(undefined)}
         {...(error === undefined ? {} : { error })}

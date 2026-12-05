@@ -7,7 +7,7 @@ use std::fmt::Display;
 
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
-    Name, Ratio as Exact, Refusal, Sign, shown_amount, shown_percent, shown_quantity,
+    CalendarDay, Name, Ratio as Exact, Refusal, Sign, shown_amount, shown_percent, shown_quantity,
 };
 use comptoir_purchasing::{
     self as purchasing, AddOfferOutcome, AddOfferPorts, AddOfferRequest, ChangeOfferOutcome,
@@ -56,6 +56,7 @@ where
     U: PurchasingUnit<E>,
     E: Display,
 {
+    let today = ports.station_time.today();
     let offers = offers_of_article(ports, article_id).await?;
     let preferred = offers
         .iter()
@@ -64,7 +65,13 @@ where
     Ok(ShownOffers {
         offers: offers
             .iter()
-            .map(|listed| shown_offer(listed, preferred.map(|priced| priced.amount.euros())))
+            .map(|listed| {
+                shown_offer(
+                    listed,
+                    preferred.map(|priced| priced.amount.euros()),
+                    &today,
+                )
+            })
             .collect(),
     })
 }
@@ -355,7 +362,7 @@ fn difference_to(unit_price: &Exact, preferred: &Exact) -> Option<OfferDifferenc
 
 /// An offer as the page of its article shows it, compared with the unit price of the preferred
 /// offer, if it has one.
-fn shown_offer(listed: &ListedOffer, preferred: Option<&Exact>) -> ShownOffer {
+fn shown_offer(listed: &ListedOffer, preferred: Option<&Exact>, today: &CalendarDay) -> ShownOffer {
     let pack = shown_pack(listed.offer.pack());
     let difference = match (&listed.unit_price, preferred) {
         (Ok(priced), Some(preferred)) if !listed.offer.is_preferred() => {
@@ -376,7 +383,7 @@ fn shown_offer(listed: &ListedOffer, preferred: Option<&Exact>) -> ShownOffer {
             .current_price
             .as_ref()
             .map(|price| shown_amount(price.amount())),
-        unit_price: shown_unit_price_of(&listed.unit_price),
+        unit_price: shown_unit_price_of(&listed.unit_price, today),
         difference,
     }
 }

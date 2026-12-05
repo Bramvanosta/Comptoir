@@ -174,7 +174,7 @@ function ConversionsForm({
 }
 
 /**
- * The chip of the unit of the article, `En grammes`, which opens its conversions: what a piece of
+ * The tag of the unit of the article, `En grammes`, which opens its conversions: what a piece of
  * it weighs and what a litre of it weighs, which bring an offer in another unit to its price.
  */
 export function ArticleConversions({
@@ -188,7 +188,7 @@ export function ArticleConversions({
   const [isOpen, setIsOpen] = useState(false);
   return (
     <Popover
-      trigger={{ look: TriggerLook.Chip, label: t(`purchasing.article.dosedIn.${article.unit}`) }}
+      trigger={{ look: TriggerLook.Tag, label: t(`purchasing.article.dosedIn.${article.unit}`) }}
       label={t("purchasing.article.conversionsTitle")}
       open={isOpen}
       onOpenChange={setIsOpen}

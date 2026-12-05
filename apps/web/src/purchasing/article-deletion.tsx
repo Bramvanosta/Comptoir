@@ -9,17 +9,20 @@ import type { Article } from "./article-page.ts";
 
 /**
  * The button that deletes the article, after a question that a destructive answer only confirms:
- * once the core has deleted it, or no longer has it, the list of the articles opens; an article
- * something uses is kept, and what uses it is said as the core writes it, every offer and every
- * recipe named.
+ * once the core has deleted it, or no longer has it, the list of the articles, read again, opens
+ * on its first article; an article something uses is kept, and what uses it is said as the core
+ * writes it, every offer and every recipe named.
  */
 export function ArticleDeletion({
   article,
   onRefused,
+  onDeleted,
 }: {
   readonly article: Article;
   /** Says why the article was kept, or nothing when a new deletion is asked. */
   readonly onRefused: (refusal: string | undefined) => void;
+  /** Says the article left, which the list reads again for. */
+  readonly onDeleted: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -32,6 +35,7 @@ export function ArticleDeletion({
       return;
     }
     if ("data" in deleted || deleted.failure.kind === "unknown_article") {
+      onDeleted();
       navigate(Path.Purchasing);
       return;
     }

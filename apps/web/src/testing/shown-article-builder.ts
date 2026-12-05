@@ -1,4 +1,26 @@
-import type { ArticleType, NoUnitPriceKind, ShownArticle } from "../api/bindings.ts";
+import type {
+  ArticleType,
+  NoUnitPriceKind,
+  ShownArticle,
+  ShownUnitPrice,
+} from "../api/bindings.ts";
+
+/**
+ * A unit price as the core writes it, from the whole (`9,40 € / kg`) and its day (`12 nov.
+ * 2026`): the same apart, as the core writes them, the day without its year in 2026, the year of
+ * the examples' today.
+ */
+export function pricedUnit(shown: string, since: string): ShownUnitPrice {
+  const [amountShown = shown, referenceUnitShown = ""] = shown.split(" / ");
+  return {
+    outcome: "priced",
+    shown,
+    since,
+    amountShown,
+    referenceUnitShown,
+    sinceBeside: since.replace(/ 2026$/u, ""),
+  };
+}
 
 /**
  * An example article as the command `listArticles` answers it, each value written by the core,
@@ -19,7 +41,7 @@ class ShownArticleBuilder {
     offerCount: 1,
     offersShown: "1 offre",
     preferredOffer: { supplierName: "Minoterie exemple", packName: "sac", packSize: "25 kg" },
-    unitPrice: { outcome: "priced", shown: "0,92 € / kg", since: "3 nov. 2026" },
+    unitPrice: pricedUnit("0,92 € / kg", "3 nov. 2026"),
   };
 
   withId(id: string): this {
@@ -29,6 +51,12 @@ class ShownArticleBuilder {
 
   named(name: string): this {
     this.#article = { ...this.#article, name };
+    return this;
+  }
+
+  /** The key of its icon in the catalogue: `beurre`. */
+  withIcon(icon: string): this {
+    this.#article = { ...this.#article, icon };
     return this;
   }
 
@@ -53,7 +81,7 @@ class ShownArticleBuilder {
 
   /** The unit price for the reference quantity and the day of its price, written: `9,40 € / kg`. */
   pricedAt(shown: string, since: string): this {
-    this.#article = { ...this.#article, unitPrice: { outcome: "priced", shown, since } };
+    this.#article = { ...this.#article, unitPrice: pricedUnit(shown, since) };
     return this;
   }
 

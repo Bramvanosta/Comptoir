@@ -1,104 +1,26 @@
-/* The mockup's view 6, the column beside the offers: the `.hero` of the prices of the preferred
-   offer, then its `.foot`. A column is a grid of one column, whose gap Safari 13.1 has. */
-.article-prices {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-12);
-  min-width: 0;
-}
-
-.article-prices-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-12);
-  min-width: 0;
-  padding: var(--space-24);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-12);
-  background: var(--surface);
-  box-shadow: var(--shadow-float);
-}
-
-/* The mockup's `.label`. */
-.article-prices-heading {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--caption-size);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-/* The mockup's `.hero .big`. */
+/* The prices of the preferred offer, in the inspector: Prune A's `Figure`, the line under it, the
+   `PriceChart`, then the form of a new price. */
 .article-prices-current {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--font-display-weight);
-  font-size: var(--figure-xl-size);
-  line-height: 1;
-  letter-spacing: var(--font-display-tracking);
-  font-variant-numeric: tabular-nums;
 }
 
-/* The mockup's `.sub`. */
+/* Prune A's `.pa-isec-text`. */
 .article-prices-since,
 .article-prices-none {
-  margin: 0;
-  color: var(--muted);
-}
-
-/* The mockup's `.foot`. */
-.article-prices-foot {
-  margin: 0;
+  margin: var(--space-8) 0 0;
   color: var(--muted);
   font-size: var(--caption-size);
+  line-height: 19px;
 }
 
-/* The mockup's `.chart`, as wide as the panel; a curve of more points than the panel holds keeps
-   its own width, and the figure scrolls it. */
+.article-prices-since + .price-curve,
+.article-prices-none + .price-curve {
+  margin-top: var(--space-16);
+}
+
+/* The chart, its points the buttons Prune A's `PriceChart` places over it. */
 .price-curve {
   margin: 0;
-  overflow-x: auto;
-}
-
-/* The steps and their labels, then the points over them, in one place. */
-.price-curve-drawing {
-  display: grid;
-}
-
-.price-curve svg {
-  display: block;
-  grid-area: 1 / 1;
-  overflow: visible;
-}
-
-.price-curve svg:not([data-wide]) {
-  width: 100%;
-  height: auto;
-}
-
-.price-curve-line {
-  fill: none;
-  stroke: var(--seg-1);
-  stroke-width: 3px;
-  stroke-linejoin: round;
-}
-
-.price-curve-line[data-standing="waiting"] {
-  stroke-dasharray: 6 5;
-}
-
-.price-curve text {
-  fill: var(--muted);
-  font-family: var(--font-ui);
-  font-size: var(--micro-size);
-  text-anchor: middle;
-}
-
-/* A point is a button of its own (`TriggerLook.Point`) in the drawing: its focus ring and the
-   target around its mark are drawn past the box that holds it. */
-.price-curve foreignObject {
-  overflow: visible;
 }
 
 /* What a point opens: its amount, then its removal. */
@@ -109,29 +31,12 @@
   row-gap: var(--space-12);
 }
 
-.ui-keys-focus .article-prices-heading:focus {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
-/* The mockup's form: the day alone, then the mockup's `.inline`, the amount and the button on one
-   row, a margin between them: Safari 13.1 has no gap in a flex container. */
+/* The form of a new price: the day and the amount side by side, then the button. */
 .article-prices-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-8);
+  margin-top: var(--space-16);
 }
 
-.article-prices-amount {
-  display: flex;
-  align-items: flex-end;
-}
-
-.article-prices-amount > :not(:first-child) {
-  margin-left: var(--space-8);
-}
-
-.article-prices-amount > .ui-field {
-  flex: 1 1 0;
-  min-width: 0;
+/* The amount, a figure, at the end of its field, as Prune A aligns it. */
+.article-prices-form .ui-field + .ui-field .ui-input {
+  text-align: right;
 }

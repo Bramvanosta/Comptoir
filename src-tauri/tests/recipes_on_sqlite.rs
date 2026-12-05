@@ -1233,7 +1233,10 @@ async fn cpt_07_21_the_uses_of_an_article_name_the_recipes_its_components_are_in
         { "kind": "offer", "id": offer, "name": "Moulin exemple, sac, 25 kg" },
         { "kind": "recipe", "id": tart, "name": "Tarte exemple" },
     ]);
-    assert_eq!(uses, Ok(json!({ "uses": uses_of_the_flour })));
+    assert_eq!(
+        uses,
+        Ok(json!({ "uses": uses_of_the_flour, "recipesShown": "1 recette" }))
+    );
     assert_eq!(
         refused_deletion,
         Err(json!({
