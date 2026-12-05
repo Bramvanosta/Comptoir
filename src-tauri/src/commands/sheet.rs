@@ -85,14 +85,14 @@ fn sheet_of(
         icon: recipe.icon.name().to_string(),
         batch_shown: batch_shown(&recipe.r#yield),
         facts: std::iter::once(batch_fact(recipe))
-            .chain(step_totals_said(&recipe.steps))
+            .chain(step_totals_said(&recipe.steps, &recipe.appliances))
             .collect(),
         bases_shown: shown_count(count_of(bases.len()), "recette", "recettes"),
         bases,
         ingredients_shown: shown_count(count_of(ingredients.len()), "ingrédient", "ingrédients"),
         ingredients,
-        steps: steps_on_its_page(&recipe.steps),
-        step_totals: step_totals_shown(&recipe.steps),
+        steps: steps_on_its_page(&recipe.steps, &recipe.appliances),
+        step_totals: step_totals_shown(&recipe.steps, &recipe.appliances),
         day_shown: day_shown.to_string(),
         print_available: printing == Printing::Available,
     }

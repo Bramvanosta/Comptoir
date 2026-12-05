@@ -137,6 +137,7 @@ fn lines_of_the_set(set: &ExampleData) -> Vec<String> {
                 text: step.text.to_string(),
                 working_time: step.working_time,
                 appliance: step.appliance.map(str::to_string),
+                appliance_id: None,
                 appliance_time: step.appliance_time,
                 resting_time: step.resting_time,
             };

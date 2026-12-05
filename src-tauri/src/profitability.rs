@@ -108,6 +108,8 @@ where
         let read = list_expanded_recipes(ReadRecipePorts {
             recipes: self.recipes,
             ingredients: self.ingredients,
+            // A read expanded carries no step: it reads no appliance.
+            appliances: &(),
         })
         .await?;
         Ok(read.iter().map(recipe_to_cost).collect())
@@ -121,6 +123,7 @@ where
             ReadRecipePorts {
                 recipes: self.recipes,
                 ingredients: self.ingredients,
+                appliances: &(),
             },
             Uuid::from(id).into(),
         )

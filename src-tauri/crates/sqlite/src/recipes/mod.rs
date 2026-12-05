@@ -1,5 +1,6 @@
 //! Recipes on SQLite: the recipes, their components, their steps and their categories, in the
-//! tables `recipe`, `recipe_component`, `recipe_step` and `category` (migrations 0007, 0008, 0010 and 0011),
+//! tables `recipe`, `recipe_component`, `recipe_step` and `category` (migrations 0007, 0008, 0010,
+//! 0011 and 0021),
 //! read and written through the transaction of a unit (`SqliteStores`), and read outside any unit
 //! on the pool of the write unit (`SqliteWriteUnit`). A unit holds the lock of writing from its
 //! first statement (`BEGIN IMMEDIATE`), so a read for a change is a plain read: no other unit writes
@@ -20,8 +21,8 @@ use comptoir_kernel::{Name, Quantity, QuantityWireForm, RatioWireForm};
 use comptoir_recipes::{
     ArticleId, CategoryIcon, CategoryId, ComponentDescription, ListedRecipe, NamedRecipe,
     NestedRecipe, Nesting, Recipe, RecipeAddition, RecipeDescription, RecipeId, RecipeReading,
-    RecipeReplacement, RecipeRepository, Step, StepDescription, StepId, YieldDescription,
-    icon_suggested_for_a_recipe,
+    RecipeReplacement, RecipeRepository, Step, StepDescription, StepId, StepOfARecipe,
+    YieldDescription, icon_suggested_for_a_recipe,
 };
 use serde_json::Value;
 use sqlx::sqlite::SqliteRow;
@@ -452,6 +453,11 @@ impl RecipeReading for SqliteWriteUnit {
     async fn recipes_holding(&self, id: RecipeId) -> Result<Vec<NamedRecipe>, sqlx::Error> {
         holding(self.pool(), id).await
     }
+
+    /// One statement, so one snapshot.
+    async fn steps_with_an_appliance(&self) -> Result<Vec<StepOfARecipe>, sqlx::Error> {
+        steps::with_an_appliance(self.pool()).await
+    }
 }
 
 /// The write lock of the unit keeps the recipe from any other change and from deletion.
@@ -512,6 +518,12 @@ impl RecipeRepository for SqliteStores {
         .fetch_all(self.connection())
         .await?;
         named_in_order(rows)
+    }
+
+    async fn steps_with_an_appliance_for_change(
+        &mut self,
+    ) -> Result<Vec<StepOfARecipe>, sqlx::Error> {
+        steps::with_an_appliance(self.connection()).await
     }
 
     /// A name already used is answered by the unique constraint as a value, the statement doing

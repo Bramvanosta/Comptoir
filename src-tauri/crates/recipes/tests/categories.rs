@@ -12,7 +12,7 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, These
 use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, FieldChange, ObjectChange};
 use comptoir_kernel::{Quantity, Refusal, Unit};
 use comptoir_recipes::testing::{
-    InMemoryIngredients, InMemoryRecipes, a_category, a_component, a_recipe,
+    InMemoryAppliances, InMemoryIngredients, InMemoryRecipes, a_category, a_component, a_recipe,
 };
 use comptoir_recipes::{
     Category, CategoryChange, CategoryChanging, CategoryColour, CategoryField, CategoryIcon,
@@ -194,6 +194,7 @@ impl Given {
         let ports = ReadRecipePorts {
             recipes: &self.unit,
             ingredients: &self.ingredients,
+            appliances: &InMemoryAppliances::default(),
         };
         at_once(read_recipe(ports, id))
             .unwrap_or_else(|e| panic!("the read: {e}"))

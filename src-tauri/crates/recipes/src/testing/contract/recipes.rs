@@ -697,6 +697,7 @@ pub async fn reads_the_loss_of_an_ingredient_expanded_and_through_the_unit_for_a
     let ports = ReadRecipePorts {
         recipes: harness.unit(),
         ingredients: &articles.ingredients,
+        appliances: &articles.appliances,
     };
 
     let expanded = read_expanded_recipe(ports, recipe_id(71, 1)).await;

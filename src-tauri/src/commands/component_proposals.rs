@@ -92,6 +92,8 @@ where
     let recipes = list_expanded_recipes(ReadRecipePorts {
         recipes: ports.recipes,
         ingredients: ports.ingredient_reading,
+        // A read expanded carries no step: it reads no appliance.
+        appliances: &(),
     })
     .await
     .map_err(ErrorDto::database)?;

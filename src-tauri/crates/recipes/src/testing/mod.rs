@@ -1,23 +1,24 @@
 //! For tests only (feature `test-support`): the builders of a recipe and of its components, of a
 //! step and of a category, and the example article, each valid as it is and changed by one call,
-//! and the stores of the recipes and the articles of the ingredients in memory; the contract suites
-//! of the recipes and their components that every adapter of their ports passes (`contract`).
+//! and the stores of the recipes, the articles of the ingredients and the appliances of the venue in
+//! memory; the contract suites of the recipes and their components that every adapter of their
+//! ports passes (`contract`).
 
 pub mod contract;
 mod in_memory;
 mod sheet_reading;
 
-pub use in_memory::{InMemoryIngredients, InMemoryRecipes};
+pub use in_memory::{InMemoryAppliances, InMemoryIngredients, InMemoryRecipes};
 pub use sheet_reading::ScriptedSheetReading;
 
 use comptoir_kernel::{Quantity, Ratio, Refusal, Unit};
 use uuid::Uuid;
 
 use crate::{
-    Article, ArticleId, ArticleType, Category, CategoryColour, CategoryDescription, CategoryIcon,
-    CategoryId, Component, ComponentContent, ComponentDescription, ComponentId, ComponentOutcome,
-    Recipe, RecipeDescription, RecipeId, Step, StepContent, StepDescription, StepId,
-    YieldDescription,
+    ApplianceId, Article, ArticleId, ArticleType, Category, CategoryColour, CategoryDescription,
+    CategoryIcon, CategoryId, Component, ComponentContent, ComponentDescription, ComponentId,
+    ComponentOutcome, Recipe, RecipeDescription, RecipeId, Step, StepContent, StepDescription,
+    StepId, YieldDescription,
 };
 
 /// The identifier of the example article.
@@ -228,6 +229,7 @@ pub fn a_step() -> StepBuilder {
             text: "Abaisser la pâte exemple.".to_string(),
             working_time: None,
             appliance: None,
+            appliance_id: None,
             appliance_time: None,
             resting_time: None,
         },
@@ -258,6 +260,15 @@ impl StepBuilder {
     /// The appliance, by its name, with its time in minutes.
     pub fn using(mut self, appliance: &str, minutes: i64) -> Self {
         self.0.content.appliance = Some(appliance.to_string());
+        self.0.content.appliance_id = None;
+        self.0.content.appliance_time = Some(minutes);
+        self
+    }
+
+    /// The appliance of the venue, by its identifier, with its time in minutes.
+    pub fn using_the_appliance(mut self, id: ApplianceId, minutes: i64) -> Self {
+        self.0.content.appliance = None;
+        self.0.content.appliance_id = Some(id);
         self.0.content.appliance_time = Some(minutes);
         self
     }

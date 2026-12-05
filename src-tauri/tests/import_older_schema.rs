@@ -5,7 +5,9 @@
 //! the menu into a station opened as the application opens it, the export, which holds no venue,
 //! leaves the station with the venue the core makes (CPT-12.5 AC1), with no fixed charge, no
 //! target hourly rate and no production hours (CPT-12.7 AC4), and with no appliance and no price of
-//! the kWh (CPT-11.8 AC5).
+//! the kWh (CPT-11.8 AC5). Brought to the migrations before the appliance of a step, with steps that
+//! name their appliances, opened or imported, every step keeps its name without an appliance
+//! (CPT-11.5 AC5).
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
@@ -856,6 +858,138 @@ async fn cpt_11_8_ac5_an_export_of_m1_is_migrated_with_no_appliance_and_no_price
         }
         database.close().await;
     }
+}
+
+/// The appliance of the venue an export before the appliance of a step holds, named as one of its
+/// steps names its appliance.
+const OVEN: &str = "00000000-0000-4000-8000-0000000005d1";
+
+/// The steps of the tart an export before the appliance of a step holds: each its identifier, its
+/// name of an appliance and its time, the first named as the oven of the venue is, the second as
+/// no appliance is.
+const STEPS_BEFORE_THE_APPLIANCE: [(&str, &str, i64); 2] = [
+    ("00000000-0000-4000-8000-0000000005b1", "Four ventilé", 25),
+    ("00000000-0000-4000-8000-0000000005b2", "Four à sole", 40),
+];
+
+/// The export of the fixture brought to the twentieth migration, the last before the appliance of
+/// a step (CPT-11.5), with the oven and the steps of `STEPS_BEFORE_THE_APPLIANCE`, as the version
+/// before CPT-11.5 would have written it.
+async fn an_export_before_the_appliance_of_a_step(folder: &Path) -> PathBuf {
+    let file = the_older_export(folder).await;
+    let up_to_20 = sqlx::migrate::Migrator::with_migrations(
+        MIGRATIONS
+            .iter()
+            .filter(|migration| migration.version <= 20)
+            .cloned()
+            .collect(),
+    );
+    let options = SqliteConnectOptions::new()
+        .filename(&file)
+        .foreign_keys(true)
+        .journal_mode(SqliteJournalMode::Delete);
+    let mut connection = SqliteConnection::connect_with(&options)
+        .await
+        .expect("the export opens");
+    up_to_20
+        .run(&mut connection)
+        .await
+        .expect("the export at the twentieth migration");
+    sqlx::query(
+        "INSERT INTO appliance (id, name, folded_name, power_numerator, power_denominator, \
+         utilisation_numerator, utilisation_denominator) \
+         VALUES (?, 'Four ventilé', 'four ventile', '6', '1', '100', '1')",
+    )
+    .bind(OVEN)
+    .execute(&mut connection)
+    .await
+    .expect("the oven of the export");
+    for (position, (id, appliance, time)) in (1..).zip(STEPS_BEFORE_THE_APPLIANCE) {
+        sqlx::query(
+            "INSERT INTO recipe_step (id, recipe_id, position, text, appliance, appliance_time) \
+             VALUES (?, ?, ?, 'Cuire.', ?, ?)",
+        )
+        .bind(id)
+        .bind(TART)
+        .bind(position)
+        .bind(appliance)
+        .bind(time)
+        .execute(&mut connection)
+        .await
+        .expect("a step of the export");
+    }
+    connection.close().await.expect("the export closes");
+    file
+}
+
+/// The appliance of each step of the tart, its name without an appliance and its appliance, as the
+/// table holds them.
+async fn step_appliances_kept(
+    database: &Database,
+) -> Vec<(String, Option<String>, Option<String>)> {
+    sqlx::query_as(
+        "SELECT id, appliance, appliance_id FROM recipe_step WHERE recipe_id = ? ORDER BY position",
+    )
+    .bind(TART)
+    .fetch_all(database.pool())
+    .await
+    .expect("the steps")
+}
+
+/// CPT-11.5 AC5: a database before the appliance of a step, whose steps name their appliances, one
+/// as the oven of the venue is named, keeps every step's name without an appliance once opened or
+/// imported: none is linked by the migration, and the tart reads back with its names and their
+/// times, each total under its own name.
+#[tokio::test]
+async fn cpt_11_5_ac5_a_database_before_the_appliance_of_a_step_keeps_every_name_without_an_appliance_once_opened_or_imported()
+ {
+    let folder = TempDir::new().expect("a folder");
+    let file = an_export_before_the_appliance_of_a_step(folder.path()).await;
+    let station = an_empty_station().await;
+    let opened_folder = TempDir::new().expect("a data folder");
+    std::fs::copy(&file, opened_folder.path().join("comptoir.db")).expect("the older database");
+
+    station
+        .database
+        .import_into_empty(&file)
+        .await
+        .expect("the import");
+    let opened = Database::open(opened_folder.path())
+        .await
+        .expect("the older database, migrated");
+
+    let kept: Vec<(String, Option<String>, Option<String>)> = STEPS_BEFORE_THE_APPLIANCE
+        .iter()
+        .map(|(id, appliance, _)| (id.to_string(), Some(appliance.to_string()), None))
+        .collect();
+    assert_eq!(step_appliances_kept(&station.database).await, kept);
+    assert_eq!(step_appliances_kept(&opened).await, kept);
+    let read = json_of(
+        read_recipe_inner(&station.recipes.ports(), id_of(TART))
+            .await
+            .expect("the tart"),
+    );
+    let steps: Vec<(&Value, &Value)> = read["steps"]
+        .as_array()
+        .expect("the steps")
+        .iter()
+        .map(|step| (&step["appliance"], &step["applianceTime"]))
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            (&json!("Four ventilé"), &json!(25)),
+            (&json!("Four à sole"), &json!(40)),
+        ]
+    );
+    assert_eq!(
+        read["stepTotals"]["applianceTimes"],
+        json!([
+            { "appliance": "Four ventilé", "time": 25 },
+            { "appliance": "Four à sole", "time": 40 },
+        ])
+    );
+    opened.close().await;
 }
 
 /// The recipes and the articles of the older export, each by its identifier and its name, as the

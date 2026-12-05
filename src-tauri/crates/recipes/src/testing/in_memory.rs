@@ -4,13 +4,15 @@ use comptoir_kernel::Name;
 use std::cmp::Ordering;
 
 use crate::{
-    Article, ArticleId, Category, CategoryAddition, CategoryDescription, CategoryId,
-    CategoryReading, CategoryReplacement, CategoryRepository, Component, ComponentContent,
-    ComponentDescription, ComponentHeldContent, ComponentId, Ingredient, IngredientReading,
-    Ingredients, ListedRecipe, NamedRecipe, NestedRecipe, Nesting, Recipe, RecipeAddition,
-    RecipeDescription, RecipeId, RecipeReading, RecipeReplacement, RecipeRepository, Step,
-    StepDescription, StepId, YieldDescription,
+    Appliance, ApplianceId, ApplianceReading, Appliances, Article, ArticleId, Category,
+    CategoryAddition, CategoryDescription, CategoryId, CategoryReading, CategoryReplacement,
+    CategoryRepository, Component, ComponentContent, ComponentDescription, ComponentHeldContent,
+    ComponentId, Ingredient, IngredientReading, Ingredients, ListedRecipe, NamedRecipe,
+    NestedRecipe, Nesting, Recipe, RecipeAddition, RecipeDescription, RecipeId, RecipeReading,
+    RecipeReplacement, RecipeRepository, Step, StepDescription, StepId, StepOfARecipe,
+    YieldDescription,
 };
+use comptoir_kernel::folded_for_a_search;
 
 /// The stores of Recipes in memory, as the tables of the database will be: the recipes, the
 /// components and the steps each with its recipe, and the categories, in the order they were kept,
@@ -179,6 +181,27 @@ impl InMemoryRecipes {
         recipes
             .map(|description| self.recipe(description))
             .collect()
+    }
+
+    /// Every step that has an appliance with its recipe, the last kept first, so that the order
+    /// is not the one they were kept in.
+    fn steps_with_an_appliance(&self) -> Result<Vec<StepOfARecipe>, InMemoryFailure> {
+        let mut steps: Vec<StepOfARecipe> = Vec::new();
+        for recipe in self.all()?.iter().rev() {
+            let named = NamedRecipe {
+                id: recipe.id(),
+                name: recipe.name().value().to_string(),
+            };
+            let with_an_appliance = recipe
+                .steps()
+                .iter()
+                .filter(|step| step.appliance().is_some());
+            steps.extend(with_an_appliance.map(|step| StepOfARecipe {
+                recipe: named.clone(),
+                step: step.clone(),
+            }));
+        }
+        Ok(steps)
     }
 
     fn listed(&self) -> Result<Vec<ListedRecipe>, InMemoryFailure> {
@@ -458,6 +481,12 @@ impl RecipeRepository for InMemoryRecipes {
     }
 
     /// As the table: a name belongs to one recipe, then an identifier is never met twice.
+    async fn steps_with_an_appliance_for_change(
+        &mut self,
+    ) -> Result<Vec<StepOfARecipe>, InMemoryFailure> {
+        self.steps_with_an_appliance()
+    }
+
     async fn add_recipe(&mut self, recipe: &Recipe) -> Result<RecipeAddition, InMemoryFailure> {
         self.in_a_category_kept(recipe)?;
         if self.named(recipe.name())?.is_some() {
@@ -600,7 +629,7 @@ impl RecipeRepository for InMemoryRecipes {
         self.each_step_at_its_own_position(recipe_id)
     }
 
-    /// Writes the text and the times alone, as the table does.
+    /// Writes the text, the times and the appliance alone, as the table does.
     async fn replace_step(
         &mut self,
         recipe_id: RecipeId,
@@ -778,6 +807,10 @@ impl RecipeReading for InMemoryWriteUnit<InMemoryRecipes> {
     async fn recipes_holding(&self, id: RecipeId) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
         self.stores().holding(id)
     }
+
+    async fn steps_with_an_appliance(&self) -> Result<Vec<StepOfARecipe>, InMemoryFailure> {
+        self.stores().steps_with_an_appliance()
+    }
 }
 
 /// The articles of Purchasing as the recipes read them, inside a unit and outside any, as a test
@@ -839,5 +872,72 @@ impl IngredientReading for InMemoryIngredients {
     ) -> Result<Vec<Ingredient>, InMemoryFailure> {
         let ingredients = each_once(ids).map(|id| self.of_component(id).map(Ingredient::from));
         ingredients.collect()
+    }
+}
+
+/// The appliances of the venue as the recipes read them, inside a unit and outside any, as a test
+/// tells them: none until a test keeps one. It reads nothing of the stores it is given, where the
+/// app crate's reads the appliances of Profitability. Keeping an appliance again under its
+/// identifier is how a test renames it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InMemoryAppliances {
+    appliances: Vec<Appliance>,
+}
+
+impl InMemoryAppliances {
+    /// These appliances, and this one too, in the place of the one that had its identifier.
+    pub fn holding_appliance(mut self, appliance: Appliance) -> Self {
+        self.appliances.retain(|kept| kept.id != appliance.id);
+        self.appliances.push(appliance);
+        self
+    }
+
+    fn find(&self, id: ApplianceId) -> Option<&Appliance> {
+        self.appliances.iter().find(|appliance| appliance.id == id)
+    }
+}
+
+/// In memory the units run one after the other: nothing renames an appliance meanwhile.
+impl<S> Appliances<S> for InMemoryAppliances {
+    type Error = InMemoryFailure;
+
+    async fn find_appliance(
+        &self,
+        _: &mut S,
+        id: ApplianceId,
+    ) -> Result<Option<Appliance>, InMemoryFailure> {
+        Ok(self.find(id).cloned())
+    }
+
+    /// The names told apart as Profitability tells them, without their accents and in lower case.
+    async fn find_appliance_named(
+        &self,
+        _: &mut S,
+        name: &Name,
+    ) -> Result<Option<Appliance>, InMemoryFailure> {
+        let folded = folded_for_a_search(name.value());
+        Ok(self
+            .appliances
+            .iter()
+            .find(|appliance| folded_for_a_search(appliance.name.value()) == folded)
+            .cloned())
+    }
+}
+
+impl ApplianceReading for InMemoryAppliances {
+    type Error = InMemoryFailure;
+
+    async fn appliances_of_steps(
+        &self,
+        ids: &[ApplianceId],
+    ) -> Result<Vec<Appliance>, InMemoryFailure> {
+        let appliances = each_once(ids).map(|id| {
+            self.find(id).cloned().ok_or_else(|| {
+                failure(format!(
+                    "a step is kept in memory without its appliance {id}"
+                ))
+            })
+        });
+        appliances.collect()
     }
 }
