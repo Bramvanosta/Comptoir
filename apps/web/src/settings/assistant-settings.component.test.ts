@@ -7,6 +7,7 @@ import {
   aShownChange,
   THIS_STATION,
 } from "../testing/journal-change-builder.ts";
+import { roomAcross, roomDown } from "../testing/geometry.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples: a fictional key and its ending, as the core answers them; a fictional assistant, its
@@ -254,4 +255,13 @@ test("CPT-24.2, CPT-25.28 AC3: Remplacer… shows the field of the key again, th
   await expect(
     page.getByText("Dans le trousseau de ce Mac, se termine par 7Qa2", { exact: true }),
   ).toBeVisible();
+});
+
+test("Recette rc.5, entry 1: Copier stands apart from the entry it copies", async ({ page }) => {
+  await openWith(page, KEPT, "copy-apart");
+
+  const copy = page.getByRole("button", { name: "Copier" });
+  const entry = page.getByText('"comptoir": {', { exact: false });
+
+  expect(await roomDown(copy, entry)).toBe(8);
 });

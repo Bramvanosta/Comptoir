@@ -108,7 +108,7 @@
 
 /* The entry to paste into an assistant, in the font of code. */
 .settings-entry {
-  margin: 0;
+  margin-bottom: 0;
   padding: var(--space-12) 14px;
   overflow-x: auto;
   border-radius: var(--radius-10);
