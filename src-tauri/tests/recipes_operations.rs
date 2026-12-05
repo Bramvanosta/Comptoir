@@ -4,7 +4,9 @@
 //! that is not about HTTP, on the ports the route tests kept in memory: the articles of Purchasing
 //! are those `InMemoryIngredients` is told. A refusal is the typed error the command answers; what
 //! the types of the bindings refuse is unreadable arguments, refused before any operation runs.
-//! Every write is by the person at the station, the actor the ports are composed with.
+//! Every write is by the person at the station, the actor the ports are composed with. The
+//! duplication of a sold recipe (`duplicate_recipe_inner`, CPT-13.6) runs on the port of the
+//! sales in memory, which journals a sale of the copy per channel the tart is sold on.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod costs_support;
@@ -16,13 +18,14 @@ use comptoir_journal::{ActorKind, ChangeAction};
 use comptoir_kernel::{Amount, Quantity, Ratio, Unit};
 use comptoir_lib::commands::{
     change_recipe_inner, change_recipe_on_its_page_inner, create_category_inner,
-    create_recipe_inner, list_recipes_inner, list_shown_recipes_inner, read_expanded_recipe_inner,
-    read_recipe_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner,
+    create_recipe_inner, delete_recipe_inner, duplicate_recipe_inner, list_recipes_inner,
+    list_shown_recipes_inner, read_expanded_recipe_inner, read_recipe_inner,
+    read_recipe_on_its_page_inner, read_recipe_uses_inner,
 };
 use comptoir_lib::contract::{RecipeChange, RecipeCreation, RecipeFilter};
 use comptoir_purchasing::testing::{a_purchase_price, a_supplier, an_article, an_offer};
-use comptoir_recipes::testing::{a_category, a_component, a_recipe};
-use comptoir_recipes::{CategoryColour, CategoryIcon};
+use comptoir_recipes::testing::{InMemoryRecipeSales, a_category, a_component, a_recipe};
+use comptoir_recipes::{CategoryColour, CategoryIcon, ChannelId, NamedChannel};
 use costs_support::Kept;
 use recipes_support::{
     FIRST_CREATED, FLOUR, InMemory, JAM, SECOND_CREATED, TART, THIRD_CREATED, TheseIds, UNKNOWN,
@@ -1887,4 +1890,138 @@ async fn a_new_name_or_a_new_category_keeps_the_icon_and_a_copy_keeps_the_icon_o
 
     assert_eq!(renamed["icon"], "macaron");
     assert_eq!(copy["icon"], "macaron");
+}
+
+// Duplicating a sold recipe (CPT-13.6).
+
+/// The channels the port of the sales says the tart is sold on: Salon de thé, Marché, Commande.
+fn the_three_channels() -> [NamedChannel; 3] {
+    [
+        (0x0c01, "Salon de th\u{E9}"),
+        (0x0c03, "March\u{E9}"),
+        (0x0c02, "Commande"),
+    ]
+    .map(|(last, name)| NamedChannel {
+        id: ChannelId::from(recipes_support::example_id(last)),
+        name: name.to_string(),
+    })
+}
+
+/// The example tart, sold where the port of the sales says: the identifier 4.
+async fn a_tart_sold(sales: InMemoryRecipeSales) -> InMemory {
+    let mut station = InMemory::with_a_tart().await;
+    station.sales = sales;
+    station
+}
+
+/// The writes of the sales the journal holds, each by its channel and its product.
+fn sale_writes(station: &InMemory) -> Vec<(ActorKind, ChangeAction, Value, Value)> {
+    let writes = station.writes().into_iter();
+    writes
+        .filter(|write| write.object_kind == "sale")
+        .map(|write| {
+            let after = |name: &str| {
+                let field = write.fields.iter().find(|field| field["name"] == name);
+                field.map_or(Value::Null, |field| field["after"].clone())
+            };
+            (
+                write.actor,
+                write.action,
+                after("channelId"),
+                after("productId"),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn cpt_13_6_ac1_the_copy_of_the_tart_sold_on_three_channels_is_sold_on_the_three_through_the_operation_each_sale_journaled_by_the_person()
+ {
+    let sales =
+        InMemoryRecipeSales::default().sold_on(id_of(&id(TART)).into(), &the_three_channels());
+    let station = a_tart_sold(sales).await;
+
+    let copy = station
+        .call(duplicate_recipe_inner(&station.ports(), id_of(&id(TART))))
+        .await
+        .expect("the copy");
+
+    let [salon, market, order] = the_three_channels();
+    let sold = |channel: &NamedChannel| {
+        (
+            ActorKind::Person,
+            ChangeAction::Created,
+            json!(channel.id.to_string()),
+            copy["id"].clone(),
+        )
+    };
+    assert_eq!(
+        sale_writes(&station),
+        [sold(&order), sold(&market), sold(&salon)]
+    );
+    let kinds: Vec<String> = station
+        .writes()
+        .into_iter()
+        .map(|write| write.object_kind)
+        .collect();
+    assert_eq!(kinds.last().map(String::as_str), Some("sale"));
+}
+
+#[tokio::test]
+async fn cpt_13_6_ac2_ac3_each_sale_of_the_copy_names_the_copy_and_the_tart_stays_sold_where_it_was()
+ {
+    let sales =
+        InMemoryRecipeSales::default().sold_on(id_of(&id(TART)).into(), &the_three_channels());
+    let station = a_tart_sold(sales).await;
+
+    let copy = station
+        .call(duplicate_recipe_inner(&station.ports(), id_of(&id(TART))))
+        .await
+        .expect("the copy");
+    let deletion = station
+        .call(delete_recipe_inner(&station.ports(), id_of(&id(TART))))
+        .await;
+
+    assert!(
+        sale_writes(&station)
+            .iter()
+            .all(|(_, _, _, product)| *product == copy["id"] && *product != json!(id(TART)))
+    );
+    let refusal = deletion.expect_err("the tart is sold");
+    assert_eq!(refusal["kind"], "recipe_sold");
+    assert_eq!(
+        refusal["data"]["channels"].as_array().map(Vec::len),
+        Some(3)
+    );
+}
+
+#[tokio::test]
+async fn cpt_13_6_ac4_a_recipe_sold_on_no_channel_gives_a_copy_sold_on_none_and_no_sale_is_journaled()
+ {
+    let station = InMemory::with_a_tart().await;
+
+    let copy = station
+        .call(duplicate_recipe_inner(&station.ports(), id_of(&id(TART))))
+        .await;
+
+    assert!(copy.is_ok(), "the copy: {copy:?}");
+    assert_eq!(sale_writes(&station), []);
+}
+
+#[tokio::test]
+async fn cpt_13_6_ac4_a_duplication_whose_copy_of_the_sales_is_refused_answers_a_failure_and_keeps_neither_the_copy_nor_any_entry()
+ {
+    let sales = InMemoryRecipeSales::default()
+        .sold_on(id_of(&id(TART)).into(), &the_three_channels())
+        .refusing_copies("the article \"Bo\u{EE}te exemple\" cannot pack a product on a channel");
+    let station = a_tart_sold(sales).await;
+    let (entries, listed) = (station.entry_count(), listed_ids(&station).await);
+
+    let copy = station
+        .call(duplicate_recipe_inner(&station.ports(), id_of(&id(TART))))
+        .await;
+
+    assert_eq!(copy.expect_err("a failure")["kind"], "database");
+    assert_eq!(station.entry_count(), entries);
+    assert_eq!(listed_ids(&station).await, listed);
 }

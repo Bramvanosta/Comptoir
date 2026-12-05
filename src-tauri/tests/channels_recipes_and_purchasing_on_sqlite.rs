@@ -4,8 +4,10 @@
 //! (`SalesOfProfitability`), so that the operations of Recipes and Purchasing refuse with the
 //! channels, each once in the order of their names, never with the failure of a foreign key. The
 //! cases where two writes meet run two units on two connections, the first holding the lock of
-//! writing until the second asks for it (`comptoir_sqlite::testing`). Examples of a fictional tea
-//! room.
+//! writing until the second asks for it (`comptoir_sqlite::testing`). The duplication of a sold
+//! recipe through its operation (CPT-13.6): the copy sold where the original is, at its prices,
+//! with its rates of its own and its packaging, each sale journaled in the unit of the copy.
+//! Examples of a fictional tea room.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
@@ -19,17 +21,19 @@ use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, Ratio};
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
-    change_article_inner, change_recipe_inner, create_channel_inner, delete_article_inner,
-    delete_recipe_inner, read_article_inner, read_recipe_inner, sell_product_inner,
-    stop_selling_inner,
+    change_article_inner, change_channel_inner, change_packaging_quantity_inner,
+    change_recipe_inner, change_selling_price_inner, create_channel_inner, delete_article_inner,
+    delete_recipe_inner, duplicate_recipe_inner, read_article_inner, read_recipe_inner,
+    sell_product_inner, stop_selling_inner,
 };
 use comptoir_lib::contract::ErrorDto;
 use comptoir_lib::purchasing::{Purchasing, WhatUsesAnArticle};
 use comptoir_lib::recipes::{Recipes, RecipesAndPurchasing};
 use comptoir_lib::sales::SalesOfProfitability;
 use comptoir_profitability::{
-    AddPackagingPorts, AddPackagingRequest, Product, SaleOutcome, SaleReading, SellProductPorts,
-    SellProductRequest, add_packaging, sell_product,
+    AddPackagingPorts, AddPackagingRequest, ChannelId, Product, Sale, SaleOutcome, SaleReading,
+    SellProductPorts, SellProductRequest, VatRateOnAChannel, VatRatePorts, add_packaging,
+    read_product_vat_rate, sell_product,
 };
 use comptoir_purchasing::{
     ArticleChange, ArticleType, ChangeArticleOutcome, ChangeArticlePorts, ChangeArticleRequest,
@@ -165,6 +169,85 @@ impl Composed {
         sell_product_inner(&self.on.ports().await, channel, arguments(sale))
             .await
             .unwrap_or_else(|e| panic!("the sale: {e:?}"));
+    }
+
+    /// Sells the product on the channel through the operation at a price, with a rate of its own,
+    /// blank for none, packed in these articles at these quantities per piece.
+    async fn sell_at(
+        &self,
+        channel: Uuid,
+        product: Value,
+        price: &str,
+        vat_rate: &str,
+        packaging: &[(Uuid, &str)],
+    ) {
+        let sale = json!({
+            "product": product,
+            "price": price,
+            "vatRate": vat_rate,
+            "packaging": packaging
+                .iter()
+                .map(|(article, quantity)| json!({ "articleId": article, "quantityPerPiece": quantity }))
+                .collect::<Vec<Value>>(),
+        });
+        sell_product_inner(&self.on.ports().await, channel, arguments(sale))
+            .await
+            .unwrap_or_else(|e| panic!("the sale: {e:?}"));
+    }
+
+    /// Duplicates the recipe through its operation: the identifier of the copy.
+    async fn duplicate(&self, recipe: Uuid) -> Uuid {
+        let copy = duplicate_recipe_inner(&self.recipes.ports(), recipe).await;
+        id_of(&copy.unwrap_or_else(|e| panic!("the copy: {e:?}")).id)
+    }
+
+    /// The sales of the recipe, read outside any unit, in the order of their channels' identifiers.
+    async fn sales_of_recipe(&self, recipe: Uuid) -> Vec<Sale> {
+        let product = Product::Recipe(recipe.into());
+        let sales = SaleReading::sales_of_product(self.unit(), product).await;
+        let mut sales = sales.expect("the sales");
+        sales.sort_by_key(|sale| sale.channel_id().to_string());
+        sales
+    }
+
+    /// The VAT rate of the recipe on the channel, read outside any unit.
+    async fn rate_of(&self, recipe: Uuid, channel: Uuid) -> VatRateOnAChannel {
+        let ports = VatRatePorts {
+            venue: self.unit(),
+            channels: self.unit(),
+            sales: self.unit(),
+        };
+        let read = read_product_vat_rate(
+            ports,
+            ChannelId::from(channel),
+            Product::Recipe(recipe.into()),
+        );
+        let read = read.await.expect("the read");
+        read.unwrap_or_else(|refusal| panic!("{}", refusal.message))
+            .rate
+    }
+
+    /// The entries of the sales of the recipe, each by its actor's kind and its station, in their
+    /// order.
+    async fn sale_entries_of(&self, recipe: Uuid) -> Vec<(String, String, String)> {
+        let rows: Vec<(String, String, String, String)> = sqlx::query_as(
+            "SELECT actor_kind, station_id, action, fields FROM change_entry \
+             WHERE object_kind = 'sale' ORDER BY recording_number",
+        )
+        .fetch_all(self.on.database.pool())
+        .await
+        .expect("the entries");
+        let names_the_recipe = |fields: &str| {
+            let fields: Value = serde_json::from_str(fields).expect("the fields");
+            let fields = fields.as_array().expect("a list").clone();
+            fields.iter().any(|field| {
+                field["name"] == json!("productId") && field["after"] == json!(recipe.to_string())
+            })
+        };
+        rows.into_iter()
+            .filter(|(_, _, _, fields)| names_the_recipe(fields))
+            .map(|(actor, station, action, _)| (actor, station, action))
+            .collect()
     }
 
     async fn stop(&self, channel: Uuid, product: Value) {
@@ -547,4 +630,190 @@ async fn ac4_a_change_that_holds_the_article_first_makes_it_an_ingredient_and_th
     assert_eq!(packaging, Err(SaleOutcome::NotPackaging));
     let read = station.article_read(a_box).await.expect("the box");
     assert_eq!(read["type"], json!("ingredient"));
+}
+
+/// The channels Salon de thé, Commande and Marché, created in that order, each at 5,5 % by default.
+async fn the_three_channels(station: &Composed) -> [Uuid; 3] {
+    let mut channels = [Uuid::nil(); 3];
+    for (at, name) in ["Salon de th\u{E9}", "Commande", "March\u{E9}"]
+        .iter()
+        .enumerate()
+    {
+        let channel = station.channel(name).await;
+        let default_rate = arguments(json!({ "defaultVatRate": "5,5" }));
+        change_channel_inner(&station.on.ports().await, channel, default_rate)
+            .await
+            .unwrap_or_else(|e| panic!("the rate: {e:?}"));
+        channels[at] = channel;
+    }
+    channels
+}
+
+/// A sale by its channel, its price, its rate of its own and its packaging, each as written.
+type WhatIsSold = (String, String, Option<String>, Vec<(String, String)>);
+
+/// What a sale is, without its identifiers: its channel, its price, its rate of its own, and the
+/// articles of its packaging with their quantities per piece.
+fn what_is_sold(sales: &[Sale]) -> Vec<WhatIsSold> {
+    sales
+        .iter()
+        .map(|sale| {
+            (
+                sale.channel_id().to_string(),
+                format!("{:?}", sale.price()),
+                sale.vat_rate().map(|rate| format!("{rate:?}")),
+                sale.packaging()
+                    .iter()
+                    .map(|packed| {
+                        let quantity = format!("{:?}", packed.quantity_per_piece);
+                        (packed.article_id.to_string(), quantity)
+                    })
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+/// CPT-13.6 AC1: the tart sold on Salon de thé, Commande and Marché, duplicated through its
+/// operation: the copy is sold on the three at the same prices, under sales of its own, and the
+/// journal holds each sale of the copy, created by the person at the station.
+#[tokio::test]
+async fn cpt_13_6_ac1_the_copy_of_the_tart_sold_on_three_channels_is_sold_on_the_three_at_the_same_prices_each_sale_journaled_by_the_person_at_the_station()
+ {
+    let station = Composed::new().await;
+    let [salon, commande, marche] = the_three_channels(&station).await;
+    let tart = station.tart().await;
+    station
+        .sell_at(salon, a_recipe(tart), "3,50", "", &[])
+        .await;
+    station
+        .sell_at(commande, a_recipe(tart), "4,20", "", &[])
+        .await;
+    station
+        .sell_at(marche, a_recipe(tart), "4,00", "", &[])
+        .await;
+
+    let copy = station.duplicate(tart).await;
+
+    let (sold, copied) = (
+        station.sales_of_recipe(tart).await,
+        station.sales_of_recipe(copy).await,
+    );
+    assert_eq!(what_is_sold(&copied), what_is_sold(&sold));
+    assert_eq!(copied.len(), 3);
+    assert!(
+        copied
+            .iter()
+            .all(|sale| !sold.iter().any(|kept| kept.id() == sale.id()))
+    );
+    let the_station = station
+        .on
+        .database
+        .kept_station()
+        .await
+        .expect("the station")
+        .expect("a station made")
+        .uuid()
+        .to_string();
+    let created = ("person".to_string(), the_station, "created".to_string());
+    assert_eq!(station.sale_entries_of(copy).await, vec![created; 3]);
+    assert!(station.recipe_read(copy).await.is_ok());
+}
+
+/// CPT-13.6 AC2: the tart given 10 % of its own on Marché, and the box as packaging on Commande
+/// and Marché: the copy has the same rate and the same packaging, and takes the 5,5 % of the
+/// channel on the others.
+#[tokio::test]
+async fn cpt_13_6_ac2_the_copy_has_the_rate_of_its_own_on_marche_the_box_on_commande_and_marche_and_the_default_rate_elsewhere()
+ {
+    let station = Composed::new().await;
+    let [salon, commande, marche] = the_three_channels(&station).await;
+    let tart = station.tart().await;
+    let a_box = station.a_box().await;
+    station
+        .sell_at(salon, a_recipe(tart), "3,50", "", &[])
+        .await;
+    station
+        .sell_at(commande, a_recipe(tart), "4,20", "", &[(a_box, "1")])
+        .await;
+    station
+        .sell_at(marche, a_recipe(tart), "4,00", "10", &[(a_box, "2")])
+        .await;
+
+    let copy = station.duplicate(tart).await;
+
+    let tens = Ratio::of(10, 1);
+    let default = Ratio::of(11, 2);
+    assert_eq!(
+        station.rate_of(copy, marche).await,
+        VatRateOnAChannel::OfItsOwn(tens)
+    );
+    for channel in [salon, commande] {
+        assert_eq!(
+            station.rate_of(copy, channel).await,
+            VatRateOnAChannel::FromTheChannel(default.clone())
+        );
+    }
+    let copied = station.sales_of_recipe(copy).await;
+    assert_eq!(
+        what_is_sold(&copied),
+        what_is_sold(&station.sales_of_recipe(tart).await)
+    );
+    let boxes_on = |channel: Uuid| {
+        let sale = copied
+            .iter()
+            .find(|sale| sale.channel_id() == ChannelId::from(channel));
+        let sale = sale.expect("a sale of the copy");
+        let articles = sale
+            .packaging()
+            .iter()
+            .map(|packed| Uuid::from(packed.article_id));
+        articles.collect::<Vec<Uuid>>()
+    };
+    assert!(boxes_on(salon).is_empty());
+    assert_eq!(boxes_on(commande), [a_box]);
+    assert_eq!(boxes_on(marche), [a_box]);
+}
+
+/// CPT-13.6 AC3: the copy given another price on Marché and another quantity of the box on
+/// Commande, through their operations: the tart's stay as they were.
+#[tokio::test]
+async fn cpt_13_6_ac3_a_change_of_the_price_or_of_the_packaging_of_the_copy_leaves_the_tart_as_it_was()
+ {
+    let station = Composed::new().await;
+    let [_, commande, marche] = the_three_channels(&station).await;
+    let tart = station.tart().await;
+    let a_box = station.a_box().await;
+    station
+        .sell_at(commande, a_recipe(tart), "4,20", "", &[(a_box, "1")])
+        .await;
+    station
+        .sell_at(marche, a_recipe(tart), "4,00", "10", &[(a_box, "2")])
+        .await;
+    let copy = station.duplicate(tart).await;
+    let before = station.sales_of_recipe(tart).await;
+    let ports = station.on.ports().await;
+
+    let price = arguments(json!({ "price": "4,50" }));
+    change_selling_price_inner(&ports, marche, arguments(a_recipe(copy)), price)
+        .await
+        .unwrap_or_else(|e| panic!("the price: {e:?}"));
+    let quantity = arguments(json!({ "quantityPerPiece": "3" }));
+    change_packaging_quantity_inner(&ports, commande, arguments(a_recipe(copy)), a_box, quantity)
+        .await
+        .unwrap_or_else(|e| panic!("the quantity: {e:?}"));
+
+    assert_eq!(station.sales_of_recipe(tart).await, before);
+    let copied = station.sales_of_recipe(copy).await;
+    let on = |channel: Uuid| {
+        copied
+            .iter()
+            .find(|sale| sale.channel_id() == ChannelId::from(channel))
+            .expect("a sale of the copy")
+    };
+    assert_eq!(on(marche).price(), &Amount::of_cents(450));
+    assert_eq!(
+        on(commande).packaging()[0].quantity_per_piece,
+        Ratio::of(3, 1)
+    );
 }
