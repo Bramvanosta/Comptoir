@@ -97,7 +97,7 @@ A filter chip: a pill with an optional badge, round so its curve follows the pil
 
   // ---------------- Marks ----------------
   { name: "Icon", group: "Marks", height: 110, readme: `
-A Lucide icon, as the application's (packages/ui), stroke 1.75, \`currentColor\`. \`name\` (one of \`Prune.iconNames\`), \`size\` (16 by default), \`label\` (only when the icon alone carries meaning). Areas: \`book-open\`, \`shopping-basket\`, \`trending-up\`, \`history\`. Categories: \`citrus\`, \`cookie\`, \`egg\`, \`cake-slice\`, \`layers\`. Types: \`leaf\`, \`package\`, \`coffee\`.
+An icon of \`icons.json\`, the data of the application's icon package (packages/icons): Lucide's or Comptoir's own, stroke 1.75, \`currentColor\`. \`name\` (one of \`Prune.iconNames\`), \`size\` (16 by default), \`label\` (only when the icon alone carries meaning). Areas: \`book-open\`, \`shopping-basket\`, \`trending-up\`, \`history\`. Categories: \`citrus\`, \`cookie\`, \`egg\`, \`cake-slice\`, \`layers\`. Types: \`leaf\`, \`package\`, \`coffee\`.
 `, preview: `h("div", { className: "pa pa-preview pa-preview-row", style: { color: "var(--fg)" } }, window.Prune.iconNames.map(function (n) { return h("span", { key: n, title: n }, h(P.Icon, { name: n, size: 20 })); }))` },
   { name: "Badge", group: "Marks", height: 90, readme: `
 A coloured square with an icon: what a thing is (a category, a type of article, a channel, an actor). \`hue\` (a hue of the palette), \`icon\`, \`size\` (32 in a row, 24 in a head, 44 to 48 for the object of an inspector or a sheet), \`label\` when it stands alone, \`round\` inside a pill (a Chip draws it so).

@@ -393,11 +393,13 @@ each refusal is told by its own. An entry of `recipe-component` gains the field 
 Categories (CPT-07.4, CPT-07.15, CPT-07.20, CPT-07.22, CPT-07.28). The categories of recipes are
 the aggregate `Category` of Recipes (`domain/category.rs`), in the table `category` (migration
 `0010_create_category.sql`): a name (the kernel's `Name`, unique once folded), a colour and an
-icon each from a closed set of the domain (`CategoryColour`, `CategoryIcon`, checked by the
-table too), and a place in a total order. The colours are the category colours of the palette,
-named by their hue (`--hue-amber`, `--hue-gold`, `--hue-copper`, `--hue-rose`,
-`--hue-lavender`), the domain's keys matching the badge's; the icons are Lucide names the
-interface maps to their imports. The places are dense from 1 (`CategoryOrder`,
+icon each from a set of the domain (`CategoryColour`, `CategoryIcon`), and a place in a total
+order. Since CPT-25.8 the colours are eight hues of the palette, named by their hue
+(`--hue-gold`, `--hue-amber`, `--hue-copper`, `--hue-rose`, `--hue-lavender`, `--hue-green`,
+`--hue-blue`, `--hue-slate`), the domain's keys matching the badge's and checked by the table
+too; the icon is a key of the catalogue of `packages/icons` or `layers`, the icon of the bases
+outside it (`CategoryIcon::of`), checked by the application and no longer by the table, and the
+interface draws a key it does not know as the layers. The places are dense from 1 (`CategoryOrder`,
 `domain/category_order.rs`, holds their rules): a new category is placed last, and a move writes
 every place that changes. SQLite checks a unique constraint at each row a statement writes, so a
 move first lifts the categories it moves above every place, then sets each at its new place; the
@@ -699,12 +701,19 @@ list confined by an ancestor that clips and is a containing block, its `z-index`
 local stacking context) went with CPT-23.13, which portals the list into the `OverlayLayer`; the
 view `select-open-in-scrolling-area` stays.
 
-Shared components of the screens (CPT-05.4). Icons come from `lucide-react`, one icon per
-import (`lucide-react/icons/<name>`, never the package's barrel), through
-`packages/ui/src/icons.tsx`; Biome's `noRestrictedImports` refuses `lucide-react`,
-`lucide-react/icons`, `lucide-react/dynamic` and `lucide-react/dynamicIconImports`
-everywhere, the override of the component tests repeating them, since an override's
-options replace those of the top level; a component that takes an icon takes the type `Icon`. A colour
+Shared components of the screens (CPT-05.4). Since CPT-25.2 every icon, of the interface and of
+the catalogue, is drawn by `Icon` of `packages/icons` (`@comptoir/icons`, a package of its own),
+on a grid of 24 points at a stroke of 1.75 in the colour of its text; `packages/ui` names each
+interface icon once in `src/icons.tsx` (`iconOf`, `iconOfKey` for a key kept as a text), and a
+screen takes them from the entry of `@comptoir/ui`. The package's data (`catalogue.json`, which
+the crate `comptoir-icons` reads for its lexicon, `icons.ts` and `motions.css`) is written by
+`pnpm icons:write` from the reference of Prune A (`docs/design/prune-a/build/icons-package.mjs`),
+never by hand, and `pnpm check:icons`, part of `pnpm check`, fails with the file that differs. An
+icon the package lacks joins `build/icons.mjs` and `icons.json` first. `lucide-react` left the
+workspace with CPT-25.2 (Lucide's paths stay, under `LICENSE-lucide`): Biome's
+`noRestrictedImports` refuses `lucide-react` and every path under it everywhere, the override of
+the component tests repeating it, since an override's options replace those of the top level; a
+component that takes an icon takes the type `Icon`. A colour
 given to a component (the badge of a category or a type) is one of a closed list of token
 names, mapped in CSS through a data attribute, so no colour is ever an inline style. The
 filter chips and the two-way switch are radio groups (the arrows choose, the group is one
@@ -999,7 +1008,12 @@ literal colour, font family or radius, and every other one under `apps/` and
 `packages/` reads its tokens (a face declared by `@font-face` is the one exemption; a
 `style` attribute is read by no tool). A stylesheet is a `.css` file: the check refuses
 one written for a preprocessor (`.pcss`, `.scss`, `.less` and the like), which it would
-not read. The fonts are files of the application, never fetched from elsewhere. A mockup is published as one file, so it carries a copy of the tokens
+not read. Since CPT-25.1 `tokens.css` is written by `pnpm tokens:write` from the tokens of
+Prune A (`docs/design/prune-a/system/project/tokens.json`, which `build/tokens.mjs` writes), the
+application's own tokens kept at its end, and `pnpm check:tokens` fails when the file differs from
+what they write or when a `var(--x)` reads a property no stylesheet declares. The interface is set
+in the system font and the titles and figures in Bricolage Grotesque, the one face served; DM Sans
+left with CPT-25.1. The fonts are files of the application, never fetched from elsewhere. A mockup is published as one file, so it carries a copy of the tokens
 between two markers, written by `pnpm mockups:tokens`, and the check fails when the copy
 differs from the file, when there is not exactly one, in a `<style>`, and when the mockup
 declares a token outside it. The other commands arrive with the tickets that name them.
@@ -1121,7 +1135,12 @@ release build; a debug build takes `com.bramvanosta.comptoir.dev` beside it, or 
 folder `COMPTOIR_DATA_FOLDER` names, so a development run never opens or migrates the real
 data, and no test or automated run may launch the application. A second launch brings the
 first window to the front (single-instance plugin, whose socket depends only on the
-identifier). The window's capabilities grant only the application's own commands (CPT-18.3), and its content
+identifier). The main window opens at 1280 by 800 and is at least 1180 by 720 (CPT-25.6, P-11).
+Since CPT-25.28 and CPT-25.29 the shell builds two more windows of `tauri.conf.json`, on routes
+of the same interface, one of each at most, brought to the front when open and not resizable:
+Réglages (`settings`, 600 by 520) and the notes of an update (`update`, 540 by 262). Each window
+has a capability of its own, which grants only the commands it calls (the list is below, with how
+an operation is added). The window's capabilities grant only the application's own commands (CPT-18.3), and its content
 security policy allows only the application's own files and its IPC. The interface knows it
 ran in the desktop shell by `__TAURI_INTERNALS__` until CPT-05.9 left it one runtime, the
 desktop's.

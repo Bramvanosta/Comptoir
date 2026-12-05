@@ -1,5 +1,8 @@
-// Reads the Lucide icons Comptoir uses out of the lucide-react package of the repository and writes
-// them as data for the design system's Icon component. Run: node docs/design/prune-a/build/icons.mjs <lucide-react dir>
+// Reads the Lucide icons Comptoir uses out of a lucide-react package and writes them, with the drawn
+// ones, as data for the design system's Icon component and the icon package (icons-package.mjs). The
+// workspace has not held lucide-react since CPT-25.2: give the folder of the package unpacked outside
+// the repository, at the version the others were read from (1.74.0).
+// Run: node docs/design/prune-a/build/icons.mjs <lucide-react dir>
 import { readFileSync, writeFileSync } from "node:fs";
 import { DRAWN, LUCIDE_FOOD, OWN } from "./pastry.mjs";
 const dir = process.argv[2];
