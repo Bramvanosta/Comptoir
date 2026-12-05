@@ -122,7 +122,7 @@ async fn the_table_refuses_an_appliance_with_a_name_without_its_time_or_that_no_
     assert_eq!(count, 2);
 }
 
-/// CPT-11.5 AC5: a database at the migrations of M1 and of the appliances (up to 0020), whose steps
+/// CPT-11.5 AC5: a database at the migrations of M1 and of the appliances (up to 0024), whose steps
 /// name their appliances, one of them as an appliance of the venue is named, is migrated: every
 /// step keeps its name without an appliance and its time, read so through the stores, none is
 /// linked by the migration, and no foreign key is broken.
@@ -140,14 +140,14 @@ async fn ac5_a_database_of_m1_whose_steps_name_their_appliances_keeps_every_name
     let before_the_step_appliance = sqlx::migrate::Migrator::with_migrations(
         MIGRATIONS
             .iter()
-            .filter(|migration| migration.version <= 20)
+            .filter(|migration| migration.version <= 24)
             .cloned()
             .collect(),
     );
     before_the_step_appliance
         .run(&pool)
         .await
-        .expect("the migrations up to 0020");
+        .expect("the migrations up to 0024");
     sqlx::query(
         "INSERT INTO recipe (id, name, folded_name, yield_numerator, yield_denominator, \
          yield_unit, yield_noun, icon) VALUES (?, 'Tarte exemple', 'tarte exemple', '8', '1', \

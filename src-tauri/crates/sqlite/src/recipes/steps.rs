@@ -1,4 +1,4 @@
-//! The steps of the recipes on SQLite, in the table `recipe_step` (migrations 0011 and 0021).
+//! The steps of the recipes on SQLite, in the table `recipe_step` (migrations 0011 and 0025).
 
 use comptoir_recipes::{
     NamedRecipe, RecipeId, Step, StepContent, StepDescription, StepId, StepOfARecipe,

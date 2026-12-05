@@ -872,15 +872,15 @@ const STEPS_BEFORE_THE_APPLIANCE: [(&str, &str, i64); 2] = [
     ("00000000-0000-4000-8000-0000000005b2", "Four à sole", 40),
 ];
 
-/// The export of the fixture brought to the twentieth migration, the last before the appliance of
+/// The export of the fixture brought to the twenty-fourth migration, the last before the appliance of
 /// a step (CPT-11.5), with the oven and the steps of `STEPS_BEFORE_THE_APPLIANCE`, as the version
 /// before CPT-11.5 would have written it.
 async fn an_export_before_the_appliance_of_a_step(folder: &Path) -> PathBuf {
     let file = the_older_export(folder).await;
-    let up_to_20 = sqlx::migrate::Migrator::with_migrations(
+    let up_to_24 = sqlx::migrate::Migrator::with_migrations(
         MIGRATIONS
             .iter()
-            .filter(|migration| migration.version <= 20)
+            .filter(|migration| migration.version <= 24)
             .cloned()
             .collect(),
     );
@@ -891,10 +891,10 @@ async fn an_export_before_the_appliance_of_a_step(folder: &Path) -> PathBuf {
     let mut connection = SqliteConnection::connect_with(&options)
         .await
         .expect("the export opens");
-    up_to_20
+    up_to_24
         .run(&mut connection)
         .await
-        .expect("the export at the twentieth migration");
+        .expect("the export at the twenty-fourth migration");
     sqlx::query(
         "INSERT INTO appliance (id, name, folded_name, power_numerator, power_denominator, \
          utilisation_numerator, utilisation_denominator) \

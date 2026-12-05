@@ -5,7 +5,7 @@
 -- without an appliance: the application links the steps of a name to an appliance when a person
 -- asks it to, never a migration.
 --
--- `appliance_id` refers to the table `appliance` (0019), which deletes no row (Q-1105), so the
+-- `appliance_id` refers to the table `appliance` (0023), which deletes no row (Q-1105), so the
 -- foreign key has no cascade and refuses an identifier no appliance has.
 --
 -- SQLite changes no constraint of a table, and the constraint that holds the appliance with its

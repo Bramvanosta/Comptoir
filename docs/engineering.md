@@ -1471,7 +1471,7 @@ number of recipes using each appliance. The read of a recipe carries the applian
 so that its steps, its totals and its sheet say each by its name of now; the totals group a linked
 appliance by its identifier and a name without an appliance by its name, never one with the other.
 On SQLite, `recipe_step` gains `appliance_id`, a foreign key to `appliance` (migration
-`0021_add_appliance_to_recipe_step.sql`, the table made again as `0014` did), the name and the
+`0025_add_appliance_to_recipe_step.sql`, the table made again as `0014` did), the name and the
 identifier never both; every step of M1 keeps its name without an appliance, none linked by the
 migration. The contract suite `step_appliances_contract!` runs on both adapters. Until CPT-11.9
 composes Recipes with Profitability, the application answers that the venue has no appliance
