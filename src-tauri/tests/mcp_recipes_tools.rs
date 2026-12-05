@@ -111,6 +111,11 @@ impl Station {
                     unit: Unit::Kilogram,
                 },
                 pack_name: None,
+                brand: None,
+                range: None,
+                label: None,
+                link: None,
+                note: None,
             },
         )
         .await

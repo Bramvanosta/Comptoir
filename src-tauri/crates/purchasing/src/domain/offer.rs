@@ -4,6 +4,7 @@ use comptoir_kernel::{Quantity, Refusal};
 use uuid::Uuid;
 
 use super::article::ArticleId;
+use super::offer_details::{OfferDetail, OfferDetails};
 use super::pack::{Pack, PackDefinitionOutcome, PackDescription};
 use super::supplier::SupplierId;
 
@@ -37,26 +38,66 @@ pub enum OfferField {
     PackSize,
     PackName,
     IsPreferred,
+    Brand,
+    Range,
+    Label,
+    Link,
+    Note,
 }
 
 impl OfferField {
     /// Every field, in the order the change journal lists them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 10] = [
         Self::ArticleId,
         Self::SupplierId,
         Self::PackSize,
         Self::PackName,
         Self::IsPreferred,
+        Self::Brand,
+        Self::Range,
+        Self::Label,
+        Self::Link,
+        Self::Note,
     ];
+
+    /// The field of a detail of the offer.
+    fn of_detail(detail: OfferDetail) -> Self {
+        match detail {
+            OfferDetail::Brand => Self::Brand,
+            OfferDetail::Range => Self::Range,
+            OfferDetail::Label => Self::Label,
+            OfferDetail::Link => Self::Link,
+            OfferDetail::Note => Self::Note,
+        }
+    }
 }
 
-/// Why an offer is refused: its pack is not one.
+/// Every detail of an offer, in the order of their fields.
+const DETAILS: [OfferDetail; 5] = [
+    OfferDetail::Brand,
+    OfferDetail::Range,
+    OfferDetail::Label,
+    OfferDetail::Link,
+    OfferDetail::Note,
+];
+
+/// Why an offer is refused: its pack is not one, or a detail of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OfferDefinitionOutcome {
     /// `invalid_pack_size`: the size is not above zero.
     InvalidPackSize,
     /// `invalid_pack_name`: the name is not one line of 60 characters at most.
     InvalidPackName,
+    /// `invalid_brand`: the brand is not one line of 60 characters at most.
+    InvalidBrand,
+    /// `invalid_range`: the range is not one line of 60 characters at most.
+    InvalidRange,
+    /// `invalid_label`: the label is not one line of 60 characters at most.
+    InvalidLabel,
+    /// `invalid_link`: the link is not the address of a page on the web.
+    InvalidLink,
+    /// `invalid_note`: the note is not one line of 120 characters at most.
+    InvalidNote,
 }
 
 impl OfferDefinitionOutcome {
@@ -65,6 +106,23 @@ impl OfferDefinitionOutcome {
         match self {
             Self::InvalidPackSize => OfferField::PackSize,
             Self::InvalidPackName => OfferField::PackName,
+            Self::InvalidBrand => OfferField::Brand,
+            Self::InvalidRange => OfferField::Range,
+            Self::InvalidLabel => OfferField::Label,
+            Self::InvalidLink => OfferField::Link,
+            Self::InvalidNote => OfferField::Note,
+        }
+    }
+}
+
+impl From<OfferDetail> for OfferDefinitionOutcome {
+    fn from(detail: OfferDetail) -> Self {
+        match detail {
+            OfferDetail::Brand => Self::InvalidBrand,
+            OfferDetail::Range => Self::InvalidRange,
+            OfferDetail::Label => Self::InvalidLabel,
+            OfferDetail::Link => Self::InvalidLink,
+            OfferDetail::Note => Self::InvalidNote,
         }
     }
 }
@@ -91,14 +149,21 @@ pub struct OfferDescription {
     pub pack_name: Option<String>,
     /// Whether it is the preferred offer of its article.
     pub is_preferred: bool,
+    /// Its brand, range, label, link and note, as given: each is checked.
+    pub details: OfferDetails,
 }
 
-/// What a person changes of the pack of an offer: only the fields given change. A name given as
-/// `Some(None)`, or empty, is removed.
+/// What a person changes of an offer, its pack and its details: only the fields given change. A
+/// name or a detail given as `Some(None)`, or empty, is removed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct PackChange {
+pub struct OfferChange {
     pub pack_size: Option<Quantity>,
     pub pack_name: Option<Option<String>>,
+    pub brand: Option<Option<String>>,
+    pub range: Option<Option<String>>,
+    pub label: Option<Option<String>>,
+    pub link: Option<Option<String>>,
+    pub note: Option<Option<String>>,
 }
 
 /// The offer once changed, with the fields whose value differs.
@@ -115,6 +180,18 @@ fn pack_of(description: PackDescription) -> Result<Pack, Refusal<OfferDefinition
     })
 }
 
+fn details_of(given: OfferDetails) -> Result<OfferDetails, Refusal<OfferDefinitionOutcome>> {
+    OfferDetails::define(given).map_err(|refusal| Refusal {
+        outcome: refusal.outcome.into(),
+        message: refusal.message,
+    })
+}
+
+/// A detail as a change gives it, or as it was when the change does not name it.
+fn given_or(given: Option<Option<String>>, was: Option<&str>) -> Option<String> {
+    given.unwrap_or_else(|| was.map(str::to_string))
+}
+
 /// What ties an article to a supplier that sells it: a pack, and whether it is the preferred offer
 /// of its article, the one the computation uses. Never changed: a change gives another offer. That
 /// an article with offers has exactly one preferred offer is held by `ArticleOffers`, which alone
@@ -126,6 +203,7 @@ pub struct Offer {
     supplier_id: SupplierId,
     pack: Pack,
     is_preferred: bool,
+    details: OfferDetails,
 }
 
 impl Offer {
@@ -135,12 +213,14 @@ impl Offer {
             size: description.pack_size,
             name: description.pack_name,
         })?;
+        let details = details_of(description.details)?;
         Ok(Self {
             id: description.id,
             article_id: description.article_id,
             supplier_id: description.supplier_id,
             pack,
             is_preferred: description.is_preferred,
+            details,
         })
     }
 
@@ -160,16 +240,21 @@ impl Offer {
         &self.pack
     }
 
+    /// Its brand, range, label, link and note.
+    pub fn details(&self) -> &OfferDetails {
+        &self.details
+    }
+
     /// Whether it is the preferred offer of its article.
     pub fn is_preferred(&self) -> bool {
         self.is_preferred
     }
 
-    /// This offer with the pack a change gives, and which of its fields differ: none when every
-    /// field given has the value it had, and the offer is then this one.
+    /// This offer with the pack and the details a change gives, and which of its fields differ:
+    /// none when every field given has the value it had, and the offer is then this one.
     pub fn changed_by(
         &self,
-        change: PackChange,
+        change: OfferChange,
     ) -> Result<OfferChanging, Refusal<OfferDefinitionOutcome>> {
         let pack = pack_of(PackDescription {
             size: change.pack_size.unwrap_or_else(|| self.pack.size().clone()),
@@ -177,18 +262,33 @@ impl Offer {
                 .pack_name
                 .unwrap_or_else(|| self.pack.name().map(str::to_string)),
         })?;
+        let was = &self.details;
+        let details = details_of(OfferDetails {
+            brand: given_or(change.brand, was.brand.as_deref()),
+            range: given_or(change.range, was.range.as_deref()),
+            label: given_or(change.label, was.label.as_deref()),
+            link: given_or(change.link, was.link.as_deref()),
+            note: given_or(change.note, was.note.as_deref()),
+        })?;
         let changed_fields: Vec<OfferField> = [
             (!self.pack.has_same_size_as(&pack)).then_some(OfferField::PackSize),
             (self.pack.name() != pack.name()).then_some(OfferField::PackName),
         ]
         .into_iter()
         .flatten()
+        .chain(
+            DETAILS
+                .into_iter()
+                .filter(|&detail| was.of(detail) != details.of(detail))
+                .map(OfferField::of_detail),
+        )
         .collect();
         let offer = if changed_fields.is_empty() {
             self.clone()
         } else {
             Self {
                 pack,
+                details,
                 ..self.clone()
             }
         };

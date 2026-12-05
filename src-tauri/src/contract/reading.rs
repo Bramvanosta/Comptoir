@@ -58,4 +58,6 @@ pub enum TypedRefusal {
     NotOneWord,
     /// A text no day is read from, in French or as the wire writes it.
     NotADay,
+    /// A text that is not the address of a page on the web, `https://` or `http://` and a host.
+    NotALink,
 }

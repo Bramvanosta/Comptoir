@@ -20,12 +20,18 @@ fn name_of(field: OfferField) -> &'static str {
         OfferField::PackSize => "packSize",
         OfferField::PackName => "packName",
         OfferField::IsPreferred => "isPreferred",
+        OfferField::Brand => "brand",
+        OfferField::Range => "range",
+        OfferField::Label => "label",
+        OfferField::Link => "link",
+        OfferField::Note => "note",
     }
 }
 
 /// The value of a field of an offer as the change journal keeps it: its article and its supplier
 /// by their identifiers, the pack size in the exact wire form of a quantity, the name of the pack
-/// as it is written or `null` when it has none, and whether it is the preferred offer.
+/// as it is written or `null` when it has none, whether it is the preferred offer, and each of
+/// its details as it is written or `null`.
 fn value_of(offer: &Offer, field: OfferField) -> Value {
     match field {
         OfferField::ArticleId => json!(offer.article_id().to_string()),
@@ -33,7 +39,25 @@ fn value_of(offer: &Offer, field: OfferField) -> Value {
         OfferField::PackSize => journaled_quantity(Some(offer.pack().size())),
         OfferField::PackName => offer.pack().name().map_or(Value::Null, |name| json!(name)),
         OfferField::IsPreferred => json!(offer.is_preferred()),
+        OfferField::Brand
+        | OfferField::Range
+        | OfferField::Label
+        | OfferField::Link
+        | OfferField::Note => detail_of(offer, field),
     }
+}
+
+/// A detail of an offer as the change journal keeps it: as it is written, `null` when it has none.
+fn detail_of(offer: &Offer, field: OfferField) -> Value {
+    let details = offer.details();
+    let detail = match field {
+        OfferField::Brand => details.brand.as_deref(),
+        OfferField::Range => details.range.as_deref(),
+        OfferField::Label => details.label.as_deref(),
+        OfferField::Link => details.link.as_deref(),
+        _ => details.note.as_deref(),
+    };
+    detail.map_or(Value::Null, |detail| json!(detail))
 }
 
 /// How the change journal tells the changes of an offer.

@@ -11,6 +11,7 @@ use super::purchase_price_ports::PurchasePriceRepository;
 use super::supplier_ports::SupplierRepository;
 use crate::domain::article::Article;
 use crate::domain::offer::{Offer, OfferDescription};
+use crate::domain::offer_details::OfferDetails;
 use crate::domain::purchase_price::{PurchasePrice, PurchasePriceDescription};
 use crate::domain::supplier::SupplierId;
 
@@ -75,6 +76,7 @@ where
         pack_size: first_offer.pack_size,
         pack_name: first_offer.pack_name,
         is_preferred: false,
+        details: OfferDetails::default(),
     }) {
         Ok(offer) => offer,
         Err(refusal) => {

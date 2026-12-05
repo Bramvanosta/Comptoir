@@ -613,6 +613,7 @@ async fn cpt_06_4_ac1_answers_the_offers_of_an_article_each_with_its_current_pri
         "packSize": quantity("1", "kilogram"),
         "packName": null,
         "isPreferred": true,
+        "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
         "currentPrice": as_held(of_november()),
     });
     assert_eq!(
@@ -629,6 +630,7 @@ async fn cpt_06_4_ac1_answers_the_offers_of_an_article_each_with_its_current_pri
                 "id": OTHER_OFFER,
                 "packName": "sac",
                 "isPreferred": false,
+                "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
                 "currentPrice": null,
                 "unitPrice": { "outcome": "not_priced", "reason": "no_price" },
             })),

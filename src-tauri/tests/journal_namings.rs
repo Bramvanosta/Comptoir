@@ -21,8 +21,8 @@ use comptoir_purchasing::{
     AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, ArticleChange,
     ArticleType, ChangeArticlePorts, ChangeArticleRequest, ChangeSupplierPorts,
     ChangeSupplierRequest, CreateArticlePorts, CreateArticleRequest, CreateSupplierPorts,
-    CreateSupplierRequest, SupplierChange, add_offer, add_purchase_price, change_article,
-    change_supplier, create_article, create_supplier,
+    CreateSupplierRequest, OfferDetails, SupplierChange, add_offer, add_purchase_price,
+    change_article, change_supplier, create_article, create_supplier,
 };
 use comptoir_recipes::testing::{InMemoryIngredients, InMemoryRecipes};
 use comptoir_recipes::{
@@ -291,6 +291,7 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
             pack_size: Quantity::of(1, Unit::Kilogram),
             pack_name: None,
             actor: person(),
+            details: OfferDetails::default(),
         },
     )))
     .offer;

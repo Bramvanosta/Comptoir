@@ -17,6 +17,18 @@ pub struct CurrentPrice {
     pub amount: Ratio,
 }
 
+/// What tells an offer from another beside its pack, each `null` when the offer has none: the
+/// brand of the product, its range, its label as a free text, the link to its page at the
+/// supplier, and a note.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Type)]
+pub struct OfferDetails {
+    pub brand: Option<String>,
+    pub range: Option<String>,
+    pub label: Option<String>,
+    pub link: Option<String>,
+    pub note: Option<String>,
+}
+
 /// An offer: a supplier and a pack for one article. `packName` is `null` when the pack has no
 /// name, and `currentPrice` when the offer has no purchase price dated today or before.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
@@ -28,6 +40,7 @@ pub struct Offer {
     pub pack_name: Option<String>,
     pub is_preferred: bool,
     pub current_price: Option<CurrentPrice>,
+    pub details: OfferDetails,
 }
 
 /// An offer as the list of the offers of its article answers it: the offer, and the unit price
@@ -42,6 +55,7 @@ pub struct OfferWithItsUnitPrice {
     pub is_preferred: bool,
     pub current_price: Option<CurrentPrice>,
     pub unit_price: ArticleUnitPrice,
+    pub details: OfferDetails,
 }
 
 /// The offers of one article, each with its unit price: the preferred one first, then by the name
@@ -90,6 +104,7 @@ pub struct ShownOffer {
     pub current_price: Option<String>,
     pub unit_price: ShownUnitPrice,
     pub difference: Option<OfferDifference>,
+    pub details: OfferDetails,
 }
 
 /// The offers of one article as its page shows them, in the order of their list: the preferred one
@@ -101,7 +116,7 @@ pub struct ShownOffers {
 
 /// What adds an offer to an article: its supplier, which does not change afterwards, the quantity
 /// it is sold in as typed, above zero, in any unit, and what the pack is called as typed, if
-/// anything, empty for nothing.
+/// anything, empty for nothing, and its details as typed, each left out or empty for none.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OfferAddition {
@@ -110,10 +125,25 @@ pub struct OfferAddition {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub pack_name: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub brand: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub range: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub label: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub link: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub note: Option<String>,
 }
 
-/// What changes the pack of an offer: only the fields given change, as typed, and a name of the
-/// pack given as `null`, or empty, is removed. Which offer is the preferred one is not changed
+/// What changes the pack and the details of an offer: only the fields given change, as typed, and
+/// a name of the pack or a detail given as `null`, or empty, is removed. Which offer is the preferred one is not changed
 /// here.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -124,6 +154,21 @@ pub struct OfferChange {
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]
     pub pack_name: Option<Option<String>>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<String>, optional)]
+    pub brand: Option<Option<String>>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<String>, optional)]
+    pub range: Option<Option<String>>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<String>, optional)]
+    pub label: Option<Option<String>>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<String>, optional)]
+    pub link: Option<Option<String>>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<String>, optional)]
+    pub note: Option<Option<String>>,
 }
 
 /// What chooses the preferred offer of an article: one of its offers, which becomes it.

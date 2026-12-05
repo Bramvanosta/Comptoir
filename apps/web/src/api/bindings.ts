@@ -1114,27 +1114,51 @@ export type Offer = {
 	packName: string | null,
 	isPreferred: boolean,
 	currentPrice: CurrentPrice | null,
+	details: OfferDetails,
 };
 
 /**
  *  What adds an offer to an article: its supplier, which does not change afterwards, the quantity
  *  it is sold in as typed, above zero, in any unit, and what the pack is called as typed, if
- *  anything, empty for nothing.
+ *  anything, empty for nothing, and its details as typed, each left out or empty for none.
  */
 export type OfferAddition = {
 	supplierId: string,
 	packSize: TypedQuantity,
 	packName?: string,
+	brand?: string,
+	range?: string,
+	label?: string,
+	link?: string,
+	note?: string,
 };
 
 /**
- *  What changes the pack of an offer: only the fields given change, as typed, and a name of the
- *  pack given as `null`, or empty, is removed. Which offer is the preferred one is not changed
+ *  What changes the pack and the details of an offer: only the fields given change, as typed, and
+ *  a name of the pack or a detail given as `null`, or empty, is removed. Which offer is the preferred one is not changed
  *  here.
  */
 export type OfferChange = {
 	packSize?: TypedQuantity,
 	packName?: string | null,
+	brand?: string | null,
+	range?: string | null,
+	label?: string | null,
+	link?: string | null,
+	note?: string | null,
+};
+
+/**
+ *  What tells an offer from another beside its pack, each `null` when the offer has none: the
+ *  brand of the product, its range, its label as a free text, the link to its page at the
+ *  supplier, and a note.
+ */
+export type OfferDetails = {
+	brand: string | null,
+	range: string | null,
+	label: string | null,
+	link: string | null,
+	note: string | null,
 };
 
 /**
@@ -1177,6 +1201,7 @@ export type OfferWithItsUnitPrice = {
 	isPreferred: boolean,
 	currentPrice: CurrentPrice | null,
 	unitPrice: ArticleUnitPrice,
+	details: OfferDetails,
 };
 
 /**
@@ -1725,6 +1750,7 @@ export type ShownOffer = {
 	currentPrice: string | null,
 	unitPrice: ShownUnitPrice,
 	difference: OfferDifference | null,
+	details: OfferDetails,
 };
 
 /**
@@ -1998,7 +2024,9 @@ export type TypedRefusal = "empty" | "too_long" | "not_one_line" | "not_a_number
 /**  A key of the assistant holding a space, a line break or an invisible character. */
 "not_one_word" | 
 /**  A text no day is read from, in French or as the wire writes it. */
-"not_a_day";
+"not_a_day" | 
+/**  A text that is not the address of a page on the web, `https://` or `http://` and a host. */
+"not_a_link";
 
 /**
  *  What adds a step to a recipe from its page, after those it has: its text as it was typed, which

@@ -9,6 +9,7 @@ use super::supplier_ports::SupplierRepository;
 use super::supplier_writes::unknown_supplier_message;
 use crate::domain::article::ArticleId;
 use crate::domain::offer::{Offer, OfferDefinitionOutcome, OfferDescription, OfferField};
+use crate::domain::offer_details::OfferDetails;
 use crate::domain::supplier::SupplierId;
 
 /// Why adding an offer is refused.
@@ -18,6 +19,16 @@ pub enum AddOfferOutcome {
     InvalidPackSize,
     /// `invalid_pack_name`: the name is not one line of 60 characters at most.
     InvalidPackName,
+    /// `invalid_brand`: the brand is not one line of 60 characters at most.
+    InvalidBrand,
+    /// `invalid_range`: the range is not one line of 60 characters at most.
+    InvalidRange,
+    /// `invalid_label`: the label is not one line of 60 characters at most.
+    InvalidLabel,
+    /// `invalid_link`: the link is not the address of a page on the web.
+    InvalidLink,
+    /// `invalid_note`: the note is not one line of 120 characters at most.
+    InvalidNote,
     /// `unknown_article`: no article has the identifier.
     UnknownArticle,
     /// `unknown_supplier`: no supplier has the identifier.
@@ -30,6 +41,11 @@ impl AddOfferOutcome {
         match self {
             Self::InvalidPackSize => Some(OfferField::PackSize),
             Self::InvalidPackName => Some(OfferField::PackName),
+            Self::InvalidBrand => Some(OfferField::Brand),
+            Self::InvalidRange => Some(OfferField::Range),
+            Self::InvalidLabel => Some(OfferField::Label),
+            Self::InvalidLink => Some(OfferField::Link),
+            Self::InvalidNote => Some(OfferField::Note),
             Self::UnknownArticle | Self::UnknownSupplier => None,
         }
     }
@@ -40,6 +56,11 @@ impl From<OfferDefinitionOutcome> for AddOfferOutcome {
         match outcome {
             OfferDefinitionOutcome::InvalidPackSize => Self::InvalidPackSize,
             OfferDefinitionOutcome::InvalidPackName => Self::InvalidPackName,
+            OfferDefinitionOutcome::InvalidBrand => Self::InvalidBrand,
+            OfferDefinitionOutcome::InvalidRange => Self::InvalidRange,
+            OfferDefinitionOutcome::InvalidLabel => Self::InvalidLabel,
+            OfferDefinitionOutcome::InvalidLink => Self::InvalidLink,
+            OfferDefinitionOutcome::InvalidNote => Self::InvalidNote,
         }
     }
 }
@@ -59,6 +80,8 @@ pub struct AddOfferRequest {
     pub pack_size: Quantity,
     /// What the pack is called. Empty once trimmed, it is no name.
     pub pack_name: Option<String>,
+    /// Its brand, range, label, link and note, each optional.
+    pub details: OfferDetails,
     pub actor: Actor,
 }
 
@@ -85,6 +108,7 @@ where
         supplier_id,
         pack_size,
         pack_name,
+        details,
         actor,
     } = request;
     let description = OfferDescription {
@@ -94,6 +118,7 @@ where
         pack_size,
         pack_name,
         is_preferred: false,
+        details,
     };
     let defined = match Offer::define(description) {
         Ok(defined) => defined,

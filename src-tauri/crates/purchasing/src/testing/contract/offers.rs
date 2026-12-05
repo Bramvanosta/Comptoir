@@ -16,6 +16,7 @@ use super::{
     PurchasingHarness, an_actor, example_id, in_a_unit, journaled, read, read_in_a_unit, recorder,
     station_time,
 };
+use crate::OfferDetails;
 use crate::testing::{OfferBuilder, a_supplier, an_article, an_offer, day};
 use crate::{
     AddOfferOutcome, AddOfferPorts, AddOfferRequest, AddPurchasePricePorts,
@@ -23,9 +24,9 @@ use crate::{
     ChangeOfferPorts, ChangeOfferRequest, ChoosePreferredOfferOutcome, ChoosePreferredOfferPorts,
     ChoosePreferredOfferRequest, DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest,
     DeleteOfferOutcome, DeleteOfferPorts, DeleteOfferRequest, DeleteSupplierOutcome,
-    DeleteSupplierPorts, DeleteSupplierRequest, Offer, OfferCounts, OfferId, OfferOfArticle,
-    OfferOfSupplier, OfferReading, OfferRepository, PackChange, PurchasePriceReading, SupplierId,
-    SupplierRepository, SupplierUses, add_offer, add_purchase_price, change_offer,
+    DeleteSupplierPorts, DeleteSupplierRequest, Offer, OfferChange, OfferCounts, OfferId,
+    OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository, PurchasePriceReading,
+    SupplierId, SupplierRepository, SupplierUses, add_offer, add_purchase_price, change_offer,
     choose_preferred_offer, delete_article, delete_offer, delete_supplier,
 };
 
@@ -315,6 +316,44 @@ pub async fn replaces_the_pack_size_of_an_offer_by_one_that_is_no_whole_number_r
     assert_eq!(read.map(|o| o.pack().said()).as_deref(), Some("2,5 kg"));
 }
 
+/// Keeps the details of an offer, then replaces them, one removed, and reads them back as kept.
+pub async fn keeps_the_details_of_an_offer_and_replaces_them_one_removed<H: PurchasingHarness>() {
+    let harness = harness::<H>().await;
+    let kept = article_and_suppliers(&harness, 32).await;
+    let detailed = kept
+        .offer(1)
+        .detailed(OfferDetails {
+            brand: Some("Marque exemple".to_string()),
+            range: Some("Inaya 65 %, pistoles".to_string()),
+            label: Some("bio".to_string()),
+            link: Some("https://epicerie-exemple.fr/inaya-65".to_string()),
+            note: Some("Épuisé en décembre".to_string()),
+        })
+        .build();
+    add_all(&harness, std::slice::from_ref(&detailed)).await;
+    assert_eq!(
+        find(&harness, offer_id(32, 1)).await.as_ref(),
+        Some(&detailed)
+    );
+    let replaced = kept
+        .offer(1)
+        .detailed(OfferDetails {
+            brand: Some("Autre marque exemple".to_string()),
+            ..OfferDetails::default()
+        })
+        .build();
+
+    in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores.replace_offer(&replaced).await
+    })
+    .await;
+
+    assert_eq!(
+        find(&harness, offer_id(32, 1)).await.as_ref(),
+        Some(&replaced)
+    );
+}
+
 /// Finds no offer by an identifier no offer has, lists none for an article without one, and says
 /// that it replaced and removed none.
 pub async fn finds_no_offer_by_an_identifier_no_offer_has_lists_none_and_says_that_it_replaced_and_removed_none<
@@ -562,6 +601,7 @@ fn adding(kept: &Kept) -> AddOfferRequest {
         pack_size: one_kilogram(),
         pack_name: None,
         actor: an_actor(),
+        details: OfferDetails::default(),
     }
 }
 
@@ -709,9 +749,10 @@ pub async fn keeps_the_offer_and_the_entry_of_each_write_together_added_changed_
     };
     let request = ChangeOfferRequest {
         id: first,
-        change: PackChange {
+        change: OfferChange {
             pack_name: Some(Some("grande plaque".to_string())),
-            ..PackChange::default()
+            brand: Some(Some("Marque exemple".to_string())),
+            ..OfferChange::default()
         },
         actor: an_actor(),
     };
@@ -758,15 +799,19 @@ pub async fn keeps_the_offer_and_the_entry_of_each_write_together_added_changed_
                     FieldChange::created("packSize", one_kilogram_kept()),
                     FieldChange::created("packName", json!("plaque")),
                     FieldChange::created("isPreferred", json!(true)),
+                    FieldChange::created("brand", Value::Null),
+                    FieldChange::created("range", Value::Null),
+                    FieldChange::created("label", Value::Null),
+                    FieldChange::created("link", Value::Null),
+                    FieldChange::created("note", Value::Null),
                 ],
             ),
             (
                 ChangeAction::Changed,
-                vec![FieldChange::changed(
-                    "packName",
-                    json!("plaque"),
-                    json!("grande plaque")
-                )],
+                vec![
+                    FieldChange::changed("packName", json!("plaque"), json!("grande plaque")),
+                    FieldChange::changed("brand", Value::Null, json!("Marque exemple")),
+                ],
             ),
             changed_preference(true, false),
             (
@@ -777,6 +822,11 @@ pub async fn keeps_the_offer_and_the_entry_of_each_write_together_added_changed_
                     FieldChange::deleted("packSize", one_kilogram_kept()),
                     FieldChange::deleted("packName", json!("grande plaque")),
                     FieldChange::deleted("isPreferred", json!(false)),
+                    FieldChange::deleted("brand", json!("Marque exemple")),
+                    FieldChange::deleted("range", Value::Null),
+                    FieldChange::deleted("label", Value::Null),
+                    FieldChange::deleted("link", Value::Null),
+                    FieldChange::deleted("note", Value::Null),
                 ],
             ),
         ]
@@ -1180,6 +1230,7 @@ macro_rules! offers_contract {
             keeps_a_pack_in_every_unit_without_a_name_and_a_size_of_forty_digits_read_back_exactly,
             replaces_the_preferred_offer_of_an_article_by_another_the_earlier_one_first_and_both_packs,
             replaces_the_pack_size_of_an_offer_by_one_that_is_no_whole_number_read_back_exactly,
+            keeps_the_details_of_an_offer_and_replaces_them_one_removed,
             finds_no_offer_by_an_identifier_no_offer_has_lists_none_and_says_that_it_replaced_and_removed_none,
             removes_an_offer_which_leaves_the_offers_of_its_article_and_says_that_it_removed_none_the_second_time,
             tells_the_offers_that_use_an_article_and_the_offers_of_a_supplier_in_the_order_of_their_names,

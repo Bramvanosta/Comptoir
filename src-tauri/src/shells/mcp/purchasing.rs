@@ -149,9 +149,29 @@ pub struct OfferAdditionInput {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "String")]
     pub pack_name: Option<String>,
+    /// The brand of the product, such as `Marque exemple`, one line of 60 characters at most; left out when it has none.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub brand: Option<String>,
+    /// The range of the product, such as `Inaya 65 %, pistoles`, one line of 60 characters at most; left out when it has none.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub range: Option<String>,
+    /// Its label as a free text, such as `bio` or `Label Rouge`, one line of 60 characters at most; left out when it has none.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub label: Option<String>,
+    /// The address of the page of the product at the supplier, `https://` or `http://`; left out when it has none.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub link: Option<String>,
+    /// A note on the offer, such as `Épuisé en décembre`, one line of 120 characters at most; left out when it has none.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub note: Option<String>,
 }
 
-/// A change of the pack of an offer: only the fields given change.
+/// A change of the pack and the details of an offer: only the fields given change.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schemars(crate = "rmcp::schemars")]
@@ -166,6 +186,26 @@ pub struct OfferChangeInput {
     #[serde(default, deserialize_with = "given")]
     #[schemars(with = "Option<String>")]
     pub pack_name: Option<Option<String>>,
+    /// The brand of the product, such as `Marque exemple`, one line of 60 characters at most; `null` or empty removes it.
+    #[serde(default, deserialize_with = "given")]
+    #[schemars(with = "Option<String>")]
+    pub brand: Option<Option<String>>,
+    /// The range of the product, such as `Inaya 65 %, pistoles`, one line of 60 characters at most; `null` or empty removes it.
+    #[serde(default, deserialize_with = "given")]
+    #[schemars(with = "Option<String>")]
+    pub range: Option<Option<String>>,
+    /// Its label as a free text, such as `bio` or `Label Rouge`, one line of 60 characters at most; `null` or empty removes it.
+    #[serde(default, deserialize_with = "given")]
+    #[schemars(with = "Option<String>")]
+    pub label: Option<Option<String>>,
+    /// The address of the page of the product at the supplier, `https://` or `http://`; `null` or empty removes it.
+    #[serde(default, deserialize_with = "given")]
+    #[schemars(with = "Option<String>")]
+    pub link: Option<Option<String>>,
+    /// A note on the offer, such as `Épuisé en décembre`, one line of 120 characters at most; `null` or empty removes it.
+    #[serde(default, deserialize_with = "given")]
+    #[schemars(with = "Option<String>")]
+    pub note: Option<Option<String>>,
 }
 
 /// The offer of an article that becomes its preferred one.
@@ -513,7 +553,7 @@ impl ComptoirMcp {
         name = "add_offer",
         input_schema = input_schema_of::<OfferAdditionInput>(),
         title = "Add an offer",
-        description = "Adds an offer to an article: a supplier, which does not change afterwards, the quantity the pack is sold in, its value a decimal text above zero, and the name of the pack if any. The first offer of an article becomes its preferred one. Answers the offer. Kept in the change journal with your name.",
+        description = "Adds an offer to an article: a supplier, which does not change afterwards, the quantity the pack is sold in, its value a decimal text above zero, the name of the pack if any, and its brand, range, label, link to the page of the product and note if any. The first offer of an article becomes its preferred one. Answers the offer. Kept in the change journal with your name.",
         annotations(
             title = "Add an offer",
             read_only_hint = false,
@@ -534,6 +574,11 @@ impl ComptoirMcp {
             supplier_id: input.supplier_id,
             pack_size: input.pack_size,
             pack_name: input.pack_name,
+            brand: input.brand,
+            range: input.range,
+            label: input.label,
+            link: input.link,
+            note: input.note,
         };
         answer_of(add_offer_inner(&self.purchasing().ports(), input.article_id, addition).await)
     }
@@ -542,10 +587,10 @@ impl ComptoirMcp {
     #[tool(
         name = "change_offer",
         input_schema = input_schema_of::<OfferChangeInput>(),
-        title = "Change the pack of an offer",
-        description = "Changes the fields given of the pack of an offer: its size, its value a decimal text above zero, and its name (null or empty removes it). Answers the offer. Kept in the change journal with your name.",
+        title = "Change an offer",
+        description = "Changes the fields given of an offer: the size of its pack, its value a decimal text above zero, the name of its pack, its brand, range, label, link to the page of the product and note (null or empty removes a name or a detail). Answers the offer. Kept in the change journal with your name.",
         annotations(
-            title = "Change the pack of an offer",
+            title = "Change an offer",
             read_only_hint = false,
             destructive_hint = true,
             idempotent_hint = false,
@@ -563,6 +608,11 @@ impl ComptoirMcp {
         let change = OfferChange {
             pack_size: input.pack_size,
             pack_name: input.pack_name,
+            brand: input.brand,
+            range: input.range,
+            label: input.label,
+            link: input.link,
+            note: input.note,
         };
         answer_of(change_offer_inner(&self.purchasing().ports(), input.id, change).await)
     }

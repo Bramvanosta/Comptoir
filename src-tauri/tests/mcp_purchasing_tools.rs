@@ -108,6 +108,11 @@ async fn a_priced_offer(purchasing: &Purchasing, article: Uuid, supplier: Uuid) 
                 unit: Unit::Kilogram,
             },
             pack_name: Some("sac".to_string()),
+            brand: None,
+            range: None,
+            label: None,
+            link: None,
+            note: None,
         },
     )
     .await

@@ -15,16 +15,20 @@ use comptoir_purchasing::{
     ChangeOfferOutcome, ChangeOfferPorts, ChangeOfferRequest, ChoosePreferredOfferOutcome,
     ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, DeleteOfferOutcome, DeleteOfferPorts,
     DeleteOfferRequest, ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer,
-    MAXIMUM_PACK_NAME_LENGTH, PackChange, add_offer, change_offer, choose_preferred_offer,
+    MAXIMUM_DETAIL_LENGTH, MAXIMUM_LINK_LENGTH, MAXIMUM_OFFER_NOTE_LENGTH,
+    MAXIMUM_PACK_NAME_LENGTH, OfferField, add_offer, change_offer, choose_preferred_offer,
     delete_offer, list_offers_of_article,
 };
 use uuid::Uuid;
 
 use super::articles::{shown_unit_price_of, uses_of_an_article};
-use super::input::{LONGEST_PACK_NAME_READ, line_refused, typed_bounded, typed_quantity};
+use super::input::{
+    LONGEST_PACK_NAME_READ, MARGIN_FOR_THE_SPACES_OF_A_NAME, line_refused, typed_bounded,
+    typed_quantity,
+};
 use super::unit_prices::unit_price_of;
 use crate::contract::{
-    CurrentPrice, DifferenceWay, ErrorDto, Named, Offer, OfferAddition, OfferChange,
+    CurrentPrice, DifferenceWay, ErrorDto, Named, Offer, OfferAddition, OfferChange, OfferDetails,
     OfferDifference, OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice,
     Quantity, Ratio, ShownOffer, ShownOffers, TypedRefusal, sentence_of,
 };
@@ -119,11 +123,20 @@ where
         typed_bounded("packName", pack_name, LONGEST_PACK_NAME_READ)?;
     }
     let typed_pack_name = addition.pack_name.clone().unwrap_or_default();
+    let typed = purchasing::OfferDetails {
+        brand: addition.brand,
+        range: addition.range,
+        label: addition.label,
+        link: addition.link,
+        note: addition.note,
+    };
+    details_bounded(&typed)?;
     let request = AddOfferRequest {
         article_id: article_id.into(),
         supplier_id: addition.supplier_id.into(),
         pack_size: typed_quantity("packSize", &addition.pack_size)?,
         pack_name: addition.pack_name,
+        details: typed.clone(),
         actor: ports.actor.clone(),
     };
     let ports = AddOfferPorts {
@@ -139,6 +152,14 @@ where
                 AddOfferOutcome::InvalidPackSize => pack_size_refused(&refusal.message),
                 AddOfferOutcome::InvalidPackName => {
                     pack_name_refused(&typed_pack_name, &refusal.message)
+                }
+                AddOfferOutcome::InvalidBrand
+                | AddOfferOutcome::InvalidRange
+                | AddOfferOutcome::InvalidLabel
+                | AddOfferOutcome::InvalidLink
+                | AddOfferOutcome::InvalidNote => {
+                    let field = refusal.outcome.field().unwrap_or(OfferField::Note);
+                    detail_refused(field, &typed, &refusal.message)
                 }
                 AddOfferOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
                 AddOfferOutcome::UnknownSupplier => ErrorDto::UnknownSupplier { message },
@@ -196,11 +217,24 @@ where
         .map(|size| typed_quantity("packSize", size))
         .transpose()?;
     let typed_pack_name = change.pack_name.clone().flatten().unwrap_or_default();
+    let typed = purchasing::OfferDetails {
+        brand: change.brand.clone().flatten(),
+        range: change.range.clone().flatten(),
+        label: change.label.clone().flatten(),
+        link: change.link.clone().flatten(),
+        note: change.note.clone().flatten(),
+    };
+    details_bounded(&typed)?;
     let request = ChangeOfferRequest {
         id: id.into(),
-        change: PackChange {
+        change: purchasing::OfferChange {
             pack_size,
             pack_name: change.pack_name,
+            brand: change.brand,
+            range: change.range,
+            label: change.label,
+            link: change.link,
+            note: change.note,
         },
         actor: ports.actor.clone(),
     };
@@ -223,6 +257,14 @@ where
                 ChangeOfferOutcome::InvalidPackSize => pack_size_refused(&refusal.message),
                 ChangeOfferOutcome::InvalidPackName => {
                     pack_name_refused(&typed_pack_name, &refusal.message)
+                }
+                ChangeOfferOutcome::InvalidBrand
+                | ChangeOfferOutcome::InvalidRange
+                | ChangeOfferOutcome::InvalidLabel
+                | ChangeOfferOutcome::InvalidLink
+                | ChangeOfferOutcome::InvalidNote => {
+                    let field = refusal.outcome.field().unwrap_or(OfferField::Note);
+                    detail_refused(field, &typed, &refusal.message)
                 }
                 ChangeOfferOutcome::UnknownOffer => ErrorDto::UnknownOffer { message },
             }
@@ -275,6 +317,71 @@ pub(super) fn pack_name_refused(typed: &str, message: &str) -> ErrorDto {
     line_refused("packName", typed, MAXIMUM_PACK_NAME_LENGTH, message)
 }
 
+/// The name of a detail of an offer in the arguments, the most characters it has, and what a
+/// person typed of it.
+fn detail_typed(
+    field: OfferField,
+    typed: &purchasing::OfferDetails,
+) -> (&'static str, usize, &str) {
+    let (name, most, text) = match field {
+        OfferField::Brand => ("brand", MAXIMUM_DETAIL_LENGTH, &typed.brand),
+        OfferField::Range => ("range", MAXIMUM_DETAIL_LENGTH, &typed.range),
+        OfferField::Label => ("label", MAXIMUM_DETAIL_LENGTH, &typed.label),
+        OfferField::Link => ("link", MAXIMUM_LINK_LENGTH, &typed.link),
+        _ => ("note", MAXIMUM_OFFER_NOTE_LENGTH, &typed.note),
+    };
+    (name, most, text.as_deref().unwrap_or_default())
+}
+
+const DETAILS: [OfferField; 5] = [
+    OfferField::Brand,
+    OfferField::Range,
+    OfferField::Label,
+    OfferField::Link,
+    OfferField::Note,
+];
+
+/// The refusal of a detail too long to be read at all, before the use case: as a name is read,
+/// with a margin for its spaces.
+fn details_bounded(typed: &purchasing::OfferDetails) -> Result<(), ErrorDto> {
+    for field in DETAILS {
+        let (name, most, text) = detail_typed(field, typed);
+        typed_bounded(name, text, most + MARGIN_FOR_THE_SPACES_OF_A_NAME)?;
+    }
+    Ok(())
+}
+
+/// The refusal of a detail of an offer the domain refused with its message, and why: a link that
+/// is one line of the length a link has is not the address of a page.
+pub(super) fn detail_refused(
+    field: OfferField,
+    typed: &purchasing::OfferDetails,
+    message: &str,
+) -> ErrorDto {
+    let (name, most, text) = detail_typed(field, typed);
+    let refused = line_refused(name, text, most, message);
+    let is_a_line = matches!(
+        &refused,
+        ErrorDto::InvalidInput { data, .. } if data.reason == Some(TypedRefusal::NotOneLine)
+    );
+    if field == OfferField::Link && is_a_line && !text.contains(['\n', '\r']) {
+        return ErrorDto::refused_as_typed(name, TypedRefusal::NotALink, message);
+    }
+    refused
+}
+
+/// The details of an offer as the wire writes them.
+fn details_of(offer: &purchasing::Offer) -> OfferDetails {
+    let details = offer.details();
+    OfferDetails {
+        brand: details.brand.clone(),
+        range: details.range.clone(),
+        label: details.label.clone(),
+        link: details.link.clone(),
+        note: details.note.clone(),
+    }
+}
+
 /// The failure of a unit, which the database's message says.
 fn failed<E: Display>(failure: WriteFailure<E>) -> ErrorDto {
     ErrorDto::database(failure)
@@ -299,6 +406,7 @@ fn offer_of(
             date: price.date().to_string(),
             amount: Ratio::of(price.amount().euros()),
         }),
+        details: details_of(offer),
     }
 }
 
@@ -310,6 +418,7 @@ fn listed_offer(listed: &ListedOffer) -> OfferWithItsUnitPrice {
         pack_name,
         is_preferred,
         current_price,
+        details,
     } = offer_of(
         &listed.offer,
         &listed.supplier_name,
@@ -323,6 +432,7 @@ fn listed_offer(listed: &ListedOffer) -> OfferWithItsUnitPrice {
         is_preferred,
         current_price,
         unit_price: unit_price_of(&listed.unit_price),
+        details,
     }
 }
 
@@ -409,6 +519,7 @@ fn shown_offer(listed: &ListedOffer, preferred: Option<&Exact>, today: &Calendar
             .map(|price| shown_amount(price.amount())),
         unit_price: shown_unit_price_of(&listed.unit_price, today),
         difference,
+        details: details_of(&listed.offer),
     }
 }
 

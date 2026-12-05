@@ -1,4 +1,10 @@
-import type { Named, NoUnitPriceKind, OfferDifference, ShownOffer } from "../api/bindings.ts";
+import type {
+  Named,
+  NoUnitPriceKind,
+  OfferDetails,
+  OfferDifference,
+  ShownOffer,
+} from "../api/bindings.ts";
 import { pricedUnit } from "./shown-article-builder.ts";
 
 /**
@@ -10,6 +16,15 @@ import { pricedUnit } from "./shown-article-builder.ts";
 export function aShownOffer(): ShownOfferBuilder {
   return new ShownOfferBuilder();
 }
+
+/** The details of an offer that has none. */
+export const noDetails = (): OfferDetails => ({
+  brand: null,
+  range: null,
+  label: null,
+  link: null,
+  note: null,
+});
 
 /**
  * An example difference to the preferred offer, its percentage and its amount per kilogram
@@ -45,6 +60,7 @@ class ShownOfferBuilder {
     currentPrice: "9,40 €",
     unitPrice: pricedUnit("9,40 € / kg", "12 nov. 2026"),
     difference: null,
+    details: noDetails(),
   };
 
   withId(id: string): this {
@@ -100,6 +116,15 @@ class ShownOfferBuilder {
   /** The difference to the preferred offer the core answers. */
   differing(difference: OfferDifference): this {
     this.#offer = { ...this.#offer, difference };
+    return this;
+  }
+
+  /**
+   * Its details, those not given none:
+   * `detailed({ brand: "Marque exemple", note: "Épuisé en décembre" })`.
+   */
+  detailed(details: Partial<OfferDetails>): this {
+    this.#offer = { ...this.#offer, details: { ...noDetails(), ...details } };
     return this;
   }
 

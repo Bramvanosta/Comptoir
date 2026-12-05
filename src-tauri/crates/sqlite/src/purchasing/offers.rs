@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use comptoir_kernel::{CalendarDay, Name, QuantityWireForm, RatioWireForm};
 use comptoir_purchasing::{
-    ArticleId, ArticleUse, Offer, OfferCounts, OfferDescription, OfferFault, OfferId,
+    ArticleId, ArticleUse, Offer, OfferCounts, OfferDescription, OfferDetails, OfferFault, OfferId,
     OfferOfArticle, OfferOfSupplier, OfferReading, OfferRepository, PreferredOfferOfArticle,
     PurchasePrice, SupplierId, SupplierUses, in_the_order_named, in_the_order_of_their_names,
     named,
@@ -26,7 +26,8 @@ macro_rules! select_offers {
     ($more:literal, $rest:literal) => {
         concat!(
             "SELECT o.id, o.article_id, o.supplier_id, o.pack_size_numerator, ",
-            "o.pack_size_denominator, o.pack_size_unit, o.pack_name, o.is_preferred",
+            "o.pack_size_denominator, o.pack_size_unit, o.pack_name, o.is_preferred, ",
+            "json_array(o.brand, o.product_range, o.label, o.link, o.note)",
             $more,
             " FROM offer AS o ",
             $rest
@@ -42,7 +43,8 @@ macro_rules! select_offers_with_their_current_price {
     ($more:literal, $rest:literal) => {
         concat!(
             "SELECT o.id, o.article_id, o.supplier_id, o.pack_size_numerator, ",
-            "o.pack_size_denominator, o.pack_size_unit, o.pack_name, o.is_preferred, s.name, ",
+            "o.pack_size_denominator, o.pack_size_unit, o.pack_name, o.is_preferred, ",
+            "json_array(o.brand, o.product_range, o.label, o.link, o.note), s.name, ",
             "p.id, p.offer_id, p.date, p.amount_numerator, p.amount_denominator",
             $more,
             " FROM offer AS o LEFT JOIN supplier AS s ON s.id = o.supplier_id ",
@@ -53,6 +55,8 @@ macro_rules! select_offers_with_their_current_price {
     };
 }
 
+/// An offer: its columns, then its details as a JSON array of five texts or nulls (brand, range,
+/// label, link, note), so that a row stays within the columns a tuple reads.
 type OfferRow = (
     String,
     String,
@@ -62,6 +66,7 @@ type OfferRow = (
     String,
     Option<String>,
     i64,
+    String,
 );
 
 /// An offer, the name of its supplier, and the columns of its current price, null together when
@@ -75,6 +80,7 @@ type OfferOfArticleRow = (
     String,
     Option<String>,
     i64,
+    String,
     Option<String>,
     Option<String>,
     Option<String>,
@@ -93,6 +99,7 @@ type PreferredOfferRow = (
     String,
     Option<String>,
     i64,
+    String,
     Option<String>,
     Option<String>,
     Option<String>,
@@ -112,12 +119,23 @@ type OfferNamedRow = (
     String,
     Option<String>,
     i64,
+    String,
     Option<String>,
 );
 
 /// The offer a row holds, through the domain.
 fn offer_of(row: OfferRow) -> Result<Offer, sqlx::Error> {
-    let (id, article_id, supplier_id, numerator, denominator, unit, pack_name, is_preferred) = row;
+    let (
+        id,
+        article_id,
+        supplier_id,
+        numerator,
+        denominator,
+        unit,
+        pack_name,
+        is_preferred,
+        details,
+    ) = row;
     // The identifiers first: a failure that names the offer names an identifier the domain takes,
     // never the text of a row kept past the checks.
     let id: OfferId = id_of("offer", &id)?.into();
@@ -145,8 +163,22 @@ fn offer_of(row: OfferRow) -> Result<Offer, sqlx::Error> {
         pack_size,
         pack_name,
         is_preferred,
+        details: details_of(&details).map_err(|why| said(&why))?,
     };
     Offer::define(description).map_err(|refusal| said(&refusal.message))
+}
+
+/// The details of an offer its JSON array holds, checked by the domain when the offer is defined.
+fn details_of(array: &str) -> Result<OfferDetails, String> {
+    let [brand, range, label, link, note]: [Option<String>; 5] = serde_json::from_str(array)
+        .map_err(|error| format!("its details are not five texts: {error}"))?;
+    Ok(OfferDetails {
+        brand,
+        range,
+        label,
+        link,
+        note,
+    })
 }
 
 /// The name of what an offer is read with, through the domain; a name missing is a referent the
@@ -192,21 +224,11 @@ fn current_price_of(
 }
 
 fn offer_of_article(row: OfferOfArticleRow) -> Result<OfferOfArticle, sqlx::Error> {
-    let (id, article, supplier, numerator, denominator, unit, pack, preferred, name) = (
-        row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8,
-    );
     let offer = offer_of((
-        id,
-        article,
-        supplier,
-        numerator,
-        denominator,
-        unit,
-        pack,
-        preferred,
+        row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8,
     ))?;
-    let supplier_name = name_with(&offer, name, "supplier", named::OF_A_SUPPLIER)?;
-    let current_price = current_price_of(&offer, [row.9, row.10, row.11, row.12, row.13])?;
+    let supplier_name = name_with(&offer, row.9, "supplier", named::OF_A_SUPPLIER)?;
+    let current_price = current_price_of(&offer, [row.10, row.11, row.12, row.13, row.14])?;
     Ok(OfferOfArticle {
         offer,
         supplier_name,
@@ -215,10 +237,10 @@ fn offer_of_article(row: OfferOfArticleRow) -> Result<OfferOfArticle, sqlx::Erro
 }
 
 fn preferred_offer_of(row: PreferredOfferRow) -> Result<PreferredOfferOfArticle, sqlx::Error> {
-    let count = row.14;
+    let count = row.15;
     let preferred = offer_of_article((
         row.0, row.1, row.2, row.3, row.4, row.5, row.6, row.7, row.8, row.9, row.10, row.11,
-        row.12, row.13,
+        row.12, row.13, row.14,
     ))?;
     let offer_count = usize::try_from(count).map_err(|_| {
         let id = preferred.offer.id().to_string();
@@ -236,7 +258,7 @@ fn preferred_offer_of(row: PreferredOfferRow) -> Result<PreferredOfferOfArticle,
 
 /// An offer and the name it is read with.
 fn named_offer_of(row: OfferNamedRow) -> Result<(Offer, Option<String>), sqlx::Error> {
-    let (id, article, supplier, numerator, denominator, unit, pack, preferred, name) = row;
+    let (id, article, supplier, numerator, denominator, unit, pack, preferred, details, name) = row;
     let offer = offer_of((
         id,
         article,
@@ -246,6 +268,7 @@ fn named_offer_of(row: OfferNamedRow) -> Result<(Offer, Option<String>), sqlx::E
         unit,
         pack,
         preferred,
+        details,
     ))?;
     Ok((offer, name))
 }
@@ -361,8 +384,9 @@ impl OfferRepository for SqliteStores {
         } = RatioWireForm::of(offer.pack().size().value());
         sqlx::query(
             "INSERT INTO offer (id, article_id, supplier_id, pack_size_numerator, \
-             pack_size_denominator, pack_size_unit, pack_name, is_preferred) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+             pack_size_denominator, pack_size_unit, pack_name, is_preferred, brand, \
+             product_range, label, link, note) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(offer.id().to_string())
         .bind(offer.article_id().to_string())
@@ -372,13 +396,18 @@ impl OfferRepository for SqliteStores {
         .bind(offer.pack().size().unit().name())
         .bind(offer.pack().name())
         .bind(offer.is_preferred())
+        .bind(offer.details().brand.as_deref())
+        .bind(offer.details().range.as_deref())
+        .bind(offer.details().label.as_deref())
+        .bind(offer.details().link.as_deref())
+        .bind(offer.details().note.as_deref())
         .execute(self.connection())
         .await
         .map(|_| ())
     }
 
-    /// The article and the supplier of an offer never change: a replacement writes its pack and
-    /// whether it is preferred.
+    /// The article and the supplier of an offer never change: a replacement writes its pack,
+    /// whether it is preferred, and its details.
     async fn replace_offer(&mut self, offer: &Offer) -> Result<bool, sqlx::Error> {
         let RatioWireForm {
             numerator,
@@ -386,13 +415,19 @@ impl OfferRepository for SqliteStores {
         } = RatioWireForm::of(offer.pack().size().value());
         let done = sqlx::query(
             "UPDATE offer SET pack_size_numerator = ?, pack_size_denominator = ?, \
-             pack_size_unit = ?, pack_name = ?, is_preferred = ? WHERE id = ?",
+             pack_size_unit = ?, pack_name = ?, is_preferred = ?, brand = ?, product_range = ?, \
+             label = ?, link = ?, note = ? WHERE id = ?",
         )
         .bind(numerator)
         .bind(denominator)
         .bind(offer.pack().size().unit().name())
         .bind(offer.pack().name())
         .bind(offer.is_preferred())
+        .bind(offer.details().brand.as_deref())
+        .bind(offer.details().range.as_deref())
+        .bind(offer.details().label.as_deref())
+        .bind(offer.details().link.as_deref())
+        .bind(offer.details().note.as_deref())
         .bind(offer.id().to_string())
         .execute(self.connection())
         .await?;

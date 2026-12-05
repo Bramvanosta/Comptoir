@@ -14,9 +14,9 @@ use comptoir_kernel::{Amount, CalendarDay, Quantity, Unit};
 use uuid::Uuid;
 
 use crate::{
-    Article, ArticleDescription, ArticleId, ArticleType, Offer, OfferDescription, OfferId,
-    PurchasePrice, PurchasePriceDescription, PurchasePriceId, Supplier, SupplierDescription,
-    SupplierId,
+    Article, ArticleDescription, ArticleId, ArticleType, Offer, OfferDescription, OfferDetails,
+    OfferId, PurchasePrice, PurchasePriceDescription, PurchasePriceId, Supplier,
+    SupplierDescription, SupplierId,
 };
 
 /// An example article, valid as it is: an ingredient dosed in grams, without any weight.
@@ -122,6 +122,7 @@ pub fn an_offer() -> OfferBuilder {
         pack_size: Quantity::of(1, Unit::Kilogram),
         pack_name: None,
         is_preferred: false,
+        details: OfferDetails::default(),
     })
 }
 
@@ -150,6 +151,12 @@ impl OfferBuilder {
 
     pub fn in_a_pack_named(mut self, pack_name: &str) -> Self {
         self.0.pack_name = Some(pack_name.to_string());
+        self
+    }
+
+    /// With these details: `detailed(OfferDetails { brand: Some("Marque exemple".into()), ..Default::default() })`.
+    pub fn detailed(mut self, details: OfferDetails) -> Self {
+        self.0.details = details;
         self
     }
 

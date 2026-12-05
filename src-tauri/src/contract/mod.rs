@@ -64,7 +64,7 @@ pub use journal::{
 };
 pub use menus::{CategoryOffered, RecipeCardMenu, ScreenAction};
 pub use offers::{
-    CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDifference,
+    CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDetails, OfferDifference,
     OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice, ShownOffer,
     ShownOffers,
 };

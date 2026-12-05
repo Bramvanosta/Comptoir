@@ -16,9 +16,9 @@ use comptoir_purchasing::{
     ChangeArticleRequest, CreateArticleOutcome, CreateArticlePorts, CreateArticleRequest,
     CreateArticleWithAnOfferOutcome, CreateArticleWithAnOfferPorts, DeleteArticleOutcome,
     DeleteArticlePorts, DeleteArticleRequest, FirstOffer, ListedOffer, NoUnitPriceReason,
-    ReadArticleOutcome, ReadUnitPricePorts, WeightField, change_article, create_article,
-    create_article_with_an_offer, delete_article, list_articles_with_their_unit_prices,
-    list_the_articles_kept, read_article, read_article_uses,
+    OfferDetails, OfferField, ReadArticleOutcome, ReadUnitPricePorts, WeightField, change_article,
+    create_article, create_article_with_an_offer, delete_article,
+    list_articles_with_their_unit_prices, list_the_articles_kept, read_article, read_article_uses,
 };
 use uuid::Uuid;
 
@@ -26,8 +26,8 @@ use super::input::{
     LONGEST_NAME_READ, LONGEST_PACK_NAME_READ, name_refused, typed_amount, typed_bounded,
     typed_quantity,
 };
+use super::offers::{detail_refused, pack_name_refused, pack_size_refused};
 use super::offers::{offers_of_article, shown_pack};
-use super::offers::{pack_name_refused, pack_size_refused};
 use super::purchase_prices::amount_refused;
 use super::unit_prices::unit_price_of;
 use crate::contract::{
@@ -321,6 +321,16 @@ where
                 AddOfferOutcome::UnknownSupplier => ErrorDto::UnknownSupplier {
                     message: sentence_of(&refusal.message),
                 },
+                // The first offer is created without details: never met, said as they are.
+                AddOfferOutcome::InvalidBrand
+                | AddOfferOutcome::InvalidRange
+                | AddOfferOutcome::InvalidLabel
+                | AddOfferOutcome::InvalidLink
+                | AddOfferOutcome::InvalidNote => detail_refused(
+                    outcome.field().unwrap_or(OfferField::Note),
+                    &OfferDetails::default(),
+                    &refusal.message,
+                ),
                 // The article is kept in the unit before its offer: never met, said as it is.
                 AddOfferOutcome::UnknownArticle => ErrorDto::UnknownArticle {
                     message: sentence_of(&refusal.message),

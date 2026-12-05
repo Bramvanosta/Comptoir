@@ -105,9 +105,13 @@ pub use domain::article::{
 /// name alone through `Name::parse`.
 pub use domain::named;
 pub use domain::offer::{
-    ArticleOffers, ArticleOffersOutcome, Offer, OfferAdding, OfferChanging, OfferChoiceOutcome,
-    OfferDefinitionOutcome, OfferDescription, OfferField, OfferId, OfferReplacement, OffersToWrite,
-    PackChange,
+    ArticleOffers, ArticleOffersOutcome, Offer, OfferAdding, OfferChange, OfferChanging,
+    OfferChoiceOutcome, OfferDefinitionOutcome, OfferDescription, OfferField, OfferId,
+    OfferReplacement, OffersToWrite,
+};
+pub use domain::offer_details::{
+    MAXIMUM_DETAIL_LENGTH, MAXIMUM_LINK_LENGTH, MAXIMUM_OFFER_NOTE_LENGTH, OfferDetail,
+    OfferDetails,
 };
 pub use domain::offer_price::{
     ArticlePriced, ArticleUnitPrice, NoUnitPriceReason, reference_quantity_of, unit_price_of,

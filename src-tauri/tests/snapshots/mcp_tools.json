@@ -107,7 +107,7 @@
         "readOnlyHint": false,
         "title": "Add an offer"
       },
-      "description": "Adds an offer to an article: a supplier, which does not change afterwards, the quantity the pack is sold in, its value a decimal text above zero, and the name of the pack if any. The first offer of an article becomes its preferred one. Answers the offer. Kept in the change journal with your name.",
+      "description": "Adds an offer to an article: a supplier, which does not change afterwards, the quantity the pack is sold in, its value a decimal text above zero, the name of the pack if any, and its brand, range, label, link to the page of the product and note if any. The first offer of an article becomes its preferred one. Answers the offer. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "QuantityInput": {
@@ -148,6 +148,22 @@
             "format": "uuid",
             "type": "string"
           },
+          "brand": {
+            "description": "The brand of the product, such as `Marque exemple`, one line of 60 characters at most; left out when it has none.",
+            "type": "string"
+          },
+          "label": {
+            "description": "Its label as a free text, such as `bio` or `Label Rouge`, one line of 60 characters at most; left out when it has none.",
+            "type": "string"
+          },
+          "link": {
+            "description": "The address of the page of the product at the supplier, `https://` or `http://`; left out when it has none.",
+            "type": "string"
+          },
+          "note": {
+            "description": "A note on the offer, such as `Épuisé en décembre`, one line of 120 characters at most; left out when it has none.",
+            "type": "string"
+          },
           "packName": {
             "description": "What the pack is called, such as `sac`; left out when it has no name.",
             "type": "string"
@@ -155,6 +171,10 @@
           "packSize": {
             "$ref": "#/$defs/QuantityInput",
             "description": "The quantity the pack is sold in, above zero, in any unit."
+          },
+          "range": {
+            "description": "The range of the product, such as `Inaya 65 %, pistoles`, one line of 60 characters at most; left out when it has none.",
+            "type": "string"
           },
           "supplierId": {
             "description": "The identifier of the supplier, as a tool gave it; it does not change afterwards.",
@@ -515,9 +535,9 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
-        "title": "Change the pack of an offer"
+        "title": "Change an offer"
       },
-      "description": "Changes the fields given of the pack of an offer: its size, its value a decimal text above zero, and its name (null or empty removes it). Answers the offer. Kept in the change journal with your name.",
+      "description": "Changes the fields given of an offer: the size of its pack, its value a decimal text above zero, the name of its pack, its brand, range, label, link to the page of the product and note (null or empty removes a name or a detail). Answers the offer. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "QuantityInput": {
@@ -553,10 +573,38 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "brand": {
+            "description": "The brand of the product, such as `Marque exemple`, one line of 60 characters at most; `null` or empty removes it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "description": "The identifier of the offer, as a tool gave it.",
             "format": "uuid",
             "type": "string"
+          },
+          "label": {
+            "description": "Its label as a free text, such as `bio` or `Label Rouge`, one line of 60 characters at most; `null` or empty removes it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link": {
+            "description": "The address of the page of the product at the supplier, `https://` or `http://`; `null` or empty removes it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "description": "A note on the offer, such as `Épuisé en décembre`, one line of 120 characters at most; `null` or empty removes it.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "packName": {
             "description": "What the pack is called; `null` or empty removes it.",
@@ -567,6 +615,13 @@
           },
           "packSize": {
             "$ref": "#/$defs/QuantityInput"
+          },
+          "range": {
+            "description": "The range of the product, such as `Inaya 65 %, pistoles`, one line of 60 characters at most; `null` or empty removes it.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -575,7 +630,7 @@
         "type": "object"
       },
       "name": "change_offer",
-      "title": "Change the pack of an offer"
+      "title": "Change an offer"
     },
     {
       "annotations": {

@@ -21,7 +21,7 @@ use comptoir_purchasing::testing::{
     InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing, day,
 };
 use comptoir_purchasing::{
-    AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest,
+    AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, OfferDetails,
     PurchasePriceRepository, add_offer, add_purchase_price,
 };
 use comptoir_sqlite::{Database, SqliteWriteUnit};
@@ -250,6 +250,7 @@ where
         pack_size,
         pack_name: pack_name.map(str::to_string),
         actor: Actor::Person,
+        details: OfferDetails::default(),
     };
     let ports = AddOfferPorts {
         writes: ports.unit,

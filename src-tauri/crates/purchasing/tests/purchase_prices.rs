@@ -26,7 +26,7 @@ use comptoir_purchasing::{
     ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, CorrectPurchasePriceOutcome,
     CorrectPurchasePricePorts, CorrectPurchasePriceRequest, DeleteOfferOutcome, DeleteOfferPorts,
     DeleteOfferRequest, ListOffersOfArticlePorts, ListPurchasePricesOfOfferPorts,
-    ListPurchasePricesOutcome, ListedOffer, OfferId, OfferReading, PackChange, PurchasePrice,
+    ListPurchasePricesOutcome, ListedOffer, OfferChange, OfferId, OfferReading, PurchasePrice,
     PurchasePriceCorrection, PurchasePriceField, PurchasePriceId, PurchasePriceRepository,
     PurchasePricesOfOffer, RemovePurchasePriceOutcome, RemovePurchasePricePorts,
     RemovePurchasePriceRequest, SupplierId, add_purchase_price, change_offer,
@@ -259,9 +259,9 @@ impl Given {
         };
         let request = ChangeOfferRequest {
             id,
-            change: PackChange {
+            change: OfferChange {
                 pack_name: Some(Some("sac".to_string())),
-                ..PackChange::default()
+                ..OfferChange::default()
             },
             actor: an_actor(),
         };
