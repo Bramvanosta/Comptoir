@@ -2,7 +2,8 @@
 # categories. Its domain and its application, the use cases and the ports they write and read
 # through. Pure: no shell, no wire format, no I/O, no store and no other context (see
 # tests/dependency_rules.rs); an article is known by its identifier and by what the port of the
-# ingredients answers of it.
+# ingredients answers of it, an appliance of the venue by its identifier and by what the port of
+# the appliances answers of it.
 [package]
 name = "comptoir-recipes"
 description = "The recipes of Comptoir: a recipe, its yield, its components, its nesting, its steps and its categories"

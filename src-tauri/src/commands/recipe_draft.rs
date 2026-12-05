@@ -35,7 +35,7 @@ use crate::contract::{
     RecipeCreatedFromDraft, RecipeDraft, sentence_of,
 };
 use crate::profitability::CostsPorts;
-use crate::recipes::as_recipes_read_it;
+use crate::recipes::{NoApplianceOfTheVenue, as_recipes_read_it};
 
 /// What a draft is matched to: the articles of the station that are not packaging, as Recipes
 /// reads them, and its recipes by their names; beside them, what the screen draws on the line of
@@ -319,6 +319,7 @@ where
         steps,
     };
     let (ingredients, ids) = (ports.ingredients, ports.ids);
+    let appliances = NoApplianceOfTheVenue::<E>::new();
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
         for new in &new_articles {
             let addition = create_article_in_a_unit(stores, entries, &new.article).await?;
@@ -330,7 +331,15 @@ where
             }
         }
         Ok(
-            match create_from_draft_in_a_unit(stores, entries, ingredients, ids, &to_create).await?
+            match create_from_draft_in_a_unit(
+                stores,
+                entries,
+                ingredients,
+                &appliances,
+                ids,
+                &to_create,
+            )
+            .await?
             {
                 Ok(recipe) => Outcome::Commit(Ok(recipe)),
                 Err(refusal) => Outcome::Undo(Err(Ok(refusal))),
@@ -473,6 +482,7 @@ fn steps_read(typed: &[DraftStepCreation]) -> Result<Vec<StepContent>, ErrorDto>
                 text: step.text.clone(),
                 working_time: minutes_of(&field("workingTime"), step.working_time.as_deref())?,
                 appliance: appliance.map(str::to_string),
+                appliance_id: None,
                 appliance_time: minutes_of(
                     &field("applianceTime"),
                     step.appliance_time.as_deref(),
@@ -546,6 +556,9 @@ fn draft_refused(
                 .field()
                 .map_or("text", step_field_name);
             ErrorDto::invalid_input(format!("steps.{index}.{name}"), message)
+        }
+        DraftOutcome::UnknownAppliance { index } => {
+            ErrorDto::invalid_input(format!("steps.{index}.appliance"), message)
         }
     }
 }

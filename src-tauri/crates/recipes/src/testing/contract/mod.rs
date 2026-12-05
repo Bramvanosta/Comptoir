@@ -25,6 +25,7 @@ pub mod nesting_writes;
 pub mod recipe_writes;
 pub mod recipes;
 pub mod step_and_category_writes;
+pub mod step_appliances;
 pub mod steps;
 
 use std::marker::PhantomData;
@@ -40,11 +41,13 @@ use comptoir_kernel::{IdGenerator, Unit};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::testing::{InMemoryIngredients, InMemoryRecipes};
+use crate::testing::{InMemoryAppliances, InMemoryIngredients, InMemoryRecipes};
 use crate::{
-    Article, ArticleId, ArticleType, CategoryReading, CategoryRepository, Ingredient,
-    IngredientReading, Ingredients, RecipeReading, RecipeRepository,
+    Appliance, ApplianceId, ApplianceReading, Appliances, Article, ArticleId, ArticleType,
+    CategoryReading, CategoryRepository, Ingredient, IngredientReading, Ingredients, RecipeReading,
+    RecipeRepository,
 };
+use comptoir_kernel::Name;
 
 /// What the contract needs of an adapter of the ports of Recipes.
 // Test support only, awaited where it is called: no bound on its futures is needed.
@@ -64,6 +67,9 @@ pub trait RecipesHarness: Sized {
     /// From now on Purchasing keeps the article: a database keeps its row, which the foreign key
     /// of a component asks for.
     async fn keep_article(&self, article: &Article);
+    /// From now on Profitability keeps the appliance: a database keeps its row, which the foreign
+    /// key of a step asks for.
+    async fn keep_appliance(&self, appliance: &Appliance);
     /// A failure of the adapter saying the message, which a work returns to fail its unit.
     fn failure(message: String) -> Self::Error;
     /// The entries kept, in the order of their recording numbers, read back from the store.
@@ -92,6 +98,8 @@ impl RecipesHarness for InMemory {
     }
 
     async fn keep_article(&self, _: &Article) {}
+
+    async fn keep_appliance(&self, _: &Appliance) {}
 
     fn failure(message: String) -> InMemoryFailure {
         InMemoryFailure(message)
@@ -183,12 +191,68 @@ impl<H: RecipesHarness> IngredientReading for ToldArticles<H> {
     }
 }
 
+/// The appliances of the venue as a use case of a case reads them, inside its unit and outside
+/// any: those the case kept, told by the in-memory port of the appliances, a failure of it said as
+/// one of the adapter.
+pub struct ToldAppliances<H> {
+    appliances: InMemoryAppliances,
+    harness: PhantomData<fn() -> H>,
+}
+
+impl<H: RecipesHarness> ToldAppliances<H> {
+    /// No appliance: what the cases that write no appliance of the venue read.
+    pub fn none() -> Self {
+        Self::telling(InMemoryAppliances::default())
+    }
+
+    /// The appliances told, which the case keeps (`RecipesHarness::keep_appliance`).
+    pub fn telling(appliances: InMemoryAppliances) -> Self {
+        Self {
+            appliances,
+            harness: PhantomData,
+        }
+    }
+}
+
+impl<S, H: RecipesHarness> Appliances<S> for ToldAppliances<H> {
+    type Error = H::Error;
+
+    async fn find_appliance(
+        &self,
+        stores: &mut S,
+        id: ApplianceId,
+    ) -> Result<Option<Appliance>, H::Error> {
+        let found = Appliances::<S>::find_appliance(&self.appliances, stores, id);
+        found.await.map_err(|e| H::failure(e.0))
+    }
+
+    async fn find_appliance_named(
+        &self,
+        stores: &mut S,
+        name: &Name,
+    ) -> Result<Option<Appliance>, H::Error> {
+        let found = Appliances::<S>::find_appliance_named(&self.appliances, stores, name);
+        found.await.map_err(|e| H::failure(e.0))
+    }
+}
+
+impl<H: RecipesHarness> ApplianceReading for ToldAppliances<H> {
+    type Error = H::Error;
+
+    async fn appliances_of_steps(&self, ids: &[ApplianceId]) -> Result<Vec<Appliance>, H::Error> {
+        let found = self.appliances.appliances_of_steps(ids);
+        found.await.map_err(|e| H::failure(e.0))
+    }
+}
+
 /// The two articles of a case kept by Purchasing, "Farine exemple <case>", dosed in grams, and
 /// "Oeuf exemple <case>", dosed in pieces, and the ingredients that tell them to a use case.
 pub struct ArticlesOfACase<H> {
     pub flour: Article,
     pub egg: Article,
     pub ingredients: ToldArticles<H>,
+    /// No appliance of the venue, which the reads of a recipe ask for its steps.
+    pub appliances: ToldAppliances<H>,
 }
 
 /// Keeps the two articles of a case.
@@ -214,6 +278,7 @@ pub async fn articles_of<H: RecipesHarness>(harness: &H, case: u32) -> ArticlesO
         flour,
         egg,
         ingredients,
+        appliances: ToldAppliances::none(),
     }
 }
 

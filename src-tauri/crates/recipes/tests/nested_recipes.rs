@@ -16,8 +16,8 @@ use comptoir_journal::testing::{
 use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, FieldChange, ObjectChange};
 use comptoir_kernel::{Name, Quantity, Ratio, Refusal, Unit};
 use comptoir_recipes::testing::{
-    ComponentBuilder, InMemoryIngredients, InMemoryRecipes, RecipeBuilder, a_component, a_recipe,
-    an_ingredient_article,
+    ComponentBuilder, InMemoryAppliances, InMemoryIngredients, InMemoryRecipes, RecipeBuilder,
+    a_component, a_recipe, an_ingredient_article,
 };
 use comptoir_recipes::{
     AddNestedRecipeOutcome, AddNestedRecipePorts, AddNestedRecipeRequest, Article, ArticleId,
@@ -27,7 +27,7 @@ use comptoir_recipes::{
     ComponentWithNestedRecipe, ComponentWithNestedRecipeId, ExpandedComponent, ExpandedRecipe,
     Ingredient, ListedRecipe, NamedRecipe, NestedRecipe, ReadRecipeOutcome, ReadRecipePorts,
     Recipe, RecipeAmongExpanded, RecipeChange, RecipeChanging, RecipeField, RecipeId,
-    RecipeReading, RecipeRepository, RemoveComponentPorts, RemoveComponentRequest,
+    RecipeReading, RecipeRepository, RemoveComponentPorts, RemoveComponentRequest, StepOfARecipe,
     YieldDescription, add_nested_recipe, change_component, change_recipe, list_expanded_recipes,
     read_expanded_recipe, read_recipe, read_recipe_uses, recipes_nestable_in, remove_component,
 };
@@ -195,6 +195,7 @@ fn nesting(component_id: ComponentId, recipe_id: RecipeId, quantity: Quantity) -
 struct Given {
     unit: InMemoryWriteUnit<InMemoryRecipes>,
     ingredients: InMemoryIngredients,
+    appliances: InMemoryAppliances,
     ids: TheseIds,
 }
 
@@ -216,6 +217,7 @@ impl Given {
         };
         Self {
             unit: InMemoryWriteUnit::new(stores, recorder),
+            appliances: InMemoryAppliances::default(),
             ingredients: InMemoryIngredients::default()
                 .holding_article(an_ingredient_article())
                 .holding_article(butter),
@@ -285,10 +287,16 @@ impl Given {
 
     fn read_ports(
         &self,
-    ) -> ReadRecipePorts<'_, InMemoryWriteUnit<InMemoryRecipes>, InMemoryIngredients> {
+    ) -> ReadRecipePorts<
+        '_,
+        InMemoryWriteUnit<InMemoryRecipes>,
+        InMemoryIngredients,
+        InMemoryAppliances,
+    > {
         ReadRecipePorts {
             recipes: &self.unit,
             ingredients: &self.ingredients,
+            appliances: &self.appliances,
         }
     }
 
@@ -1599,6 +1607,10 @@ impl RecipeReading for LeavingOut {
     async fn recipes_holding(&self, id: RecipeId) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
         self.recipes.recipes_holding(id).await
     }
+
+    async fn steps_with_an_appliance(&self) -> Result<Vec<StepOfARecipe>, InMemoryFailure> {
+        self.recipes.steps_with_an_appliance().await
+    }
 }
 
 #[test]
@@ -1616,6 +1628,7 @@ fn reads_no_recipe_expanded_among_every_recipe_when_the_port_leaves_out_a_recipe
     let ports = ReadRecipePorts {
         recipes: &recipes,
         ingredients: &given.ingredients,
+        appliances: &InMemoryAppliances::default(),
     };
 
     let _ = at_once(list_expanded_recipes(ports));
