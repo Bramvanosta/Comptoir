@@ -43,6 +43,10 @@ use crate::commands::{
     set_target_hourly_rate_inner,
 };
 use crate::commands::{
+    change_appliance_inner, correct_kwh_price_inner, create_appliance_inner, list_appliances_inner,
+    read_kwh_price_inner, remove_kwh_price_inner, rename_appliance_inner, set_kwh_price_inner,
+};
+use crate::commands::{
     choose_automatic_update_check_inner, read_update_ready_inner, read_updates_inner,
 };
 use crate::commands::{
@@ -381,6 +385,24 @@ routes! { shell;
         answer(remove_fixed_charge_amount_inner(&ports, charge_id, id).await)
     };
     "check_fixed_charge_amount" (amount) => answer(check_fixed_charge_amount_inner(amount));
+    "list_appliances" () => answer(list_appliances_inner(&shell.venue.ports().await).await);
+    "create_appliance" (creation) => {
+        answer(create_appliance_inner(&shell.venue.ports().await, creation).await)
+    };
+    "rename_appliance" (id, renaming) => {
+        answer(rename_appliance_inner(&shell.venue.ports().await, id, renaming).await)
+    };
+    "change_appliance" (id, change) => {
+        answer(change_appliance_inner(&shell.venue.ports().await, id, change).await)
+    };
+    "read_kwh_price" () => answer(read_kwh_price_inner(&shell.venue.ports().await).await);
+    "set_kwh_price" (setting) => {
+        answer(set_kwh_price_inner(&shell.venue.ports().await, setting).await)
+    };
+    "correct_kwh_price" (id, correction) => {
+        answer(correct_kwh_price_inner(&shell.venue.ports().await, id, correction).await)
+    };
+    "remove_kwh_price" (id) => answer(remove_kwh_price_inner(&shell.venue.ports().await, id).await);
 }
 
 /// The key the interface sends an argument under: its name in camel case, as Tauri renames the

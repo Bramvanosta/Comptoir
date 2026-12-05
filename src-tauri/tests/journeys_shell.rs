@@ -16,12 +16,13 @@ use comptoir_kernel::{CalendarDay, Clock, StationTime, TimeZone};
 use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
     about_inner, add_purchase_price_inner, change_offer_inner, check_fixed_charge_amount_inner,
-    correct_purchase_price_inner, create_article_inner, list_component_proposals_inner,
-    list_fixed_charges_inner, list_offers_of_article_inner, list_purchase_prices_of_offer_inner,
-    list_shown_articles_inner, list_shown_offers_of_article_inner,
-    list_shown_purchase_prices_of_offer_inner, list_shown_suppliers_inner, list_time_zones_inner,
-    read_article_inner, read_article_on_its_page_inner, read_article_uses_inner,
-    read_expanded_recipe_inner, read_recipe_cost_on_its_page_inner, read_recipe_inner,
+    correct_purchase_price_inner, create_article_inner, list_appliances_inner,
+    list_component_proposals_inner, list_fixed_charges_inner, list_offers_of_article_inner,
+    list_purchase_prices_of_offer_inner, list_shown_articles_inner,
+    list_shown_offers_of_article_inner, list_shown_purchase_prices_of_offer_inner,
+    list_shown_suppliers_inner, list_time_zones_inner, read_article_inner,
+    read_article_on_its_page_inner, read_article_uses_inner, read_expanded_recipe_inner,
+    read_kwh_price_inner, read_recipe_cost_on_its_page_inner, read_recipe_inner,
     read_recipe_on_its_page_inner, read_recipe_uses_inner, read_supplier_inner,
     read_unit_price_of_article_inner, read_venue_inner, read_work_settings_inner,
 };
@@ -1712,5 +1713,88 @@ async fn cpt_12_8_ac5_each_command_of_the_venue_and_its_settings_asked_over_the_
             json!("fixed_charge_name_already_used"),
             json!({ "field": "name" })
         )
+    );
+}
+
+/// CPT-11.8: each command of the appliances and of the price of the kWh asked over the loopback
+/// answers as its operation does, and a refusal with its kind and its data.
+#[tokio::test]
+async fn cpt_11_8_each_command_of_the_appliances_and_of_the_kwh_asked_over_the_loopback_answers_as_its_operation_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_a_venue_on(folder.path()).await;
+    let four = json!({ "name": "Four ventil\u{E9}", "power": "6 kW", "utilisation": "60 %" });
+
+    let created = invoke(address, "create_appliance", &json!({ "creation": four })).await;
+    let taken = invoke(address, "create_appliance", &json!({ "creation": four })).await;
+    let id = created.json()["id"].clone();
+    let changed = invoke(
+        address,
+        "change_appliance",
+        &json!({ "id": id, "change": { "utilisation": "75 %" } }),
+    )
+    .await;
+    let renamed = invoke(
+        address,
+        "rename_appliance",
+        &json!({ "id": id, "renaming": { "name": "Four mixte" } }),
+    )
+    .await;
+    let set = invoke(
+        address,
+        "set_kwh_price",
+        &json!({ "setting": { "date": "1er ao\u{FB}t 2026", "amount": "0,25" } }),
+    )
+    .await;
+    let price_id = set.json()["values"][0]["id"].clone();
+    let corrected = invoke(
+        address,
+        "correct_kwh_price",
+        &json!({ "id": price_id, "correction": { "amount": "0,2516" } }),
+    )
+    .await;
+    let ports = shell.venue.ports().await;
+    let listed = as_json(list_appliances_inner(&ports).await);
+    let read = as_json(read_kwh_price_inner(&ports).await);
+
+    let answers = [
+        (
+            "list_appliances",
+            invoke(address, "list_appliances", &json!({})).await,
+            listed.clone(),
+        ),
+        ("rename_appliance", renamed, listed[0].clone()),
+        (
+            "read_kwh_price",
+            invoke(address, "read_kwh_price", &json!({})).await,
+            read.clone(),
+        ),
+        ("correct_kwh_price", corrected, read.clone()),
+    ];
+    for (command, answer, operation) in &answers {
+        assert_eq!(
+            (answer.status, &answer.json()),
+            (200, operation),
+            "{command}"
+        );
+    }
+    assert_eq!(
+        (created.status, changed.status, set.status),
+        (200, 200, 200)
+    );
+    assert_eq!(changed.json()["utilisation"], json!("75\u{A0}%"));
+    assert_eq!(read["amount"], json!("0,2516\u{A0}\u{20AC}"));
+    assert_eq!(taken.status, 422);
+    assert_eq!(
+        (taken.json()["kind"].clone(), taken.json()["data"].clone()),
+        (
+            json!("appliance_name_already_used"),
+            json!({ "field": "name" })
+        )
+    );
+    let removed = invoke(address, "remove_kwh_price", &json!({ "id": price_id })).await;
+    assert_eq!(
+        (removed.status, removed.json()["amount"].clone()),
+        (200, Value::Null)
     );
 }

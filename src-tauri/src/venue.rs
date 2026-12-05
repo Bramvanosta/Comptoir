@@ -6,8 +6,8 @@
 //!
 //! The venue and its settings composed at the root of the application (CPT-12.8): their use cases
 //! on the stores of SQLite, with the identifiers, the time at the venue and the actor of every
-//! write. The operations of the venue, of the settings of the work and of the fixed charges
-//! (`commands`) take their ports, generic over the write unit, so that their tests run them on the
+//! write. The operations of the venue, of the settings of the work, of the fixed charges, of the
+//! appliances and of the price of the kWh (CPT-11.8) (`commands`) take their ports, generic over the write unit, so that their tests run them on the
 //! stores in memory as well. The actor is composed, never given by a command.
 
 use std::sync::Arc;
@@ -15,7 +15,8 @@ use std::sync::Arc;
 use comptoir_journal::{Actor, ChangeRecorder, StationId, WriteFailure, WriteUnit};
 use comptoir_kernel::{Clock, IdGenerator, StationTime, TimeZone};
 use comptoir_profitability::{
-    FixedChargeReading, FixedChargeRepository, MakeVenuePorts, MakeVenueRequest, VenueMaking,
+    ApplianceReading, ApplianceRepository, FixedChargeReading, FixedChargeRepository,
+    KwhPriceReading, KwhPriceRepository, MakeVenuePorts, MakeVenueRequest, VenueMaking,
     VenueReading, VenueRepository, WorkSettingReading, WorkSettingRepository, make_the_venue,
 };
 use comptoir_sqlite::{Database, SqliteWriteUnit};
@@ -30,7 +31,11 @@ pub const MADE_AFTER_AN_IMPORT: &str = "import";
 
 /// The stores of a unit, as the operations of the venue and its settings write through them.
 pub trait VenueSettingsStores<E>:
-    VenueRepository<Error = E> + FixedChargeRepository<Error = E> + WorkSettingRepository<Error = E>
+    VenueRepository<Error = E>
+    + FixedChargeRepository<Error = E>
+    + WorkSettingRepository<Error = E>
+    + ApplianceRepository<Error = E>
+    + KwhPriceRepository<Error = E>
 {
 }
 
@@ -38,6 +43,8 @@ impl<E, S> VenueSettingsStores<E> for S where
     S: VenueRepository<Error = E>
         + FixedChargeRepository<Error = E>
         + WorkSettingRepository<Error = E>
+        + ApplianceRepository<Error = E>
+        + KwhPriceRepository<Error = E>
 {
 }
 
@@ -48,6 +55,8 @@ pub trait VenueSettingsUnit<E>:
     + VenueReading<Error = E>
     + FixedChargeReading<Error = E>
     + WorkSettingReading<Error = E>
+    + ApplianceReading<Error = E>
+    + KwhPriceReading<Error = E>
 {
 }
 
@@ -56,6 +65,8 @@ impl<E, U> VenueSettingsUnit<E> for U where
         + VenueReading<Error = E>
         + FixedChargeReading<Error = E>
         + WorkSettingReading<Error = E>
+        + ApplianceReading<Error = E>
+        + KwhPriceReading<Error = E>
 {
 }
 

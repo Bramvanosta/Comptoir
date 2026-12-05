@@ -9,11 +9,12 @@
 use comptoir_kernel::{
     Amount, CalendarDay, DrawnPart, Duration, Quantity, Ratio, Unit, UnitPrice, drawn_bar,
     joined_in_french, listed_in_french, said_day, said_day_beside, share_for_drawing, shown_amount,
-    shown_amount_in_a_sentence, shown_amount_per_reference_unit, shown_amount_value,
-    shown_by_reference_unit, shown_count, shown_day, shown_day_beside, shown_day_of_the_year,
-    shown_duration, shown_minutes, shown_number, shown_per_reference_unit, shown_percent,
-    shown_percentage, shown_quantity, shown_quantity_value, shown_reference_unit, shown_share,
-    shown_unit, shown_unit_price, shown_unit_price_amount,
+    shown_amount_in_a_sentence, shown_amount_of_a_bill, shown_amount_of_a_bill_value,
+    shown_amount_per_reference_unit, shown_amount_value, shown_by_reference_unit, shown_count,
+    shown_day, shown_day_beside, shown_day_of_the_year, shown_duration, shown_minutes,
+    shown_number, shown_per_reference_unit, shown_percent, shown_percentage, shown_quantity,
+    shown_quantity_value, shown_reference_unit, shown_share, shown_unit, shown_unit_price,
+    shown_unit_price_amount,
 };
 
 // What French writes between the groups of three digits, and before the symbol of the euro.
@@ -670,5 +671,25 @@ fn cpt_12_8_an_amount_a_sentence_says_drops_cents_of_zero_alone() {
         (euros(35, 3), format!("11,67{BEFORE_THE_EURO}\u{20AC}")),
     ] {
         assert_eq!(shown_amount_in_a_sentence(&amount), shown);
+    }
+}
+
+/// CPT-11.8: a price of the kWh is written as its bill gives it, to the cent at least and with
+/// the decimals it has beyond, six at most: `0,25 €`, `0,2516 €`.
+#[test]
+fn cpt_11_8_an_amount_of_a_bill_keeps_its_decimals_beyond_the_cent() {
+    for (amount, value) in [
+        (euros(1, 4), "0,25"),
+        (euros(2516, 10000), "0,2516"),
+        (euros(1, 10), "0,10"),
+        (euros(3, 1), "3,00"),
+        (euros(1, 3), "0,333333"),
+        (euros(1234, 1), "1\u{202F}234,00"),
+    ] {
+        assert_eq!(shown_amount_of_a_bill_value(&amount), value);
+        assert_eq!(
+            shown_amount_of_a_bill(&amount),
+            format!("{value}{BEFORE_THE_EURO}\u{20AC}")
+        );
     }
 }

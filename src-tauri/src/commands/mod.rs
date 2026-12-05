@@ -4,6 +4,7 @@
 
 mod about;
 mod appearance;
+mod appliances;
 mod articles;
 mod assistant;
 mod categories;
@@ -16,6 +17,7 @@ mod icons;
 mod input;
 mod journal;
 mod journal_said;
+mod kwh_price;
 mod menus;
 mod offers;
 mod photo_reading;
@@ -36,6 +38,9 @@ mod work_settings;
 
 pub use about::{StationSource, about_inner};
 pub use appearance::{choose_appearance_inner, read_appearance_inner};
+pub use appliances::{
+    change_appliance_inner, create_appliance_inner, list_appliances_inner, rename_appliance_inner,
+};
 pub use articles::{
     change_article_inner, change_article_on_its_page_inner, create_article_inner,
     delete_article_inner, list_articles_inner, list_shown_articles_inner, read_article_inner,
@@ -67,6 +72,9 @@ pub use fixed_charges::{
 };
 pub use icons::{ICONS_PROPOSED, search_icons_inner};
 pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inner};
+pub use kwh_price::{
+    correct_kwh_price_inner, read_kwh_price_inner, remove_kwh_price_inner, set_kwh_price_inner,
+};
 pub use menus::{enable_menu_items_inner, open_recipe_card_menu_inner};
 pub use offers::{
     add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
@@ -226,6 +234,14 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             fixed_charges::tauri_commands::correct_fixed_charge_amount,
             fixed_charges::tauri_commands::remove_fixed_charge_amount,
             fixed_charges::tauri_commands::check_fixed_charge_amount,
+            appliances::tauri_commands::list_appliances,
+            appliances::tauri_commands::create_appliance,
+            appliances::tauri_commands::rename_appliance,
+            appliances::tauri_commands::change_appliance,
+            kwh_price::tauri_commands::read_kwh_price,
+            kwh_price::tauri_commands::set_kwh_price,
+            kwh_price::tauri_commands::correct_kwh_price,
+            kwh_price::tauri_commands::remove_kwh_price,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

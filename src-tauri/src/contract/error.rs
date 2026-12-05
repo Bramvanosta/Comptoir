@@ -112,6 +112,11 @@ pub enum ErrorDto {
     DateAlreadyHasAValue { message: String, data: DateTaken },
     /// The setting has no dated value that has the identifier.
     UnknownDatedValue { message: String },
+    /// Another appliance has the name, whatever its accents and the case of its letters: the
+    /// field it is on, `name`.
+    ApplianceNameAlreadyUsed { message: String, data: RefusedField },
+    /// No appliance has the identifier.
+    UnknownAppliance { message: String },
     /// The provider of the assistant refused its key: nothing is kept.
     KeyRefused { message: String },
     /// The provider of the assistant could not be reached: nothing is kept.

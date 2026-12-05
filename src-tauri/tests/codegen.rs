@@ -157,3 +157,49 @@ fn cpt_12_8_ac5_the_bindings_carry_the_commands_of_the_venue_with_their_argument
         assert!(bindings.contains(name), "the bindings do not carry {name}");
     }
 }
+
+/// The commands of the appliances and of the price of the kWh, each with the keys of its
+/// arguments as the bindings send them.
+const COMMANDS_OF_THE_APPLIANCES: [(&str, &str); 8] = [
+    ("list_appliances", ""),
+    ("create_appliance", "{ creation }"),
+    ("rename_appliance", "{ id, renaming }"),
+    ("change_appliance", "{ id, change }"),
+    ("read_kwh_price", ""),
+    ("set_kwh_price", "{ setting }"),
+    ("correct_kwh_price", "{ id, correction }"),
+    ("remove_kwh_price", "{ id }"),
+];
+
+/// CPT-11.8 AC2: the bindings carry each command of the appliances and of the price of the kWh
+/// with the keys of its arguments, the shapes they answer and the kinds they refuse with.
+#[test]
+fn cpt_11_8_ac2_the_bindings_carry_the_commands_of_the_appliances_and_of_the_kwh_with_their_shapes()
+{
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for (command, arguments) in COMMANDS_OF_THE_APPLIANCES {
+        let call = if arguments.is_empty() {
+            format!("__TAURI_INVOKE(\"{command}\", undefined, options)")
+        } else {
+            format!("__TAURI_INVOKE(\"{command}\", {arguments}, options)")
+        };
+        assert!(bindings.contains(&call), "the bindings do not call {call}");
+    }
+    for name in [
+        "export type ShownAppliance = {\n\tid: string,\n\tname: string,\n\tpower: string,\n\tpowerValue: string,\n\tutilisation: string,\n\tutilisationValue: string,\n};",
+        "export type ApplianceCreation = {\n\tname: string,\n\tpower: string,\n\tutilisation: string,\n};",
+        "export type ApplianceChange = {\n\tpower?: string,\n\tutilisation?: string,\n};",
+        "export type ShownKwhPrice = {\n\tday: string,\n\tamount: string | null,\n\tvalues: ShownKwhPriceValue[],\n};",
+        "export type KwhPriceSetting = {\n\tdate: string,\n\tamount: string,\n};",
+        "\"appliance_name_already_used\"",
+        "\"unknown_appliance\"",
+        "\"appliance\"",
+        "\"kwhPrice\"",
+    ] {
+        assert!(bindings.contains(name), "the bindings do not carry {name}");
+    }
+}

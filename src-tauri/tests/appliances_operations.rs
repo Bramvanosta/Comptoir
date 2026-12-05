@@ -1,0 +1,406 @@
+//! The operations of the appliances and of the price of the kWh (CPT-11.8 AC2 to AC4): create an
+//! appliance, change it, rename it and list the appliances; set, correct, remove and read the
+//! price of the kWh with its history; on the venue in memory and on SQLite, composed as the
+//! application composes them, their answers compared as JSON. Each value is sent as a person types
+//! it. Examples of a fictional tea room in Paris.
+
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod support;
+
+use comptoir_journal::Actor;
+use comptoir_journal::testing::contract::time;
+use comptoir_lib::commands::{
+    change_appliance_inner, correct_kwh_price_inner, create_appliance_inner, list_appliances_inner,
+    read_kwh_price_inner, remove_kwh_price_inner, rename_appliance_inner, set_kwh_price_inner,
+};
+use comptoir_lib::contract::ErrorDto;
+use comptoir_lib::venue::{VenueSettingsPorts, VenueSettingsUnit};
+use serde_json::{Value, json};
+use support::{
+    EURO, FIRST_OF_DECEMBER, VenueInMemory, VenueOnSqlite, arguments, id_of, json_of, unreadable,
+    without_ids,
+};
+
+/// What separates a number from its unit, a space that never breaks.
+const NBSP: &str = "\u{A0}";
+
+fn as_json<T: serde::Serialize>(answer: Result<T, ErrorDto>) -> Result<Value, Value> {
+    answer.map(json_of).map_err(json_of)
+}
+
+/// "Four ventilé" of "6 kW" used at "60 %" as the bindings answer it, its identifier left out.
+fn the_four_ventile(power: &str, utilisation: &str) -> Value {
+    json!({
+        "name": "Four ventil\u{E9}",
+        "power": format!("{power}{NBSP}kW"),
+        "powerValue": power,
+        "utilisation": format!("{utilisation}{NBSP}%"),
+        "utilisationValue": utilisation,
+    })
+}
+
+/// The flow of AC2 on the ports given: "Four ventilé" created with "6 kW" and "60 %", its power
+/// changed to "7,5 kW", renamed, and a price of the kWh of "0,25 €" set from "1er août 2026". Gives
+/// each answer, in that order, and the list of the appliances read after them.
+async fn the_flow_of_ac2<U, E>(ports: &VenueSettingsPorts<'_, U>) -> (Vec<Value>, Value)
+where
+    U: VenueSettingsUnit<E>,
+    E: std::fmt::Display,
+{
+    let created = as_json(
+        create_appliance_inner(
+            ports,
+            arguments(
+                json!({ "name": "Four ventil\u{E9}", "power": "6 kW", "utilisation": "60 %" }),
+            ),
+        )
+        .await,
+    )
+    .expect("the appliance created");
+    let id = id_of(created["id"].as_str().expect("its identifier"));
+    let changed =
+        as_json(change_appliance_inner(ports, id, arguments(json!({ "power": "7,5 kW" }))).await)
+            .expect("the appliance changed");
+    let renamed = as_json(
+        rename_appliance_inner(ports, id, arguments(json!({ "name": "Four mixte" }))).await,
+    )
+    .expect("the appliance renamed");
+    let price = as_json(
+        set_kwh_price_inner(
+            ports,
+            arguments(
+                json!({ "date": "1er ao\u{FB}t 2026", "amount": format!("0,25 {}", '\u{20AC}') }),
+            ),
+        )
+        .await,
+    )
+    .expect("the price set");
+    let listed = as_json(list_appliances_inner(ports).await).expect("the appliances");
+    (vec![created, changed, renamed, price], listed)
+}
+
+fn the_price_of_ac2() -> Value {
+    json!({
+        "day": "2026-12-01",
+        "amount": format!("0,25{EURO}"),
+        "values": [{
+            "date": "2026-08-01",
+            "amount": format!("0,25{EURO}"),
+            "value": "0,25",
+            "held": "depuis le 1er ao\u{FB}t 2026",
+            "standing": "current",
+        }],
+    })
+}
+
+/// The answers of the flow of AC2 without their identifiers, and the list read after it.
+fn the_answers_of_ac2() -> (Vec<Value>, Value) {
+    let mut renamed = the_four_ventile("7,5", "60");
+    renamed["name"] = json!("Four mixte");
+    let answers = vec![
+        the_four_ventile("6", "60"),
+        the_four_ventile("7,5", "60"),
+        renamed.clone(),
+        the_price_of_ac2(),
+    ];
+    (answers, json!([renamed]))
+}
+
+/// AC2: in memory, the appliance created, changed and renamed, and the price set, each answer the
+/// shape the bindings pin, and each of the four entries names the person at the station.
+#[tokio::test]
+async fn ac2_an_appliance_created_changed_renamed_and_a_price_set_answer_the_shapes_the_bindings_pin()
+ {
+    let venue = VenueInMemory::at(FIRST_OF_DECEMBER);
+
+    let (answers, listed) = the_flow_of_ac2(&venue.ports()).await;
+
+    let answers: Vec<Value> = answers.into_iter().map(without_ids).collect();
+    assert_eq!((answers, without_ids(listed)), the_answers_of_ac2());
+    let written: Vec<(String, Actor)> = venue
+        .entries()
+        .iter()
+        .map(|kept| {
+            (
+                kept.entry.object_kind().to_string(),
+                kept.entry.actor().clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        written,
+        ["appliance", "appliance", "appliance", "kwh-price"]
+            .map(|kind| (kind.to_string(), Actor::Person))
+    );
+}
+
+/// AC2: on SQLite, composed as the application composes them, the same flow answers the same, and
+/// the journal holds its four entries by the person at the station.
+#[tokio::test]
+async fn ac2_on_sqlite_the_same_flow_answers_the_same_and_the_journal_names_the_person() {
+    let station = VenueOnSqlite::at(FIRST_OF_DECEMBER).await;
+    let written = station.entries().await;
+
+    let (answers, listed) = the_flow_of_ac2(&station.ports().await).await;
+
+    let answers: Vec<Value> = answers.into_iter().map(without_ids).collect();
+    assert_eq!((answers, without_ids(listed)), the_answers_of_ac2());
+    assert_eq!(station.entries().await, written + 4);
+    let kept: Vec<(String, String)> = sqlx::query_as(
+        "SELECT actor_kind, object_kind FROM change_entry WHERE object_kind IN \
+         ('appliance', 'kwh-price') ORDER BY recording_number",
+    )
+    .fetch_all(station.database.pool())
+    .await
+    .expect("the entries");
+    let person = |kind: &str| ("person".to_string(), kind.to_string());
+    assert_eq!(
+        kept,
+        [
+            person("appliance"),
+            person("appliance"),
+            person("appliance"),
+            person("kwh-price"),
+        ]
+    );
+}
+
+/// The kind of a refusal and its data: the field it is on, and why.
+fn refused(answer: Result<Value, Value>) -> (Value, Value) {
+    let Err(refusal) = answer else {
+        panic!("not refused: {answer:?}");
+    };
+    assert!(
+        refusal["message"]
+            .as_str()
+            .is_some_and(|message| !message.is_empty()),
+        "{refusal}"
+    );
+    (refusal["kind"].clone(), refusal["data"].clone())
+}
+
+fn typed(field: &str, reason: &str) -> (Value, Value) {
+    (
+        json!("invalid_input"),
+        json!({ "field": field, "reason": reason }),
+    )
+}
+
+/// The refusals of AC3 on the ports given, each sent once an appliance "Four ventilé" and a price
+/// from 1 August 2026 exist: a power "six", a utilisation of "120 %" or "0 %", a power of "0 kW",
+/// a name taken whatever its case, a day "31 février", a price "zéro" and one of zero.
+async fn the_refusals_of_ac3<U, E>(ports: &VenueSettingsPorts<'_, U>) -> Vec<(Value, Value)>
+where
+    U: VenueSettingsUnit<E>,
+    E: std::fmt::Display,
+{
+    let creation = |name: &str, power: &str, utilisation: &str| {
+        arguments(json!({ "name": name, "power": power, "utilisation": utilisation }))
+    };
+    let price = |date: &str, amount: &str| arguments(json!({ "date": date, "amount": amount }));
+    let mut refusals = Vec::new();
+    for (name, power, utilisation) in [
+        ("Plaque exemple", "six", "60 %"),
+        ("Plaque exemple", "3,5 kW", "120 %"),
+        ("Plaque exemple", "3,5 kW", "0 %"),
+        ("Plaque exemple", "0 kW", ""),
+        ("four VENTILE", "6", "60"),
+    ] {
+        let answer = create_appliance_inner(ports, creation(name, power, utilisation)).await;
+        refusals.push(refused(as_json(answer)));
+    }
+    let appliances = as_json(list_appliances_inner(ports).await).expect("the appliances");
+    let id = id_of(appliances[0]["id"].as_str().expect("its identifier"));
+    let change = arguments(json!({ "utilisation": "101 %" }));
+    refusals.push(refused(as_json(
+        change_appliance_inner(ports, id, change).await,
+    )));
+    for (date, amount) in [
+        ("31 f\u{E9}vrier 2026", "0,25"),
+        ("1er sept. 2026", "z\u{E9}ro"),
+        ("1er sept. 2026", "0"),
+        ("1er ao\u{FB}t 2026", "0,27"),
+    ] {
+        refusals.push(refused(as_json(
+            set_kwh_price_inner(ports, price(date, amount)).await,
+        )));
+    }
+    refusals
+}
+
+fn the_refusals_said() -> Vec<(Value, Value)> {
+    vec![
+        typed("power", "not_a_number"),
+        typed("utilisation", "out_of_range"),
+        typed("utilisation", "not_above_zero"),
+        typed("power", "not_above_zero"),
+        (
+            json!("appliance_name_already_used"),
+            json!({ "field": "name" }),
+        ),
+        typed("utilisation", "out_of_range"),
+        typed("date", "not_a_day"),
+        typed("amount", "not_a_number"),
+        typed("amount", "not_above_zero"),
+        (
+            json!("date_already_has_a_value"),
+            json!({ "field": "date", "date": "2026-08-01", "day": "1er ao\u{FB}t 2026" }),
+        ),
+    ]
+}
+
+async fn an_appliance_and_a_price<U, E>(ports: &VenueSettingsPorts<'_, U>)
+where
+    U: VenueSettingsUnit<E>,
+    E: std::fmt::Display,
+{
+    let creation =
+        arguments(json!({ "name": "Four ventil\u{E9}", "power": "6", "utilisation": "60" }));
+    create_appliance_inner(ports, creation)
+        .await
+        .expect("the appliance");
+    let setting = arguments(json!({ "date": "2026-08-01", "amount": "0,25" }));
+    set_kwh_price_inner(ports, setting)
+        .await
+        .expect("the price");
+}
+
+/// AC3: in memory, a power, a utilisation, a price or a day the core cannot read or refuses, and
+/// a name taken, are each refused on their field, and nothing is written.
+#[tokio::test]
+async fn ac3_a_power_six_a_utilisation_of_120_percent_a_day_31_fevrier_and_a_price_of_zero_are_refused_on_their_field_and_write_nothing()
+ {
+    let venue = VenueInMemory::at(FIRST_OF_DECEMBER);
+    an_appliance_and_a_price(&venue.ports()).await;
+    let written = venue.entries().len();
+    let before = (
+        as_json(list_appliances_inner(&venue.ports()).await),
+        as_json(read_kwh_price_inner(&venue.ports()).await),
+    );
+
+    let refusals = the_refusals_of_ac3(&venue.ports()).await;
+
+    assert_eq!(refusals, the_refusals_said());
+    assert_eq!(venue.entries().len(), written);
+    let after = (
+        as_json(list_appliances_inner(&venue.ports()).await),
+        as_json(read_kwh_price_inner(&venue.ports()).await),
+    );
+    assert_eq!(after, before);
+}
+
+/// AC3: on SQLite, the same refusals cross with their kind, their field and their reason, and
+/// nothing is written.
+#[tokio::test]
+async fn ac3_on_sqlite_the_same_refusals_cross_and_write_nothing() {
+    let station = VenueOnSqlite::at(FIRST_OF_DECEMBER).await;
+    let ports = station.ports().await;
+    an_appliance_and_a_price(&ports).await;
+    let written = station.entries().await;
+
+    let refusals = the_refusals_of_ac3(&ports).await;
+
+    assert_eq!(refusals, the_refusals_said());
+    assert_eq!(station.entries().await, written);
+}
+
+/// An appliance or a price none has is said unknown; a change or a creation that names a field
+/// the bindings do not name, or a `null`, never reaches an operation.
+#[tokio::test]
+async fn an_appliance_or_a_price_none_has_is_said_unknown_and_a_field_not_named_is_refused() {
+    let venue = VenueInMemory::at(FIRST_OF_DECEMBER);
+    let none = id_of("00000000-0000-4000-8000-000000000f99");
+
+    let ports = venue.ports();
+
+    let renamed = rename_appliance_inner(&ports, none, arguments(json!({ "name": "Four" }))).await;
+    let changed = change_appliance_inner(&ports, none, arguments(json!({ "power": "6" }))).await;
+    let corrected =
+        correct_kwh_price_inner(&ports, none, arguments(json!({ "amount": "0,25" }))).await;
+    let removed = remove_kwh_price_inner(&ports, none).await;
+
+    let kind = |answer: Result<Value, Value>| refused(answer).0;
+    assert_eq!(kind(as_json(renamed)), json!("unknown_appliance"));
+    assert_eq!(kind(as_json(changed)), json!("unknown_appliance"));
+    assert_eq!(kind(as_json(corrected)), json!("unknown_dated_value"));
+    assert_eq!(kind(as_json(removed)), json!("unknown_dated_value"));
+    assert!(unreadable::<comptoir_lib::contract::ApplianceChange>(
+        json!({ "power": null })
+    ));
+    assert!(unreadable::<comptoir_lib::contract::ApplianceChange>(
+        json!({ "name": "Four" })
+    ));
+    assert!(unreadable::<comptoir_lib::contract::ApplianceCreation>(
+        json!({ "name": "Four", "power": "6" })
+    ));
+    assert_eq!(venue.entries(), []);
+}
+
+/// AC4: a price of the kWh dated tomorrow at the venue is waiting: read today, the price is the
+/// one before; at midnight of the venue, one hour ahead of UTC in this example, it becomes
+/// current, a minute before it is not yet. A correction and a removal answer the price read again.
+#[tokio::test]
+async fn ac4_a_price_dated_tomorrow_is_the_one_before_today_and_becomes_current_at_midnight_of_the_venue()
+ {
+    let venue = VenueInMemory::at("2026-07-31T21:30:00Z");
+    let price = |date: &str, amount: &str| arguments(json!({ "date": date, "amount": amount }));
+    set_kwh_price_inner(&venue.ports(), price("1er mars 2026", "0,22"))
+        .await
+        .expect("the first price");
+    let set = as_json(
+        set_kwh_price_inner(
+            &venue.ports(),
+            price("1er ao\u{FB}t 2026", "0,2516 \u{20AC}"),
+        )
+        .await,
+    )
+    .expect("the price of tomorrow");
+
+    assert_eq!(
+        without_ids(set.clone()),
+        json!({
+            "day": "2026-07-31",
+            "amount": format!("0,22{EURO}"),
+            "values": [
+                {
+                    "date": "2026-08-01",
+                    "amount": format!("0,2516{EURO}"),
+                    "value": "0,2516",
+                    "held": "\u{E0} partir du 1er ao\u{FB}t 2026",
+                    "standing": "waiting",
+                },
+                {
+                    "date": "2026-03-01",
+                    "amount": format!("0,22{EURO}"),
+                    "value": "0,22",
+                    "held": "du 1er mars au 31 juil.",
+                    "standing": "current",
+                },
+            ],
+        })
+    );
+    venue.station_time.set(time("2026-07-31T22:59:00Z"));
+    let a_minute_before = as_json(read_kwh_price_inner(&venue.ports()).await).expect("the price");
+    venue.station_time.set(time("2026-07-31T23:00:00Z"));
+    let at_midnight = as_json(read_kwh_price_inner(&venue.ports()).await).expect("the price");
+
+    assert_eq!(a_minute_before["amount"], json!(format!("0,22{EURO}")));
+    assert_eq!(at_midnight["day"], json!("2026-08-01"));
+    assert_eq!(at_midnight["amount"], json!(format!("0,2516{EURO}")));
+    assert_eq!(at_midnight["values"][0]["standing"], json!("current"));
+    assert_eq!(
+        at_midnight["values"][0]["held"],
+        json!("depuis le 1er ao\u{FB}t 2026")
+    );
+    assert_eq!(at_midnight["values"][1]["standing"], json!("past"));
+
+    let id = id_of(set["values"][0]["id"].as_str().expect("its identifier"));
+    let corrected = as_json(
+        correct_kwh_price_inner(&venue.ports(), id, arguments(json!({ "amount": "0,27" }))).await,
+    )
+    .expect("the price corrected");
+    let removed = as_json(remove_kwh_price_inner(&venue.ports(), id).await).expect("removed");
+    assert_eq!(corrected["amount"], json!(format!("0,27{EURO}")));
+    assert_eq!(removed["amount"], json!(format!("0,22{EURO}")));
+    assert_eq!(removed["values"].as_array().map(Vec::len), Some(1));
+}

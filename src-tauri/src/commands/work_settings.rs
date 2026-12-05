@@ -339,14 +339,14 @@ where
     read_work_settings_inner(ports).await
 }
 
-fn with_ids<'a, U>(ports: &VenueSettingsPorts<'a, U>) -> WorkSettingWithIdsPorts<'a, U> {
+pub(super) fn with_ids<'a, U>(ports: &VenueSettingsPorts<'a, U>) -> WorkSettingWithIdsPorts<'a, U> {
     WorkSettingWithIdsPorts {
         writes: ports.unit,
         ids: ports.ids,
     }
 }
 
-fn writes<'a, U>(ports: &VenueSettingsPorts<'a, U>) -> WorkSettingPorts<'a, U> {
+pub(super) fn writes<'a, U>(ports: &VenueSettingsPorts<'a, U>) -> WorkSettingPorts<'a, U> {
     WorkSettingPorts { writes: ports.unit }
 }
 
@@ -369,7 +369,7 @@ fn typed_hours(hours_per_week: &str, weeks_per_year: &str) -> Result<(Ratio, u32
 
 /// What a write of a setting did: nothing to answer, or its refusal as the typed error, the hours
 /// per week typed telling why hours are refused.
-fn written<T, E: Display>(
+pub(super) fn written<T, E: Display>(
     done: Result<Result<T, Refusal<WorkSettingOutcome>>, WriteFailure<E>>,
     hours_per_week: Option<&Ratio>,
 ) -> Result<(), ErrorDto> {

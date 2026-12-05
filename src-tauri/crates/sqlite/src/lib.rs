@@ -2,8 +2,8 @@
 //! given for its data, opened through sqlx with the migrations of `migrations/`; the station it
 //! belongs to; the write unit of a change with its entries of the change journal, and the read
 //! unit of reads that span several stores, which reads the change journal too; the stores of
-//! Purchasing, Recipes and Profitability (the venue, the fixed charges and the settings of the
-//! work); the export of the data to a file, and its import.
+//! Purchasing, Recipes and Profitability (the venue, the fixed charges, the settings of the work,
+//! the appliances and the price of the kWh); the export of the data to a file, and its import.
 //!
 //! The database runs in WAL mode with foreign keys on and `synchronous` at `FULL`: in WAL mode the
 //! default `NORMAL` may lose the last commits on a power cut, and a change the person saw saved
@@ -18,11 +18,13 @@
 //! was. The database, its journal and its backups are readable by their owner alone: other
 //! accounts of the machine have no business reading the tea room's data.
 
+mod appliances;
 mod export;
 mod fixed_charges;
 mod held;
 mod import;
 mod journal_reading;
+mod kwh_prices;
 mod purchasing;
 mod read_unit;
 mod recipes;

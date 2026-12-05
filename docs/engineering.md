@@ -1435,6 +1435,26 @@ names a charge by its name, an amount by its charge (`namesShown.charge`) and a 
 day, and says each of the five kinds by its own sentences; a system actor carries `nameShown`, its
 name in French (`system_shown` in `src/journal.rs`).
 
+Since CPT-11.8 the appliances and the price of the kWh are kept on SQLite (`src/appliances.rs`,
+`src/kwh_prices.rs` of `comptoir-sqlite`). An appliance is a row of `appliance` (migration
+`0019_create_appliance.sql`), its name and its `folded_name`, unique (`appliance_folded_name_unique`)
+as a fixed charge's, its power in kW and its utilisation in percent each as two `TEXT` columns above
+zero; a utilisation above 100 % is held by the domain on each read, as a corrupted row. The price
+of the kWh is a row of `kwh_price` (migration `0020_create_kwh_price.sql`) per date, kept and read as
+the target hourly rate is. Their contract suites run on both adapters
+(`tests/appliances_and_kwh_prices.rs` of `comptoir-sqlite`,
+`tests/appliances_and_kwh_prices_in_memory.rs` of `comptoir-profitability`). `VenueSettings` and
+`InMemoryVenueSettings` compose them with the venue's other settings, so their operations
+(`src/commands/appliances.rs`, `kwh_price.rs`; wire types in `src/contract/appliances.rs`) run on one
+unit: `list_appliances`, `create_appliance`, `rename_appliance` and `change_appliance` answer the
+appliance written or the list (`ShownAppliance`, `6 kW`, `60 %` beside the values its fields hold),
+`read_kwh_price` and the set, correction and removal of a price the price of today at the venue
+with its history (`ShownKwhPrice`), written as the bill gives it (`shown_amount_of_a_bill`, `0,2516
+€`). A power and a utilisation are typed with or without their unit (`typed_number_in`), a day in
+French. Their refusals cross on their field, `appliance_name_already_used` and `unknown_appliance`
+the two new kinds. Activité names an appliance by its name and a price by its day, and says
+`appliance` and `kwh-price` by their own sentences.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;
