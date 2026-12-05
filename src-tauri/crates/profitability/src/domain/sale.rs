@@ -168,6 +168,8 @@ pub enum SaleOutcome {
     UnknownChannel,
     /// `unknown_product`: no recipe or no article has the identifier.
     UnknownProduct,
+    /// `no_venue`: the station has no venue yet, so whether VAT applies is not known.
+    NoVenue,
 }
 
 impl SaleOutcome {
@@ -182,7 +184,8 @@ impl SaleOutcome {
             | Self::AlreadySold
             | Self::NotSold
             | Self::UnknownChannel
-            | Self::UnknownProduct => None,
+            | Self::UnknownProduct
+            | Self::NoVenue => None,
         }
     }
 }
@@ -368,6 +371,27 @@ impl Sale {
         }
         Ok(Some(Self {
             price,
+            ..self.clone()
+        }))
+    }
+
+    /// This sale with a VAT rate of its own, or with none to take the default of the channel
+    /// again (Q-1005), or the refusal of a rate out of its bounds; none when the rate is the one it
+    /// has, however it is written.
+    pub fn with_vat_rate(
+        &self,
+        vat_rate: Option<Ratio>,
+    ) -> Result<Option<Self>, Refusal<SaleOutcome>> {
+        if let Some(rate) = &vat_rate
+            && !is_a_rate(rate)
+        {
+            return refused(SaleOutcome::InvalidVatRate, PRODUCT_VAT_RATE_MESSAGE);
+        }
+        if vat_rate == self.vat_rate {
+            return Ok(None);
+        }
+        Ok(Some(Self {
+            vat_rate,
             ..self.clone()
         }))
     }
