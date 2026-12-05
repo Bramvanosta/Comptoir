@@ -230,9 +230,9 @@ fn unknown_recipe(id: RecipeId) -> Refusal<ReadRecipeOutcome> {
 }
 
 /// The recipe that has an identifier, expanded: that recipe and every recipe it contains, at any
-/// depth, each once with its components in the order of their positions, an ingredient with its
-/// identifier, its name and its unit, asked of Purchasing, a nested recipe by its identifier, the
-/// quantities as they are written. Nothing is computed. The recipes are asked in one read and
+/// depth, each once with its components and its steps in the order of their positions, an
+/// ingredient with its identifier, its name and its unit, asked of Purchasing, a nested recipe by
+/// its identifier, the quantities and the times as they are written. Nothing is computed. The recipes are asked in one read and
 /// their ingredients in another, each walked once, so the read ends and stays as large as the
 /// number of recipes, however many paths lead to one.
 pub async fn read_expanded_recipe<R, I, A>(
@@ -275,9 +275,9 @@ where
     }))
 }
 
-/// Every recipe, each once with its components in the order of their positions, as a recipe read
-/// expanded holds them: a nested recipe named by its identifier, found among the others, the
-/// quantities as they are written, in no order that is promised. The recipes are asked in one
+/// Every recipe, each once with its components and its steps in the order of their positions, as a
+/// recipe read expanded holds them: a nested recipe named by its identifier, found among the
+/// others, the quantities and the times as they are written, in no order that is promised. The recipes are asked in one
 /// read and their ingredients in another, whatever the number of recipes. Nothing is computed.
 pub async fn list_expanded_recipes<R, I, A>(
     ports: ReadRecipePorts<'_, R, I, A>,
@@ -345,7 +345,7 @@ fn nested_among<'a>(by_id: &HashMap<RecipeId, &'a Recipe>, nested_id: RecipeId) 
 }
 
 /// A recipe as a recipe read expanded holds it: each ingredient with what Purchasing names of it,
-/// each nested recipe by its identifier.
+/// each nested recipe by its identifier, its steps as they are kept.
 fn expanded_once(
     recipe: &Recipe,
     ingredients: &HashMap<ArticleId, Ingredient>,
@@ -379,6 +379,7 @@ fn expanded_once(
         category_id: recipe.category_id(),
         icon: recipe.icon(),
         components,
+        steps: recipe.steps().to_vec(),
     }
 }
 

@@ -10,6 +10,7 @@ use comptoir_kernel::{Amount, Conversion, Dimension, Quantity, UnitPrice};
 use super::incomplete_cost::{
     MissingItem, MissingItemReason, NamedToCost, joined_items, missing_through,
 };
+use super::labour_cost::StepToCost;
 use super::{ArticleId, ComponentId, RecipeId};
 
 /// Why an article has no unit price, as Purchasing says it.
@@ -64,15 +65,18 @@ pub enum ComponentToCost {
     Recipe(NestedRecipeToCost),
 }
 
-/// A recipe to cost: its yield and its components, in their order.
+/// A recipe to cost: its yield, its components and its steps, each in their order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecipeToCost {
     pub id: RecipeId,
     /// The name of the recipe, as a path to what is missing names it.
     pub name: String,
-    /// The quantity of the yield, above zero.
+    /// The quantity of the yield, above zero: the reference batch its times are those of.
     pub r#yield: Quantity,
     pub components: Vec<ComponentToCost>,
+    /// The times of its steps, in their order: what its working time and its energy are computed
+    /// from.
+    pub steps: Vec<StepToCost>,
 }
 
 /// What a line misses to have a cost.

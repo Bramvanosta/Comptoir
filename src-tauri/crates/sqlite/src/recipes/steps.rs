@@ -1,5 +1,7 @@
 //! The steps of the recipes on SQLite, in the table `recipe_step` (migrations 0011 and 0021).
 
+use std::collections::HashMap;
+
 use comptoir_recipes::{
     NamedRecipe, RecipeId, Step, StepContent, StepDescription, StepId, StepOfARecipe,
 };
@@ -60,6 +62,38 @@ macro_rules! step_columns {
     };
 }
 
+/// The identifier of the recipe of a step, then the columns of `StepRow`.
+type StepWithItsRecipeRow = (
+    String,
+    String,
+    i64,
+    String,
+    Option<i64>,
+    Option<String>,
+    Option<String>,
+    Option<i64>,
+    Option<i64>,
+);
+
+/// The statement that reads steps with the identifier of their recipe, its columns in the order of
+/// `StepWithItsRecipeRow`, followed by what it is given: a literal, so that sqlx takes it as a
+/// statement written in the code.
+macro_rules! select_steps_with_their_recipe {
+    ($rest:literal) => {
+        concat!(
+            "SELECT s.recipe_id, ",
+            $crate::recipes::steps::step_columns!("s"),
+            " FROM recipe_step AS s ",
+            $rest
+        )
+    };
+}
+
+pub(super) use {select_steps_with_their_recipe, step_columns};
+
+/// The steps of recipes, by the identifier of their recipe as the table keeps it.
+pub(super) type StepsByRecipe = HashMap<String, Vec<StepDescription>>;
+
 /// What a row of a step describes.
 fn description_of(row: StepRow) -> Result<StepDescription, sqlx::Error> {
     let (id, position, text, working_time, appliance, appliance_id, appliance_time, resting_time) =
@@ -96,6 +130,37 @@ pub(super) async fn of_recipe(
     .fetch_all(connection)
     .await?;
     rows.into_iter().map(description_of).collect()
+}
+
+/// What the steps a statement reads with their recipe describe, by recipe, in no order: one
+/// statement, whatever the number of recipes, the identifier it is given bound first. The recipes
+/// read them through the domain, which puts them in the order of their positions.
+pub(super) async fn by_recipe(
+    connection: &mut SqliteConnection,
+    statement: &'static str,
+    bound: Option<RecipeId>,
+) -> Result<StepsByRecipe, sqlx::Error> {
+    let query = sqlx::query_as(statement);
+    let query = match bound {
+        Some(id) => query.bind(id.to_string()),
+        None => query,
+    };
+    let rows: Vec<StepWithItsRecipeRow> = query.fetch_all(connection).await?;
+    let mut by_recipe = StepsByRecipe::new();
+    for (recipe_id, id, position, text, working, appliance, appliance_id, time, resting) in rows {
+        let description = description_of((
+            id,
+            position,
+            text,
+            working,
+            appliance,
+            appliance_id,
+            time,
+            resting,
+        ))?;
+        by_recipe.entry(recipe_id).or_default().push(description);
+    }
+    Ok(by_recipe)
 }
 
 /// Every step that has an appliance, of the venue or a name without one, with the identifier and

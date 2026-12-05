@@ -176,16 +176,17 @@ pub trait RecipeReading {
     ) -> impl Future<Output = Result<Vec<NestedRecipe>, Self::Error>>;
 
     /// The recipe that has the identifier and every recipe it contains, at any depth, each once
-    /// with its components and without their steps however many paths lead to it, in no order
-    /// that is promised, all in one read so that an adapter reads them as they are at one time.
-    /// None when no recipe has the identifier.
+    /// with its components and its steps however many paths lead to it, in no order that is
+    /// promised, all in one read so that an adapter reads them as they are at one time, in as
+    /// many statements whatever the number of recipes. None when no recipe has the identifier.
     fn find_recipe_and_every_recipe_below(
         &self,
         id: RecipeId,
     ) -> impl Future<Output = Result<Vec<Recipe>, Self::Error>>;
 
-    /// Every recipe with its components and without their steps, in no order that is promised, in
-    /// as many reads whatever the number of recipes.
+    /// Every recipe with its components and its steps, in no order that is promised, all in one
+    /// read so that an adapter reads them as they are at one time, in as many statements whatever
+    /// the number of recipes.
     fn list_recipes_with_components(
         &self,
     ) -> impl Future<Output = Result<Vec<Recipe>, Self::Error>>;

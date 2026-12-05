@@ -438,8 +438,8 @@ name, answered as first written, in the order first met) and the resting time. T
 `add_step`, `change_step`, `move_step` (answering the steps) and `remove_step`
 (`src/commands/steps.rs`); a step of another recipe or of none is `unknown_step`; the read of a
 recipe (`read_recipe_inner`) answers the steps in order, without their place, and their totals,
-which the page's answer carries once CPT-07.9 writes them. The expanded read does not carry the
-steps yet (CPT-11.3 will).
+which the page's answer carries once CPT-07.9 writes them. Since CPT-11.3 the expanded read
+carries the steps of each recipe too.
 
 Duplicating and deleting a recipe (CPT-07.10, CPT-07.29). `duplicate_recipe` copies a recipe
 under new identifiers: its category, its yield, its components (positions, notes, losses) and
@@ -1487,6 +1487,21 @@ undoes the appliance with it. `link_name_to_appliance` links a name without an a
 appliance and answers the steps linked; the step commands and tools take an appliance by its
 identifier (`applianceId`) or by a name (`appliance`), and every step answered carries both.
 
+Since CPT-11.3 `comptoir-profitability` computes the working time of the reference batch of a
+recipe and its labour cost (`domain/labour_cost.rs`). A recipe to cost carries the times of its
+steps in their order (`StepToCost`: the working time, the appliance by its identifier or a name
+without an appliance, with its time), read through the expanded reads of Recipes, whose ports
+carry the steps of every recipe read (two statements on SQLite whatever the number of recipes).
+`working_times_of` gives each recipe its own working time plus, per component holding a recipe,
+that recipe's working time times the quantity used over its yield (`TimeFromABase`, which holds
+the base's working time and gives what comes from the bases below it, `from_its_bases`), each
+recipe computed once, exact, the faults of the material cost (`CostFault`) for the same inputs.
+`labour_cost_of` values that time at the target hourly rate of a day, or the rate missing that
+day, with the labour switch (`Labour::Included`, `Labour::LeftOut`): incomplete for no working time
+at all (`LabourCause::NoWorkingTime`, whether labour is included or not) and for the rate missing
+while labour is included (`LabourCause::MissingSetting`). No use case reads it yet: the full cost
+is CPT-14.1.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;
@@ -1770,8 +1785,9 @@ comes by `ALTER TABLE ... ADD COLUMN ... REFERENCES`, null by default, in the mi
 it refers to; CHECK constraints are written in the alphabetical order of their names, the order
 SQLite tests them in. A read outside a unit that spans several statements goes through
 `SqliteReadUnit::read`. More than sixteen columns are read by hand with `try_map`. The expanded
-reads and the list of the recipes with their components carry no steps, on both adapters, which
-the contract pins; whoever needs the steps of the bases reads them (CPT-11.3). An `ORDER BY` is
+reads and the list of the recipes with their components carry the steps of each recipe, on both
+adapters, which the contract pins; on SQLite they are a second statement of the same read
+transaction, for every recipe read at once (CPT-11.3). An `ORDER BY` is
 left out where the domain orders the rows, and a column read past its check names its column in
 the `Decode` message (`rows::column_id_of`).
 
