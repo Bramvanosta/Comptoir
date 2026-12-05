@@ -20,6 +20,7 @@ import {
   type ComponentProposals,
   type DraftCreation,
   type ErrorDto,
+  type FoundIcons,
   type InvalidInput,
   type JournalActors,
   type JournalQuery,
@@ -319,6 +320,11 @@ export const desktopApi = {
    * started: the dialogs that follow are the shell's, which reloads the window once it is done.
    */
   startImport: (): Promise<null> => answered(() => commands.startImport()),
+  /**
+   * The icons of the catalogue the core's search finds for a text, eight at most, in the order the
+   * grid shows them: the first of the catalogue for an empty text.
+   */
+  searchIcons: (text: string): Promise<FoundIcons> => answered(() => commands.searchIcons(text)),
   /** Creates a recipe by its name and its yield, without a component. */
   createRecipe: (creation: RecipeCreation): Promise<Recipe> =>
     answered(() => commands.createRecipe(creation)),

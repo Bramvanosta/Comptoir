@@ -11,6 +11,7 @@ mod component_proposals;
 mod costs;
 mod error;
 mod exports;
+mod icons;
 mod journal;
 mod offers;
 mod photo_reading;
@@ -51,6 +52,7 @@ pub use costs::{
 };
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, sentence_of};
 pub use exports::LastExportShown;
+pub use icons::{FoundIcon, FoundIcons};
 pub use journal::{
     ActorHue, CountedActor, JournalAction, JournalActor, JournalActors, JournalChange,
     JournalField, JournalNamesShown, JournalObject, JournalObjectName, JournalPage, JournalQuery,

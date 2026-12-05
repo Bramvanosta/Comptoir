@@ -70,6 +70,8 @@ export const commands = {
 	readLastExport: (options?: InvokeOptions) => typedError<LastExportShown | null, ErrorDto>(__TAURI_INVOKE("read_last_export", undefined, options)),
 	/**  The results of "Aller à…" for a text, grouped and written. */
 	searchEverything: (text: string, options?: InvokeOptions) => typedError<SearchResults, ErrorDto>(__TAURI_INVOKE("search_everything", { text }, options)),
+	/**  The icons of the catalogue a text finds, eight at most. */
+	searchIcons: (text: string, options?: InvokeOptions) => typedError<FoundIcons, ErrorDto>(__TAURI_INVOKE("search_icons", { text }, options)),
 	/**  One recipe as its page shows it, its yield, its batch and its components written. */
 	readRecipe: (id: string, options?: InvokeOptions) => typedError<RecipeOnItsPage, ErrorDto>(__TAURI_INVOKE("read_recipe", { id }, options)),
 	/**  One recipe expanded, with every recipe it contains. */
@@ -730,6 +732,19 @@ export type FirstOfferCreation = {
  *  with its keys written (`⌘N`), `null` when it has none.
  */
 export type Found = { kind: "recipe"; id: string } | { kind: "category"; id: string } | { kind: "article"; id: string } | { kind: "action"; action: PaletteAction; keysShown: string | null };
+
+/**  An icon of the catalogue a search found: its key and its name in French. */
+export type FoundIcon = {
+	/**  The key of the icon, as the catalogue writes it: `croissant`. */
+	key: string,
+	/**  Its name in French, as the grid shows it: `Croissant`. */
+	name: string,
+};
+
+/**  The icons a search proposes, in the order the grid shows them. */
+export type FoundIcons = {
+	icons: FoundIcon[],
+};
 
 /**  A group with its title (`Recettes`) and its results, in their order. */
 export type GroupOfResults = {

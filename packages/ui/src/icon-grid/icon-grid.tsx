@@ -29,6 +29,18 @@ export function iconsOfTheGroup(group: string): readonly IconChoice[] {
   }));
 }
 
+const CHOICE_OF_A_KEY: ReadonlyMap<string, IconChoice> = new Map(
+  CATALOGUE.map(({ key, name, hue }) => [key, { key, name, hue }]),
+);
+
+/**
+ * An icon of the catalogue by its key, kept as a text as the API answers it, with its French name
+ * and its hue: none for a key it does not hold, which a newer version could have written.
+ */
+export function iconChoiceOf(key: string): IconChoice | undefined {
+  return CHOICE_OF_A_KEY.get(key);
+}
+
 const HUE_OF_A_KEY: ReadonlyMap<string, BadgeColour> = new Map(
   CATALOGUE.map(({ key, hue }) => [key, hue]),
 );
@@ -51,11 +63,19 @@ type TileProps = {
   readonly icon: IconChoice;
   readonly id?: string;
   readonly isHighlighted?: boolean;
+  /** The icon its object has: drawn as selected, as the current row of a popover is. */
+  readonly isCurrent?: boolean;
   readonly onChoose?: () => void;
 };
 
 /** Prune A's `IconTile`: an icon of the catalogue in its badge, its French name and its key. */
-export function IconTile({ icon, id, isHighlighted = false, onChoose }: TileProps): ReactElement {
+export function IconTile({
+  icon,
+  id,
+  isHighlighted = false,
+  isCurrent = false,
+  onChoose,
+}: TileProps): ReactElement {
   return (
     <div
       className="ui-icon-tile"
@@ -64,6 +84,8 @@ export function IconTile({ icon, id, isHighlighted = false, onChoose }: TileProp
         ? {}
         : { id, role: "option", "aria-selected": isHighlighted, onClick: onChoose })}
       data-highlighted={isHighlighted ? "" : undefined}
+      data-current={isCurrent ? "" : undefined}
+      aria-current={isCurrent ? "true" : undefined}
     >
       <span aria-hidden className="ui-badge" data-colour={icon.hue} data-size={BadgeSize.Large}>
         <Drawn name={icon.key} />
@@ -97,6 +119,13 @@ export type IconSearchProps = {
   readonly search: (typed: string) => Promise<readonly IconChoice[]>;
   readonly onChoose: (key: IconName) => void;
   readonly columns?: IconColumns;
+  /**
+   * The key of the icon its object has: drawn as selected, and the tile highlighted when the search
+   * answers it; the first tile otherwise.
+   */
+  readonly current?: string;
+  /** What is said in place of the grid when the search answers no icon: "Aucune icône ne correspond." */
+  readonly nothingFound: string;
 };
 
 const STEP_OF_A_KEY: Readonly<Record<string, (columns: number) => number>> = {
@@ -117,27 +146,35 @@ export function IconSearch({
   search,
   onChoose,
   columns = IconColumns.Eight,
+  current,
+  nothingFound,
 }: IconSearchProps): ReactElement {
   const id = useId();
   const [typed, setTyped] = useState("");
-  const [answered, setAnswered] = useState<readonly IconChoice[]>([]);
+  const [answered, setAnswered] = useState<readonly IconChoice[] | undefined>(undefined);
   const [highlighted, setHighlighted] = useState(0);
 
   useEffect(() => {
-    let isCurrent = true;
+    let isLatest = true;
     void search(typed).then((icons) => {
-      if (isCurrent) {
+      if (isLatest) {
         setAnswered(icons);
-        setHighlighted(0);
+        setHighlighted(
+          Math.max(
+            icons.findIndex(({ key }) => key === current),
+            0,
+          ),
+        );
       }
     });
     return () => {
-      isCurrent = false;
+      isLatest = false;
     };
-  }, [search, typed]);
+  }, [search, typed, current]);
 
   const optionId = (index: number): string => `${id}-${index}`;
-  const chosen = answered[highlighted];
+  const shown = answered ?? [];
+  const chosen = shown[highlighted];
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
     if (event.key === "Enter") {
@@ -148,11 +185,11 @@ export function IconSearch({
       return;
     }
     const step = STEP_OF_A_KEY[event.key]?.(COUNT_OF_COLUMNS[columns]);
-    if (step === undefined || answered.length === 0) {
+    if (step === undefined || shown.length === 0) {
       return;
     }
     event.preventDefault();
-    setHighlighted(Math.min(Math.max(highlighted + step, 0), answered.length - 1));
+    setHighlighted(Math.min(Math.max(highlighted + step, 0), shown.length - 1));
   }
 
   return (
@@ -173,17 +210,21 @@ export function IconSearch({
         role="listbox"
         aria-label={gridLabel}
         data-columns={columns}
+        // An answer without an icon: the sentence that says so takes the grid's place.
+        hidden={answered?.length === 0}
       >
-        {answered.map((icon, index) => (
+        {shown.map((icon, index) => (
           <IconTile
             key={icon.key}
             icon={icon}
             id={optionId(index)}
             isHighlighted={index === highlighted}
+            isCurrent={icon.key === current}
             onChoose={() => onChoose(icon.key)}
           />
         ))}
       </div>
+      {answered?.length === 0 ? <p className="ui-icon-search-none">{nothingFound}</p> : null}
     </div>
   );
 }

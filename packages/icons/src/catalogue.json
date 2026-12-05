@@ -282,7 +282,8 @@
     "group": "Pâtisseries et viennoiseries",
     "hue": "amber",
     "keywords": [
-      "croissant"
+      "croissant",
+      "viennoiserie"
     ],
     "motion": "own"
   },
@@ -614,7 +615,9 @@
     "hue": "copper",
     "keywords": [
       "noisette",
-      "noix"
+      "noix",
+      "graine",
+      "pavot"
     ],
     "motion": "own"
   },

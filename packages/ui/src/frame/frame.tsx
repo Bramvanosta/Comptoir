@@ -1,6 +1,7 @@
 import {
   type ComponentType,
   createContext,
+  isValidElement,
   type ReactElement,
   type ReactNode,
   type Ref,
@@ -211,8 +212,11 @@ export type ToolbarProps = {
   readonly subtitle?: ReactNode;
   /** Back and forward, for a page reached from a list, before the title. */
   readonly history?: { readonly back: HistoryButton; readonly forward: HistoryButton };
-  /** The object's own badge before the title: the icon of a recipe in its hue. */
-  readonly badge?: { readonly colour: BadgeColour; readonly icon: Icon };
+  /**
+   * The object's own badge before the title: the icon of a recipe in its hue, or the control
+   * drawn as that badge which changes it.
+   */
+  readonly badge?: { readonly colour: BadgeColour; readonly icon: Icon } | ReactElement;
   /** The actions, from the least to the most important: one primary button at most, last. */
   readonly children?: ReactNode;
 };
@@ -246,7 +250,9 @@ export function Toolbar({ title, subtitle, history, badge, children }: ToolbarPr
           />
         </div>
       )}
-      {badge === undefined ? null : (
+      {badge === undefined || isValidElement(badge) ? (
+        badge
+      ) : (
         <Badge colour={badge.colour} icon={badge.icon} size={BadgeSize.Medium} />
       )}
       <div className="ui-toolbar-title" {...DRAG_REGION}>

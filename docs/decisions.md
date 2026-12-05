@@ -903,6 +903,7 @@ Claude's calls, 2026-12-04, for CPT-25.21; Bram can reverse each. Where the scre
 - The amount of a price is refused with the mockup's sentence ("Une virgule avant les centimes, comme 9,40.") when the core says it is ambiguous, in the new price, in the correction of a point and in the first offer of a new article; any other refusal keeps its sentence.
 - A point of the chart sends its amount with "Enregistrer" or Enter and closes once the core kept it; leaving it puts a refused amount back.
 - The sheet of a new article sends its first offer only when a supplier is chosen; a pack or a price typed without one is refused on the supplier before anything is sent. The unit of the pack is the unit the article is dosed in until another is chosen.
+
 ### Suppliers and Activité on Prune A
 
 Claude's calls, 2026-12-04, for CPT-25.22; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
@@ -911,6 +912,7 @@ Claude's calls, 2026-12-04, for CPT-25.22; Bram can reverse each. Where the scre
 - `ListRow` takes `onSelect`: the whole row is then a button, `aria-current` on the one selected, which holds no control of its own; and `isWrapped`, a title and a subtitle that wrap and keep a line break rather than end in an ellipsis, as a long word broke in a line before (CPT-23.17) and as a note keeps its lines (CPT-06.6). `EventRow` takes `isWrapped`, the moment of its time (`dateTime`, a `time` element) and an `id` that a script may focus; a row's badge takes a `label` for assistive technology ("Poste", "Assistant", "Système").
 - `JournalActors` writes every entry counted (`countShown`), the count of the chip Tout, the sum the core makes of its actors' counts.
 - A sentence of the journal is said by the catalog up to its object, then the name of its object, which `EventRow` draws bold: the object of each kind of change is named by the screen (`said-change.ts`), its name written by the core.
+
 ### A recipe from a photo on Prune A
 
 Claude's calls, 2026-12-04, for CPT-25.23; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
@@ -923,3 +925,15 @@ Claude's calls, 2026-12-04, for CPT-25.23; Bram can reverse each. Where the scre
 ### The gaps of the redesign follow the recommendation
 
 Decided by Bram on 2026-12-04: "Pour le moment on va suivre ta reco et je les relirai lors de la recette complète pour potentiellement revenir dessus mais il me faut les screenshots des 2 pour chaque point dans un artefact dédié stp. Et tous les futurs seront traités de la même manière". A gap between a screen of milestone UI and its Prune A mockup is no longer asked of Bram: the ticket follows Claude's recommendation and adds the gap to the registry `tickets/25-interface-on-prune-a/gaps.md`, with the mockup and the screenshot of what was built. A page shows each gap with both images side by side, republished as the registry grows, and Bram reviews every gap at the acceptance of the milestone, where he may reverse any. A recommendation that calls for work (a field the core does not carry, a word of the lexicon) is done in the ticket it names. This replaces, for the redesign, the rule that every gap goes to Bram.
+
+### The icon chosen by hand
+
+Claude's calls, 2026-12-04, for CPT-25.24; Bram can reverse each. Where the screens differ from what Prune A draws, the gaps are listed in evidence/25.24.md, not decided here.
+
+- The core's search of the catalogue is a command of its own, `search_icons`, which answers the first eight icons `comptoir-icons::proposed` gives a text, each by its key and its French name: the icon the text suggests as a name, then those of whom a word of it is a keyword, in the order of its words, then those a search of the whole text finds; an empty text answers the first eight of the catalogue. The interface draws each in the hue the catalogue gives it and leaves out a key this version does not draw.
+- While nothing is typed the grid asks the search with the object's name, the first icons of the catalogue after its own up to eight; the form of a new category asks it with the name typed, the first icons of its group after them up to eight, the first eight of its group while no name is typed. A new category takes the first icon offered until one is chosen by hand, and again the first when the one chosen is no longer offered.
+- The icon the object has is marked in the grid (`aria-current`, the selected ground) and highlighted when the search answers it.
+- The icon chosen is written through the field `icon` of `change_recipe` and `change_article`, as decided for CPT-25.7 and CPT-25.9: no command of its own. The icon the object already has, chosen again, sends nothing.
+- `packages/ui` gains a trigger drawn as a badge (`TriggerLook.Badge`), its square and its icon, named by its owner (`Icône : Tartelette`), and the `Toolbar` takes such a control in place of its badge. `iconChoiceOf` gives an icon of the catalogue by its key, with its name and its hue.
+- The popover of the icon is one component of the web application (`apps/web/src/recipes/icon-picker.tsx`), which the head of the inspector of an article uses too: it holds `IconSearch` of CPT-25.4, the field keeping the focus, the arrows moving the tile highlighted and Return choosing it.
+- A search that answers no icon, or that the core does not answer, says "Aucune icône ne correspond." in the grid's place; a choice the core refuses or does not answer is said in the popover, which stays open.

@@ -23,6 +23,17 @@ export const catalog = {
     title: "Page introuvable",
     home: "Revenir à l'accueil",
   },
+  // The grid of the catalogue a badge opens, which changes the icon of a recipe or an article
+  // (CPT-25.24).
+  icons: {
+    ofTheRecipe: "Icône de la recette",
+    ofTheArticle: "Icône de l'article",
+    // The name of the badge, which shows the icon alone: `Icône : Tartelette`.
+    badge: "Icône\u202f: {{name}}",
+    search: "Chercher une icône",
+    grid: "Icônes",
+    nothingFound: "Aucune icône ne correspond.",
+  },
   // The banner a removal shows until it is sent, which brings the thing back (CPT-07.12).
   removal: {
     undo: "Annuler",

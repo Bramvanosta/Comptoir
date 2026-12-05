@@ -1,5 +1,6 @@
 import {
   BadgeColour,
+  BadgeSize,
   ChefHatIcon,
   iconOfKey,
   InlineField,
@@ -17,6 +18,7 @@ import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 import { CategoryPicker } from "./category-picker.tsx";
 import { CATEGORY_COLOUR } from "./category-shown.ts";
+import { IconPicker } from "./icon-picker.tsx";
 import type { Category } from "./listed-recipes.ts";
 import { RecipeMenu } from "./recipe-menu.tsx";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
@@ -118,11 +120,17 @@ function YieldOfTheRecipe({
   );
 }
 
+/** What is said in the grid of the icons when the core refused the icon, or did not answer. */
+function refusalOfAnIcon(t: TFunction, failed: Exclude<Sent<Recipe, ErrorDto>, { data: Recipe }>) {
+  return "isUnreachable" in failed ? t("recipes.page.unreachable") : t("recipes.page.changeFailed");
+}
+
 /**
  * The toolbar of the page (P-15): back and forward, the recipe's own icon in the hue of its
- * category, grey in none, its name edited in place, and under it its batch, which opens the form
- * of its yield; on the right, the chip of its category, which opens the choice of another, the
- * mode switch and the menu of the recipe, which says why what it was asked did not go through.
+ * category, grey in none, which opens the grid of the catalogue to choose another, its name edited
+ * in place, and under it its batch, which opens the form of its yield; on the right, the chip of
+ * its category, which opens the choice of another, the mode switch and the menu of the recipe,
+ * which says why what it was asked did not go through.
  */
 export function RecipeHeader({
   recipe,
@@ -138,16 +146,36 @@ export function RecipeHeader({
   readonly onCategoriesChanged: (categories: readonly Category[]) => void;
   readonly onSaid: (said: string | undefined) => void;
 }): ReactElement {
+  const { t } = useTranslation();
   const category = categories.find(({ id }) => id === recipe.categoryId);
+
+  async function chooseTheIcon(icon: string): Promise<string | undefined> {
+    const changed = await sent(() => answerOrError(desktopApi.changeRecipe(recipe.id, { icon })));
+    if ("data" in changed) {
+      await onChanged(changed.data);
+      return undefined;
+    }
+    return refusalOfAnIcon(t, changed);
+  }
+
   return (
     <ScreenToolbar
       title={<RecipeName recipe={recipe} onChanged={onChanged} />}
       subtitle={<YieldOfTheRecipe recipe={recipe} onChanged={onChanged} />}
       isReachedFromAList
-      badge={{
-        colour: category === undefined ? BadgeColour.Grey : CATEGORY_COLOUR[category.colour],
-        icon: iconOfKey(recipe.icon, ChefHatIcon),
-      }}
+      badge={
+        <IconPicker
+          icon={recipe.icon}
+          name={recipe.name}
+          badge={{
+            colour: category === undefined ? BadgeColour.Grey : CATEGORY_COLOUR[category.colour],
+            icon: iconOfKey(recipe.icon, ChefHatIcon),
+          }}
+          size={BadgeSize.Medium}
+          title={t("icons.ofTheRecipe")}
+          onChoose={chooseTheIcon}
+        />
+      }
     >
       <CategoryPicker
         recipe={recipe}

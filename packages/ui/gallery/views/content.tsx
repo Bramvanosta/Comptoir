@@ -192,6 +192,7 @@ function SearchedIcons(): ReactElement {
         gridLabel="Icônes"
         search={searchIcons}
         onChoose={setChosen}
+        nothingFound="Aucune icône ne correspond."
       />
       <p className="asked" role="status">
         {chosen}
@@ -696,6 +697,8 @@ export const CONTENT_VIEWS: readonly View[] = [
           gridLabel="Icônes"
           search={searchIcons}
           onChoose={nothing}
+          current="tarte"
+          nothingFound="Aucune icône ne correspond."
         />
       </div>
     ),

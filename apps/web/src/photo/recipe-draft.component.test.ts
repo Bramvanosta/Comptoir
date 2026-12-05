@@ -79,7 +79,7 @@ const DRAFT: RecipeDraft = {
     }),
     aLine({
       written: "20 g pavot",
-      content: { kind: "new_ingredient", name: "Graines de pavot", unit: "gram", icon: "wheat" },
+      content: { kind: "new_ingredient", name: "Graines de pavot", unit: "gram", icon: "nut" },
       quantity: grams("20"),
     }),
     aLine({
@@ -419,7 +419,7 @@ const OF_THE_MOCKUP_DRAFT: RecipeDraft = {
     }),
     aLine({
       written: "20 g pavot",
-      content: { kind: "new_ingredient", name: "Graines de pavot", unit: "gram", icon: "wheat" },
+      content: { kind: "new_ingredient", name: "Graines de pavot", unit: "gram", icon: "nut" },
       quantity: grams("20"),
     }),
   ],
@@ -472,7 +472,7 @@ test("CPT-25.23 AC2: the draft shows in Prune A's sheet over the list, the photo
     ["Farine T55", "slate", "farine"],
     ["Beurre doux 82 %", "gold", "beurre"],
     ["Oeufs entiers liquides", "amber", "egg"],
-    ["Graines de pavot", "amber", "wheat"],
+    ["Graines de pavot", "amber", "nut"],
   ] as const) {
     await expect(badgeOf(name)).toHaveAttribute("data-colour", colour);
     await expect(badgeOf(name).locator("svg")).toHaveAttribute("data-icon", icon);
