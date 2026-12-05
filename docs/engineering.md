@@ -1681,6 +1681,21 @@ ports of the full costs, the channels, the sales and the products to sell, all o
 channel case of the second part of `reference-cases.md` (`tests/support/channel_cost_cases.rs`).
 The composition on SQLite and the commands are CPT-14.12.
 
+Since CPT-14.2 `comptoir-profitability` computes the margin of a product on a channel
+(`domain/margin.rs`). `margins_of` takes the full costs on the channels, their sales, the channels
+and the venue, and gives each its price including tax, its VAT rate (`VatRateOnAChannel`), the
+target of its channel, and its figures (`MarginFigures`): the price excluding tax and two totals
+(`MarginTotal`), with labour and without it, each the margin in euros and its rate in percent of
+the price excluding tax, exact, its state (`MarginState`: reached, under, incomplete whatever the
+rate, or no target) and the minimum price including tax that reaches the target, rounded up to the
+cent (`Amount::rounded_up_to_cents`), none when the cost is incomplete or the channel has no target;
+or the VAT rate missing. A sale or a channel not given is a fault (`CostFault`). The use cases
+`read_margins_of_product` and `read_margins_on_channel` read them today at the venue through
+`MarginPorts` (the ports of the full costs on the channels and the venue), the latter those to look
+at first by the labour switch; `InMemoryCostsToRead::margin_ports` gives them in memory. The tests
+read every channel case of the second part of `reference-cases.md`
+(`tests/support/margin_cases.rs`). The composition on SQLite and the commands are CPT-14.12.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;

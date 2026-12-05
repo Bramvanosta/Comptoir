@@ -180,6 +180,8 @@ pub enum CostFault {
     /// The product of a sale does not count in pieces: a recipe whose yield is no number of pieces,
     /// or an article not dosed in pieces.
     SoldProductNotInPieces { sale: SaleId },
+    /// The sale of a full cost on a channel was not given to compute its margin.
+    MarginSaleNotGiven { sale: SaleId },
 }
 
 impl fmt::Display for CostFault {
@@ -220,6 +222,12 @@ impl fmt::Display for CostFault {
                 return write!(
                     formatter,
                     "The full cost of the sale {sale} is computed for a product that does not count in pieces."
+                );
+            }
+            Self::MarginSaleNotGiven { sale } => {
+                return write!(
+                    formatter,
+                    "The margin of the sale {sale} is computed without its sale."
                 );
             }
         };
