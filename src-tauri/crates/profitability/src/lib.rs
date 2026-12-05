@@ -24,6 +24,10 @@
 //! batch of a recipe, its own steps and what each recipe it contains brings pro rata of what it
 //! takes of its batch, through every level, exact; and its labour cost at the target hourly rate,
 //! or what makes it incomplete: no working time at all, or the rate missing with labour included.
+//! The energy of the reference batch of a recipe, each step using an appliance of the venue at its
+//! power, for its time, at its utilisation, and what each recipe it contains brings pro rata,
+//! exact; and its cost at the price of the kWh, or what makes it incomplete: a step whose appliance
+//! is a name without an appliance, left out, or the price of the kWh missing.
 
 mod application;
 mod domain;
@@ -85,6 +89,10 @@ pub use domain::appliance::{
     APPLIANCE_NAME_ALREADY_USED_MESSAGE, Appliance, ApplianceChange, ApplianceDescription,
     ApplianceField, ApplianceId, ApplianceOutcome, FULL_UTILISATION_PERCENT,
     POWER_NOT_ABOVE_ZERO_MESSAGE, UTILISATION_MESSAGE, unknown_appliance_message,
+};
+pub use domain::energy_cost::{
+    Energy, EnergyCause, EnergyCost, EnergyFromABase, StepEnergy, StepWithoutAnAppliance,
+    energies_of, energy_cost_of, kwh_of,
 };
 pub use domain::fixed_charge::{
     ChargePeriod, FixedCharge, FixedChargeAmount, FixedChargeAmountCorrection,

@@ -3,7 +3,9 @@
 //! contract tests of the routes of the TypeScript (removed in CPT-08.6) that is not about HTTP,
 //! every object arranged through the operations of the two contexts. A missing price is answered as
 //! a cost, never as a refusal. And the recipes to cost read with the times of their steps, in as
-//! many statements whatever their number (CPT-11.3). Examples of a fictional pastry shop.
+//! many statements whatever their number (CPT-11.3), a step using an appliance of the venue with
+//! its power and its utilisation, read from Profitability's own store (CPT-11.4). Examples of a
+//! fictional pastry shop.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
@@ -14,7 +16,7 @@ use std::sync::Arc;
 use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::time;
 use comptoir_kernel::testing::FixedStationTime;
-use comptoir_kernel::{Duration, StationTime};
+use comptoir_kernel::{Duration, Ratio, StationTime};
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
     add_component_inner, add_offer_inner, add_purchase_price_inner, create_article_inner,
@@ -22,9 +24,11 @@ use comptoir_lib::commands::{
 };
 use comptoir_lib::contract::ErrorDto;
 use comptoir_lib::profitability::CostsPorts;
+use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
+use comptoir_profitability::testing::an_appliance;
 use comptoir_profitability::{
-    ApplianceOfAStepToCost, RecipeToCost, RecipesToCost, StepApplianceToCost, StepToCost,
+    Appliance, ApplianceOfAStepToCost, RecipeToCost, RecipesToCost, StepApplianceToCost, StepToCost,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -559,12 +563,25 @@ async fn names_an_article_whose_preferred_pack_does_not_convert_to_its_unit_with
 /// The variable that tells the count of the statements of AC5 that it runs in its child process.
 const COUNTING_CHILD: &str = "COMPTOIR_COSTS_STATEMENTS_CHILD";
 
+fn minutes(count: i64) -> Duration {
+    Duration::of_minutes(count, "a time").unwrap_or_else(|r| panic!("{r:?}"))
+}
+
+/// The oven of the venue as Profitability keeps it, created as "Four ventilé exemple", 6 kW at
+/// 60 %, under its identifier.
+fn the_oven(id: Uuid) -> Appliance {
+    an_appliance()
+        .with_id(id.into())
+        .named("Four ventil\u{E9} exemple")
+        .of_power(Ratio::of(6, 1))
+        .used_at(Ratio::of(60, 1))
+        .build()
+}
+
 /// The times of the steps of the recipe of a number, as the costs read them: a working time of
 /// that many minutes and one, the oven of the venue for 25 minutes, and "Four à sole exemple",
 /// a name without an appliance, for 15 minutes.
 fn times_of_the_steps(number: i64, oven: Uuid) -> Vec<StepToCost> {
-    let minutes =
-        |count: i64| Duration::of_minutes(count, "a time").unwrap_or_else(|r| panic!("{r:?}"));
     vec![
         StepToCost {
             working_time: Some(minutes(number + 1)),
@@ -573,7 +590,7 @@ fn times_of_the_steps(number: i64, oven: Uuid) -> Vec<StepToCost> {
         StepToCost {
             working_time: None,
             appliance: Some(StepApplianceToCost {
-                appliance: ApplianceOfAStepToCost::Appliance(oven.into()),
+                appliance: ApplianceOfAStepToCost::Appliance(the_oven(oven)),
                 time: minutes(25),
             }),
         },
@@ -631,7 +648,8 @@ async fn recipes_with_their_steps(
 }
 
 /// The statements asked while every recipe to cost is read, then the recipe holding every other
-/// with every recipe below it, after a first read of each; and the recipes each read gave.
+/// with every recipe below it, after a first read of each, the appliances their steps use
+/// included; and the recipes each read gave.
 async fn statements_reading(
     station: &RecipesAndVenueOnSqlite,
     last: Uuid,
@@ -643,6 +661,7 @@ async fn statements_reading(
         station_time: &station_time,
         recipes: ports.unit,
         ingredient_reading: &ports.ingredient_reading,
+        appliances: ports.appliances.reading(),
     };
     let recipes = costs.recipes_to_cost();
     let every = async || recipes.every_recipe_to_cost().await.expect("every recipe");
@@ -732,4 +751,84 @@ fn cpt_11_3_ac5_every_recipe_to_cost_carries_the_times_of_its_steps_in_their_ord
         output.status.success() && said.contains("1 passed"),
         "the count in its child process:\n{said}"
     );
+}
+
+/// CPT-11.4 AC5: on SQLite, through the ports of the costs as the application composes them, a
+/// step using the oven of the venue carries its power and its utilisation, read from
+/// Profitability's own store, and a step naming "Four à sole" carries the name alone, in every
+/// recipe to cost and in the recipe read with every recipe below it.
+#[tokio::test]
+async fn cpt_11_4_ac5_a_step_using_an_appliance_carries_its_power_and_its_utilisation_and_a_step_naming_four_a_sole_the_name_alone()
+ {
+    let station = RecipesAndVenueOnSqlite::at(FIRST_OF_DECEMBER).await;
+    let oven = station
+        .appliance("Four ventil\u{E9} exemple", "6 kW", "60 %")
+        .await;
+    let tart = station.recipe("Tarte exemple").await;
+    station
+        .step(
+            tart,
+            json!({ "text": "Cuire.", "applianceId": oven, "applianceTime": 25 }),
+        )
+        .await;
+    station
+        .step(
+            tart,
+            json!({ "text": "Dorer.", "appliance": "Four \u{E0} sole", "applianceTime": 15 }),
+        )
+        .await;
+    let on = &station.on.database;
+    let purchasing = Purchasing::of_the_person_at_the_station(
+        on,
+        on.station(&UuidV7Generator).await.expect("the station"),
+        Arc::new(FixedClock::at(time(NOW))),
+        Arc::new(UuidV7Generator),
+        Arc::new(FixedStationTime::at(time(NOW), 1)),
+    );
+    let (purchasing, recipes) = (purchasing.ports().await, station.recipes.ports());
+    let costs = CostsPorts::of(&purchasing, &recipes);
+    let to_cost = costs.recipes_to_cost();
+
+    let every = to_cost.every_recipe_to_cost().await.expect("every recipe");
+    let below = to_cost
+        .recipe_to_cost_with_every_recipe_below(tart.into())
+        .await
+        .expect("the recipe read")
+        .expect("the tart");
+
+    let expected = vec![
+        StepToCost {
+            working_time: None,
+            appliance: Some(StepApplianceToCost {
+                appliance: ApplianceOfAStepToCost::Appliance(the_oven(oven)),
+                time: minutes(25),
+            }),
+        },
+        StepToCost {
+            working_time: None,
+            appliance: Some(StepApplianceToCost {
+                appliance: ApplianceOfAStepToCost::NameWithoutAnAppliance(
+                    "Four \u{E0} sole".to_string(),
+                ),
+                time: minutes(15),
+            }),
+        },
+    ];
+    for read in [&every, &below] {
+        let [recipe] = read.as_slice() else {
+            panic!("the tart alone: {read:?}");
+        };
+        assert_eq!(recipe.steps, expected);
+        let Some(StepApplianceToCost {
+            appliance: ApplianceOfAStepToCost::Appliance(used),
+            ..
+        }) = &recipe.steps[0].appliance
+        else {
+            panic!("the oven: {:?}", recipe.steps[0]);
+        };
+        assert_eq!(
+            (used.power(), used.utilisation()),
+            (&Ratio::of(6, 1), &Ratio::of(60, 1))
+        );
+    }
 }

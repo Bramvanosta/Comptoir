@@ -4,13 +4,18 @@
 //! recipes with their components and their steps, then their ingredients); the articles with their unit prices
 //! today at the venue in one read of Purchasing (the articles, then the preferred offers with their
 //! current prices): as many reads whatever the number of recipes and articles. The reads of the
-//! two contexts are not one transaction: a rename between them shows the later name.
+//! two contexts are not one transaction: a rename between them shows the later name. The
+//! appliances its steps use, with their power and their utilisation, are read from Profitability's
+//! own store after the recipes (CPT-11.4), in one read, and only when a step uses one: an appliance
+//! a step read names was kept before, and none is deleted (Q-1105), so every one is found.
+
+use std::collections::HashMap;
 
 use comptoir_kernel::{StationTime, UnitPrice};
 use comptoir_profitability::{
-    ApplianceOfAStepToCost, ArticleToCost, ArticlesToCost, ComponentToCost, IngredientToCost,
-    NestedRecipeToCost, NoUnitPriceReason, RecipeId, RecipeToCost, RecipesToCost,
-    StepApplianceToCost, StepToCost,
+    Appliance, ApplianceId, ApplianceOfAStepToCost, ApplianceReading, ArticleToCost,
+    ArticlesToCost, ComponentToCost, IngredientToCost, NestedRecipeToCost, NoUnitPriceReason,
+    RecipeId, RecipeToCost, RecipesToCost, StepApplianceToCost, StepToCost,
 };
 use comptoir_purchasing::{
     ArticleReading, ArticleWithItsUnitPrice, OfferReading, ReadUnitPricePorts,
@@ -23,7 +28,7 @@ use comptoir_recipes::{
 use uuid::Uuid;
 
 use crate::purchasing::PurchasingPorts;
-use crate::recipes::RecipesPorts;
+use crate::recipes::{AppliancesOfProfitability, RecipesPorts};
 
 /// A component of the expanded read of Recipes, in the words of Profitability.
 fn component_to_cost(read: &ExpandedComponent) -> ComponentToCost {
@@ -53,13 +58,22 @@ fn component_to_cost(read: &ExpandedComponent) -> ComponentToCost {
     }
 }
 
-/// The times of a step of Recipes, in the words of Profitability: its appliance of the venue by
-/// its identifier, or its name without an appliance as it is written.
-fn step_to_cost(step: &Step) -> StepToCost {
+/// The appliances of the venue by their identifiers, as Profitability keeps them.
+pub(crate) type AppliancesById = HashMap<ApplianceId, Appliance>;
+
+/// The times of a step of Recipes, in the words of Profitability: its appliance of the venue with
+/// its power and its utilisation, found among `appliances`, or its name without an appliance as it
+/// is written.
+fn step_to_cost(step: &Step, appliances: &AppliancesById) -> StepToCost {
     let appliance = step.appliance().map(|used| StepApplianceToCost {
         appliance: match &used.appliance {
             ApplianceOfAStep::Appliance(id) => {
-                ApplianceOfAStepToCost::Appliance(Uuid::from(*id).into())
+                let id = ApplianceId::from(Uuid::from(*id));
+                // Never missing: the appliances are read after the recipes, and none is deleted.
+                let appliance = appliances.get(&id).unwrap_or_else(|| {
+                    panic!("Profitability keeps no appliance {id}, which a step uses.")
+                });
+                ApplianceOfAStepToCost::Appliance(appliance.clone())
             }
             ApplianceOfAStep::NameWithoutAnAppliance(name) => {
                 ApplianceOfAStepToCost::NameWithoutAnAppliance(name.value().to_string())
@@ -73,14 +87,29 @@ fn step_to_cost(step: &Step) -> StepToCost {
     }
 }
 
-/// A recipe of the expanded read of Recipes, in the words of Profitability.
-pub(crate) fn recipe_to_cost(recipe: &RecipeAmongExpanded) -> RecipeToCost {
+/// A recipe of the expanded read of Recipes, in the words of Profitability, the appliances its
+/// steps use found among `appliances`.
+fn recipe_to_cost(recipe: &RecipeAmongExpanded, appliances: &AppliancesById) -> RecipeToCost {
+    RecipeToCost {
+        steps: recipe
+            .steps
+            .iter()
+            .map(|step| step_to_cost(step, appliances))
+            .collect(),
+        ..recipe_to_cost_of_its_material(recipe)
+    }
+}
+
+/// A recipe of the expanded read of Recipes as its material cost alone takes it, in the words of
+/// Profitability: without its steps, which the material cost does not read, so that no appliance
+/// is read for it.
+pub(crate) fn recipe_to_cost_of_its_material(recipe: &RecipeAmongExpanded) -> RecipeToCost {
     RecipeToCost {
         id: Uuid::from(recipe.id).into(),
         name: recipe.name.value().to_string(),
         r#yield: recipe.r#yield.quantity().clone(),
         components: recipe.components.iter().map(component_to_cost).collect(),
-        steps: recipe.steps.iter().map(step_to_cost).collect(),
+        steps: Vec::new(),
     }
 }
 
@@ -112,17 +141,44 @@ pub(crate) fn article_to_cost(read: &ArticleWithItsUnitPrice) -> ArticleToCost {
     }
 }
 
-/// The recipes to cost, read through the use cases of Recipes: its recipes outside any unit and
-/// the ingredients it asks of Purchasing.
-pub struct RecipesToCostOfRecipes<'a, R, I> {
-    recipes: &'a R,
-    ingredients: &'a I,
+/// Whether a step of the recipes uses an appliance of the venue.
+fn uses_an_appliance(recipes: &[RecipeAmongExpanded]) -> bool {
+    recipes.iter().flat_map(|recipe| &recipe.steps).any(|step| {
+        step.appliance()
+            .is_some_and(|used| matches!(used.appliance, ApplianceOfAStep::Appliance(_)))
+    })
 }
 
-impl<R, I> RecipesToCost for RecipesToCostOfRecipes<'_, R, I>
+/// The appliances the steps of the recipes read use, every appliance of the venue in one read of
+/// Profitability's store, none read when no step uses one.
+pub(crate) async fn appliances_of<A: ApplianceReading>(
+    appliances: &A,
+    recipes: &[RecipeAmongExpanded],
+) -> Result<AppliancesById, A::Error> {
+    if !uses_an_appliance(recipes) {
+        return Ok(AppliancesById::new());
+    }
+    let every_one = appliances.list_appliances().await?;
+    Ok(every_one
+        .into_iter()
+        .map(|appliance| (appliance.id(), appliance))
+        .collect())
+}
+
+/// The recipes to cost, read through the use cases of Recipes: its recipes outside any unit and
+/// the ingredients it asks of Purchasing; then the appliances their steps use, through
+/// Profitability's own store.
+pub struct RecipesToCostOfRecipes<'a, R, I, A> {
+    recipes: &'a R,
+    ingredients: &'a I,
+    appliances: &'a A,
+}
+
+impl<R, I, A> RecipesToCost for RecipesToCostOfRecipes<'_, R, I, A>
 where
     R: RecipeReading,
     I: IngredientReading<Error = R::Error>,
+    A: ApplianceReading<Error = R::Error>,
 {
     type Error = R::Error;
 
@@ -134,7 +190,11 @@ where
             appliances: &(),
         })
         .await?;
-        Ok(read.iter().map(recipe_to_cost).collect())
+        let appliances = appliances_of(self.appliances, &read).await?;
+        Ok(read
+            .iter()
+            .map(|recipe| recipe_to_cost(recipe, &appliances))
+            .collect())
     }
 
     async fn recipe_to_cost_with_every_recipe_below(
@@ -153,7 +213,16 @@ where
         // A refusal of Recipes is a recipe it does not have, each variant answered here, so that one
         // added fails to compile until it is.
         Ok(match read {
-            Ok(expanded) => Some(expanded.recipes.iter().map(recipe_to_cost).collect()),
+            Ok(expanded) => {
+                let appliances = appliances_of(self.appliances, &expanded.recipes).await?;
+                Some(
+                    expanded
+                        .recipes
+                        .iter()
+                        .map(|recipe| recipe_to_cost(recipe, &appliances))
+                        .collect(),
+                )
+            }
             Err(refusal) => match refusal.outcome {
                 ReadRecipeOutcome::UnknownRecipe => None,
             },
@@ -188,33 +257,38 @@ where
 /// What the operations of the costs, and the proposals of components, read through: what
 /// Purchasing reads its articles and offers with, outside any unit, and the time at the station,
 /// which today is read from; what Recipes reads its recipes with, and the ingredients it asks of
-/// Purchasing. They write nothing, so they carry no actor.
-pub struct CostsPorts<'a, P, R, I> {
+/// Purchasing; and what Profitability reads the appliances of the venue with, outside any unit.
+/// They write nothing, so they carry no actor.
+pub struct CostsPorts<'a, P, R, I, A> {
     pub purchasing: &'a P,
     pub station_time: &'a dyn StationTime,
     pub recipes: &'a R,
     pub ingredient_reading: &'a I,
+    pub appliances: &'a A,
 }
 
-impl<'a, P, R, I> CostsPorts<'a, P, R, I> {
-    /// The ports of the costs on those of Purchasing and of Recipes, as each context is composed.
-    pub fn of<A, U, J, S, L>(
-        purchasing: &PurchasingPorts<'a, P, A, U>,
-        recipes: &'a RecipesPorts<'a, R, J, I, S, L>,
+impl<'a, P, R, I, A> CostsPorts<'a, P, R, I, A> {
+    /// The ports of the costs on those of Purchasing and of Recipes, as each context is composed:
+    /// the appliances read where Recipes reads those of its steps.
+    pub fn of<B, U, J, S>(
+        purchasing: &PurchasingPorts<'a, P, B, U>,
+        recipes: &'a RecipesPorts<'a, R, J, I, S, AppliancesOfProfitability<'a, A>>,
     ) -> Self {
         Self {
             purchasing: purchasing.unit,
             station_time: purchasing.station_time,
             recipes: recipes.unit,
             ingredient_reading: &recipes.ingredient_reading,
+            appliances: recipes.appliances.reading(),
         }
     }
 
-    /// The recipes to cost, read from Recipes.
-    pub fn recipes_to_cost(&self) -> RecipesToCostOfRecipes<'a, R, I> {
+    /// The recipes to cost, read from Recipes, their steps' appliances from Profitability.
+    pub fn recipes_to_cost(&self) -> RecipesToCostOfRecipes<'a, R, I, A> {
         RecipesToCostOfRecipes {
             recipes: self.recipes,
             ingredients: self.ingredient_reading,
+            appliances: self.appliances,
         }
     }
 

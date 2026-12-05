@@ -17,11 +17,12 @@ use comptoir_example_data::{
 };
 use comptoir_kernel::{
     CalendarDay, Conversion, Duration, Quantity, QuantityOutcome, Ratio, Sign, Unit,
+    folded_for_a_search,
 };
 use comptoir_profitability::{
-    ApplianceOfAStepToCost, ArticleId, ArticlePrice, ArticleToCost, ComponentId, ComponentToCost,
-    CostLine, IngredientToCost, NestedRecipeToCost, NoUnitPriceReason, RecipeId, RecipeToCost,
-    StepApplianceToCost, StepToCost,
+    Appliance, ApplianceOfAStepToCost, ArticleId, ArticlePrice, ArticleToCost, ComponentId,
+    ComponentToCost, CostLine, IngredientToCost, NestedRecipeToCost, NoUnitPriceReason, RecipeId,
+    RecipeToCost, StepApplianceToCost, StepToCost,
 };
 
 use super::{conversion, unit_price};
@@ -151,6 +152,28 @@ pub fn example_set_to_cost(day: Option<CalendarDay>) -> ExampleSetToCost {
             })
             .collect(),
     }
+}
+
+/// The recipes with each step whose appliance is a name linked to the appliance of that name,
+/// whatever its accents and the case of its letters, as the application links a name to an
+/// appliance of the venue; a name that matches none stays a name without an appliance.
+pub fn linked_to(mut recipes: Vec<RecipeToCost>, appliances: &[Appliance]) -> Vec<RecipeToCost> {
+    let used = recipes
+        .iter_mut()
+        .flat_map(|recipe| &mut recipe.steps)
+        .filter_map(|step| step.appliance.as_mut());
+    for used in used {
+        if let ApplianceOfAStepToCost::NameWithoutAnAppliance(name) = &used.appliance {
+            let folded = folded_for_a_search(name);
+            if let Some(appliance) = appliances
+                .iter()
+                .find(|appliance| appliance.folded_name() == folded)
+            {
+                used.appliance = ApplianceOfAStepToCost::Appliance(appliance.clone());
+            }
+        }
+    }
+    recipes
 }
 
 /// Whether two quantities are the same, whatever units of one dimension they are written in.

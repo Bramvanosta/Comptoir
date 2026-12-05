@@ -11,14 +11,15 @@ mod costs_support;
 use std::cell::Cell;
 
 use comptoir_journal::testing::at_once;
-use comptoir_kernel::{Amount, Duration, Quantity, Unit};
+use comptoir_kernel::{Amount, Duration, Quantity, Ratio, Unit};
 use comptoir_lib::commands::{
     list_recipe_costs_inner, read_recipe_cost_inner, read_recipe_cost_on_its_page_inner,
 };
 use comptoir_lib::contract::ErrorDto;
 use comptoir_lib::profitability::CostsPorts;
+use comptoir_profitability::testing::an_appliance;
 use comptoir_profitability::{
-    ApplianceOfAStepToCost, RecipeToCost, RecipesToCost, StepApplianceToCost, StepToCost,
+    Appliance, ApplianceOfAStepToCost, RecipeToCost, RecipesToCost, StepApplianceToCost, StepToCost,
 };
 use comptoir_purchasing::testing::{a_purchase_price, a_supplier, an_article, an_offer};
 use comptoir_recipes::testing::{StepBuilder, a_component, a_recipe, a_step};
@@ -42,9 +43,19 @@ fn recipe_id(number: u128) -> Uuid {
     example_id(0x2_0000 + number)
 }
 
-/// The oven of the venue the second step of every recipe uses.
+/// The oven of the venue the second step of every recipe uses: its identifier.
 fn oven() -> Uuid {
     example_id(0x8_0000)
+}
+
+/// The oven of the venue, 6 kW at 60 %, as Profitability keeps it.
+fn the_oven() -> Appliance {
+    an_appliance()
+        .with_id(oven().into())
+        .named("Four ventil\u{E9} exemple")
+        .of_power(Ratio::of(6, 1))
+        .used_at(Ratio::of(60, 1))
+        .build()
 }
 
 /// The three steps of the recipe of a number, given last to first: a working time of that many
@@ -83,7 +94,7 @@ fn times_of_the_steps(number: u128) -> Vec<StepToCost> {
         StepToCost {
             working_time: None,
             appliance: Some(StepApplianceToCost {
-                appliance: ApplianceOfAStepToCost::Appliance(oven().into()),
+                appliance: ApplianceOfAStepToCost::Appliance(the_oven()),
                 time: minutes(25),
             }),
         },
@@ -100,15 +111,18 @@ fn times_of_the_steps(number: u128) -> Vec<StepToCost> {
 }
 
 /// Examples of a fictional pastry shop: `count` articles, each with an offer of 1 kg at 2 € from
-/// one supplier, and `count` recipes of 1 kg, each with 100 g of its own article, its three steps
-/// and, but the first, 500 g of the recipe before it: the last holds every other.
+/// one supplier, the oven of the venue, and `count` recipes of 1 kg, each with 100 g of its own
+/// article, its three steps and, but the first, 500 g of the recipe before it: the last holds
+/// every other.
 fn kept_with(count: u128) -> Kept {
-    let mut kept = Kept::default().holding_supplier(
-        a_supplier()
-            .with_id(example_id(SUPPLIER).into())
-            .named("Grossiste exemple")
-            .build(),
-    );
+    let mut kept = Kept::default()
+        .holding_supplier(
+            a_supplier()
+                .with_id(example_id(SUPPLIER).into())
+                .named("Grossiste exemple")
+                .build(),
+        )
+        .holding_appliance(the_oven());
     for number in 0..count {
         let offer = example_id(0x3_0000 + number);
         kept = kept
@@ -181,6 +195,7 @@ fn reads_with(count: u128) -> [(usize, usize); 2] {
         station_time: &station.station_time,
         recipes: &recipes,
         ingredient_reading: &ingredients,
+        appliances: &station.appliances,
     };
     let last = recipe_id(count - 1);
 
@@ -224,6 +239,7 @@ fn recipes_to_cost_read_with(count: u128) -> [(usize, Vec<RecipeToCost>); 2] {
         station_time: &station.station_time,
         recipes: &recipes,
         ingredient_reading: &ingredients,
+        appliances: &station.appliances,
     };
     let to_cost = ports.recipes_to_cost();
 
@@ -303,6 +319,7 @@ fn reads_neither_the_articles_nor_the_offers_for_the_cost_of_a_recipe_no_recipe_
         station_time: &station.station_time,
         recipes: &recipes,
         ingredient_reading: &ingredients,
+        appliances: &station.appliances,
     };
     let nothing = example_id(0xb9);
 

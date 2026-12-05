@@ -42,6 +42,7 @@ identifier!(
 );
 
 pub mod appliance;
+pub mod energy_cost;
 pub mod fixed_charge;
 pub mod incomplete_cost;
 pub mod kwh_price;
