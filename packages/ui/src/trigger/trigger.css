@@ -108,6 +108,15 @@
   color: var(--fg);
 }
 
+/* While what it opened is open, its text stands on the pressed ground, a little beyond it, so
+   that the popover, which has no arrow, says what it was opened from (Bram, acceptance of
+   0.1.0-rc.5). */
+.ui-text-trigger[data-popup-open] > .ui-text-trigger-label {
+  border-radius: var(--radius-4);
+  background: var(--track-on-soft);
+  box-shadow: 0 0 0 var(--space-4) var(--track-on-soft);
+}
+
 .ui-keys-focus .ui-text-trigger:focus {
   outline: var(--focus-ring);
   outline-offset: 0;
@@ -128,8 +137,10 @@
   }
 }
 
+/* While what it opened is open, pressed: darker, ringed, as long as the popover is there. */
 .ui-tag-trigger[data-popup-open] {
   box-shadow: inset 0 0 0 1px var(--line-strong);
+  filter: brightness(0.9);
 }
 
 .ui-keys-focus .ui-tag-trigger:focus {
@@ -153,6 +164,7 @@
 
 .ui-badge-trigger[data-popup-open] {
   box-shadow: inset 0 0 0 1px var(--line-strong);
+  filter: brightness(0.9);
 }
 
 .ui-keys-focus .ui-badge-trigger:focus {

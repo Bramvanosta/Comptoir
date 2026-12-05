@@ -1377,3 +1377,38 @@ test("Recette rc.5, entry 17: minus and plus with Option held ask the core for t
     .click({ modifiers: ["Alt"] });
   await expect.poll(() => down.length).toBe(1);
 });
+
+test("Recette rc.5, entry 29: a popover is drawn on the material of the menu, without a border, its radius the menu's", async ({
+  page,
+}) => {
+  await openTheTart(page, "popover-material");
+
+  await yieldChip(page).click();
+  const popover = page.getByRole("dialog");
+
+  await expect(popover).toHaveCSS("border-top-width", "0px");
+  await expect(popover).toHaveCSS("border-radius", "8px");
+  await expect(popover).toHaveCSS("padding-top", "14px");
+  // Without an arrow, what opened it says so: the text of the yield on the pressed ground.
+  await expect(yieldChip(page).locator(".ui-text-trigger-label")).not.toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await keepScreen(page);
+  await page.keyboard.press("Escape");
+  await expect(yieldChip(page).locator(".ui-text-trigger-label")).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+
+  // The badge of the recipe stays pressed while its grid is open.
+  answerCommand(page, { command: "searchIcons", arguments: [""], answer: { icons: [] } });
+  answerCommand(page, {
+    command: "searchIcons",
+    arguments: ["Tartelette citron meringuée"],
+    answer: { icons: [] },
+  });
+  const badge = page.locator(".ui-toolbar").getByRole("button", { name: /^Icône :/u });
+  await badge.click();
+  await expect(badge).toHaveCSS("filter", "brightness(0.9)");
+});

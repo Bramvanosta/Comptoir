@@ -1,17 +1,36 @@
-/* Prune A's popover (`pop` of its screens): the surface, a radius of 12, the shadow of a sheet,
-   padded 16. The mockup's popover of the category of a recipe (`.catmenu`), as wide, laid out as its
-   proposals (`.drop`) are: what the screen puts in it, one under the other. It is never wider
-   than the room the layer measures between its trigger and the edge of the window
-   (`--available-width`, set on the positioner, the room kept from the edge taken off), so that what
-   it says wraps rather than widening the page. */
+/* A popover on the material of the menu, as macOS draws one (decided by Bram at the acceptance of
+   0.1.0-rc.5, which replaces Prune A's `pop`): the translucent ground of the menu, no border, its
+   shadow, a radius of 8, padded 14, without an arrow; its fields on their own ground, focused in
+   the blue of the system, its default button in the accent. What the screen puts in it stands one
+   under the other. It is never wider than the room the layer measures between its trigger and the
+   edge of the window (`--available-width`, set on the positioner, the room kept from the edge
+   taken off), so that what it says wraps rather than widening the page. */
 .ui-popup.ui-popover {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: var(--space-8);
-  padding: var(--space-16);
-  border-color: var(--line);
-  border-radius: var(--radius-12);
-  box-shadow: var(--shadow-sheet);
+  padding: 14px;
+  border: 0;
+  border-radius: var(--radius-8);
+  background: var(--menu);
+  -webkit-backdrop-filter: blur(30px) saturate(1.8);
+  box-shadow: var(--shadow-menu);
+  color: var(--menu-fg);
+  line-height: 16px;
   min-width: min(250px, var(--available-width));
   max-width: var(--available-width);
+}
+
+/* A control focused in a popover takes the ring of the system, a field keeping its border. */
+.ui-popover input.ui-input:focus,
+.ui-popover textarea.ui-input:focus,
+.ui-popover .ui-search-input:focus {
+  border-color: var(--line-strong);
+  outline: var(--focus-ring-system);
+}
+
+.ui-keys-focus .ui-popover .ui-button:focus,
+.ui-keys-focus .ui-popover .ui-select:focus,
+.ui-keys-focus .ui-popover [tabindex]:focus {
+  outline: var(--focus-ring-system);
 }

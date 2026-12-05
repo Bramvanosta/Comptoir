@@ -229,7 +229,7 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 ### G-25.21-10
 - Ticket: CPT-25.21
 - Gap: The focus ring is the components' black outline, where the mockups draw a halo of the accent; it was so before this ticket.
-- Followed: Align the ring in packages/ui later.
+- Followed: Align the ring in packages/ui later. In a popover the ring is the blue of the system since the acceptance of 0.1.0-rc.5 (`decisions.md`, "Popovers on the material of the menu"); elsewhere it stays.
 - Mockup: assets/25.21/mockup-articles-list-new-light-1280.png
 - Built: evidence/25.21/articles-list-new-light-1280.png
 
