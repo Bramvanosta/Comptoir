@@ -1,7 +1,7 @@
 // Proposals of the acceptance of 0.1.0-rc.5, from the trial of the assistant on real recipes
 // (docs/decisions.md, "The trial of the assistant on real recipes"): B, the note and the details
 // of an offer; E, a price older than a number of days. Example data only.
-import { X, T, B, sec, isec, field, tf, pop, popHead, screen, artHead, artToolbar, ART, TYP, AICON, settings, scrRec, sgroup, srow, PANES, tartToolbar, compRow, COMP, channels, stepList, STEPS, costPanel } from "./screens.mjs";
+import { X, T, B, sec, isec, field, tf, pop, popHead, screen, artHead, artToolbar, ART, TYP, AICON, settings, scrRec, sgroup, srow, toggle, label, PANES, tartToolbar, compRow, COMP, channels, stepList, STEPS, costPanel } from "./screens.mjs";
 
 // ---------- B: the note and the details of an offer ----------
 const CHOC = X("InspectorHeader", { hue: "copper", icon: "chocolat", title: "Chocolat noir 64 %", tags: ["Ingrédient", "En grammes", "4 recettes"] });
@@ -303,6 +303,23 @@ const scrVariantSheet = () => {
     content: T("div", { style: { display: "grid", gridTemplateColumns: "328px minmax(0, 1fr)", gap: 24, alignItems: "start" } }, left, right) });
 };
 
+// ---------- K: what the readings by Anthropic cost, in Réglages, Assistant ----------
+// The pane as the application draws it, the month's readings under the key: how many, what they
+// cost at the model's price, in dollars as Anthropic bills them, and where the bill is.
+const code = '"comptoir": {\n  "command": "/Applications/Comptoir.app/Contents/MacOS/comptoir-mcp"\n}';
+const costPane = [
+  sgroup(srow("Assistant exemple", "Dernière modification : aujourd'hui, 14:12")),
+  T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } },
+    T("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between" } }, label("Brancher un assistant"), B("Copier", { size: "small" })),
+    T("div", { style: { borderRadius: 10, background: "var(--surface-sunken)", boxShadow: "0 0 0 1px var(--line)", padding: "12px 14px", fontFamily: "ui-monospace, Menlo, monospace", fontSize: 11.5, lineHeight: "17px", whiteSpace: "pre" } }, code)),
+  T("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, label("IA dans Comptoir"),
+    sgroup(srow("Lecture par IA", null, toggle(true)),
+      srow("Clé API Anthropic", "Dans le trousseau de ce Mac, se termine par 7Qa2", B("Remplacer…", { size: "small" }), B("Retirer", { size: "small" })),
+      srow("Ce mois-ci", "12 lectures en décembre, la dernière aujourd'hui à 14:12", T("span", { className: "pa-num", style: { fontWeight: 600 } }, "environ 0,94 $"))),
+    T("span", { className: "pa-hint" }, "Au tarif d'Anthropic pour le modèle de chaque lecture. La facture fait foi, dans la console d'Anthropic.")),
+];
+const scrReadingCost = () => scrRec(settings("Assistant", costPane));
+
 // rows as PROPOSALS: [file, title, build, note, width, height]
 export const RC5_PROPOSALS = [
   ["Offre-menu", "B. La carte d'une offre, redessinée", scrOfferMenu, "Le nom et ses actions sur une ligne ; dessous, sur toute la largeur : le conditionnement et son prix, le prix au kilo à droite, l'écart, les détails en étiquettes, le lien, la note dans un encart. La corbeille passe dans le « … », avec Modifier et Ouvrir la page du produit.", 1280, 800],
@@ -317,5 +334,6 @@ export const RC5_PROPOSALS = [
   ["Variante-fiche", "J. La variante sur la fiche technique", scrVariantSheet, "La variante fait partie du nom de ce qu'on pèse : « Chocolat noir 70 % ».", 1280, 800],
   ["Prix-ancien-article", "E. Un prix ancien, dans Articles", scrOldArticle, "La liste dit « ancien, du 28 juil. » à la place de « depuis le ». L'inspecteur l'explique et propose « Le prix n'a pas changé », qui relève le même prix à la date du jour.", 1280, 800],
   ["Prix-ancien-recette", "E. Un prix ancien, dans une recette", scrOldRecipe, "Le coût reste complet. La ligne le dit, une base le compte, l'inspecteur liste les prix anciens avec « Relever ».", 1280, 800],
+  ["Cout-lectures", "K. Ce que coûtent les lectures", scrReadingCost, "Sous la clé, les lectures du mois, leur nombre, la dernière, et leur coût au tarif du modèle, en dollars comme Anthropic facture. La facture de la console d'Anthropic fait foi.", 1280, 800],
   ["Prix-ancien-reglage", "E. Le seuil, dans Réglages", scrOldSettings, "90 jours par défaut, dans Général.", 1280, 800],
 ];
