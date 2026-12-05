@@ -1,17 +1,20 @@
 use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
-use comptoir_kernel::Name;
+use comptoir_journal::{ChangeAction, Entries, FieldChange, ObjectChange};
+use comptoir_kernel::{IdGenerator, Name};
+use serde_json::json;
 
 use std::cmp::Ordering;
 use std::marker::PhantomData;
 
+use crate::domain::channel::in_the_order_of_their_names;
 use crate::{
     Appliance, ApplianceId, ApplianceReading, Appliances, Article, ArticleId, Category,
     CategoryAddition, CategoryDescription, CategoryId, CategoryReading, CategoryReplacement,
     CategoryRepository, Component, ComponentContent, ComponentDescription, ComponentHeldContent,
     ComponentId, Ingredient, IngredientReading, Ingredients, ListedRecipe, NamedChannel,
     NamedRecipe, NestedRecipe, Nesting, Recipe, RecipeAddition, RecipeDescription, RecipeId,
-    RecipeReading, RecipeReplacement, RecipeRepository, RecipeSales, Step, StepDescription, StepId,
-    StepOfARecipe, YieldDescription,
+    RecipeReading, RecipeReplacement, RecipeRepository, RecipeSales, SalesNotCopied, Step,
+    StepDescription, StepId, StepOfARecipe, YieldDescription,
 };
 use comptoir_kernel::folded_for_a_search;
 
@@ -938,11 +941,18 @@ impl ApplianceReading for InMemoryAppliances {
 
 /// Where the recipes are sold, as a test tells it: nowhere until a test sells one. It reads
 /// nothing of the stores it is given, where the app crate's reads the sales of Profitability, and
-/// never fails, so that it answers with the error of any adapter (`E`).
+/// never fails, so that it answers with the error of any adapter (`E`). A copy of the sales of a
+/// recipe is journaled as Profitability journals a sale, its channel and its product alone, one
+/// entry per channel in the order of their names, under an identifier taken from the ids given;
+/// once a test tells it to refuse, it journals nothing and answers the refusal.
 pub struct InMemoryRecipeSales<E = InMemoryFailure> {
     sold: Vec<(RecipeId, NamedChannel)>,
+    refusal: Option<String>,
     error: PhantomData<fn() -> E>,
 }
+
+/// The kind of object a sale is in the change journal, as Profitability journals it.
+const SALE_OBJECT_KIND: &str = "sale";
 
 impl<E> InMemoryRecipeSales<E> {
     /// These sales, and the recipe sold on these channels too, in the order told.
@@ -951,12 +961,24 @@ impl<E> InMemoryRecipeSales<E> {
         self.sold.extend(told);
         self
     }
+
+    /// These sales, whose copy onto a copy is refused with this message.
+    pub fn refusing_copies(mut self, message: &str) -> Self {
+        self.refusal = Some(message.to_string());
+        self
+    }
+
+    fn channels_of(&self, id: RecipeId) -> Vec<NamedChannel> {
+        let of_the_recipe = self.sold.iter().filter(|(sold, _)| *sold == id);
+        of_the_recipe.map(|(_, channel)| channel.clone()).collect()
+    }
 }
 
 impl<E> Default for InMemoryRecipeSales<E> {
     fn default() -> Self {
         Self {
             sold: Vec::new(),
+            refusal: None,
             error: PhantomData,
         }
     }
@@ -966,6 +988,7 @@ impl<E> Clone for InMemoryRecipeSales<E> {
     fn clone(&self) -> Self {
         Self {
             sold: self.sold.clone(),
+            refusal: self.refusal.clone(),
             error: PhantomData,
         }
     }
@@ -980,7 +1003,33 @@ impl<S, E> RecipeSales<S> for InMemoryRecipeSales<E> {
         _: &mut S,
         id: RecipeId,
     ) -> Result<Vec<NamedChannel>, E> {
-        let of_the_recipe = self.sold.iter().filter(|(sold, _)| *sold == id);
-        Ok(of_the_recipe.map(|(_, channel)| channel.clone()).collect())
+        Ok(self.channels_of(id))
+    }
+
+    async fn copy_sales(
+        &self,
+        _: &mut S,
+        entries: &mut Entries,
+        ids: &dyn IdGenerator,
+        original: RecipeId,
+        copy: RecipeId,
+    ) -> Result<Result<(), SalesNotCopied>, E> {
+        if let Some(message) = &self.refusal {
+            let message = message.clone();
+            return Ok(Err(SalesNotCopied { message }));
+        }
+        for channel in in_the_order_of_their_names(self.channels_of(original)) {
+            entries.record(ObjectChange {
+                object_kind: SALE_OBJECT_KIND.to_string(),
+                object_id: ids.new_id().to_string(),
+                action: ChangeAction::Created,
+                fields: vec![
+                    FieldChange::created("channelId", json!(channel.id.to_string())),
+                    FieldChange::created("productKind", json!("recipe")),
+                    FieldChange::created("productId", json!(copy.to_string())),
+                ],
+            });
+        }
+        Ok(Ok(()))
     }
 }

@@ -871,6 +871,7 @@ async fn a_copy_asked_while_a_creation_of_its_name_holds_the_lock_takes_the_next
         async || {
             let ports = DuplicateRecipePorts {
                 writes: &*harness.unit,
+                sales: &InMemoryRecipeSales::default(),
                 ids: &copy_ids,
             };
             let request = DuplicateRecipeRequest {
@@ -911,6 +912,7 @@ async fn a_renaming_asked_while_a_copy_holds_the_lock_is_refused_the_name_of_the
         async |holding: &HoldingTheLock<'_>| {
             let ports = DuplicateRecipePorts {
                 writes: holding,
+                sales: &InMemoryRecipeSales::default(),
                 ids: &copy_ids,
             };
             let request = DuplicateRecipeRequest {

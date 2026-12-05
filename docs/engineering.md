@@ -1626,6 +1626,18 @@ operations answer the refusals with their kinds and the channels as data (`recip
 `tests/channels_recipes_and_purchasing_on_sqlite.rs` runs the composition on one SQLite, two
 writes meeting on two connections among its cases.
 
+Since CPT-13.6 a recipe is duplicated with its sales (Q-1107): `duplicate_recipe` of
+`comptoir-recipes` asks the port of the sales, after the copy, its components and its steps, to
+copy the sales of the original onto the copy in the same unit (`RecipeSales::copy_sales`, given the
+entries of the unit and the identifiers), and undoes the unit on its refusal
+(`DuplicateRecipeOutcome::SalesNotCopied`). `SalesOfProfitability` answers it with
+`copy_sales_in_a_unit` of `comptoir-profitability`, which sells the copy on each channel the
+original is sold on, in the order of their names, at its price with its rate of its own and its
+packaging under identifiers of its own, each sale checked as a sale a person makes
+(`sell_in_a_unit`) and journaled as `sale` then `sale-packaging`. A recipe sold nowhere gives a
+copy sold nowhere; `duplicate_recipe_inner` keeps its shape, a refusal of the copy of the sales,
+which only a store kept corrupted meets, answering `database`.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;
