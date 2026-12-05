@@ -2,15 +2,16 @@ use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
 use comptoir_kernel::Name;
 
 use std::cmp::Ordering;
+use std::marker::PhantomData;
 
 use crate::{
     Appliance, ApplianceId, ApplianceReading, Appliances, Article, ArticleId, Category,
     CategoryAddition, CategoryDescription, CategoryId, CategoryReading, CategoryReplacement,
     CategoryRepository, Component, ComponentContent, ComponentDescription, ComponentHeldContent,
-    ComponentId, Ingredient, IngredientReading, Ingredients, ListedRecipe, NamedRecipe,
-    NestedRecipe, Nesting, OfferId, Recipe, RecipeAddition, RecipeDescription, RecipeId,
-    RecipeReading, RecipeReplacement, RecipeRepository, Step, StepDescription, StepId,
-    StepOfARecipe, VariantId, YieldDescription,
+    ComponentId, Ingredient, IngredientReading, Ingredients, ListedRecipe, NamedChannel,
+    NamedRecipe, NestedRecipe, Nesting, OfferId, Recipe, RecipeAddition, RecipeDescription,
+    RecipeId, RecipeReading, RecipeReplacement, RecipeRepository, RecipeSales, Step,
+    StepDescription, StepId, StepOfARecipe, VariantId, YieldDescription,
 };
 use comptoir_kernel::folded_for_a_search;
 
@@ -982,5 +983,54 @@ impl ApplianceReading for InMemoryAppliances {
             })
         });
         appliances.collect()
+    }
+}
+
+/// Where the recipes are sold, as a test tells it: nowhere until a test sells one. It reads
+/// nothing of the stores it is given, where the app crate's reads the sales of Profitability, and
+/// never fails, so that it answers with the error of any adapter (`E`).
+pub struct InMemoryRecipeSales<E = InMemoryFailure> {
+    sold: Vec<(RecipeId, NamedChannel)>,
+    error: PhantomData<fn() -> E>,
+}
+
+impl<E> InMemoryRecipeSales<E> {
+    /// These sales, and the recipe sold on these channels too, in the order told.
+    pub fn sold_on(mut self, recipe_id: RecipeId, channels: &[NamedChannel]) -> Self {
+        let told = channels.iter().map(|channel| (recipe_id, channel.clone()));
+        self.sold.extend(told);
+        self
+    }
+}
+
+impl<E> Default for InMemoryRecipeSales<E> {
+    fn default() -> Self {
+        Self {
+            sold: Vec::new(),
+            error: PhantomData,
+        }
+    }
+}
+
+impl<E> Clone for InMemoryRecipeSales<E> {
+    fn clone(&self) -> Self {
+        Self {
+            sold: self.sold.clone(),
+            error: PhantomData,
+        }
+    }
+}
+
+/// In memory the units run one after the other: nothing sells a recipe meanwhile.
+impl<S, E> RecipeSales<S> for InMemoryRecipeSales<E> {
+    type Error = E;
+
+    async fn channels_selling_recipe(
+        &self,
+        _: &mut S,
+        id: RecipeId,
+    ) -> Result<Vec<NamedChannel>, E> {
+        let of_the_recipe = self.sold.iter().filter(|(sold, _)| *sold == id);
+        Ok(of_the_recipe.map(|(_, channel)| channel.clone()).collect())
     }
 }

@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use super::{
     NOW, PurchasingHarness, an_actor, example_id, in_a_unit, read, recorder, tried_in_a_unit,
 };
-use crate::testing::an_article;
+use crate::testing::{InMemoryArticleSales, an_article};
 use crate::{
     Article, ArticleAddition, ArticleChange, ArticleId, ArticleReading, ArticleReplacement,
     ArticleRepository, ArticleType, ArticlesByIdentifier, ArticlesKeptFromDeletion,
@@ -718,6 +718,7 @@ async fn change_weight<H: PurchasingHarness>(
         articles: harness.unit(),
         writes: harness.unit(),
         uses: harness.uses(),
+        sales: &InMemoryArticleSales::default(),
     };
     let change = ArticleChange {
         piece_weight: Some(Some(Quantity::of(grams, Unit::Gram))),
@@ -739,6 +740,7 @@ async fn delete<H: PurchasingHarness>(
     let ports = DeleteArticlePorts {
         writes: harness.unit(),
         uses: harness.uses(),
+        sales: &InMemoryArticleSales::default(),
     };
     let request = DeleteArticleRequest {
         id,

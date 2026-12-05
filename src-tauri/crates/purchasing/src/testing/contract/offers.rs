@@ -17,7 +17,9 @@ use super::{
     station_time,
 };
 use crate::OfferDetails;
-use crate::testing::{OfferBuilder, a_supplier, a_variant, an_article, an_offer, day};
+use crate::testing::{
+    InMemoryArticleSales, OfferBuilder, a_supplier, a_variant, an_article, an_offer, day,
+};
 use crate::{
     AddOfferOutcome, AddOfferPorts, AddOfferRequest, AddPurchasePricePorts,
     AddPurchasePriceRequest, ArticleId, ArticleRepository, ArticleUse, ArticleUses,
@@ -1164,6 +1166,7 @@ pub async fn refuses_to_delete_a_supplier_and_an_article_that_have_an_offer_and_
         let ports = DeleteArticlePorts {
             writes: harness.unit(),
             uses: harness.uses(),
+            sales: &InMemoryArticleSales::default(),
         };
         let request = DeleteArticleRequest {
             id: kept.article,

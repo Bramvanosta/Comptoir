@@ -1,0 +1,396 @@
+//! The use cases of the sales: sell a product on a channel by giving it a price there, change that
+//! price, stop selling it there, and read the products of a channel and the channels of a product.
+//! A product is a recipe whose yield is a number of pieces or an article dosed in pieces that is
+//! not packaging (Q-313, Q-1102), and it is sold on a channel when it has a price there (Q-1105).
+//! Each write is journaled as `sale` with its fields `channelId`, `productKind` (`recipe` or
+//! `article`), `productId`, `price`, in euros including tax, and `vatRate`, in percent, the two
+//! numbers in the exact wire form of a ratio, `null` when the product has no rate of its own; a
+//! packaging taken off with its sale is journaled as `sale-packaging` with `saleId`, `articleId`
+//! and `quantityPerPiece`.
+
+use std::cmp::Ordering;
+
+use comptoir_journal::{
+    Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
+};
+use comptoir_kernel::{Amount, IdGenerator, Refusal, in_french_order};
+use serde_json::{Value, json};
+
+use super::channel_ports::{ChannelReading, ChannelRepository};
+use super::sale_ports::{
+    ProductToSellReading, ProductsToSell, SaleAddition, SaleReading, SaleRepository,
+};
+use crate::domain::channel::{Channel, ChannelId, unknown_channel_message};
+use crate::domain::sale::{
+    ALREADY_SOLD_MESSAGE, Packaging, Product, ProductToSell, Sale, SaleField, SaleId, SaleOutcome,
+    not_sold_message, unknown_product_message,
+};
+
+/// The kind of object a sale is in the change journal.
+pub const SALE_OBJECT_KIND: &str = "sale";
+
+/// The kind of object a packaging of a product on a channel is in the change journal.
+pub const SALE_PACKAGING_OBJECT_KIND: &str = "sale-packaging";
+
+fn field_name(field: SaleField) -> &'static str {
+    match field {
+        SaleField::ChannelId => "channelId",
+        SaleField::ProductKind => "productKind",
+        SaleField::ProductId => "productId",
+        SaleField::Price => "price",
+        SaleField::VatRate => "vatRate",
+    }
+}
+
+/// The value of a field of a sale as the change journal keeps it: the identifiers as they are
+/// written, the kind of product as its word, the price in euros and the rate in percent, each in
+/// the exact wire form of a ratio, the rate `null` when the product has none of its own.
+fn field_value(sale: &Sale, field: SaleField) -> Value {
+    match field {
+        SaleField::ChannelId => json!(sale.channel_id().to_string()),
+        SaleField::ProductKind => json!(sale.product().kind_word()),
+        SaleField::ProductId => json!(sale.product().said_id()),
+        SaleField::Price => journaled_ratio(Some(sale.price().euros())),
+        SaleField::VatRate => journaled_ratio(sale.vat_rate()),
+    }
+}
+
+const JOURNALED_SALE: Journaled<Sale, SaleField> = Journaled {
+    object_kind: SALE_OBJECT_KIND,
+    name_of: field_name,
+    value_of: field_value,
+};
+
+/// The fields of a packaging of a product on a channel, as the change journal keeps them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum PackagingField {
+    SaleId,
+    ArticleId,
+    QuantityPerPiece,
+}
+
+const PACKAGING_FIELDS: [PackagingField; 3] = [
+    PackagingField::SaleId,
+    PackagingField::ArticleId,
+    PackagingField::QuantityPerPiece,
+];
+
+fn packaging_field_name(field: PackagingField) -> &'static str {
+    match field {
+        PackagingField::SaleId => "saleId",
+        PackagingField::ArticleId => "articleId",
+        PackagingField::QuantityPerPiece => "quantityPerPiece",
+    }
+}
+
+fn packaging_field_value(
+    (sale_id, packaging): &(SaleId, Packaging),
+    field: PackagingField,
+) -> Value {
+    match field {
+        PackagingField::SaleId => json!(sale_id.to_string()),
+        PackagingField::ArticleId => json!(packaging.article_id.to_string()),
+        PackagingField::QuantityPerPiece => journaled_ratio(Some(&packaging.quantity_per_piece)),
+    }
+}
+
+const JOURNALED_PACKAGING: Journaled<(SaleId, Packaging), PackagingField> = Journaled {
+    object_kind: SALE_PACKAGING_OBJECT_KIND,
+    name_of: packaging_field_name,
+    value_of: packaging_field_value,
+};
+
+type Written<T> = Result<T, Refusal<SaleOutcome>>;
+
+fn refusal(outcome: SaleOutcome, message: String) -> Refusal<SaleOutcome> {
+    Refusal { outcome, message }
+}
+
+fn not_sold(channel_id: ChannelId, product: Product) -> Refusal<SaleOutcome> {
+    refusal(SaleOutcome::NotSold, not_sold_message(channel_id, product))
+}
+
+/// What selling a product goes through: the write unit, the products read through its stores,
+/// and what gives the identifier of the sale.
+pub struct SellProductPorts<'a, U, P> {
+    pub writes: &'a U,
+    pub products: &'a P,
+    pub ids: &'a dyn IdGenerator,
+}
+
+/// What changing a price or stopping a sale goes through: the write unit.
+pub struct SalePorts<'a, U> {
+    pub writes: &'a U,
+}
+
+/// The product a person sells on a channel, its price including tax, and who sells it, as the
+/// change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SellProductRequest {
+    pub channel_id: ChannelId,
+    pub product: Product,
+    pub price: Amount,
+    pub actor: Actor,
+}
+
+/// Sells a product on a channel at a price including tax, without a VAT rate of its own nor
+/// packaging, and records the sale in the change journal with the value of every field, both as
+/// one unit. A price of zero or below is refused on the price; then a channel none has, a product
+/// none has, a recipe whose yield is a mass or a volume, an article dosed in a mass or a volume
+/// and an article that is packaging are refused naming the rule (Q-1102); a product with a price
+/// on the channel already is refused as sold there. The channel is read for a change and the
+/// product kept from deletion and from any change until the unit ends, so that what Recipes or
+/// Purchasing change meanwhile waits and then meets the sale. Nothing is written on a refusal.
+/// Gives the sale.
+pub async fn sell_product<U, P>(
+    ports: SellProductPorts<'_, U, P>,
+    request: SellProductRequest,
+) -> Result<Written<Sale>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: ChannelRepository<Error = U::Error> + SaleRepository<Error = U::Error>,
+    P: ProductsToSell<U::Stores, Error = U::Error>,
+{
+    let SellProductRequest {
+        channel_id,
+        product,
+        price,
+        actor,
+    } = request;
+    let sale = match Sale::at_price(ports.ids.new_id().into(), channel_id, product, price) {
+        Ok(sale) => sale,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let products = ports.products;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        Ok(match sell_in_a_unit(stores, products, &sale).await? {
+            Ok(()) => {
+                let id = sale.id().to_string();
+                entries.record(JOURNALED_SALE.created(id, &SaleField::ALL, &sale));
+                Outcome::Commit(Ok(sale.clone()))
+            }
+            Err(refusal) => Outcome::Undo(Err(refusal)),
+        })
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// The work of the unit that sells: the channel, then the product, then whether it may be sold,
+/// then the sale kept unless the product is sold there already.
+async fn sell_in_a_unit<S, P>(
+    stores: &mut S,
+    products: &P,
+    sale: &Sale,
+) -> Result<Result<(), Refusal<SaleOutcome>>, <S as SaleRepository>::Error>
+where
+    S: ChannelRepository<Error = <S as SaleRepository>::Error> + SaleRepository,
+    P: ProductsToSell<S, Error = <S as SaleRepository>::Error>,
+{
+    let (channel_id, product) = (sale.channel_id(), sale.product());
+    if stores.find_channel_for_change(channel_id).await?.is_none() {
+        let message = unknown_channel_message(channel_id);
+        return Ok(Err(refusal(SaleOutcome::UnknownChannel, message)));
+    }
+    let Some(to_sell) = products.find_product_to_sell(stores, product).await? else {
+        let message = unknown_product_message(product);
+        return Ok(Err(refusal(SaleOutcome::UnknownProduct, message)));
+    };
+    if let Err(refused) = to_sell.may_be_sold() {
+        return Ok(Err(refused));
+    }
+    Ok(match stores.add_sale(sale).await? {
+        SaleAddition::Added => Ok(()),
+        SaleAddition::AlreadySold => Err(refusal(
+            SaleOutcome::AlreadySold,
+            ALREADY_SOLD_MESSAGE.to_string(),
+        )),
+    })
+}
+
+/// The new price of a product on a channel, and who gives it, as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChangeSellingPriceRequest {
+    pub channel_id: ChannelId,
+    pub product: Product,
+    pub price: Amount,
+    pub actor: Actor,
+}
+
+/// Changes the price including tax of a product on a channel, and records in the change journal
+/// the price before and after, both as one unit. A price of zero or below is refused on the price,
+/// as emptying a price is stopping the sale (`stop_selling`); a product without a price on the
+/// channel is refused as not sold there. The same price, however it is written, keeps nothing and
+/// records nothing. Gives the sale after.
+pub async fn change_selling_price<U>(
+    ports: SalePorts<'_, U>,
+    request: ChangeSellingPriceRequest,
+) -> Result<Written<Sale>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: SaleRepository<Error = U::Error>,
+{
+    let ChangeSellingPriceRequest {
+        channel_id,
+        product,
+        price,
+        actor,
+    } = request;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let Some(before) = stores.find_sale_for_change(channel_id, product).await? else {
+            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+        };
+        let after = match before.priced_at(price.clone()) {
+            Ok(Some(after)) => after,
+            Ok(None) => return Ok(Outcome::Commit(Ok(before))),
+            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+        };
+        if !stores.replace_sale(&after).await? {
+            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+        }
+        let (id, fields) = (after.id().to_string(), [SaleField::Price]);
+        entries.record(JOURNALED_SALE.changed(id, &fields, &before, &after));
+        Ok(Outcome::Commit(Ok(after)))
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// The product a person stops selling on a channel, and who stops it, as the change journal names
+/// it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StopSellingRequest {
+    pub channel_id: ChannelId,
+    pub product: Product,
+    pub actor: Actor,
+}
+
+/// Takes a product off a channel, as emptying its price does (Q-1105), with its VAT rate of its
+/// own and its packaging there, and records in the change journal the removal of each packaging,
+/// in its order, then of the sale, each with the value every field had, its rate included, all as
+/// one unit. A product without a price on the channel is refused as not sold there, and nothing is
+/// written. Gives the sale as it was.
+pub async fn stop_selling<U>(
+    ports: SalePorts<'_, U>,
+    request: StopSellingRequest,
+) -> Result<Written<Sale>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: SaleRepository<Error = U::Error>,
+{
+    let StopSellingRequest {
+        channel_id,
+        product,
+        actor,
+    } = request;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let Some(sale) = stores.find_sale_for_change(channel_id, product).await? else {
+            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+        };
+        if !stores.remove_sale(sale.id()).await? {
+            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+        }
+        for packaging in sale.packaging() {
+            let (id, removed) = (packaging.id.to_string(), (sale.id(), packaging.clone()));
+            entries.record(JOURNALED_PACKAGING.deleted(id, &PACKAGING_FIELDS, &removed));
+        }
+        let id = sale.id().to_string();
+        entries.record(JOURNALED_SALE.deleted(id, &SaleField::ALL, &sale));
+        Ok(Outcome::Commit(Ok(sale)))
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// A product sold on a channel, as the channel lists it: the product as its context gives it,
+/// which tells a recipe from an article, and its sale there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProductOnAChannel {
+    pub product: ProductToSell,
+    pub sale: Sale,
+}
+
+/// A channel a product is sold on, as the product lists it: the channel and the sale there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChannelOfAProduct {
+    pub channel: Channel,
+    pub sale: Sale,
+}
+
+/// What the products of a channel are read through: its sales, and the products they sell.
+pub struct ProductsOfChannelPorts<'a, R, P> {
+    pub sales: &'a R,
+    pub products: &'a P,
+}
+
+/// The products sold on a channel, recipes and articles together, each with its sale, in the
+/// order of their names in French, a recipe before an article of the same name; none for a
+/// channel nothing is sold on, or none has the identifier of.
+pub async fn read_products_of_channel<R, P>(
+    ports: ProductsOfChannelPorts<'_, R, P>,
+    channel_id: ChannelId,
+) -> Result<Vec<ProductOnAChannel>, R::Error>
+where
+    R: SaleReading,
+    P: ProductToSellReading<Error = R::Error>,
+{
+    let sales = ports.sales.sales_on_channel(channel_id).await?;
+    let sold: Vec<Product> = sales.iter().map(Sale::product).collect();
+    let products = ports.products.products_to_sell(&sold).await?;
+    let mut listed: Vec<ProductOnAChannel> = sales
+        .into_iter()
+        .filter_map(|sale| {
+            let product = products
+                .iter()
+                .find(|product| product.product() == sale.product())?;
+            Some(ProductOnAChannel {
+                product: product.clone(),
+                sale,
+            })
+        })
+        .collect();
+    listed.sort_by(|first, second| {
+        let by_name = in_french_order(first.product.name(), second.product.name());
+        Ordering::from(by_name)
+            .then_with(|| kind_order(first.sale.product()).cmp(&kind_order(second.sale.product())))
+            .then_with(|| {
+                let (first, second) = (first.sale.product(), second.sale.product());
+                first.said_id().cmp(&second.said_id())
+            })
+    });
+    Ok(listed)
+}
+
+fn kind_order(product: Product) -> u8 {
+    match product {
+        Product::Recipe(_) => 0,
+        Product::Article(_) => 1,
+    }
+}
+
+/// What the channels of a product are read through: the channels, and the sales of the product.
+pub struct ChannelsOfProductPorts<'a, C, R> {
+    pub channels: &'a C,
+    pub sales: &'a R,
+}
+
+/// The channels a product is sold on, each with its sale there, in the order the channels were
+/// created; none for a product sold nowhere.
+pub async fn read_channels_of_product<C, R>(
+    ports: ChannelsOfProductPorts<'_, C, R>,
+    product: Product,
+) -> Result<Vec<ChannelOfAProduct>, C::Error>
+where
+    C: ChannelReading,
+    R: SaleReading<Error = C::Error>,
+{
+    let mut sales = ports.sales.sales_of_product(product).await?;
+    let channels = ports.channels.list_channels().await?;
+    Ok(channels
+        .into_iter()
+        .filter_map(|channel| {
+            let at = sales
+                .iter()
+                .position(|sale| sale.channel_id() == channel.id())?;
+            let sale = sales.swap_remove(at);
+            Some(ChannelOfAProduct { channel, sale })
+        })
+        .collect())
+}

@@ -1533,6 +1533,26 @@ its field. Journaled: object kind `channel`, fields `name`, `defaultVatRate`,
 or `null`. Their contract suite (`channels_contract!`) runs in memory; their SQLite adapter is
 CPT-13.7, their operations and commands CPT-13.8.
 
+Since CPT-13.2 a product is sold on a channel by a sale of `comptoir-profitability`
+(`domain/sale.rs`): a `Sale` holds its channel, its product (`Product`, a recipe or an article by
+its identifier), its price of a piece including tax, above zero, its VAT rate of its own and its
+packaging (`Packaging`, an article and a quantity per piece above zero), the last two given by
+CPT-13.3 and CPT-13.4. Profitability reads what it sells in its own words through a port beside
+the stores (`ProductsToSell<S>` in a unit, `ProductToSellReading` outside any): a recipe's name
+and the unit of its yield, an article's name, type and unit; `ProductToSell::may_be_sold` refuses
+a yield or an article of a mass or a volume and packaging (Q-1102). The use cases
+(`application/sales.rs`) sell a product (`sell_product`), change its price
+(`change_selling_price`) and stop selling it (`stop_selling`, which journals each packaging, then
+the sale with its rate, in one unit), through `SaleRepository`, which holds that a product is sold
+once per channel; and read the products of a channel and the channels of a product
+(`SaleReading`). Journaled: `sale` with `channelId`, `productKind`, `productId`, `price` and
+`vatRate`, and `sale-packaging` with `saleId`, `articleId` and `quantityPerPiece`. Recipes and
+Purchasing ask where their object is sold through a port of their own each (`RecipeSales<S>`,
+`ArticleSales<S>`, answering `NamedChannel`s), and refuse a deletion, a yield of a mass or a
+volume, an article made packaging or dosed in a mass or a volume while it is sold, naming the
+channels in the order of their names (`said_sold_on`). The app crate answers that nothing is sold
+(`SoldOnNoChannel`) until CPT-13.9 composes the sales on SQLite.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;
