@@ -1,4 +1,4 @@
-//! The venue of Profitability on SQLite, in the table `venue` of one row (migration 0016), read
+//! The venue of Profitability on SQLite, in the table `venue` of one row (migration 0020), read
 //! back through the domain: a row the domain refuses is a corrupted one, and its read fails rather
 //! than give a value half read.
 
