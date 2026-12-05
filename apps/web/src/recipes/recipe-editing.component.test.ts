@@ -1688,15 +1688,15 @@ for (const [name, quantity, button, nudged] of STEPS) {
   });
 }
 
-test("Recette rc.5, entry 4: the mode switch stands 8 points before the menu of the recipe", async ({
+test("Recette rc.5, entry 4: the switch before the menu of the recipe stands 8 points from it, the labour switch since CPT-14.8", async ({
   page,
 }) => {
   await openTheTart(page, "menu-apart");
 
   const actions = page.locator(".ui-toolbar-actions > *");
-  await expect(actions).toHaveCount(4);
+  await expect(actions).toHaveCount(6);
 
-  expect(await roomAcross(actions.nth(2), actions.nth(3))).toBe(8);
+  expect(await roomAcross(actions.nth(4), actions.nth(5))).toBe(8);
 });
 
 test("Recette rc.5, entry 7: the loss stands against its « % de perte », the room of the field on its left", async ({
