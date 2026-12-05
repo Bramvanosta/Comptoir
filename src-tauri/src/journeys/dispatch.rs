@@ -65,8 +65,12 @@ use crate::commands::{
     read_assistant_entry_inner, read_data_folder_inner, search_everything_inner,
     search_icons_inner,
 };
+use crate::commands::{
+    list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
+    read_margins_of_product_inner, read_margins_on_channel_inner,
+};
 use crate::contract::ErrorDto;
-use crate::profitability::CostsPorts;
+use crate::profitability::{CostsPorts, FullCostsPorts};
 use crate::recipes::IngredientsOfPurchasing;
 use crate::updates::AutomaticCheckFile;
 use comptoir_journal::Source;
@@ -316,6 +320,36 @@ routes! { shell;
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
         let ports = CostsPorts::of(&purchasing, &recipes);
         answer(read_recipe_cost_on_its_page_inner(&ports, id).await)
+    };
+    "read_full_cost" (id, labour) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        answer(read_full_cost_inner(&ports, id, labour).await)
+    };
+    "list_full_costs" (labour) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        answer(list_full_costs_inner(&ports, labour).await)
+    };
+    "read_margins_of_product" (product, labour) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        answer(read_margins_of_product_inner(&ports, product, labour).await)
+    };
+    "read_margins_on_channel" (channel_id, labour) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        answer(read_margins_on_channel_inner(&ports, channel_id, labour).await)
+    };
+    "list_recipe_tiles_on_channel" (channel_id, labour) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        answer(list_recipe_tiles_on_channel_inner(&ports, channel_id, labour).await)
     };
     "list_component_proposals" (recipe_id, search) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());

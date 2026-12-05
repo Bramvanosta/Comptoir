@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-margins-of-product"
+description = "Enables the read_margins_of_product command without any pre-configured scope."
+commands.allow = ["read_margins_of_product"]
+
+[[permission]]
+identifier = "deny-read-margins-of-product"
+description = "Denies the read_margins_of_product command without any pre-configured scope."
+commands.deny = ["read_margins_of_product"]

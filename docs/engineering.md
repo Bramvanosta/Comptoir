@@ -1697,6 +1697,21 @@ at first by the labour switch; `InMemoryCostsToRead::margin_ports` gives them in
 read every channel case of the second part of `reference-cases.md`
 (`tests/support/margin_cases.rs`). The composition on SQLite and the commands are CPT-14.12.
 
+Since CPT-14.12 the app crate composes the full costs and the margins and serves them by five
+operations and their commands (`commands/full_costs.rs`): `read_full_cost` and `list_full_costs`,
+`read_margins_of_product` (every channel, the margin `null` where the product is not sold),
+`read_margins_on_channel`, and `list_recipe_tiles_on_channel` (sold, not sold there, a base by its
+cost per kilogram or litre, those to look at first), each with the labour switch as an argument
+(`Labour`). `FullCostsPorts::of(CostsPorts::of(..), &venue)` composes them on SQLite: the ports of
+the costs, the stores of the venue outside any unit (`VenueReadings`), and the products to sell read
+through the use cases that list the recipes and the articles (`ProductsReadFromRecipesAndPurchasing`),
+a product sold that neither has the failure `not_kept` makes. The contract (`contract/full_costs.rs`)
+carries every figure written by the core in French, with its state, the shares of the cost stack and
+the rate and target of the margin bar as numbers of SVG, and the note of the minimum price. The
+reference cases are read through the operations in memory (`tests/full_cost_reference_cases.rs`,
+the example data loaded with its steps and the venue's stores, `tests/full_costs_support`) and on
+SQLite (`tests/full_costs_on_sqlite.rs`), and the reads counted in `tests/full_cost_operations.rs`.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;

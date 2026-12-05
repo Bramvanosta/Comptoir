@@ -15,6 +15,7 @@ mod components;
 mod costs;
 mod exports;
 mod fixed_charges;
+mod full_costs;
 mod icons;
 mod input;
 mod journal;
@@ -81,6 +82,10 @@ pub use fixed_charges::{
     add_fixed_charge_amount_inner, check_fixed_charge_amount_inner,
     correct_fixed_charge_amount_inner, create_fixed_charge_inner, delete_fixed_charge_inner,
     list_fixed_charges_inner, remove_fixed_charge_amount_inner, rename_fixed_charge_inner,
+};
+pub use full_costs::{
+    list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
+    read_margins_of_product_inner, read_margins_on_channel_inner,
 };
 pub use icons::search_icons_inner;
 pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inner};
@@ -227,6 +232,11 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             components::tauri_commands::nudge_component_quantity,
             components::tauri_commands::remove_component,
             costs::tauri_commands::read_recipe_cost,
+            full_costs::tauri_commands::read_full_cost,
+            full_costs::tauri_commands::list_full_costs,
+            full_costs::tauri_commands::read_margins_of_product,
+            full_costs::tauri_commands::read_margins_on_channel,
+            full_costs::tauri_commands::list_recipe_tiles_on_channel,
             component_proposals::tauri_commands::list_component_proposals,
             component_proposals::tauri_commands::list_draft_proposals,
             steps::tauri_commands::add_step,

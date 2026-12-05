@@ -8,29 +8,40 @@
 //! appliances its steps use, with their power and their utilisation, are read from Profitability's
 //! own store after the recipes (CPT-11.4), in one read, and only when a step uses one: an appliance
 //! a step read names was kept before, and none is deleted (Q-1105), so every one is found.
+//!
+//! The full costs and the margins (CPT-14.12) read the same recipes and articles, the settings of
+//! the venue, its channels, its sales and the venue itself from Profitability's own stores outside
+//! any unit (`FullCostsPorts`), and the products sold from Recipes and Purchasing, every recipe and
+//! every article in one read each (`ProductsReadFromRecipesAndPurchasing`): as many reads whatever
+//! the number of recipes, articles and channels.
 
 use std::collections::HashMap;
 
 use comptoir_kernel::{CalendarDay, StationTime, UnitPrice};
 use comptoir_profitability::{
     Appliance, ApplianceId, ApplianceOfAStepToCost, ApplianceReading, ArticlePrice, ArticleToCost,
-    ArticlesToCost, ComponentToCost, IngredientToCost, NestedRecipeToCost, NoUnitPriceReason,
-    OfferToCost, RecipeId, RecipeToCost, RecipesToCost, StepApplianceToCost, StepToCost,
-    VariantToCost,
+    ArticleToSell, ArticlesToCost, ChannelReading, ComponentToCost, FixedChargeReading,
+    IngredientToCost, KwhPriceReading, NestedRecipeToCost, NoUnitPriceReason, OfferToCost, Product,
+    ProductToSell, ProductToSellReading, RecipeId, RecipeToCost, RecipeToSell, RecipesToCost,
+    SaleReading, StepApplianceToCost, StepToCost, VariantToCost, VenueReading, WorkSettingReading,
 };
 use comptoir_purchasing::{
     ArticleReading, ArticleUnitPrice, ArticleWithItsUnitPrice, OfferReading, OfferWithItsUnitPrice,
-    ReadUnitPricePorts, VariantWithItsUnitPrice, list_articles_with_their_unit_prices,
-    list_offers_with_their_unit_prices, list_variants_with_their_unit_prices,
+    ReadUnitPricePorts, VariantWithItsUnitPrice, list_articles,
+    list_articles_with_their_unit_prices, list_offers_with_their_unit_prices,
+    list_variants_with_their_unit_prices,
 };
 use comptoir_recipes::{
     ApplianceOfAStep, ExpandedComponent, IngredientReading, ReadRecipeOutcome, ReadRecipePorts,
-    RecipeAmongExpanded, RecipeReading, Step, list_expanded_recipes, read_expanded_recipe,
+    RecipeAmongExpanded, RecipeReading, Step, list_expanded_recipes, list_recipes,
+    read_expanded_recipe,
 };
 use uuid::Uuid;
 
-use crate::purchasing::PurchasingPorts;
+use crate::purchasing::{PurchasingPorts, SqliteFailure};
 use crate::recipes::{AppliancesOfProfitability, RecipesPorts};
+use crate::sales::type_to_sell;
+use crate::venue::VenueSettingsPorts;
 
 /// A component of the expanded read of Recipes, in the words of Profitability.
 fn component_to_cost(read: &ExpandedComponent) -> ComponentToCost {
@@ -380,6 +391,136 @@ impl<'a, P, R, I, A> CostsPorts<'a, P, R, I, A> {
         ArticlesToCostOfPurchasing {
             articles: self.purchasing,
             station_time: self.station_time,
+        }
+    }
+}
+
+/// The stores of the venue as the full costs and the margins read them outside any unit: the fixed
+/// charges, the settings of the work, the price of the kWh, the channels, the sales and the venue,
+/// all on one error type `E`.
+pub trait VenueReadings<E>:
+    FixedChargeReading<Error = E>
+    + WorkSettingReading<Error = E>
+    + KwhPriceReading<Error = E>
+    + ChannelReading<Error = E>
+    + SaleReading<Error = E>
+    + VenueReading<Error = E>
+{
+}
+
+impl<E, V> VenueReadings<E> for V where
+    V: FixedChargeReading<Error = E>
+        + WorkSettingReading<Error = E>
+        + KwhPriceReading<Error = E>
+        + ChannelReading<Error = E>
+        + SaleReading<Error = E>
+        + VenueReading<Error = E>
+{
+}
+
+/// The products to sell as the full costs on the channels read them outside any unit, through the
+/// use cases of Recipes and Purchasing that list them: every recipe in one read when a recipe is
+/// named, every article in one read when an article is, so that the reads do not grow with the
+/// products. A product named that neither has is the failure `not_kept` makes: a product sold is
+/// never deleted (CPT-13.9), so only a store kept corrupted meets it.
+pub struct ProductsReadFromRecipesAndPurchasing<'a, R, P, E> {
+    recipes: &'a R,
+    articles: &'a P,
+    not_kept: fn(String) -> E,
+}
+
+impl<R, P, E> ProductToSellReading for ProductsReadFromRecipesAndPurchasing<'_, R, P, E>
+where
+    R: RecipeReading<Error = E>,
+    P: ArticleReading<Error = E>,
+{
+    type Error = E;
+
+    async fn products_to_sell(&self, products: &[Product]) -> Result<Vec<ProductToSell>, E> {
+        let names_a_recipe = products
+            .iter()
+            .any(|product| matches!(product, Product::Recipe(_)));
+        let names_an_article = products
+            .iter()
+            .any(|product| matches!(product, Product::Article(_)));
+        let recipes = if names_a_recipe {
+            list_recipes(self.recipes).await?
+        } else {
+            Vec::new()
+        };
+        let articles = if names_an_article {
+            list_articles(self.articles).await?
+        } else {
+            Vec::new()
+        };
+        let mut read: Vec<ProductToSell> = Vec::new();
+        for &product in products {
+            let found = match product {
+                Product::Recipe(id) => recipes
+                    .iter()
+                    .find(|recipe| Uuid::from(recipe.id) == Uuid::from(id))
+                    .map(|recipe| {
+                        ProductToSell::Recipe(RecipeToSell {
+                            id,
+                            name: recipe.name.value().to_string(),
+                            yield_unit: recipe.r#yield.quantity().unit(),
+                        })
+                    }),
+                Product::Article(id) => articles
+                    .iter()
+                    .find(|article| Uuid::from(article.id()) == Uuid::from(id))
+                    .map(|article| {
+                        ProductToSell::Article(ArticleToSell {
+                            id,
+                            name: article.name().value().to_string(),
+                            article_type: type_to_sell(article.article_type()),
+                            unit: article.unit(),
+                        })
+                    }),
+            };
+            let Some(found) = found else {
+                return Err((self.not_kept)(format!(
+                    "the product {} of a sale is not kept",
+                    product.said_id()
+                )));
+            };
+            if !read.contains(&found) {
+                read.push(found);
+            }
+        }
+        Ok(read)
+    }
+}
+
+/// What the operations of the full costs and the margins read through: the ports of the costs
+/// (Purchasing, Recipes, the appliances and the time at the venue), and the stores of the venue,
+/// outside any unit (`venue`). The failure of a product sold that is not kept is `not_kept`. They
+/// write nothing, so they carry no actor.
+pub struct FullCostsPorts<'a, P, R, I, A, V, E> {
+    pub costs: CostsPorts<'a, P, R, I, A>,
+    pub venue: &'a V,
+    pub not_kept: fn(String) -> E,
+}
+
+impl<'a, P, R, I, A, U> FullCostsPorts<'a, P, R, I, A, U, SqliteFailure> {
+    /// The ports of the full costs on those of the costs and of the venue as the application
+    /// composes them on SQLite.
+    pub fn of<L>(costs: CostsPorts<'a, P, R, I, A>, venue: &VenueSettingsPorts<'a, U, L>) -> Self {
+        Self {
+            costs,
+            venue: venue.unit,
+            not_kept: |why| SqliteFailure::Decode(why.into()),
+        }
+    }
+}
+
+impl<'a, P, R, I, A, V, E> FullCostsPorts<'a, P, R, I, A, V, E> {
+    /// The products to sell, read from Recipes and Purchasing.
+    pub fn products_to_sell(&self) -> ProductsReadFromRecipesAndPurchasing<'a, R, P, E> {
+        ProductsReadFromRecipesAndPurchasing {
+            recipes: self.costs.recipes,
+            articles: self.costs.purchasing,
+            not_kept: self.not_kept,
         }
     }
 }
