@@ -1,0 +1,174 @@
+//! The use cases of the channels: create a channel by its name, change its name or any of its
+//! settings, and read the channels in the order they were created. No channel is deleted in M2
+//! (Q-1105). Each write is journaled as `channel` with its fields `name`, `defaultVatRate`, in
+//! percent, `flatAmountPerPiece`, in euros excluding tax, and `targetMarginRate`, in percent, the
+//! three numbers in the exact wire form of a ratio, `null` when the setting is not typed.
+
+use comptoir_journal::{
+    Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
+};
+use comptoir_kernel::{Amount, IdGenerator, Refusal};
+use serde_json::{Value, json};
+
+use super::channel_ports::{
+    ChannelAddition, ChannelReading, ChannelReplacement, ChannelRepository,
+};
+use crate::domain::channel::{
+    CHANNEL_NAME_ALREADY_USED_MESSAGE, Channel, ChannelChange, ChannelField, ChannelId,
+    ChannelOutcome, unknown_channel_message,
+};
+
+/// The kind of object a channel is in the change journal.
+pub const CHANNEL_OBJECT_KIND: &str = "channel";
+
+fn field_name(field: ChannelField) -> &'static str {
+    match field {
+        ChannelField::Name => "name",
+        ChannelField::DefaultVatRate => "defaultVatRate",
+        ChannelField::FlatAmountPerPiece => "flatAmountPerPiece",
+        ChannelField::TargetMarginRate => "targetMarginRate",
+    }
+}
+
+/// The value of a field of a channel as the change journal keeps it: its name as it is written,
+/// its rates in percent and its flat amount in euros, each in the exact wire form of a ratio, or
+/// `null` when it is not typed.
+fn field_value(channel: &Channel, field: ChannelField) -> Value {
+    match field {
+        ChannelField::Name => json!(channel.name().value()),
+        ChannelField::DefaultVatRate => journaled_ratio(channel.default_vat_rate()),
+        ChannelField::FlatAmountPerPiece => {
+            journaled_ratio(channel.flat_amount_per_piece().map(Amount::euros))
+        }
+        ChannelField::TargetMarginRate => journaled_ratio(channel.target_margin_rate()),
+    }
+}
+
+const JOURNALED_CHANNEL: Journaled<Channel, ChannelField> = Journaled {
+    object_kind: CHANNEL_OBJECT_KIND,
+    name_of: field_name,
+    value_of: field_value,
+};
+
+type Written<T> = Result<T, Refusal<ChannelOutcome>>;
+
+fn unknown_channel(id: ChannelId) -> Refusal<ChannelOutcome> {
+    Refusal {
+        outcome: ChannelOutcome::UnknownChannel,
+        message: unknown_channel_message(id),
+    }
+}
+
+fn name_already_used() -> Refusal<ChannelOutcome> {
+    Refusal {
+        outcome: ChannelOutcome::NameAlreadyUsed,
+        message: CHANNEL_NAME_ALREADY_USED_MESSAGE.to_string(),
+    }
+}
+
+/// What creating a channel goes through: the write unit, and what gives its identifier.
+pub struct ChannelWithIdsPorts<'a, U> {
+    pub writes: &'a U,
+    pub ids: &'a dyn IdGenerator,
+}
+
+/// What changing a channel goes through: the write unit.
+pub struct ChannelPorts<'a, U> {
+    pub writes: &'a U,
+}
+
+/// The channel a person creates by its name, and who creates it, as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreateChannelRequest {
+    pub name: String,
+    pub actor: Actor,
+}
+
+/// Creates a channel by its name, its settings typed afterwards, after every channel there is,
+/// and records its creation in the change journal with the value of every field, both as one unit.
+/// A name of one line, which no other channel has whatever its accents and the case of its
+/// letters: anything else is refused on the name, and nothing is written. Gives the channel
+/// created.
+pub async fn create_channel<U>(
+    ports: ChannelWithIdsPorts<'_, U>,
+    request: CreateChannelRequest,
+) -> Result<Written<Channel>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: ChannelRepository<Error = U::Error>,
+{
+    let CreateChannelRequest { name, actor } = request;
+    let channel = match Channel::named(ports.ids.new_id().into(), &name) {
+        Ok(channel) => channel,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        Ok(match stores.add_channel(&channel).await? {
+            ChannelAddition::Added => {
+                let id = channel.id().to_string();
+                entries.record(JOURNALED_CHANNEL.created(id, &ChannelField::ALL, &channel));
+                Outcome::Commit(Ok(channel.clone()))
+            }
+            ChannelAddition::NameAlreadyUsed => Outcome::Undo(Err(name_already_used())),
+        })
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// What a person changes of a channel, and who changes it, as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChangeChannelRequest {
+    pub id: ChannelId,
+    pub change: ChannelChange,
+    pub actor: Actor,
+}
+
+/// Changes the name or any setting of a channel, and records in the change journal the fields
+/// whose value differs, each with its value before and after, both as one unit. A field not given
+/// keeps the value it had; a setting given as none is emptied. A change that changes nothing keeps
+/// nothing and records nothing; a change of the case of the letters of the name alone is a change.
+/// A name that is not one, or that another channel has whatever its accents and the case of its
+/// letters, a default VAT rate or a target margin rate below 0 % or of 100 % or more, and a flat
+/// amount per piece below zero are refused on their field, and nothing is written. The default VAT
+/// rate is neither required nor refused for a venue not subject to VAT (Q-1103): it is kept, and
+/// not used (`Channel::default_vat_rate_at`). Gives the channel after.
+pub async fn change_channel<U>(
+    ports: ChannelPorts<'_, U>,
+    request: ChangeChannelRequest,
+) -> Result<Written<Channel>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: ChannelRepository<Error = U::Error>,
+{
+    let ChangeChannelRequest { id, change, actor } = request;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let Some(before) = stores.find_channel_for_change(id).await? else {
+            return Ok(Outcome::Undo(Err(unknown_channel(id))));
+        };
+        let changing = match before.changed_by(change.clone()) {
+            Ok(changing) => changing,
+            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+        };
+        if changing.changed_fields.is_empty() {
+            return Ok(Outcome::Commit(Ok(changing.channel)));
+        }
+        match stores.replace_channel(&changing.channel).await? {
+            ChannelReplacement::Replaced => {}
+            ChannelReplacement::NameAlreadyUsed => {
+                return Ok(Outcome::Undo(Err(name_already_used())));
+            }
+            ChannelReplacement::UnknownChannel => {
+                return Ok(Outcome::Undo(Err(unknown_channel(id))));
+            }
+        }
+        let (fields, after) = (&changing.changed_fields, &changing.channel);
+        entries.record(JOURNALED_CHANNEL.changed(id.to_string(), fields, &before, after));
+        Ok(Outcome::Commit(Ok(changing.channel)))
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// Every channel, in the order they were created, whatever their names.
+pub async fn read_channels<R: ChannelReading>(channels: &R) -> Result<Vec<Channel>, R::Error> {
+    channels.list_channels().await
+}
