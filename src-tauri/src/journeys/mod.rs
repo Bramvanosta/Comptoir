@@ -32,6 +32,7 @@ use crate::journal::Journal;
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
 use crate::updates::UpdatesInBackground;
+use crate::venue::VenueSettings;
 
 pub use crate::adapters::{DayWithoutNoon, ShellTime};
 pub use assistant::{
@@ -41,12 +42,13 @@ pub use assistant::{
 pub use dispatch::{ARGUMENTS, Failure, SERVED, dispatch, key_of};
 
 /// What the operations of the shell are given: the database of its data folder, Purchasing,
-/// Recipes and the journal composed on it as the application composes them, and the time, the system's or that of
+/// Recipes, the venue with its settings and the journal composed on it as the application composes them, and the time, the system's or that of
 /// the day it was started with.
 pub struct Shell {
     pub database: Database,
     pub purchasing: Purchasing,
     pub recipes: Recipes,
+    pub venue: VenueSettings,
     pub journal: Journal,
     pub clock: Arc<dyn Clock>,
     pub station_time: Arc<dyn StationTime>,
@@ -85,11 +87,19 @@ impl Shell {
             Arc::clone(&clock),
             Arc::new(UuidV7Generator),
         );
+        let venue = VenueSettings::of_the_person_at_the_station(
+            &database,
+            station,
+            Arc::clone(&clock),
+            Arc::new(UuidV7Generator),
+            Arc::clone(&station_time),
+        );
         let journal = Journal::on(&database, station, Arc::clone(&station_time));
         Ok(Self {
             database,
             purchasing,
             recipes,
+            venue,
             journal,
             clock,
             station_time,

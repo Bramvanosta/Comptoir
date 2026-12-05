@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-production-hours"
+description = "Enables the set_production_hours command without any pre-configured scope."
+commands.allow = ["set_production_hours"]
+
+[[permission]]
+identifier = "deny-set-production-hours"
+description = "Denies the set_production_hours command without any pre-configured scope."
+commands.deny = ["set_production_hours"]

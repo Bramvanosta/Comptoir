@@ -90,8 +90,14 @@ pub enum JournalActor {
         name: String,
         station: String,
     },
-    /// The system, named after what acted.
-    System { key: String, name: String },
+    /// The system, named after what acted, and that name as a change says it in French
+    /// (`Ouverture` for `opening`), the name itself for one the core does not know.
+    #[serde(rename_all = "camelCase")]
+    System {
+        key: String,
+        name: String,
+        name_shown: String,
+    },
 }
 
 /// What happened to the object.
@@ -186,12 +192,18 @@ pub enum JournalSaid {
     Component,
     Step,
     Category,
+    Venue,
+    FixedCharge,
+    FixedChargeAmount,
+    TargetHourlyRate,
+    ProductionHours,
     Other,
 }
 
-/// The names the sentence of a change says, as they were then, each written: the object itself,
-/// the article and the supplier it refers to, the recipe a component or a step belongs to, and
-/// what a component is (its article or the recipe it nests); `sans nom` for one no entry named.
+/// The names the sentence of a change says, as they were then, each written: the object itself (a
+/// dated value of a setting by its day, `1er nov. 2026`), the article and the supplier it refers
+/// to, the recipe a component or a step belongs to, what a component is (its article or the recipe
+/// it nests), and the fixed charge an amount belongs to; `sans nom` for one no entry named.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct JournalNamesShown {
     pub name: String,
@@ -199,6 +211,7 @@ pub struct JournalNamesShown {
     pub supplier: String,
     pub recipe: String,
     pub component: String,
+    pub charge: String,
 }
 
 /// Every actor of the journal once, the one whose latest entry was recorded last first, each with

@@ -2,7 +2,10 @@
 //! the one place where the kinds of objects of every context meet for their names.
 
 use comptoir_journal::{KindNaming, ObjectNaming, ObjectNamings, Reference};
-use comptoir_profitability::VENUE_OBJECT_KIND;
+use comptoir_profitability::{
+    FIXED_CHARGE_AMOUNT_OBJECT_KIND, FIXED_CHARGE_OBJECT_KIND, PRODUCTION_HOURS_OBJECT_KIND,
+    TARGET_HOURLY_RATE_OBJECT_KIND, VENUE_OBJECT_KIND,
+};
 use comptoir_purchasing::{
     ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND, SUPPLIER_OBJECT_KIND,
 };
@@ -11,8 +14,9 @@ use comptoir_recipes::{
 };
 
 /// How each kind of object an entry tells is named, as it was at the entry. An object with a name
-/// of its own is named by it (the venue by its name, once it has one); the others by the objects they belong to or are made of: an offer by
-/// its article and its supplier, a purchase price by the offer it is a price of (so by the same
+/// of its own is named by it (the venue by its name, once it has one, a fixed charge by its name),
+/// a dated value of a setting of the work by its day; the others by the objects they belong to or
+/// are made of: an amount of a fixed charge by its charge, an offer by its article and its supplier, a purchase price by the offer it is a price of (so by the same
 /// two), a component by its recipe and its article or nested recipe, a step by its recipe. The
 /// pack of an offer and the date of a price are not part of a name: an entry of a price holds its
 /// date and its amount among its fields, and those of an offer its pack. The fields are named as
@@ -82,5 +86,24 @@ pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
     KindNaming {
         kind: VENUE_OBJECT_KIND,
         naming: ObjectNaming::ItsField("name"),
+    },
+    KindNaming {
+        kind: FIXED_CHARGE_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    },
+    KindNaming {
+        kind: FIXED_CHARGE_AMOUNT_OBJECT_KIND,
+        naming: ObjectNaming::TheObjectsItRefersTo(&[Reference {
+            field: "chargeId",
+            kind: FIXED_CHARGE_OBJECT_KIND,
+        }]),
+    },
+    KindNaming {
+        kind: TARGET_HOURLY_RATE_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("date"),
+    },
+    KindNaming {
+        kind: PRODUCTION_HOURS_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("date"),
     },
 ]);

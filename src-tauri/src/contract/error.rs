@@ -9,6 +9,7 @@ use super::recipes::{
     RecipeNameAlreadyUsed, RecipeUses, RecipeWouldContainItself, UsesAsAComponent,
 };
 use super::suppliers::{SupplierInUse, SupplierNameAlreadyUsed};
+use super::venue::{DateTaken, RefusedField};
 
 /// The one shape a failed operation answers, whatever the shell: its kind, which the interface
 /// tells apart without reading the message, a message the interface may show as it is, and, for a
@@ -94,6 +95,23 @@ pub enum ErrorDto {
     },
     /// Other recipes hold the recipe as a component: it is kept, and they are named.
     RecipeInUse { message: String, data: RecipeUses },
+    /// The station has no venue yet: the core makes it at the opening.
+    NoVenue { message: String },
+    /// Another fixed charge has the name, whatever its accents and the case of its letters: the
+    /// field it is on, `name`.
+    FixedChargeNameAlreadyUsed { message: String, data: RefusedField },
+    /// No fixed charge has the identifier.
+    UnknownFixedCharge { message: String },
+    /// The fixed charge has no amount that has the identifier.
+    UnknownFixedChargeAmount { message: String },
+    /// The fixed charge already has an amount from the day: nothing is kept.
+    DateAlreadyHasAnAmount { message: String, data: DateTaken },
+    /// The fixed charge would be left without an amount: the field it is on, `amount`.
+    ChargeWithoutAmount { message: String, data: RefusedField },
+    /// The setting already has a value from the day: nothing is kept.
+    DateAlreadyHasAValue { message: String, data: DateTaken },
+    /// The setting has no dated value that has the identifier.
+    UnknownDatedValue { message: String },
     /// The provider of the assistant refused its key: nothing is kept.
     KeyRefused { message: String },
     /// The provider of the assistant could not be reached: nothing is kept.

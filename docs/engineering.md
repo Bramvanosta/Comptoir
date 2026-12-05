@@ -1399,6 +1399,22 @@ are data: they travel in an export and an import as every table of the migration
 export of M1, which has none of them, imports with no charge, no rate and no production hours.
 The app crate composes these adapters with the commands of CPT-12.8.
 
+Since CPT-12.8 the venue and its settings have their operations and commands in the app crate
+(`src/commands/venue.rs`, `work_settings.rs`, `fixed_charges.rs`; wire types in
+`src/contract/venue.rs`), composed at the application's root by `VenueSettings` (`src/venue.rs`)
+on one `SqliteWriteUnit` whose actor is the person at the station, and generic over the unit
+(`VenueSettingsUnit`), so that their tests run in memory on `InMemoryVenueSettings` and on SQLite.
+Each write answers what the screen shows next, read again after it: the venue, the work settings
+with the hourly cost of the workshop, or the list of the charges with its total and the same cost;
+`check_fixed_charge_amount` writes nothing. A day is typed in French (`typed_date`), an amount may
+end with its euro sign (`typed_euros`), and each refusal crosses on its field. The answers write
+their days with `said_day` and `said_day_beside` ("1er nov. 2026", "du 1er sept. au 31 oct.") and
+an amount in a sentence with `shown_amount_in_a_sentence` ("1 035 € par mois"), from the kernel's
+`shown.rs`. The zones are `TimeZone::of_every_place`, each said by `time_zone_shown`. The journal
+names a charge by its name, an amount by its charge (`namesShown.charge`) and a dated value by its
+day, and says each of the five kinds by its own sentences; a system actor carries `nameShown`, its
+name in French (`system_shown` in `src/journal.rs`).
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;

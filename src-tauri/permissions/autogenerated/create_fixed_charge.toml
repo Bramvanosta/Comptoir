@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-create-fixed-charge"
+description = "Enables the create_fixed_charge command without any pre-configured scope."
+commands.allow = ["create_fixed_charge"]
+
+[[permission]]
+identifier = "deny-create-fixed-charge"
+description = "Denies the create_fixed_charge command without any pre-configured scope."
+commands.deny = ["create_fixed_charge"]

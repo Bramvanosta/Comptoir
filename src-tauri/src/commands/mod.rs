@@ -11,6 +11,7 @@ mod component_proposals;
 mod components;
 mod costs;
 mod exports;
+mod fixed_charges;
 mod icons;
 mod input;
 mod journal;
@@ -30,6 +31,8 @@ mod steps;
 mod suppliers;
 mod unit_prices;
 mod updates;
+mod venue;
+mod work_settings;
 
 pub use about::{StationSource, about_inner};
 pub use appearance::{choose_appearance_inner, read_appearance_inner};
@@ -57,6 +60,11 @@ pub use costs::{
     list_recipe_costs_inner, read_recipe_cost_inner, read_recipe_cost_on_its_page_inner,
 };
 pub use exports::read_last_export_inner;
+pub use fixed_charges::{
+    add_fixed_charge_amount_inner, check_fixed_charge_amount_inner,
+    correct_fixed_charge_amount_inner, create_fixed_charge_inner, delete_fixed_charge_inner,
+    list_fixed_charges_inner, remove_fixed_charge_amount_inner, rename_fixed_charge_inner,
+};
 pub use icons::{ICONS_PROPOSED, search_icons_inner};
 pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inner};
 pub use menus::{enable_menu_items_inner, open_recipe_card_menu_inner};
@@ -103,6 +111,12 @@ pub use unit_prices::read_unit_price_of_article_inner;
 pub use updates::{
     checked_shown, choose_automatic_update_check_inner, read_update_ready_inner,
     read_updates_inner, status_shown,
+};
+pub use venue::{change_venue_inner, list_time_zones_inner, read_venue_inner, time_zone_shown};
+pub use work_settings::{
+    correct_production_hours_inner, correct_target_hourly_rate_inner, read_work_settings_inner,
+    remove_production_hours_inner, remove_target_hourly_rate_inner, set_production_hours_inner,
+    set_target_hourly_rate_inner,
 };
 
 /// The commands of the interface, registered in the application (`desktop.rs`) and written as
@@ -194,6 +208,24 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             photo_reading::tauri_commands::read_reading_photo,
             photo_reading::tauri_commands::cancel_photo_reading,
             photo_reading::tauri_commands::create_recipe_from_draft,
+            venue::tauri_commands::read_venue,
+            venue::tauri_commands::change_venue,
+            venue::tauri_commands::list_time_zones,
+            work_settings::tauri_commands::read_work_settings,
+            work_settings::tauri_commands::set_target_hourly_rate,
+            work_settings::tauri_commands::correct_target_hourly_rate,
+            work_settings::tauri_commands::remove_target_hourly_rate,
+            work_settings::tauri_commands::set_production_hours,
+            work_settings::tauri_commands::correct_production_hours,
+            work_settings::tauri_commands::remove_production_hours,
+            fixed_charges::tauri_commands::list_fixed_charges,
+            fixed_charges::tauri_commands::create_fixed_charge,
+            fixed_charges::tauri_commands::rename_fixed_charge,
+            fixed_charges::tauri_commands::delete_fixed_charge,
+            fixed_charges::tauri_commands::add_fixed_charge_amount,
+            fixed_charges::tauri_commands::correct_fixed_charge_amount,
+            fixed_charges::tauri_commands::remove_fixed_charge_amount,
+            fixed_charges::tauri_commands::check_fixed_charge_amount,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

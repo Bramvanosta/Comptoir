@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-fixed-charge-amount"
+description = "Enables the remove_fixed_charge_amount command without any pre-configured scope."
+commands.allow = ["remove_fixed_charge_amount"]
+
+[[permission]]
+identifier = "deny-remove-fixed-charge-amount"
+description = "Denies the remove_fixed_charge_amount command without any pre-configured scope."
+commands.deny = ["remove_fixed_charge_amount"]

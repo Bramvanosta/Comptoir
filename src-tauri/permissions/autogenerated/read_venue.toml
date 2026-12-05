@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-venue"
+description = "Enables the read_venue command without any pre-configured scope."
+commands.allow = ["read_venue"]
+
+[[permission]]
+identifier = "deny-read-venue"
+description = "Denies the read_venue command without any pre-configured scope."
+commands.deny = ["read_venue"]

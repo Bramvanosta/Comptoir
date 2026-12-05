@@ -15,14 +15,15 @@ use chrono::{DateTime, TimeDelta, Utc};
 use comptoir_kernel::{CalendarDay, Clock, StationTime, TimeZone};
 use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
-    about_inner, add_purchase_price_inner, change_offer_inner, correct_purchase_price_inner,
-    create_article_inner, list_component_proposals_inner, list_offers_of_article_inner,
-    list_purchase_prices_of_offer_inner, list_shown_articles_inner,
-    list_shown_offers_of_article_inner, list_shown_purchase_prices_of_offer_inner,
-    list_shown_suppliers_inner, read_article_inner, read_article_on_its_page_inner,
-    read_article_uses_inner, read_expanded_recipe_inner, read_recipe_cost_on_its_page_inner,
-    read_recipe_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner, read_supplier_inner,
-    read_unit_price_of_article_inner,
+    about_inner, add_purchase_price_inner, change_offer_inner, check_fixed_charge_amount_inner,
+    correct_purchase_price_inner, create_article_inner, list_component_proposals_inner,
+    list_fixed_charges_inner, list_offers_of_article_inner, list_purchase_prices_of_offer_inner,
+    list_shown_articles_inner, list_shown_offers_of_article_inner,
+    list_shown_purchase_prices_of_offer_inner, list_shown_suppliers_inner, list_time_zones_inner,
+    read_article_inner, read_article_on_its_page_inner, read_article_uses_inner,
+    read_expanded_recipe_inner, read_recipe_cost_on_its_page_inner, read_recipe_inner,
+    read_recipe_on_its_page_inner, read_recipe_uses_inner, read_supplier_inner,
+    read_unit_price_of_article_inner, read_venue_inner, read_work_settings_inner,
 };
 use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
 use comptoir_lib::profitability::CostsPorts;
@@ -1563,4 +1564,153 @@ async fn cpt_07_22_each_command_of_the_steps_and_the_categories_asked_over_the_l
     .await
     .expect("the entries");
     assert_eq!(actors, [("person".to_string(),)]);
+}
+
+/// The shell on data opened as the application opens them, the venue made at the opening in
+/// Paris, on 1 December 2026, served in this process on a free port of the loopback.
+async fn shell_of_a_venue_on(folder: &Path) -> (Arc<Shell>, SocketAddr) {
+    let OpenedData { database, station } = data_opened_in(folder, "Europe/Paris").await;
+    let shell = Arc::new(
+        Shell::new(database, station, Some(day("2026-12-01")))
+            .await
+            .expect("the shell"),
+    );
+    let web = folder.join("web");
+    std::fs::create_dir_all(&web).expect("the web folder");
+    std::fs::write(web.join("index.html"), PAGE).expect("the page");
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port of the loopback");
+    let address = listener.local_addr().expect("its address");
+    let router = journeys::router(Arc::clone(&shell), &web, address);
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    (shell, address)
+}
+
+/// CPT-12.8 AC5: each command of the venue and its settings asked over the loopback answers as its
+/// operation does, a write what the read after it answers, and a refusal with its kind, its
+/// message and its data.
+#[tokio::test]
+async fn cpt_12_8_ac5_each_command_of_the_venue_and_its_settings_asked_over_the_loopback_answers_as_its_operation_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_a_venue_on(folder.path()).await;
+    let charge = json!({
+        "name": "Entretien des machines",
+        "amount": "420,00 \u{20AC}",
+        "period": "year",
+        "date": "1er d\u{E9}c. 2026",
+    });
+
+    let venue = invoke(
+        address,
+        "change_venue",
+        &json!({ "change": { "name": "Salon exemple" } }),
+    )
+    .await;
+    let rate = invoke(
+        address,
+        "set_target_hourly_rate",
+        &json!({ "setting": { "date": "1er nov. 2026", "amount": "20" } }),
+    )
+    .await;
+    let hours = invoke(
+        address,
+        "set_production_hours",
+        &json!({ "setting": { "date": "1er sept. 2026", "hoursPerWeek": "30", "weeksPerYear": "46" } }),
+    )
+    .await;
+    let created = invoke(
+        address,
+        "create_fixed_charge",
+        &json!({ "creation": charge }),
+    )
+    .await;
+    let taken = invoke(
+        address,
+        "create_fixed_charge",
+        &json!({ "creation": charge }),
+    )
+    .await;
+    let checked = invoke(
+        address,
+        "check_fixed_charge_amount",
+        &json!({ "amount": { "amount": "420", "period": "year" } }),
+    )
+    .await;
+    let ports = shell.venue.ports().await;
+
+    let answers = [
+        (
+            "read_venue",
+            invoke(address, "read_venue", &json!({})).await,
+            200,
+            as_json(read_venue_inner(&ports).await),
+        ),
+        (
+            "change_venue",
+            venue,
+            200,
+            as_json(read_venue_inner(&ports).await),
+        ),
+        (
+            "list_time_zones",
+            invoke(address, "list_time_zones", &json!({})).await,
+            200,
+            as_json(Ok::<_, ()>(list_time_zones_inner())),
+        ),
+        (
+            "read_work_settings",
+            invoke(address, "read_work_settings", &json!({})).await,
+            200,
+            as_json(read_work_settings_inner(&ports).await),
+        ),
+        (
+            "list_fixed_charges",
+            invoke(address, "list_fixed_charges", &json!({})).await,
+            200,
+            as_json(list_fixed_charges_inner(&ports).await),
+        ),
+        (
+            "create_fixed_charge",
+            created,
+            200,
+            as_json(list_fixed_charges_inner(&ports).await),
+        ),
+        (
+            "check_fixed_charge_amount",
+            checked,
+            200,
+            as_json(check_fixed_charge_amount_inner(
+                serde_json::from_value(json!({ "amount": "420", "period": "year" }))
+                    .expect("an amount"),
+            )),
+        ),
+    ];
+
+    for (command, answer, status, operation) in &answers {
+        assert_eq!(
+            (answer.status, &answer.json()),
+            (*status, operation),
+            "{command}"
+        );
+    }
+    assert_eq!(answers[0].1.json()["name"], json!("Salon exemple"));
+    assert_eq!(
+        answers[3].1.json()["workshopHourlyCost"]["perHour"],
+        json!("0,30\u{A0}\u{20AC}")
+    );
+    assert_eq!(
+        answers[6].1.json()["said"],
+        json!("35,00\u{A0}\u{20AC} par mois")
+    );
+    assert_eq!((rate.status, hours.status), (200, 200));
+    assert_eq!(taken.status, 422);
+    assert_eq!(
+        (taken.json()["kind"].clone(), taken.json()["data"].clone()),
+        (
+            json!("fixed_charge_name_already_used"),
+            json!({ "field": "name" })
+        )
+    );
 }

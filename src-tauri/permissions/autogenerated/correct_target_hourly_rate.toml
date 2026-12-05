@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-correct-target-hourly-rate"
+description = "Enables the correct_target_hourly_rate command without any pre-configured scope."
+commands.allow = ["correct_target_hourly_rate"]
+
+[[permission]]
+identifier = "deny-correct-target-hourly-rate"
+description = "Denies the correct_target_hourly_rate command without any pre-configured scope."
+commands.deny = ["correct_target_hourly_rate"]

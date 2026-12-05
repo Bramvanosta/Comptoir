@@ -23,10 +23,11 @@ export const anAssistantActor = (name: string, station: string = THIS_STATION): 
 });
 
 /** The system of the example, named after what acted. */
-export const aSystemActor = (name: string): JournalActor => ({
+export const aSystemActor = (name: string, nameShown = name): JournalActor => ({
   kind: "system",
   key: `system:${name}`,
   name,
+  nameShown,
 });
 
 /** The names a change's sentence says, as the core writes them: `sans nom` where none is given. */
@@ -38,6 +39,7 @@ const UNNAMED: NamesShown = {
   supplier: "sans nom",
   recipe: "sans nom",
   component: "sans nom",
+  charge: "sans nom",
 };
 
 /**

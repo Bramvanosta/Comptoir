@@ -1,15 +1,17 @@
 //! For tests only (feature `test-support`): the recipes and the articles to cost kept in memory, as
 //! Recipes and Purchasing would read them; the builders of the venue, of a fixed charge and of the
 //! dated settings of the work, their stores in memory and the contract suites every adapter of
-//! their ports passes.
+//! their ports passes; the three kept behind one unit, as one database keeps them.
 
 pub mod contract;
 mod fixed_charges;
 mod venue;
+mod venue_settings;
 mod work_settings;
 
 pub use fixed_charges::{FixedChargeBuilder, InMemoryFixedCharges, a_fixed_charge, an_amount_id};
 pub use venue::{InMemoryVenue, VenueBuilder, a_venue};
+pub use venue_settings::InMemoryVenueSettings;
 pub use work_settings::{
     InMemoryWorkSettings, a_production_hours_id, a_target_hourly_rate_id, production_hours_from,
     target_hourly_rate_from,

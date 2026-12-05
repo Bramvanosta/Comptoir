@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-fixed-charge"
+description = "Enables the delete_fixed_charge command without any pre-configured scope."
+commands.allow = ["delete_fixed_charge"]
+
+[[permission]]
+identifier = "deny-delete-fixed-charge"
+description = "Denies the delete_fixed_charge command without any pre-configured scope."
+commands.deny = ["delete_fixed_charge"]

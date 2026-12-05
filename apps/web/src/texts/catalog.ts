@@ -872,6 +872,31 @@ export const catalog = {
         changed: "a modifié la catégorie",
         deleted: "a supprimé la catégorie",
       },
+      venue: {
+        created: "a créé l'établissement",
+        changed: "a modifié l'établissement",
+        deleted: "a supprimé l'établissement",
+      },
+      fixedCharge: {
+        created: "a créé la charge fixe",
+        changed: "a modifié la charge fixe",
+        deleted: "a supprimé la charge fixe",
+      },
+      fixedChargeAmount: {
+        created: "a ajouté un montant à la charge fixe",
+        changed: "a corrigé un montant de la charge fixe",
+        deleted: "a retiré un montant de la charge fixe",
+      },
+      targetHourlyRate: {
+        created: "a fixé le taux horaire cible à partir du",
+        changed: "a corrigé le taux horaire cible du",
+        deleted: "a retiré le taux horaire cible du",
+      },
+      productionHours: {
+        created: "a fixé les heures de production à partir du",
+        changed: "a corrigé les heures de production du",
+        deleted: "a retiré les heures de production du",
+      },
       other: {
         created: "a créé un objet",
         changed: "a modifié un objet",
