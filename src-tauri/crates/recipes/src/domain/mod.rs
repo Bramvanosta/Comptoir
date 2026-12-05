@@ -26,6 +26,7 @@ macro_rules! identifier {
     };
 }
 
+pub mod appliance;
 pub mod category;
 pub mod category_order;
 pub mod component;

@@ -9,7 +9,8 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, These
 use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, FieldChange, ObjectChange};
 use comptoir_kernel::{Quantity, Ratio, Refusal, Unit};
 use comptoir_recipes::testing::{
-    InMemoryIngredients, InMemoryRecipes, a_component, a_recipe, an_ingredient_article,
+    InMemoryAppliances, InMemoryIngredients, InMemoryRecipes, a_component, a_recipe,
+    an_ingredient_article,
 };
 use comptoir_recipes::{
     AddComponentOutcome, AddComponentPorts, AddComponentRequest, ArticleId, ArticleType,
@@ -194,6 +195,7 @@ impl Given {
         let ports = ReadRecipePorts {
             recipes: &self.unit,
             ingredients: &self.ingredients,
+            appliances: &InMemoryAppliances::default(),
         };
         let read = at_once(read_recipe(ports, tart_id()))
             .unwrap_or_else(|e| panic!("the read: {e}"))
@@ -327,6 +329,7 @@ fn cpt_07_3_ac2_reads_the_loss_of_an_ingredient_in_the_recipe_read_expanded() {
     let ports = ReadRecipePorts {
         recipes: &given.unit,
         ingredients: &given.ingredients,
+        appliances: &InMemoryAppliances::default(),
     };
     let read = at_once(read_expanded_recipe(ports, tart_id()))
         .unwrap_or_else(|e| panic!("the read: {e}"))

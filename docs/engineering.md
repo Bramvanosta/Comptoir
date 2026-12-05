@@ -424,12 +424,12 @@ characters, line breaks kept: the kernel's `optional_text_of`, the rule of the n
 supplier), and three optional times, the working time, the time of an appliance with the
 appliance's name (both or neither; the refusal names the one missing), and the resting time. A
 time is the kernel's `Duration`, whole minutes, typed from 1 to 43 200 (thirty days), its sums
-unbounded. The appliance is a free name here (the rules of a name; matched to an appliance of
-the venue by CPT-11.5). The positions follow each other from 1: a new step comes last, a move
+unbounded. The appliance is an appliance of the venue or a free name (the rules of a name), as
+CPT-11.5 describes below. The positions follow each other from 1: a new step comes last, a move
 and a removal renumber the others, lifting the steps moved above every position first as the
 categories do, and `Recipe::of` checks the positions again on every read. Journaled: object kind
-`recipe-step` (fields `recipeId`, `text`, `workingTime`, `appliance`, `applianceTime`,
-`restingTime`, `position`) for an addition, a change and a removal; a move is one entry of the
+`recipe-step` (fields `recipeId`, `text`, `workingTime`, `appliance`, `applianceId`,
+`applianceTime`, `restingTime`, `position`) for an addition, a change and a removal; a move is one entry of the
 recipe with the field `stepOrder`, the identifiers of the steps before and after; the steps a
 removal shifts get no entry. A move to the step's own place and a change that changes nothing
 write and record nothing. The totals are a pure function, `step_totals_of`
@@ -1455,6 +1455,27 @@ with its history (`ShownKwhPrice`), written as the bill gives it (`shown_amount_
 French. Their refusals cross on their field, `appliance_name_already_used` and `unknown_appliance`
 the two new kinds. Activité names an appliance by its name and a price by its day, and says
 `appliance` and `kwh-price` by their own sentences.
+
+Since CPT-11.5 the appliance of a step is either an appliance of the venue, held by its identifier,
+or a name without an appliance (`ApplianceOfAStep`, `domain/step.rs`). Recipes reads the
+appliances through ports of its own (`application/appliance_ports.rs`), as it reads the articles:
+`Appliances<S>` inside a write unit, which finds an appliance by its identifier or by a name folded
+as a search folds it, and `ApplianceReading` outside any unit, which answers the current names of
+the appliances a recipe's steps hold. A step written with a name the port matches uses that
+appliance; an identifier the port does not know is refused (`UnknownAppliance`, on `appliance`).
+The addition of a step and the creation of a recipe from a photo's draft share one path
+(`add_step_in_a_unit`). `link_steps_to_appliance` links every step of one name to an appliance,
+one `recipe-step` entry per step; `list_names_without_an_appliance` and
+`count_recipes_using_appliances` read the names without an appliance with their steps and the
+number of recipes using each appliance. The read of a recipe carries the appliances of its steps,
+so that its steps, its totals and its sheet say each by its name of now; the totals group a linked
+appliance by its identifier and a name without an appliance by its name, never one with the other.
+On SQLite, `recipe_step` gains `appliance_id`, a foreign key to `appliance` (migration
+`0021_add_appliance_to_recipe_step.sql`, the table made again as `0014` did), the name and the
+identifier never both; every step of M1 keeps its name without an appliance, none linked by the
+migration. The contract suite `step_appliances_contract!` runs on both adapters. Until CPT-11.9
+composes Recipes with Profitability, the application answers that the venue has no appliance
+(`NoApplianceOfTheVenue`, `src/recipes.rs`), so the steps behave as in M1.
 
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the

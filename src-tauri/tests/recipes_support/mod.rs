@@ -14,7 +14,7 @@ use comptoir_kernel::{IdGenerator, Unit};
 use comptoir_lib::commands::{add_component_inner, create_recipe_inner};
 use comptoir_lib::contract::{ErrorDto, Recipe};
 use comptoir_lib::recipes::RecipesPorts;
-use comptoir_recipes::testing::{InMemoryIngredients, InMemoryRecipes};
+use comptoir_recipes::testing::{InMemoryAppliances, InMemoryIngredients, InMemoryRecipes};
 use comptoir_recipes::{Article, ArticleType, ReadRecipePorts};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -86,6 +86,7 @@ impl IdGenerator for TheseIds {
 pub struct InMemory {
     pub unit: InMemoryWriteUnit<InMemoryRecipes>,
     pub ingredients: InMemoryIngredients,
+    appliances: InMemoryAppliances,
     ids: Box<dyn IdGenerator>,
     actor: Actor,
 }
@@ -151,6 +152,7 @@ impl InMemory {
                 .holding_article(flour())
                 .holding_article(a_box())
                 .holding_article(jam()),
+            appliances: InMemoryAppliances::default(),
             ids,
             actor: Actor::Person,
         }
@@ -171,7 +173,12 @@ impl InMemory {
         InMemoryWriteUnit<InMemoryRecipes>,
         InMemoryIngredients,
         InMemoryIngredients,
-        ReadRecipePorts<'_, InMemoryWriteUnit<InMemoryRecipes>, InMemoryIngredients>,
+        ReadRecipePorts<
+            '_,
+            InMemoryWriteUnit<InMemoryRecipes>,
+            InMemoryIngredients,
+            InMemoryAppliances,
+        >,
     > {
         RecipesPorts {
             unit: &self.unit,
@@ -180,6 +187,7 @@ impl InMemory {
             recipe_reading: ReadRecipePorts {
                 recipes: &self.unit,
                 ingredients: &self.ingredients,
+                appliances: &self.appliances,
             },
             ids: self.ids.as_ref(),
             actor: &self.actor,

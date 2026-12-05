@@ -19,7 +19,7 @@ use super::recipe_writes::{
     kept, ratio_kept, recipe_id,
 };
 use super::recipes::{harness, step_id};
-use super::{RecipesHarness, an_actor, articles_of, in_a_unit};
+use super::{RecipesHarness, ToldAppliances, an_actor, articles_of, in_a_unit};
 use crate::testing::{a_category, a_component, a_recipe, a_step};
 use crate::{
     AddStepOutcome, AddStepPorts, AddStepRequest, ArticleId, CategoryId, ChangeRecipeOutcome,
@@ -41,6 +41,7 @@ fn saying(text: &str) -> StepContent {
         text: text.to_string(),
         working_time: None,
         appliance: None,
+        appliance_id: None,
         appliance_time: None,
         resting_time: None,
     }
@@ -60,6 +61,7 @@ async fn add<H: RecipesHarness>(
     let ports = AddStepPorts {
         writes: harness.unit(),
         ids,
+        appliances: &ToldAppliances::<H>::none(),
     };
     let request = AddStepRequest {
         recipe_id: recipe_id(case, 1),
@@ -78,6 +80,7 @@ async fn change_a_step<H: RecipesHarness>(
 ) -> Result<(), Refusal<ChangeStepOutcome>> {
     let ports = ChangeStepPorts {
         writes: harness.unit(),
+        appliances: &ToldAppliances::<H>::none(),
     };
     let request = ChangeStepRequest {
         recipe_id: recipe_id(case, 1),
@@ -225,6 +228,7 @@ pub async fn keeps_a_step_added_last_with_the_entry_of_every_field_and_a_change_
                     FieldChange::created("text", json!("Zester le citron.")),
                     FieldChange::created("workingTime", Value::Null),
                     FieldChange::created("appliance", Value::Null),
+                    FieldChange::created("applianceId", Value::Null),
                     FieldChange::created("applianceTime", Value::Null),
                     FieldChange::created("restingTime", Value::Null),
                     FieldChange::created("position", json!(2)),
@@ -717,6 +721,7 @@ pub async fn keeps_a_whole_copy_of_a_recipe_and_the_entry_of_the_creation_of_eac
                 FieldChange::created("text", json!("Cuire.")),
                 FieldChange::created("workingTime", Value::Null),
                 FieldChange::created("appliance", json!("Four exemple")),
+                FieldChange::created("applianceId", Value::Null),
                 FieldChange::created("applianceTime", json!(25)),
                 FieldChange::created("restingTime", json!(120)),
                 FieldChange::created("position", json!(2)),
@@ -864,6 +869,7 @@ pub async fn deletes_a_whole_recipe_with_the_entry_of_the_deletion_of_each_the_s
                 FieldChange::deleted("text", json!("Cuire.")),
                 FieldChange::deleted("workingTime", Value::Null),
                 FieldChange::deleted("appliance", json!("Four exemple")),
+                FieldChange::deleted("applianceId", Value::Null),
                 FieldChange::deleted("applianceTime", json!(25)),
                 FieldChange::deleted("restingTime", json!(120)),
                 FieldChange::deleted("position", json!(2)),

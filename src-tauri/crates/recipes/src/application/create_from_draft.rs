@@ -6,12 +6,14 @@
 use comptoir_journal::Entries;
 use comptoir_kernel::{IdGenerator, Quantity, Refusal, folded_for_a_search};
 
+use super::add_step::{StepNotAdded, add_step_in_a_unit};
+use super::appliance_ports::Appliances;
 use super::category_ports::{CategoryAddition, CategoryRepository};
 use super::category_writes::category_created;
 use super::ingredient_ports::Ingredients;
 use super::recipe_ports::{RecipeAddition, RecipeRepository};
 use super::recipe_writes::{
-    component_created, recipe_created, step_created, unknown_article_message,
+    component_created, recipe_created, unknown_appliance_message, unknown_article_message,
     unknown_recipe_message,
 };
 use crate::domain::category::{Category, CategoryId};
@@ -76,6 +78,11 @@ pub enum DraftOutcome {
         index: usize,
         outcome: StepOutcome,
     },
+    /// `unknown_appliance`: a step gives an appliance by an identifier no appliance of the venue
+    /// has.
+    UnknownAppliance {
+        index: usize,
+    },
 }
 
 /// Writes the draft through the stores of a unit the caller runs: the recipe, recorded created,
@@ -83,16 +90,20 @@ pub enum DraftOutcome {
 /// rules of a recipe typed by hand. Gives the recipe, or the refusal of the first thing refused,
 /// after which the caller undoes the unit: nothing of it is kept. The recipe is read for a change
 /// before each component and each step, so that each takes the position after the one before.
-pub async fn create_from_draft_in_a_unit<S, I>(
+/// A step is written as a step typed by hand is (`add_step_in_a_unit`): the name of its appliance
+/// that matches an appliance of the venue is that appliance.
+pub async fn create_from_draft_in_a_unit<S, I, A>(
     stores: &mut S,
     entries: &mut Entries,
     ingredients: &I,
+    appliances: &A,
     ids: &dyn IdGenerator,
     draft: &DraftToCreate,
 ) -> Result<Result<Recipe, Refusal<DraftOutcome>>, <S as RecipeRepository>::Error>
 where
     S: RecipeRepository + CategoryRepository<Error = <S as RecipeRepository>::Error>,
     I: Ingredients<S, Error = <S as RecipeRepository>::Error>,
+    A: Appliances<S, Error = <S as RecipeRepository>::Error>,
 {
     let category_id = match &draft.new_category {
         Some(defined) => match category_created_or_taken(stores, entries, defined).await? {
@@ -205,18 +216,20 @@ where
             id: ids.new_id().into(),
             content: content.clone(),
         };
-        let step = match current.add_step(&addition) {
-            Ok(step) => step,
-            Err(refusal) => {
+        match add_step_in_a_unit(stores, entries, appliances, &current, &addition).await? {
+            Ok(_) => {}
+            Err(StepNotAdded::Step(refusal)) => {
                 let outcome = DraftOutcome::Step {
                     index,
                     outcome: refusal.outcome,
                 };
                 return Ok(refused(outcome, refusal.message));
             }
-        };
-        stores.add_step(id, &step).await?;
-        entries.record(step_created(id, &step));
+            Err(StepNotAdded::UnknownAppliance(appliance_id)) => {
+                let outcome = DraftOutcome::UnknownAppliance { index };
+                return Ok(refused(outcome, unknown_appliance_message(appliance_id)));
+            }
+        }
     }
     Ok(Ok(read_for_a_change(stores, id).await?))
 }

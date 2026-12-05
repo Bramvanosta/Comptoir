@@ -18,6 +18,7 @@ fn saying(text: &str) -> StepDescription {
             text: text.to_string(),
             working_time: None,
             appliance: None,
+            appliance_id: None,
             appliance_time: None,
             resting_time: None,
         },
@@ -164,6 +165,7 @@ fn a_step_names_the_first_field_that_is_wrong_the_text_the_working_time_the_appl
         text: String::new(),
         working_time: Some(0),
         appliance: Some("a".repeat(121)),
+        appliance_id: None,
         appliance_time: Some(0),
         resting_time: Some(0),
     };
@@ -311,6 +313,7 @@ fn a_step_changed_removes_its_appliance_with_its_time_given_both_as_none() {
         .build()
         .changed_by(&StepChange {
             appliance: Some(None),
+            appliance_id: None,
             appliance_time: Some(None),
             ..StepChange::default()
         })
@@ -398,7 +401,7 @@ fn cpt_07_8_ac5_the_totals_are_40_minutes_of_work_25_minutes_of_the_oven_and_2_h
     .collect();
 
     assert_eq!(
-        minutes_of(&step_totals_of(&steps)),
+        minutes_of(&step_totals_of(&steps, &[])),
         (40, vec![(OVEN.to_string(), 25)], 120)
     );
 }
@@ -417,7 +420,7 @@ fn the_totals_group_the_times_of_one_appliance_whatever_the_case_of_its_letters_
     .collect();
 
     assert_eq!(
-        minutes_of(&step_totals_of(&steps)),
+        minutes_of(&step_totals_of(&steps, &[])),
         (
             5,
             vec![
@@ -434,9 +437,9 @@ fn the_totals_are_zero_without_an_appliance_for_a_recipe_without_a_step_and_for_
  {
     let zero = (0, vec![], 0);
 
-    assert_eq!(minutes_of(&step_totals_of(&[])), zero);
+    assert_eq!(minutes_of(&step_totals_of(&[], &[])), zero);
     assert_eq!(
-        minutes_of(&step_totals_of(&[step(1).build(), step(2).build()])),
+        minutes_of(&step_totals_of(&[step(1).build(), step(2).build()], &[])),
         zero
     );
 }

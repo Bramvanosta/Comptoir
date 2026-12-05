@@ -1,23 +1,85 @@
-//! The steps of the recipes on SQLite, in the table `recipe_step` (migration 0011).
+//! The steps of the recipes on SQLite, in the table `recipe_step` (migrations 0011 and 0021).
 
-use comptoir_recipes::{RecipeId, Step, StepContent, StepDescription, StepId};
+use comptoir_recipes::{
+    NamedRecipe, RecipeId, Step, StepContent, StepDescription, StepId, StepOfARecipe,
+};
 use serde_json::{Value, json};
-use sqlx::SqliteConnection;
+use sqlx::{Executor, Sqlite, SqliteConnection};
 
 use super::missing;
-use crate::rows::id_of;
+use crate::rows::{column_id_of, corrupted, id_of};
 
-/// The columns of a step: its identifier, its position, its text, its working time, its
-/// appliance with its time, and its resting time.
+/// The columns of a step: its identifier, its position, its text, its working time, its name
+/// without an appliance or its appliance of the venue with its time, and its resting time.
 type StepRow = (
     String,
     i64,
     String,
     Option<i64>,
     Option<String>,
+    Option<String>,
     Option<i64>,
     Option<i64>,
 );
+
+/// The identifier and the name of the recipe of a step, then the columns of `StepRow`.
+type StepOfARecipeRow = (
+    String,
+    String,
+    String,
+    i64,
+    String,
+    Option<i64>,
+    Option<String>,
+    Option<String>,
+    Option<i64>,
+    Option<i64>,
+);
+
+/// The columns of a step, in the order of `StepRow`.
+macro_rules! step_columns {
+    ($table:literal) => {
+        concat!(
+            $table,
+            ".id, ",
+            $table,
+            ".position, ",
+            $table,
+            ".text, ",
+            $table,
+            ".working_time, ",
+            $table,
+            ".appliance, ",
+            $table,
+            ".appliance_id, ",
+            $table,
+            ".appliance_time, ",
+            $table,
+            ".resting_time"
+        )
+    };
+}
+
+/// What a row of a step describes.
+fn description_of(row: StepRow) -> Result<StepDescription, sqlx::Error> {
+    let (id, position, text, working_time, appliance, appliance_id, appliance_time, resting_time) =
+        row;
+    let appliance_id = appliance_id
+        .map(|kept| column_id_of("recipe_step", "appliance_id", &kept))
+        .transpose()?;
+    Ok(StepDescription {
+        id: id_of("recipe_step", &id)?.into(),
+        content: StepContent {
+            text,
+            working_time,
+            appliance,
+            appliance_id: appliance_id.map(Into::into),
+            appliance_time,
+            resting_time,
+        },
+        position,
+    })
+}
 
 /// What the steps of the recipe describe, their identifiers read first, in no order: the recipe
 /// reads them through the domain, which puts them in the order of their positions.
@@ -25,26 +87,64 @@ pub(super) async fn of_recipe(
     connection: &mut SqliteConnection,
     recipe_id: RecipeId,
 ) -> Result<Vec<StepDescription>, sqlx::Error> {
-    let rows: Vec<StepRow> = sqlx::query_as(
-        "SELECT id, position, text, working_time, appliance, appliance_time, resting_time \
-         FROM recipe_step WHERE recipe_id = ?",
-    )
+    let rows: Vec<StepRow> = sqlx::query_as(concat!(
+        "SELECT ",
+        step_columns!("recipe_step"),
+        " FROM recipe_step WHERE recipe_id = ?"
+    ))
     .bind(recipe_id.to_string())
     .fetch_all(connection)
     .await?;
+    rows.into_iter().map(description_of).collect()
+}
+
+/// Every step that has an appliance, of the venue or a name without one, with the identifier and
+/// the name of its recipe, in no order: one statement, so one snapshot. A row the domain refuses
+/// is a corrupted one, its read failing naming the step.
+pub(super) async fn with_an_appliance<'e>(
+    executor: impl Executor<'e, Database = Sqlite>,
+) -> Result<Vec<StepOfARecipe>, sqlx::Error> {
+    let rows: Vec<StepOfARecipeRow> = sqlx::query_as(concat!(
+        "SELECT r.id, r.name, ",
+        step_columns!("s"),
+        " FROM recipe_step AS s JOIN recipe AS r ON r.id = s.recipe_id \
+             WHERE s.appliance IS NOT NULL OR s.appliance_id IS NOT NULL"
+    ))
+    .fetch_all(executor)
+    .await?;
     rows.into_iter()
         .map(
-            |(id, position, text, working_time, appliance, appliance_time, resting_time)| {
-                Ok(StepDescription {
-                    id: id_of("recipe_step", &id)?.into(),
-                    content: StepContent {
-                        text,
-                        working_time,
-                        appliance,
-                        appliance_time,
-                        resting_time,
-                    },
+            |(
+                recipe_id,
+                name,
+                id,
+                position,
+                text,
+                working,
+                appliance,
+                appliance_id,
+                time,
+                resting,
+            )| {
+                let description = description_of((
+                    id,
                     position,
+                    text,
+                    working,
+                    appliance,
+                    appliance_id,
+                    time,
+                    resting,
+                ))?;
+                let said = description.id.to_string();
+                let step = Step::define(&description)
+                    .map_err(|refusal| corrupted("recipe_step", &said, &refusal.message))?;
+                Ok(StepOfARecipe {
+                    recipe: NamedRecipe {
+                        id: id_of("recipe", &recipe_id)?.into(),
+                        name,
+                    },
+                    step,
                 })
             },
         )
@@ -61,7 +161,7 @@ pub(super) async fn add(
     let content = step.content();
     sqlx::query(
         "INSERT INTO recipe_step (id, recipe_id, position, text, working_time, appliance, \
-         appliance_time, resting_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+         appliance_id, appliance_time, resting_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(step.id().to_string())
     .bind(recipe_id.to_string())
@@ -69,6 +169,7 @@ pub(super) async fn add(
     .bind(content.text)
     .bind(content.working_time)
     .bind(content.appliance)
+    .bind(content.appliance_id.map(|id| id.to_string()))
     .bind(content.appliance_time)
     .bind(content.resting_time)
     .execute(connection)
@@ -76,7 +177,7 @@ pub(super) async fn add(
     .map(|_| ())
 }
 
-/// Writes the text and the times alone: the position stays.
+/// Writes the text, the times and the appliance alone: the position stays.
 pub(super) async fn replace(
     connection: &mut SqliteConnection,
     recipe_id: RecipeId,
@@ -84,12 +185,13 @@ pub(super) async fn replace(
 ) -> Result<(), sqlx::Error> {
     let content = step.content();
     let done = sqlx::query(
-        "UPDATE recipe_step SET text = ?, working_time = ?, appliance = ?, appliance_time = ?, \
-         resting_time = ? WHERE id = ? AND recipe_id = ?",
+        "UPDATE recipe_step SET text = ?, working_time = ?, appliance = ?, appliance_id = ?, \
+         appliance_time = ?, resting_time = ? WHERE id = ? AND recipe_id = ?",
     )
     .bind(content.text)
     .bind(content.working_time)
     .bind(content.appliance)
+    .bind(content.appliance_id.map(|id| id.to_string()))
     .bind(content.appliance_time)
     .bind(content.resting_time)
     .bind(step.id().to_string())

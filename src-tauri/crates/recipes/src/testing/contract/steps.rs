@@ -69,6 +69,7 @@ pub async fn keeps_a_step_added_with_a_text_and_no_time_last_and_reads_them_in_t
             text: "Zester le citron.".to_string(),
             working_time: None,
             appliance: None,
+            appliance_id: None,
             appliance_time: None,
             resting_time: None,
         }
@@ -217,6 +218,7 @@ pub async fn keeps_a_step_with_every_field_at_its_bounds_read_back_exactly<H: Re
             text,
             working_time: Some(1),
             appliance: Some(appliance),
+            appliance_id: None,
             appliance_time: Some(43_200),
             resting_time: Some(43_200),
         }]
