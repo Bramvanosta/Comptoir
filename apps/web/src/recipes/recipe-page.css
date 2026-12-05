@@ -505,6 +505,12 @@
   opacity: 0;
 }
 
+/* Unseen, the preferred offer comes after the loss, so that a loss reads right after "Ingrédient"
+   and not after the room of an offer no one sees. */
+.component-line-offer[data-preferred] {
+  order: 1;
+}
+
 .component-line-offer[data-tone="warn"] {
   color: var(--warn);
 }

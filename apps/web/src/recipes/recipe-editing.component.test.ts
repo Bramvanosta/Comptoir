@@ -736,6 +736,24 @@ test("CPT-07.6 AC2: each component is a line with its name, its note, what it is
   await expect(lossField(page, "Crème citron")).toHaveCount(0);
 });
 
+test("Recette rc.5 A: the preferred offer, unseen, leaves no room before the loss, which reads right after the type", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "loss-after-kind");
+  const lime = lineOf(page, "Citron vert");
+  const kind = await lime.locator(".component-line-kind").boundingBox();
+  const loss = await lime.locator(".component-line-loss").boundingBox();
+  const offer = await lime.locator(".component-line-offer").boundingBox();
+
+  expect(kind).not.toBeNull();
+  expect(loss).not.toBeNull();
+  expect(offer).not.toBeNull();
+  // "Ingrédient" is under 80 wide: the loss starts there, and the offer only after it.
+  expect((loss?.x ?? 0) - (kind?.x ?? 0)).toBeLessThan(80);
+  expect(offer?.x ?? 0).toBeGreaterThanOrEqual((loss?.x ?? 0) + (loss?.width ?? 0) - 1);
+  await keepScreen(page);
+});
+
 test("CPT-07.6 AC2: an empty note and a missing loss show nothing until their line is hovered or focused, as in the mockup", async ({
   page,
 }) => {
