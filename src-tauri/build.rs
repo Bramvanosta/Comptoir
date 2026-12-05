@@ -122,6 +122,17 @@ const COMMANDS: &[&str] = &[
     "set_kwh_price",
     "correct_kwh_price",
     "remove_kwh_price",
+    "list_channels",
+    "read_channel",
+    "create_channel",
+    "change_channel",
+    "sell_product",
+    "change_selling_price",
+    "change_product_vat_rate",
+    "stop_selling",
+    "add_packaging",
+    "change_packaging_quantity",
+    "remove_packaging",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

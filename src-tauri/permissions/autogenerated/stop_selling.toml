@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stop-selling"
+description = "Enables the stop_selling command without any pre-configured scope."
+commands.allow = ["stop_selling"]
+
+[[permission]]
+identifier = "deny-stop-selling"
+description = "Denies the stop_selling command without any pre-configured scope."
+commands.deny = ["stop_selling"]

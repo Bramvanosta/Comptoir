@@ -324,13 +324,15 @@ where
     }
 }
 
-/// The steps of the recipes on SQLite that name an appliance, linked to it in the unit that creates
-/// or renames it (`link_steps_in_a_unit` of Recipes), the appliance read through the stores of that
-/// unit (`AppliancesOfProfitability`), which hold it already.
+/// Recipes and Purchasing on SQLite as the operations of the venue's settings ask them inside their
+/// unit: the steps of the recipes that name an appliance, linked to it in the unit that creates or
+/// renames it (`link_steps_in_a_unit` of Recipes), the appliance read through the stores of that
+/// unit (`AppliancesOfProfitability`), which hold it already; and the products to sell, a recipe
+/// and an article read for a change in the unit that sells or packs them (`crate::sales`).
 #[derive(Debug, Clone, Copy, Default)]
-pub struct StepsOfRecipes;
+pub struct RecipesAndPurchasing;
 
-impl StepsNamingAnAppliance<SqliteStores> for StepsOfRecipes {
+impl StepsNamingAnAppliance<SqliteStores> for RecipesAndPurchasing {
     type Error = SqliteFailure;
 
     async fn link_steps_named_as(

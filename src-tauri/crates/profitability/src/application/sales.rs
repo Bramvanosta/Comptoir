@@ -13,17 +13,18 @@ use std::cmp::Ordering;
 use comptoir_journal::{
     Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
 };
-use comptoir_kernel::{Amount, IdGenerator, Refusal, in_french_order};
+use comptoir_kernel::{Amount, IdGenerator, Ratio, Refusal, in_french_order};
 use serde_json::{Value, json};
 
 use super::channel_ports::{ChannelReading, ChannelRepository};
 use super::sale_ports::{
     ProductToSellReading, ProductsToSell, SaleAddition, SaleReading, SaleRepository,
 };
+use crate::domain::ArticleId;
 use crate::domain::channel::{Channel, ChannelId, unknown_channel_message};
 use crate::domain::sale::{
-    ALREADY_SOLD_MESSAGE, Packaging, Product, ProductToSell, Sale, SaleField, SaleId, SaleOutcome,
-    not_sold_message, unknown_product_message,
+    ALREADY_SOLD_MESSAGE, Packaging, Product, ProductToSell, Sale, SaleDescription, SaleField,
+    SaleId, SaleOutcome, not_sold_message, unknown_product_message,
 };
 
 /// The kind of object a sale is in the change journal.
@@ -175,8 +176,121 @@ where
     ports.writes.run(&actor, work).await
 }
 
+/// An article a person gives as packaging of a product as it is sold, with the quantity of it each
+/// piece takes, in the unit the article is dosed in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackagingToAdd {
+    pub article_id: ArticleId,
+    pub quantity_per_piece: Ratio,
+}
+
+/// The product a person sells on a channel with all it takes there at once: its price including
+/// tax, its VAT rate of its own, none to take the default of the channel, and its packaging, in
+/// its order; and who sells it, as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SellProductWithItsPackagingRequest {
+    pub channel_id: ChannelId,
+    pub product: Product,
+    pub price: Amount,
+    pub vat_rate: Option<Ratio>,
+    pub packaging: Vec<PackagingToAdd>,
+    pub actor: Actor,
+}
+
+/// Sells a product on a channel at a price including tax with its VAT rate of its own and its
+/// packaging, all in one unit, so that a sale never stands without the rate and the packaging it
+/// was given: the sale journaled with the value of every field, its rate included, then each
+/// packaging in its order, as `add_packaging` journals one. A price of zero or below, a rate out
+/// of its bounds, a packaging at zero or below per piece and an article given twice are refused
+/// first, as `Sale::define` refuses them; then what `sell_product` refuses, in its order; then, for
+/// each packaging in its order, an article none has (`unknown_article`) and one that is not
+/// packaging (`not_packaging`), as `add_packaging` refuses them. Every article is read through
+/// the products to sell inside the unit, kept as the product is. Nothing is written on a refusal.
+/// Gives the sale.
+pub async fn sell_product_with_its_packaging<U, P>(
+    ports: SellProductPorts<'_, U, P>,
+    request: SellProductWithItsPackagingRequest,
+) -> Result<Written<Sale>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: ChannelRepository<Error = U::Error> + SaleRepository<Error = U::Error>,
+    P: ProductsToSell<U::Stores, Error = U::Error>,
+{
+    let SellProductWithItsPackagingRequest {
+        channel_id,
+        product,
+        price,
+        vat_rate,
+        packaging,
+        actor,
+    } = request;
+    let id = ports.ids.new_id().into();
+    let packaging = packaging
+        .into_iter()
+        .map(|given| Packaging {
+            id: ports.ids.new_id().into(),
+            article_id: given.article_id,
+            quantity_per_piece: given.quantity_per_piece,
+        })
+        .collect();
+    let description = SaleDescription {
+        id,
+        channel_id,
+        product,
+        price,
+        vat_rate,
+        packaging,
+    };
+    let sale = match Sale::define(description) {
+        Ok(sale) => sale,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let products = ports.products;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        Ok(match sell_in_a_unit(stores, products, &sale).await? {
+            Ok(()) => {
+                let id = sale.id().to_string();
+                entries.record(JOURNALED_SALE.created(id, &SaleField::ALL, &sale));
+                for packaging in sale.packaging() {
+                    let (id, added) = (packaging.id.to_string(), (sale.id(), packaging.clone()));
+                    entries.record(JOURNALED_PACKAGING.created(id, &PACKAGING_FIELDS, &added));
+                }
+                Outcome::Commit(Ok(sale.clone()))
+            }
+            Err(refusal) => Outcome::Undo(Err(refusal)),
+        })
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// Whether each article of the packaging of a sale may pack it, in its order, read through the
+/// products to sell inside the unit: an article none has, then one that is not packaging, refused.
+async fn may_be_packed<S, P>(
+    stores: &mut S,
+    products: &P,
+    sale: &Sale,
+) -> Result<Result<(), Refusal<SaleOutcome>>, P::Error>
+where
+    P: ProductsToSell<S>,
+{
+    for packaging in sale.packaging() {
+        let article = Product::Article(packaging.article_id);
+        let Some(ProductToSell::Article(to_pack)) =
+            products.find_product_to_sell(stores, article).await?
+        else {
+            let message = unknown_product_message(article);
+            return Ok(Err(refusal(SaleOutcome::UnknownArticle, message)));
+        };
+        if let Err(refused) = to_pack.may_pack() {
+            return Ok(Err(refused));
+        }
+    }
+    Ok(Ok(()))
+}
+
 /// The work of the unit that sells: the channel, then the product, then whether it may be sold,
-/// then the sale kept unless the product is sold there already.
+/// then whether each article of its packaging may pack it, then the sale kept unless the product
+/// is sold there already.
 async fn sell_in_a_unit<S, P>(
     stores: &mut S,
     products: &P,
@@ -196,6 +310,9 @@ where
         return Ok(Err(refusal(SaleOutcome::UnknownProduct, message)));
     };
     if let Err(refused) = to_sell.may_be_sold() {
+        return Ok(Err(refused));
+    }
+    if let Err(refused) = may_be_packed(stores, products, sale).await? {
         return Ok(Err(refused));
     }
     Ok(match stores.add_sale(sale).await? {

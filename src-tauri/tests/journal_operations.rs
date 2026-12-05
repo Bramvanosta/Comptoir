@@ -986,6 +986,8 @@ async fn ac4_writes_the_heading_of_a_step_the_period_of_a_detail_and_sans_nom() 
             "recipe": recipe,
             "component": component,
             "charge": "sans nom",
+            "channel": "sans nom",
+            "product": "sans nom",
         })
     };
     assert_eq!(

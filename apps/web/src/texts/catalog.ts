@@ -1163,6 +1163,21 @@ export const catalog = {
         changed: "a corrigé le prix du kWh du",
         deleted: "a retiré le prix du kWh du",
       },
+      channel: {
+        created: "a créé le canal",
+        changed: "a modifié le canal",
+        deleted: "a supprimé le canal",
+      },
+      sale: {
+        created: "a mis en vente {{product}} sur le canal",
+        changed: "a modifié la vente de {{product}} sur le canal",
+        deleted: "a arrêté la vente de {{product}} sur le canal",
+      },
+      salePackaging: {
+        created: "a ajouté l'emballage {{article}} à {{product}} sur le canal",
+        changed: "a modifié l'emballage {{article}} de {{product}} sur le canal",
+        deleted: "a retiré l'emballage {{article}} de {{product}} sur le canal",
+      },
       other: {
         created: "a créé un objet",
         changed: "a modifié un objet",

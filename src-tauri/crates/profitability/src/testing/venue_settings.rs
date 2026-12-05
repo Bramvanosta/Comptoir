@@ -1,27 +1,30 @@
 //! The venue and its settings kept in memory behind one write unit, as one database keeps them:
-//! the venue, the fixed charges, the settings of the work, the appliances and the price of the kWh,
-//! each store as its own tests keep it,
+//! the venue, the fixed charges, the settings of the work, the appliances, the price of the kWh,
+//! and the channels with the sales on them, each store as its own tests keep it,
 //! so that an operation that reads or writes more than one of them runs on one unit.
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
 
 use super::appliances::InMemoryAppliances;
+use super::channels::InMemoryChannels;
 use super::fixed_charges::InMemoryFixedCharges;
 use super::kwh_prices::InMemoryKwhPrices;
 use super::venue::InMemoryVenue;
 use super::work_settings::{InMemoryWorkSettings, history_of};
 use crate::{
     Appliance, ApplianceAddition, ApplianceId, ApplianceReading, ApplianceRenaming,
-    ApplianceRepository, Dated, DatedValueAddition, FixedCharge, FixedChargeAddition,
+    ApplianceRepository, Channel, ChannelAddition, ChannelId, ChannelReading, ChannelReplacement,
+    ChannelRepository, Dated, DatedValueAddition, FixedCharge, FixedChargeAddition,
     FixedChargeAmount, FixedChargeAmountAddition, FixedChargeAmountId, FixedChargeId,
     FixedChargeReading, FixedChargeRenaming, FixedChargeRepository, History, KwhPrice, KwhPriceId,
-    KwhPriceReading, KwhPriceRepository, ProductionHours, ProductionHoursId, TargetHourlyRate,
-    TargetHourlyRateId, Venue, VenueAddition, VenueReading, VenueRepository, WorkSettingReading,
-    WorkSettingRepository,
+    KwhPriceReading, KwhPriceRepository, Packaging, PackagingAddition, PackagingId, Product,
+    ProductionHours, ProductionHoursId, Sale, SaleAddition, SaleId, SaleReading, SaleRepository,
+    TargetHourlyRate, TargetHourlyRateId, Venue, VenueAddition, VenueReading, VenueRepository,
+    WorkSettingReading, WorkSettingRepository,
 };
 
-/// The venue, its fixed charges, the settings of its work, its appliances and the price of its kWh
-/// kept in memory, as the units committed them.
+/// The venue, its fixed charges, the settings of its work, its appliances, the price of its kWh and
+/// its channels with their sales kept in memory, as the units committed them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InMemoryVenueSettings {
     pub venue: InMemoryVenue,
@@ -29,6 +32,7 @@ pub struct InMemoryVenueSettings {
     pub work: InMemoryWorkSettings,
     pub appliances: InMemoryAppliances,
     pub kwh_prices: InMemoryKwhPrices,
+    pub channels: InMemoryChannels,
 }
 
 impl VenueRepository for InMemoryVenueSettings {
@@ -216,6 +220,78 @@ impl KwhPriceRepository for InMemoryVenueSettings {
     }
 }
 
+impl ChannelRepository for InMemoryVenueSettings {
+    type Error = InMemoryFailure;
+
+    async fn find_channel_for_change(
+        &mut self,
+        id: ChannelId,
+    ) -> Result<Option<Channel>, InMemoryFailure> {
+        self.channels.find_channel_for_change(id).await
+    }
+
+    async fn add_channel(&mut self, channel: &Channel) -> Result<ChannelAddition, InMemoryFailure> {
+        self.channels.add_channel(channel).await
+    }
+
+    async fn replace_channel(
+        &mut self,
+        channel: &Channel,
+    ) -> Result<ChannelReplacement, InMemoryFailure> {
+        self.channels.replace_channel(channel).await
+    }
+}
+
+impl SaleRepository for InMemoryVenueSettings {
+    type Error = InMemoryFailure;
+
+    async fn find_sale_for_change(
+        &mut self,
+        channel_id: ChannelId,
+        product: Product,
+    ) -> Result<Option<Sale>, InMemoryFailure> {
+        self.channels
+            .find_sale_for_change(channel_id, product)
+            .await
+    }
+
+    async fn add_sale(&mut self, sale: &Sale) -> Result<SaleAddition, InMemoryFailure> {
+        self.channels.add_sale(sale).await
+    }
+
+    async fn replace_sale(&mut self, sale: &Sale) -> Result<bool, InMemoryFailure> {
+        self.channels.replace_sale(sale).await
+    }
+
+    async fn remove_sale(&mut self, id: SaleId) -> Result<bool, InMemoryFailure> {
+        self.channels.remove_sale(id).await
+    }
+
+    async fn add_packaging(
+        &mut self,
+        sale_id: SaleId,
+        packaging: &Packaging,
+    ) -> Result<PackagingAddition, InMemoryFailure> {
+        self.channels.add_packaging(sale_id, packaging).await
+    }
+
+    async fn replace_packaging(
+        &mut self,
+        sale_id: SaleId,
+        packaging: &Packaging,
+    ) -> Result<bool, InMemoryFailure> {
+        self.channels.replace_packaging(sale_id, packaging).await
+    }
+
+    async fn remove_packaging(
+        &mut self,
+        sale_id: SaleId,
+        id: PackagingId,
+    ) -> Result<bool, InMemoryFailure> {
+        self.channels.remove_packaging(sale_id, id).await
+    }
+}
+
 /// The venue as the units committed it, read outside any unit.
 impl VenueReading for InMemoryWriteUnit<InMemoryVenueSettings> {
     type Error = InMemoryFailure;
@@ -264,5 +340,33 @@ impl KwhPriceReading for InMemoryWriteUnit<InMemoryVenueSettings> {
 
     async fn kwh_price_history(&self) -> Result<History<KwhPrice>, InMemoryFailure> {
         history_of(&self.stores().kwh_prices.prices)
+    }
+}
+
+/// The channels as the units committed them, read outside any unit.
+impl ChannelReading for InMemoryWriteUnit<InMemoryVenueSettings> {
+    type Error = InMemoryFailure;
+
+    async fn list_channels(&self) -> Result<Vec<Channel>, InMemoryFailure> {
+        Ok(self.stores().channels.every_channel())
+    }
+}
+
+/// The sales as the units committed them, read outside any unit.
+impl SaleReading for InMemoryWriteUnit<InMemoryVenueSettings> {
+    type Error = InMemoryFailure;
+
+    async fn sales_on_channel(&self, channel_id: ChannelId) -> Result<Vec<Sale>, InMemoryFailure> {
+        Ok(self
+            .stores()
+            .channels
+            .sales_where(|sale| sale.channel_id() == channel_id))
+    }
+
+    async fn sales_of_product(&self, product: Product) -> Result<Vec<Sale>, InMemoryFailure> {
+        Ok(self
+            .stores()
+            .channels
+            .sales_where(|sale| sale.product() == product))
     }
 }

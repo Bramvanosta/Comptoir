@@ -164,6 +164,14 @@ const KINDS_OF_THE_CORE = {
   unknown_dated_value: "unknown_dated_value",
   appliance_name_already_used: "appliance_name_already_used",
   unknown_appliance: "unknown_appliance",
+  channel_name_already_used: "channel_name_already_used",
+  unknown_channel: "unknown_channel",
+  product_not_counted_in_pieces: "product_not_counted_in_pieces",
+  product_already_sold: "product_already_sold",
+  product_not_sold: "product_not_sold",
+  article_not_packaging: "article_not_packaging",
+  article_already_packing: "article_already_packing",
+  article_not_packing: "article_not_packing",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };
