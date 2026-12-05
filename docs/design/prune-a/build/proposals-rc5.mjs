@@ -1,7 +1,7 @@
 // Proposals of the acceptance of 0.1.0-rc.5, from the trial of the assistant on real recipes
 // (docs/decisions.md, "The trial of the assistant on real recipes"): B, the note and the details
 // of an offer; E, a price older than a number of days. Example data only.
-import { X, T, B, sec, isec, field, tf, pop, popHead, screen, artHead, artToolbar, ART, TYP, AICON, settings, scrRec, sgroup, srow, PANES, tartToolbar, compRow, COMP, channels, stepList, STEPS } from "./screens.mjs";
+import { X, T, B, sec, isec, field, tf, pop, popHead, screen, artHead, artToolbar, ART, TYP, AICON, settings, scrRec, sgroup, srow, PANES, tartToolbar, compRow, COMP, channels, stepList, STEPS, costPanel } from "./screens.mjs";
 
 // ---------- B: the note and the details of an offer ----------
 const CHOC = X("InspectorHeader", { hue: "copper", icon: "chocolat", title: "Chocolat noir 64 %", tags: ["Ingrédient", "En grammes", "4 recettes"] });
@@ -26,9 +26,25 @@ const OFFERS = [
   ["Épicerie fine exemple", lines("Seau de 3 kg à 52,62 €", T("span", { style: { display: "block", color: "var(--warn)" } }, "3,59 € de plus par kg (25,7 %)")), lines(details("Marque exemple, Inaya 65 %, pistoles, bio", true), note("Épuisé en décembre"))],
   ["Grossiste exemple", lines("Carton de 5 kg à 74,00 €", T("span", { style: { display: "block", color: "var(--warn)" } }, "0,85 € de plus par kg (6,1 %)")), null],
 ];
+// the card of an offer, redrawn: its actions on the line of its name, what it says below on the
+// whole width of the card, the unit price on the right of the pack, the details as tags
+const tag = (text) => T("span", { style: { display: "inline-block", padding: "1px 7px", borderRadius: 999, background: "var(--surface-sunken)", border: "1px solid var(--line)", fontSize: 11, lineHeight: "16px", color: "var(--fg)" } }, text);
+const ocard = ({ name, pack, unit, more: diff, tags, link, note: said, selected, focused }) => T("div", { className: "pa-row is-top" + (selected ? " is-selected" : ""), style: { display: "block", ...(focused ? { boxShadow: "inset 0 0 0 2px var(--focus)" } : {}) } },
+  T("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
+    T("b", { style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, name),
+    selected ? X("Rate", { tone: "good" }, "Retenue") : B("Retenir", { size: "small" }), more(name)),
+  T("div", { style: { marginTop: 8, display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: "var(--muted)" } },
+    T("div", { style: { display: "flex", justifyContent: "space-between", gap: 12 } }, T("span", {}, pack), T("b", { className: "pa-num", style: { color: "var(--fg)", fontWeight: 600 } }, unit)),
+    diff ? T("span", { style: { color: "var(--warn)" } }, diff) : null,
+    tags || link ? T("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4, marginTop: 4 } }, (tags || []).map(tag), link ? T("span", { style: { display: "inline-flex", alignItems: "center", gap: 4, marginLeft: 4, color: "var(--muted)" } }, X("Icon", { name: "globe", size: 12 }), "Page du produit") : null) : null,
+    said ? T("div", { style: { display: "flex", gap: 6, alignItems: "flex-start", marginTop: 4, padding: "6px 8px", borderRadius: 6, background: "var(--surface-sunken)", color: "var(--fg)" } }, X("Icon", { name: "pencil", size: 12 }), T("span", {}, said)) : null));
+const OFFER_CARDS = [
+  { name: "Supermarché exemple", pack: "Sachet de 1 kg à 13,95 €", unit: "13,95 € / kg", tags: ["Marque exemple", "Dessert 64 %"] },
+  { name: "Épicerie fine exemple", pack: "Seau de 3 kg à 52,62 €", unit: "17,54 € / kg", more: "3,59 € de plus par kg (25,7 %)", tags: ["Marque exemple", "Inaya 65 %, pistoles", "bio"], link: true, note: "Épuisé en décembre" },
+  { name: "Grossiste exemple", pack: "Carton de 5 kg à 74,00 €", unit: "14,80 € / kg", more: "0,85 € de plus par kg (6,1 %)" },
+];
 const offersList = (open) => isec("Offres", "3",
-  X("List", {}, OFFERS.map(([name, sub, below], i) => orow({ title: name, sub, below, selected: i === 0, focused: i === open },
-    i === 0 ? X("Rate", { tone: "good" }, "Retenue") : B("Retenir", { size: "small" }), more(name)))),
+  X("List", {}, OFFER_CARDS.map((o, i) => ocard({ ...o, selected: i === 0, focused: i === open }))),
   X("Actions", { align: "start" }, B("Ajouter une offre", { size: "small", icon: "plus" })));
 const artContent = X("Table", { columns: ["Article", "Offre retenue", { label: "Prix", align: "end" }], rows: [ART[0], ART[1], ART.find((a) => a[0] === "Chocolat noir 64 %"), ...ART.slice(2, 10)].map((a) => {
   const t = TYP[a[6] || "ing"];
@@ -37,7 +53,7 @@ const artContent = X("Table", { columns: ["Article", "Offre retenue", { label: "
     chosen ? { offer: "Supermarché exemple", detail: "sachet de 1 kg" } : a[1] ? { offer: a[1], detail: a[2] } : { rate: "Aucune offre", tone: "warn" },
     chosen ? { price: "13,95 €", unit: "kg", since: "depuis le 20 nov." } : a[3] ? { price: a[3], unit: a[4], since: "depuis le " + a[5] } : ""] };
 }) });
-const offerMenu = X("ContextMenu", { x: 1000, y: 468, items: [{ label: "Modifier l'offre…", highlighted: true }, { label: "Ouvrir la page du produit" }, "-", { label: "Supprimer l'offre" }] });
+const offerMenu = X("ContextMenu", { x: 1000, y: 540, items: [{ label: "Modifier l'offre…", highlighted: true }, { label: "Ouvrir la page du produit" }, "-", { label: "Supprimer l'offre" }] });
 // a popover on the material of the menu (docs/decisions.md, entry 29 of the acceptance): the translucent
 // ground of the menu, its shadow, a radius of 8, padded 14, no arrow; each label on the left of its field,
 // right-aligned, as macOS lays out a form; a field focused in the blue of the system
@@ -114,10 +130,55 @@ const daysField = T("div", { style: { width: 120, display: "flex", alignItems: "
 const scrOldSettings = () => scrRec(settings("Général", [...PANES["Général"],
   sgroup(srow("Un prix devient ancien après", "Les articles, leurs offres et les recettes le signalent ensuite, jusqu'au prochain prix relevé.", daysField))]));
 
+// ---------- A: the offer an ingredient of a recipe is costed at ----------
+// a line of a component as ListRow draws it, its subtitle holding the offer as a pop-up in the text:
+// shown under the pointer and on the line selected when the preferred offer counts, always when one
+// is chosen, with a pin
+const offerIn = (text, { pinned, open, warn } = {}) => T("span", { style: { display: "inline-flex", alignItems: "center", gap: 3, padding: "0 4px", margin: "0 -4px", borderRadius: 4, ...(open ? { background: "var(--selected)", color: "var(--fg)" } : {}), ...(warn ? { color: "var(--warn)" } : {}) } },
+  pinned ? X("Icon", { name: "lock", size: 11 }) : null, T("span", { style: { textDecoration: "underline dotted", textUnderlineOffset: 3 } }, text), X("Icon", { name: "chevron-down", size: 11 }));
+const crow = (c, sub, { hover, warn } = {}) => T("div", { className: "pa-row" + (hover ? " is-selected" : "") },
+  X("Badge", { hue: c[2], icon: c[3], size: 32 }),
+  T("div", { className: "pa-row-text" }, T("b", {}, c[0]), T("small", warn ? { className: "is-warn" } : {}, sub)),
+  T("div", { className: "pa-row-end" }, X("Stepper", { value: c[4] }), X("IconButton", { icon: "trash-2", label: "Retirer " + c[0] })),
+  T("span", { className: "pa-row-value" + (warn ? " is-warn" : "") }, c[5]));
+const CHOC_LINE = ["Chocolat noir 64 %, copeaux", "", "copper", "chocolat", "40 g", "0,56 €"];
+const pinnedComp = (state) => X("List", {},
+  COMP.slice(0, 3).map((c) => compRow(c)),
+  state === "menu" ? crow(CHOC_LINE, ["Ingrédient, ", offerIn("offre retenue", { open: true })], { hover: true })
+    : crow([...CHOC_LINE.slice(0, 5), "0,70 €"], ["Ingrédient, ", offerIn("Épicerie fine exemple", { pinned: true })]),
+  state === "menu" ? compRow(COMP[4])
+    : crow(["Citron vert, zestes", "", "green", "citron", "1 pièce", "manque"], ["Ingrédient, ", offerIn("Primeur exemple, sans prix", { pinned: true, warn: true })], { warn: true }),
+  X("ListAddRow", { icon: "search", shortcut: "⇧⌘A" }, "Ajouter un article ou une recette"));
+// the menu of the offers, as macOS draws a pop-up's: the article's preferred offer first, then each
+// offer with its unit price
+const mitem = (label, price, { on, checked } = {}) => T("div", { style: { display: "flex", alignItems: "center", gap: 16, height: 22, padding: "0 10px", borderRadius: 5, ...(on ? { background: "#0a68d8", color: "#fff" } : {}) } },
+  T("span", { style: { width: 12 } }, checked ? "✓" : ""), T("span", { style: { flex: 1, whiteSpace: "nowrap" } }, label), T("span", { className: "pa-num", style: { opacity: on ? 1 : 0.6 } }, price));
+const offerChoice = T("div", { style: { position: "absolute", zIndex: 30, left: 372, top: 346, width: 400, padding: 5, borderRadius: 8, ...MENU, fontSize: 13, display: "flex", flexDirection: "column" } },
+  mitem("L'offre retenue de l'article", "13,95 € / kg", { checked: true }),
+  T("hr", { style: { border: 0, borderTop: "1px solid rgba(0, 0, 0, 0.12)", margin: "5px 10px" } }),
+  mitem("Supermarché exemple, sachet de 1 kg", "13,95 € / kg"),
+  mitem("Épicerie fine exemple, seau de 3 kg", "17,54 € / kg", { on: true }),
+  mitem("Grossiste exemple, carton de 5 kg", "14,80 € / kg"));
+const pinnedCost = [
+  isec("Coût de revient complet", "",
+    X("Figure", { value: "Incomplet" }),
+    T("p", { className: "pa-isec-text" }, "L'offre choisie pour le citron vert n'a pas de prix. Le coût ne prend jamais une autre offre à sa place."),
+    T("div", { style: { margin: "12px 0" } }, X("Callout", { tone: "warn", compact: true, title: "Citron vert, offre sans prix", icon: "triangle-alert" }, T("p", {}, "Donne un prix à l'offre de Primeur exemple, ou reviens à l'offre retenue de l'article."))),
+    X("Lines", {},
+      X("Line", { swatch: "seg-1", label: "Matière", detail: "au prix des offres retenues, 2 offres choisies sur la recette", value: "manque" }),
+      X("Line", { swatch: "seg-2", label: "Main d'oeuvre", detail: "1 h 12 de travail à 20,00 € de l'heure", value: "2,00 €" }))),
+];
+const scrPinMenu = () => screen({ nav: "rec", item: "tar", toolbar: tartToolbar(1, "Tartes et flans, 12 pièces par fournée, vendue sur 3 canaux"),
+  content: [sec("Composants", "5", pinnedComp("menu")), channels], inspector: costPanel, over: offerChoice });
+const scrPinned = () => screen({ nav: "rec", item: "tar", toolbar: tartToolbar(1, "Tartes et flans, 12 pièces par fournée, coût incomplet"),
+  content: [sec("Composants", "5, dont 2 sur une offre choisie", pinnedComp("pinned")), channels], inspector: pinnedCost });
+
 // rows as PROPOSALS: [file, title, build, note, width, height]
 export const RC5_PROPOSALS = [
-  ["Offre-menu", "B. Le « … » d'une offre", scrOfferMenu, "Le détail d'une offre sous son prix : marque, gamme, label, lien (icône), note entre guillemets. La corbeille passe dans le « … », avec Modifier et Ouvrir la page du produit.", 1280, 800],
+  ["Offre-menu", "B. La carte d'une offre, redessinée", scrOfferMenu, "Le nom et ses actions sur une ligne ; dessous, sur toute la largeur : le conditionnement et son prix, le prix au kilo à droite, l'écart, les détails en étiquettes, le lien, la note dans un encart. La corbeille passe dans le « … », avec Modifier et Ouvrir la page du produit.", 1280, 800],
   ["Offre-modifier", "B. Modifier une offre", scrOfferEdit, "Un popover, comme le prix à corriger : le conditionnement, la marque, la gamme, le label en texte libre, le lien et la note, tous facultatifs.", 1280, 800],
+  ["Offre-recette-choix", "A. Choisir l'offre d'un ingrédient", scrPinMenu, "Sous le pointeur ou sur la ligne choisie, le sous-titre propose « offre retenue ⌄ ». Le menu donne l'offre retenue de l'article, puis chaque offre avec son prix au kilo.", 1280, 800],
+  ["Offre-recette-choisie", "A. Une offre choisie, et une sans prix", scrPinned, "Une offre choisie reste écrite sur la ligne, avec un cadenas. Si elle n'a pas de prix, la ligne et le coût le disent : jamais d'autre offre à sa place.", 1280, 800],
   ["Prix-ancien-article", "E. Un prix ancien, dans Articles", scrOldArticle, "La liste dit « ancien, du 28 juil. » à la place de « depuis le ». L'inspecteur l'explique et propose « Le prix n'a pas changé », qui relève le même prix à la date du jour.", 1280, 800],
   ["Prix-ancien-recette", "E. Un prix ancien, dans une recette", scrOldRecipe, "Le coût reste complet. La ligne le dit, une base le compte, l'inspecteur liste les prix anciens avec « Relever ».", 1280, 800],
   ["Prix-ancien-reglage", "E. Le seuil, dans Réglages", scrOldSettings, "90 jours par défaut, dans Général.", 1280, 800],
