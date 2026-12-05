@@ -53,7 +53,7 @@ The window is 1280 by 800 points by default: a 232-point sidebar (`size-sidebar`
 
 ## Iconography
 
-- Icons are Lucide's, as the application's (`packages/ui/src/icons.tsx`), drawn by `Prune.Icon` at stroke 1.75 in `currentColor`; `Prune.iconNames` lists the ones carried. Sizes: 16 in rows and buttons, 18 in the sidebar, 12 to 14 in tags and small buttons, 20 in the command palette.
+- Icons are drawn by `Prune.Icon` at stroke 1.75 in `currentColor` from `icons.json`, the data the application's icon package (`packages/icons`) is written from: Lucide's paths for the interface and for the Lucide icons of the catalogue, Comptoir's own for the rest. `Prune.iconNames` lists the ones carried. Sizes: 16 in rows and buttons, 18 in the sidebar, 12 to 14 in tags and small buttons, 20 in the command palette.
 - An icon is decoration unless it stands alone; then it has a label (`IconButton` requires one).
 - Kinds of things carry their icon inside a `Badge`, never bare and never as emoji.
 - A recipe and an article carry their own icon, from the catalogue below: a tartelette, a madeleine, a lemon, a block of butter. A recipe's badge takes its category's hue; an article's takes the hue the catalogue gives it, and its type is said in words. Kinds that have no object of their own (categories, channels, actors) keep the table of the Badge guidelines.
@@ -97,6 +97,16 @@ viewer's second page (`idees.html`) and the canvas page "Idées futures", never 
 
 Screens being redrawn with Bram are drawn apart too, in `in-progress.mjs`: the canvas page "En cours" shows them, each with its note,
 until he confirms them and they replace a milestone's screens (the forecast of M4 was the last, confirmed on 2026-12-04).
+
+## What the build writes
+
+The scripts run with Node from the root of the repository. Three of them feed the application: its tokens, its icons and the catalogue the core reads.
+
+- `system.mjs` writes the design system under `../system/project/`: `tokens.json` and a first `tokens.css` from `tokens.mjs`, `components/bundle.js` from `bundle.src.js` with `icons.json` and the motions of `pastry.mjs`, `components/bundle.css`, the guidelines and preview of each component from `components.mjs`, this README and `design-system.json`.
+- `pnpm tokens:write` writes `packages/ui/src/tokens.css` from `../system/project/tokens.json`: the light values on the root, the dark ones for a screen in the dark appearance, the application's own tokens at the end. `pnpm check:tokens` fails when the file differs. A token changes in `tokens.mjs`, then `system.mjs` runs, then `pnpm tokens:write`.
+- `icons.mjs` writes `icons.json`, the path data of every icon: the Lucide icons it names (the interface's, then `LUCIDE_FOOD`), read out of the `lucide-react` package whose folder it is given, and the drawn ones of `pastry.mjs` (`DRAWN`), each part that moves on its own carrying the class of its move (`OWN`). The workspace has not depended on `lucide-react` since CPT-25.2: an icon is added from that package unpacked outside the repository, at the version the others were read from (1.74.0).
+- `pnpm icons:write` runs `icons-package.mjs`, which writes the icon package, `packages/icons/src`: `catalogue.json` (each entry of the catalogue with its keywords and its motion, which the crate `comptoir-icons` of the core reads for its lexicon), `icons.ts` (the path data of `icons.json` and the typed catalogue) and `motions.css` (from `bundle.css` and `MOVES`). `pnpm check:icons` fails with the file that differs.
+- `viewer.mjs`, `shot.mjs`, `canvas.mjs` and `print.mjs` write the pages described above into the folder they are given.
 
 ## Using this system
 
