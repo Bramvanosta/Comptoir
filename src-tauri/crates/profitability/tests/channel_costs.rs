@@ -655,7 +655,10 @@ mod full_cost_on_a_channel {
             id: the_entremets_box_id(),
             name: name.clone(),
             price: Err(NoUnitPriceReason::NoOffer),
+            priced_on: None,
+            offers: Vec::new(),
             conversions: Vec::new(),
+            variants: Vec::new(),
         });
         let kept = InMemoryCostsToRead::holding(recipes_of_the_set_linked(), costs);
 
