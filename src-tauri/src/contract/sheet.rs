@@ -60,6 +60,9 @@ pub struct IngredientOnASheet {
     /// The supplier of the offer the ingredient is pinned on, which the cook reads; `null` for the
     /// preferred offer of its article.
     pub offer_shown: Option<String>,
+    /// The brand, the range and the label of that offer, those it has, which the cook looks for on
+    /// the shelf; empty for the preferred offer of its article.
+    pub offer_tags: Vec<String>,
 }
 
 /// The technical sheet of a recipe, every value written: its name, its category, `null` when it is

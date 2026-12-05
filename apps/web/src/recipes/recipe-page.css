@@ -509,6 +509,30 @@
   color: var(--warn);
 }
 
+/* The details of the offer a line is pinned on, last in its subtitle, on lines of their own: its
+   tags, then its note after a pencil (mockup Offre-recette-choisie). */
+.component-line-offer-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex-basis: 100%;
+  order: 1;
+  margin-top: var(--space-6);
+  color: var(--muted);
+}
+
+.component-line-offer-note {
+  display: inline-flex;
+  align-items: center;
+}
+
+.component-line-offer-note > svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--space-4);
+}
+
 .component-line-refusal {
   margin-left: var(--space-8);
   color: var(--bad);

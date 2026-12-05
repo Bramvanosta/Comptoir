@@ -1,0 +1,20 @@
+/* The brand, the range and the label of an offer as tags, wherever the offer is told: on its card
+   and on the line of a recipe pinned on it. Each tag keeps its room after it, as Safari 13.1 has
+   no gap in a flex box; who holds them takes back the room under the last row. */
+.offer-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.offer-tag {
+  display: inline-block;
+  margin: 0 var(--space-4) var(--space-4) 0;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--fg);
+  font-size: 11px;
+  line-height: 16px;
+}

@@ -1270,7 +1270,13 @@ async fn an_ingredient_pinned_on_an_offer_keeps_it_its_deletion_refused_naming_t
         add_offer_inner(
             &on.purchasing.ports(),
             id_of(article),
-            arguments(json!({ "supplierId": supplier, "packSize": { "value": "25", "unit": "kilogram" } })),
+            arguments(json!({
+                "supplierId": supplier,
+                "packSize": { "value": "25", "unit": "kilogram" },
+                "brand": "Marque exemple",
+                "label": "bio",
+                "note": "Épuisé en décembre",
+            })),
         )
         .await
         .expect("the offer")
@@ -1317,6 +1323,10 @@ async fn an_ingredient_pinned_on_an_offer_keeps_it_its_deletion_refused_naming_t
     assert_eq!(
         sheet["ingredients"][0]["offerShown"],
         json!("Moulin exemple")
+    );
+    assert_eq!(
+        sheet["ingredients"][0]["offerTags"],
+        json!(["Marque exemple", "bio"])
     );
     assert_eq!(
         refused,

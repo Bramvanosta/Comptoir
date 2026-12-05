@@ -455,6 +455,12 @@ export const catalog = {
   },
   purchasing: {
     title: "Achats",
+    // The details of an offer on one line, as a menu says it under the offer: its brand, range and
+    // label, then its note quoted.
+    offerDetails: {
+      tagsAndNote: "{{tags}}. «\u202f{{note}}\u202f»",
+      note: "«\u202f{{note}}\u202f»",
+    },
     tabs: {
       articles: "Articles",
       suppliers: "Fournisseurs",

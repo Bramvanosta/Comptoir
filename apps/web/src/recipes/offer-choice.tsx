@@ -1,10 +1,11 @@
-import { LockIcon, Menu, type MenuItem, TriggerLook } from "@comptoir/ui";
+import { LockIcon, Menu, type MenuItem, PencilIcon, TriggerLook } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShownOffer } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
+import { detailLineOf, OfferTags, tagsOf } from "../purchasing/offer-details.tsx";
 
 // The entry of the menu that goes back to the preferred offer of the article.
 const PREFERRED = "preferred";
@@ -35,13 +36,17 @@ function itemsOf(
             detail: t("recipes.page.offer.today", { supplier: preferred.supplier.name }),
           }),
     },
-    ...offers.map((offer, index) => ({
-      value: offer.id,
-      label: t("recipes.page.offer.named", { supplier: offer.supplier.name, pack: offer.pack }),
-      figure: figureOf(t, offer),
-      isChecked: offer.id === offerId,
-      isSeparated: index === 0,
-    })),
+    ...offers.map((offer, index) => {
+      const detail = detailLineOf(t, offer.details);
+      return {
+        value: offer.id,
+        label: t("recipes.page.offer.named", { supplier: offer.supplier.name, pack: offer.pack }),
+        figure: figureOf(t, offer),
+        isChecked: offer.id === offerId,
+        isSeparated: index === 0,
+        ...(detail === undefined ? {} : { detail }),
+      };
+    }),
   ];
 }
 
@@ -54,6 +59,8 @@ export type OfferChoiceProps = {
   readonly offerId: string | null;
   /** An offer was chosen, `null` for the preferred one: sends it, and says whether it was made. */
   readonly onChoose: (offerId: string | null) => Promise<boolean>;
+  /** Whether the details of the offer the line is pinned on are shown under its subtitle. */
+  readonly onDetailed?: (isDetailed: boolean) => void;
 };
 
 /**
@@ -61,14 +68,17 @@ export type OfferChoiceProps = {
  * text (mockup Offre-recette-choix): "offre retenue" for the preferred offer of the article, shown
  * under the pointer; the supplier of the offer chosen otherwise, always shown, after a lock, "sans
  * prix" in the tone of a warning when it has none. Its menu lists the preferred offer of the
- * article, then each offer with its unit price, the one that counts checked. The offers are read
- * when the line is pinned, and when the menu opens.
+ * article, then each offer with its unit price and its details, the one that counts checked. Under
+ * a line pinned on an offer, its brand, range and label as tags and its note after a pencil
+ * (mockup Offre-recette-choisie), last in the subtitle. The offers are read when the line is
+ * pinned, and when the menu opens.
  */
 export function OfferChoice({
   articleId,
   name,
   offerId,
   onChoose,
+  onDetailed,
 }: OfferChoiceProps): ReactElement {
   const { t } = useTranslation();
   const [offers, setOffers] = useState<readonly ShownOffer[] | undefined>(undefined);
@@ -101,26 +111,44 @@ export function OfferChoice({
         : isWithoutPrice
           ? t("recipes.page.offer.supplierWithoutPrice", { supplier: pinned.supplier.name })
           : pinned.supplier.name;
+  const hasDetails =
+    pinned !== undefined && (tagsOf(pinned.details).length > 0 || pinned.details.note !== null);
+  useEffect(() => {
+    onDetailed?.(hasDetails);
+  }, [hasDetails, onDetailed]);
   return (
-    <span
-      className="component-line-offer"
-      data-preferred={offerId === null ? "" : undefined}
-      data-tone={isWithoutPrice ? "warn" : undefined}
-    >
-      {t("recipes.page.offer.before")}
-      <Menu
-        trigger={{
-          look: TriggerLook.Text,
-          label,
-          name: t("recipes.page.offer.name", { name, offer: label }),
-          isPopUp: true,
-          ...(offerId === null ? {} : { icon: LockIcon }),
-        }}
-        isAlignedOnTheStart
-        onOpen={() => void read()}
-        items={itemsOf(t, offers ?? [], offerId)}
-        onChoose={(value) => void onChoose(value === PREFERRED ? null : value)}
-      />
-    </span>
+    <>
+      <span
+        className="component-line-offer"
+        data-preferred={offerId === null ? "" : undefined}
+        data-tone={isWithoutPrice ? "warn" : undefined}
+      >
+        {t("recipes.page.offer.before")}
+        <Menu
+          trigger={{
+            look: TriggerLook.Text,
+            label,
+            name: t("recipes.page.offer.name", { name, offer: label }),
+            isPopUp: true,
+            ...(offerId === null ? {} : { icon: LockIcon }),
+          }}
+          isAlignedOnTheStart
+          onOpen={() => void read()}
+          items={itemsOf(t, offers ?? [], offerId)}
+          onChoose={(value) => void onChoose(value === PREFERRED ? null : value)}
+        />
+      </span>
+      {pinned === undefined || !hasDetails ? null : (
+        <span className="component-line-offer-details">
+          <OfferTags tags={tagsOf(pinned.details)} />
+          {pinned.details.note === null ? null : (
+            <span className="component-line-offer-note">
+              <PencilIcon />
+              {pinned.details.note}
+            </span>
+          )}
+        </span>
+      )}
+    </>
   );
 }

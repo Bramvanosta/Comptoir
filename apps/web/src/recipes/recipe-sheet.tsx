@@ -18,6 +18,7 @@ import { type ReactElement, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, Link, useLocation, useNavigate } from "react-router";
 import { badgeOfArticle, TYPE_SHOWN } from "../purchasing/article-types.ts";
+import { OfferTags } from "../purchasing/offer-details.tsx";
 import { Path } from "../routes/paths.ts";
 import { useMenuItem } from "../shell/menu-events.tsx";
 import { MenuItem } from "../shell/menu-items.ts";
@@ -79,7 +80,8 @@ function BaseRow({
 
 /**
  * An article to weigh: its own badge, the name of its type, or the supplier of the offer it is
- * pinned on, which the cook buys (mockup Offre-recette-fiche), its quantity as a figure.
+ * pinned on and its brand, range and label as tags, which the cook buys (mockup
+ * Offre-recette-fiche), its quantity as a figure.
  */
 function IngredientRow({ ingredient }: { readonly ingredient: Ingredient }): ReactElement {
   const { t } = useTranslation();
@@ -87,9 +89,23 @@ function IngredientRow({ ingredient }: { readonly ingredient: Ingredient }): Rea
     <ListRow
       badge={badgeOfArticle(ingredient)}
       title={ingredient.nameShown}
-      subtitle={ingredient.offerShown ?? t(TYPE_SHOWN[ingredient.type].label)}
+      subtitle={
+        ingredient.offerShown === null ? (
+          t(TYPE_SHOWN[ingredient.type].label)
+        ) : (
+          <>
+            {ingredient.offerShown}
+            {ingredient.offerTags.length === 0 ? null : (
+              <span className="recipe-sheet-offer-tags">
+                <OfferTags tags={ingredient.offerTags} />
+              </span>
+            )}
+          </>
+        )
+      }
       value={ingredient.quantityShown}
       isFigure
+      isTop={ingredient.offerTags.length > 0}
     />
   );
 }

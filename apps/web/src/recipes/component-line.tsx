@@ -136,6 +136,9 @@ export function ComponentLine({
   onRemove,
 }: ComponentLineProps): ReactElement {
   const { t } = useTranslation();
+  // The details of the offer the line is pinned on, on lines of their own under its subtitle: the
+  // quantity and the cost then stay on the line of its name, at the top.
+  const [isOfferDetailed, setIsOfferDetailed] = useState(false);
   const [refusal, setRefusal] = useState<Refusal>({});
   const name = nameOfComponent(component);
   // The changes of the line, sent one after the other: a second click before the first answer
@@ -233,6 +236,7 @@ export function ComponentLine({
               name={name}
               offerId={component.offerId}
               onChoose={(offerId) => commit("offer", { offerId })}
+              onDetailed={setIsOfferDetailed}
             />
           ) : null}
           {refusal.offer === undefined ? null : (
@@ -263,6 +267,7 @@ export function ComponentLine({
         </span>
       }
       {...(isMissing ? { subtitleTone: RowTone.Warn } : {})}
+      isTop={component.kind === "ingredient" && component.offerId !== null && isOfferDetailed}
       {...amount}
     >
       <span ref={stepper} className="component-line-stepper">

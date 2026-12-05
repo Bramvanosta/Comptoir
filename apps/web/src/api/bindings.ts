@@ -902,6 +902,11 @@ export type IngredientOnASheet = {
 	 *  preferred offer of its article.
 	 */
 	offerShown: string | null,
+	/**
+	 *  The brand, the range and the label of that offer, those it has, which the cook looks for on
+	 *  the shelf; empty for the preferred offer of its article.
+	 */
+	offerTags: string[],
 };
 
 /**

@@ -1023,6 +1023,71 @@ test("Recette rc.5 A: the offer of an ingredient is said under the pointer, its 
   await expect(offer).toHaveCSS("opacity", "1");
 });
 
+// The carton of the wholesaler with a brand, a range, a label and a note, which the butter line is
+// pinned on, and the plaque of the dairy with a note alone.
+const DETAILED_CARTON = aShownOffer()
+  .withId(WHOLESALER_CARTON.id)
+  .from("Grossiste exemple")
+  .inAPack("carton de 10 kg", "Carton de 10 kg")
+  .notPreferred()
+  .detailed({ brand: "Marque exemple", range: "Baratte", label: "bio", note: "Épuisé en décembre" })
+  .build();
+const NOTED_PLAQUE = aShownOffer().detailed({ note: "Livrée le mardi" }).build();
+
+/** The full tart, its butter pinned on the detailed carton, whose offers are answered. */
+async function openTheTartPinnedOnTheCarton(page: Page, state: string): Promise<void> {
+  const recipe = {
+    ...FULL_TART,
+    components: FULL_TART.components.map((line) =>
+      line.id === BUTTER_LINE.id && line.kind === "ingredient"
+        ? { ...line, offerId: DETAILED_CARTON.id }
+        : line,
+    ),
+  };
+  answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [BUTTER.id],
+    answer: { offers: [NOTED_PLAQUE, DETAILED_CARTON] },
+  });
+  await openTheFullTart(page, state, { ...THE_FULL_TART, recipe });
+}
+
+test("Recette rc.5 A: a line pinned on an offer says its tags and its note under its subtitle, its quantity and its cost on the line of its name", async ({
+  page,
+}) => {
+  await openTheTartPinnedOnTheCarton(page, "offer-details");
+  const butter = lineOf(page, "Beurre doux");
+
+  await expect(butter.locator(".offer-tag")).toHaveText(["Marque exemple", "Baratte", "bio"]);
+  await expect(butter.locator(".component-line-offer-note")).toHaveText("Épuisé en décembre");
+  await expect(lineOf(page, "Citron vert").locator(".component-line-offer-details")).toHaveCount(0);
+  const [offer, details, name, quantity] = await Promise.all([
+    butter.locator(".component-line-offer").boundingBox(),
+    butter.locator(".component-line-offer-details").boundingBox(),
+    butter.getByRole("link", { name: "Beurre doux" }).boundingBox(),
+    quantityField(page, "Beurre doux").boundingBox(),
+  ]);
+  expect(details?.y).toBeGreaterThanOrEqual((offer?.y ?? 0) + (offer?.height ?? 0));
+  // At the top of the line, as the mockup draws it, not in the middle of its height.
+  expect(quantity?.y).toBeLessThan((name?.y ?? 0) + (name?.height ?? 0));
+  await keepScreen(page);
+});
+
+test("Recette rc.5 A: the menu says the brand, range, label and note of each offer under it", async ({
+  page,
+}) => {
+  await openTheTartPinnedOnTheCarton(page, "offer-details-menu");
+
+  await offerOf(page, "Beurre doux").click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitemradio")).toHaveText([
+    /L'offre retenue de l'article/,
+    /Laiterie exemple, plaque de 1 kg.*«\u202fLivrée le mardi\u202f»/,
+    /Grossiste exemple, carton de 10 kg.*Marque exemple, Baratte, bio\. «\u202fÉpuisé en décembre\u202f»/,
+  ]);
+  await keepScreen(page);
+});
+
 test("CPT-07.6 AC2, CPT-23.9 AC4: a quantity the core refuses is said beside the field", async ({
   page,
 }) => {

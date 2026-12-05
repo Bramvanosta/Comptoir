@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import type { Offer } from "./article-page.ts";
+import { OfferTags, tagsOf } from "./offer-details.tsx";
 import { OfferEditForm } from "./offer-edit-form.tsx";
 import { REASONS } from "./unit-price-reasons.ts";
 
@@ -108,9 +109,7 @@ export function OfferLine({
   const [isEditing, setIsEditing] = useState(false);
   const { unitPrice, details } = offer;
   const named = t("purchasing.articles.offer", { supplier: offer.supplier.name, pack: offer.pack });
-  const tags = [details.brand, details.range, details.label].filter(
-    (tag): tag is string => tag !== null,
-  );
+  const tags = tagsOf(details);
   const items: readonly MenuItem[] = [
     { value: Action.Edit, label: t("purchasing.article.offerEdit.open") },
     ...(details.link === null
@@ -195,11 +194,7 @@ export function OfferLine({
         <DifferenceOf offer={offer} />
         {tags.length === 0 && details.link === null ? null : (
           <div className="offer-card-details">
-            {tags.map((tag) => (
-              <span key={tag} className="offer-card-tag">
-                {tag}
-              </span>
-            ))}
+            <OfferTags tags={tags} />
             {details.link === null ? null : (
               <button type="button" className="offer-card-link" onClick={() => void openThePage()}>
                 <GlobeIcon />

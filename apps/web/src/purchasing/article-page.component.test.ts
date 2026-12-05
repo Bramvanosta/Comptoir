@@ -1629,14 +1629,14 @@ test("Recette rc.5 B: an offer shows its brand, its range and its label as tags,
   await openTheArticle(page, "offer-details", THE_CHOCOLATE);
 
   const card = offerLines(page).nth(1);
-  await expect(card.locator(".offer-card-tag")).toHaveText([
+  await expect(card.locator(".offer-tag")).toHaveText([
     "Marque exemple",
     "Inaya 65 %, pistoles",
     "bio",
   ]);
   await expect(card.getByRole("button", { name: "Page du produit" })).toBeVisible();
   await expect(card.locator(".offer-card-note")).toHaveText("Épuisé en décembre");
-  await expect(offerLines(page).nth(0).locator(".offer-card-tag")).toHaveText([
+  await expect(offerLines(page).nth(0).locator(".offer-tag")).toHaveText([
     "Marque exemple",
     "Dessert 64 %",
   ]);

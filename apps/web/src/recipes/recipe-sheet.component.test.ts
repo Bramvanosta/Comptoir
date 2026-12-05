@@ -73,6 +73,7 @@ const TART: ShownRecipeSheet = {
       nameShown: "Beurre doux, pour les moules",
       quantityShown: "20 g",
       offerShown: null,
+      offerTags: [],
     },
     {
       id: "00000000-0000-4000-8000-0000000008b5",
@@ -81,6 +82,7 @@ const TART: ShownRecipeSheet = {
       nameShown: "Citron vert, zestes",
       quantityShown: "1 pièce",
       offerShown: null,
+      offerTags: [],
     },
   ],
   ingredientsShown: "2 ingrédients",
@@ -143,6 +145,7 @@ const DOUGH: ShownRecipeSheet = {
       nameShown: "Farine T55",
       quantityShown: "475 g",
       offerShown: null,
+      offerTags: [],
     },
   ],
   ingredientsShown: "1 ingrédient",
@@ -320,6 +323,37 @@ test("Recette rc.5 A: an ingredient pinned on an offer says its supplier on the 
     "Beurre doux, pour les moulesCrémerie exemple20 g",
     "Citron vert, zestesIngrédient1 pièce",
   ]);
+  await keepScreen(page);
+});
+
+test("Recette rc.5 A: the offer an ingredient is pinned on says its brand, range and label as tags under its supplier, its note kept on the page of the article", async ({
+  page,
+}) => {
+  const [butter, lime] = TART.ingredients;
+  if (butter === undefined || lime === undefined) {
+    throw new Error("The tart has two ingredients.");
+  }
+  await openTheSheet(page, "offer-tags", {
+    ...TART,
+    ingredients: [
+      {
+        ...butter,
+        offerShown: "Crémerie exemple",
+        offerTags: ["Marque exemple", "Baratte", "bio"],
+      },
+      lime,
+    ],
+  });
+
+  const pinned = toWeigh(page).getByRole("listitem").nth(0);
+  await expect(pinned.locator(".offer-tag")).toHaveText(["Marque exemple", "Baratte", "bio"]);
+  await expect(toWeigh(page).getByRole("listitem").nth(1).locator(".offer-tag")).toHaveCount(0);
+  // Under the supplier: lower than the title and the line of the supplier under it.
+  const [title, firstTag] = await Promise.all([
+    pinned.getByText("Beurre doux, pour les moules", { exact: true }).boundingBox(),
+    pinned.locator(".offer-tag").nth(0).boundingBox(),
+  ]);
+  expect(firstTag?.y).toBeGreaterThan((title?.y ?? 0) + 2 * (title?.height ?? 0));
   await keepScreen(page);
 });
 

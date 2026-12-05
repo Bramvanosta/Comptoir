@@ -9,7 +9,7 @@ use std::fmt::Display;
 use comptoir_kernel::{
     StationTime, shown_count, shown_day, shown_quantity, shown_quantity_value, shown_unit,
 };
-use comptoir_purchasing::OfferReading;
+use comptoir_purchasing::{OfferDetail, OfferDetails, OfferReading};
 use comptoir_recipes::{
     ComponentRead, ComponentWithIngredient, ComponentWithNestedRecipe, RecipeAndWhatItHoldsReading,
     RecipeWithComponents, read_recipe,
@@ -49,7 +49,8 @@ impl Printing {
 
 /// The technical sheet of the recipe that has the identifier, on the day it is at the station,
 /// saying whether it can be printed there. An ingredient pinned on an offer says the supplier of
-/// that offer, read from Purchasing for the articles of those ingredients alone.
+/// that offer and its brand, range and label, read from Purchasing for the articles of those
+/// ingredients alone; its note stays on the page of the article.
 pub async fn read_shown_recipe_sheet_inner<U, I, R, S, P, E>(
     ports: &RecipesPorts<'_, U, I, R, S>,
     offers: &P,
@@ -68,7 +69,7 @@ where
         .map_err(ErrorDto::database)?;
     let recipe = read.map_err(unknown_read)?;
     let today = station_time.today();
-    let mut suppliers: HashMap<Uuid, String> = HashMap::new();
+    let mut suppliers: HashMap<Uuid, PinnedOffer> = HashMap::new();
     for read in &recipe.components {
         let ComponentRead::WithIngredient(ComponentWithIngredient {
             component,
@@ -88,16 +89,36 @@ where
             .await
             .map_err(ErrorDto::database)?;
         for one in of_the_article {
-            suppliers.insert(one.offer.id().into(), one.supplier_name.value().to_string());
+            suppliers.insert(
+                one.offer.id().into(),
+                PinnedOffer {
+                    supplier: one.supplier_name.value().to_string(),
+                    tags: tags_of(one.offer.details()),
+                },
+            );
         }
     }
     Ok(sheet_of(&recipe, &suppliers, &shown_day(&today), printing))
 }
 
+/// The offer an ingredient is pinned on, as the sheet says it: its supplier and its tags.
+struct PinnedOffer {
+    supplier: String,
+    tags: Vec<String>,
+}
+
+/// The brand, the range and the label of an offer, in this order, those it has.
+fn tags_of(details: &OfferDetails) -> Vec<String> {
+    [OfferDetail::Brand, OfferDetail::Range, OfferDetail::Label]
+        .into_iter()
+        .filter_map(|detail| details.of(detail).map(str::to_string))
+        .collect()
+}
+
 /// The sheet of a recipe read, its foot on the day written.
 fn sheet_of(
     recipe: &RecipeWithComponents,
-    suppliers: &HashMap<Uuid, String>,
+    suppliers: &HashMap<Uuid, PinnedOffer>,
     day_shown: &str,
     printing: Printing,
 ) -> ShownRecipeSheet {
@@ -172,11 +193,11 @@ fn base_of(read: &ComponentRead) -> Option<BaseOnASheet> {
     })
 }
 
-/// A component that is an ingredient, as the sheet lists it, with the supplier of the offer it is
-/// pinned on among those given; none for a nested recipe.
+/// A component that is an ingredient, as the sheet lists it, with the supplier and the tags of the
+/// offer it is pinned on among those given; none for a nested recipe.
 fn ingredient_of(
     read: &ComponentRead,
-    suppliers: &HashMap<Uuid, String>,
+    suppliers: &HashMap<Uuid, PinnedOffer>,
 ) -> Option<IngredientOnASheet> {
     let ComponentRead::WithIngredient(ComponentWithIngredient {
         component,
@@ -185,15 +206,17 @@ fn ingredient_of(
     else {
         return None;
     };
+    let pinned = component
+        .offer_id()
+        .and_then(|offer_id| suppliers.get(&Uuid::from(offer_id)));
     Some(IngredientOnASheet {
         id: component.id().to_string(),
         article_type: article_type_of(ingredient.r#type),
         icon: ingredient.icon.as_str().to_string(),
         name_shown: with_its_note(&ingredient.name, component.note()),
         quantity_shown: shown_quantity(component.quantity()),
-        offer_shown: component
-            .offer_id()
-            .and_then(|offer_id| suppliers.get(&Uuid::from(offer_id)).cloned()),
+        offer_shown: pinned.map(|offer| offer.supplier.clone()),
+        offer_tags: pinned.map(|offer| offer.tags.clone()).unwrap_or_default(),
     })
 }
 
