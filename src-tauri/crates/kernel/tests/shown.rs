@@ -8,12 +8,12 @@
 
 use comptoir_kernel::{
     Amount, CalendarDay, DrawnPart, Duration, Quantity, Ratio, Unit, UnitPrice, drawn_bar,
-    joined_in_french, listed_in_french, share_for_drawing, shown_amount,
-    shown_amount_per_reference_unit, shown_amount_value, shown_by_reference_unit, shown_count,
-    shown_day, shown_day_beside, shown_day_of_the_year, shown_duration, shown_minutes,
-    shown_number, shown_per_reference_unit, shown_percent, shown_percentage, shown_quantity,
-    shown_quantity_value, shown_reference_unit, shown_share, shown_unit, shown_unit_price,
-    shown_unit_price_amount,
+    joined_in_french, listed_in_french, said_day, said_day_beside, share_for_drawing, shown_amount,
+    shown_amount_in_a_sentence, shown_amount_per_reference_unit, shown_amount_value,
+    shown_by_reference_unit, shown_count, shown_day, shown_day_beside, shown_day_of_the_year,
+    shown_duration, shown_minutes, shown_number, shown_per_reference_unit, shown_percent,
+    shown_percentage, shown_quantity, shown_quantity_value, shown_reference_unit, shown_share,
+    shown_unit, shown_unit_price, shown_unit_price_amount,
 };
 
 // What French writes between the groups of three digits, and before the symbol of the euro.
@@ -635,4 +635,40 @@ fn cpt_23_8_things_are_joined_as_french_joins_them_without_quotes() {
         joined_in_french(&["A".to_string(), "B".into(), "C".into()]),
         "A, B et C"
     );
+}
+
+/// CPT-12.8: a day a sentence says, `depuis le 1er nov. 2026`, writes the first of a month `1er`,
+/// as French does, and drops its year beside a today of the same year alone.
+#[test]
+fn cpt_12_8_a_day_a_sentence_says_writes_the_first_of_a_month_1er() {
+    assert_eq!(said_day(&day("2026-11-01")), "1er nov. 2026");
+    assert_eq!(said_day(&day("2026-10-31")), "31 oct. 2026");
+    let today = day("2026-12-01");
+    assert_eq!(said_day_beside(&day("2026-09-01"), &today), "1er sept.");
+    assert_eq!(said_day_beside(&day("2026-10-31"), &today), "31 oct.");
+    assert_eq!(
+        said_day_beside(&day("2025-09-01"), &today),
+        "1er sept. 2025"
+    );
+}
+
+/// CPT-12.8: a total or an amount before, said in a sentence, drops its cents when they are zero
+/// once rounded: `1 035 € par mois`, `90 € avant`.
+#[test]
+fn cpt_12_8_an_amount_a_sentence_says_drops_cents_of_zero_alone() {
+    for (amount, shown) in [
+        (
+            euros(1035, 1),
+            format!("1{GROUPS}035{BEFORE_THE_EURO}\u{20AC}"),
+        ),
+        (euros(90, 1), format!("90{BEFORE_THE_EURO}\u{20AC}")),
+        (
+            euros(2071, 2),
+            format!("1{GROUPS}035,50{BEFORE_THE_EURO}\u{20AC}"),
+        ),
+        (euros(1, 1000), format!("0{BEFORE_THE_EURO}\u{20AC}")),
+        (euros(35, 3), format!("11,67{BEFORE_THE_EURO}\u{20AC}")),
+    ] {
+        assert_eq!(shown_amount_in_a_sentence(&amount), shown);
+    }
 }

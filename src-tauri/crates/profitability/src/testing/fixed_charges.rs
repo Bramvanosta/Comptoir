@@ -141,7 +141,7 @@ impl InMemoryFixedCharges {
         })
     }
 
-    fn every_charge(&self) -> Result<Vec<FixedCharge>, InMemoryFailure> {
+    pub(super) fn every_charge(&self) -> Result<Vec<FixedCharge>, InMemoryFailure> {
         self.charges.iter().map(|kept| self.read(kept)).collect()
     }
 }

@@ -140,6 +140,14 @@ const KINDS_OF_THE_CORE = {
   keychain: "keychain",
   preference_not_kept: "preference_not_kept",
   system_refused: "system_refused",
+  no_venue: "no_venue",
+  fixed_charge_name_already_used: "fixed_charge_name_already_used",
+  unknown_fixed_charge: "unknown_fixed_charge",
+  unknown_fixed_charge_amount: "unknown_fixed_charge_amount",
+  date_already_has_an_amount: "date_already_has_an_amount",
+  charge_without_amount: "charge_without_amount",
+  date_already_has_a_value: "date_already_has_a_value",
+  unknown_dated_value: "unknown_dated_value",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };

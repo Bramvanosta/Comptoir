@@ -245,7 +245,7 @@ test("CPT-09.6 AC2: the person at this station, the person of each other station
   page,
 }) => {
   const thirdStation = aPersonActor("01930000-0000-7000-8000-0000000000b3", "Autre poste 00b3");
-  const system = aSystemActor("import");
+  const system = aSystemActor("import", "Import");
   const actors = [system, thirdStation, OTHER_PERSON, ASSISTANT, THIS_PERSON];
   const changes = [
     change(20).by(system).at("09:00").build(),
@@ -261,7 +261,7 @@ test("CPT-09.6 AC2: the person at this station, the person of each other station
 
   expect(await linesSaid(page)).toEqual(
     [
-      ["import", "09:00"],
+      ["Import", "09:00"],
       ["Autre poste 00b3", "08:00"],
       ["Autre poste 00b2", "07:00"],
       ["Assistant exemple", "06:00"],
@@ -278,7 +278,7 @@ test("CPT-09.6 AC2: the person at this station, the person of each other station
   }
   expect(await chipsSaid(page)).toEqual([
     ["Tout", "5"],
-    ["import", "1"],
+    ["Import", "1"],
     ["Autre poste 00b3", "1"],
     ["Autre poste 00b2", "1"],
     ["Assistant exemple", "1"],

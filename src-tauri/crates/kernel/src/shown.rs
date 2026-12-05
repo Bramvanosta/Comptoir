@@ -181,6 +181,16 @@ pub fn shown_amount(amount: &Amount) -> String {
     format!("{}{EURO}", shown_amount_value(amount))
 }
 
+/// An amount in euros rounded to the cent as a sentence says a total or an amount before: without
+/// its cents when they are zero once rounded, `1 035 €`, `90 €`, with them otherwise, `1 035,50 €`.
+pub fn shown_amount_in_a_sentence(amount: &Amount) -> String {
+    let shown = shown_amount_value(amount);
+    let whole = shown
+        .strip_suffix(",00")
+        .map_or(shown.as_str(), |whole| whole);
+    format!("{whole}{EURO}")
+}
+
 /// An amount in euros rounded to the cent without its symbol, as a field holds it for a person to
 /// change: `9,40`.
 pub fn shown_amount_value(amount: &Amount) -> String {
@@ -417,6 +427,37 @@ fn month_of(day: &CalendarDay) -> &'static str {
 /// A day of the calendar as French writes it short: `12 nov. 2026`.
 pub fn shown_day(day: &CalendarDay) -> String {
     format!("{} {} {}", day.day(), month_of(day), day.year())
+}
+
+/// The day of the month as a sentence says it: `1er` for the first, as French writes it, the number
+/// alone otherwise.
+fn said_day_of_the_month(day: &CalendarDay) -> String {
+    if day.day() == 1 {
+        "1er".to_string()
+    } else {
+        day.day().to_string()
+    }
+}
+
+/// A day of the calendar as a sentence says it, the first of a month `1er`: `1er nov. 2026`,
+/// `12 nov. 2026`. A field and the label of a point keep `shown_day`, which a day typed reads.
+pub fn said_day(day: &CalendarDay) -> String {
+    format!(
+        "{} {} {}",
+        said_day_of_the_month(day),
+        month_of(day),
+        day.year()
+    )
+}
+
+/// A day of the calendar as a sentence says it beside today: without its year when it is of the
+/// year of `today`, `1er nov.`, whole otherwise, `1er nov. 2025`.
+pub fn said_day_beside(day: &CalendarDay, today: &CalendarDay) -> String {
+    if day.year() == today.year() {
+        format!("{} {}", said_day_of_the_month(day), month_of(day))
+    } else {
+        said_day(day)
+    }
 }
 
 /// A day of the calendar without its year, as a curve labels its points: `12 nov.`. Wherever the

@@ -29,6 +29,7 @@ mod sidebar;
 mod steps;
 mod suppliers;
 mod updates;
+mod venue;
 
 pub use about::About;
 pub use appearance::{Appearance, AppearanceSetting};
@@ -106,3 +107,10 @@ pub use suppliers::{
     SupplierCreation, SupplierInUse, SupplierNameAlreadyUsed, Suppliers,
 };
 pub use updates::{ReadyUpdate, UpdateStatusShown, UpdatesShown};
+pub use venue::{
+    ChargePeriod, CheckedChargeAmount, DateTaken, FixedChargeAmountAddition, FixedChargeCreation,
+    FixedChargeRenaming, HeldStanding, HoursCorrection, HoursSetting, RateCorrection, RateSetting,
+    RefusedField, ShownFixedCharge, ShownFixedChargeAmount, ShownFixedCharges, ShownHours,
+    ShownProductionHours, ShownRate, ShownTargetHourlyRate, ShownTimeZone, ShownVenue,
+    ShownWorkSettings, ShownWorkshopHourlyCost, TypedChargeAmount, VenueChange,
+};

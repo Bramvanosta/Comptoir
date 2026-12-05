@@ -49,7 +49,7 @@ impl VenueBuilder {
 /// The venue kept in memory, as the units committed it: none until one is added.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InMemoryVenue {
-    venue: Option<Venue>,
+    pub(super) venue: Option<Venue>,
 }
 
 impl InMemoryVenue {

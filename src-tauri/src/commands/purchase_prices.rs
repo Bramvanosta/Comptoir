@@ -6,7 +6,7 @@ use std::fmt::Display;
 
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
-    Amount, Sign, shown_amount, shown_amount_value, shown_day, shown_day_of_the_year, typed_day,
+    Amount, Sign, shown_amount, shown_amount_value, shown_day, shown_day_of_the_year,
 };
 use comptoir_purchasing::{
     self as purchasing, AddPurchasePriceOutcome, AddPurchasePricePorts, AddPurchasePriceRequest,
@@ -17,7 +17,7 @@ use comptoir_purchasing::{
 };
 use uuid::Uuid;
 
-use super::input::typed_amount;
+use super::input::{typed_amount, typed_date};
 use crate::contract::{
     DateAlreadyPriced, ErrorDto, OfferPurchasePrices, PriceStanding, PurchasePrice,
     PurchasePriceAddition, PurchasePriceCorrection, Ratio, ShownPurchasePrice, ShownPurchasePrices,
@@ -126,14 +126,7 @@ where
 {
     // The day is sent as typed, in French (`30 nov. 2026`, `30/11`) or as the wire writes it, and
     // read against today at the venue; a day left empty, or one no day is read from, is said so.
-    let date = typed_day(&addition.date, &ports.station_time.today()).map_err(|refusal| {
-        let reason = if addition.date.trim().is_empty() {
-            TypedRefusal::Empty
-        } else {
-            TypedRefusal::NotADay
-        };
-        ErrorDto::refused_as_typed("date", reason, &refusal.message)
-    })?;
+    let date = typed_date("date", &addition.date, &ports.station_time.today())?;
     let request = AddPurchasePriceRequest {
         offer_id: offer_id.into(),
         date,

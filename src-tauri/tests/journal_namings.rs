@@ -16,10 +16,16 @@ use comptoir_kernel::TimeZone;
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, CalendarDay, IdGenerator, Quantity, Ratio, Unit};
 use comptoir_lib::journal_to_read::OBJECT_NAMINGS;
-use comptoir_profitability::testing::InMemoryVenue;
+use comptoir_profitability::testing::{InMemoryVenue, InMemoryVenueSettings};
 use comptoir_profitability::{
-    ChangeVenuePorts, ChangeVenueRequest, MakeVenuePorts, MakeVenueRequest, VenueChange,
-    change_the_venue, make_the_venue,
+    AddFixedChargeAmountRequest, ChangeVenuePorts, ChangeVenueRequest, ChargePeriod,
+    CorrectTargetHourlyRateRequest, CreateFixedChargeRequest, FixedChargePorts,
+    FixedChargeWithIdsPorts, MakeVenuePorts, MakeVenueRequest, RemoveProductionHoursRequest,
+    RenameFixedChargeRequest, SetProductionHoursRequest, SetTargetHourlyRateRequest,
+    TypedFixedChargeAmount, VenueChange, WorkSettingPorts, WorkSettingWithIdsPorts,
+    add_fixed_charge_amount, change_the_venue, correct_target_hourly_rate, create_fixed_charge,
+    make_the_venue, remove_production_hours, rename_fixed_charge, set_production_hours,
+    set_target_hourly_rate,
 };
 use comptoir_purchasing::testing::InMemoryArticleUses;
 use comptoir_purchasing::testing::InMemoryPurchasing;
@@ -47,6 +53,7 @@ struct Contexts {
     purchasing: InMemoryWriteUnit<InMemoryPurchasing>,
     recipes: InMemoryWriteUnit<InMemoryRecipes>,
     venue: InMemoryWriteUnit<InMemoryVenue>,
+    settings: InMemoryWriteUnit<InMemoryVenueSettings>,
     ids: Arc<IdsInOrder>,
     station_time: FixedStationTime,
 }
@@ -61,7 +68,8 @@ fn contexts() -> Contexts {
     Contexts {
         purchasing: InMemoryWriteUnit::new(InMemoryPurchasing::default(), recorder.clone()),
         recipes: InMemoryWriteUnit::new(InMemoryRecipes::default(), recorder.clone()),
-        venue: InMemoryWriteUnit::new(InMemoryVenue::default(), recorder),
+        venue: InMemoryWriteUnit::new(InMemoryVenue::default(), recorder.clone()),
+        settings: InMemoryWriteUnit::new(InMemoryVenueSettings::default(), recorder),
         ids,
         station_time: FixedStationTime::at(now, 1),
     }
@@ -107,6 +115,7 @@ impl Contexts {
             .into_iter()
             .chain(self.recipes.recorded())
             .chain(self.venue.recorded())
+            .chain(self.settings.recorded())
             .map(|recorded| recorded.entry)
             .collect();
         entries.sort_by_key(ChangeEntry::happened_at);
@@ -453,6 +462,137 @@ fn names_the_venue_by_its_name_once_it_has_one_and_by_none_as_the_core_made_it()
         [
             vec![named("venue", id, "Salon de thé exemple")],
             vec![unnamed]
+        ]
+    );
+}
+
+fn day(text: &str) -> CalendarDay {
+    CalendarDay::parse(text).expect("an example day")
+}
+
+/// CPT-12.8 AC4: a fixed charge is named by its name, an amount by its charge, as each was then,
+/// and a dated value of the target hourly rate or of the production hours by its day, a removed
+/// one too.
+#[test]
+fn cpt_12_8_ac4_names_a_charge_by_its_name_an_amount_by_its_charge_and_a_dated_value_by_its_day() {
+    let c = contexts();
+    let charge = done(at_once(create_fixed_charge(
+        FixedChargeWithIdsPorts {
+            writes: &c.settings,
+            ids: c.ids(),
+        },
+        CreateFixedChargeRequest {
+            name: "Loyer exemple".to_string(),
+            first_amount: TypedFixedChargeAmount {
+                date: day("2026-09-01"),
+                amount: Amount::of_cents(68000),
+                period: ChargePeriod::Month,
+            },
+            actor: person(),
+        },
+    )));
+    let first_amount = charge.amounts()[0].id();
+    done(at_once(rename_fixed_charge(
+        FixedChargePorts {
+            writes: &c.settings,
+        },
+        RenameFixedChargeRequest {
+            id: charge.id(),
+            name: "Loyer du laboratoire".to_string(),
+            actor: person(),
+        },
+    )));
+    let raised = done(at_once(add_fixed_charge_amount(
+        FixedChargeWithIdsPorts {
+            writes: &c.settings,
+            ids: c.ids(),
+        },
+        AddFixedChargeAmountRequest {
+            charge_id: charge.id(),
+            amount: TypedFixedChargeAmount {
+                date: day("2026-11-01"),
+                amount: Amount::of_cents(71450),
+                period: ChargePeriod::Month,
+            },
+            actor: person(),
+        },
+    )));
+    let rate = done(at_once(set_target_hourly_rate(
+        WorkSettingWithIdsPorts {
+            writes: &c.settings,
+            ids: c.ids(),
+        },
+        SetTargetHourlyRateRequest {
+            date: day("2026-11-01"),
+            amount: Amount::of_cents(2000),
+            actor: person(),
+        },
+    )));
+    done(at_once(correct_target_hourly_rate(
+        WorkSettingPorts {
+            writes: &c.settings,
+        },
+        CorrectTargetHourlyRateRequest {
+            id: rate.id(),
+            amount: Amount::of_cents(2100),
+            actor: person(),
+        },
+    )));
+    let hours = done(at_once(set_production_hours(
+        WorkSettingWithIdsPorts {
+            writes: &c.settings,
+            ids: c.ids(),
+        },
+        SetProductionHoursRequest {
+            date: day("2026-09-01"),
+            hours_per_week: Ratio::of(30, 1),
+            weeks_per_year: 46,
+            actor: person(),
+        },
+    )));
+    done(at_once(remove_production_hours(
+        WorkSettingPorts {
+            writes: &c.settings,
+        },
+        RemoveProductionHoursRequest {
+            id: hours.id(),
+            actor: person(),
+        },
+    )));
+
+    let page = c.listed();
+
+    assert_eq!(
+        names_of(&page, charge.id()),
+        [
+            vec![named("fixed-charge", charge.id(), "Loyer du laboratoire")],
+            vec![named("fixed-charge", charge.id(), "Loyer exemple")],
+        ]
+    );
+    assert_eq!(
+        names_of(&page, first_amount),
+        [vec![named("fixed-charge", charge.id(), "Loyer exemple")]]
+    );
+    assert_eq!(
+        names_of(&page, raised.id()),
+        [vec![named(
+            "fixed-charge",
+            charge.id(),
+            "Loyer du laboratoire"
+        )]]
+    );
+    assert_eq!(
+        names_of(&page, rate.id()),
+        [
+            vec![named("target-hourly-rate", rate.id(), "2026-11-01")],
+            vec![named("target-hourly-rate", rate.id(), "2026-11-01")],
+        ]
+    );
+    assert_eq!(
+        names_of(&page, hours.id()),
+        [
+            vec![named("production-hours", hours.id(), "2026-09-01")],
+            vec![named("production-hours", hours.id(), "2026-09-01")],
         ]
     );
 }

@@ -101,3 +101,59 @@ fn the_windows_are_allowed_the_commands_of_the_bindings_the_print_and_the_drag_a
         "the capabilities of the windows allow exactly the commands of the bindings, the print and the drag"
     );
 }
+
+/// The commands of the venue and its settings (CPT-12.8), each with the keys of its arguments.
+const COMMANDS_OF_THE_VENUE: [(&str, &str); 18] = [
+    ("read_venue", ""),
+    ("change_venue", "{ change }"),
+    ("list_time_zones", ""),
+    ("read_work_settings", ""),
+    ("set_target_hourly_rate", "{ setting }"),
+    ("correct_target_hourly_rate", "{ id, correction }"),
+    ("remove_target_hourly_rate", "{ id }"),
+    ("set_production_hours", "{ setting }"),
+    ("correct_production_hours", "{ id, correction }"),
+    ("remove_production_hours", "{ id }"),
+    ("list_fixed_charges", ""),
+    ("create_fixed_charge", "{ creation }"),
+    ("rename_fixed_charge", "{ id, renaming }"),
+    ("delete_fixed_charge", "{ id }"),
+    ("add_fixed_charge_amount", "{ chargeId, addition }"),
+    (
+        "correct_fixed_charge_amount",
+        "{ chargeId, id, correction }",
+    ),
+    ("remove_fixed_charge_amount", "{ chargeId, id }"),
+    ("check_fixed_charge_amount", "{ amount }"),
+];
+
+/// CPT-12.8 AC5: the bindings carry each command of the venue and its settings with the keys of
+/// its arguments, and the types of what they answer and refuse.
+#[test]
+fn cpt_12_8_ac5_the_bindings_carry_the_commands_of_the_venue_with_their_arguments_and_their_types()
+{
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for (command, arguments) in COMMANDS_OF_THE_VENUE {
+        let call = if arguments.is_empty() {
+            format!("__TAURI_INVOKE(\"{command}\", undefined, options)")
+        } else {
+            format!("__TAURI_INVOKE(\"{command}\", {arguments}, options)")
+        };
+        assert!(bindings.contains(&call), "the bindings do not call {call}");
+    }
+    for name in [
+        "export type ShownVenue",
+        "export type ShownWorkSettings",
+        "export type ShownFixedCharges",
+        "export type CheckedChargeAmount",
+        "export type ChargePeriod = \"month\" | \"year\"",
+        "\"fixed_charge_name_already_used\"",
+        "\"date_already_has_a_value\"",
+    ] {
+        assert!(bindings.contains(name), "the bindings do not carry {name}");
+    }
+}

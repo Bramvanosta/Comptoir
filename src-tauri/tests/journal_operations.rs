@@ -154,7 +154,7 @@ fn assistant_actor() -> Value {
 }
 
 fn system_actor() -> Value {
-    json!({ "kind": "system", "key": "system:import", "name": "import" })
+    json!({ "kind": "system", "key": "system:import", "name": "import", "nameShown": "Import" })
 }
 
 fn invalid(field: &str, message: &str) -> Value {
@@ -976,6 +976,7 @@ async fn ac4_writes_the_heading_of_a_step_the_period_of_a_detail_and_sans_nom() 
             "supplier": "sans nom",
             "recipe": recipe,
             "component": component,
+            "charge": "sans nom",
         })
     };
     assert_eq!(
@@ -1222,4 +1223,168 @@ async fn ac3_an_entry_from_a_photo_opens_its_detail_with_depuis_une_photo() {
         .map(|change| change["source"].clone())
         .collect();
     assert_eq!(sources, vec![Value::Null, json!("photo"), json!("photo")]);
+}
+
+const CHARGE: &str = "00000000-0000-4000-8000-0000000000c1";
+const CHARGE_AMOUNT: &str = "00000000-0000-4000-8000-0000000000c2";
+const RATE: &str = "00000000-0000-4000-8000-0000000000c3";
+const HOURS: &str = "00000000-0000-4000-8000-0000000000c4";
+const VENUE: &str = "00000000-0000-4000-8000-0000000000c5";
+
+/// CPT-12.8 AC4: a change of the venue, of a fixed charge, of an amount of a charge, of a target
+/// hourly rate and of production hours is each said by its own sentences, named (a charge by its
+/// name, an amount by its charge, a dated value by its day as a sentence says it, the venue by its
+/// name or `sans nom`) and its detail written; the system that made the venue is said in French.
+#[tokio::test]
+async fn cpt_12_8_ac4_each_change_of_the_venue_and_its_settings_is_named_and_said() {
+    let opening = Actor::System {
+        name: "opening".to_string(),
+    };
+    let made = a_change_entry()
+        .with_id(entry_id(0x7ff))
+        .by(&opening)
+        .at(time("2026-12-01T07:59:00Z"))
+        .of_object("venue", VENUE)
+        .creating([
+            FieldChange::created("name", Value::Null),
+            FieldChange::created("timeZone", json!("Europe/Paris")),
+            FieldChange::created("subjectToVat", json!(true)),
+        ])
+        .build();
+    let changes = vec![
+        (
+            "venue",
+            VENUE,
+            vec![FieldChange::changed(
+                "name",
+                Value::Null,
+                json!("P\u{E2}tisserie exemple"),
+            )],
+            "changed",
+        ),
+        (
+            "fixed-charge",
+            CHARGE,
+            vec![FieldChange::created(
+                "name",
+                json!("Entretien des machines"),
+            )],
+            "created",
+        ),
+        (
+            "fixed-charge-amount",
+            CHARGE_AMOUNT,
+            vec![
+                FieldChange::created("chargeId", json!(CHARGE)),
+                FieldChange::created("date", json!("2026-12-01")),
+                FieldChange::created("amount", ratio("420", "1")),
+                FieldChange::created("period", json!("year")),
+            ],
+            "created",
+        ),
+        (
+            "fixed-charge-amount",
+            CHARGE_AMOUNT,
+            vec![
+                FieldChange::changed("amount", ratio("420", "1"), ratio("40", "1")),
+                FieldChange::changed("period", json!("year"), json!("month")),
+            ],
+            "changed",
+        ),
+        (
+            "target-hourly-rate",
+            RATE,
+            vec![
+                FieldChange::created("date", json!("2026-11-01")),
+                FieldChange::created("amount", ratio("20", "1")),
+            ],
+            "created",
+        ),
+        (
+            "target-hourly-rate",
+            RATE,
+            vec![FieldChange::changed(
+                "amount",
+                ratio("20", "1"),
+                ratio("21", "1"),
+            )],
+            "changed",
+        ),
+        (
+            "production-hours",
+            HOURS,
+            vec![
+                FieldChange::deleted("date", json!("2026-09-01")),
+                FieldChange::deleted("hoursPerWeek", ratio("30", "1")),
+                FieldChange::deleted("weeksPerYear", json!(46)),
+            ],
+            "deleted",
+        ),
+    ];
+    let mut entries = vec![made];
+    entries.extend(entries_on("2026-12-01", 0x800, changes));
+    let journal = InMemory::holding(entries);
+
+    let page = journal.shown(json!({})).await;
+
+    let euros = |amount: &str| format!("{amount}\u{A0}\u{20AC}");
+    let said: Vec<Value> = every(&page, "said");
+    let objects: Vec<Value> = every(&page, "namesShown")
+        .iter()
+        .map(|names| json!([names["name"], names["charge"]]))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "productionHours",
+            "targetHourlyRate",
+            "targetHourlyRate",
+            "fixedChargeAmount",
+            "fixedChargeAmount",
+            "fixedCharge",
+            "venue",
+            "venue",
+        ]
+        .map(|said| json!(said))
+    );
+    assert_eq!(
+        objects,
+        [
+            json!(["1er sept. 2026", "sans nom"]),
+            json!(["1er nov. 2026", "sans nom"]),
+            json!(["1er nov. 2026", "sans nom"]),
+            json!(["sans nom", "Entretien des machines"]),
+            json!(["sans nom", "Entretien des machines"]),
+            json!(["Entretien des machines", "Entretien des machines"]),
+            json!(["P\u{E2}tisserie exemple", "sans nom"]),
+            json!(["sans nom", "sans nom"]),
+        ]
+    );
+    assert_eq!(
+        every(&page, "detailShown"),
+        [
+            json!("30 h par semaine, 46 semaines par an."),
+            json!(format!("{} devient {}.", euros("20,00"), euros("21,00"))),
+            json!(format!("{}.", euros("20,00"))),
+            json!(format!(
+                "{} par an devient {} par mois.",
+                euros("420,00"),
+                euros("40,00")
+            )),
+            json!(format!(
+                "{} par an, \u{E0} partir du 1er d\u{E9}c. 2026.",
+                euros("420,00")
+            )),
+            Value::Null,
+            json!(format!(
+                "Nom{NARROW}: rien devient P\u{E2}tisserie exemple."
+            )),
+            json!(format!(
+                "Fuseau horaire{NARROW}: Europe/Paris, Assujettie \u{E0} la TVA{NARROW}: oui."
+            )),
+        ]
+    );
+    let actor = every(&page, "actor").last().cloned().expect("an actor");
+    assert_eq!(actor["nameShown"], json!("Ouverture"));
+    assert_eq!(actor["name"], json!("opening"));
 }

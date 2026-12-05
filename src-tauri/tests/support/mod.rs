@@ -1,7 +1,8 @@
 //! The stations the operations of Purchasing are tested on: Purchasing in
 //! memory, as the route tests of the TypeScript kept their ports, and Purchasing on SQLite, as the
 //! application composes it; what writes their examples (an offer, a price), and the arguments of
-//! a command read from the JSON a route took.
+//! a command read from the JSON a route took; the venue and its settings in memory and on SQLite,
+//! and the settings of the venue of the mockup of Établissement, written through the operations.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -14,10 +15,19 @@ use comptoir_journal::{
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, IdGenerator, Quantity, Ratio, TimeZone, Unit};
 use comptoir_lib::adapters::UuidV7Generator;
+use comptoir_lib::commands::{
+    add_fixed_charge_amount_inner, create_fixed_charge_inner, set_production_hours_inner,
+    set_target_hourly_rate_inner,
+};
+use comptoir_lib::contract::ShownFixedCharges;
 use comptoir_lib::purchasing::{
     Purchasing, PurchasingPorts, PurchasingUnit, WhatUsesAnArticle, WhereAnArticleIsUsed,
 };
-use comptoir_lib::venue::VenueMakingPorts;
+use comptoir_lib::venue::{
+    MADE_AT_THE_OPENING, VenueMakingPorts, VenueSettings, VenueSettingsPorts, VenueSettingsUnit,
+    venue_made_when_none,
+};
+use comptoir_profitability::testing::{InMemoryVenue, InMemoryVenueSettings, a_venue};
 use comptoir_profitability::{
     AddFixedChargeAmountRequest, ChargePeriod, CreateFixedChargeRequest, FixedCharge,
     FixedChargeReading, FixedChargeWithIdsPorts, History, ProductionHours,
@@ -35,7 +45,7 @@ use comptoir_purchasing::{
 use comptoir_sqlite::{Database, SqliteReadUnit, SqliteWriteUnit};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -432,4 +442,285 @@ pub async fn settings_of_the_venue(database: &Database) -> SettingsOfTheVenue {
             .await
             .expect("the production hours"),
     }
+}
+
+/// The time of the cases of the venue: 1 December 2026 at 10:00 in Paris, one hour ahead of UTC,
+/// the day the mockup of Établissement reads its settings on.
+pub const FIRST_OF_DECEMBER: &str = "2026-12-01T09:00:00Z";
+
+/// The venue and its settings in memory: their stores behind one write unit, the venue made in
+/// Paris without a name, its entries at the time given under identifiers of their own, the objects
+/// under `ExampleIds`, every write by the person at the station.
+pub struct VenueInMemory {
+    pub unit: InMemoryWriteUnit<InMemoryVenueSettings>,
+    ids: ExampleIds,
+    pub station_time: FixedStationTime,
+    actor: Actor,
+}
+
+impl VenueInMemory {
+    /// The venue at `now`, in Paris, one hour ahead of UTC in winter.
+    pub fn at(now: &str) -> Self {
+        let recorder = ChangeRecorder::new(
+            Arc::new(FixedClock::at(time(now))),
+            Arc::new(IdsInOrder::default()),
+            example_station(),
+        );
+        let stores = InMemoryVenueSettings {
+            venue: InMemoryVenue::holding(a_venue().build()),
+            ..InMemoryVenueSettings::default()
+        };
+        Self {
+            unit: InMemoryWriteUnit::new(stores, recorder),
+            ids: ExampleIds::default(),
+            station_time: FixedStationTime::at(time(now), 1),
+            actor: Actor::Person,
+        }
+    }
+
+    pub fn ports(&self) -> VenueSettingsPorts<'_, InMemoryWriteUnit<InMemoryVenueSettings>> {
+        VenueSettingsPorts {
+            unit: &self.unit,
+            ids: &self.ids,
+            station_time: &self.station_time,
+            actor: &self.actor,
+        }
+    }
+
+    /// The entries of the change journal, in the order of their recording.
+    pub fn entries(&self) -> Vec<RecordedEntry> {
+        self.unit.recorded()
+    }
+}
+
+/// The venue and its settings on the SQLite of a temporary folder, composed as the application
+/// composes them (the person at the station their actor), the venue made at the opening in Paris,
+/// at the time given, one hour ahead of UTC.
+pub struct VenueOnSqlite {
+    pub venue: VenueSettings,
+    pub database: Database,
+    _folder: TempDir,
+}
+
+impl VenueOnSqlite {
+    pub async fn at(now: &str) -> Self {
+        let folder = TempDir::new().expect("a temporary folder");
+        let database = Database::open(folder.path()).await.expect("the database");
+        let station = database
+            .station(&UuidV7Generator)
+            .await
+            .expect("the station");
+        let zone = the_systems_zone();
+        venue_made_when_none(&database, station, MADE_AT_THE_OPENING, venue_making(&zone))
+            .await
+            .expect("the venue");
+        let venue = VenueSettings::of_the_person_at_the_station(
+            &database,
+            station,
+            Arc::new(FixedClock::at(time(now))),
+            Arc::new(UuidV7Generator),
+            Arc::new(FixedStationTime::at(time(now), 1)),
+        );
+        Self {
+            venue,
+            database,
+            _folder: folder,
+        }
+    }
+
+    pub async fn ports(&self) -> VenueSettingsPorts<'_, SqliteWriteUnit> {
+        self.venue.ports().await
+    }
+
+    /// How many entries the change journal holds.
+    pub async fn entries(&self) -> i64 {
+        sqlx::query_scalar("SELECT COUNT(*) FROM change_entry")
+            .fetch_one(self.database.pool())
+            .await
+            .expect("the entries")
+    }
+}
+
+/// The settings of the venue of the mockup of Établissement, typed as a person types them through
+/// the operations: a target hourly rate of 18,00 € from 1 September 2026 then 20,00 € from 1
+/// November, 30 hours a week over 46 weeks from 1 September, and seven fixed charges of 1 035 € a
+/// month on 1 December, the bank's 90 € until 31 October and 100 € from 1 November. Gives the
+/// charges as the last write answers them.
+pub async fn the_settings_of_the_mockup<U, E>(
+    ports: &VenueSettingsPorts<'_, U>,
+) -> ShownFixedCharges
+where
+    U: VenueSettingsUnit<E>,
+    E: std::fmt::Display,
+{
+    let rate = |date: &str, amount: &str| json!({ "date": date, "amount": amount });
+    for (date, amount) in [("1er sept. 2026", "18,00"), ("1er nov. 2026", "20,00 €")] {
+        set_target_hourly_rate_inner(ports, arguments(rate(date, amount)))
+            .await
+            .unwrap_or_else(|e| panic!("{e:?}"));
+    }
+    let hours = json!({ "date": "2026-09-01", "hoursPerWeek": "30", "weeksPerYear": "46" });
+    set_production_hours_inner(ports, arguments(hours))
+        .await
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let mut charges = None;
+    for (name, amount, period) in [
+        ("Loyer du laboratoire", "680,00", "month"),
+        ("Assurance", "576,00", "year"),
+        ("Expert-comptable", "1 140,00", "year"),
+        ("\u{C9}lectricit\u{E9}", "55,00", "month"),
+        ("Eau", "22,00", "month"),
+        ("Abonnements", "35,00", "month"),
+        ("Banque et terminal", "90,00", "month"),
+    ] {
+        let creation =
+            json!({ "name": name, "amount": amount, "period": period, "date": "1er sept. 2026" });
+        charges = Some(
+            create_fixed_charge_inner(ports, arguments(creation))
+                .await
+                .unwrap_or_else(|e| panic!("{e:?}")),
+        );
+    }
+    let bank = charges
+        .expect("the charges")
+        .charges
+        .into_iter()
+        .find(|charge| charge.name == "Banque et terminal")
+        .expect("the bank");
+    let raised = json!({ "amount": "100,00", "period": "month", "date": "1er nov. 2026" });
+    add_fixed_charge_amount_inner(ports, id_of(&bank.id), arguments(raised))
+        .await
+        .unwrap_or_else(|e| panic!("{e:?}"))
+}
+
+// What French writes between the groups of digits, and before the symbol of the euro.
+pub const NARROW: &str = "\u{202F}";
+pub const EURO: &str = "\u{A0}\u{20AC}";
+
+/// An answer as JSON without the identifiers its objects were given, which differ from a station
+/// to another: what the screen shows.
+pub fn without_ids(mut value: Value) -> Value {
+    match &mut value {
+        Value::Object(fields) => {
+            fields.remove("id");
+            for field in fields.values_mut() {
+                *field = without_ids(field.take());
+            }
+        }
+        Value::Array(items) => {
+            for item in items.iter_mut() {
+                *item = without_ids(item.take());
+            }
+        }
+        _ => {}
+    }
+    value
+}
+
+/// The hourly cost of the workshop of the mockup on 1 December 2026: `9,00 €`, from 1 035 € of
+/// fixed charges a month and 115 hours of production.
+pub fn the_workshop_hourly_cost_of_the_mockup() -> Value {
+    json!({
+        "day": "2026-12-01",
+        "dayShown": "1er d\u{E9}c. 2026",
+        "perHour": format!("9,00{EURO}"),
+        "fixedChargesPerMonth": format!("1{NARROW}035{EURO}"),
+        "productionHoursPerMonth": "115 h",
+        "explanation": format!("1{NARROW}035{EURO} de charges fixes par mois \u{F7} 115 h de production"),
+        "missing": null,
+    })
+}
+
+/// The work of the venue of the mockup on 1 December 2026, as Établissement shows it, without
+/// the identifiers.
+pub fn the_work_settings_of_the_mockup() -> Value {
+    json!({
+        "day": "2026-12-01",
+        "targetHourlyRate": {
+            "amount": format!("20,00{EURO}"),
+            "values": [
+                {
+                    "date": "2026-11-01",
+                    "amount": format!("20,00{EURO}"),
+                    "value": "20,00",
+                    "label": format!("20,00{EURO} de l'heure"),
+                    "held": "depuis le 1er nov. 2026",
+                    "standing": "current",
+                },
+                {
+                    "date": "2026-09-01",
+                    "amount": format!("18,00{EURO}"),
+                    "value": "18,00",
+                    "label": format!("18,00{EURO} de l'heure"),
+                    "held": "du 1er sept. au 31 oct.",
+                    "standing": "past",
+                },
+            ],
+        },
+        "productionHours": {
+            "perMonth": "115 h",
+            "values": [{
+                "date": "2026-09-01",
+                "hoursPerWeek": "30",
+                "weeksPerYear": "46",
+                "label": "30 h par semaine, 46 semaines par an",
+                "held": "depuis le 1er sept. 2026",
+                "standing": "current",
+            }],
+        },
+        "workshopHourlyCost": the_workshop_hourly_cost_of_the_mockup(),
+    })
+}
+
+/// Each fixed charge of the mockup on 1 December 2026 as its line shows it: its name, what its
+/// line says beneath it and its amount per month, in the order of their names.
+pub fn the_charge_lines_of_the_mockup() -> Vec<(String, String, String)> {
+    let line = |name: &str, said: String, per_month: &str| {
+        (name.to_string(), said, format!("{per_month}{EURO}"))
+    };
+    vec![
+        line(
+            "Abonnements",
+            "depuis le 1er sept. 2026".to_string(),
+            "35,00",
+        ),
+        line("Assurance", format!("576,00{EURO} par an"), "48,00"),
+        line(
+            "Banque et terminal",
+            format!("depuis le 1er nov., 90{EURO} avant"),
+            "100,00",
+        ),
+        line("Eau", "depuis le 1er sept. 2026".to_string(), "22,00"),
+        line(
+            "\u{C9}lectricit\u{E9}",
+            "depuis le 1er sept. 2026".to_string(),
+            "55,00",
+        ),
+        line(
+            "Expert-comptable",
+            format!("1{NARROW}140,00{EURO} par an"),
+            "95,00",
+        ),
+        line(
+            "Loyer du laboratoire",
+            "depuis le 1er sept. 2026".to_string(),
+            "680,00",
+        ),
+    ]
+}
+
+/// The lines of the charges an answer shows: each one's name, what its line says and its amount
+/// per month.
+pub fn charge_lines(charges: &ShownFixedCharges) -> Vec<(String, String, String)> {
+    charges
+        .charges
+        .iter()
+        .map(|charge| {
+            (
+                charge.name.clone(),
+                charge.said.clone(),
+                charge.per_month.clone(),
+            )
+        })
+        .collect()
 }

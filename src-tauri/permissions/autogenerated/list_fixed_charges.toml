@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-fixed-charges"
+description = "Enables the list_fixed_charges command without any pre-configured scope."
+commands.allow = ["list_fixed_charges"]
+
+[[permission]]
+identifier = "deny-list-fixed-charges"
+description = "Denies the list_fixed_charges command without any pre-configured scope."
+commands.deny = ["list_fixed_charges"]
