@@ -28,14 +28,18 @@ pub use work_settings::{
 };
 
 use std::collections::HashMap;
-use std::convert::Infallible;
 
+use comptoir_journal::testing::InMemoryFailure;
+use comptoir_kernel::StationTime;
+
+use crate::application::full_costs::FullCostPorts;
 use crate::application::recipe_costs::{ArticlesToCost, RecipeCostPorts, RecipesToCost};
 use crate::domain::RecipeId;
 use crate::domain::material_cost::{ArticleToCost, ComponentToCost, RecipeToCost};
 
 /// What the costs of the recipes read, kept in memory: the recipes and the articles given, the
-/// latter with their prices of one day. Never fails.
+/// latter with their prices of one day. Never fails, its error that of the other stores in memory,
+/// so that it is read beside them (`FullCostPorts`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InMemoryCostsToRead {
     recipes: Vec<RecipeToCost>,
@@ -52,6 +56,23 @@ impl InMemoryCostsToRead {
         RecipeCostPorts {
             recipes: self,
             articles: self,
+        }
+    }
+
+    /// The ports of the full costs on what is kept and on the settings of a venue, the stores in
+    /// memory of the venue settings for example, today read from the time given.
+    pub fn full_cost_ports<'a, V>(
+        &'a self,
+        venue: &'a V,
+        station_time: &'a dyn StationTime,
+    ) -> FullCostPorts<'a, Self, Self, V, V, V> {
+        FullCostPorts {
+            recipes: self,
+            articles: self,
+            charges: venue,
+            settings: venue,
+            kwh_prices: venue,
+            station_time,
         }
     }
 
@@ -93,24 +114,24 @@ impl InMemoryCostsToRead {
 }
 
 impl RecipesToCost for InMemoryCostsToRead {
-    type Error = Infallible;
+    type Error = InMemoryFailure;
 
-    async fn every_recipe_to_cost(&self) -> Result<Vec<RecipeToCost>, Infallible> {
+    async fn every_recipe_to_cost(&self) -> Result<Vec<RecipeToCost>, InMemoryFailure> {
         Ok(self.recipes.clone())
     }
 
     async fn recipe_to_cost_with_every_recipe_below(
         &self,
         id: RecipeId,
-    ) -> Result<Option<Vec<RecipeToCost>>, Infallible> {
+    ) -> Result<Option<Vec<RecipeToCost>>, InMemoryFailure> {
         Ok(self.with_every_recipe_below(id))
     }
 }
 
 impl ArticlesToCost for InMemoryCostsToRead {
-    type Error = Infallible;
+    type Error = InMemoryFailure;
 
-    async fn every_article_to_cost(&self) -> Result<Vec<ArticleToCost>, Infallible> {
+    async fn every_article_to_cost(&self) -> Result<Vec<ArticleToCost>, InMemoryFailure> {
         Ok(self.articles.clone())
     }
 }

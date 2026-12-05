@@ -13,7 +13,9 @@
 # products of a channel and the channels of a product through their ports; the VAT rate of a product
 # on a channel, of its own or the default of the channel, given and removed through their use
 # cases, and its price excluding tax; the packaging of a product on a channel, added, changed and
-# removed through their use cases, and the costs of the channel for one piece. Pure: no shell, no wire format, no
+# removed through their use cases, and the costs of the channel for one piece; the full cost of a
+# recipe, its four parts and its total with and without labour, and the use cases that read it
+# for one recipe and for every recipe. Pure: no shell, no wire format, no
 # I/O, no store and no other context (see tests/dependency_rules.rs); a recipe and an article are given to it in its own words, through
 # the ports of the recipes and the articles to cost, which the app crate composes from Recipes and
 # Purchasing.
@@ -48,5 +50,6 @@ comptoir-profitability = { path = ".", features = ["test-support"] }
 comptoir-journal = { workspace = true, features = ["test-support"] }
 # The example data and its reference cases, computed line by line (tests/material_cost.rs).
 comptoir-example-data = { path = "../example-data" }
-# The properties of the material cost (tests/material_cost_properties.rs).
+# The properties of the material cost and of the full cost (tests/material_cost_properties.rs,
+# tests/full_cost_properties.rs).
 proptest = { workspace = true }
