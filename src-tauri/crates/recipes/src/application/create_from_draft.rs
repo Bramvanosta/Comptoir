@@ -1,18 +1,21 @@
-//! The creation of a recipe from its draft (CPT-24.6): the recipe, its components and its steps,
-//! each through the rules of a recipe typed by hand, written by a work the caller runs inside a
-//! unit of its own, beside the articles it creates in the same unit. Recipes never names
-//! Purchasing: the app crate composes the two in one unit.
+//! The creation of a recipe from its draft (CPT-24.6): the category the reading proposed when it
+//! is new, the recipe, its components and its steps, each through the rules of one typed by hand,
+//! written by a work the caller runs inside a unit of its own, beside the articles it creates in
+//! the same unit. Recipes never names Purchasing: the app crate composes the two in one unit.
 
 use comptoir_journal::Entries;
-use comptoir_kernel::{IdGenerator, Quantity, Refusal};
+use comptoir_kernel::{IdGenerator, Quantity, Refusal, folded_for_a_search};
 
-use super::category_ports::CategoryRepository;
+use super::category_ports::{CategoryAddition, CategoryRepository};
+use super::category_writes::category_created;
 use super::ingredient_ports::Ingredients;
 use super::recipe_ports::{RecipeAddition, RecipeRepository};
 use super::recipe_writes::{
     component_created, recipe_created, step_created, unknown_article_message,
     unknown_recipe_message,
 };
+use crate::domain::category::{Category, CategoryId};
+use crate::domain::category_order::CategoryOrder;
 use crate::domain::ingredient::ArticleId;
 use crate::domain::recipe::{
     ComponentAddingOutcome, ComponentAddition, NestedRecipeAddingOutcome, NestedRecipeAddition,
@@ -35,10 +38,14 @@ pub struct DraftLineToCreate {
     pub note: Option<String>,
 }
 
-/// The draft as the person kept it: the recipe, its lines and its steps, in their order.
+/// The draft as the person kept it: the recipe, the new category it is put in, when it is one,
+/// its lines and its steps, in their order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DraftToCreate {
     pub recipe: RecipeDescription,
+    /// A category to create with the recipe and to put it in, its place given by the unit; a
+    /// category of that name, folded, is taken instead.
+    pub new_category: Option<Category>,
     pub lines: Vec<DraftLineToCreate>,
     pub steps: Vec<StepContent>,
 }
@@ -56,6 +63,9 @@ pub enum DraftLineOutcome {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DraftOutcome {
     Recipe(RecipeOutcome),
+    /// `name_already_used`: the new category's name is another category's, whatever the case of
+    /// its letters, which the unit did not find folded; only a fault of the stores meets it.
+    CategoryNameAlreadyUsed,
     /// `name_already_used`: a recipe has the name, whatever the case of its letters.
     NameAlreadyUsed,
     Line {
@@ -84,9 +94,19 @@ where
     S: RecipeRepository + CategoryRepository<Error = <S as RecipeRepository>::Error>,
     I: Ingredients<S, Error = <S as RecipeRepository>::Error>,
 {
+    let category_id = match &draft.new_category {
+        Some(defined) => match category_created_or_taken(stores, entries, defined).await? {
+            Some(id) => Some(id),
+            None => {
+                let message = format!("a category is already named {}", defined.name().value());
+                return Ok(refused(DraftOutcome::CategoryNameAlreadyUsed, message));
+            }
+        },
+        None => draft.recipe.category_id,
+    };
     // The category the draft is put in gives the recipe its icon when its name suggests none; one
     // no longer kept gives none, and the foreign key refuses the recipe as before.
-    let category_icon = match draft.recipe.category_id {
+    let category_icon = match category_id {
         Some(id) => stores
             .find_category_kept_from_deletion(id)
             .await?
@@ -94,6 +114,7 @@ where
         None => None,
     };
     let description = RecipeDescription {
+        category_id,
         category_icon,
         ..draft.recipe.clone()
     };
@@ -196,6 +217,30 @@ where
         entries.record(step_created(id, &step));
     }
     Ok(Ok(read_for_a_change(stores, id).await?))
+}
+
+/// The identifier of the category of the station whose name, folded, is the new one's; or else of
+/// the new one, placed last of the order, kept and recorded created. None when the stores refuse
+/// its name all the same.
+async fn category_created_or_taken<S: CategoryRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    defined: &Category,
+) -> Result<Option<CategoryId>, S::Error> {
+    let listed = stores.list_categories_for_change().await?;
+    let folded = folded_for_a_search(defined.name().value());
+    if let Some(existing) = listed.iter().find(|category| {
+        category.name().folded() == defined.name().folded()
+            || folded_for_a_search(category.name().value()) == folded
+    }) {
+        return Ok(Some(existing.id()));
+    }
+    let category = CategoryOrder::of(listed).place_last(defined);
+    if stores.add_category(&category).await? != CategoryAddition::Added {
+        return Ok(None);
+    }
+    entries.record(category_created(&category));
+    Ok(Some(category.id()))
 }
 
 /// The recipe this unit kept, read for a change.

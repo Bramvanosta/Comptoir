@@ -51,6 +51,7 @@ async fn ac4_the_fictional_sheet_is_read_with_its_name_its_lines_and_its_steps()
     let names = NamesKnown {
         articles: vec!["Farine T55".to_string(), "Sucre semoule".to_string()],
         recipes: Vec::new(),
+        categories: vec!["Biscuits".to_string()],
     };
 
     let sheet = read_recipe_sheet(&reading, prepared.jpeg(), &names)
@@ -58,7 +59,7 @@ async fn ac4_the_fictional_sheet_is_read_with_its_name_its_lines_and_its_steps()
         .expect("a sheet");
 
     println!("{sheet:#?}");
-    assert_eq!(sheet.name.as_deref(), Some("Cake citron pavot"));
+    assert_eq!(sheet.name.kept(), Some("Cake citron pavot"));
     assert_eq!(sheet.lines.len(), 7);
     assert_eq!(sheet.steps.len(), 3);
 }

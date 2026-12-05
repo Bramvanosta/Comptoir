@@ -11,8 +11,10 @@ use comptoir_kernel::{Quantity, Unit};
 use comptoir_lib::commands::draft_of_a_sheet_inner;
 use comptoir_purchasing::ArticleType;
 use comptoir_purchasing::testing::an_article;
-use comptoir_recipes::testing::a_recipe;
-use comptoir_recipes::{LineAsRead, PhotoShows, SheetAsRead, StepAsRead};
+use comptoir_recipes::testing::{a_category, a_recipe};
+use comptoir_recipes::{
+    ApplianceAsRead, LineAsRead, PhotoShows, ReadAndProposed, SheetAsRead, StepAsRead, TimeAsRead,
+};
 use costs_support::{Kept, Station};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -21,6 +23,7 @@ const FLOUR: u128 = 0x101;
 const EGGS: u128 = 0x102;
 const BOX: u128 = 0x103;
 const LEMON_CURD: u128 = 0x201;
+const BISCUITS: u128 = 0x301;
 
 fn example_id(last: u128) -> Uuid {
     Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0000 | last)
@@ -37,7 +40,8 @@ fn article(kept: Kept, last: u128, name: &str, r#type: ArticleType) -> Kept {
     )
 }
 
-/// A station with flour and whole eggs dosed in grams, a cake box, and a lemon curd.
+/// A station with flour and whole eggs dosed in grams, a cake box, a lemon curd, and the category
+/// Biscuits.
 fn station() -> Station {
     let kept = article(
         Kept::default(),
@@ -52,7 +56,13 @@ fn station() -> Station {
         .named("Crème citron")
         .yielding(Quantity::of(1, Unit::Kilogram), None)
         .build();
-    kept.holding_recipe(&curd).on("2026-12-03")
+    let biscuits = a_category()
+        .with_id(example_id(BISCUITS).into())
+        .named("Biscuits")
+        .build();
+    kept.holding_recipe(&curd)
+        .holding_category(&biscuits)
+        .on("2026-12-03")
 }
 
 fn line(written: &str, quantity: &str, unit: &str, name: &str) -> LineAsRead {
@@ -61,28 +71,43 @@ fn line(written: &str, quantity: &str, unit: &str, name: &str) -> LineAsRead {
         written: written.to_string(),
         quantity: given(quantity),
         unit: given(unit),
-        name: given(name),
+        name: ReadAndProposed {
+            written: given(name),
+            proposed: None,
+        },
         note: None,
         is_legible: true,
     }
 }
 
-fn step(text: &str, times: &[&str]) -> StepAsRead {
+fn step(text: &str) -> StepAsRead {
     StepAsRead {
-        text: text.to_string(),
-        times: times.iter().map(ToString::to_string).collect(),
+        text: ReadAndProposed::as_written(text),
+        ..StepAsRead::default()
     }
+}
+
+fn time(written: &str, minutes: i64) -> Option<TimeAsRead> {
+    Some(TimeAsRead {
+        written: written.to_string(),
+        minutes,
+    })
 }
 
 /// The draft of the sheet of the cake on the station, as JSON.
 fn drafted(lines: Vec<LineAsRead>, steps: Vec<StepAsRead>) -> Value {
-    let sheet = SheetAsRead {
+    drafted_from(SheetAsRead {
         shows: PhotoShows::ARecipe,
-        name: Some("Cake citron pavot".to_string()),
+        name: ReadAndProposed::as_written("Cake citron pavot"),
         r#yield: Some("Pour 2 cakes".to_string()),
+        category: None,
         lines,
         steps,
-    };
+    })
+}
+
+/// The draft of a sheet on the station, as JSON.
+fn drafted_from(sheet: SheetAsRead) -> Value {
     let station = station();
     let draft = at_once(draft_of_a_sheet_inner(&station.ports(), &sheet)).expect("a draft");
     serde_json::to_value(draft).expect("JSON")
@@ -107,6 +132,7 @@ fn ac1_a_line_the_search_answers_alone_is_that_article_in_the_quantity_read_with
                 "name": "Farine T55",
                 "icon": "farine",
             },
+            "isInterpreted": false,
             "quantity": grams("250"),
             "unitWritten": null,
             "note": null,
@@ -115,6 +141,8 @@ fn ac1_a_line_the_search_answers_alone_is_that_article_in_the_quantity_read_with
         })
     );
     assert_eq!(draft["name"], "Cake citron pavot");
+    assert_eq!(draft["nameReadShown"], Value::Null);
+    assert_eq!(draft["category"], Value::Null);
     assert_eq!(draft["linesToReview"], 0);
     assert_eq!(draft["linesToReviewShown"], Value::Null);
 }
@@ -141,7 +169,7 @@ fn a_line_named_as_a_recipe_is_that_recipe_with_its_icon_and_a_packaging_is_neve
     );
     assert_eq!(
         draft["lines"][1]["content"],
-        json!({ "kind": "new_ingredient", "name": "boîte à cake", "unit": "piece", "icon": "boite" })
+        json!({ "kind": "new_ingredient", "name": "Boîte à cake", "unit": "piece", "icon": "boite" })
     );
 }
 
@@ -161,9 +189,9 @@ fn ac2_a_line_of_nothing_known_is_a_new_ingredient_in_the_unit_read_with_the_ico
     assert_eq!(
         contents,
         vec![
-            &json!({ "kind": "new_ingredient", "name": "graines de pavot", "unit": "gram", "icon": "nut" }),
-            &json!({ "kind": "new_ingredient", "name": "lait entier", "unit": "millilitre", "icon": "milk" }),
-            &json!({ "kind": "new_ingredient", "name": "citrons jaunes", "unit": "piece", "icon": "citron" }),
+            &json!({ "kind": "new_ingredient", "name": "Graines de pavot", "unit": "gram", "icon": "nut" }),
+            &json!({ "kind": "new_ingredient", "name": "Lait entier", "unit": "millilitre", "icon": "milk" }),
+            &json!({ "kind": "new_ingredient", "name": "Citrons jaunes", "unit": "piece", "icon": "citron" }),
         ]
     );
     assert_eq!(
@@ -224,9 +252,21 @@ fn ac4_the_yield_and_the_times_are_read_and_a_time_unread_is_left_empty() {
     let draft = drafted(
         vec![],
         vec![
-            step("Blanchir les oeufs et le sucre.", &["10 min"]),
-            step("Cuire.", &["45 min four ventilé"]),
-            step("Laisser reposer.", &["une nuit"]),
+            StepAsRead {
+                working: time("10 min", 10),
+                ..step("Blanchir les oeufs et le sucre.")
+            },
+            StepAsRead {
+                appliance: Some(ApplianceAsRead {
+                    name: "Four ventilé".to_string(),
+                    time: time("45 min", 45).expect("a time"),
+                }),
+                ..step("Cuire.")
+            },
+            StepAsRead {
+                resting: time("une nuit", 720),
+                ..step("Laisser reposer.")
+            },
         ],
     );
 
@@ -238,12 +278,123 @@ fn ac4_the_yield_and_the_times_are_read_and_a_time_unread_is_left_empty() {
             "noun": "cakes",
         })
     );
+    let none = json!({
+        "textReadShown": null,
+        "workingMinutes": null,
+        "workingShown": null,
+        "restingMinutes": null,
+        "restingShown": null,
+        "appliance": null,
+    });
+    let with = |text: &str, more: Value| {
+        let mut step = none.clone();
+        step["text"] = json!(text);
+        for (key, value) in more.as_object().expect("an object") {
+            step[key] = value.clone();
+        }
+        step
+    };
     assert_eq!(
         draft["steps"],
         json!([
-            { "text": "Blanchir les oeufs et le sucre.", "workingMinutes": 10, "workingShown": "10 min", "appliance": null },
-            { "text": "Cuire.", "workingMinutes": null, "workingShown": null, "appliance": { "name": "Four ventilé", "minutes": 45, "timeShown": "45 min" } },
-            { "text": "Laisser reposer.", "workingMinutes": null, "workingShown": null, "appliance": null },
+            with(
+                "Blanchir les oeufs et le sucre.",
+                json!({ "workingMinutes": 10, "workingShown": "10 min" })
+            ),
+            with(
+                "Cuire.",
+                json!({ "appliance": { "name": "Four ventilé", "minutes": 45, "timeShown": "45 min" } })
+            ),
+            with("Laisser reposer.", json!({})),
         ])
+    );
+}
+
+/// A fictional brioche written short, as the reading reads it and proposes it.
+fn the_brioche(category: &str) -> SheetAsRead {
+    SheetAsRead {
+        shows: PhotoShows::ARecipe,
+        name: ReadAndProposed::proposing("Recette brioche", "Brioche"),
+        r#yield: None,
+        category: Some(category.to_string()),
+        lines: vec![LineAsRead {
+            name: ReadAndProposed::proposing("farine", "Farine T55"),
+            note: Some("dont 25 g mis de côté".to_string()),
+            ..line("500 g farine, → 25g (475g restants)", "500", "g", "farine")
+        }],
+        steps: vec![
+            StepAsRead {
+                text: ReadAndProposed::proposing(
+                    "laisser pousser 1h à 1h15 a température",
+                    "Laisser pousser 1 h à 1 h 15 à température ambiante.",
+                ),
+                resting: time("1h à 1h15", 75),
+                ..StepAsRead::default()
+            },
+            StepAsRead {
+                text: ReadAndProposed::proposing(
+                    "petrir encore 8 a 12 min",
+                    "Pétrir encore 8 à 12 min.",
+                ),
+                appliance: Some(ApplianceAsRead {
+                    name: "pétrin".to_string(),
+                    time: time("8 a 12 min", 12).expect("a time"),
+                }),
+                ..StepAsRead::default()
+            },
+        ],
+    }
+}
+
+#[test]
+fn recette_rc5_entries_9_10_and_13_what_differs_from_the_sheet_is_marked_and_what_was_read_quoted()
+{
+    let draft = drafted_from(the_brioche("Biscuits"));
+
+    assert_eq!(draft["name"], "Brioche");
+    assert_eq!(
+        draft["nameReadShown"],
+        "Lu «\u{202F}Recette brioche\u{202F}»"
+    );
+    assert_eq!(draft["lines"][0]["isInterpreted"], true);
+    assert_eq!(draft["lines"][0]["content"]["name"], "Farine T55");
+    assert_eq!(draft["lines"][0]["note"], "dont 25 g mis de côté");
+    assert_eq!(
+        draft["steps"][0]["text"],
+        "Laisser pousser 1 h à 1 h 15 à température ambiante."
+    );
+    assert_eq!(
+        draft["steps"][0]["textReadShown"],
+        "Lu «\u{202F}laisser pousser 1h à 1h15 a température\u{202F}»"
+    );
+}
+
+#[test]
+fn recette_rc5_entries_11_12_and_19_a_rise_is_a_rest_at_its_upper_bound_and_a_kneading_its_appliance()
+ {
+    let draft = drafted_from(the_brioche("Biscuits"));
+
+    assert_eq!(draft["steps"][0]["restingMinutes"], 75);
+    assert_eq!(draft["steps"][0]["restingShown"], "1 h 15");
+    assert_eq!(draft["steps"][0]["appliance"], Value::Null);
+    assert_eq!(
+        draft["steps"][1]["appliance"],
+        json!({ "name": "Pétrin", "minutes": 12, "timeShown": "12 min" })
+    );
+    assert_eq!(draft["steps"][1]["restingMinutes"], Value::Null);
+}
+
+#[test]
+fn recette_rc5_entry_16_a_category_proposed_is_the_stations_by_its_folded_name_or_one_to_create() {
+    let existing = drafted_from(the_brioche("biscuits"));
+    let new = drafted_from(the_brioche("viennoiseries"));
+
+    assert_eq!(
+        existing["category"],
+        json!({ "kind": "existing", "id": example_id(BISCUITS).to_string(), "name": "Biscuits" })
+    );
+    assert_eq!(
+        new["category"],
+        json!({ "kind": "new", "name": "Viennoiseries" })
     );
 }

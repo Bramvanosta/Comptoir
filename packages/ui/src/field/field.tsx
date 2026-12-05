@@ -1,4 +1,4 @@
-import { type FocusEventHandler, type ReactElement, type Ref, useId } from "react";
+import { type FocusEventHandler, type ReactElement, type ReactNode, type Ref, useId } from "react";
 import { useElementRef } from "../element-ref/element-ref.ts";
 import { LabelText, nameOf, type Requirement } from "./label-text.tsx";
 import { useMessages } from "./messages.tsx";
@@ -22,7 +22,8 @@ export type FieldProps = Requirement & {
   /** A field named for assistive technology alone, where the screen shows what it is for. */
   readonly isLabelHidden?: boolean;
   readonly type?: FieldType;
-  readonly hint?: string;
+  /** What is said under the input: a text, or a text with a mark before it. */
+  readonly hint?: ReactNode;
   /** Why the value is refused: its presence makes the field invalid. */
   readonly error?: string;
   readonly name?: string;

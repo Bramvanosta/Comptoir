@@ -57,7 +57,7 @@ test("CPT-24.9 AC5: a photo dropped is read into a draft, corrected and created,
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Cake citron pavot");
   const banner = page.getByText("Recette créée depuis la photo");
-  await expect(banner).toContainText("levure chimique");
+  await expect(banner).toContainText("Levure chimique");
   await expect(page.getByRole("button", { name: "Voir les articles" })).toBeVisible();
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-from-a-photo" });
 
@@ -65,6 +65,6 @@ test("CPT-24.9 AC5: a photo dropped is read into a draft, corrected and created,
   await expect(
     page.getByText(/Ce poste a créé la recette Cake citron pavot/u).first(),
   ).toBeVisible();
-  await expect(page.getByText(/Ce poste a créé l.article levure chimique/u).first()).toBeVisible();
+  await expect(page.getByText(/Ce poste a créé l.article Levure chimique/u).first()).toBeVisible();
   await expect(page.getByText(/Depuis une photo\./u).first()).toBeVisible();
 });

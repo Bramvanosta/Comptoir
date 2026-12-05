@@ -142,6 +142,11 @@ export const catalog = {
         // After the name of a line, its note as it was read: `Beurre doux, fondu`.
         note: ", {{note}}",
         newArticle: "à créer",
+        // The category the reading proposes when the station has none of its name.
+        newCategory: "à créer",
+        // The name of the mark before what the reading proposed in the place of what the sheet
+        // writes, for assistive technology.
+        interpreted: "Interprété par l'IA",
         illegible: "Ligne illisible",
         change: "Changer l'article de la ligne {{name}}",
         search: "Article ou recette de la ligne",

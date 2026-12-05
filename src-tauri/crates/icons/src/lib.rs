@@ -28,6 +28,7 @@ const LITTLE_WORDS: [&str; 16] = [
 struct Entry {
     key: String,
     name: String,
+    hue: String,
     keywords: Vec<String>,
 }
 
@@ -68,6 +69,7 @@ static ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| {
             entries.push(Entry {
                 key,
                 name: text("name"),
+                hue: text("hue"),
                 keywords: kept,
             });
         }
@@ -113,6 +115,11 @@ impl IconKey {
     /// The name of the icon in French, as the grid shows it: `Beurre`, `Chou, chouquette`.
     pub fn name(self) -> &'static str {
         &self.0.name
+    }
+
+    /// The hue the catalogue gives the icon, by the name of its token: `gold`, `amber`, `signal`.
+    pub fn hue(self) -> &'static str {
+        &self.0.hue
     }
 }
 

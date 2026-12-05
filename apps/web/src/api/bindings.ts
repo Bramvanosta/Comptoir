@@ -641,6 +641,12 @@ export type DraftAppliance = {
 };
 
 /**
+ *  The category the reading proposes for the draft: one of the station by its identifier and its
+ *  name, or a new one, created with the recipe under its name.
+ */
+export type DraftCategory = { kind: "existing"; id: string; name: string } | { kind: "new"; name: string };
+
+/**
  *  What a line of the draft is a quantity of: an article or a recipe of the station, by its
  *  identifier and its name, an ingredient to create in the unit given, or nothing the core named.
  *  Each but the last with the key of its icon in the catalogue: an article's own, a recipe's own
@@ -651,7 +657,8 @@ export type DraftContent = { kind: "article"; id: string; name: string; icon: st
 
 /**
  *  What creates a recipe from its draft, as the person kept it: its name, its yield, a decimal
- *  text in a unit, the noun of a piece, its category, its lines and its steps, in their order. A
+ *  text in a unit, the noun of a piece, its category, or the name of a new category to create with
+ *  it, its icon and its colour given by the lexicon, its lines and its steps, in their order. A
  *  refusal names its field by its path, such as `lines.2.quantity.value`, the lines and the steps
  *  counted from 0.
  */
@@ -660,20 +667,23 @@ export type DraftCreation = {
 	yield: TypedQuantity,
 	yieldNoun?: string,
 	categoryId?: string,
+	newCategory?: string,
 	lines: DraftLineCreation[],
 	steps: DraftStepCreation[],
 };
 
 /**
  *  A line of a component of the draft: its text as written, and as the screen quotes it (`Lu « 250 g
- *  farine »`), what it is a quantity of, its quantity as its field holds it, `null` when the core
- *  read none, the unit as written when the core does not count in it, its note, why it is to
- *  review, `null` when it is not, and what the screen says to do of it then.
+ *  farine »`), what it is a quantity of, whether the reading proposed another name than the one
+ *  written, which the screen marks, its quantity as its field holds it, `null` when the core read
+ *  none, the unit as written when the core does not count in it, its note, why it is to review,
+ *  `null` when it is not, and what the screen says to do of it then.
  */
 export type DraftLine = {
 	written: string,
 	readShown: string,
 	content: DraftContent,
+	isInterpreted: boolean,
 	quantity: QuantityOfALine | null,
 	unitWritten: string | null,
 	note: string | null,
@@ -698,13 +708,18 @@ export type DraftLineCreation = {
 export type DraftLineKept = { kind: "article"; id: string } | { kind: "recipe"; id: string } | { kind: "new_ingredient"; name: string; unit: Unit };
 
 /**
- *  A step of the draft, its time of work in whole minutes, `null` when the core read none, never
- *  guessed, and written (`10 min`).
+ *  A step of the draft: its text as the reading proposes it, and what was written as the screen
+ *  quotes it (`Lu « pétrir 5 min + sel »`), `null` when the two are one; its time of work and its
+ *  time of rest in whole minutes, each `null` when the sheet writes none, never guessed, and
+ *  written (`10 min`); and its appliance.
  */
 export type DraftStep = {
 	text: string,
+	textReadShown: string | null,
 	workingMinutes: number | null,
 	workingShown: string | null,
+	restingMinutes: number | null,
+	restingShown: string | null,
 	appliance: DraftAppliance | null,
 };
 
@@ -1548,13 +1563,17 @@ export type RecipeCreation = {
 
 /**
  *  A recipe as the core read it from a photo of its sheet, what the person checks before it is
- *  created: its name, empty when none was read, its yield, its lines, its steps, and how many lines
- *  are to review, counted and written (`2 lignes à revoir`), `null` written when none is. As the
- *  person settles them, the screen says how many are left as `to_review_left_shown` writes them,
- *  by their count: its item 1 is `1 ligne à revoir`, its item 0 `null`.
+ *  created: its name as the reading proposes it, empty when none was read, and the name written as
+ *  the screen quotes it (`Lu « Recette brioche »`), `null` when the two are one; the category
+ *  proposed, `null` when none is; its yield, its lines, its steps, and how many lines are to
+ *  review, counted and written (`2 lignes à revoir`), `null` written when none is. As the person
+ *  settles them, the screen says how many are left as `to_review_left_shown` writes them, by their
+ *  count: its item 1 is `1 ligne à revoir`, its item 0 `null`.
  */
 export type RecipeDraft = {
 	name: string,
+	nameReadShown: string | null,
+	category: DraftCategory | null,
 	yield: DraftYield,
 	lines: DraftLine[],
 	steps: DraftStep[],

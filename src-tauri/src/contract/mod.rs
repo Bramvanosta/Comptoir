@@ -81,7 +81,7 @@ pub use quantity::{Dimension, Quantity, Ratio, TypedQuantity, Unit};
 pub use reading::{InvalidInput, TypedRefusal};
 pub(crate) use reading::{given, present};
 pub use recipe_draft::{
-    ArticleCreatedFromDraft, DraftAppliance, DraftContent, DraftCreation, DraftLine,
+    ArticleCreatedFromDraft, DraftAppliance, DraftCategory, DraftContent, DraftCreation, DraftLine,
     DraftLineCreation, DraftLineKept, DraftStep, DraftStepCreation, DraftYield,
     RecipeCreatedFromDraft, RecipeDraft, ReviewReason,
 };

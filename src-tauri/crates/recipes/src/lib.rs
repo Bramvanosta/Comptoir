@@ -92,7 +92,7 @@ pub use application::sheet_reading::{
 };
 pub use domain::category::{
     Category, CategoryChange, CategoryChanging, CategoryColour, CategoryDescription, CategoryField,
-    CategoryIcon, CategoryId, CategoryOutcome,
+    CategoryIcon, CategoryId, CategoryOutcome, look_of_a_new_category,
 };
 pub use domain::category_order::{
     CategoryMoved, CategoryMoving, CategoryMovingOutcome, CategoryOrder,
@@ -116,11 +116,13 @@ pub use domain::recipe::{
     YieldDescription, icon_suggested_for_a_recipe, judged_recipe_name,
 };
 pub use domain::recipe_draft::{
-    DraftContent, DraftLine, DraftStep, DraftYield, RecipeDraft, RecipeNamed, ReviewReason,
-    draft_of,
+    CategoryNamed, DraftCategory, DraftContent, DraftLine, DraftStep, DraftYield, Known,
+    RecipeDraft, RecipeNamed, ReviewReason, draft_of,
 };
 pub use domain::recipe_yield::{MAXIMUM_YIELD_NOUN_LENGTH, Yield, YieldOutcome};
-pub use domain::sheet_as_read::{LineAsRead, PhotoShows, SheetAsRead, StepAsRead};
+pub use domain::sheet_as_read::{
+    ApplianceAsRead, LineAsRead, PhotoShows, ReadAndProposed, SheetAsRead, StepAsRead, TimeAsRead,
+};
 pub use domain::step::{
     ApplianceField, MAXIMUM_STEP_TEXT_LENGTH, Step, StepAppliance, StepChange, StepChanging,
     StepContent, StepDescription, StepField, StepId, StepOutcome, TimeField,

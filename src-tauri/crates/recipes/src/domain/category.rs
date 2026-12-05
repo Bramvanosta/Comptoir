@@ -79,6 +79,30 @@ impl CategoryIcon {
     }
 }
 
+/// The icon a new category takes when its name finds none: the first of the pastries and the
+/// viennoiseries, as the form of a new category offers it.
+const FIRST_ICON_OF_A_CATEGORY: &str = "tartelette";
+
+/// The icon and the colour of a category named without them, as the form of a new category offers
+/// them first: the icon the lexicon suggests for its name, or else the first its search finds, or
+/// else the tartlet; and the hue the catalogue gives that icon when it is a colour of a category,
+/// or else gold, the first colour the form offers. "Viennoiseries" takes the croissant, in amber.
+pub fn look_of_a_new_category(name: &str) -> (CategoryIcon, CategoryColour) {
+    let icon = comptoir_icons::suggested_for(name)
+        .or_else(|| {
+            (!name.trim().is_empty())
+                .then(|| comptoir_icons::searched(name).into_iter().next())
+                .flatten()
+        })
+        .or_else(|| IconKey::of(FIRST_ICON_OF_A_CATEGORY))
+        .expect("the tartlet is an icon of the catalogue");
+    let colour = CategoryColour::ALL
+        .into_iter()
+        .find(|colour| colour.name() == icon.hue())
+        .unwrap_or(CategoryColour::Gold);
+    (CategoryIcon(icon.as_str()), colour)
+}
+
 /// The fields of a category.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CategoryField {

@@ -9,7 +9,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use comptoir_assistant::{KeyStore, PhotoPreparation};
 use comptoir_purchasing::ArticleReading;
-use comptoir_recipes::{ReadingFailure, RecipeReading, RecipeSheetReading};
+use comptoir_recipes::{CategoryReading, ReadingFailure, RecipeReading, RecipeSheetReading};
 
 use super::recipe_draft::known_to_a_draft;
 use crate::contract::{ErrorDto, PhotoGiven, PhotoReading, ReadingPhoto};
@@ -36,8 +36,8 @@ impl<P, R> PhotoReader<P, R> {
 
 /// Starts the reading of the photo in the place of the one held, and answers where it stands.
 /// Bytes that are not base 64 are refused on `photo`. With no key kept the reading is off: it
-/// fails `key_missing` at once and nothing is sent. The articles and the recipes the draft is
-/// matched to are read here, before the reading runs off the thread of the window.
+/// fails `key_missing` at once and nothing is sent. The articles, the recipes and the categories
+/// the draft is matched to are read here, before the reading runs off the thread of the window.
 pub async fn start_photo_reading_inner<K, P, R, A, S, I, E>(
     reader: &PhotoReader<P, R>,
     keys: &K,
@@ -49,7 +49,7 @@ where
     P: PhotoPreparation + 'static,
     R: RecipeSheetReading + 'static,
     A: ArticleReading<Error = E>,
-    S: RecipeReading<Error = E>,
+    S: RecipeReading<Error = E> + CategoryReading<Error = E>,
     E: Display,
 {
     let photo =

@@ -123,6 +123,7 @@ export {
   ShoppingBasketIcon,
   SlidersHorizontalIcon,
   SnowflakeIcon,
+  SparklesIcon,
   SpinnerIcon,
   TerminalIcon,
   Trash2Icon,

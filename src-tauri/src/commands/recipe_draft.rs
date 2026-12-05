@@ -1,6 +1,7 @@
 //! The operation of the draft of a recipe read from a photo of its sheet (CPT-24.4): the sheet as
-//! the reading transcribed it becomes a draft whose every number, unit and match is the core's,
-//! matched to the articles and the recipes of the station. It writes nothing.
+//! the reading read it, with what it proposes, becomes a draft whose every number, unit, time and
+//! match is the core's, matched to the articles, the recipes and the categories of the station. It
+//! writes nothing.
 
 use std::collections::HashMap;
 use std::fmt::Display;
@@ -12,11 +13,12 @@ use comptoir_purchasing::{
     create_article_in_a_unit, list_articles,
 };
 use comptoir_recipes::{
-    self as recipes, AddStepOutcome, CategoryRepository, ComponentAddingOutcome, ComponentOutcome,
-    DraftLineOf, DraftLineOutcome, DraftLineToCreate, DraftOutcome, DraftToCreate,
-    IngredientReading, Ingredients, NamesKnown, NestedRecipeAddingOutcome, RecipeDescription,
-    RecipeNamed, RecipeOutcome, RecipeReading, RecipeRepository, SheetAsRead, StepContent,
-    YieldDescription, create_from_draft_in_a_unit, draft_of, list_recipes,
+    self as recipes, AddStepOutcome, CategoryDescription, CategoryNamed, CategoryReading,
+    CategoryRepository, ComponentAddingOutcome, ComponentOutcome, DraftLineOf, DraftLineOutcome,
+    DraftLineToCreate, DraftOutcome, DraftToCreate, IngredientReading, Ingredients, Known,
+    NamesKnown, NestedRecipeAddingOutcome, RecipeDescription, RecipeNamed, RecipeOutcome,
+    RecipeReading, RecipeRepository, SheetAsRead, StepContent, YieldDescription,
+    create_from_draft_in_a_unit, draft_of, list_categories, list_recipes, look_of_a_new_category,
 };
 use uuid::Uuid;
 
@@ -30,7 +32,7 @@ use super::recipes::{
 };
 use super::steps::{LONGEST_APPLIANCE_READ, LONGEST_TEXT_READ, name_of as step_field_name};
 use crate::contract::{
-    ArticleCreatedFromDraft, DraftAppliance, DraftContent, DraftCreation, DraftLine,
+    ArticleCreatedFromDraft, DraftAppliance, DraftCategory, DraftContent, DraftCreation, DraftLine,
     DraftLineCreation, DraftLineKept, DraftStep, DraftStepCreation, DraftYield, ErrorDto,
     RecipeCreatedFromDraft, RecipeDraft, sentence_of,
 };
@@ -38,12 +40,13 @@ use crate::profitability::CostsPorts;
 use crate::recipes::as_recipes_read_it;
 
 /// What a draft is matched to: the articles of the station that are not packaging, as Recipes
-/// reads them, and its recipes by their names; beside them, what the screen draws on the line of
-/// each, which is not sent for the reading.
+/// reads them, its recipes and its categories by their names; beside them, what the screen draws
+/// on the line of each, which is not sent for the reading.
 #[derive(Debug, Clone, Default)]
 pub struct KnownToADraft {
     pub articles: Vec<recipes::Article>,
     pub recipes: Vec<RecipeNamed>,
+    pub categories: Vec<CategoryNamed>,
     pub looks: HashMap<Uuid, DraftLook>,
 }
 
@@ -69,18 +72,32 @@ impl KnownToADraft {
                 .iter()
                 .map(|recipe| recipe.name.clone())
                 .collect(),
+            categories: self
+                .categories
+                .iter()
+                .map(|category| category.name.clone())
+                .collect(),
+        }
+    }
+
+    /// What `draft_of` matches a sheet to.
+    pub fn known(&self) -> Known<'_> {
+        Known {
+            articles: &self.articles,
+            recipes: &self.recipes,
+            categories: &self.categories,
         }
     }
 }
 
-/// The articles and the recipes a draft is matched to: two reads whatever their number, not one
-/// transaction.
+/// The articles, the recipes and the categories a draft is matched to: three reads whatever their
+/// number, not one transaction.
 pub async fn known_to_a_draft<P, R, I, E>(
     ports: &CostsPorts<'_, P, R, I>,
 ) -> Result<KnownToADraft, ErrorDto>
 where
     P: ArticleReading<Error = E>,
-    R: RecipeReading<Error = E>,
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     E: Display,
 {
     let read_articles = list_articles(ports.purchasing)
@@ -89,6 +106,15 @@ where
     let read_recipes = list_recipes(ports.recipes)
         .await
         .map_err(ErrorDto::database)?;
+    let categories = list_categories(ports.recipes)
+        .await
+        .map_err(ErrorDto::database)?
+        .iter()
+        .map(|category| CategoryNamed {
+            id: category.id(),
+            name: category.name().value().to_string(),
+        })
+        .collect();
     let articles: Vec<&purchasing::Article> = read_articles
         .iter()
         .filter(|article| article.article_type() != purchasing::ArticleType::Packaging)
@@ -120,27 +146,25 @@ where
     Ok(KnownToADraft {
         articles: articles.into_iter().map(as_recipes_read_it).collect(),
         recipes,
+        categories,
         looks,
     })
 }
 
 /// The draft of the sheet as the screen shows it, its names matched to what is known.
 pub fn draft_shown(sheet: &SheetAsRead, known: &KnownToADraft) -> RecipeDraft {
-    shown(
-        &draft_of(sheet, &known.articles, &known.recipes),
-        &known.looks,
-    )
+    shown(&draft_of(sheet, &known.known()), &known.looks)
 }
 
-/// The draft of the sheet, its names matched to the articles of the station that are not packaging
-/// and to its recipes. Two reads whatever the number of articles and recipes, not one transaction.
+/// The draft of the sheet, its names matched to the articles of the station that are not packaging,
+/// to its recipes and to its categories. Three reads whatever their number, not one transaction.
 pub async fn draft_of_a_sheet_inner<P, R, I, E>(
     ports: &CostsPorts<'_, P, R, I>,
     sheet: &SheetAsRead,
 ) -> Result<RecipeDraft, ErrorDto>
 where
     P: ArticleReading<Error = E>,
-    R: RecipeReading<Error = E>,
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
     E: Display,
 {
@@ -152,6 +176,14 @@ fn shown(draft: &recipes::RecipeDraft, looks: &HashMap<Uuid, DraftLook>) -> Reci
     let to_review = u32::try_from(draft.lines_to_review()).expect("a count of lines fits a u32");
     RecipeDraft {
         name: draft.name.clone().unwrap_or_default(),
+        name_read_shown: draft.name_written.as_deref().map(read_shown),
+        category: draft.category.as_ref().map(|category| match category {
+            recipes::DraftCategory::Existing { id, name } => DraftCategory::Existing {
+                id: id.to_string(),
+                name: name.clone(),
+            },
+            recipes::DraftCategory::New { name } => DraftCategory::New { name: name.clone() },
+        }),
         r#yield: DraftYield {
             written: draft.r#yield.written.clone(),
             quantity: draft.r#yield.quantity.as_ref().map(quantity_of_a_line),
@@ -167,6 +199,11 @@ fn shown(draft: &recipes::RecipeDraft, looks: &HashMap<Uuid, DraftLook>) -> Reci
         lines_to_review_shown: to_review_shown(to_review),
         to_review_left_shown: (0..=to_review).map(to_review_shown).collect(),
     }
+}
+
+/// What was read, as the screen quotes it under what the draft keeps: `Lu « Recette brioche »`.
+fn read_shown(written: &str) -> String {
+    format!("Lu «\u{202F}{written}\u{202F}»")
 }
 
 /// How many lines are to review, written, `None` when none is.
@@ -229,7 +266,8 @@ fn line_shown(line: &recipes::DraftLine, looks: &HashMap<Uuid, DraftLook>) -> Dr
             },
             recipes::DraftContent::Unknown => DraftContent::Unknown,
         },
-        read_shown: format!("Lu «\u{202F}{}\u{202F}»", line.written),
+        read_shown: read_shown(&line.written),
+        is_interpreted: line.is_interpreted,
         quantity: line.quantity.as_ref().map(quantity_of_a_line),
         unit_written: line.unit_written.clone(),
         note: line.note.clone(),
@@ -243,8 +281,11 @@ fn step_shown(step: &recipes::DraftStep) -> DraftStep {
     let minutes = |time: i64| u32::try_from(time).ok();
     DraftStep {
         text: step.text.clone(),
+        text_read_shown: step.text_written.as_deref().map(read_shown),
         working_minutes: step.working_time.and_then(minutes),
         working_shown: step.working_time.and_then(minutes).map(minutes_shown),
+        resting_minutes: step.resting_time.and_then(minutes),
+        resting_shown: step.resting_time.and_then(minutes).map(minutes_shown),
         appliance: step.appliance.as_ref().and_then(|(name, time)| {
             minutes(*time).map(|minutes| DraftAppliance {
                 name: name.clone(),
@@ -303,6 +344,10 @@ where
     }
     let (lines, new_articles) = lines_read(ports, &draft.lines).await?;
     let steps = steps_read(&draft.steps)?;
+    let new_category = match (&draft.new_category, draft.category_id) {
+        (Some(name), None) => Some(new_category_of(ports, name)?),
+        _ => None,
+    };
     let to_create = DraftToCreate {
         recipe: RecipeDescription {
             id: ports.ids.new_id().into(),
@@ -315,6 +360,7 @@ where
             icon: None,
             category_icon: None,
         },
+        new_category,
         lines,
         steps,
     };
@@ -354,6 +400,24 @@ where
         created_shown: created_said(&created),
         articles_created: created,
     })
+}
+
+/// The new category of the draft, under the name kept, its icon and its colour given by the
+/// lexicon as the form of a new category offers them first; or the refusal of its name.
+fn new_category_of<U, I>(
+    ports: &DraftCreationPorts<'_, U, I>,
+    name: &str,
+) -> Result<recipes::Category, ErrorDto> {
+    typed_bounded("newCategory", name, LONGEST_NAME_READ)?;
+    let (icon, colour) = look_of_a_new_category(name);
+    recipes::Category::define(&CategoryDescription {
+        id: ports.ids.new_id().into(),
+        name: name.to_string(),
+        colour: colour.name().to_string(),
+        icon: icon.name().to_string(),
+        position: 1,
+    })
+    .map_err(|refusal| name_refused("newCategory", name, &refusal.message))
 }
 
 /// What the screen says once the recipe is created, naming the articles created with it.
@@ -518,6 +582,7 @@ fn draft_refused(
             ErrorDto::invalid_input("icon", message)
         }
         DraftOutcome::NameAlreadyUsed => name_already_used(sentence_of(message), None),
+        DraftOutcome::CategoryNameAlreadyUsed => ErrorDto::invalid_input("newCategory", message),
         DraftOutcome::Line { index, outcome } => {
             let field = |name: &str| format!("lines.{index}.{name}");
             let quantity = &to_create.lines[index].quantity;

@@ -4,7 +4,8 @@
 use comptoir_journal::testing::at_once;
 use comptoir_recipes::testing::ScriptedSheetReading;
 use comptoir_recipes::{
-    LineAsRead, NamesKnown, PhotoShows, ReadingFailure, SheetAsRead, StepAsRead, read_recipe_sheet,
+    ApplianceAsRead, LineAsRead, NamesKnown, PhotoShows, ReadAndProposed, ReadingFailure,
+    SheetAsRead, StepAsRead, TimeAsRead, read_recipe_sheet,
 };
 
 const JPEG: &[u8] = b"\xff\xd8 exemple";
@@ -12,19 +13,27 @@ const JPEG: &[u8] = b"\xff\xd8 exemple";
 fn a_sheet(shows: PhotoShows) -> SheetAsRead {
     SheetAsRead {
         shows,
-        name: Some("Cake citron pavot".to_string()),
+        name: ReadAndProposed::as_written("Cake citron pavot"),
         r#yield: Some("2 cakes".to_string()),
+        category: None,
         lines: vec![LineAsRead {
             written: "250 g farine".to_string(),
             quantity: Some("250".to_string()),
             unit: Some("g".to_string()),
-            name: Some("farine".to_string()),
+            name: ReadAndProposed::proposing("farine", "Farine"),
             note: None,
             is_legible: true,
         }],
         steps: vec![StepAsRead {
-            text: "Cuire.".to_string(),
-            times: vec!["45 min four ventilé".to_string()],
+            text: ReadAndProposed::as_written("Cuire."),
+            appliance: Some(ApplianceAsRead {
+                name: "Four ventilé".to_string(),
+                time: TimeAsRead {
+                    written: "45 min".to_string(),
+                    minutes: 45,
+                },
+            }),
+            ..StepAsRead::default()
         }],
     }
 }
@@ -35,6 +44,7 @@ fn ac2_the_sheet_read_is_answered_and_the_reading_is_given_the_photo_and_the_nam
     let names = NamesKnown {
         articles: vec!["Farine T55".to_string()],
         recipes: vec!["Crème citron".to_string()],
+        categories: vec!["Biscuits".to_string()],
     };
 
     let read = at_once(read_recipe_sheet(&reading, JPEG, &names));

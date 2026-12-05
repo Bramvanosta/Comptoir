@@ -805,3 +805,10 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: Show what the core gives; "Toute variante" on the sheet needs a field of the core, left for its ticket.
 - Mockup: assets/rc5/Variante-fiche.png
 - Built: evidence/rc5/recipe-sheet-variants-light-1280.png
+
+### G-rc5-10
+- Ticket: Recette rc.5, entries 9 to 13, 16 and 19
+- Gap: The mockup 25.23 draws the draft with the name, the components and the steps as the reading proposes them and no mark; the draft built puts the sparkles, named "Interprété par l'IA", before every value the reading proposed in the place of what the sheet writes, quotes what was read under the name and under each step ("Lu « … »"), and says "à créer" under a category to create, which the mockup does not draw.
+- Followed: Mark what the reading interpreted and keep what was read in sight, as Bram asked at the acceptance of 0.1.0-rc.5 (decisions.md, "The reading of a sheet proposes"); a value taken as written has no mark.
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/rc5/recipe-photo-draft-interpreted-light-1280.png
