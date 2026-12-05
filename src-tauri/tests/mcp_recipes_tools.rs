@@ -673,12 +673,15 @@ async fn ac4_the_tools_of_recipes_have_a_title_and_their_hints_and_none_deletes(
     let expected = [
         ("add_component", false, false),
         ("add_step", false, false),
+        ("change_category", false, true),
         ("change_component", false, true),
         ("change_recipe", false, true),
         ("change_step", false, true),
+        ("create_category", false, false),
         ("create_recipe", false, false),
         ("list_categories", true, false),
         ("list_recipes", true, false),
+        ("move_category", false, true),
         ("read_recipe", true, false),
     ];
     assert_eq!(expected.map(|(name, _, _)| name), RECIPES_TOOLS);
@@ -968,4 +971,103 @@ async fn cpt_25_9_ac4_an_assistant_creates_a_recipe_in_a_category_and_changes_it
         assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
         assert_eq!(refusal["data"]["field"], "icon", "{refusal}");
     }
+}
+
+#[tokio::test]
+async fn an_assistant_creates_changes_and_moves_a_category_and_puts_a_recipe_in_it_journaled_with_its_name()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let station = Station::opened(folder.path()).await;
+    create_category_inner(
+        &station.recipes.ports(),
+        CategoryCreation {
+            name: "Tartes exemple".to_string(),
+            colour: CategoryColour::Gold,
+            icon: "tarte".to_string(),
+        },
+    )
+    .await
+    .expect("the category is created");
+    station.closed().await;
+    let seeded = actors_journaled(folder.path()).await.len();
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let created = answered(
+        &client,
+        "create_category",
+        json!({"name": "Viennoiseries exemple", "colour": "amber", "icon": "croissant"}),
+    )
+    .await;
+    let changed = answered(
+        &client,
+        "change_category",
+        json!({"id": created["id"], "name": "Viennoiseries", "colour": "copper"}),
+    )
+    .await;
+    let moved = answered(
+        &client,
+        "move_category",
+        json!({"id": created["id"], "position": 1}),
+    )
+    .await;
+    let recipe = answered(
+        &client,
+        "create_recipe",
+        json!({"name": "Croissant exemple", "yield": {"value": "12", "unit": "piece"}, "yieldNoun": "croissants"}),
+    )
+    .await;
+    let put = answered(
+        &client,
+        "change_recipe",
+        json!({"id": recipe["id"], "categoryId": created["id"]}),
+    )
+    .await;
+    let used = called(
+        &client,
+        "create_category",
+        json!({"name": "tartes EXEMPLE", "colour": "rose", "icon": "tarte"}),
+    )
+    .await;
+    let unknown_colour = called(
+        &client,
+        "create_category",
+        json!({"name": "Exemple", "colour": "purple", "icon": "tarte"}),
+    )
+    .await;
+    let out_of_the_order = called(
+        &client,
+        "move_category",
+        json!({"id": created["id"], "position": 0}),
+    )
+    .await;
+    closed(client).await;
+
+    assert_eq!(created["name"], "Viennoiseries exemple");
+    assert_eq!(created["icon"], "croissant");
+    assert_eq!(changed["name"], "Viennoiseries");
+    assert_eq!(changed["colour"], "copper");
+    assert_eq!(changed["icon"], "croissant");
+    let order: Vec<&str> = moved["categories"]
+        .as_array()
+        .expect("the categories")
+        .iter()
+        .map(|category| category["name"].as_str().expect("a name"))
+        .collect();
+    assert_eq!(order, ["Viennoiseries", "Tartes exemple"]);
+    assert_eq!(put["categoryId"], created["id"]);
+    let (refusal, _) = refusal_of(&used);
+    assert_eq!(refusal["kind"], "category_name_already_used", "{refusal}");
+    let (refusal, _) = refusal_of(&unknown_colour);
+    assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+    let (refusal, _) = refusal_of(&out_of_the_order);
+    assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+    let actors = actors_journaled(folder.path()).await;
+    let written = &actors[seeded..];
+    assert!(written.len() >= 4, "{written:?}");
+    assert!(
+        written
+            .iter()
+            .all(|actor| *actor == ("assistant".to_string(), Some(CLIENT_NAME.to_string()))),
+        "{written:?}"
+    );
 }

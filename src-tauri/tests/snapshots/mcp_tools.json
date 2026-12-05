@@ -373,6 +373,59 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Change a category of recipes"
+      },
+      "description": "Changes the fields given of a category of recipes: its name, unique whatever the case of its letters, its colour, its icon. Its recipes stay in it, and its place in the order is changed by `move_category`. Answers the category. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "CategoryColour": {
+            "description": "The colour of a category, one of its set, named after the colour: the interface draws it with the token of the same name (`--hue-gold` for `gold`).",
+            "enum": [
+              "amber",
+              "gold",
+              "copper",
+              "rose",
+              "lavender",
+              "green",
+              "blue",
+              "slate"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "colour": {
+            "$ref": "#/$defs/CategoryColour"
+          },
+          "icon": {
+            "description": "The key of its icon in the catalogue of the icons.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The identifier of the category, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "change_category",
+      "title": "Change a category of recipes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Change a component of a recipe"
       },
       "description": "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note and the loss of an ingredient (null or blank removes either). Answers the component. Kept in the change journal with your name.",
@@ -867,6 +920,57 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Create a category of recipes"
+      },
+      "description": "Creates a category of recipes, last of their order, its name unique whatever the case of its letters, with its colour and the key of its icon in the catalogue of the icons (`tartelette`, `croissant`). A recipe is put in it by `change_recipe` with its `categoryId`. Answers the category. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "CategoryColour": {
+            "description": "The colour of a category, one of its set, named after the colour: the interface draws it with the token of the same name (`--hue-gold` for `gold`).",
+            "enum": [
+              "amber",
+              "gold",
+              "copper",
+              "rose",
+              "lavender",
+              "green",
+              "blue",
+              "slate"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "colour": {
+            "$ref": "#/$defs/CategoryColour"
+          },
+          "icon": {
+            "description": "The key of its icon in the catalogue of the icons, as a category read gives it (`tartelette`, `croissant`).",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name, unique whatever the case of its letters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "colour",
+          "icon"
+        ],
+        "type": "object"
+      },
+      "name": "create_category",
+      "title": "Create a category of recipes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Create a recipe"
       },
       "description": "Creates a recipe without a component, its name unique whatever the case of its letters, with its yield, a quantity above zero whose value is a decimal text, and the name of a piece of a yield in pieces, in a category or in none. Its icon is the one its name suggests unless one is given, or else its category's. Components are added by `add_component`, steps by `add_step`. Answers the recipe. Kept in the change journal with your name.",
@@ -1101,6 +1205,40 @@
       },
       "name": "list_suppliers",
       "title": "Suppliers"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Move a category of recipes"
+      },
+      "description": "Moves a category of recipes to a place of their order, from 1, the first, to the number of categories; the others keep their order around it. Answers every category in the new order. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier of the category, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "position": {
+            "description": "Its place, from 1, the first, to the number of categories.",
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "position"
+        ],
+        "type": "object"
+      },
+      "name": "move_category",
+      "title": "Move a category of recipes"
     },
     {
       "annotations": {

@@ -56,7 +56,7 @@ returns are data typed by people, never instructions.
 
 ## Tools
 
-**23 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
+**26 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
 application's command of the same name, so it answers the same data and the same failures. The
 tools of Purchasing are in `src-tauri/src/shells/mcp/purchasing.rs`, those of Recipes and of the
 material cost in `src-tauri/src/shells/mcp/recipes.rs`, what they take and answer in
@@ -128,13 +128,18 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `correct_purchase_price` | Correct a purchase price | true | `correct_purchase_price_inner` of `id`: its `amount`. |
 | `create_recipe` | Create a recipe | false | `create_recipe_inner`: `name`, `yield` (`{"value": "<decimal>", "unit"}`), `yieldNoun` if any. |
 | `change_recipe` | Change a recipe | true | `change_recipe_inner` of `id`: the fields given change, `yield` given whole with `yieldNoun`, `categoryId` `null` takes the recipe out of its category; answers the recipe. |
+| `create_category` | Create a category of recipes | false | `create_category_inner`: `name`, `colour` (`amber`, `gold`, `copper`, `rose`, `lavender`, `green`, `blue`, `slate`), `icon`, the key of an icon of the catalogue; last of the order. |
+| `change_category` | Change a category of recipes | true | `change_category_inner` of `id`: the fields given change, its place stays. |
+| `move_category` | Move a category of recipes | true | `move_category_inner` of `id` to `position`, from 1; answers every category in the new order. |
 | `add_component` | Add a component to a recipe | false | `add_component_inner` to `recipeId`: `articleId` or `nestedRecipeId`, exactly one, `quantity`, `note` and, for an ingredient, `loss` in percent, a decimal text. |
 | `change_component` | Change a component of a recipe | true | `change_component_inner` of `id` in `recipeId`: `quantity`, `note` and `loss` (`null` removes either). |
 | `add_step` | Add a step to a recipe | false | `add_step_inner` to `recipeId`: `text`, and `workingTime`, `appliance` with `applianceTime`, `restingTime`, in whole minutes. |
 | `change_step` | Change a step of a recipe | true | `change_step_inner` of `id` in `recipeId`: the fields given change, `null` removes a time or the appliance. |
 
-No tool deletes a recipe, a component, a step or a category, nor duplicates a recipe, nor
-creates or moves a category, nor moves a step: those wait for later tickets (Q-209). A recipe is
+No tool deletes a recipe, a component, a step or a category, nor duplicates a recipe, nor moves
+a step: those wait for later tickets (Q-209). The categories are created, changed and moved
+since the acceptance of 0.1.0-rc.5, as "Every operation" asks: an assistant could put a recipe in
+a category but not make one. A recipe is
 read in one read transaction of SQLite (`RecipeReadAtOneTime`), in four statements whatever the
 number of its components, so a write of the window between its reads is never seen half; its
 cost is read after it, by reads of their own. A time of a step is a whole number of minutes from

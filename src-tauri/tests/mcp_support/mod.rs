@@ -32,15 +32,18 @@ pub const NEWER_SCHEMA: i64 = 99_999_999_999_999;
 pub const CLIENT_NAME: &str = "Assistant exemple";
 
 /// The tools of Recipes and of the material cost, by name.
-pub const RECIPES_TOOLS: [&str; 9] = [
+pub const RECIPES_TOOLS: [&str; 12] = [
     "add_component",
     "add_step",
+    "change_category",
     "change_component",
     "change_recipe",
     "change_step",
+    "create_category",
     "create_recipe",
     "list_categories",
     "list_recipes",
+    "move_category",
     "read_recipe",
 ];
 
