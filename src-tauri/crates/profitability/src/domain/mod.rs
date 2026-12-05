@@ -51,6 +51,7 @@ identifier!(
     VariantId
 );
 
+pub mod fixed_charge;
 pub mod incomplete_cost;
 pub mod material_cost;
 pub mod venue;
