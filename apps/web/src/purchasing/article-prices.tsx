@@ -8,6 +8,7 @@ import { PriceAdditionForm } from "./price-addition-form.tsx";
 import { usePriceChanges } from "./price-changes.ts";
 import { type PriceChanges, PriceCurve } from "./price-curve.tsx";
 import { PriceStanding } from "./price-curve.ts";
+import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import "./article-prices.css";
 
 /**
@@ -76,13 +77,16 @@ function PricesShown({
   readonly changes: PriceChanges;
 }): ReactElement {
   const { t } = useTranslation();
-  if (read.prices.length === 0) {
+  const { isHidden } = usePendingRemovals();
+  // A price removed is hidden from its banner on, until the core kept it.
+  const shown = { ...read, prices: read.prices.filter(({ id }) => !isHidden(id)) };
+  if (shown.prices.length === 0) {
     return <p className="article-prices-none">{t("purchasing.article.prices.none")}</p>;
   }
   return (
     <>
-      <CurrentPrice offer={offer} read={read} />
-      <PriceCurve read={read} changes={changes} />
+      <CurrentPrice offer={offer} read={shown} />
+      <PriceCurve read={shown} changes={changes} />
     </>
   );
 }

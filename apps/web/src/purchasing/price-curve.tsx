@@ -2,7 +2,6 @@ import {
   Button,
   ButtonType,
   ButtonVariant,
-  ConfirmationDialog,
   Field,
   FieldType,
   Popover,
@@ -37,7 +36,7 @@ export type PriceChanges = {
 
 /**
  * What a point opens, Prune A's popover of a price: its day as its title, its amount before tax,
- * which "Enregistrer" or Enter sends as typed, and the removal of the price, which asks first. An
+ * which "Enregistrer" or Enter sends as typed, and the removal of the price, behind its banner. An
  * amount the core refuses is said under it; once the core kept it, the popover closes.
  */
 function PriceOfThePoint({
@@ -82,22 +81,10 @@ function PriceOfThePoint({
         />
       </div>
       <div className="price-curve-point-actions">
-        <ConfirmationDialog
-          trigger={{
-            label: t("purchasing.article.prices.remove"),
-            icon: Trash2Icon,
-            variant: ButtonVariant.Plain,
-          }}
-          title={t("purchasing.article.prices.removeTitle")}
-          sentence={t("purchasing.article.prices.removeSentence", {
-            amount: price.amount,
-            day,
-          })}
-          confirmLabel={t("purchasing.article.prices.removeConfirm")}
-          cancelLabel={t("purchasing.article.cancel")}
-          isDestructive
-          onConfirm={() => changes.onRemove(price)}
-        />
+        <Button variant={ButtonVariant.Plain} onClick={() => changes.onRemove(price)}>
+          <Trash2Icon aria-hidden />
+          {t("purchasing.article.prices.remove")}
+        </Button>
         <Button
           type={ButtonType.Submit}
           variant={ButtonVariant.Primary}

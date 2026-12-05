@@ -9,22 +9,14 @@ import {
   SectionHeader,
   TriangleAlertIcon,
 } from "@comptoir/ui";
-import {
-  type MouseEvent,
-  type ReactElement,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type MouseEvent, type ReactElement, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useSearchParams } from "react-router";
 import type { RecipesInTheSidebar, ShownRecipes } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { RecipePhotoSheet } from "../photo/recipe-photo-sheet.tsx";
-import { usePendingRemovals } from "../removal/pending-removal.tsx";
+import { usePendingRemovals, useReadAfterARemoval } from "../removal/pending-removal.tsx";
 import { Area } from "../routes/areas.ts";
 import { Path } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
@@ -298,22 +290,6 @@ function RecipesNotLoaded({ onRetry }: { readonly onRetry: () => void }): ReactE
       </EmptyState>
     </div>
   );
-}
-
-/**
- * Reads the list again once a removal is sent, the sidebar's counts with it; the removals sent
- * before the list opened are in its first answer.
- */
-function useReadAfterARemoval(readAgain: () => void): void {
-  const { sentCount } = usePendingRemovals();
-  const readAfterTheRemoval = useEffectEvent(readAgain);
-  const sentBefore = useRef(sentCount);
-  useEffect(() => {
-    if (sentCount !== sentBefore.current) {
-      sentBefore.current = sentCount;
-      readAfterTheRemoval();
-    }
-  }, [sentCount]);
 }
 
 /**

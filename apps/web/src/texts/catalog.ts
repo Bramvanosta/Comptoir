@@ -479,9 +479,9 @@ export const catalog = {
       changeFailed:
         "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
       deleteSupplier: "Supprimer le fournisseur",
-      deleteTitle: "Supprimer le fournisseur\u202f?",
-      deleteSentence: "Le fournisseur «\u202f{{name}}\u202f» sera supprimé.",
-      deleted: "Le fournisseur «\u202f{{name}}\u202f» est supprimé.",
+      // The banner of a supplier deleted, and what it says when the core kept the supplier.
+      removed: "Fournisseur supprimé\u202f: {{name}}.",
+      notDeleted: "Le fournisseur «\u202f{{name}}\u202f» n'a pas été supprimé. {{why}}",
       opened: "Le fournisseur «\u202f{{name}}\u202f» est ouvert.",
       // Its offers counted, and what to do of them agreeing with their number, as the core
       // writes them: `2 offres`, `Supprime-les d'abord depuis la page de leur article`.
@@ -603,12 +603,11 @@ export const catalog = {
       choosing: "Choix en cours…",
       chosen: "L'offre {{offer}} est retenue.",
       deleteOfferNamed: "Supprimer l'offre {{offer}}",
-      deleteOfferTitle: "Supprimer l'offre ?",
-      deleteOfferSentence: "L'offre {{offer}} et ses prix seront supprimés.",
-      deleteOffer: "Supprimer l'offre",
       offerIsPreferred:
         "L'offre retenue ne peut pas être supprimée tant que l'article a d'autres offres : retiens-en d'abord une autre.",
-      offerDeleted: "L'offre a été supprimée.",
+      // The banner of an offer deleted, and what it says when the core kept the offer.
+      offerRemoved: "Offre supprimée\u202f: {{offer}}.",
+      offerNotDeleted: "L'offre {{offer}} n'a pas été supprimée. {{why}}",
       added: "L'offre {{offer}} est ajoutée.",
       // An offer added whose pack the core has not written yet, its offers not read again.
       addedOfSupplier: "L'offre de {{supplier}} est ajoutée.",
@@ -699,10 +698,9 @@ export const catalog = {
         euro: "€",
         corrected: "Le prix du {{day}} est maintenant de {{amount}}.",
         remove: "Supprimer ce prix",
-        removeTitle: "Supprimer le prix ?",
-        removeSentence: "Le prix de {{amount}} du {{day}} sera supprimé.",
-        removeConfirm: "Supprimer le prix",
-        removed: "Le prix du {{day}} est supprimé.",
+        // The banner of a price removed, and what it says when the core kept the price.
+        removedLater: "Prix du {{day}} supprimé.",
+        notRemoved: "Le prix du {{day}} n'a pas été supprimé. {{why}}",
         // A price corrected after it was removed elsewhere, in another tab or by another person.
         gone: "Le prix du {{day}} n'existe plus\u202f: il a été supprimé entre-temps.",
         readAgainFailed: "Les prix n'ont pas pu être relus. Recharge la page.",

@@ -27,7 +27,8 @@ pub struct ListedSupplier {
 }
 
 /// A supplier as its line in the list of the screen shows it: its name, its note, `null` when it
-/// has none, and the number of its offers written (`4 offres`).
+/// has none, the number of its offers written (`4 offres`), and whether it has any: one without
+/// is deleted behind the banner that brings it back, one with offers is refused at once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownSupplier {
@@ -35,6 +36,7 @@ pub struct ShownSupplier {
     pub name: String,
     pub note: Option<String>,
     pub offers_shown: String,
+    pub has_offers: bool,
 }
 
 /// The suppliers as the list of the screen shows them, in the order of French, and their number

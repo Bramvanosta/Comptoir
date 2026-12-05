@@ -563,7 +563,7 @@ test("CPT-06.8 AC3: a price corrected after it was removed elsewhere leaves the 
   await expect(page.getByRole("heading", { name: "Prix de l'offre retenue" })).toBeFocused();
 });
 
-test("CPT-06.8: a removal refused, and prices that cannot be read again, are said in the panel", async ({
+test("CPT-06.8, rc5 entry 30: a removal refused once sent brings the price back and says why, and prices that cannot be read again are said in the panel", async ({
   page,
 }) => {
   await openThePrices(page, "notices", OF_THE_MOCKUP);
@@ -577,11 +577,11 @@ test("CPT-06.8: a removal refused, and prices that cannot be read again, are sai
   await opened(page, "8,95 € le 4 sept. 2026")
     .getByRole("button", { name: "Supprimer ce prix" })
     .click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer le prix" }).click();
+  await expect(listedPrices(page)).toHaveCount(2);
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
-  const notice = panel(page).getByRole("alert");
-  await expect(notice).toHaveText(
-    "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+  await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimé" })).toHaveText(
+    "Le prix du 4 sept. 2026 n'a pas été supprimé. La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
   );
   await expect(listedPrices(page)).toHaveCount(3);
 
@@ -593,7 +593,9 @@ test("CPT-06.8: a removal refused, and prices that cannot be read again, are sai
   await amount.fill("9,20");
   await amount.press("Enter");
 
-  await expect(notice).toHaveText("Les prix n'ont pas pu être relus. Recharge la page.");
+  await expect(panel(page).getByRole("alert")).toHaveText(
+    "Les prix n'ont pas pu être relus. Recharge la page.",
+  );
 });
 
 test("CPT-06.8: the changes are sent one after the other, and a price saved twice in a row is sent once", async ({
@@ -684,7 +686,7 @@ test("CPT-06.8 AC2: an amount of zero is saved, and the day goes back to today, 
   await expect(dateField(page)).toHaveValue("1 déc. 2026");
 });
 
-test("CPT-06.8 AC3: the current price removed from its point, after a confirmation, leaves the curve; the earlier one is current and the offers follow", async ({
+test("CPT-06.8 AC3, rc5 entry 30: the current price removed from its point leaves the curve at once behind the banner, without a question; once the banner closes the earlier one is current and the offers follow", async ({
   page,
 }) => {
   await openThePrices(page, "removed", OF_THE_MOCKUP);
@@ -703,24 +705,27 @@ test("CPT-06.8 AC3: the current price removed from its point, after a confirmati
   await opened(page, "9,40 € le 12 nov. 2026, prix actuel")
     .getByRole("button", { name: "Supprimer ce prix" })
     .click();
-  const confirmation = page.getByRole("alertdialog", { name: "Supprimer le prix\u202f?" });
-  await expect(confirmation).toHaveAccessibleDescription(
-    "Le prix de 9,40 € du 12 nov. 2026 sera supprimé.",
-  );
-  await confirmation.getByRole("button", { name: "Supprimer le prix" }).click();
 
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Annuler" })).toContainText(
+    "Prix du 12 nov. 2026 supprimé.",
+  );
+  await expect(listedPrices(page)).toHaveCount(2);
+  await expect(page.getByRole("heading", { name: "Prix de l'offre retenue" })).toBeFocused();
+  expect(removed).toHaveLength(0);
+  await keepScreen(page);
+
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect.poll(() => removed.length).toBe(1);
   await expect(listedPrices(page)).toHaveText([
     "8,95 € le 4 sept. 2026",
     "9,10 € le 2 oct. 2026, prix actuel",
   ]);
   await expect(currentPrice(page)).toHaveText("9,10\u00a0€");
-  await expect(page.getByRole("heading", { name: "Prix de l'offre retenue" })).toBeFocused();
-  await expect(said(page)).toHaveText("Le prix du 12 nov. 2026 est supprimé.");
-  expect(removed).toHaveLength(1);
   expect(offersRead).toHaveLength(1);
 });
 
-test("CPT-23.12: a point opened closes on Escape, the focus back on the point; a press beside the confirmation of its removal leaves both open", async ({
+test("CPT-23.12: a point opened closes on Escape, the focus back on the point", async ({
   page,
 }) => {
   await openThePrices(page, "point-closed", OF_THE_MOCKUP);
@@ -733,17 +738,6 @@ test("CPT-23.12: a point opened closes on Escape, the focus back on the point; a
   await page.keyboard.press("Escape");
   await expect(itsPrice).toBeHidden();
   await expect(november).toBeFocused();
-
-  await november.click();
-  await itsPrice.getByRole("button", { name: "Supprimer ce prix" }).click();
-  const confirmation = page.getByRole("alertdialog", { name: "Supprimer le prix ?" });
-  await expect(confirmation).toBeVisible();
-  await page.mouse.click(4, 4);
-  await expect(confirmation).toBeVisible();
-  await confirmation.getByRole("button", { name: "Annuler" }).click();
-  await expect(confirmation).toBeHidden();
-  await expect(itsPrice).toBeVisible();
-  await expect(itsPrice.getByRole("button", { name: "Supprimer ce prix" })).toBeFocused();
 });
 
 // The states of the prices on the screen of the mockup (Prune A, CPT-25.21): its fifteen

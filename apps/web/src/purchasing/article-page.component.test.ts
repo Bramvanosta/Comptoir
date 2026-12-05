@@ -987,9 +987,29 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
   await expect(said(page)).toHaveText("L'offre Crémerie exemple, plaquette de 500 g est retenue.");
 });
 
-const dialog = (page: Page) => page.getByRole("alertdialog");
+const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 
-test("CPT-06.7 AC4: an offer that is not the preferred one is deleted after a confirmation", async ({
+test("rc5 entry 30: an offer whose bin is pressed leaves at once behind the banner, without a question; Annuler brings it back and sends nothing", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-deletion-cancelled", OF_THE_MOCKUP);
+
+  await page
+    .getByRole("button", { name: "Supprimer l'offre Grossiste exemple, carton de 10 kg" })
+    .click();
+
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(banner(page)).toContainText("Offre supprimée : Grossiste exemple, carton de 10 kg.");
+  await expect(offerLines(page)).toHaveCount(1);
+  expect(commandsCalledBy(page)).not.toContain("delete_offer");
+  await keepScreen(page);
+
+  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect(offerLines(page)).toHaveCount(2);
+  expect(commandsCalledBy(page)).not.toContain("delete_offer");
+});
+
+test("CPT-06.7 AC4, rc5 entry 30: an offer that is not the preferred one is deleted once its banner closes, and the offers are read again", async ({
   page,
 }) => {
   await openTheArticle(page, "offer-deletion", OF_THE_MOCKUP);
@@ -1003,42 +1023,15 @@ test("CPT-06.7 AC4: an offer that is not the preferred one is deleted after a co
   await page
     .getByRole("button", { name: "Supprimer l'offre Grossiste exemple, carton de 10 kg" })
     .click();
-  await expect(dialog(page)).toHaveAccessibleName("Supprimer l'offre\u202f?");
-  await expect(dialog(page)).toHaveAccessibleDescription(
-    "L'offre Grossiste exemple, carton de 10 kg et ses prix seront supprimés.",
-  );
-  await expect(dialog(page).getByRole("button", { name: "Annuler" })).toBeFocused();
-  await keepScreen(page);
-  await dialog(page).getByRole("button", { name: "Supprimer l'offre" }).click();
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
+  await expect.poll(() => deleted.length).toBe(1);
+  await expect.poll(() => readAgain.length).toBe(1);
   await expect(offerLines(page)).toHaveCount(1);
   await expect(offerLines(page)).toContainText(["Laiterie exemple"]);
-  await expect(said(page)).toHaveText("L'offre a été supprimée.");
-  expect(deleted).toHaveLength(1);
-  expect(readAgain).toHaveLength(1);
 });
 
-test("CPT-06.7 AC4: an offer whose deletion is cancelled is kept, and nothing is sent", async ({
-  page,
-}) => {
-  await openTheArticle(page, "offer-deletion-cancelled", OF_THE_MOCKUP);
-  const deleted = answerCommand(page, {
-    command: "deleteOffer",
-    arguments: [WHOLESALER.id],
-    answer: null,
-  });
-
-  await page
-    .getByRole("button", { name: "Supprimer l'offre Grossiste exemple, carton de 10 kg" })
-    .click();
-  await dialog(page).getByRole("button", { name: "Annuler" }).click();
-
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(offerLines(page)).toHaveCount(2);
-  expect(deleted).toHaveLength(0);
-});
-
-test("CPT-06.7 AC4: the deletion of the preferred offer of an article with other offers is refused, and the page says why", async ({
+test("CPT-06.7 AC4, rc5 entry 30: the deletion of the preferred offer of an article with other offers is refused once sent, the offer back and the reason said", async ({
   page,
 }) => {
   await openTheArticle(page, "offer-preferred", OF_THE_MOCKUP);
@@ -1051,10 +1044,10 @@ test("CPT-06.7 AC4: the deletion of the preferred offer of an article with other
   await page
     .getByRole("button", { name: "Supprimer l'offre Laiterie exemple, plaque de 1 kg" })
     .click();
-  await dialog(page).getByRole("button", { name: "Supprimer l'offre" }).click();
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
-  await expect(page.getByRole("alert")).toHaveText(
-    "L'offre retenue ne peut pas être supprimée tant que l'article a d'autres offres : retiens-en d'abord une autre.",
+  await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
+    "L'offre Laiterie exemple, plaque de 1 kg n'a pas été supprimée. L'offre retenue ne peut pas être supprimée tant que l'article a d'autres offres : retiens-en d'abord une autre.",
   );
   await expect(offerLines(page)).toHaveCount(2);
   await keepScreen(page);
@@ -1072,7 +1065,6 @@ async function openTheButterOfTheMockup(page: Page, state: string): Promise<void
 
 const menuButton = (page: Page) => page.getByRole("button", { name: "Autres actions" });
 const deleteEntry = (page: Page) => page.getByRole("menuitem", { name: "Supprimer l'article" });
-const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 const rowsOfTheTable = (page: Page) =>
   page.getByRole("table", { name: "Articles" }).locator("tbody tr td:first-child b");
 

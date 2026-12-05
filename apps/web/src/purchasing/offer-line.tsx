@@ -3,7 +3,7 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  ConfirmationDialog,
+  IconButton,
   ListRow,
   Rate,
   RateTone,
@@ -64,7 +64,8 @@ export type OfferLineProps = {
  * An offer as a row of Prune A's `List`: the badge of a supplier, its name, its pack, its current
  * price and its difference to the preferred offer, and why it has no unit price when it has none;
  * then, for the preferred offer, the pill that says so and the row selected, for another, the
- * button that makes it the preferred one; and the bin, which asks before it deletes.
+ * button that makes it the preferred one; and the bin, which deletes it behind the banner that
+ * brings it back.
  */
 export function OfferLine({
   offer,
@@ -100,20 +101,12 @@ export function OfferLine({
           {t("purchasing.article.choose")}
         </Button>
       )}
-      <ConfirmationDialog
-        trigger={{
-          label: t("purchasing.article.deleteOfferNamed", { offer: named }),
-          icon: Trash2Icon,
-          isLabelHidden: true,
-          size: ButtonSize.Small,
-          variant: ButtonVariant.Quiet,
-        }}
-        title={t("purchasing.article.deleteOfferTitle")}
-        sentence={t("purchasing.article.deleteOfferSentence", { offer: named })}
-        confirmLabel={t("purchasing.article.deleteOffer")}
-        cancelLabel={t("purchasing.article.cancel")}
-        isDestructive
-        onConfirm={onDelete}
+      <IconButton
+        icon={Trash2Icon}
+        label={t("purchasing.article.deleteOfferNamed", { offer: named })}
+        size={ButtonSize.Small}
+        variant={ButtonVariant.Quiet}
+        onClick={onDelete}
       />
     </ListRow>
   );

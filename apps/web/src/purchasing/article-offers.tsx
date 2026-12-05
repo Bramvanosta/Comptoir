@@ -2,8 +2,10 @@ import { Button, ButtonSize, List, PlusIcon } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
+import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
 import type { Article, Offer } from "./article-page.ts";
 import { OfferAdditionForm } from "./offer-addition-form.tsx";
 import { OfferLine } from "./offer-line.tsx";
@@ -52,6 +54,9 @@ export function ArticleOffers({
   onSaid,
 }: ArticleOffersProps): ReactElement {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const { removeLater, isHidden } = usePendingRemovals();
+  const isDrawn = useIsDrawn();
   const headingId = useId();
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const [choosing, setChoosing] = useState<string | undefined>(undefined);
@@ -95,29 +100,49 @@ export function ArticleOffers({
     lines.current.get(offer.id)?.focus();
   }
 
-  async function remove(offer: Offer): Promise<void> {
+  /**
+   * Hides the offer at once behind the banner that brings it back, as the deletion of an article
+   * (decisions.md, "Every deletion behind its banner"); the deletion is sent once the banner
+   * closes, and an offer the core keeps shows again with why under the banner.
+   */
+  function remove(offer: Offer): void {
     setRefusal(undefined);
-    const refused = await deletionOf(t, offer);
-    if (refused !== undefined) {
-      setRefusal(refused);
-      return;
-    }
-    await onChanged();
-    onSaid(t("purchasing.article.offerDeleted"));
+    const named = t("purchasing.articles.offer", {
+      supplier: offer.supplier.name,
+      pack: offer.pack,
+    });
+    removeLater({
+      id: offer.id,
+      message: t("purchasing.article.offerRemoved", { offer: named }),
+      page: pathname,
+      send: async () => {
+        const refused = await deletionOf(t, offer);
+        if (refused !== undefined) {
+          return t("purchasing.article.offerNotDeleted", { offer: named, why: refused });
+        }
+        if (isDrawn.current) {
+          await onChanged();
+        }
+        return undefined;
+      },
+      focusWhenBack: () => lines.current.get(offer.id)?.focus(),
+    });
     heading.current?.focus();
   }
+
+  const shown = offers.filter(({ id }) => !isHidden(id));
 
   return (
     <section className="article-inspector-section" aria-labelledby={headingId}>
       <h2 id={headingId} className="article-inspector-heading" ref={heading} tabIndex={-1}>
         {t("purchasing.article.offers")}
-        {offers.length === 0 ? null : <small> {offers.length}</small>}
+        {shown.length === 0 ? null : <small> {shown.length}</small>}
       </h2>
-      {offers.length === 0 && !isAdding ? (
+      {shown.length === 0 && !isAdding ? (
         <p className="article-inspector-none">{t("purchasing.article.noOffer")}</p>
       ) : (
         <List label={t("purchasing.article.offers")}>
-          {offers.map((offer) => (
+          {shown.map((offer) => (
             <OfferLine
               key={offer.id}
               offer={offer}

@@ -3,7 +3,7 @@ import {
   BadgeColour,
   BadgeSize,
   ButtonSize,
-  ConfirmationDialog,
+  Button,
   InlineField,
   Inspector,
   Trash2Icon,
@@ -12,7 +12,7 @@ import {
 import type { TFunction } from "i18next";
 import { type ReactElement, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { generatePath, Link } from "react-router";
+import { generatePath, Link, useLocation } from "react-router";
 import type {
   ErrorDto,
   OfferOfSupplier,
@@ -23,6 +23,7 @@ import type {
 } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
+import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 
@@ -191,64 +192,73 @@ function DeletionRefusal({ refusal }: { readonly refusal: Refusal }): ReactEleme
 }
 
 /**
- * The button that deletes the supplier, after a question that a destructive answer only
- * confirms: once the core has deleted it, or no longer has it, it leaves the list; a supplier with
- * offers is kept, and each of them is named, with the way to its article.
+ * The button that deletes the supplier, behind the banner that brings it back, as the deletion of
+ * an article (decisions.md, "Every deletion behind its banner"): it leaves the list at once, and
+ * the deletion is sent once the banner closes; a supplier the core kept shows again with why under
+ * the banner. A supplier with offers is not hidden: the core is asked at once, keeps it, and each
+ * of its offers is named, with the way to its article.
  */
 function SupplierDeletion({
   supplier,
-  onDeleted,
+  onRemoved,
 }: {
   readonly supplier: ShownSupplier;
-  readonly onDeleted: (supplier: ShownSupplier) => void;
+  readonly onRemoved: (supplier: ShownSupplier) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const { removeLater } = usePendingRemovals();
   const [refusal, setRefusal] = useState<Refusal | undefined>(undefined);
+
+  /** Sends the deletion: nothing once it went through or the core no longer has the supplier. */
+  async function send(): Promise<Refusal | undefined> {
+    const deleted = await sent(() => answerOrError(desktopApi.deleteSupplier(supplier.id)));
+    if ("isUnreachable" in deleted) {
+      return { sentence: t("purchasing.suppliers.unreachable") };
+    }
+    if ("data" in deleted || deleted.failure.kind === "unknown_supplier") {
+      return undefined;
+    }
+    const { failure } = deleted;
+    return failure.kind === "supplier_in_use"
+      ? {
+          sentence: t("purchasing.suppliers.inUse", {
+            offers: failure.data.offersShown,
+            removal: failure.data.removalShown,
+          }),
+          offers: failure.data.offers,
+        }
+      : { sentence: t("purchasing.suppliers.changeFailed") };
+  }
 
   async function remove(): Promise<void> {
     setRefusal(undefined);
-    const deleted = await sent(() => answerOrError(desktopApi.deleteSupplier(supplier.id)));
-    if ("isUnreachable" in deleted) {
-      setRefusal({ sentence: t("purchasing.suppliers.unreachable") });
+    if (supplier.hasOffers) {
+      setRefusal(await send());
       return;
     }
-    if ("data" in deleted || deleted.failure.kind === "unknown_supplier") {
-      onDeleted(supplier);
-      return;
-    }
-    const { failure } = deleted;
-    setRefusal(
-      failure.kind === "supplier_in_use"
-        ? {
-            sentence: t("purchasing.suppliers.inUse", {
-              offers: failure.data.offersShown,
-              removal: failure.data.removalShown,
-            }),
-            offers: failure.data.offers,
-          }
-        : { sentence: t("purchasing.suppliers.changeFailed") },
-    );
+    removeLater({
+      id: supplier.id,
+      message: t("purchasing.suppliers.removed", { name: supplier.name }),
+      page: pathname,
+      send: async () => {
+        const refused = await send();
+        return refused === undefined
+          ? undefined
+          : t("purchasing.suppliers.notDeleted", { name: supplier.name, why: refused.sentence });
+      },
+    });
+    onRemoved(supplier);
   }
 
   return (
     <>
       {refusal === undefined ? null : <DeletionRefusal refusal={refusal} />}
       <div className="supplier-deletion">
-        <ConfirmationDialog
-          trigger={{
-            label: t("purchasing.suppliers.deleteSupplier"),
-            icon: Trash2Icon,
-            size: ButtonSize.Small,
-          }}
-          title={t("purchasing.suppliers.deleteTitle")}
-          sentence={t("purchasing.suppliers.deleteSentence", { name: supplier.name })}
-          confirmLabel={t("purchasing.suppliers.deleteSupplier")}
-          cancelLabel={t("purchasing.suppliers.cancel")}
-          isDestructive
-          onConfirm={() => {
-            void remove();
-          }}
-        />
+        <Button size={ButtonSize.Small} onClick={() => void remove()}>
+          <Trash2Icon aria-hidden />
+          {t("purchasing.suppliers.deleteSupplier")}
+        </Button>
       </div>
     </>
   );
@@ -262,11 +272,12 @@ function SupplierDeletion({
 export function SupplierInspector({
   supplier,
   onChanged,
-  onDeleted,
+  onRemoved,
 }: {
   readonly supplier: ShownSupplier;
   readonly onChanged: (id: string, changed: SupplierChanged) => void;
-  readonly onDeleted: (supplier: ShownSupplier) => void;
+  /** The supplier hidden behind the banner of its deletion, the list read again once it is sent. */
+  readonly onRemoved: (supplier: ShownSupplier) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const headingId = useId();
@@ -287,7 +298,7 @@ export function SupplierInspector({
         </h3>
         <SupplierName supplier={supplier} onChanged={onChanged} />
         <SupplierNote supplier={supplier} onChanged={onChanged} />
-        <SupplierDeletion supplier={supplier} onDeleted={onDeleted} />
+        <SupplierDeletion supplier={supplier} onRemoved={onRemoved} />
       </section>
     </Inspector>
   );

@@ -17,6 +17,7 @@ import { Created, useCreationAsked } from "../creation/creation-asked.ts";
 import type { ShownSupplier, ShownSuppliers, Supplier } from "../api/bindings.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { usePendingRemovals, useReadAfterARemoval } from "../removal/pending-removal.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { askForSuppliers } from "./listed-suppliers.ts";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
@@ -34,6 +35,7 @@ const SUPPLIER_BADGE = { colour: BadgeColour.TypeFournisseur, icon: TruckIcon } 
  */
 function useSuppliersShown({ listed, isAsking, readAgain }: SuppliersAnswered) {
   const { t } = useTranslation();
+  const { isHidden } = usePendingRemovals();
   const [suppliers, setSuppliers] = useState(listed.suppliers);
   // The answer the rows were last taken from: a new one replaces them.
   const [taken, setTaken] = useState(listed);
@@ -48,9 +50,12 @@ function useSuppliersShown({ listed, isAsking, readAgain }: SuppliersAnswered) {
   // selected after a deletion.
   const [toFocus, setToFocus] = useState<string | undefined>(undefined);
 
+  // A supplier removed is hidden from its banner on, until the core kept it.
+  const shown = suppliers.filter(({ id }) => !isHidden(id));
+
   return {
-    suppliers,
-    selected: suppliers.find((supplier) => supplier.id === selectedId),
+    suppliers: shown,
+    selected: shown.find((supplier) => supplier.id === selectedId),
     said,
     // Once the core has listed the suppliers again, the row is in its place.
     toFocus: isAsking ? undefined : toFocus,
@@ -66,7 +71,7 @@ function useSuppliersShown({ listed, isAsking, readAgain }: SuppliersAnswered) {
      * suppliers again, it stays so until the next read.
      */
     created(supplier: Supplier): void {
-      setSuppliers((current) => [...current, { ...supplier, offersShown: "" }]);
+      setSuppliers((current) => [...current, { ...supplier, offersShown: "", hasOffers: false }]);
       readAgain();
       setSelectedId(supplier.id);
       setToFocus(supplier.id);
@@ -85,16 +90,13 @@ function useSuppliersShown({ listed, isAsking, readAgain }: SuppliersAnswered) {
       }
     },
     /**
-     * Takes the supplier deleted off the list, and lists the suppliers again: their number is
-     * the core's, and a read under way may have answered with the supplier still there.
+     * Selects the first supplier left once one is removed behind its banner, which hides it and
+     * says so; the list is read again once the core deleted it, their number being the core's.
      */
-    deleted(supplier: ShownSupplier): void {
-      const remaining = suppliers.filter((one) => one.id !== supplier.id);
-      setSuppliers(remaining);
-      readAgain();
+    removed(supplier: ShownSupplier): void {
+      const remaining = shown.filter((one) => one.id !== supplier.id);
       setSelectedId(remaining[0]?.id);
       setToFocus(remaining[0]?.id);
-      setSaid(t("purchasing.suppliers.deleted", { name: supplier.name }));
     },
   };
 }
@@ -195,7 +197,7 @@ function ListedSuppliers({ answered }: { readonly answered: SuppliersAnswered })
               key={selected.id}
               supplier={selected}
               onChanged={shown.changed}
-              onDeleted={shown.deleted}
+              onRemoved={shown.removed}
             />
           )}
         </Split>
@@ -233,6 +235,7 @@ function SuppliersToolbar({
 function SuppliersList({ onRetry }: { readonly onRetry: () => void }): ReactElement {
   const { t } = useTranslation();
   const { listed, isAsking, hasFailed, readAgain } = useAskedListing(askForSuppliers);
+  useReadAfterARemoval(readAgain);
   // Nothing is listed to create a supplier beside until the core answers.
   const [isCreating, setIsCreating] = useState(false);
   if (listed !== undefined) {

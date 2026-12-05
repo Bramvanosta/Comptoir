@@ -14,13 +14,13 @@ import {
   Split,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate, useParams } from "react-router";
 import { desktopApi } from "../api/desktop-client.ts";
 import { Created, useCreationAsked } from "../creation/creation-asked.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
-import { usePendingRemovals } from "../removal/pending-removal.tsx";
+import { usePendingRemovals, useReadAfterARemoval } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ArticleCreationSheet } from "./article-creation-sheet.tsx";
@@ -262,22 +262,6 @@ function ListedArticlesShown({
 }
 
 /**
- * Reads the articles again once a deletion is sent behind its banner, the sidebar's counts with
- * them; the deletions sent before the list opened are in its first answer.
- */
-function useReadAfterADeletion(readAgain: () => void): void {
-  const { sentCount } = usePendingRemovals();
-  const readAfterTheDeletion = useEffectEvent(readAgain);
-  const sentBefore = useRef(sentCount);
-  useEffect(() => {
-    if (sentCount !== sentBefore.current) {
-      sentBefore.current = sentCount;
-      readAfterTheDeletion();
-    }
-  }, [sentCount]);
-}
-
-/**
  * The list once asked: the toolbar alone while it loads, the articles, or the failure and a new
  * try. A failure after the first answer keeps the articles listed and says it beside them. The
  * counts of the sidebar are read once the list answered, and again with it. An article the
@@ -288,7 +272,7 @@ function ArticlesList({ onRetry }: { readonly onRetry: () => void }): ReactEleme
   const { id: chosen } = useParams();
   const [filter, setFilter] = useState(NO_FILTER);
   const { listed, hasFailed, readAgain } = useListedArticles(filter);
-  useReadAfterADeletion(readAgain);
+  useReadAfterARemoval(readAgain);
   usePurchasingInTheSidebar(PurchasingSubEntry.Articles, {
     isAsked: listed !== undefined,
     counted: listed === undefined ? "" : `${listed.countShown} ${listed.withoutPriceShown}`,

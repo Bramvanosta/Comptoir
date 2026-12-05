@@ -1809,13 +1809,15 @@ export type ShownRecipes = {
 
 /**
  *  A supplier as its line in the list of the screen shows it: its name, its note, `null` when it
- *  has none, and the number of its offers written (`4 offres`).
+ *  has none, the number of its offers written (`4 offres`), and whether it has any: one without
+ *  is deleted behind the banner that brings it back, one with offers is refused at once.
  */
 export type ShownSupplier = {
 	id: string,
 	name: string,
 	note: string | null,
 	offersShown: string,
+	hasOffers: boolean,
 };
 
 /**
