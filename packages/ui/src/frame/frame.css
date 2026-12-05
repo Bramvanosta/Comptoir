@@ -278,6 +278,13 @@
 /* Its box is 8 pixels taller under its line, taken back by its margin, so that what it clips
    holds a control of its line as high as a target a pointer finds (WCAG 2.5.8), clear of the
    title: the text that opens the yield of a recipe. */
+/* A title edited in place starts where a title that is not does: its field reaches 2 points past
+   the text on the left and right. Its underline keeps its room under the text, a point lower. */
+.ui-toolbar-title > h1 > .ui-inline-field {
+  display: flex;
+  margin: 0 calc(-1 * var(--space-2)) -2px;
+}
+
 .ui-toolbar-title > p {
   margin: 0 0 -8px;
   padding: 0 0 8px;

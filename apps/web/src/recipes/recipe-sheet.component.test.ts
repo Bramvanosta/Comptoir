@@ -425,3 +425,51 @@ test("Recette rc.5, entry 6: what to weigh shows each article's own icon", async
     await icons.evaluateAll((all) => all.map((icon) => icon.getAttribute("data-icon"))),
   ).toEqual(["beurre", "citron"]);
 });
+
+test("Recette rc.5, entry 23: going from the sheet to the editing and back, the toolbar keeps the name and the badge of the recipe in their place, and the sidebar its categories", async ({
+  page,
+}) => {
+  await openTheSheet(page, "no-flash");
+  const editing = aRecipe().withId(TART_ID).inCategory(TARTS).build();
+  answerTheRecipePage(page, {
+    recipe: editing,
+    cost: aRecipeCost().of(editing).build(),
+    categories: [TARTS, BASES],
+  });
+  const title = page.locator(".ui-toolbar .ui-toolbar-title").first();
+  const badge = page.locator(".ui-toolbar .ui-badge").first();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART.name);
+  const onTheSheet = { title: await title.boundingBox(), badge: await badge.boundingBox() };
+  // Every title of the toolbar and every sidebar the page draws from now on, change by change: the
+  // name is the heading on the sheet and the value of its field in editing.
+  await page.evaluate(() => {
+    const titles: string[] = [];
+    const sidebars: string[] = [];
+    const seen = { titles, sidebars };
+    Reflect.set(window, "seen", seen);
+    new MutationObserver(() => {
+      const title = document.querySelector(".ui-toolbar-title");
+      const field = title?.querySelector("input");
+      seen.titles.push(
+        field === null || field === undefined ? (title?.textContent ?? "") : field.value,
+      );
+      seen.sidebars.push(document.querySelector("nav")?.textContent ?? "");
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+
+  await modeSwitch(page).getByRole("radio", { name: "Édition" }).click();
+  await expect(page.getByRole("textbox", { name: "Nom de la recette" })).toBeVisible();
+  const inEditing = { title: await title.boundingBox(), badge: await badge.boundingBox() };
+  await modeSwitch(page).getByRole("radio", { name: "Fiche technique" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART.name);
+
+  const seen: { titles: string[]; sidebars: string[] } = await page.evaluate(() =>
+    Reflect.get(window, "seen"),
+  );
+  expect(seen.titles.filter((title) => !title.includes(TART.name))).toEqual([]);
+  expect(seen.sidebars.filter((sidebar) => !sidebar.includes(TARTS.name))).toEqual([]);
+  expect(inEditing.badge).toEqual(onTheSheet.badge);
+  expect(inEditing.title?.x).toBe(onTheSheet.title?.x);
+  // The field of the name keeps the room of its underline: a point at most.
+  expect(Math.abs((inEditing.title?.y ?? 0) - (onTheSheet.title?.y ?? 0))).toBeLessThanOrEqual(1);
+});

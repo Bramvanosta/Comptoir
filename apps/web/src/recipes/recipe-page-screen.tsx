@@ -8,6 +8,7 @@ import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ComponentLines } from "./component-lines.tsx";
 import { createdFromAPhotoIn } from "./created-from-a-photo.ts";
 import type { Category } from "./listed-recipes.ts";
+import { headOf } from "./recipe-heads.ts";
 import { RecipeHeader } from "./recipe-header.tsx";
 import { RecipeInspector } from "./recipe-inspector.tsx";
 import { type Component, PageStatus, type RecipeShown, useRecipePage } from "./recipe-page.ts";
@@ -95,9 +96,11 @@ function ShownRecipe({
 
 /** What the page says of a recipe it does not show: unknown, failed, or nothing while it loads. */
 function NotShown({
+  id,
   status,
   onRetry,
 }: {
+  readonly id: string;
   readonly status: Exclude<PageStatus, typeof PageStatus.Shown>;
   readonly onRetry: () => void;
 }): ReactElement {
@@ -111,9 +114,20 @@ function NotShown({
       </Content>
     );
   }
+  // While it loads, the head its toolbar last showed, so that nothing moves (Recette rc.5, 23).
+  const head = status === PageStatus.Loading ? headOf(id) : undefined;
   return (
     <Content>
-      <ScreenToolbar title={t("recipes.title")} />
+      {head === undefined ? (
+        <ScreenToolbar title={t("recipes.title")} />
+      ) : (
+        <ScreenToolbar
+          title={head.name}
+          subtitle={head.subtitle}
+          badge={head.badge}
+          isReachedFromAList
+        />
+      )}
       {status === PageStatus.Failed ? (
         <ListingFailure message={t("recipes.page.loadFailed")} onRetry={onRetry} />
       ) : null}
@@ -133,7 +147,7 @@ function RecipeSheetOf({
   if (page.status === PageStatus.Shown) {
     return <RecipeSheet shown={page.shown} />;
   }
-  return <NotShown status={page.status} onRetry={onRetry} />;
+  return <NotShown id={id} status={page.status} onRetry={onRetry} />;
 }
 
 /** The page of the recipe of the identifier given: nothing while it loads, then the recipe. */
@@ -171,7 +185,7 @@ function RecipePageOf({
       />
     );
   }
-  return <NotShown status={page.status} onRetry={onRetry} />;
+  return <NotShown id={id} status={page.status} onRetry={onRetry} />;
 }
 
 /**

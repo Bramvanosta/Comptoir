@@ -20,6 +20,7 @@ import { CategoryPicker } from "./category-picker.tsx";
 import { CATEGORY_COLOUR } from "./category-shown.ts";
 import { IconPicker } from "./icon-picker.tsx";
 import type { Category } from "./listed-recipes.ts";
+import { useHeadKept } from "./recipe-heads.ts";
 import { RecipeMenu } from "./recipe-menu.tsx";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
 import type { Recipe } from "./recipe-page.ts";
@@ -149,6 +150,15 @@ export function RecipeHeader({
 }): ReactElement {
   const { t } = useTranslation();
   const category = categories.find(({ id }) => id === recipe.categoryId);
+  const badge = {
+    colour: category === undefined ? BadgeColour.Grey : CATEGORY_COLOUR[category.colour],
+    icon: iconOfKey(recipe.icon, ChefHatIcon),
+  };
+  useHeadKept(recipe.id, {
+    name: recipe.name,
+    subtitle: t("recipes.page.batch", { batch: recipe.batchShown }),
+    badge,
+  });
 
   async function chooseTheIcon(icon: string): Promise<string | undefined> {
     const changed = await sent(() => answerOrError(desktopApi.changeRecipe(recipe.id, { icon })));
@@ -168,10 +178,7 @@ export function RecipeHeader({
         <IconPicker
           icon={recipe.icon}
           name={recipe.name}
-          badge={{
-            colour: category === undefined ? BadgeColour.Grey : CATEGORY_COLOUR[category.colour],
-            icon: iconOfKey(recipe.icon, ChefHatIcon),
-          }}
+          badge={badge}
           size={BadgeSize.Medium}
           title={t("icons.ofTheRecipe")}
           onChoose={chooseTheIcon}

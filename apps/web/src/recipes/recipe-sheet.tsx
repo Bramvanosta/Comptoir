@@ -26,6 +26,7 @@ import { CATEGORY_COLOUR } from "./category-shown.ts";
 import type { BadgeShown } from "./component-line.tsx";
 import type { Category } from "./listed-recipes.ts";
 import { asksThePrint } from "./print-asked.ts";
+import { useHeadKept } from "./recipe-heads.ts";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
 import { RecipePrintedPage } from "./recipe-printed-page.tsx";
 import type { Sheet, SheetShown } from "./recipe-sheet.ts";
@@ -191,17 +192,14 @@ function SheetToolbar({ shown }: { readonly shown: SheetShown }): ReactElement {
   const { sheet, categories } = shown;
   usePrint(sheet.printAvailable);
   const category = categoryOf(categories, sheet.categoryId);
+  const subtitle =
+    category === undefined
+      ? t("recipes.page.batch", { batch: sheet.batchShown })
+      : t("recipes.sheet.subtitle", { category: category.name, batch: sheet.batchShown });
+  const badge = badgeOfARecipe(sheet.icon, category);
+  useHeadKept(sheet.id, { name: sheet.name, subtitle, badge });
   return (
-    <ScreenToolbar
-      title={sheet.name}
-      subtitle={
-        category === undefined
-          ? t("recipes.page.batch", { batch: sheet.batchShown })
-          : t("recipes.sheet.subtitle", { category: category.name, batch: sheet.batchShown })
-      }
-      isReachedFromAList
-      badge={badgeOfARecipe(sheet.icon, category)}
-    >
+    <ScreenToolbar title={sheet.name} subtitle={subtitle} isReachedFromAList badge={badge}>
       <RecipeModeSwitch recipeId={sheet.id} mode={RecipeMode.Sheet} />
       {sheet.printAvailable ? (
         <>
