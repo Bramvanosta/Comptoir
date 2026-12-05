@@ -99,7 +99,7 @@ impl InMemoryChannels {
         self.sales.iter().position(|sale| sale.id() == id)
     }
 
-    fn sales_where(&self, kept: impl Fn(&Sale) -> bool) -> Vec<Sale> {
+    pub(super) fn sales_where(&self, kept: impl Fn(&Sale) -> bool) -> Vec<Sale> {
         // The last made first, so that no order is read as promised.
         self.sales
             .iter()

@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::journal_reading::{ChangeJournalReading, ValueAsked};
 use crate::domain::change_entry::RecordedEntry;
-use crate::domain::object_naming::{ObjectName, ObjectNaming, ObjectNamings};
+use crate::domain::object_naming::{ObjectName, ObjectNaming, ObjectNamings, Reference};
 
 // How many objects deep a name is looked for: a price is named by its offer, which is named by its
 // article and its supplier, two levels below the entry. Beyond it the namings loop, a fault of the
@@ -42,19 +42,32 @@ fn asked_of(object: &ObjectAt, field: &str) -> ValueAsked {
 
 /// The objects an object refers to through the fields of its naming, once their values are read.
 fn referred_by(object: &ObjectAt, naming: ObjectNaming, values: &ValuesRead) -> Vec<ObjectAt> {
+    let of_kind = |kind: &str, field: &str| match values.value_of(object, field) {
+        Some(Value::String(id)) => Some(ObjectAt {
+            kind: kind.to_string(),
+            id: id.clone(),
+            at: object.at,
+        }),
+        _ => None,
+    };
+    let referred = |references: &[Reference]| -> Vec<ObjectAt> {
+        references
+            .iter()
+            .filter_map(|reference| of_kind(reference.kind, reference.field))
+            .collect()
+    };
     match naming {
         ObjectNaming::ItsField(_) => Vec::new(),
-        ObjectNaming::TheObjectsItRefersTo(references) => references
-            .iter()
-            .filter_map(|reference| match values.value_of(object, reference.field) {
-                Some(Value::String(id)) => Some(ObjectAt {
-                    kind: reference.kind.to_string(),
-                    id: id.clone(),
-                    at: object.at,
-                }),
+        ObjectNaming::TheObjectsItRefersTo(references) => referred(references),
+        ObjectNaming::TheObjectsItRefersToThenOfAToldKind(references, told) => {
+            let kind = match values.value_of(object, told.kind_field) {
+                Some(Value::String(value)) => told.kind_told(value),
                 _ => None,
-            })
-            .collect(),
+            };
+            let mut objects = referred(references);
+            objects.extend(kind.and_then(|kind| of_kind(kind, told.field)));
+            objects
+        }
     }
 }
 
@@ -72,10 +85,13 @@ fn names_of(object: &ObjectAt, namings: ObjectNamings, values: &ValuesRead) -> V
                 _ => None,
             },
         }],
-        ObjectNaming::TheObjectsItRefersTo(_) => referred_by(object, naming, values)
-            .iter()
-            .flat_map(|referred| names_of(referred, namings, values))
-            .collect(),
+        ObjectNaming::TheObjectsItRefersTo(_)
+        | ObjectNaming::TheObjectsItRefersToThenOfAToldKind(..) => {
+            referred_by(object, naming, values)
+                .iter()
+                .flat_map(|referred| names_of(referred, namings, values))
+                .collect()
+        }
     }
 }
 

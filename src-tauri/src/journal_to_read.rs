@@ -1,10 +1,11 @@
 //! What the journal is read with, from the public entries of the contexts whose objects it tells:
 //! the one place where the kinds of objects of every context meet for their names.
 
-use comptoir_journal::{KindNaming, ObjectNaming, ObjectNamings, Reference};
+use comptoir_journal::{KindNaming, ObjectNaming, ObjectNamings, Reference, ToldReference};
 use comptoir_profitability::{
-    APPLIANCE_OBJECT_KIND, FIXED_CHARGE_AMOUNT_OBJECT_KIND, FIXED_CHARGE_OBJECT_KIND,
-    KWH_PRICE_OBJECT_KIND, PRODUCTION_HOURS_OBJECT_KIND, TARGET_HOURLY_RATE_OBJECT_KIND,
+    APPLIANCE_OBJECT_KIND, CHANNEL_OBJECT_KIND, FIXED_CHARGE_AMOUNT_OBJECT_KIND,
+    FIXED_CHARGE_OBJECT_KIND, KWH_PRICE_OBJECT_KIND, PRODUCTION_HOURS_OBJECT_KIND,
+    SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND, TARGET_HOURLY_RATE_OBJECT_KIND,
     VENUE_OBJECT_KIND,
 };
 use comptoir_purchasing::{
@@ -16,10 +17,13 @@ use comptoir_recipes::{
 
 /// How each kind of object an entry tells is named, as it was at the entry. An object with a name
 /// of its own is named by it (the venue by its name, once it has one, a fixed charge and an
-/// appliance by their names), a dated value of a setting of the work or of the price of the kWh by
-/// its day; the others by the objects they belong to or
-/// are made of: an amount of a fixed charge by its charge, an offer by its article and its supplier, a purchase price by the offer it is a price of (so by the same
-/// two), a component by its recipe and its article or nested recipe, a step by its recipe. The
+/// appliance and a channel by their names), a dated value of a setting of the work or of the price
+/// of the kWh by its day; the others by the objects they belong to or are made of: an amount of a
+/// fixed charge by its charge, an offer by its article and its supplier, a purchase price by the
+/// offer it is a price of (so by the same two), a component by its recipe and its article or
+/// nested recipe, a step by its recipe, a sale by its channel and its product, a recipe or an
+/// article as its `productKind` tells, and a packaging by its sale (so by the same two) and its
+/// article. The
 /// pack of an offer and the date of a price are not part of a name: an entry of a price holds its
 /// date and its amount among its fields, and those of an offer its pack. The fields are named as
 /// the contexts journal them (`Journaled`); a new journaled kind adds its naming here, and
@@ -115,5 +119,39 @@ pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
     KindNaming {
         kind: KWH_PRICE_OBJECT_KIND,
         naming: ObjectNaming::ItsField("date"),
+    },
+    KindNaming {
+        kind: CHANNEL_OBJECT_KIND,
+        naming: ObjectNaming::ItsField("name"),
+    },
+    KindNaming {
+        kind: SALE_OBJECT_KIND,
+        naming: ObjectNaming::TheObjectsItRefersToThenOfAToldKind(
+            &[Reference {
+                field: "channelId",
+                kind: CHANNEL_OBJECT_KIND,
+            }],
+            ToldReference {
+                field: "productId",
+                kind_field: "productKind",
+                kinds: &[
+                    ("recipe", RECIPE_OBJECT_KIND),
+                    ("article", ARTICLE_OBJECT_KIND),
+                ],
+            },
+        ),
+    },
+    KindNaming {
+        kind: SALE_PACKAGING_OBJECT_KIND,
+        naming: ObjectNaming::TheObjectsItRefersTo(&[
+            Reference {
+                field: "saleId",
+                kind: SALE_OBJECT_KIND,
+            },
+            Reference {
+                field: "articleId",
+                kind: ARTICLE_OBJECT_KIND,
+            },
+        ]),
     },
 ]);

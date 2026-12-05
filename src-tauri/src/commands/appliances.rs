@@ -91,7 +91,7 @@ where
     };
     let appliance = Appliance::define(description)
         .map_err(|refusal| refused(&refusal, &creation.name, utilisation.as_ref()))?;
-    let steps = ports.steps;
+    let steps = ports.contexts;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
         if create_appliance_in_a_unit(stores, entries, &appliance).await?
             == ApplianceAddition::NameAlreadyUsed
@@ -123,7 +123,7 @@ where
     L: StepsNamingAnAppliance<U::Stores, Error = E>,
     E: Display,
 {
-    let steps = ports.steps;
+    let steps = ports.contexts;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
         let renamed =
             match rename_appliance_in_a_unit(stores, entries, id.into(), &renaming.name).await? {

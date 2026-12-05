@@ -2,8 +2,8 @@
 //! Recipes and Purchasing would read them; the builders of the venue, of a fixed charge, of the
 //! dated settings of the work, of an appliance, of a dated price of the kWh, of a channel and of a
 //! sale, their stores in memory, the products to sell as Recipes and Purchasing would give them and the contract suites every adapter of their ports passes; the venue,
-//! the fixed charges, the settings of the work, the appliances and the price of the kWh kept
-//! behind one unit, as one database keeps them.
+//! the fixed charges, the settings of the work, the appliances, the price of the kWh and the
+//! channels with their sales kept behind one unit, as one database keeps them.
 
 mod appliances;
 mod channels;

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-change-selling-price"
+description = "Enables the change_selling_price command without any pre-configured scope."
+commands.allow = ["change_selling_price"]
+
+[[permission]]
+identifier = "deny-change-selling-price"
+description = "Denies the change_selling_price command without any pre-configured scope."
+commands.deny = ["change_selling_price"]

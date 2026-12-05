@@ -1529,8 +1529,8 @@ read the channels in the order they were created (`ChannelReading`, which promis
 store keeping it). No channel is deleted in M2 (Q-1105). Each refusal is a `ChannelOutcome` with
 its field. Journaled: object kind `channel`, fields `name`, `defaultVatRate`,
 `flatAmountPerPiece` and `targetMarginRate`, the three numbers in the exact wire form of a ratio
-or `null`. Their contract suite (`channels_contract!`) runs in memory and on SQLite (CPT-13.7),
-their operations and commands are CPT-13.8.
+or `null`. Their contract suite (`channels_contract!`) runs in memory and on SQLite (CPT-13.7);
+their operations and commands are in the app crate since CPT-13.8.
 
 Since CPT-13.2 a product is sold on a channel by a sale of `comptoir-profitability`
 (`domain/sale.rs`): a `Sale` holds its channel, its product (`Product`, a recipe or an article by
@@ -1598,6 +1598,24 @@ adapters (`tests/channels.rs` and `tests/sales.rs` of `comptoir-sqlite`,
 `tests/channels_in_memory.rs` of `comptoir-profitability`); the reads are implemented on
 `SqliteWriteUnit` and on `SqliteReadUnit`. The three tables travel in an export and an import as
 every table does.
+
+Since CPT-13.8 the channels and the sales have their operations and commands in the app crate
+(`src/commands/channels.rs`, `sales.rs`; wire types in `src/contract/channels.rs`), composed by
+`VenueSettings` with the venue's other settings on one unit, and in memory by
+`InMemoryVenueSettings`. `list_channels`, `read_channel`, `create_channel` and `change_channel`
+answer the channel (`ShownChannel`, `10 %`, `0,15 €`, `35 %` beside the values its fields hold,
+`null` until typed); `sell_product`, `change_selling_price`, `change_product_vat_rate`,
+`stop_selling`, `add_packaging`, `change_packaging_quantity` and `remove_packaging` answer the sale
+(`ShownSale`, its price written as a bill is, `3,50 €`), named by its channel and its product
+(`SoldProduct`). A sale is kept with its rate and its packaging in one unit
+(`sell_product_with_its_packaging` of `comptoir-profitability`). The product sold and an article
+given as packaging are read in that unit through `ProductsToSell`, which `RecipesAndPurchasing`
+(`src/recipes.rs`, the field `contexts` of the ports) implements on SQLite in `src/sales.rs`. Their
+refusals cross on their field, eight new kinds among them (`channel_name_already_used`,
+`unknown_channel`, `product_not_counted_in_pieces`, `product_already_sold`, `product_not_sold`,
+`article_not_packaging`, `article_already_packing`, `article_not_packing`). Activité names a
+channel by its name, a sale by its channel and its product, whose kind its entry tells
+(`ToldReference` of `comptoir-journal`), and a packaging by its sale and its article.
 
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the

@@ -1,0 +1,140 @@
+//! The wire types of the channels and of the sales on them: a channel with its default VAT rate,
+//! its flat amount per piece and its target margin rate, and the sale of a product on a channel
+//! with its price, its rate of its own and its packaging. What a screen shows is written by the
+//! core in French (`10 %`, `0,15 €`, `3,50 €`, `0,5`); what a person types is sent as typed
+//! (`10 %`, `0,15 €`, `3,50`), and read by the operation. The reads of the screen Canaux, the names
+//! of the products and the costs, are CPT-13.11's.
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use uuid::Uuid;
+
+use super::reading::present;
+
+/// A channel as its settings show it: its name, and each setting written (`10 %`, `0,15 €`,
+/// `35 %`) and as its field holds it (`10`, `0,15`, `35`), `null` until it is typed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownChannel {
+    pub id: String,
+    pub name: String,
+    pub default_vat_rate: Option<String>,
+    pub default_vat_rate_value: Option<String>,
+    pub flat_amount_per_piece: Option<String>,
+    pub flat_amount_per_piece_value: Option<String>,
+    pub target_margin_rate: Option<String>,
+    pub target_margin_rate_value: Option<String>,
+}
+
+/// What creates a channel: its name as typed. Its settings are typed afterwards.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct ChannelCreation {
+    pub name: String,
+}
+
+/// What changes a channel, as typed: only the fields given change. A name is changed, never
+/// removed; a setting typed blank is emptied. The rates are in percent (`10`, `5,5 %`), the flat
+/// amount in euros excluding tax (`0,15`, `0,15 €`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ChannelChange {
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub name: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub default_vat_rate: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub flat_amount_per_piece: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = String, optional)]
+    pub target_margin_rate: Option<String>,
+}
+
+/// What a product is: a recipe, or an article resold as it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ProductKind {
+    Recipe,
+    Article,
+}
+
+/// A product sold on a channel, by its kind and the identifier of its recipe or its article.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct SoldProduct {
+    pub kind: ProductKind,
+    pub id: Uuid,
+}
+
+/// An article given as packaging of a product on a channel, as it is sold or afterwards, and the
+/// quantity of it each piece takes, as typed, in the unit the article is dosed in (`1`, `0,5`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct TypedPackaging {
+    pub article_id: Uuid,
+    pub quantity_per_piece: String,
+}
+
+/// What sells a product on a channel, all kept at once: the product, its price including tax as
+/// typed (`3,50`, `3,50 €`), its VAT rate of its own as typed (`10 %`), blank to take the default
+/// of the channel, and its packaging, in its order.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct SaleCreation {
+    pub product: SoldProduct,
+    pub price: String,
+    pub vat_rate: String,
+    pub packaging: Vec<TypedPackaging>,
+}
+
+/// What changes the price including tax of a product on a channel: the price as typed.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct SellingPriceChange {
+    pub price: String,
+}
+
+/// What changes the VAT rate of its own of a product on a channel: the rate as typed, blank to
+/// take the default of the channel again.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ProductVatRateChange {
+    pub vat_rate: String,
+}
+
+/// What changes the quantity per piece of a packaging of a product on a channel, as typed.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct PackagingQuantityChange {
+    pub quantity_per_piece: String,
+}
+
+/// A packaging of a product on a channel: its article and the quantity of it each piece takes, in
+/// the unit the article is dosed in, written as its field holds it (`1`, `0,5`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownPackaging {
+    pub id: String,
+    pub article_id: String,
+    pub quantity_per_piece: String,
+}
+
+/// The sale of a product on a channel, as a write answers it: its channel and its product, its
+/// price including tax written (`3,50 €`) and as its field holds it (`3,50`), its VAT rate of its
+/// own written (`10 %`) and as its field holds it (`10`), `null` when it takes the default of the
+/// channel, and its packaging, in its order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownSale {
+    pub id: String,
+    pub channel_id: String,
+    pub product: SoldProduct,
+    pub price: String,
+    pub price_value: String,
+    pub vat_rate: Option<String>,
+    pub vat_rate_value: Option<String>,
+    pub packaging: Vec<ShownPackaging>,
+}

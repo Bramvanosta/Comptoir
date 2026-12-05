@@ -25,5 +25,7 @@ pub use domain::change_entry::{
     MAXIMUM_VALUE_DEPTH, ObjectChange, RecordedEntry, Source,
 };
 pub use domain::journaled::{Journaled, journaled_quantity, journaled_ratio};
-pub use domain::object_naming::{KindNaming, ObjectName, ObjectNaming, ObjectNamings, Reference};
+pub use domain::object_naming::{
+    KindNaming, ObjectName, ObjectNaming, ObjectNamings, Reference, ToldReference,
+};
 pub use domain::station::StationId;
