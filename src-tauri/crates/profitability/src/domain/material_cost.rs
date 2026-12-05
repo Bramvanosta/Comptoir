@@ -10,7 +10,7 @@ use comptoir_kernel::{Amount, Conversion, Dimension, Quantity, UnitPrice};
 use super::incomplete_cost::{
     MissingItem, MissingItemReason, NamedToCost, joined_items, missing_through,
 };
-use super::{ArticleId, ComponentId, RecipeId};
+use super::{ArticleId, ComponentId, OfferId, RecipeId};
 
 /// Why an article has no unit price, as Purchasing says it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -27,13 +27,26 @@ pub enum NoUnitPriceReason {
 /// The unit price of an article, for its reference quantity, or why it has none.
 pub type ArticlePrice = Result<UnitPrice, NoUnitPriceReason>;
 
-/// What the material cost needs of an article: its unit price and what converts its units.
+/// An offer of an article an ingredient may be pinned on, with the unit price of the article at
+/// that offer, or why it has none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OfferToCost {
+    pub id: OfferId,
+    pub price: ArticlePrice,
+}
+
+/// What the material cost needs of an article: its unit price, the unit price at each of its
+/// offers, and what converts its units.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticleToCost {
     pub id: ArticleId,
     /// The name of the article, as what is missing names it.
     pub name: String,
+    /// The unit price at the preferred offer.
     pub price: ArticlePrice,
+    /// The unit price at each offer of the article, the preferred one included: what an ingredient
+    /// pinned on one of them costs.
+    pub offers: Vec<OfferToCost>,
     /// The conversions the article holds: the weight of a piece, the weight of a litre.
     pub conversions: Vec<Conversion>,
 }
@@ -46,6 +59,9 @@ pub struct IngredientToCost {
     pub article_id: ArticleId,
     /// The quantity bought, as Recipes gives it: the quantity divided by one minus the loss.
     pub quantity_bought: Quantity,
+    /// The offer of the article the ingredient is pinned on, costed at its price and never at
+    /// another's; none for the preferred offer.
+    pub offer_id: Option<OfferId>,
 }
 
 /// A nested recipe of a recipe to cost, with the quantity used, of the dimension of its yield.
@@ -156,6 +172,8 @@ pub enum CostFault {
         recipe: RecipeId,
         article: ArticleId,
     },
+    /// The offer an ingredient is pinned on was not given among the offers of its article.
+    OfferNotGiven { recipe: RecipeId, offer: OfferId },
     /// A recipe a recipe nests was not given.
     RecipeNotGiven { recipe: RecipeId, nested: RecipeId },
     /// The recipe holds itself through the recipes it nests.
@@ -170,6 +188,7 @@ impl fmt::Display for CostFault {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (recipe, without) = match self {
             Self::ArticleNotGiven { recipe, article } => (recipe, format!("the article {article}")),
+            Self::OfferNotGiven { recipe, offer } => (recipe, format!("the offer {offer}")),
             Self::RecipeNotGiven { recipe, nested } => {
                 (recipe, format!("the recipe {nested} it nests"))
             }
@@ -213,8 +232,12 @@ fn cost_at(quantity: &Quantity, unit_price: &UnitPrice, conversions: &[Conversio
     })
 }
 
-fn ingredient_line(component: &IngredientToCost, article: &ArticleToCost) -> IngredientLine {
-    let line_cost = match &article.price {
+fn ingredient_line(
+    component: &IngredientToCost,
+    article: &ArticleToCost,
+    price: &ArticlePrice,
+) -> IngredientLine {
+    let line_cost = match price {
         Err(reason) => Err(MissingCost::NoUnitPrice(*reason)),
         Ok(unit_price) => cost_at(&component.quantity_bought, unit_price, &article.conversions),
     };
@@ -350,7 +373,21 @@ impl<'a> MaterialCosts<'a> {
                             recipe: recipe.id,
                             article: component.article_id,
                         })?;
-                Ok(CostLine::Ingredient(ingredient_line(component, article)))
+                let price = match component.offer_id {
+                    None => &article.price,
+                    Some(offer_id) => {
+                        let pinned = article.offers.iter().find(|offer| offer.id == offer_id);
+                        &pinned
+                            .ok_or(CostFault::OfferNotGiven {
+                                recipe: recipe.id,
+                                offer: offer_id,
+                            })?
+                            .price
+                    }
+                };
+                Ok(CostLine::Ingredient(ingredient_line(
+                    component, article, price,
+                )))
             }
         }
     }
@@ -384,7 +421,8 @@ impl<'a> MaterialCosts<'a> {
 /// The material cost of each recipe given, in their order: a line per component, the total of the
 /// batch and the cost per unit of the yield, exact. An ingredient costs its quantity bought,
 /// converted to the unit of the price with the conversion its article holds, times the unit price
-/// of the article. A nested recipe costs the quantity used, in the unit of its own cost per unit,
+/// of the article, at the offer it is pinned on when it is, whose price alone counts: without one,
+/// the line misses its price. A nested recipe costs the quantity used, in the unit of its own cost per unit,
 /// times that cost. A line without a unit price or whose quantity does not convert has no cost and
 /// counts for nothing in the total, and the cost says what it misses and where (`missing`), at any
 /// depth. Every recipe a recipe nests is given among the recipes, as the expanded read of Recipes

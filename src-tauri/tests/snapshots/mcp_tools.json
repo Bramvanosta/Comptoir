@@ -428,7 +428,7 @@
         "readOnlyHint": false,
         "title": "Change a component of a recipe"
       },
-      "description": "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note and the loss of an ingredient (null or blank removes either). Answers the component. Kept in the change journal with your name.",
+      "description": "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note, the loss of an ingredient (null or blank removes either) and the offer of its article an ingredient is costed at (null for the preferred offer). Answers the component. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "QuantityInput": {
@@ -478,6 +478,14 @@
           },
           "note": {
             "description": "The note; `null` removes it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "offerId": {
+            "description": "The offer of its article an ingredient is costed at, as list_offers gives it, in place of the preferred offer of the article; `null` goes back to the preferred one.",
+            "format": "uuid",
             "type": [
               "string",
               "null"

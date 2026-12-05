@@ -6,14 +6,16 @@
 //! current prices): as many reads whatever the number of recipes and articles. The reads of the
 //! two contexts are not one transaction: a rename between them shows the later name.
 
+use std::collections::HashMap;
+
 use comptoir_kernel::{StationTime, UnitPrice};
 use comptoir_profitability::{
-    ArticleToCost, ArticlesToCost, ComponentToCost, IngredientToCost, NestedRecipeToCost,
-    NoUnitPriceReason, RecipeId, RecipeToCost, RecipesToCost,
+    ArticlePrice, ArticleToCost, ArticlesToCost, ComponentToCost, IngredientToCost,
+    NestedRecipeToCost, NoUnitPriceReason, OfferToCost, RecipeId, RecipeToCost, RecipesToCost,
 };
 use comptoir_purchasing::{
-    ArticleReading, ArticleWithItsUnitPrice, OfferReading, ReadUnitPricePorts,
-    list_articles_with_their_unit_prices,
+    ArticleReading, ArticleUnitPrice, ArticleWithItsUnitPrice, OfferReading, OfferWithItsUnitPrice,
+    ReadUnitPricePorts, list_articles_with_their_unit_prices, list_offers_with_their_unit_prices,
 };
 use comptoir_recipes::{
     ExpandedComponent, IngredientReading, ReadRecipeOutcome, ReadRecipePorts, RecipeAmongExpanded,
@@ -47,6 +49,7 @@ fn component_to_cost(read: &ExpandedComponent) -> ComponentToCost {
                 id: Uuid::from(component.id()).into(),
                 article_id: Uuid::from(read.ingredient.id).into(),
                 quantity_bought,
+                offer_id: component.offer_id().map(|id| Uuid::from(id).into()),
             })
         }
     }
@@ -62,9 +65,9 @@ pub(crate) fn recipe_to_cost(recipe: &RecipeAmongExpanded) -> RecipeToCost {
     }
 }
 
-/// An article with its unit price as Purchasing reads it, in the words of Profitability.
-pub(crate) fn article_to_cost(read: &ArticleWithItsUnitPrice) -> ArticleToCost {
-    let price = match &read.unit_price {
+/// A unit price as Purchasing reads it, in the words of Profitability.
+fn price_to_cost(read: &ArticleUnitPrice) -> ArticlePrice {
+    match read {
         Ok(priced) => Ok(
             UnitPrice::of(&priced.amount, &priced.per).unwrap_or_else(|refusal| {
                 panic!(
@@ -81,11 +84,49 @@ pub(crate) fn article_to_cost(read: &ArticleWithItsUnitPrice) -> ArticleToCost {
                 to: *to,
             })
         }
-    };
+    }
+}
+
+/// The articles with their unit prices as Purchasing reads them, in the words of Profitability,
+/// each with the unit price at each of its offers among those given.
+pub(crate) fn articles_to_cost(
+    articles: &[ArticleWithItsUnitPrice],
+    offers: &[OfferWithItsUnitPrice],
+) -> Vec<ArticleToCost> {
+    let mut offers_of: HashMap<_, Vec<OfferWithItsUnitPrice>> = HashMap::new();
+    for offer in offers {
+        offers_of
+            .entry(offer.article_id)
+            .or_default()
+            .push(offer.clone());
+    }
+    articles
+        .iter()
+        .map(|article| {
+            let offers = offers_of.remove(&article.article.id()).unwrap_or_default();
+            article_to_cost(article, &offers)
+        })
+        .collect()
+}
+
+/// An article with its unit price as Purchasing reads it, in the words of Profitability, with the
+/// unit price at each of its offers among those given.
+fn article_to_cost(
+    read: &ArticleWithItsUnitPrice,
+    offers: &[OfferWithItsUnitPrice],
+) -> ArticleToCost {
     ArticleToCost {
         id: Uuid::from(read.article.id()).into(),
         name: read.article.name().value().to_string(),
-        price,
+        price: price_to_cost(&read.unit_price),
+        offers: offers
+            .iter()
+            .filter(|offer| offer.article_id == read.article.id())
+            .map(|offer| OfferToCost {
+                id: Uuid::from(offer.offer_id).into(),
+                price: price_to_cost(&offer.unit_price),
+            })
+            .collect(),
         conversions: read.article.conversions(),
     }
 }
@@ -150,13 +191,14 @@ where
     type Error = <A as ArticleReading>::Error;
 
     async fn every_article_to_cost(&self) -> Result<Vec<ArticleToCost>, Self::Error> {
-        let read = list_articles_with_their_unit_prices(ReadUnitPricePorts {
+        let ports = || ReadUnitPricePorts {
             articles: self.articles,
             offers: self.articles,
             station_time: self.station_time,
-        })
-        .await?;
-        Ok(read.iter().map(article_to_cost).collect())
+        };
+        let read = list_articles_with_their_unit_prices(ports()).await?;
+        let offers = list_offers_with_their_unit_prices(ports(), &read).await?;
+        Ok(articles_to_cost(&read, &offers))
     }
 }
 

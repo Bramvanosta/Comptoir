@@ -137,6 +137,14 @@ pub trait ArticlesKeptFromDeletion {
         &mut self,
         ids: &[ArticleId],
     ) -> impl Future<Output = Result<Vec<Article>, Self::Error>>;
+
+    /// Whether the offer is one of the article, the offer kept from deletion until the unit ends,
+    /// so that what the other context pins on it never lacks it.
+    fn is_offer_of_article_kept_from_deletion(
+        &mut self,
+        article_id: ArticleId,
+        offer_id: OfferId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
 }
 
 /// One thing that uses an article, by its identifier, so that a screen names it its own way, and
@@ -209,6 +217,14 @@ pub trait ArticleUses<S> {
         &self,
         stores: &mut S,
         article_id: ArticleId,
+    ) -> impl Future<Output = Result<Vec<ArticleUse>, Self::Error>>;
+
+    /// What is costed at the offer, asked before the offer is deleted: the recipes one of whose
+    /// ingredients is pinned on it, none when nothing is.
+    fn uses_of_offer(
+        &self,
+        stores: &mut S,
+        offer_id: OfferId,
     ) -> impl Future<Output = Result<Vec<ArticleUse>, Self::Error>>;
 }
 

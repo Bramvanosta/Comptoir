@@ -52,6 +52,11 @@ pub enum ErrorDto {
     },
     /// No offer has the identifier, or the article has no offer that has it.
     UnknownOffer { message: String },
+    /// Recipes are costed at the offer, one of their ingredients pinned on it: it is kept.
+    OfferInUse {
+        message: String,
+        data: UsesOfAnArticle,
+    },
     /// The offer is the preferred one of an article that has other offers: it is kept.
     OfferIsPreferred { message: String },
     /// No purchase price has the identifier.

@@ -41,5 +41,10 @@ identifier!(
     ArticleId
 );
 
+identifier!(
+    /// The identifier of an offer of an article, as Purchasing gives it.
+    OfferId
+);
+
 pub mod incomplete_cost;
 pub mod material_cost;

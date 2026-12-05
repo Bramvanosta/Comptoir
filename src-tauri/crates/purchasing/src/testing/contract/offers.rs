@@ -609,6 +609,7 @@ async fn delete<H: PurchasingHarness>(
 ) -> Answered<(), DeleteOfferOutcome> {
     let ports = DeleteOfferPorts {
         writes: harness.unit(),
+        uses: harness.uses(),
     };
     let request = DeleteOfferRequest {
         id,

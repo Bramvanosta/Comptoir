@@ -76,6 +76,7 @@ enum ComponentEntryField {
     Quantity,
     Note,
     Loss,
+    Offer,
     Position,
 }
 
@@ -85,6 +86,7 @@ impl From<ComponentField> for ComponentEntryField {
             ComponentField::Quantity => Self::Quantity,
             ComponentField::Note => Self::Note,
             ComponentField::Loss => Self::Loss,
+            ComponentField::Offer => Self::Offer,
         }
     }
 }
@@ -114,6 +116,7 @@ fn name_of_component_field(field: ComponentEntryField) -> &'static str {
         ComponentEntryField::Quantity => "quantity",
         ComponentEntryField::Note => "note",
         ComponentEntryField::Loss => "loss",
+        ComponentEntryField::Offer => "offerId",
         ComponentEntryField::Position => "position",
     }
 }
@@ -134,6 +137,7 @@ fn value_of_component(of_recipe: &ComponentOfRecipe, field: ComponentEntryField)
         ComponentEntryField::Quantity => journaled_quantity(Some(component.quantity())),
         ComponentEntryField::Note => json!(component.note()),
         ComponentEntryField::Loss => journaled_ratio(component.loss().map(Loss::percentage)),
+        ComponentEntryField::Offer => json!(component.offer_id().map(|id| id.to_string())),
         ComponentEntryField::Position => json!(component.position()),
     }
 }
@@ -171,13 +175,18 @@ pub fn component_changed(
     JOURNALED_COMPONENT.changed(after.component.id().to_string(), &fields, &before, &after)
 }
 
-/// The entry of the removal of a component: the value every field had.
+/// The entry of the removal of a component: the value every field had, its offer only when it is
+/// pinned on one (an entry without it had none).
 pub fn component_deleted(
     recipe_id: RecipeId,
     removed: &Component,
 ) -> comptoir_journal::ObjectChange {
     let object = of_recipe(recipe_id, removed);
-    JOURNALED_COMPONENT.deleted(removed.id().to_string(), &COMPONENT_FIELDS, &object)
+    let mut fields = COMPONENT_FIELDS.to_vec();
+    if removed.offer_id().is_some() {
+        fields.insert(fields.len() - 1, ComponentEntryField::Offer);
+    }
+    JOURNALED_COMPONENT.deleted(removed.id().to_string(), &fields, &object)
 }
 
 /// The fields of a step as the change journal names them: beyond those a person sets, its recipe.

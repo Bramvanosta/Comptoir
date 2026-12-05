@@ -33,6 +33,8 @@ const EXAMPLE_COMPONENT_ID = "00000000-0000-4000-8000-0000000008";
 type Extras = {
   readonly note?: string;
   readonly lossValue?: string;
+  /** The offer the ingredient is pinned on, none for the preferred one. */
+  readonly offerId?: string;
   readonly type?: ArticleType;
   readonly category?: { readonly id: string };
   readonly canNudgeDown?: boolean;
@@ -109,6 +111,7 @@ class RecipeBuilder {
       canNudgeDown: extras.canNudgeDown ?? true,
       note: extras.note ?? null,
       lossValue: extras.lossValue ?? null,
+      offerId: extras.offerId ?? null,
     });
   }
 

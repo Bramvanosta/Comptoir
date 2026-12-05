@@ -103,8 +103,10 @@ async fn supplier_deleted(station: &OnSqlite, id: &str) -> Result<Value, Value> 
 
 /// Deletes an offer as the person at the station.
 async fn offer_deleted(station: &OnSqlite, offer: &str) {
+    let station_ports = station.ports();
     let ports = DeleteOfferPorts {
-        writes: station.ports().unit,
+        writes: station_ports.unit,
+        uses: station_ports.uses,
     };
     let request = DeleteOfferRequest {
         id: id_of(offer).into(),

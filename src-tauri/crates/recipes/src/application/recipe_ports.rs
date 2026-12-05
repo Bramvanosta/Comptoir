@@ -4,7 +4,7 @@ use comptoir_kernel::Name;
 
 use crate::domain::category::{CategoryIcon, CategoryId};
 use crate::domain::component::{Component, ComponentId};
-use crate::domain::ingredient::ArticleId;
+use crate::domain::ingredient::{ArticleId, OfferId};
 use crate::domain::nesting::{NamedRecipe, Nesting};
 use crate::domain::recipe::{NestedRecipe, Recipe, RecipeId};
 use crate::domain::recipe_yield::Yield;
@@ -258,6 +258,14 @@ pub trait RecipeRepository {
     fn recipes_using_article(
         &mut self,
         id: ArticleId,
+    ) -> impl Future<Output = Result<Vec<NamedRecipe>, Self::Error>>;
+
+    /// The recipes, each once, one of whose ingredients is pinned on the offer, in the order of
+    /// their names whatever the case of their letters: none when no recipe is. Purchasing asks it,
+    /// through the app crate, before the offer is deleted, inside the unit that holds its article.
+    fn recipes_pinned_on_offer(
+        &mut self,
+        id: OfferId,
     ) -> impl Future<Output = Result<Vec<NamedRecipe>, Self::Error>>;
 
     /// Keeps the recipe, which has no component yet, unless one has its name already, whatever

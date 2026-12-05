@@ -66,6 +66,7 @@ pub fn a_component() -> ComponentBuilder {
         note: None,
         loss: None,
         position: 1,
+        offer_id: None,
     })
 }
 

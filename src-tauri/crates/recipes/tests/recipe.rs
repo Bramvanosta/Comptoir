@@ -500,6 +500,7 @@ fn cpt_07_1_ac2_the_components_refuse_to_add_and_to_change_a_component_with_a_qu
                 quantity,
                 note: note.map(Some),
                 loss: None,
+                offer: None,
             },
             None,
         );
@@ -528,6 +529,7 @@ fn the_components_refuse_to_add_and_to_change_a_component_for_its_quantity_first
             quantity: Some(grams(0)),
             note: Some(Some(note)),
             loss: None,
+            offer: None,
         },
         None,
     );
@@ -601,6 +603,7 @@ fn the_components_change_the_quantity_and_the_note_of_the_component_asked_for_wh
                 quantity: Some(two_hundred_grams()),
                 note: Some(None),
                 loss: None,
+                offer: None,
             },
             None,
         ),

@@ -3,7 +3,7 @@
 use comptoir_kernel::{Name, Quantity, QuantityWireForm, RatioWireForm, Unit};
 use comptoir_purchasing::{
     Article, ArticleAddition, ArticleDescription, ArticleId, ArticleReading, ArticleReplacement,
-    ArticleRepository, ArticleType, ArticlesByIdentifier, ArticlesKeptFromDeletion,
+    ArticleRepository, ArticleType, ArticlesByIdentifier, ArticlesKeptFromDeletion, OfferId,
 };
 use serde_json::Value;
 use sqlx::{Executor, Sqlite};
@@ -288,6 +288,18 @@ impl ArticlesKeptFromDeletion for SqliteStores {
         ids: &[ArticleId],
     ) -> Result<Vec<Article>, sqlx::Error> {
         articles_by_ids(self.connection(), ids).await
+    }
+
+    async fn is_offer_of_article_kept_from_deletion(
+        &mut self,
+        article_id: ArticleId,
+        offer_id: OfferId,
+    ) -> Result<bool, sqlx::Error> {
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM offer WHERE id = ? AND article_id = ?)")
+            .bind(offer_id.to_string())
+            .bind(article_id.to_string())
+            .fetch_one(self.connection())
+            .await
     }
 }
 

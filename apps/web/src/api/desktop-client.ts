@@ -122,6 +122,7 @@ const KINDS_OF_THE_CORE = {
   supplier_name_already_used: "supplier_name_already_used",
   supplier_in_use: "supplier_in_use",
   unknown_offer: "unknown_offer",
+  offer_in_use: "offer_in_use",
   offer_is_preferred: "offer_is_preferred",
   unknown_purchase_price: "unknown_purchase_price",
   date_already_priced: "date_already_priced",

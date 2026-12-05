@@ -67,8 +67,10 @@ pub struct Ingredient {
 }
 
 /// A component that is an ingredient: `note` is `null` when it has none, and so is `loss`, the
-/// percentage of the ingredient lost in its preparation.
+/// percentage of the ingredient lost in its preparation, and `offerId`, the offer of its article
+/// it is pinned on, `null` for the preferred one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct IngredientComponent {
     pub id: String,
     pub quantity: Quantity,
@@ -76,6 +78,7 @@ pub struct IngredientComponent {
     pub kind: IngredientKind,
     pub ingredient: Ingredient,
     pub loss: Option<Ratio>,
+    pub offer_id: Option<String>,
 }
 
 /// A component that is a nested recipe, answered with its name and its yield, without its own
@@ -170,6 +173,8 @@ pub struct IngredientOnItsPage {
     pub can_nudge_down: bool,
     pub note: Option<String>,
     pub loss_value: Option<String>,
+    /// The offer of its article the ingredient is pinned on, `null` for the preferred one.
+    pub offer_id: Option<String>,
 }
 
 /// A component that is a nested recipe as the page of its recipe shows it: the category of that
@@ -368,9 +373,10 @@ pub struct ComponentAddition {
 }
 
 /// What changes a component, as a person typed it: only the fields given change, its quantity a
-/// decimal text in a unit; a note or a loss given as `null`, or blank, is removed.
+/// decimal text in a unit; a note or a loss given as `null`, or blank, is removed. `offerId` pins
+/// an ingredient on an offer of its article, `null` on the preferred one.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ComponentChange {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = TypedQuantity, optional)]
@@ -381,6 +387,9 @@ pub struct ComponentChange {
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]
     pub loss: Option<Option<String>>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<Uuid>, optional)]
+    pub offer_id: Option<Option<Uuid>>,
 }
 
 /// The recipe that has the name, as it is written; absent when it was deleted while the refusal

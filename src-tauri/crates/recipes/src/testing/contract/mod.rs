@@ -43,7 +43,7 @@ use uuid::Uuid;
 use crate::testing::{InMemoryIngredients, InMemoryRecipes};
 use crate::{
     Article, ArticleId, ArticleType, CategoryReading, CategoryRepository, Ingredient,
-    IngredientReading, Ingredients, RecipeReading, RecipeRepository,
+    IngredientReading, Ingredients, OfferId, RecipeReading, RecipeRepository,
 };
 
 /// What the contract needs of an adapter of the ports of Recipes.
@@ -167,6 +167,21 @@ impl<S, H: RecipesHarness> Ingredients<S> for ToldArticles<H> {
         id: ArticleId,
     ) -> Result<Article, H::Error> {
         let found = Ingredients::<S>::article_of_component(&self.articles, stores, id);
+        found.await.map_err(|e| H::failure(e.0))
+    }
+
+    async fn offer_of_article_kept_from_deletion(
+        &self,
+        stores: &mut S,
+        article_id: ArticleId,
+        offer_id: OfferId,
+    ) -> Result<bool, H::Error> {
+        let found = Ingredients::<S>::offer_of_article_kept_from_deletion(
+            &self.articles,
+            stores,
+            article_id,
+            offer_id,
+        );
         found.await.map_err(|e| H::failure(e.0))
     }
 }

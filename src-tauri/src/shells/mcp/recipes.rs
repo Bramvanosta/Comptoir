@@ -189,6 +189,11 @@ pub struct ComponentChangeInput {
     #[serde(default, deserialize_with = "given")]
     #[schemars(with = "Option<String>")]
     pub loss: Option<Option<String>>,
+    /// The offer of its article an ingredient is costed at, as list_offers gives it, in place of
+    /// the preferred offer of the article; `null` goes back to the preferred one.
+    #[serde(default, deserialize_with = "given")]
+    #[schemars(with = "Option<String>", extend("format" = "uuid"))]
+    pub offer_id: Option<Option<Uuid>>,
 }
 
 /// A new step of the method of a recipe, after those it has.
@@ -559,7 +564,7 @@ impl ComptoirMcp {
         name = "change_component",
         input_schema = input_schema_of::<ComponentChangeInput>(),
         title = "Change a component of a recipe",
-        description = "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note and the loss of an ingredient (null or blank removes either). Answers the component. Kept in the change journal with your name.",
+        description = "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note, the loss of an ingredient (null or blank removes either) and the offer of its article an ingredient is costed at (null for the preferred offer). Answers the component. Kept in the change journal with your name.",
         annotations(
             title = "Change a component of a recipe",
             read_only_hint = false,
@@ -580,6 +585,7 @@ impl ComptoirMcp {
             quantity: input.quantity,
             loss: input.loss,
             note: input.note,
+            offer_id: input.offer_id,
         };
         answer_of(
             change_component_inner(&self.recipes().ports(), input.recipe_id, input.id, change)

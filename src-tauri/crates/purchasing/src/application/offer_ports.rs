@@ -98,6 +98,14 @@ pub trait OfferReading: OfferCounts {
         &self,
         today: &CalendarDay,
     ) -> impl Future<Output = Result<Vec<PreferredOfferOfArticle>, Self::Error>>;
+
+    /// Every offer of every article, in no order that is promised, each with the name of its
+    /// supplier and its current price on the day given, today at the venue: one read whatever the
+    /// number of offers.
+    fn every_offer(
+        &self,
+        today: &CalendarDay,
+    ) -> impl Future<Output = Result<Vec<OfferOfArticle>, Self::Error>>;
 }
 
 /// The offers as a use case writes them, a port of the stores of a write unit, where a write is

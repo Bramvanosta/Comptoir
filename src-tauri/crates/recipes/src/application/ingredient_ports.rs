@@ -3,7 +3,7 @@ use std::future::Future;
 use comptoir_icons::IconKey;
 use comptoir_kernel::Unit;
 
-use crate::domain::ingredient::{Article, ArticleId, ArticleType};
+use crate::domain::ingredient::{Article, ArticleId, ArticleType, OfferId};
 
 /// An article of Purchasing as a recipe shows it beside a component: its identifier, its name as
 /// it is written, its type and its icon, which the line of the component shows, and the unit it is
@@ -52,6 +52,15 @@ pub trait Ingredients<S> {
         stores: &mut S,
         id: ArticleId,
     ) -> impl Future<Output = Result<Article, Self::Error>>;
+
+    /// Whether the offer is one of the article, kept from deletion until the unit ends, so that an
+    /// ingredient is never pinned on an offer deleted meanwhile.
+    fn offer_of_article_kept_from_deletion(
+        &self,
+        stores: &mut S,
+        article_id: ArticleId,
+        offer_id: OfferId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
 }
 
 /// The articles of Purchasing as a recipe shows them beside its components, read outside any

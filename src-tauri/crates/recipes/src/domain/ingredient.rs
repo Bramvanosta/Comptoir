@@ -6,6 +6,12 @@ identifier!(
     ArticleId
 );
 
+identifier!(
+    /// The identifier of an offer of an article, as Purchasing gives it: the offer an ingredient is
+    /// pinned on, whose price its cost takes in place of the preferred offer's.
+    OfferId
+);
+
 /// What an article is bought for, as Purchasing says it, restated for what a recipe asks of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ArticleType {

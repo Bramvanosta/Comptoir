@@ -1051,5 +1051,7 @@ Bram validated that mockup the same day.
 
 The same day, Bram proposed the variants of an article (J): one "Chocolat noir" with its variants 50 %, 64 % and 70 %, each with its offers, its prices and its own conversion, a line of a recipe asking for the article (any variant), for a variant, or for an offer. They come in this pull request, once their mockup is validated (proposals-rc5.mjs, the screens Variante-*). No variant is the default: the preferred offer of the article belongs to one variant and costs a line that asks for any variant; a line that asks for a variant costs at the preferred offer of that variant, and never at another variant's. An article without variants stays as it is.
 
+On 2026-12-05, Bram validated the mockup of the variants (the screens Variante-*): they come in this pull request as drawn.
+
 The same day, on the page that bounced at its ends and drew the ground of the page above and under the sidebar: the main column scrolls on its own and the window never does, on every Mac, rather than `overscroll-behavior`, which Safari 13.1 lacks (this replaces the bounce accepted in "The CSS is written for Safari 13.1").
 

@@ -301,6 +301,7 @@ where
             quantity,
             note: change.note,
             loss,
+            offer: change.offer_id.map(|offer_id| offer_id.map(Into::into)),
         },
         actor: ports.actor.clone(),
     };
@@ -327,6 +328,9 @@ fn change_refused(typed: &Typed, refusal: Refusal<ChangeComponentOutcome>) -> Er
         }
         ChangeComponentOutcome::InvalidLoss => {
             typed.refused(ComponentField::Loss, &refusal.message)
+        }
+        ChangeComponentOutcome::InvalidOffer | ChangeComponentOutcome::UnknownOffer => {
+            typed.refused(ComponentField::Offer, &refusal.message)
         }
         ChangeComponentOutcome::UnknownRecipe => ErrorDto::UnknownRecipe { message },
         ChangeComponentOutcome::UnknownComponent => ErrorDto::UnknownComponent { message },
@@ -432,6 +436,7 @@ impl Typed {
                 }
                 _ => ErrorDto::invalid_input("loss", message),
             },
+            ComponentField::Offer => ErrorDto::invalid_input("offerId", message),
         }
     }
 }

@@ -35,7 +35,7 @@ const NOTHING: &str = "rien";
 const MOST_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 
 /// What a value of a field is, which says how it is written.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Shape {
     Text,
     /// A text said between French quotation marks, as the text of a step.
@@ -54,6 +54,9 @@ enum Shape {
     Minutes,
     YesOrNo,
     WholeNumber,
+    /// The offer a line is costed at: none for the preferred offer of its article, said only once
+    /// a line leaves it or comes back to it.
+    Offer,
 }
 
 /// A field a detail says: its shape, and its label unless its value says what it is.
@@ -152,6 +155,7 @@ static KINDS: [Kind; 8] = [
             unlabelled("quantity", Shape::Quantity),
             labelled("loss", Shape::Percent, "Perte"),
             NOTE,
+            labelled("offerId", Shape::Offer, "Offre"),
         ],
         named_by: None,
     },
@@ -292,6 +296,14 @@ fn value_said(shape: Shape, value: Option<&Value>, noun: Option<&Value>) -> Opti
         Shape::YesOrNo => value
             .as_bool()
             .map(|yes| if yes { "oui" } else { "non" }.to_string()),
+        Shape::Offer => Some(
+            if value.is_null() {
+                "l'offre pr\u{E9}f\u{E9}r\u{E9}e"
+            } else {
+                "une offre retenue"
+            }
+            .to_string(),
+        ),
         Shape::Text
         | Shape::Quoted
         | Shape::ArticleType
@@ -325,7 +337,18 @@ fn values_said(
         field.after(),
         nouns.and_then(FieldChange::after),
     );
+    let preferred = |value: Option<&Value>| value.is_none_or(Value::is_null);
     match action {
+        ChangeAction::Created | ChangeAction::Deleted
+            if said.shape == Shape::Offer
+                && preferred(if action == ChangeAction::Created {
+                    field.after()
+                } else {
+                    field.before()
+                }) =>
+        {
+            None
+        }
         ChangeAction::Created => after,
         ChangeAction::Deleted => before,
         ChangeAction::Changed if before.is_none() && after.is_none() => None,

@@ -667,6 +667,7 @@ impl Recipe {
             quantity: quantity.clone(),
             note: note.clone(),
             loss: loss.clone(),
+            offer_id: None,
             position: self.position_after_the_last(),
         })
         .map_err(|refusal| refusal_of(refusal, ComponentAddingOutcome::Component))
@@ -696,14 +697,15 @@ impl Recipe {
             quantity: quantity.clone(),
             note: note.clone(),
             loss: None,
+            offer_id: None,
             position: self.position_after_the_last(),
         })
         .map_err(|refusal| {
             refusal_of(refusal, |outcome| match outcome {
                 ComponentOutcome::InvalidQuantity => NestedRecipeAddingOutcome::InvalidQuantity,
                 ComponentOutcome::InvalidNote => NestedRecipeAddingOutcome::InvalidNote,
-                ComponentOutcome::InvalidLoss => {
-                    unreachable!("a nested recipe is added without a loss")
+                ComponentOutcome::InvalidLoss | ComponentOutcome::InvalidOffer => {
+                    unreachable!("a nested recipe is added without a loss nor an offer")
                 }
             })
         });

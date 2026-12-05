@@ -1310,6 +1310,7 @@ fn keeps_and_journals_nothing_when_a_change_gives_a_component_the_quantity_and_t
             quantity: Some(grams(20)),
             note: Some(Some(" pour les moules ".to_string())),
             loss: None,
+            offer: None,
         },
     );
 
@@ -1328,6 +1329,7 @@ fn refuses_a_quantity_of_zero_and_keeps_and_journals_nothing() {
             quantity: Some(grams(0)),
             note: Some(Some("au pinceau".to_string())),
             loss: None,
+            offer: None,
         },
     );
 

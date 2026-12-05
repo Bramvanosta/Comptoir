@@ -1,5 +1,5 @@
 //! Recipes on SQLite: the recipes, their components, their steps and their categories, in the
-//! tables `recipe`, `recipe_component`, `recipe_step` and `category` (migrations 0007, 0008, 0010 and 0011),
+//! tables `recipe`, `recipe_component`, `recipe_step` and `category` (migrations 0007, 0008, 0010, 0011 and 0016),
 //! read and written through the transaction of a unit (`SqliteStores`), and read outside any unit
 //! on the pool of the write unit (`SqliteWriteUnit`). A unit holds the lock of writing from its
 //! first statement (`BEGIN IMMEDIATE`), so a read for a change is a plain read: no other unit writes
@@ -19,9 +19,9 @@ mod steps;
 use comptoir_kernel::{Name, Quantity, QuantityWireForm, RatioWireForm};
 use comptoir_recipes::{
     ArticleId, CategoryIcon, CategoryId, ComponentDescription, ListedRecipe, NamedRecipe,
-    NestedRecipe, Nesting, Recipe, RecipeAddition, RecipeDescription, RecipeId, RecipeReading,
-    RecipeReplacement, RecipeRepository, Step, StepDescription, StepId, YieldDescription,
-    icon_suggested_for_a_recipe,
+    NestedRecipe, Nesting, OfferId, Recipe, RecipeAddition, RecipeDescription, RecipeId,
+    RecipeReading, RecipeReplacement, RecipeRepository, Step, StepDescription, StepId,
+    YieldDescription, icon_suggested_for_a_recipe,
 };
 use serde_json::Value;
 use sqlx::sqlite::SqliteRow;
@@ -52,7 +52,7 @@ macro_rules! select_recipes_with_components {
             "SELECT r.id, r.name, r.yield_numerator, r.yield_denominator, r.yield_unit, ",
             "r.yield_noun, r.category_id, r.icon, c.id, c.article_id, c.nested_recipe_id, c.position, ",
             "c.quantity_numerator, c.quantity_denominator, c.quantity_unit, c.note, ",
-            "c.loss_numerator, c.loss_denominator ",
+            "c.loss_numerator, c.loss_denominator, c.offer_id ",
             "FROM recipe AS r LEFT JOIN recipe_component AS c ON c.recipe_id = r.id ",
             $rest
         )
@@ -116,6 +116,7 @@ fn with_component_row(row: SqliteRow) -> Result<RecipeWithComponentRow, sqlx::Er
         row.try_get(15)?,
         row.try_get(16)?,
         row.try_get(17)?,
+        row.try_get(18)?,
     );
     Ok((recipe, component))
 }
@@ -507,6 +508,19 @@ impl RecipeRepository for SqliteStores {
     ) -> Result<Vec<NamedRecipe>, sqlx::Error> {
         let rows = sqlx::query_as(select_recipes!(
             "WHERE r.id IN (SELECT recipe_id FROM recipe_component WHERE article_id = ?)"
+        ))
+        .bind(id.to_string())
+        .fetch_all(self.connection())
+        .await?;
+        named_in_order(rows)
+    }
+
+    async fn recipes_pinned_on_offer(
+        &mut self,
+        id: OfferId,
+    ) -> Result<Vec<NamedRecipe>, sqlx::Error> {
+        let rows = sqlx::query_as(select_recipes!(
+            "WHERE r.id IN (SELECT recipe_id FROM recipe_component WHERE offer_id = ?)"
         ))
         .bind(id.to_string())
         .fetch_all(self.connection())

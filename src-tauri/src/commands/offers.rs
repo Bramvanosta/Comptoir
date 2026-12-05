@@ -11,15 +11,16 @@ use comptoir_kernel::{
     shown_by_reference_unit, shown_percent, shown_quantity, shown_unit_price_amount,
 };
 use comptoir_purchasing::{
-    self as purchasing, AddOfferOutcome, AddOfferPorts, AddOfferRequest, ChangeOfferOutcome,
-    ChangeOfferPorts, ChangeOfferRequest, ChoosePreferredOfferOutcome, ChoosePreferredOfferPorts,
-    ChoosePreferredOfferRequest, DeleteOfferOutcome, DeleteOfferPorts, DeleteOfferRequest,
-    ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer, MAXIMUM_PACK_NAME_LENGTH, PackChange,
-    add_offer, change_offer, choose_preferred_offer, delete_offer, list_offers_of_article,
+    self as purchasing, AddOfferOutcome, AddOfferPorts, AddOfferRequest, ArticleUses as UsesPort,
+    ChangeOfferOutcome, ChangeOfferPorts, ChangeOfferRequest, ChoosePreferredOfferOutcome,
+    ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, DeleteOfferOutcome, DeleteOfferPorts,
+    DeleteOfferRequest, ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer,
+    MAXIMUM_PACK_NAME_LENGTH, PackChange, add_offer, change_offer, choose_preferred_offer,
+    delete_offer, list_offers_of_article,
 };
 use uuid::Uuid;
 
-use super::articles::shown_unit_price_of;
+use super::articles::{shown_unit_price_of, uses_of_an_article};
 use super::input::{LONGEST_PACK_NAME_READ, line_refused, typed_bounded, typed_quantity};
 use super::unit_prices::unit_price_of;
 use crate::contract::{
@@ -229,25 +230,35 @@ where
 }
 
 /// Deletes the offer that has the identifier with its prices, when it is not the preferred one of
-/// an article that has others, each deletion journaled with the actor of the ports.
+/// an article that has others and no recipe is costed at it, each deletion journaled with the
+/// actor of the ports.
 pub async fn delete_offer_inner<U, A, R, E>(
     ports: &PurchasingPorts<'_, U, A, R>,
     id: Uuid,
 ) -> Result<(), ErrorDto>
 where
     U: PurchasingUnit<E>,
+    A: UsesPort<U::Stores, Error = E>,
     E: Display,
 {
     let request = DeleteOfferRequest {
         id: id.into(),
         actor: ports.actor.clone(),
     };
-    let deleted = delete_offer(DeleteOfferPorts { writes: ports.unit }, request)
+    let deletion_ports = DeleteOfferPorts {
+        writes: ports.unit,
+        uses: ports.uses,
+    };
+    let deleted = delete_offer(deletion_ports, request)
         .await
         .map_err(failed)?;
     deleted.map_err(|refusal: Refusal<DeleteOfferOutcome>| {
         let message = sentence_of(&refusal.message);
         match refusal.outcome {
+            DeleteOfferOutcome::OfferInUse { uses } => ErrorDto::OfferInUse {
+                message,
+                data: uses_of_an_article(&uses, &[]),
+            },
             DeleteOfferOutcome::OfferIsPreferred => ErrorDto::OfferIsPreferred { message },
             DeleteOfferOutcome::UnknownOffer => ErrorDto::UnknownOffer { message },
         }

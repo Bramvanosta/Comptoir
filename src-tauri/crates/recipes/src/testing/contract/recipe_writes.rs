@@ -433,6 +433,7 @@ pub async fn keeps_the_components_and_the_entry_of_each_write_together_added_cha
         quantity: Some(grams(30)),
         note: Some(None),
         loss: None,
+        offer: None,
     };
     let requantified = change_a_component(&harness, &articles, (tart, first), requantified).await;
     let between = find(&harness, tart).await;

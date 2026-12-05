@@ -605,6 +605,9 @@ export const catalog = {
       deleteOfferNamed: "Supprimer l'offre {{offer}}",
       offerIsPreferred:
         "L'offre retenue ne peut pas être supprimée tant que l'article a d'autres offres : retiens-en d'abord une autre.",
+      // The recipes an ingredient of is costed at the offer, as the core writes them.
+      offerInUse:
+        "Cette offre ne peut pas être supprimée tant qu'une recette est calculée à son prix : {{uses}}.",
       // The banner of an offer deleted, and what it says when the core kept the offer.
       offerRemoved: "Offre supprimée\u202f: {{offer}}.",
       offerNotDeleted: "L'offre {{offer}} n'a pas été supprimée. {{why}}",

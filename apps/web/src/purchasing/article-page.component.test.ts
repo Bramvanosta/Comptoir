@@ -1055,6 +1055,36 @@ test("CPT-06.7 AC4, rc5 entry 30: the deletion of the preferred offer of an arti
   await keepScreen(page);
 });
 
+test("Recette rc.5 A: the deletion of an offer a recipe is costed at is refused once sent, the offer back and the recipes said", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-pinned", OF_THE_MOCKUP);
+  failCommand(page, {
+    command: "deleteOffer",
+    arguments: [WHOLESALER.id],
+    refusal: {
+      kind: "offer_in_use",
+      message: MESSAGE,
+      data: {
+        uses: [
+          { kind: "recipe", id: "00000000-0000-4000-8000-0000000007a1", name: "Tarte exemple" },
+        ],
+        usesShown: "la recette «\u202fTarte exemple\u202f»",
+      },
+    },
+  });
+
+  await page
+    .getByRole("button", { name: "Supprimer l'offre Grossiste exemple, carton de 10 kg" })
+    .click();
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+
+  await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
+    "L'offre Grossiste exemple, carton de 10 kg n'a pas été supprimée. Cette offre ne peut pas être supprimée tant qu'une recette est calculée à son prix : la recette «\u202fTarte exemple\u202f».",
+  );
+  await expect(offerLines(page)).toHaveCount(2);
+});
+
 test("Recette rc.5: the name of a supplier takes the whole width of its offer, Retenir and the bin beside the subtitle under it", async ({
   page,
 }) => {

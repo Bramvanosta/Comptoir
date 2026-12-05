@@ -36,6 +36,9 @@ async function deletionOf(t: TFunction, offer: Offer): Promise<string | undefine
   if ("data" in deleted || deleted.failure.kind === "unknown_offer") {
     return undefined;
   }
+  if (deleted.failure.kind === "offer_in_use") {
+    return t("purchasing.article.offerInUse", { uses: deleted.failure.data.usesShown });
+  }
   return deleted.failure.kind === "offer_is_preferred"
     ? t("purchasing.article.offerIsPreferred")
     : t("purchasing.article.changeFailed");

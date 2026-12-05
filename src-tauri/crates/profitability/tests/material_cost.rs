@@ -24,6 +24,8 @@ use uuid::Uuid;
 const SYRUP: u128 = 0xc1;
 const SUGAR: u128 = 0xc2;
 const BASE: u128 = 0xe2;
+const SUGAR_IN_BULK: u128 = 0xf1;
+const SUGAR_IN_BAGS: u128 = 0xf2;
 
 fn sugar() -> support::ArticleToCostBuilder {
     an_article_to_cost()
@@ -136,6 +138,47 @@ fn gives_no_cost_to_a_line_whose_article_has_no_unit_price_says_why_and_leaves_i
         Err(&MissingCost::NoUnitPrice(NoUnitPriceReason::NoOffer))
     );
     assert_eq!(cost.total, euros(3375, 10000));
+}
+
+#[test]
+fn costs_an_ingredient_pinned_on_an_offer_at_that_offer_alone_and_a_pinned_offer_without_a_price_misses_it_never_taking_the_preferred_one()
+ {
+    // The preferred offer of the sugar is 1,35 € / kg, its bags 2 € / kg, its bulk without a price.
+    let sugar = sugar()
+        .with_offer(
+            id(SUGAR_IN_BAGS),
+            Ok(unit_price(euros(2, 1), &per_kilogram())),
+        )
+        .with_offer(id(SUGAR_IN_BULK), Err(NoUnitPriceReason::NoPrice));
+    let recipe = a_recipe_to_cost()
+        .with(sugar_line().pinned_on(id(SUGAR_IN_BAGS)))
+        .with(sugar_line().pinned_on(id(SUGAR_IN_BULK)))
+        .with(sugar_line());
+
+    let cost = first_cost(&[recipe.build()], &[sugar.build()]);
+
+    assert_eq!(priced(&cost.lines[0]).cost, euros(1, 2));
+    assert_eq!(
+        cost.lines[1].line_cost(),
+        Err(&MissingCost::NoUnitPrice(NoUnitPriceReason::NoPrice))
+    );
+    assert_eq!(priced(&cost.lines[2]).cost, euros(3375, 10000));
+    assert_eq!(cost.total, euros(8375, 10000));
+}
+
+#[test]
+fn refuses_as_a_fault_naming_the_recipe_an_ingredient_pinned_on_an_offer_its_article_was_not_given_with()
+ {
+    let recipe = a_recipe_to_cost().with(sugar_line().pinned_on(id(SUGAR_IN_BAGS)));
+    let built = recipe.build();
+
+    assert_eq!(
+        material_costs_of(std::slice::from_ref(&built), &[sugar().build()]),
+        Err(CostFault::OfferNotGiven {
+            recipe: built.id,
+            offer: id(SUGAR_IN_BAGS).into(),
+        })
+    );
 }
 
 #[test]

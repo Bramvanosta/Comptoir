@@ -209,6 +209,17 @@ impl ArticlesKeptFromDeletion for InMemoryPurchasing {
             .cloned()
             .collect())
     }
+
+    async fn is_offer_of_article_kept_from_deletion(
+        &mut self,
+        article_id: ArticleId,
+        offer_id: OfferId,
+    ) -> Result<bool, InMemoryFailure> {
+        Ok(self
+            .offers
+            .iter()
+            .any(|offer| offer.id() == offer_id && offer.article_id() == article_id))
+    }
 }
 
 /// In memory the units run one after the other: reading inside one is reading alone.
@@ -514,6 +525,18 @@ impl OfferReading for InMemoryWriteUnit<InMemoryPurchasing> {
             })
             .collect()
     }
+
+    async fn every_offer(
+        &self,
+        today: &CalendarDay,
+    ) -> Result<Vec<OfferOfArticle>, InMemoryFailure> {
+        let stores = self.stores();
+        stores
+            .offers
+            .iter()
+            .map(|offer| stores.of_article(offer, today))
+            .collect()
+    }
 }
 
 /// The purchase prices as the units committed them, read outside any unit.
@@ -534,6 +557,7 @@ impl PurchasePriceReading for InMemoryWriteUnit<InMemoryPurchasing> {
 pub struct InMemoryArticleUses {
     uses: Vec<(ArticleId, ArticleUse)>,
     uses_as_an_ingredient: Vec<(ArticleId, ArticleUse)>,
+    offer_uses: Vec<(OfferId, ArticleUse)>,
 }
 
 impl InMemoryArticleUses {
@@ -549,6 +573,13 @@ impl InMemoryArticleUses {
         let told = uses.iter().map(|used| (article_id, used.clone()));
         self.uses_as_an_ingredient.extend(told);
         self.used_by(article_id, uses)
+    }
+
+    /// These uses, and these too of the offer: the recipes costed at it.
+    pub fn offer_used_by(mut self, offer_id: OfferId, uses: &[ArticleUse]) -> Self {
+        let told = uses.iter().map(|used| (offer_id, used.clone()));
+        self.offer_uses.extend(told);
+        self
     }
 }
 
@@ -576,6 +607,15 @@ impl<S: OfferRepository<Error = InMemoryFailure>> ArticleUses<S> for InMemoryArt
         article_id: ArticleId,
     ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
         Ok(told_of(&self.uses_as_an_ingredient, article_id))
+    }
+
+    async fn uses_of_offer(
+        &self,
+        _: &mut S,
+        offer_id: OfferId,
+    ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
+        let of_the_offer = self.offer_uses.iter().filter(|(used, _)| *used == offer_id);
+        Ok(of_the_offer.map(|(_, used)| used.clone()).collect())
     }
 }
 

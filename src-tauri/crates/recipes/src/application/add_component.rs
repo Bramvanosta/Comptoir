@@ -47,6 +47,9 @@ impl From<ComponentAddingOutcome> for AddComponentOutcome {
             }
             ComponentAddingOutcome::Component(ComponentOutcome::InvalidNote) => Self::InvalidNote,
             ComponentAddingOutcome::Component(ComponentOutcome::InvalidLoss) => Self::InvalidLoss,
+            ComponentAddingOutcome::Component(ComponentOutcome::InvalidOffer) => {
+                unreachable!("an ingredient is added on the preferred offer of its article")
+            }
         }
     }
 }

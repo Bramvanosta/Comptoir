@@ -84,9 +84,9 @@ pub use application::read_suppliers::{
     read_supplier,
 };
 pub use application::read_unit_prices::{
-    ArticleWithItsUnitPrice, ArticlesKept, ListOfArticles, PreferredOffer, ReadUnitPriceOutcome,
-    ReadUnitPricePorts, list_articles_with_their_unit_prices, list_the_articles_kept,
-    read_unit_price_of_article,
+    ArticleWithItsUnitPrice, ArticlesKept, ListOfArticles, OfferWithItsUnitPrice, PreferredOffer,
+    ReadUnitPriceOutcome, ReadUnitPricePorts, list_articles_with_their_unit_prices,
+    list_offers_with_their_unit_prices, list_the_articles_kept, read_unit_price_of_article,
 };
 pub use application::remove_purchase_price::{
     RemovePurchasePriceOutcome, RemovePurchasePricePorts, RemovePurchasePriceRequest,

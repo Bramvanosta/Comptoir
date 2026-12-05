@@ -321,6 +321,15 @@ impl OfferReading for SqliteWriteUnit {
         .await?;
         rows.into_iter().map(preferred_offer_of).collect()
     }
+
+    async fn every_offer(&self, today: &CalendarDay) -> Result<Vec<OfferOfArticle>, sqlx::Error> {
+        let rows: Vec<OfferOfArticleRow> =
+            sqlx::query_as(select_offers_with_their_current_price!("", ""))
+                .bind(today.to_string())
+                .fetch_all(self.pool())
+                .await?;
+        rows.into_iter().map(offer_of_article).collect()
+    }
 }
 
 /// Every write of an offer reads its article for a change first: the write lock of the unit keeps

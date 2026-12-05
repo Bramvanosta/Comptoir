@@ -110,6 +110,21 @@ impl Ingredients<SqliteStores> for IngredientsOfPurchasing {
         let found = self.find_article_kept_from_deletion(stores, id).await?;
         found.ok_or_else(|| article_not_kept(id))
     }
+
+    async fn offer_of_article_kept_from_deletion(
+        &self,
+        stores: &mut SqliteStores,
+        article_id: ArticleId,
+        offer_id: comptoir_recipes::OfferId,
+    ) -> Result<bool, SqliteFailure> {
+        let offer_id: comptoir_purchasing::OfferId = Uuid::from(offer_id).into();
+        ArticlesKeptFromDeletion::is_offer_of_article_kept_from_deletion(
+            stores,
+            in_purchasing(article_id),
+            offer_id,
+        )
+        .await
+    }
 }
 
 /// The articles of Purchasing as a recipe shows them beside its components, read by their

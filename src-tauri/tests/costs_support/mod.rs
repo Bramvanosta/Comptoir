@@ -271,6 +271,9 @@ impl<T: OfferReading> OfferReading for Counted<'_, T> {
     ) -> Result<Vec<PreferredOfferOfArticle>, T::Error> {
         self.read().preferred_offers(today).await
     }
+    async fn every_offer(&self, today: &CalendarDay) -> Result<Vec<OfferOfArticle>, T::Error> {
+        self.read().every_offer(today).await
+    }
 }
 
 impl<T: RecipeReading> RecipeReading for Counted<'_, T> {

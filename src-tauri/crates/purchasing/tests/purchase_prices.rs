@@ -17,7 +17,8 @@ use comptoir_journal::{
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, CalendarDay, Ratio, Refusal};
 use comptoir_purchasing::testing::{
-    InMemoryPurchasing, a_purchase_price, a_supplier, an_article, an_offer, day,
+    InMemoryArticleUses, InMemoryPurchasing, a_purchase_price, a_supplier, an_article, an_offer,
+    day,
 };
 use comptoir_purchasing::{
     AddPurchasePriceOutcome, AddPurchasePricePorts, AddPurchasePriceRequest, ArticleId,
@@ -235,7 +236,10 @@ impl Given {
     }
 
     fn delete_offer_failing(&self, id: OfferId) -> Failing<(), DeleteOfferOutcome> {
-        let ports = DeleteOfferPorts { writes: &self.unit };
+        let ports = DeleteOfferPorts {
+            writes: &self.unit,
+            uses: &InMemoryArticleUses::default(),
+        };
         let request = DeleteOfferRequest {
             id,
             actor: an_actor(),

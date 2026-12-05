@@ -285,6 +285,7 @@ async fn reads_a_recipe_with_its_components_in_their_order_each_with_its_ingredi
             "quantity": quantity(grams, "gram"),
             "note": note,
             "loss": null,
+            "offerId": null,
         })
     };
     assert_eq!(
@@ -442,6 +443,7 @@ async fn cpt_07_1_ac5_changes_and_removes_a_component_which_the_recipe_shows_and
             "kind": "ingredient",
             "ingredient": the_ingredient(&flour),
             "loss": null,
+            "offerId": null,
             "quantity": quantity("30", "gram"),
             "note": null,
         }))
@@ -743,7 +745,7 @@ async fn cpt_07_2_ac3_reads_expanded_the_first_of_five_recipes_nested_one_in_the
         ))
         .await;
 
-    let ingredient_line = |id: &str, quantity: Value, note: Value| json!({ "id": id, "kind": "ingredient", "ingredient": the_ingredient(&flour), "quantity": quantity, "note": note, "loss": null });
+    let ingredient_line = |id: &str, quantity: Value, note: Value| json!({ "id": id, "kind": "ingredient", "ingredient": the_ingredient(&flour), "quantity": quantity, "note": note, "loss": null, "offerId": null });
     let once = |depth: usize| {
         let mut components = Vec::new();
         if depth == 1 {
@@ -1248,6 +1250,71 @@ async fn cpt_07_21_the_uses_of_an_article_name_the_recipes_its_components_are_in
             },
         }))
     );
+    assert_eq!(deleted, Ok(Value::Null));
+}
+
+#[tokio::test]
+async fn an_ingredient_pinned_on_an_offer_keeps_it_its_deletion_refused_naming_the_recipe_until_the_line_goes_back_to_the_preferred_offer_and_an_offer_of_another_article_is_refused()
+ {
+    let on = Composed::new().await;
+    let Tart { tart, flour, a_box } = on.tart().await;
+    let component = on.component(&tart, grams_of(&flour, "250")).await;
+    let supplier = create_supplier_inner(
+        &on.purchasing.ports(),
+        arguments(json!({ "name": "Moulin exemple" })),
+    )
+    .await
+    .expect("the supplier")
+    .id;
+    let offer_of = async |article: &str| {
+        add_offer_inner(
+            &on.purchasing.ports(),
+            id_of(article),
+            arguments(json!({ "supplierId": supplier, "packSize": { "value": "25", "unit": "kilogram" } })),
+        )
+        .await
+        .expect("the offer")
+        .id
+        .to_string()
+    };
+    let offer = offer_of(&flour).await;
+    let of_the_box = offer_of(&a_box).await;
+
+    let pinned = on
+        .change_component(&tart, &component, json!({ "offerId": offer }))
+        .await;
+    let elsewhere = on
+        .change_component(&tart, &component, json!({ "offerId": of_the_box }))
+        .await;
+    let read = on.read(&tart).await.expect("the recipe");
+    let refused = on
+        .answer(delete_offer_inner(&on.purchasing.ports(), id_of(&offer)))
+        .await;
+    let unpinned = on
+        .change_component(&tart, &component, json!({ "offerId": null }))
+        .await;
+    let deleted = on
+        .answer(delete_offer_inner(&on.purchasing.ports(), id_of(&offer)))
+        .await;
+
+    assert_eq!(pinned.expect("pinned")["offerId"], json!(offer));
+    assert_eq!(
+        elsewhere.expect_err("an offer of the box")["kind"],
+        json!("invalid_input")
+    );
+    assert_eq!(read["components"][0]["offerId"], json!(offer));
+    assert_eq!(
+        refused,
+        Err(json!({
+            "kind": "offer_in_use",
+            "message": "The offer cannot be deleted: it is used by the recipe \"Tarte exemple\".",
+            "data": {
+                "uses": [{ "kind": "recipe", "id": tart, "name": "Tarte exemple" }],
+                "usesShown": "la recette «\u{202f}Tarte exemple\u{202f}»",
+            },
+        }))
+    );
+    assert_eq!(unpinned.expect("unpinned")["offerId"], Value::Null);
     assert_eq!(deleted, Ok(Value::Null));
 }
 

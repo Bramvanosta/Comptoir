@@ -534,7 +534,10 @@ fn changed_weight(
 /// The uses of an article a deletion is refused for, and all of them in a sentence: each offer as
 /// the line of the offer writes it, by its supplier and its pack, among the offers of the article,
 /// by the name its use gives it otherwise, and each recipe by its name.
-fn uses_of_an_article(uses: &[purchasing::ArticleUse], offers: &[ListedOffer]) -> UsesOfAnArticle {
+pub(super) fn uses_of_an_article(
+    uses: &[purchasing::ArticleUse],
+    offers: &[ListedOffer],
+) -> UsesOfAnArticle {
     let said: Vec<String> = uses
         .iter()
         .map(|used| match used {

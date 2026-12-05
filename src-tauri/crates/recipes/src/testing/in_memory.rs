@@ -7,7 +7,7 @@ use crate::{
     Article, ArticleId, Category, CategoryAddition, CategoryDescription, CategoryId,
     CategoryReading, CategoryReplacement, CategoryRepository, Component, ComponentContent,
     ComponentDescription, ComponentHeldContent, ComponentId, Ingredient, IngredientReading,
-    Ingredients, ListedRecipe, NamedRecipe, NestedRecipe, Nesting, Recipe, RecipeAddition,
+    Ingredients, ListedRecipe, NamedRecipe, NestedRecipe, Nesting, OfferId, Recipe, RecipeAddition,
     RecipeDescription, RecipeId, RecipeReading, RecipeReplacement, RecipeRepository, Step,
     StepDescription, StepId, YieldDescription,
 };
@@ -52,7 +52,9 @@ fn description_of_category(category: &Category) -> CategoryDescription {
 
 fn description_of_component(component: &Component) -> ComponentDescription {
     let (content, loss) = match component.content() {
-        ComponentHeldContent::Ingredient { article_id, loss } => (
+        ComponentHeldContent::Ingredient {
+            article_id, loss, ..
+        } => (
             ComponentContent::Ingredient {
                 article_id: *article_id,
             },
@@ -71,6 +73,7 @@ fn description_of_component(component: &Component) -> ComponentDescription {
         quantity: component.quantity().clone(),
         note: component.note().map(str::to_string),
         loss,
+        offer_id: component.offer_id(),
         position: component.position(),
     }
 }
@@ -457,6 +460,13 @@ impl RecipeRepository for InMemoryRecipes {
         self.named_having(|component| component.article_id() == Some(id))
     }
 
+    async fn recipes_pinned_on_offer(
+        &mut self,
+        id: OfferId,
+    ) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
+        self.named_having(|component| component.offer_id() == Some(id))
+    }
+
     /// As the table: a name belongs to one recipe, then an identifier is never met twice.
     async fn add_recipe(&mut self, recipe: &Recipe) -> Result<RecipeAddition, InMemoryFailure> {
         self.in_a_category_kept(recipe)?;
@@ -786,6 +796,7 @@ impl RecipeReading for InMemoryWriteUnit<InMemoryRecipes> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InMemoryIngredients {
     articles: Vec<Article>,
+    offers: Vec<(ArticleId, OfferId)>,
 }
 
 impl InMemoryIngredients {
@@ -793,6 +804,12 @@ impl InMemoryIngredients {
     pub fn holding_article(mut self, article: Article) -> Self {
         self.articles.retain(|kept| kept.id != article.id);
         self.articles.push(article);
+        self
+    }
+
+    /// These offers, and this one of the article too.
+    pub fn holding_offer(mut self, article_id: ArticleId, offer_id: OfferId) -> Self {
+        self.offers.push((article_id, offer_id));
         self
     }
 
@@ -827,6 +844,15 @@ impl<S> Ingredients<S> for InMemoryIngredients {
         id: ArticleId,
     ) -> Result<Article, InMemoryFailure> {
         self.of_component(id).cloned()
+    }
+
+    async fn offer_of_article_kept_from_deletion(
+        &self,
+        _: &mut S,
+        article_id: ArticleId,
+        offer_id: OfferId,
+    ) -> Result<bool, InMemoryFailure> {
+        Ok(self.offers.contains(&(article_id, offer_id)))
     }
 }
 

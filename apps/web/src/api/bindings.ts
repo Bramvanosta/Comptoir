@@ -503,12 +503,14 @@ export type ComponentAddition = {
 
 /**
  *  What changes a component, as a person typed it: only the fields given change, its quantity a
- *  decimal text in a unit; a note or a loss given as `null`, or blank, is removed.
+ *  decimal text in a unit; a note or a loss given as `null`, or blank, is removed. `offerId` pins
+ *  an ingredient on an offer of its article, `null` on the preferred one.
  */
 export type ComponentChange = {
 	quantity?: TypedQuantity,
 	note?: string | null,
 	loss?: string | null,
+	offerId?: string | null,
 };
 
 /**
@@ -719,6 +721,8 @@ export type ErrorDto =
 { kind: "supplier_in_use"; message: string; data: SupplierInUse } | 
 /**  No offer has the identifier, or the article has no offer that has it. */
 { kind: "unknown_offer"; message: string } | 
+/**  Recipes are costed at the offer, one of their ingredients pinned on it: it is kept. */
+{ kind: "offer_in_use"; message: string; data: UsesOfAnArticle } | 
 /**  The offer is the preferred one of an article that has other offers: it is kept. */
 { kind: "offer_is_preferred"; message: string } | 
 /**  No purchase price has the identifier. */
@@ -862,7 +866,8 @@ export type Ingredient = {
 
 /**
  *  A component that is an ingredient: `note` is `null` when it has none, and so is `loss`, the
- *  percentage of the ingredient lost in its preparation.
+ *  percentage of the ingredient lost in its preparation, and `offerId`, the offer of its article
+ *  it is pinned on, `null` for the preferred one.
  */
 export type IngredientComponent = {
 	id: string,
@@ -871,6 +876,7 @@ export type IngredientComponent = {
 	kind: IngredientKind,
 	ingredient: Ingredient,
 	loss: Ratio | null,
+	offerId: string | null,
 };
 
 /**  The word of a component that is an ingredient. */
@@ -906,6 +912,8 @@ export type IngredientOnItsPage = {
 	canNudgeDown: boolean,
 	note: string | null,
 	lossValue: string | null,
+	/**  The offer of its article the ingredient is pinned on, `null` for the preferred one. */
+	offerId: string | null,
 };
 
 /**

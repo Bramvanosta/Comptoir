@@ -243,7 +243,10 @@ impl Given {
         &self,
         id: OfferId,
     ) -> Result<Result<(), Refusal<DeleteOfferOutcome>>, WriteFailure<InMemoryFailure>> {
-        let ports = DeleteOfferPorts { writes: &self.unit };
+        let ports = DeleteOfferPorts {
+            writes: &self.unit,
+            uses: &self.uses,
+        };
         at_once(delete_offer(
             ports,
             DeleteOfferRequest {
@@ -1280,6 +1283,37 @@ fn refuses_to_delete_the_preferred_offer_of_an_article_that_has_other_offers_wit
             ChangeAction::Deleted,
         ]
     );
+}
+
+#[test]
+fn refuses_to_delete_an_offer_recipes_are_costed_at_naming_them_and_keeps_it_with_its_entries() {
+    let recipe = ArticleUse::Recipe {
+        id: id(0x9e2).into(),
+        name: "Tarte exemple".to_string(),
+    };
+    let given = Given {
+        uses: InMemoryArticleUses::default()
+            .offer_used_by(second_offer(), std::slice::from_ref(&recipe)),
+        ..Given::new()
+    };
+    given.add(of_flour()).ok();
+    given.add(of_flour_from(mill_id())).ok();
+
+    let refused = given.delete(second_offer());
+
+    assert_eq!(
+        refused,
+        Err(Refusal {
+            outcome: DeleteOfferOutcome::OfferInUse { uses: vec![recipe] },
+            message: "the offer cannot be deleted: it is used by the recipe \"Tarte exemple\""
+                .to_string(),
+        })
+    );
+    assert_eq!(
+        given.preferences(),
+        [(first_offer(), true), (second_offer(), false)]
+    );
+    assert_eq!(given.entries().len(), 2);
 }
 
 #[test]

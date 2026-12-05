@@ -578,6 +578,7 @@ pub(super) fn component_on_its_page(read: &ComponentRead) -> ComponentOnItsPage 
             loss_value: component
                 .loss()
                 .map(|loss| shown_quantity_value(loss.percentage())),
+            offer_id: component.offer_id().map(|id| id.to_string()),
         }),
         ComponentRead::WithNestedRecipe(ComponentWithNestedRecipe {
             component,
@@ -635,6 +636,7 @@ pub(super) fn ingredient_component_of(read: &ComponentWithIngredient) -> Ingredi
             icon: ingredient.icon.as_str().to_string(),
         },
         loss: component.loss().map(|loss| Ratio::of(loss.percentage())),
+        offer_id: component.offer_id().map(|id| id.to_string()),
     }
 }
 

@@ -102,6 +102,7 @@ fn flour_line(component: u128, grams: &str, note: Value) -> Value {
         "loss": null,
         "quantity": quantity(grams, "gram"),
         "note": note,
+        "offerId": null,
     })
 }
 
@@ -1192,6 +1193,7 @@ async fn cpt_23_8_ac1_answers_a_line_added_or_changed_as_the_page_shows_it_and_r
             "canNudgeDown": true,
             "note": note,
             "lossValue": "12,5",
+            "offerId": null,
             "type": "ingredient",
         })
     };

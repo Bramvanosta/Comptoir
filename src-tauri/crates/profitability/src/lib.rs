@@ -20,6 +20,6 @@ pub use domain::incomplete_cost::{MissingItem, MissingItemReason, NamedToCost, P
 pub use domain::material_cost::{
     ArticlePrice, ArticleToCost, ComponentToCost, CostFault, CostLine, IngredientLine,
     IngredientToCost, LineCost, MaterialCost, MissingCost, NestedRecipeLine, NestedRecipeToCost,
-    NoUnitPriceReason, PricedCost, RecipeToCost, material_costs_of,
+    NoUnitPriceReason, OfferToCost, PricedCost, RecipeToCost, material_costs_of,
 };
-pub use domain::{ArticleId, ComponentId, RecipeId};
+pub use domain::{ArticleId, ComponentId, OfferId, RecipeId};

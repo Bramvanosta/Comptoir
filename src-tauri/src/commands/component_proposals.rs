@@ -13,7 +13,7 @@ use comptoir_kernel::{
 use comptoir_profitability::{MaterialCost, material_costs_of};
 use comptoir_purchasing::{
     self as purchasing, ArticleReading, ArticleWithItsUnitPrice, OfferReading, ReadUnitPricePorts,
-    list_articles_with_their_unit_prices,
+    list_articles_with_their_unit_prices, list_offers_with_their_unit_prices,
 };
 use comptoir_recipes::{
     ExpandedComponent, IngredientReading, ReadRecipePorts, RecipeAmongExpanded, RecipeReading,
@@ -28,7 +28,7 @@ use crate::contract::{
     ComponentProposal, ComponentProposals, ErrorDto, IngredientKind, IngredientProposal, Quantity,
     RecipeKind, RecipeProposal, Unit, sentence_of,
 };
-use crate::profitability::{CostsPorts, article_to_cost, recipe_to_cost};
+use crate::profitability::{CostsPorts, articles_to_cost, recipe_to_cost};
 
 /// The fewest characters a search is made with, once folded: one letter would match nearly every
 /// name.
@@ -110,16 +110,20 @@ where
         }
         None => (HashSet::new(), recipes.clone()),
     };
-    let articles = list_articles_with_their_unit_prices(ReadUnitPricePorts {
+    let unit_price_ports = || ReadUnitPricePorts {
         articles: ports.purchasing,
         offers: ports.purchasing,
         station_time: ports.station_time,
-    })
-    .await
-    .map_err(ErrorDto::database)?;
+    };
+    let articles = list_articles_with_their_unit_prices(unit_price_ports())
+        .await
+        .map_err(ErrorDto::database)?;
+    let offers = list_offers_with_their_unit_prices(unit_price_ports(), &articles)
+        .await
+        .map_err(ErrorDto::database)?;
     let costs = material_costs_of(
         &recipes.iter().map(recipe_to_cost).collect::<Vec<_>>(),
-        &articles.iter().map(article_to_cost).collect::<Vec<_>>(),
+        &articles_to_cost(&articles, &offers),
     )
     .map_err(ErrorDto::database)?;
     let searched = folded_for_a_search(&search);

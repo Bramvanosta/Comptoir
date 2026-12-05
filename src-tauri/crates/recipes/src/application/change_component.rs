@@ -23,6 +23,10 @@ pub enum ChangeComponentOutcome {
     InvalidNote,
     /// `invalid_loss`: the loss is below 0, or 100 or more, or given to a nested recipe.
     InvalidLoss,
+    /// `invalid_offer`: an offer given to a nested recipe.
+    InvalidOffer,
+    /// `unknown_offer`: the offer given is not one of the article of the ingredient.
+    UnknownOffer,
     /// `unknown_recipe`: no recipe has the identifier.
     UnknownRecipe,
     /// `unknown_component`: the recipe has no component with the identifier, one of another
@@ -37,6 +41,7 @@ impl ChangeComponentOutcome {
             Self::InvalidQuantity => Some(ComponentField::Quantity),
             Self::InvalidNote => Some(ComponentField::Note),
             Self::InvalidLoss => Some(ComponentField::Loss),
+            Self::InvalidOffer | Self::UnknownOffer => Some(ComponentField::Offer),
             Self::UnknownRecipe | Self::UnknownComponent => None,
         }
     }
@@ -48,6 +53,7 @@ impl From<ComponentOutcome> for ChangeComponentOutcome {
             ComponentOutcome::InvalidQuantity => Self::InvalidQuantity,
             ComponentOutcome::InvalidNote => Self::InvalidNote,
             ComponentOutcome::InvalidLoss => Self::InvalidLoss,
+            ComponentOutcome::InvalidOffer => Self::InvalidOffer,
         }
     }
 }
@@ -89,7 +95,7 @@ pub struct NudgeComponentQuantityRequest {
 
 type Changing = Result<ChangedComponent, Refusal<ChangeComponentOutcome>>;
 
-/// Changes the quantity, the note and the loss of a component of a recipe, and records in the
+/// Changes the quantity, the note, the loss and the offer pinned of a component of a recipe, and records in the
 /// change journal the fields whose value differs, each with its value before and after, both as
 /// one unit. What it is a quantity of does not change: the component is removed and another
 /// added. The unit reads the recipe for a change first, so that two changes of one component
@@ -209,6 +215,16 @@ where
     let (changed, read) = match content {
         None => return Ok(refused_unknown_component(component_id)),
         Some(ComponentHeldContent::Ingredient { article_id, .. }) => {
+            if let Some(Some(offer_id)) = change.offer
+                && !ingredients
+                    .offer_of_article_kept_from_deletion(stores, article_id, offer_id)
+                    .await?
+            {
+                return Ok(refused(
+                    ChangeComponentOutcome::UnknownOffer,
+                    format!("the article of the ingredient has no offer {offer_id}"),
+                ));
+            }
             let changed = match recipe.change_component(component_id, change, None) {
                 Ok(changed) => changed,
                 Err(refusal) => return Ok(refusal_of(refusal, component_id)),

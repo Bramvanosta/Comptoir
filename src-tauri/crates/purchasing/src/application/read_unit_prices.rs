@@ -7,7 +7,7 @@ use super::article_writes::unknown_article_message;
 use super::offer_ports::{OfferOfArticle, OfferReading, PreferredOfferOfArticle};
 use super::read_articles::list_articles;
 use crate::domain::article::{Article, ArticleId, ArticleType};
-use crate::domain::offer::Offer;
+use crate::domain::offer::{Offer, OfferId};
 use crate::domain::offer_price::{ArticleUnitPrice, unit_price_of};
 
 /// Why reading the unit price of an article is refused.
@@ -122,6 +122,45 @@ where
         }
     });
     Ok(listed.collect())
+}
+
+/// The unit price of an offer for its article, as an ingredient pinned on that offer is costed at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OfferWithItsUnitPrice {
+    pub offer_id: OfferId,
+    pub article_id: ArticleId,
+    pub unit_price: ArticleUnitPrice,
+}
+
+/// Every offer of the articles given, as `list_articles_with_their_unit_prices` read them, with
+/// its unit price today at the venue, as `read_unit_price_of_article` gives it for a preferred
+/// offer, whether the offer is preferred or not: one read whatever the number of offers. The reads
+/// are not one unit: an offer of an article added since is left out, and shown at the next read.
+pub async fn list_offers_with_their_unit_prices<R, O>(
+    ports: ReadUnitPricePorts<'_, R, O>,
+    articles: &[ArticleWithItsUnitPrice],
+) -> Result<Vec<OfferWithItsUnitPrice>, R::Error>
+where
+    R: ArticleReading,
+    O: OfferReading<Error = R::Error>,
+{
+    let articles: HashMap<ArticleId, &Article> = articles
+        .iter()
+        .map(|listed| (listed.article.id(), &listed.article))
+        .collect();
+    let today = ports.station_time.today();
+    let offers = ports.offers.every_offer(&today).await?;
+    Ok(offers
+        .into_iter()
+        .filter_map(|one| {
+            let article = *articles.get(&one.offer.article_id())?;
+            Some(OfferWithItsUnitPrice {
+                offer_id: one.offer.id(),
+                article_id: article.id(),
+                unit_price: unit_price_of(article, Some(&one.offer), one.current_price.as_ref()),
+            })
+        })
+        .collect())
 }
 
 /// What the list of the articles keeps: the articles whose name holds a text, whatever its
