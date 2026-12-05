@@ -114,9 +114,7 @@ html:not(.ui-keys-focus) .ui-price-chart-tip[data-by="focus"] {
   padding: var(--space-4) var(--space-8);
   border-radius: var(--radius-6);
   background: var(--surface);
-  box-shadow:
-    0 0 0 0.5px rgba(0, 0, 0, 0.22),
-    0 3px 10px rgba(30, 10, 40, 0.16);
+  box-shadow: var(--shadow-tip);
   color: var(--fg);
   font-size: var(--micro-size);
   line-height: 14px;

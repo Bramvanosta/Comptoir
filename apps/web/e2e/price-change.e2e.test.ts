@@ -50,7 +50,10 @@ test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Articles");
   await expect(page.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue(BUTTER);
   await expect(page.getByText("Plaque de 1 kg à 9,40 €", { exact: true })).toBeVisible();
-  await expect(prices(page).getByText(/plaque de 1 kg, depuis le 12 nov\. 2026$/u)).toBeVisible();
+  // Its offer, its pack and its price, then its change from the price before (recette rc.5,
+  // entry 32).
+  await expect(prices(page)).toContainText(/plaque de 1 kg à 9,40\s€ HT/u);
+  await expect(prices(page)).toContainText(/depuis le 12 nov\., avant 9,10\s€ \/ kg/u);
   await expect(priceCellOf(page, BUTTER)).toHaveText(/^9,40\s€\s\/ kg\s*depuis le 12 nov\.$/u);
   const day = prices(page).getByLabel("À partir du", { exact: true });
   await expect(day).toHaveValue("30 nov. 2026");
@@ -62,7 +65,8 @@ test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred 
   await expect(page.getByRole("status").filter({ hasText: "11,40" })).toHaveText(
     "Le prix de 11,40 € du 30 nov. 2026 est enregistré.",
   );
-  await expect(prices(page).getByText(/plaque de 1 kg, depuis le 30 nov\. 2026$/u)).toBeVisible();
+  await expect(prices(page)).toContainText(/plaque de 1 kg à 11,40\s€ HT/u);
+  await expect(prices(page)).toContainText(/depuis le 30 nov\., avant 9,40\s€ \/ kg/u);
   await expect(
     prices(page).getByRole("img", { name: "Les prix de l'offre retenue dans le temps" }),
   ).toContainText("11,40 €");
