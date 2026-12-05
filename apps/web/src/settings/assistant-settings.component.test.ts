@@ -265,3 +265,12 @@ test("Recette rc.5, entry 1: Copier stands apart from the entry it copies", asyn
 
   expect(await roomDown(copy, entry)).toBe(8);
 });
+
+test("Recette rc.5, entry 2: Remplacer… and Retirer stand apart", async ({ page }) => {
+  await openWith(page, KEPT, "key-buttons-apart");
+
+  const replace = page.getByRole("button", { name: "Remplacer…" });
+  const remove = page.getByRole("button", { name: "Retirer" });
+
+  expect(await roomAcross(replace, remove)).toBe(8);
+});

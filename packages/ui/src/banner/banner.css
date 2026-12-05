@@ -50,7 +50,6 @@
 .ui-banner-action {
   box-sizing: border-box;
   height: var(--size-control);
-  margin: 0;
   padding: 0 var(--space-12);
   border: 0;
   border-radius: var(--radius-6);
@@ -75,7 +74,6 @@
   place-items: center;
   width: var(--size-control);
   height: var(--size-control);
-  margin: 0;
   padding: 0;
   border: 0;
   border-radius: var(--radius-6);

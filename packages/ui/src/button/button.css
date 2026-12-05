@@ -8,7 +8,6 @@
   align-items: center;
   justify-content: center;
   height: var(--size-control);
-  margin: 0;
   padding: 0 var(--space-12);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-6);
