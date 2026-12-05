@@ -20,6 +20,7 @@ async function opened(page: Page): Promise<Locator> {
   await reachWithTab(page, button);
   await page.keyboard.press("Enter");
   await expect(paletteOf(page)).toBeVisible();
+  await expect(fieldOf(page)).toBeFocused();
   return button;
 }
 
@@ -84,6 +85,7 @@ test("CPT-25.25 AC3: Return chooses the result highlighted, and Escape or a pres
 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
+  await expect(resultsOf(page).nth(2)).toHaveAttribute("data-highlighted");
   await page.keyboard.press("Enter");
   await expect(paletteOf(page)).toHaveCount(0);
   await expect(page.locator("output")).toHaveText("boite");
