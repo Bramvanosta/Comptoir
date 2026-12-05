@@ -1378,7 +1378,7 @@ command is CPT-12.8.
 
 Since CPT-12.7 the fixed charges and the settings of the work are kept on SQLite
 (`src/fixed_charges.rs`, `src/work_settings.rs` of `comptoir-sqlite`). A charge is a row of
-`fixed_charge` (migration `0017_create_fixed_charge.sql`), its name and its `folded_name`, folded
+`fixed_charge` (migration `0021_create_fixed_charge.sql`), its name and its `folded_name`, folded
 as a search folds it and unique (`fixed_charge_folded_name_unique`), and its amounts rows of
 `fixed_charge_amount`, each with its charge, its date as the text `YYYY-MM-DD`, its amount as two
 `TEXT` columns and its period (`month`, `year`), one per charge and day
@@ -1388,7 +1388,7 @@ amount before the charge. A charge is read with its amounts through the domain, 
 without an amount is a corrupted row whose read fails naming it; the list reads the charges and the
 amounts in two statements of one transaction. The target hourly rate and the production hours are
 rows of `target_hourly_rate` and `production_hours` (migration
-`0018_create_target_hourly_rate_and_production_hours.sql`), one per date (a unique constraint on
+`0022_create_target_hourly_rate_and_production_hours.sql`), one per date (a unique constraint on
 `date`), the rate and the hours per week as two `TEXT` columns above zero, the weeks a whole number
 from 1 to 52; a setting is read whole as its history, the value of a day chosen by the domain from
 the day given, never the date of the database. A name taken and a date that has a value are

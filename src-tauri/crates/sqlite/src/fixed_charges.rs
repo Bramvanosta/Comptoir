@@ -1,5 +1,5 @@
 //! The fixed charges of Profitability on SQLite, in the tables `fixed_charge` and
-//! `fixed_charge_amount` (migration 0017), read back through the domain: a charge is read with its
+//! `fixed_charge_amount` (migration 0021), read back through the domain: a charge is read with its
 //! amounts, and a row the domain refuses, a charge without an amount among them, is a corrupted one,
 //! whose read fails rather than give a value half read. A unit holds the lock of writing from its
 //! first statement (`BEGIN IMMEDIATE`), so a read for a change is a plain read.

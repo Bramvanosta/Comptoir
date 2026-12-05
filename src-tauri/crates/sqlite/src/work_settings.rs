@@ -1,6 +1,6 @@
 //! The settings of the work of Profitability on SQLite, the target hourly rate and the production
 //! hours, each a history of dated values in a table of its own, `target_hourly_rate` and
-//! `production_hours` (migration 0018), read back through the domain: a row the domain refuses is
+//! `production_hours` (migration 0022), read back through the domain: a row the domain refuses is
 //! a corrupted one, whose read fails rather than give a value half read. A unit holds the lock of
 //! writing from its first statement (`BEGIN IMMEDIATE`), so a read for a change is a plain read.
 
