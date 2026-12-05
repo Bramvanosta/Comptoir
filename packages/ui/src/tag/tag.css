@@ -1,20 +1,34 @@
-/* The mockup's `.tag`, with `.warn`, `.quiet` and `.good`. */
+/* Prune A's `Tag`: a few words in a pill, the neutral one on the selection's tone, `warn` on the
+   tone of what is missing, `outline` a ring alone; `good`, what is settled, is the application's. */
 .ui-tag {
-  display: inline-block;
-  padding: var(--space-2) var(--space-9);
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--space-8);
   border-radius: var(--radius-pill);
-  font-size: var(--text-12);
+  background: var(--selected);
+  color: var(--fg);
+  font-size: var(--caption-size);
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.ui-tag[data-tone="quiet"] {
-  background: var(--accent-soft);
-  color: var(--fg);
+/* The gap after the icon, a margin: Safari 13.1 has no gap in a flex container. */
+.ui-tag > svg {
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
 }
 
 .ui-tag[data-tone="warn"] {
   background: var(--warn-soft);
   color: var(--warn);
+}
+
+.ui-tag[data-tone="outline"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--muted);
 }
 
 .ui-tag[data-tone="good"] {

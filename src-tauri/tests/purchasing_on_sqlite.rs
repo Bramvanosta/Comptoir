@@ -173,6 +173,7 @@ async fn cpt_06_2_ac5_creates_an_article_and_refuses_a_name_in_another_letter_ca
     article["id"] = json!(id);
     article["pieceWeight"] = sixty_grams();
     article["litreWeight"] = Value::Null;
+    article["icon"] = json!("farine");
     assert_eq!(creation, Ok(article));
     assert_eq!(
         same_name,
@@ -262,9 +263,12 @@ async fn cpt_07_2_ac4_reads_the_uses_of_an_article_with_its_offer_none_for_an_un
             "kind": "offer",
             "id": plaquette,
             "name": "Laiterie exemple usages, plaquette, 250 g",
-        }] }))
+        }], "recipesShown": "0 recette" }))
     );
-    assert_eq!(of_the_unused, Ok(json!({ "uses": [] })));
+    assert_eq!(
+        of_the_unused,
+        Ok(json!({ "uses": [], "recipesShown": "0 recette" }))
+    );
     assert_eq!(
         unknown,
         Err(json!({
@@ -384,9 +388,10 @@ async fn reads_where_an_article_is_used_while_a_write_holds_the_lock_of_writing_
     writing.rollback().await.expect("the rollback");
     assert_eq!(
         read.expect("a read that does not wait for the lock"),
-        Ok(
-            json!({ "uses": [{ "kind": "offer", "id": offer, "name": "Moulin exemple, sachet, 500 g" }] })
-        )
+        Ok(json!({
+            "uses": [{ "kind": "offer", "id": offer, "name": "Moulin exemple, sachet, 500 g" }],
+            "recipesShown": "0 recette",
+        }))
     );
 }
 
@@ -1102,11 +1107,15 @@ async fn cpt_06_4_ac1_ac3_adds_a_price_of_12_november_then_one_of_2_october_refu
         }))
     );
     assert_eq!(kind_of(&unknown), json!("unknown_offer"));
-    for refused in [not_a_day, too_late] {
+    // A text no day is read from says why (CPT-25.12); a day read but too late keeps no reason.
+    for (refused, data) in [
+        (not_a_day, json!({ "field": "date", "reason": "not_a_day" })),
+        (too_late, json!({ "field": "date" })),
+    ] {
         let refused = refused.expect_err("an invalid date");
         assert_eq!(
             (&refused["kind"], &refused["data"]),
-            (&json!("invalid_input"), &json!({ "field": "date" }))
+            (&json!("invalid_input"), &data)
         );
     }
 }
@@ -1492,4 +1501,143 @@ async fn cpt_06_4_ac2_answers_the_unit_price_of_the_preferred_offer_whatever_the
             "{place}"
         );
     }
+}
+
+#[tokio::test]
+async fn cpt_25_7_ac2_and_ac3_an_article_keeps_the_icon_its_name_suggests_then_the_one_it_is_changed_to_and_refuses_another_key()
+ {
+    let station = OnSqlite::new().await;
+    let id = ingredient(&station, "Crème fraîche exemple").await;
+    let unnamed = id_in(
+        &article_created(
+            &station,
+            json!({ "name": "Exemple 42", "type": "resold_as_it_is", "unit": "piece" }),
+        )
+        .await,
+    );
+
+    let suggested = article_read(&station, &id).await;
+    let changed = article_changed(&station, &id, json!({ "icon": "beurre" })).await;
+    let refused = article_changed(&station, &id, json!({ "icon": "exemple" })).await;
+
+    assert_eq!(suggested.expect("the article")["icon"], json!("creme"));
+    assert_eq!(changed.expect("the change")["icon"], json!("beurre"));
+    assert_eq!(
+        refused.expect_err("a key outside the catalogue")["data"]["field"],
+        json!("icon")
+    );
+    assert_eq!(
+        article_read(&station, &id).await.expect("the article")["icon"],
+        json!("beurre")
+    );
+    let listed = json_of(
+        list_articles_inner(&station.ports())
+            .await
+            .expect("the list"),
+    );
+    assert_eq!(the_one(&listed, "articles", &id)["icon"], json!("beurre"));
+    assert_eq!(the_one(&listed, "articles", &unnamed)["icon"], json!("the"));
+}
+
+/// The number of entries of the change journal on SQLite.
+async fn journal_length(station: &OnSqlite) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM change_entry")
+        .fetch_one(station.database.pool())
+        .await
+        .expect("the count")
+}
+
+/// An example article and its first offer, a sack of 25 kg at 23,50 € before tax.
+fn an_article_with_its_first_offer(supplier: &str) -> Value {
+    json!({
+        "name": "Farine exemple T55",
+        "type": "ingredient",
+        "unit": "gram",
+        "firstOffer": {
+            "supplierId": supplier,
+            "packSize": { "value": "25", "unit": "kilogram" },
+            "packName": "sac",
+            "amount": "23,50",
+        },
+    })
+}
+
+#[tokio::test]
+async fn cpt_25_13_ac1_creates_an_article_its_first_offer_retained_and_its_price_in_one_unit_on_sqlite()
+ {
+    let station = OnSqlite::new().await;
+    let supplier = supplier(&station, "Minoterie exemple").await;
+
+    let article =
+        id_in(&article_created(&station, an_article_with_its_first_offer(&supplier)).await);
+
+    let offers = as_json(list_offers_of_article_inner(&station.ports(), id_of(&article)).await)
+        .expect("the offers");
+    let offer = &offers["offers"][0];
+    assert_eq!(
+        (
+            &offer["isPreferred"],
+            &offer["currentPrice"]["amount"],
+            offers["offers"].as_array().map(Vec::len)
+        ),
+        (
+            &json!(true),
+            &json!({ "numerator": "47", "denominator": "2" }),
+            Some(1)
+        ),
+        "{offers}"
+    );
+    let offer_id = offer["id"].as_str().expect("an id");
+    let kinds = |entries: Vec<KeptEntry>| -> Vec<(String, String)> {
+        entries
+            .into_iter()
+            .map(|entry| (entry.object_kind, entry.action))
+            .collect()
+    };
+    assert_eq!(
+        kinds(station.entries_of(&article).await),
+        [("article".to_string(), "created".to_string())]
+    );
+    assert_eq!(
+        kinds(station.entries_of(offer_id).await),
+        [("offer".to_string(), "created".to_string())]
+    );
+    assert_eq!(journal_length(&station).await, 4);
+}
+
+#[tokio::test]
+async fn cpt_25_13_ac2_writes_nothing_on_sqlite_when_the_supplier_or_the_name_is_refused_in_the_unit()
+ {
+    let station = OnSqlite::new().await;
+    let supplier = supplier(&station, "Minoterie exemple").await;
+    let before = journal_length(&station).await;
+
+    let unknown = article_created(
+        &station,
+        an_article_with_its_first_offer("00000000-0000-4000-8000-00000000005f"),
+    )
+    .await;
+    ingredient(&station, "Farine exemple T55").await;
+    let taken = article_created(&station, an_article_with_its_first_offer(&supplier)).await;
+
+    assert_eq!(
+        unknown.expect_err("an unknown supplier")["kind"],
+        json!("unknown_supplier")
+    );
+    assert_eq!(
+        taken.expect_err("a name taken")["kind"],
+        json!("article_name_already_used")
+    );
+    let articles = as_json(list_articles_inner(&station.ports()).await).expect("the articles");
+    assert_eq!(
+        articles["articles"].as_array().map(Vec::len),
+        Some(1),
+        "{articles}"
+    );
+    assert_eq!(
+        articles["articles"][0]["offerCount"],
+        json!(0),
+        "{articles}"
+    );
+    assert_eq!(journal_length(&station).await, before + 1);
 }

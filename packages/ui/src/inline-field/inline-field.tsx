@@ -2,7 +2,7 @@ import { type KeyboardEvent, type ReactElement, useId, useRef, useState } from "
 import { FieldType } from "../field/field.tsx";
 
 /** How large an inline field writes: as the text of a line, or as the title of a page. */
-export const InlineFieldSize = { Body: "body", Title: "title" } as const;
+export const InlineFieldSize = { Body: "body", Title: "title", Inspector: "inspector" } as const;
 export type InlineFieldSize = (typeof InlineFieldSize)[keyof typeof InlineFieldSize];
 
 export type InlineFieldProps = {
@@ -49,11 +49,11 @@ function copyOf(typed: string, placeholder: string | undefined, isTextArea: bool
 }
 
 /**
- * A value edited where it is shown: the mockup's `.editable`, a text with a dotted line under it
+ * A value edited where it is shown: its text alone, as Prune A draws it, a ground under the pointer,
  * that is an input. Enter or leaving the field commits what was typed, Escape puts the value kept
  * back. A refusal is said beside it, tied to the input as its description, in a region that is
  * always there and announces it politely when it appears. A title is a text area of one line that
- * grows with what it holds, so that a long name wraps on a phone; Enter commits it too. A field of
+ * grows with what it holds, so that a long name wraps; Enter commits it too. A field of
  * several lines is a text area where Enter writes a line break: Control or Command with Enter, or
  * leaving the field, commits it. The input or the text area grows and shrinks with what it holds,
  * sized by a hidden copy of it in the same place (`copyOf`).
@@ -79,7 +79,7 @@ export function InlineField({
   const committed = useRef<{ readonly typed: string; readonly hasFailed: boolean } | undefined>(
     undefined,
   );
-  const isTextArea = size === InlineFieldSize.Title || isMultiline;
+  const isTextArea = size !== InlineFieldSize.Body || isMultiline;
   // A new value kept, once sent and read again, replaces what was typed.
   if (kept !== value) {
     setKept(value);

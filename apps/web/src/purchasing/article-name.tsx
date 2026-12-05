@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import type { ErrorDto } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
-import type { Article } from "./article-page.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
+import type { Article } from "./article-page.ts";
 
 /** A change of an article the core refused, or did not answer. */
 export type ArticleChangeNotDone = Exclude<Sent<Article, ErrorDto>, { data: Article }>;
@@ -33,7 +33,7 @@ function refusalOf(t: TFunction, failed: ArticleChangeNotDone): string {
 }
 
 /**
- * The name of the article, changed where it is shown: the title of the page, an inline field.
+ * The name of the article, changed where it is shown: the title of its inspector, an inline field.
  * What is typed is sent as typed, and the core's refusal is said beside it.
  */
 export function ArticleName({
@@ -61,13 +61,11 @@ export function ArticleName({
 
   return (
     <>
-      {/* The title as assistive technology reads it; the field shows it to the eye. */}
-      <h1 className="visually-hidden">{article.name}</h1>
       <InlineField
         label={t("purchasing.article.name")}
         value={article.name}
         maxLength={LONGEST_NAME}
-        size={InlineFieldSize.Title}
+        size={InlineFieldSize.Inspector}
         onCommit={rename}
         onRevert={() => setError(undefined)}
         {...(error === undefined ? {} : { error })}

@@ -85,6 +85,8 @@ pub(super) async fn create<H: RecipesHarness>(
     let request = CreateRecipeRequest {
         name: name.to_string(),
         r#yield,
+        category_id: None,
+        icon: None,
         actor: an_actor(),
     };
     read(create_recipe(ports, request).await, "the creation")
@@ -324,6 +326,7 @@ pub async fn keeps_the_recipe_and_the_entry_of_each_write_together_created_renam
                     FieldChange::created("yield", kept("8", "piece")),
                     FieldChange::created("yieldNoun", json!("parts")),
                     FieldChange::created("categoryId", Value::Null),
+                    FieldChange::created("icon", json!("tarte")),
                 ],
             ),
             entry(

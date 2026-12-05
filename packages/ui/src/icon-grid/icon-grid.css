@@ -1,0 +1,66 @@
+/* Prune A's `IconGrid` and `IconTile`. */
+.ui-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+
+.ui-icon-grid[data-columns="6"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.ui-icon-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-16) var(--space-8) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--surface);
+  text-align: center;
+}
+
+.ui-icon-tile > * + * {
+  margin-top: var(--space-6);
+}
+
+.ui-icon-tile > .ui-badge {
+  margin-bottom: var(--space-4);
+}
+
+.ui-icon-tile > b {
+  font-size: var(--caption-size);
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.ui-icon-tile > small {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--micro-size);
+  line-height: 14px;
+}
+
+/* The icon its object has: the selected ground, as the current row of a popover. */
+.ui-icon-tile[data-current] {
+  background: var(--selected);
+}
+
+/* The tile Return chooses: the selected ground, the accent around it. */
+.ui-icon-tile[data-highlighted] {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+
+.ui-icon-search > .ui-search {
+  margin-bottom: var(--space-12);
+}
+
+/* What a search that answers no icon says, in the grid's place: muted. */
+.ui-icon-search-none {
+  margin: 0;
+  padding: var(--space-16) 0;
+  color: var(--muted);
+  text-align: center;
+}

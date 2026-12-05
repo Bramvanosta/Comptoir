@@ -44,6 +44,8 @@ enum Shape {
     ArticleType,
     /// The name of the unit an article is dosed in, said as a phrase.
     DosedIn,
+    /// The key of an icon of the catalogue, said by its name.
+    Icon,
     Quantity,
     Amount,
     /// The day a price applies from.
@@ -104,6 +106,7 @@ static KINDS: [Kind; 8] = [
             unlabelled("unit", Shape::DosedIn),
             labelled("pieceWeight", Shape::Quantity, "Poids d'une pi\u{E8}ce"),
             labelled("litreWeight", Shape::Quantity, "Poids d'un litre"),
+            labelled("icon", Shape::Icon, "Ic\u{F4}ne"),
         ],
         named_by: Some("name"),
     },
@@ -258,6 +261,7 @@ fn text_said(shape: Shape, text: &str) -> Option<String> {
             "resold_as_it_is" => Some("Revendu tel quel".to_string()),
             _ => None,
         },
+        Shape::Icon => comptoir_icons::IconKey::of(text).map(|icon| icon.name().to_string()),
         Shape::DosedIn => match text {
             "gram" => Some("se dose en grammes".to_string()),
             "kilogram" => Some("se dose en kilogrammes".to_string()),
@@ -288,9 +292,12 @@ fn value_said(shape: Shape, value: Option<&Value>, noun: Option<&Value>) -> Opti
         Shape::YesOrNo => value
             .as_bool()
             .map(|yes| if yes { "oui" } else { "non" }.to_string()),
-        Shape::Text | Shape::Quoted | Shape::ArticleType | Shape::DosedIn | Shape::Day => {
-            text_said(shape, value.as_str()?)
-        }
+        Shape::Text
+        | Shape::Quoted
+        | Shape::ArticleType
+        | Shape::DosedIn
+        | Shape::Icon
+        | Shape::Day => text_said(shape, value.as_str()?),
     }
 }
 

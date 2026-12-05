@@ -115,7 +115,7 @@ where
 
 /// The work of the unit: reads the offer for a change, keeps the price unless its date has one,
 /// and records its creation.
-async fn add_with_its_entry<S, E>(
+pub(super) async fn add_with_its_entry<S, E>(
     stores: &mut S,
     entries: &mut Entries,
     price: &PurchasePrice,

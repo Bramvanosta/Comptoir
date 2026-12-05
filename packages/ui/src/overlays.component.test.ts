@@ -437,3 +437,33 @@ test("CPT-23.12 AC3: a popover opened on a page scrolled to its end leaves the p
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
 });
+
+test("CPT-25.5 AC4: a context menu open is walked with the arrows over its separator and chooses with Return, as the menu of CPT-23.13 does", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "overlays", state: "context-menu" });
+  const trigger = shown.getByRole("button", { name: "Autres actions" });
+  const menu = page.getByRole("menu");
+  const entry = (name: string) => menu.getByRole("menuitem", { name });
+  const told = shown.locator("output");
+
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(entry("Dupliquer")).toBeFocused();
+  await expect(menu.getByRole("separator")).toHaveCount(1);
+
+  // Down past the separator to what removes, then round to the first, and back up round.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(entry("Supprimer la recette")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(entry("Dupliquer")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(entry("Imprimer la fiche")).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeHidden();
+  await expect(told).toHaveText("imprimer");
+  await expect(trigger).toBeFocused();
+});

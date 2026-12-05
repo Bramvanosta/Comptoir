@@ -12,7 +12,8 @@
 //! the application's (each by its version, its checksum and its success); then the whole schema is
 //! compared with the one those migrations make, every object by its type, its name, its table and
 //! its SQL, in both directions, and the station the file names must be an identifier. The copy is
-//! then brought to the current schema by the application's migrations, and a new database is built
+//! then brought to the current schema by the application's migrations, each article it holds
+//! without an icon given the one its name suggests, and a new database is built
 //! from those migrations alone, into which the rows of each table are copied in the order of their
 //! foreign keys: every constraint of the current schema judges every row.
 //!
@@ -696,7 +697,11 @@ async fn checked_database(folder: &Path) -> Result<PathBuf, ImportError> {
         MIGRATIONS
             .run(&copy_pool)
             .await
-            .map_err(ImportError::Migration)
+            .map_err(ImportError::Migration)?;
+        let mut connection = the_connection(&copy_pool).await?;
+        crate::purchasing::give_each_article_its_icon(&mut connection).await?;
+        crate::recipes::give_each_recipe_its_icon(&mut connection).await?;
+        Ok::<(), ImportError>(())
     }
     .await;
     copy_pool.close().await;

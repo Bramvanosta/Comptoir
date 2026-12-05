@@ -1,30 +1,38 @@
 /* What a trigger adds to the button or the chip it is drawn as (button.css, filter-chips.css). */
 
-/* A chip that opens something, under the pointer and while what it opened is open: the soft
-   accent, as a filter chip has it under the pointer. The mockup does not draw it. */
+/* A chip that opens something: under the pointer the soft accent, as a filter chip has it; while
+   what it opened is open, filled with the accent, as the mockup's `.chip.is-on` (decided by Bram,
+   2026-12-04). */
 @media (hover: hover) {
   .ui-chip.ui-trigger:hover {
-    background: var(--accent-soft);
+    background: var(--selected);
   }
 }
 
 .ui-chip.ui-trigger[data-popup-open] {
-  background: var(--accent-soft);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.ui-chip.ui-trigger[data-popup-open] .ui-chip-detail {
+  color: inherit;
+  opacity: 0.75;
 }
 
 /* A button that opens something stays as pressed while what it opened is open. */
 .ui-button.ui-trigger[data-variant="secondary"][data-popup-open] {
-  background: var(--accent-soft);
+  background: var(--selected);
 }
 
 /* The detail after the label of a chip: the mockup's `.chip small`. */
 .ui-chip-detail {
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
   font-weight: 500;
   color: var(--muted);
 }
 
-/* A point of a curve: a round target of 40 pixels, which a finger finds on a phone, with the mark
+/* A point of a curve: a round target of 40 pixels, which the pointer finds easily, with the mark
    of the point in its middle; the target shows under the pointer, while what it opened is open,
    and with the focus ring. */
 .ui-point {
@@ -43,12 +51,12 @@
 
 @media (hover: hover) {
   .ui-point:hover {
-    background: var(--accent-soft);
+    background: var(--selected);
   }
 }
 
 .ui-point[data-popup-open] {
-  background: var(--accent-soft);
+  background: var(--selected);
 }
 
 .ui-keys-focus .ui-point:focus {
@@ -73,4 +81,84 @@
 .ui-point[data-tone="waiting"] .ui-point-mark {
   border: 2px solid var(--seg-1);
   background: var(--surface);
+}
+
+/* A text that opens something: the text of its line alone, as Prune A draws it, the colour of the title under the pointer and while what it opened is open. It
+   is 24 pixels high, the target a pointer finds (WCAG 2.5.8), its padding under its text taken
+   back by its margin so that its line keeps its height. */
+.ui-text-trigger {
+  display: inline-block;
+  box-sizing: border-box;
+  margin: 0 0 -8px;
+  padding: 0 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .ui-text-trigger:hover {
+    color: var(--fg);
+  }
+}
+
+.ui-text-trigger[data-popup-open] {
+  color: var(--fg);
+}
+
+.ui-keys-focus .ui-text-trigger:focus {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+}
+
+/* A tag that opens something: the tag of its header, a ring under the pointer, with the focus
+   ring, and while what it opened is open. */
+.ui-tag-trigger {
+  margin: 0;
+  border: 0;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .ui-tag-trigger:hover {
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+}
+
+.ui-tag-trigger[data-popup-open] {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.ui-keys-focus .ui-tag-trigger:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* A badge that opens something: the badge of its object as it is drawn, a ring under the pointer,
+   with the focus ring, and while what it opened is open, as a tag that opens something. */
+.ui-badge-trigger {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .ui-badge-trigger:hover {
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+}
+
+.ui-badge-trigger[data-popup-open] {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.ui-keys-focus .ui-badge-trigger:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }

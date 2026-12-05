@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-copy-assistant-entry"
+description = "Enables the copy_assistant_entry command without any pre-configured scope."
+commands.allow = ["copy_assistant_entry"]
+
+[[permission]]
+identifier = "deny-copy-assistant-entry"
+description = "Denies the copy_assistant_entry command without any pre-configured scope."
+commands.deny = ["copy_assistant_entry"]

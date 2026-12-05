@@ -5,7 +5,9 @@ use std::task::{Context, Poll, Waker};
 
 use serde_json::Value;
 
-use crate::application::journal_reading::{ChangeJournalReading, EntriesAsked, ValueAsked};
+use crate::application::journal_reading::{
+    ActorWithItsEntries, ChangeJournalReading, EntriesAsked, ValueAsked,
+};
 use crate::application::write_unit::{ChangeRecorder, Entries, Outcome, WriteFailure, WriteUnit};
 use crate::domain::actor::Actor;
 use crate::domain::actor_key::ActorKey;
@@ -208,12 +210,16 @@ impl<S: Clone> ChangeJournalReading for InMemoryWriteUnit<S> {
             .collect())
     }
 
-    async fn entry_actors(&self) -> Result<Vec<ActorKey>, InMemoryFailure> {
-        let mut actors: Vec<ActorKey> = Vec::new();
+    async fn entry_actors(&self) -> Result<Vec<ActorWithItsEntries>, InMemoryFailure> {
+        let mut actors: Vec<ActorWithItsEntries> = Vec::new();
         for recorded in self.lock().recorded.iter().rev() {
             let actor = ActorKey::of_entry(&recorded.entry);
-            if !actors.contains(&actor) {
-                actors.push(actor);
+            match actors.iter_mut().find(|counted| counted.actor == actor) {
+                Some(counted) => counted.entry_count += 1,
+                None => actors.push(ActorWithItsEntries {
+                    actor,
+                    entry_count: 1,
+                }),
             }
         }
         Ok(actors)

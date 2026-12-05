@@ -11,7 +11,7 @@
   },
   "browserslist": "safari >= 13.1",
   "scripts": {
-    "check": "pnpm --silent check:format && pnpm --silent check:lint && pnpm --silent check:types && pnpm --silent check:test && pnpm --silent check:architecture && pnpm --silent check:tokens && pnpm --silent check:stylesheets && pnpm --silent check:scripts && pnpm --silent check:release && pnpm --silent check:bundle && pnpm --silent check:rust",
+    "check": "pnpm --silent check:format && pnpm --silent check:lint && pnpm --silent check:types && pnpm --silent check:test && pnpm --silent check:architecture && pnpm --silent check:tokens && pnpm --silent check:icons && pnpm --silent check:stylesheets && pnpm --silent check:scripts && pnpm --silent check:release && pnpm --silent check:bundle && pnpm --silent check:rust",
     "check:format": "sh scripts/quiet.sh biome format --reporter=concise .",
     "check:lint": "sh scripts/quiet.sh biome lint --error-on-warnings --reporter=concise --diagnostic-level=warn .",
     "check:types": "sh scripts/quiet.sh sh scripts/check-types.sh",
@@ -22,6 +22,7 @@
     "check:e2e": "sh scripts/quiet.sh sh scripts/check-e2e.sh",
     "check:architecture": "sh scripts/quiet.sh node packages/tooling/src/architecture/main.ts",
     "check:tokens": "sh scripts/quiet.sh node packages/tooling/src/architecture/tokens-main.ts",
+    "check:icons": "sh scripts/quiet.sh node docs/design/prune-a/build/icons-package.mjs --check",
     "check:stylesheets": "sh scripts/quiet.sh node packages/tooling/src/browser-support/stylesheets-main.ts",
     "check:scripts": "sh scripts/quiet.sh node packages/tooling/src/browser-support/scripts-main.ts",
     "check:bundle": "sh scripts/quiet.sh node packages/tooling/src/browser-support/bundle-main.ts",
@@ -37,7 +38,9 @@
     "icons": "sh scripts/quiet.sh sh scripts/icons.sh",
     "e2e:browser": "sh scripts/quiet.sh pnpm --filter @comptoir/web exec playwright install chromium-headless-shell",
     "gallery": "pnpm --filter @comptoir/ui run gallery",
-    "mockups:tokens": "node packages/tooling/src/architecture/write-mockup-tokens.ts"
+    "mockups:tokens": "node packages/tooling/src/architecture/write-mockup-tokens.ts",
+    "tokens:write": "node packages/tooling/src/architecture/write-tokens.ts",
+    "icons:write": "node docs/design/prune-a/build/icons-package.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

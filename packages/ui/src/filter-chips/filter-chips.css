@@ -1,6 +1,7 @@
-/* The mockup's `.filters` and `.fchip`, with `.plain` for a chip without a badge. */
-/* The gap between the chips, on a line and between lines, is half on each side of a chip, the row
-   drawn half a gap out on each side: Safari 13.1 has no gap in a flex container. */
+/* Prune A's `Chip`: a filter in a pill, a badge before its label when it has one and its count
+   after it, the chosen one on the accent. The gap between the chips, on a line and between lines,
+   is half on each side of a chip, the row drawn half a gap out on each side: Safari 13.1 has no
+   gap in a flex container. */
 .ui-chips {
   display: flex;
   flex-wrap: wrap;
@@ -10,17 +11,19 @@
 .ui-chip {
   box-sizing: border-box;
   display: inline-flex;
+  flex: none;
   align-items: center;
+  height: var(--size-control);
   margin: 0;
-  padding: var(--space-5) var(--space-12);
+  padding: 0 var(--space-12);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--fg);
   font: inherit;
-  font-size: var(--text-13);
   font-weight: 600;
-  cursor: pointer;
+  white-space: nowrap;
+  cursor: default;
 }
 
 .ui-chips > .ui-chip {
@@ -28,55 +31,48 @@
 }
 
 .ui-chip[data-badged] {
-  padding-left: var(--space-6);
+  padding-left: 3px;
 }
 
-/* The badge before the label and what follows it, a gap apart. */
+/* The badge before the label and the count after it, a gap apart. In a pill the badge is a circle,
+   its curve following the pill's, where it is a square everywhere else, as Prune A's `Chip` draws
+   it (decided by Bram, 2026-12-04). */
 .ui-chip > .ui-badge {
-  margin-right: var(--space-7);
+  margin-right: var(--space-8);
+  border-radius: var(--radius-pill);
 }
 
 .ui-chip > .ui-chip-count,
 .ui-chip > .ui-chip-detail {
-  margin-left: var(--space-7);
+  margin-left: var(--space-8);
 }
 
-/* The mockup's `small`, at the size the browser gives it. */
 .ui-chip-count {
-  font-size: smaller;
-  font-weight: 600;
+  font-size: var(--caption-size);
+  font-weight: 500;
   color: var(--muted);
 }
 
-/* A hover only where a pointer hovers, and on a chip that is not chosen. The mockup does not draw
-   it: the soft accent, since the chips lie on the background of the page, which the hover of a
-   button would not change. */
+/* A hover only where a pointer hovers, and on a chip that is not chosen: Prune A does not draw it,
+   the selection's tone. */
 @media (hover: hover) {
   .ui-chip[data-unchecked]:hover {
-    background: var(--accent-soft);
+    background: var(--selected);
   }
 }
 
 .ui-chip[data-checked] {
-  border-color: var(--fg);
-  background: var(--fg);
-  color: var(--surface);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
-/* The mockup's count at three quarters of the chosen text, mixed rather than made translucent: a
-   translucent text would be drawn apart from the page. */
 .ui-chip[data-checked] .ui-chip-count {
-  color: var(--chip-count-chosen);
+  color: inherit;
+  opacity: 0.75;
 }
 
 .ui-keys-focus .ui-chip:focus {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
-}
-
-@media (max-width: 760px) {
-  .ui-chip {
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
-  }
 }

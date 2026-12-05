@@ -1,4 +1,5 @@
 import type { Named, NoUnitPriceKind, OfferDifference, ShownOffer } from "../api/bindings.ts";
+import { pricedUnit } from "./shown-article-builder.ts";
 
 /**
  * An example offer as the command `listOffersOfArticle` answers it, each value written by the
@@ -24,7 +25,7 @@ class ShownOfferBuilder {
     pack: "plaque de 1 kg",
     packStartingASentence: "Plaque de 1 kg",
     currentPrice: "9,40 €",
-    unitPrice: { outcome: "priced", shown: "9,40 € / kg", since: "12 nov. 2026" },
+    unitPrice: pricedUnit("9,40 € / kg", "12 nov. 2026"),
     difference: null,
   };
 
@@ -58,7 +59,7 @@ class ShownOfferBuilder {
 
   /** The unit price for the reference quantity and the day of its price, written. */
   unitPricedAt(shown: string, since: string): this {
-    this.#offer = { ...this.#offer, unitPrice: { outcome: "priced", shown, since } };
+    this.#offer = { ...this.#offer, unitPrice: pricedUnit(shown, since) };
     return this;
   }
 

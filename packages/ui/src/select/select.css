@@ -1,11 +1,16 @@
-/* The mockup's `.select` is drawn as an input (field.css); here, what a select adds to it: the
-   value beside its chevron, and the list that drops under it, the mockup's `.menu`. */
+/* Prune A's `PopUpButton`: a select drawn as a raised control, its value beside the chevrons that
+   say it opens a list, and the list that drops under it. */
 .ui-select {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  height: var(--size-control);
+  padding: 0 var(--space-8) 0 var(--space-12);
+  box-shadow: var(--shadow-control);
+  font-weight: 600;
   text-align: left;
-  cursor: pointer;
+  white-space: nowrap;
+  cursor: default;
 }
 
 /* The chevron after the value, a gap apart at least. */
@@ -36,8 +41,8 @@
 }
 
 .ui-select svg {
-  width: 16px;
-  height: 16px;
+  width: 13px;
+  height: 13px;
 }
 
 /* The list is a popup (popup.css), as wide as the select at least, and scrolls what does not fit
@@ -60,5 +65,5 @@
 
 /* The check of the chosen option, a gap from its text at least. */
 .ui-select-option > .ui-select-icon {
-  margin-left: var(--space-9);
+  margin-left: var(--space-10);
 }

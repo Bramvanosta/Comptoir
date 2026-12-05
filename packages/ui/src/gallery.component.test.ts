@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { Interaction, nameOfView } from "../gallery/view.ts";
+import { Interaction, nameOfView, Theme } from "../gallery/view.ts";
 import { VIEWS, type View } from "../gallery/views.tsx";
 import { expect, reachWithTab } from "./harness/testing/focus-ring.ts";
 import { checkView, openView, test } from "./harness/testing/gallery.ts";
@@ -10,12 +10,6 @@ import {
   listOf,
   openWithKey,
 } from "./harness/testing/select.ts";
-
-// A phone. The height only sets what is seen without scrolling.
-const PHONE = { width: 390, height: 844 } as const;
-
-// Under a finger, on a phone: the token --touch-min, for the width and for the height.
-const SMALLEST_CONTROL_IN_PIXELS = 40;
 
 /** Waits until the element matches the selector, a state the page alone can tell (`:hover`). */
 async function expectToMatch(element: Locator, selector: string): Promise<void> {
@@ -171,7 +165,54 @@ const COMPONENTS_OF_CPT_05_4: ReadonlySet<string> = new Set([
 // its header (AC1), the quantity, the note and the loss of a line (AC2).
 const COMPONENTS_OF_CPT_07_6: ReadonlySet<string> = new Set(["inline-field"]);
 
+// The marks and inputs of Prune A (CPT-25.3), and the catalogue of the icons (CPT-25.2).
+const COMPONENTS_OF_CPT_25_3: ReadonlySet<string> = new Set([
+  "rate",
+  "figure",
+  "kbd",
+  "segmented",
+  "search-field",
+  "field-grid",
+  "stepper",
+]);
+
+const COMPONENTS_OF_CPT_25_4: ReadonlySet<string> = new Set([
+  "section",
+  "list",
+  "event-row",
+  "lines",
+  "callout",
+  "text",
+  "table",
+  "step-row",
+  "price-chart",
+  "empty-state",
+  "recipe-card",
+  "icon-grid",
+]);
+
 function criterionOf(view: View): string {
+  if (view.component === "icon") {
+    return "CPT-25.2";
+  }
+  if (view.component === "frame") {
+    return "CPT-25.6 AC1";
+  }
+  if (view.component === "sheet") {
+    return "CPT-25.5 AC1";
+  }
+  if (view.component === "tabs" && view.state.startsWith("toolbar")) {
+    return "CPT-25.28 AC2";
+  }
+  if (view.component === "command-palette") {
+    return "CPT-25.25 AC1";
+  }
+  if (COMPONENTS_OF_CPT_25_4.has(view.component)) {
+    return "CPT-25.4 AC1";
+  }
+  if (COMPONENTS_OF_CPT_25_3.has(view.component)) {
+    return "CPT-25.3 AC1";
+  }
   // The field that adds a component, its proposals and the keyboard path (CPT-07.11).
   if (view.component === "proposal-field") {
     return "CPT-07.11 AC3";
@@ -184,44 +225,23 @@ function criterionOf(view: View): string {
 
 const CONTROLS = "button, input:not([aria-hidden]), textarea, [role=option]";
 
-/** The width and the height of each control the page shows, the options of an open list included. */
-async function sizesOfControls(page: Page): Promise<{ width: number; height: number }[]> {
-  const controls = await page.locator(CONTROLS).filter({ visible: true }).all();
-  const boxes = await Promise.all(controls.map((control) => control.boundingBox()));
-  return boxes.map((box) => ({ width: box?.width ?? 0, height: box?.height ?? 0 }));
-}
+for (const declared of VIEWS.filter((view) => !view.isFixture)) {
+  for (const theme of Object.values(Theme)) {
+    const view = { ...declared, theme };
+    const name = nameOfView(view);
 
-for (const view of VIEWS.filter((declared) => !declared.isFixture)) {
-  const name = nameOfView(view);
-
-  test(`${criterionOf(view)}: the view ${name} passes the checks in its state and matches its reference`, async ({
-    page,
-  }) => {
-    await inItsState(page, view, async (shown) => {
-      // What the view declares is held to what it shows: the pass on a phone relies on it.
-      const controls = await shown.locator(CONTROLS).filter({ visible: true }).count();
-      expect(controls === 0, `the view shows ${controls} controls`).toBe(
-        view.holdsNoControl === true,
-      );
-      // On a developer's machine the view is opened and checked, never compared.
-      await expectToMatchItsReference(shown, view);
+    test(`${criterionOf(view)}: the view ${name} passes the checks in its state and matches its reference, ${theme}`, async ({
+      page,
+    }) => {
+      await inItsState(page, view, async (shown) => {
+        // What the view declares is held to what it shows.
+        const controls = await shown.locator(CONTROLS).filter({ visible: true }).count();
+        expect(controls === 0, `the view shows ${controls} controls`).toBe(
+          view.holdsNoControl === true,
+        );
+        // On a developer's machine the view is opened and checked, never compared.
+        await expectToMatchItsReference(shown, view);
+      });
     });
-  });
-
-  // A view that declares no control (a tag, a panel of text) has nothing for a finger to find.
-  if (view.holdsNoControl === true) {
-    continue;
   }
-
-  test(`CPT-05.3: the view ${name} passes the checks on a phone, where a finger finds each control`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(PHONE);
-    await inItsState(page, view, async () => {
-      for (const { width, height } of await sizesOfControls(page)) {
-        expect(width).toBeGreaterThanOrEqual(SMALLEST_CONTROL_IN_PIXELS);
-        expect(height).toBeGreaterThanOrEqual(SMALLEST_CONTROL_IN_PIXELS);
-      }
-    });
-  });
 }

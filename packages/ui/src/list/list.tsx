@@ -1,0 +1,408 @@
+import type { ReactElement, ReactNode, Ref } from "react";
+import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
+import { ArrowRightIcon, type Icon, PlusIcon, TriangleAlertIcon } from "../icons.tsx";
+import { Kbd } from "../marks/marks.tsx";
+
+/** The tone of a text of a row or a line: as the rest, missing (`warn`) or met (`good`). */
+export const RowTone = { Plain: "plain", Warn: "warn", Good: "good" } as const;
+export type RowTone = (typeof RowTone)[keyof typeof RowTone];
+
+/** The badge of a row: the hue and the icon of what it shows. */
+export type RowBadge = {
+  readonly colour: BadgeColour;
+  readonly icon: Icon;
+  readonly size?: BadgeSize;
+  /** What the badge means, for one that says what the text of the row does not: "Assistant". */
+  readonly label?: string;
+};
+
+/** The badge of a row, at its size, named when it says something of its own. */
+function RowBadgeShown({ badge }: { readonly badge: RowBadge }): ReactElement {
+  return (
+    <Badge
+      colour={badge.colour}
+      icon={badge.icon}
+      size={badge.size ?? BadgeSize.Medium}
+      {...(badge.label === undefined ? {} : { label: badge.label })}
+    />
+  );
+}
+
+const toneOf = (tone: RowTone): string | undefined => (tone === RowTone.Plain ? undefined : tone);
+
+export type ListProps = {
+  /** What the list holds, for assistive technology: "Ingrédients". */
+  readonly label?: string;
+  /** A list of what waits on the person, drawn with a raspberry border: a request to validate. */
+  readonly isAccent?: boolean;
+  readonly children: ReactNode;
+};
+
+/** Prune A's `List`: rows on the surface, a hairline around and between them. */
+export function List({ label, isAccent = false, children }: ListProps): ReactElement {
+  return (
+    <ul className="ui-list" aria-label={label} data-accent={isAccent ? "" : undefined}>
+      {children}
+    </ul>
+  );
+}
+
+export type ListRowProps = {
+  readonly title: ReactNode;
+  readonly subtitle?: ReactNode;
+  readonly subtitleTone?: RowTone;
+  /** The badge of what the row shows, or the number of a step in its place. */
+  readonly badge?: RowBadge;
+  readonly number?: string;
+  /** The value at the end, in tabular figures: "1,20 €". */
+  readonly value?: ReactNode;
+  readonly valueTone?: RowTone;
+  /** The value drawn as a figure, a quantity to weigh on a technical sheet. */
+  readonly isFigure?: boolean;
+  /** The object open in the inspector. */
+  readonly isSelected?: boolean;
+  /** A row under its target, marked on its left edge. */
+  readonly isFlagged?: boolean;
+  /** Aligned to the top, for a row whose text wraps. */
+  readonly isTop?: boolean;
+  /**
+   * A title and a subtitle that wrap rather than end in an ellipsis: a long word breaks inside the
+   * row, and a line break typed in a note is kept.
+   */
+  readonly isWrapped?: boolean;
+  /**
+   * What chooses the object of the row, to open it in the inspector: the whole row is then a
+   * button, `aria-current` on the one selected, and holds no control of its own.
+   */
+  readonly onSelect?: () => void;
+  /** The button of a row that selects, for a screen that brings the focus to it. */
+  readonly selectRef?: Ref<HTMLButtonElement>;
+  /** Controls before the value: a tag, a small button; a mark alone in a row that selects. */
+  readonly children?: ReactNode;
+  /**
+   * The row, for an owner that gives it the focus once its object changed: the row is then a
+   * target of the focus that the keyboard does not stop on.
+   */
+  readonly ref?: Ref<HTMLLIElement>;
+};
+
+/**
+ * Prune A's `ListRow`: a badge, a title and its subtitle, controls, and a value at the end. A row
+ * that selects is a button as wide as the row.
+ */
+export function ListRow({
+  title,
+  subtitle,
+  subtitleTone = RowTone.Plain,
+  badge,
+  number,
+  value,
+  valueTone = RowTone.Plain,
+  isFigure = false,
+  isSelected = false,
+  isFlagged = false,
+  isTop = false,
+  isWrapped = false,
+  onSelect,
+  selectRef,
+  children,
+  ref,
+}: ListRowProps): ReactElement {
+  const parts = (
+    <>
+      {number === undefined ? null : <span className="ui-row-number">{number}</span>}
+      {badge === undefined ? null : <RowBadgeShown badge={badge} />}
+      <RowText
+        title={title}
+        subtitle={subtitle}
+        subtitleTone={subtitleTone}
+        isWrapped={isWrapped}
+      />
+      {children === undefined ? null : <span className="ui-row-end">{children}</span>}
+      {value === undefined ? null : (
+        <span className={isFigure ? "ui-row-figure" : "ui-row-value"} data-tone={toneOf(valueTone)}>
+          {value}
+        </span>
+      )}
+    </>
+  );
+  return (
+    <li
+      ref={ref}
+      tabIndex={ref === undefined ? undefined : -1}
+      className="ui-row"
+      data-selected={isSelected ? "" : undefined}
+      data-flagged={isFlagged ? "" : undefined}
+      data-top={isTop ? "" : undefined}
+      data-selects={onSelect === undefined ? undefined : ""}
+    >
+      {onSelect === undefined ? (
+        parts
+      ) : (
+        <button
+          type="button"
+          className="ui-row-select"
+          data-icon-holder=""
+          aria-current={isSelected ? "true" : undefined}
+          onClick={onSelect}
+          ref={selectRef}
+        >
+          {parts}
+        </button>
+      )}
+    </li>
+  );
+}
+
+/** The title of a row and its subtitle, as a row and a cell of a table write them. */
+export function RowText({
+  title,
+  subtitle,
+  subtitleTone = RowTone.Plain,
+  isWrapped = false,
+}: {
+  readonly title: ReactNode;
+  readonly subtitle?: ReactNode;
+  readonly subtitleTone?: RowTone;
+  readonly isWrapped?: boolean;
+}): ReactElement {
+  return (
+    <span className="ui-row-text" data-wrapped={isWrapped ? "" : undefined}>
+      <b>{title}</b>
+      {subtitle === undefined ? null : <small data-tone={toneOf(subtitleTone)}>{subtitle}</small>}
+    </span>
+  );
+}
+
+export type ListAddRowProps = {
+  /** The invitation: "Ajouter un ingrédient". */
+  readonly children: string;
+  readonly onAdd: () => void;
+  /** The icon before the invitation: the plus, or the glass when it searches what to add. */
+  readonly icon?: Icon;
+  readonly shortcut?: string;
+};
+
+/** Prune A's `ListAddRow`: the last row of a list, which adds to it. */
+export function ListAddRow({
+  children,
+  onAdd,
+  icon: AddIcon = PlusIcon,
+  shortcut,
+}: ListAddRowProps): ReactElement {
+  return (
+    <li className="ui-row" data-add="">
+      <button type="button" className="ui-row-add" data-icon-holder="" onClick={onAdd}>
+        <AddIcon />
+        <span className="ui-row-add-text">{children}</span>
+        {shortcut === undefined ? null : <Kbd>{shortcut}</Kbd>}
+      </button>
+    </li>
+  );
+}
+
+/** Prune A's `ListFormRow`: the last row of a list, which adds with a small form inline. */
+export function ListFormRow({ children }: { readonly children: ReactNode }): ReactElement {
+  return (
+    <li className="ui-row" data-sunken="">
+      {children}
+    </li>
+  );
+}
+
+export type EventRowProps = {
+  readonly badge: RowBadge;
+  /** Who did it, what they did and to what: "Le fournisseur" "a changé le prix de" "Beurre doux". */
+  readonly actor: string;
+  readonly verb: string;
+  readonly object: string;
+  readonly detail?: ReactNode;
+  /** When, as the core writes it: "14:02". */
+  readonly time: string;
+  /** The moment itself, machine-readable, which the time is written from: "2026-12-04T14:02:00Z". */
+  readonly dateTime?: string;
+  readonly isSelected?: boolean;
+  /** A sentence and a detail that wrap rather than end in an ellipsis: a long word breaks. */
+  readonly isWrapped?: boolean;
+  /**
+   * The id of a row the screen may bring the focus to, the first of those it adds: the row then
+   * takes the focus from a script, never from Tab.
+   */
+  readonly id?: string;
+  readonly children?: ReactNode;
+};
+
+/** Prune A's `EventRow`: a line of the activity, who did what, its detail and its time. */
+export function EventRow({
+  badge,
+  actor,
+  verb,
+  object,
+  detail,
+  time,
+  dateTime,
+  isSelected = false,
+  isWrapped = false,
+  id,
+  children,
+}: EventRowProps): ReactElement {
+  return (
+    <li
+      className="ui-row"
+      data-selected={isSelected ? "" : undefined}
+      {...(id === undefined ? {} : { id, tabIndex: -1 })}
+    >
+      <RowBadgeShown badge={badge} />
+      <RowText
+        title={
+          <>
+            {actor}
+            <em> {verb} </em>
+            {object}
+          </>
+        }
+        subtitle={detail}
+        isWrapped={isWrapped}
+      />
+      {children}
+      {dateTime === undefined ? (
+        <span className="ui-row-time">{time}</span>
+      ) : (
+        <time className="ui-row-time" dateTime={dateTime}>
+          {time}
+        </time>
+      )}
+    </li>
+  );
+}
+
+export const TextTone = { Plain: "plain", Muted: "muted" } as const;
+export type TextTone = (typeof TextTone)[keyof typeof TextTone];
+export const TextSize = { Body: "body", Small: "small" } as const;
+export type TextSize = (typeof TextSize)[keyof typeof TextSize];
+
+export type TextProps = {
+  readonly tone?: TextTone;
+  readonly size?: TextSize;
+  readonly children: ReactNode;
+};
+
+/** Prune A's `Text`: a paragraph of the interface, an explanation under a figure or a form. */
+export function Text({
+  tone = TextTone.Plain,
+  size = TextSize.Body,
+  children,
+}: TextProps): ReactElement {
+  return (
+    <p
+      className="ui-text"
+      data-tone={tone === TextTone.Plain ? undefined : tone}
+      data-size={size === TextSize.Body ? undefined : size}
+    >
+      {children}
+    </p>
+  );
+}
+
+/** Prune A's `Lines`: figures one under the other, a total under a hairline. */
+export function Lines({ children }: { readonly children: ReactNode }): ReactElement {
+  return <div className="ui-lines">{children}</div>;
+}
+
+export type LineProps = {
+  readonly label: ReactNode;
+  readonly detail?: ReactNode;
+  readonly detailTone?: RowTone;
+  readonly value?: ReactNode;
+  readonly valueTone?: RowTone;
+  /** The value before it changed, struck through before an arrow and the new value. */
+  readonly before?: ReactNode;
+  /** The total, bold, under a hairline. */
+  readonly isTotal?: boolean;
+  /** Inside a card, a size smaller. */
+  readonly isTight?: boolean;
+  /** What goes before the value: a small button. */
+  readonly children?: ReactNode;
+};
+
+/** Prune A's `Line`: one figure of `Lines`, its label at the start and its value at the end. */
+export function Line({
+  label,
+  detail,
+  detailTone = RowTone.Plain,
+  value,
+  valueTone = RowTone.Plain,
+  before,
+  isTotal = false,
+  isTight = false,
+  children,
+}: LineProps): ReactElement {
+  return (
+    <div
+      className="ui-line"
+      data-total={isTotal ? "" : undefined}
+      data-tight={isTight ? "" : undefined}
+    >
+      <span className="ui-line-label">
+        {label}
+        {detail === undefined ? null : <small data-tone={toneOf(detailTone)}>{detail}</small>}
+      </span>
+      {children}
+      {before === undefined ? null : (
+        <>
+          <s className="ui-line-before">{before}</s>
+          <ArrowRightIcon />
+        </>
+      )}
+      {value === undefined ? null : before === undefined ? (
+        <span className="ui-line-value" data-tone={toneOf(valueTone)}>
+          {value}
+        </span>
+      ) : (
+        <b className="ui-line-value" data-tone={toneOf(valueTone)}>
+          {value}
+        </b>
+      )}
+    </div>
+  );
+}
+
+/** What a callout says: something blocks a figure (`warn`), or a quiet explanation (`info`). */
+export const CalloutTone = { Warn: "warn", Info: "info" } as const;
+export type CalloutTone = (typeof CalloutTone)[keyof typeof CalloutTone];
+
+export type CalloutProps = {
+  readonly tone?: CalloutTone;
+  /** What it says first, bold after its icon: a text, or a figure the screen writes. */
+  readonly title?: ReactNode;
+  readonly icon?: Icon;
+  readonly isCompact?: boolean;
+  /** Paragraphs, or a row of actions. */
+  readonly children: ReactNode;
+};
+
+/** Prune A's `Callout`: a message inside the content, a title with its icon, then what to do. */
+export function Callout({
+  tone = CalloutTone.Warn,
+  title,
+  icon: TitleIcon = TriangleAlertIcon,
+  isCompact = false,
+  children,
+}: CalloutProps): ReactElement {
+  return (
+    <div
+      className="ui-callout"
+      role={tone === CalloutTone.Info ? "note" : "status"}
+      data-tone={tone}
+      data-compact={isCompact ? "" : undefined}
+    >
+      {title === undefined ? null : (
+        <div className="ui-callout-title">
+          <TitleIcon />
+          {title}
+        </div>
+      )}
+      <div className="ui-callout-body">{children}</div>
+    </div>
+  );
+}

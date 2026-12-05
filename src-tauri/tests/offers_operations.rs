@@ -786,7 +786,14 @@ async fn cpt_23_5_ac1_ac3_answers_each_offer_its_pack_its_price_and_unit_price_w
             "pack": "plaque de 1 kg",
             "packStartingASentence": "Plaque de 1 kg",
             "currentPrice": "9,40\u{a0}€",
-            "unitPrice": { "outcome": "priced", "shown": "9,40\u{a0}€ / kg", "since": "12 févr. 2026" },
+            "unitPrice": {
+                "outcome": "priced",
+                "shown": "9,40\u{a0}€ / kg",
+                "since": "12 févr. 2026",
+                "amountShown": "9,40\u{a0}€",
+                "referenceUnitShown": "kg",
+                "sinceBeside": "12 févr.",
+            },
             "difference": null,
         })
     );
@@ -807,7 +814,14 @@ async fn cpt_23_5_ac1_ac3_answers_each_offer_its_pack_its_price_and_unit_price_w
             "pack": "500 g",
             "packStartingASentence": "500 g",
             "currentPrice": "4,94\u{a0}€",
-            "unitPrice": { "outcome": "priced", "shown": "9,88\u{a0}€ / kg", "since": "12 févr. 2026" },
+            "unitPrice": {
+                "outcome": "priced",
+                "shown": "9,88\u{a0}€ / kg",
+                "since": "12 févr. 2026",
+                "amountShown": "9,88\u{a0}€",
+                "referenceUnitShown": "kg",
+                "sinceBeside": "12 févr.",
+            },
             "difference": { "way": "more", "percent": "5,1" },
         })
     );

@@ -5,10 +5,20 @@ import type { Icon } from "../icons.tsx";
 
 /**
  * How the control that opens a menu, a popover or a dialog looks: a button, a chip as the facts
- * of a header are (the category of a recipe, which opens the choice of another), or a point of a
- * curve (a price, which opens its correction).
+ * of a header are (the category of a recipe, which opens the choice of another), a point of a
+ * curve (a price, which opens its correction), the text of the line it is in (the yield in the
+ * subtitle of a recipe, which opens its form), a tag of a header (the unit of an article, which
+ * opens its conversions), or the badge of an object (the icon of a recipe or an article, which
+ * opens the grid of the catalogue).
  */
-export const TriggerLook = { Button: "button", Chip: "chip", Point: "point" } as const;
+export const TriggerLook = {
+  Button: "button",
+  Chip: "chip",
+  Point: "point",
+  Text: "text",
+  Tag: "tag",
+  Badge: "badge",
+} as const;
 export type TriggerLook = (typeof TriggerLook)[keyof typeof TriggerLook];
 
 /** A trigger drawn as a button: its label, with an icon before it, or its icon alone. */
@@ -52,15 +62,54 @@ export type PointTrigger = {
   readonly tone?: PointTone;
 };
 
+/**
+ * A trigger drawn as the text of the line it is in, as Prune A draws it: a fact of a subtitle, "12 pièces par fournée", which opens what changes it.
+ */
+export type TextTrigger = {
+  readonly look: typeof TriggerLook.Text;
+  readonly label: string;
+  /** The name assistive technology hears, for a text that alone does not say what it changes. */
+  readonly name?: string;
+};
+
+/** A trigger drawn as a `Tag` of a header, as Prune A draws the facts of an article: "En grammes". */
+export type TagTrigger = {
+  readonly look: typeof TriggerLook.Tag;
+  readonly label: string;
+  /** The name assistive technology hears, for a tag that alone does not say what it changes. */
+  readonly name?: string;
+};
+
+/**
+ * A trigger drawn as the `Badge` of an object, its icon on the square of its hue: the icon of a
+ * recipe in its toolbar, of an article in its inspector. Its label names it, unseen.
+ */
+export type BadgeTrigger = {
+  readonly look: typeof TriggerLook.Badge;
+  /** The name assistive technology hears: "Icône : Tartelette". */
+  readonly label: string;
+  readonly colour: BadgeColour;
+  readonly icon: Icon;
+  readonly size?: BadgeSize;
+};
+
 /** What a menu, a popover or a dialog is opened by, as its owner describes it. */
-export type Trigger = ButtonTrigger | ChipTrigger | PointTrigger;
+export type Trigger =
+  | ButtonTrigger
+  | ChipTrigger
+  | PointTrigger
+  | TextTrigger
+  | TagTrigger
+  | BadgeTrigger;
 
 /** The attributes that give the element of a trigger its look and, for an icon alone, its name. */
 export type TriggerAttributes = {
   readonly className: string;
   readonly "aria-label"?: string;
   readonly "data-variant"?: ButtonVariant;
-  readonly "data-size"?: ButtonSize;
+  readonly "data-size"?: ButtonSize | BadgeSize;
+  readonly "data-colour"?: BadgeColour;
+  readonly "data-icon-holder"?: "";
   readonly "data-square"?: "";
   readonly "data-badged"?: "";
   readonly "data-tone"?: PointTone;
@@ -77,6 +126,28 @@ export function attributesOf(trigger: Trigger): TriggerAttributes {
       className: "ui-point ui-trigger",
       "aria-label": trigger.label,
       "data-tone": trigger.tone ?? PointTone.Past,
+    };
+  }
+  if (trigger.look === TriggerLook.Badge) {
+    return {
+      className: "ui-badge ui-badge-trigger ui-trigger",
+      "aria-label": trigger.label,
+      "data-colour": trigger.colour,
+      "data-size": trigger.size ?? BadgeSize.Medium,
+      // Hovered, its icon plays its motion, as a badge's does.
+      "data-icon-holder": "",
+    };
+  }
+  if (trigger.look === TriggerLook.Tag) {
+    return {
+      className: "ui-tag ui-tag-trigger ui-trigger",
+      ...(trigger.name === undefined ? {} : { "aria-label": trigger.name }),
+    };
+  }
+  if (trigger.look === TriggerLook.Text) {
+    return {
+      className: "ui-text-trigger ui-trigger",
+      ...(trigger.name === undefined ? {} : { "aria-label": trigger.name }),
     };
   }
   if (trigger.look === TriggerLook.Chip) {
@@ -99,6 +170,16 @@ export function attributesOf(trigger: Trigger): TriggerAttributes {
 export function TriggerContent({ trigger }: { readonly trigger: Trigger }): ReactElement {
   if (trigger.look === TriggerLook.Point) {
     return <span className="ui-point-mark" aria-hidden="true" />;
+  }
+  if (trigger.look === TriggerLook.Text) {
+    return <span className="ui-text-trigger-label">{trigger.label}</span>;
+  }
+  if (trigger.look === TriggerLook.Tag) {
+    return <>{trigger.label}</>;
+  }
+  if (trigger.look === TriggerLook.Badge) {
+    const { icon: BadgeIcon } = trigger;
+    return <BadgeIcon aria-hidden />;
   }
   if (trigger.look === TriggerLook.Chip) {
     return (

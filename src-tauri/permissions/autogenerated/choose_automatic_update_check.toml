@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-choose-automatic-update-check"
+description = "Enables the choose_automatic_update_check command without any pre-configured scope."
+commands.allow = ["choose_automatic_update_check"]
+
+[[permission]]
+identifier = "deny-choose-automatic-update-check"
+description = "Denies the choose_automatic_update_check command without any pre-configured scope."
+commands.deny = ["choose_automatic_update_check"]

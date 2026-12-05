@@ -1,9 +1,12 @@
-// Reads the Lucide icons Comptoir uses out of the lucide-react package of the repository and writes
-// them as data for the design system's Icon component. Run: node docs/design/prune-a/build/icons.mjs <lucide-react dir>
+// Reads the Lucide icons Comptoir uses out of a lucide-react package and writes them, with the drawn
+// ones, as data for the design system's Icon component and the icon package (icons-package.mjs). The
+// workspace has not held lucide-react since CPT-25.2: give the folder of the package unpacked outside
+// the repository, at the version the others were read from (1.74.0).
+// Run: node docs/design/prune-a/build/icons.mjs <lucide-react dir>
 import { readFileSync, writeFileSync } from "node:fs";
 import { DRAWN, LUCIDE_FOOD, OWN } from "./pastry.mjs";
 const dir = process.argv[2];
-const names = ["book-open","shopping-basket","trending-up","history","search","plus","minus","panel-right","chevrons-up-down","chevron-left","chevron-right","chevron-down","ellipsis","leaf","package","coffee","layers","citrus","cookie","egg","cake-slice","triangle-alert","trash-2","printer","truck","grip-vertical","shopping-bag","store","calendar","flame","cooking-pot","blend","snowflake","bot","user","cpu","house","zap","euro","globe","hand","clock","scale","download","check","arrow-right","x","corner-down-left","pencil","circle-check","sparkles","key-round","camera","receipt","settings","lock","clipboard-paste","list-ordered","shield-check","file-text"];
+const names = ["book-open","shopping-basket","trending-up","history","search","plus","minus","panel-right","chevrons-up-down","chevron-left","chevron-right","chevron-down","ellipsis","leaf","package","coffee","layers","citrus","cookie","egg","cake-slice","triangle-alert","trash-2","printer","truck","grip-vertical","shopping-bag","store","calendar","flame","cooking-pot","blend","snowflake","bot","user","cpu","house","zap","euro","globe","hand","clock","scale","download","check","arrow-right","x","corner-down-left","pencil","circle-check","sparkles","key-round","camera","receipt","settings","lock","clipboard-paste","list-ordered","shield-check","file-text","copy","image","loader-circle","sliders-horizontal","terminal","database","refresh-cw"];
 const out = {};
 for (const n of [...names, ...LUCIDE_FOOD.filter((x) => !names.includes(x))]) {
   let t = readFileSync(`${dir}/dist/esm/icons/${n}.mjs`, "utf8");

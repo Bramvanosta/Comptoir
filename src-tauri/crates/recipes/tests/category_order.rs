@@ -41,7 +41,7 @@ fn the_bases() -> CategoryBuilder {
         .with_id(bases_id())
         .named("Bases exemple")
         .coloured(CategoryColour::Lavender)
-        .showing(CategoryIcon::Layers)
+        .showing(CategoryIcon::LAYERS)
         .at(2)
 }
 
@@ -54,7 +54,7 @@ fn three_categories() -> Vec<Category> {
             .with_id(biscuits_id())
             .named("Biscuits exemple")
             .coloured(CategoryColour::Amber)
-            .showing(CategoryIcon::Cookie)
+            .showing(CategoryIcon::COOKIE)
             .at(3)
             .build(),
     ]
@@ -66,7 +66,7 @@ fn of_choux() -> CategoryBuilder {
         .with_id(new())
         .named("Choux exemple")
         .coloured(CategoryColour::Rose)
-        .showing(CategoryIcon::Croissant)
+        .showing(CategoryIcon::CROISSANT)
 }
 
 fn ids_of(categories: &[Category]) -> Vec<CategoryId> {
@@ -113,8 +113,8 @@ fn cpt_07_4_ac1_the_first_category_is_created_at_the_first_place() {
 #[test]
 fn cpt_07_4_ac1_a_category_is_refused_with_a_colour_or_an_icon_outside_its_set_or_an_empty_name_naming_the_field()
  {
-    let colours = "the colour of a category is one of amber, gold, copper, rose, lavender";
-    let icons = "the icon of a category is one of cake-slice, cookie, citrus, croissant, layers, candy, egg, milk";
+    let colours = "the colour of a category is one of amber, gold, copper, rose, lavender, green, blue, slate";
+    let icons = "the icon of a category is `layers` or a key of the catalogue of the icons";
     for (what, name, colour, icon, outcome, message) in [
         (
             "a colour outside the set",
@@ -128,7 +128,7 @@ fn cpt_07_4_ac1_a_category_is_refused_with_a_colour_or_an_icon_outside_its_set_o
             "an icon outside the set",
             "Choux exemple",
             "rose",
-            "pizza",
+            "exemple",
             CategoryOutcome::InvalidIcon,
             icons,
         ),
@@ -152,7 +152,7 @@ fn cpt_07_4_ac1_a_category_is_refused_with_a_colour_or_an_icon_outside_its_set_o
             "a colour outside the set before an icon outside the set",
             "Choux exemple",
             "plum",
-            "pizza",
+            "exemple",
             CategoryOutcome::InvalidColour,
             colours,
         ),
@@ -214,7 +214,7 @@ fn a_category_takes_a_colour_and_an_icon_keeping_its_name_and_its_place() {
         (
             the_bases()
                 .coloured(CategoryColour::Copper)
-                .showing(CategoryIcon::Egg)
+                .showing(CategoryIcon::EGG)
                 .build(),
             vec![CategoryField::Colour, CategoryField::Icon]
         )
@@ -257,12 +257,12 @@ fn a_category_refuses_an_icon_outside_the_set() {
     assert_eq!(
         the_bases().build().changed_by(&CategoryChange {
             name: Some("Bases exemple et crèmes".to_string()),
-            icon: Some("pizza".to_string()),
+            icon: Some("exemple".to_string()),
             ..CategoryChange::default()
         }),
         Err(refused(
             CategoryOutcome::InvalidIcon,
-            "the icon of a category is one of cake-slice, cookie, citrus, croissant, layers, candy, egg, milk"
+            "the icon of a category is `layers` or a key of the catalogue of the icons"
         ))
     );
 }

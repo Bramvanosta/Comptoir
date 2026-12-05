@@ -8,6 +8,7 @@ pub mod change_supplier;
 pub mod choose_preferred_offer;
 pub mod correct_purchase_price;
 pub mod create_article;
+pub mod create_article_with_an_offer;
 pub mod create_supplier;
 pub mod delete_article;
 pub mod delete_offer;

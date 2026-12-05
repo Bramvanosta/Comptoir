@@ -12,7 +12,9 @@ use uuid::Uuid;
 
 use super::change_entry_builder::a_change_entry;
 use super::contract::{changes_of_every_kind, example_station, time};
-use crate::application::journal_reading::{ChangeJournalReading, EntriesAsked, ValueAsked};
+use crate::application::journal_reading::{
+    ActorWithItsEntries, ChangeJournalReading, EntriesAsked, ValueAsked,
+};
 use crate::domain::actor::Actor;
 use crate::domain::actor_key::ActorKey;
 use crate::domain::change_entry::{ChangeEntry, FieldChange, RecordedEntry};
@@ -249,7 +251,7 @@ pub async fn ac2_gives_the_entries_of_the_system_whatever_the_station_it_acted_o
 
 /// CPT-09.3 AC2: "gives each actor once, the one whose latest entry was recorded last first". The
 /// first actor records first and last, the assistant twice; (added) the system acts on two
-/// stations, and is listed once.
+/// stations, and is listed once; (CPT-25.11) each with the number of its entries.
 pub async fn ac2_gives_each_actor_once_the_one_whose_latest_entry_was_recorded_last_first<
     H: JournalReadingHarness,
 >() {
@@ -293,15 +295,19 @@ pub async fn ac2_gives_each_actor_once_the_one_whose_latest_entry_was_recorded_l
         .unwrap_or_else(|e| panic!("the actors: {e}"));
 
     let key = |(actor, station): &(Actor, StationId)| ActorKey::of(actor, *station);
+    let counted = |actor: ActorKey, entry_count: u64| ActorWithItsEntries { actor, entry_count };
     assert_eq!(
         actors,
         [
-            key(&first),
-            key(&second),
-            ActorKey::System {
-                name: "example:actors".to_string()
-            },
-            key(&assistant),
+            counted(key(&first), 2),
+            counted(key(&second), 1),
+            counted(
+                ActorKey::System {
+                    name: "example:actors".to_string()
+                },
+                2
+            ),
+            counted(key(&assistant), 2),
         ]
     );
 }

@@ -1,0 +1,713 @@
+import { CATALOGUE } from "@comptoir/icons";
+import { type ReactElement, useState } from "react";
+import {
+  BadgeColour,
+  BotIcon,
+  Button,
+  ButtonSize,
+  ButtonVariant,
+  Callout,
+  CalloutTone,
+  CardFootTone,
+  CardGrid,
+  ColumnAlign,
+  CroissantIcon,
+  EggIcon,
+  EmptyState,
+  EventRow,
+  Field,
+  FieldGrid,
+  FieldGridColumns,
+  FlameIcon,
+  HandIcon,
+  type IconChoice,
+  IconGrid,
+  IconSearch,
+  IconTile,
+  LayersIcon,
+  Line,
+  Lines,
+  List,
+  ListAddRow,
+  ListFormRow,
+  ListRow,
+  MilkIcon,
+  NameCell,
+  PackageIcon,
+  PriceCell,
+  PriceChart,
+  Rate,
+  RateTone,
+  RecipeCard,
+  RowTone,
+  SearchIcon,
+  Section,
+  SectionHeader,
+  SnowflakeIcon,
+  StepRow,
+  Table,
+  Text,
+  TextSize,
+  TextTone,
+  TruckIcon,
+  WheatIcon,
+} from "../../src/index.ts";
+import { Interaction } from "../view.ts";
+import type { View } from "../views.tsx";
+
+const SHOWN = { isFixture: false, interaction: Interaction.None } as const;
+const MARKS = { ...SHOWN, holdsNoControl: true } as const;
+const nothing = (): void => {};
+
+// Examples, on a fictional case: a tea room, its recipes, its articles and its suppliers.
+const BUTTER = { colour: BadgeColour.Green, icon: MilkIcon };
+const FLOUR = { colour: BadgeColour.Green, icon: WheatIcon };
+const EGGS = { colour: BadgeColour.Green, icon: EggIcon };
+const BOX = { colour: BadgeColour.Blue, icon: PackageIcon };
+
+const OFFERS_COLUMNS = [
+  { label: "Article" },
+  { label: "Fournisseur" },
+  { label: "Prix", align: ColumnAlign.End },
+  { label: "Taux", align: ColumnAlign.End },
+] as const;
+
+const offerRows = [
+  {
+    id: "butter",
+    cells: [
+      <NameCell key="name" badge={BUTTER} title="Beurre doux" subtitle="Plaque de 1 kg" />,
+      "Laiterie exemple",
+      <PriceCell key="price" price="8,90 €" unit="kg" since="depuis le 12 sept." />,
+      <Rate key="rate" tone={RateTone.Good}>
+        72 %
+      </Rate>,
+    ],
+  },
+  {
+    id: "flour",
+    cells: [
+      <NameCell key="name" badge={FLOUR} title="Farine T55" subtitle="Sac de 25 kg" />,
+      "Grossiste exemple",
+      <PriceCell key="price" price="0,98 €" unit="kg" />,
+      <Rate key="rate">64 %</Rate>,
+    ],
+  },
+  {
+    id: "eggs",
+    isFlagged: true,
+    cells: [
+      <NameCell key="name" badge={EGGS} title="Œufs plein air" subtitle="Plateau de 30" />,
+      "Ferme exemple",
+      <PriceCell key="price" price="0,32 €" unit="pièce" />,
+      <Rate key="rate" tone={RateTone.Bad}>
+        48 %
+      </Rate>,
+    ],
+  },
+];
+
+/** The table whose selection its owner keeps, for the test of its keyboard. */
+function SelectedTable(): ReactElement {
+  const [selected, setSelected] = useState("flour");
+  const [asked, setAsked] = useState<readonly string[]>([]);
+  return (
+    <div className="content">
+      <Table
+        label="Offres"
+        columns={OFFERS_COLUMNS}
+        rows={offerRows}
+        selected={selected}
+        onSelect={(id) => {
+          setSelected(id);
+          setAsked((before) => [...before, id]);
+        }}
+      />
+      <p className="asked" role="status">
+        {asked.join(" ")}
+      </p>
+    </div>
+  );
+}
+
+/** The steps whose grip asks to move, for the test of its keyboard. */
+function MovedSteps(): ReactElement {
+  const [asked, setAsked] = useState<readonly string[]>([]);
+  return (
+    <div className="content">
+      <List label="Étapes">
+        <StepRow
+          number="1"
+          text="Sabler le beurre et la farine."
+          moveLabel="Déplacer l'étape 1"
+          onMove={(move) => setAsked((before) => [...before, `1 ${move}`])}
+          deleteLabel="Supprimer l'étape 1"
+          onDelete={nothing}
+          addTimeLabel="Ajouter un temps"
+        />
+        <StepRow
+          number="2"
+          text="Ajouter les œufs, fraser."
+          moveLabel="Déplacer l'étape 2"
+          onMove={(move) => setAsked((before) => [...before, `2 ${move}`])}
+          onDrop={() => setAsked((before) => [...before, "2 dropped"])}
+          deleteLabel="Supprimer l'étape 2"
+          onDelete={nothing}
+          addTimeLabel="Ajouter un temps"
+        />
+      </List>
+      <p className="asked" role="status">
+        {asked.join(", ")}
+      </p>
+    </div>
+  );
+}
+
+// The search of the gallery: the icons whose words start with a word typed, as the core's lexicon
+// will answer them (CPT-25.7). Nothing typed answers the first eight.
+const ICON_CHOICES: readonly IconChoice[] = CATALOGUE.map(({ key, name, hue }) => ({
+  key,
+  name,
+  hue,
+}));
+function searchIcons(typed: string): Promise<readonly IconChoice[]> {
+  const words = typed.toLowerCase().split(/\s+/u).filter(Boolean);
+  if (words.length === 0) {
+    return Promise.resolve(ICON_CHOICES.slice(0, 8));
+  }
+  return Promise.resolve(
+    CATALOGUE.filter((entry) =>
+      words.every((word) => entry.keywords.some((keyword) => keyword.startsWith(word))),
+    ).map(({ key, name, hue }) => ({ key, name, hue })),
+  );
+}
+
+/** The grid of icons searched, which says the icon chosen, for the test of its keyboard. */
+function SearchedIcons(): ReactElement {
+  const [chosen, setChosen] = useState("");
+  return (
+    <div className="content is-wide">
+      <IconSearch
+        label="Chercher une icône"
+        gridLabel="Icônes"
+        search={searchIcons}
+        onChoose={setChosen}
+        nothingFound="Aucune icône ne correspond."
+      />
+      <p className="asked" role="status">
+        {chosen}
+      </p>
+    </div>
+  );
+}
+
+const STEPS_FORM = (
+  <FieldGrid columns={FieldGridColumns.Three}>
+    <Field label="Travail (min)" defaultValue="10" />
+    <Field label="Four (min)" defaultValue="18" />
+    <Field label="Repos (min)" defaultValue="" />
+  </FieldGrid>
+);
+
+export const CONTENT_VIEWS: readonly View[] = [
+  {
+    ...SHOWN,
+    component: "section",
+    state: "header",
+    render: () => (
+      <div className="content">
+        <Section>
+          <SectionHeader
+            title="Tartes"
+            meta="4 recettes"
+            badge={{ colour: BadgeColour.Gold, icon: CroissantIcon }}
+            actions={<Button size={ButtonSize.Small}>Nouvelle recette</Button>}
+          />
+          <Text tone={TextTone.Muted}>Les tartes de la vitrine.</Text>
+        </Section>
+        <Section>
+          <SectionHeader title="Viennoiseries" meta="Aucune recette" />
+        </Section>
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "list",
+    state: "rows",
+    render: () => (
+      <div className="content">
+        <List label="Ingrédients">
+          <ListRow badge={BUTTER} title="Beurre doux" subtitle="Laiterie exemple" value="1,07 €" />
+          <ListRow
+            badge={FLOUR}
+            title="Farine T55"
+            subtitle="Grossiste exemple"
+            value="0,25 €"
+            isSelected
+          />
+          <ListRow
+            badge={EGGS}
+            title="Œufs plein air"
+            subtitle="Aucun prix"
+            subtitleTone={RowTone.Warn}
+            value="à fixer"
+            valueTone={RowTone.Warn}
+            isFlagged
+          />
+          <ListRow badge={BOX} title="Boîte à tarte" subtitle="Emballage" value="0,40 €">
+            <Rate>1 pièce</Rate>
+          </ListRow>
+          <ListAddRow onAdd={nothing} icon={SearchIcon} shortcut="⌘I">
+            Ajouter un ingrédient
+          </ListAddRow>
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "list",
+    state: "sheet",
+    render: () => (
+      <div className="content">
+        <List label="Pesées">
+          <ListRow number="1" title="Beurre doux" subtitle="Froid, en dés" value="250 g" isFigure />
+          <ListRow number="2" title="Farine T55" value="500 g" isFigure />
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "list",
+    state: "accent",
+    render: () => (
+      <div className="content">
+        <List label="À valider" isAccent>
+          <ListRow
+            badge={{ colour: BadgeColour.Blue, icon: BotIcon }}
+            title="L'assistant propose un prix"
+            subtitle="Beurre doux, 9,20 € le kg"
+          >
+            <Button size={ButtonSize.Small} variant={ButtonVariant.Primary}>
+              Valider
+            </Button>
+          </ListRow>
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "list",
+    state: "form-row",
+    render: () => (
+      <div className="content">
+        <List label="Offres">
+          <ListRow
+            badge={BUTTER}
+            title="Laiterie exemple"
+            subtitle="Plaque de 1 kg"
+            value="8,90 €"
+          />
+          <ListFormRow>
+            <FieldGrid columns={FieldGridColumns.WithAction}>
+              <Field label="Fournisseur" defaultValue="Grossiste exemple" />
+              <Field label="Prix" defaultValue="9,40 €" />
+              <Button variant={ButtonVariant.Primary}>Ajouter</Button>
+            </FieldGrid>
+          </ListFormRow>
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "list",
+    state: "selects",
+    render: () => (
+      <div className="content">
+        <List label="Fournisseurs">
+          <ListRow
+            badge={{ colour: BadgeColour.Slate, icon: TruckIcon }}
+            title="Grossiste exemple"
+            subtitle="Livraison le mardi et le vendredi"
+            isSelected
+            onSelect={nothing}
+          >
+            <Rate>6 offres</Rate>
+          </ListRow>
+          <ListRow
+            badge={{ colour: BadgeColour.Slate, icon: TruckIcon }}
+            title="Laiterie exemple"
+            subtitle={"Minimum de commande : 60 €\nCommande avant midi la veille"}
+            isWrapped
+            onSelect={nothing}
+          >
+            <Rate>3 offres</Rate>
+          </ListRow>
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "list",
+    state: "add-focus",
+    interaction: Interaction.Focus,
+    render: () => (
+      <div className="content">
+        <List label="Ingrédients">
+          <ListAddRow onAdd={nothing}>Ajouter un ingrédient</ListAddRow>
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "event-row",
+    state: "rows",
+    render: () => (
+      <div className="content">
+        <List label="Activité">
+          <EventRow
+            badge={{ colour: BadgeColour.Blue, icon: BotIcon }}
+            actor="L'assistant"
+            verb="a lu"
+            object="la fiche Tarte exemple"
+            detail="12 ingrédients, 4 étapes"
+            time="09:14"
+          />
+          <EventRow
+            badge={{ colour: BadgeColour.Slate, icon: TruckIcon }}
+            actor="Laiterie exemple"
+            verb="a changé le prix de"
+            object="Beurre doux"
+            detail="8,90 € le kg, depuis le 12 sept."
+            time="11:02"
+            isSelected
+          />
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "lines",
+    state: "total",
+    render: () => (
+      <div className="content">
+        <Lines>
+          <Line label="Ingrédients" detail="12 articles" value="6,10 €" />
+          <Line label="Main d'œuvre" detail="45 min" value="2,40 €" />
+          <Line label="Énergie" detail="Four, 18 min" detailTone={RowTone.Good} value="0,22 €" />
+          <Line label="Beurre doux" before="8,60 €" value="8,90 €" valueTone={RowTone.Warn} />
+          <Line label="Coût complet" value="9,20 €" isTotal />
+        </Lines>
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "lines",
+    state: "tight",
+    render: () => (
+      <div className="column">
+        <Lines>
+          <Line label="Ingrédients" value="6,10 €" isTight />
+          <Line label="Charges" value="1,05 €" isTight />
+          <Line label="Coût complet" value="7,15 €" isTight isTotal />
+        </Lines>
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "callout",
+    state: "warn",
+    render: () => (
+      <div className="content">
+        <Callout title="Il manque un prix">
+          <p>Le coût de la tarte attend le prix des œufs plein air.</p>
+          <Button size={ButtonSize.Small}>Donner un prix</Button>
+        </Callout>
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "callout",
+    state: "info",
+    render: () => (
+      <div className="content">
+        <Callout tone={CalloutTone.Info} isCompact>
+          <p>Le coût complet compte les ingrédients, la main d'œuvre, l'énergie et les charges.</p>
+        </Callout>
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "text",
+    state: "tones",
+    render: () => (
+      <div className="column">
+        <Text>Une recette est une liste d'ingrédients et d'étapes.</Text>
+        <Text tone={TextTone.Muted}>Le prix du jour de chaque article.</Text>
+        <Text size={TextSize.Small} tone={TextTone.Muted}>
+          Calculé le 12 sept.
+        </Text>
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "table",
+    state: "selected",
+    render: () => (
+      <div className="content">
+        <Table label="Offres" columns={OFFERS_COLUMNS} rows={offerRows} selected="flour" />
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "table",
+    state: "add",
+    render: () => (
+      <div className="content">
+        <Table
+          label="Offres"
+          columns={OFFERS_COLUMNS}
+          rows={offerRows.slice(0, 2)}
+          add={{ label: "Ajouter une offre", onAdd: nothing }}
+        />
+      </div>
+    ),
+  },
+  {
+    isFixture: true,
+    interaction: Interaction.None,
+    component: "table",
+    state: "answered",
+    render: () => <SelectedTable />,
+  },
+  {
+    ...SHOWN,
+    component: "step-row",
+    state: "rows",
+    render: () => (
+      <div className="content">
+        <List label="Étapes">
+          <StepRow
+            number="1"
+            text="Sabler le beurre et la farine du bout des doigts."
+            times={[{ label: "10 min", icon: HandIcon }]}
+            moveLabel="Déplacer l'étape 1"
+            onMove={nothing}
+            deleteLabel="Supprimer l'étape 1"
+            onDelete={nothing}
+            addTimeLabel="Ajouter un temps"
+          />
+          <StepRow
+            number="2"
+            text="Cuire à blanc."
+            times={[
+              { label: "18 min", icon: FlameIcon },
+              { label: "30 min", icon: SnowflakeIcon },
+            ]}
+            isSelected
+            moveLabel="Déplacer l'étape 2"
+            onMove={nothing}
+            deleteLabel="Supprimer l'étape 2"
+            onDelete={nothing}
+            addTimeLabel="Ajouter un temps"
+          >
+            {STEPS_FORM}
+          </StepRow>
+          <StepRow
+            number="3"
+            text="Garnir et servir."
+            moveLabel="Déplacer l'étape 3"
+            onMove={nothing}
+            deleteLabel="Supprimer l'étape 3"
+            onDelete={nothing}
+            addTimeLabel="Ajouter un temps"
+          />
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "step-row",
+    state: "reading",
+    render: () => (
+      <div className="content">
+        <List label="Étapes">
+          <StepRow
+            number="1"
+            text="Sabler le beurre et la farine du bout des doigts."
+            times={[{ label: "10 min", icon: HandIcon }]}
+            isReading
+          />
+          <StepRow number="2" text="Cuire à blanc." isReading />
+        </List>
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "step-row",
+    state: "grip-focus",
+    interaction: Interaction.Focus,
+    render: () => (
+      <div className="content">
+        <List label="Étapes">
+          <StepRow
+            number="1"
+            text="Sabler le beurre et la farine."
+            moveLabel="Déplacer l'étape 1"
+            onMove={nothing}
+            deleteLabel="Supprimer l'étape 1"
+            onDelete={nothing}
+            addTimeLabel="Ajouter un temps"
+          />
+        </List>
+      </div>
+    ),
+  },
+  {
+    isFixture: true,
+    interaction: Interaction.None,
+    component: "step-row",
+    state: "asked",
+    render: () => <MovedSteps />,
+  },
+  {
+    ...MARKS,
+    component: "price-chart",
+    state: "steps",
+    render: () => (
+      <PriceChart
+        label="Prix du beurre doux depuis juin"
+        min={8}
+        max={9.4}
+        days={90}
+        points={[
+          { day: 0, value: 8.2, text: "8,20 €", date: "3 juin" },
+          { day: 34, value: 8.6, text: "8,60 €", date: "7 juil." },
+          { day: 71, value: 8.9, text: "8,90 €", date: "12 août" },
+        ]}
+      />
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "empty-state",
+    state: "first-launch",
+    render: () => (
+      <div className="content">
+        <EmptyState
+          marks={[
+            { colour: BadgeColour.Gold, icon: CroissantIcon },
+            { colour: BadgeColour.Green, icon: WheatIcon },
+            { colour: BadgeColour.Lavender, icon: LayersIcon },
+          ]}
+          title="Vos recettes"
+          text="Commencez par une recette que vous faites souvent : son coût se calcule à mesure que vous l'écrivez."
+        >
+          <Button variant={ButtonVariant.Primary}>Nouvelle recette</Button>
+        </EmptyState>
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "recipe-card",
+    state: "grid",
+    render: () => (
+      <div className="content is-wide">
+        <CardGrid label="Tartes">
+          <RecipeCard
+            colour={BadgeColour.Gold}
+            icon={CroissantIcon}
+            name="Tarte exemple aux pommes"
+            batch="8 parts"
+            rate="72 %"
+            rateTone={RateTone.Good}
+            cost="0,94 €"
+            per="/ part"
+            foot="Vendue en salle"
+          />
+          <RecipeCard
+            colour={BadgeColour.Gold}
+            name="Flan exemple"
+            batch="10 parts"
+            rate="61 %"
+            rateTone={RateTone.Warn}
+            cost="0,62 €"
+            per="/ part"
+          />
+          <RecipeCard
+            colour={BadgeColour.Lavender}
+            icon={LayersIcon}
+            name="Pâte sucrée"
+            batch="1,2 kg"
+            cost="4,10 €"
+            per="/ kg"
+            foot="Utilisée dans 3 recettes"
+          />
+          <RecipeCard
+            colour={BadgeColour.Rose}
+            name="Tartelette exemple au citron et à la meringue italienne"
+            batch="12 pièces"
+            cost="à fixer"
+            per="/ pièce"
+            foot="Il manque le prix des œufs"
+            footTone={CardFootTone.Warn}
+          />
+        </CardGrid>
+      </div>
+    ),
+  },
+  {
+    ...MARKS,
+    component: "icon-grid",
+    state: "tiles",
+    render: () => (
+      <div className="content is-wide">
+        <IconGrid>
+          {ICON_CHOICES.slice(0, 8).map((icon) => (
+            <IconTile key={icon.key} icon={icon} />
+          ))}
+        </IconGrid>
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "icon-grid",
+    state: "searched",
+    render: () => (
+      <div className="content is-wide">
+        <IconSearch
+          label="Chercher une icône"
+          gridLabel="Icônes"
+          search={searchIcons}
+          onChoose={nothing}
+          current="tarte"
+          nothingFound="Aucune icône ne correspond."
+        />
+      </div>
+    ),
+  },
+  {
+    isFixture: true,
+    interaction: Interaction.None,
+    component: "icon-grid",
+    state: "chosen",
+    render: () => <SearchedIcons />,
+  },
+];

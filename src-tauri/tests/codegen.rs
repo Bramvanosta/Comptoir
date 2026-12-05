@@ -46,15 +46,19 @@ fn the_permission_of_a_command_is_named_as_tauri_build_names_it() {
     assert_eq!(allow_permission_of("add_article"), "allow-add-article");
 }
 
-/// The one permission of the core the window has beyond the commands of the bindings: the print of
-/// its page, which the technical sheet goes to paper through (CPT-07.7).
+/// The permissions of the core the window has beyond the commands of the bindings: the print of
+/// its page, which the technical sheet goes to paper through (CPT-07.7), and the start of a drag of
+/// the window, which its toolbar moves it by (CPT-25.6).
 const PRINT: &str = "core:webview:allow-print";
+const START_DRAGGING: &str = "core:window:allow-start-dragging";
 
-/// Every command of the bindings is allowed to the window, and the print of its page, and nothing
-/// else is: since the application declares its commands (`build.rs`), Tauri refuses one its
-/// capabilities do not allow, and the build refuses a permission of a command it does not declare.
+/// Every command of the bindings is allowed to a window, the main one, Réglages or the notes of an
+/// update, and the print of
+/// the page and the drag of the window are, and nothing else is: since the application declares its
+/// commands (`build.rs`), Tauri refuses one the capabilities do not allow, and the build refuses a
+/// permission of a command it does not declare.
 #[test]
-fn the_window_is_allowed_the_commands_of_the_bindings_and_its_print_and_nothing_else() {
+fn the_windows_are_allowed_the_commands_of_the_bindings_the_print_and_the_drag_and_nothing_else() {
     let folder = tempfile::TempDir::new().expect("a temporary folder");
     let generated = folder.path().join("bindings.ts");
     comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
@@ -66,25 +70,34 @@ fn the_window_is_allowed_the_commands_of_the_bindings_and_its_print_and_nothing_
         .map(allow_permission_of)
         .collect();
     commands.push(PRINT.to_string());
+    commands.push(START_DRAGGING.to_string());
     commands.sort();
 
-    let capability: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities/default.json"),
+    let mut permissions: Vec<String> = [
+        "capabilities/default.json",
+        "capabilities/settings.json",
+        "capabilities/update.json",
+    ]
+    .iter()
+    .flat_map(|file| {
+        let capability: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(file))
+                .expect("the capability of a window"),
         )
-        .expect("the capability of the window"),
-    )
-    .expect("the capability as JSON");
-    let mut permissions: Vec<String> = capability["permissions"]
-        .as_array()
-        .expect("its permissions")
-        .iter()
-        .map(|permission| permission.to_string().trim_matches('"').to_string())
-        .collect();
+        .expect("the capability as JSON");
+        capability["permissions"]
+            .as_array()
+            .expect("its permissions")
+            .iter()
+            .map(|permission| permission.to_string().trim_matches('"').to_string())
+            .collect::<Vec<_>>()
+    })
+    .collect();
     permissions.sort();
+    permissions.dedup();
 
     assert_eq!(
         permissions, commands,
-        "src-tauri/capabilities/default.json allows exactly the commands of the bindings and the print"
+        "the capabilities of the windows allow exactly the commands of the bindings, the print and the drag"
     );
 }

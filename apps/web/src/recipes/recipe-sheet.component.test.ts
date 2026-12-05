@@ -9,9 +9,9 @@ import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
-// Examples, on the fictional tart of the mockup (m1.html, view 4): the core is the test's, in the
-// stage, and every value it writes is a literal here, as it writes it. The
-// totals of the steps and the facts are those `src-tauri/tests/recipe_sheet.rs` pins.
+// Examples, on the fictional tart of the mockup (Prune A's `Recette-fiche`): the core is the test's,
+// in the stage, and every value it writes is a literal here, as it writes it. The totals of the
+// steps and the facts are written as `src-tauri/tests/recipe_sheet.rs` pins them.
 const MESSAGE = "An example of a message.";
 
 const TARTS = aCategory().build();
@@ -23,17 +23,18 @@ const BASES = aCategory()
   .build();
 const TART_ID = "00000000-0000-4000-8000-0000000007a1";
 const DOUGH_ID = "00000000-0000-4000-8000-0000000007a3";
-const TOTALS = "40 min de travail, 25 min de Four exemple, 2 h de repos";
+const TOTALS = "40 min de travail, 25 min de Four ventilé, 2 h de repos";
 
 const TART: ShownRecipeSheet = {
   id: TART_ID,
   name: "Tartelette citron meringuée",
   categoryId: TARTS.id,
+  icon: "tartelette",
   batchShown: "12 pièces",
   facts: [
     { kind: "batch", value: "12", said: "pièces" },
     { kind: "working", value: "40 min", said: "de travail" },
-    { kind: "appliance", value: "25 min", said: "de Four exemple" },
+    { kind: "appliance", value: "25 min", said: "de Four ventilé" },
     { kind: "resting", value: "2 h", said: "de repos" },
   ],
   bases: [
@@ -41,6 +42,7 @@ const TART: ShownRecipeSheet = {
       id: "00000000-0000-4000-8000-0000000008b1",
       recipeId: "00000000-0000-4000-8000-0000000007a2",
       categoryId: BASES.id,
+      icon: "citron",
       nameShown: "Crème citron",
       quantityShown: "600 g",
     },
@@ -48,6 +50,7 @@ const TART: ShownRecipeSheet = {
       id: "00000000-0000-4000-8000-0000000008b2",
       recipeId: DOUGH_ID,
       categoryId: BASES.id,
+      icon: "rouleau",
       nameShown: "Pâte sucrée",
       quantityShown: "360 g",
     },
@@ -55,6 +58,7 @@ const TART: ShownRecipeSheet = {
       id: "00000000-0000-4000-8000-0000000008b3",
       recipeId: "00000000-0000-4000-8000-0000000007a4",
       categoryId: BASES.id,
+      icon: "meringue",
       nameShown: "Meringue italienne",
       quantityShown: "300 g",
     },
@@ -79,19 +83,19 @@ const TART: ShownRecipeSheet = {
     aStep(
       "01",
       "1",
-      "Abaisser la pâte sucrée à 2,5 mm entre deux feuilles et la laisser reposer 10 minutes au froid. Détailler douze disques de 10 cm, foncer les cercles de 8 cm en chassant l'air dans les angles, puis araser le bord au couteau. Piquer le fond.",
+      "Abaisser la pâte sucrée à 2,5 mm entre deux feuilles et la laisser reposer 10 minutes au froid. Détailler douze disques de 10 cm, foncer les cercles de 8 cm, araser et piquer le fond.",
       { workingTime: ["15", "15 min"] },
     ),
     aStep(
       "02",
       "2",
-      "Cuire à blanc à 160 °C, four ventilé, sur plaque perforée, jusqu'à une couleur blonde uniforme. Décercler à la sortie du four et laisser refroidir sur grille.",
-      { appliance: ["Four exemple", ["25", "25 min"]] },
+      "Cuire à blanc à 160 °C, four ventilé, sur plaque perforée, jusqu'à une couleur blonde uniforme. Décercler et laisser refroidir sur grille.",
+      { appliance: ["Four ventilé", ["25", "25 min"]] },
     ),
     aStep(
       "03",
       "3",
-      "Détendre la crème citron au fouet pour la lisser. Garnir chaque fond à ras bord à la poche, puis lisser à la spatule coudée.",
+      "Détendre la crème citron au fouet. Garnir chaque fond à ras bord à la poche, puis lisser à la spatule coudée.",
       { workingTime: ["10", "10 min"] },
     ),
     aStep(
@@ -103,7 +107,7 @@ const TART: ShownRecipeSheet = {
     aStep(
       "05",
       "5",
-      "Pocher la meringue italienne en flammes serrées à la douille Saint-Honoré, en partant du bord. Colorer au chalumeau en gardant la flamme en mouvement.",
+      "Pocher la meringue italienne en flammes serrées à la douille Saint-Honoré, en partant du bord. Colorer au chalumeau.",
       { workingTime: ["15", "15 min"] },
     ),
     aStep(
@@ -121,6 +125,7 @@ const DOUGH: ShownRecipeSheet = {
   id: DOUGH_ID,
   name: "Pâte sucrée",
   categoryId: BASES.id,
+  icon: "pot-pate",
   batchShown: "1,2 kg",
   facts: [{ kind: "batch", value: "1,2", said: "kg" }],
   bases: [],
@@ -142,13 +147,31 @@ const DOUGH: ShownRecipeSheet = {
 
 const sheetPath = (id: string) => generatePath(Path.RecipeSheet, { id });
 
-/** Answers the two commands the sheet starts with, from now on: the sheet and the categories. */
+/**
+ * Answers the commands the sheet starts with, from now on: the sheet and the categories, then the
+ * sidebar, which the sheet reads once it shows: the tart in its category, the three bases in
+ * theirs, no recipe to complete.
+ */
 function answerTheSheet(page: Page, sheet: ShownRecipeSheet): void {
   answerCommand(page, { command: "readRecipeSheet", arguments: [sheet.id], answer: sheet });
   answerCommand(page, {
     command: "listCategories",
     arguments: [],
     answer: { categories: [TARTS, BASES] },
+  });
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: {
+      recipes: {
+        toCompleteShown: "0",
+        categories: [
+          { category: TARTS, countShown: "1" },
+          { category: BASES, countShown: "3" },
+        ],
+      },
+      purchasing: { articlesShown: "0", suppliersShown: "0" },
+    },
   });
 }
 
@@ -161,45 +184,87 @@ async function openTheSheet(page: Page, state: string, sheet = TART): Promise<vo
   });
 }
 
-const section = (page: Page, name: RegExp) => page.getByRole("region", { name });
-const bases = (page: Page) => section(page, /^Bases à préparer/u);
-const toWeigh = (page: Page) => section(page, /^À peser/u);
-const method = (page: Page) => section(page, /^Déroulé/u);
+const list = (page: Page, name: string) => page.getByRole("list", { name, exact: true });
+const bases = (page: Page) => list(page, "Bases à préparer");
+const toWeigh = (page: Page) => list(page, "À peser");
+const method = (page: Page) => list(page, "Déroulé");
+/** The names of the buttons of the screen, in its order: the back and forward of the toolbar first. */
+const buttonsOf = (page: Page) =>
+  page
+    .getByRole("main")
+    .getByRole("button")
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim()),
+    );
 const modeSwitch = (page: Page) => page.getByRole("radiogroup", { name: "Mode de la recette" });
 
-test("CPT-07.7 AC1: the bases show under « Bases à préparer » and the ingredients under « À peser », with their notes, the counts and the quantities as the core wrote them, right-aligned in one column", async ({
+test("CPT-07.7 AC1, CPT-25.19 AC1: the sheet is drawn as its mockup: in the toolbar the recipe's icon, its name, its category and its batch, the mode switch then « Imprimer »; « Bases à préparer » and « À peser » in a column of 328 points, each row its badge, its name, what is under it and its quantity as a figure, right-aligned in one column; « Déroulé » beside it, its steps read with their times; the sidebar shows the category current", async ({
   page,
 }) => {
   await openTheSheet(page, "default");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(TART.name);
-  await expect(bases(page).getByRole("heading")).toHaveText("Bases à préparer 3 recettes");
+  const toolbar = page.locator(".ui-toolbar");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART.name);
+  await expect(toolbar.locator(".ui-toolbar-title p")).toHaveText(
+    "Tartes et flans, 12 pièces par fournée",
+  );
+  // The recipe's own icon, in the hue of its category.
+  await expect(toolbar.locator("> .ui-badge")).toHaveAttribute("data-colour", "gold");
+  await expect(toolbar.getByRole("button", { name: "Précédent" })).toBeVisible();
+  // The mode switch, a separator, then "Imprimer", in the mockup's order.
+  await expect(toolbar.locator(".ui-toolbar-actions > *")).toHaveText([
+    "Fiche techniqueÉdition",
+    "",
+    "Imprimer",
+  ]);
+  await expect(toolbar.locator(".ui-toolbar-actions > .ui-toolbar-separator")).toHaveCount(1);
+
+  const sheet = page.locator(".recipe-sheet");
+  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText([
+    "Bases à préparer",
+    "À peser",
+    "Déroulé",
+  ]);
+  await expect(sheet.locator(".ui-section-meta")).toHaveText([
+    "3 recettes",
+    "2 ingrédients",
+    TOTALS,
+  ]);
   await expect(bases(page).getByRole("listitem")).toHaveText([
     "Crème citronVoir sa fiche600 g",
     "Pâte sucréeVoir sa fiche360 g",
     "Meringue italienneVoir sa fiche300 g",
   ]);
-  await expect(toWeigh(page).getByRole("heading")).toHaveText("À peser 2 ingrédients");
+  // A base in its own icon, in the hue of its category.
+  for (const badge of await bases(page).locator(".ui-badge").all()) {
+    await expect(badge).toHaveAttribute("data-colour", "lavender");
+  }
   await expect(toWeigh(page).getByRole("listitem")).toHaveText([
-    "Beurre doux, pour les moules20 g",
-    "Citron vert, zestes1 pièce",
+    "Beurre doux, pour les moulesIngrédient20 g",
+    "Citron vert, zestesIngrédient1 pièce",
   ]);
-  await expect(method(page).getByRole("heading")).toHaveText(`Déroulé ${TOTALS}`);
-  await expect(method(page).locator(".recipe-sheet-step-number")).toHaveText([
-    "1",
-    "2",
-    "3",
-    "4",
-    "5",
-    "6",
-  ]);
-  await expect(method(page).getByRole("listitem").nth(1)).toContainText("Four exemple 25 min");
-  await expect(method(page).getByRole("listitem").nth(3)).toContainText("Repos 2 h");
-  await expect(page.getByText("12 pièces par fournée", { exact: true })).toBeVisible();
-  // One column of quantities, every one ending at the same right edge, beside a wider method.
-  const quantities = page.locator(".recipe-sheet-quantity");
-  // The right edge of the text itself, wherever its box ends.
-  const rights = await quantities.evaluateAll((all) =>
+  const figures = sheet.locator(".ui-row-figure");
+  await expect(figures).toHaveText(["600 g", "360 g", "300 g", "20 g", "1 pièce"]);
+  await expect(figures.first()).toHaveCSS("font-size", "19px");
+
+  // The steps read: each its number and its text, its times as tags, no grip and no bin.
+  await expect(method(page).locator(".ui-step[data-reading]")).toHaveCount(6);
+  await expect(method(page).locator(".ui-step-number")).toHaveText(["1", "2", "3", "4", "5", "6"]);
+  await expect(method(page).getByRole("button")).toHaveCount(0);
+  const steps = method(page).getByRole("listitem");
+  await expect(steps.nth(0).locator(".ui-tags")).toHaveText("Travail 15 min");
+  await expect(steps.nth(1).locator(".ui-tags")).toHaveText("Four ventilé 25 min");
+  await expect(steps.nth(3).locator(".ui-tags")).toHaveText("Repos 2 h");
+  await expect(steps.nth(5).locator(".ui-tags")).toHaveCount(0);
+
+  // The quantities in a column of 328 points, the method 24 beside it.
+  const left = await page.locator(".recipe-sheet-quantities").boundingBox();
+  const right = await page.locator(".recipe-sheet > .ui-section").boundingBox();
+  expect(left?.width).toBe(328);
+  expect(right?.x).toBe((left?.x ?? 0) + 328 + 24);
+  // One column of quantities, every one ending at the same right edge: the right edge of the
+  // text itself, wherever its box ends.
+  const rights = await figures.evaluateAll((all) =>
     all.map((quantity) => {
       const text = document.createRange();
       text.selectNodeContents(quantity);
@@ -208,10 +273,10 @@ test("CPT-07.7 AC1: the bases show under « Bases à préparer » and the ingred
   );
   expect(rights).toHaveLength(5);
   expect(new Set(rights).size).toBe(1);
-  const left = await bases(page).boundingBox();
-  const right = await method(page).boundingBox();
-  expect(right?.width ?? 0).toBeGreaterThan((left?.width ?? 0) * 1.5);
-  expect(right?.x ?? 0).toBeGreaterThan((left?.x ?? 0) + (left?.width ?? 0));
+
+  await expect(
+    page.getByRole("navigation").getByRole("link", { name: /^Tartes et flans/u }),
+  ).toHaveAttribute("aria-current", "page");
   await keepScreen(page);
 });
 
@@ -223,7 +288,7 @@ test("CPT-07.7 AC2: nothing on the sheet changes the recipe and no cost shows: n
   await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("combobox")).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("spinbutton")).toHaveCount(0);
-  await expect(page.getByRole("main").getByRole("button")).toHaveText(["Imprimer"]);
+  await expect.poll(() => buttonsOf(page)).toEqual(["Précédent", "Suivant", "Imprimer"]);
   await expect(modeSwitch(page).getByRole("radio")).toHaveText(["Fiche technique", "Édition"]);
   await expect(modeSwitch(page).getByRole("radio", { name: "Fiche technique" })).toBeChecked();
   await expect(page.getByRole("main")).not.toContainText("€");
@@ -243,10 +308,12 @@ test("CPT-07.7 AC3: following the link of a base opens the sheet of that recipe"
     .click();
 
   await expect(page).toHaveURL(new RegExp(`${sheetPath(DOUGH_ID)}$`, "u"));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pâte sucrée");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Pâte sucrée");
   await expect(bases(page)).toHaveCount(0);
-  await expect(toWeigh(page).getByRole("heading")).toHaveText("À peser 1 ingrédient");
-  await expect(method(page)).toContainText("Aucune étape pour l'instant.");
+  await expect(page.locator(".recipe-sheet .ui-section-meta")).toHaveText(["1 ingrédient"]);
+  await expect(toWeigh(page).getByRole("listitem")).toHaveText(["Farine T55Ingrédient475 g"]);
+  await expect(method(page)).toHaveCount(0);
+  await expect(page.getByText("Aucune étape pour l'instant.", { exact: true })).toBeVisible();
 });
 
 test("CPT-07.7: the print button prints the page through the window, once", async ({ page }) => {
@@ -270,8 +337,8 @@ test("CPT-07.7: on a system whose window cannot print, as the core says, the she
 }) => {
   await openTheSheet(page, "no-print", { ...TART, printAvailable: false });
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(TART.name);
-  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART.name);
+  await expect.poll(() => buttonsOf(page)).toEqual(["Précédent", "Suivant"]);
   await expect(modeSwitch(page).getByRole("radio")).toHaveText(["Fiche technique", "Édition"]);
 });
 
@@ -298,7 +365,7 @@ test("CPT-07.7: the mode switch opens the editing of the recipe and back its she
   await page.keyboard.press("ArrowLeft");
 
   await expect(page).toHaveURL(new RegExp(`${sheetPath(TART_ID)}$`, "u"));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(TART.name);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART.name);
   await expect(modeSwitch(page).getByRole("radio", { name: "Fiche technique" })).toBeFocused();
 });
 

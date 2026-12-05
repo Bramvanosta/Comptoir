@@ -82,7 +82,7 @@ Answered on the decision board on 2026-11-30, no point to discuss.
 - Q-410: mockups are HTML files in the repository, shown to Bram on a private page.
 - Q-411: Bram validates the screens.
 - Q-412: Bram chooses the visual direction on two or three directions mocked up on the home screen and the recipe page.
-- Q-413: a light theme only.
+- Q-413: a light theme only. Reversed on 2026-12-04: the redesign on Prune A brings the dark appearance ("The redesign on Prune A, lot 12", P-1).
 - Q-414: a package of components of our own, on accessible unstyled primitives from a recognised library, presented in the PR that adds it.
 - Q-415: the texts of the interface are in French only, in a catalog of texts.
 - Q-416: the writes of the assistant are controlled on the Activity page: requests to validate on top, then the journal with undo.
@@ -417,7 +417,7 @@ Decided by Bram on 2026-12-03, asked which of the three Mac directions the desig
 
 Decided by Bram on 2026-12-03, asked whether the icon is found from the name by a lexicon and chosen by hand, or by AI as well: "Lexique + choix manuel".
 
-- The icon is a value of the recipe or the article, kept with it, out of the catalogue of the design system Prune A (99 icons in six groups, [`design/prune-a/build/pastry.mjs`](design/prune-a/build/pastry.mjs)). It is not guessed again at each display.
+- The icon is a value of the recipe or the article, kept with it, out of the catalogue of the design system Prune A (171 icons in nine groups, corrected on 2026-12-04 from "99 in six" to match the catalogue, [`design/prune-a/build/pastry.mjs`](design/prune-a/build/pastry.mjs)). It is not guessed again at each display.
 - When a recipe or an article is created, its icon is suggested from its name by a lexicon of French keywords per icon, compared without accents, plurals or capitals; the first word of the name wins when several match, the icon of the category when none does. The core makes the match, as for any calculation (see "The interface only shows").
 - It is changed by hand: a click on the badge opens the grid of the catalogue, searched with the same keywords. No AI suggests the icon; the MCP connector can still write it like any other value.
 
@@ -586,6 +586,51 @@ Claude's calls, 2026-12-03, for CPT-18.8; Bram can reverse each.
 - `tauri-plugin-updater` keeps its default features (rustls with ring, the proxy of the system, zip for Windows alone), as Ranch's. Of what it added to the lockfile, `rustls` was taken at 0.23.46, `zip` at 9.8.0 and `constant_time_eq` at 0.6.1, the latest releases published two weeks before, where cargo took newer ones. No process plugin: the start again is a detached shell of the application's own, and `restart` is Tauri's.
 - The ticket's Evidence, a screenshot of the dialog, is taken in Bram's human test: no automated run launches the application.
 
+### When IA1 and the redesign are merged
+
+Decided by Bram on 2026-12-03, after CPT-24.7: "Après avoir terminé cette stack, je veux une nouvelle stack pour le redesign. Dans la foulée on mergera les 2 après la R1."
+
+- The tickets of milestone UI are written once IA1 is developed, and developed as a second stack of branches, its first based on the last branch of IA1 (`cpt-24.9`).
+- Neither stack is merged before R1; both are merged after it, IA1 first.
+
+### Tolerating a view of the icons
+
+Decided by Bram on 2026-12-04, asked whether to tolerate the view or to look further: "Tolérer cette vue seule".
+
+- The view `icon-grid-searched` of the gallery may differ from its reference by up to 48 pixels; every other view stays compared exactly, every channel of every pixel. Its runs in CI drew the left corners of the search field and of the highlighted tile in one of two ways, 19 to 33 pixels apart, whatever the branch; drawing the view in one paint once its search answered did not settle it, and the cause was not found.
+- Within the tolerance, an update leaves the reference as it is.
+
+### The redesign on Prune A, lot 12
+
+Decided by Bram on 2026-12-04. Asked whether the Prune A reference counts as the validated mockup of milestone UI: "Oui". Then the open points of [`design/prune-a/redesign.md`](design/prune-a/redesign.md), section 7, asked one by one; each answer is Claude's recommendation except P-6.
+
+- P-1. The dark appearance comes, as the last slice of screens, following the system, with the setting Automatique, Clair, Sombre; High Sierra stays light. Q-413 is reversed.
+- P-2. Réglages is a window of its own, opened by ⌘,, one instance, with what M1 holds: Général (Apparence), Données (the folder, the last export, Exporter, Importer), Mises à jour. The folder is shown in the Finder by a command of the shell, without a plugin.
+- P-3. The Assistant settings that IA1 built as a page of the main window move into that window as its pane Assistant, restyled.
+- P-4. The menus take, in this milestone: Réglages… ⌘,, Nouvelle recette ⌘N, Nouvel article ⇧⌘N, Imprimer la fiche technique… ⌘P, Ajouter un composant ⇧⌘A, Ajouter une étape ⇧⌘E, Dupliquer ⌘D, Supprimer ⌘⌫, Rechercher ⌘F, Recettes ⌘1, Achats ⌘2, Activité ⌘4, Fiche technique ou édition ⌘E. The channel, labour, packaging, the new window, the tabs, the help and the journal's undo wait for their milestones.
+- P-5. A right click opens a native menu (Tauri's `Menu.popup`); the menu of "…" is drawn in HTML.
+- P-6. "Aller à…" (⌘K) is in this milestone, against the recommendation: a palette whose search is the core's, over the recipes, the categories, the articles and the commands.
+- P-7. Back and forward sit in the toolbar of a page reached from a list, on the router's history.
+- P-8. One main window and Réglages; no new window and no tabs.
+- P-9. The appearance setting is a preference of the station, kept by the shell beside the data, not journaled, not exported.
+- P-10. The colours and icons of the existing categories map to the new sets by a table written in the core's ticket (CPT-25.8), which the migration applies.
+- P-11. The window is at least 1180 by 720.
+- P-12. The layout under 760 and the screenshots at 390 are removed, and engineering.md says so.
+- P-13. No status card at the foot of the sidebar; the pane Assistant says the last change an assistant made, from the journal.
+- P-14. The first group of the list of recipes is "À compléter", the incomplete recipes, until M2 brings "À regarder".
+- P-15. The name of a recipe is edited in place in the toolbar's title, its yield in a popover from the subtitle.
+- P-16. A recipe or an article is deleted without a question, the banner offering "Annuler", as decided for CPT-07.12; "Supprimer la recette" loses its ellipsis; "Supprimer l'article" goes into the "…" of the article's inspector.
+- P-17. The undo banner keeps no time; Prune A's guideline is corrected.
+- P-18. The sheet "Nouvel article" holds its first offer, optional, written by the core in one unit with the article.
+- P-19. The day of a price is typed as text and read by the core in French, refused on its field when it cannot be read.
+- P-20. Every station has the hue `slate` on Activité, its name telling them apart.
+- P-21. The copy drafted in the mockups is kept as drawn, the About panel saying "© 2026 Bram van Osta".
+- P-22. The interface icons come from the new icon package; `lucide-react` leaves `packages/ui`.
+- P-23. The decision on icons is corrected to the catalogue: 171 icons in nine groups.
+- P-24. No translucent sidebar: a solid plum on every Mac.
+- P-25. An update is downloaded at start without a word and installed when Comptoir quits, a card at the foot of the sidebar offering "Redémarrer"; the window of its notes opens for "Nouveautés" and for "Rechercher les mises à jour…".
+- The versions of M1 of the screens that Prune A drew with figures of M2 or M3 are not drawn again for a validation: the tickets describe them, from section 2 of the specification, and their screenshots are compared with the mockup in their evidence.
+
 ### The phone drawn as iOS draws it
 
 Decided by Bram on 2026-12-04, in a comment on the mockups of the milestone Mobile: the phone is to look native to Apple. The mockups of the phone (`docs/design/prune-a/build/screens-mobile.mjs`) now take iOS's own chrome: the system font at iOS's sizes, Liquid Glass for the tab bar (a floating capsule), the buttons of the navigation bar (round), the menus and the keyboard, capsule buttons, inset grouped lists, the channel of the margins chosen in a pull-down menu. Comptoir keeps its colours, its badges and its rates. The application of the Mac is not concerned.
@@ -688,4 +733,266 @@ The same day Bram chose how the redrawn forecast keeps the incomplete cost ("Le 
 
 ### IA1 merged
 
-Decided by Bram on 2026-12-04, once the follow-ups of Prune A were merged: "Tu peux merge la stack IA1 aussi comme ça la pile repart d'un main propre". The stack of epic 24, CPT-24.1 to CPT-24.9, is merged into main by squash, before the pastry chef's test of the flow, which stays a human test of IA1 (`tickets/milestones.md`); the stack of the redesign starts again from main.
+Decided by Bram on 2026-12-04, once the follow-ups of Prune A were merged: "Tu peux merge la stack IA1 aussi comme ça la pile repart d'un main propre". The stack of epic 24, CPT-24.1 to CPT-24.9, is merged into main by squash, before the pastry chef's test of the flow, which stays a human test of IA1 (`tickets/milestones.md`); the stack of the redesign starts again from main. For IA1 this replaces "When IA1 and the redesign are merged"; the redesign's stack is merged when Bram says.
+
+### The icon of an article and its lexicon
+
+Claude's calls, 2026-12-04, for CPT-25.7; Bram can reverse each.
+
+- The lexicon is the keywords `packages/icons/src/catalogue.json` gives each icon, the words of its name in each of its places (an icon that also stands for an allergen adds the words of that name), read by a crate of its own, `comptoir-icons`, which embeds the catalogue at build. A word and a keyword are compared folded as a search folds a name (accents, ligatures, capitals), each in the singular by dropping a last `s` or `x` from a word of more than three letters, and the little words of French (`a`, `au`, `aux`, `avec`, `d`, `de`, `des`, `du`, `en`, `et`, `l`, `la`, `le`, `les`, `pour`, `sans`) are left out of both.
+- When several icons match, the one matched by the earliest word of the name wins; among those, one whose keywords the name holds all, then the one that matches the most of them, then the first of the catalogue. "Pain au chocolat" gives the pain au chocolat and not the bread, "Sucre d'orge" the sucre d'orge, "Thé vert" the tea in leaves.
+- An article whose name suggests no icon takes its type's: `wheat` for an ingredient, `package` for packaging, `the` for a product resold as it is, the icons the screens give the types.
+- The icon is changed through the field `icon` of `change_article`, the command and the MCP tool, rather than by a command of its own named `change_article_icon`: one change of an article is one entry of the journal, whatever its fields. A new name keeps the icon.
+- The migration adds the column, null for the articles kept before it; the application gives each the icon its name suggests, or its type's, as it opens the database after its migrations and as an import brings an export to the current schema, since the lexicon is Rust's and not SQL's. It is not journaled: no person changed the article.
+- Activité says a change of the icon on the line "Icône", each icon by its French name.
+
+### The hues and icons of a category
+
+Claude's calls, 2026-12-04, for CPT-25.8; Bram can reverse each.
+
+- The table of P-10 is applied as written: every colour and every icon keeps its key, `layers` the one icon outside the catalogue. The migration (0014) only widens what the table `category` accepts.
+- The table keeps checking the colour, now one of eight, and no longer checks the icon: the application checks it against the catalogue it was built with, as it does the icon of an article. A check listing the 171 keys would have to be rewritten by a migration at each change of the catalogue.
+- SQLite changes no constraint, so the migration rebuilds the table. A recipe's category is set aside and given back around the drop of the old table, rather than turning the foreign keys off: that cannot be done inside the transaction of a migration, and a foreign key broken by the drop counts even when its check is deferred.
+- On the wire the icon of a category is a text, the key, rather than an enum of 172 names; the interface draws a key it does not know as the layers. The form of a new category still offers the eight icons of before, until the grid of the catalogue (CPT-25.18, CPT-25.24).
+
+### The icon of a recipe
+
+Claude's calls, 2026-12-04, for CPT-25.9; Bram can reverse each.
+
+- A recipe given no icon takes the one its name suggests, by the lexicon of the articles, or else its category's, which may be `layers`, or else, in no category, the chef's hat (`chef-hat`, "Toque"), the icon of the catalogue that says a recipe.
+- A recipe can be created in a category: `create_recipe`, the command and the MCP tool, takes `categoryId` and `icon`, so that the icon of its category is known at its creation. A category given that no one has is refused (`unknown_category`). The example data creates each recipe in its category rather than creating it and then putting it in one.
+- The icon is changed through the field `icon` of `change_recipe`, as for an article, rather than by a command of its own: one change is one entry of the journal. A new name or a new category keeps the icon.
+- A copy keeps the icon of its original rather than the one its name suggests: the name of a copy is that of its original with a number, and an icon chosen by hand would otherwise be lost. A recipe from a draft takes the one its name suggests, or its category's.
+- The migration (0015) adds the column, null for the recipes kept before it; the application gives each its icon as it opens the database after its migrations and as an import brings an export to the current schema, without a journal entry.
+
+### The counts of the sidebar
+
+Claude's calls, 2026-12-04, for CPT-25.10; Bram can reverse each.
+
+- `read_sidebar` answers every category, in its order, a category without a recipe included with `0`, so that one just created can be reached from the sidebar; the chips of the list of recipes keep only the categories that hold a recipe. The recipes in no category have no entry.
+- "À compléter" is always answered, `0` for none; whether the sidebar shows it then is the screen's choice (CPT-25.16).
+- A count is a number alone, written as the chips write theirs (`12`), without its noun: the sidebar puts it beside the name of its entry.
+- The read reuses the reads of the lists (the recipes with their material costs, the articles, the suppliers) rather than counting in SQL: the counts are those the lists show, "À compléter" depending on the costs. The interface is to ask it again after each write, from the screens of the sidebar.
+
+### The count of each actor of Activité
+
+Claude's calls, 2026-12-04, for CPT-25.11; Bram can reverse each.
+
+- The count of an actor is the number of its entries in the journal, each a change the page lists, written as a number alone (`5`); the system, one actor on every station, counts its entries on all of them.
+- `JournalActors` gives each actor as `{ actor, countShown, hue }`, the actor as a change says it, rather than adding the count and the hue to `JournalActor`: a change says its actor without a count.
+- The hue of a badge follows the kind of the actor: `slate` for the person of any station (P-20), `blue` for an assistant, `grey` for the system, as the table of the badges of Prune A gives them.
+- The port of the journal answers each actor with its count in the same read (`ActorWithItsEntries`), one `GROUP BY` on SQLite. The Activité page keeps its chips without a count until its screen (CPT-25.22).
+
+### A day typed in French
+
+Claude's calls, 2026-12-04, for CPT-25.12; Bram can reverse each.
+
+- The kernel reads a day typed in French (`typed_day`): `30 nov. 2026`, `30 novembre 2026`, `30/11/2026`, `30/11`, `30 nov.`, with or without the full stop of an abbreviation, `1er` for the first, whatever the accents and the case of its letters, `fév.`, `févr.` and `février` alike. A day without its year is of this year at the venue. A year is written with four digits: `30/11/26` is refused rather than guessed.
+- The form of the wire, `2026-11-30`, is still read, so the assistant's tools and every caller that sends it keep working.
+- A text no day is read from is refused on the field of the day with the reason `not_a_day` and the sentence "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11."; a day read but out of range keeps its sentence of before.
+- The prices of an offer answer `todayShown` (`30 nov. 2026`), which the field of the day holds, beside `today` as the wire writes it.
+
+### An article created with its first offer
+
+Claude's calls, 2026-12-04, for CPT-25.13; Bram can reverse each.
+
+- `create_article` takes an optional `firstOffer`: its supplier, its pack as typed, the name of the pack, and the amount of the pack before tax as typed. The amount is optional too: an offer can be created without a price, as today. The price is dated today at the venue; another day is set on the article's page.
+- The article, its offer, which becomes its preferred one as any first offer, and its price are written in one unit with their three entries in the journal, through the work each use case already does in a unit (`create_article_with_an_offer` in Purchasing). A refusal in the unit, an unknown supplier or a name taken, undoes all of it.
+- A refusal of the offer names its field as the form of an offer does (`packSize`, `packSize.value`, `packName`, `amount`); a supplier no one has keeps its kind `unknown_supplier`, the sheet choosing it from a list.
+- The MCP tool `create_article` does not take a first offer: the assistant adds an offer with its own tool.
+
+### The export and the import from a page
+
+Claude's calls, 2026-12-04, for CPT-25.14; Bram can reverse each.
+
+- `start_export` and `start_import` start what the items of the menu start, the same function each, and answer once started: the panels and the dialogs that follow stay the shell's, modal on the window, and the page asks `read_last_export` again once the export is said done.
+- The last export is kept in a file of the folder of the data, `last-export.json` beside `comptoir.db`, rather than in the database: it says what this station wrote, so an export does not carry it and an import does not replace it.
+- Only an export written is kept: one cancelled or refused leaves the last one as it was. A file that could not be kept does not fail the export, already written.
+- `read_last_export` answers the day at the station written (`2 déc. 2026`), the file whole and its name alone, or nothing before the first export.
+
+### The search of "Aller à…"
+
+Claude's calls, 2026-12-04, for CPT-25.15; Bram can reverse each.
+
+- `search_everything` answers three groups, in this order: Recettes (the categories found after the recipes, as Prune A draws them, since 2026-12-04: "The gaps of the redesign follow the recommendation"), Articles, Actions, each kept only with a result. A name is found when it holds the text anywhere, whatever its accents, its ligatures and its capitals, as the searches of the lists find it; the names that start with the text come first, then the others, each part in the order of French. A group of recipes, of categories or of articles keeps its first six; every action found is kept.
+- The detail of a recipe is its material cost per unit (`3,74 € / pièce`), preceded by `au moins` when it misses something; of a category, `catégorie, 4 recettes`; of an article, its unit price (`0,28 € / pièce`), or `sans prix`. An action has no detail but its keys (`⌘N`), `null` when it has none.
+- The actions are those that need no page open: Nouvelle recette (⌘N), Nouvel article (⇧⌘N), Nouveau fournisseur, Exporter les données…, Importer des données…, Réglages… (⌘,), their keys read from the menu bar since CPT-25.27; Nouvelle catégorie is not among them, no screen creating a category but from a recipe (since 2026-12-04, as above). "Saisir un nouveau prix", which the mockup shows, needs an article: it is in the menu Article since CPT-25.27. A result says what it opens or runs (`found`: a recipe, a category or an article by its identifier, or an action by its key); the interface does it.
+- An empty text answers the five recipes changed last, read from the journal (the latest entries of the kind `recipe`, each recipe once, those deleted left out), the latest first, then every action. A change of a component or of a step does not count: their entries name the component or the step, not its recipe.
+
+### The list of recipes
+
+Claude's calls, 2026-12-04, for CPT-25.16; Bram can reverse each.
+
+- The sub-entries of Recettes are given to the sidebar by the list of recipes, which reads `read_sidebar` once its own read answered and again with it after a removal is sent; they leave with the list. A list not loaded shows none, as the mockup draws it, and the page of a recipe shows Recettes without them until its screen (CPT-25.17).
+- A sub-entry leads to the home page with a parameter, `/?categorie=<id>` or `/?a-completer=`, so that the group shown has its address and the history; Recettes leads to every recipe. The search typed stays when another group is chosen.
+- "À compléter" shows in the sidebar while a recipe is to complete, or while it is the group shown, its dot in the hue of the badge of an incomplete cost; a category without a recipe keeps its entry with `0` (CPT-25.10).
+- The group "À compléter" holds the recipes whose material cost is incomplete, in the order of their categories, each card in the hue of its own category; such a recipe shows in its category too, as the counts of the mockup imply (its sections hold more cards than the 17 recipes). Its count ("1 recette") is written by the catalog from the number of its cards, the core writing none for it; the count of each category stays the core's.
+- A category chosen shows its section alone, without "À compléter"; "À compléter" chosen shows that section alone, read with the filter `toComplete`.
+- Where M2 puts the margin rate, the card of an incomplete recipe says "incomplet" in the tone of a warning, as the mockup draws it, and a complete one says nothing. Its foot is "Au moins : " and what the cost misses, the words the core writes before such a cost (`atLeastShown`) and what it misses (`missingShown`), the first letter made a capital by the stylesheet; the cost is the core's figure per unit, its unit written by the core with its slash (`/ pièce`), which `RecipeCard` now takes as written (`per`). A recipe in no category has a grey stripe and badge; an icon this version does not draw is the chef's hat.
+- The search shows ⌘F in its field; the key itself comes with the menus (CPT-25.27, "Rechercher ⌘F"). What it keeps is said in a polite live region, shown to the eye only when no recipe matches or when the list could not be read again.
+- A recipe created while a category is shown is created in it (`categoryId` of `create_recipe`), its icon then the category's when its name suggests none.
+- The empty state shows the badges of the categories, the first five in their order, or the chef's hat in grey with no category; the sentence of the mockup (P-21); "Nouvelle recette" and "Importer des données…", which calls `start_import` and says under the buttons when the import does not start; then the one step of M1, "Les articles et leurs prix" ("Achats, Articles"), whose "Commencer" opens Articles. The toolbar says "Aucune recette" and holds no search.
+- The list not loaded is an `EmptyState` in an alert, its red badge, its title and "Réessayer", "Nouvelle recette" staying in the toolbar as drawn; `EmptyState` takes its sentence as optional for it.
+- The sheet of a new recipe is 480 wide, with the fields of before; Rendement, Unité and "Nom d'une pièce" share three equal columns, and the hint stays "Au pluriel, comme parts ou entremets.", shared with the page of a recipe, where the mockup says "Au pluriel". It opens empty each time.
+- What opens from a control of a `Sheet`, the list of a select, opens inside the sheet: outside it, the list was out of the sheet's hold on the focus, which refused a press on an option, and out of reach of assistive technology under the modal sheet.
+
+### A value edited in place, as Prune A draws it
+
+Decided by Bram on 2026-12-04, asked whether the dotted line kept under a value edited in place was planned: "Oui, retire-le et suis Prune A, je veux du iso maquette, s'il y a un décalage, je tranche".
+
+- A value edited in place (`InlineField`) and a text that opens a popover (`TriggerLook.Text`) are drawn as their text alone, as the mockups of Prune A draw them: no dotted line. Under the pointer the value shows a ground (`--track`), focused it shows the ring; a text that opens a popover takes the colour of the title under the pointer. A refusal keeps its red line under the value.
+- Every screen is drawn as its mockup. A difference a ticket cannot avoid is put to Bram, who decides it; it is not a Claude's call.
+
+### The recipe page and its inspector
+
+Claude's calls, 2026-12-04, for CPT-25.17; Bram can reverse each.
+
+- A screen of the routes says it is split (`isSplit`): the shell then gives it no `Content` of its own, and the screen lays out its `Split`, its `Content` and its `Inspector`. The page of a recipe and its sheet are split; the sheet keeps one `Content` until its own ticket.
+- The toolbar holds the name of the recipe as a field edited in place, in the title; a name refused says why beside it, as before. Its subtitle is the category and the batch, each a text that opens its popover: the category opens the picker of before until CPT-25.18, the batch the yield. `TriggerLook.Text` is new in the toolbox for them, a text underlined with dots, 24 high. The badge is the icon of the recipe in the colour of its category, grey without one.
+- The page of a recipe reads `read_sidebar` and gives Recettes its sub-entries, its category the current one; it reads it again when the category, the incompleteness or the categories change. "À compléter" shows while its count is not `0`.
+- A component whose cost is missing says "Sans prix" or "Sans conversion" in the tone of a warning in place of its cost, where the mockup writes "manque": the reason already written by the core is kept.
+- The inspector holds "Coût matière": the figure per unit, or, when the cost is incomplete, a callout titled with the core's `atLeastShown`, its first letter made a capital by the stylesheet, its explanation and one line per article missing, each with "Donner un prix", which opens the article whatever the reason (no price or no conversion). The bar of the cost and its legend stay. "Les temps" shows the totals as the one text the core writes (`stepTotals`), or a sentence when no step has a time. The parts of M2 (labour, channels, the full cost) are not drawn.
+- The count of the steps is the number of the last step. A step is moved by its grip with the pointer as with the keys: `StepRow` of the toolbox now takes a drop (`onDrop`), its grip following the pointer.
+- The adder of a step is the last row of the list, its keys ⇧⌘E shown; the keys of the menu of the recipe (⌘D, ⌘⌫) are shown before the menus that bind them (P-4, as ⌘F in CPT-25.16). The menu of the recipe has no icons and no tone of danger, as drawn.
+- The banner of a component removed says "Beurre doux retiré de la recette" (for example), the words of the mockup (P-21).
+- A `Figure` writes a space between its value and its unit, so that its text reads "0,77 € par pièce"; nothing changes to the eye.
+
+### The adder and the category of a recipe
+
+Claude's calls, 2026-12-04, for CPT-25.18; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- A proposal of an ingredient answers the key of its article's icon (`icon` of `IngredientProposal`), as a proposal of a recipe already did: the adder draws the icon of each article (redesign, section 5).
+- The badge of an article proposed is its icon in the hue the catalogue gives that icon, its type's for a key this version does not draw; a recipe proposed has its own icon in the hue of its category, grey in none, as its line on the page has. `packages/ui` gives the hue of a key (`hueOfIcon`) and the icons of a group of the catalogue (`iconsOfTheGroup`).
+- `ProposalField` takes Prune A's look for both its screens, the adder and the line of a draft read from a photo: a value and keys at the end of a proposal, a bare icon in place of a badge, a line above the list and the hints of the keys at its foot.
+
+### The gaps of the adder and the category with their mockups
+
+Decided by Bram on 2026-12-04, asked about the nine gaps of CPT-25.18 with each recommendation: "Oui, toutes".
+
+- The row that creates an article stays under the proposals, whatever they are, so that "Citron" can be created beside "Citron jaune"; the mockup draws it only when nothing matches.
+- The menu of the units names them whole ("Gramme"), where the mockup writes "g".
+- A new article's badge is the wheat of an ingredient, its icon unknown until it is created; the mockup draws a leaf.
+- The category is a chip of the toolbar, as the mockup of the category and redesign 2.2 draw it, not the text of the subtitle the mockups of the adder still show.
+- The chip is filled with the accent while its popover is open, as the mockup draws it (`packages/ui`, the trigger drawn as a chip).
+- The popover opens from the chip's left edge.
+- The row of the current category keeps its pencil beside its check, so that it can be renamed.
+- The grid of icons shows every icon of the group until the core's search of the icons proposes eight (CPT-25.24).
+- Escape or leaving the field empty puts the adder's row back at rest; ⇧⌘A is shown and bound with the menus (P-4).
+
+Decided by Bram on the same day, asked whether a square badge in a pill chip stays as the mockup draws it: "Rond dans les puces". The badge of a chip is a circle; everywhere else it keeps its square, as the Prune A mockup now draws it (`Chip`, its badge `round`, on design/idea-nutrition).
+
+### Articles and their inspector
+
+Claude's calls, 2026-12-04, for CPT-25.20; Bram can reverse each.
+
+- The unit price of an article and of an offer is also written apart, as a table or a figure draws it: its amount (`amountShown`, `9,40 €`), the word of its reference unit (`referenceUnitShown`, `kg`) and its day as a line writes it beside a price (`sinceBeside`), without its year when it is of the year of today at the venue (`12 nov.`), whole otherwise (`8 sept. 2025`). The interface joins them and computes nothing (kernel `shown_reference_unit`, `shown_day_beside`).
+- `read_article_uses` also answers how many recipes use the article, written (`recipesShown`, `6 recettes`), which the inspector says; the interface reads it beside the article and its offers.
+- Articles is one element at `/achats` and at `/achats/articles/:id`: a row chosen, by the pointer or the arrows, replaces the address, so the back button leaves Articles rather than walking the rows. An address that names an article the list does not hold, one just created, reads the list again once.
+- A change in the inspector that the row of the article shows (its name, its type, its offers, its prices, its deletion) reads the list again; the inspector is keyed by the article, so another row reads its article afresh.
+- The sub-entries of Achats are given to the sidebar by each of its two screens, which reads `read_sidebar` once its own list answered and again when its count changes; Fournisseurs keeps its screen without the tabs, which the sidebar replaces.
+- A point of `PriceChart` that carries an action draws it over the drawing, a button in a target of 40 points whose mark shows under the pointer, with the focus and while open: the drawing stays an image, its controls apart and named (`actionsLabel`).
+
+### The states of an article and its new sheet
+
+Claude's calls, 2026-12-04, for CPT-25.21; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- "Supprimer l'article" first reads what uses the article (`read_article_uses`): recipes or offers keep it, said in the sheet; otherwise the article is hidden behind its banner and Articles opens at `/achats`, the deletion sent once the banner closes, is replaced or Articles is left, as a recipe is (CPT-07.12). A deletion the core refuses once sent brings the article back, the banner saying why.
+- The sentence of the sheet takes its form from the number of recipes listed (`Cette recette l'utilise.`, `Ces 6 recettes l'utilisent.`), the count itself the core's (`recipesShown`).
+- A `Sheet` of `packages/ui` may have no trigger, for a sheet opened from an entry of a menu: the focus goes back to what had it when the sheet opened.
+- A `Field` of `packages/ui` takes what its value is counted in after it (`after`, "€"), drawn at its end and not part of the value, which the core reads without it.
+- The amount of a price is refused with the mockup's sentence ("Une virgule avant les centimes, comme 9,40.") when the core says it is ambiguous, in the new price, in the correction of a point and in the first offer of a new article; any other refusal keeps its sentence.
+- A point of the chart sends its amount with "Enregistrer" or Enter and closes once the core kept it; leaving it puts a refused amount back.
+- The sheet of a new article sends its first offer only when a supplier is chosen; a pack or a price typed without one is refused on the supplier before anything is sent. The unit of the pack is the unit the article is dosed in until another is chosen.
+
+### Suppliers and Activité on Prune A
+
+Claude's calls, 2026-12-04, for CPT-25.22; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- Fournisseurs is a screen of its own at its path, split (`isSplit`): its list in its `Content`, the supplier selected in its `Inspector`. It reads `read_sidebar` once the suppliers are listed and again when their number changes, and gives Achats its sub-entries, Articles and Fournisseurs with their counts, Fournisseurs current; a count of `0` is not shown. The screen of the articles keeps its tabs, the tab Fournisseurs leading to that screen, until its own ticket (CPT-25.20).
+- `ListRow` takes `onSelect`: the whole row is then a button, `aria-current` on the one selected, which holds no control of its own; and `isWrapped`, a title and a subtitle that wrap and keep a line break rather than end in an ellipsis, as a long word broke in a line before (CPT-23.17) and as a note keeps its lines (CPT-06.6). `EventRow` takes `isWrapped`, the moment of its time (`dateTime`, a `time` element) and an `id` that a script may focus; a row's badge takes a `label` for assistive technology ("Poste", "Assistant", "Système").
+- `JournalActors` writes every entry counted (`countShown`), the count of the chip Tout, the sum the core makes of its actors' counts.
+- A sentence of the journal is said by the catalog up to its object, then the name of its object, which `EventRow` draws bold: the object of each kind of change is named by the screen (`said-change.ts`), its name written by the core.
+
+### A recipe from a photo on Prune A
+
+Claude's calls, 2026-12-04, for CPT-25.23; Bram can reverse each. Where the screens differ from their mockups, the gaps are asked of Bram, not decided here.
+
+- The sheet of a recipe from a photo keeps its own address, `/recettes/depuis-une-photo`: the list of recipes is the screen there too, the sheet open over it, so that the menu Fichier (⇧⌘N), the history and the tests reach it as before. Annuler and Escape cancel the reading and go back to the list.
+- `Sheet` of `packages/ui` may draw no trigger: an owner opens it from a control of the page (`opener`), which takes the focus back, as "Nouvelle recette" does once its menu opened a sheet; a sheet longer than the window scrolls inside; a sheet 980 wide (`SheetWidth.Wide`) holds a photo beside what was read. `Menu` gives its button to its owner (`triggerRef`) and draws a separator before an entry that asks it (`isSeparated`).
+- A line of a draft answers the key of its icon: an article's own, a recipe's own with its category, and for a new ingredient the icon the core will give the article once created, the one its name suggests or the wheat of an ingredient. A name typed in the proposals of a line keeps the wheat, its icon unknown until the core creates it, as in the adder.
+- A quantity of a line is edited in place (`InlineField`) and kept when Enter is pressed or the focus leaves it, as every value edited in place; the count of the lines to review follows it then.
+
+### The gaps of the redesign follow the recommendation
+
+Decided by Bram on 2026-12-04: "Pour le moment on va suivre ta reco et je les relirai lors de la recette complète pour potentiellement revenir dessus mais il me faut les screenshots des 2 pour chaque point dans un artefact dédié stp. Et tous les futurs seront traités de la même manière". A gap between a screen of milestone UI and its Prune A mockup is no longer asked of Bram: the ticket follows Claude's recommendation and adds the gap to the registry `tickets/25-interface-on-prune-a/gaps.md`, with the mockup and the screenshot of what was built. A page shows each gap with both images side by side, republished as the registry grows, and Bram reviews every gap at the acceptance of the milestone, where he may reverse any. A recommendation that calls for work (a field the core does not carry, a word of the lexicon) is done in the ticket it names. This replaces, for the redesign, the rule that every gap goes to Bram.
+
+### The icon chosen by hand
+
+Claude's calls, 2026-12-04, for CPT-25.24; Bram can reverse each. Where the screens differ from what Prune A draws, the gaps are listed in evidence/25.24.md, not decided here.
+
+- The core's search of the catalogue is a command of its own, `search_icons`, which answers the first eight icons `comptoir-icons::proposed` gives a text, each by its key and its French name: the icon the text suggests as a name, then those of whom a word of it is a keyword, in the order of its words, then those a search of the whole text finds; an empty text answers the first eight of the catalogue. The interface draws each in the hue the catalogue gives it and leaves out a key this version does not draw.
+- While nothing is typed the grid asks the search with the object's name, the first icons of the catalogue after its own up to eight; the form of a new category asks it with the name typed, the first icons of its group after them up to eight, the first eight of its group while no name is typed. A new category takes the first icon offered until one is chosen by hand, and again the first when the one chosen is no longer offered.
+- The icon the object has is marked in the grid (`aria-current`, the selected ground) and highlighted when the search answers it.
+- The icon chosen is written through the field `icon` of `change_recipe` and `change_article`, as decided for CPT-25.7 and CPT-25.9: no command of its own. The icon the object already has, chosen again, sends nothing.
+- `packages/ui` gains a trigger drawn as a badge (`TriggerLook.Badge`), its square and its icon, named by its owner (`Icône : Tartelette`), and the `Toolbar` takes such a control in place of its badge. `iconChoiceOf` gives an icon of the catalogue by its key, with its name and its hue.
+- The popover of the icon is one component of the web application (`apps/web/src/recipes/icon-picker.tsx`), which the head of the inspector of an article uses too: it holds `IconSearch` of CPT-25.4, the field keeping the focus, the arrows moving the tile highlighted and Return choosing it.
+- A search that answers no icon, or that the core does not answer, says "Aucune icône ne correspond." in the grid's place; a choice the core refuses or does not answer is said in the popover, which stays open.
+
+### "Aller à…", its palette
+
+Claude's calls, 2026-12-04, for CPT-25.25; Bram can reverse each. Where the screen differs from its mockup, the gaps are asked of Bram, not decided here.
+
+- ⌘K is read by the frame from the keys of the window, on every screen, until the menus (CPT-25.27) give it an item. The palette is mounted while it is open and unmounted to close; what had the focus as it opened stands for its trigger in the layer of the popups and takes the focus back, the palette itself standing for it when nothing had the focus.
+- The core is asked at once for the empty text as the palette opens, then once the typing rests, as the lists are (`useAskedListing`); an answer to an earlier text that arrives late is dropped.
+- A result of the search carries the colour of its category (`colour` of `SearchResult`): a recipe's badge takes the hue of its category, as everywhere else, which the interface could not read from the result alone.
+- A result chosen gives back its key, what it opens or runs; the frame opens the page of a recipe, of an article, or the list of recipes on a category, or runs the command: Nouvelle recette and Nouvel article or Nouveau fournisseur open their screen on the creation (a state of the navigation, `creationAsked`), Réglages… opens the Réglages, Exporter and Importer call the shell's commands as the menu does.
+
+### The dark appearance
+
+Claude's calls, 2026-12-04, for CPT-25.26; Bram can reverse each.
+
+- The dark values apply on a screen alone (`@media screen and (prefers-color-scheme: dark)`): the printed sheet stays on the light values in a Mac in dark. `color-scheme: light dark` is said by the page (`index.html`), each theme then naming its own.
+- The setting is kept as one word in the file `appearance` of the folder of the data, as `last-update-check` and `last-export.json` are, and applied app-wide at start with `AppHandle::set_theme`, before the window is made, so the window never opens in the other appearance. The ground of the window follows the theme at start and on every `ThemeChanged`.
+- The commands `read_appearance` (the appearance chosen, and whether it may be chosen on this Mac) and `choose_appearance` (applied at once, then kept) are given to the main window until the window Réglages (CPT-25.28) takes them. A choice that cannot be written still applies until the application quits, said by the new kind of error `preference_not_kept`.
+- On macOS 10.13 the setting answers `choosable: false` and whatever was kept is not applied: the window follows the system, which is light there.
+- Every screen is checked by axe and kept in light then in dark by the one function that keeps screens (`checkAndKeepScreenIn`), for the journeys and the component tests alike.
+
+### The menus and the right click
+
+Claude's calls, 2026-12-04, for CPT-25.27; Bram can reverse each. Where the menus differ from their mockups, the gaps are in the registry (`tickets/25-interface-on-prune-a/gaps.md`, G-25.27-1 to 11), not decided here.
+
+- Every item of the application's own, but the export and the import, which the shell runs itself, sends the window one event, `comptoir:menu-item`, with the id of the item as its detail (`menu::MENU_ITEM_EVENT`); the three events of Réglages, Nouvelle recette and the photo go. The window runs what the screen shown does for the item: a screen says so while it is mounted (`useMenuItem` of `apps/web/src/shell/menu-events.tsx`), the one mounted last winning; an item no screen does is left alone.
+- The items that wait for a screen are Imprimer la fiche technique…, Ajouter un composant, Ajouter une étape, Saisir un nouveau prix…, Dupliquer, Supprimer, Rechercher and Fiche technique ou édition: built greyed, they are enabled by the command `enable_menu_items`, which the window sends with the actions that apply each time that set changes (`ScreenAction`). The others always apply. A menu Tauri could not change, or a context menu it could not show, is logged, not said on the screen.
+- ⌘K is now the shortcut of "Aller à…" in Fichier: the frame no longer reads it from the keys of the window (CPT-25.25).
+- "Nouvel article" takes ⇧⌘N, as P-4 and the mockup give it, and "Nouvelle recette depuis une photo…" takes ⌥⌘N, the keys of "Nouvelle fenêtre" in the mockup, which P-8 leaves out; the menu of Nouvelle recette in the list says ⌥⌘N too (G-25.25-7, G-25.27-2). "Saisir un nouveau prix… ⌥⌘P" is in a menu Article, greyed but on an article whose preferred offer takes a price, where it brings the focus to the amount (G-25.25-2).
+- The keys "Aller à…" shows beside an action are read from the menu bar (`menu::keys_of`), so the palette and the menu say the same keys.
+- The right click on a recipe card is a native menu built by the shell from its description (`menu::recipe_card_menu`) and shown by the command `open_recipe_card_menu` under the pointer (Tauri's `Window::popup_menu`), rather than by `Menu.popup` of the JavaScript API: the window gives the categories, and the item chosen comes back as the event of the menus, which the stage of the component tests can send. "Changer de catégorie" lists every category of the sidebar, the recipe's own checked; choosing it again sends nothing. Imprimer la fiche… opens the sheet, which prints once it shows, as the item of Fichier does from the editing.
+- WebKit's own menu is kept from every right click on the window but in a field (an input, a text area or what is editable), where Couper, Copier and Coller stay.
+- About shows "Version" and the version of `Cargo.toml`, the build between parentheses, and the copyright, `bundle.copyright` of `tauri.conf.json` ("© 2026 Bram van Osta", P-21), which `build.rs` reads. The build is the abbreviated commit the application is built from, read by `build.rs` from git (`COMPTOIR_BUILD`): the application has no build number of its own; outside a repository About shows the version alone.
+- The stage of the component tests answers `enable_menu_items` to every screen (`answerEveryCall`), having no menu bar; a test that reads what a screen told answers the call it expects after it.
+
+### The window Réglages
+
+Claude's calls, 2026-12-04, for CPT-25.28; Bram can reverse each. Where the window differs from its mockups, the gaps are in the registry (`tickets/25-interface-on-prune-a/gaps.md`, G-25.28-1 to G-25.28-10), not decided here.
+
+- The window is the second of `tauri.conf.json`, label `settings`, `create: false`, on the route `/reglages` of the same built interface (Tauri serves `index.html` for a path it has no file for), 600 by 520, not resizable, its title bar in overlay as the main window's. The shell builds it on "Réglages…" (⌘,) and on the command `open_settings`, which "Aller à…" calls from the main window, and brings it to the front when it is open: one window at most. The item is the shell's, as the export and the import are: it is not sent to the main window as the other items of CPT-25.27 are (`menu::is_sent_to_the_window`).
+- Its capability, `capabilities/settings.json`, grants only what its panes call: the appearance, the folder of the data, the last export, the export and the import, the entry of the local MCP server, the actors and the changes of the journal, and IA1's three commands of the key, and the drag of its toolbar. The main window loses the appearance, the last export and the key, which only Réglages calls, and keeps the reading of the settings of the assistant, which its "Nouvelle recette" asks.
+- The folder of the data is written by the shell from the home folder (`~/Library/Application Support/…`, `read_data_folder`) and shown in the Finder by `open -R` (`show_data_folder`), without a plugin, as P-2 asked.
+- The entry to paste into an assistant is written by the shell (`read_assistant_entry`): the server `comptoir` started by `comptoir-mcp` beside the binary that runs, its path written as JSON. "Copier" asks the shell to put that same entry on the pasteboard by `pbcopy` (`copy_assistant_entry`): the page gives no text to copy, so the command copies nothing else, and no plugin is added.
+- A request macOS does not carry out (the Finder, the pasteboard) answers the new kind of error `system_refused`, its message the interface's own.
+- The export and the import started from Réglages attach their dialogs to Réglages when it is in front, to the main window otherwise. The pane Données reads the last export again each time its window comes back to the front, which it does once the dialogs of an export are closed.
+- "The last change an assistant made" (P-13) is read by the pane from the journal with the commands of Activité: the first assistant among the actors, the latest to act first, then the first change of its page, said as "Dernière modification : Aujourd'hui, 14:12" from the day and the time the core writes.
+- The tabs of the toolbar are a look of the `Tabs` of `packages/ui` (`TabLook.Toolbar`), an icon above each label; the icon `database` joins the package for Données. The component tests of a screen take the size of its window from its line in `stage.ts`, the window Réglages kept at 600 wide.
+
+### Updates in the background
+
+Claude's calls, 2026-12-04, for CPT-25.29; Bram can reverse each. Where the screens differ from their mockups, the gaps are in the registry (`tickets/25-interface-on-prune-a/gaps.md`, G-25.29-1 to G-25.29-8), not decided here. They replace, for the offer of an update, the native dialog of CPT-18.8 ("Updates inside the application"): its alert at start and its buttons are gone; the feed, the comparison of versions, the refusals, the signature, the TLS of the updater (`tls_backend_rustls` with the bundled roots of `webpki-root-certs`), the timeouts and the start again under the same Dock tile are kept.
+
+- The updates in the background are one object of the core, `updates::UpdatesInBackground`, beside the port `Updater`: where they stand (not checked, checking, up to date, an update found, an update downloaded, a failure with its refusal), when the feed was last read at the station, and the archive downloaded, held in memory until it is installed. The shell keeps it as the application's state with the plugin's updater (`DesktopUpdates`), so that what is installed is what was downloaded and verified, without a second read of the feed. One check at a time: a check asked while one runs answers where they stand.
+- At start the feed is read when the build is a release, "Rechercher automatiquement" is on and no check ended today with the running version as the newest; an update found is downloaded at once, its signature verified, without a dialog, and the card shows once it is downloaded. A check is recorded once it ended with no update or with the update downloaded: the file `last-update-check` of the folder of the data now keeps the day, the time at the station and the newest version (`2026-12-03 09:00 0.1.0`, an example), so that a start the same day after the install reads no feed, and one whose install did not happen reads it again. A file of CPT-18.8, a day alone, reads as no check.
+- "Rechercher automatiquement" is a preference of the station kept by the shell as one word, `on` or `off`, in the file `automatic-update-check` of the folder of the data, as the appearance is: on until it is turned off, never journaled nor exported. Off, no check runs at start; "Rechercher maintenant" and "Rechercher les mises à jour…" still read the feed. A development build reads no feed, asked or not.
+- The update downloaded is installed when the application quits, on Tauri's `RunEvent::Exit`, the run loop waiting for it (`DesktopUpdates::install_at_quit`); the application is not started again. "Redémarrer" and "Installer et redémarrer" install it at once and start the application again by the relaunch of CPT-18.8; the archive is taken before it is installed, so the quit that follows installs nothing. An update found and not downloaded yet is downloaded first. A failure of the install is said in the dialog of CPT-18.8, its title and its reason, and becomes where the updates stand; a failure in the background goes to the standard error and to the pane.
+- The window of the notes is the third of `tauri.conf.json`, label `update`, `create: false`, on the route `/mise-a-jour`, 540 by 262, not resizable, its close alone lit, one at most as Réglages. It opens on "Nouveautés" (`open_update_notes`) and on "Rechercher les mises à jour…", which the shell runs itself (`menu::is_sent_to_the_window`): it opens the window, then reads the feed, and the window says the check under way, then its outcome. "Plus tard" and "OK" close it (`close_update_notes`); its capability, `capabilities/update.json`, grants only those, the read of the updates, the install and the drag.
+- Every window is sent the event `comptoir:updates` (`updates::UPDATES_EVENT`) at each change of where the updates stand, and reads them again: the main window the update ready (`read_update_ready`, for the card), Réglages and the window of the notes where they stand (`read_updates`). The main window is granted the update ready, the install and the window of the notes; Réglages the read, the check now (`check_for_updates`, which answers once the check ended), the setting (`choose_automatic_update_check`) and the install. The stage of the component tests answers `read_update_ready` with no update to every screen, as `enable_menu_items`.
+- The core writes the time of the last check as a sentence ends with it: `aujourd'hui à 09:00`, `hier à 18:30`, `le 28 nov. à 07:05`, the year when it is not this one; the notes of the feed one news a line, without the marks of a list (`updates::notes_of`).
+- The card sits in a slot of its own at the foot of the `Sidebar` of `packages/ui` (`foot`), under the entries, which stay a navigation alone; the icon `refresh-cw` of Lucide joins the icon package as `RefreshIcon`, for the card and the tab Mises à jour, as the mockups draw it.

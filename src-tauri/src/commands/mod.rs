@@ -3,27 +3,36 @@
 //! command beside it, behind the feature `desktop`, only gives it the application's state.
 
 mod about;
+mod appearance;
 mod articles;
 mod assistant;
 mod categories;
 mod component_proposals;
 mod components;
 mod costs;
+mod exports;
+mod icons;
 mod input;
 mod journal;
 mod journal_said;
+mod menus;
 mod offers;
 mod photo_reading;
 mod purchase_prices;
 mod recipe_draft;
 mod recipe_list;
 mod recipes;
+mod search;
+mod settings_window;
 mod sheet;
+mod sidebar;
 mod steps;
 mod suppliers;
 mod unit_prices;
+mod updates;
 
 pub use about::{StationSource, about_inner};
+pub use appearance::{choose_appearance_inner, read_appearance_inner};
 pub use articles::{
     change_article_inner, change_article_on_its_page_inner, create_article_inner,
     delete_article_inner, list_articles_inner, list_shown_articles_inner, read_article_inner,
@@ -47,7 +56,10 @@ pub use components::{
 pub use costs::{
     list_recipe_costs_inner, read_recipe_cost_inner, read_recipe_cost_on_its_page_inner,
 };
+pub use exports::read_last_export_inner;
+pub use icons::{ICONS_PROPOSED, search_icons_inner};
 pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inner};
+pub use menus::{enable_menu_items_inner, open_recipe_card_menu_inner};
 pub use offers::{
     add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
     list_offers_of_article_inner, list_shown_offers_of_article_inner,
@@ -66,13 +78,19 @@ pub use recipe_draft::{
     DraftCreationPorts, KnownToADraft, create_recipe_from_draft_inner, draft_of_a_sheet_inner,
     draft_shown, known_to_a_draft,
 };
-pub use recipe_list::list_shown_recipes_inner;
+pub use recipe_list::{list_shown_recipes_inner, recipes_counted_inner};
 pub use recipes::{
     change_recipe_inner, change_recipe_on_its_page_inner, create_recipe_inner, delete_recipe_inner,
     duplicate_recipe_inner, list_recipes_inner, read_expanded_recipe_inner, read_recipe_inner,
     read_recipe_on_its_page_inner, read_recipe_uses_inner,
 };
+pub use search::search_everything_inner;
+pub use settings_window::{
+    MCP_SERVER_BINARY, mcp_server_beside_this_binary, put_on_the_pasteboard,
+    read_assistant_entry_inner, read_data_folder_inner, show_in_the_finder,
+};
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
+pub use sidebar::read_sidebar_inner;
 pub use steps::{
     add_step_inner, add_step_on_its_page_inner, change_step_inner, change_step_on_its_page_inner,
     move_step_inner, move_step_on_its_page_inner, remove_step_inner, remove_step_on_its_page_inner,
@@ -82,15 +100,23 @@ pub use suppliers::{
     list_shown_suppliers_inner, list_suppliers_inner, read_supplier_inner,
 };
 pub use unit_prices::read_unit_price_of_article_inner;
+pub use updates::{
+    checked_shown, choose_automatic_update_check_inner, read_update_ready_inner,
+    read_updates_inner, status_shown,
+};
 
 /// The commands of the interface, registered in the application (`desktop.rs`) and written as
-/// TypeScript by `tests/codegen.rs`. A command added here is also allowed to the window: its name
-/// in `COMMANDS` of `build.rs` and its `allow-` permission in `capabilities/default.json`.
+/// TypeScript by `tests/codegen.rs`. A command added here is also allowed to the window that calls
+/// it: its name in `COMMANDS` of `build.rs` and its `allow-` permission in the capability of that
+/// window, `capabilities/default.json` for the main window, `capabilities/settings.json` for
+/// Réglages, `capabilities/update.json` for the window of the notes of an update.
 #[cfg(feature = "desktop")]
 pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
             about::about,
+            appearance::tauri_commands::read_appearance,
+            appearance::tauri_commands::choose_appearance,
             articles::tauri_commands::list_articles,
             articles::tauri_commands::read_article,
             articles::tauri_commands::read_article_uses,
@@ -113,6 +139,26 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             purchase_prices::tauri_commands::remove_purchase_price,
             unit_prices::tauri_commands::read_unit_price_of_article,
             recipes::tauri_commands::list_recipes,
+            sidebar::tauri_commands::read_sidebar,
+            exports::tauri_commands::start_export,
+            exports::tauri_commands::start_import,
+            exports::tauri_commands::read_last_export,
+            settings_window::tauri_commands::read_data_folder,
+            settings_window::tauri_commands::show_data_folder,
+            settings_window::tauri_commands::read_assistant_entry,
+            settings_window::tauri_commands::copy_assistant_entry,
+            settings_window::tauri_commands::open_settings,
+            updates::tauri_commands::read_updates,
+            updates::tauri_commands::read_update_ready,
+            updates::tauri_commands::check_for_updates,
+            updates::tauri_commands::choose_automatic_update_check,
+            updates::tauri_commands::restart_to_update,
+            updates::tauri_commands::open_update_notes,
+            updates::tauri_commands::close_update_notes,
+            search::tauri_commands::search_everything,
+            menus::tauri_commands::enable_menu_items,
+            menus::tauri_commands::open_recipe_card_menu,
+            icons::tauri_commands::search_icons,
             recipes::tauri_commands::read_recipe,
             recipes::tauri_commands::read_expanded_recipe,
             recipes::tauri_commands::read_recipe_uses,

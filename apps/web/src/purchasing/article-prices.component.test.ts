@@ -3,6 +3,13 @@ import type { PurchasePrice, PurchasePriceAddition, Ratio } from "../api/binding
 import { anArticle } from "../testing/article-builder.ts";
 import { type ArticleHeld, answerTheArticle } from "../testing/article-page-answered.ts";
 import {
+  OF_THE_MOCKUP as ARTICLES_OF_THE_MOCKUP,
+  BUTTER_ROW,
+  listing,
+  MOCKUP_COUNTS,
+  openTheArticles,
+} from "../testing/articles-of-the-mockup.ts";
+import {
   answerCommand,
   answerCommandOnceReleased,
   commandsCalledBy,
@@ -76,12 +83,9 @@ const curve = (page: Page) =>
  */
 async function pointsOf(page: Page) {
   const labelled = await curve(page)
-    .locator("svg g[data-standing]")
+    .locator("svg.ui-price-chart g")
     .evaluateAll((points) =>
-      points.map((point) => ({
-        labels: [...point.querySelectorAll("text")].map((text) => text.textContent),
-        standing: point.getAttribute("data-standing"),
-      })),
+      points.map((point) => [...point.querySelectorAll("text")].map((text) => text.textContent)),
     );
   const places = await curve(page)
     .locator("foreignObject")
@@ -89,19 +93,17 @@ async function pointsOf(page: Page) {
       targets.map((target) => ({
         x: Number(target.getAttribute("x")) + Number(target.getAttribute("width")) / 2,
         y: Number(target.getAttribute("y")) + Number(target.getAttribute("height")) / 2,
+        standing: target.querySelector("[data-tone]")?.getAttribute("data-tone") ?? null,
       })),
     );
-  return labelled.map((point, place) => ({
-    ...point,
-    ...(places[place] ?? { x: Number.NaN, y: Number.NaN }),
+  return labelled.map((labels, place) => ({
+    labels,
+    ...(places[place] ?? { x: Number.NaN, y: Number.NaN, standing: null }),
   }));
 }
 
-/** The current price, large, as a paragraph of its own. */
-const currentPrice = (page: Page) =>
-  panel(page)
-    .getByRole("paragraph")
-    .filter({ hasText: /^\d+,\d{2}\s€$/u });
+/** The current price, large: the figure of the unit price, its amount. */
+const currentPrice = (page: Page) => panel(page).locator(".ui-figure > b");
 
 /** The prices the text alternative of the curve lists, in its order. */
 const listedPrices = (page: Page): Locator => curve(page).getByRole("listitem");
@@ -112,7 +114,9 @@ test("CPT-06.8 AC1: a preferred offer with three dated prices shows the current 
   await openThePrices(page, "default", OF_THE_MOCKUP);
 
   await expect(currentPrice(page)).toHaveText("9,40\u00a0€");
-  await expect(panel(page).getByText("Plaque de 1 kg, depuis le 12 nov. 2026")).toBeVisible();
+  await expect(
+    panel(page).getByText("Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026"),
+  ).toBeVisible();
   await expect(listedPrices(page)).toHaveText([
     "8,95 € le 4 sept. 2026",
     "9,10 € le 2 oct. 2026",
@@ -130,9 +134,6 @@ test("CPT-06.8 AC1: a preferred offer with three dated prices shows the current 
   const [first, second, third] = points;
   expect(third?.y).toBeLessThan(second?.y ?? 0);
   expect(second?.y).toBeLessThan(first?.y ?? 0);
-  await expect(page.getByText("Les anciens prix sont gardés", { exact: false })).toContainText(
-    "depuis sa pastille « En grammes ».",
-  );
   await keepScreen(page);
 });
 
@@ -154,7 +155,9 @@ test("CPT-06.8 AC1: the current price is the one the core says, not the latest: 
   });
 
   await expect(currentPrice(page)).toHaveText("9,40\u00a0€");
-  await expect(panel(page).getByText("Plaque de 1 kg, depuis le 12 nov. 2026")).toBeVisible();
+  await expect(
+    panel(page).getByText("Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026"),
+  ).toBeVisible();
   await expect(panel(page).getByText("Puis 9,60 € à partir du 1 déc. 2026.")).toBeVisible();
   await expect(listedPrices(page).last()).toHaveText("9,60 € le 1 déc. 2026, en attente");
   expect((await pointsOf(page)).map(({ standing }) => standing)).toEqual([
@@ -163,18 +166,16 @@ test("CPT-06.8 AC1: the current price is the one the core says, not the latest: 
     "current",
     "waiting",
   ]);
-  await expect(curve(page).locator('path[data-standing="waiting"]')).toHaveCount(1);
   await keepScreen(page);
 });
 
-test("CPT-06.8 AC1: one price alone is a point and no line", async ({ page }) => {
+test("CPT-06.8 AC1: one price alone is one point", async ({ page }) => {
   await openThePrices(page, "one", {
     ...OF_THE_MOCKUP,
     prices: thePricesOfAnOffer().listing([SHOWN.ofNovember]).build(),
   });
 
   await expect(listedPrices(page)).toHaveText(["9,40 € le 12 nov. 2026, prix actuel"]);
-  await expect(curve(page).locator("path")).toHaveCount(0);
   expect(await pointsOf(page)).toHaveLength(1);
 });
 
@@ -189,12 +190,12 @@ test("CPT-06.8 AC4: a preferred offer without a price says so and shows the form
 
   await expect(panel(page)).toContainText("Aucun prix pour cette offre pour l'instant.");
   await expect(curve(page)).toHaveCount(0);
-  await expect(dateField(page)).toHaveValue("2026-11-30");
+  await expect(dateField(page)).toHaveValue("30 nov. 2026");
   await expect(amountField(page)).toBeVisible();
   await keepScreen(page);
 
   const first = aPrice(NEW_PRICE, "2026-11-30", 940);
-  adding(page, { date: "2026-11-30", amount: "9,40" }, first);
+  adding(page, { date: "30 nov. 2026", amount: "9,40" }, first);
   answerThePrices(
     page,
     thePricesOfAnOffer().listing([
@@ -236,13 +237,32 @@ test("CPT-06.8: when the prices cannot be read, the panel says so and asks again
 const MESSAGE = "An example of a message.";
 const AMOUNT_REFUSED =
   "Écris un montant de zéro ou plus, avec une virgule avant les centimes, comme 9,40.";
+// What the mockup says of an amount written with a point that could separate thousands.
+const AMOUNT_AMBIGUOUS = "Une virgule avant les centimes, comme 9,40.";
 const UNREACHABLE = "Comptoir ne répond pas. Vérifie ta connexion à Internet, puis réessaie.";
 
-const dateField = (page: Page) => panel(page).getByLabel("Date", { exact: true });
+const dateField = (page: Page) => panel(page).getByLabel("À partir du", { exact: true });
 const amountField = (page: Page) => panel(page).getByRole("textbox", { name: "Nouveau prix" });
+/** What the inspector says of a change, to assistive technology. */
+const said = (page: Page) =>
+  page.getByRole("region", { name: "Inspecteur de l'article" }).getByRole("status");
 const point = (page: Page, name: string) => curve(page).getByRole("button", { name });
 /** What a point opened: its price, to correct or remove. */
 const opened = (page: Page, name: string) => page.getByRole("dialog", { name });
+
+/**
+ * Answers the offers the inspector reads again once the current price changed, from now on: the
+ * plaque of the dairy at this price from this day, as its unit price; returns the reads.
+ */
+function offersFollowing(page: Page, amount: string, since: string) {
+  return answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [BUTTER.id],
+    answer: {
+      offers: [aShownOffer().pricedAt(amount).unitPricedAt(`${amount} / kg`, since).build()],
+    },
+  });
+}
 
 /** Answers the prices the panel reads again after a change, from now on; returns the reads. */
 function answerThePrices(page: Page, prices: ReturnType<typeof thePricesOfAnOffer>) {
@@ -275,9 +295,10 @@ const correcting = (page: Page, typed: string, corrected: PurchasePrice) =>
 test("CPT-06.8 AC2: a date and an amount saved with the form become the current price, on the curve, and the offers follow", async ({
   page,
 }) => {
-  const offerReads = await openThePrices(page, "saved", OF_THE_MOCKUP);
+  await openThePrices(page, "saved", OF_THE_MOCKUP);
+  const offersRead = offersFollowing(page, "9,60\u00a0€", "30 nov. 2026");
   const ofToday = aPrice(NEW_PRICE, "2026-11-30", 960);
-  const added = adding(page, { date: "2026-11-30", amount: " 9,60 " }, ofToday);
+  const added = adding(page, { date: "30 nov. 2026", amount: " 9,60 " }, ofToday);
   answerThePrices(
     page,
     thePricesOfAnOffer().listing([
@@ -287,23 +308,22 @@ test("CPT-06.8 AC2: a date and an amount saved with the form become the current 
       OF_TODAY_SHOWN,
     ]),
   );
-  const readsBefore = offerReads.length;
 
   // Today at the venue, as the core answered it, is the day by default.
-  await expect(dateField(page)).toHaveValue("2026-11-30");
+  await expect(dateField(page)).toHaveValue("30 nov. 2026");
   await amountField(page).fill(" 9,60 ");
   await panel(page).getByRole("button", { name: "Enregistrer" }).click();
 
   await expect(currentPrice(page)).toHaveText("9,60\u00a0€");
-  await expect(panel(page).getByText("Plaque de 1 kg, depuis le 30 nov. 2026")).toBeVisible();
+  await expect(
+    panel(page).getByText("Laiterie exemple, plaque de 1 kg, depuis le 30 nov. 2026"),
+  ).toBeVisible();
   await expect(listedPrices(page).last()).toHaveText("9,60 € le 30 nov. 2026, prix actuel");
-  await expect(page.getByRole("status")).toHaveText(
-    "Le prix de 9,60 € du 30 nov. 2026 est enregistré.",
-  );
+  await expect(said(page)).toHaveText("Le prix de 9,60 € du 30 nov. 2026 est enregistré.");
   await expect(amountField(page)).toHaveValue("");
   expect(added).toHaveLength(1);
   // The current price changed: the line of the offer and its unit price are read again.
-  expect(offerReads.length).toBe(readsBefore + 1);
+  expect(offersRead).toHaveLength(1);
   await keepScreen(page);
 });
 
@@ -382,27 +402,54 @@ test("CPT-06.8 AC2: a date that already has a price is said beside the date, and
   await expect(listedPrices(page)).toHaveCount(3);
 });
 
+test("CPT-25.12 AC3: the day of a price is a text field holding today written in French, sent as typed, and a day the core does not read is said beside it", async ({
+  page,
+}) => {
+  await openThePrices(page, "date-typed", OF_THE_MOCKUP);
+
+  await expect(dateField(page)).toHaveAttribute("type", "text");
+  await expect(dateField(page)).toHaveValue("30 nov. 2026");
+  await keepScreen(page);
+
+  failCommand(page, {
+    command: "addPurchasePrice",
+    arguments: [DAIRY.id, { date: "31 nov.", amount: "9,50" }],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "date", reason: "not_a_day" },
+    },
+  });
+  await dateField(page).fill("31 nov.");
+  await amountField(page).fill("9,50");
+  await amountField(page).press("Enter");
+
+  await expect(dateField(page)).toHaveAccessibleDescription(
+    "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
+  );
+  await expect(dateField(page)).toBeFocused();
+  await expect(listedPrices(page)).toHaveCount(3);
+});
+
 test("CPT-06.8 AC2 and CPT-23.6 AC4: an amount written 1.250, which could be a thousand or a decimal, is sent as typed and the core's refusal said beside its field", async ({
   page,
 }) => {
   await openThePrices(page, "amount-refused", OF_THE_MOCKUP);
 
-  for (const [typed, reason] of [
-    ["1.250", "ambiguous"],
-    ["-2", "below_zero"],
-    ["neuf", "not_a_number"],
+  for (const [typed, reason, sentence] of [
+    ["1.250", "ambiguous", AMOUNT_AMBIGUOUS],
+    ["-2", "below_zero", AMOUNT_REFUSED],
+    ["neuf", "not_a_number", AMOUNT_REFUSED],
   ] as const) {
     const refused = failCommand(page, {
       command: "addPurchasePrice",
-      arguments: [DAIRY.id, { date: "2026-11-30", amount: typed }],
+      arguments: [DAIRY.id, { date: "30 nov. 2026", amount: typed }],
       refusal: { kind: "invalid_input", message: MESSAGE, data: { field: "amount", reason } },
     });
     await amountField(page).fill(typed);
     await amountField(page).press("Enter");
 
-    await expect(amountField(page)).toHaveAccessibleDescription(
-      "Écris un montant de zéro ou plus, avec une virgule avant les centimes, comme 9,40.",
-    );
+    await expect(amountField(page)).toHaveAccessibleDescription(sentence);
     expect(refused).toHaveLength(1);
   }
 });
@@ -422,17 +469,18 @@ test("CPT-06.8 AC3: a point opened with the keyboard corrects the amount of its 
   await point(page, "9,10 € le 2 oct. 2026").focus();
   await page.keyboard.press("Enter");
   const october = opened(page, "9,10 € le 2 oct. 2026");
-  const amount = october.getByRole("textbox", { name: "Montant du prix du 2 oct. 2026" });
+  const amount = october.getByRole("textbox", { name: "Montant HT" });
   await expect(amount).toBeFocused();
   await expect(amount).toHaveValue("9,10");
   await checkScreen(page);
   await amount.fill("9,20");
-  await amount.press("Enter");
+  await october.getByRole("button", { name: "Enregistrer" }).click();
 
   await expect(listedPrices(page).nth(1)).toHaveText("9,20 € le 2 oct. 2026");
-  await expect(page.getByRole("status")).toHaveText(
-    "Le prix du 2 oct. 2026 est maintenant de 9,20 €.",
-  );
+  await expect(said(page)).toHaveText("Le prix du 2 oct. 2026 est maintenant de 9,20 €.");
+  // Kept, the price closes, the focus back on its point.
+  await expect(october).toHaveCount(0);
+  await expect(point(page, "9,20 € le 2 oct. 2026")).toBeFocused();
   await keepScreen(page);
   expect(sent).toHaveLength(1);
   expect(offerReads.length).toBe(readsBefore);
@@ -471,7 +519,7 @@ test("CPT-06.8 AC3: an amount the core refuses is said beside the amount of the 
   });
   await amount.fill("1.250");
   await amount.press("Enter");
-  await expect(amount).toHaveAccessibleDescription(AMOUNT_REFUSED);
+  await expect(amount).toHaveAccessibleDescription(AMOUNT_AMBIGUOUS);
   expect(sentFirst).toHaveLength(1);
   expect(sentAmbiguous).toHaveLength(1);
 
@@ -509,7 +557,7 @@ test("CPT-06.8 AC3: a price corrected after it was removed elsewhere leaves the 
     "8,95 € le 4 sept. 2026",
     "9,40 € le 12 nov. 2026, prix actuel",
   ]);
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(said(page)).toHaveText(
     "Le prix du 2 oct. 2026 n'existe plus\u202f: il a été supprimé entre-temps.",
   );
   await expect(page.getByRole("heading", { name: "Prix de l'offre retenue" })).toBeFocused();
@@ -562,7 +610,7 @@ test("CPT-06.8: the changes are sent one after the other, and a price saved twic
   const ofToday = aPrice(NEW_PRICE, "2026-11-30", 960);
   const added = answerCommandOnceReleased(page, {
     command: "addPurchasePrice",
-    arguments: [DAIRY.id, { date: "2026-11-30", amount: "9,60" }],
+    arguments: [DAIRY.id, { date: "30 nov. 2026", amount: "9,60" }],
     answer: ofToday,
   });
   const corrected = { ...ofOctober, amount: ratio("46", "5") };
@@ -596,9 +644,7 @@ test("CPT-06.8: the changes are sent one after the other, and a price saved twic
   expect(calls()).toEqual(["add_purchase_price"]);
   added.release();
 
-  await expect(page.getByRole("status")).toHaveText(
-    "Le prix du 2 oct. 2026 est maintenant de 9,20 €.",
-  );
+  await expect(said(page)).toHaveText("Le prix du 2 oct. 2026 est maintenant de 9,20 €.");
   const prices = "list_purchase_prices_of_offer";
   expect(calls()).toEqual(["add_purchase_price", prices, "correct_purchase_price", prices]);
   expect(added.received).toHaveLength(1);
@@ -625,25 +671,24 @@ test("CPT-06.8 AC2: an amount of zero is saved, and the day goes back to today, 
           [20_777, 0],
         ),
       ])
-      .on("2026-12-01", 20_788),
+      .on("2026-12-01", 20_788, "1 déc. 2026"),
   );
 
   await dateField(page).fill("2026-11-20");
   await amountField(page).fill("0");
   await amountField(page).press("Enter");
 
-  await expect(page.getByRole("status")).toHaveText(
-    "Le prix de 0,00 € du 20 nov. 2026 est enregistré.",
-  );
+  await expect(said(page)).toHaveText("Le prix de 0,00 € du 20 nov. 2026 est enregistré.");
   expect(added).toHaveLength(1);
   // The day the core answered with the prices read again, which turned to the next day.
-  await expect(dateField(page)).toHaveValue("2026-12-01");
+  await expect(dateField(page)).toHaveValue("1 déc. 2026");
 });
 
 test("CPT-06.8 AC3: the current price removed from its point, after a confirmation, leaves the curve; the earlier one is current and the offers follow", async ({
   page,
 }) => {
-  const offerReads = await openThePrices(page, "removed", OF_THE_MOCKUP);
+  await openThePrices(page, "removed", OF_THE_MOCKUP);
+  const offersRead = offersFollowing(page, "9,10\u00a0€", "2 oct. 2026");
   const removed = answerCommand(page, {
     command: "removePurchasePrice",
     arguments: [ofNovember.id],
@@ -653,7 +698,6 @@ test("CPT-06.8 AC3: the current price removed from its point, after a confirmati
     page,
     thePricesOfAnOffer().listing([SHOWN.ofSeptember, standing(SHOWN.ofOctober, "current")]),
   );
-  const readsBefore = offerReads.length;
 
   await point(page, "9,40 € le 12 nov. 2026, prix actuel").click();
   await opened(page, "9,40 € le 12 nov. 2026, prix actuel")
@@ -671,9 +715,9 @@ test("CPT-06.8 AC3: the current price removed from its point, after a confirmati
   ]);
   await expect(currentPrice(page)).toHaveText("9,10\u00a0€");
   await expect(page.getByRole("heading", { name: "Prix de l'offre retenue" })).toBeFocused();
-  await expect(page.getByRole("status")).toHaveText("Le prix du 12 nov. 2026 est supprimé.");
+  await expect(said(page)).toHaveText("Le prix du 12 nov. 2026 est supprimé.");
   expect(removed).toHaveLength(1);
-  expect(offerReads.length).toBe(readsBefore + 1);
+  expect(offersRead).toHaveLength(1);
 });
 
 test("CPT-23.12: a point opened closes on Escape, the focus back on the point; a press beside the confirmation of its removal leaves both open", async ({
@@ -700,4 +744,51 @@ test("CPT-23.12: a point opened closes on Escape, the focus back on the point; a
   await expect(confirmation).toBeHidden();
   await expect(itsPrice).toBeVisible();
   await expect(itsPrice.getByRole("button", { name: "Supprimer ce prix" })).toBeFocused();
+});
+
+// The states of the prices on the screen of the mockup (Prune A, CPT-25.21): its fifteen
+// articles, the butter selected with its three prices.
+
+/** Opens Articles at the butter of the mockup, as its screenshots take it. */
+async function openTheButterOfTheMockup(page: Page, state: string): Promise<void> {
+  listing(page, ARTICLES_OF_THE_MOCKUP, MOCKUP_COUNTS);
+  await openTheArticles(page, state, BUTTER_ROW);
+}
+
+test("CPT-25.21 AC1: a point of the chart opens its price in a popover, its day as its title, its amount, Supprimer ce prix and Enregistrer, as in the mockup", async ({
+  page,
+}) => {
+  await openTheButterOfTheMockup(page, "price-corrected");
+
+  await point(page, "9,10 € le 2 oct. 2026").click();
+  const october = opened(page, "9,10 € le 2 oct. 2026");
+  await expect(october.getByText("Prix du 2 oct. 2026")).toBeVisible();
+  const amount = october.getByRole("textbox", { name: "Montant HT" });
+  await expect(amount).toBeFocused();
+  await expect(amount).toHaveValue("9,10");
+  await amount.fill("9,05");
+  await expect(october.getByRole("button")).toHaveText(["Supprimer ce prix", "Enregistrer"]);
+  await keepScreen(page);
+});
+
+test("CPT-25.21 AC1: a price refused is said on its field, as in the mockup", async ({ page }) => {
+  await openTheButterOfTheMockup(page, "price-refused");
+  const refused = failCommand(page, {
+    command: "addPurchasePrice",
+    arguments: [DAIRY.id, { date: "3 déc. 2026", amount: "1.234" }],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "amount", reason: "ambiguous" },
+    },
+  });
+
+  await dateField(page).fill("3 déc. 2026");
+  await amountField(page).fill("1.234");
+  await panel(page).getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(amountField(page)).toHaveAccessibleDescription(AMOUNT_AMBIGUOUS);
+  await expect(amountField(page)).toBeFocused();
+  expect(refused).toHaveLength(1);
+  await keepScreen(page);
 });

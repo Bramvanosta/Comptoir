@@ -12,14 +12,42 @@ export const catalog = {
   navigation: {
     name: "Navigation",
     skipToContent: "Aller au contenu",
+    back: "Précédent",
+    forward: "Suivant",
     recipes: "Recettes",
     purchasing: "Achats",
     activity: "Activité",
-    settings: "Réglages",
+  },
+  // "Aller à…" (⌘K), its palette over the content (CPT-25.25).
+  goTo: {
+    label: "Aller à",
+    field: "Chercher une recette, une catégorie, un article ou une commande",
+    close: "Échap",
+    open: "Ouvrir",
+    choose: "↑ ↓ pour choisir",
+    opens: "⏎ pour ouvrir",
+    found_one: "{{count}} résultat",
+    found_other: "{{count}} résultats",
+    none: "Aucun résultat",
+    failed: "La recherche n'a pas pu se faire. Réessaie dans un instant.",
+    settingsFailed: "Les réglages n'ont pas pu s'ouvrir. Réessaie dans un instant.",
+    exportFailed: "L'export n'a pas pu commencer. Réessaie dans un instant.",
+    importFailed: "L'import n'a pas pu commencer. Réessaie dans un instant.",
   },
   notFound: {
     title: "Page introuvable",
     home: "Revenir à l'accueil",
+  },
+  // The grid of the catalogue a badge opens, which changes the icon of a recipe or an article
+  // (CPT-25.24).
+  icons: {
+    ofTheRecipe: "Icône de la recette",
+    ofTheArticle: "Icône de l'article",
+    // The name of the badge, which shows the icon alone: `Icône : Tartelette`.
+    badge: "Icône\u202f: {{name}}",
+    search: "Chercher une icône",
+    grid: "Icônes",
+    nothingFound: "Aucune icône ne correspond.",
   },
   // The banner a removal shows until it is sent, which brings the thing back (CPT-07.12).
   removal: {
@@ -47,23 +75,38 @@ export const catalog = {
     list: {
       // How many recipes there are and how many are to complete, as the core writes them.
       summaryToComplete: "{{summary}}, {{toComplete}} à compléter",
+      // The subtitle of the toolbar with no recipe at all.
+      none: "Aucune recette",
       withoutCategory: "Sans catégorie",
-      incomplete: "Incomplet\u202f: {{missing}}",
-      loadFailed: "Les recettes n'ont pas pu être chargées.",
-      search: "Chercher une recette",
-      chips: "Catégorie",
-      all: "Toutes",
+      // The group of the recipes whose cost is incomplete, first, and the number of its recipes.
       toComplete: "À compléter",
+      toCompleteCount_one: "{{count}} recette",
+      toCompleteCount_other: "{{count}} recettes",
+      // On the card of a recipe whose cost is incomplete: where the rate will be, then its foot,
+      // the words the core writes before such a cost and what it misses.
+      incomplete: "incomplet",
+      atLeast: "{{atLeast}}\u202f: {{missing}}",
+      loadFailed: "Les recettes n'ont pas pu être chargées.",
+      notLoaded: "Les recettes n'ont pas pu être chargées",
+      search: "Chercher une recette",
       noMatch: "Aucune recette ne correspond.",
+      // The right click on a card, "Changer de catégorie", when the change did not go through.
+      notMoved: "La recette «\u202f{{name}}\u202f» n'a pas changé de catégorie. {{why}}",
       newRecipe: "Nouvelle recette",
-      none: "Aucune recette pour l'instant.",
-      noneInvitation:
-        "Crée la première\u202f: son nom et ce qu'elle donne, puis ses ingrédients sur sa page.",
-      createFirst: "Créer la première recette",
-      // The menu of Nouvelle recette, while the reading of a photo is on (CPT-24.8).
-      otherWays: "Autres façons de créer une recette",
+      // The menu of Nouvelle recette, while the reading of a photo is on (CPT-24.8, CPT-25.23).
       emptyRecipe: "Recette vide",
       fromAPhoto: "Depuis une photo…",
+      // The first launch, with no recipe at all.
+      empty: {
+        title: "Pas encore de recette",
+        text: "Une recette prend son coût dans les prix des articles que tu achètes. Le plus simple est de commencer par eux, ou de reprendre les données d'un autre poste.",
+        import: "Importer des données…",
+        importFailed: "L'import n'a pas pu commencer. Réessaie dans un instant.",
+        steps: "Par où commencer",
+        articles: "Les articles et leurs prix",
+        articlesWhere: "Achats, Articles",
+        start: "Commencer",
+      },
     },
     // A new recipe from the photo of its sheet (CPT-24.8).
     photo: {
@@ -94,23 +137,22 @@ export const catalog = {
         name: "Nom",
         category: "Catégorie",
         noCategory: "Sans catégorie",
-        components: "Composants",
-        componentsHint: `Chaque ligne est rattachée par ${PRODUCT_NAME} à un article ou à une recette existante, par son nom. Un nom qu'il ne trouve pas devient un nouvel article, sans prix. Cliquer sur un nom le change pour un autre article ou une recette, comme dans l'ajout d'un composant.`,
+        // The labels of the parts of the draft, with how many lines and steps it holds.
+        components: "Composants, {{count}}",
         // After the name of a line, its note as it was read: `Beurre doux, fondu`.
         note: ", {{note}}",
-        newArticle: "Nouvel article",
+        newArticle: "à créer",
         illegible: "Ligne illisible",
         change: "Changer l'article de la ligne {{name}}",
         search: "Article ou recette de la ligne",
         quantity: "Quantité de {{name}}",
-        leave: "Laisser",
         leaveLine: "Laisser la ligne {{name}}",
         takeBack: "Reprendre",
         takeBackLine: "Reprendre la ligne {{name}}",
         left: "Laissée\u202f: pas ajoutée.",
-        steps: "Étapes",
-        stepsHint:
-          "Les temps ne sont repris que s'ils sont écrits sur la fiche. Tout se corrige ici, ou plus tard sur la page de la recette.",
+        steps: "Étapes, {{count}}",
+        // Between the times of a step, a time of work and one of an appliance.
+        timesSeparator: ", ",
         noTime: "Aucun temps",
         // The unit after the quantity of a line, as the mockup writes it.
         unit: {
@@ -131,6 +173,7 @@ export const catalog = {
     },
     creation: {
       title: "Nouvelle recette",
+      text: "Son nom et ce qu'elle donne.",
       name: "Nom",
       create: "Créer la recette",
       creating: "Création en cours…",
@@ -175,6 +218,8 @@ export const catalog = {
       removed: "Étape {{number}} supprimée.",
       notRemoved: "L'étape {{number}} n'a pas été supprimée. {{why}}",
       add: "Ajouter une étape",
+      // The keys of "Ajouter une étape" in the menus (P-4).
+      addKeys: "⇧⌘E",
       // Before the pills of the times of a step, unseen: what the button that changes them says.
       timesOf: "Temps de l'étape {{number}}\u202f:",
       addTime: "Ajouter un temps",
@@ -215,6 +260,9 @@ export const catalog = {
       ingredients: "À peser",
       method: "Déroulé",
       seeItsSheet: "Voir sa fiche",
+      // The subtitle of the toolbar, the category then the batch: `Tartes et flans, 12 pièces par
+      // fournée`; a recipe in no category says its batch alone (`recipes.page.batch`).
+      subtitle: "{{category}}, {{batch}} par fournée",
       noComponent: "Aucun composant pour l'instant.",
       noStep: "Aucune étape pour l'instant.",
       // The foot of the printed page, the day written by the core: `Fiche du 30 nov. 2026`.
@@ -252,23 +300,20 @@ export const catalog = {
         copper: "Cuivre",
         rose: "Rose",
         lavender: "Lavande",
-      },
-      icons: {
-        "cake-slice": "Part de gâteau",
-        cookie: "Biscuit",
-        citrus: "Agrume",
-        croissant: "Croissant",
-        layers: "Couches",
-        candy: "Bonbon",
-        egg: "Œuf",
-        milk: "Lait",
+        green: "Vert",
+        blue: "Bleu",
+        slate: "Ardoise",
       },
       unknown: "Cette catégorie n'existe plus\u202f: recharge la page pour voir les autres.",
     },
     page: {
       name: "Nom de la recette",
-      // After the yield on its chip: `12 pièces par fournée`.
+      // After the batch on the technical sheet: `12 pièces par fournée`.
       perBatch: "par fournée",
+      // The yield in the subtitle, which opens its form: `12 pièces par fournée`.
+      batch: "{{batch}} par fournée",
+      batchName: "Rendement\u202f: {{batch}} par fournée",
+      inspector: "Inspecteur de la recette",
       yieldTitle: "Rendement de la recette",
       // The dimension the yield of a recipe keeps while other recipes hold it.
       yieldKeeps: {
@@ -309,7 +354,7 @@ export const catalog = {
       lossRefused: "Écris un pourcentage d'au moins 0 et de moins de 100, comme 20.",
       remove: "Retirer {{name}} de la recette",
       // The banner of a component removed, and what is said when the removal did not go through.
-      removed: "Composant retiré\u202f: {{name}}.",
+      removed: "{{name}} retiré de la recette",
       notRemoved: "Le composant «\u202f{{name}}\u202f» n'a pas été retiré. {{why}}",
       // The menu "…" of the recipe (CPT-07.12).
       actions: "Autres actions",
@@ -327,12 +372,18 @@ export const catalog = {
         title: "Coût matière",
         batch: "{{amount}} la fournée",
         bar: "Part de chaque composant dans le coût matière\u202f: {{shares}}",
-        incomplete: "Incomplet, il manque\u202f:",
-        // What a cost misses of an article, as the core says it, after its name, which links to
-        // its page.
-        missing: {
-          said: "\u202f: {{said}}",
-        },
+        // Beside the title of an incomplete cost.
+        incomplete: "incomplet",
+        incompleteExplanation:
+          "Ce qui suit manque pour un coût matière complet. Le coût par canal attend qu'il le soit.",
+        missing: "Ce qui manque au coût",
+        // On the line of each article the cost misses, which opens its page.
+        givePrice: "Donner un prix",
+        givePriceTo: "Donner un prix à {{name}}",
+        // The legend of the bar, the share of each component.
+        legend: "Coût de chaque composant",
+        times: "Les temps",
+        noTime: "Aucune étape n'a de temps pour l'instant.",
       },
       // The field under the components that adds one, and its proposals.
       adding: {
@@ -348,7 +399,17 @@ export const catalog = {
         inTheRecipe: "déjà dans la recette",
         create: "Créer l'article «\u202f{{name}}\u202f»",
         newIngredient: "Un nouvel ingrédient",
-        newIngredientDosed: "Un nouvel ingrédient, dosé dans l'unité choisie",
+        // What its creation says it is: an ingredient dosed in grams until another unit is chosen.
+        newIngredientInGrams: "Un nouvel ingrédient, en grammes",
+        // Above the creation of the name typed, when the core proposes nothing for it.
+        none: "Aucune proposition",
+        // The keys of the adder, shown before the menu that binds them (P-4).
+        keys: "⇧⌘A",
+        // The key that chooses the creation when it is alone.
+        chooseKeys: "⏎",
+        hintWalk: "↑ ↓ pour choisir",
+        hintDose: "⏎ pour doser",
+        hintKinds: "⇥ pour les types",
         // Said politely when the list shows, the proposals counted by the core (`3 propositions`):
         // the chips that filter it come after the field.
         count: "{{proposals}}. Tab mène aux types, pour filtrer.",
@@ -383,19 +444,22 @@ export const catalog = {
     },
     suppliers: {
       title: "Fournisseurs",
-      footnote:
-        "Un fournisseur est un nom et une note. Ce qui s'achète chez chacun forme le rapport fournisseur.",
       loadFailed: "Les fournisseurs n'ont pas pu être chargés.",
       newSupplier: "Nouveau fournisseur",
-      none: "Aucun fournisseur pour l'instant.",
-      noneInvitation: "Crée le premier\u202f: son nom, et une note si tu veux.",
-      createFirst: "Créer le premier fournisseur",
+      none: "Aucun fournisseur",
+      empty: {
+        title: "Pas encore de fournisseur",
+        text: "Son nom, et une note si tu veux.",
+      },
+      withoutNote: "Sans note",
+      inspector: "Fournisseur choisi",
+      theSupplier: "Le fournisseur",
       name: "Nom",
       nameOfTheSupplier: "Nom du fournisseur",
       note: "Note",
       noteOfTheSupplier: "Note du fournisseur",
       noNote: "Aucune note",
-      optional: "facultatif",
+      optionalNote: "Facultative",
       create: "Créer le fournisseur",
       creating: "Création en cours…",
       cancel: "Annuler",
@@ -427,8 +491,9 @@ export const catalog = {
         article: "Article",
         preferredOffer: "Offre retenue",
         price: "Prix",
-        since: "Depuis le",
       },
+      // The day a unit price holds since, under it in the table: `depuis le 12 nov.`.
+      since: "depuis le {{day}}",
       typeAndOffers: "{{type}}, {{offers}}",
       offer: "{{supplier}}, {{pack}}",
       namedPack: "{{name}} de {{size}}",
@@ -437,7 +502,6 @@ export const catalog = {
       missingPieceWeight: "Poids d'une pièce manquant",
       missingLitreWeight: "Poids d'un litre manquant",
       packDoesNotConvert: "Conditionnement non convertible",
-      note: "Les articles sans prix remontent en tête. Le prix est ramené à l'unité de l'article, hors taxes.",
       loadFailed: "Les articles n'ont pas pu être chargés.",
       search: "Chercher un article",
       typeFilter: "Type d'article",
@@ -449,16 +513,31 @@ export const catalog = {
       },
       newArticle: "Nouvel article",
       noMatch: "Aucun article ne correspond.",
-      none: "Aucun article pour l'instant.",
-      noneInvitation:
-        "Crée le premier\u202f: un ingrédient, un emballage ou un article revendu tel quel.",
-      createFirst: "Créer le premier article",
+      // The subtitle of the toolbar while there is no article.
+      none: "Aucun article",
+      empty: {
+        title: "Pas encore d'article",
+        text: "Un ingrédient, un emballage ou un article revendu tel quel.",
+        import: "Importer des données…",
+        importFailed: "L'import n'a pas pu commencer. Réessaie dans un instant.",
+      },
+      inspector: "Inspecteur de l'article",
     },
     creation: {
       title: "Nouvel article",
+      text: "Un ingrédient, un emballage ou un article revendu tel quel. Sa première offre peut attendre.",
       name: "Nom",
       type: "Type",
-      unit: "Unité",
+      unit: "Se dose en",
+      dosedIn: {
+        gram: "Grammes",
+        piece: "Pièces",
+        litre: "Litres",
+      },
+      firstOffer: "Première offre, facultative",
+      // The supplier of no first offer, chosen until another is.
+      noSupplier: "Aucun",
+      amount: "Prix HT",
       create: "Créer l'article",
       creating: "Création en cours…",
       cancel: "Annuler",
@@ -471,7 +550,6 @@ export const catalog = {
         "La création n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
     },
     article: {
-      where: "Achats, articles",
       name: "Nom de l'article",
       loadFailed: "L'article n'a pas pu être chargé.",
       unknown: "Article introuvable",
@@ -493,8 +571,6 @@ export const catalog = {
         piece: "À la pièce",
       },
       conversionsTitle: "Conversions de l'article",
-      conversionsSentence:
-        "Ce que pèse une pièce ou un litre de l'article : une offre vendue dans une autre unité est ramenée à son prix avec.",
       pieceWeight: "Poids d'une pièce",
       litreWeight: "Poids d'un litre",
       pieceWeightUnit: "Unité du poids d'une pièce",
@@ -507,7 +583,6 @@ export const catalog = {
       saving: "Enregistrement en cours…",
       readAgainFailed: "Les offres n'ont pas pu être relues. Recharge la page.",
       offers: "Offres",
-      offersNote: "celle qui est retenue sert au calcul des coûts",
       noOffer: "Aucune offre pour l'instant.",
       // The pack of an offer and its current price: `Plaque de 1 kg à 9,40 €`.
       packAt: "{{pack}} à {{price}}",
@@ -537,9 +612,18 @@ export const catalog = {
       addOffer: "Ajouter une offre",
       supplier: "Fournisseur",
       supplierPlaceholder: "Choisis un fournisseur",
-      packSize: "Taille du conditionnement",
+      newOffer: "Nouvelle offre",
+      packSize: "Taille",
       packUnit: "Unité",
-      packName: "Nom du conditionnement",
+      packName: "Conditionnement",
+      // The unit of a pack, in its pop-up, as the mockup writes it.
+      unitShort: {
+        gram: "g",
+        kilogram: "kg",
+        millilitre: "ml",
+        litre: "l",
+        piece: "pièce",
+      },
       packNameHint: "Comme plaque, sac ou carton.",
       supplierMissing: "Choisis le fournisseur de l'offre.",
       supplierUnknown: "Ce fournisseur n'existe plus. Choisis-en un autre.",
@@ -551,21 +635,34 @@ export const catalog = {
       add: "Ajouter l'offre",
       adding: "Ajout en cours…",
       deleteArticle: "Supprimer l'article",
-      deleteArticleTitle: "Supprimer l'article ?",
-      deleteArticleSentence: "L'article « {{name}} » sera supprimé.",
       articleInUse:
         "Cet article ne peut pas être supprimé tant que quelque chose l'utilise : {{uses}}.",
+      // The menu "…" of the inspector, and what its deletion says (P-16).
+      actions: "Autres actions",
+      deleted: "Article supprimé\u202f: {{name}}.",
+      notDeleted: "L'article «\u202f{{name}}\u202f» n'a pas été supprimé. {{why}}",
+      // The sheet of a deletion refused: `Beurre doux 82 % ne peut pas être supprimé`, then the
+      // recipes that use it as the core counts them, `Ces 6 recettes l'utilisent.`.
+      cannotBeDeleted: "{{name}} ne peut pas être supprimé",
+      recipesUseIt_one: "Cette recette l'utilise.",
+      recipesUseIt_other: "Ces {{recipes}} l'utilisent.",
+      offersUseIt: "Ses offres l'utilisent\u202f: supprime-les d'abord.",
+      ok: "OK",
       // The prices of the preferred offer, beside the offers (CPT-06.8).
       prices: {
         title: "Prix de l'offre retenue",
-        // The pack and the day the current price holds since: `Plaque de 1 kg, depuis le 12 nov. 2026`.
-        since: "{{pack}}, depuis le {{day}}",
+        // The unit price after the figure of the price: `/ kg`.
+        per: "/ {{unit}}",
+        // The supplier, the pack and the day the current price holds since:
+        // `Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026`.
+        since: "{{supplier}}, {{pack}}, depuis le {{day}}",
         noCurrent: "Aucun prix actuel",
         // A price dated tomorrow, which waits until its day.
         waiting: "Puis {{amount}} à partir du {{day}}.",
         none: "Aucun prix pour cette offre pour l'instant.",
         loadFailed: "Les prix de l'offre n'ont pas pu être chargés.",
         curve: "Courbe des prix de l'offre retenue",
+        chart: "Les prix de l'offre retenue dans le temps",
         points: "Les points de la courbe, chacun ouvre son prix",
         listed: "Les prix de l'offre retenue, du plus ancien au plus récent :",
         // A price, as a point of the curve and its text alternative name it.
@@ -575,21 +672,25 @@ export const catalog = {
           waiting: "{{amount}} le {{day}}, en attente",
         },
         // The form that saves a dated price.
-        date: "Date",
-        amount: "Nouveau prix",
+        date: "À partir du",
+        amount: "Nouveau prix HT",
         amountPlaceholder: "0,00 €",
         save: "Enregistrer",
         saving: "Enregistrement en cours…",
         dateMissing: "Choisis le jour à partir duquel le prix compte.",
         dateRefused:
           "Choisis un jour entre le 1 janv. 2000 et demain : un prix s'enregistre le jour où il compte, ou la veille.",
+        dateUnread: "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
         dateAlreadyPriced: "Le {{day}} a déjà un prix : corrige-le depuis son point sur la courbe.",
         amountMissing: "Écris le montant du prix, comme 9,40.",
         amountRefused:
           "Écris un montant de zéro ou plus, avec une virgule avant les centimes, comme 9,40.",
+        amountAmbiguous: "Une virgule avant les centimes, comme 9,40.",
         saved: "Le prix de {{amount}} du {{day}} est enregistré.",
         // A point of the curve opened: its amount corrected in place, or the price removed.
-        correction: "Montant du prix du {{day}}",
+        // What a point opens: `Prix du 2 oct. 2026`, its amount, and what saves it.
+        pointTitle: "Prix du {{day}}",
+        correction: "Montant HT",
         euro: "€",
         corrected: "Le prix du {{day}} est maintenant de {{amount}}.",
         remove: "Supprimer ce prix",
@@ -600,53 +701,122 @@ export const catalog = {
         // A price corrected after it was removed elsewhere, in another tab or by another person.
         gone: "Le prix du {{day}} n'existe plus\u202f: il a été supprimé entre-temps.",
         readAgainFailed: "Les prix n'ont pas pu être relus. Recharge la page.",
-        foot: "Les anciens prix sont gardés. Un article qui se dose à la pièce ou au litre peut dire ce que pèse une pièce ou un litre, depuis sa pastille « {{chip}} ».",
+      },
+      // The recipes the article is a component of.
+      uses: {
+        title: "Sert dans",
+        none: "Aucune recette ne l'utilise.",
+        loadFailed: "Les recettes qui l'utilisent n'ont pas pu être chargées.",
       },
     },
   },
   // The journal of changes, read on the screen Activité.
   // The Réglages of this station, its tab Assistant (CPT-24.2, ia1.html views 1 and 1 bis).
+  // The window Réglages (CPT-25.28): its panes as the tabs of its toolbar.
   settings: {
-    title: "Réglages",
-    subtitle: "Ce poste",
-    tabs: "Onglet",
+    panes: "Réglages",
+    general: {
+      tab: "Général",
+      appearance: "Apparence",
+      appearances: {
+        automatic: "Automatique",
+        light: "Clair",
+        dark: "Sombre",
+      },
+      notChoosable: `Ce Mac reste en clair\u202f: son macOS n'a pas d'apparence sombre.`,
+      loadFailed: "L'apparence n'a pas pu être lue.",
+    },
+    data: {
+      tab: "Données",
+      folder: "Dossier des données",
+      showInFinder: "Afficher dans le Finder",
+      lastExport: "Dernier export",
+      lastExportShown: "{{day}}, {{file}}",
+      noExport: "Aucun export depuis ce poste",
+      export: "Exporter…",
+      import: "Importer",
+      importSaid: "Remplace les données de ce poste",
+      importButton: "Importer…",
+      loadFailed: "Les données de ce poste n'ont pas pu être lues.",
+    },
     assistant: {
       tab: "Assistant",
-      panel: "Lecture des fiches",
-      reading: "Lire une recette depuis une photo",
-      on: "Activée",
-      off: "Désactivée",
-      onSaid: "Activée.",
-      offSaid: "Désactivée. Rien ne part de ce Mac.",
+      lastChange: "Dernière modification\u202f: {{day}}, {{time}}",
+      noAssistant: "Aucun assistant",
+      noChange: `Aucun assistant n'a encore modifié les données de ${PRODUCT_NAME}.`,
+      connect: "Brancher un assistant",
+      copy: "Copier",
+      entryWhere: "Dans la configuration de l'assistant, sous mcpServers.",
+      copied: "Copiée. Colle-la dans la configuration de l'assistant, sous mcpServers.",
+      inComptoir: `IA dans ${PRODUCT_NAME}`,
+      reading: "Lecture par IA",
       key: "Clé API Anthropic",
       save: "Enregistrer la clé",
       checking: "Vérification de la clé",
       keptWhere: `Gardée dans le trousseau de ce Mac, jamais dans les données de ${PRODUCT_NAME} ni dans un export.`,
       makeAKey: "Créer une clé",
-      kept: "Clé enregistrée",
-      keptEnding: "Dans le trousseau de ce Mac, se termine par {{ending}}.",
-      replace: "Remplacer",
+      keptEnding: "Dans le trousseau de ce Mac, se termine par {{ending}}",
+      replace: "Remplacer…",
       remove: "Retirer",
       removing: "Retrait de la clé",
-      leavesTitle: "Ce qui part du Mac",
       leaves:
-        ", à chaque lecture que tu demandes\u202f: la photo de la fiche et les noms de tes articles et de tes recettes, chez Anthropic. Jamais tes prix, tes coûts ni ton journal.",
+        "Part du Mac, à chaque lecture que tu demandes\u202f: la photo de la fiche et les noms de tes articles et de tes recettes, chez Anthropic. Jamais tes prix, tes coûts ni ton journal.",
       keyEmpty: "Colle la clé que te donne Anthropic.",
       keyTooLong: "Cette clé est trop longue\u202f: colle-la de nouveau, sans rien autour.",
       keyNotOneWord:
         "Une clé est d'un seul tenant\u202f: colle-la de nouveau, sans espace ni retour à la ligne.",
       keyRefused: "Clé refusée par Anthropic. Vérifie-la et colle-la de nouveau.",
       providerUnreachable: "Anthropic n'a pas pu être joint. Vérifie la connexion et réessaie.",
-      notAnswered: `${PRODUCT_NAME} n'a pas pu répondre à cette demande.`,
-      loadFailed: "Les réglages n'ont pas pu être lus.",
+      loadFailed: "Les réglages de l'assistant n'ont pas pu être lus.",
     },
+    // The pane Mises à jour (CPT-25.29).
+    updates: {
+      tab: "Mises à jour",
+      running: `${PRODUCT_NAME} {{version}}`,
+      available: `${PRODUCT_NAME} {{version}} est disponible`,
+      notChecked: "Pas encore vérifié",
+      checking: "Recherche en cours…",
+      upToDate: "À jour, vérifié {{checked}}",
+      youHave: "Tu as la {{running}}, vérifié {{checked}}",
+      failed: "{{reason}} Dernière recherche {{checked}}.",
+      checkNow: "Rechercher maintenant",
+      install: "Installer et redémarrer",
+      installing: "Installation en cours…",
+      notes: "Nouveautés",
+      automatic: "Rechercher automatiquement",
+      automaticSaid: "Une fois par jour, au démarrage",
+      loadFailed: "Les mises à jour n'ont pas pu être lues.",
+    },
+    notAnswered: `${PRODUCT_NAME} n'a pas pu répondre à cette demande.`,
+  },
+  // The updates in the background (CPT-25.29): the card at the foot of the sidebar and the window
+  // of the notes.
+  updates: {
+    ready: `${PRODUCT_NAME} {{version}} est prêt`,
+    readySaid: `Il s'installe quand tu quittes ${PRODUCT_NAME}.`,
+    restart: "Redémarrer",
+    news: "Nouveautés",
+    available: `${PRODUCT_NAME} {{version}} est disponible`,
+    youHave: "Tu as la version {{running}}. Tes données restent sur ce Mac.",
+    checking: "Recherche des mises à jour…",
+    checkingSaid: "Tu as la version {{running}}.",
+    upToDate: `${PRODUCT_NAME} est à jour`,
+    upToDateSaid: "Tu as la version {{running}}, la plus récente.",
+    failed: "La mise à jour n'a pas pu être installée.",
+    failedSaid: `{{reason}} ${PRODUCT_NAME} et tes données n'ont pas changé.`,
+    later: "Plus tard",
+    install: "Installer et redémarrer",
+    installing: "Installation en cours…",
+    ok: "OK",
+    loadFailed: "Les mises à jour n'ont pas pu être lues.",
   },
   activity: {
     title: "Activité",
     subtitle: "Ce qui a changé, du plus récent au plus ancien",
     chips: "Auteur",
     all: "Tout",
-    none: "Rien n'a encore changé.",
+    none: "Rien n'a encore changé",
+    noneSubtitle: "Aucune modification",
     noneExplanation:
       "Chaque création, modification ou suppression s'écrira ici, avec son auteur et l'heure.",
     loadFailed: "L'activité n'a pas pu être chargée.",
@@ -659,47 +829,48 @@ export const catalog = {
       assistant: "Assistant",
       system: "Système",
     },
-    // What an actor did, after its name, by kind of object and action.
+    // What an actor did, after its name and before the name of its object, by kind of object and
+    // action (`said-change.ts` gives the object).
     said: {
       article: {
-        created: "a créé l'article {{name}}",
-        changed: "a modifié l'article {{name}}",
-        deleted: "a supprimé l'article {{name}}",
+        created: "a créé l'article",
+        changed: "a modifié l'article",
+        deleted: "a supprimé l'article",
       },
       supplier: {
-        created: "a créé le fournisseur {{name}}",
-        changed: "a modifié le fournisseur {{name}}",
-        deleted: "a supprimé le fournisseur {{name}}",
+        created: "a créé le fournisseur",
+        changed: "a modifié le fournisseur",
+        deleted: "a supprimé le fournisseur",
       },
       offer: {
-        created: "a ajouté une offre de {{supplier}} à {{article}}",
-        changed: "a modifié l'offre de {{supplier}} pour {{article}}",
-        deleted: "a supprimé l'offre de {{supplier}} pour {{article}}",
+        created: "a ajouté une offre de {{supplier}} à",
+        changed: "a modifié l'offre de {{supplier}} pour",
+        deleted: "a supprimé l'offre de {{supplier}} pour",
       },
       purchasePrice: {
-        created: "a ajouté un prix à {{article}}",
-        changed: "a corrigé un prix de {{article}}",
-        deleted: "a supprimé un prix de {{article}}",
+        created: "a ajouté un prix à",
+        changed: "a corrigé un prix de",
+        deleted: "a supprimé un prix de",
       },
       recipe: {
-        created: "a créé la recette {{name}}",
-        changed: "a modifié la recette {{name}}",
-        deleted: "a supprimé la recette {{name}}",
+        created: "a créé la recette",
+        changed: "a modifié la recette",
+        deleted: "a supprimé la recette",
       },
       component: {
-        created: "a ajouté {{component}} à {{recipe}}",
-        changed: "a modifié {{recipe}}",
-        deleted: "a retiré {{component}} de {{recipe}}",
+        created: "a ajouté {{component}} à",
+        changed: "a modifié",
+        deleted: "a retiré {{component}} de",
       },
       step: {
-        created: "a ajouté une étape à {{recipe}}",
-        changed: "a modifié une étape de {{recipe}}",
-        deleted: "a supprimé une étape de {{recipe}}",
+        created: "a ajouté une étape à",
+        changed: "a modifié une étape de",
+        deleted: "a supprimé une étape de",
       },
       category: {
-        created: "a créé la catégorie {{name}}",
-        changed: "a modifié la catégorie {{name}}",
-        deleted: "a supprimé la catégorie {{name}}",
+        created: "a créé la catégorie",
+        changed: "a modifié la catégorie",
+        deleted: "a supprimé la catégorie",
       },
       other: {
         created: "a créé un objet",

@@ -17,11 +17,12 @@ pub const COMPONENT_OBJECT_KIND: &str = "recipe-component";
 pub const STEP_OBJECT_KIND: &str = "recipe-step";
 
 /// Every field of a recipe, in the order the change journal lists them.
-const RECIPE_FIELDS: [RecipeField; 4] = [
+const RECIPE_FIELDS: [RecipeField; 5] = [
     RecipeField::Name,
     RecipeField::Yield,
     RecipeField::YieldNoun,
     RecipeField::CategoryId,
+    RecipeField::Icon,
 ];
 
 fn name_of_recipe_field(field: RecipeField) -> &'static str {
@@ -30,18 +31,21 @@ fn name_of_recipe_field(field: RecipeField) -> &'static str {
         RecipeField::Yield => "yield",
         RecipeField::YieldNoun => "yieldNoun",
         RecipeField::CategoryId => "categoryId",
+        RecipeField::Icon => "icon",
     }
 }
 
 /// The value of a field of a recipe as the change journal keeps it: the name as it is written,
 /// the quantity of the yield in the exact wire form of a quantity, the noun of its pieces or
-/// `null` when it has none, its category by its identifier or `null` when it is in none.
+/// `null` when it has none, its category by its identifier or `null` when it is in none, its icon
+/// by its key.
 fn value_of_recipe(recipe: &Recipe, field: RecipeField) -> Value {
     match field {
         RecipeField::Name => json!(recipe.name().value()),
         RecipeField::Yield => journaled_quantity(Some(recipe.r#yield().quantity())),
         RecipeField::YieldNoun => json!(recipe.r#yield().noun()),
         RecipeField::CategoryId => json!(recipe.category_id().map(|id| id.to_string())),
+        RecipeField::Icon => json!(recipe.icon().name()),
     }
 }
 

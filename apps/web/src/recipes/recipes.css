@@ -1,287 +1,68 @@
-/* The mockup's `.screen` of the recipes: its parts one under the other. A column is a grid of one
-   column, whose gap Safari 13.1 has; a row takes margins between what it holds, since Safari 13.1
-   has no gap in a flex container. */
+/* The list of recipes: its sections one under the other, the gaps their own. */
 .recipes {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-16);
   min-width: 0;
 }
 
-/* The mockup's `.head`: the title and its count, the tools on the right while they fit, half a gap
-   on each side of each, the head drawn half a gap out on each side. */
-.recipes-head {
+/* What the search keeps, shown when none matches or the list failed, with its new try. */
+.recipes-results {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin: calc(0px - var(--space-5)) calc(0px - var(--space-8));
-}
-
-.recipes-head > :nth-child(n) {
-  margin: var(--space-5) var(--space-8);
-}
-
-/* The mockup's `.tools`: the search and the creation of a recipe, half a gap on each side of each,
-   the row drawn half its gap out inside its half gap of the head. */
-.recipes-tools {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
 }
 
-.recipes-head > .recipes-tools {
-  margin: calc(var(--space-5) - var(--space-4)) calc(var(--space-8) - var(--space-4));
+.recipes-results[data-shown] {
+  margin-bottom: var(--space-16);
 }
 
-.recipes-tools > :nth-child(n) {
-  margin: var(--space-4);
-}
-
-/* The mockup's `.newrecipe`: the button of today, and while the reading of a photo is on its arrow
-   joined to it, the two one shape split by a line. */
-.recipes-new {
-  display: inline-flex;
-}
-
-.recipes-new[data-split] > .ui-button:first-child {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-.recipes-new[data-split] > .ui-button:last-child {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  border-left: 1px solid var(--accent-hover);
-}
-
-/* The mockup's `.input.search`. */
-.recipes-search {
-  width: 220px;
-  max-width: 100%;
-}
-
-/* The chips, and under them what the search and the chips keep, empty while neither is used. */
-.recipes-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-8);
-}
-
-.recipes-results {
+.recipes-results > p {
   margin: 0;
   color: var(--muted);
 }
 
-/* The mockup's `.sub`. */
-.recipes-summary {
-  margin: var(--space-2) 0 0;
-  color: var(--muted);
-}
-
-/* The mockup's `.groups`: one line per category. */
-.recipes-lines {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-14);
-}
-
-/* The mockup's `.group`. */
-.recipes-line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-8);
-}
-
-/* The mockup's `h3` of a group, with its badge and its count, half a gap on each side of each, the
-   heading drawn half a gap out on each side. */
-.recipes-line-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  margin: calc(0px - var(--space-4));
-  font-family: var(--font-display);
-  font-weight: var(--font-display-weight);
-  font-size: var(--text-20);
-  letter-spacing: -0.01em;
-}
-
-.recipes-line-heading > :nth-child(n) {
-  margin: var(--space-4);
-}
-
-.recipes-line-heading .ui-badge {
-  align-self: center;
-}
-
-.recipes-line-heading small {
-  color: var(--muted);
-  font-family: var(--font);
-  font-weight: 500;
-  font-size: var(--text-12);
-  letter-spacing: 0;
-}
-
-/* The mockup's `.tilegrid`: the tiles of a line, one after the other, as many on a row as fit: a
-   grid of columns as wide as a tile, whose gap Safari 13.1 has. */
-.recipes-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 224px);
-  gap: var(--space-10);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The mockup's `.rtile`: a tile of one fixed size, on the colour of its category. */
-.recipe-tile {
-  --tile-colour: var(--line-strong);
-  position: relative;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-rows: 1fr auto;
-  gap: var(--space-6);
-  width: 224px;
-  /* One size for every tile, which holds the line of what an incomplete cost misses. */
-  height: 116px;
-  padding: var(--space-12);
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  color: inherit;
-  text-decoration: none;
-}
-
-.recipe-tile::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 5px;
-  background: var(--tile-colour);
-}
-
-.recipe-tile[data-colour="cat-amber"] {
-  --tile-colour: var(--cat-amber);
-}
-
-.recipe-tile[data-colour="cat-gold"] {
-  --tile-colour: var(--cat-gold);
-}
-
-.recipe-tile[data-colour="cat-copper"] {
-  --tile-colour: var(--cat-copper);
-}
-
-.recipe-tile[data-colour="cat-rose"] {
-  --tile-colour: var(--cat-rose);
-}
-
-.recipe-tile[data-colour="cat-lavender"] {
-  --tile-colour: var(--cat-lavender);
-}
-
-.recipe-tile:hover .recipe-tile-name {
-  text-decoration: underline;
-}
-
-.ui-keys-focus .recipe-tile:focus {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
-/* The name, on two lines at most. */
-.recipe-tile-name {
-  display: -webkit-box;
-  align-self: flex-start;
-  margin-top: var(--space-4);
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-weight: var(--font-display-weight);
-  font-size: var(--text-16);
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-/* An incomplete tile has a third row, the line of what its cost misses. */
-.recipe-tile[data-incomplete] {
-  grid-template-rows: 1fr auto auto;
-}
-
-.recipe-tile[data-incomplete] .recipe-tile-name {
-  padding-right: var(--space-28);
-}
-
-/* The mockup's `.corner`: the badge of an incomplete cost, so the cost never shrinks. */
-.recipe-tile-incomplete {
-  position: absolute;
-  top: var(--space-12);
-  right: var(--space-10);
-}
-
-.recipe-tile-bottom {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.recipe-tile-bottom > :not(:first-child) {
+.recipes-results > :not(:first-child) {
   margin-left: var(--space-8);
 }
 
-/* The mockup's `.kind`. */
-.recipe-tile-batch {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--text-12);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* What an incomplete cost misses, under the cost, in the colour of a warning. */
-.recipe-tile-missing {
-  overflow: hidden;
-  color: var(--warn);
-  font-size: var(--text-11);
+/* What a right click on a card did not get through, in the tone of a refusal. */
+.recipes-said {
+  margin: 0 0 var(--space-16);
   font-weight: 600;
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--bad);
 }
 
-.recipe-tile-cost {
-  flex: none;
-  white-space: nowrap;
+/* The link of a card, which fills it: its ring inside the card, whose overflow is hidden. */
+.ui-keys-focus .recipes-card:focus {
+  outline: var(--focus-ring);
+  outline-offset: calc(0px - var(--focus-ring-offset));
 }
 
-.recipe-tile-cost b {
-  font-family: var(--font-display);
-  font-weight: var(--font-display-weight);
-  font-size: var(--text-18);
-  letter-spacing: var(--font-display-tracking);
-  font-variant-numeric: tabular-nums;
+/* The foot of an incomplete card starts as a sentence, on the words the core writes before such
+   a cost. */
+.recipes-card-at-least {
+  display: block;
 }
 
-.recipe-tile-cost small {
-  color: var(--muted);
-  font-weight: 500;
-  font-size: var(--text-11);
+.recipes-card-at-least::first-letter {
+  text-transform: uppercase;
 }
 
-/* On a phone, a tile takes the width of the screen. */
-@media (max-width: 520px) {
-  .recipes-tiles {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* The actions of an empty state side by side, centred, and what an import that did not start
+   says under them. The gaps are margins: Safari 13.1 has no gap in a flex container. */
+.recipes-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
 
-  .recipes-tiles > li,
-  .recipe-tile {
-    width: 100%;
-  }
+.recipes-empty-actions > :not(:first-child) {
+  margin-left: var(--space-8);
+}
+
+.recipes-empty-failure {
+  flex-basis: 100%;
+  margin: var(--space-12) 0 0;
+  color: var(--warn);
+}
+
+.recipes-empty-actions > .recipes-empty-failure {
+  margin-left: 0;
 }

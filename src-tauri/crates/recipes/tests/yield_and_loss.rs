@@ -571,6 +571,7 @@ fn cpt_07_3_ac3_a_change_refuses_a_loss_on_a_nested_recipe_after_a_quantity_of_a
         name: nested.name().clone(),
         r#yield: nested.r#yield().clone(),
         category_id: nested.category_id(),
+        icon: nested.icon(),
     };
     let recipe = a_recipe()
         .with_id(example_recipe_id())

@@ -1,14 +1,23 @@
 //! The operations of the updates on the stand-in of the updater: which release of the feed is an
-//! update (AC1), and an archive whose signature does not verify is never installed (AC2).
+//! update, an archive whose signature does not verify is never installed (CPT-18.8), and the
+//! updates in the background of CPT-25.29: an update found downloaded without a word and installed
+//! when the application quits (AC1), at once on "Redémarrer" (AC2), the check asked now with its
+//! outcome and its time written (AC3).
 
 use std::path::PathBuf;
 
+use comptoir_kernel::{CalendarDay, TimeAtTheStation};
+use comptoir_lib::commands::{checked_shown, read_update_ready_inner, read_updates_inner};
+use comptoir_lib::contract::{ReadyUpdate, UpdateStatusShown, UpdatesShown};
+use comptoir_lib::startup::Build;
 use comptoir_lib::updates::testing::{Asked, UpdaterStandIn};
 use comptoir_lib::updates::{
-    Archive, DownloadFailure, FAILED_TITLE, INSTALL_BUTTON, LATER_BUTTON, OFFER_TITLE,
-    RunningPlace, Update, UpdateRefusal, check_for_update, install_update, offer_message,
+    Archive, CheckRecord, CheckRecordFile, CheckRecords, DownloadFailure, FAILED_TITLE,
+    RunningPlace, Update, UpdateRefusal, UpdateStatus, UpdatesInBackground, check_for_update,
+    install_update, notes_of,
 };
 use semver::Version;
+use tempfile::TempDir;
 
 fn version(text: &str) -> Version {
     Version::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))
@@ -174,18 +183,7 @@ async fn an_update_not_newer_than_the_application_is_not_downloaded() {
 }
 
 #[test]
-fn the_dialogs_say_the_texts_of_the_ticket() {
-    let update = Update {
-        version: version("0.1.0-rc.2"),
-        notes: None,
-    };
-    assert_eq!(OFFER_TITLE, "Une mise à jour est disponible");
-    assert_eq!(
-        offer_message(&update),
-        "Comptoir 0.1.0-rc.2 est prêt à être installé. L'application redémarrera."
-    );
-    assert_eq!(INSTALL_BUTTON, "Installer et redémarrer");
-    assert_eq!(LATER_BUTTON, "Plus tard");
+fn the_dialog_of_a_failure_says_the_texts_of_cpt_18_8() {
     assert_eq!(FAILED_TITLE, "La mise à jour n'a pas pu être installée.");
     assert_eq!(
         UpdateRefusal::ReadOnlyPlace(comptoir_lib::updates::ReadOnlyPlace::ReadOnlyVolume).reason(),
@@ -199,4 +197,335 @@ fn the_dialogs_say_the_texts_of_the_ticket() {
             .detail()
             .contains("an example of what the system said")
     );
+}
+
+/// The notes of a fictional release, in French, as the feed writes them.
+const NOTES: &str = "- Imprimer la fiche technique d'une recette.\n\n* Chercher un article par le nom de son fournisseur.\n  Le prix d'une offre à la pièce s'arrondit au centime.  \n";
+
+fn at(day: &str, time: &str) -> TimeAtTheStation {
+    TimeAtTheStation {
+        day: CalendarDay::parse(day).unwrap_or_else(|refusal| panic!("{}", refusal.message)),
+        time: chrono::NaiveTime::parse_from_str(time, "%H:%M").expect("a time"),
+    }
+}
+
+#[test]
+fn the_notes_of_the_feed_are_one_news_a_line_without_the_marks_of_a_list() {
+    assert_eq!(
+        notes_of(NOTES),
+        [
+            "Imprimer la fiche technique d'une recette.",
+            "Chercher un article par le nom de son fournisseur.",
+            "Le prix d'une offre à la pièce s'arrondit au centime.",
+        ]
+    );
+    assert!(notes_of(" \n\n").is_empty());
+}
+
+#[tokio::test]
+async fn cpt_25_29_ac1_an_update_found_is_downloaded_without_a_word_and_installed_at_quit() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let records = CheckRecordFile::in_folder(folder.path());
+    let updater = UpdaterStandIn::announcing("0.1.0", Some(NOTES));
+    let updates = UpdatesInBackground::new(version("0.1.0-rc.2"));
+
+    let status = updates
+        .check(
+            Build::Release,
+            at("2026-12-03", "09:00"),
+            &records,
+            &updater,
+            &in_applications(),
+        )
+        .await;
+
+    let update = Update {
+        version: version("0.1.0"),
+        notes: Some(NOTES.to_string()),
+    };
+    assert_eq!(status, UpdateStatus::Ready(update.clone()));
+    assert_eq!(
+        updater.asked(),
+        [Asked::Feed, Asked::Download("0.1.0".to_string())]
+    );
+    assert_eq!(
+        read_update_ready_inner(&updates),
+        Ok(Some(ReadyUpdate {
+            version: "0.1.0".to_string()
+        }))
+    );
+    assert_eq!(
+        records.last(),
+        Some(CheckRecord {
+            at: at("2026-12-03", "09:00"),
+            newest: version("0.1.0")
+        })
+    );
+
+    // Comptoir quits: the archive is installed, once.
+    assert_eq!(updates.install_at_quit(&updater).await, Some(Ok(())));
+    assert_eq!(updates.install_at_quit(&updater).await, None);
+    assert_eq!(
+        updater.asked(),
+        [
+            Asked::Feed,
+            Asked::Download("0.1.0".to_string()),
+            Asked::Install("0.1.0".to_string())
+        ]
+    );
+}
+
+#[tokio::test]
+async fn cpt_25_29_ac1_nothing_is_installed_at_quit_without_an_update_downloaded() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let records = CheckRecordFile::in_folder(folder.path());
+    let updates = UpdatesInBackground::new(version("0.1.0-rc.2"));
+    let refused = UpdaterStandIn::announcing("0.1.0", None).downloading(Err(
+        DownloadFailure::SignatureRefused("an example of a signature refused".to_string()),
+    ));
+
+    let status = updates
+        .check(
+            Build::Release,
+            at("2026-12-03", "09:00"),
+            &records,
+            &refused,
+            &in_applications(),
+        )
+        .await;
+
+    assert!(
+        matches!(
+            status,
+            UpdateStatus::Failed(UpdateRefusal::SignatureRefused(_))
+        ),
+        "{status:?}"
+    );
+    assert_eq!(read_update_ready_inner(&updates), Ok(None));
+    assert_eq!(updates.install_at_quit(&refused).await, None);
+    assert!(!refused.installed());
+    // A check that did not end with the update downloaded is asked again at the next start.
+    assert_eq!(records.last(), None);
+}
+
+#[tokio::test]
+async fn cpt_25_29_an_application_out_of_the_folder_applications_downloads_nothing() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let updater = UpdaterStandIn::announcing("0.1.0", None);
+    let updates = UpdatesInBackground::new(version("0.1.0-rc.2"));
+    let on_its_disk_image = RunningPlace {
+        bundle: PathBuf::from("/Volumes/Comptoir/Comptoir.app"),
+        on_read_only_volume: true,
+    };
+    let status = updates
+        .check(
+            Build::Release,
+            at("2026-12-03", "09:00"),
+            &CheckRecordFile::in_folder(folder.path()),
+            &updater,
+            &on_its_disk_image,
+        )
+        .await;
+    assert!(
+        matches!(
+            status,
+            UpdateStatus::Failed(UpdateRefusal::ReadOnlyPlace(_))
+        ),
+        "{status:?}"
+    );
+    assert_eq!(updater.asked(), [Asked::Feed]);
+}
+
+#[tokio::test]
+async fn cpt_25_29_ac2_redemarrer_installs_the_update_downloaded_once() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let records = CheckRecordFile::in_folder(folder.path());
+    let updater = UpdaterStandIn::announcing("0.1.0", None);
+    let updates = UpdatesInBackground::new(version("0.1.0-rc.2"));
+    updates
+        .check(
+            Build::Release,
+            at("2026-12-03", "09:00"),
+            &records,
+            &updater,
+            &in_applications(),
+        )
+        .await;
+
+    assert_eq!(
+        updates.install_now(&updater, &in_applications()).await,
+        Ok(())
+    );
+    // The application starts again: nothing is left to install as it quits.
+    assert_eq!(updates.install_at_quit(&updater).await, None);
+    assert_eq!(
+        updater.asked(),
+        [
+            Asked::Feed,
+            Asked::Download("0.1.0".to_string()),
+            Asked::Install("0.1.0".to_string())
+        ]
+    );
+}
+
+#[tokio::test]
+async fn cpt_25_29_ac2_with_no_update_found_nothing_installs_and_the_reason_is_said() {
+    let updater = UpdaterStandIn::announcing("0.1.0", None);
+    let updates = UpdatesInBackground::new(version("0.1.0-rc.2"));
+    assert_eq!(
+        updates.install_now(&updater, &in_applications()).await,
+        Err(UpdateRefusal::NoUpdate)
+    );
+    assert_eq!(
+        updates.status(),
+        UpdateStatus::Failed(UpdateRefusal::NoUpdate)
+    );
+    assert_eq!(updater.asked(), []);
+}
+
+fn shown(updates: &UpdatesInBackground, today: &str) -> UpdatesShown {
+    read_updates_inner(updates, true, CalendarDay::parse(today).expect("a day")).expect("shown")
+}
+
+#[tokio::test]
+async fn cpt_25_29_ac3_the_check_asked_now_says_its_outcome_and_its_time_written() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let records = CheckRecordFile::in_folder(folder.path());
+    let updates = UpdatesInBackground::new(version("0.1.0"));
+    assert_eq!(
+        shown(&updates, "2026-12-03"),
+        UpdatesShown {
+            running: "0.1.0".to_string(),
+            automatic: true,
+            checked: None,
+            status: UpdateStatusShown::NotChecked,
+        }
+    );
+
+    let up_to_date = UpdaterStandIn::announcing("0.1.0", None);
+    updates
+        .check(
+            Build::Release,
+            at("2026-12-03", "09:00"),
+            &records,
+            &up_to_date,
+            &in_applications(),
+        )
+        .await;
+    assert_eq!(
+        shown(&updates, "2026-12-03"),
+        UpdatesShown {
+            running: "0.1.0".to_string(),
+            automatic: true,
+            checked: Some("aujourd'hui à 09:00".to_string()),
+            status: UpdateStatusShown::UpToDate,
+        }
+    );
+
+    let newer = UpdaterStandIn::announcing("0.1.1", Some(NOTES));
+    updates
+        .check(
+            Build::Release,
+            at("2026-12-03", "14:05"),
+            &records,
+            &newer,
+            &in_applications(),
+        )
+        .await;
+    assert_eq!(
+        shown(&updates, "2026-12-03"),
+        UpdatesShown {
+            running: "0.1.0".to_string(),
+            automatic: true,
+            checked: Some("aujourd'hui à 14:05".to_string()),
+            status: UpdateStatusShown::Available {
+                version: "0.1.1".to_string(),
+                notes: notes_of(NOTES),
+                ready: true,
+            },
+        }
+    );
+
+    updates
+        .check(
+            Build::Release,
+            at("2026-12-04", "08:30"),
+            &records,
+            &UpdaterStandIn::unreadable(),
+            &in_applications(),
+        )
+        .await;
+    assert_eq!(
+        shown(&updates, "2026-12-04").status,
+        UpdateStatusShown::Failed {
+            reason: "Les mises à jour n'ont pas pu être lues.".to_string()
+        }
+    );
+    // The update downloaded before stays ready for the quit.
+    assert_eq!(
+        updates.ready().map(|update| update.version),
+        Some(version("0.1.1"))
+    );
+}
+
+#[tokio::test]
+async fn cpt_25_29_ac3_a_development_build_reads_no_feed_when_asked() {
+    let folder = TempDir::new().expect("a temporary folder");
+    let updater = UpdaterStandIn::announcing("0.1.1", None);
+    let updates = UpdatesInBackground::new(version("0.1.0"));
+    let status = updates
+        .check(
+            Build::Development,
+            at("2026-12-03", "09:00"),
+            &CheckRecordFile::in_folder(folder.path()),
+            &updater,
+            &in_applications(),
+        )
+        .await;
+    assert_eq!(status, UpdateStatus::NotChecked);
+    assert_eq!(updater.feed_reads(), 0);
+}
+
+#[test]
+fn cpt_25_29_ac3_the_time_of_a_check_is_written_from_today() {
+    let today = CalendarDay::parse("2026-12-03").expect("a day");
+    assert_eq!(
+        checked_shown(at("2026-12-03", "09:00"), today),
+        "aujourd'hui à 09:00"
+    );
+    assert_eq!(
+        checked_shown(at("2026-12-02", "18:30"), today),
+        "hier à 18:30"
+    );
+    assert_eq!(
+        checked_shown(at("2026-11-28", "07:05"), today),
+        "le 28 nov. à 07:05"
+    );
+    assert_eq!(
+        checked_shown(at("2025-12-24", "10:00"), today),
+        "le 24 déc. 2025 à 10:00"
+    );
+}
+
+#[tokio::test]
+async fn cpt_25_29_each_change_is_told_so_that_the_windows_read_it_again() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let folder = TempDir::new().expect("a temporary folder");
+    let told = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&told);
+    let updates = UpdatesInBackground::new(version("0.1.0")).telling(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+    });
+    updates
+        .check(
+            Build::Release,
+            at("2026-12-03", "09:00"),
+            &CheckRecordFile::in_folder(folder.path()),
+            &UpdaterStandIn::announcing("0.1.1", None),
+            &in_applications(),
+        )
+        .await;
+    // Checking, the update found, then downloaded.
+    assert_eq!(told.load(Ordering::SeqCst), 3);
 }

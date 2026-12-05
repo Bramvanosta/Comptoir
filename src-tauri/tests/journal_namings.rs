@@ -154,6 +154,8 @@ fn ac3_names_a_category_by_its_name_then_a_component_made_of_a_nested_recipe_by_
             CreateRecipeRequest {
                 name: name.to_string(),
                 r#yield: kilogram(),
+                category_id: None,
+                icon: None,
                 actor: person(),
             },
         )))
@@ -262,6 +264,7 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
             unit: Unit::Gram,
             piece_weight: None,
             litre_weight: None,
+            icon: None,
             actor: person(),
         },
     )));
@@ -313,6 +316,8 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
         CreateRecipeRequest {
             name: "Tarte exemple".to_string(),
             r#yield: kilogram(),
+            category_id: None,
+            icon: None,
             actor: person(),
         },
     )));

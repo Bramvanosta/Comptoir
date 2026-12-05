@@ -5,11 +5,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  margin: calc(0px - var(--space-5)) calc(0px - var(--space-8));
+  margin: calc(0px - var(--space-6)) calc(0px - var(--space-8));
 }
 
 .listing-failure > :nth-child(n) {
-  margin: var(--space-5) var(--space-8);
+  margin: var(--space-6) var(--space-8);
 }
 
 /* A list that holds nothing yet. */

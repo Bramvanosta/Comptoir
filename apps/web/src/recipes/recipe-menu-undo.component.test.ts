@@ -118,12 +118,15 @@ const entry = (page: Page, name: string) => page.getByRole("menuitem", { name })
 const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 const undo = (page: Page) => page.getByRole("button", { name: "Annuler", exact: true });
 const close = (page: Page) => page.getByRole("button", { name: "Fermer", exact: true });
+/** The lines of the components, without the row that adds one, last. */
 const lines = (page: Page) =>
-  page.getByRole("region", { name: /^Composants/u }).getByRole("listitem");
+  page
+    .getByRole("region", { name: /^Composants/u })
+    .locator("li.ui-row:not([data-add], [data-sunken])");
 const binOfLine = (page: Page, name: string) =>
   page.getByRole("button", { name: `Retirer ${name} de la recette` });
 const numbers = (page: Page) =>
-  page.getByRole("list", { name: "Étapes de la recette" }).locator(".recipe-step-number");
+  page.getByRole("list", { name: "Étapes de la recette" }).locator(".ui-step-number");
 const binOfStep = (page: Page, number: string) =>
   page.getByRole("button", { name: `Supprimer l'étape ${number}`, exact: true });
 const removals = (page: Page, command: string) =>
@@ -132,20 +135,21 @@ const removals = (page: Page, command: string) =>
 const answerTheLineRemoval = (page: Page, id: string) =>
   answerCommand(page, { command: "removeComponent", arguments: [TART_ID, id], answer: null });
 
-test("CPT-07.12: the menu of the recipe sits on the right of its head, with Dupliquer and Supprimer la recette", async ({
+test("CPT-07.12, CPT-25.17: the menu of the recipe sits on the right of its toolbar, with Dupliquer and Supprimer la recette, without an ellipsis, and their keys", async ({
   page,
 }) => {
   await openTheTart(page, "menu");
 
   await menuButton(page).click();
 
-  await expect(page.getByRole("menu", { name: "Autres actions" }).getByRole("menuitem")).toHaveText(
-    ["Dupliquer", "Supprimer la recette"],
-  );
-  const head = await page.locator(".recipe-page-head").boundingBox();
+  const entries = page.getByRole("menu", { name: "Autres actions" }).getByRole("menuitem");
+  await expect(entries).toHaveText(["Dupliquer⌘D", "Supprimer la recette⌘⌫"]);
+  await expect(entries.nth(1)).toHaveAccessibleName("Supprimer la recette");
+  // Last of the actions of the toolbar, 16 points from its right edge (CPT-25.6).
+  const toolbar = await page.locator(".ui-toolbar").boundingBox();
   const button = await menuButton(page).boundingBox();
   expect((button?.x ?? 0) + (button?.width ?? 0)).toBeCloseTo(
-    (head?.x ?? 0) + (head?.width ?? 0),
+    (toolbar?.x ?? 0) + (toolbar?.width ?? 0) - 16,
     0,
   );
   await keepScreen(page);
@@ -162,6 +166,7 @@ function answerTheCopy(page: Page): readonly unknown[] {
     yield: { value: { numerator: "12", denominator: "1" }, unit: "piece" },
     yieldNoun: "pièces",
     categoryId: TARTS.id,
+    icon: "tarte",
     components: [],
     steps: [],
     stepTotals: { workingTime: 0, applianceTimes: [], restingTime: 0 },
@@ -189,7 +194,7 @@ test("CPT-07.12 AC1: Dupliquer opens the copy the core made, in editing, under t
   await menuButton(page).click();
   await entry(page, "Dupliquer").click();
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME_OF_THE_COPY);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(NAME_OF_THE_COPY);
   await expect(page.getByRole("textbox", { name: "Nom de la recette" })).toHaveValue(
     NAME_OF_THE_COPY,
   );
@@ -215,7 +220,7 @@ test("CPT-07.12 AC1, AC3: Dupliquer with a banner open sends its removal first, 
   await expect.poll(() => removed.received.length).toBe(1);
   expect(commandsCalledBy(page)).not.toContain("duplicate_recipe");
   removed.release();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME_OF_THE_COPY);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(NAME_OF_THE_COPY);
   await expect(lines(page).filter({ hasText: "Beurre doux" })).toHaveCount(0);
   const called = commandsCalledBy(page);
   expect(removals(page, "remove_component")).toHaveLength(1);
@@ -246,12 +251,12 @@ test("CPT-07.12 AC2: a component whose bin is pressed is hidden and the banner s
   page,
 }) => {
   await holdTheClock(page);
-  await openTheTart(page, "undo-banner");
+  await openTheTart(page, "undo");
 
   await binOfLine(page, "Beurre doux").click();
 
   await expect(lines(page)).toHaveCount(1);
-  await expect(banner(page)).toContainText("Composant retiré : Beurre doux.");
+  await expect(banner(page)).toContainText("Beurre doux retiré de la recette");
   await keepScreen(page);
 
   await page.clock.runFor(AN_HOUR);
@@ -344,7 +349,9 @@ test("CPT-07.12 AC3: a removal outlives the frame, a bare screen opened with its
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, BARE_FIXTURE_PATH);
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Exemple d'écran sans cadre");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Exemple d'écran sans cadre",
+  );
   await expect.poll(() => removed.length).toBe(1);
   expect(removals(page, "remove_component")).toHaveLength(1);
 });
@@ -391,7 +398,7 @@ test("CPT-07.12 AC4: Supprimer la recette on a recipe others hold names them as 
   expect(commandsCalledBy(page)).not.toContain("delete_recipe");
 });
 
-test("CPT-07.12 AC4: Supprimer la recette on a recipe no other holds opens the list with the banner, the recipe hidden; Annuler brings it back and sends nothing", async ({
+test("CPT-07.12 AC4, CPT-25.17 AC4: Supprimer la recette on a recipe no other holds opens the list with the banner, the recipe hidden, without a question; the banner offers Annuler and Fermer and stays until one is pressed; Annuler brings it back and sends nothing", async ({
   page,
 }) => {
   await holdTheClock(page);
@@ -409,8 +416,13 @@ test("CPT-07.12 AC4: Supprimer la recette on a recipe no other holds opens the l
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
   await expect(banner(page)).toContainText("Recette supprimée : Tartelette citron meringuée.");
   await expect(page.getByRole("link", { name: /^Tartelette citron meringuée/u })).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(undo(page)).toBeVisible();
+  await expect(close(page)).toBeVisible();
 
   await page.clock.runFor(AN_HOUR);
+  await expect(banner(page)).toBeVisible();
+  await expect(close(page)).toBeVisible();
   await undo(page).focus();
   await undo(page).press("Enter");
 
@@ -443,10 +455,15 @@ test("CPT-07.12 AC3, AC4: the deletion of a recipe is sent once its banner on th
   answerTheRecipes(page, WITHOUT_THE_TART);
   await close(page).click();
 
-  await expect(page.getByText("Aucune recette pour l'instant.")).toBeVisible();
+  await expect(page.getByText("Pas encore de recette")).toBeVisible();
+  // Without the menu bar's items, which the empty list tells the shell no longer apply.
   await expect
-    .poll(() => commandsCalledBy(page).slice(-2))
-    .toEqual(["delete_recipe", "list_recipes"]);
+    .poll(() =>
+      commandsCalledBy(page)
+        .filter((command) => command !== "enable_menu_items")
+        .slice(-3),
+    )
+    .toEqual(["delete_recipe", "list_recipes", "read_sidebar"]);
   expect(deleted).toHaveLength(1);
 });
 

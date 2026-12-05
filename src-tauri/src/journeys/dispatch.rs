@@ -15,26 +15,36 @@ use crate::commands::{
     add_purchase_price_inner, add_step_on_its_page_inner, cancel_photo_reading_inner,
     change_article_on_its_page_inner, change_category_inner, change_component_on_its_page_inner,
     change_offer_inner, change_recipe_on_its_page_inner, change_step_on_its_page_inner,
-    change_supplier_inner, check_component_quantity_inner, choose_preferred_offer_inner,
-    correct_purchase_price_inner, create_article_inner, create_category_inner,
-    create_recipe_from_draft_inner, create_recipe_inner, create_supplier_inner,
-    delete_article_inner, delete_offer_inner, delete_recipe_inner, delete_supplier_inner,
-    duplicate_recipe_inner, forgotten_once_created, list_actors_inner, list_categories_inner,
-    list_component_proposals_inner, list_draft_proposals_inner, list_shown_articles_inner,
-    list_shown_changes_inner, list_shown_offers_of_article_inner,
+    change_supplier_inner, check_component_quantity_inner, choose_appearance_inner,
+    choose_preferred_offer_inner, correct_purchase_price_inner, create_article_inner,
+    create_category_inner, create_recipe_from_draft_inner, create_recipe_inner,
+    create_supplier_inner, delete_article_inner, delete_offer_inner, delete_recipe_inner,
+    delete_supplier_inner, duplicate_recipe_inner, forgotten_once_created, list_actors_inner,
+    list_categories_inner, list_component_proposals_inner, list_draft_proposals_inner,
+    list_shown_articles_inner, list_shown_changes_inner, list_shown_offers_of_article_inner,
     list_shown_purchase_prices_of_offer_inner, list_shown_recipes_inner,
     list_shown_suppliers_inner, move_category_inner, move_step_on_its_page_inner,
-    nudge_component_quantity_inner, read_article_on_its_page_inner, read_article_uses_inner,
-    read_assistant_settings_inner, read_expanded_recipe_inner, read_photo_reading_inner,
-    read_reading_photo_inner, read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner,
-    read_recipe_uses_inner, read_shown_recipe_sheet_inner, read_supplier_inner,
+    nudge_component_quantity_inner, read_appearance_inner, read_article_on_its_page_inner,
+    read_article_uses_inner, read_assistant_settings_inner, read_expanded_recipe_inner,
+    read_last_export_inner, read_photo_reading_inner, read_reading_photo_inner,
+    read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner,
+    read_shown_recipe_sheet_inner, read_sidebar_inner, read_supplier_inner,
     read_unit_price_of_article_inner, remove_assistant_key_inner, remove_component_inner,
     remove_purchase_price_inner, remove_step_on_its_page_inner, save_assistant_key_inner,
     start_photo_reading_inner,
 };
+use crate::commands::{
+    choose_automatic_update_check_inner, read_update_ready_inner, read_updates_inner,
+};
+use crate::commands::{
+    enable_menu_items_inner, mcp_server_beside_this_binary, open_recipe_card_menu_inner,
+    read_assistant_entry_inner, read_data_folder_inner, search_everything_inner,
+    search_icons_inner,
+};
 use crate::contract::ErrorDto;
 use crate::profitability::CostsPorts;
 use crate::recipes::IngredientsOfPurchasing;
+use crate::updates::AutomaticCheckFile;
 use comptoir_journal::Source;
 
 /// Why a call answered no value.
@@ -84,6 +94,15 @@ macro_rules! routes {
 // application's.
 routes! { shell;
     "about" () => answer(about_inner(&shell.database).await);
+    // The page of the journeys has no window whose theme a choice could hold: the appearance is
+    // kept in the folder of the journey's data, as the desktop keeps it.
+    "read_appearance" () => {
+        answer(read_appearance_inner(crate::export::folder_of_the_data(&shell.database), true))
+    };
+    "choose_appearance" (appearance) => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        answer(choose_appearance_inner(folder, appearance))
+    };
     "list_articles" (filter) => {
         answer(list_shown_articles_inner(&shell.purchasing.ports(), filter).await)
     };
@@ -141,6 +160,60 @@ routes! { shell;
         let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
         answer(list_shown_recipes_inner(&CostsPorts::of(&purchasing, &recipes), filter).await)
     };
+    "read_sidebar" () => {
+        let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+        answer(read_sidebar_inner(&purchasing, &recipes).await)
+    };
+    "start_export" () => answer(Ok::<(), ErrorDto>(()));
+    "start_import" () => answer(Ok::<(), ErrorDto>(()));
+    "read_last_export" () => {
+        answer(read_last_export_inner(crate::export::folder_of_the_data(&shell.database)))
+    };
+    // The page of the journeys has no Finder, no pasteboard and no second window: the folder and
+    // the entry are written as the desktop writes them, and what macOS would do answers done.
+    "read_data_folder" () => {
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        answer(read_data_folder_inner(folder, home.as_deref()))
+    };
+    "show_data_folder" () => answer(Ok::<(), ErrorDto>(()));
+    "read_assistant_entry" () => answer(match mcp_server_beside_this_binary() {
+        Ok(server) => read_assistant_entry_inner(&server),
+        Err(error) => Err(error),
+    });
+    "copy_assistant_entry" () => answer(Ok::<(), ErrorDto>(()));
+    "open_settings" () => answer(Ok::<(), ErrorDto>(()));
+    // The page of the journeys reads no feed and installs nothing: the updates stand as before any
+    // check, "Rechercher automatiquement" kept in the folder of the journey's data.
+    "read_updates" () => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        let automatic = AutomaticCheckFile::in_folder(folder).read();
+        answer(read_updates_inner(&shell.updates, automatic, shell.station_time.today()))
+    };
+    "read_update_ready" () => answer(read_update_ready_inner(&shell.updates));
+    "check_for_updates" () => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        let automatic = AutomaticCheckFile::in_folder(folder).read();
+        answer(read_updates_inner(&shell.updates, automatic, shell.station_time.today()))
+    };
+    "choose_automatic_update_check" (automatic) => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        answer(choose_automatic_update_check_inner(folder, automatic))
+    };
+    "restart_to_update" () => answer(Ok::<(), ErrorDto>(()));
+    "open_update_notes" () => answer(Ok::<(), ErrorDto>(()));
+    "close_update_notes" () => answer(Ok::<(), ErrorDto>(()));
+    "search_everything" (text) => answer(match shell.journal.ports().await {
+        Ok(journal) => {
+            let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
+            search_everything_inner(&purchasing, &recipes, &journal, text).await
+        }
+        Err(failure) => Err(failure),
+    });
+    // The journeys have no native menu: what the window asks is read, and nothing is shown.
+    "enable_menu_items" (applying) => answer(enable_menu_items_inner(applying).map(|_| ()));
+    "open_recipe_card_menu" (menu) => answer(open_recipe_card_menu_inner(&menu).map(|_| ()));
+    "search_icons" (text) => answer(search_icons_inner(String::as_str(&text)));
     "read_recipe" (id) => answer(read_recipe_on_its_page_inner(&shell.recipes.ports(), id).await);
     "read_expanded_recipe" (id) => {
         answer(read_expanded_recipe_inner(&shell.recipes.ports(), id).await)

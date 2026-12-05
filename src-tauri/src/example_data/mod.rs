@@ -37,10 +37,9 @@ use comptoir_purchasing::{
 };
 use comptoir_recipes::{
     AddComponentPorts, AddComponentRequest, AddNestedRecipePorts, AddNestedRecipeRequest,
-    AddStepPorts, AddStepRequest, ChangeRecipePorts, ChangeRecipeRequest, CreateCategoryPorts,
-    CreateCategoryRequest, CreateRecipePorts, CreateRecipeRequest, RecipeChange, StepContent,
-    YieldDescription, add_component, add_nested_recipe, add_step, change_recipe, create_category,
-    create_recipe,
+    AddStepPorts, AddStepRequest, CreateCategoryPorts, CreateCategoryRequest, CreateRecipePorts,
+    CreateRecipeRequest, StepContent, YieldDescription, add_component, add_nested_recipe, add_step,
+    create_category, create_recipe,
 };
 use comptoir_sqlite::{Database, HeldAt, HeldData, HeldRow, MIGRATIONS, Schema};
 use uuid::Uuid;
@@ -418,6 +417,8 @@ impl Loader {
             unit: article.unit,
             piece_weight: article.piece_weight.clone(),
             litre_weight: None,
+            // The icon its name suggests, or its type's.
+            icon: None,
             actor: self.actor(),
         };
         let unit = self.purchasing.ports().unit;
@@ -446,7 +447,7 @@ impl Loader {
             .await
     }
 
-    /// The recipe, put in its category, then its components and its steps in their order.
+    /// The recipe, created in its category, then its components and its steps in their order.
     async fn create_recipe(&self, recipe: &ExampleRecipe) -> Result<(), LoadFailure> {
         let ports = self.recipes.ports();
         let request = CreateRecipeRequest {
@@ -455,6 +456,8 @@ impl Loader {
                 quantity: recipe.r#yield.quantity.clone(),
                 noun: recipe.r#yield.noun.map(str::to_string),
             },
+            category_id: Some(recipe.category_id.into()),
+            icon: None,
             actor: self.actor(),
         };
         let create = CreateRecipePorts {
@@ -464,24 +467,6 @@ impl Loader {
         };
         self.with_id(recipe.id, "the recipe", create_recipe(create, request))
             .await?;
-        let request = ChangeRecipeRequest {
-            id: recipe.id.into(),
-            change: RecipeChange {
-                name: None,
-                r#yield: None,
-                category_id: Some(Some(recipe.category_id.into())),
-            },
-            actor: self.actor(),
-        };
-        let change = ChangeRecipePorts {
-            recipes: ports.unit,
-            writes: ports.unit,
-        };
-        written(
-            recipe.id,
-            "the category of the recipe",
-            change_recipe(change, request).await,
-        )?;
         for component in &recipe.components {
             match component {
                 ExampleComponent::Ingredient(ingredient) => {

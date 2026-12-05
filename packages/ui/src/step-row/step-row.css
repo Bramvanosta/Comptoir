@@ -1,0 +1,85 @@
+/* Prune A's `StepRow`: a step of a recipe in a list. */
+.ui-step {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.ui-step-grip {
+  display: flex;
+  flex: none;
+  margin: 0;
+  padding: 3px 0 0;
+  border: 0;
+  border-radius: var(--radius-4);
+  background: transparent;
+  color: var(--faint);
+  cursor: grab;
+  touch-action: none;
+}
+
+.ui-step-grip > svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ui-keys-focus .ui-step-grip:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.ui-step-number {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--caption-size);
+  font-weight: 700;
+}
+
+.ui-step[data-reading] > .ui-step-number {
+  width: 28px;
+  height: 28px;
+  font-size: var(--body-size);
+}
+
+.ui-step-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ui-step-body > * + * {
+  margin-top: var(--space-10);
+}
+
+.ui-step-text {
+  line-height: 20px;
+}
+
+.ui-step[data-reading] .ui-step-text {
+  font-size: var(--reading-size);
+  line-height: var(--reading-leading);
+}
+
+/* Tags side by side, wrapping: the gaps are margins, Safari 13.1 has no gap in a flex container. */
+.ui-tags {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: calc(-1 * var(--space-6));
+}
+
+.ui-tags > * {
+  margin: 0 var(--space-6) var(--space-6) 0;
+}
+
+/* A grip dragged by a pointer: the pointer grabbing it, on the soft accent. */
+.ui-step-grip[data-dragged] {
+  background: var(--selected);
+  cursor: grabbing;
+}

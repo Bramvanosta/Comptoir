@@ -1,0 +1,728 @@
+# The gaps of the redesign with its mockups
+
+Every gap between a screen of milestone UI and its Prune A mockup that a ticket could not or should
+not close. Decided by Bram on 2026-12-04: each gap follows Claude's recommendation for now, and
+Bram reviews them all at the acceptance of the milestone, where he may reverse any
+([`../../decisions.md`](../../decisions.md), "The gaps of the redesign follow the recommendation").
+Each entry names the mockup and the screenshot of what was built, both under this folder, which the
+page of the gaps shows side by side.
+
+Format of an entry, read by the script that draws the page: a heading `### G-<ticket>-<n>`, then
+the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
+
+## CPT-25.19, the technical sheet
+
+### G-25.19-1
+- Ticket: CPT-25.19
+- Gap: The mockup draws a "…" menu after "Imprimer"; it is not on the sheet, since its "Supprimer la recette" would change the recipe from the sheet (CPT-07.7 AC2).
+- Followed: Keep it off the sheet.
+- Mockup: assets/25.19/mockup-recipe-sheet-default-light-1280.png
+- Built: evidence/25.19/recipe-sheet-default-light-1280.png
+
+### G-25.19-2
+- Ticket: CPT-25.19
+- Gap: An ingredient's badge is its type's green wheat, where the mockup draws the article's own icon (gold butter, green lemon): the sheet's answer from the core carries no icon.
+- Followed: Add the article's icon to the sheet's line in the core in a later ticket.
+- Mockup: assets/25.19/mockup-recipe-sheet-default-light-1280.png
+- Built: evidence/25.19/recipe-sheet-default-light-1280.png
+
+### G-25.19-3
+- Ticket: CPT-25.19
+- Gap: "Citron vert, zestes" says "Ingrédient" where the mockup says "Ingrédient, 60 % de perte": the sheet's answer carries no loss.
+- Followed: Add the loss to the sheet's line in the core and show it as the mockup does.
+- Mockup: assets/25.19/mockup-recipe-sheet-default-light-1280.png
+- Built: evidence/25.19/recipe-sheet-default-light-1280.png
+
+### G-25.19-4
+- Ticket: CPT-25.19
+- Gap: "Beurre doux, pour les moules" keeps its line's note, where the mockup writes "Beurre doux".
+- Followed: Keep the note, an instruction for the kitchen.
+- Mockup: assets/25.19/mockup-recipe-sheet-default-light-1280.png
+- Built: evidence/25.19/recipe-sheet-default-light-1280.png
+
+### G-25.19-5
+- Ticket: CPT-25.19
+- Gap: The totals of "Déroulé" say "25 min de Four ventilé", the appliance as the core names it, where the mockup says "25 min de four".
+- Followed: Write the appliance's name in lower case: "25 min de four ventilé".
+- Mockup: assets/25.19/mockup-recipe-sheet-default-light-1280.png
+- Built: evidence/25.19/recipe-sheet-default-light-1280.png
+
+### G-25.19-6
+- Ticket: CPT-25.19
+- Gap: The frame keeps its M1 gaps: no traffic lights or venue in the capture, no "À regarder" (M2), no Rentabilité, no pill on Activité, Réglages at the foot instead of the assistant's card.
+- Followed: Leave them to their own tickets and milestones.
+- Mockup: assets/25.19/mockup-recipe-sheet-default-light-1280.png
+- Built: evidence/25.19/recipe-sheet-default-light-1280.png
+
+## CPT-25.20, the articles and their inspector
+
+### G-25.20-1
+- Ticket: CPT-25.20
+- Gap: The first article is selected when Achats opens, where the mockup selects Beurre, the second row.
+- Followed: Select the first article.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-2
+- Ticket: CPT-25.20
+- Gap: The rows follow the core's order (without a price first, then the names in French), not the mockup's.
+- Followed: Keep the core's order.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-3
+- Ticket: CPT-25.20
+- Gap: The line under the price says "plaque de 1 kg" where the mockup says "la plaque de 1 kg": the gender of a pack is not known.
+- Followed: Without the article.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-4
+- Ticket: CPT-25.20
+- Gap: Each offer keeps a bin, which the mockup does not draw.
+- Followed: Move the deletion of an offer into a "…" with CPT-25.21.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-5
+- Ticket: CPT-25.20
+- Gap: The deletion of the article stays at the foot of the inspector until the "…" of CPT-25.21.
+- Followed: Keep it there until CPT-25.21, which moved it into the "…" (P-16).
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-6
+- Ticket: CPT-25.20
+- Gap: The pill of the unit price M1 drew on each offer is gone; the figure shows the unit price of the offer kept, the chart the prices of its pack.
+- Followed: Keep it gone.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-7
+- Ticket: CPT-25.20
+- Gap: The tag "6 recettes" is hidden when no recipe uses the article, and "Sert dans" then says "Aucune recette ne l'utilise.", which no mockup draws.
+- Followed: Keep it.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-8
+- Ticket: CPT-25.20
+- Gap: A price of an earlier year shows its year ("depuis le 8 sept. 2025"); one of this year does not.
+- Followed: Keep it.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-9
+- Ticket: CPT-25.20
+- Gap: A price dated tomorrow is no longer drawn dashed on the chart; it is listed and said in a line.
+- Followed: Give the chart a waiting style later.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-10
+- Ticket: CPT-25.20
+- Gap: The lime's badge is gold, the catalogue's hue of the lemon, where the mockup draws it green.
+- Followed: The catalogue's hue.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-11
+- Ticket: CPT-25.20
+- Gap: The inspector of an article without an offer or a price is not mocked up; it says "Aucune offre pour l'instant." with "Ajouter une offre".
+- Followed: Mock it up with CPT-25.21.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-12
+- Ticket: CPT-25.20
+- Gap: The frame keeps its M1 gaps: no venue, no Rentabilité, no pill on Activité, no assistant's card.
+- Followed: As in the earlier tickets.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-13
+- Ticket: CPT-25.20
+- Gap: The sentence of the empty state wraps before "quel." in the container's font.
+- Followed: Leave it.
+- Mockup: assets/25.20/mockup-articles-list-empty-light-1280.png
+- Built: evidence/25.20/articles-list-empty-light-1280.png
+
+### G-25.20-14
+- Ticket: CPT-25.20
+- Gap: "Nouvel article" still opened the inline form of M1.
+- Followed: Until the sheet of CPT-25.21, which replaced it.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+## CPT-25.21, the sheets and states of an article
+
+### G-25.21-1
+- Ticket: CPT-25.21
+- Gap: The "…" menu of an article sits at the top right of the inspector's head; no mockup draws it.
+- Followed: Keep it there.
+- Mockup: assets/25.21/mockup-articles-list-deletion-refused-light-1280.png
+- Built: evidence/25.21/articles-list-deletion-refused-light-1280.png
+
+### G-25.21-2
+- Ticket: CPT-25.21
+- Gap: The popovers of the conversions and of a price point line up with their trigger, where the mockups draw them further inside the inspector.
+- Followed: Line them up with their trigger.
+- Mockup: assets/25.21/mockup-articles-list-conversions-light-1280.png
+- Built: evidence/25.21/articles-list-conversions-light-1280.png
+
+### G-25.21-3
+- Ticket: CPT-25.21
+- Gap: The mockup of an offer added leaves out "Prix de l'offre retenue"; it is kept, and the inspector scrolls to the form.
+- Followed: Keep it.
+- Mockup: assets/25.21/mockup-articles-list-offer-light-1280.png
+- Built: evidence/25.21/articles-list-offer-light-1280.png
+
+### G-25.21-4
+- Ticket: CPT-25.21
+- Gap: The mockup of a price refused leaves out "Offres" and "Sert dans" under the price; they are kept.
+- Followed: Keep them.
+- Mockup: assets/25.21/mockup-articles-list-price-refused-light-1280.png
+- Built: evidence/25.21/articles-list-price-refused-light-1280.png
+
+### G-25.21-5
+- Ticket: CPT-25.21
+- Gap: The first offer of a new article has three fields (Taille, Unité, Nom), where the mockup has one, "Conditionnement" ("pot de 1 kg"): the core takes them apart.
+- Followed: Three fields now; the core may read "pot de 1 kg" later.
+- Mockup: assets/25.21/mockup-articles-list-new-light-1280.png
+- Built: evidence/25.21/articles-list-new-light-1280.png
+
+### G-25.21-6
+- Ticket: CPT-25.21
+- Gap: "Se dose en" offers grams, pieces and litres alone, as drawn.
+- Followed: Keep it.
+- Mockup: assets/25.21/mockup-articles-list-new-light-1280.png
+- Built: evidence/25.21/articles-list-new-light-1280.png
+
+### G-25.21-7
+- Ticket: CPT-25.21
+- Gap: The list of suppliers in the new article's sheet has an option "Aucun", not drawn, so that the offer stays optional.
+- Followed: Keep it.
+- Mockup: assets/25.21/mockup-articles-list-new-light-1280.png
+- Built: evidence/25.21/articles-list-new-light-1280.png
+
+### G-25.21-8
+- Ticket: CPT-25.21
+- Gap: The units are short ("g", "kg"), as drawn, where the component adder names them whole ("Gramme").
+- Followed: The short units here.
+- Mockup: assets/25.21/mockup-articles-list-new-light-1280.png
+- Built: evidence/25.21/articles-list-new-light-1280.png
+
+### G-25.21-9
+- Ticket: CPT-25.21
+- Gap: An article only its offers use opens the same sheet, saying "Ses offres l'utilisent : supprime-les d'abord."; no mockup draws it.
+- Followed: This copy.
+- Mockup: assets/25.21/mockup-articles-list-deletion-refused-light-1280.png
+- Built: evidence/25.21/articles-list-deletion-refused-light-1280.png
+
+### G-25.21-10
+- Ticket: CPT-25.21
+- Gap: The focus ring is the components' black outline, where the mockups draw a halo of the accent; it was so before this ticket.
+- Followed: Align the ring in packages/ui later.
+- Mockup: assets/25.21/mockup-articles-list-new-light-1280.png
+- Built: evidence/25.21/articles-list-new-light-1280.png
+
+### G-25.21-11
+- Ticket: CPT-25.21
+- Gap: The price point is drawn filled with a halo (the existing PriceChart), where the mockup draws a ring.
+- Followed: Restyle PriceChart in a ticket of its own.
+- Mockup: assets/25.21/mockup-articles-list-price-corrected-light-1280.png
+- Built: evidence/25.21/articles-list-price-corrected-light-1280.png
+
+### G-25.21-12
+- Ticket: CPT-25.21
+- Gap: The entry "Supprimer l'article" shows no ⌘⌫.
+- Followed: No shortcut unless Bram wants it.
+- Mockup: assets/25.21/mockup-articles-list-deletion-refused-light-1280.png
+- Built: evidence/25.21/articles-list-deletion-refused-light-1280.png
+
+### G-25.21-13
+- Ticket: CPT-25.21
+- Gap: "facultatif" is the placeholder of the weight field rather than a mark after its label.
+- Followed: Keep the placeholder.
+- Mockup: assets/25.21/mockup-articles-list-new-light-1280.png
+- Built: evidence/25.21/articles-list-new-light-1280.png
+
+## CPT-25.22, the suppliers and Activité
+
+### G-25.22-1
+- Ticket: CPT-25.22
+- Gap: The mockup has a field "Chercher un fournisseur… ⌘F"; the core cannot search the suppliers.
+- Followed: A search of the suppliers in the core, in a ticket of its own; the field left out until then.
+- Mockup: assets/25.22/mockup-suppliers-list-default-light-1280.png
+- Built: evidence/25.22/suppliers-list-default-light-1280.png
+
+### G-25.22-2
+- Ticket: CPT-25.22
+- Gap: The mockup's inspector of a supplier draws bordered fields with "Enregistrer"; the name and the note are edited in place (redesign 2.3, "A value edited in place, as Prune A draws it").
+- Followed: Edited in place.
+- Mockup: assets/25.22/mockup-suppliers-list-default-light-1280.png
+- Built: evidence/25.22/suppliers-list-default-light-1280.png
+
+### G-25.22-3
+- Ticket: CPT-25.22
+- Gap: Deleting a supplier is not drawn; "Supprimer le fournisseur" sits where "Enregistrer" is drawn.
+- Followed: Move it into a "…" of the inspector, as for an article.
+- Mockup: assets/25.22/mockup-suppliers-list-default-light-1280.png
+- Built: evidence/25.22/suppliers-list-default-light-1280.png
+
+### G-25.22-4
+- Ticket: CPT-25.22
+- Gap: The mockup orders the suppliers by their number of offers; the core orders them by their names in French.
+- Followed: By name.
+- Mockup: assets/25.22/mockup-suppliers-list-default-light-1280.png
+- Built: evidence/25.22/suppliers-list-default-light-1280.png
+
+### G-25.22-5
+- Ticket: CPT-25.22
+- Gap: A note of two lines shows both in its row; the mockup draws notes of one line.
+- Followed: Both lines.
+- Mockup: assets/25.22/mockup-suppliers-list-default-light-1280.png
+- Built: evidence/25.22/suppliers-list-default-light-1280.png
+
+### G-25.22-6
+- Ticket: CPT-25.22
+- Gap: With "Nouveau fournisseur" open, the mockup draws the list full width without the inspector; the inspector stays beside it.
+- Followed: Keep the inspector.
+- Mockup: assets/25.22/mockup-suppliers-list-new-light-1280.png
+- Built: evidence/25.22/suppliers-list-new-light-1280.png
+
+### G-25.22-7
+- Ticket: CPT-25.22
+- Gap: An older day of Activité is headed "Hier" or "28 nov. 2026", as the core writes it, where the mockup says "Lundi 30 novembre".
+- Followed: The core's wording.
+- Mockup: assets/25.22/mockup-activity-list-default-light-1280.png
+- Built: evidence/25.22/activity-list-default-light-1280.png
+
+### G-25.22-8
+- Ticket: CPT-25.22
+- Gap: The chips of Activité follow the core's order, the latest to act first, not the mockup's.
+- Followed: The core's order.
+- Mockup: assets/25.22/mockup-activity-list-default-light-1280.png
+- Built: evidence/25.22/activity-list-default-light-1280.png
+
+## CPT-25.23, a recipe from a photo
+
+### G-25.23-1
+- Ticket: CPT-25.23
+- Gap: The entry of the menu says "Depuis une photo…" where the mockup says "Depuis une photo ou un PDF…".
+- Followed: Keep it until a PDF is read.
+- Mockup: assets/25.23/mockup-recipes-list-new-menu-light-1280.png
+- Built: evidence/25.23/recipes-list-new-recipe-menu-light-1280.png
+
+### G-25.23-2
+- Ticket: CPT-25.23
+- Gap: "Depuis un texte collé…" is not in the menu: IA1 reads no pasted text.
+- Followed: Leave it out until that feature exists.
+- Mockup: assets/25.23/mockup-recipes-list-new-menu-light-1280.png
+- Built: evidence/25.23/recipes-list-new-recipe-menu-light-1280.png
+
+### G-25.23-3
+- Ticket: CPT-25.23
+- Gap: The menu is 220 wide, the context menu's least width, where the mockup draws it 264.
+- Followed: 220.
+- Mockup: assets/25.23/mockup-recipes-list-new-menu-light-1280.png
+- Built: evidence/25.23/recipes-list-new-recipe-menu-light-1280.png
+
+### G-25.23-4
+- Ticket: CPT-25.23
+- Gap: Each line of the draft keeps "Lu « … »" under its name, which the mockup does not draw.
+- Followed: Keep it, so that the reading can be checked.
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/25.23/recipe-photo-draft-light-1280.png
+
+### G-25.23-5
+- Ticket: CPT-25.23
+- Gap: The yield is three fields (Rendement, Unité, Nom d'une pièce), where the mockup has one, "Une fournée donne".
+- Followed: Three fields, as in the sheet of a new recipe.
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/25.23/recipe-photo-draft-light-1280.png
+
+### G-25.23-6
+- Ticket: CPT-25.23
+- Gap: The sheet is taller than the window and scrolls inside, its buttons under the edge at first.
+- Followed: Accept the scroll.
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/25.23/recipe-photo-draft-light-1280.png
+
+### G-25.23-7
+- Ticket: CPT-25.23
+- Gap: Each line ends with an ✕ that leaves it (the invoice line of Prune A), which the mockup does not draw.
+- Followed: Keep it, part of the flow of CPT-24.9.
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/25.23/recipe-photo-draft-light-1280.png
+
+### G-25.23-8
+- Ticket: CPT-25.23
+- Gap: "Changer de photo" sits beside the file's name, which the mockup does not draw.
+- Followed: Keep it there.
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/25.23/recipe-photo-draft-light-1280.png
+
+### G-25.23-9
+- Ticket: CPT-25.23
+- Gap: The photo is shown on the mockup's paper ground, turned by −0.6°, a real photo included.
+- Followed: Keep the tilt, as drawn.
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/25.23/recipe-photo-draft-light-1280.png
+
+### G-25.23-10
+- Ticket: CPT-25.23
+- Gap: "Graines de pavot" gets the amber wheat, the lexicon of icons having no word for "pavot" or "graines", where the mockup draws a slate nut.
+- Followed: Add the words to the lexicon in CPT-25.24, done there: the nut answers to "graine" and "pavot".
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/25.23/recipe-photo-draft-light-1280.png
+
+### G-25.23-11
+- Ticket: CPT-25.23
+- Gap: The mockup's wording wins over the ticket's "the texts are kept": "à créer" on a new ingredient, the two hints under the lines and the steps gone.
+- Followed: The mockup's wording (P-21).
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/25.23/recipe-photo-draft-light-1280.png
+
+### G-25.23-12
+- Ticket: CPT-25.23
+- Gap: The states no mockup draws (lines to review, choosing the photo, the reading, a failed reading) are drawn in the same sheet with Prune A's parts: the count in a warning callout, the triangle badge, the reason in orange.
+- Followed: As drawn in the evidence.
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/25.23/recipe-photo-to-review-light-1280.png
+
+### G-25.23-13
+- Ticket: CPT-25.23
+- Gap: A quantity typed in place counts once Return is pressed or the focus leaves it, as every value edited in place.
+- Followed: Keep it.
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/25.23/recipe-photo-draft-light-1280.png
+
+## CPT-25.24, the icon chosen by hand
+
+No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and the category popover of CPT-25.18.
+
+### G-25.24-1
+- Ticket: CPT-25.24
+- Gap: The popover of the icon is 760 wide, to hold a row of eight tiles, where the category popover is 340; in Articles it is pushed left to stay in the window and covers part of the table.
+- Followed: Prune A's IconGrid of eight tiles to a row, under the badge, kept inside the window.
+- Mockup: assets/25.18/mockup-recipe-editing-category-light-1280.png
+- Built: evidence/25.24/articles-list-icon-light-1280.png
+
+### G-25.24-2
+- Ticket: CPT-25.24
+- Gap: No mockup draws a badge that opens something; it takes a `line-strong` ring under the pointer and while the grid is open.
+- Followed: The ring of a tag that opens something.
+- Mockup: assets/25.18/mockup-recipe-editing-category-light-1280.png
+- Built: evidence/25.24/recipe-editing-icon-light-1280.png
+
+### G-25.24-3
+- Ticket: CPT-25.24
+- Gap: A search that finds no icon says "Aucune icône ne correspond." in the grid's place, muted and centred; no mockup draws it.
+- Followed: Keep it.
+- Mockup: assets/25.18/mockup-recipe-editing-category-light-1280.png
+- Built: evidence/25.24/recipe-editing-icon-nothing-light-1280.png
+
+## CPT-25.25, Aller à
+
+### G-25.25-1
+- Ticket: CPT-25.25
+- Gap: A category found has its own group "Catégories" in the core, where the mockup puts it under "Recettes".
+- Followed: Follow the mockup: the core puts the categories under "Recettes", after the recipes, done when CPT-25.25 was chained on CPT-25.24.
+- Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
+- Built: evidence/25.25/recipes-list-palette-light-1280.png
+
+### G-25.25-2
+- Ticket: CPT-25.25
+- Gap: "Saisir un nouveau prix ⌥⌘P" is not listed: it needs an article.
+- Followed: Keep it for an article's menus (CPT-25.27); done in CPT-25.27: the menu Article holds "Saisir un nouveau prix… ⌥⌘P", greyed but on an article, and the palette keeps to the actions that need no page.
+- Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
+- Built: evidence/25.25/recipes-list-palette-light-1280.png
+
+### G-25.25-3
+- Ticket: CPT-25.25
+- Gap: The core lists "Nouvelle catégorie", but no screen creates a category outside a recipe; the palette hides it.
+- Followed: The core stops listing it until such a place exists, done when CPT-25.25 was chained on CPT-25.24.
+- Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
+- Built: evidence/25.25/recipes-list-palette-light-1280.png
+
+### G-25.25-4
+- Ticket: CPT-25.25
+- Gap: A command highlighted keeps its keys and says no "Ouvrir"; the mockup draws a highlighted recipe alone.
+- Followed: Keep it.
+- Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
+- Built: evidence/25.25/recipes-list-palette-light-1280.png
+
+### G-25.25-5
+- Ticket: CPT-25.25
+- Gap: An empty field shows the recent recipes and every command, without a placeholder; no mockup draws it.
+- Followed: Keep it without a placeholder.
+- Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
+- Built: evidence/25.25/recipes-list-palette-light-1280.png
+
+### G-25.25-6
+- Ticket: CPT-25.25
+- Gap: Nothing found says "Aucun résultat", and a search or a command that fails says it in red under the field; neither is drawn.
+- Followed: Keep both.
+- Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
+- Built: evidence/25.25/recipes-list-palette-light-1280.png
+
+### G-25.25-7
+- Ticket: CPT-25.25
+- Gap: "Nouvel article" shows ⇧⌘N (P-4) while the menu gives ⇧⌘N to "Nouvelle recette depuis une photo".
+- Followed: Settle it in CPT-25.27; done in CPT-25.27, following the mockup of the menus: "Nouvel article" takes ⇧⌘N in Fichier and the photo ⌥⌘N, and the palette reads its keys from the menu bar (G-25.27-2).
+- Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
+- Built: evidence/25.25/recipes-list-palette-light-1280.png
+
+### G-25.25-8
+- Ticket: CPT-25.25
+- Gap: The foot has no "⌘⏎ dans une nouvelle fenêtre": no new window (P-8).
+- Followed: Keep it out.
+- Mockup: assets/25.25/mockup-recipes-list-palette-light-1280.png
+- Built: evidence/25.25/recipes-list-palette-light-1280.png
+
+## CPT-25.26, the dark appearance
+
+### G-25.26-1
+- Ticket: CPT-25.26
+- Gap: In dark as in light, the list of recipes keeps the gaps of its M1 version (CPT-25.16): no pop-up "Marge sur", no rate and no margin bar on a card, "À compléter" where the mockup says "À regarder", the recipes of the example data rather than the mockup's seventeen.
+- Followed: Keep the M1 version in both appearances; the parts of M2 come with M2.
+- Mockup: assets/25.26/mockup-recipes-list-default-dark-1280.png
+- Built: evidence/25.26/recipes-list-default-dark-1280.png
+
+### G-25.26-2
+- Ticket: CPT-25.26
+- Gap: In dark as in light, the page of a recipe keeps the gaps of its M1 version (CPT-25.17, CPT-25.18): no "Main d'oeuvre" in the toolbar, no "Par canal", "Coût matière" and its components where the mockup draws the full cost and its four parts, the category's chip in the toolbar.
+- Followed: Keep the M1 version in both appearances; the parts of M2 come with M2.
+- Mockup: assets/25.26/mockup-recipe-editing-default-dark-1280.png
+- Built: evidence/25.26/recipe-editing-default-dark-1280.png
+
+### G-25.26-3
+- Ticket: CPT-25.26
+- Gap: In dark as in light, Articles keeps the gaps of CPT-25.20: the first article selected, the core's order of the rows, the lime's badge gold, a bin on each offer.
+- Followed: Keep them as G-25.20-1, G-25.20-2, G-25.20-4 and G-25.20-10 decided.
+- Mockup: assets/25.26/mockup-articles-list-default-dark-1280.png
+- Built: evidence/25.26/articles-list-default-dark-1280.png
+
+### G-25.26-4
+- Ticket: CPT-25.26
+- Gap: In dark as in light, the frame keeps its M1 gaps: no venue under "Comptoir", no Rentabilité, no pill on Activité, Réglages at the foot where the mockups draw the assistant's card.
+- Followed: Leave them to their own tickets and milestones (CPT-25.28 for Réglages).
+- Mockup: assets/25.26/mockup-recipes-list-default-dark-1280.png
+- Built: evidence/25.26/recipes-list-default-dark-1280.png
+
+### G-25.26-5
+- Ticket: CPT-25.26
+- Gap: A screenshot of a page longer than the window ends the sidebar at the window's height, the ground of the page below it, where the mockups are cut at 800; in the window the sidebar stays as high as the window while the page scrolls.
+- Followed: Keep the whole page in the screenshot, as the light ones do.
+- Mockup: assets/25.26/mockup-recipes-list-default-dark-1280.png
+- Built: evidence/25.26/recipes-list-default-dark-1280.png
+
+## CPT-25.27, the menus and the right click
+
+### G-25.27-1
+- Ticket: CPT-25.27
+- Gap: The menu Comptoir has no "Rechercher les mises à jour…".
+- Followed: Leave it to CPT-25.29, whose window of the notes it opens (P-25); done in CPT-25.29: "Rechercher les mises à jour…" follows "À propos de Comptoir", reads the feed now and opens the window of the notes on its outcome.
+- Mockup: assets/25.27/mockup-menus-file-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-2
+- Ticket: CPT-25.27
+- Gap: Fichier has no "Nouvelle fenêtre ⌥⌘N" (P-8); in its place it holds "Nouvelle recette depuis une photo… ⌥⌘N", the item of IA1 the mockup does not draw, its ⇧⌘N given to "Nouvel article" as the mockup draws it.
+- Followed: Keep the photo in Fichier under ⌥⌘N, the keys the new window leaves free.
+- Mockup: assets/25.27/mockup-menus-file-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-3
+- Ticket: CPT-25.27
+- Gap: Recette has no "Monter ⌥⌘↑", "Descendre ⌥⌘↓", "Donner un prix sur un canal…" nor "Ajouter un emballage…": P-4 takes only "Ajouter un composant" and "Ajouter une étape", the channel and the packaging being M2.
+- Followed: Keep them out until their milestones.
+- Mockup: assets/25.27/mockup-menus-file-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-4
+- Ticket: CPT-25.27
+- Gap: Article holds "Saisir un nouveau prix… ⌥⌘P" alone: "Ajouter une offre… ⌥⌘O", "Retenir cette offre" and "Voir les recettes qui l'utilisent" are not among the items of P-4.
+- Followed: Keep them out; "Saisir un nouveau prix…" is in, for G-25.25-2.
+- Mockup: assets/25.27/mockup-menus-file-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-5
+- Ticket: CPT-25.27
+- Gap: Aide is empty, with the search field macOS gives it: no "Aide de Comptoir", "Raccourcis clavier ⌘/" nor "Brancher un assistant…" (the help is out of P-4).
+- Followed: Keep it empty until the help has a milestone.
+- Mockup: assets/25.27/mockup-menus-file-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-6
+- Ticket: CPT-25.27
+- Gap: Édition says the system's "Annuler", not "Annuler la suppression de Crème citron": the undo through the journal is M3.
+- Followed: Keep the system's undo.
+- Mockup: assets/25.27/mockup-menus-edit-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-7
+- Ticket: CPT-25.27
+- Gap: Présentation has no "Rentabilité ⌘3", "Avec la main d'oeuvre ⇧⌘L", "Marge sur le canal ›" (M2), nor "Masquer la barre latérale ⌃⌘S" and "Masquer l'inspecteur ⌥⌘I", which P-4 does not take.
+- Followed: Keep them out; ⌘3 stays free for Rentabilité.
+- Mockup: assets/25.27/mockup-menus-edit-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-8
+- Ticket: CPT-25.27
+- Gap: Fenêtre has no "Afficher l'onglet suivant" nor "Fusionner toutes les fenêtres": no tabs and no second window (P-8).
+- Followed: Keep them out; "Tout ramener au premier plan" is in.
+- Mockup: assets/25.27/mockup-menus-edit-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-9
+- Ticket: CPT-25.27
+- Gap: The right click on a card has no "Ouvrir dans une nouvelle fenêtre ⌘↩" (P-8); "Supprimer…" is written "Supprimer", since no question follows (P-16); "Changer de catégorie ›", whose submenu the mockup does not open, lists the categories with the recipe's own checked.
+- Followed: Keep the menu so.
+- Mockup: assets/25.27/mockup-recipes-list-right-click-light-1280.png
+- Built: evidence/25.27.md (a native menu, checked once on the Mac)
+
+### G-25.27-10
+- Ticket: CPT-25.27
+- Gap: About says "© 2026 Bram van Osta" (P-21) where the mockup writes "© 2026 Exemple", and the build is the abbreviated commit, as "Version 0.1.0 (a1b2c3d)", where the mockup draws a number, "(12)": the application has no build number.
+- Followed: Keep the commit as the build until a release numbers its builds.
+- Mockup: assets/25.27/mockup-about-light-1280.png
+- Built: evidence/25.27.md (the native About panel, checked once on the Mac)
+
+### G-25.27-11
+- Ticket: CPT-25.27
+- Gap: The menu of "Nouvelle recette" says "Depuis une photo… ⌥⌘N", where the mockup of CPT-25.23 draws ⇧⌘N: the keys follow the item of Fichier (G-25.27-2).
+- Followed: Keep ⌥⌘N, the keys of the menu bar.
+- Mockup: assets/25.23/mockup-recipes-list-new-menu-light-1280.png
+- Built: evidence/25.27/recipes-list-new-recipe-menu-light-1280.png
+
+## CPT-25.28, the Réglages window
+
+### G-25.28-1
+- Ticket: CPT-25.28
+- Gap: Général holds "Apparence" alone, where the mockup draws "Nom de l'établissement" above it: the name of the venue is M2's (CPT-12.5).
+- Followed: Keep the M1 version, Apparence alone; the name comes with M2.
+- Mockup: assets/25.28/mockup-settings-general-light-1280.png
+- Built: evidence/25.28/settings-general-default-light-600.png
+
+### G-25.28-2
+- Ticket: CPT-25.28
+- Gap: The toolbar has three panes, without "Mises à jour".
+- Followed: Leave the pane to CPT-25.29, which adds its tab; done in CPT-25.29: the toolbar has its four panes, Mises à jour last (evidence/25.29/settings-updates-default-light-600.png).
+- Mockup: assets/25.28/mockup-settings-general-light-1280.png
+- Built: evidence/25.28/settings-general-default-light-600.png
+
+### G-25.28-3
+- Ticket: CPT-25.28
+- Gap: The screenshots show the window alone, 600 by 520, without its lights, which macOS draws, and without the main window behind; the window keeps one height for its three panes, where the mockups draw each pane its own height, so Général and Données leave the ground of the page under their cards.
+- Followed: Keep one height, the one of Assistant: fitting each pane needs a call that sizes the window from the page, which the tests of the screens cannot answer; the window is looked at on the Mac at AC1.
+- Mockup: assets/25.28/mockup-settings-data-light-1280.png
+- Built: evidence/25.28/settings-data-default-light-600.png
+
+### G-25.28-4
+- Ticket: CPT-25.28
+- Gap: The folder of the data is written as it is, under the bundle identifier (`~/Library/Application Support/com.exemple.comptoir` in the example), where the mockup writes `~/Library/Application Support/Comptoir`.
+- Followed: Show the real folder, the one "Afficher dans le Finder" opens.
+- Mockup: assets/25.28/mockup-settings-data-light-1280.png
+- Built: evidence/25.28/settings-data-default-light-600.png
+
+### G-25.28-5
+- Ticket: CPT-25.28
+- Gap: The last export says "1 déc. 2026, Comptoir 2026-12-01.comptoir", where the mockup says "1er déc. 2026 à 18:04, …": the export keeps the day it was written alone, and the core writes the first of a month "1", as everywhere.
+- Followed: Keep the day, which the name of the file repeats, and the core's writing of it.
+- Mockup: assets/25.28/mockup-settings-data-light-1280.png
+- Built: evidence/25.28/settings-data-default-light-600.png
+
+### G-25.28-6
+- Ticket: CPT-25.28
+- Gap: The card of the assistant says "Dernière modification : Aujourd'hui, 14:12" and has no green dot, where the mockup says "Connecté, dernière demande aujourd'hui à 14:12" beside a dot: the core does not know whether an assistant is connected, nor its requests that change nothing (P-13).
+- Followed: Say the last change an assistant made, from the journal, as P-13 decided, without a dot.
+- Mockup: assets/25.28/mockup-settings-assistant-light-1280.png
+- Built: evidence/25.28/settings-assistant-default-light-600.png
+
+### G-25.28-7
+- Ticket: CPT-25.28
+- Gap: The key says "Dans le trousseau de ce Mac, se termine par 7Qa2", where the mockup says "Vérifiée aujourd'hui à 9:12, dans le trousseau de ce Mac": IA1 keeps no time of the check of a key.
+- Followed: Keep IA1's sentence, its ending telling one key from another.
+- Mockup: assets/25.28/mockup-settings-assistant-light-1280.png
+- Built: evidence/25.28/settings-assistant-default-light-600.png
+
+### G-25.28-8
+- Ticket: CPT-25.28
+- Gap: No row "Plafond du mois" ("10,00 $", "41 lectures en décembre, 0,86 $"): IA1 has no cap and counts no reading.
+- Followed: Leave the row out until a ticket of the AI gives a cap and its count.
+- Mockup: assets/25.28/mockup-settings-assistant-light-1280.png
+- Built: evidence/25.28/settings-assistant-default-light-600.png
+
+### G-25.28-9
+- Ticket: CPT-25.28
+- Gap: What leaves the Mac says IA1's truth, "Part du Mac, à chaque lecture que tu demandes : la photo de la fiche et les noms de tes articles et de tes recettes, chez Anthropic. Jamais tes prix, tes coûts ni ton journal.", where the mockup names a text given and the cost of a recipe questioned, which IA1 never sends.
+- Followed: Keep the sentence true to what leaves, in the mockup's form; it changes with the features of the AI that send more.
+- Mockup: assets/25.28/mockup-settings-assistant-light-1280.png
+- Built: evidence/25.28/settings-assistant-default-light-600.png
+
+### G-25.28-10
+- Ticket: CPT-25.28
+- Gap: The ring of the appearance chosen and the switch on take the blue of the tokens, `--menu-highlight` (#0a68d8), where the mockup draws #0a6ff0; the lines of the thumbnails take `--seg-4` of each appearance, a little darker in light and lighter in dark than the mockup's.
+- Followed: Keep the tokens: the check of the stylesheets refuses a colour outside them, and the blue is the one the menus already use for the system's accent.
+- Mockup: assets/25.28/mockup-settings-general-light-1280.png
+- Built: evidence/25.28/settings-general-default-light-600.png
+
+## CPT-25.29, updates in the background
+
+### G-25.29-1
+- Ticket: CPT-25.29
+- Gap: The screenshots show the window of the notes and the window Réglages alone, at their own sizes (540 by 262, 600 by 520), without their lights, which macOS draws, and without the main window behind them.
+- Followed: Keep the windows of their own, as for Réglages (G-25.28-3): the lights of the window of the notes, its close alone lit, are checked on the Mac.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: evidence/25.29/update-notes-available-light-540.png
+
+### G-25.29-2
+- Ticket: CPT-25.29
+- Gap: The notes are under "Nouveautés", in the window and in the pane, where the mockups write "Nouveautés, exemple".
+- Followed: Write "Nouveautés": the mockups mark their notes as an example, which the notes of a release are not.
+- Mockup: assets/25.29/mockup-settings-update-available-light-1280.png
+- Built: evidence/25.29/settings-updates-available-light-600.png
+
+### G-25.29-3
+- Ticket: CPT-25.29
+- Gap: The notes shown are those the feed carries, one news a line, and the feed of CPT-18.7 writes `Comptoir <version>` as its notes (`scripts/publish-update.mjs`): until a release writes its notes in French, the window and the pane show that one line under "Nouveautés", where the mockups draw three news.
+- Followed: Show the feed's notes as they are, a line a news without the mark of a list; the notes in French are written at the publication of a release, which a ticket of the releases brings, not the interface.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: evidence/25.29/update-notes-available-light-540.png
+
+### G-25.29-4
+- Ticket: CPT-25.29
+- Gap: "Installer et redémarrer" in the window of the notes and the switch "Rechercher automatiquement" take the blue of the tokens, `--menu-highlight` (#0a68d8), where the mockups draw #0a6ff0; "Plus tard" takes `--menu-line` on `--menu-fg`.
+- Followed: Keep the tokens, as G-25.28-10: the check of the stylesheets refuses a colour outside them.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: evidence/25.29/update-notes-available-light-540.png
+
+### G-25.29-5
+- Ticket: CPT-25.29
+- Gap: The card at the foot of the sidebar takes the tokens of the sidebar: its ground `--side-raised` (white at 8 %) where the mockup draws 10 %, its texts and "Redémarrer" in `--side-fg` (#ffffff) where the mockup draws #fbf4f1, the second line in `--side-muted` (72 %) where the mockup lowers it to 75 %, and the ring of "Nouveautés" in `--side-muted` where the mockup draws 40 %.
+- Followed: Keep the tokens of the sidebar, the nearest of each colour: no token holds the others.
+- Mockup: assets/25.29/mockup-update-ready-light-1280.png
+- Built: evidence/25.29/recipes-list-update-ready-light-1280.png
+
+### G-25.29-6
+- Ticket: CPT-25.29
+- Gap: The icon of the application in the window of the notes is drawn with the tokens: its corners at `--radius-12` where the mockup rounds them at 23 % (14.7), its square in `--side` (#3a1f3d) where the mockup draws #3a1840, its last line in `--raspberry-on-side` (#d9577a) where it draws #d2557d.
+- Followed: Keep the tokens, the icon held in its light colours in both appearances, as the icon of the application stays.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: evidence/25.29/update-notes-available-dark-540.png
+
+### G-25.29-7
+- Ticket: CPT-25.29
+- Gap: The mockups draw the update found alone; the window of the notes also says the check under way ("Recherche des mises à jour…"), that Comptoir is up to date ("Comptoir est à jour", "Tu as la version 0.1.0, la plus récente.", "OK") and a failure (the title of CPT-18.8, its reason, "Comptoir et tes données n'ont pas changé."), and the pane says "Pas encore vérifié", "Recherche en cours…" and a failure with the time of the last check.
+- Followed: Draw them in the form of the mockups, the title and the hint of the window, the row of the pane, with the words of CPT-18.8 and of the screen `Mise-a-jour-echec` of the redesign; "Rechercher les mises à jour…" opens the window on them.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: evidence/25.29/update-notes-up-to-date-light-540.png
+
+### G-25.29-8
+- Ticket: CPT-25.29
+- Gap: No bar of the download nor of the install (the screens `Mise-a-jour-telechargement` and `Mise-a-jour-installation` of the redesign, not among the mockups of this ticket): the download runs in the background before the card shows, and "Installer et redémarrer" says "Installation en cours…" until Comptoir starts again.
+- Followed: Keep the download in the background, as P-25 decided, without a bar: the card shows once the update is downloaded; an update found but not downloaded yet installs from "Installer et redémarrer" after its download, the button saying it.
+- Mockup: assets/25.29/mockup-update-offer-light-1280.png
+- Built: evidence/25.29.md (the download, the install at quit and the start again are checked once on the Mac)

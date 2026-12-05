@@ -1,27 +1,48 @@
-import {
-  Button,
-  ButtonType,
-  ButtonVariant,
-  CheckIcon,
-  Field,
-  FieldType,
-  Panel,
-} from "@comptoir/ui";
+import { Button, ButtonSize, ButtonType, ButtonVariant, Field, FieldType } from "@comptoir/ui";
 import { type ReactElement, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AssistantSettings, ErrorDto } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
-import { ListingStatus, useListing } from "../listing/listing.ts";
-import { ListingFailure } from "../listing/listing-failure.tsx";
-
-/** The settings as the core answered them, asked once per mounting. */
-const askForSettings = (): Promise<AssistantSettings> => desktopApi.readAssistantSettings();
+import {
+  Reading,
+  SettingsGroup,
+  SettingsPane,
+  SettingsRow,
+  SettingsSection,
+  useAsked,
+} from "./settings-parts.tsx";
 
 /** The page where a key of Anthropic is made, which the field's hint links to. */
 const KEYS_PAGE = "https://console.anthropic.com/settings/keys";
 
-/** Why a key typed was not kept, in the screen's words: the kind the core answered, read. */
+/** The last change an assistant made, as the journal writes it: its name, its day and its time. */
+type LastChange = { readonly name: string; readonly day: string; readonly time: string };
+
+/**
+ * The assistant that acted last, the first of the actors of the journal, the latest to act first,
+ * that is an assistant, and its latest change, the first of its page; none before an assistant
+ * has changed anything.
+ */
+const askForLastChange = async (): Promise<LastChange | null> => {
+  const { actors } = await desktopApi.listActors();
+  const assistant = actors.find(({ actor }) => actor.kind === "assistant")?.actor;
+  if (assistant?.kind !== "assistant") {
+    return null;
+  }
+  const page = await desktopApi.listChanges({ actor: assistant.key });
+  const day = page.days[0];
+  const change = day?.changes[0];
+  return day === undefined || change === undefined
+    ? null
+    : { name: assistant.name, day: day.headingShown, time: change.time };
+};
+
+const askForEntry = (): Promise<string> => desktopApi.readAssistantEntry();
+
+const askForSettings = (): Promise<AssistantSettings> => desktopApi.readAssistantSettings();
+
+/** Why a key typed was not kept, in the pane's words: the kind the core answered, read. */
 function useRefusalOf(): (error: ErrorDto) => string {
   const { t } = useTranslation();
   return (error) => {
@@ -43,7 +64,62 @@ function useRefusalOf(): (error: ErrorDto) => string {
   };
 }
 
-/** The switch of the reading of a photo, named by the line it sits on. */
+/** The assistant that acted last and when, or that none has changed anything yet. */
+function LastAssistantChange({ last }: { readonly last: LastChange | null }): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <SettingsGroup>
+      {last === null ? (
+        <SettingsRow
+          name={t("settings.assistant.noAssistant")}
+          said={t("settings.assistant.noChange")}
+        />
+      ) : (
+        <SettingsRow
+          name={last.name}
+          said={t("settings.assistant.lastChange", { day: last.day, time: last.time })}
+        />
+      )}
+    </SettingsGroup>
+  );
+}
+
+/** The entry to paste into an assistant, and the button that puts it on the pasteboard. */
+function AssistantEntry({ entry }: { readonly entry: string }): ReactElement {
+  const { t } = useTranslation();
+  const asked = useAsked();
+  const [copied, setCopied] = useState(false);
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+
+  async function copy(): Promise<void> {
+    const failed = await asked(desktopApi.copyAssistantEntry);
+    setCopied(failed === undefined);
+    setFailure(failed);
+  }
+
+  return (
+    <SettingsSection
+      label={t("settings.assistant.connect")}
+      end={
+        <Button size={ButtonSize.Small} onClick={() => void copy()}>
+          {t("settings.assistant.copy")}
+        </Button>
+      }
+    >
+      <pre className="settings-entry">{entry}</pre>
+      <p role="status" className="settings-hint">
+        {copied ? t("settings.assistant.copied") : t("settings.assistant.entryWhere")}
+      </p>
+      {failure === undefined ? null : (
+        <p role="alert" className="settings-failure">
+          {failure}
+        </p>
+      )}
+    </SettingsSection>
+  );
+}
+
+/** The switch of the reading by AI, named by the row it sits on. */
 function ReadingSwitch({
   isOn,
   isBusy,
@@ -56,13 +132,7 @@ function ReadingSwitch({
   const { t } = useTranslation();
   const nameId = useId();
   return (
-    <div className="settings-row">
-      <div className="settings-said">
-        <strong id={nameId}>{t("settings.assistant.reading")}</strong>
-        <span className="settings-kind">
-          {isOn ? t("settings.assistant.onSaid") : t("settings.assistant.offSaid")}
-        </span>
-      </div>
+    <SettingsRow name={t("settings.assistant.reading")} nameId={nameId}>
       <button
         type="button"
         role="switch"
@@ -71,13 +141,8 @@ function ReadingSwitch({
         aria-busy={isBusy}
         className="settings-switch"
         onClick={isBusy ? undefined : onToggle}
-      >
-        <span className="settings-switch-knob" aria-hidden="true" />
-        <span aria-hidden="true">
-          {isOn ? t("settings.assistant.on") : t("settings.assistant.off")}
-        </span>
-      </button>
-    </div>
+      />
+    </SettingsRow>
   );
 }
 
@@ -103,7 +168,7 @@ function KeyField({
       onSaved(answer.data);
       return;
     }
-    setError("failure" in answer ? refusalOf(answer.failure) : t("settings.assistant.notAnswered"));
+    setError("failure" in answer ? refusalOf(answer.failure) : t("settings.notAnswered"));
     field.current?.focus();
   }
 
@@ -137,7 +202,7 @@ function KeyField({
           {t("settings.assistant.save")}
         </Button>
       </div>
-      <p className="settings-foot">
+      <p className="settings-hint">
         {t("settings.assistant.keptWhere")}{" "}
         <a href={KEYS_PAGE} target="_blank" rel="noreferrer">
           {t("settings.assistant.makeAKey")}
@@ -147,52 +212,17 @@ function KeyField({
   );
 }
 
-/** The key kept, said by its ending, with what replaces it and what removes it. */
-function KeptKey({
-  ending,
-  onReplace,
-  onRemove,
-  isRemoving,
-}: {
-  readonly ending: string;
-  readonly onReplace: () => void;
-  readonly onRemove: () => void;
-  readonly isRemoving: boolean;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <div className="settings-row">
-      <div className="settings-said">
-        <span className="settings-kept">
-          <CheckIcon />
-          {t("settings.assistant.kept")}
-        </span>
-        <span className="settings-kind">{t("settings.assistant.keptEnding", { ending })}</span>
-      </div>
-      <span className="settings-tools">
-        <Button variant={ButtonVariant.Secondary} onClick={onReplace}>
-          {t("settings.assistant.replace")}
-        </Button>
-        <Button
-          variant={ButtonVariant.Danger}
-          busy={isRemoving ? t("settings.assistant.removing") : undefined}
-          onClick={onRemove}
-        >
-          {t("settings.assistant.remove")}
-        </Button>
-      </span>
-    </div>
-  );
-}
-
-/** The tab Assistant once the settings are read. */
-function AssistantOfSettings({ read }: { readonly read: AssistantSettings }): ReactElement {
+/**
+ * The reading by AI of IA1 once its settings are read: the switch, the key kept with what replaces
+ * it and what removes it, the field of a key while one is asked, and what leaves the Mac. Turning
+ * the switch on asks for a key; turning it off removes the key kept.
+ */
+function ReadingByAi({ read }: { readonly read: AssistantSettings }): ReactElement {
   const { t } = useTranslation();
   const [settings, setSettings] = useState(read);
   const [isAsking, setIsAsking] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
   const [failure, setFailure] = useState<string | undefined>(undefined);
-  const isOn = settings.on || isAsking;
 
   async function remove(): Promise<void> {
     setIsRemoving(true);
@@ -204,7 +234,7 @@ function AssistantOfSettings({ read }: { readonly read: AssistantSettings }): Re
       setIsAsking(false);
       return;
     }
-    setFailure("failure" in answer ? answer.failure.message : t("settings.assistant.notAnswered"));
+    setFailure("failure" in answer ? answer.failure.message : t("settings.notAnswered"));
   }
 
   function toggle(): void {
@@ -216,45 +246,66 @@ function AssistantOfSettings({ read }: { readonly read: AssistantSettings }): Re
   }
 
   return (
-    <Panel title={t("settings.assistant.panel")}>
-      <div className="settings-body">
-        <ReadingSwitch isOn={isOn} isBusy={isRemoving} onToggle={toggle} />
+    <SettingsSection label={t("settings.assistant.inComptoir")}>
+      <SettingsGroup>
+        <ReadingSwitch isOn={settings.on || isAsking} isBusy={isRemoving} onToggle={toggle} />
         {settings.keyEnding === null ? null : (
-          <KeptKey
-            ending={settings.keyEnding}
-            onReplace={() => setIsAsking(true)}
-            onRemove={() => void remove()}
-            isRemoving={isRemoving}
-          />
+          <SettingsRow
+            name={t("settings.assistant.key")}
+            said={t("settings.assistant.keptEnding", { ending: settings.keyEnding })}
+          >
+            <Button size={ButtonSize.Small} onClick={() => setIsAsking(true)}>
+              {t("settings.assistant.replace")}
+            </Button>
+            <Button
+              size={ButtonSize.Small}
+              busy={isRemoving ? t("settings.assistant.removing") : undefined}
+              onClick={() => void remove()}
+            >
+              {t("settings.assistant.remove")}
+            </Button>
+          </SettingsRow>
         )}
         {isAsking ? (
-          <KeyField
-            onSaved={(saved) => {
-              setSettings(saved);
-              setIsAsking(false);
-            }}
-          />
+          <div className="settings-row">
+            <KeyField
+              onSaved={(saved) => {
+                setSettings(saved);
+                setIsAsking(false);
+              }}
+            />
+          </div>
         ) : null}
-        {failure === undefined ? null : <p role="alert">{failure}</p>}
-        <p className="settings-leaves">
-          <strong>{t("settings.assistant.leavesTitle")}</strong>
-          {t("settings.assistant.leaves")}
+      </SettingsGroup>
+      {failure === undefined ? null : (
+        <p role="alert" className="settings-failure">
+          {failure}
         </p>
-      </div>
-    </Panel>
+      )}
+      <p className="settings-hint">{t("settings.assistant.leaves")}</p>
+    </SettingsSection>
   );
 }
 
-/** The tab Assistant of the Réglages: the reading of a photo, turned on with a key of Anthropic. */
-export function AssistantSettingsTab({ onRetry }: { readonly onRetry: () => void }): ReactElement {
+/**
+ * The pane Assistant: the last change an assistant made, read from the journal; the entry to
+ * paste into an assistant, with Copier; then the reading by AI of IA1, moved here from the page
+ * Réglages of the main window.
+ */
+export function AssistantPane(): ReactElement {
   const { t } = useTranslation();
-  const settings = useListing(askForSettings);
-  if (settings.status === ListingStatus.Listed) {
-    return <AssistantOfSettings read={settings.listed} />;
-  }
-  return settings.status === ListingStatus.Failed ? (
-    <ListingFailure message={t("settings.assistant.loadFailed")} onRetry={onRetry} />
-  ) : (
-    <></>
+  const failure = t("settings.assistant.loadFailed");
+  return (
+    <SettingsPane>
+      <Reading ask={askForLastChange} failure={failure}>
+        {(last) => <LastAssistantChange last={last} />}
+      </Reading>
+      <Reading ask={askForEntry} failure={failure}>
+        {(entry) => <AssistantEntry entry={entry} />}
+      </Reading>
+      <Reading ask={askForSettings} failure={failure}>
+        {(read) => <ReadingByAi read={read} />}
+      </Reading>
+    </SettingsPane>
   );
 }

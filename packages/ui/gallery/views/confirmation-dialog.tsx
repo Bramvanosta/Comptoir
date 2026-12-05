@@ -1,8 +1,9 @@
-import Trash2Icon from "lucide-react/icons/trash-2";
 import type { ReactElement } from "react";
-import { ButtonVariant, ConfirmationDialog } from "../../src/index.ts";
+import { ButtonVariant, ConfirmationDialog, iconOf } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
+
+const Trash2Icon = iconOf("trash-2");
 
 const DIALOG = { component: "dialog", isFixture: false, interaction: Interaction.None } as const;
 
@@ -39,15 +40,15 @@ function DuplicationOfARecipe(): ReactElement {
   );
 }
 
-// The dialog is drawn in the middle of the window, over the page: the view covers the window, so
-// that its screenshot holds the dialog and the backdrop.
+// The dialog is a sheet under the top of the window, over the page: the view covers the window, so
+// that its screenshot holds the sheet.
 const overTheWindow = (dialog: ReactElement) => () => (
   <div className="room-for-a-dialog">{dialog}</div>
 );
 
 /**
  * The deletion of a recipe beside a band the page stacks over its content, as a sticky header or the
- * proposals of a field are: the dialog and its backdrop are drawn over the band.
+ * proposals of a field are: the sheet is drawn over the band.
  */
 function DeletionBesideAStackedBand(): ReactElement {
   return (
@@ -74,7 +75,7 @@ export const DIALOG_VIEWS: readonly View[] = [
     interaction: Interaction.Unfold,
     render: overTheWindow(<DuplicationOfARecipe />),
   },
-  // Opened over a band the page stacks: the backdrop dims it, the dialog is over it.
+  // Opened over a band the page stacks: the sheet is over it.
   {
     ...DIALOG,
     state: "stacked",

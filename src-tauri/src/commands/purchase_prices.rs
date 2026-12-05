@@ -6,7 +6,7 @@ use std::fmt::Display;
 
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
-    Amount, CalendarDay, Sign, shown_amount, shown_amount_value, shown_day, shown_day_of_the_year,
+    Amount, Sign, shown_amount, shown_amount_value, shown_day, shown_day_of_the_year, typed_day,
 };
 use comptoir_purchasing::{
     self as purchasing, AddPurchasePriceOutcome, AddPurchasePricePorts, AddPurchasePriceRequest,
@@ -82,6 +82,7 @@ where
     Ok(ShownPurchasePrices {
         prices,
         today: of_the_offer.today.to_string(),
+        today_shown: shown_day(&of_the_offer.today),
         drawn_today: of_the_offer.today.days_since_1970(),
     })
 }
@@ -123,14 +124,15 @@ where
     U: PurchasingUnit<E>,
     E: Display,
 {
-    // The bindings send a text: its shape, and whether the calendar has that day, are the
-    // domain's, as the route left them to it; a day left empty is said as such.
-    let date = CalendarDay::parse(&addition.date).map_err(|refusal| {
-        if addition.date.is_empty() {
-            ErrorDto::refused_as_typed("date", TypedRefusal::Empty, &refusal.message)
+    // The day is sent as typed, in French (`30 nov. 2026`, `30/11`) or as the wire writes it, and
+    // read against today at the venue; a day left empty, or one no day is read from, is said so.
+    let date = typed_day(&addition.date, &ports.station_time.today()).map_err(|refusal| {
+        let reason = if addition.date.trim().is_empty() {
+            TypedRefusal::Empty
         } else {
-            ErrorDto::invalid_input("date", &refusal.message)
-        }
+            TypedRefusal::NotADay
+        };
+        ErrorDto::refused_as_typed("date", reason, &refusal.message)
     })?;
     let request = AddPurchasePriceRequest {
         offer_id: offer_id.into(),
@@ -194,7 +196,7 @@ where
 }
 
 /// The refusal of an amount the domain refused with its message: one below zero.
-fn amount_refused(message: &str) -> ErrorDto {
+pub(super) fn amount_refused(message: &str) -> ErrorDto {
     ErrorDto::refused_as_typed("amount", TypedRefusal::BelowZero, message)
 }
 

@@ -1,33 +1,74 @@
 import {
-  Badge,
-  BadgeSize,
   Button,
-  ButtonSize,
   ButtonType,
   ButtonVariant,
   Field,
+  type IconChoice,
+  iconOfKey,
+  LayersIcon,
 } from "@comptoir/ui";
-import { type KeyboardEvent, type ReactElement, type SubmitEvent, useId, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactElement,
+  type SubmitEvent,
+  useEffect,
+  useId,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
+import { LONGEST_NAME } from "../typed-lengths.ts";
 import {
   CATEGORY_COLOUR,
   CATEGORY_COLOURS,
-  CATEGORY_ICON,
   CATEGORY_ICONS,
   type CategoryColour,
   type CategoryIcon,
 } from "./category-shown.ts";
-import { LONGEST_NAME } from "../typed-lengths.ts";
+import { ICONS_SHOWN, iconsProposed } from "./icon-picker.tsx";
 import type { CategoryCreationBody } from "./use-category-picker.ts";
 
-/** What the form of a new category holds: a name, and the colour and the icon chosen. */
+/**
+ * What the form of a new category holds: a name, the colour chosen, and the icon chosen by hand,
+ * none until one is.
+ */
 type TypedCategory = {
   readonly name: string;
   readonly colour: CategoryColour;
-  readonly icon: CategoryIcon;
+  readonly icon: CategoryIcon | undefined;
 };
 
-/** The first of a set: a list the API describes is never empty, and the form starts on it. */
+/** The first icons of the group of a category, which a name not typed yet is offered. */
+const FIRST_OF_THE_GROUP = CATEGORY_ICONS.slice(0, ICONS_SHOWN);
+
+/**
+ * The icons offered for the name typed: the eight the core's search proposes for it, the first of
+ * the group after them up to a row; the first of the group while no name is typed.
+ */
+function useIconsOffered(name: string): readonly IconChoice[] {
+  const [offered, setOffered] = useState<readonly IconChoice[]>(FIRST_OF_THE_GROUP);
+  useEffect(() => {
+    if (name.trim() === "") {
+      setOffered(FIRST_OF_THE_GROUP);
+      return undefined;
+    }
+    let isLatest = true;
+    void iconsProposed(name).then((proposed) => {
+      if (!isLatest) {
+        return;
+      }
+      const kept = new Set(proposed.map(({ key }) => key));
+      setOffered(
+        [...proposed, ...CATEGORY_ICONS.filter(({ key }) => !kept.has(key))].slice(0, ICONS_SHOWN),
+      );
+    });
+    return () => {
+      isLatest = false;
+    };
+  }, [name]);
+  return offered;
+}
+
+/** The first of the colours: the set the API describes is never empty, and the form starts on it. */
 function firstOf<Value>(values: readonly Value[], fallback: Value): Value {
   return values[0] ?? fallback;
 }
@@ -43,8 +84,8 @@ function ColourChoice({
   const { t } = useTranslation();
   const name = useId();
   return (
-    <fieldset className="category-creation-choices">
-      <legend className="ui-label">{t("recipes.category.colour")}</legend>
+    <fieldset className="category-creation-choices" data-swatches="">
+      <legend className="visually-hidden">{t("recipes.category.colour")}</legend>
       {CATEGORY_COLOURS.map((colour) => (
         <span key={colour} className="category-creation-option">
           <input
@@ -62,12 +103,17 @@ function ColourChoice({
   );
 }
 
-/** The icons offered, each drawn on a badge of the colour chosen, chosen as a radio button. */
-function IconChoice({
+/**
+ * The icons of the catalogue offered for the name typed, each a tile chosen as a radio button: the one chosen filled
+ * with the colour chosen, the others muted on the sunken surface.
+ */
+function IconChoices({
+  offered,
   colour,
   chosen,
   onChosen,
 }: {
+  readonly offered: readonly IconChoice[];
   readonly colour: CategoryColour;
   readonly chosen: CategoryIcon;
   readonly onChosen: (icon: CategoryIcon) => void;
@@ -75,33 +121,39 @@ function IconChoice({
   const { t } = useTranslation();
   const name = useId();
   return (
-    <fieldset className="category-creation-choices">
-      <legend className="ui-label">{t("recipes.category.icon")}</legend>
-      {CATEGORY_ICONS.map((icon) => (
-        <span key={icon} className="category-creation-option">
-          <input
-            type="radio"
-            name={name}
-            value={icon}
-            checked={icon === chosen}
-            onChange={() => onChosen(icon)}
-            aria-label={t(`recipes.category.icons.${icon}`)}
-          />
-          <Badge
-            colour={CATEGORY_COLOUR[colour]}
-            icon={CATEGORY_ICON[icon]}
-            size={BadgeSize.Medium}
-          />
-        </span>
-      ))}
+    <fieldset className="category-creation-choices" data-icons="">
+      <legend className="visually-hidden">{t("recipes.category.icon")}</legend>
+      {offered.map(({ key, name: iconName }: IconChoice) => {
+        const Drawn = iconOfKey(key, LayersIcon);
+        return (
+          <span key={key} className="category-creation-option">
+            <input
+              type="radio"
+              name={name}
+              value={key}
+              checked={key === chosen}
+              onChange={() => onChosen(key)}
+              aria-label={iconName}
+            />
+            <span
+              className="category-creation-icon"
+              data-colour={key === chosen ? CATEGORY_COLOUR[colour] : undefined}
+            >
+              <Drawn aria-hidden />
+            </span>
+          </span>
+        );
+      })}
     </fieldset>
   );
 }
 
 /**
- * The form of a new category, under the list of the popover: its name, its colour and its icon,
- * the first of each set of the domain chosen to begin with. The name is sent as typed, and the
- * core's refusal (no name, or a name another category has) is said beside it. Escape in a name being typed keeps it, and the popover stays open.
+ * The form of a new category, under the list of the popover: its name, its colour among the eight
+ * hues and its icon among the eight the core's search proposes for its name: the first colour to
+ * begin with, and the first icon offered until one is chosen by hand and while it is offered. The
+ * name is sent as typed, and the core's refusal (no name, or a name another category has) is said
+ * beside it. Escape in a name being typed keeps it, and the popover stays open.
  */
 export function CategoryCreation({
   onCreate,
@@ -112,11 +164,18 @@ export function CategoryCreation({
   const { t } = useTranslation();
   const [typed, setTyped] = useState<TypedCategory>({
     name: "",
-    colour: firstOf(CATEGORY_COLOURS, "amber"),
-    icon: firstOf(CATEGORY_ICONS, "cake-slice"),
+    colour: firstOf(CATEGORY_COLOURS, "gold"),
+    icon: undefined,
   });
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const [isSending, setIsSending] = useState(false);
+  const offered = useIconsOffered(typed.name);
+  // The icon chosen by hand, while it is offered; the first offered otherwise, the one the name
+  // suggests.
+  const icon =
+    typed.icon !== undefined && offered.some(({ key }) => key === typed.icon)
+      ? typed.icon
+      : (offered[0]?.key ?? "tartelette");
 
   async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -124,11 +183,11 @@ export function CategoryCreation({
       return;
     }
     setIsSending(true);
-    const refused = await onCreate({ name: typed.name, colour: typed.colour, icon: typed.icon });
+    const refused = await onCreate({ name: typed.name, colour: typed.colour, icon });
     setIsSending(false);
     setRefusal(refused);
     if (refused === undefined) {
-      setTyped({ ...typed, name: "" });
+      setTyped({ ...typed, name: "", icon: undefined });
     }
   }
 
@@ -151,15 +210,15 @@ export function CategoryCreation({
         {...(refusal === undefined ? {} : { error: refusal })}
       />
       <ColourChoice chosen={typed.colour} onChosen={(colour) => setTyped({ ...typed, colour })} />
-      <IconChoice
+      <IconChoices
+        offered={offered}
         colour={typed.colour}
-        chosen={typed.icon}
+        chosen={icon}
         onChosen={(icon) => setTyped({ ...typed, icon })}
       />
       <Button
         type={ButtonType.Submit}
         variant={ButtonVariant.Primary}
-        size={ButtonSize.Small}
         busy={isSending ? t("recipes.category.creating") : undefined}
       >
         {t("recipes.category.create")}

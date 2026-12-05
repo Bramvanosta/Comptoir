@@ -5,115 +5,64 @@ import {
   ButtonVariant,
   Field,
   FieldType,
-  GripVerticalIcon,
   InlineField,
+  Kbd,
+  List,
+  ListFormRow,
   PlusIcon,
-  Trash2Icon,
+  StepMove,
+  StepRow,
+  Tag,
+  TagTone,
 } from "@comptoir/ui";
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactElement,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type ReactElement, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { LONGEST_NAME, LONGEST_STEP_TEXT } from "../typed-lengths.ts";
 import { placeAtHeight } from "./place-at-height.ts";
-import type { Recipe } from "./recipe-page.ts";
 import {
   Shift,
   type Step,
   type StepRefusal,
   type TimeField,
   type TypedTimes,
-  useRecipeSteps,
+  type useRecipeSteps,
 } from "./recipe-steps.ts";
 import "./recipe-steps.css";
-import { hasATime, StepTimePills } from "./step-time-pills.tsx";
+import { useMenuItem } from "../shell/menu-events.tsx";
+import { MenuItem } from "../shell/menu-items.ts";
+import { hasATime, StepTimeTags } from "./step-time-pills.tsx";
 
-// The button of a pointer a drag starts from: the main one, never the one that opens a menu.
-const PRIMARY_BUTTON = 0;
-
-const SHIFT_OF_A_KEY: Readonly<Record<string, Shift>> = {
-  ArrowUp: Shift.Up,
-  ArrowDown: Shift.Down,
-};
-
-type Steps = ReturnType<typeof useRecipeSteps>;
+/** The steps of the recipe as the page keeps them, and what changes them. */
+export type Steps = ReturnType<typeof useRecipeSteps>;
 type PlaceOf = Parameters<Steps["move"]>[1];
 
 /**
- * The handle a step is moved by: dragged with a pointer to another place, or moved one place with
- * the up and down arrows, which the hint it is described by says.
+ * The grips and the bins of the steps by the identifier of their step, which the focus is given
+ * to once a step moved or one was hidden.
  */
-function Handle({
-  step,
-  hintId,
-  onShifted,
-  onDropped,
-}: {
-  readonly step: Step;
-  readonly hintId: string;
-  readonly onShifted: (shift: Shift) => void;
-  readonly onDropped: (clientY: number) => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const [isDragged, setIsDragged] = useState(false);
+type ControlsOfTheSteps = {
+  readonly grips: Map<string, HTMLElement>;
+  readonly bins: Map<string, HTMLElement>;
+  readonly keep: (kept: Map<string, HTMLElement>, id: string, element: HTMLElement | null) => void;
+};
 
-  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
-    const shift = SHIFT_OF_A_KEY[event.key];
-    if (shift !== undefined) {
-      event.preventDefault();
-      onShifted(shift);
-    }
+function keep(kept: Map<string, HTMLElement>, id: string, element: HTMLElement | null): void {
+  if (element === null) {
+    kept.delete(id);
+  } else {
+    kept.set(id, element);
   }
-  function onPointerDown(event: PointerEvent<HTMLButtonElement>): void {
-    if (event.button !== PRIMARY_BUTTON) {
-      return;
-    }
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setIsDragged(true);
-  }
-  function onPointerUp(event: PointerEvent<HTMLButtonElement>): void {
-    if (isDragged) {
-      setIsDragged(false);
-      onDropped(event.clientY);
-    }
-  }
-
-  return (
-    <button
-      type="button"
-      className="recipe-step-handle"
-      data-step-handle={step.id}
-      aria-label={t("recipes.steps.move", { number: step.number })}
-      aria-describedby={hintId}
-      data-dragged={isDragged ? "" : undefined}
-      onKeyDown={onKeyDown}
-      onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onPointerCancel={() => setIsDragged(false)}
-    >
-      <GripVerticalIcon aria-hidden />
-    </button>
-  );
 }
 
-/** The pills of the times of a step, or the invitation to add one when it has none. */
+/** The tags of the times of a step, or the invitation to add one when it has none. */
 function Pills({ step }: { readonly step: Step }): ReactElement {
   const { t } = useTranslation();
   if (!hasATime(step)) {
-    return (
-      <span className="recipe-step-pill recipe-step-pill-none">{t("recipes.steps.addTime")}</span>
-    );
+    return <Tag tone={TagTone.Outline}>{t("recipes.steps.addTime")}</Tag>;
   }
-  return <StepTimePills step={step} />;
+  return <StepTimeTags step={step} />;
 }
 
 /** The times of a step as its form starts: the minutes and the appliance the core answered. */
@@ -232,16 +181,17 @@ function TimesForm({
 }
 
 /**
- * A step: its handle, its number, its text edited in place, its times as pills, which open the
- * form that changes them, and its bin.
+ * A step, Prune A's `StepRow`: its grip, its number, its text edited in place, its times as tags,
+ * which open the form that changes them, and its bin.
  */
-function StepRow({
+function StepOfTheRecipe({
   step,
   hintId,
   steps,
   onShifted,
   onDropped,
   onRemoved,
+  refs,
 }: {
   readonly step: Step;
   readonly hintId: string;
@@ -249,6 +199,7 @@ function StepRow({
   readonly onShifted: (step: Step, placeOf: PlaceOf, atTheEdge: string) => void;
   readonly onDropped: (step: Step, clientY: number) => void;
   readonly onRemoved: (step: Step) => void;
+  readonly refs: ControlsOfTheSteps;
 }): ReactElement {
   const { t } = useTranslation();
   const [textError, setTextError] = useState<string | undefined>(undefined);
@@ -268,24 +219,9 @@ function StepRow({
   }
 
   return (
-    <li className="recipe-step">
-      <Handle
-        step={step}
-        hintId={hintId}
-        onShifted={(shift) =>
-          onShifted(
-            step,
-            (index, count) => {
-              const place = index + 1 + shift;
-              return place >= 1 && place <= count ? place : undefined;
-            },
-            t(shift === Shift.Up ? "recipes.steps.alreadyFirst" : "recipes.steps.alreadyLast"),
-          )
-        }
-        onDropped={(clientY) => onDropped(step, clientY)}
-      />
-      <span className="recipe-step-number">{step.number}</span>
-      <div className="recipe-step-body">
+    <StepRow
+      number={step.number}
+      text={
         <InlineField
           label={t("recipes.steps.text", { number: step.number })}
           value={step.text}
@@ -295,6 +231,28 @@ function StepRow({
           onRevert={() => setTextError(undefined)}
           {...(textError === undefined ? {} : { error: textError })}
         />
+      }
+      moveLabel={t("recipes.steps.move", { number: step.number })}
+      moveHintId={hintId}
+      onMove={(move) => {
+        const shift = move === StepMove.Up ? Shift.Up : Shift.Down;
+        onShifted(
+          step,
+          (index, count) => {
+            const place = index + 1 + shift;
+            return place >= 1 && place <= count ? place : undefined;
+          },
+          t(shift === Shift.Up ? "recipes.steps.alreadyFirst" : "recipes.steps.alreadyLast"),
+        );
+      }}
+      onDrop={(clientY) => onDropped(step, clientY)}
+      gripRef={(element) => refs.keep(refs.grips, step.id, element)}
+      deleteRef={(element) => refs.keep(refs.bins, step.id, element)}
+      deleteLabel={t("recipes.steps.remove", { number: step.number })}
+      onDelete={() => onRemoved(step)}
+      addTimeLabel={t("recipes.steps.addTime")}
+    >
+      <div className="recipe-step-times-place">
         <button
           ref={timesButton}
           type="button"
@@ -306,7 +264,9 @@ function StepRow({
           <span className="visually-hidden">
             {t("recipes.steps.timesOf", { number: step.number })}{" "}
           </span>
-          <Pills step={step} />
+          <span className="ui-tags">
+            <Pills step={step} />
+          </span>
         </button>
         {isTimed ? (
           <div id={formId}>
@@ -318,17 +278,7 @@ function StepRow({
           </div>
         ) : null}
       </div>
-      <Button
-        variant={ButtonVariant.Quiet}
-        size={ButtonSize.Small}
-        isSquare
-        data-step-remove={step.id}
-        aria-label={t("recipes.steps.remove", { number: step.number })}
-        onClick={() => onRemoved(step)}
-      >
-        <Trash2Icon aria-hidden />
-      </Button>
-    </li>
+    </StepRow>
   );
 }
 
@@ -351,6 +301,9 @@ function StepAdder({ steps }: { readonly steps: Steps }): ReactElement {
     }
   });
 
+  // "Ajouter une étape" (⇧⌘E) in the menu Recette brings the focus to the field.
+  useMenuItem(MenuItem.AddStep, () => place.current?.querySelector("textarea")?.focus());
+
   async function add(typed: string): Promise<boolean> {
     if (typed === "") {
       return true;
@@ -365,20 +318,23 @@ function StepAdder({ steps }: { readonly steps: Steps }): ReactElement {
   }
 
   return (
-    <div ref={place} className="recipe-step recipe-step-adder">
-      <PlusIcon aria-hidden className="recipe-step-adder-mark" />
-      <InlineField
-        key={added}
-        label={t("recipes.steps.add")}
-        placeholder={t("recipes.steps.add")}
-        value=""
-        isMultiline
-        maxLength={LONGEST_STEP_TEXT}
-        onCommit={add}
-        onRevert={() => setError(undefined)}
-        {...(error === undefined ? {} : { error })}
-      />
-    </div>
+    <ListFormRow>
+      <div ref={place} className="recipe-step-adder">
+        <PlusIcon aria-hidden className="recipe-step-adder-mark" />
+        <InlineField
+          key={added}
+          label={t("recipes.steps.add")}
+          placeholder={t("recipes.steps.add")}
+          value=""
+          isMultiline
+          maxLength={LONGEST_STEP_TEXT}
+          onCommit={add}
+          onRevert={() => setError(undefined)}
+          {...(error === undefined ? {} : { error })}
+        />
+        <Kbd>{t("recipes.steps.addKeys")}</Kbd>
+      </div>
+    </ListFormRow>
   );
 }
 
@@ -388,38 +344,36 @@ function isFocusLost(): boolean {
 }
 
 /**
- * The steps of a recipe in editing (CPT-07.9), across the page under its components and its cost:
- * the heading with the totals of their times as the core writes them, each step in its order, then
- * the line that adds one. A step moves by its handle, with a pointer or the arrows, its new place
+ * The steps of a recipe in editing (CPT-07.9), under its components: the heading with their count,
+ * the number of the last one as the core writes it, then a `List` of `StepRow`s in their order and
+ * the line that adds one. A step moves by its grip, with a pointer or the arrows, its new place
  * said. A step whose bin is pressed is hidden at once behind the banner of its removal (CPT-07.12),
  * the focus on the bin of the step that took its place, else on that of the step before it, else
  * on the line that adds one, where it goes again when the banner that had it closes; "Annuler"
- * brings the step back, the focus on its bin when the banner had it.
+ * brings the step back, the focus on its bin when the banner had it. The totals of their times
+ * are in the inspector.
  */
-export function RecipeSteps({ recipe }: { readonly recipe: Recipe }): ReactElement {
+export function RecipeSteps({ steps }: { readonly steps: Steps }): ReactElement {
   const { t } = useTranslation();
-  const steps = useRecipeSteps(recipe);
   const { removeLater } = usePendingRemovals();
   const { pathname } = useLocation();
   const hintId = useId();
   const section = useRef<HTMLElement>(null);
-  const list = useRef<HTMLOListElement>(null);
-  const [handleToFocus, setHandleToFocus] = useState<string | undefined>(undefined);
+  const list = useRef<HTMLDivElement>(null);
+  const controls = useRef<ControlsOfTheSteps>({ grips: new Map(), bins: new Map(), keep });
+  const [gripToFocus, setGripToFocus] = useState<string | undefined>(undefined);
   const [removedAt, setRemovedAt] = useState<number | undefined>(undefined);
-  // A step moved by the keyboard keeps the focus on its handle as soon as the steps the core
+  // A step moved by the keyboard keeps the focus on its grip as soon as the steps the core
   // answered show, wherever its row went, unless the focus went elsewhere meanwhile.
   useLayoutEffect(() => {
-    if (handleToFocus === undefined) {
+    if (gripToFocus === undefined) {
       return;
     }
-    setHandleToFocus(undefined);
-    const handle = list.current?.querySelector<HTMLElement>(
-      `[data-step-handle="${handleToFocus}"]`,
-    );
+    setGripToFocus(undefined);
     if (isFocusLost()) {
-      handle?.focus();
+      controls.current.grips.get(gripToFocus)?.focus();
     }
-  }, [handleToFocus]);
+  }, [gripToFocus]);
   // Once a step is hidden, the focus its bin had goes to the bin now at its place, else to the
   // one before it, else to the line that adds a step.
   useLayoutEffect(() => {
@@ -427,9 +381,7 @@ export function RecipeSteps({ recipe }: { readonly recipe: Recipe }): ReactEleme
       return;
     }
     setRemovedAt(undefined);
-    const bins = Array.from(
-      list.current?.querySelectorAll<HTMLElement>("[data-step-remove]") ?? [],
-    );
+    const bins = steps.steps.flatMap(({ id }) => controls.current.bins.get(id) ?? []);
     const next =
       bins[removedAt] ??
       bins[removedAt - 1] ??
@@ -437,7 +389,8 @@ export function RecipeSteps({ recipe }: { readonly recipe: Recipe }): ReactEleme
     if (isFocusLost()) {
       next?.focus();
     }
-  }, [removedAt]);
+  }, [removedAt, steps.steps]);
+  const last = steps.steps[steps.steps.length - 1];
 
   return (
     <section ref={section} className="recipe-steps" aria-labelledby="steps-heading">
@@ -445,27 +398,33 @@ export function RecipeSteps({ recipe }: { readonly recipe: Recipe }): ReactEleme
         <span className="recipe-page-heading-line">
           <span>
             {t("recipes.steps.title")}
-            {steps.totals === null ? null : " "}
+            {last === undefined ? null : " "}
           </span>
-          {steps.totals === null ? null : <small>{steps.totals}</small>}
+          {last === undefined ? null : <small>{last.number}</small>}
         </span>
       </h2>
       {steps.steps.length === 0 ? (
         <p className="recipe-steps-none">{t("recipes.steps.none")}</p>
-      ) : (
-        <ol ref={list} className="recipe-steps-list" aria-label={t("recipes.steps.list")}>
+      ) : null}
+      <div ref={list}>
+        <List label={t("recipes.steps.list")}>
           {steps.steps.map((step) => (
-            <StepRow
+            <StepOfTheRecipe
               key={step.id}
               step={step}
               hintId={hintId}
               steps={steps}
+              refs={controls.current}
               onShifted={(shifted, placeOf, atTheEdge) =>
-                steps.move(shifted, placeOf, atTheEdge, () => setHandleToFocus(shifted.id))
+                steps.move(shifted, placeOf, atTheEdge, () => setGripToFocus(shifted.id))
               }
               onDropped={(dropped, clientY) => {
                 const dragged = steps.steps.findIndex(({ id }) => id === dropped.id);
-                const place = placeAtHeight(list.current, dragged, clientY);
+                // The line that adds a step is the last row of the list, and no step goes after it.
+                const place = Math.min(
+                  placeAtHeight(list.current?.querySelector("ul") ?? null, dragged, clientY),
+                  steps.steps.length,
+                );
                 steps.move(dropped, () => place);
               }}
               onRemoved={(removed) => {
@@ -475,22 +434,19 @@ export function RecipeSteps({ recipe }: { readonly recipe: Recipe }): ReactEleme
                   message: t("recipes.steps.removed", { number: removed.number }),
                   page: pathname,
                   send: () => steps.remove(removed),
-                  focusWhenBack: () =>
-                    list.current
-                      ?.querySelector<HTMLElement>(`[data-step-remove="${removed.id}"]`)
-                      ?.focus(),
+                  focusWhenBack: () => controls.current.bins.get(removed.id)?.focus(),
                   focusWhenSent: () => setRemovedAt(index),
                 });
                 setRemovedAt(index);
               }}
             />
           ))}
-        </ol>
-      )}
+          <StepAdder steps={steps} />
+        </List>
+      </div>
       <p id={hintId} className="visually-hidden">
         {t("recipes.steps.moveHint")}
       </p>
-      <StepAdder steps={steps} />
       {/* There before anything is said, so that what it then says is announced. */}
       <p className="visually-hidden" aria-live="polite">
         {steps.said}

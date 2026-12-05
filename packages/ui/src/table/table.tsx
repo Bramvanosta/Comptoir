@@ -1,0 +1,160 @@
+import { type KeyboardEvent, type ReactElement, type ReactNode, useRef } from "react";
+import { Badge, BadgeSize } from "../badge/badge.tsx";
+import { type Icon, PlusIcon } from "../icons.tsx";
+import { type RowBadge, RowText } from "../list/list.tsx";
+
+/** Where the text of a column goes: at its start, or at its end for figures. */
+export const ColumnAlign = { Start: "start", End: "end" } as const;
+export type ColumnAlign = (typeof ColumnAlign)[keyof typeof ColumnAlign];
+
+export type TableColumn = {
+  readonly label: string;
+  readonly align?: ColumnAlign;
+};
+
+export type TableRow = {
+  /** What names the row for its owner: the id of the article, of the offer. */
+  readonly id: string;
+  readonly cells: readonly ReactNode[];
+  /** A row under its target, marked on the edge of its first cell. */
+  readonly isFlagged?: boolean;
+};
+
+export type TableProps = {
+  /** What the table holds, its accessible name: "Offres du beurre doux". */
+  readonly label: string;
+  readonly columns: readonly TableColumn[];
+  readonly rows: readonly TableRow[];
+  /** The id of the row open in the inspector. */
+  readonly selected?: string;
+  /**
+   * The action of a row, chosen with the pointer or reached with the arrows: with it, each row is
+   * a stop of the keyboard, the selected one first.
+   */
+  readonly onSelect?: (id: string) => void;
+  /** The row under the table that adds to it. */
+  readonly add?: { readonly label: string; readonly icon?: Icon; readonly onAdd: () => void };
+};
+
+const STEP_OF_A_KEY: Readonly<Record<string, number>> = { ArrowUp: -1, ArrowDown: 1 };
+
+/**
+ * Prune A's `Table`: a native table on the surface, its head sunken, a selected row. With an
+ * action, the arrows move the selection from row to row and call the action of the row reached.
+ */
+export function Table({ label, columns, rows, selected, onSelect, add }: TableProps): ReactElement {
+  const elements = useRef(new Map<string, HTMLTableRowElement>());
+  const stop = rows.some((row) => row.id === selected) ? selected : rows[0]?.id;
+  const AddIcon = add?.icon ?? PlusIcon;
+
+  function onKeyDown(event: KeyboardEvent<HTMLTableRowElement>, index: number): void {
+    const row = rows[index];
+    if (onSelect === undefined || row === undefined || event.altKey || event.metaKey) {
+      return;
+    }
+    if (event.key === "Enter") {
+      onSelect(row.id);
+      return;
+    }
+    const step = STEP_OF_A_KEY[event.key];
+    if (step === undefined) {
+      return;
+    }
+    event.preventDefault();
+    const next = rows[index + step];
+    if (next !== undefined) {
+      elements.current.get(next.id)?.focus();
+      onSelect(next.id);
+    }
+  }
+
+  return (
+    <div className="ui-table">
+      <table aria-label={label}>
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th key={column.label} scope="col" data-align={column.align}>
+                {column.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr
+              key={row.id}
+              ref={(element) => {
+                if (element === null) {
+                  elements.current.delete(row.id);
+                } else {
+                  elements.current.set(row.id, element);
+                }
+              }}
+              aria-current={row.id === selected ? "true" : undefined}
+              data-selected={row.id === selected ? "" : undefined}
+              data-flagged={row.isFlagged === true ? "" : undefined}
+              {...(onSelect === undefined
+                ? {}
+                : {
+                    tabIndex: row.id === stop ? 0 : -1,
+                    onClick: () => onSelect(row.id),
+                    onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) =>
+                      onKeyDown(event, index),
+                  })}
+            >
+              {row.cells.map((cell, column) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a cell is its column, and the columns do not move.
+                <td key={column} data-align={columns[column]?.align}>
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {add === undefined ? null : (
+        <button type="button" className="ui-row-add ui-table-add" onClick={add.onAdd}>
+          <AddIcon />
+          <span className="ui-row-add-text">{add.label}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The name cell of a table, as a row writes it: a badge, a title, a subtitle. */
+export function NameCell({
+  badge,
+  title,
+  subtitle,
+}: {
+  readonly badge: RowBadge;
+  readonly title: ReactNode;
+  readonly subtitle?: ReactNode;
+}): ReactElement {
+  return (
+    <span className="ui-cell-name">
+      <Badge colour={badge.colour} icon={badge.icon} size={badge.size ?? BadgeSize.Medium} />
+      <RowText title={title} subtitle={subtitle} />
+    </span>
+  );
+}
+
+/** A price in a cell: the price, its unit, and since when it holds. */
+export function PriceCell({
+  price,
+  unit,
+  since,
+}: {
+  readonly price: string;
+  readonly unit: string;
+  readonly since?: string;
+}): ReactElement {
+  return (
+    <span className="ui-cell-price">
+      <b>{price}</b> <span>/ {unit}</span>
+      {since === undefined ? null : <small>{since}</small>}
+    </span>
+  );
+}

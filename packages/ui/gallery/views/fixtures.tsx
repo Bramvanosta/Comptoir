@@ -1,7 +1,7 @@
 import { type ReactElement, useRef, useState } from "react";
 import {
-  Banner,
-  type BannerClock,
+  Badge,
+  BadgeColour,
   type BannerClosing,
   Button,
   ButtonVariant,
@@ -12,16 +12,21 @@ import {
   Menu,
   OverlayLayer,
   Select,
+  Sheet,
+  SheetPart,
   TabList,
   TabPanel,
   Tabs,
   TwoWaySwitch,
+  UndoBanner,
+  iconOf,
 } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
 import { DeletionOfARecipe } from "./confirmation-dialog.tsx";
 import { CATEGORIES } from "./filter-chips.tsx";
-import { MenuOfARecipe } from "./menu.tsx";
+import { KeyedMenuOfARecipe, MenuOfARecipe } from "./menu.tsx";
+import { NewSupplier } from "./sheet.tsx";
 import { CategoryOfARecipe } from "./popover.tsx";
 import { KindOfArticle } from "./select.tsx";
 import { Purchasing } from "./tabs.tsx";
@@ -192,6 +197,68 @@ function ToldMenu(): ReactElement {
   );
 }
 
+/** The creation of a supplier in a sheet, which says the name it last created. */
+function ToldSupplier(): ReactElement {
+  const [told, setTold] = useState("");
+  return (
+    <div className="room-for-a-dialog">
+      <NewSupplier onCreate={setTold} />
+      <output>{told}</output>
+    </div>
+  );
+}
+
+/** A sheet that holds a select, whose list opens from inside it: an example. */
+function SheetWithASelect(): ReactElement {
+  return (
+    <div className="room-for-a-dialog">
+      <Sheet trigger={{ label: "Nouvelle recette" }} title="Nouvelle recette">
+        <SheetPart>
+          <KindOfArticle />
+        </SheetPart>
+      </Sheet>
+    </div>
+  );
+}
+
+/**
+ * "Nouvelle recette" as a menu of the ways of creating one, the second after a separator, whose
+ * first entry opens a sheet with no trigger of its own: an example.
+ */
+function MenuThatOpensASheet(): ReactElement {
+  const [isOpen, setIsOpen] = useState(false);
+  const opener = useRef<HTMLElement>(null);
+  return (
+    <div className="room-for-a-popup at-the-end">
+      <Menu
+        trigger={{ label: "Nouvelle recette" }}
+        items={[
+          { value: "vide", label: "Recette vide", shortcut: "⌘N" },
+          { value: "photo", label: "Depuis une photo…", shortcut: "⇧⌘N", isSeparated: true },
+        ]}
+        onChoose={(way) => setIsOpen(way === "vide")}
+        triggerRef={opener}
+      />
+      <Sheet opener={opener} title="Nouvelle recette" open={isOpen} onOpenChange={setIsOpen}>
+        <SheetPart>
+          <Field label="Nom" />
+        </SheetPart>
+      </Sheet>
+    </div>
+  );
+}
+
+/** The menu of a recipe with its keys, which says what it last told its owner. */
+function ToldKeyedMenu(): ReactElement {
+  const [told, setTold] = useState("");
+  return (
+    <div className="room-for-a-popup at-the-end">
+      <KeyedMenuOfARecipe onChoose={setTold} />
+      <output>{told}</output>
+    </div>
+  );
+}
+
 /**
  * A menu of four actions on a recipe, two of which start with the same letter, which says what it
  * last told its owner: an example.
@@ -242,16 +309,12 @@ function DeletionOnALongPage(): ReactElement {
   );
 }
 
-// The time of the page, which the test of the banner moves with Playwright's clock.
-const TIME_OF_THE_PAGE: BannerClock = { now: () => new Date() };
-const EIGHT_SECONDS = 8;
-
 /**
- * A removal that shows a banner each time it is pressed, as a screen does, of eight seconds or
- * without a time, and says everything the banners told it, in order. A banner that closes with the
- * focus inside gives it to the removal, an element the owner chose.
+ * A removal that shows a banner each time it is pressed, as a screen does, and says everything the
+ * banners told it, in order. A banner that closes with the focus inside gives it to the removal,
+ * an element the owner chose.
  */
-function ToldBanner({ seconds }: { readonly seconds?: number }): ReactElement {
+function ToldBanner(): ReactElement {
   const [removals, setRemovals] = useState(0);
   const [told, setTold] = useState<readonly BannerClosing[]>([]);
   const removal = useRef<HTMLElement>(null);
@@ -261,9 +324,8 @@ function ToldBanner({ seconds }: { readonly seconds?: number }): ReactElement {
         Supprimer la tarte au citron
       </Button>
       {removals > 0 ? (
-        <Banner
+        <UndoBanner
           key={removals}
-          {...(seconds === undefined ? {} : { clock: TIME_OF_THE_PAGE, seconds })}
           message="Tarte au citron supprimée."
           action="Annuler"
           closeLabel="Fermer"
@@ -319,7 +381,23 @@ function ToldNote(): ReactElement {
   );
 }
 
+// An icon of the catalogue whose parts move on their own: the beaters of a hand mixer.
+const HandMixerIcon = iconOf("batteur");
+
 export const FIXTURE_VIEWS: readonly View[] = [
+  {
+    // A badge holding an icon of the catalogue, beside a text to move the pointer to: what the
+    // test of the motions hovers.
+    ...FIXTURE,
+    component: "badge",
+    state: "motion",
+    render: () => (
+      <div className="row">
+        <Badge colour={BadgeColour.CatAmber} icon={HandMixerIcon} />
+        <p>Batteur</p>
+      </div>
+    ),
+  },
   {
     // A button without a name, which a person who does not see the page cannot tell from another:
     // what the test of the accessibility check opens.
@@ -342,6 +420,10 @@ export const FIXTURE_VIEWS: readonly View[] = [
   { ...FIXTURE, component: "choices", state: "tabs", render: () => <ToldPurchasing /> },
   { ...FIXTURE, component: "choices", state: "two-way-switch", render: () => <ToldMode /> },
   { ...FIXTURE, component: "overlays", state: "menu", render: () => <ToldMenu /> },
+  { ...FIXTURE, component: "overlays", state: "context-menu", render: () => <ToldKeyedMenu /> },
+  { ...FIXTURE, component: "sheet", state: "created", render: () => <ToldSupplier /> },
+  { ...FIXTURE, component: "sheet", state: "with-a-select", render: () => <SheetWithASelect /> },
+  { ...FIXTURE, component: "sheet", state: "from-a-menu", render: () => <MenuThatOpensASheet /> },
   {
     ...FIXTURE,
     component: "overlays",
@@ -388,13 +470,7 @@ export const FIXTURE_VIEWS: readonly View[] = [
       </div>
     ),
   },
-  {
-    ...FIXTURE,
-    component: "banner",
-    state: "told",
-    render: () => <ToldBanner seconds={EIGHT_SECONDS} />,
-  },
-  { ...FIXTURE, component: "banner", state: "told-untimed", render: () => <ToldBanner /> },
+  { ...FIXTURE, component: "banner", state: "told", render: () => <ToldBanner /> },
   { ...FIXTURE, component: "busy", state: "once-pressed", render: () => <ButtonBusyOncePressed /> },
   {
     ...KEYBOARD,

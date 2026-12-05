@@ -11,15 +11,31 @@ export const Path = {
   Recipe: "/recettes/:id",
   /** The technical sheet of one recipe (CPT-07.7), the other mode of its page. */
   RecipeSheet: "/recettes/:id/fiche",
-  /** The screen of Purchasing on its tab Articles (CPT-06.5): the entry Achats leads there. */
+  /** Articles (CPT-06.5, CPT-25.20), the first sub-entry of Achats: the entry Achats leads there. */
   Purchasing: "/achats",
-  /** The screen of Purchasing on its tab Fournisseurs (CPT-06.6). */
+  /** Fournisseurs (CPT-06.6), the second sub-entry of Achats. */
   Suppliers: "/achats/fournisseurs",
-  /** The page of one article (CPT-06.7), which its line in the list opens. */
+  /** Articles with one article selected and in the inspector (CPT-25.20), which its row opens. */
   Article: "/achats/articles/:id",
   /** The journal of changes (CPT-09.3): the entry Activité leads there. */
   Activity: "/activite",
-  /** The settings of this station (CPT-24.2): the entry Réglages and the menu Réglages… lead there. */
+  /**
+   * The window Réglages (CPT-25.28), the settings of this station: the shell opens its own window
+   * at this path (`tauri.conf.json`), on "Réglages…" (⌘,) and from "Aller à…".
+   */
   Settings: "/reglages",
+  /**
+   * The window of the notes of an update (CPT-25.29): the shell opens its own window at this path
+   * (`tauri.conf.json`), on "Nouveautés" and on "Rechercher les mises à jour…".
+   */
+  UpdateNotes: "/mise-a-jour",
 } as const;
 export type Path = (typeof Path)[keyof typeof Path];
+
+/**
+ * The parameters of the home page that keep one group of the recipes, which the sub-entries of
+ * Recettes lead to: `?a-completer` the recipes whose cost is incomplete, `?categorie=<id>` the
+ * recipes of one category.
+ */
+export const HomeParameter = { ToComplete: "a-completer", Category: "categorie" } as const;
+export type HomeParameter = (typeof HomeParameter)[keyof typeof HomeParameter];

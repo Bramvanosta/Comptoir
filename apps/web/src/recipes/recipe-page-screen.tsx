@@ -1,24 +1,38 @@
-import { Banner, BannerClosing } from "@comptoir/ui";
-import type { ReactElement } from "react";
-import { useState } from "react";
+import { BannerClosing, Content, Split, UndoBanner } from "@comptoir/ui";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useMatch, useNavigate, useParams } from "react-router";
 import { ListingFailure } from "../listing/listing-failure.tsx";
 import { Path } from "../routes/paths.ts";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ComponentLines } from "./component-lines.tsx";
 import { createdFromAPhotoIn } from "./created-from-a-photo.ts";
-import { RecipeCostCard } from "./recipe-cost-card.tsx";
-import { RecipeHeader } from "./recipe-header.tsx";
-import { RecipeSheet } from "./recipe-sheet.tsx";
-import { type SheetPage, useRecipeSheet } from "./recipe-sheet.ts";
-import { RecipeSteps } from "./recipe-steps.tsx";
 import type { Category } from "./listed-recipes.ts";
+import { RecipeHeader } from "./recipe-header.tsx";
+import { RecipeInspector } from "./recipe-inspector.tsx";
 import { type Component, PageStatus, type RecipeShown, useRecipePage } from "./recipe-page.ts";
+import { type SheetPage, useRecipeSheet } from "./recipe-sheet.ts";
+import { RecipeSheet } from "./recipe-sheet.tsx";
+import { useRecipeSteps } from "./recipe-steps.ts";
+import { RecipeSteps } from "./recipe-steps.tsx";
+import { useRecipesInTheSidebar } from "./recipes-in-the-sidebar.ts";
 import "./recipe-page.css";
 
 /**
- * The page of a recipe once shown: its head, its components and the field that adds one, its cost
- * beside them, and its steps under them.
+ * Gives the sidebar the sub-entries of Recettes, read again when what they count may have changed:
+ * the category of the recipe, its cost complete or not, the categories.
+ */
+function useRecipeInTheSidebar({ recipe, cost, categories }: RecipeShown): void {
+  useRecipesInTheSidebar(
+    recipe.categoryId,
+    JSON.stringify([recipe.categoryId, cost.isIncomplete, [...categories.values()]]),
+  );
+}
+
+/**
+ * The page of a recipe once shown, Prune A's `Split`: its toolbar; in its content, what the menu
+ * says, its components and the field that adds one, then its steps; in its inspector, its material
+ * cost and the totals of the times of its steps.
  */
 function ShownRecipe({
   shown,
@@ -29,6 +43,7 @@ function ShownRecipe({
   onComponentChanged,
   onComponentAdded,
   onComponentRemoved,
+  banner,
 }: {
   readonly shown: RecipeShown;
   readonly isCostStale: boolean;
@@ -38,28 +53,43 @@ function ShownRecipe({
   readonly onComponentChanged: (component: Component) => Promise<void>;
   readonly onComponentAdded: (component: Component) => Promise<void>;
   readonly onComponentRemoved: (component: Component) => Promise<void>;
+  /** The banner of a recipe just created from a photo, if it is one. */
+  readonly banner: ReactNode;
 }): ReactElement {
   const { recipe, categories } = shown;
+  const [said, setSaid] = useState<string | undefined>(undefined);
+  const steps = useRecipeSteps(recipe);
+  useRecipeInTheSidebar(shown);
   return (
-    <>
+    <Split>
       <RecipeHeader
         recipe={recipe}
         categories={[...categories.values()]}
         onChanged={onRecipeChanged}
         onCategoriesChanged={onCategoriesChanged}
+        onSaid={setSaid}
       />
-      <div className="recipe-page-columns">
-        <ComponentLines
-          shown={shown}
-          isRecipeStale={isRecipeStale}
-          onChanged={onComponentChanged}
-          onAdded={onComponentAdded}
-          onRemoved={onComponentRemoved}
-        />
-        <RecipeCostCard shown={shown} isCostStale={isCostStale} />
-      </div>
-      <RecipeSteps recipe={recipe} />
-    </>
+      <Content>
+        <div className="recipe-page">
+          {banner}
+          {said === undefined ? null : (
+            // An alert, which assistive technology says as it arrives.
+            <p className="recipe-page-refusal recipe-page-said" role="alert">
+              {said}
+            </p>
+          )}
+          <ComponentLines
+            shown={shown}
+            isRecipeStale={isRecipeStale}
+            onChanged={onComponentChanged}
+            onAdded={onComponentAdded}
+            onRemoved={onComponentRemoved}
+          />
+          <RecipeSteps steps={steps} />
+        </div>
+      </Content>
+      <RecipeInspector shown={shown} isCostStale={isCostStale} stepTotals={steps.totals} />
+    </Split>
   );
 }
 
@@ -74,20 +104,20 @@ function NotShown({
   const { t } = useTranslation();
   if (status === PageStatus.Unknown) {
     return (
-      <>
-        <h1>{t("recipes.page.unknown")}</h1>
+      <Content>
+        <ScreenToolbar title={t("recipes.page.unknown")} />
         <p>{t("recipes.page.unknownExplanation")}</p>
         <Link to={Path.Home}>{t("recipes.page.backToRecipes")}</Link>
-      </>
+      </Content>
     );
   }
   return (
-    <>
-      <h1>{t("recipes.title")}</h1>
+    <Content>
+      <ScreenToolbar title={t("recipes.title")} />
       {status === PageStatus.Failed ? (
         <ListingFailure message={t("recipes.page.loadFailed")} onRetry={onRetry} />
       ) : null}
-    </>
+    </Content>
   );
 }
 
@@ -110,9 +140,11 @@ function RecipeSheetOf({
 function RecipePageOf({
   id,
   onRetry,
+  banner,
 }: {
   readonly id: string;
   readonly onRetry: () => void;
+  readonly banner: ReactNode;
 }): ReactElement {
   const {
     page,
@@ -135,6 +167,7 @@ function RecipePageOf({
         onComponentChanged={keepTheComponent}
         onComponentAdded={keepTheAddedComponent}
         onComponentRemoved={forgetTheComponent}
+        banner={banner}
       />
     );
   }
@@ -152,7 +185,7 @@ function CreatedFromAPhoto({ said }: { readonly said: string }): ReactElement | 
   const { pathname } = useLocation();
   return (
     <div className="recipe-page-created">
-      <Banner
+      <UndoBanner
         message={said}
         action={t("recipes.page.createdFromAPhoto.articles")}
         closeLabel={t("recipes.page.createdFromAPhoto.close")}
@@ -168,9 +201,9 @@ function CreatedFromAPhoto({ said }: { readonly said: string }): ReactElement | 
 }
 
 /**
- * The page of a recipe in its two modes, each at its path: in editing (CPT-07.6), its name and its
- * yield changed in its head, its components changed on their lines, and its material cost beside
- * them, read again after each change; as its technical sheet (CPT-07.7), read and printed, without
+ * The page of a recipe in its two modes, each at its path: in editing (CPT-07.6, CPT-25.17), its
+ * name and its yield changed in its toolbar, its components changed on their rows, its steps
+ * under them, and its material cost in the inspector, read again after each change; as its technical sheet (CPT-07.7), read and printed, without
  * a cost. The mode switch of each opens the other; in editing the menu of the recipe sits beside it
  * (CPT-07.12).
  */
@@ -182,14 +215,15 @@ export function RecipePageScreen(): ReactElement {
   const [tries, setTries] = useState(0);
   const retry = () => setTries((count) => count + 1);
   const created = createdFromAPhotoIn(useLocation().state);
+  if (isSheet) {
+    return <RecipeSheetOf key={`sheet-${id}-${tries}`} id={id} onRetry={retry} />;
+  }
   return (
-    <div className="recipe-page">
-      {created === undefined || isSheet ? null : <CreatedFromAPhoto said={created} />}
-      {isSheet ? (
-        <RecipeSheetOf key={`sheet-${id}-${tries}`} id={id} onRetry={retry} />
-      ) : (
-        <RecipePageOf key={`${id}-${tries}`} id={id} onRetry={retry} />
-      )}
-    </div>
+    <RecipePageOf
+      key={`${id}-${tries}`}
+      id={id}
+      onRetry={retry}
+      banner={created === undefined ? null : <CreatedFromAPhoto said={created} />}
+    />
   );
 }

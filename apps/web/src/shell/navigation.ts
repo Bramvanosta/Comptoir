@@ -1,10 +1,4 @@
-import {
-  BookOpenIcon,
-  HistoryIcon,
-  type Icon,
-  ShoppingBasketIcon,
-  SlidersHorizontalIcon,
-} from "@comptoir/ui";
+import { BookOpenIcon, HistoryIcon, type Icon, ShoppingBasketIcon } from "@comptoir/ui";
 import { matchRoutes } from "react-router";
 import { Area } from "../routes/areas.ts";
 import { Path } from "../routes/paths.ts";
@@ -20,20 +14,23 @@ export type Entry = {
 
 /** The entries of the navigation, in their order, each declared here alone. */
 const ENTRIES = [
-  { area: Area.Recipes, label: "navigation.recipes", icon: BookOpenIcon, path: Path.Home },
+  {
+    area: Area.Recipes,
+    label: "navigation.recipes",
+    icon: BookOpenIcon,
+    path: Path.Home,
+  },
   {
     area: Area.Purchasing,
     label: "navigation.purchasing",
     icon: ShoppingBasketIcon,
     path: Path.Purchasing,
   },
-  { area: Area.Activity, label: "navigation.activity", icon: HistoryIcon, path: Path.Activity },
-  // Shown at the foot of the navigation (shell.css).
   {
-    area: Area.Settings,
-    label: "navigation.settings",
-    icon: SlidersHorizontalIcon,
-    path: Path.Settings,
+    area: Area.Activity,
+    label: "navigation.activity",
+    icon: HistoryIcon,
+    path: Path.Activity,
   },
 ] as const;
 
@@ -43,9 +40,22 @@ export function entriesWithAScreen(screens: readonly ApplicationScreen[]): reado
   return ENTRIES.filter((entry) => areas.has(entry.area));
 }
 
+/** The screen shown at a path, or none for a path no screen has. */
+function screenAt(
+  screens: readonly ApplicationScreen[],
+  path: string,
+): ApplicationScreen | undefined {
+  const routes = screens.map((screen) => ({ path: screen.path, screen }));
+  const matched = matchRoutes(routes, path);
+  return matched === null ? undefined : matched[matched.length - 1]?.route.screen;
+}
+
 /** The area of the screen shown at a path, or none for a screen of no area or no screen. */
 export function areaAt(screens: readonly ApplicationScreen[], path: string): Area | undefined {
-  const routes = screens.map((screen) => ({ path: screen.path, area: screen.area }));
-  const matched = matchRoutes(routes, path);
-  return matched === null ? undefined : matched[matched.length - 1]?.route.area;
+  return screenAt(screens, path)?.area;
+}
+
+/** Whether the screen shown at a path lays out its own content: a `Split` and its inspector. */
+export function isSplitAt(screens: readonly ApplicationScreen[], path: string): boolean {
+  return screenAt(screens, path)?.isSplit === true;
 }

@@ -1,0 +1,361 @@
+/* Prune A's `List`, its rows (`ListRow`, `ListAddRow`, `ListFormRow`, `EventRow`), `Text`,
+   `Lines` and `Callout`. The gaps between the parts of a row are margins: Safari 13.1 has no gap
+   in a flex container. */
+.ui-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--surface);
+  list-style: none;
+}
+
+.ui-list[data-accent] {
+  border-color: var(--raspberry);
+}
+
+.ui-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: var(--size-row);
+  padding: var(--space-12) var(--space-16);
+}
+
+.ui-row > * + * {
+  margin-left: var(--space-12);
+}
+
+.ui-list > .ui-row + .ui-row {
+  border-top: 1px solid var(--line);
+}
+
+.ui-row[data-top] {
+  align-items: flex-start;
+}
+
+.ui-row[data-selected] {
+  background: var(--selected);
+}
+
+.ui-row[data-flagged] {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+
+.ui-row[data-sunken] {
+  background: var(--surface-sunken);
+}
+
+/* A row that selects its object: the whole row is its button, which takes the padding of the row
+   and its parts. */
+.ui-row[data-selects] {
+  padding: 0;
+}
+
+.ui-row-select {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--size-row);
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.ui-row-select > * + * {
+  margin-left: var(--space-12);
+}
+
+.ui-keys-focus .ui-row-select:focus {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-offset) - 2px);
+}
+
+.ui-row-number {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--selected);
+  color: var(--fg);
+  font-size: var(--caption-size);
+  font-weight: 700;
+}
+
+.ui-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-row-text > b {
+  display: block;
+  overflow: hidden;
+  font-weight: var(--body-strong-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-row-text > b em {
+  font-style: normal;
+  font-weight: 400;
+}
+
+.ui-row-text > small {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A text that wraps: a long word breaks inside the row (`overflow-wrap: anywhere` as Safari 13.1
+   has it), and a line break written in a note is kept. */
+.ui-row-text[data-wrapped] > b,
+.ui-row-text[data-wrapped] > small {
+  overflow: visible;
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+.ui-row-text > small[data-tone="warn"],
+.ui-row-value[data-tone="warn"],
+.ui-row-figure[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.ui-row-text > small[data-tone="good"] {
+  color: var(--good);
+}
+
+.ui-row-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.ui-row-end > * + * {
+  margin-left: var(--space-12);
+}
+
+.ui-row-value {
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ui-row-figure {
+  font-family: var(--figure-m-family);
+  font-size: var(--figure-m-size);
+  font-weight: var(--figure-m-weight);
+  line-height: var(--figure-m-leading);
+  letter-spacing: var(--figure-m-tracking);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ui-row-time {
+  flex: none;
+  width: 40px;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The row that adds: the whole row is its button. */
+.ui-row[data-add] {
+  min-height: 44px;
+  padding: 0;
+}
+
+.ui-row-add {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.ui-row-add > * + * {
+  margin-left: var(--space-12);
+}
+
+.ui-row-add > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.ui-row-add-text {
+  flex: 1;
+}
+
+@media (hover: hover) {
+  .ui-row-add:hover {
+    color: var(--fg);
+  }
+}
+
+.ui-keys-focus .ui-row-add:focus {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-offset) - 2px);
+}
+
+.ui-text {
+  margin: 0;
+  font-size: var(--body-size);
+  line-height: 20px;
+}
+
+.ui-text[data-size="small"] {
+  font-size: var(--caption-size);
+  line-height: 19px;
+}
+
+.ui-text[data-tone="muted"] {
+  color: var(--muted);
+}
+
+.ui-lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.ui-line {
+  display: flex;
+  align-items: baseline;
+  padding: var(--space-6) 0;
+}
+
+.ui-line > * + * {
+  margin-left: var(--space-10);
+}
+
+.ui-line-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-line-label > small {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 16px;
+}
+
+.ui-line-label > small[data-tone="good"],
+.ui-line-value[data-tone="good"] {
+  color: var(--good);
+}
+
+.ui-line-label > small[data-tone="warn"],
+.ui-line-value[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.ui-line-value,
+.ui-line-before {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ui-line-before {
+  color: var(--muted);
+}
+
+.ui-line > svg {
+  flex: none;
+  align-self: center;
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+
+.ui-line[data-total] {
+  margin-top: var(--space-6);
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--line);
+  font-weight: 700;
+}
+
+.ui-line[data-tight] {
+  padding: 3px 0;
+  font-size: var(--caption-size);
+}
+
+.ui-line[data-tight][data-total] {
+  padding-top: var(--space-8);
+  font-size: var(--body-size);
+}
+
+.ui-callout {
+  padding: var(--space-16);
+  border-radius: var(--radius-10);
+  background: var(--warn-soft);
+}
+
+.ui-callout[data-tone="info"] {
+  background: var(--selected);
+}
+
+.ui-callout[data-compact] {
+  padding: var(--space-12) var(--space-16);
+}
+
+.ui-callout-title {
+  display: flex;
+  align-items: center;
+  color: var(--warn);
+  font-family: var(--font-display);
+  font-size: var(--title-section-size);
+  font-weight: var(--title-section-weight);
+  line-height: var(--title-section-leading);
+}
+
+.ui-callout-title > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: var(--space-8);
+}
+
+.ui-callout-body {
+  font-size: var(--caption-size);
+  line-height: 19px;
+}
+
+.ui-callout-title + .ui-callout-body {
+  margin-top: var(--space-8);
+}
+
+.ui-callout-body p {
+  margin: 0;
+}
+
+.ui-callout-body > * + * {
+  margin-top: var(--space-8);
+}

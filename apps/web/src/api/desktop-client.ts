@@ -1,27 +1,32 @@
 import { PRODUCT_NAME } from "../product-name.ts";
 import {
   type About,
-  type AssistantSettings,
+  type Appearance,
+  type AppearanceSetting,
   type Article,
   type ArticleChange,
   type ArticleCreation,
   type ArticleFilter,
   type ArticleOnItsPage,
+  type ArticleUses,
+  type AssistantSettings,
   type Categories,
   type Category,
   type CategoryChange,
   type CategoryCreation,
   type CategoryMove,
-  commands,
-  type ComponentOnItsPage,
   type ComponentAddition,
   type ComponentChange,
+  type ComponentOnItsPage,
   type ComponentProposals,
+  commands,
   type DraftCreation,
   type ErrorDto,
+  type FoundIcons,
   type InvalidInput,
   type JournalActors,
   type JournalQuery,
+  type LastExportShown,
   type Offer,
   type OfferAddition,
   type OffersWithTheirUnitPrices,
@@ -33,7 +38,9 @@ import {
   type PurchasePriceCorrection,
   type QuantityNudge,
   type ReadingPhoto,
+  type ReadyUpdate,
   type Recipe,
+  type RecipeCardMenu,
   type RecipeChange,
   type RecipeCostOnItsPage,
   type RecipeCreatedFromDraft,
@@ -41,13 +48,16 @@ import {
   type RecipeFilter,
   type RecipeOnItsPage,
   type RecipeUses,
+  type ScreenAction,
+  type SearchResults,
   type ShownArticles,
   type ShownJournalPage,
   type ShownOffers,
   type ShownPurchasePrices,
-  type ShownRecipes,
   type ShownRecipeSheet,
+  type ShownRecipes,
   type ShownSuppliers,
+  type Sidebar,
   type StepMove,
   type StepOnItsPage,
   type StepsOnItsPage,
@@ -57,6 +67,7 @@ import {
   type TypedQuantity,
   type TypedStepAddition,
   type TypedStepChange,
+  type UpdatesShown,
 } from "./bindings.ts";
 import type { Answer } from "./sent.ts";
 
@@ -127,6 +138,8 @@ const KINDS_OF_THE_CORE = {
   key_refused: "key_refused",
   provider_unreachable: "provider_unreachable",
   keychain: "keychain",
+  preference_not_kept: "preference_not_kept",
+  system_refused: "system_refused",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };
@@ -209,6 +222,18 @@ export const desktopApi = {
   /** The version of the application and the identifier of the station. */
   about: (): Promise<About> => answered(() => commands.about()),
   /**
+   * Enables the items of the menu bar that apply to the screen shown, by the action each does, and
+   * greys the others that wait for a screen.
+   */
+  enableMenuItems: (applying: readonly ScreenAction[]): Promise<null> =>
+    answered(() => commands.enableMenuItems([...applying])),
+  /**
+   * Shows the native menu of a right click on a recipe card, with the categories it offers; the
+   * item chosen comes back as the event of the menus.
+   */
+  openRecipeCardMenu: (menu: RecipeCardMenu): Promise<null> =>
+    answered(() => commands.openRecipeCardMenu(menu)),
+  /**
    * A page of the change journal as the Activité page shows it, the latest change first, of one
    * actor when the query names it, after the page whose mark it gives: its changes grouped by day
    * and every text of them written by the core.
@@ -251,6 +276,9 @@ export const desktopApi = {
     answered(() => commands.createArticle(creation)),
   /** One article, as its page shows it, its conversions written. */
   readArticle: (id: string): Promise<ArticleOnItsPage> => answered(() => commands.readArticle(id)),
+  /** What uses an article, and how many recipes do, written, as its inspector says it. */
+  readArticleUses: (id: string): Promise<ArticleUses> =>
+    answered(() => commands.readArticleUses(id)),
   /** Changes the fields given of an article, and answers it as its page shows it. */
   changeArticle: (id: string, change: ArticleChange): Promise<ArticleOnItsPage> =>
     answered(() => commands.changeArticle(id, change)),
@@ -304,6 +332,64 @@ export const desktopApi = {
    */
   listRecipes: (filter: RecipeFilter): Promise<ShownRecipes> =>
     answered(() => commands.listRecipes(filter)),
+  /**
+   * The sub-entries of Recettes and of Achats with their counts written: "À compléter", then each
+   * category with its hue and its icon.
+   */
+  readSidebar: (): Promise<Sidebar> => answered(() => commands.readSidebar()),
+  /**
+   * Starts the import of data from a file, as the item of the menu does, and answers once it is
+   * started: the dialogs that follow are the shell's, which reloads the window once it is done.
+   */
+  startImport: (): Promise<null> => answered(() => commands.startImport()),
+  /**
+   * The icons of the catalogue the core's search finds for a text, eight at most, in the order the
+   * grid shows them: the first of the catalogue for an empty text.
+   */
+  searchIcons: (text: string): Promise<FoundIcons> => answered(() => commands.searchIcons(text)),
+  /**
+   * Starts the export of the data into a file, as the item of the menu does, and answers once it
+   * is started: the dialogs that follow are the shell's.
+   */
+  startExport: (): Promise<null> => answered(() => commands.startExport()),
+  /** The last export written from this station, its day and its file written; none before the first. */
+  readLastExport: (): Promise<LastExportShown | null> => answered(() => commands.readLastExport()),
+  /** The appearance chosen, and whether this Mac lets it be chosen. */
+  readAppearance: (): Promise<AppearanceSetting> => answered(() => commands.readAppearance()),
+  /** Applies the appearance chosen at once, then keeps it for the next start. */
+  chooseAppearance: (appearance: Appearance): Promise<null> =>
+    answered(() => commands.chooseAppearance(appearance)),
+  /** The folder of the data of this station, written from the home folder (`~/Library/…`). */
+  readDataFolder: (): Promise<string> => answered(() => commands.readDataFolder()),
+  /** Shows the folder of the data in the Finder. */
+  showDataFolder: (): Promise<null> => answered(() => commands.showDataFolder()),
+  /** The entry to paste into an assistant's configuration to start the local MCP server. */
+  readAssistantEntry: (): Promise<string> => answered(() => commands.readAssistantEntry()),
+  /** Puts that entry on the pasteboard of the Mac. */
+  copyAssistantEntry: (): Promise<null> => answered(() => commands.copyAssistantEntry()),
+  /** Opens the window Réglages, or brings it to the front. */
+  openSettings: (): Promise<null> => answered(() => commands.openSettings()),
+  /** Where the updates of the application stand: the version, the last check, its outcome. */
+  readUpdates: (): Promise<UpdatesShown> => answered(() => commands.readUpdates()),
+  /** The update downloaded, which installs when the application quits; none before it is. */
+  readUpdateReady: (): Promise<ReadyUpdate | null> => answered(() => commands.readUpdateReady()),
+  /** Reads the feed now and downloads an update it offers: where the updates stand after it. */
+  checkForUpdates: (): Promise<UpdatesShown> => answered(() => commands.checkForUpdates()),
+  /** Keeps "Rechercher automatiquement", read at the next start. */
+  chooseAutomaticUpdateCheck: (automatic: boolean): Promise<null> =>
+    answered(() => commands.chooseAutomaticUpdateCheck(automatic)),
+  /** Installs the update now and starts the application again. */
+  restartToUpdate: (): Promise<null> => answered(() => commands.restartToUpdate()),
+  /** Opens the window of the notes of the update, or brings it to the front. */
+  openUpdateNotes: (): Promise<null> => answered(() => commands.openUpdateNotes()),
+  /** Closes the window of the notes of the update. */
+  closeUpdateNotes: (): Promise<null> => answered(() => commands.closeUpdateNotes()),
+  /**
+   * The results of "Aller à…" for a text, grouped, ordered and written by the core: the recipes,
+   * the categories, the articles and the commands whose names hold it.
+   */
+  searchEverything: (text: string): Promise<SearchResults> =>
+    answered(() => commands.searchEverything(text)),
   /** Creates a recipe by its name and its yield, without a component. */
   createRecipe: (creation: RecipeCreation): Promise<Recipe> =>
     answered(() => commands.createRecipe(creation)),

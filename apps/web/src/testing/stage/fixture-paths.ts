@@ -40,8 +40,13 @@ export const AreaFixturePath = {
   Recipes: "/fixture/recettes",
   Purchasing: "/fixture/achats",
   Activity: "/fixture/activite",
-  Settings: "/fixture/reglages",
 } as const;
+/**
+ * A fixture page of Purchasing reached from its list, the fixture screen of the area: its toolbar
+ * has back and forward. The stage alone has it.
+ */
+export const PAGE_FIXTURE_PATH = "/fixture/achats/exemple";
+
 /** A fixture screen that is bare: shown without the frame. The stage alone has it. */
 export const BARE_FIXTURE_PATH = "/fixture/sans-cadre";
 

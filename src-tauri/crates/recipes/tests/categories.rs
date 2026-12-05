@@ -85,14 +85,14 @@ fn three_categories() -> Vec<Category> {
             .with_id(bases_id())
             .named("Bases exemple")
             .coloured(CategoryColour::Lavender)
-            .showing(CategoryIcon::Layers)
+            .showing(CategoryIcon::LAYERS)
             .at(2)
             .build(),
         a_category()
             .with_id(biscuits_id())
             .named("Biscuits exemple")
             .coloured(CategoryColour::Amber)
-            .showing(CategoryIcon::Cookie)
+            .showing(CategoryIcon::COOKIE)
             .at(3)
             .build(),
     ]
@@ -303,8 +303,9 @@ fn putting_in(category_id: Option<CategoryId>) -> RecipeChange {
 }
 
 const SAID_OF_THE_COLOURS: &str =
-    "the colour of a category is one of amber, gold, copper, rose, lavender";
-const SAID_OF_THE_ICONS: &str = "the icon of a category is one of cake-slice, cookie, citrus, croissant, layers, candy, egg, milk";
+    "the colour of a category is one of amber, gold, copper, rose, lavender, green, blue, slate";
+const SAID_OF_THE_ICONS: &str =
+    "the icon of a category is `layers` or a key of the catalogue of the icons";
 
 // Creating a category.
 
@@ -319,7 +320,7 @@ fn cpt_07_4_ac1_creates_a_category_with_a_colour_and_an_icon_of_the_sets_listed_
         .with_id(new())
         .named("Choux exemple")
         .coloured(CategoryColour::Rose)
-        .showing(CategoryIcon::Croissant)
+        .showing(CategoryIcon::CROISSANT)
         .at(4)
         .build();
     assert_eq!(result, Ok(created.clone()));
@@ -393,7 +394,7 @@ fn cpt_07_4_ac1_refuses_a_colour_or_an_icon_outside_its_set_or_an_empty_name_fir
         (
             "an icon outside the set",
             CreateCategoryRequest {
-                icon: "pizza".to_string(),
+                icon: "exemple".to_string(),
                 ..of_choux()
             },
             CreateCategoryOutcome::InvalidIcon,
@@ -425,7 +426,7 @@ fn cpt_07_4_ac1_refuses_a_colour_or_an_icon_outside_its_set_or_an_empty_name_fir
             "a colour outside the set before an icon outside the set",
             CreateCategoryRequest {
                 colour: "plum".to_string(),
-                icon: "pizza".to_string(),
+                icon: "exemple".to_string(),
                 ..of_choux()
             },
             CreateCategoryOutcome::InvalidColour,
@@ -464,7 +465,7 @@ fn renames_a_category_alone_keeps_its_colour_its_icon_and_its_place_and_journals
         .with_id(bases_id())
         .named("Bases exemple et crèmes")
         .coloured(CategoryColour::Lavender)
-        .showing(CategoryIcon::Layers)
+        .showing(CategoryIcon::LAYERS)
         .at(2)
         .build();
     assert_eq!(
@@ -502,7 +503,7 @@ fn sets_the_colour_and_the_icon_of_a_category_keeps_its_name_and_its_place_and_j
             .with_id(bases_id())
             .named("Bases exemple")
             .coloured(CategoryColour::Copper)
-            .showing(CategoryIcon::Egg)
+            .showing(CategoryIcon::EGG)
             .at(2)
             .build()
     );
@@ -576,7 +577,7 @@ fn refuses_an_icon_outside_the_set_and_keeps_and_journals_nothing() {
 
     let result = given.change(
         bases_id(),
-        changing(Some("Bases exemple et crèmes"), None, Some("pizza")),
+        changing(Some("Bases exemple et crèmes"), None, Some("exemple")),
     );
 
     let refusal = result.expect_err("a refusal");

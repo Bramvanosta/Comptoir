@@ -163,6 +163,7 @@ pub async fn read_recipe<P: RecipeAndWhatItHoldsReading>(
         name: recipe.name().clone(),
         r#yield: recipe.r#yield().clone(),
         category_id: recipe.category_id(),
+        icon: recipe.icon(),
         components,
         steps: recipe.steps().to_vec(),
     }))
@@ -351,6 +352,7 @@ fn expanded_once(
         name: recipe.name().clone(),
         r#yield: recipe.r#yield().clone(),
         category_id: recipe.category_id(),
+        icon: recipe.icon(),
         components,
     }
 }

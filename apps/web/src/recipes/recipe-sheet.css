@@ -1,202 +1,31 @@
-/* The technical sheet of a recipe (CPT-07.7): the mockup's view 4 on the screen, its view 4 bis on
-   paper. Every gap is a grid's, which Safari 13.1 has. */
+/* The technical sheet of a recipe on the screen (CPT-25.19, Prune A's `Recette-fiche`): the
+   quantities in a column of 328 points, the method beside it, 24 apart. Every gap is a grid's,
+   which Safari 13.1 has. */
 .recipe-sheet {
   display: grid;
-  row-gap: var(--space-18);
-  min-width: 0;
-}
-
-.recipe-sheet-title {
-  margin: 0;
-  font-size: var(--text-32);
-  line-height: var(--leading-display);
-}
-
-/* The chips of the head on the left, the print button and the mode switch on the right. */
-.recipe-sheet-bar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-10);
-}
-
-/* The mockup's `.chip`, which only says: neither pressed nor opened. */
-.recipe-sheet-chip {
-  box-sizing: border-box;
-  display: inline-grid;
-  grid-auto-flow: column;
-  align-items: center;
-  column-gap: var(--space-7);
-  padding: var(--space-5) var(--space-12);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  font-size: var(--text-13);
-  font-weight: 600;
-}
-
-.recipe-sheet-chip[data-badged] {
-  padding-left: var(--space-6);
-}
-
-.recipe-sheet-chip svg {
-  width: 17px;
-  height: 17px;
-}
-
-.recipe-sheet-chip small {
-  color: var(--muted);
-  font-size: var(--text-12);
-  font-weight: 500;
-}
-
-.recipe-sheet-tools {
-  display: grid;
-  grid-auto-flow: column;
-  align-items: center;
-  column-gap: var(--space-8);
-}
-
-.recipe-sheet-tools .ui-button svg {
-  width: 17px;
-  height: 17px;
-}
-
-/* The mockup's `.fichecols`: the quantities in a narrow column, the method in a wide one. */
-.recipe-sheet-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  grid-template-columns: 328px minmax(0, 1fr);
   align-items: start;
-  gap: var(--space-16) var(--space-28);
-}
-
-.recipe-sheet-quantities,
-.recipe-sheet-part {
-  display: grid;
-  row-gap: var(--space-12);
-  min-width: 0;
+  column-gap: var(--space-24);
 }
 
 .recipe-sheet-quantities {
-  row-gap: var(--space-18);
-}
-
-/* The mockup's `.lines.big`: a line its badge, its name, its quantity on the right. */
-.recipe-sheet-lines {
-  display: grid;
-  row-gap: var(--space-8);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.recipe-sheet-line {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: var(--space-10);
-  padding: var(--space-10) var(--space-12);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--surface);
-  font-size: var(--text-16);
-}
-
-.recipe-sheet-line-badge {
-  display: grid;
-}
-
-.recipe-sheet-name {
-  display: grid;
   min-width: 0;
+}
+
+/* The name of a base, a link to its sheet drawn as the title of its row. */
+.recipe-sheet-link {
   color: inherit;
   text-decoration: none;
 }
 
-.recipe-sheet-name:focus {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-  border-radius: var(--radius-4);
-}
-
-.recipe-sheet-hint {
-  color: var(--muted);
-  font-size: var(--text-12);
+.recipe-sheet-link:hover {
   text-decoration: underline;
 }
 
-.recipe-sheet-quantity {
-  min-width: 84px;
-  font-family: var(--font-display);
-  font-weight: var(--font-display-weight);
-  font-size: var(--text-20);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
-}
-
-/* The mockup's `.method`: each step its number in a dark round, its text, its times. */
-.recipe-sheet-steps {
-  display: grid;
-  row-gap: var(--space-14);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.recipe-sheet-step {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  column-gap: var(--space-12);
-  row-gap: var(--space-4);
-  font-size: var(--text-16);
-  line-height: 1.5;
-}
-
-.recipe-sheet-step-number {
-  display: grid;
-  grid-row: 1 / span 2;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--accent-fg);
-  font-family: var(--font-display);
-  font-weight: var(--font-display-weight);
-}
-
-.recipe-sheet-step-times {
-  display: grid;
-  grid-auto-flow: column;
-  justify-content: flex-start;
-  column-gap: var(--space-6);
-}
-
-.recipe-sheet-none {
-  margin: 0;
-  color: var(--muted);
-}
-
-/* On a tablet and a phone, the quantities above the method, as the mockup's narrower views. */
-@media (max-width: 860px) {
-  .recipe-sheet-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 760px) {
-  .recipe-sheet-bar {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .recipe-sheet-tools {
-    justify-content: flex-start;
-  }
-
-  .recipe-sheet-title {
-    font-size: var(--text-26);
-  }
+/* Inside the title, which cuts what passes its edge. */
+.ui-keys-focus .recipe-sheet-link:focus {
+  outline: var(--focus-ring);
+  outline-offset: calc(0px - var(--focus-ring-offset));
 }
 
 /* The printed page, which only paper shows (the mockup's `.page`, third version): large type, the
@@ -233,7 +62,7 @@
 }
 
 .recipe-print-top {
-  padding-bottom: var(--space-14);
+  padding-bottom: var(--space-16);
   border-bottom: 3px solid var(--accent);
 }
 
@@ -241,14 +70,14 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  column-gap: var(--space-14);
-  padding-bottom: var(--space-18);
+  column-gap: var(--space-16);
+  padding-bottom: var(--space-20);
 }
 
 .recipe-print-head .ui-badge {
   width: 64px;
   height: 64px;
-  border-radius: var(--radius-16);
+  border-radius: var(--radius-12);
 }
 
 .recipe-print-head .ui-badge svg {
@@ -261,15 +90,15 @@
   color: var(--print-fg);
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-40);
-  line-height: var(--leading-display);
+  font-size: var(--figure-xl-size);
+  line-height: 1.1;
   letter-spacing: var(--font-display-tracking);
 }
 
 .recipe-print-category {
   margin: var(--space-2) 0 0;
   color: var(--print-sub);
-  font-size: var(--text-16);
+  font-size: var(--title-section-size);
   font-weight: 600;
 }
 
@@ -290,8 +119,8 @@
   color: var(--print-fg);
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-22);
-  line-height: var(--leading-display);
+  font-size: var(--figure-l-size);
+  line-height: 1.1;
 }
 
 .recipe-print-facts {
@@ -308,7 +137,7 @@
   align-items: center;
   column-gap: var(--space-6);
   margin: 0 var(--space-6) var(--space-6) 0;
-  padding: var(--space-6) var(--space-14);
+  padding: var(--space-6) var(--space-16);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   font-weight: 600;
@@ -317,7 +146,7 @@
 .recipe-print-facts b {
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-18);
+  font-size: var(--title-window-size);
 }
 
 .recipe-print-facts svg {
@@ -331,7 +160,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   align-items: start;
   column-gap: var(--space-28);
-  padding-top: var(--space-22);
+  padding-top: var(--space-24);
 }
 
 .recipe-print-columns[data-method-only] {
@@ -345,7 +174,7 @@
 }
 
 .recipe-print-unit + .recipe-print-unit[data-opens] {
-  padding-top: var(--space-14);
+  padding-top: var(--space-16);
 }
 
 .recipe-print-heading {
@@ -357,7 +186,7 @@
   color: var(--accent);
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-16);
+  font-size: var(--title-section-size);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -375,13 +204,13 @@
   padding: var(--space-10) 0;
   border-bottom: 1px dotted var(--print-line);
   color: var(--print-fg);
-  font-size: var(--text-16);
+  font-size: var(--title-section-size);
 }
 
 .recipe-print-line b {
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-18);
+  font-size: var(--title-window-size);
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
@@ -392,9 +221,9 @@
   grid-template-columns: 34px minmax(0, 1fr);
   align-items: start;
   column-gap: var(--space-10);
-  padding: var(--space-9) 0;
+  padding: var(--space-10) 0;
   color: var(--print-fg);
-  font-size: var(--text-16);
+  font-size: var(--title-section-size);
   line-height: 1.45;
 }
 
@@ -409,7 +238,7 @@
   color: var(--accent);
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-14);
+  font-size: var(--body-size);
 }
 
 .recipe-print-step-text .recipe-step-pill {
@@ -427,14 +256,14 @@
   padding-top: var(--space-8);
   border-top: 1px solid var(--line-strong);
   color: var(--print-muted);
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
 }
 
 .recipe-print-foot strong {
   color: var(--accent);
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
-  font-size: var(--text-14);
+  font-size: var(--body-size);
 }
 
 @media print {

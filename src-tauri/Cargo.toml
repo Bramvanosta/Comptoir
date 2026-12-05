@@ -22,6 +22,7 @@ license = "MIT"
 [workspace.dependencies]
 comptoir-kernel = { path = "crates/kernel" }
 comptoir-journal = { path = "crates/journal" }
+comptoir-icons = { path = "crates/icons" }
 comptoir-sqlite = { path = "crates/sqlite" }
 comptoir-purchasing = { path = "crates/purchasing" }
 comptoir-recipes = { path = "crates/recipes" }
@@ -143,6 +144,8 @@ serde_json = { workspace = true }
 [dependencies]
 comptoir-kernel = { workspace = true }
 comptoir-journal = { workspace = true }
+# The name of an icon, which the Activité page says a change of an icon with.
+comptoir-icons = { workspace = true }
 comptoir-sqlite = { workspace = true }
 # Purchasing: the use cases the operations of the articles and the suppliers call.
 comptoir-purchasing = { workspace = true }
@@ -239,12 +242,12 @@ serde_path_to_error = "=0.1.20"
 # print (`commands/sheet.rs`): the version wry and Tauri already build, pinned as they resolve it.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-foundation = { version = "=0.3.2", optional = true, default-features = false, features = ["std", "NSProcessInfo"] }
-# Whether the volume the application runs from is mounted read-only (`statfs`, `updates/app_bundle.rs`),
-# the disk image an update cannot replace: the version the lockfile already holds.
-libc = { version = "=0.2.191", default-features = false }
 # The Keychain, where the assistant's key is kept (`assistant/keychain.rs`): a generic password.
 # The version native-tls already builds, released 2026-02-20.
 security-framework = { version = "=3.7.0" }
+# Whether the volume the application runs from is mounted read-only (`statfs`, `updates/app_bundle.rs`),
+# the disk image an update cannot replace: the version the lockfile already holds.
+libc = { version = "=0.2.191", default-features = false }
 
 [dev-dependencies]
 # The errors of a signature the updater plugin gives, built by the tests that tell them from a

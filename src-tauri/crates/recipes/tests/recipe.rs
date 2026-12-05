@@ -58,6 +58,8 @@ fn tart(name: &str, r#yield: YieldDescription) -> RecipeDescription {
         name: name.to_string(),
         r#yield,
         category_id: None,
+        icon: None,
+        category_icon: None,
     }
 }
 
@@ -239,6 +241,7 @@ fn a_recipe_changes_its_name_and_its_yield_says_which_fields_differ_and_keeps_it
                 noun: None,
             }),
             category_id: None,
+            icon: None,
         })
         .expect("a change");
 
@@ -270,6 +273,7 @@ fn a_recipe_is_itself_with_no_field_that_differs_when_a_change_gives_it_what_it_
             name: Some(" Tarte exemple".to_string()),
             r#yield: Some(eight_parts()),
             category_id: None,
+            icon: None,
         })
         .expect("a change");
 
@@ -294,6 +298,7 @@ fn a_recipe_differs_by_the_letter_case_of_its_name_the_unit_or_the_dimension_of_
                 name: Some("TARTE exemple".to_string()),
                 r#yield: None,
                 category_id: None,
+                icon: None,
             },
             vec![RecipeField::Name],
         ),
@@ -303,6 +308,7 @@ fn a_recipe_differs_by_the_letter_case_of_its_name_the_unit_or_the_dimension_of_
                 name: None,
                 r#yield: yielding(Quantity::of(1, Unit::Kilogram), None),
                 category_id: None,
+                icon: None,
             },
             vec![RecipeField::Yield],
         ),
@@ -312,6 +318,7 @@ fn a_recipe_differs_by_the_letter_case_of_its_name_the_unit_or_the_dimension_of_
                 name: None,
                 r#yield: yielding(Quantity::of(1000, Unit::Millilitre), None),
                 category_id: None,
+                icon: None,
             },
             vec![RecipeField::Yield],
         ),
@@ -321,6 +328,7 @@ fn a_recipe_differs_by_the_letter_case_of_its_name_the_unit_or_the_dimension_of_
                 name: None,
                 r#yield: yielding(Quantity::of(1, Unit::Piece), Some("parts")),
                 category_id: None,
+                icon: None,
             },
             vec![RecipeField::Yield, RecipeField::YieldNoun],
         ),
@@ -793,6 +801,7 @@ fn a_recipe_differs_by_its_steps_alone_and_keeps_them_when_its_name_changes() {
             name: Some("Tarte renommée exemple".to_string()),
             r#yield: None,
             category_id: None,
+            icon: None,
         })
         .unwrap_or_else(|refusal| panic!("{}", refusal.message));
 

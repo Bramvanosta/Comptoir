@@ -198,6 +198,7 @@ fn ingredient_proposals(
                 id: id.to_string(),
                 name: article.name().value().to_string(),
                 article_type: article.article_type().into(),
+                icon: article.icon().as_str().to_string(),
                 unit: article.unit().into(),
                 unit_price: unit_price_of(&read.unit_price),
                 unit_price_shown: read.unit_price.as_ref().ok().map(|priced| {
@@ -252,6 +253,7 @@ fn recipe_proposals(
                 r#yield: Quantity::of(recipe.r#yield.quantity()),
                 yield_noun: recipe.r#yield.noun().map(str::to_string),
                 category_id: recipe.category_id.map(|category| category.to_string()),
+                icon: recipe.icon.name().to_string(),
                 cost_per_unit: cost_unit_price_of(&cost.per_unit),
                 cost_is_complete: cost.missing.is_empty(),
                 cost_per_unit_shown: cost_per_unit_shown(cost),

@@ -1,0 +1,83 @@
+/* Prune A's `Table`: a native table on the surface, its head sunken in the style of a label. */
+.ui-table {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--surface);
+}
+
+.ui-table > table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ui-table th {
+  height: 36px;
+  padding: 0 var(--space-16);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-sunken);
+  color: var(--muted);
+  font-size: var(--caption-size);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ui-table td {
+  padding: var(--space-12) var(--space-16);
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.ui-table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.ui-table [data-align="end"] {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ui-table tr[data-selected] td {
+  background: var(--selected);
+}
+
+.ui-table tr[data-flagged] td:first-child {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+
+.ui-keys-focus .ui-table tr:focus {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-offset));
+}
+
+.ui-table-add {
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+
+.ui-cell-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.ui-cell-name > * + * {
+  margin-left: var(--space-12);
+}
+
+.ui-cell-price > b {
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-cell-price > span {
+  color: var(--muted);
+}
+
+.ui-cell-price > small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  font-variant-numeric: tabular-nums;
+}

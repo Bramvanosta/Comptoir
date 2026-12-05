@@ -7,8 +7,8 @@
 
 use chrono::DateTime;
 use comptoir_journal::{
-    Actor, ActorKey, ChangeAction, ChangeEntry, ChangeJournalReading, EntriesAsked, FieldChange,
-    ObjectChange, RecordedEntry, Source, StationId, ValueAsked,
+    Actor, ActorKey, ActorWithItsEntries, ChangeAction, ChangeEntry, ChangeJournalReading,
+    EntriesAsked, FieldChange, ObjectChange, RecordedEntry, Source, StationId, ValueAsked,
 };
 use serde_json::{Value, json};
 
@@ -51,8 +51,8 @@ pub(crate) const VALUES_AT: &str = concat!(
 /// and its name, the one whose latest entry was recorded last first: one grouping of the whole
 /// journal, a cost accepted at a tea room's volume.
 const ENTRY_ACTORS: &str = concat!(
-    "SELECT actor_kind, CASE actor_kind WHEN 'system' THEN NULL ELSE station_id END, actor_name ",
-    "FROM change_entry ",
+    "SELECT actor_kind, CASE actor_kind WHEN 'system' THEN NULL ELSE station_id END, actor_name, ",
+    "count(*) FROM change_entry ",
     "GROUP BY actor_kind, CASE actor_kind WHEN 'system' THEN NULL ELSE station_id END, actor_name ",
     "ORDER BY max(recording_number) DESC"
 );
@@ -257,11 +257,18 @@ impl ChangeJournalReading for SqliteReadUnit {
             .collect()
     }
 
-    async fn entry_actors(&self) -> Result<Vec<ActorKey>, sqlx::Error> {
-        let rows: Vec<(String, Option<String>, Option<String>)> =
+    async fn entry_actors(&self) -> Result<Vec<ActorWithItsEntries>, sqlx::Error> {
+        let rows: Vec<(String, Option<String>, Option<String>, i64)> =
             sqlx::query_as(ENTRY_ACTORS).fetch_all(self.pool()).await?;
         rows.into_iter()
-            .map(|(kind, station, name)| listed_actor(kind, station, name))
+            .map(|(kind, station, name, count)| {
+                Ok(ActorWithItsEntries {
+                    actor: listed_actor(kind, station, name)?,
+                    entry_count: u64::try_from(count).map_err(|_| {
+                        sqlx::Error::Decode("a count of entries is below zero".into())
+                    })?,
+                })
+            })
             .collect()
     }
 }

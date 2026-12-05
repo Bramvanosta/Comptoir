@@ -5,6 +5,7 @@ import {
   Field,
   FieldType,
   Popover,
+  SegmentedSize,
   TriggerLook,
   TwoWaySwitch,
 } from "@comptoir/ui";
@@ -73,14 +74,17 @@ function weightRefusedBy(
  * The form of the conversions of an article, those the core says it can hold: the weight of a
  * piece and the weight of a litre, as the article holds them, each in grams or kilograms; a
  * weight emptied is removed. What changed is sent as it was typed; a weight the core refuses is
- * said beside it and takes the focus, and the form closes once the core has the change.
+ * said beside it and takes the focus, and the form closes once the core has the change, or once
+ * it is cancelled.
  */
 function ConversionsForm({
   article,
   onChanged,
+  onCancel,
 }: {
   readonly article: Article;
   readonly onChanged: (article: Article) => void;
+  readonly onCancel: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const weights = article.conversions;
@@ -125,16 +129,13 @@ function ConversionsForm({
   }
 
   return (
-    <form className="article-page-conversions" noValidate onSubmit={submit}>
-      <p className="article-page-conversions-sentence">
-        {t("purchasing.article.conversionsSentence")}
-      </p>
+    <form className="article-conversions" noValidate onSubmit={submit}>
       {weights.map((weight) => (
-        <div key={weight} className="article-page-weight">
+        <div key={weight} className="article-conversions-weight">
           <Field
             label={t(`purchasing.article.${weight}`)}
             type={FieldType.Decimal}
-            optional={t("purchasing.article.optional")}
+            placeholder={t("purchasing.article.optional")}
             value={typed[weight].text}
             onValueChange={(text) => setTyped({ ...typed, [weight]: { ...typed[weight], text } })}
             ref={(input) => {
@@ -144,6 +145,7 @@ function ConversionsForm({
           />
           <TwoWaySwitch
             label={t(`purchasing.article.${weight}Unit`)}
+            size={SegmentedSize.Small}
             options={[
               { value: MassUnit.Gram, label: t("purchasing.article.gram") },
               { value: MassUnit.Kilogram, label: t("purchasing.article.kilogram") },
@@ -160,7 +162,8 @@ function ConversionsForm({
           {failure}
         </p>
       )}
-      <div>
+      <div className="article-inspector-actions">
+        <Button onClick={onCancel}>{t("purchasing.article.cancel")}</Button>
         <Button
           type={ButtonType.Submit}
           variant={ButtonVariant.Primary}
@@ -174,7 +177,7 @@ function ConversionsForm({
 }
 
 /**
- * The chip of the unit of the article, `En grammes`, which opens its conversions: what a piece of
+ * The tag of the unit of the article, `En grammes`, which opens its conversions: what a piece of
  * it weighs and what a litre of it weighs, which bring an offer in another unit to its price.
  */
 export function ArticleConversions({
@@ -188,18 +191,21 @@ export function ArticleConversions({
   const [isOpen, setIsOpen] = useState(false);
   return (
     <Popover
-      trigger={{ look: TriggerLook.Chip, label: t(`purchasing.article.dosedIn.${article.unit}`) }}
+      trigger={{ look: TriggerLook.Tag, label: t(`purchasing.article.dosedIn.${article.unit}`) }}
       label={t("purchasing.article.conversionsTitle")}
       open={isOpen}
       onOpenChange={setIsOpen}
     >
-      <p className="ui-label">{t("purchasing.article.conversionsTitle")}</p>
+      <p className="article-popover-title" aria-hidden="true">
+        {t("purchasing.article.conversionsTitle")}
+      </p>
       <ConversionsForm
         article={article}
         onChanged={(changed) => {
           setIsOpen(false);
           onChanged(changed);
         }}
+        onCancel={() => setIsOpen(false)}
       />
     </Popover>
   );

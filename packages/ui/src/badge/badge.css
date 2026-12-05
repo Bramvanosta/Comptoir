@@ -1,95 +1,131 @@
-/* The mockup's `.ico`, with `.s` and `.l`: the colour of the palette mixed with white for the
-   square and with black for the icon, as tokens of their own. */
+/* Prune A's `Badge`: an icon of the catalogue on a square of the soft tone of its hue, drawn in
+   its ink. The square's corners are the radius nearest 0.28 of its side, the icon 0.56 of it. */
 .ui-badge {
   box-sizing: border-box;
-  display: grid;
+  display: inline-grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-s);
   background: var(--badge-square);
   color: var(--badge-icon);
 }
 
-.ui-badge svg {
-  width: 19px;
-  height: 19px;
+.ui-badge[data-size="22"] {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-6);
 }
 
-.ui-badge[data-size="small"] {
-  width: 26px;
-  height: 26px;
+.ui-badge[data-size="22"] > svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ui-badge[data-size="24"] {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-6);
+}
+
+.ui-badge[data-size="24"] > svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ui-badge[data-size="28"] {
+  width: 28px;
+  height: 28px;
   border-radius: var(--radius-8);
 }
 
-.ui-badge[data-size="small"] svg {
-  width: 15px;
-  height: 15px;
+.ui-badge[data-size="28"] > svg {
+  width: 16px;
+  height: 16px;
 }
 
-.ui-badge[data-size="large"] {
-  width: 56px;
-  height: 56px;
-  border-radius: var(--radius-16);
+.ui-badge[data-size="32"] {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-8);
 }
 
-.ui-badge[data-size="large"] svg {
-  width: 28px;
-  height: 28px;
+.ui-badge[data-size="32"] > svg {
+  width: 18px;
+  height: 18px;
 }
 
-.ui-badge[data-colour="cat-amber"] {
-  --badge-square: var(--cat-amber-square);
-  --badge-icon: var(--cat-amber-icon);
+.ui-badge[data-size="44"] {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-12);
 }
 
-.ui-badge[data-colour="cat-gold"] {
-  --badge-square: var(--cat-gold-square);
-  --badge-icon: var(--cat-gold-icon);
+.ui-badge[data-size="44"] > svg {
+  width: 25px;
+  height: 25px;
 }
 
-.ui-badge[data-colour="cat-copper"] {
-  --badge-square: var(--cat-copper-square);
-  --badge-icon: var(--cat-copper-icon);
+.ui-badge[data-size="48"] {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-12);
 }
 
-.ui-badge[data-colour="cat-rose"] {
-  --badge-square: var(--cat-rose-square);
-  --badge-icon: var(--cat-rose-icon);
+.ui-badge[data-size="48"] > svg {
+  width: 27px;
+  height: 27px;
 }
 
-.ui-badge[data-colour="cat-lavender"] {
-  --badge-square: var(--cat-lavender-square);
-  --badge-icon: var(--cat-lavender-icon);
+.ui-badge[data-colour="amber"] {
+  --badge-square: var(--hue-amber-soft);
+  --badge-icon: var(--hue-amber-ink);
 }
 
-.ui-badge[data-colour="type-ingredient"] {
-  --badge-square: var(--type-ingredient-square);
-  --badge-icon: var(--type-ingredient-icon);
+.ui-badge[data-colour="gold"] {
+  --badge-square: var(--hue-gold-soft);
+  --badge-icon: var(--hue-gold-ink);
 }
 
-.ui-badge[data-colour="type-emballage"] {
-  --badge-square: var(--type-emballage-square);
-  --badge-icon: var(--type-emballage-icon);
+.ui-badge[data-colour="copper"] {
+  --badge-square: var(--hue-copper-soft);
+  --badge-icon: var(--hue-copper-ink);
 }
 
-.ui-badge[data-colour="type-revendu"] {
-  --badge-square: var(--type-revendu-square);
-  --badge-icon: var(--type-revendu-icon);
+.ui-badge[data-colour="rose"] {
+  --badge-square: var(--hue-rose-soft);
+  --badge-icon: var(--hue-rose-ink);
 }
 
-.ui-badge[data-colour="type-fournisseur"] {
-  --badge-square: var(--type-fournisseur-square);
-  --badge-icon: var(--type-fournisseur-icon);
+.ui-badge[data-colour="lavender"] {
+  --badge-square: var(--hue-lavender-soft);
+  --badge-icon: var(--hue-lavender-ink);
 }
 
-.ui-badge[data-colour="type-assistant"] {
-  --badge-square: var(--type-assistant-square);
-  --badge-icon: var(--type-assistant-icon);
+.ui-badge[data-colour="green"] {
+  --badge-square: var(--hue-green-soft);
+  --badge-icon: var(--hue-green-ink);
 }
 
-.ui-badge[data-colour="incomplete"] {
-  --badge-square: var(--incomplete-square);
-  --badge-icon: var(--incomplete-icon);
+.ui-badge[data-colour="blue"] {
+  --badge-square: var(--hue-blue-soft);
+  --badge-icon: var(--hue-blue-ink);
+}
+
+.ui-badge[data-colour="slate"] {
+  --badge-square: var(--hue-slate-soft);
+  --badge-icon: var(--hue-slate-ink);
+}
+
+.ui-badge[data-colour="grey"] {
+  --badge-square: var(--hue-grey-soft);
+  --badge-icon: var(--hue-grey-ink);
+}
+
+.ui-badge[data-colour="signal"] {
+  --badge-square: var(--hue-signal-soft);
+  --badge-icon: var(--hue-signal-ink);
+}
+
+.ui-badge[data-colour="red"] {
+  --badge-square: var(--hue-red-soft);
+  --badge-icon: var(--hue-red-ink);
 }

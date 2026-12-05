@@ -619,6 +619,7 @@ dependencies = [
  "comptoir",
  "comptoir-assistant",
  "comptoir-example-data",
+ "comptoir-icons",
  "comptoir-journal",
  "comptoir-kernel",
  "comptoir-profitability",
@@ -670,6 +671,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "comptoir-icons"
+version = "0.0.0"
+dependencies = [
+ "comptoir-kernel",
+ "serde_json",
+]
+
+[[package]]
 name = "comptoir-journal"
 version = "0.0.0"
 dependencies = [
@@ -712,6 +721,7 @@ dependencies = [
 name = "comptoir-purchasing"
 version = "0.0.0"
 dependencies = [
+ "comptoir-icons",
  "comptoir-journal",
  "comptoir-kernel",
  "comptoir-purchasing",
@@ -725,6 +735,7 @@ dependencies = [
 name = "comptoir-recipes"
 version = "0.0.0"
 dependencies = [
+ "comptoir-icons",
  "comptoir-journal",
  "comptoir-kernel",
  "comptoir-recipes",
@@ -739,6 +750,7 @@ name = "comptoir-sqlite"
 version = "0.0.0"
 dependencies = [
  "chrono",
+ "comptoir-icons",
  "comptoir-journal",
  "comptoir-kernel",
  "comptoir-purchasing",

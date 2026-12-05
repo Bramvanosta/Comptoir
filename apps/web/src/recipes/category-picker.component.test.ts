@@ -4,8 +4,9 @@ import type {
   Category,
   CategoryChange,
   CategoryCreation,
-  RecipeOnItsPage,
+  FoundIcon,
   RecipeChange,
+  RecipeOnItsPage,
   ShownRecipe,
 } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
@@ -17,17 +18,12 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
+import { isWiderThanTheWindow, ONE_LONG_WORD, textBoxOf } from "../testing/long-word.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
 import { answerTheRecipes } from "../testing/recipes-answered.ts";
 import { aShownRecipe } from "../testing/shown-recipe-builder.ts";
-import {
-  isWiderThanTheWindow,
-  ONE_LONG_WORD,
-  SCREENSHOT_PHONE,
-  textBoxOf,
-} from "../testing/long-word.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tart and categories of the mockup (m1.html, view 3, the popover of
@@ -74,8 +70,26 @@ const answerTheChoice = (page: Page, category: Category, recipe: RecipeOnItsPage
 const answerTheCost = (page: Page) =>
   answerCommand(page, { command: "readRecipeCost", arguments: [TART_ID], answer: COST });
 
+/**
+ * What the core's search of the icons proposes for each name a test types for a new category: the
+ * entremets for "Entremets", the croissant for "Viennoiseries", nothing for "biscuits", whose grid
+ * keeps the first of its group.
+ */
+const PROPOSED_FOR_A_NAME: readonly (readonly [string, readonly FoundIcon[]])[] = [
+  ["Entremets", [{ key: "entremets", name: "Entremets" }]],
+  ["biscuits", []],
+  ["Viennoiseries", [{ key: "croissant", name: "Croissant" }]],
+];
+
 async function openTheTart(page: Page, state: string, held = THE_TART): Promise<void> {
   answerTheRecipePage(page, held);
+  for (const [name, icons] of PROPOSED_FOR_A_NAME) {
+    answerCommand(page, {
+      command: "searchIcons",
+      arguments: [name],
+      answer: { icons: [...icons] },
+    });
+  }
   await openScreen(page, {
     screen: Screen.RecipeEditing,
     state,
@@ -83,10 +97,10 @@ async function openTheTart(page: Page, state: string, held = THE_TART): Promise<
   });
 }
 
-/** The chip of the category, by the category it shows: its name says what it changes. */
+/** The category in the subtitle, by the category it shows: its name says what it changes. */
 const categoryChip = (page: Page, shown: string) =>
   page
-    .locator(".recipe-page-chips")
+    .locator(".ui-toolbar")
     .getByRole("button", { name: `Catégorie\u202f: ${shown}`, exact: true });
 const popover = (page: Page) => page.getByRole("dialog", { name: "Catégorie de la recette" });
 const choices = (page: Page) => popover(page).getByRole("list", { name: "Catégories" });
@@ -114,7 +128,7 @@ test("CPT-07.13 AC1: the chip of the category opens the categories in their orde
   await keepScreen(page);
 });
 
-test("CPT-23.17 AC3: on a phone, a category named by one long word breaks it inside its choice, which keeps the width of the others", async ({
+test("CPT-23.17 AC3: in the window, a category named by one long word breaks it inside its choice, which keeps the width of the others", async ({
   page,
 }) => {
   const long = aCategory()
@@ -124,7 +138,6 @@ test("CPT-23.17 AC3: on a phone, a category named by one long word breaks it ins
     .withIcon("cookie")
     .build();
   await openTheTart(page, "category-long-word", { ...THE_TART, categories: [...CATEGORIES, long] });
-  await page.setViewportSize(SCREENSHOT_PHONE);
 
   await openThePopover(page, "Tartes et flans");
 
@@ -154,12 +167,10 @@ test("CPT-07.13 AC1: another category chosen is the recipe's: the header, its ba
   await expect(categoryChip(page, "Choux")).toBeFocused();
   expect(sent).toHaveLength(1);
   await expect.poll(() => costs.length).toBe(1);
-  // The badge of the title is drawn in the colour of the category, with its icon.
-  await expect(page.locator(".recipe-page-title .ui-badge")).toHaveAttribute(
-    "data-colour",
-    "cat-copper",
-  );
-  await expect(page.locator(".recipe-page-title .ui-badge svg")).toHaveClass(/lucide-croissant/u);
+  // The badge of the toolbar is drawn in the colour of the category, with the recipe's own icon
+  // (CPT-25.17).
+  await expect(page.locator(".ui-toolbar > .ui-badge")).toHaveAttribute("data-colour", "copper");
+  await expect(page.locator(".ui-toolbar > .ui-badge svg")).toHaveAttribute("data-icon", "tarte");
 
   answerTheRecipes(page, {
     lines: [
@@ -181,9 +192,9 @@ test("CPT-07.13 AC1: another category chosen is the recipe's: the header, its ba
   });
   await page.getByRole("link", { name: "Recettes" }).click();
   await expect(
-    page.getByRole("region", { name: /^Choux/u }).getByRole("link", { name: /^Tartelette/u }),
+    page.getByRole("list", { name: "Choux" }).getByRole("link", { name: /^Tartelette/u }),
   ).toBeVisible();
-  await expect(page.getByRole("region", { name: /^Tartes et flans/u })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Tartes et flans" })).toHaveCount(0);
 });
 
 test("CPT-07.13 AC1: a recipe in no category is put in one from its chip", async ({ page }) => {
@@ -275,7 +286,7 @@ const ENTREMETS = aCategory()
   .withId("00000000-0000-4000-8000-0000000005c4")
   .named("Entremets")
   .coloured("rose")
-  .withIcon("cake-slice")
+  .withIcon("entremets")
   .build();
 const MACARONS = aCategory()
   .withId("00000000-0000-4000-8000-0000000005c5")
@@ -283,17 +294,20 @@ const MACARONS = aCategory()
   .coloured("lavender")
   .withIcon("candy")
   .build();
-/** What the form creates of Entremets, rose with the slice of cake. */
+/** What the form creates of Entremets, rose with the entremets of the catalogue. */
 const ENTREMETS_CREATED: CategoryCreation = {
   name: "Entremets",
   colour: "rose",
-  icon: "cake-slice",
+  icon: "entremets",
 };
-/** What the form creates of a name typed alone: the first colour and the first icon. */
-const createdNamed = (name: string): CategoryCreation => ({
+/**
+ * What the form creates of a name typed alone: the first hue and the first icon of the grid, the
+ * one the core proposes first for the name, the first of the group for a name it proposes nothing.
+ */
+const createdNamed = (name: string, icon = "tartelette"): CategoryCreation => ({
   name,
-  colour: "amber",
-  icon: "cake-slice",
+  colour: "gold",
+  icon,
 });
 
 /** Answers the creation given with the category given, from now on. */
@@ -404,13 +418,15 @@ test("CPT-07.13 AC2: a name, a colour and an icon chosen, Créer makes a categor
   const reread = answerTheCategories(page, [...CATEGORIES, MACARONS, ENTREMETS]);
 
   await openThePopover(page, "Tartes et flans");
-  // The first colour of the domain and the first icon of the mockup are chosen to begin with.
-  await expect(popover(page).getByRole("radio", { name: "Ambre" })).toBeChecked();
-  await expect(popover(page).getByRole("radio", { name: "Part de gâteau" })).toBeChecked();
+  // The first hue and the first icon of the grid, in the order of the mockup, to begin with.
+  await expect(popover(page).getByRole("radio", { name: "Or" })).toBeChecked();
+  await expect(popover(page).getByRole("radio", { name: "Tartelette" })).toBeChecked();
   await newName(page).fill("Entremets");
+  // The icon the core proposes first for the name is chosen until one is by hand (CPT-25.24).
+  await expect(popover(page).getByRole("radio", { name: "Entremets" })).toBeChecked();
   await popover(page).getByRole("radio", { name: "Rose" }).check();
-  await popover(page).getByRole("radio", { name: "Biscuit" }).check();
-  await popover(page).getByRole("radio", { name: "Part de gâteau" }).check();
+  await popover(page).getByRole("radio", { name: "Tartelette" }).check();
+  await popover(page).getByRole("radio", { name: "Entremets" }).check();
   await keepScreen(page);
   await create(page).click();
 
@@ -706,7 +722,7 @@ test("CPT-07.13 AC2: a category created whose recipe change fails says it exists
   page,
 }) => {
   await openTheTart(page, "category-created-not-chosen");
-  answerTheCreation(page, createdNamed("Entremets"), ENTREMETS);
+  answerTheCreation(page, createdNamed("Entremets", "entremets"), ENTREMETS);
   answerTheCategories(page, [...CATEGORIES, ENTREMETS]);
   failCommand(page, {
     command: "changeRecipe",
@@ -745,7 +761,7 @@ test("CPT-07.13 AC2: the choice that follows a creation waits for a choice under
   await openThePopover(page, "Tartes et flans");
   await choice(page, "Biscuits").click();
   await expect.poll(() => first.received.length).toBe(1);
-  const creation = answerTheCreation(page, createdNamed("Entremets"), ENTREMETS);
+  const creation = answerTheCreation(page, createdNamed("Entremets", "entremets"), ENTREMETS);
   answerTheCategories(page, [...CATEGORIES, ENTREMETS]);
   const second = answerTheChoice(page, ENTREMETS, { ...TART, categoryId: ENTREMETS.id });
   await newName(page).fill("Entremets");
@@ -806,7 +822,7 @@ test("CPT-07.13 AC3: a move asked while a category is created is judged on the o
   await openTheTart(page, "category-create-then-move");
   const creation = answerCommandOnceReleased(page, {
     command: "createCategory",
-    arguments: [createdNamed("Entremets")],
+    arguments: [createdNamed("Entremets", "entremets")],
     answer: ENTREMETS,
   });
   answerTheCategories(page, [...CATEGORIES, ENTREMETS]);
@@ -918,4 +934,120 @@ test("CPT-07.13 AC4, CPT-23.9: an empty name in place, sent as typed, is refused
     "Écris le nom de la catégorie.",
   );
   expect(refused).toHaveLength(1);
+});
+
+const VIENNOISERIES = aCategory()
+  .withId("00000000-0000-4000-8000-0000000005c6")
+  .named("Viennoiseries")
+  .coloured("amber")
+  .withIcon("croissant")
+  .build();
+
+/**
+ * Answers the sidebar from now on, as the core counts it once the tart is in the category given:
+ * every category in the order given, the tart's counting it.
+ */
+function answerTheSidebar(page: Page, categories: readonly Category[], tartIn: Category): void {
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: {
+      recipes: {
+        toCompleteShown: "0",
+        categories: categories.map((category) => ({
+          category,
+          countShown: category.id === tartIn.id ? "1" : "0",
+        })),
+      },
+      purchasing: { articlesShown: "0", suppliersShown: "0" },
+    },
+  });
+}
+
+/** The entry of a category in the sidebar, by its name. */
+const sidebarEntry = (page: Page, name: string) =>
+  page.getByRole("navigation").getByRole("link", { name: new RegExp(`^${name}`, "u") });
+
+test("CPT-25.18 AC3: a category created with one of the eight hues and an icon of the catalogue is kept by the core, and the chip of the toolbar and the sidebar show it", async ({
+  page,
+}) => {
+  await openTheTart(page, "category-new");
+  const creation = answerTheCreation(
+    page,
+    { name: "Viennoiseries", colour: "amber", icon: "croissant" },
+    VIENNOISERIES,
+  );
+  const withIt = [...CATEGORIES, VIENNOISERIES];
+  answerTheCategories(page, withIt);
+  const choice = answerTheChoice(page, VIENNOISERIES, { ...TART, categoryId: VIENNOISERIES.id });
+  answerTheCost(page);
+  answerTheSidebar(page, withIt, VIENNOISERIES);
+
+  await openThePopover(page, "Tartes et flans");
+  const hues = popover(page).getByRole("group", { name: "Couleur" }).getByRole("radio");
+  await expect(hues).toHaveCount(8);
+  const icons = popover(page).getByRole("group", { name: "Icône" }).getByRole("radio");
+  await expect(icons.first()).toHaveAccessibleName("Tartelette");
+  await expect(icons).toHaveCount(8);
+  await newName(page).fill("Viennoiseries");
+  await popover(page).getByRole("radio", { name: "Ambre" }).check();
+  // The core proposes the croissant for the name: first in the grid, and chosen.
+  await expect(icons.first()).toHaveAccessibleName("Croissant");
+  await expect(icons.first()).toBeChecked();
+  // The icon chosen is filled with the hue chosen.
+  await expect(popover(page).locator(".category-creation-icon[data-colour]")).toHaveAttribute(
+    "data-colour",
+    "amber",
+  );
+  await keepScreen(page);
+  await create(page).click();
+
+  await expect(categoryChip(page, "Viennoiseries")).toBeFocused();
+  expect(creation).toHaveLength(1);
+  expect(choice).toHaveLength(1);
+  const chipBadge = categoryChip(page, "Viennoiseries").locator(".ui-badge");
+  await expect(chipBadge).toHaveAttribute("data-colour", "amber");
+  await expect(chipBadge.locator("svg")).toHaveAttribute("data-icon", "croissant");
+  await expect(sidebarEntry(page, "Viennoiseries")).toHaveAttribute("aria-current", "page");
+});
+
+test("CPT-25.18 AC3: another category chosen is kept by the core, and the chip of the toolbar and the sidebar show it", async ({
+  page,
+}) => {
+  await openTheTart(page, "category-chosen-shown");
+  const sent = answerTheChoice(page, CHOUX, { ...TART, categoryId: CHOUX.id });
+  answerTheCost(page);
+  answerTheSidebar(page, CATEGORIES, CHOUX);
+
+  await openThePopover(page, "Tartes et flans");
+  await choice(page, "Choux").click();
+
+  await expect(categoryChip(page, "Choux")).toBeFocused();
+  expect(sent).toHaveLength(1);
+  await expect(categoryChip(page, "Choux").locator(".ui-badge")).toHaveAttribute(
+    "data-colour",
+    "copper",
+  );
+  await expect(sidebarEntry(page, "Choux")).toHaveAttribute("aria-current", "page");
+  await expect(sidebarEntry(page, "Tartes et flans")).not.toHaveAttribute("aria-current");
+});
+
+test("CPT-25.18 AC3: the recipe's category renamed is kept by the core, and the chip of the toolbar and the sidebar show its new name", async ({
+  page,
+}) => {
+  await openTheTart(page, "category-renamed-shown");
+  const tarts = { ...TARTS, name: "Tartes fines" };
+  const sent = answerTheRename(page, TARTS, { name: "Tartes fines" }, tarts);
+  answerTheSidebar(page, [tarts, BISCUITS, CHOUX], tarts);
+
+  await openThePopover(page, "Tartes et flans");
+  await renameButton(page, "Tartes et flans").click();
+  await nameInPlace(page, "Tartes et flans").fill("Tartes fines");
+  await nameInPlace(page, "Tartes et flans").press("Enter");
+
+  await expect(choice(page, "Tartes fines")).toBeVisible();
+  expect(sent).toHaveLength(1);
+  await page.keyboard.press("Escape");
+  await expect(categoryChip(page, "Tartes fines")).toBeVisible();
+  await expect(sidebarEntry(page, "Tartes fines")).toHaveAttribute("aria-current", "page");
 });

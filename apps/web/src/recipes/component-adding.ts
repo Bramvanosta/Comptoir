@@ -8,8 +8,8 @@ import type { Component } from "./recipe-page.ts";
 
 /**
  * What is about to be added: an article, a recipe, or an ingredient to create by its name. An
- * article and a recipe carry the units a quantity of them may be typed in, as the core answers
- * them, the first the one they are dosed in.
+ * article and a recipe carry the key of their icon and the units a quantity of them may be typed
+ * in, as the core answers them, the first the one they are dosed in.
  */
 export type Chosen =
   | {
@@ -17,6 +17,7 @@ export type Chosen =
       readonly id: string;
       readonly name: string;
       readonly type: ArticleType;
+      readonly icon: string;
       readonly units: readonly Unit[];
     }
   | {
@@ -24,6 +25,7 @@ export type Chosen =
       readonly id: string;
       readonly name: string;
       readonly categoryId: string | null;
+      readonly icon: string;
       readonly units: readonly Unit[];
     }
   | { readonly kind: "creation"; readonly name: string };
@@ -52,6 +54,7 @@ export function chosenOf(proposal: IngredientProposal | RecipeProposal): Chosen 
         id: proposal.id,
         name: proposal.name,
         type: proposal.type,
+        icon: proposal.icon,
         units: proposal.units,
       }
     : {
@@ -59,6 +62,7 @@ export function chosenOf(proposal: IngredientProposal | RecipeProposal): Chosen 
         id: proposal.id,
         name: proposal.name,
         categoryId: proposal.categoryId,
+        icon: proposal.icon,
         units: proposal.units,
       };
 }
@@ -121,10 +125,10 @@ async function created(
     answerOrError(desktopApi.createArticle({ name, type: "ingredient", unit: quantity.unit })),
   );
   if ("data" in answered) {
-    const { id, type, unit } = answered.data;
+    const { id, type, unit, icon } = answered.data;
     // Its own unit first, as the core answers the units of an ingredient it proposes.
     const units = [unit, ...ARTICLE_UNITS.filter((other) => other !== unit)];
-    return { kind: "ingredient", id, name: answered.data.name, type, units };
+    return { kind: "ingredient", id, name: answered.data.name, type, icon, units };
   }
   if ("isUnreachable" in answered) {
     return { form: t("recipes.page.unreachable") };

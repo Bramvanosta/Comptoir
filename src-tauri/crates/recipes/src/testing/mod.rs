@@ -46,6 +46,7 @@ pub fn a_recipe() -> RecipeBuilder {
         quantity: Quantity::of(8, Unit::Piece),
         noun: Some("parts".to_string()),
         category_id: None,
+        icon: None,
         components: Vec::new(),
         steps: Vec::new(),
     }
@@ -146,6 +147,7 @@ pub struct RecipeBuilder {
     quantity: Quantity,
     noun: Option<String>,
     category_id: Option<CategoryId>,
+    icon: Option<String>,
     components: Vec<ComponentDescription>,
     steps: Vec<StepDescription>,
 }
@@ -174,6 +176,12 @@ impl RecipeBuilder {
         self
     }
 
+    /// With the icon that has the key, rather than the one its name suggests.
+    pub fn with_icon(mut self, key: &str) -> Self {
+        self.icon = Some(key.to_string());
+        self
+    }
+
     /// These components beside those given before, in any order: their positions order them.
     pub fn with(mut self, components: impl IntoIterator<Item = ComponentBuilder>) -> Self {
         self.components
@@ -198,6 +206,8 @@ impl RecipeBuilder {
                 noun: self.noun.clone(),
             },
             category_id: self.category_id,
+            icon: self.icon.clone(),
+            category_icon: None,
         }
     }
 
@@ -276,13 +286,13 @@ impl StepBuilder {
 
 /// An example category, valid as it is: "Tartes exemple", gold, with the citrus, first of the
 /// order. `a_category().with_id(id).named("Bases exemple").coloured(CategoryColour::Lavender)
-/// .showing(CategoryIcon::Layers).at(2).build()`.
+/// .showing(CategoryIcon::LAYERS).at(2).build()`.
 pub fn a_category() -> CategoryBuilder {
     CategoryBuilder {
         id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00a1).into(),
         name: "Tartes exemple".to_string(),
         colour: CategoryColour::Gold,
-        icon: CategoryIcon::Citrus,
+        icon: CategoryIcon::CITRUS,
         position: 1,
     }
 }

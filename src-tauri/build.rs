@@ -1,9 +1,13 @@
 /// The commands of the interface (`commands::specta_builder`). Tauri makes an `allow-` and a
 /// `deny-` permission of each, and, since the application declares them, refuses every command
-/// the capabilities of a window do not allow: `capabilities/default.json` allows each one.
+/// the capabilities of a window do not allow: `capabilities/default.json` allows those of the main
+/// window, `capabilities/settings.json` those of Réglages, `capabilities/update.json` those of the
+/// window of the notes of an update.
 #[cfg(feature = "desktop")]
 const COMMANDS: &[&str] = &[
     "about",
+    "read_appearance",
+    "choose_appearance",
     "list_articles",
     "read_article",
     "read_article_uses",
@@ -26,6 +30,26 @@ const COMMANDS: &[&str] = &[
     "remove_purchase_price",
     "read_unit_price_of_article",
     "list_recipes",
+    "read_sidebar",
+    "start_export",
+    "start_import",
+    "read_last_export",
+    "read_data_folder",
+    "show_data_folder",
+    "read_assistant_entry",
+    "copy_assistant_entry",
+    "open_settings",
+    "read_updates",
+    "read_update_ready",
+    "check_for_updates",
+    "choose_automatic_update_check",
+    "restart_to_update",
+    "open_update_notes",
+    "close_update_notes",
+    "search_everything",
+    "enable_menu_items",
+    "open_recipe_card_menu",
+    "search_icons",
     "read_recipe",
     "read_expanded_recipe",
     "read_recipe_uses",
@@ -98,5 +122,41 @@ fn identity() {
             .and_then(serde_json::Value::as_str)
             .unwrap_or_else(|| panic!("the configuration of the application names its {key}"));
         println!("cargo:rustc-env={variable}={value}");
+    }
+    // The line of About, the one place of the copyright.
+    let copyright = configuration
+        .pointer("/bundle/copyright")
+        .and_then(serde_json::Value::as_str)
+        .expect("the configuration of the application names its copyright");
+    println!("cargo:rustc-env=COMPTOIR_COPYRIGHT={copyright}");
+    build();
+}
+
+/// Gives the crate the build About shows, the abbreviated commit it is built from, as the variable
+/// `COMPTOIR_BUILD`, and builds it again when the commit changes; outside a repository, or without
+/// git, it has none and About shows the version alone.
+fn build() {
+    let git = |arguments: &[&str]| {
+        std::process::Command::new("git")
+            .args(arguments)
+            .output()
+            .ok()
+            .filter(|output| output.status.success())
+            .and_then(|output| String::from_utf8(output.stdout).ok())
+            .map(|written| written.trim().to_string())
+    };
+    let Some(commit) = git(&["rev-parse", "--short=7", "HEAD"]) else {
+        return;
+    };
+    println!("cargo:rustc-env=COMPTOIR_BUILD={commit}");
+    for watched in [
+        git(&["rev-parse", "--git-path", "HEAD"]),
+        git(&["rev-parse", "--symbolic-full-name", "HEAD"])
+            .and_then(|reference| git(&["rev-parse", "--git-path", &reference])),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        println!("cargo:rerun-if-changed={watched}");
     }
 }

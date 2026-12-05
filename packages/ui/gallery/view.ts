@@ -5,7 +5,16 @@
 export type ViewName = {
   readonly component: string;
   readonly state: string;
+  /** The appearance the view is drawn in: light unless said. */
+  readonly theme?: Theme;
 };
+
+/** The appearances of Prune A: the tokens of the dark one apply under `[data-theme="dark"]`. */
+export const Theme = { Light: "light", Dark: "dark" } as const;
+export type Theme = (typeof Theme)[keyof typeof Theme];
+
+/** The parameter of the address of the gallery that asks for the dark appearance: `?theme=dark`. */
+export const THEME_PARAMETER = "theme";
 
 /**
  * What a person does to the first control of a view to bring it to its state: the test that visits
@@ -47,7 +56,7 @@ export function nameOfView(view: ViewName): string {
   return `${view.component}-${view.state}`;
 }
 
-/** The file of the reference of a view: its screenshot in the light theme, the only one so far. */
+/** The file of the reference of a view in its appearance: `button-primary-dark.png`. */
 export function nameOfReference(view: ViewName): string {
-  return `${nameOfView(view)}-light.png`;
+  return `${nameOfView(view)}-${view.theme ?? Theme.Light}.png`;
 }

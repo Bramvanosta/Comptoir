@@ -205,14 +205,6 @@ async fn the_table_of_the_categories_refuses_a_colour_or_an_icon_outside_their_s
             "category_colour_known",
         ),
         (
-            "an icon outside the set",
-            CategoryRow {
-                icon: "pizza",
-                ..A_CATEGORY
-            },
-            "category_icon_known",
-        ),
-        (
             "a place of zero",
             CategoryRow {
                 position: 0,
@@ -870,6 +862,8 @@ async fn a_copy_asked_while_a_creation_of_its_name_holds_the_lock_takes_the_next
             let request = CreateRecipeRequest {
                 name: "TARTE exemple 52 (Copie)".to_string(),
                 r#yield: eight_parts(),
+                category_id: None,
+                icon: None,
                 actor: an_actor(),
             };
             create_recipe(ports, request).await

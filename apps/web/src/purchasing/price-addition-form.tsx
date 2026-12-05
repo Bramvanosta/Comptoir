@@ -1,14 +1,49 @@
-import { Button, ButtonType, ButtonVariant, Field, FieldType } from "@comptoir/ui";
+import {
+  Button,
+  ButtonType,
+  ButtonVariant,
+  Field,
+  FieldGrid,
+  FieldGridColumns,
+  FieldType,
+} from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ErrorDto, PurchasePriceAddition } from "../api/bindings.ts";
+import type { ErrorDto, PurchasePriceAddition, TypedRefusal } from "../api/bindings.ts";
 import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
+import { useMenuItem } from "../shell/menu-events.tsx";
+import { MenuItem } from "../shell/menu-items.ts";
 import type { AddedPrice } from "./offer-prices.ts";
+
+/**
+ * What is said beside an amount the core refused: left empty, written with a point that could
+ * separate thousands as well as decimals (`1.234`), or no amount of zero or more.
+ */
+export function amountRefusal(t: TFunction, reason: TypedRefusal | null | undefined): string {
+  if (reason === "empty") {
+    return t("purchasing.article.prices.amountMissing");
+  }
+  if (reason === "ambiguous") {
+    return t("purchasing.article.prices.amountAmbiguous");
+  }
+  return t("purchasing.article.prices.amountRefused");
+}
 
 /** Why a field of the form, or the form, was refused: said beside the field, or under the form. */
 type Refusal = { readonly date?: string; readonly amount?: string; readonly form?: string };
+
+/** What is said beside the day the core refused: left empty, not read as a day, or out of range. */
+function dateRefusal(t: TFunction, reason: TypedRefusal | null | undefined): string {
+  if (reason === "empty") {
+    return t("purchasing.article.prices.dateMissing");
+  }
+  if (reason === "not_a_day") {
+    return t("purchasing.article.prices.dateUnread");
+  }
+  return t("purchasing.article.prices.dateRefused");
+}
 
 /** Why the core refused a price, on its field, or for the form. */
 function refusalOf(
@@ -27,28 +62,19 @@ function refusalOf(
   if (failure.kind === "invalid_input") {
     const field = refusedArgument(failure.data);
     if (field === "date") {
-      return {
-        date:
-          failure.data.reason === "empty"
-            ? t("purchasing.article.prices.dateMissing")
-            : t("purchasing.article.prices.dateRefused"),
-      };
+      return { date: dateRefusal(t, failure.data.reason) };
     }
     if (field === "amount") {
-      return {
-        amount:
-          failure.data.reason === "empty"
-            ? t("purchasing.article.prices.amountMissing")
-            : t("purchasing.article.prices.amountRefused"),
-      };
+      return { amount: amountRefusal(t, failure.data.reason) };
     }
   }
   return { form: t("purchasing.article.changeFailed") };
 }
 
 /**
- * The form that saves a dated price of the preferred offer: its day, today at the venue as the
- * core says it until the person chooses another, and again once a price is saved; and its amount
+ * The form that saves a dated price of the preferred offer: its day, typed as text (the WebKit of
+ * Safari 13.1 has no field of a date on the Mac), today at the venue as the core writes it
+ * (`30 nov. 2026`) until the person types another, and again once a price is saved; and its amount
  * in euros as French writes it. Both are sent as they were typed: an amount the core
  * does not read is said beside its field, a day it refuses, or that already has a price, beside
  * the day. Once the core has the price, the amount is emptied.
@@ -59,7 +85,7 @@ export function PriceAdditionForm({
   send,
 }: {
   readonly offerId: string;
-  /** Today at the venue, as the core answered it with the prices. */
+  /** Today at the venue, written as the core answered it with the prices: `30 nov. 2026`. */
   readonly today: string;
   /** Sends a change once those before it are answered, and tells the panel what it added. */
   readonly send: (change: () => Promise<AddedPrice | undefined>) => Promise<void>;
@@ -75,6 +101,9 @@ export function PriceAdditionForm({
   const isUnderWay = useRef(false);
   const dateInput = useRef<HTMLElement>(null);
   const amountInput = useRef<HTMLElement>(null);
+
+  // "Saisir un nouveau prix…" (⌥⌘P) in the menu Article brings the focus to the amount.
+  useMenuItem(MenuItem.EnterNewPrice, () => amountInput.current?.focus());
 
   function refuse(refused: Refusal): void {
     setRefusal(refused);
@@ -107,16 +136,16 @@ export function PriceAdditionForm({
 
   return (
     <form className="article-prices-form" noValidate onSubmit={submit}>
-      <Field
-        label={t("purchasing.article.prices.date")}
-        type={FieldType.Date}
-        value={date}
-        onValueChange={setChosenDate}
-        required
-        ref={dateInput}
-        {...(refusal.date === undefined ? {} : { error: refusal.date })}
-      />
-      <div className="article-prices-amount">
+      <FieldGrid columns={FieldGridColumns.Two}>
+        <Field
+          label={t("purchasing.article.prices.date")}
+          type={FieldType.Text}
+          value={date}
+          onValueChange={setChosenDate}
+          required
+          ref={dateInput}
+          {...(refusal.date === undefined ? {} : { error: refusal.date })}
+        />
         <Field
           label={t("purchasing.article.prices.amount")}
           type={FieldType.Decimal}
@@ -127,6 +156,8 @@ export function PriceAdditionForm({
           ref={amountInput}
           {...(refusal.amount === undefined ? {} : { error: refusal.amount })}
         />
+      </FieldGrid>
+      <div className="article-inspector-actions">
         <Button
           type={ButtonType.Submit}
           variant={ButtonVariant.Primary}

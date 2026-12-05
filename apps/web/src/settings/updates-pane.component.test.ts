@@ -1,0 +1,271 @@
+import type { Page } from "@playwright/test";
+import type { UpdatesShown } from "../api/bindings.ts";
+import {
+  answerCommand,
+  answerCommandOnceReleased,
+  failToReachCommand,
+} from "../testing/command-answers.ts";
+import { answerTheRecipes } from "../testing/recipes-answered.ts";
+import { OF_THE_MOCKUP } from "../testing/recipes-of-the-mockup.ts";
+import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import { UPDATES_EVENT } from "../updates/updates-read.ts";
+
+// Examples: a fictional release of Comptoir and its notes in French, as the core writes them.
+const NOTES = [
+  "Imprimer la fiche technique d'une recette.",
+  "Chercher un article par le nom de son fournisseur.",
+  "Le prix d'une offre à la pièce s'arrondit au centime.",
+];
+const UP_TO_DATE: UpdatesShown = {
+  running: "0.1.0",
+  automatic: true,
+  checked: "aujourd'hui à 09:00",
+  status: { state: "up_to_date" },
+};
+const AVAILABLE: UpdatesShown = {
+  running: "0.1.0-rc.2",
+  automatic: true,
+  checked: "aujourd'hui à 09:00",
+  status: { state: "available", version: "0.1.0", notes: NOTES, ready: true },
+};
+const NOT_CHECKED: UpdatesShown = {
+  running: "0.1.0",
+  automatic: true,
+  checked: null,
+  status: { state: "not_checked" },
+};
+
+const toolbar = (page: Page) => page.getByRole("tablist", { name: "Réglages" });
+const automatic = (page: Page) => page.getByRole("switch", { name: "Rechercher automatiquement" });
+const updateCard = (page: Page) => page.getByRole("region", { name: "Comptoir 0.1.0 est prêt" });
+
+/** Opens the window Réglages, then its pane Mises à jour, the core answering `shown`. */
+async function openTheUpdates(page: Page, shown: UpdatesShown, state: string): Promise<void> {
+  answerCommand(page, {
+    command: "readAppearance",
+    arguments: [],
+    answer: { chosen: "automatic", choosable: true },
+  });
+  answerCommand(page, { command: "readUpdates", arguments: [], answer: shown });
+  await openScreen(page, { screen: Screen.SettingsUpdates, state });
+  await toolbar(page).getByRole("tab", { name: "Mises à jour" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mises à jour");
+}
+
+/** Opens the window of the notes, the core answering `shown`. */
+async function openTheNotes(page: Page, shown: UpdatesShown, state: string): Promise<void> {
+  answerCommand(page, { command: "readUpdates", arguments: [], answer: shown });
+  await openScreen(page, { screen: Screen.UpdateNotes, state });
+}
+
+test("CPT-25.29 AC3: the pane says the version, that it is up to date and when it was checked, and Rechercher automatiquement", async ({
+  page,
+}) => {
+  await openTheUpdates(page, UP_TO_DATE, "default");
+
+  await expect(toolbar(page).getByRole("tab")).toHaveText([
+    "Général",
+    "Données",
+    "Assistant",
+    "Mises à jour",
+  ]);
+  await expect(page.getByText("Comptoir 0.1.0", { exact: true })).toBeVisible();
+  await expect(page.getByText("À jour, vérifié aujourd'hui à 09:00")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rechercher maintenant" })).toBeVisible();
+  await expect(automatic(page)).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Une fois par jour, au démarrage")).toBeVisible();
+  await keepScreen(page);
+});
+
+test("CPT-25.29 AC3: Rechercher maintenant runs the check, and the pane says its outcome and its time", async ({
+  page,
+}) => {
+  await openTheUpdates(page, NOT_CHECKED, "check-now");
+  await expect(page.getByText("Pas encore vérifié")).toBeVisible();
+
+  const checked = answerCommandOnceReleased(page, {
+    command: "checkForUpdates",
+    arguments: [],
+    answer: { ...AVAILABLE, checked: "aujourd'hui à 14:05" },
+  });
+  await page.getByRole("button", { name: "Rechercher maintenant" }).click();
+  await expect(page.getByRole("button", { name: "Recherche en cours…" })).toBeVisible();
+  checked.release();
+
+  await expect(page.getByText("Comptoir 0.1.0 est disponible")).toBeVisible();
+  await expect(page.getByText("Tu as la 0.1.0-rc.2, vérifié aujourd'hui à 14:05")).toBeVisible();
+  await checkScreen(page);
+});
+
+test("CPT-25.29 AC3: an update found shows with its notes and installs on Installer et redémarrer", async ({
+  page,
+}) => {
+  await openTheUpdates(page, AVAILABLE, "available");
+
+  await expect(page.getByText("Comptoir 0.1.0 est disponible")).toBeVisible();
+  await expect(page.getByText("Tu as la 0.1.0-rc.2, vérifié aujourd'hui à 09:00")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Nouveautés" })).toBeVisible();
+  for (const note of NOTES) {
+    await expect(page.getByText(note)).toBeVisible();
+  }
+  await keepScreen(page);
+
+  const installed = answerCommand(page, {
+    command: "restartToUpdate",
+    arguments: [],
+    answer: null,
+  });
+  await page.getByRole("button", { name: "Installer et redémarrer" }).click();
+  await expect.poll(() => installed.length).toBe(1);
+});
+
+test("CPT-25.29 AC3: a check that failed says why and when it was tried", async ({ page }) => {
+  await openTheUpdates(
+    page,
+    {
+      ...UP_TO_DATE,
+      status: { state: "failed", reason: "Les mises à jour n'ont pas pu être lues." },
+    },
+    "failed",
+  );
+  await expect(
+    page.getByText(
+      "Les mises à jour n'ont pas pu être lues. Dernière recherche aujourd'hui à 09:00.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rechercher maintenant" })).toBeVisible();
+  await checkScreen(page);
+});
+
+test("CPT-25.29 AC4: Rechercher automatiquement turned off is kept, and a choice not kept is said", async ({
+  page,
+}) => {
+  await openTheUpdates(page, UP_TO_DATE, "automatic-off");
+  const chosen = answerCommand(page, {
+    command: "chooseAutomaticUpdateCheck",
+    arguments: [false],
+    answer: null,
+  });
+
+  await automatic(page).click();
+
+  await expect(automatic(page)).toHaveAttribute("aria-checked", "false");
+  expect(chosen).toEqual([[false]]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  failToReachCommand(page, { command: "chooseAutomaticUpdateCheck", arguments: [true] });
+  await automatic(page).click();
+  await expect(page.getByRole("alert")).toHaveText("Comptoir n'a pas pu répondre à cette demande.");
+});
+
+test("CPT-25.29 AC3: the pane reads the updates again when the shell says they changed", async ({
+  page,
+}) => {
+  await openTheUpdates(page, NOT_CHECKED, "changed");
+  answerCommand(page, { command: "readUpdates", arguments: [], answer: AVAILABLE });
+
+  await page.evaluate((event) => window.dispatchEvent(new Event(event)), UPDATES_EVENT);
+
+  await expect(page.getByText("Comptoir 0.1.0 est disponible")).toBeVisible();
+});
+
+test("CPT-25.29 AC2: the card of an update ready sits at the foot of the sidebar, Redémarrer installs and Nouveautés opens the notes", async ({
+  page,
+}) => {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  answerCommand(page, {
+    command: "readUpdateReady",
+    arguments: [],
+    answer: { version: "0.1.0" },
+  });
+  await openScreen(page, { screen: Screen.RecipesList, state: "update-ready" });
+
+  await expect(updateCard(page)).toBeVisible();
+  await expect(updateCard(page)).toContainText("Il s'installe quand tu quittes Comptoir.");
+  await keepScreen(page);
+
+  const restarted = answerCommand(page, {
+    command: "restartToUpdate",
+    arguments: [],
+    answer: null,
+  });
+  const opened = answerCommand(page, { command: "openUpdateNotes", arguments: [], answer: null });
+  await updateCard(page).getByRole("button", { name: "Redémarrer" }).click();
+  await updateCard(page).getByRole("button", { name: "Nouveautés" }).click();
+  await expect.poll(() => [restarted.length, opened.length]).toEqual([1, 1]);
+});
+
+test("CPT-25.29 AC1: no card while no update is downloaded, and it shows once the shell says one is", async ({
+  page,
+}) => {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  await openScreen(page, { screen: Screen.RecipesList, state: "no-update" });
+  await expect(page.getByRole("region", { name: /est prêt/u })).toHaveCount(0);
+
+  answerCommand(page, {
+    command: "readUpdateReady",
+    arguments: [],
+    answer: { version: "0.1.0" },
+  });
+  await page.evaluate((event) => window.dispatchEvent(new Event(event)), UPDATES_EVENT);
+  await expect(updateCard(page)).toBeVisible();
+});
+
+test("CPT-25.29 AC2: the window of the notes says the version found, the one that runs and the notes of the feed", async ({
+  page,
+}) => {
+  await openTheNotes(page, AVAILABLE, "available");
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Comptoir 0.1.0 est disponible");
+  await expect(
+    page.getByText("Tu as la version 0.1.0-rc.2. Tes données restent sur ce Mac."),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "Nouveautés" }).getByRole("listitem")).toHaveText(
+    NOTES,
+  );
+  await keepScreen(page);
+
+  const closed = answerCommand(page, { command: "closeUpdateNotes", arguments: [], answer: null });
+  const installed = answerCommand(page, {
+    command: "restartToUpdate",
+    arguments: [],
+    answer: null,
+  });
+  await page.getByRole("button", { name: "Plus tard" }).click();
+  await page.getByRole("button", { name: "Installer et redémarrer" }).click();
+  await expect.poll(() => [closed.length, installed.length]).toEqual([1, 1]);
+});
+
+test("CPT-25.29: from Rechercher les mises à jour…, the window says the check, then that Comptoir is up to date or why it failed", async ({
+  page,
+}) => {
+  await openTheNotes(page, { ...NOT_CHECKED, status: { state: "checking" } }, "up-to-date");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recherche des mises à jour…");
+
+  answerCommand(page, { command: "readUpdates", arguments: [], answer: UP_TO_DATE });
+  await page.evaluate((event) => window.dispatchEvent(new Event(event)), UPDATES_EVENT);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Comptoir est à jour");
+  await expect(page.getByText("Tu as la version 0.1.0, la plus récente.")).toBeVisible();
+  await keepScreen(page);
+
+  answerCommand(page, {
+    command: "readUpdates",
+    arguments: [],
+    answer: {
+      ...UP_TO_DATE,
+      status: { state: "failed", reason: "Sa signature n'est pas celle de Comptoir." },
+    },
+  });
+  await page.evaluate((event) => window.dispatchEvent(new Event(event)), UPDATES_EVENT);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "La mise à jour n'a pas pu être installée.",
+  );
+  await expect(
+    page.getByText(
+      "Sa signature n'est pas celle de Comptoir. Comptoir et tes données n'ont pas changé.",
+    ),
+  ).toBeVisible();
+  const closed = answerCommand(page, { command: "closeUpdateNotes", arguments: [], answer: null });
+  await page.getByRole("button", { name: "OK" }).click();
+  await expect.poll(() => closed.length).toBe(1);
+});

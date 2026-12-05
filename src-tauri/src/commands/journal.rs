@@ -12,13 +12,13 @@ use comptoir_journal::{
     ListChangesRequest, ListedChange, MAXIMUM_ACTOR_NAME_LENGTH, Source, StationId, list_actors,
     list_changes,
 };
-use comptoir_kernel::{CalendarDay, shown_count, shown_day};
+use comptoir_kernel::{CalendarDay, shown_count, shown_day, shown_number};
 
 use super::input::bounded;
 use super::journal_said::{detail_shown, names_shown, said_of};
 use crate::contract::{
-    ErrorDto, JournalAction, JournalActor, JournalActors, JournalChange, JournalField,
-    JournalObject, JournalObjectName, JournalPage, JournalQuery, ShownJournalChange,
+    ActorHue, CountedActor, ErrorDto, JournalAction, JournalActor, JournalActors, JournalChange,
+    JournalField, JournalObject, JournalObjectName, JournalPage, JournalQuery, ShownJournalChange,
     ShownJournalDay, ShownJournalPage,
 };
 use crate::journal::JournalPorts;
@@ -178,7 +178,7 @@ const TODAY: &str = "Aujourd'hui";
 const YESTERDAY: &str = "Hier";
 
 /// Every actor of the journal once, the latest to act first, each with the key that lists its
-/// changes alone.
+/// changes alone, and the number of every entry.
 pub async fn list_actors_inner<J>(ports: &JournalPorts<'_, J>) -> Result<JournalActors, ErrorDto>
 where
     J: ChangeJournalReading,
@@ -188,11 +188,26 @@ where
         .await
         .map_err(ErrorDto::database)?;
     Ok(JournalActors {
+        count_shown: shown_number(actors.iter().map(|counted| counted.entry_count).sum()),
         actors: actors
             .iter()
-            .map(|actor| actor_of(actor, ports.station))
+            .map(|counted| CountedActor {
+                actor: actor_of(&counted.actor, ports.station),
+                count_shown: shown_number(counted.entry_count),
+                hue: hue_of(&counted.actor),
+            })
             .collect(),
     })
+}
+
+/// The hue of the badge of an actor: one for every station (P-20), one for an assistant, one for
+/// the system.
+fn hue_of(actor: &ActorKey) -> ActorHue {
+    match actor {
+        ActorKey::Person { .. } => ActorHue::Slate,
+        ActorKey::Assistant { .. } => ActorHue::Blue,
+        ActorKey::System { .. } => ActorHue::Grey,
+    }
 }
 
 /// The person at this station, as a change and its chip say it.

@@ -35,6 +35,7 @@ fn listed(recipe: &Recipe) -> NestedRecipe {
         name: recipe.name().clone(),
         r#yield: recipe.r#yield().clone(),
         category_id: recipe.category_id(),
+        icon: recipe.icon(),
     }
 }
 
@@ -84,6 +85,7 @@ fn among(recipe: &Recipe, components: Vec<ExpandedComponent>) -> RecipeAmongExpa
         name: recipe.name().clone(),
         r#yield: recipe.r#yield().clone(),
         category_id: recipe.category_id(),
+        icon: recipe.icon(),
         components,
     }
 }

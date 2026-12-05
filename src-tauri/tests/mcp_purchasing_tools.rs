@@ -87,6 +87,8 @@ async fn an_article(purchasing: &Purchasing, name: &str) -> Uuid {
             unit: Unit::Kilogram,
             piece_weight: None,
             litre_weight: None,
+            icon: None,
+            first_offer: None,
         },
     )
     .await

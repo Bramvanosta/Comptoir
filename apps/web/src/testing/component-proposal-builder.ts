@@ -10,8 +10,8 @@ const UNITS_OF_GRAMS: readonly Unit[] = ["gram", "kilogram", "millilitre", "litr
 
 /**
  * An example ingredient as the core proposes it (`listComponentProposals`), valid as it is: the
- * lemon of the mockup, dosed in grams, 3,20 € a kilogram, written `3,20 € / kg`, not in the recipe,
- * typed in any unit, the gram first.
+ * lemon of the mockup, its icon the lemon, dosed in grams, 3,20 € a kilogram, written
+ * `3,20 € / kg`, not in the recipe, typed in any unit, the gram first.
  * `anIngredientProposal().named("Citron vert").withoutPrice().inTheRecipe().build()`.
  */
 export function anIngredientProposal(): IngredientProposalBuilder {
@@ -24,6 +24,7 @@ class IngredientProposalBuilder {
     id: "00000000-0000-4000-8000-0000000006a7",
     name: "Citron jaune",
     type: "ingredient",
+    icon: "citron",
     unit: "gram",
     unitPrice: {
       outcome: "priced",
@@ -50,6 +51,12 @@ class IngredientProposalBuilder {
   /** Dosed in a unit, with the units the core answers a quantity of it may be typed in. */
   dosedIn(unit: Unit, units: readonly Unit[]): this {
     this.#proposal = { ...this.#proposal, unit, units: [...units] };
+    return this;
+  }
+
+  /** Its icon, a key of the catalogue. */
+  withIcon(icon: string): this {
+    this.#proposal = { ...this.#proposal, icon };
     return this;
   }
 
@@ -91,6 +98,7 @@ class RecipeProposalBuilder {
     yield: aQuantity(aRatio("3", "2"), "kilogram"),
     yieldNoun: null,
     categoryId: null,
+    icon: "creme",
     costPerUnit: { amount: aRatio("41", "4"), per: aQuantity(aRatio("1"), "kilogram") },
     costIsComplete: true,
     costPerUnitShown: "10,25\u00a0€ / kg",

@@ -56,4 +56,6 @@ pub enum TypedRefusal {
     NotADuration,
     /// A key of the assistant holding a space, a line break or an invisible character.
     NotOneWord,
+    /// A text no day is read from, in French or as the wire writes it.
+    NotADay,
 }

@@ -25,6 +25,7 @@ fn an_egg() -> ArticleDescription {
         unit: Unit::Piece,
         piece_weight: None,
         litre_weight: None,
+        icon: None,
     }
 }
 
@@ -284,6 +285,7 @@ fn is_the_same_article_when_every_field_given_has_the_value_it_had() {
         unit: None,
         piece_weight: Some(Some(Quantity::of(Ratio::of(120, 2), Unit::Gram))),
         litre_weight: Some(None),
+        icon: Some("farine".to_string()),
     });
 
     assert_eq!(changing, Ok(defined(article, &[])));
@@ -376,4 +378,80 @@ fn has_an_id_that_is_the_uuid_it_is_made_from_and_written_as_it() {
 
     assert_eq!(Uuid::from(id), uuid);
     assert_eq!(id.to_string(), "00000000-0000-4000-8000-0000000000c9");
+}
+
+#[test]
+fn cpt_25_7_ac2_an_article_defined_without_an_icon_has_the_one_its_name_suggests() {
+    let egg = Article::define(an_egg()).map(|article| article.icon().as_str());
+    let butter = Article::define(ArticleDescription {
+        name: "Beurre doux 82 %".to_string(),
+        ..an_egg()
+    })
+    .map(|article| article.icon().as_str());
+
+    assert_eq!((egg, butter), (Ok("egg"), Ok("beurre")));
+}
+
+#[test]
+fn cpt_25_7_ac2_an_article_whose_name_suggests_no_icon_has_the_icon_of_its_type() {
+    let icons: Vec<_> = ArticleType::ALL
+        .into_iter()
+        .map(|article_type| {
+            Article::define(ArticleDescription {
+                name: "Exemple 42".to_string(),
+                article_type,
+                ..an_egg()
+            })
+            .map(|article| article.icon().as_str())
+        })
+        .collect();
+
+    assert_eq!(icons, [Ok("wheat"), Ok("package"), Ok("the")]);
+}
+
+#[test]
+fn cpt_25_7_ac3_an_article_defined_with_an_icon_has_it_and_a_key_outside_the_catalogue_is_refused_on_its_field()
+ {
+    let chosen = Article::define(ArticleDescription {
+        icon: Some("citron".to_string()),
+        ..an_egg()
+    })
+    .map(|article| article.icon().as_str());
+    let refusal = Article::define(ArticleDescription {
+        icon: Some("Citron".to_string()),
+        ..an_egg()
+    })
+    .map(|_| ());
+
+    assert_eq!(chosen, Ok("citron"));
+    let refusal = refusal.expect_err("a key outside the catalogue");
+    assert_eq!(refusal.outcome, ArticleDefinitionOutcome::InvalidIcon);
+    assert_eq!(refusal.outcome.field(), ArticleField::Icon);
+    assert_eq!(
+        refusal.message,
+        "the icon \"Citron\" is none of the catalogue"
+    );
+}
+
+#[test]
+fn cpt_25_7_ac3_a_change_of_the_icon_is_a_changed_field_and_a_new_name_keeps_the_icon() {
+    let egg = Article::define(an_egg()).expect("the egg");
+
+    let lemon = egg
+        .changed_by(ArticleChange {
+            icon: Some("citron".to_string()),
+            ..ArticleChange::default()
+        })
+        .expect("the change of the icon");
+    let renamed = egg
+        .changed_by(ArticleChange {
+            name: Some("Beurre exemple".to_string()),
+            ..ArticleChange::default()
+        })
+        .expect("the change of the name");
+
+    assert_eq!(lemon.changed_fields, [ArticleField::Icon]);
+    assert_eq!(lemon.article.icon().as_str(), "citron");
+    assert_eq!(renamed.changed_fields, [ArticleField::Name]);
+    assert_eq!(renamed.article.icon().as_str(), "egg");
 }

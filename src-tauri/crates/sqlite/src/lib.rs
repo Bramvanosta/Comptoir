@@ -310,9 +310,9 @@ async fn into_wal(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
-/// Refuses a newer schema, backs up a database with migrations pending, then migrates it. A
-/// migration is pending when it was never applied, also one numbered below the newest applied:
-/// sqlx applies it too.
+/// Refuses a newer schema, backs up a database with migrations pending, then migrates it and gives
+/// each article kept without an icon the one its name suggests. A migration is pending when it was
+/// never applied, also one numbered below the newest applied: sqlx applies it too.
 async fn prepare(pool: &SqlitePool, path: &Path, migrations: &Migrator) -> Result<(), OpenError> {
     let known = migrations.iter().map(|m| m.version).max().unwrap_or(0);
     if let Some(applied) = applied_versions(pool).await? {
@@ -325,7 +325,11 @@ async fn prepare(pool: &SqlitePool, path: &Path, migrations: &Migrator) -> Resul
             back_up(pool, path, found).await?;
         }
     }
-    migrations.run(pool).await.map_err(OpenError::Migration)
+    migrations.run(pool).await.map_err(OpenError::Migration)?;
+    let mut connection = pool.acquire().await?;
+    purchasing::give_each_article_its_icon(&mut connection).await?;
+    recipes::give_each_recipe_its_icon(&mut connection).await?;
+    Ok(())
 }
 
 /// The migrations applied to the database; `None` for a database never migrated.

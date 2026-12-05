@@ -10,7 +10,7 @@ test("CPT-05.3: a view the gallery does not have is refused at once, with the ne
   );
 
   expect(failure).toBe(
-    "The gallery has no view buton-primary. The nearest: button-primary, button-small, button-square.",
+    "The gallery has no view buton-primary. The nearest: button-primary, button-pressed, button-small.",
   );
   expect(page.url()).toBe("about:blank");
 });

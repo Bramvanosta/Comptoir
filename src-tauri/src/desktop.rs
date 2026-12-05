@@ -1,4 +1,6 @@
-//! The desktop shell: Tauri, its plugins and the one window on the interface of `apps/web`.
+//! The desktop shell: Tauri, its plugins and the windows on the interface of `apps/web`: the main
+//! one, Réglages, opened on "Réglages…" (⌘,), and the window of the notes of an update, opened on
+//! "Nouveautés" and "Rechercher les mises à jour…".
 
 use std::future::Future;
 use std::path::PathBuf;
@@ -6,17 +8,21 @@ use std::sync::Arc;
 
 use comptoir_sqlite::Database;
 use tauri::menu::{
-    AboutMetadata, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu as NativeSubmenu,
+    AboutMetadata, CheckMenuItem, IsMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem,
+    Submenu as NativeSubmenu,
 };
 use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, Manager, WebviewWindowBuilder, Wry};
+use tauri::window::Color;
+use tauri::{AppHandle, Manager, RunEvent, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use crate::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
+use crate::appearance::{AppearanceFile, Theme, theme_of};
 use crate::assistant::{
     ClaudeKeyCheck, ClaudeSheetReading, Keychain, SipsPreparation, keychain_service,
 };
 use crate::commands::photo_reading_commands::DesktopPhotoReader;
+use crate::contract::Appearance;
 use crate::export::{
     EXPORT_EXTENSION, EXPORT_FILE_KIND, EXPORT_MENU_ITEM, ExportDialogs, ExportPorts, ExportSaid,
     SAVE_DIALOG_TITLE, export_from_the_menu,
@@ -26,7 +32,10 @@ use crate::import::{
     REFUSED_TITLE, REPLACE_BUTTON, REPLACING_TITLE, import_from_the_menu,
 };
 use crate::journal::Journal;
-use crate::menu::{Behaviour, Entry, NativeItem, Submenu, WINDOW_EVENTS, menu_bar};
+use crate::menu::{
+    Behaviour, CHECK_FOR_UPDATES_MENU_ITEM, Entry, MENU_ITEM_EVENT, NativeItem, SETTINGS_MENU_ITEM,
+    Submenu, about_shown, is_sent_to_the_window, menu_bar,
+};
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
 use crate::startup::{self, Exit, OpenedData, QUIT_BUTTON, REFUSAL_TITLE, Refusal, RefusalDialog};
@@ -34,14 +43,25 @@ use crate::startup::{self, Exit, OpenedData, QUIT_BUTTON, REFUSAL_TITLE, Refusal
 /// The label of the window, as `tauri.conf.json` and the capabilities name it.
 pub(crate) const MAIN_WINDOW: &str = "main";
 
+/// The label of the window Réglages, as `tauri.conf.json` and `capabilities/settings.json` name it.
+pub(crate) const SETTINGS_WINDOW: &str = "settings";
+
+/// The label of the window of the notes of an update, as `tauri.conf.json` and
+/// `capabilities/update.json` name it.
+pub(crate) const UPDATE_WINDOW: &str = "update";
+
 /// The desktop application. A second launch brings the window of the first to the front. At
 /// start it opens the database in the folder of its data (`startup::data_folder`), then creates
 /// the window (`create: false` in `tauri.conf.json`), titled with the product name and shown once
 /// its page has loaded so it never opens blank; a database that cannot be opened is said in a
-/// native dialog and no window opens. The menu bar is the one `menu::menu_bar` describes, in
-/// French, the export and the import found by their ids. Once the window is made, the feed of the
-/// updates is read at most once a day and an update found offered in a native dialog
-/// (`updates::check_for_an_update_at_start`).
+/// native dialog and no window opens. The appearance kept in that folder is applied to the
+/// application before the window is made, its ground following the theme then and whenever the
+/// theme changes (`crate::appearance`). The menu bar is the one `menu::menu_bar` describes, in
+/// French, the export, the import and Réglages found by their ids: Réglages is a second window,
+/// one at most (`open_settings_window`). Once the window is made, the feed of the
+/// updates is read at most once a day, while "Rechercher automatiquement" is on, and an update found
+/// downloaded without a word (`updates::start_the_updates`); it is installed when the application
+/// quits.
 pub fn run() {
     let commands = crate::commands::specta_builder();
     tauri::Builder::default()
@@ -54,23 +74,33 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
-        // Its Rust API alone, called at start (`updates::check_for_an_update_at_start`).
+        // Its Rust API alone, called by the updates in the background (`updates::shell`).
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(commands.invoke_handler())
         .menu(menu)
         .on_menu_event(|app, event| {
-            if event.id() == EXPORT_MENU_ITEM {
+            if event.id() == SETTINGS_MENU_ITEM {
+                let _ = open_settings_window(app);
+            } else if event.id() == CHECK_FOR_UPDATES_MENU_ITEM {
+                crate::updates::check_for_updates_from_the_menu(app);
+            } else if event.id() == EXPORT_MENU_ITEM {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move { export(app).await });
             } else if event.id() == IMPORT_MENU_ITEM {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move { import(app).await });
-            } else if let Some((_, sent)) = WINDOW_EVENTS.iter().find(|(id, _)| event.id() == *id)
+            } else if is_sent_to_the_window(event.id().as_ref())
                 && let Some(window) = app.get_webview_window(MAIN_WINDOW)
             {
-                // The interface listens for the event and opens the screen in place: the
-                // Réglages, the creation of a recipe or the screen of a photo.
-                let _ = window.eval(format!("window.dispatchEvent(new CustomEvent({sent:?}))"));
+                // The interface listens for the event and does what the item says, on the screen
+                // it shows.
+                let _ = window.eval(menu_item_chosen(event.id().as_ref()));
+            }
+        })
+        .on_window_event(|window, event| {
+            // The ground before the page draws follows the theme, the system's included.
+            if let WindowEvent::ThemeChanged(theme) = event {
+                let _ = window.set_background_color(Some(ground_of(*theme)));
             }
         })
         .on_page_load(|webview, payload| {
@@ -128,12 +158,133 @@ pub fn run() {
                 .clone();
             // The title is the product name, which the configuration writes once.
             window.title = app.package_info().name.clone();
-            WebviewWindowBuilder::from_config(&handle, &window)?.build()?;
-            crate::updates::check_for_an_update_at_start(handle, folder);
+            let theme = theme_of(
+                AppearanceFile::in_folder(&folder).read(),
+                appearance_is_choosable_here(),
+            );
+            handle.set_theme(theme.map(tauri_theme));
+            window.theme = theme.map(tauri_theme);
+            let built = WebviewWindowBuilder::from_config(&handle, &window)?.build()?;
+            follow_the_ground(&built);
+            crate::updates::start_the_updates(&handle, folder);
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("the desktop application runs");
+        .build(tauri::generate_context!())
+        .expect("the desktop application builds")
+        .run(|app, event| {
+            // The update downloaded is installed as the application quits, before it ends.
+            if let RunEvent::Exit = event
+                && let Some(updates) = app.try_state::<crate::updates::DesktopUpdates>()
+            {
+                updates.install_at_quit();
+            }
+        });
+}
+
+/// Whether the appearance may be chosen on the macOS the application runs on, as `NSProcessInfo`
+/// gives its version.
+#[cfg(target_os = "macos")]
+pub(crate) fn appearance_is_choosable_here() -> bool {
+    let version = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
+    crate::appearance::appearance_is_choosable_on_macos(version.majorVersion, version.minorVersion)
+}
+
+/// Another system has a dark appearance of its own.
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn appearance_is_choosable_here() -> bool {
+    true
+}
+
+/// Applies the appearance chosen to the application, app-wide on macOS: its windows, its dialogs and
+/// its menus, and the `prefers-color-scheme` of the page. Where it cannot be chosen, nothing changes.
+pub(crate) fn apply_appearance(app: &AppHandle, chosen: Appearance) {
+    let theme = theme_of(chosen, appearance_is_choosable_here());
+    app.set_theme(theme.map(tauri_theme));
+    for window in app.webview_windows().into_values() {
+        match theme {
+            Some(held) => {
+                let _ = window.set_background_color(Some(ground_of_theme(held)));
+            }
+            // The system's theme, once the window follows it again, comes with `ThemeChanged`.
+            None => follow_the_ground(&window),
+        }
+    }
+}
+
+/// Opens the window Réglages from its description in `tauri.conf.json` (`create: false`), shown
+/// once its page has loaded; when it is open, brings it to the front instead, so that there is
+/// never more than one.
+pub(crate) fn open_settings_window(app: &AppHandle) -> tauri::Result<()> {
+    open_one_window(app, SETTINGS_WINDOW)
+}
+
+/// Opens the window of the notes of an update as Réglages opens: one at most.
+pub(crate) fn open_update_window(app: &AppHandle) -> tauri::Result<()> {
+    open_one_window(app, UPDATE_WINDOW)
+}
+
+/// Closes the window of the notes of an update, when it is open.
+pub(crate) fn close_update_window(app: &AppHandle) -> tauri::Result<()> {
+    match app.get_webview_window(UPDATE_WINDOW) {
+        Some(window) => window.close(),
+        None => Ok(()),
+    }
+}
+
+/// Opens the window of `label` from its description in `tauri.conf.json` (`create: false`), or
+/// brings it to the front when it is open.
+fn open_one_window(app: &AppHandle, label: &str) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window(label) {
+        window.unminimize()?;
+        window.show()?;
+        return window.set_focus();
+    }
+    let window = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == label)
+        .ok_or_else(|| tauri::Error::WindowNotFound)?
+        .clone();
+    let built = WebviewWindowBuilder::from_config(app, &window)?.build()?;
+    follow_the_ground(&built);
+    built.set_focus()
+}
+
+/// The window a dialog is attached to: Réglages when it is in front, where the export or the import
+/// was started, the main window otherwise.
+fn window_in_front(app: &AppHandle) -> Option<WebviewWindow> {
+    app.get_webview_window(SETTINGS_WINDOW)
+        .filter(|settings| settings.is_focused().unwrap_or(false))
+        .or_else(|| app.get_webview_window(MAIN_WINDOW))
+}
+
+/// Sets the ground of the window from the theme it is drawn in now.
+fn follow_the_ground(window: &WebviewWindow) {
+    if let Ok(theme) = window.theme() {
+        let _ = window.set_background_color(Some(ground_of(theme)));
+    }
+}
+
+fn tauri_theme(theme: Theme) -> tauri::Theme {
+    match theme {
+        Theme::Light => tauri::Theme::Light,
+        Theme::Dark => tauri::Theme::Dark,
+    }
+}
+
+/// The ground of the window in a theme of Tauri, light for any it may add.
+fn ground_of(theme: tauri::Theme) -> Color {
+    match theme {
+        tauri::Theme::Dark => ground_of_theme(Theme::Dark),
+        _ => ground_of_theme(Theme::Light),
+    }
+}
+
+fn ground_of_theme(theme: Theme) -> Color {
+    let (red, green, blue) = theme.ground_channels();
+    Color(red, green, blue, 255)
 }
 
 /// The dialog of the plugin, an alert with the one button that quits.
@@ -160,8 +311,16 @@ impl Exit for AppExit {
     }
 }
 
+/// The script that tells the window an item was chosen: the event `MENU_ITEM_EVENT`, the id of the
+/// item as its detail, written as a JSON string.
+fn menu_item_chosen(id: &str) -> String {
+    let detail = serde_json::to_string(id).unwrap_or_else(|_| "\"\"".to_string());
+    format!("window.dispatchEvent(new CustomEvent({MENU_ITEM_EVENT:?}, {{ detail: {detail} }}))")
+}
+
 /// The menu bar `menu::menu_bar` describes, built with Tauri: a native item of the system with
-/// its behaviour and its shortcut, the application's own items with their ids.
+/// its behaviour and its shortcut, the application's own items with their ids, those that wait for
+/// a screen greyed until the screen says they apply.
 fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::new(handle)?;
     for submenu in menu_bar() {
@@ -170,25 +329,73 @@ fn menu(handle: &AppHandle) -> tauri::Result<Menu<Wry>> {
     Ok(menu)
 }
 
-fn native_submenu(handle: &AppHandle, submenu: &Submenu) -> tauri::Result<NativeSubmenu<Wry>> {
-    let native = NativeSubmenu::with_id(handle, submenu.id, &submenu.title, true)?;
-    for entry in &submenu.entries {
-        let item: Box<dyn IsMenuItem<Wry>> = match entry {
-            Entry::Separator => Box::new(PredefinedMenuItem::separator(handle)?),
-            Entry::Item(item) => match item.behaviour {
-                Behaviour::Own => Box::new(MenuItem::with_id(
-                    handle,
-                    item.id,
-                    &item.title,
-                    true,
-                    item.shortcut,
-                )?),
-                Behaviour::Native(kind) => Box::new(native_item(handle, kind, &item.title)?),
-            },
+/// A menu `menu.rs` describes as its entries, for a right click: shown under the pointer by the
+/// caller, the choice of an item coming back as a menu event.
+pub(crate) fn context_menu(handle: &AppHandle, entries: &[Entry]) -> tauri::Result<Menu<Wry>> {
+    let menu = Menu::new(handle)?;
+    for entry in entries {
+        menu.append(native_entry(handle, entry)?.as_ref())?;
+    }
+    Ok(menu)
+}
+
+/// Greys or enables each item of the bar by its id, as `menu::menu_items_enabled` answers.
+pub(crate) fn enable_menu_items(
+    handle: &AppHandle,
+    enabled: &[(String, bool)],
+) -> tauri::Result<()> {
+    let Some(bar) = handle.menu() else {
+        return Ok(());
+    };
+    for kind in bar.items()? {
+        let Some(submenu) = kind.as_submenu() else {
+            continue;
         };
-        native.append(item.as_ref())?;
+        for (id, is_enabled) in enabled {
+            if let Some(MenuItemKind::MenuItem(item)) = submenu.get(id.as_str()) {
+                item.set_enabled(*is_enabled)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn native_submenu(handle: &AppHandle, submenu: &Submenu) -> tauri::Result<NativeSubmenu<Wry>> {
+    let native = NativeSubmenu::with_id(
+        handle,
+        submenu.id,
+        &submenu.title,
+        submenu.id == crate::menu::HELP_SUBMENU || !submenu.entries.is_empty(),
+    )?;
+    for entry in &submenu.entries {
+        native.append(native_entry(handle, entry)?.as_ref())?;
     }
     Ok(native)
+}
+
+fn native_entry(handle: &AppHandle, entry: &Entry) -> tauri::Result<Box<dyn IsMenuItem<Wry>>> {
+    Ok(match entry {
+        Entry::Separator => Box::new(PredefinedMenuItem::separator(handle)?),
+        Entry::Submenu(submenu) => Box::new(native_submenu(handle, submenu)?),
+        Entry::Item(item) => match item.behaviour {
+            Behaviour::Own => Box::new(MenuItem::with_id(
+                handle,
+                item.id.as_str(),
+                &item.title,
+                item.applies_on.is_none(),
+                item.shortcut,
+            )?),
+            Behaviour::Checked => Box::new(CheckMenuItem::with_id(
+                handle,
+                item.id.as_str(),
+                &item.title,
+                true,
+                true,
+                item.shortcut,
+            )?),
+            Behaviour::Native(kind) => Box::new(native_item(handle, kind, &item.title)?),
+        },
+    })
 }
 
 fn native_item(
@@ -199,10 +406,14 @@ fn native_item(
     let text = Some(title);
     match kind {
         NativeItem::About => {
-            let package = handle.package_info();
+            let about = about_shown();
+            // macOS shows the version of the application as "Version 0.1.0" and the version of
+            // the build after it, between parentheses.
             let metadata = AboutMetadata {
-                name: Some(package.name.clone()),
-                version: Some(package.version.to_string()),
+                name: Some(handle.package_info().name.clone()),
+                version: Some(about.version),
+                short_version: about.build,
+                copyright: Some(about.copyright),
                 ..Default::default()
             };
             PredefinedMenuItem::about(handle, text, Some(metadata))
@@ -221,12 +432,13 @@ fn native_item(
         NativeItem::Fullscreen => PredefinedMenuItem::fullscreen(handle, text),
         NativeItem::Minimize => PredefinedMenuItem::minimize(handle, text),
         NativeItem::Zoom => PredefinedMenuItem::maximize(handle, text),
+        NativeItem::BringAllToFront => PredefinedMenuItem::bring_all_to_front(handle, text),
     }
 }
 
 /// The export chosen in the menu, on the database of the application. Before the database is open,
 /// or when it could not be, there is nothing to export.
-async fn export(app: AppHandle) {
+pub(crate) async fn export(app: AppHandle) {
     let Some(database) = app.try_state::<Database>() else {
         return;
     };
@@ -254,7 +466,7 @@ impl ExportDialogs for NativeExportDialogs {
                     .set_title(SAVE_DIALOG_TITLE)
                     .set_file_name(suggested)
                     .add_filter(EXPORT_FILE_KIND, &[EXPORT_EXTENSION]);
-                if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                if let Some(window) = window_in_front(&app) {
                     dialog = dialog.set_parent(&window);
                 }
                 dialog.blocking_save_file()
@@ -277,7 +489,7 @@ impl ExportDialogs for NativeExportDialogs {
             .message(said.message())
             .title(said.title())
             .kind(kind);
-        if let Some(window) = self.0.get_webview_window(MAIN_WINDOW) {
+        if let Some(window) = window_in_front(&self.0) {
             dialog = dialog.parent(&window);
         }
         dialog.show(|_| {});
@@ -292,7 +504,7 @@ fn replacing_confirmed(pressed: &rfd::MessageDialogResult) -> bool {
 
 /// The import chosen in the menu, into the database of the application. Before the database is
 /// open, or when it could not be, there is nothing to import into.
-async fn import(app: AppHandle) {
+pub(crate) async fn import(app: AppHandle) {
     let Some(database) = app.try_state::<Database>() else {
         return;
     };
@@ -326,7 +538,7 @@ impl ImportDialogs for NativeImportDialogs {
                     .file()
                     .set_title(OPEN_DIALOG_TITLE)
                     .add_filter(EXPORT_FILE_KIND, &[EXPORT_EXTENSION]);
-                if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                if let Some(window) = window_in_front(&app) {
                     dialog = dialog.set_parent(&window);
                 }
                 dialog.blocking_pick_file()
@@ -357,7 +569,7 @@ impl ImportDialogs for NativeImportDialogs {
                         CANCEL_BUTTON.to_string(),
                         REPLACE_BUTTON.to_string(),
                     ));
-                if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                if let Some(window) = window_in_front(&app) {
                     dialog = dialog.set_parent(&window);
                 }
                 let pressed = dialog.show();
@@ -379,7 +591,7 @@ impl ImportDialogs for NativeImportDialogs {
             .message(reason)
             .title(REFUSED_TITLE)
             .kind(MessageDialogKind::Error);
-        if let Some(window) = self.0.get_webview_window(MAIN_WINDOW) {
+        if let Some(window) = window_in_front(&self.0) {
             dialog = dialog.parent(&window);
         }
         dialog.show(|_| {});

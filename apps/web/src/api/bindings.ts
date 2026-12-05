@@ -10,6 +10,13 @@ export const commands = {
 	 *  database of the application.
 	 */
 	about: (options?: InvokeOptions) => typedError<About, ErrorDto>(__TAURI_INVOKE("about", undefined, options)),
+	/**  The appearance chosen, and whether it may be chosen on this Mac. */
+	readAppearance: (options?: InvokeOptions) => typedError<AppearanceSetting, ErrorDto>(__TAURI_INVOKE("read_appearance", undefined, options)),
+	/**
+	 *  Applies the appearance chosen to the window at once, then keeps it for the next start. One
+	 *  that could not be kept still applies until the application quits.
+	 */
+	chooseAppearance: (appearance: Appearance, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("choose_appearance", { appearance }, options)),
 	/**  The articles the filter keeps, in the order of the list, each as its line shows it. */
 	listArticles: (filter: ArticleFilter, options?: InvokeOptions) => typedError<ShownArticles, ErrorDto>(__TAURI_INVOKE("list_articles", { filter }, options)),
 	/**  One article, as its page shows it. */
@@ -57,6 +64,65 @@ export const commands = {
 	 *  cost per unit written, and the counts and the chips of the list.
 	 */
 	listRecipes: (filter: RecipeFilter, options?: InvokeOptions) => typedError<ShownRecipes, ErrorDto>(__TAURI_INVOKE("list_recipes", { filter }, options)),
+	/**  The counts of the sidebar, written: asked again after a write. */
+	readSidebar: (options?: InvokeOptions) => typedError<Sidebar, ErrorDto>(__TAURI_INVOKE("read_sidebar", undefined, options)),
+	/**
+	 *  Starts the export as the item of the menu does: the save panel, the export, the dialog that
+	 *  says how it ended. Answers once started; the page reads the last export again afterwards.
+	 */
+	startExport: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("start_export", undefined, options)),
+	/**  Starts the import as the item of the menu does: the open panel, then the confirmation. */
+	startImport: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("start_import", undefined, options)),
+	/**  The last export written from this station; none before the first. */
+	readLastExport: (options?: InvokeOptions) => typedError<LastExportShown | null, ErrorDto>(__TAURI_INVOKE("read_last_export", undefined, options)),
+	/**  The folder of the data, the home folder written `~`. */
+	readDataFolder: (options?: InvokeOptions) => typedError<string, ErrorDto>(__TAURI_INVOKE("read_data_folder", undefined, options)),
+	/**  Shows the folder of the data in the Finder. */
+	showDataFolder: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("show_data_folder", undefined, options)),
+	/**  The entry to paste into an assistant's configuration, the server beside this application. */
+	readAssistantEntry: (options?: InvokeOptions) => typedError<string, ErrorDto>(__TAURI_INVOKE("read_assistant_entry", undefined, options)),
+	/**
+	 *  Puts the entry of `read_assistant_entry` on the pasteboard: the shell copies the text it
+	 *  writes itself, never one the page gives.
+	 */
+	copyAssistantEntry: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("copy_assistant_entry", undefined, options)),
+	/**  Opens the window Réglages, or brings it to the front when it is open. */
+	openSettings: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_settings", undefined, options)),
+	/**  Where the updates stand, for the pane Mises à jour and the window of the notes. */
+	readUpdates: (options?: InvokeOptions) => typedError<UpdatesShown, ErrorDto>(__TAURI_INVOKE("read_updates", undefined, options)),
+	/**  The update downloaded, for the card at the foot of the sidebar. */
+	readUpdateReady: (options?: InvokeOptions) => typedError<ReadyUpdate | null, ErrorDto>(__TAURI_INVOKE("read_update_ready", undefined, options)),
+	/**
+	 *  "Rechercher maintenant": reads the feed now and downloads an update it offers, then answers
+	 *  where the updates stand.
+	 */
+	checkForUpdates: (options?: InvokeOptions) => typedError<UpdatesShown, ErrorDto>(__TAURI_INVOKE("check_for_updates", undefined, options)),
+	/**  Keeps "Rechercher automatiquement", read at the next start. */
+	chooseAutomaticUpdateCheck: (automatic: boolean, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("choose_automatic_update_check", { automatic }, options)),
+	/**
+	 *  "Redémarrer" and "Installer et redémarrer": installs the update now and starts the
+	 *  application again; a failure is said in the dialog of CPT-18.8.
+	 */
+	restartToUpdate: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("restart_to_update", undefined, options)),
+	/**  "Nouveautés": opens the window of the notes, or brings it to the front. */
+	openUpdateNotes: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_update_notes", undefined, options)),
+	/**  "Plus tard" and "OK": closes the window of the notes. */
+	closeUpdateNotes: (options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("close_update_notes", undefined, options)),
+	/**  The results of "Aller à…" for a text, grouped and written. */
+	searchEverything: (text: string, options?: InvokeOptions) => typedError<SearchResults, ErrorDto>(__TAURI_INVOKE("search_everything", { text }, options)),
+	/**
+	 *  Greys the items of the bar that do not apply to the screen shown and enables those that do.
+	 *  A menu Tauri could not change is only logged: the screen has nothing to say of it.
+	 */
+	enableMenuItems: (applying: ScreenAction[], options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("enable_menu_items", { applying }, options)),
+	/**
+	 *  Shows the menu of a recipe card under the pointer. Answers once it is shown; the item
+	 *  chosen, if any, comes back as the event of the menus. A menu Tauri could not show is only
+	 *  logged.
+	 */
+	openRecipeCardMenu: (menu: RecipeCardMenu, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_recipe_card_menu", { menu }, options)),
+	/**  The icons of the catalogue a text finds, eight at most. */
+	searchIcons: (text: string, options?: InvokeOptions) => typedError<FoundIcons, ErrorDto>(__TAURI_INVOKE("search_icons", { text }, options)),
 	/**  One recipe as its page shows it, its yield, its batch and its components written. */
 	readRecipe: (id: string, options?: InvokeOptions) => typedError<RecipeOnItsPage, ErrorDto>(__TAURI_INVOKE("read_recipe", { id }, options)),
 	/**  One recipe expanded, with every recipe it contains. */
@@ -165,6 +231,24 @@ export type About = {
 	station: string,
 };
 
+/**
+ *  The hue of the badge of an actor: `slate` for the person at any station, the station's name
+ *  telling two apart, `blue` for an assistant, `grey` for the system.
+ */
+export type ActorHue = "slate" | "blue" | "grey";
+
+/**  The appearance chosen for the window: Automatique follows the system, Clair and Sombre hold it. */
+export type Appearance = "automatic" | "light" | "dark";
+
+/**
+ *  The appearance chosen, and whether it may be chosen on the macOS the window runs on: not on
+ *  macOS 10.13, which has no dark appearance and where the setting is hidden.
+ */
+export type AppearanceSetting = {
+	chosen: Appearance,
+	choosable: boolean,
+};
+
 /**  The appliance a step uses as its page shows it: its name as it is written, and its time. */
 export type ApplianceOfAStep = {
 	name: string,
@@ -182,7 +266,8 @@ export type ApplianceTime = {
 
 /**
  *  An article. `pieceWeight` is what a piece of it weighs and `litreWeight` what a litre of it
- *  weighs, `null` when it is not known.
+ *  weighs, `null` when it is not known; `icon` the key of its icon in the catalogue of
+ *  `packages/icons`.
  */
 export type Article = {
 	id: string,
@@ -191,11 +276,12 @@ export type Article = {
 	unit: Unit,
 	pieceWeight: Quantity | null,
 	litreWeight: Quantity | null,
+	icon: string,
 };
 
 /**
- *  What changes an article: only the fields given change, the name and the weights as typed, and
- *  a weight given as `null` is removed.
+ *  What changes an article: only the fields given change, the name and the weights as typed, a
+ *  weight given as `null` is removed, and the icon is a key of the catalogue.
  */
 export type ArticleChange = {
 	name?: string,
@@ -203,6 +289,7 @@ export type ArticleChange = {
 	unit?: Unit,
 	pieceWeight?: TypedQuantity | null,
 	litreWeight?: TypedQuantity | null,
+	icon?: string,
 };
 
 /**  An article a draft created, by its identifier and its name. */
@@ -213,7 +300,8 @@ export type ArticleCreatedFromDraft = {
 
 /**
  *  What creates an article: its name as typed, which the core trims and whose runs of spaces it
- *  makes one, and each weight as typed, a mass above zero, in grams or kilograms.
+ *  makes one, each weight as typed, a mass above zero, in grams or kilograms, and the key of its
+ *  icon in the catalogue, left out for the icon its name suggests, or its type's.
  */
 export type ArticleCreation = {
 	name: string,
@@ -221,6 +309,12 @@ export type ArticleCreation = {
 	unit: Unit,
 	pieceWeight?: TypedQuantity,
 	litreWeight?: TypedQuantity,
+	icon?: string,
+	/**
+	 *  Its first offer, created with it in one unit, then its preferred offer: none for an
+	 *  article created without one.
+	 */
+	firstOffer?: FirstOfferCreation,
 };
 
 /**
@@ -242,7 +336,7 @@ export type ArticleNameAlreadyUsed = {
 };
 
 /**
- *  An article as its page shows it: its name, its type, its unit, the unit of its reference
+ *  An article as its page shows it: its name, its type, the key of its icon, its unit, the unit of its reference
  *  quantity (`kilogram` for an article in grams), which an offer is first given in, and its
  *  conversions written, what a piece of it weighs and what a litre of it weighs, `null` when it is
  *  not known; and the conversions its form shows, in their order: the weight of a piece unless the
@@ -254,6 +348,7 @@ export type ArticleOnItsPage = {
 	id: string,
 	name: string,
 	type: ArticleType,
+	icon: string,
 	unit: Unit,
 	referenceUnit: Unit,
 	pieceWeight: ShownWeight | null,
@@ -291,10 +386,12 @@ export type ArticleUseKind = "offer" | "recipe";
 
 /**
  *  What uses an article, as its deletion names it: its offers, then the recipes it is a component
- *  of, each once. Empty when nothing uses it.
+ *  of, each once. Empty when nothing uses it. And how many recipes use it, written (`6 recettes`,
+ *  `0 recette`), as the inspector of the article says it.
  */
 export type ArticleUses = {
 	uses: ArticleUse[],
+	recipesShown: string,
 };
 
 /**
@@ -317,6 +414,8 @@ export type BaseOnASheet = {
 	id: string,
 	recipeId: string,
 	categoryId: string | null,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 	nameShown: string,
 	quantityShown: string,
 };
@@ -331,14 +430,15 @@ export type Category = {
 	id: string,
 	name: string,
 	colour: CategoryColour,
-	icon: CategoryIcon,
+	/**  The key of an icon of the catalogue of the icons, or `layers`, the icon of a base. */
+	icon: string,
 };
 
 /**  What changes a category: only the fields given change. Its place is changed by moving it. */
 export type CategoryChange = {
 	name?: string,
 	colour?: CategoryColour,
-	icon?: CategoryIcon,
+	icon?: string,
 };
 
 /**  The chip of a category that holds a recipe, with the number of its recipes written (`4`). */
@@ -349,19 +449,16 @@ export type CategoryChip = {
 
 /**
  *  The colour of a category, one of its set, named after the colour: the interface draws it with
- *  the token of the same name (`--cat-gold` for `gold`).
+ *  the token of the same name (`--hue-gold` for `gold`).
  */
-export type CategoryColour = "amber" | "gold" | "copper" | "rose" | "lavender";
+export type CategoryColour = "amber" | "gold" | "copper" | "rose" | "lavender" | "green" | "blue" | "slate";
 
 /**  What creates a category, which comes last of the order. */
 export type CategoryCreation = {
 	name: string,
 	colour: CategoryColour,
-	icon: CategoryIcon,
+	icon: string,
 };
-
-/**  The icon of a category, one of its set, by its name in Lucide. */
-export type CategoryIcon = "cake-slice" | "cookie" | "citrus" | "croissant" | "layers" | "candy" | "egg" | "milk";
 
 /**  What moves a category to a place of the order: from 1, the first, to the number of categories. */
 export type CategoryMove = {
@@ -374,6 +471,15 @@ export type CategoryMove = {
  */
 export type CategoryNameAlreadyUsed = {
 	category?: Named,
+};
+
+/**
+ *  A category a recipe card's menu offers under "Changer de catégorie", by its identifier and its
+ *  name.
+ */
+export type CategoryOffered = {
+	id: string,
+	name: string,
 };
 
 /**  A component of a recipe: an ingredient or a nested recipe, told apart by `kind`. */
@@ -444,6 +550,13 @@ export type CostUnitPrice = {
 	per: Quantity,
 };
 
+/**  An actor of the journal with the number of its changes written (`5`) and the hue of its badge. */
+export type CountedActor = {
+	actor: JournalActor,
+	countShown: string,
+	hue: ActorHue,
+};
+
 /**
  *  The current price of an offer: the one of its purchase prices with the latest date up to today
  *  at the venue, the day it applies from and the amount of the pack in euros, excluding tax.
@@ -478,8 +591,11 @@ export type DraftAppliance = {
 /**
  *  What a line of the draft is a quantity of: an article or a recipe of the station, by its
  *  identifier and its name, an ingredient to create in the unit given, or nothing the core named.
+ *  Each but the last with the key of its icon in the catalogue: an article's own, a recipe's own
+ *  with its category, whose hue its badge takes, and the one a new ingredient will have once
+ *  created, suggested by its name.
  */
-export type DraftContent = { kind: "article"; id: string; name: string } | { kind: "recipe"; id: string; name: string } | { kind: "new_ingredient"; name: string; unit: Unit } | { kind: "unknown" };
+export type DraftContent = { kind: "article"; id: string; name: string; icon: string } | { kind: "recipe"; id: string; name: string; icon: string; categoryId: string | null } | { kind: "new_ingredient"; name: string; unit: Unit; icon: string } | { kind: "unknown" };
 
 /**
  *  What creates a recipe from its draft, as the person kept it: its name, its yield, a decimal
@@ -623,7 +739,17 @@ export type ErrorDto =
 /**  The provider of the assistant could not be reached: nothing is kept. */
 { kind: "provider_unreachable"; message: string } | 
 /**  The Keychain of macOS refused a read or a write of the key. */
-{ kind: "keychain"; message: string };
+{ kind: "keychain"; message: string } | 
+/**
+ *  A preference of the station could not be written to the folder of the data: it holds until
+ *  the application quits.
+ */
+{ kind: "preference_not_kept"; message: string } | 
+/**
+ *  macOS did not do what the shell asked of it: show a folder in the Finder, put a text on the
+ *  pasteboard.
+ */
+{ kind: "system_refused"; message: string };
 
 /**  A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier. */
 export type ExpandedComponent = IngredientComponent | ExpandedRecipeComponent;
@@ -669,6 +795,44 @@ export type FactOfASheet = {
 export type FailureShown = {
 	title: string,
 	hint: string,
+};
+
+/**
+ *  The first offer of an article created with it: its supplier, its pack as typed, and the amount
+ *  of that pack before tax as typed (`9,40`), its price from today at the venue, none for an offer
+ *  without a price yet.
+ */
+export type FirstOfferCreation = {
+	supplierId: string,
+	packSize: TypedQuantity,
+	packName?: string,
+	amount?: string,
+};
+
+/**
+ *  What a result opens or runs: a recipe, a category, an article by its identifier, or an action
+ *  with its keys written (`⌘N`), `null` when it has none.
+ */
+export type Found = { kind: "recipe"; id: string } | { kind: "category"; id: string } | { kind: "article"; id: string } | { kind: "action"; action: PaletteAction; keysShown: string | null };
+
+/**  An icon of the catalogue a search found: its key and its name in French. */
+export type FoundIcon = {
+	/**  The key of the icon, as the catalogue writes it: `croissant`. */
+	key: string,
+	/**  Its name in French, as the grid shows it: `Croissant`. */
+	name: string,
+};
+
+/**  The icons a search proposes, in the order the grid shows them. */
+export type FoundIcons = {
+	icons: FoundIcon[],
+};
+
+/**  A group with its title (`Recettes`) and its results, in their order. */
+export type GroupOfResults = {
+	group: ResultGroup,
+	title: string,
+	results: SearchResult[],
 };
 
 /**
@@ -728,17 +892,19 @@ export type IngredientOnItsPage = {
 };
 
 /**
- *  An article that is not packaging, which the recipe may take as an ingredient, with its unit
- *  price today at the venue as `read_unit_price_of_article` answers it and written for its
- *  reference quantity (`3,20 € / kg`, `null` without a price), whether the recipe already has it
- *  among its components, and the units a quantity of it may be typed in, its own first, then every
- *  other, whether or not it converts.
+ *  An article that is not packaging, which the recipe may take as an ingredient, with the key of
+ *  its icon, its unit price today at the venue as `read_unit_price_of_article` answers it and
+ *  written for its reference quantity (`3,20 € / kg`, `null` without a price), whether the recipe
+ *  already has it among its components, and the units a quantity of it may be typed in, its own
+ *  first, then every other, whether or not it converts.
  */
 export type IngredientProposal = {
 	kind: IngredientKind,
 	id: string,
 	name: string,
 	type: ArticleType,
+	/**  The key of its icon in the catalogue of the icons. */
+	icon: string,
 	unit: Unit,
 	unitPrice: ArticleUnitPrice,
 	unitPriceShown: string | null,
@@ -772,9 +938,14 @@ export type JournalActor =
 /**  The system, named after what acted. */
 { kind: "system"; key: string; name: string };
 
-/**  Every actor of the journal once, the one whose latest entry was recorded last first. */
+/**
+ *  Every actor of the journal once, the one whose latest entry was recorded last first, each with
+ *  its count and its hue; and the number of every entry, written (`9`), the count of the chip that
+ *  keeps every actor.
+ */
 export type JournalActors = {
-	actors: JournalActor[],
+	actors: CountedActor[],
+	countShown: string,
 };
 
 /**
@@ -806,6 +977,16 @@ export type JournalQuery = {
  *  journal does not tell.
  */
 export type JournalSaid = "article" | "supplier" | "offer" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "other";
+
+/**
+ *  The last export written from this station: its day at the station written (`4 déc. 2026`), its
+ *  file whole, and the name of that file alone.
+ */
+export type LastExportShown = {
+	dayShown: string,
+	file: string,
+	fileName: string,
+};
 
 /**
  *  A line of the list: a category, `null` for the recipes in no category, the number of the
@@ -861,6 +1042,8 @@ export type NestedRecipe = {
 	name: string,
 	yield: Quantity,
 	yieldNoun: string | null,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 };
 
 /**
@@ -973,6 +1156,9 @@ export type OffersWithTheirUnitPrices = {
 /**  The word of an article whose pack does not convert to its unit. */
 export type PackDoesNotConvert = "pack_does_not_convert";
 
+/**  An action "Aller à…" runs, which the interface does as its button or its menu item does. */
+export type PaletteAction = "new_recipe" | "new_article" | "new_supplier" | "export" | "import" | "settings";
+
 /**
  *  A photo given to read: by the path of a file the open panel answered, or by its bytes in base
  *  64, for a photo dropped or pasted in the window, with the name of its file when it has one.
@@ -1014,8 +1200,10 @@ export type PurchasePrice = {
 };
 
 /**
- *  What adds a purchase price to an offer: the day it applies from, 2000-01-01 or later and the
- *  day after today at the venue at the latest, one price per day, and the amount of the pack in
+ *  What adds a purchase price to an offer: the day it applies from, as typed in French
+ *  (`30 nov. 2026`, `30 novembre 2026`, `30/11/2026`, `30/11`, `30 nov.`, without a year this
+ *  year at the venue) or as the wire writes it (`2026-11-30`), 2000-01-01 or later and the day
+ *  after today at the venue at the latest, one price per day, and the amount of the pack in
  *  euros as typed, zero or more, such as `9,40`.
  */
 export type PurchasePriceAddition = {
@@ -1029,6 +1217,12 @@ export type PurchasePriceAddition = {
  */
 export type PurchasePriceCorrection = {
 	amount: string,
+};
+
+/**  Under Achats: the number of the articles and of the suppliers, each written (`15`). */
+export type PurchasingInTheSidebar = {
+	articlesShown: string,
+	suppliersShown: string,
 };
 
 /**  An exact value in a unit. */
@@ -1078,6 +1272,14 @@ export type ReadingPhoto = {
 	jpeg: string,
 };
 
+/**
+ *  The update downloaded, which installs when the application quits: the card at the foot of the
+ *  sidebar says its version.
+ */
+export type ReadyUpdate = {
+	version: string,
+};
+
 /**  A recipe with its components in their order, its steps in their order and their totals. */
 export type Recipe = {
 	id: string,
@@ -1085,6 +1287,8 @@ export type Recipe = {
 	yield: Quantity,
 	yieldNoun: string | null,
 	categoryId: string | null,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 	components: Component[],
 	steps: Step[],
 	stepTotals: StepTotals,
@@ -1105,15 +1309,25 @@ export type RecipeById = {
 };
 
 /**
+ *  The right click on a recipe card: the categories in their order, and the one the recipe is in,
+ *  `null` for none.
+ */
+export type RecipeCardMenu = {
+	categories: CategoryOffered[],
+	categoryId: string | null,
+};
+
+/**
  *  What changes a recipe, as a person typed it: only the fields given change. A yield is given
  *  whole, a decimal text in a unit, `yieldNoun` with `yield`; `categoryId` given as `null` takes
- *  the recipe out of its category.
+ *  the recipe out of its category; `icon` is the key of its icon.
  */
 export type RecipeChange = {
 	name?: string,
 	yield?: TypedQuantity,
 	yieldNoun?: string | null,
 	categoryId?: string | null,
+	icon?: string,
 };
 
 /**
@@ -1172,12 +1386,16 @@ export type RecipeCreatedFromDraft = {
 
 /**
  *  What creates a recipe, without a component, as a person typed it: its name, its yield, a
- *  decimal text in a unit, and `yieldNoun`, which names a piece of a yield in pieces.
+ *  decimal text in a unit, `yieldNoun`, which names a piece of a yield in pieces, the category it
+ *  is created in, and the key of its icon, none for the one its name suggests, or else its
+ *  category's.
  */
 export type RecipeCreation = {
 	name: string,
 	yield: TypedQuantity,
 	yieldNoun?: string,
+	categoryId?: string,
+	icon?: string,
 };
 
 /**
@@ -1237,6 +1455,8 @@ export type RecipeOnItsPage = {
 	yieldNoun: string | null,
 	batchShown: string,
 	categoryId: string | null,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 	componentsShown: string,
 	components: ComponentOnItsPage[],
 	steps: StepOnItsPage[],
@@ -1258,6 +1478,8 @@ export type RecipeProposal = {
 	yield: Quantity,
 	yieldNoun: string | null,
 	categoryId: string | null,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 	costPerUnit: CostUnitPrice,
 	costIsComplete: boolean,
 	costPerUnitShown: string,
@@ -1288,11 +1510,68 @@ export type RecipeWouldContainItself = {
 };
 
 /**
+ *  Under Recettes: "À compléter" with the number of the recipes whose material cost is incomplete
+ *  written (`0` for none), then each category, in its order, with its hue, its icon and the number
+ *  of its recipes written, a category without a recipe included (`0`).
+ */
+export type RecipesInTheSidebar = {
+	toCompleteShown: string,
+	categories: CategoryChip[],
+};
+
+/**
+ *  A group of results, in the order the search answers them; the categories found are in the
+ *  group of the recipes, after them, as Prune A draws them.
+ */
+export type ResultGroup = "recipes" | "articles" | "actions";
+
+/**
  *  Why a line of the draft is to review: a line read as illegible, a line without a quantity, a
  *  unit the core does not count in (such as "sachet"), or pieces of an article dosed in another
  *  dimension.
  */
 export type ReviewReason = "illegible" | "no_quantity" | "unknown_unit" | "another_dimension";
+
+/**
+ *  An item of the menu bar that applies on some screens only, greyed on the others: the screen
+ *  shown says which apply (`enable_menu_items`).
+ */
+export type ScreenAction = 
+/**  Imprimer la fiche technique…, on the page of a recipe. */
+"print_sheet" | 
+/**  Ajouter un composant, on a recipe in editing. */
+"add_component" | 
+/**  Ajouter une étape, on a recipe in editing. */
+"add_step" | 
+/**  Saisir un nouveau prix…, on an article whose preferred offer takes a price. */
+"enter_new_price" | 
+/**  Dupliquer, on a recipe in editing. */
+"duplicate" | 
+/**  Supprimer, on a recipe in editing or an article. */
+"delete" | 
+/**  Rechercher, on a list that has a search field. */
+"search" | 
+/**  Fiche technique ou édition, on the page of a recipe. */
+"sheet_or_editing";
+
+/**
+ *  A result: what it opens or runs, the key of its icon, its name, and its detail written
+ *  (`catégorie, 4 recettes`, `0,28 € / pièce`), `null` when it has none. `colour` is the colour of
+ *  the category of a recipe, or of a category found, which its badge takes; `null` for a recipe in
+ *  no category, an article (its icon gives its hue) and an action.
+ */
+export type SearchResult = {
+	found: Found,
+	icon: string,
+	name: string,
+	detail: string | null,
+	colour: CategoryColour | null,
+};
+
+/**  The results of a search, grouped, a group kept only with a result; none when nothing matches. */
+export type SearchResults = {
+	groups: GroupOfResults[],
+};
 
 /**
  *  What a line weighs in the cost of its recipe: its share in whole percent written (`67 %`), and
@@ -1306,7 +1585,8 @@ export type ShareOfALine = {
 };
 
 /**
- *  An article as its line in the list shows it: its name and its type, how many offers it has, as
+ *  An article as its line in the list shows it: its name, its type and the key of its icon, how
+ *  many offers it has, as
  *  a number the screen decides by and written (`2 offres`), its preferred offer, `null` without an
  *  offer, and its unit price today at the venue.
  */
@@ -1314,6 +1594,7 @@ export type ShownArticle = {
 	id: string,
 	name: string,
 	type: ArticleType,
+	icon: string,
 	offerCount: number,
 	offersShown: string,
 	preferredOffer: ShownPreferredOffer | null,
@@ -1447,11 +1728,13 @@ export type ShownPurchasePrice = {
 /**
  *  The purchase prices of one offer as the panel of the prices shows them, from the earliest to the
  *  latest, a price that waits included; `today`, the day at the venue the standings are read for,
- *  as a field of a date holds it (`2026-11-30`), and the same as a number of days to draw with.
+ *  as the wire writes it (`2026-11-30`), the same written as the field of the day of a price holds
+ *  it (`30 nov. 2026`), and as a number of days to draw with.
  */
 export type ShownPurchasePrices = {
 	prices: ShownPurchasePrice[],
 	today: string,
+	todayShown: string,
 	drawnToday: number,
 };
 
@@ -1463,6 +1746,8 @@ export type ShownPurchasePrices = {
 export type ShownRecipe = {
 	id: string,
 	name: string,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 	batchShown: string,
 	cost: ShownCostPerUnit | null,
 };
@@ -1480,6 +1765,8 @@ export type ShownRecipeSheet = {
 	id: string,
 	name: string,
 	categoryId: string | null,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
 	batchShown: string,
 	facts: FactOfASheet[],
 	bases: BaseOnASheet[],
@@ -1534,11 +1821,13 @@ export type ShownSuppliers = {
 export type ShownUnitPrice = 
 /**
  *  The unit price for the reference quantity, written (`9,40 € / kg`), and the day its price
- *  applies from, written (`12 nov. 2026`).
+ *  applies from, written (`12 nov. 2026`); the same apart, as a table or a figure draws them:
+ *  its amount (`9,40 €`), the word of its reference unit (`kg`), and its day as a line writes it
+ *  beside the price, without its year when it is of this year at the venue (`12 nov.`).
  */
-({ outcome: Priced; shown: string; since: string }) & { reason?: never } | 
+({ outcome: Priced; shown: string; since: string; amountShown: string; referenceUnitShown: string; sinceBeside: string }) & { reason?: never } | 
 /**  The kind of the reason the article has no unit price. */
-({ outcome: NotPriced; reason: NoUnitPriceKind }) & { shown?: never; since?: never };
+({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never };
 
 /**
  *  A weight of an article as its conversions show it: its value as a field holds it (`60`, `1,032`)
@@ -1547,6 +1836,12 @@ export type ShownUnitPrice =
 export type ShownWeight = {
 	value: string,
 	unit: Unit,
+};
+
+/**  The sub-entries of Recettes and of Achats with their counts written, read together. */
+export type Sidebar = {
+	recipes: RecipesInTheSidebar,
+	purchasing: PurchasingInTheSidebar,
 };
 
 /**
@@ -1661,7 +1956,9 @@ export type TypedQuantity = {
  */
 export type TypedRefusal = "empty" | "too_long" | "not_one_line" | "not_a_number" | "ambiguous" | "not_above_zero" | "below_zero" | "not_below_a_hundred" | "not_a_mass" | "not_a_duration" | 
 /**  A key of the assistant holding a space, a line break or an invisible character. */
-"not_one_word";
+"not_one_word" | 
+/**  A text no day is read from, in French or as the wire writes it. */
+"not_a_day";
 
 /**
  *  What adds a step to a recipe from its page, after those it has: its text as it was typed, which
@@ -1686,6 +1983,36 @@ export type TypedStepChange = {
 
 /**  A unit a quantity is written in. */
 export type Unit = "gram" | "kilogram" | "millilitre" | "litre" | "piece";
+
+/**  Where the updates stand. */
+export type UpdateStatusShown = 
+/**  No check has ended since the application started, nor earlier today. */
+{ state: "not_checked" } | 
+/**  The feed is being read, or the update it offers downloaded. */
+{ state: "checking" } | 
+/**  The feed offers no version newer than the one that runs. */
+{ state: "up_to_date" } | 
+/**
+ *  A newer version: its version, its notes one news a line, and whether it is downloaded,
+ *  ready to install when the application quits.
+ */
+{ state: "available"; version: string; notes: string[]; ready: boolean } | 
+/**  The last check, its download or the install did not end: why, in a sentence. */
+{ state: "failed"; reason: string };
+
+/**  The updates as the pane Mises à jour and the window of the notes show them. */
+export type UpdatesShown = {
+	/**  The version that runs, `0.1.0-rc.2`. */
+	running: string,
+	/**  Whether the feed is read at start, once a day ("Rechercher automatiquement"). */
+	automatic: boolean,
+	/**
+	 *  When the feed was last read, written: `aujourd'hui à 09:00`, `hier à 18:30`, `le 3 déc. à
+	 *  09:00`.
+	 */
+	checked: string | null,
+	status: UpdateStatusShown,
+};
 
 /**
  *  The recipes that hold a recipe whose yield would change its dimension, and their names joined

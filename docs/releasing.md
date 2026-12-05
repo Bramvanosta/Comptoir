@@ -218,17 +218,24 @@ Intel Mac, both pointing at the one universal archive.
 
 ### In the application
 
-Since CPT-18.8 (`src-tauri/src/updates/`, Tauri's updater plugin behind a port of the core):
+Since CPT-18.8 (`src-tauri/src/updates/`, Tauri's updater plugin behind a port of the core), in
+the background since CPT-25.29:
 
-- **When.** At start, once the window is open, at most once a day by the clock of the station: the
-  day the feed last answered, an update or none, is kept in `last-update-check` in the folder of the
-  data. A feed out of reach is asked again at the next start. A development build never reads it.
+- **When.** At start, once the window is open, at most once a day by the clock of the station, and
+  only while "Rechercher automatiquement" is on in the pane Mises à jour of Réglages (kept in
+  `automatic-update-check` in the folder of the data). The last check that ended, its time and the
+  newest version it knew of, is kept in `last-update-check` in the folder of the data: a start the
+  same day after the update was installed reads no feed. A feed out of reach is asked again at the
+  next start. "Rechercher maintenant" in the pane and "Rechercher les mises à jour…" in the menu of
+  the application read it whatever the day and the setting. A development build never reads it.
 - **What is offered.** The feed's version when it is newer than the application's, compared as
-  semantic versions (`0.1.0-rc.2` after `0.1.0-rc.1`, `0.1.0` after both), in a native dialog: "Une
-  mise à jour est disponible", "Comptoir 0.1.0-rc.2 est prêt à être installé. L'application
-  redémarrera." (an example), the buttons "Plus tard", the default, and "Installer et redémarrer".
-  Nothing is downloaded or installed without a press on "Installer et redémarrer"; "Plus tard"
-  leaves it until the next day.
+  semantic versions (`0.1.0-rc.2` after `0.1.0-rc.1`, `0.1.0` after both). It is downloaded at
+  once, without a dialog, its signature verified, then a card at the foot of the sidebar says
+  "Comptoir 0.1.0 est prêt" (an example), "Il s'installe quand tu quittes Comptoir.", with
+  "Redémarrer" and "Nouveautés", which opens the window of its notes: the notes of the feed, one
+  news a line, "Plus tard" and "Installer et redémarrer".
+- **When it is installed.** When the application quits, or at once on "Redémarrer" or "Installer
+  et redémarrer", which start it again.
 - **The install.** Refused before any download when the application runs from its disk image or
   from the read-only copy macOS makes of an application opened where it was downloaded (App
   Translocation): "Pour être mis à jour, Comptoir doit être dans le dossier Applications." Then the
@@ -243,7 +250,8 @@ Since CPT-18.8 (`src-tauri/src/updates/`, Tauri's updater plugin behind a port o
   verifier stays linked, its call bound lazily; the job `build-macos` fails a bundle that would bind
   it at load, which would stop the application from starting on High Sierra.
 - **Limits.** The read of the feed times out after 30 seconds, the download after 10 minutes, and
-  no progress is shown while it downloads: D0 has no screen for it.
+  no progress is shown while it downloads, in the background. The notes the feed carries are
+  `Comptoir <version>` (`scripts/publish-update.mjs`) until a release writes them in French.
 - **The human test.** A real update between two signed versions, on Apple Silicon and on the Intel
   Mac on High Sierra:
   [`tickets/18-desktop-shell-release/evidence/18.8.md`](tickets/18-desktop-shell-release/evidence/18.8.md).

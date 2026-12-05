@@ -1,3 +1,4 @@
+import { BadgeColour, ChefHatIcon, iconOfKey, List } from "@comptoir/ui";
 import { type ReactElement, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
@@ -5,14 +6,14 @@ import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { TYPE_SHOWN } from "../purchasing/article-types.ts";
 import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
+import { CATEGORY_COLOUR } from "./category-shown.ts";
 import { ComponentAdder } from "./component-adder.tsx";
-import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
 import { type BadgeShown, ComponentLine, nameOfComponent } from "./component-line.tsx";
 import type { Component, RecipeShown } from "./recipe-page.ts";
 
 /**
- * The components of the recipe under their heading and its count, each a line in the order of
- * the recipe, then the field that adds one. A line whose bin is pressed is hidden at once behind
+ * The components of the recipe under their heading and its count, a `List` of their rows in the
+ * order of the recipe, the row that adds one last. A line whose bin is pressed is hidden at once behind
  * the banner of its removal, the focus on the heading, and its removal is sent once the banner
  * closes: "Annuler" brings it back at its place, the focus on its bin when the banner had it. The
  * count is the core's, read again after an addition or a removal sent; when that read fails, the
@@ -37,7 +38,7 @@ export function ComponentLines({
   const { isHidden, removeLater } = usePendingRemovals();
   const isDrawn = useIsDrawn();
   const heading = useRef<HTMLHeadingElement>(null);
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const { recipe, cost } = shown;
   const components = recipe.components.filter(({ id }) => !isHidden(id));
 
@@ -78,20 +79,22 @@ export function ComponentLines({
   }
   /**
    * What a component is, said under its name, and its badge, by what its line carries: the type
-   * of its article, or "Recette" and the category of the recipe it nests, no badge out of one.
+   * of its article, or "Recette" and the category of the recipe it nests, its own icon in the hue
+   * of that category, grey out of one.
    */
-  function kindOf(component: Component): { readonly kind: string; readonly badge?: BadgeShown } {
+  function kindOf(component: Component): { readonly kind: string; readonly badge: BadgeShown } {
     if (component.kind === "ingredient") {
       const { label, colour, icon } = TYPE_SHOWN[component.type];
       return { kind: t(label), badge: { colour, icon } };
     }
     const category =
       component.categoryId === null ? undefined : shown.categories.get(component.categoryId);
+    const icon = iconOfKey(component.recipe.icon, ChefHatIcon);
     return category === undefined
-      ? { kind: t("recipes.page.nestedRecipe") }
+      ? { kind: t("recipes.page.nestedRecipe"), badge: { colour: BadgeColour.Grey, icon } }
       : {
           kind: t("recipes.page.nestedRecipeIn", { category: category.name }),
-          badge: { colour: CATEGORY_COLOUR[category.colour], icon: CATEGORY_ICON[category.icon] },
+          badge: { colour: CATEGORY_COLOUR[category.colour], icon },
         };
   }
 
@@ -106,8 +109,9 @@ export function ComponentLines({
       </h2>
       {components.length === 0 ? (
         <p className="component-lines-none">{t("recipes.page.noComponent")}</p>
-      ) : (
-        <ul className="component-lines-list" ref={list}>
+      ) : null}
+      <div ref={list}>
+        <List label={t("recipes.page.components")}>
           {components.map((component) => (
             <ComponentLine
               key={component.id}
@@ -119,9 +123,9 @@ export function ComponentLines({
               onRemove={remove}
             />
           ))}
-        </ul>
-      )}
-      <ComponentAdder shown={shown} onAdded={onAdded} />
+          <ComponentAdder shown={shown} onAdded={onAdded} />
+        </List>
+      </div>
       {/* There before a failure, so that what it then says is announced. */}
       <p className="recipe-page-refusal component-lines-status" role="status">
         {isRecipeStale ? t("recipes.page.recipeStale") : ""}

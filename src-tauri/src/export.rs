@@ -87,22 +87,70 @@ pub struct ExportPorts<'a> {
     pub station_time: &'a dyn StationTime,
 }
 
-/// Asks where to write, then exports the database there and says how it ended. Cancelled, it
-/// writes and says nothing.
+/// Asks where to write, then exports the database there and says how it ended; once written, the
+/// day at the station and the file are kept as the last export, beside the database. Cancelled, it
+/// writes and says nothing. The menu and the command of the window both start it.
 pub async fn export_from_the_menu(
     database: &Database,
     dialogs: &impl ExportDialogs,
     ports: ExportPorts<'_>,
 ) {
-    let suggested = suggested_file_name(ports.station_time.today());
+    let today = ports.station_time.today();
+    let suggested = suggested_file_name(today);
     let Some(destination) = dialogs.ask_destination(&suggested).await else {
         return;
     };
     let said = match exported(database, &destination, &ports).await {
-        Ok(()) => ExportSaid::Done { destination },
+        Ok(()) => {
+            let last = LastExport {
+                day: today,
+                file: destination.clone(),
+            };
+            if let Err(e) = record_last_export(folder_of_the_data(database), &last) {
+                // The file is written: the export is done, only its record is missing.
+                eprintln!("the last export could not be kept: {e}");
+            }
+            ExportSaid::Done { destination }
+        }
         Err(reason) => ExportSaid::Failed { reason },
     };
     dialogs.say(&said);
+}
+
+/// The file the last export is kept in, in the folder of the data, beside `comptoir.db`: a
+/// preference of the station, never exported nor imported.
+pub const LAST_EXPORT_FILE: &str = "last-export.json";
+
+/// The last export written from this station: the day at the station it was written, and its file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastExport {
+    pub day: CalendarDay,
+    pub file: PathBuf,
+}
+
+/// The folder of the data: the one `comptoir.db` is in.
+pub fn folder_of_the_data(database: &Database) -> &Path {
+    folder_of(database.path())
+}
+
+/// Keeps the last export in the folder of the data, in place of the one before.
+pub fn record_last_export(folder: &Path, last: &LastExport) -> io::Result<()> {
+    let kept = serde_json::json!({
+        "day": last.day.to_string(),
+        "file": last.file.to_string_lossy(),
+    });
+    std::fs::write(folder.join(LAST_EXPORT_FILE), kept.to_string())
+}
+
+/// The last export kept in the folder of the data; none before the first, or when what is kept
+/// cannot be read.
+pub fn read_last_export(folder: &Path) -> Option<LastExport> {
+    let text = std::fs::read_to_string(folder.join(LAST_EXPORT_FILE)).ok()?;
+    let kept: serde_json::Value = serde_json::from_str(&text).ok()?;
+    Some(LastExport {
+        day: CalendarDay::parse(kept["day"].as_str()?).ok()?,
+        file: PathBuf::from(kept["file"].as_str()?),
+    })
 }
 
 async fn exported(

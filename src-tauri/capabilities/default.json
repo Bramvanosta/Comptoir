@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window's own: the commands of the core the interface calls, each by its own permission, and the print of its page (`core:webview:allow-print`), which the technical sheet goes to paper through; no plugin and no other API of the core. The window is shown from Rust.",
+  "description": "The main window's own: the commands of the core its screens call, each by its own permission (the settings of the station are the window Réglages', `settings.json`, which the main window opens by `open_settings`; of the updates, the update ready that its sidebar shows, its install and the window of its notes), and the print of its page (`core:webview:allow-print`), which the technical sheet goes to paper through, and the start of a drag of the window (`core:window:allow-start-dragging`), which its toolbar and the top of its sidebar move it by; no plugin and no other API of the core. The window is shown from Rust.",
   "windows": ["main"],
   "permissions": [
     "allow-about",
@@ -27,6 +27,17 @@
     "allow-remove-purchase-price",
     "allow-read-unit-price-of-article",
     "allow-list-recipes",
+    "allow-read-sidebar",
+    "allow-start-export",
+    "allow-start-import",
+    "allow-open-settings",
+    "allow-read-update-ready",
+    "allow-restart-to-update",
+    "allow-open-update-notes",
+    "allow-search-everything",
+    "allow-enable-menu-items",
+    "allow-open-recipe-card-menu",
+    "allow-search-icons",
     "allow-read-recipe",
     "allow-read-expanded-recipe",
     "allow-read-recipe-uses",
@@ -54,14 +65,13 @@
     "allow-list-changes",
     "allow-list-actors",
     "allow-read-assistant-settings",
-    "allow-save-assistant-key",
-    "allow-remove-assistant-key",
     "allow-choose-recipe-photo",
     "allow-start-photo-reading",
     "allow-read-photo-reading",
     "allow-read-reading-photo",
     "allow-cancel-photo-reading",
     "allow-create-recipe-from-draft",
-    "core:webview:allow-print"
+    "core:webview:allow-print",
+    "core:window:allow-start-dragging"
   ]
 }

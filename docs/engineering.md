@@ -393,11 +393,13 @@ each refusal is told by its own. An entry of `recipe-component` gains the field 
 Categories (CPT-07.4, CPT-07.15, CPT-07.20, CPT-07.22, CPT-07.28). The categories of recipes are
 the aggregate `Category` of Recipes (`domain/category.rs`), in the table `category` (migration
 `0010_create_category.sql`): a name (the kernel's `Name`, unique once folded), a colour and an
-icon each from a closed set of the domain (`CategoryColour`, `CategoryIcon`, checked by the
-table too), and a place in a total order. The colours are the category colours of the palette,
-named by their colour (`--cat-amber`, `--cat-gold`, `--cat-copper`, `--cat-rose`,
-`--cat-lavender`), the domain's keys matching the badge's; the icons are Lucide names the
-interface maps to their imports. The places are dense from 1 (`CategoryOrder`,
+icon each from a set of the domain (`CategoryColour`, `CategoryIcon`), and a place in a total
+order. Since CPT-25.8 the colours are eight hues of the palette, named by their hue
+(`--hue-gold`, `--hue-amber`, `--hue-copper`, `--hue-rose`, `--hue-lavender`, `--hue-green`,
+`--hue-blue`, `--hue-slate`), the domain's keys matching the badge's and checked by the table
+too; the icon is a key of the catalogue of `packages/icons` or `layers`, the icon of the bases
+outside it (`CategoryIcon::of`), checked by the application and no longer by the table, and the
+interface draws a key it does not know as the layers. The places are dense from 1 (`CategoryOrder`,
 `domain/category_order.rs`, holds their rules): a new category is placed last, and a move writes
 every place that changes. SQLite checks a unique constraint at each row a statement writes, so a
 move first lifts the categories it moves above every place, then sets each at its new place; the
@@ -515,14 +517,11 @@ its cases on SQLite in `tests/component_proposals_on_sqlite.rs`. On the recipe p
 the components (`apps/web/src/recipes/component-adder.tsx`) is `ProposalField` of
 `packages/ui`, the combobox with a list of the Authoring Practices on the layer of `packages/ui`
 since CPT-23.14 (Base UI's Autocomplete until then): the list is rendered in place after the
-field, the one popup of the layer not portaled, so that Tab reaches the chips next and a phone
-gives it its place in the page. The focus stays in the field while the
+field, the one popup of the layer not portaled, so that Tab reaches the chips next. The focus stays in the field while the
 arrows walk the proposals, the one they are on scrolled into view; the down arrow opens a closed
 list, Escape closes it and then empties the field; the chips of the kinds are inside what drops,
 reached with Tab, and Escape there gives the focus back to the field; a polite region says how
-many proposals there are and that the chips follow. What drops lies over the page on a computer
-and takes its place in the page on a phone, so the window can scroll the proposal the arrows are
-on above the bar of the navigation. The proposals are asked once the typing rests (the screen's `REST_BEFORE_ASKING`, 250 ms, in `apps/web/src/listing/asked-listing.ts`), a late
+many proposals there are and that the chips follow. What drops lies over the page. The proposals are asked once the typing rests (the screen's `REST_BEFORE_ASKING`, 250 ms, in `apps/web/src/listing/asked-listing.ts`), a late
 answer dropped, and while those of the text now typed are awaited, Enter creates that text and
 never chooses a proposal of an earlier one. The texts are the mockup's ("Créer l'article « X »",
 the chips Tout, Mes recettes, Ingrédients); the proposals come ingredients first, then recipes,
@@ -555,17 +554,20 @@ command whatever the number of recipes, `list_recipes` (`list_shown_recipes_inne
 screen sends (the search, À compléter, a category) and answers the lines the core keeps, every
 value written: one line per category in their order, "Sans catégorie" last, a category without a
 recipe hidden, the tiles of a line in the French collation (`in_french_order` of the kernel), the
-search folded as the kernel folds it (`folded_for_a_search`, `holds_the_search`). A tile links to
-the recipe's page (`/recettes/:id`) and shows the name, the batch with its noun, and the cost per
-unit ("/ pièce", "/ kg", "/ l"); an incomplete cost reads "au moins" and carries a corner badge
-whose name counts the price reasons and the conversion reasons apart. The chips are a radio group
-(Toutes, À compléter, then each category, with the count of every recipe). A recipe is created by
-its name and its yield (and the noun of a piece), opening its page. What the screens share lives
+search folded as the kernel folds it (`folded_for_a_search`, `holds_the_search`). Since CPT-25.16
+the screen draws them on Prune A: "À compléter" first, the incomplete recipes of every category,
+then a section per line; each recipe a `RecipeCard` that links to its page (`/recettes/:id`) with
+its icon, the batch with its noun, and the cost per unit ("/ pièce", "/ kg", "/ l"), an incomplete
+one saying "incomplet" and at its foot "au moins" and what it misses. The categories and their
+counts are sub-entries of Recettes in the sidebar, read with `read_sidebar` by the list once it
+answered and given to the shell (`shell/sidebar-sub-entries.tsx`); a sub-entry keeps its group
+through the address (`/?categorie=<id>`, `/?a-completer=`). A recipe is created in a `Sheet` by
+its name and its yield (and the noun of a piece), in the category shown, opening its page. What the screens share lives
 in `apps/web` from its second use: `listing/` (`useListing`, `ListingFailure`, `ListInvitation`),
 `creation/` (`useCreation`, sent once, and its stylesheet). The category icons are exported by
 `@comptoir/ui`; `recipes/category-shown.ts` maps a category's colour and icon keys to a
-`BadgeColour` and an `Icon`. A test that lands on `/` answers the command (`answerTheRecipes`,
-`answerNoRecipe` of `testing/recipes-answered.ts`); a test that needs a screen of no area uses
+`BadgeColour` and an `Icon`. A test that lands on `/` answers the commands (`answerTheRecipes`,
+`answerNoRecipe` of `testing/recipes-answered.ts`, which answer the sidebar too); a test that needs a screen of no area uses
 the page introuvable.
 
 The recipe page (CPT-07.6, CPT-07.25, CPT-23.9). `/recettes/:id` reads at load the recipe
@@ -601,10 +603,13 @@ significant digits, rounded half away from zero ("0,003 € / pièce" for a lot 
 "0,0045 €"), so that it never reads as nothing; every other amount keeps the cent. The stage's
 option `withoutScreensOfAreas` drops every screen that has an area, fixtures and real ones.
 
-The suppliers screen (CPT-06.6). The screen of Purchasing is one element
-(`PurchasingScreen`) at `/achats` (Articles) and `/achats/fournisseurs` (Fournisseurs), each tab a
-path, so a tab keeps its focus and the back button works; the head (title, count, tabs) belongs to
-the screen, a tab reporting its count through `onSummary`. `list_suppliers`
+The suppliers screen (CPT-06.6). Achats has two screens, each a path and a sub-entry of the
+sidebar with its count (CPT-25.20, `purchasing-in-the-sidebar.ts`): Articles (`ArticlesScreen`),
+one element at `/achats` and at `/achats/articles/:id`, whose address selects the row of the
+article and opens it in the inspector, the first article selected at `/achats`; and Fournisseurs
+(`SuppliersScreen`) at `/achats/fournisseurs`, its head (title, count) the screen's, the list
+reporting its count through `onSummary`. A change in the inspector that the row of the article
+shows reads the list again. `list_suppliers`
 (`list_shown_suppliers_inner`) answers the suppliers in the French collation, each with its note
 and the number of its offers written (`offersShown`), in two reads whatever the number of
 suppliers (the suppliers, then `offer_count_of_each_supplier`, a count grouped by supplier). The
@@ -696,12 +701,19 @@ list confined by an ancestor that clips and is a containing block, its `z-index`
 local stacking context) went with CPT-23.13, which portals the list into the `OverlayLayer`; the
 view `select-open-in-scrolling-area` stays.
 
-Shared components of the screens (CPT-05.4). Icons come from `lucide-react`, one icon per
-import (`lucide-react/icons/<name>`, never the package's barrel), through
-`packages/ui/src/icons.tsx`; Biome's `noRestrictedImports` refuses `lucide-react`,
-`lucide-react/icons`, `lucide-react/dynamic` and `lucide-react/dynamicIconImports`
-everywhere, the override of the component tests repeating them, since an override's
-options replace those of the top level; a component that takes an icon takes the type `Icon`. A colour
+Shared components of the screens (CPT-05.4). Since CPT-25.2 every icon, of the interface and of
+the catalogue, is drawn by `Icon` of `packages/icons` (`@comptoir/icons`, a package of its own),
+on a grid of 24 points at a stroke of 1.75 in the colour of its text; `packages/ui` names each
+interface icon once in `src/icons.tsx` (`iconOf`, `iconOfKey` for a key kept as a text), and a
+screen takes them from the entry of `@comptoir/ui`. The package's data (`catalogue.json`, which
+the crate `comptoir-icons` reads for its lexicon, `icons.ts` and `motions.css`) is written by
+`pnpm icons:write` from the reference of Prune A (`docs/design/prune-a/build/icons-package.mjs`),
+never by hand, and `pnpm check:icons`, part of `pnpm check`, fails with the file that differs. An
+icon the package lacks joins `build/icons.mjs` and `icons.json` first. `lucide-react` left the
+workspace with CPT-25.2 (Lucide's paths stay, under `LICENSE-lucide`): Biome's
+`noRestrictedImports` refuses `lucide-react` and every path under it everywhere, the override of
+the component tests repeating it, since an override's options replace those of the top level; a
+component that takes an icon takes the type `Icon`. A colour
 given to a component (the badge of a category or a type) is one of a closed list of token
 names, mapped in CSS through a data attribute, so no colour is ever an inline style. The
 filter chips and the two-way switch are radio groups (the arrows choose, the group is one
@@ -712,21 +724,20 @@ CPT-23.11, hence a rule on the last radio that uses `:last-of-type`. The menu, t
 confirmation render in a portal whose container is `OverlayLayer`, which a screen places
 inside its `main` (the select too since CPT-23.13; the list of the field that proposes is
 rendered in place, CPT-23.14). What opens over the page
-(the dialog's backdrop and viewport, the positioner of a menu, a popover or the list of a
+(the sheet's cover and viewport, the positioner of a menu, a popover or the list of a
 select) takes the z-index of the token `--layer-overlay` and no other; a screen that stacks
 something of its own (a sticky header, proposals under a field) gives it a z-index below
 that token, never one of its own above it; their frame and entries are `popup.css`, shared with the
-select. A dialog of confirmation that is destructive puts the focus on its cancel. The
-banner takes a clock (`now()`) and an optional time: without one it stays until its action
-or its close button is pressed (the banner of a deletion, whose undo is the only way back,
-WCAG 2.2.1); with one, its time stops while the pointer is over it or the focus inside it.
-It tells its owner `expired`, `acted` or `dismissed` once, and whether the focus was
-inside it (`hadFocus`); its owner places it and, told `hadFocus`, moves the focus to an
-element of its own, since the banner's content leaves with its closing. A timed component is tested by
-driving the page's time with Playwright's `page.clock`: install it before opening the view,
-pause it well ahead after the load, then `runFor`. The test of a gallery view is titled
+select. A dialog of confirmation is a `Sheet` (CPT-25.5); a destructive one puts the focus on
+its cancel. The undo banner keeps no time (P-17): it stays until its action or its close
+button is pressed (its undo is the only way back, WCAG 2.2.1). It tells its owner `acted` or
+`dismissed` once, and whether the focus was inside it (`hadFocus`); its owner places it and,
+told `hadFocus`, moves the focus to an element of its own, since the banner's content leaves
+with its closing. A component that must keep no time is tested by driving the page's time
+with Playwright's `page.clock`: install it before opening the view, pause it well ahead after
+the load, then `runFor`. The test of a gallery view is titled
 after the ticket that brought its component. Tokens added: `--tint` and `--shade` (what a
-colour of the palette is mixed with), `--backdrop` (under a dialog), `--focus-ring-on-side`
+colour of the palette is mixed with), `--focus-ring-on-side`
 (a focus ring on the navigation's colour), `--layer-overlay` (the z-index of what opens
 over the page).
 
@@ -734,10 +745,9 @@ Component tests are the files `*.component.test.ts` of `packages/ui`, run by Pla
 against the built gallery, served under the policy of the page. A test opens a view with
 `openView()` of `src/harness/testing/gallery.ts` and in no other way: it checks the
 accessibility of the page (the rules of the journeys, none disabled) and what the policy
-refused before the test gets the view, and again after an interaction; each view is also
-opened at 390 pixels wide, where a control is at least 40 pixels wide and high, unless
-it declares that it shows no control (`holdsNoControl`, which the first test holds to
-what the view shows). A view no test
+refused before the test gets the view, and again after an interaction; a view declares whether
+it shows no control (`holdsNoControl`, which the first test holds to what the view shows).
+A view no test
 opens fails a full run whose tests all passed (a run is full when nothing follows
 `playwright test` on its command line). The reporter and the accessibility check are shared with the
 journeys in `packages/browser-testing`.
@@ -747,7 +757,11 @@ is a file of the repository, `packages/ui/references/<component>-<state>-light.p
 compared exactly: the same size and every channel of every pixel. Playwright's
 `toHaveScreenshot` runs first, for its two stable captures and the images of a failure,
 but it never counts a pixel it takes for anti-aliasing, so the test decodes both images
-and compares their pixels itself; an update rewrites a reference on the same rule. A view
+and compares their pixels itself; an update rewrites a reference on the same rule. One view
+alone is allowed a few pixels, `icon-grid-searched`, up to 48 (`PIXELS_TOLERATED` in
+`packages/ui/src/harness/testing/reference.ts`): Chromium smooths the left corners of its field
+and of its highlighted tile in one of two ways from one run to the next, and no change of the
+view settled it (decided by Bram, 2026-12-04, decisions.md). A view
 draws no text in a box that scrolls what it holds over a background of its own: the
 browser draws such a box apart from the page, and there the pixels beside a letter
 depend on whether its font arrived before the first drawing, as measured (two pixels of
@@ -804,13 +818,20 @@ structure once through JSON as the IPC carries them, the last answer given winni
 and the arguments the window sends are those the function of the bindings writes, run once in
 the test's process against a stand-in that keeps the call. A command the test did not answer
 is refused in the page as Tauri refuses one (a call not answered, for the client) and fails
-the test, naming the command of the core and its arguments. What is not held: a test that exposes a function of its own to the page or defines
+the test, naming the command of the core and its arguments. But `enable_menu_items`, by which a screen tells
+the shell which items of the menu bar apply: the stage answers it to every screen, having no menu
+bar (`answerEveryCall`), and a test that reads what a screen told answers the call it expects after
+it (CPT-25.27). An item of a native menu is chosen in a test as the shell tells the window, by
+`chooseInTheMenu` of `src/testing/menu-chosen.ts`. What is not held: a test that exposes a function of its own to the page or defines
 the global itself in an init script, each a line a review sees. The screens are compared
 with no reference, which stays for the components: the two kinds are told apart by their
 package (`packages/ui` compared, `apps/web` not). `pnpm check:component` runs both in the
 container, `pnpm component:native` both on the machine, `pnpm component:update` the
-components alone. The screenshots, `<screen>-<state>-light-<width>.png` at 1280 and 390
-in `apps/web/component-screenshots/` (ignored), are the evidence of a ticket: CI keeps
+components alone. The screenshots, `<screen>-<state>-<theme>-<width>.png` in light and in
+dark (since CPT-25.26, each checked by axe in its appearance) at 1280, the
+window's default width, the window Réglages at its own 600 by 520 (CPT-25.28, its screen in
+`stage.ts` giving its size) and the window of the notes of an update at 540 by 262 (CPT-25.29) (a Mac application has no phone layout since CPT-25.1, decisions.md,
+"The redesign on Prune A, lot 12", P-12), in `apps/web/component-screenshots/` (ignored), are the evidence of a ticket: CI keeps
 those of the container as the artifact `component-screenshots` on every run, and fails
 the job when the check passed and the folder holds no file. The stage's own checks are
 held by tests on fixture screens that the stage alone shows, at paths the application
@@ -831,18 +852,15 @@ The frame of the application (CPT-05.1). Every screen is a line of
 `APPLICATION_SCREENS` (`apps/web/src/routes/screens.tsx`), its path and its area, and renders
 inside `Shell` unless its line says it is bare (`isBare`), a bare screen rendering its own single
 `main` and no `nav` (the stage's fixture `/fixture/sans-cadre`) and keeping the page's padding
-through `#root > main`. The frame holds a link to skip to the content, the `nav` with the name of
+through `#root > main`. The shell wraps a screen in `Content`, unless its line says it is split
+(`isSplit`, CPT-25.17): a split screen lays out its own `Split`, `Content` and `Inspector`. The frame holds a link to skip to the content, the `nav` with the name of
 the product and its entries, then the one `main` (`#contenu`), whose `OverlayLayer` holds the
 screen; a framed screen renders no `main` of its own. The entries, their order (Recettes,
 Achats, Activité), icons and paths are declared once in `apps/web/src/shell/navigation.ts`; an
 entry shows once a screen of its area is in the table, so a screen ticket adds its line and
 nothing in the navigation. The current entry is the area of the matched screen, marked
 `aria-current="page"`. The stage adds one fixture screen per area (`AREA_FIXTURES`, at
-`/fixture/<area>`, never shipped). On a phone (760 px or less) the `nav` is a bar fixed
-under the content, hidden when it has no entry: `main` keeps a bottom padding equal to the
-bar and its gap (`--shell-bar-space`), as the scroll padding of the page does, and
-anything else a screen fixes stays under `--layer-overlay`, as the bar does. The page does not
-declare `viewport-fit=cover` yet, so the safe-area insets are zero until it does.
+`/fixture/<area>`, never shipped). Anything a screen fixes stays under `--layer-overlay`.
 
 The Activité screen (CPT-09.3). `/activite` is `ActivityScreen` (`apps/web/src/activity/`) on
 `list_changes` and `list_actors`: a chip per actor, a stale read of an earlier chip dropped, more
@@ -908,7 +926,7 @@ level that proves it (docs/rules/testing.md).
   `pnpm check`, which therefore builds it. CI's job `check` runs the journeys after the Rust is
   set up. A journey opens pages with
   `applicationAddress()` and keeps each screen through `checkAndKeepScreen()` of `apps/web/e2e/testing/screen.ts`, the only way to
-  take a screenshot: at the widths 1280 and 390 it runs axe (WCAG 2.0, 2.1 and 2.2 at A
+  take a screenshot: at the width 1280 it runs axe (WCAG 2.0, 2.1 and 2.2 at A
   and AA, plus best practices, no rule disabled), then writes
   `<screen>-<state>-<theme>-<width>.png` under `apps/web/e2e/screenshots/`. A broken
   rule fails the journey with the rule, its help text and each element, and leaves no
@@ -990,7 +1008,12 @@ literal colour, font family or radius, and every other one under `apps/` and
 `packages/` reads its tokens (a face declared by `@font-face` is the one exemption; a
 `style` attribute is read by no tool). A stylesheet is a `.css` file: the check refuses
 one written for a preprocessor (`.pcss`, `.scss`, `.less` and the like), which it would
-not read. The fonts are files of the application, never fetched from elsewhere. A mockup is published as one file, so it carries a copy of the tokens
+not read. Since CPT-25.1 `tokens.css` is written by `pnpm tokens:write` from the tokens of
+Prune A (`docs/design/prune-a/system/project/tokens.json`, which `build/tokens.mjs` writes), the
+application's own tokens kept at its end, and `pnpm check:tokens` fails when the file differs from
+what they write or when a `var(--x)` reads a property no stylesheet declares. The interface is set
+in the system font and the titles and figures in Bricolage Grotesque, the one face served; DM Sans
+left with CPT-25.1. The fonts are files of the application, never fetched from elsewhere. A mockup is published as one file, so it carries a copy of the tokens
 between two markers, written by `pnpm mockups:tokens`, and the check fails when the copy
 differs from the file, when there is not exactly one, in a `<style>`, and when the mockup
 declares a token outside it. The other commands arrive with the tickets that name them.
@@ -1112,7 +1135,12 @@ release build; a debug build takes `com.bramvanosta.comptoir.dev` beside it, or 
 folder `COMPTOIR_DATA_FOLDER` names, so a development run never opens or migrates the real
 data, and no test or automated run may launch the application. A second launch brings the
 first window to the front (single-instance plugin, whose socket depends only on the
-identifier). The window's capabilities grant only the application's own commands (CPT-18.3), and its content
+identifier). The main window opens at 1280 by 800 and is at least 1180 by 720 (CPT-25.6, P-11).
+Since CPT-25.28 and CPT-25.29 the shell builds two more windows of `tauri.conf.json`, on routes
+of the same interface, one of each at most, brought to the front when open and not resizable:
+Réglages (`settings`, 600 by 520) and the notes of an update (`update`, 540 by 262). Each window
+has a capability of its own, which grants only the commands it calls (the list is below, with how
+an operation is added). The window's capabilities grant only the application's own commands (CPT-18.3), and its content
 security policy allows only the application's own files and its IPC. The interface knows it
 ran in the desktop shell by `__TAURI_INTERNALS__` until CPT-05.9 left it one runtime, the
 desktop's.
@@ -1151,7 +1179,10 @@ feature, taking the context's composed ports and never an actor of its own, answ
 types itself, beside its `#[tauri::command] #[specta::specta]` wrapper behind `desktop`, which
 only calls it with the ports of its state; its command in `collect_commands!` of
 `specta_builder()`; its name in `COMMANDS` of `build.rs` and its `allow-<name>` (underscores
-become hyphens, as tauri-build names it) in `capabilities/default.json`; its route in `routes!` of
+become hyphens, as tauri-build names it) in the capability of the window that calls it,
+`capabilities/default.json` for the main window, `capabilities/settings.json` for the window
+Réglages, which grants only the commands of its panes (CPT-25.28), `capabilities/update.json` for
+the window of the notes of an update (CPT-25.29); its route in `routes!` of
 `src/journeys/dispatch.rs`, with the arguments as the command names them; `pnpm bindings`, then
 the regenerated `apps/web/src/api/bindings.ts` and `src-tauri/permissions/autogenerated/`
 committed, and, once a screen uses it, its call in `desktopApi` of
@@ -1675,7 +1706,7 @@ Since CPT-07.12 every removal of the window goes through `usePendingRemovals`, h
 
 Since CPT-23.15 `apps/web` names nothing of `@comptoir/kernel`, in its manifest or in any file of production or of test, journeys included: `pnpm check:scripts` refuses such a line (`named @comptoir/kernel`), reading the files git holds or would add. The screens' clock was the application's own until CPT-05.9 removed it with its last use; test builders write ratios as the core answers them, in lowest terms (`aRatio`, `aQuantity`), never parsed, and `main.tsx` starts from a function, without a top-level await. The allowlist of the scripts is empty; CPT-23.18 removes it.
 
-Since CPT-07.7 a screen that prints keeps its printed page beside it, hidden on screen, drawn out of sight and laid out in explicit pages by the interface, each page with its band and its foot: WebKit repeats neither a table header nor a fixed element, and Tauri prints the webview with no margin. The `@media print` rules of `shell.css` hide the frame of the shell (navigation, skip link, padding) for any page, by design, and `page.css` makes the paper white. A journey reads a print through `printedPages` (pdf.js in the browser, with no margin, as the window prints), keeps `<screen>-<state>-light-a4.png` and checks that it fits on `Paper.SmallestOfTheWindow`. The window's capability holds the commands of the bindings and `core:webview:allow-print`, which `tests/codegen.rs` enforces, and `Imprimer` shows only where the core says the system prints (macOS 11 and later).
+Since CPT-07.7 a screen that prints keeps its printed page beside it, hidden on screen, drawn out of sight and laid out in explicit pages by the interface, each page with its band and its foot: WebKit repeats neither a table header nor a fixed element, and Tauri prints the webview with no margin. The `@media print` rules of the frame (`frame.css` of `packages/ui`, and `shell.css` for the skip link) hide the frame of the shell (sidebar, toolbar, inspector, skip link, padding) for any page, by design, and `page.css` makes the paper white. A journey reads a print through `printedPages` (pdf.js in the browser, with no margin, as the window prints), keeps `<screen>-<state>-light-a4.png` and checks that it fits on `Paper.SmallestOfTheWindow`. The window's capability holds the commands of the bindings, `core:webview:allow-print` and, since CPT-25.6, `core:window:allow-start-dragging` (the toolbar and the top of the sidebar move the window, its title bar an overlay), which `tests/codegen.rs` enforces, and `Imprimer` shows only where the core says the system prints (macOS 11 and later).
 
 Since CPT-05.9 there is no Node server, no PostgreSQL and no TypeScript of a context or of the kernel: the interface reaches the core through the commands alone, in one runtime, the desktop's, which the journeys install through their shell, and it has no HTTP client, session, sign-in or venue. The stage installs its stand-in for the IPC on every page and answers commands alone, and `.paddock/architecture.yaml` lists no context and no shared package. A search for removed names writes `/api/` as the start of a route, `(^|[^a-zA-Z0-9_.-])/api/`, since the folder `apps/web/src/api/` and `@tauri-apps/api` stay. CPT-05.11 rewrote the sections it left describing the server.
 
@@ -1689,9 +1720,11 @@ Since CPT-18.5 a pushed tag `vX.Y.Z` or `vX.Y.Z-rc.N` runs `.github/workflows/re
 
 Since CPT-18.6 the release signs on its own job, `sign-macos`, between the build and the attachment: a fresh `macos-15` runner of the environment `release` that installs nothing and runs only `scripts/ci-keychain.sh`, `scripts/sign-macos.mjs` and the system's tools, the only job besides `release` that names the environment, and the only one that binds a secret's value, each only in the steps that use it (`APPLE_SIGNING_IDENTITY` in two). It checks the packed application against the build's sha256 before it unpacks it and before any key is on the runner, imports the certificate into a temporary keychain with its key non-extractable, usable without a prompt by `codesign` and Apple-signed tools (the partition list `apple-tool:`, `apple:`, `codesign:`), and every password on the standard input of `security`, writes the App Store Connect key as a `0600` file, signs inside out with the Developer ID, the hardened runtime and a secure timestamp, notarizes and staples the application and then the DMG it makes with `hdiutil`, checks Gatekeeper's verdict and the team of every signature, and removes the keychain and the key files in a last step that always runs. Without the Apple set the application is signed ad hoc and the DMG unsigned, which a warning and the release notes say. The DMG is what ships, checked by `attach` against the signing job's sha256. A change to these scripts keeps their tests against stand-ins (`scripts/ci-keychain.test.mjs`, `scripts/sign-macos.test.mjs`), which never reach a keychain or Apple, and a change to the signing job keeps the rules of `scripts/release-workflow.test.mjs` with their mutations; what only a real tag proves is listed in `docs/tickets/18-desktop-shell-release/evidence/18.6.md`.
 
+Since CPT-25.26 the window has a dark appearance (decisions.md, "The redesign on Prune A, lot 12", P-1 and P-9). `tokens.css` holds the dark values under `@media screen and (prefers-color-scheme: dark)` on the root, unless `[data-theme="light"]` forces the light ones, and again under `[data-theme="dark"]`, which the gallery and the tests force a theme with; paper always takes the light ones. The page says `color-scheme: light dark` in its `index.html`. `checkAndKeepScreenIn` of `@comptoir/browser-testing` checks and keeps every screen, of the journeys and of the component tests, in light then in dark. The setting Automatique, Clair, Sombre is a preference of the station kept by the shell in `appearance` of the folder of the data, beside `comptoir.db` and outside it, never journaled, exported nor imported (`src-tauri/src/appearance.rs`); the shell reads it at start and applies it app-wide with `AppHandle::set_theme` before the window is made, the webview's `prefers-color-scheme` following, and the ground of the window (`backgroundColor`, the `--bg` of each theme) follows the theme then and on every `ThemeChanged`. The commands `read_appearance` and `choose_appearance` answer the setting and apply a choice at once. On macOS 10.13, which has no dark appearance, the setting is not choosable (`choosable: false`) and the window follows the system, light.
+
 Since CPT-18.7 the release ships the update archive and publishes its feed when the environment `release` holds the updater set (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, all or nothing in `scripts/release-preflight.mjs`, which gives `updates=on|off`). `src-tauri/tauri.conf.json` holds `plugins.updater`, Bram's public key and the endpoint `https://github.com/Bramvanosta/Comptoir/releases/download/update-feed/latest.json`, and keeps `bundle.createUpdaterArtifacts` false: no build makes or signs an archive, no build job holds the key. The job `sign-macos` makes `Comptoir.app.tar.gz` from the stapled application (`scripts/sign-macos.mjs --updater-archive`, `/usr/bin/tar`) and signs it in a step of its own with `scripts/minisign.mjs`, Ranch's minisign in Node.js built-ins, which refuses a key other than the `pubkey` of `tauri.conf.json` or a wrong password before it writes the `.sig` and verifies its own signature; the key lives in a `0600` file for that one command. The signing job's artifact is the DMG, the archive and its `.sig` with their `SHA256SUMS-macos.txt`, whose sha256 `attach` checks before each file; `scripts/attach-release.sh` keeps an archive the feed already serves. `scripts/set-version.mjs` switches a pre-release build to `rc.json`, and the job `publish`, once the release is public, runs `scripts/publish-update.mjs`, which rebuilds the feeds of the fixed release `update-feed` (`rc.json` for every tag, `latest.json` for a release, never moved back) with the universal archive under `darwin-aarch64` and `darwin-x86_64`. The public key in `tauri.conf.json` is the one every installed copy trusts: it changes only with a decision of Bram's, and a test fails if it stops being his (`scripts/minisign.test.mjs`); the tests sign with a throwaway pair of their own in `scripts/fixtures/minisign/`, and `scripts/publish-update.test.mjs` runs the publication against an in-memory GitHub. What only a real tag proves is listed in `docs/tickets/18-desktop-shell-release/evidence/18.7.md`.
 
-Since CPT-18.8 the application updates itself from that feed, in the module `updates` of the app crate, after Ranch's `commands/updater.rs` and `core/app_bundle.rs`. The core decides and its tests hold it without Tauri: the port `Updater` (the feed's newest release, the archive downloaded with its signature verified, the install) has the plugin `tauri-plugin-updater` behind it in `updates/shell.rs` (feature `desktop`) and `updates::testing::UpdaterStandIn` in the tests; the plugin answers the feed's release whatever its version (`version_comparator(|_, _| true)`) and `check_for_update` compares it with the running version as semantic versions. `install_update` refuses before anything is downloaded a bundle on a read-only volume or under App Translocation (`RunningPlace::read_only`), and installs an archive only once the updater verified its signature; each refusal is a kind of `UpdateRefusal`, said in its dialog by a fixed sentence (`reason`), what the updater said going to the standard error alone (`detail`). Only the start of the application calls them, once its window is made: `check_at_start` reads the feed when it has not answered yet that day at the station, never in a development build, and records the day in `last-update-check` of the folder of the data once it answered; an update is offered in a native alert of rfd whose default button is "Plus tard", and only a press on "Installer et redémarrer" installs. No command and no event reaches the updates: the interface has no screen for them until its mockup. After the install a detached shell (`Relaunch`) waits for this process to be gone, from the kernel and from LaunchServices, then opens the same bundle, so the application comes back under its Dock tile; Tauri's `restart` only when that cannot be handed over. The updater's client trusts the roots of `webpki-root-certs` alone (`tls_certs_only`): reqwest otherwise verifies through rustls-platform-verifier, which calls `SecTrustEvaluateWithError`, absent from macOS 10.13, whose lazily bound call would end the application at its first update check on High Sierra; the release checks on the real bundle that the x86_64 slice binds it lazily, never at load, which would stop the application from starting there (`build-macos`, "Check that High Sierra binds nothing it lacks at load"). An API of macOS that a dependency calls is checked against 10.13 in the same way. The read of the feed times out after 30 seconds and the download after 10 minutes, with no progress shown. What only a real update proves is listed in `docs/tickets/18-desktop-shell-release/evidence/18.8.md`.
+Since CPT-18.8 the application updates itself from that feed, in the module `updates` of the app crate, after Ranch's `commands/updater.rs` and `core/app_bundle.rs`. The core decides and its tests hold it without Tauri: the port `Updater` (the feed's newest release, the archive downloaded with its signature verified, the install) has the plugin `tauri-plugin-updater` behind it in `updates/shell.rs` (feature `desktop`) and `updates::testing::UpdaterStandIn` in the tests; the plugin answers the feed's release whatever its version (`version_comparator(|_, _| true)`) and `check_for_update` compares it with the running version as semantic versions. `install_update` refuses before anything is downloaded a bundle on a read-only volume or under App Translocation (`RunningPlace::read_only`), and installs an archive only once the updater verified its signature; each refusal is a kind of `UpdateRefusal`, said in its dialog by a fixed sentence (`reason`), what the updater said going to the standard error alone (`detail`). Since CPT-25.29 they run in the background (`UpdatesInBackground`, kept by the shell as `DesktopUpdates`): at start, once the window is made, `at_start` reads the feed when "Rechercher automatiquement" is on (`automatic-update-check` of the folder of the data) and no check ended that day at the station with the running version as the newest (`last-update-check`), never in a development build, and downloads an update found without a dialog; it is installed when the application quits (`RunEvent::Exit`), or at once from the card at the foot of the sidebar, the pane Mises à jour of Réglages or the window of the notes (`restart_to_update`). The windows read where the updates stand through their commands (`read_updates`, `read_update_ready`, `check_for_updates`, `choose_automatic_update_check`, `open_update_notes`, `close_update_notes`) and again at each event `comptoir:updates` the shell sends them. After the install a detached shell (`Relaunch`) waits for this process to be gone, from the kernel and from LaunchServices, then opens the same bundle, so the application comes back under its Dock tile; Tauri's `restart` only when that cannot be handed over. The updater's client trusts the roots of `webpki-root-certs` alone (`tls_certs_only`): reqwest otherwise verifies through rustls-platform-verifier, which calls `SecTrustEvaluateWithError`, absent from macOS 10.13, whose lazily bound call would end the application at its first update check on High Sierra; the release checks on the real bundle that the x86_64 slice binds it lazily, never at load, which would stop the application from starting there (`build-macos`, "Check that High Sierra binds nothing it lacks at load"). An API of macOS that a dependency calls is checked against 10.13 in the same way. The read of the feed times out after 30 seconds and the download after 10 minutes, with no progress shown. What only a real update proves is listed in `docs/tickets/18-desktop-shell-release/evidence/18.8.md`.
 
 ## The export file
 

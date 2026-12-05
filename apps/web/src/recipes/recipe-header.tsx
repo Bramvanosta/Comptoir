@@ -1,17 +1,28 @@
-import { Badge, BadgeSize, InlineField, InlineFieldSize, Popover, TriggerLook } from "@comptoir/ui";
+import {
+  BadgeColour,
+  BadgeSize,
+  ChefHatIcon,
+  iconOfKey,
+  InlineField,
+  Popover,
+  ToolbarSeparator,
+  TriggerLook,
+} from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ErrorDto } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
-import { CategoryPicker } from "./category-picker.tsx";
-import { RecipeMenu } from "./recipe-menu.tsx";
-import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
-import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
-import type { Category } from "./listed-recipes.ts";
 import { type Sent, sent } from "../api/sent.ts";
-import type { Recipe } from "./recipe-page.ts";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { LONGEST_NAME } from "../typed-lengths.ts";
+import { CategoryPicker } from "./category-picker.tsx";
+import { CATEGORY_COLOUR } from "./category-shown.ts";
+import { IconPicker } from "./icon-picker.tsx";
+import type { Category } from "./listed-recipes.ts";
+import { RecipeMenu } from "./recipe-menu.tsx";
+import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
+import type { Recipe } from "./recipe-page.ts";
 import { YieldForm } from "./yield-form.tsx";
 
 /** What is said beside the name when the core refused it, or did not answer. */
@@ -39,7 +50,7 @@ function refusalOfAName(
 }
 
 /**
- * The name of the recipe, edited where it is shown: the title of the page. What is typed is sent
+ * The name of the recipe, edited where it is shown: the title of the toolbar. What is typed is sent
  * as typed, and the core's refusal is said beside it.
  */
 function RecipeName({
@@ -66,24 +77,19 @@ function RecipeName({
   }
 
   return (
-    <>
-      {/* The title as assistive technology reads it; the field shows it to the eye. */}
-      <h1 className="visually-hidden">{recipe.name}</h1>
-      <InlineField
-        label={t("recipes.page.name")}
-        value={recipe.name}
-        maxLength={LONGEST_NAME}
-        size={InlineFieldSize.Title}
-        onCommit={rename}
-        onRevert={() => setError(undefined)}
-        {...(error === undefined ? {} : { error })}
-      />
-    </>
+    <InlineField
+      label={t("recipes.page.name")}
+      value={recipe.name}
+      maxLength={LONGEST_NAME}
+      onCommit={rename}
+      onRevert={() => setError(undefined)}
+      {...(error === undefined ? {} : { error })}
+    />
   );
 }
 
-/** The chip of the yield, which opens the form that changes it. */
-function YieldChip({
+/** The yield in the subtitle, a text that opens the form that changes it. */
+function YieldOfTheRecipe({
   recipe,
   onChanged,
 }: {
@@ -95,9 +101,9 @@ function YieldChip({
   return (
     <Popover
       trigger={{
-        look: TriggerLook.Chip,
-        label: recipe.batchShown,
-        detail: t("recipes.page.perBatch"),
+        look: TriggerLook.Text,
+        label: t("recipes.page.batch", { batch: recipe.batchShown }),
+        name: t("recipes.page.batchName", { batch: recipe.batchShown }),
       }}
       label={t("recipes.page.yieldTitle")}
       open={isOpen}
@@ -114,63 +120,72 @@ function YieldChip({
   );
 }
 
+/** What is said in the grid of the icons when the core refused the icon, or did not answer. */
+function refusalOfAnIcon(t: TFunction, failed: Exclude<Sent<Recipe, ErrorDto>, { data: Recipe }>) {
+  return "isUnreachable" in failed ? t("recipes.page.unreachable") : t("recipes.page.changeFailed");
+}
+
 /**
- * The head of the page: the badge of the category, the name edited in place, then the chips of
- * the category, which opens the choice of another, and of the yield, which changes from its chip;
- * on the right, the menu of the recipe, why what it was asked did not go through said under the
- * head. A recipe in no category shows no badge, and its chip says so.
+ * The toolbar of the page (P-15): back and forward, the recipe's own icon in the hue of its
+ * category, grey in none, which opens the grid of the catalogue to choose another, its name edited
+ * in place, and under it its batch, which opens the form of its yield; on the right, the chip of
+ * its category, which opens the choice of another, the mode switch and the menu of the recipe,
+ * which says why what it was asked did not go through.
  */
 export function RecipeHeader({
   recipe,
   categories,
   onChanged,
   onCategoriesChanged,
+  onSaid,
 }: {
   readonly recipe: Recipe;
   /** Every category, in its order. */
   readonly categories: readonly Category[];
   readonly onChanged: (recipe: Recipe) => Promise<void>;
   readonly onCategoriesChanged: (categories: readonly Category[]) => void;
+  readonly onSaid: (said: string | undefined) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const category = categories.find(({ id }) => id === recipe.categoryId);
-  const [said, setSaid] = useState<string | undefined>(undefined);
+
+  async function chooseTheIcon(icon: string): Promise<string | undefined> {
+    const changed = await sent(() => answerOrError(desktopApi.changeRecipe(recipe.id, { icon })));
+    if ("data" in changed) {
+      await onChanged(changed.data);
+      return undefined;
+    }
+    return refusalOfAnIcon(t, changed);
+  }
+
   return (
-    <header className="recipe-page-head">
-      <div className="recipe-page-facts">
-        <div className="recipe-page-title">
-          {category === undefined ? null : (
-            <Badge
-              colour={CATEGORY_COLOUR[category.colour]}
-              icon={CATEGORY_ICON[category.icon]}
-              size={BadgeSize.Large}
-            />
-          )}
-          <div className="recipe-page-name">
-            <p className="ui-label">{t("recipes.title")}</p>
-            <RecipeName recipe={recipe} onChanged={onChanged} />
-          </div>
-        </div>
-        <div className="recipe-page-chips">
-          <CategoryPicker
-            recipe={recipe}
-            categories={categories}
-            onChanged={onChanged}
-            onCategoriesChanged={onCategoriesChanged}
-          />
-          <YieldChip recipe={recipe} onChanged={onChanged} />
-        </div>
-      </div>
-      <div className="recipe-page-tools">
-        <RecipeModeSwitch recipeId={recipe.id} mode={RecipeMode.Editing} />
-        <RecipeMenu recipe={recipe} onSaid={setSaid} />
-      </div>
-      {said === undefined ? null : (
-        // An alert, which assistive technology says as it arrives.
-        <p className="recipe-page-refusal recipe-page-said" role="alert">
-          {said}
-        </p>
-      )}
-    </header>
+    <ScreenToolbar
+      title={<RecipeName recipe={recipe} onChanged={onChanged} />}
+      subtitle={<YieldOfTheRecipe recipe={recipe} onChanged={onChanged} />}
+      isReachedFromAList
+      badge={
+        <IconPicker
+          icon={recipe.icon}
+          name={recipe.name}
+          badge={{
+            colour: category === undefined ? BadgeColour.Grey : CATEGORY_COLOUR[category.colour],
+            icon: iconOfKey(recipe.icon, ChefHatIcon),
+          }}
+          size={BadgeSize.Medium}
+          title={t("icons.ofTheRecipe")}
+          onChoose={chooseTheIcon}
+        />
+      }
+    >
+      <CategoryPicker
+        recipe={recipe}
+        categories={categories}
+        onChanged={onChanged}
+        onCategoriesChanged={onCategoriesChanged}
+      />
+      <ToolbarSeparator />
+      <RecipeModeSwitch recipeId={recipe.id} mode={RecipeMode.Editing} />
+      <RecipeMenu recipe={recipe} onSaid={onSaid} />
+    </ScreenToolbar>
   );
 }

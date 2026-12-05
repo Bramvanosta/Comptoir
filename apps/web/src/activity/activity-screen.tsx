@@ -1,26 +1,30 @@
 import {
-  Badge,
   BadgeColour,
   BotIcon,
   Button,
-  ButtonVariant,
+  EmptyState,
+  EventRow,
   type FilterChip,
   FilterChips,
+  HistoryIcon,
   type Icon,
-  Panel,
-  TerminalIcon,
+  List,
+  Section,
+  SectionHeader,
   UserIcon,
 } from "@comptoir/ui";
 import { type ReactElement, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ShownJournalDay } from "../api/bindings.ts";
+import type { ActorHue, JournalActors, ShownJournalDay } from "../api/bindings.ts";
 import { ListingStatus, useListing } from "../listing/listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import {
   type JournalActor,
   type ShownJournalChange,
   saidActor,
-  saidSentence,
+  saidObject,
+  saidVerb,
 } from "./said-change.ts";
 import {
   askForActors,
@@ -32,17 +36,31 @@ import {
 } from "./use-activity.ts";
 import "./activity.css";
 
-/** The badge of an actor: the person at a station, an assistant, or the system. */
-const BADGE_OF: Record<
-  JournalActor["kind"],
-  { readonly colour: BadgeColour; readonly icon: Icon }
-> = {
-  person: { colour: BadgeColour.TypeFournisseur, icon: UserIcon },
-  assistant: { colour: BadgeColour.TypeAssistant, icon: BotIcon },
-  system: { colour: BadgeColour.TypeFournisseur, icon: TerminalIcon },
+/** The icon of an actor: the person at a station, an assistant, or the system. */
+const ICON_OF: Readonly<Record<JournalActor["kind"], Icon>> = {
+  person: UserIcon,
+  assistant: BotIcon,
+  system: HistoryIcon,
 };
 
-/** One change: the badge of its actor, who did what, what changed, and the time at the venue. */
+/** The hue of a badge as the core gives it for an actor (CPT-25.11, P-20). */
+const COLOUR_OF: Readonly<Record<ActorHue, BadgeColour>> = {
+  slate: BadgeColour.Slate,
+  blue: BadgeColour.Blue,
+  grey: BadgeColour.Grey,
+};
+
+/**
+ * The hue of the badge of an actor on the line of a change, which the core gives its chip: the
+ * person of every station `slate`, an assistant `blue`, the system `grey`.
+ */
+const HUE_OF_A_KIND: Readonly<Record<JournalActor["kind"], ActorHue>> = {
+  person: "slate",
+  assistant: "blue",
+  system: "grey",
+};
+
+/** One change: the badge of its actor, who did what to what, what changed, and the time at the venue. */
 function ChangeLine({
   change,
   elementId,
@@ -51,26 +69,27 @@ function ChangeLine({
   readonly elementId: string;
 }): ReactElement {
   const { t } = useTranslation();
-  const badge = BADGE_OF[change.actor.kind];
-  const detail = change.detailShown;
+  const { kind } = change.actor;
   return (
-    <li id={elementId} tabIndex={-1} className="activity-change">
-      <Badge
-        colour={badge.colour}
-        icon={badge.icon}
-        label={t(`activity.actorKind.${change.actor.kind}`)}
-      />
-      <p className="activity-said">
-        <strong>{saidActor(change.actor)}</strong> {saidSentence(t, change)}
-        {detail === null ? null : <span className="activity-detail">{detail}</span>}
-      </p>
-      <time className="activity-time" dateTime={change.happenedAt}>
-        {change.time}
-      </time>
-    </li>
+    <EventRow
+      id={elementId}
+      badge={{
+        colour: COLOUR_OF[HUE_OF_A_KIND[kind]],
+        icon: ICON_OF[kind],
+        label: t(`activity.actorKind.${kind}`),
+      }}
+      actor={saidActor(change.actor)}
+      verb={saidVerb(t, change)}
+      object={saidObject(change)}
+      {...(change.detailShown === null ? {} : { detail: change.detailShown })}
+      time={change.time}
+      dateTime={change.happenedAt}
+      isWrapped
+    />
   );
 }
 
+/** The changes of a day under its heading, as the core writes it. */
 function DaySection({
   day,
   idOf,
@@ -78,20 +97,15 @@ function DaySection({
   readonly day: ShownJournalDay;
   readonly idOf: (change: ShownJournalChange) => string;
 }): ReactElement {
-  const headingId = useId();
   return (
-    <section className="activity-day" aria-labelledby={headingId}>
-      <h2 id={headingId} className="activity-day-heading">
-        {day.headingShown}
-      </h2>
-      <Panel>
-        <ul className="activity-changes">
-          {day.changes.map((change) => (
-            <ChangeLine key={change.id} change={change} elementId={idOf(change)} />
-          ))}
-        </ul>
-      </Panel>
-    </section>
+    <Section>
+      <SectionHeader title={day.headingShown} />
+      <List label={day.headingShown}>
+        {day.changes.map((change) => (
+          <ChangeLine key={change.id} change={change} elementId={idOf(change)} />
+        ))}
+      </List>
+    </Section>
   );
 }
 
@@ -107,48 +121,47 @@ function MoreButton({
   return (
     <div className="activity-more">
       {more.hasFailed ? <p role="alert">{t("activity.moreFailed")}</p> : null}
-      <Button
-        variant={ButtonVariant.Secondary}
-        busy={more.isLoading ? t("activity.loadingMore") : undefined}
-        onClick={onMore}
-      >
+      <Button busy={more.isLoading ? t("activity.loadingMore") : undefined} onClick={onMore}>
         {t("activity.more")}
       </Button>
     </div>
   );
 }
 
-/** That nothing has changed yet. */
+/** That nothing has changed yet: the badges of the actors and of the journal, and a sentence. */
 function NoChange(): ReactElement {
   const { t } = useTranslation();
   return (
-    <Panel>
-      <div className="activity-none">
-        <p>
-          <strong>{t("activity.none")}</strong>
-        </p>
-        <p>{t("activity.noneExplanation")}</p>
-      </div>
-    </Panel>
+    <EmptyState
+      marks={[
+        { colour: BadgeColour.Slate, icon: UserIcon },
+        { colour: BadgeColour.Blue, icon: BotIcon },
+        { colour: BadgeColour.Grey, icon: HistoryIcon },
+      ]}
+      title={t("activity.none")}
+      text={t("activity.noneExplanation")}
+    />
   );
 }
 
+/** Tout and a chip per actor, each with its count and an actor's badge in the hue of its kind. */
 function ActorChips({
   actors,
   chip,
   onChange,
 }: {
-  readonly actors: readonly JournalActor[];
+  readonly actors: JournalActors;
   readonly chip: string;
   readonly onChange: (chip: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const chips: FilterChip[] = [
-    { value: EVERY_ACTOR, label: t("activity.all") },
-    ...actors.map((actor) => ({
+    { value: EVERY_ACTOR, label: t("activity.all"), count: actors.countShown },
+    ...actors.actors.map(({ actor, countShown, hue }) => ({
       value: actor.key,
       label: saidActor(actor),
-      badge: BADGE_OF[actor.kind],
+      count: countShown,
+      badge: { colour: COLOUR_OF[hue], icon: ICON_OF[actor.kind] },
     })),
   ];
   return (
@@ -176,22 +189,27 @@ function ReadDays({
   }, [firstAdded, prefix]);
   return (
     <>
-      {read.days.map((day) => (
-        // A day may come twice, apart, when entries recorded at once took their numbers out of
-        // the order of their times: its first change, unique, names its section.
-        <DaySection key={day.changes[0]?.id ?? day.headingShown} day={day} idOf={idOf} />
-      ))}
+      <div>
+        {read.days.map((day) => (
+          // A day may come twice, apart, when entries recorded at once took their numbers out of
+          // the order of their times: its first change, unique, names its section.
+          <DaySection key={day.changes[0]?.id ?? day.headingShown} day={day} idOf={idOf} />
+        ))}
+      </div>
       {read.next === null ? null : <MoreButton more={more} onMore={onMore} />}
     </>
   );
 }
 
-/** The screen once the actors are read: the chips, then the changes of the chip chosen. */
+/**
+ * The screen once the actors are read: the toolbar, then the chips and the changes of the chip
+ * chosen; with no change at all, the empty state and no chip.
+ */
 function ActivityOfActors({
   actors,
   activity,
 }: {
-  readonly actors: readonly JournalActor[];
+  readonly actors: JournalActors;
   readonly activity: ReturnType<typeof useActivity>;
 }): ReactElement {
   const { t } = useTranslation();
@@ -203,19 +221,27 @@ function ActivityOfActors({
   const added = more.added?.shown ?? "";
   return (
     <>
-      {actors.length === 0 ? null : <ActorChips actors={actors} chip={chip} onChange={choose} />}
-      {/* There before a reading, so that what it then says is announced; heard, not shown: the
-          changes added show themselves, and the focus goes to the first. */}
-      <p className="visually-hidden" role="status" aria-live="polite">
-        {added}
-      </p>
-      {isEmpty ? <NoChange /> : null}
-      {changes.status === ChangesStatus.Failed ? (
-        <ListingFailure message={t("activity.loadFailed")} onRetry={tryAgain} />
-      ) : null}
-      {changes.status === ChangesStatus.Listed ? (
-        <ReadDays read={changes.read} more={more} onMore={readMore} />
-      ) : null}
+      <ScreenToolbar
+        title={t("activity.title")}
+        subtitle={isEmpty ? t("activity.noneSubtitle") : t("activity.subtitle")}
+      />
+      <div className="activity">
+        {actors.actors.length === 0 ? null : (
+          <ActorChips actors={actors} chip={chip} onChange={choose} />
+        )}
+        {/* There before a reading, so that what it then says is announced; heard, not shown: the
+            changes added show themselves, and the focus goes to the first. */}
+        <p className="visually-hidden" role="status" aria-live="polite">
+          {added}
+        </p>
+        {isEmpty ? <NoChange /> : null}
+        {changes.status === ChangesStatus.Failed ? (
+          <ListingFailure message={t("activity.loadFailed")} onRetry={tryAgain} />
+        ) : null}
+        {changes.status === ChangesStatus.Listed ? (
+          <ReadDays read={changes.read} more={more} onMore={readMore} />
+        ) : null}
+      </div>
     </>
   );
 }
@@ -228,29 +254,24 @@ function Activity({ onRetry }: { readonly onRetry: () => void }): ReactElement {
   if (actors.status === ListingStatus.Listed) {
     return <ActivityOfActors actors={actors.listed} activity={activity} />;
   }
-  return actors.status === ListingStatus.Failed ? (
-    <ListingFailure message={t("activity.loadFailed")} onRetry={onRetry} />
-  ) : (
-    <></>
+  return (
+    <>
+      <ScreenToolbar title={t("activity.title")} subtitle={t("activity.subtitle")} />
+      {actors.status === ListingStatus.Failed ? (
+        <ListingFailure message={t("activity.loadFailed")} onRetry={onRetry} />
+      ) : null}
+    </>
   );
 }
 
 /**
  * The screen Activité: the journal of changes, read only, the latest first, grouped by the day at
  * the venue, each change with the badge of its actor, who did what, what changed and the time;
- * chips keep the changes of one actor, and a button at the end reads the next fifty.
+ * chips with their counts keep the changes of one actor, and a button at the end reads the next
+ * fifty.
  */
 export function ActivityScreen(): ReactElement {
-  const { t } = useTranslation();
   // Each try mounts the screen again, which asks the API again.
   const [tries, setTries] = useState(0);
-  return (
-    <div className="activity">
-      <div>
-        <h1>{t("activity.title")}</h1>
-        <p className="activity-subtitle">{t("activity.subtitle")}</p>
-      </div>
-      <Activity key={tries} onRetry={() => setTries((count) => count + 1)} />
-    </div>
-  );
+  return <Activity key={tries} onRetry={() => setTries((count) => count + 1)} />;
 }

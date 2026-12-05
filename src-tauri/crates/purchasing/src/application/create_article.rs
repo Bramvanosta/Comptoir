@@ -14,6 +14,8 @@ pub enum CreateArticleOutcome {
     InvalidName,
     /// `invalid_weight`: the weight of a piece or of a litre is not a mass above zero.
     InvalidWeight { field: WeightField },
+    /// `invalid_icon`: the key is none of the catalogue of the icons.
+    InvalidIcon,
     /// `name_already_used`: an article has the name, whatever the case of its letters; it is
     /// given when it could be read once the unit had ended, boxed as it is far larger than the
     /// other refusals.
@@ -26,6 +28,7 @@ impl CreateArticleOutcome {
         match self {
             Self::InvalidName => Some(ArticleField::Name),
             Self::InvalidWeight { field } => Some((*field).into()),
+            Self::InvalidIcon => Some(ArticleField::Icon),
             Self::NameAlreadyUsed { .. } => None,
         }
     }
@@ -36,6 +39,7 @@ impl From<ArticleDefinitionOutcome> for CreateArticleOutcome {
         match outcome {
             ArticleDefinitionOutcome::InvalidName => Self::InvalidName,
             ArticleDefinitionOutcome::InvalidWeight { field } => Self::InvalidWeight { field },
+            ArticleDefinitionOutcome::InvalidIcon => Self::InvalidIcon,
         }
     }
 }
@@ -57,6 +61,8 @@ pub struct CreateArticleRequest {
     pub unit: Unit,
     pub piece_weight: Option<Quantity>,
     pub litre_weight: Option<Quantity>,
+    /// The key of its icon; none for the one its name suggests, or its type's.
+    pub icon: Option<String>,
     pub actor: Actor,
 }
 
@@ -91,7 +97,7 @@ where
     Ok(Err(Refusal { outcome, message }))
 }
 
-fn defined(
+pub(super) fn defined(
     request: CreateArticleRequest,
     ids: &dyn IdGenerator,
 ) -> Result<Article, Refusal<ArticleDefinitionOutcome>> {
@@ -102,12 +108,13 @@ fn defined(
         unit: request.unit,
         piece_weight: request.piece_weight,
         litre_weight: request.litre_weight,
+        icon: request.icon,
     })
 }
 
 /// The work of the unit: keeps the article and records its creation, or keeps nothing when its
 /// name is used.
-async fn add_with_its_entry<S: ArticleRepository>(
+pub(super) async fn add_with_its_entry<S: ArticleRepository>(
     stores: &mut S,
     entries: &mut Entries,
     article: &Article,

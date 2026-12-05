@@ -2,18 +2,18 @@
    application has them, and the name of the view above it. */
 body {
   margin: 0;
-  padding: var(--pad);
+  padding: var(--space-24);
   background: var(--bg);
   color: var(--fg);
-  font-family: var(--font);
-  font-size: var(--text-14);
-  line-height: var(--leading);
+  font-family: var(--font-ui);
+  font-size: var(--body-size);
+  line-height: 1.45;
 }
 
 h1 {
   margin: 0 0 var(--space-16);
-  font-family: var(--font);
-  font-size: var(--text-12);
+  font-family: var(--font-ui);
+  font-size: var(--caption-size);
   font-weight: 400;
   color: var(--muted);
 }
@@ -45,7 +45,7 @@ h1 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
-  row-gap: var(--space-14);
+  row-gap: var(--space-16);
   width: 320px;
   max-width: 100%;
 }
@@ -89,7 +89,7 @@ h1 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
-  row-gap: var(--space-14);
+  row-gap: var(--space-16);
   width: 290px;
   max-width: 100%;
   padding-bottom: 190px;
@@ -102,7 +102,7 @@ h1 {
 /* The room of a dialog, drawn in the middle of the window: the view covers the window but for the
    padding of the page, the name of the view and its own. */
 .room-for-a-dialog {
-  width: calc(100vw - 2 * var(--pad) - 2 * var(--space-16));
+  width: calc(100vw - 2 * var(--space-24) - 2 * var(--space-16));
   height: calc(100vh - 110px);
 }
 
@@ -133,7 +133,7 @@ h1 {
   margin: var(--space-16) 0 0;
   padding: var(--space-12) var(--space-16);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--surface);
 }
 
@@ -144,7 +144,7 @@ h1 {
    run (see the rule above the views, views.tsx). */
 .scrolling-area-frame {
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   background: var(--surface);
 }
 
@@ -167,10 +167,82 @@ h1 {
 }
 
 .rows li {
-  padding: var(--space-10) var(--pad);
+  padding: var(--space-10) var(--space-24);
   border-bottom: 1px solid var(--line);
 }
 
 .rows li:last-child {
   border-bottom: 0;
+}
+
+/* The catalogue of the icons, group by group, each under its name. */
+.catalogue {
+  display: grid;
+  row-gap: var(--space-16);
+  width: 1160px;
+  max-width: 100%;
+}
+
+.catalogue h2 {
+  margin: 0 0 var(--space-8);
+  font-size: var(--caption-size);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* The width of the content of a screen beside its inspector, and of a grid of cards. */
+.content {
+  width: 640px;
+  max-width: 100%;
+}
+
+.content.is-wide {
+  width: 900px;
+}
+
+/* What a fixture says it was asked, for its test to read. */
+.asked {
+  margin-top: var(--space-12);
+  color: var(--muted);
+}
+
+/* A window of the frame, smaller than the screen: its sidebar and its toolbar drawn in place,
+   neither sticky nor as high as the page, which a view may not draw apart from the page. */
+.frame {
+  width: 1040px;
+  height: 420px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+}
+
+.frame.is-short {
+  height: 260px;
+}
+
+.frame .ui-window {
+  align-items: stretch;
+  height: 100%;
+  min-height: 0;
+}
+
+.frame .ui-sidebar,
+.frame .ui-main-toolbar,
+.frame .ui-inspector {
+  position: static;
+  height: auto;
+}
+
+.frame .ui-main {
+  min-height: 0;
+}
+
+.frame .ui-split {
+  align-items: stretch;
+  height: calc(100% - var(--size-toolbar));
+}
+
+.frame-text {
+  margin: 0;
+  color: var(--muted);
 }

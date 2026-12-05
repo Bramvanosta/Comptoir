@@ -12,9 +12,10 @@ import { checkAndKeepScreen, SCREENSHOTS_FOLDER } from "./testing/screen.ts";
 /** The tile of a recipe in the list, by its name. */
 const tileOf = (page: Page, name: string) =>
   page.getByRole("link", { name: new RegExp(`^${name} `, "u") });
-const cost = (page: Page) => page.getByRole("region", { name: "Coût matière" });
+const inspector = (page: Page) => page.getByRole("region", { name: "Inspecteur de la recette" });
+const cost = (page: Page) => inspector(page).getByRole("region", { name: "Coût matière" });
 
-test("CPT-08.3 AC1 and AC3: a recipe created with 200 g of butter at 9,40 € per kg and a yield of 10 pieces costs 0,19 € per piece on its page and in the list, every screen accessible and kept", async ({
+test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1: a recipe created with 200 g of butter at 9,40 € per kg and a yield of 10 pieces costs 0,19 € per piece on its page and in the list, every screen accessible and kept", async ({
   page,
   exampleStation,
 }) => {
@@ -32,13 +33,14 @@ test("CPT-08.3 AC1 and AC3: a recipe created with 200 g of butter at 9,40 € pe
   await checkAndKeepScreen(page, { screen: "recipes-list", state: "journey-creation" });
   await page.getByRole("button", { name: "Créer la recette" }).click();
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sablé exemple");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Sablé exemple");
   await expect(page.getByRole("button", { name: /par fournée$/u })).toHaveText(
     "10 pièces par fournée",
   );
   await expect(cost(page).getByText("0,00 € la fournée", { exact: true })).toBeVisible();
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-created" });
 
+  await page.getByRole("button", { name: /^Ajouter un article ou une recette/u }).click();
   await page.getByRole("combobox", { name: "Ajouter un article ou une recette" }).fill("Beurre");
   await page
     .getByRole("listbox", { name: "Propositions" })
@@ -54,7 +56,14 @@ test("CPT-08.3 AC1 and AC3: a recipe created with 200 g of butter at 9,40 € pe
     page.getByRole("textbox", { name: "Quantité de Beurre doux 82 %", exact: true }),
   ).toHaveValue("200");
   await expect(cost(page).getByText("1,88 € la fournée", { exact: true })).toBeVisible();
-  await expect(cost(page).getByText("0,19 € par pièce", { exact: true })).toBeVisible();
+  await expect(cost(page).locator(".ui-figure")).toHaveText("0,19 € par pièce");
+  // The lines, without the row that adds one, last.
+  const lines = page
+    .getByRole("list", { name: "Composants" })
+    .locator("li.ui-row:not([data-add], [data-sunken])");
+  await expect(lines).toHaveCount(1);
+  await expect(lines).toContainText("1,88 €");
+  await expect(inspector(page).getByRole("heading", { name: "Les temps" })).toBeVisible();
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey" });
 
   await page.getByRole("navigation").getByRole("link", { name: "Recettes" }).click();
@@ -71,7 +80,7 @@ test("CPT-08.3 AC1 and AC3: a recipe created with 200 g of butter at 9,40 € pe
     "recipe-editing-journey",
     "recipes-list-journey",
   ]) {
-    for (const width of [1280, 390]) {
+    for (const width of [1280]) {
       const screenshot = await readFile(`${SCREENSHOTS_FOLDER}/${file}-light-${width}.png`);
       expect(widthOfPng(screenshot), `${file}-light-${width}.png`).toBe(width);
     }

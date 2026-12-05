@@ -1,32 +1,30 @@
 import type { ReactElement } from "react";
-import { Banner, type BannerClock } from "../../src/index.ts";
+import { Trash2Icon, UndoBanner } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
 
 const BANNER = { component: "banner", isFixture: false, interaction: Interaction.None } as const;
 
-// A clock stopped at one time: the timed banner of a view never closes. An example date. A banner
-// without a time looks the same: it has no view of its own.
-const STOPPED: BannerClock = { now: () => new Date("2026-12-01T10:00:00Z") };
-const EIGHT_SECONDS = 8;
-
-const banner = (message: string) => (): ReactElement => (
-  <div className="column for-a-banner">
-    <Banner
-      clock={STOPPED}
-      seconds={EIGHT_SECONDS}
-      message={message}
-      action="Annuler"
-      closeLabel="Fermer"
-      onClose={() => {}}
-    />
-  </div>
-);
+const banner =
+  (message: string, isFull = false) =>
+  (): ReactElement => (
+    <div className="column for-a-banner">
+      <UndoBanner
+        message={message}
+        action="Annuler"
+        closeLabel="Fermer"
+        {...(isFull ? { icon: Trash2Icon, shortcut: "⌘Z" } : {})}
+        onClose={() => {}}
+      />
+    </div>
+  );
 
 const REMOVED_RECIPE = "Tarte au citron supprimée.";
 
 export const BANNER_VIEWS: readonly View[] = [
   { ...BANNER, state: "rest", render: banner(REMOVED_RECIPE) },
+  // Prune A's banner whole: the bin of the removal and the shortcut of its undo.
+  { ...BANNER, state: "undo", render: banner(REMOVED_RECIPE, true) },
   { ...BANNER, state: "hover", interaction: Interaction.Hover, render: banner(REMOVED_RECIPE) },
   { ...BANNER, state: "focus", interaction: Interaction.Focus, render: banner(REMOVED_RECIPE) },
   {

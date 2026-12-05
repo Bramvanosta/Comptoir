@@ -13,6 +13,7 @@ class ShownRecipeBuilder {
   #recipe: ShownRecipe = {
     id: "00000000-0000-4000-8000-0000000007a1",
     name: "Tartelette citron meringuée",
+    icon: "tarte",
     batchShown: "12 pièces",
     cost: { amountShown: "0,77 €", perShown: "/ pièce", missingShown: null, atLeastShown: null },
   };
@@ -24,6 +25,12 @@ class ShownRecipeBuilder {
 
   named(name: string): this {
     this.#recipe = { ...this.#recipe, name };
+    return this;
+  }
+
+  /** The key of its icon in the catalogue: `tarte`, `flan`, `layers`. */
+  withIcon(icon: string): this {
+    this.#recipe = { ...this.#recipe, icon };
     return this;
   }
 

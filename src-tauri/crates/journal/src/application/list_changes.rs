@@ -1,6 +1,6 @@
 use comptoir_kernel::{CalendarDay, StationTime, TimeAtTheStation};
 
-use super::journal_reading::{ChangeJournalReading, EntriesAsked};
+use super::journal_reading::{ActorWithItsEntries, ChangeJournalReading, EntriesAsked};
 use super::names_of_objects::names_at_their_entries;
 use crate::domain::actor_key::ActorKey;
 use crate::domain::change_entry::ChangeEntry;
@@ -113,7 +113,10 @@ pub async fn list_changes<J: ChangeJournalReading>(
 }
 
 /// Every actor of the journal once, the one whose latest entry was recorded last first, each with
-/// its key: what the journal can be filtered by. One read whatever the number of entries.
-pub async fn list_actors<J: ChangeJournalReading>(journal: &J) -> Result<Vec<ActorKey>, J::Error> {
+/// its key and the number of its entries: what the journal can be filtered by. One read whatever
+/// the number of entries.
+pub async fn list_actors<J: ChangeJournalReading>(
+    journal: &J,
+) -> Result<Vec<ActorWithItsEntries>, J::Error> {
     journal.entry_actors().await
 }

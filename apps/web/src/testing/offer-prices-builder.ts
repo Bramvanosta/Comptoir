@@ -98,6 +98,7 @@ class OfferPricesBuilder {
       SHOWN_PRICES_OF_THE_MOCKUP.ofNovember,
     ],
     today: "2026-11-30",
+    todayShown: "30 nov. 2026",
     drawnToday: 20_787,
   };
 
@@ -114,8 +115,8 @@ class OfferPricesBuilder {
   }
 
   /** Today at the venue, and the number the core draws it at. */
-  on(today: string, drawnToday: number): this {
-    this.#prices = { ...this.#prices, today, drawnToday };
+  on(today: string, drawnToday: number, todayShown: string): this {
+    this.#prices = { ...this.#prices, today, drawnToday, todayShown };
     return this;
   }
 

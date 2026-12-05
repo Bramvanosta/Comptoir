@@ -1,0 +1,382 @@
+/* Prune A's frame: the window, its sidebar, its main column with the toolbar on top, the content
+   and the inspector. The page scrolls under the toolbar, which stays at the top of the main
+   column, and beside the sidebar, which stays as high as the window. The height of the window is
+   `vh`, which Safari 13.1 has: a window of the Mac has no bar that comes and goes. */
+.ui-window {
+  display: grid;
+  grid-template-columns: var(--size-sidebar) minmax(0, 1fr);
+  align-items: start;
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+/* ---------- the sidebar ---------- */
+.ui-sidebar {
+  position: sticky;
+  top: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden auto;
+  padding: 0 var(--space-12) var(--space-12);
+  background: var(--side);
+  color: var(--side-fg);
+}
+
+/* The room of the traffic lights, which the system draws over it: as high as the toolbar. */
+.ui-sidebar-lights {
+  flex: none;
+  height: var(--size-toolbar);
+}
+
+.ui-sidebar-name {
+  margin: 0;
+  padding: var(--space-8) var(--space-10) var(--space-20);
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--title-window-size);
+  line-height: var(--title-window-leading);
+  letter-spacing: var(--font-display-tracking);
+}
+
+.ui-sidebar-entries,
+.ui-sidebar-sub-entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-sidebar-entries {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* The gap between two entries, a margin: Safari 13.1 has no gap in a flex container. */
+.ui-sidebar-entries > * + *,
+.ui-sidebar-sub-entries > * + *,
+.ui-sidebar-sub-entries {
+  margin-top: var(--space-2);
+}
+
+/* What the application says at the foot of the sidebar, under the entries. */
+.ui-sidebar-foot {
+  flex: none;
+  margin-top: var(--space-12);
+}
+
+/* An entry apart from the areas, at the foot of the sidebar. */
+.ui-sidebar-entries > .ui-sidebar-entry[data-foot] {
+  margin-top: auto;
+}
+
+.ui-sidebar-link {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: var(--size-nav);
+  padding: 0 var(--space-10);
+  border-radius: var(--radius-8);
+  color: var(--side-muted);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.ui-sidebar-link > * + * {
+  margin-left: var(--space-10);
+}
+
+.ui-sidebar-link svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.ui-sidebar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-sidebar-link[aria-current="page"] {
+  background: var(--side-selected);
+  color: var(--side-fg);
+  font-weight: 600;
+}
+
+/* A sub-entry: lower, its label on the line of its area's label, its dot in the room of the icon. */
+.ui-sidebar-sub-entries .ui-sidebar-link {
+  height: var(--size-nav-sub);
+  padding-left: 38px;
+  font-weight: 400;
+}
+
+.ui-sidebar-sub-entries .ui-sidebar-link[aria-current="page"] {
+  font-weight: 600;
+}
+
+.ui-sidebar-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: -18px;
+  border-radius: var(--radius-dot);
+}
+
+.ui-sidebar-link > .ui-sidebar-dot + * {
+  margin-left: var(--space-10);
+}
+
+.ui-sidebar-count,
+.ui-sidebar-pill {
+  flex: none;
+}
+
+.ui-sidebar-link > .ui-sidebar-count,
+.ui-sidebar-link > .ui-sidebar-pill {
+  margin-left: auto;
+}
+
+.ui-sidebar-count {
+  color: var(--side-muted);
+  font-size: var(--caption-size);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-sidebar-pill {
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--space-6);
+  border-radius: var(--radius-pill);
+  background: var(--raspberry-on-side);
+  color: var(--side-fg);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.ui-keys-focus .ui-sidebar-link:focus {
+  outline: var(--focus-ring-on-side);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.ui-sidebar-dot[data-colour="amber"] {
+  background: var(--hue-amber);
+}
+
+.ui-sidebar-dot[data-colour="gold"] {
+  background: var(--hue-gold);
+}
+
+.ui-sidebar-dot[data-colour="copper"] {
+  background: var(--hue-copper);
+}
+
+.ui-sidebar-dot[data-colour="rose"] {
+  background: var(--hue-rose);
+}
+
+.ui-sidebar-dot[data-colour="lavender"] {
+  background: var(--hue-lavender);
+}
+
+.ui-sidebar-dot[data-colour="green"] {
+  background: var(--hue-green);
+}
+
+.ui-sidebar-dot[data-colour="blue"] {
+  background: var(--hue-blue);
+}
+
+.ui-sidebar-dot[data-colour="slate"] {
+  background: var(--hue-slate);
+}
+
+.ui-sidebar-dot[data-colour="grey"] {
+  background: var(--hue-grey);
+}
+
+.ui-sidebar-dot[data-colour="signal"] {
+  background: var(--hue-signal);
+}
+
+.ui-sidebar-dot[data-colour="red"] {
+  background: var(--hue-red);
+}
+
+/* ---------- the main column ---------- */
+.ui-main {
+  min-width: 0;
+  min-height: 100vh;
+}
+
+.ui-main:focus {
+  outline: none;
+}
+
+/* The toolbar stays at the top of the column while the page scrolls under it, above what a
+   screen stacks, under what opens over the page. */
+.ui-main-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: calc(var(--layer-overlay) - 2);
+  background: var(--bg);
+}
+
+.ui-toolbar {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: var(--size-toolbar);
+  padding: 0 var(--space-16) 0 var(--space-24);
+  border-bottom: 1px solid var(--line);
+}
+
+.ui-toolbar[data-history] {
+  padding-left: var(--space-16);
+}
+
+.ui-toolbar > * + * {
+  margin-left: var(--space-8);
+}
+
+.ui-toolbar-history {
+  display: flex;
+  flex: none;
+  margin-right: var(--space-8);
+}
+
+.ui-toolbar-history > * + * {
+  margin-left: var(--space-2);
+}
+
+.ui-toolbar-title {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  margin-right: var(--space-16);
+}
+
+.ui-toolbar-title > h1 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg);
+  font-family: var(--title-window-family);
+  font-weight: var(--title-window-weight);
+  font-size: var(--title-window-size);
+  line-height: var(--title-window-leading);
+  letter-spacing: var(--title-window-tracking);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Its box is 8 pixels taller under its line, taken back by its margin, so that what it clips
+   holds a control of its line as high as a target a pointer finds (WCAG 2.5.8), clear of the
+   title: the text that opens the yield of a recipe. */
+.ui-toolbar-title > p {
+  margin: 0 0 -8px;
+  padding: 0 0 8px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ui-toolbar-spacer {
+  flex: 1;
+  align-self: stretch;
+}
+
+.ui-toolbar-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.ui-toolbar-actions > * + * {
+  margin-left: var(--space-8);
+}
+
+/* Prune A's `.pa-tsep`: the strong line at half its strength, 4 points beyond the toolbar's gap of
+   8 on each side, 12 in all. */
+.ui-toolbar-separator {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--space-4);
+  background: var(--line-strong);
+  opacity: 0.5;
+}
+
+.ui-toolbar-actions > .ui-toolbar-separator {
+  margin-right: var(--space-4);
+  margin-left: var(--space-12);
+}
+
+.ui-toolbar-actions > .ui-toolbar-separator:first-child {
+  margin-left: var(--space-4);
+}
+
+/* A sheet drops from under the toolbar, centred on the main column rather than the window. */
+.ui-window .ui-sheet-viewport {
+  left: var(--size-sidebar);
+}
+
+/* ---------- the content and the inspector ---------- */
+.ui-content {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-24) var(--space-24) var(--space-48);
+}
+
+.ui-split {
+  display: flex;
+  align-items: flex-start;
+}
+
+.ui-split > .ui-content {
+  flex: 1;
+}
+
+.ui-inspector {
+  position: sticky;
+  top: var(--size-toolbar);
+  box-sizing: border-box;
+  flex: none;
+  width: var(--size-inspector);
+  height: calc(100vh - var(--size-toolbar));
+  overflow: hidden auto;
+  padding: var(--space-24);
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+}
+
+/* On paper, the screen alone: neither the sidebar, nor the toolbar, nor the inspector, and no
+   margin but the page's. */
+@media print {
+  .ui-window {
+    display: block;
+    min-height: 0;
+  }
+
+  .ui-sidebar,
+  .ui-main-toolbar,
+  .ui-inspector {
+    display: none;
+  }
+
+  .ui-main {
+    min-height: 0;
+  }
+
+  .ui-content {
+    padding: 0;
+  }
+}

@@ -152,8 +152,8 @@ fn cpt_07_4_ac1_refuses_before_any_operation_a_creation_the_types_of_the_binding
             with(a_category(), json!({ "colour": "ROSE" })),
         ),
         (
-            "an icon outside the set",
-            with(a_category(), json!({ "icon": "pizza" })),
+            "an icon that is not a text",
+            with(a_category(), json!({ "icon": 7 })),
         ),
         (
             "a wrong colour beside a blank name",
@@ -170,10 +170,7 @@ fn cpt_07_4_ac1_refuses_before_any_operation_a_creation_the_types_of_the_binding
 fn refuses_before_any_operation_a_change_a_move_and_a_category_of_a_recipe_the_types_of_the_bindings_refuse()
  {
     let changes = [
-        (
-            "a colour and an icon outside their sets",
-            json!({ "colour": "plum", "icon": "pizza" }),
-        ),
+        ("a colour outside its set", json!({ "colour": "plum" })),
         ("a place, which a move gives", json!({ "position": 1 })),
         ("a name given as null", json!({ "name": null })),
     ];
@@ -303,6 +300,56 @@ async fn cpt_07_4_ac1_refuses_the_same_name_in_another_letter_case_with_the_cate
     });
     assert_eq!([creation, change], [Err(refusal.clone()), Err(refusal)]);
     assert_eq!(station.categories().await["categories"][0], tarts());
+    assert_eq!(station.entry_count(), entries);
+}
+
+#[tokio::test]
+async fn cpt_25_8_ac1_creates_and_changes_a_category_with_one_of_the_eight_hues_and_an_icon_of_the_catalogue_and_reads_it_back()
+ {
+    let station = with_three_categories().await;
+    let created = with(
+        a_category(),
+        json!({ "colour": "green", "icon": "tartelette" }),
+    );
+
+    let creation = station.create(created.clone()).await;
+    let change = station
+        .change(BASES, json!({ "colour": "slate", "icon": "macaron" }))
+        .await;
+    let blue = station.change(TARTS, json!({ "colour": "blue" })).await;
+
+    let created = with(json!({ "id": CREATED }), created);
+    let bases = with(bases(), json!({ "colour": "slate", "icon": "macaron" }));
+    let tarts = with(tarts(), json!({ "colour": "blue" }));
+    assert_eq!(creation, Ok(created.clone()));
+    assert_eq!(change, Ok(bases.clone()));
+    assert_eq!(blue, Ok(tarts.clone()));
+    assert_eq!(
+        station.categories().await,
+        json!({ "categories": [tarts, bases, biscuits(), created] })
+    );
+}
+
+#[tokio::test]
+async fn cpt_25_8_ac1_refuses_an_icon_outside_the_catalogue_on_its_field_at_a_creation_and_a_change_and_keeps_nothing()
+ {
+    let station = with_three_categories().await;
+    let entries = station.entry_count();
+
+    let creation = station
+        .create(with(a_category(), json!({ "icon": "exemple" })))
+        .await;
+    let change = station.change(BASES, json!({ "icon": "Macaron" })).await;
+
+    let refusal = invalid(
+        "icon",
+        "The icon of a category is `layers` or a key of the catalogue of the icons.",
+    );
+    assert_eq!([creation, change], [Err(refusal.clone()), Err(refusal)]);
+    assert_eq!(
+        station.categories().await,
+        json!({ "categories": [tarts(), bases(), biscuits()] })
+    );
     assert_eq!(station.entry_count(), entries);
 }
 
@@ -453,6 +500,7 @@ async fn cpt_07_4_ac2_puts_a_recipe_in_a_category_given_in_upper_case_answers_an
         "yield": quantity("8", "piece"),
         "yieldNoun": "parts",
         "categoryId": BASES,
+        "icon": "creme",
     });
     assert_eq!(
         by_category,

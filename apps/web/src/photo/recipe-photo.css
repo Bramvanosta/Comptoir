@@ -1,32 +1,7 @@
-/* The mockup's screens of a photo (ia1.html, views 2 bis to 3 bis): the head, then where to put
-   the photo, or the photo beside its reading. Grids of one column, whose gap Safari 13.1 has. */
-.photo-screen {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-16);
-  min-width: 0;
-}
-
-/* The mockup's `.head`: the label and the title, Annuler at the end. The gaps are margins: Safari
-   13.1 has no gap in a flex container. */
-.photo-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin: calc(-1 * var(--space-8)) 0 0 calc(-1 * var(--space-16));
-}
-
-.photo-head > * {
-  margin: var(--space-8) 0 0 var(--space-16);
-}
-
-.photo-head h1 {
-  margin: 0;
-}
-
+/* The states of the sheet of a photo before its draft (ia1.html, views 2 bis to 3 bis, in Prune
+   A's sheet of `IA-recette-photo`): where to put the photo, or the photo beside its reading. */
 .photo-unreachable {
-  margin: 0;
+  margin: 0 0 var(--space-16);
   color: var(--bad);
 }
 
@@ -39,16 +14,16 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  row-gap: var(--space-14);
+  row-gap: var(--space-16);
   min-height: 320px;
   padding: var(--space-28);
   border: 2px dashed var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-12);
   background: var(--surface);
   text-align: center;
 }
 
-.photo-drop h2 {
+.photo-drop h3 {
   margin: 0;
 }
 
@@ -60,55 +35,61 @@
 
 /* The mockup's `.foot` and `.leaves`. */
 .photo-small {
-  font-size: var(--text-12);
+  font-size: var(--caption-size);
 }
 
 .photo-leaves {
   margin: 0;
   padding: var(--space-10) var(--space-12);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-10);
   color: var(--muted);
-  font-size: var(--text-13);
+  font-size: var(--body-size);
 }
 
-/* The mockup's `.reading`: the photo at the start, its reading beside it. */
+/* Prune A's sheet of a photo: the photo at the start, 280 wide, its reading 28 apart. */
 .photo-reading {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  column-gap: var(--space-24);
-  row-gap: var(--space-16);
+  grid-template-columns: 280px minmax(0, 1fr);
+  column-gap: var(--space-28);
   align-items: start;
 }
 
-/* The mockup's `.photo`: the sheet on a dark board, its name under it. */
+/* Prune A's paper of the sheet: the name of its file above it, as a label, then the photo on the
+   sunken ground, a hairline around it, turned a little as a sheet put down. */
 .photo-sheet {
   margin: 0;
-  padding: var(--space-14);
-  border-radius: var(--radius);
-  background: var(--side);
-  box-shadow: var(--shadow);
+}
+
+.photo-sheet figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 22px;
+  margin-bottom: var(--space-8);
+  overflow-wrap: break-word;
+}
+
+.photo-sheet figcaption > .ui-label {
+  min-width: 0;
+}
+
+.photo-sheet-paper {
+  min-height: 300px;
+  padding: var(--space-20);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--surface-sunken);
+  transform: rotate(-0.6deg);
 }
 
 .photo-sheet img {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: var(--radius-4);
 }
 
 .photo-sheet[data-dim] img {
   opacity: 0.55;
-}
-
-.photo-sheet-blank {
-  height: 360px;
-}
-
-.photo-sheet figcaption {
-  margin-top: var(--space-10);
-  color: var(--side-fg);
-  font-size: var(--text-12);
-  overflow-wrap: break-word;
 }
 
 /* The mockup's `.state`: what the reading says, in the middle of its panel. */
@@ -121,7 +102,7 @@
   text-align: center;
 }
 
-.photo-state h2,
+.photo-state h3,
 .photo-state p {
   margin: 0;
 }
@@ -153,8 +134,8 @@
    ground would not stand out enough to be read (WCAG 1.4.3). */
 .photo-state .photo-failure {
   max-width: 52ch;
-  padding: var(--space-12) var(--space-14);
-  border-radius: var(--radius-s);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-10);
   background: var(--bad-soft);
   color: var(--fg);
   text-align: left;
@@ -173,56 +154,6 @@
   margin: calc(-1 * var(--space-4));
 }
 
-.photo-actions > * {
+.photo-actions > .ui-button {
   margin: var(--space-4);
-}
-
-@media (max-width: 760px) {
-  .photo-reading {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .photo-sheet-blank {
-    height: 160px;
-  }
-}
-
-/* Once the draft shows: the line under the title, and the two actions of the head side by side. */
-.photo-subtitle {
-  margin: var(--space-4) 0 0;
-  color: var(--muted);
-  font-size: var(--text-13);
-}
-
-.photo-head-actions {
-  display: flex;
-}
-
-.photo-head .photo-head-actions > * + * {
-  margin-left: var(--space-8);
-}
-
-/* The mockup's `.photo .cap`: the name of the file, and "Changer de photo" at the end. */
-.photo-sheet figcaption {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
-.photo-change {
-  flex: none;
-  margin: 0 0 0 var(--space-10);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--side-fg);
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.ui-keys-focus .photo-change:focus {
-  outline: var(--focus-ring-on-side);
-  outline-offset: var(--focus-ring-offset);
 }

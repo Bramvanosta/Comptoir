@@ -63,6 +63,8 @@ async fn a_change_of_a_component_asked_while_its_removal_holds_the_lock_meets_no
             quantity: comptoir_kernel::Quantity::of(8, Unit::Piece),
             noun: Some("parts".to_string()),
         },
+        category_id: None,
+        icon: None,
         actor: comptoir_recipes::testing::contract::an_actor(),
     };
     let ports = CreateRecipePorts {

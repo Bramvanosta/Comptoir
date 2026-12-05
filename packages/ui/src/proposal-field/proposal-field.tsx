@@ -12,16 +12,26 @@ import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
 import { FilterChips, type FilterChipsProps } from "../filter-chips/filter-chips.tsx";
 import type { Icon } from "../icons.tsx";
 import { useLayer } from "../layer/layer.ts";
+import { Kbd } from "../marks/marks.tsx";
 import { revealInList, revealInWindow } from "../reveal/reveal.ts";
 import { valueAfterKey, Walk } from "../roving/roving.ts";
 
-/** What the field proposes: a name, what it is said to be under it, and its badge. */
+/**
+ * What the field proposes: a name, what it is said to be under it, its badge or a bare icon before
+ * it, and at its end a value (its price) or the keys that choose it.
+ */
 export type Proposal = {
   /** What tells the proposal apart from the others, given back when it is chosen. */
   readonly key: string;
   readonly label: string;
   readonly detail?: string;
   readonly badge?: { readonly colour: BadgeColour; readonly icon: Icon };
+  /** An icon drawn without a badge, for a proposal that is an action: the plus of a creation. */
+  readonly icon?: Icon;
+  /** What it is worth, at its end, muted: "3,20 € / kg". */
+  readonly value?: string;
+  /** The keys that choose it, at its end: "⏎". */
+  readonly keys?: string;
 };
 
 export type ProposalFieldProps = {
@@ -42,6 +52,10 @@ export type ProposalFieldProps = {
   readonly notice?: string;
   /** Chips that filter the proposals, above the list inside what drops. */
   readonly chips?: FilterChipsProps;
+  /** A muted line above the list, which says what it holds: "Aucune proposition". */
+  readonly heading?: string;
+  /** What the keys do, at the foot of what drops, muted: "↑ ↓ pour choisir". */
+  readonly hints?: readonly string[];
   /** The input, for a screen that gives it the focus back. */
   readonly ref?: Ref<HTMLInputElement>;
 };
@@ -57,11 +71,13 @@ const FIRST = "first";
 const NONE = "none";
 
 function ProposalShown({ proposal }: { readonly proposal: Proposal }): ReactElement {
+  const { badge, icon: Mark, value, keys } = proposal;
   return (
     <>
-      {proposal.badge === undefined ? null : (
-        <Badge colour={proposal.badge.colour} icon={proposal.badge.icon} size={BadgeSize.Small} />
+      {badge === undefined ? null : (
+        <Badge colour={badge.colour} icon={badge.icon} size={BadgeSize.Line} />
       )}
+      {Mark === undefined ? null : <Mark aria-hidden className="ui-proposal-mark" />}
       <span className="ui-proposal-text">
         <strong>{proposal.label}</strong>
         {proposal.detail === undefined ? null : (
@@ -71,6 +87,13 @@ function ProposalShown({ proposal }: { readonly proposal: Proposal }): ReactElem
           </>
         )}
       </span>
+      {value === undefined ? null : (
+        <>
+          {" "}
+          <span className="ui-proposal-value">{value}</span>
+        </>
+      )}
+      {keys === undefined ? null : <Kbd>{keys}</Kbd>}
     </>
   );
 }
@@ -102,6 +125,8 @@ export function ProposalField({
   status,
   notice,
   chips,
+  heading,
+  hints,
   ref,
 }: ProposalFieldProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
@@ -215,7 +240,7 @@ export function ProposalField({
     <fieldset className="ui-proposal-field" aria-label={label} onKeyDown={backToTheField}>
       <input
         ref={keepInput}
-        className="ui-input ui-proposal-input"
+        className="ui-input"
         role="combobox"
         aria-label={label}
         aria-autocomplete="list"
@@ -258,6 +283,7 @@ export function ProposalField({
         <div ref={layer.popup} className="ui-proposal-popup">
           {chips === undefined ? null : <FilterChips {...chips} />}
           {notice === undefined ? null : <p className="ui-proposal-notice">{notice}</p>}
+          {heading === undefined ? null : <p className="ui-proposal-heading">{heading}</p>}
           {/* A press in the list leaves the focus in the field, which holds the keys of the list. */}
           <div
             ref={list}
@@ -301,6 +327,16 @@ export function ProposalField({
               );
             })}
           </div>
+          {hints === undefined || hints.length === 0 ? null : (
+            <p className="ui-proposal-hints">
+              {hints.map((hint, index) => (
+                <span key={hint}>
+                  {index === 0 ? null : " "}
+                  {hint}
+                </span>
+              ))}
+            </p>
+          )}
         </div>
       ) : null}
       <p className="ui-proposal-status" aria-live="polite">

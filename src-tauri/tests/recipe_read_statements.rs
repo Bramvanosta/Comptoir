@@ -34,6 +34,8 @@ async fn a_recipe(recipes: &Recipes, name: &str) -> Uuid {
             name: name.to_string(),
             r#yield: kilogram(),
             yield_noun: None,
+            category_id: None,
+            icon: None,
         },
     )
     .await
@@ -92,6 +94,8 @@ async fn a_recipe_read_at_one_time_asks_as_many_statements_with_one_ingredient_a
                 unit: Unit::Kilogram,
                 piece_weight: None,
                 litre_weight: None,
+                icon: None,
+                first_offer: None,
             },
         )
         .await

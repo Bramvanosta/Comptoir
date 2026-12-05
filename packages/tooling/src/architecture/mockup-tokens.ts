@@ -1,8 +1,16 @@
 import { TOKENS_FILE, tokensDeclaredBy } from "./tokens-only.ts";
 
 export const MOCKUPS_FOLDER = "mockups";
-// The archive of the directions that were compared: it shows palettes that were not kept.
-export const ARCHIVED_MOCKUPS: readonly string[] = ["directions.html"];
+// The archive: the directions that were compared, which show palettes that were not kept, and the
+// mockups of M1, M2, IA1 and the brand, drawn on the tokens before Prune A, whose reference
+// replaces them (docs/design/prune-a/); each keeps the copy of the tokens it was validated on.
+export const ARCHIVED_MOCKUPS: readonly string[] = [
+  "directions.html",
+  "brand.html",
+  "m1.html",
+  "m2.html",
+  "ia1.html",
+];
 
 /**
  * A mockup is published as one file, so it cannot link the tokens file: it carries a copy of it

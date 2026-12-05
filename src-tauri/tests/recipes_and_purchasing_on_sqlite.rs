@@ -113,6 +113,8 @@ impl Composed {
                 quantity: of(1, Unit::Kilogram),
                 noun: None,
             },
+            category_id: None,
+            icon: None,
             actor: Actor::Person,
         };
         match create_recipe(ports, request).await {
@@ -237,6 +239,7 @@ impl Composed {
                 unit: None,
                 piece_weight: None,
                 litre_weight: None,
+                icon: None,
             },
             actor: Actor::Person,
         };
@@ -704,6 +707,12 @@ async fn cpt_07_2_ac4_names_what_uses_an_article_its_offer_then_its_recipes_each
     let mut expected =
         vec![json!({ "kind": "offer", "id": offer, "name": "Moulin exemple, sachet, 500 g" })];
     expected.extend(["Abricot", "Brioche", "Kouign", "Mousse", "zeste", "éclair"].map(as_a_recipe));
-    assert_eq!(uses, Ok(json!({ "uses": expected })));
-    assert_eq!(of_the_unused, Ok(json!({ "uses": [] })));
+    assert_eq!(
+        uses,
+        Ok(json!({ "uses": expected, "recipesShown": "6 recettes" }))
+    );
+    assert_eq!(
+        of_the_unused,
+        Ok(json!({ "uses": [], "recipesShown": "0 recette" }))
+    );
 }

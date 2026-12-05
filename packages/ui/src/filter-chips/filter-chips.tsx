@@ -34,7 +34,7 @@ function Chip({ value, label, count, badge, radioOf }: ChipProps): ReactElement 
       data-badged={badge === undefined ? undefined : ""}
     >
       {badge === undefined ? null : (
-        <Badge colour={badge.colour} icon={badge.icon} size={BadgeSize.Small} />
+        <Badge colour={badge.colour} icon={badge.icon} size={BadgeSize.Chip} />
       )}
       {label}
       {count === undefined ? null : <small className="ui-chip-count">{count}</small>}

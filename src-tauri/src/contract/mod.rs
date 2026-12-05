@@ -4,13 +4,17 @@
 //! of a route keeps its shape: its field names, the tags of its unions, a ratio as two texts.
 
 mod about;
+mod appearance;
 mod articles;
 mod assistant;
 mod categories;
 mod component_proposals;
 mod costs;
 mod error;
+mod exports;
+mod icons;
 mod journal;
+mod menus;
 mod offers;
 mod photo_reading;
 mod purchase_prices;
@@ -19,23 +23,27 @@ mod reading;
 mod recipe_draft;
 mod recipe_list;
 mod recipes;
+mod search;
 mod sheet;
+mod sidebar;
 mod steps;
 mod suppliers;
+mod updates;
 
 pub use about::About;
+pub use appearance::{Appearance, AppearanceSetting};
 pub use articles::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,
     ArticleOnItsPage, ArticleType, ArticleUnitPrice, ArticleUse, ArticleUseKind, ArticleUses,
-    Articles, Conversion, ListedArticle, MissingConversion, Named, NoUnitPriceKind,
-    NoUnitPriceReason, NotPriced, PackDoesNotConvert, PreferredOffer, Priced, ShownArticle,
-    ShownArticles, ShownPreferredOffer, ShownUnitPrice, ShownWeight, UsesAsAnIngredient,
-    UsesOfAnArticle,
+    Articles, Conversion, FirstOfferCreation, ListedArticle, MissingConversion, Named,
+    NoUnitPriceKind, NoUnitPriceReason, NotPriced, PackDoesNotConvert, PreferredOffer, Priced,
+    ShownArticle, ShownArticles, ShownPreferredOffer, ShownUnitPrice, ShownWeight,
+    UsesAsAnIngredient, UsesOfAnArticle,
 };
 pub use assistant::AssistantSettings;
 pub use categories::{
-    Categories, Category, CategoryChange, CategoryColour, CategoryCreation, CategoryIcon,
-    CategoryMove, CategoryNameAlreadyUsed, CategoryWithRecipes, RecipesByCategory,
+    Categories, Category, CategoryChange, CategoryColour, CategoryCreation, CategoryMove,
+    CategoryNameAlreadyUsed, CategoryWithRecipes, RecipesByCategory,
 };
 pub use component_proposals::{
     ComponentProposal, ComponentProposals, IngredientProposal, RecipeProposal,
@@ -46,12 +54,15 @@ pub use costs::{
     MissingOnItsPage, MissingPrice, NestedRecipeLine, PricedIngredientLine, PricedLineOnItsPage,
     RecipeCost, RecipeCostOnItsPage, RecipeCosts, ShareOfALine,
 };
-pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, sentence_of};
+pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
+pub use exports::LastExportShown;
+pub use icons::{FoundIcon, FoundIcons};
 pub use journal::{
-    JournalAction, JournalActor, JournalActors, JournalChange, JournalField, JournalNamesShown,
-    JournalObject, JournalObjectName, JournalPage, JournalQuery, JournalSaid, JournalSource,
-    ShownJournalChange, ShownJournalDay, ShownJournalPage,
+    ActorHue, CountedActor, JournalAction, JournalActor, JournalActors, JournalChange,
+    JournalField, JournalNamesShown, JournalObject, JournalObjectName, JournalPage, JournalQuery,
+    JournalSaid, JournalSource, ShownJournalChange, ShownJournalDay, ShownJournalPage,
 };
+pub use menus::{CategoryOffered, RecipeCardMenu, ScreenAction};
 pub use offers::{
     CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDifference,
     OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice, ShownOffer,
@@ -83,7 +94,9 @@ pub use recipes::{
     RecipeUses, RecipeWouldContainItself, Recipes, Step, StepAddition, StepChange, StepMove,
     StepTotals, Steps, UsesAsAComponent,
 };
+pub use search::{Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult, SearchResults};
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};
+pub use sidebar::{PurchasingInTheSidebar, RecipesInTheSidebar, Sidebar};
 pub use steps::{
     ApplianceOfAStep, StepOnItsPage, StepsOnItsPage, TimeOfAStep, TypedStepAddition,
     TypedStepChange,
@@ -92,3 +105,4 @@ pub use suppliers::{
     ListedSupplier, OfferOfSupplier, ShownSupplier, ShownSuppliers, Supplier, SupplierChange,
     SupplierCreation, SupplierInUse, SupplierNameAlreadyUsed, Suppliers,
 };
+pub use updates::{ReadyUpdate, UpdateStatusShown, UpdatesShown};

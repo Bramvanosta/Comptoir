@@ -397,6 +397,46 @@ pub async fn replaces_every_field_of_an_article_then_removes_both_weights_and_re
     assert_eq!(find(&harness, syrup.id()).await, Some(unweighed));
 }
 
+/// CPT-25.7 AC2 and AC3: keeps the icon of an article, and the icon of its replacement, read by
+/// every read.
+pub async fn keeps_the_icon_of_an_article_and_of_its_replacement_read_by_every_read<
+    H: PurchasingHarness,
+>() {
+    let harness = harness::<H>().await;
+    let lemon = an_article()
+        .with_id(id(0x127))
+        .named("Citron exemple")
+        .with_icon("citron")
+        .build();
+    let buttered = an_article()
+        .with_id(lemon.id())
+        .named("Citron exemple")
+        .with_icon("beurre")
+        .build();
+    add(&harness, &lemon).await;
+    let added = find(&harness, lemon.id()).await.map(|a| a.icon().as_str());
+
+    replace(&harness, &buttered).await;
+
+    assert_eq!(added, Some("citron"));
+    let icon = |article: Option<Article>| article.map(|a| a.icon().as_str());
+    assert_eq!(icon(find(&harness, lemon.id()).await), Some("beurre"));
+    assert_eq!(
+        icon(find_named(&harness, "citron EXEMPLE").await),
+        Some("beurre")
+    );
+    let listed = read(harness.unit().list_articles().await, "the list");
+    assert_eq!(
+        icon(listed.into_iter().find(|a| a.id() == lemon.id())),
+        Some("beurre")
+    );
+    let by_id = read(
+        harness.unit().find_articles_by_ids(&[lemon.id()]).await,
+        "the articles by identifier",
+    );
+    assert_eq!(icon(by_id.into_iter().next()), Some("beurre"));
+}
+
 /// CPT-06.2 AC3: keeps the weight of a piece set on an article dosed in grams, read for its change.
 pub async fn keeps_the_weight_of_a_piece_set_on_an_article_dosed_in_grams_read_for_its_change<
     H: PurchasingHarness,
@@ -663,6 +703,7 @@ fn create<'a, H: PurchasingHarness>(
             unit: Unit::Gram,
             piece_weight: None,
             litre_weight: None,
+            icon: None,
             actor: an_actor(),
         },
     )
@@ -783,6 +824,7 @@ pub async fn keeps_the_article_and_the_entry_of_each_write_together_created_chan
                     FieldChange::created("unit", json!("gram")),
                     FieldChange::created("pieceWeight", Value::Null),
                     FieldChange::created("litreWeight", Value::Null),
+                    FieldChange::created("icon", json!("egg")),
                 ],
             ),
             entry(
@@ -805,6 +847,7 @@ pub async fn keeps_the_article_and_the_entry_of_each_write_together_created_chan
                     FieldChange::deleted("unit", json!("gram")),
                     FieldChange::deleted("pieceWeight", grams_as_journaled(60)),
                     FieldChange::deleted("litreWeight", Value::Null),
+                    FieldChange::deleted("icon", json!("egg")),
                 ],
             ),
         ]
@@ -969,6 +1012,7 @@ macro_rules! articles_contract {
             refuses_to_replace_an_article_by_one_whose_name_another_article_has_and_keeps_both,
             replaces_an_article_by_one_that_has_its_own_name_in_another_letter_case,
             replaces_every_field_of_an_article_then_removes_both_weights_and_reads_it_back_whole,
+            keeps_the_icon_of_an_article_and_of_its_replacement_read_by_every_read,
             keeps_the_weight_of_a_piece_set_on_an_article_dosed_in_grams_read_for_its_change,
             says_that_no_article_has_the_identifier_of_a_replacement_reads_none_for_a_change_and_keeps_nothing,
             removes_an_article_which_leaves_the_list_and_says_that_it_removed_none_the_second_time,

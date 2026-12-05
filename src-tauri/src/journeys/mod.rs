@@ -31,6 +31,7 @@ use crate::commands::PhotoReader;
 use crate::journal::Journal;
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
+use crate::updates::UpdatesInBackground;
 
 pub use crate::adapters::{DayWithoutNoon, ShellTime};
 pub use assistant::{
@@ -55,6 +56,8 @@ pub struct Shell {
     pub key_check: JourneysKeyCheck,
     /// The reading of a photo, without `sips` nor the provider.
     pub photos: PhotoReader<JourneysPreparation, JourneysSheetReading>,
+    /// The updates of the application, which a journey never checks: no feed is read.
+    pub updates: UpdatesInBackground,
 }
 
 impl Shell {
@@ -93,6 +96,10 @@ impl Shell {
             keys: JourneysKeyStore::default(),
             key_check: JourneysKeyCheck,
             photos: PhotoReader::new(JourneysPreparation, JourneysSheetReading),
+            updates: UpdatesInBackground::new(
+                semver::Version::parse(env!("CARGO_PKG_VERSION"))
+                    .unwrap_or_else(|_| semver::Version::new(0, 0, 0)),
+            ),
         })
     }
 }

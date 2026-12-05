@@ -6,8 +6,8 @@ import { decodePng, differenceBetween, encodePng, type Image } from "./png.ts";
 
 // The background of the page of the gallery, the token --bg, which surrounds every view, and the
 // green of the text of a tag, the token --good.
-const BACKGROUND = [251, 243, 240, 255];
-const GOOD = [31, 122, 85, 255];
+const BACKGROUND = [251, 244, 241, 255];
+const GOOD = [25, 112, 77, 255];
 const RED = [255, 0, 0, 255];
 
 function pixelAt({ width, rgba }: Image, x: number, y: number): number[] {
