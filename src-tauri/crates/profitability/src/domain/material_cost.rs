@@ -395,7 +395,7 @@ pub(crate) fn reason_of(missing: MissingCost) -> MissingItemReason {
 }
 
 /// The cost of one of the reference quantity of a yield, for a total.
-fn per_unit_of(recipe: &RecipeToCost, total: &Amount) -> Result<UnitPrice, CostFault> {
+pub(crate) fn per_unit_of(recipe: &RecipeToCost, total: &Amount) -> Result<UnitPrice, CostFault> {
     let reference = recipe.r#yield.unit().reference_quantity();
     recipe
         .r#yield
