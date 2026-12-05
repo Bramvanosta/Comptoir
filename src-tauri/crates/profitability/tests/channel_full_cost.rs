@@ -201,7 +201,10 @@ fn the_entremets_box() -> (ArticleToSell, ArticleToCost) {
             id: the_entremets_box_id(),
             name,
             price: Err(NoUnitPriceReason::NoOffer),
+            priced_on: None,
+            offers: Vec::new(),
             conversions: Vec::new(),
+            variants: Vec::new(),
         },
     )
 }
