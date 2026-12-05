@@ -54,8 +54,10 @@
   align-items: start;
 }
 
-/* Prune A's paper of the sheet: the name of its file above it, as a label, then the photo on the
-   sunken ground, a hairline around it, turned a little as a sheet put down. */
+/* Prune A's paper of the sheet: the photo on the sunken ground, a hairline around it, turned a
+   little as a sheet put down, its top on the top of what the reading says beside it; then the
+   name of its file, as a label, and "Changer de photo" under it (decided by Bram at the
+   acceptance of 0.1.0-rc.5, entry 15; the mockup 25.23 puts the name above). */
 .photo-sheet {
   margin: 0;
 }
@@ -65,7 +67,7 @@
   justify-content: space-between;
   align-items: center;
   min-height: 22px;
-  margin-bottom: var(--space-8);
+  margin-top: var(--space-12);
   overflow-wrap: break-word;
 }
 

@@ -763,3 +763,10 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: Keep the fields of the line in their place, as every line does (CPT-07.6), and the material cost of D0 above "Prix anciens"; the part "Prix anciens" is the one the mockup draws.
 - Mockup: assets/rc5/Prix-ancien-recette.png
 - Built: evidence/rc5/recipe-editing-old-prices-light-1280.png
+
+### G-rc5-4
+- Ticket: Recette rc.5, entry 15
+- Gap: The mockup 25.23 writes the name of the file above the photo; the photo then stands lower than the frame of the reading beside it.
+- Followed: The photo on the top of the frame of the reading, its name and "Changer de photo" under it, as Bram asked at the acceptance of 0.1.0-rc.5.
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/rc5/recipe-photo-name-under-light-1280.png
