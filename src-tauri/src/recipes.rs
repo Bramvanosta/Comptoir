@@ -193,6 +193,11 @@ impl<'a, R> AppliancesOfProfitability<'a, R> {
     pub fn new(reading: &'a R) -> Self {
         Self { reading }
     }
+
+    /// What the appliances are read with outside any unit, as Profitability reads them.
+    pub fn reading(&self) -> &'a R {
+        self.reading
+    }
 }
 
 impl<R> Clone for AppliancesOfProfitability<'_, R> {

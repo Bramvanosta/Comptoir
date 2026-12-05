@@ -38,10 +38,10 @@ impl<P, R> PhotoReader<P, R> {
 /// Bytes that are not base 64 are refused on `photo`. With no key kept the reading is off: it
 /// fails `key_missing` at once and nothing is sent. The articles and the recipes the draft is
 /// matched to are read here, before the reading runs off the thread of the window.
-pub async fn start_photo_reading_inner<K, P, R, A, S, I, E>(
+pub async fn start_photo_reading_inner<K, P, R, A, S, I, V, E>(
     reader: &PhotoReader<P, R>,
     keys: &K,
-    ports: &CostsPorts<'_, A, S, I>,
+    ports: &CostsPorts<'_, A, S, I, V>,
     photo: PhotoGiven,
 ) -> Result<PhotoReading, ErrorDto>
 where

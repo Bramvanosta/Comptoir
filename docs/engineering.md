@@ -1489,7 +1489,7 @@ identifier (`applianceId`) or by a name (`appliance`), and every step answered c
 
 Since CPT-11.3 `comptoir-profitability` computes the working time of the reference batch of a
 recipe and its labour cost (`domain/labour_cost.rs`). A recipe to cost carries the times of its
-steps in their order (`StepToCost`: the working time, the appliance by its identifier or a name
+steps in their order (`StepToCost`: the working time, the appliance of the venue or a name
 without an appliance, with its time), read through the expanded reads of Recipes, whose ports
 carry the steps of every recipe read (two statements on SQLite whatever the number of recipes).
 `working_times_of` gives each recipe its own working time plus, per component holding a recipe,
@@ -1501,6 +1501,19 @@ day, with the labour switch (`Labour::Included`, `Labour::LeftOut`): incomplete 
 at all (`LabourCause::NoWorkingTime`, whether labour is included or not) and for the rate missing
 while labour is included (`LabourCause::MissingSetting`). No use case reads it yet: the full cost
 is CPT-14.1.
+
+Since CPT-11.4 a step's appliance reaches the recipes to cost as the appliance of Profitability
+itself, its power and its utilisation with it (`ApplianceOfAStepToCost::Appliance(Appliance)`):
+the app crate reads every appliance from Profitability's own store after the recipes, in one read
+and only when a step uses one (`CostsPorts::appliances`, which `CostsPorts::of` takes where
+Recipes reads the appliances of its steps). `energies_of` gives each recipe the kWh of each own
+step using an appliance (`StepEnergy`, its power times its time in hours times its utilisation)
+plus, per component holding a recipe, that recipe's energy times the quantity used over its yield
+(`EnergyFromABase`), exact, with the steps whose appliance is a name without an appliance left
+out and named (`StepWithoutAnAppliance`, its own and its bases'). `energy_cost_of` values it at
+the price of the kWh of a day, or that price missing that day: incomplete for each step left out
+(`EnergyCause::NameWithoutAnAppliance`) and for the price missing (`EnergyCause::MissingSetting`).
+No use case reads it yet: the full cost is CPT-14.1.
 
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the

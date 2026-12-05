@@ -1,4 +1,4 @@
-//! What the tests of the material cost and of the labour cost share: the builders of a recipe, a
+//! What the tests of the material cost, of the labour cost and of the energy cost share: the builders of a recipe, a
 //! component, a step and an article to cost, valid by default and changed by one call, and the amounts, quantities, conversions and
 //! unit prices an example writes. Identifiers and names are examples.
 
@@ -6,8 +6,9 @@ pub mod example_set;
 
 use comptoir_kernel::{Amount, Conversion, Duration, Quantity, Ratio, Unit, UnitPrice};
 use comptoir_profitability::{
-    ArticleId, ArticlePrice, ArticleToCost, ComponentId, ComponentToCost, IngredientToCost,
-    NestedRecipeToCost, NoUnitPriceReason, RecipeId, RecipeToCost, StepToCost,
+    Appliance, ApplianceOfAStepToCost, ArticleId, ArticlePrice, ArticleToCost, ComponentId,
+    ComponentToCost, IngredientToCost, NestedRecipeToCost, NoUnitPriceReason, RecipeId,
+    RecipeToCost, StepApplianceToCost, StepToCost,
 };
 use uuid::Uuid;
 
@@ -217,6 +218,32 @@ impl RecipeToCostBuilder {
         self.0.steps.push(StepToCost {
             working_time,
             appliance: None,
+        });
+        self
+    }
+
+    /// A step using the appliance for a time in minutes, without a working time, after those given
+    /// before.
+    pub fn using(self, appliance: &Appliance, minutes: i64) -> Self {
+        self.with_a_step_of(
+            ApplianceOfAStepToCost::Appliance(appliance.clone()),
+            minutes,
+        )
+    }
+
+    /// A step whose appliance is a name without an appliance, for a time in minutes, without a
+    /// working time, after those given before.
+    pub fn naming(self, name: &str, minutes: i64) -> Self {
+        let name = ApplianceOfAStepToCost::NameWithoutAnAppliance(name.to_string());
+        self.with_a_step_of(name, minutes)
+    }
+
+    fn with_a_step_of(mut self, appliance: ApplianceOfAStepToCost, minutes: i64) -> Self {
+        let time = Duration::of_minutes(minutes, "the time of an appliance")
+            .unwrap_or_else(|refusal| panic!("{}", refusal.message));
+        self.0.steps.push(StepToCost {
+            working_time: None,
+            appliance: Some(StepApplianceToCost { appliance, time }),
         });
         self
     }

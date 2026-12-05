@@ -11,9 +11,9 @@ use comptoir_kernel::{
     shown_amount, shown_by_reference_unit, shown_share, shown_unit_price_amount,
 };
 use comptoir_profitability::{
-    self as profitability, CostReadFailure, MaterialCost, MissingCost, MissingItemReason,
-    NamedToCost, NoUnitPriceReason as LineNoUnitPriceReason, ReadRecipeCostOutcome,
-    RecipeCostPorts, list_recipe_costs, read_recipe_cost,
+    self as profitability, ApplianceReading, CostReadFailure, MaterialCost, MissingCost,
+    MissingItemReason, NamedToCost, NoUnitPriceReason as LineNoUnitPriceReason,
+    ReadRecipeCostOutcome, RecipeCostPorts, list_recipe_costs, read_recipe_cost,
 };
 use comptoir_purchasing::{ArticleReading, OfferReading};
 use comptoir_recipes::{IngredientReading, RecipeReading};
@@ -31,14 +31,15 @@ use crate::profitability::CostsPorts;
 /// The material cost of the recipe that has the identifier at the unit prices of today at the
 /// venue: each line, the total of the batch, the cost per unit of its yield, and what it misses
 /// with its path through the recipes it nests.
-pub async fn read_recipe_cost_inner<P, R, I, E>(
-    ports: &CostsPorts<'_, P, R, I>,
+pub async fn read_recipe_cost_inner<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
     id: Uuid,
 ) -> Result<RecipeCost, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E>,
     I: IngredientReading<Error = E>,
+    V: ApplianceReading<Error = E>,
     E: Display,
 {
     Ok(recipe_cost_of(material_cost(ports, id).await?.as_ref()))
@@ -47,28 +48,30 @@ where
 /// The material cost of the recipe that has the identifier as its page shows it, every value
 /// written: the total, the cost per unit and its reference quantity, each line's cost and share
 /// with where its part of the bar is drawn, and what it misses.
-pub async fn read_recipe_cost_on_its_page_inner<P, R, I, E>(
-    ports: &CostsPorts<'_, P, R, I>,
+pub async fn read_recipe_cost_on_its_page_inner<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
     id: Uuid,
 ) -> Result<RecipeCostOnItsPage, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E>,
     I: IngredientReading<Error = E>,
+    V: ApplianceReading<Error = E>,
     E: Display,
 {
     Ok(cost_on_its_page(material_cost(ports, id).await?.as_ref()))
 }
 
 /// The material cost of the recipe that has the identifier, or the refusal of one no recipe has.
-async fn material_cost<P, R, I, E>(
-    ports: &CostsPorts<'_, P, R, I>,
+async fn material_cost<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
     id: Uuid,
 ) -> Result<Arc<MaterialCost>, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E>,
     I: IngredientReading<Error = E>,
+    V: ApplianceReading<Error = E>,
     E: Display,
 {
     let (recipes, articles) = (ports.recipes_to_cost(), ports.articles_to_cost());
@@ -90,13 +93,14 @@ where
 
 /// The material cost of every recipe at the unit prices of today at the venue, each as the cost
 /// of one recipe answers it.
-pub async fn list_recipe_costs_inner<P, R, I, E>(
-    ports: &CostsPorts<'_, P, R, I>,
+pub async fn list_recipe_costs_inner<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
 ) -> Result<RecipeCosts, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E>,
     I: IngredientReading<Error = E>,
+    V: ApplianceReading<Error = E>,
     E: Display,
 {
     let (recipes, articles) = (ports.recipes_to_cost(), ports.articles_to_cost());
