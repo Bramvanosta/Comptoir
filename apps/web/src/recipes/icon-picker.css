@@ -1,17 +1,13 @@
-/* The popover of the badge of a recipe or an article: its title, as the popover of the category
-   draws it (`popHead`), then the field and the grid of the catalogue, Prune A's `IconGrid`, eight
-   tiles to a row, never wider than the room the popover has. */
+/* The popover of the badge of a recipe or an article: its title, as a popover on the material of
+   the menu says it, then the field and the compact grid of the catalogue, nine to a row, as wide
+   as the popover of the category, never wider than the room the popover has. */
 .icon-picker-title {
-  margin: 0 0 var(--space-4);
-  font-family: var(--title-section-family);
-  font-weight: var(--title-section-weight);
-  font-size: var(--title-section-size);
-  line-height: var(--title-section-leading);
-  letter-spacing: var(--title-section-tracking);
+  margin: 0;
+  font-weight: 600;
 }
 
 .icon-picker-grid {
-  width: 728px;
+  width: 330px;
   max-width: 100%;
 }
 

@@ -57,7 +57,7 @@ pub use costs::{
     list_recipe_costs_inner, read_recipe_cost_inner, read_recipe_cost_on_its_page_inner,
 };
 pub use exports::read_last_export_inner;
-pub use icons::{ICONS_PROPOSED, search_icons_inner};
+pub use icons::search_icons_inner;
 pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inner};
 pub use menus::{enable_menu_items_inner, open_recipe_card_menu_inner};
 pub use offers::{

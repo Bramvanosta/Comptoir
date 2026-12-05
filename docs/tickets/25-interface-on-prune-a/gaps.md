@@ -412,7 +412,7 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 ### G-25.24-1
 - Ticket: CPT-25.24
 - Gap: The popover of the icon is 760 wide, to hold a row of eight tiles, where the category popover is 340; in Articles it is pushed left to stay in the window and covers part of the table.
-- Followed: Prune A's IconGrid of eight tiles to a row, under the badge, kept inside the window.
+- Followed: Prune A's IconGrid of eight tiles to a row, under the badge, kept inside the window. Closed at the acceptance of 0.1.0-rc.5: Bram asked for the compact grid of the emoji picker of macOS, nine badges of 28 to a row with no tile and no name under them, each named under the pointer, the whole catalogue scrolled after the icons of the name, in a popover 330 wide.
 - Mockup: assets/25.18/mockup-recipe-editing-category-light-1280.png
 - Built: evidence/25.24/articles-list-icon-light-1280.png
 

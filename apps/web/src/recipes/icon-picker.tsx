@@ -4,6 +4,7 @@ import {
   type Icon,
   type IconChoice,
   IconSearch,
+  IconSearchLook,
   iconChoiceOf,
   Popover,
   TriggerLook,
@@ -30,25 +31,21 @@ export async function iconsProposed(text: string): Promise<readonly IconChoice[]
   }
 }
 
-/** How many icons the grid shows: one row. */
+/** How many icons the creation of a category offers: one row. */
 export const ICONS_SHOWN = 8;
 
 /**
  * The search of the grid of an object: what is typed, or while nothing is, the object's name,
- * whose icons come first, the first of the catalogue after them up to a row.
+ * whose icons come first, then every other icon of the catalogue.
  */
 export function searchOfAnObject(name: string): (typed: string) => Promise<readonly IconChoice[]> {
   return async (typed) => {
     if (typed.trim() !== "") {
       return iconsProposed(typed);
     }
-    const ofTheName = await iconsProposed(name);
-    if (ofTheName.length >= ICONS_SHOWN) {
-      return ofTheName;
-    }
-    const first = await iconsProposed("");
+    const [ofTheName, every] = await Promise.all([iconsProposed(name), iconsProposed("")]);
     const kept = new Set(ofTheName.map(({ key }) => key));
-    return [...ofTheName, ...first.filter(({ key }) => !kept.has(key))].slice(0, ICONS_SHOWN);
+    return [...ofTheName, ...every.filter(({ key }) => !kept.has(key))];
   };
 }
 
@@ -71,8 +68,9 @@ export type IconPickerProps = {
 
 /**
  * The badge of a recipe or an article, which opens the grid of the catalogue under its title: a
- * field whose text the core searches, the object's name while nothing is typed, and the eight
- * icons it proposes, Prune A's `IconGrid`, the object's own marked and highlighted. A
+ * field whose text the core searches, the object's name while nothing is typed, and the icons it
+ * proposes in the compact grid of the emoji picker of macOS, scrolled, each named under the
+ * pointer, the object's own marked and highlighted. A
  * click on an icon, or Return on the one highlighted, writes it through the core and closes the
  * popover, the focus back on the badge; a refusal is said in the popover, which stays open.
  */
@@ -132,6 +130,7 @@ export function IconPicker({
           search={search}
           onChoose={(key) => void choose(key)}
           current={icon}
+          look={IconSearchLook.Compact}
           nothingFound={t("icons.nothingFound")}
         />
       </div>

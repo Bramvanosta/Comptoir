@@ -54,10 +54,18 @@ export function hueOfIcon(key: string, otherwise: BadgeColour): BadgeColour {
 }
 
 /** How many tiles a row of the grid holds. */
-export const IconColumns = { Six: "6", Eight: "8" } as const;
+export const IconColumns = { Six: "6", Eight: "8", Nine: "9" } as const;
 export type IconColumns = (typeof IconColumns)[keyof typeof IconColumns];
 
-const COUNT_OF_COLUMNS: Readonly<Record<IconColumns, number>> = { "6": 6, "8": 8 };
+const COUNT_OF_COLUMNS: Readonly<Record<IconColumns, number>> = { "6": 6, "8": 8, "9": 9 };
+
+/**
+ * How the icons of a search are drawn: Prune A's tiles, each with its name and its key, or the
+ * compact grid of the emoji picker of macOS, small icons in their hue, nine to a row, scrolled,
+ * each named under the pointer and to assistive technology.
+ */
+export const IconSearchLook = { Tiles: "tiles", Compact: "compact" } as const;
+export type IconSearchLook = (typeof IconSearchLook)[keyof typeof IconSearchLook];
 
 type TileProps = {
   readonly icon: IconChoice;
@@ -96,6 +104,39 @@ export function IconTile({
   );
 }
 
+/** An icon of the compact grid: its badge alone, its name said under the pointer. */
+function IconCell({
+  icon,
+  id,
+  isHighlighted,
+  isCurrent,
+  onChoose,
+}: Required<Pick<TileProps, "id" | "isHighlighted" | "isCurrent" | "onChoose">> & {
+  readonly icon: IconChoice;
+}): ReactElement {
+  return (
+    <div
+      className="ui-icon-cell"
+      aria-current={isCurrent ? "true" : undefined}
+      title={icon.name}
+      data-icon-holder=""
+      data-highlighted={isHighlighted ? "" : undefined}
+      data-current={isCurrent ? "" : undefined}
+      {...{
+        id,
+        role: "option",
+        "aria-selected": isHighlighted,
+        "aria-label": icon.name,
+        onClick: onChoose,
+      }}
+    >
+      <span aria-hidden className="ui-badge" data-colour={icon.hue} data-size={BadgeSize.Line}>
+        <Drawn name={icon.key} />
+      </span>
+    </div>
+  );
+}
+
 export type IconGridProps = {
   readonly columns?: IconColumns;
   readonly children: ReactNode;
@@ -119,6 +160,7 @@ export type IconSearchProps = {
   readonly search: (typed: string) => Promise<readonly IconChoice[]>;
   readonly onChoose: (key: IconName) => void;
   readonly columns?: IconColumns;
+  readonly look?: IconSearchLook;
   /**
    * The key of the icon its object has: drawn as selected, and the tile highlighted when the search
    * answers it; the first tile otherwise.
@@ -145,7 +187,8 @@ export function IconSearch({
   gridLabel,
   search,
   onChoose,
-  columns = IconColumns.Eight,
+  columns: columnsAsked,
+  look = IconSearchLook.Tiles,
   current,
   nothingFound,
 }: IconSearchProps): ReactElement {
@@ -172,6 +215,8 @@ export function IconSearch({
     };
   }, [search, typed, current]);
 
+  const columns =
+    columnsAsked ?? (look === IconSearchLook.Compact ? IconColumns.Nine : IconColumns.Eight);
   const optionId = (index: number): string => `${id}-${index}`;
   const shown = answered ?? [];
   const chosen = shown[highlighted];
@@ -193,7 +238,7 @@ export function IconSearch({
   }
 
   return (
-    <div className="ui-icon-search">
+    <div className="ui-icon-search" data-look={look}>
       <SearchField
         label={label}
         value={typed}
@@ -213,16 +258,27 @@ export function IconSearch({
         // An answer without an icon: the sentence that says so takes the grid's place.
         hidden={answered?.length === 0}
       >
-        {shown.map((icon, index) => (
-          <IconTile
-            key={icon.key}
-            icon={icon}
-            id={optionId(index)}
-            isHighlighted={index === highlighted}
-            isCurrent={icon.key === current}
-            onChoose={() => onChoose(icon.key)}
-          />
-        ))}
+        {shown.map((icon, index) =>
+          look === IconSearchLook.Compact ? (
+            <IconCell
+              key={icon.key}
+              icon={icon}
+              id={optionId(index)}
+              isHighlighted={index === highlighted}
+              isCurrent={icon.key === current}
+              onChoose={() => onChoose(icon.key)}
+            />
+          ) : (
+            <IconTile
+              key={icon.key}
+              icon={icon}
+              id={optionId(index)}
+              isHighlighted={index === highlighted}
+              isCurrent={icon.key === current}
+              onChoose={() => onChoose(icon.key)}
+            />
+          ),
+        )}
       </div>
       {answered?.length === 0 ? <p className="ui-icon-search-none">{nothingFound}</p> : null}
     </div>

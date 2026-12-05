@@ -121,7 +121,7 @@ export const commands = {
 	 *  logged.
 	 */
 	openRecipeCardMenu: (menu: RecipeCardMenu, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_recipe_card_menu", { menu }, options)),
-	/**  The icons of the catalogue a text finds, eight at most. */
+	/**  The icons of the catalogue a text finds. */
 	searchIcons: (text: string, options?: InvokeOptions) => typedError<FoundIcons, ErrorDto>(__TAURI_INVOKE("search_icons", { text }, options)),
 	/**  One recipe as its page shows it, its yield, its batch and its components written. */
 	readRecipe: (id: string, options?: InvokeOptions) => typedError<RecipeOnItsPage, ErrorDto>(__TAURI_INVOKE("read_recipe", { id }, options)),

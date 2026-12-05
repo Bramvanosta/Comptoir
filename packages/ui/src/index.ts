@@ -66,6 +66,7 @@ export {
   hueOfIcon,
   type IconChoice,
   IconColumns,
+  IconSearchLook,
   IconGrid,
   type IconGridProps,
   IconSearch,
