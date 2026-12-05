@@ -58,8 +58,9 @@ const PIXELS_TOLERATED: Readonly<Record<string, number>> = {
  * failure, leaves the expected, actual and difference images; it does not count a pixel it takes
  * for anti-aliasing, whatever its threshold, so the decoded pixels are compared after it. A run
  * that updates the references rewrites the one of a view whose pixels differ and leaves the
- * others as they are. A view of `PIXELS_TOLERATED` may differ by its few pixels, and is then left
- * as it is. Does nothing on a developer's machine, which draws other pixels.
+ * others as they are. A view of `PIXELS_TOLERATED` may differ by its few pixels, in both
+ * comparisons, and is then left as it is. Does nothing on a developer's machine, which draws
+ * other pixels.
  */
 export async function expectToMatchItsReference(shown: Locator, view: ViewName): Promise<void> {
   const use = referencesUse();
@@ -73,7 +74,9 @@ export async function expectToMatchItsReference(shown: Locator, view: ViewName):
     throw new Error(`The view ${name} has no reference: ${nameOfReference(view)} does not exist.`);
   }
   try {
-    await expect(shown).toHaveScreenshot(nameOfReference(view));
+    await expect(shown).toHaveScreenshot(nameOfReference(view), {
+      maxDiffPixels: PIXELS_TOLERATED[name] ?? 0,
+    });
   } catch (error) {
     await sayWhatToDo();
     throw error;
