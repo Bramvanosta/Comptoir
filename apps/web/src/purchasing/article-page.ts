@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useDataChanged } from "../data/data-changed.ts";
 import type * as Bindings from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 
@@ -131,6 +132,24 @@ export function useArticlePage(id: string): ArticlePageState {
     show({ offers });
     return { outcome: ReadAgain.Read, offers };
   }
+
+  // What the database holds changed, an assistant's write: the article and its offers are read
+  // again, a read asked later superseding it.
+  useDataChanged(() => {
+    if (page.status !== PageStatus.Shown) {
+      return;
+    }
+    reads.current += 1;
+    const read = reads.current;
+    void askForArticle(id).then(
+      (asked) => {
+        if (read === reads.current && asked.status === PageStatus.Shown) {
+          setPage(asked);
+        }
+      },
+      () => undefined,
+    );
+  });
 
   return {
     page,

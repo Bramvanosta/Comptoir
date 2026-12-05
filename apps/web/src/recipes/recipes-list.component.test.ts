@@ -286,6 +286,24 @@ test("CPT-07.5 AC1: a card opens the page of its recipe", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(PARIS_BREST.name);
 });
 
+test("Recette rc.5, entry 33: once the database changed, an assistant's write, the list and the sidebar are read again without a gesture", async ({
+  page,
+}) => {
+  const firstRead = answerTheRecipes(page, OF_THE_MOCKUP);
+  await openTheRecipes(page, "data-changed");
+  await expect(cardsOf(page, "Choux")).toHaveCount(1);
+  const renamed: ShownRecipes = JSON.parse(
+    JSON.stringify(OF_THE_MOCKUP).replaceAll(PARIS_BREST.name, "Paris-brest praliné"),
+  );
+  const readAgain = answerTheRecipes(page, renamed);
+
+  await page.evaluate(() => window.dispatchEvent(new Event("comptoir:data-changed")));
+
+  await expect(cardsOf(page, "Choux")).toContainText(["Paris-brest praliné"]);
+  expect(firstRead.length).toBeGreaterThan(0);
+  expect(readAgain.length).toBe(1);
+});
+
 test("CPT-07.5 AC3, CPT-25.16: the card of a recipe whose cost is incomplete says incomplet, and at its foot what its cost is at least and what it misses", async ({
   page,
 }) => {

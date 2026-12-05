@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useDataChanged } from "../data/data-changed.ts";
 import type * as Bindings from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import type { Category } from "./listed-recipes.ts";
@@ -240,6 +241,13 @@ export function useRecipePage(id: string) {
     },
     [keepInTheRecipe, readTheRecipeAgain],
   );
+
+  // What the database holds changed, an assistant's write: the recipe and its cost are read again.
+  useDataChanged(() => {
+    if (page.status === PageStatus.Shown) {
+      void readTheRecipeAgain();
+    }
+  });
 
   return {
     page,

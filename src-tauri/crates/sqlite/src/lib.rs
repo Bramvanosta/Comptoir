@@ -17,6 +17,7 @@
 //! was. The database, its journal and its backups are readable by their owner alone: other
 //! accounts of the machine have no business reading the tea room's data.
 
+mod data_watch;
 mod export;
 mod held;
 mod import;
@@ -32,6 +33,7 @@ pub mod test_database;
 pub mod testing;
 mod write_unit;
 
+pub use data_watch::DataWatch;
 pub use export::{EXPORT_FORMAT, ExportError};
 pub use held::{HeldAt, HeldData, HeldRow};
 pub use import::{CheckedExport, HeldCounts, ImportError, Replaced, SchemaObject};
