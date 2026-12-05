@@ -9,7 +9,7 @@ use super::reading::present;
 use super::recipes::ListedRecipe;
 
 /// The colour of a category, one of its set, named after the colour: the interface draws it with
-/// the token of the same name (`--cat-gold` for `gold`).
+/// the token of the same name (`--hue-gold` for `gold`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum CategoryColour {

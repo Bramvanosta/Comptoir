@@ -1,54 +1,59 @@
-/* A row of options joined in one frame, of which one is chosen: the mockup's `.tabs`, which draws
-   both the tabs (Achats) and the mode switch (Fiche technique, Édition). The Tabs mark the chosen
-   option `data-active`, the two-way switch `data-checked`.
-
-   The mockup's frame clips its options (`overflow: hidden`), which would clip the focus ring of an
-   option too: here each option draws its part of the frame, the outer edges only, so that the ring
-   is drawn whole around the option that holds the focus. The edges are found by type: the options
-   are the buttons of the frame, and nothing else is. */
+/* Prune A's `Segmented`: options on a track, the chosen one on a raised thumb. It draws the
+   switch of a few ways (`Segmented`, `TwoWaySwitch`), which marks its chosen option
+   `data-checked`, and the tabs (Achats), which mark theirs `data-active`; each keeps its role. */
 .ui-segmented {
+  box-sizing: border-box;
   display: inline-flex;
+  flex: none;
+  height: var(--size-control);
+  padding: 2px;
+  border-radius: var(--radius-8);
+  background: var(--track);
 }
 
 .ui-segment {
   box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
   margin: 0;
-  padding: var(--space-8) var(--space-16);
-  border: 1px solid var(--line-strong);
-  border-right-width: 0;
-  border-left-width: 0;
-  border-radius: 0;
-  background: var(--surface);
-  color: var(--muted);
+  padding: 0 var(--space-12);
+  border: 0;
+  border-radius: var(--radius-6);
+  background: transparent;
+  color: var(--fg);
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: default;
 }
 
-.ui-segment:first-of-type {
-  border-left-width: 1px;
-  border-radius: var(--radius-10) 0 0 var(--radius-10);
+/* The gap between two options, a margin: Safari 13.1 has no gap in a flex container. */
+.ui-segment + .ui-segment {
+  margin-left: 2px;
 }
 
-.ui-segment:last-of-type {
-  border-right-width: 1px;
-  border-radius: 0 var(--radius-10) var(--radius-10) 0;
-}
-
-/* A hover only where a pointer hovers, and on an option that is not chosen. The mockup does not
-   draw it: the soft accent, as the filter chips have it. */
-@media (hover: hover) {
-  .ui-segment:not([data-active], [data-checked]):hover {
-    background: var(--selected);
-    color: var(--fg);
-  }
+.ui-segment > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-right: var(--space-6);
 }
 
 .ui-segment[data-active],
 .ui-segment[data-checked] {
-  background: var(--fg);
-  color: var(--surface);
+  background: var(--track-thumb);
+  box-shadow: var(--shadow-thumb);
+  font-weight: 600;
+}
+
+.ui-segmented[data-size="small"] {
+  height: var(--size-control-small);
+  font-size: var(--caption-size);
+}
+
+.ui-segmented[data-size="small"] > .ui-segment {
+  padding: 0 var(--space-10);
+  border-radius: var(--radius-4);
 }
 
 .ui-keys-focus .ui-segment:focus {

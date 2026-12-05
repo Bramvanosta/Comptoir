@@ -18,7 +18,7 @@ export type CategoryColour = Category["colour"];
 export type CategoryIcon = Category["icon"];
 
 /**
- * The colour of a category on a badge: the token of the same name (`--cat-gold` for `gold`). Keyed
+ * The colour of a category on a badge: the token of the same name (`--hue-gold` for `gold`). Keyed
  * by the set of the contract, so a colour the API adds or removes fails the type check here.
  */
 export const CATEGORY_COLOUR: Readonly<Record<CategoryColour, BadgeColour>> = {

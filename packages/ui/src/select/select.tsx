@@ -11,7 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import { LabelText, nameOf, type Requirement } from "../field/label-text.tsx";
 import { useMessages } from "../field/messages.tsx";
-import { CheckIcon, ChevronDownIcon } from "../icons.tsx";
+import { CheckIcon, ChevronsUpDownIcon } from "../icons.tsx";
 import { Align, Side, useLayer } from "../layer/layer.ts";
 import { useOverlayContainer } from "../overlay-layer/overlay-layer.tsx";
 import { revealInList } from "../reveal/reveal.ts";
@@ -258,7 +258,7 @@ export function Select({
           {chosenOption?.label ?? placeholder}
         </span>
         <span className="ui-select-icon" aria-hidden="true">
-          <ChevronDownIcon />
+          <ChevronsUpDownIcon />
         </span>
       </button>
       {name === undefined ? null : (

@@ -349,7 +349,7 @@ export type CategoryChip = {
 
 /**
  *  The colour of a category, one of its set, named after the colour: the interface draws it with
- *  the token of the same name (`--cat-gold` for `gold`).
+ *  the token of the same name (`--hue-gold` for `gold`).
  */
 export type CategoryColour = "amber" | "gold" | "copper" | "rose" | "lavender";
 

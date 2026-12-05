@@ -42,10 +42,28 @@ function contrastBetween(one: Colour, other: Colour): number {
 }
 
 // What a page is drawn on when nothing of it has a background.
-const PAGE_WITHOUT_BACKGROUND = "rgb(255, 255, 255)";
-const TRANSPARENT = "rgba(0, 0, 0, 0)";
+const PAGE_WITHOUT_BACKGROUND: Colour = { red: 255, green: 255, blue: 255 };
+const ANY_COLOUR = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/u;
 
-/** What is drawn behind the element and in it: its background, or the first one under it. */
+type Layer = Colour & { readonly alpha: number };
+
+function layerOf(computed: string): Layer {
+  const [, red, green, blue, alpha] = ANY_COLOUR.exec(computed) ?? [];
+  if (red === undefined || green === undefined || blue === undefined) {
+    throw new Error(`${computed} is not a colour the focus ring can be judged on.`);
+  }
+  return {
+    red: Number(red),
+    green: Number(green),
+    blue: Number(blue),
+    alpha: alpha === undefined ? 1 : Number(alpha),
+  };
+}
+
+/**
+ * What is drawn behind the element and in it: its background, or the first one under it, a
+ * translucent background laid over what is under it as the page draws it.
+ */
 async function backgroundOf(element: Locator): Promise<string> {
   const backgrounds = await element.evaluate((node) => {
     const found: string[] = [];
@@ -54,7 +72,22 @@ async function backgroundOf(element: Locator): Promise<string> {
     }
     return found;
   });
-  return backgrounds.find((background) => background !== TRANSPARENT) ?? PAGE_WITHOUT_BACKGROUND;
+  const layers: Layer[] = [];
+  for (const background of backgrounds.map(layerOf)) {
+    layers.push(background);
+    if (background.alpha === 1) {
+      break;
+    }
+  }
+  const drawn = layers.reduceRight<Colour>(
+    (under, { alpha, ...over }) => ({
+      red: Math.round(over.red * alpha + under.red * (1 - alpha)),
+      green: Math.round(over.green * alpha + under.green * (1 - alpha)),
+      blue: Math.round(over.blue * alpha + under.blue * (1 - alpha)),
+    }),
+    PAGE_WITHOUT_BACKGROUND,
+  );
+  return `rgb(${drawn.red}, ${drawn.green}, ${drawn.blue})`;
 }
 
 async function outlineOf(control: Locator): Promise<Outline> {

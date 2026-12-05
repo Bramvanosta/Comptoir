@@ -1,27 +1,31 @@
-/* The mockup's `.btn`, with `.primary`, `.danger`, `.small` and `.square`. What a button holds is
-   in its middle: a button wider than its content, as wide as its form, centres it too (Q-906),
-   where the mockup left it on the left. */
+/* Prune A's `Button`: default, `primary`, `danger`, `plain` (the variant `quiet`), `pressed`
+   (`aria-pressed`), `small`, and `icon` (square). What a button holds is in its middle: a button
+   wider than its content, as wide as its form, centres it too (Q-906). */
 .ui-button {
   box-sizing: border-box;
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  text-align: center;
+  height: var(--size-control);
   margin: 0;
-  padding: var(--space-10) var(--space-16);
+  padding: 0 var(--space-12);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-10);
+  border-radius: var(--radius-6);
   background: var(--surface);
+  box-shadow: var(--shadow-control);
   color: var(--fg);
   font: inherit;
   font-weight: 600;
-  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  cursor: default;
 }
 
 .ui-button svg {
   flex: none;
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
 }
 
 /* The icon before the text, a gap apart, unless it is the icon alone of a square button. A
@@ -40,30 +44,63 @@
 
 .ui-button[data-variant="danger"] {
   border-color: var(--bad);
-  color: var(--bad);
+  background: var(--bad);
+  color: var(--on-bad);
 }
 
-/* The mockup's `.iconbtn`: no frame, in the colour of what is said apart. */
 .ui-button[data-variant="quiet"] {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   color: var(--muted);
 }
 
+/* A toggle that is on; a primary button that says it is chosen keeps its own look. */
+.ui-button[aria-pressed="true"]:not([data-variant="primary"]) {
+  border-color: transparent;
+  background: var(--selected);
+  box-shadow: none;
+}
+
+.ui-button[aria-pressed="true"]:not([data-variant="primary"]) svg {
+  color: var(--raspberry);
+}
+
 .ui-button[data-size="small"] {
-  padding: var(--space-6) var(--space-10);
-  font-size: var(--body-size);
+  height: var(--size-control-small);
+  padding: 0 var(--space-10);
+  font-size: var(--caption-size);
+}
+
+.ui-button[data-size="small"] svg {
+  width: 14px;
+  height: 14px;
 }
 
 .ui-button[data-square] {
-  padding: var(--space-8);
+  width: var(--size-control);
+  padding: 0;
+}
+
+.ui-button[data-square] svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ui-button[data-square][data-size="small"] {
+  width: var(--size-control-small);
+}
+
+.ui-button[data-square][data-size="small"] svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* The states the mockup does not draw, from its tokens, for a button that is not disabled: a
    disabled one looks the same whatever the pointer does. A hover only where a pointer hovers: a
    finger would leave it behind. */
 @media (hover: hover) {
-  .ui-button:not([data-disabled]):hover {
+  .ui-button:not([data-disabled]):not([data-variant="danger"]):hover {
     background: var(--bg);
   }
 
@@ -73,7 +110,7 @@
   }
 }
 
-.ui-button:not([data-disabled]):active {
+.ui-button:not([data-disabled]):not([data-variant="danger"]):active {
   background: var(--selected);
 }
 
@@ -83,9 +120,7 @@
 }
 
 .ui-button[data-variant="danger"]:not([data-disabled]):active {
-  border-color: var(--bad);
-  background: var(--bad);
-  color: var(--on-accent);
+  opacity: 0.85;
 }
 
 .ui-keys-focus .ui-button:focus {
@@ -93,11 +128,9 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+/* A control that cannot be used now: dimmed as the system dims it. */
 .ui-button[data-disabled]:not([data-busy]) {
-  border-color: var(--line);
-  background: var(--bg);
-  color: var(--muted);
-  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 /* A busy button (Q-909) looks as its variant does at rest, whatever the pointer does: what it

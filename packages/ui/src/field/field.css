@@ -1,5 +1,5 @@
-/* The mockup's `.field` and `.input`. A select is laid out as a field and its button drawn as an
-   input: both read these rules. */
+/* Prune A's `Field` (a label above a control, a hint under it) and `TextField`. A select is laid
+   out as a field: both read these rules. */
 .ui-field {
   display: flex;
   flex-direction: column;
@@ -9,12 +9,12 @@
 /* The mockup's gap of a field, as margins: the region an error is announced in is always there,
    and takes no room while it is empty. */
 .ui-field > .ui-label {
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-6);
 }
 
 .ui-field .ui-hint,
 .ui-field .ui-error {
-  margin-top: var(--space-4);
+  margin-top: var(--space-6);
 }
 
 .ui-input {
@@ -22,12 +22,19 @@
   width: 100%;
   min-width: 0;
   margin: 0;
-  padding: var(--space-10) var(--space-12);
+  padding: var(--space-4) var(--space-10);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-10);
+  border-radius: var(--radius-6);
   background: var(--surface);
   color: var(--fg);
   font: inherit;
+}
+
+/* A field of one line is as high as every control. */
+input.ui-input {
+  height: var(--size-control);
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 .ui-input::placeholder {
@@ -35,10 +42,12 @@
   opacity: 1;
 }
 
-/* A field shows its ring however it was focused, as `:focus-visible` has it for a control that
-   takes what is typed; a select, drawn as a field, only when the focus came from the keys
-   (focus-ring/keys-focus.ts). */
-input.ui-input:focus {
+/* A field that takes what is typed shows it has the focus however it got it, as `:focus-visible`
+   has it: its border in the accent, as Prune A's focused `TextField`, and the ring of every
+   control, which Prune A's halo would not be (a ring is an outline that stands out). */
+input.ui-input:focus,
+textarea.ui-input:focus {
+  border-color: var(--accent);
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
@@ -54,8 +63,5 @@ input.ui-input:focus {
 }
 
 .ui-input[data-disabled] {
-  border-color: var(--line);
-  background: var(--bg);
-  color: var(--muted);
-  cursor: not-allowed;
+  opacity: 0.45;
 }

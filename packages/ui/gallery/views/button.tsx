@@ -1,4 +1,4 @@
-import { Button, ButtonSize, ButtonVariant, iconOf } from "../../src/index.ts";
+import { Button, ButtonSize, ButtonVariant, IconButton, iconOf } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
 
@@ -14,21 +14,46 @@ const danger = () => <Button variant={ButtonVariant.Danger}>Retirer</Button>;
 
 // A disabled button of each variant alone, for the pointer to hover and to press: it must look
 // as it does at rest.
-const DISABLED_UNDER_THE_POINTER: readonly View[] = Object.values(ButtonVariant).flatMap(
-  (variant) => {
-    const render = () => (
-      <Button disabled variant={variant}>
-        Enregistrer
-      </Button>
-    );
-    return [
-      { ...BUTTON, state: `${variant}-disabled-hover`, interaction: Interaction.Hover, render },
-      { ...BUTTON, state: `${variant}-disabled-pressed`, interaction: Interaction.Press, render },
-    ];
-  },
-);
+const DISABLED_UNDER_THE_POINTER: readonly View[] = [
+  ...new Set(Object.values(ButtonVariant)),
+].flatMap((variant) => {
+  const render = () => (
+    <Button disabled variant={variant}>
+      Enregistrer
+    </Button>
+  );
+  return [
+    { ...BUTTON, state: `${variant}-disabled-hover`, interaction: Interaction.Hover, render },
+    { ...BUTTON, state: `${variant}-disabled-pressed`, interaction: Interaction.Press, render },
+  ];
+});
+
+const PrinterIcon = iconOf("printer");
 
 export const BUTTON_VIEWS: readonly View[] = [
+  {
+    // A button that holds a state on, as "Fiche technique" in the toolbar of a recipe.
+    ...BUTTON,
+    state: "pressed",
+    render: () => (
+      <Button aria-pressed>
+        <PrinterIcon />
+        Fiche technique
+      </Button>
+    ),
+  },
+  {
+    // An icon alone, plain and framed, at both sizes: its label is its name.
+    ...BUTTON,
+    state: "icon-button",
+    render: () => (
+      <div className="row">
+        <IconButton icon={Trash2Icon} label="Retirer Beurre doux de la recette" />
+        <IconButton icon={EllipsisIcon} label="Autres actions" variant={ButtonVariant.Secondary} />
+        <IconButton icon={EllipsisIcon} label="Autres actions" size={ButtonSize.Small} />
+      </div>
+    ),
+  },
   { ...BUTTON, state: "secondary", render: secondary },
   { ...BUTTON, state: "primary", render: primary },
   { ...BUTTON, state: "danger", render: danger },

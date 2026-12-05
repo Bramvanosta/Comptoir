@@ -258,23 +258,23 @@
   border-radius: var(--radius-pill);
 }
 
-.category-creation-swatch[data-colour="cat-amber"] {
+.category-creation-swatch[data-colour="amber"] {
   background: var(--hue-amber);
 }
 
-.category-creation-swatch[data-colour="cat-gold"] {
+.category-creation-swatch[data-colour="gold"] {
   background: var(--hue-gold);
 }
 
-.category-creation-swatch[data-colour="cat-copper"] {
+.category-creation-swatch[data-colour="copper"] {
   background: var(--hue-copper);
 }
 
-.category-creation-swatch[data-colour="cat-rose"] {
+.category-creation-swatch[data-colour="rose"] {
   background: var(--hue-rose);
 }
 
-.category-creation-swatch[data-colour="cat-lavender"] {
+.category-creation-swatch[data-colour="lavender"] {
   background: var(--hue-lavender);
 }
 

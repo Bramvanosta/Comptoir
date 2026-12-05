@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { OverlayLayer, showFocusRingsFromKeys } from "../src/index.ts";
-import { nameOfView, VIEW_ATTRIBUTE, VIEW_PARAMETER } from "./view.ts";
+import { nameOfView, THEME_PARAMETER, Theme, VIEW_ATTRIBUTE, VIEW_PARAMETER } from "./view.ts";
 import { VIEWS, type View } from "./views.tsx";
 import "../src/fonts.css";
 import "../src/tokens.css";
@@ -41,7 +41,11 @@ function Index(): ReactElement {
 }
 
 function Gallery(): ReactElement {
-  const asked = new URLSearchParams(window.location.search).get(VIEW_PARAMETER);
+  const parameters = new URLSearchParams(window.location.search);
+  if (parameters.get(THEME_PARAMETER) === Theme.Dark) {
+    document.documentElement.dataset["theme"] = Theme.Dark;
+  }
+  const asked = parameters.get(VIEW_PARAMETER);
   if (asked === null) {
     return <Index />;
   }

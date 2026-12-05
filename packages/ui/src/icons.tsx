@@ -37,6 +37,10 @@ export const CameraIcon = iconOf("camera");
 export const CandyIcon = iconOf("candy");
 export const CheckIcon = iconOf("check");
 export const ChevronDownIcon = iconOf("chevron-down");
+/** What says a control opens a list to choose from: a pop-up button. */
+export const ChevronsUpDownIcon = iconOf("chevrons-up-down");
+/** What searches. */
+export const SearchIcon = iconOf("search");
 export const CitrusIcon = iconOf("citrus");
 export const CookieIcon = iconOf("cookie");
 /** What makes a copy. */

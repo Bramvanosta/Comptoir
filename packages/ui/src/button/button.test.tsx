@@ -7,7 +7,7 @@ it("a button gives its element what its properties name and nothing else", () =>
   const unknown: Record<string, string> = {
     className: "example",
     id: "example",
-    title: "Exemple",
+    lang: "fr",
     dangerouslySetInnerHTML: "Exemple",
   };
 
