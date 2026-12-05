@@ -9,15 +9,17 @@
 //! command: the application and the journeys' shell compose the person at the station
 //! (`Recipes::of_the_person_at_the_station`).
 
+use std::marker::PhantomData;
 use std::sync::Arc;
 
 use comptoir_journal::{Actor, ChangeRecorder, Source, StationId, WriteUnit};
-use comptoir_kernel::{Clock, IdGenerator};
+use comptoir_kernel::{Clock, IdGenerator, Name};
 use comptoir_purchasing::{ArticlesByIdentifier, ArticlesKeptFromDeletion};
 use comptoir_recipes::{
-    Article, ArticleId, ArticleType, ArticleVariant, CategoryReading, CategoryRepository,
-    Ingredient, IngredientReading, Ingredients, RecipeAndWhatItHolds, RecipeAndWhatItHoldsReading,
-    RecipeId, RecipeReading, RecipeRepository, article_ids_of, nested_recipe_ids_of,
+    Appliance, ApplianceId, ApplianceReading, Appliances, Article, ArticleId, ArticleType,
+    ArticleVariant, CategoryReading, CategoryRepository, Ingredient, IngredientReading,
+    Ingredients, RecipeAndWhatItHolds, RecipeAndWhatItHoldsReading, RecipeId, RecipeReading,
+    RecipeRepository, article_ids_of, nested_recipe_ids_of,
 };
 use comptoir_sqlite::{Database, SqliteReadUnit, SqliteStores, SqliteWriteUnit};
 use uuid::Uuid;
@@ -206,6 +208,48 @@ where
     }
 }
 
+/// The appliances of the venue as Recipes reads them, until CPT-11.9 composes Profitability with
+/// Recipes: none. A step written with the name of an appliance keeps it as a name without an
+/// appliance, as in M1, and an appliance given by its identifier is unknown; so no step holds an
+/// appliance of the venue yet, and a recipe is read with none (`NO_APPLIANCE`).
+pub struct NoApplianceOfTheVenue<E>(PhantomData<fn() -> E>);
+
+impl<E> NoApplianceOfTheVenue<E> {
+    pub fn new() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<E> Default for NoApplianceOfTheVenue<E> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<S, E> Appliances<S> for NoApplianceOfTheVenue<E> {
+    type Error = E;
+
+    async fn find_appliance(&self, _: &mut S, _: ApplianceId) -> Result<Option<Appliance>, E> {
+        Ok(None)
+    }
+
+    async fn find_appliance_named(&self, _: &mut S, _: &Name) -> Result<Option<Appliance>, E> {
+        Ok(None)
+    }
+}
+
+impl<E> ApplianceReading for NoApplianceOfTheVenue<E> {
+    type Error = E;
+
+    async fn appliances_of_steps(&self, _: &[ApplianceId]) -> Result<Vec<Appliance>, E> {
+        Ok(Vec::new())
+    }
+}
+
+/// The appliances of the venue a step is shown with until CPT-11.9 composes them: none, as no
+/// step holds one (`NoApplianceOfTheVenue`).
+pub const NO_APPLIANCE: &[Appliance] = &[];
+
 /// What a recipe is read with, through the stores of one read transaction: the recipe with its
 /// components (one statement) and its steps (one), the articles its ingredients are of, as
 /// Recipes reads them with their variants (`IngredientsOfPurchasing`, two), and the recipes its
@@ -230,6 +274,8 @@ pub async fn recipe_and_what_it_holds_in(
         recipe,
         ingredients,
         nested_recipes,
+        // No step holds an appliance of the venue until CPT-11.9 composes them.
+        appliances: Vec::new(),
     }))
 }
 

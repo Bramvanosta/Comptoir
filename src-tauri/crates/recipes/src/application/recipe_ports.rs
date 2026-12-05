@@ -49,6 +49,14 @@ impl PartialEq for ListedRecipe {
 
 impl Eq for ListedRecipe {}
 
+/// A step that has an appliance, read with the recipe it is a step of, by its identifier and its
+/// name as it is written: what the appliances of the steps are read and linked by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepOfARecipe {
+    pub recipe: NamedRecipe,
+    pub step: Step,
+}
+
 impl From<&Recipe> for ListedRecipe {
     fn from(recipe: &Recipe) -> Self {
         Self {
@@ -189,6 +197,13 @@ pub trait RecipeReading {
         &self,
         id: RecipeId,
     ) -> impl Future<Output = Result<Vec<NamedRecipe>, Self::Error>>;
+
+    /// Every step that has an appliance, an appliance of the venue or a name without an
+    /// appliance, with its recipe, in no order that is promised, in one read whatever the number of
+    /// recipes.
+    fn steps_with_an_appliance(
+        &self,
+    ) -> impl Future<Output = Result<Vec<StepOfARecipe>, Self::Error>>;
 }
 
 /// The recipes and their components as a use case writes them, a port of the stores of a write
@@ -277,6 +292,13 @@ pub trait RecipeRepository {
         id: VariantId,
     ) -> impl Future<Output = Result<Vec<NamedRecipe>, Self::Error>>;
 
+    /// Every step that has an appliance, with its recipe, in no order that is promised, kept from
+    /// any other change until the unit ends: what the unit that links the steps of a name to an
+    /// appliance reads before it changes them.
+    fn steps_with_an_appliance_for_change(
+        &mut self,
+    ) -> impl Future<Output = Result<Vec<StepOfARecipe>, Self::Error>>;
+
     /// Keeps the recipe, which has no component yet, unless one has its name already, whatever
     /// the case of its letters. The repository itself holds that a name belongs to one recipe. It
     /// fails when the recipe is in a category that is not kept, as the foreign key of the table.
@@ -333,8 +355,8 @@ pub trait RecipeRepository {
         step: &Step,
     ) -> impl Future<Output = Result<(), Self::Error>>;
 
-    /// Keeps the text and the times of the step in the place of those of the step of the recipe
-    /// that has its identifier; its position stays. It fails when the recipe has none: the unit
+    /// Keeps the text, the times and the appliance of the step in the place of those of the step
+    /// of the recipe that has its identifier; its position stays. It fails when the recipe has none: the unit
     /// read the step under the lock of its recipe, so only a fault meets it.
     fn replace_step(
         &mut self,

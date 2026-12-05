@@ -1184,6 +1184,7 @@ async fn a_component_nesting_a_recipe_not_kept_fails_the_expanded_reads_naming_i
     let ports = || ReadRecipePorts {
         recipes: &*harness.unit,
         ingredients: &articles.ingredients,
+        appliances: &articles.appliances,
     };
     let said = format!("a component nests the recipe {NO_RECIPE}, which is not kept");
 

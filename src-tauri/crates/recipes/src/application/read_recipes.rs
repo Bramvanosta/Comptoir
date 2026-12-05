@@ -3,6 +3,7 @@ use std::future::Future;
 
 use comptoir_kernel::Refusal;
 
+use super::appliance_ports::ApplianceReading;
 use super::components_read::{
     ComponentRead, ComponentWithIngredient, ComponentWithNestedRecipe, ComponentWithNestedRecipeId,
     ExpandedComponent, ExpandedRecipe, RecipeAmongExpanded, RecipeWithComponents,
@@ -10,10 +11,12 @@ use super::components_read::{
 use super::ingredient_ports::{Ingredient, IngredientReading};
 use super::recipe_ports::{ListedRecipe, RecipeReading};
 use super::recipe_writes::unknown_recipe_message;
+use crate::domain::appliance::{Appliance, ApplianceId};
 use crate::domain::component::{Component, ComponentHeldContent};
 use crate::domain::ingredient::ArticleId;
 use crate::domain::nesting::NamedRecipe;
 use crate::domain::recipe::{NestedRecipe, Recipe, RecipeId};
+use crate::domain::step::Step;
 
 /// Why reading a recipe is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -22,11 +25,13 @@ pub enum ReadRecipeOutcome {
     UnknownRecipe,
 }
 
-/// What reading a recipe goes through: the recipes read outside any unit, and the articles of
-/// Purchasing, which name the ingredients.
-pub struct ReadRecipePorts<'a, R, I> {
+/// What reading a recipe goes through: the recipes read outside any unit, the articles of
+/// Purchasing, which name the ingredients, and the appliances of the venue, which name the
+/// appliances of the steps. A read expanded, which carries no step, reads no appliance.
+pub struct ReadRecipePorts<'a, R, I, A> {
     pub recipes: &'a R,
     pub ingredients: &'a I,
+    pub appliances: &'a A,
 }
 
 /// Every recipe with its name, its yield and its category, without its components, sorted by its
@@ -38,13 +43,14 @@ pub async fn list_recipes<R: RecipeReading>(recipes: &R) -> Result<Vec<ListedRec
 }
 
 /// A recipe as it is read to be shown: the recipe with its components and its steps in their
-/// order, the ingredients its components are quantities of and the recipes they nest, each once,
-/// in no order that is promised.
+/// order, the ingredients its components are quantities of, the recipes they nest and the
+/// appliances of the venue its steps use, each once, in no order that is promised.
 #[derive(Debug, Clone)]
 pub struct RecipeAndWhatItHolds {
     pub recipe: Recipe,
     pub ingredients: Vec<Ingredient>,
     pub nested_recipes: Vec<NestedRecipe>,
+    pub appliances: Vec<Appliance>,
 }
 
 /// The recipe that has an identifier and what its components hold, read outside any write unit at
@@ -77,12 +83,13 @@ impl<T: RecipeAndWhatItHoldsReading> RecipeAndWhatItHoldsReading for &T {
     }
 }
 
-/// The recipe, then its ingredients asked of Purchasing, then the recipes it nests: three reads
-/// one after the other.
-impl<R, I> RecipeAndWhatItHoldsReading for ReadRecipePorts<'_, R, I>
+/// The recipe, then its ingredients asked of Purchasing, then the recipes it nests, then the
+/// appliances of its steps: four reads one after the other.
+impl<R, I, A> RecipeAndWhatItHoldsReading for ReadRecipePorts<'_, R, I, A>
 where
     R: RecipeReading,
     I: IngredientReading<Error = R::Error>,
+    A: ApplianceReading<Error = R::Error>,
 {
     type Error = R::Error;
 
@@ -101,12 +108,28 @@ where
             .recipes
             .nested_recipes_of_components(&nested_recipe_ids_of(&recipe))
             .await?;
+        let appliances = self
+            .appliances
+            .appliances_of_steps(&appliance_ids_of(&recipe))
+            .await?;
         Ok(Some(RecipeAndWhatItHolds {
             recipe,
             ingredients,
             nested_recipes,
+            appliances,
         }))
     }
+}
+
+/// The appliances of the venue the steps of a recipe use, by their identifiers, in the order of
+/// the steps; a name without an appliance is none of them.
+pub fn appliance_ids_of(recipe: &Recipe) -> Vec<ApplianceId> {
+    recipe
+        .steps()
+        .iter()
+        .filter_map(Step::appliance)
+        .filter_map(|used| used.appliance.appliance_id())
+        .collect()
 }
 
 /// The articles the components of a recipe are quantities of, by their identifiers, in the order
@@ -131,8 +154,8 @@ pub fn nested_recipe_ids_of(recipe: &Recipe) -> Vec<RecipeId> {
 
 /// The recipe that has an identifier, with its components in their order, each with the
 /// identifier, the name and the unit of its ingredient, asked of Purchasing, or with the recipe it
-/// nests, and with its steps in their order, all read at one time
-/// (`RecipeAndWhatItHoldsReading`).
+/// nests, and with its steps in their order and the appliances of the venue they use, each with its
+/// name now, all read at one time (`RecipeAndWhatItHoldsReading`).
 pub async fn read_recipe<P: RecipeAndWhatItHoldsReading>(
     ports: P,
     id: RecipeId,
@@ -144,6 +167,7 @@ pub async fn read_recipe<P: RecipeAndWhatItHoldsReading>(
         recipe,
         ingredients,
         nested_recipes,
+        appliances,
     } = read;
     let ingredients: HashMap<ArticleId, Ingredient> = ingredients
         .into_iter()
@@ -166,6 +190,7 @@ pub async fn read_recipe<P: RecipeAndWhatItHoldsReading>(
         icon: recipe.icon(),
         components,
         steps: recipe.steps().to_vec(),
+        appliances,
     }))
 }
 
@@ -210,8 +235,8 @@ fn unknown_recipe(id: RecipeId) -> Refusal<ReadRecipeOutcome> {
 /// quantities as they are written. Nothing is computed. The recipes are asked in one read and
 /// their ingredients in another, each walked once, so the read ends and stays as large as the
 /// number of recipes, however many paths lead to one.
-pub async fn read_expanded_recipe<R, I>(
-    ports: ReadRecipePorts<'_, R, I>,
+pub async fn read_expanded_recipe<R, I, A>(
+    ports: ReadRecipePorts<'_, R, I, A>,
     id: RecipeId,
 ) -> Result<Result<ExpandedRecipe, Refusal<ReadRecipeOutcome>>, R::Error>
 where
@@ -254,8 +279,8 @@ where
 /// expanded holds them: a nested recipe named by its identifier, found among the others, the
 /// quantities as they are written, in no order that is promised. The recipes are asked in one
 /// read and their ingredients in another, whatever the number of recipes. Nothing is computed.
-pub async fn list_expanded_recipes<R, I>(
-    ports: ReadRecipePorts<'_, R, I>,
+pub async fn list_expanded_recipes<R, I, A>(
+    ports: ReadRecipePorts<'_, R, I, A>,
 ) -> Result<Vec<RecipeAmongExpanded>, R::Error>
 where
     R: RecipeReading,

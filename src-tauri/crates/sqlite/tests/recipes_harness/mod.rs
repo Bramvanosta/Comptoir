@@ -1,12 +1,13 @@
 //! The harness of the contract suites of Recipes on SQLite: each case on a database of its own,
 //! its entries at the time of the contract; Purchasing keeps an article in its table, as the
-//! foreign key of a component asks.
+//! foreign key of a component asks, and Profitability an appliance, as the foreign key of a step
+//! asks.
 
 use std::sync::Arc;
 
 use comptoir_journal::{ChangeRecorder, RecordedEntry};
 use comptoir_recipes::testing::contract::RecipesHarness;
-use comptoir_recipes::{Article, ArticleType};
+use comptoir_recipes::{Appliance, Article, ArticleType};
 use comptoir_sqlite::test_database::TestDatabase;
 use comptoir_sqlite::{SqliteStores, SqliteWriteUnit};
 
@@ -52,6 +53,20 @@ impl RecipesHarness for Sqlite {
         .execute(self.database.pool())
         .await
         .unwrap_or_else(|e| panic!("the article {}: {e}", article.name));
+    }
+
+    /// An appliance of 1 kW at 100 %, its name folded as Profitability folds it.
+    async fn keep_appliance(&self, appliance: &Appliance) {
+        sqlx::query(
+            "INSERT INTO appliance (id, name, folded_name, power_numerator, power_denominator, \
+             utilisation_numerator, utilisation_denominator) VALUES (?, ?, ?, '1', '1', '100', '1')",
+        )
+        .bind(appliance.id.to_string())
+        .bind(appliance.name.value())
+        .bind(comptoir_kernel::folded_for_a_search(appliance.name.value()))
+        .execute(self.database.pool())
+        .await
+        .unwrap_or_else(|e| panic!("the appliance {}: {e}", appliance.name.value()));
     }
 
     fn failure(message: String) -> sqlx::Error {

@@ -3,6 +3,7 @@ use comptoir_kernel::{Name, Refusal};
 use serde_json::{Value, json};
 
 use super::recipe_ports::{ListedRecipe, RecipeReading};
+use crate::domain::appliance::ApplianceId;
 use crate::domain::component::{Component, ComponentField, ComponentId};
 use crate::domain::ingredient::ArticleId;
 use crate::domain::loss::Loss;
@@ -207,19 +208,23 @@ fn fields_of_component(component: &Component) -> Vec<ComponentEntryField> {
     fields
 }
 
-/// The fields of a step as the change journal names them: beyond those a person sets, its recipe.
+/// The fields of a step as the change journal names them: beyond those a person sets, its recipe,
+/// and its appliance in two, the name without an appliance (`Step(StepField::Appliance)`) and the
+/// appliance of the venue by its identifier (`ApplianceId`), the other of the two `null`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum StepEntryField {
     RecipeId,
     Step(StepField),
+    ApplianceId,
 }
 
 /// Every field of a step, in the order the change journal lists them.
-const STEP_FIELDS: [StepEntryField; 7] = [
+const STEP_FIELDS: [StepEntryField; 8] = [
     StepEntryField::RecipeId,
     StepEntryField::Step(StepField::Text),
     StepEntryField::Step(StepField::WorkingTime),
     StepEntryField::Step(StepField::Appliance),
+    StepEntryField::ApplianceId,
     StepEntryField::Step(StepField::ApplianceTime),
     StepEntryField::Step(StepField::RestingTime),
     StepEntryField::Step(StepField::Position),
@@ -237,6 +242,7 @@ fn name_of_step_field(field: StepEntryField) -> &'static str {
         StepEntryField::Step(StepField::Text) => "text",
         StepEntryField::Step(StepField::WorkingTime) => "workingTime",
         StepEntryField::Step(StepField::Appliance) => "appliance",
+        StepEntryField::ApplianceId => "applianceId",
         StepEntryField::Step(StepField::ApplianceTime) => "applianceTime",
         StepEntryField::Step(StepField::RestingTime) => "restingTime",
         StepEntryField::Step(StepField::Position) => "position",
@@ -244,8 +250,9 @@ fn name_of_step_field(field: StepEntryField) -> &'static str {
 }
 
 /// The value of a field of a step as the change journal keeps it: its recipe by its identifier,
-/// the text as it is written, each time in minutes or `null` when it has none, the name of the
-/// appliance as it is written or `null`, and its position.
+/// the text as it is written, each time in minutes or `null` when it has none, the name without an
+/// appliance as it is written or `null`, the appliance of the venue by its identifier or `null`,
+/// and its position.
 fn value_of_step(of_recipe: &StepOfRecipe, field: StepEntryField) -> Value {
     let content = of_recipe.step.content();
     match field {
@@ -253,6 +260,7 @@ fn value_of_step(of_recipe: &StepOfRecipe, field: StepEntryField) -> Value {
         StepEntryField::Step(StepField::Text) => json!(content.text),
         StepEntryField::Step(StepField::WorkingTime) => json!(content.working_time),
         StepEntryField::Step(StepField::Appliance) => json!(content.appliance),
+        StepEntryField::ApplianceId => json!(content.appliance_id.map(|id| id.to_string())),
         StepEntryField::Step(StepField::ApplianceTime) => json!(content.appliance_time),
         StepEntryField::Step(StepField::RestingTime) => json!(content.resting_time),
         StepEntryField::Step(StepField::Position) => json!(of_recipe.step.position()),
@@ -280,17 +288,27 @@ pub fn step_created(recipe_id: RecipeId, added: &Step) -> comptoir_journal::Obje
 }
 
 /// The entry of the change of a step: the fields that differ, each with its value before and
-/// after.
+/// after; a change of its appliance names the name without an appliance, the appliance of the
+/// venue, or both, as each differs.
 pub fn step_changed(
     recipe_id: RecipeId,
     before: &Step,
     after: &Step,
     changed_fields: &[StepField],
 ) -> comptoir_journal::ObjectChange {
+    let (held_before, held_after) = (before.content(), after.content());
     let fields: Vec<StepEntryField> = changed_fields
         .iter()
-        .copied()
-        .map(StepEntryField::Step)
+        .flat_map(|&field| match field {
+            StepField::Appliance => vec![
+                (held_before.appliance != held_after.appliance)
+                    .then_some(StepEntryField::Step(StepField::Appliance)),
+                (held_before.appliance_id != held_after.appliance_id)
+                    .then_some(StepEntryField::ApplianceId),
+            ],
+            field => vec![Some(StepEntryField::Step(field))],
+        })
+        .flatten()
         .collect();
     let (before, after) = (
         step_of_recipe(recipe_id, before),
@@ -381,6 +399,10 @@ pub fn unknown_component_message(id: ComponentId) -> String {
 /// The message of the refusal of a step the recipe does not have, one of another recipe included.
 pub fn unknown_step_message(id: StepId) -> String {
     format!("the recipe has no step with the identifier {id}")
+}
+
+pub fn unknown_appliance_message(id: ApplianceId) -> String {
+    format!("no appliance of the venue has the identifier {id}")
 }
 
 pub fn unknown_article_message(id: ArticleId) -> String {
