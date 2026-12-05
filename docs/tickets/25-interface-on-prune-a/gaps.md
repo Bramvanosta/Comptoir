@@ -756,3 +756,10 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: Keep the material cost of D0 and say the offers chosen in the heading of the components ("5, dont 1 sur une offre choisie"); the full cost of M2 says the line "Matière" and the offer without a price when it lands.
 - Mockup: assets/rc5/Offre-recette-choisie.png
 - Built: evidence/rc5/recipe-editing-offer-details-light-1280.png
+
+### G-rc5-3
+- Ticket: Recette rc.5 E
+- Gap: The mockup draws the line of an ingredient whose price grew old on two lines, its name, then "Ingrédient, prix du 28 juil."; the line built is a line taller, the preferred offer and the empty loss, unseen until the line is under the pointer, wrapping under the day of the price. The mockup's inspector is the full cost of M2; D0 says the old prices under its material cost.
+- Followed: Keep the fields of the line in their place, as every line does (CPT-07.6), and the material cost of D0 above "Prix anciens"; the part "Prix anciens" is the one the mockup draws.
+- Mockup: assets/rc5/Prix-ancien-recette.png
+- Built: evidence/rc5/recipe-editing-old-prices-light-1280.png

@@ -13,6 +13,7 @@ import { aCategory } from "../testing/category-builder.ts";
 import {
   answerCommand,
   answerCommandOnceReleased,
+  answerEveryCall,
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
@@ -1089,6 +1090,64 @@ test("Recette rc.5 A: the menu says the brand, range, label and note of each off
     /Grossiste exemple, carton de 10 kg.*Marque exemple, Baratte, bio\. «\u202fÉpuisé en décembre\u202f»/,
   ]);
   await keepScreen(page);
+});
+
+const FLOUR = { id: "00000000-0000-4000-8000-0000000006a4", name: "Farine T55" } as const;
+const SUGAR = { id: "00000000-0000-4000-8000-0000000006a5", name: "Sucre semoule" } as const;
+
+/**
+ * The full tart whose cost is costed at the butter of 28 juil., 130 days ago, the flour of the
+ * pastry of 2 juin, 186 days ago, and the sugar of the meringue of 3 nov., 32 days ago.
+ */
+async function openTheTartWithOldPrices(page: Page, state: string): Promise<void> {
+  const cost = costOfTheFullTart()
+    .datedPrice(BUTTER_LINE, BUTTER, "28 juil.", 130)
+    .datedPrice(PASTRY_LINE, FLOUR, "2 juin", 186, "Pâte sucrée")
+    .datedPrice(MERINGUE_LINE, SUGAR, "3 nov.", 32, "Meringue italienne")
+    .build();
+  await openTheFullTart(page, state, { ...THE_FULL_TART, cost });
+}
+
+const oldPricesOf = (page: Page) => page.getByRole("list", { name: "Prix anciens" });
+
+test("Recette rc.5 E: a price older than the days the station sets is said on its line, counted in the heading and the subtitle, and listed in the inspector with Relever", async ({
+  page,
+}) => {
+  await openTheTartWithOldPrices(page, "old-prices");
+
+  await expect(page.getByRole("heading", { level: 2, name: /^Composants/u })).toHaveAccessibleName(
+    "Composants 5, dont 2 avec un prix ancien",
+  );
+  await expect(page.locator(".recipe-header-old")).toHaveText(", 2 prix anciens");
+  await expect(lineOf(page, "Beurre doux").locator(".component-line-aged")).toHaveText(
+    ", prix du 28 juil.",
+  );
+  await expect(lineOf(page, "Pâte sucrée").locator(".component-line-aged")).toHaveText(
+    ", 1 prix ancien",
+  );
+  await expect(lineOf(page, "Meringue italienne").locator(".component-line-aged")).toHaveCount(0);
+  await expect(oldPricesOf(page).getByRole("listitem")).toHaveText([
+    /^Beurre douxdu 28 juil\., il y a 130 jours/u,
+    /^Farine T55, dans Pâte sucréedu 2 juin, il y a 186 jours/u,
+  ]);
+  await expect(page.getByRole("button", { name: "Relever le prix de Farine T55" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Prix anciens 2" })).toBeVisible();
+  await expect(
+    page.getByText("Un prix devient ancien après 90 jours, réglable dans Réglages."),
+  ).toBeVisible();
+  await keepScreen(page);
+});
+
+test("Recette rc.5 E: a price is old only after the days the station sets, and no part says them when none is", async ({
+  page,
+}) => {
+  answerEveryCall(page, "read_old_price_setting", { days: 200 });
+  await openTheTartWithOldPrices(page, "old-prices-none");
+
+  await expect(page.getByRole("heading", { level: 2, name: "Composants 5" })).toBeVisible();
+  await expect(page.locator(".component-line-aged")).toHaveCount(0);
+  await expect(page.locator(".recipe-header-old")).toHaveCount(0);
+  await expect(oldPricesOf(page)).toHaveCount(0);
 });
 
 test("CPT-07.6 AC2, CPT-23.9 AC4: a quantity the core refuses is said beside the field", async ({

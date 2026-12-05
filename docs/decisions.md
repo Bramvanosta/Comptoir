@@ -1055,3 +1055,5 @@ On 2026-12-05, Bram validated the mockup of the variants (the screens Variante-*
 
 The same day, on the page that bounced at its ends and drew the ground of the page above and under the sidebar: the main column scrolls on its own and the window never does, on every Mac, rather than `overscroll-behavior`, which Safari 13.1 lacks (this replaces the bounce accepted in "The CSS is written for Safari 13.1").
 
+
+The price grown old is built as its mockup draws it, on the list of the articles, the inspector and the card of an offer, the line of a recipe, its subtitle, the heading of its components and its inspector, and in Réglages, Général. The core sends how many days old each price the cost is costed at is, down the nested recipes; the screens compare it with the days the station sets, so that the preference of one Mac never reaches the core nor the assistant. The inspector of D0 says "Prix anciens" under the material cost, until the full cost of M2 (gaps.md, G-rc5-3).

@@ -130,7 +130,8 @@ function refusalOfAnIcon(t: TFunction, failed: Exclude<Sent<Recipe, ErrorDto>, {
 /**
  * The toolbar of the page (P-15): back and forward, the recipe's own icon in the hue of its
  * category, grey in none, which opens the grid of the catalogue to choose another, its name edited
- * in place, and under it its batch, which opens the form of its yield; on the right, the chip of
+ * in place, and under it its batch, which opens the form of its yield, then how many of its prices
+ * grew old (mockup Prix-ancien-recette); on the right, the chip of
  * its category, which opens the choice of another, the mode switch and the menu of the recipe,
  * which says why what it was asked did not go through.
  */
@@ -140,8 +141,11 @@ export function RecipeHeader({
   onChanged,
   onCategoriesChanged,
   onSaid,
+  oldPrices = 0,
 }: {
   readonly recipe: Recipe;
+  /** How many prices its cost is costed at grew old: said after its batch. */
+  readonly oldPrices?: number;
   /** Every category, in its order. */
   readonly categories: readonly Category[];
   readonly onChanged: (recipe: Recipe) => Promise<void>;
@@ -172,7 +176,18 @@ export function RecipeHeader({
   return (
     <ScreenToolbar
       title={<RecipeName recipe={recipe} onChanged={onChanged} />}
-      subtitle={<YieldOfTheRecipe recipe={recipe} onChanged={onChanged} />}
+      subtitle={
+        <>
+          <YieldOfTheRecipe recipe={recipe} onChanged={onChanged} />
+          {oldPrices === 0 ? null : (
+            <span className="recipe-header-old">
+              {t("recipes.page.afterTheBatch", {
+                said: t("recipes.page.oldPrices", { count: oldPrices }),
+              })}
+            </span>
+          )}
+        </>
+      }
       isReachedFromAList
       badge={
         <IconPicker

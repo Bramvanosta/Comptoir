@@ -17,8 +17,8 @@ import { useTranslation } from "react-i18next";
 import { generatePath, Link } from "react-router";
 import type { ErrorDto, QuantityNudge } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
-import { Path } from "../routes/paths.ts";
 import { sent } from "../api/sent.ts";
+import { Path } from "../routes/paths.ts";
 import { LONGEST_NOTE } from "../typed-lengths.ts";
 import { OfferChoice } from "./offer-choice.tsx";
 import type { Component, ComponentChange, RecipeCost } from "./recipe-page.ts";
@@ -112,6 +112,11 @@ export type ComponentLineProps = {
   readonly badge?: BadgeShown;
   /** What it is, said under its name: the type of its article, or "Recette". */
   readonly kind: string;
+  /**
+   * Its price grown old, after what it is: the day of the price of an ingredient, how many prices
+   * grew old down a recipe; none when no price did.
+   */
+  readonly aged?: string;
   readonly onChanged: (component: Component) => Promise<void>;
   /** Its bin was pressed: the line is to be hidden, and its removal sent once its banner closes. */
   readonly onRemove: (component: Component) => void;
@@ -132,6 +137,7 @@ export function ComponentLine({
   costLine,
   badge,
   kind,
+  aged,
   onChanged,
   onRemove,
 }: ComponentLineProps): ReactElement {
@@ -230,6 +236,12 @@ export function ComponentLine({
       subtitle={
         <span className="component-line-kind">
           {kind}
+          {aged === undefined ? null : (
+            <span className="component-line-aged">
+              {t("recipes.page.lossBefore")}
+              {aged}
+            </span>
+          )}
           {component.kind === "ingredient" ? (
             <OfferChoice
               articleId={component.ingredient.id}
@@ -266,7 +278,7 @@ export function ComponentLine({
           ) : null}
         </span>
       }
-      {...(isMissing ? { subtitleTone: RowTone.Warn } : {})}
+      {...(isMissing || aged !== undefined ? { subtitleTone: RowTone.Warn } : {})}
       isTop={component.kind === "ingredient" && component.offerId !== null && isOfferDetailed}
       {...amount}
     >

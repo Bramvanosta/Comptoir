@@ -12,6 +12,7 @@ import {
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate } from "react-router";
+import type { DatedPriceOnItsPage } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import type { RecipeShown } from "./recipe-page.ts";
 
@@ -108,6 +109,61 @@ function PerUnit({ cost }: { readonly cost: Cost }): ReactElement {
   );
 }
 
+/**
+ * "Prix anciens" (mockup Prix-ancien-recette): each price the cost is costed at that grew old, a
+ * line of its own, the square of a warning before its name and the recipe it is in, its day and
+ * its age; "Relever", which opens its article to take the price of the day. The cost counts them
+ * as they are, which the part says under them, with the days a price takes to grow old.
+ */
+function OldPrices({
+  prices,
+  days,
+}: {
+  readonly prices: readonly DatedPriceOnItsPage[];
+  readonly days: number;
+}): ReactElement {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <section className="recipe-inspector-part" aria-labelledby="old-prices-heading">
+      <h2 id="old-prices-heading" className="recipe-inspector-heading">
+        {t("recipes.page.cost.oldPrices")} <small>{prices.length}</small>
+      </h2>
+      <ul className="recipe-cost-missing" aria-label={t("recipes.page.cost.oldPrices")}>
+        {prices.map((price) => (
+          <li key={`${price.componentId}-${price.article.id}-${price.throughShown ?? ""}`}>
+            <Line
+              label={
+                price.throughShown === null
+                  ? price.article.name
+                  : t("recipes.page.cost.oldPriceThrough", {
+                      name: price.article.name,
+                      through: price.throughShown,
+                    })
+              }
+              detail={t("recipes.page.cost.oldPriceAge", {
+                day: price.dayShown,
+                count: price.daysOld,
+              })}
+            >
+              <Button
+                size={ButtonSize.Small}
+                aria-label={t("recipes.page.cost.takePriceOf", { name: price.article.name })}
+                onClick={() => void navigate(generatePath(Path.Article, { id: price.article.id }))}
+              >
+                {t("recipes.page.cost.takePrice")}
+              </Button>
+            </Line>
+          </li>
+        ))}
+      </ul>
+      <Text size={TextSize.Small} tone={TextTone.Muted}>
+        {t("recipes.page.cost.oldPricesCounted", { count: days })}
+      </Text>
+    </section>
+  );
+}
+
 /** The totals of the times of the steps, as the core writes them, or that no step has a time. */
 function Times({ totals }: { readonly totals: string | null }): ReactElement {
   const { t } = useTranslation();
@@ -131,11 +187,17 @@ export function RecipeInspector({
   shown,
   isCostStale,
   stepTotals,
+  oldPrices = [],
+  oldAfter,
 }: {
   readonly shown: RecipeShown;
   readonly isCostStale: boolean;
   /** The totals of the times of the steps, read again with the steps. */
   readonly stepTotals: string | null;
+  /** The prices the cost is costed at that grew old, none when none did. */
+  readonly oldPrices?: readonly DatedPriceOnItsPage[];
+  /** The days after which a price grows old, as the station sets them. */
+  readonly oldAfter: number;
 }): ReactElement {
   const { t } = useTranslation();
   const { cost } = shown;
@@ -170,6 +232,7 @@ export function RecipeInspector({
           {isCostStale ? t("recipes.page.costStale") : ""}
         </p>
       </section>
+      {oldPrices.length === 0 ? null : <OldPrices prices={oldPrices} days={oldAfter} />}
       <Times totals={stepTotals} />
     </Inspector>
   );

@@ -3,13 +3,14 @@ import { type ReactElement, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useMatch, useNavigate, useParams } from "react-router";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { isOld, useOldPriceDays } from "../purchasing/old-prices.ts";
 import { Path } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ComponentLines } from "./component-lines.tsx";
 import { createdFromAPhotoIn } from "./created-from-a-photo.ts";
 import type { Category } from "./listed-recipes.ts";
-import { headOf } from "./recipe-heads.ts";
 import { RecipeHeader } from "./recipe-header.tsx";
+import { headOf } from "./recipe-heads.ts";
 import { RecipeInspector } from "./recipe-inspector.tsx";
 import { type Component, PageStatus, type RecipeShown, useRecipePage } from "./recipe-page.ts";
 import { type SheetPage, useRecipeSheet } from "./recipe-sheet.ts";
@@ -61,6 +62,10 @@ function ShownRecipe({
   const [said, setSaid] = useState<string | undefined>(undefined);
   const steps = useRecipeSteps(recipe);
   useRecipeInTheSidebar(shown);
+  const oldAfter = useOldPriceDays();
+  // The prices the cost is costed at that grew old, said on their lines, in the subtitle of the
+  // recipe and in the inspector.
+  const oldPrices = shown.cost.datedPrices.filter(({ daysOld }) => isOld(daysOld, oldAfter));
   return (
     <Split>
       <RecipeHeader
@@ -69,6 +74,7 @@ function ShownRecipe({
         onChanged={onRecipeChanged}
         onCategoriesChanged={onCategoriesChanged}
         onSaid={setSaid}
+        oldPrices={oldPrices.length}
       />
       <Content>
         <div className="recipe-page">
@@ -81,6 +87,7 @@ function ShownRecipe({
           )}
           <ComponentLines
             shown={shown}
+            oldPrices={oldPrices}
             isRecipeStale={isRecipeStale}
             onChanged={onComponentChanged}
             onAdded={onComponentAdded}
@@ -89,7 +96,13 @@ function ShownRecipe({
           <RecipeSteps steps={steps} />
         </div>
       </Content>
-      <RecipeInspector shown={shown} isCostStale={isCostStale} stepTotals={steps.totals} />
+      <RecipeInspector
+        shown={shown}
+        isCostStale={isCostStale}
+        stepTotals={steps.totals}
+        oldPrices={oldPrices}
+        oldAfter={oldAfter}
+      />
     </Split>
   );
 }

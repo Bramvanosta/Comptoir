@@ -340,6 +340,14 @@ export const catalog = {
       // After the count of the components, those pinned on an offer: `5, dont 2 sur une offre
       // choisie`. The words stay the same whatever the count.
       pinnedOnAnOffer: ", dont {{count}} sur une offre choisie",
+      // After the count of the components, those that hold a price grown old.
+      withAnOldPrice: ", dont {{count}} avec un prix ancien",
+      // On the line of an ingredient whose price grew old, and of a recipe that holds some:
+      // `Ingrédient, prix du 28 juil.`, `Recette, Bases, 1 prix ancien`.
+      priceOf: "prix du {{day}}",
+      afterTheBatch: ", {{said}}",
+      oldPrices_one: "{{count}} prix ancien",
+      oldPrices_other: "{{count}} prix anciens",
       noComponent: "Aucun composant pour l'instant.",
       nestedRecipe: "Recette",
       // A nested recipe in a category: `Recette, Bases`.
@@ -402,6 +410,17 @@ export const catalog = {
         givePriceTo: "Donner un prix à {{name}}",
         // The legend of the bar, the share of each component.
         legend: "Coût de chaque composant",
+        // The prices the cost is costed at that grew old, each opening its article.
+        oldPrices: "Prix anciens",
+        oldPriceThrough: "{{name}}, dans {{through}}",
+        oldPriceAge_one: "du {{day}}, il y a {{count}} jour",
+        oldPriceAge_other: "du {{day}}, il y a {{count}} jours",
+        takePrice: "Relever",
+        takePriceOf: "Relever le prix de {{name}}",
+        oldPricesCounted_one:
+          "Le coût les compte tels quels. Un prix devient ancien après {{count}} jour, réglable dans Réglages.",
+        oldPricesCounted_other:
+          "Le coût les compte tels quels. Un prix devient ancien après {{count}} jours, réglable dans Réglages.",
         times: "Les temps",
         noTime: "Aucune étape n'a de temps pour l'instant.",
       },
