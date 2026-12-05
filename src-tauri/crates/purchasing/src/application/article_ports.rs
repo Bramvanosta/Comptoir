@@ -6,6 +6,7 @@ use comptoir_kernel::{Name, compare_texts};
 use crate::domain::article::{Article, ArticleId};
 use crate::domain::offer::OfferId;
 use crate::domain::recipe::RecipeId;
+use crate::domain::variant::{Variant, VariantId};
 
 /// What adding an article gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -115,6 +116,13 @@ pub trait ArticlesByIdentifier {
         &self,
         ids: &[ArticleId],
     ) -> impl Future<Output = Result<Vec<Article>, Self::Error>>;
+
+    /// The variants of the articles the identifiers name, in no order that is promised, all in one
+    /// read; none for an article without variants or an identifier no article has.
+    fn find_variants_of_articles(
+        &self,
+        ids: &[ArticleId],
+    ) -> impl Future<Output = Result<Vec<Variant>, Self::Error>>;
 }
 
 /// The articles as another context reads them inside a write unit of its own, a port of the
@@ -137,6 +145,30 @@ pub trait ArticlesKeptFromDeletion {
         &mut self,
         ids: &[ArticleId],
     ) -> impl Future<Output = Result<Vec<Article>, Self::Error>>;
+
+    /// The variants of the articles the identifiers name as they are now, in no order that is
+    /// promised, all in one read through the stores, as `find_articles_kept_from_deletion` reads
+    /// the articles; none for an article without variants or an identifier no article has.
+    fn find_variants_of_articles_kept_from_deletion(
+        &mut self,
+        ids: &[ArticleId],
+    ) -> impl Future<Output = Result<Vec<Variant>, Self::Error>>;
+
+    /// Whether the offer is one of the article, the offer kept from deletion until the unit ends,
+    /// so that what the other context pins on it never lacks it.
+    fn is_offer_of_article_kept_from_deletion(
+        &mut self,
+        article_id: ArticleId,
+        offer_id: OfferId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// Whether the variant is one of the article, the variant kept from deletion until the unit
+    /// ends, so that what the other context asks for of it never lacks it.
+    fn is_variant_of_article_kept_from_deletion(
+        &mut self,
+        article_id: ArticleId,
+        variant_id: VariantId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
 }
 
 /// One thing that uses an article, by its identifier, so that a screen names it its own way, and
@@ -209,6 +241,22 @@ pub trait ArticleUses<S> {
         &self,
         stores: &mut S,
         article_id: ArticleId,
+    ) -> impl Future<Output = Result<Vec<ArticleUse>, Self::Error>>;
+
+    /// What is costed at the offer, asked before the offer is deleted: the recipes one of whose
+    /// ingredients is pinned on it, none when nothing is.
+    fn uses_of_offer(
+        &self,
+        stores: &mut S,
+        offer_id: OfferId,
+    ) -> impl Future<Output = Result<Vec<ArticleUse>, Self::Error>>;
+
+    /// What asks for the variant, asked before the variant is deleted: the recipes one of whose
+    /// ingredients asks for it, none when nothing does.
+    fn uses_of_variant(
+        &self,
+        stores: &mut S,
+        variant_id: VariantId,
     ) -> impl Future<Output = Result<Vec<ArticleUse>, Self::Error>>;
 }
 

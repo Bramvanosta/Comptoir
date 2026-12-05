@@ -9,17 +9,28 @@ use super::offer_writes::{
 use super::purchase_price_ports::PurchasePriceRepository;
 use super::supplier_ports::SupplierRepository;
 use crate::domain::offer::{
-    Offer, OfferDefinitionOutcome, OfferField, OfferId, OfferReplacement, OffersToWrite, PackChange,
+    Offer, OfferChange, OfferDefinitionOutcome, OfferField, OfferId, OfferReplacement,
+    OffersToWrite,
 };
 use crate::domain::purchase_price::{PurchasePrice, current_price_among};
 
-/// Why changing the pack of an offer is refused.
+/// Why changing the pack or the details of an offer is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ChangeOfferOutcome {
     /// `invalid_pack_size`: the size is not above zero.
     InvalidPackSize,
     /// `invalid_pack_name`: the name is not one line of 60 characters at most.
     InvalidPackName,
+    /// `invalid_brand`: the brand is not one line of 60 characters at most.
+    InvalidBrand,
+    /// `invalid_range`: the range is not one line of 60 characters at most.
+    InvalidRange,
+    /// `invalid_label`: the label is not one line of 60 characters at most.
+    InvalidLabel,
+    /// `invalid_link`: the link is not the address of a page on the web.
+    InvalidLink,
+    /// `invalid_note`: the note is not one line of 120 characters at most.
+    InvalidNote,
     /// `unknown_offer`: no offer has the identifier.
     UnknownOffer,
 }
@@ -30,6 +41,11 @@ impl ChangeOfferOutcome {
         match self {
             Self::InvalidPackSize => Some(OfferField::PackSize),
             Self::InvalidPackName => Some(OfferField::PackName),
+            Self::InvalidBrand => Some(OfferField::Brand),
+            Self::InvalidRange => Some(OfferField::Range),
+            Self::InvalidLabel => Some(OfferField::Label),
+            Self::InvalidLink => Some(OfferField::Link),
+            Self::InvalidNote => Some(OfferField::Note),
             Self::UnknownOffer => None,
         }
     }
@@ -40,6 +56,11 @@ impl From<OfferDefinitionOutcome> for ChangeOfferOutcome {
         match outcome {
             OfferDefinitionOutcome::InvalidPackSize => Self::InvalidPackSize,
             OfferDefinitionOutcome::InvalidPackName => Self::InvalidPackName,
+            OfferDefinitionOutcome::InvalidBrand => Self::InvalidBrand,
+            OfferDefinitionOutcome::InvalidRange => Self::InvalidRange,
+            OfferDefinitionOutcome::InvalidLabel => Self::InvalidLabel,
+            OfferDefinitionOutcome::InvalidLink => Self::InvalidLink,
+            OfferDefinitionOutcome::InvalidNote => Self::InvalidNote,
         }
     }
 }
@@ -57,7 +78,7 @@ pub struct ChangeOfferPorts<'a, U> {
 pub struct ChangeOfferRequest {
     pub id: OfferId,
     /// Only the fields given change; a name of the pack given as `Some(None)` is removed.
-    pub change: PackChange,
+    pub change: OfferChange,
     pub actor: Actor,
 }
 
@@ -108,7 +129,7 @@ async fn change_with_its_entry<S, E>(
     stores: &mut S,
     entries: &mut Entries,
     id: OfferId,
-    change: PackChange,
+    change: OfferChange,
     today: &CalendarDay,
 ) -> Result<Outcome<Changing>, E>
 where

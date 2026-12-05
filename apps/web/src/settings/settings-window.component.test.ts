@@ -113,6 +113,51 @@ test("CPT-25.28 AC2: a choice that cannot be kept is said, and stays chosen", as
   await checkScreen(page);
 });
 
+const daysField = (page: Page) =>
+  page.getByRole("textbox", { name: "Nombre de jours après lequel un prix devient ancien" });
+
+test("Recette rc.5 E: Général says after how many days a price grows old, 90 by default, and keeps a number typed once Return is pressed", async ({
+  page,
+}) => {
+  const kept = answerCommand(page, {
+    command: "setOldPriceAfter",
+    arguments: ["30"],
+    answer: { days: 30 },
+  });
+  await openOnGeneral(page, "old-price");
+
+  await expect(page.getByText("Un prix devient ancien après", { exact: true })).toBeVisible();
+  await expect(daysField(page)).toHaveValue("90");
+  await keepScreen(page);
+  await daysField(page).fill("30");
+  await daysField(page).press("Enter");
+
+  await expect.poll(() => kept.length).toBe(1);
+  await expect(daysField(page)).toHaveValue("30");
+});
+
+test("Recette rc.5 E: a number of days the core refuses is said beside the field once it is left", async ({
+  page,
+}) => {
+  failCommand(page, {
+    command: "setOldPriceAfter",
+    arguments: ["0"],
+    refusal: {
+      kind: "invalid_input",
+      message: "The number of days is a whole number from 1 to 3650.",
+      data: { field: "days" },
+    },
+  });
+  await openOnGeneral(page, "old-price-refused");
+
+  await daysField(page).fill("0");
+  await daysField(page).blur();
+
+  await expect(daysField(page)).toHaveAccessibleDescription(
+    "Écris un nombre entier de jours, de 1 à 3650.",
+  );
+});
+
 test("CPT-25.28 AC2: on a Mac whose macOS has no dark appearance, the setting is not offered and says why", async ({
   page,
 }) => {

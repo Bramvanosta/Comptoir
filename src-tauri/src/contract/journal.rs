@@ -84,11 +84,13 @@ pub enum JournalActor {
         station: String,
         name_shown: String,
     },
-    /// An assistant on a station, with the name it declared, as it was then.
+    /// An assistant on a station: the name it declared, as it was then, and the one screens say.
+    #[serde(rename_all = "camelCase")]
     Assistant {
         key: String,
         name: String,
         station: String,
+        name_shown: String,
     },
     /// The system, named after what acted.
     System { key: String, name: String },
@@ -181,6 +183,7 @@ pub enum JournalSaid {
     Article,
     Supplier,
     Offer,
+    Variant,
     PurchasePrice,
     Recipe,
     Component,

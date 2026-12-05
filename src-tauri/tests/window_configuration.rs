@@ -134,6 +134,8 @@ fn cpt_25_28_ac4_the_capability_of_reglages_grants_only_the_commands_of_its_pane
             // Général
             "allow-read-appearance",
             "allow-choose-appearance",
+            "allow-read-old-price-setting",
+            "allow-set-old-price-after",
             // Données
             "allow-read-data-folder",
             "allow-show-data-folder",
@@ -145,9 +147,11 @@ fn cpt_25_28_ac4_the_capability_of_reglages_grants_only_the_commands_of_its_pane
             "allow-copy-assistant-entry",
             "allow-list-actors",
             "allow-list-changes",
+            "allow-name-assistant",
             "allow-read-assistant-settings",
             "allow-save-assistant-key",
             "allow-remove-assistant-key",
+            "allow-read-readings-of-the-month",
             // Mises à jour
             "allow-read-updates",
             "allow-check-for-updates",
@@ -165,6 +169,7 @@ fn cpt_25_28_ac4_the_main_window_keeps_none_of_the_settings_alone_and_opens_regl
     for permission in [
         "allow-read-appearance",
         "allow-choose-appearance",
+        "allow-set-old-price-after",
         "allow-read-data-folder",
         "allow-show-data-folder",
         "allow-read-last-export",

@@ -4,11 +4,12 @@ import { holdScroll, type ScrolledDocument, type StyledElement } from "./scroll-
 /** An element whose inline style is a string of the two properties held, empty at first. */
 type HeldElement = StyledElement & { readonly attributes: Set<string> };
 
-function anElement(clientWidth: number): HeldElement {
+function anElement(clientWidth: number, offsetWidth = clientWidth): HeldElement {
   const attributes = new Set<string>();
   const style = { overflow: "", paddingRight: "" };
   return {
     clientWidth,
+    offsetWidth,
     attributes,
     style,
     getAttribute: (name) =>
@@ -65,5 +66,15 @@ describe("holdScroll", () => {
     const release = holdScroll(document);
     expect(body.style.paddingRight).toBe("");
     release();
+  });
+
+  it("holds a column that scrolls on its own too, its scrollbar made up for at its end", () => {
+    const { document } = aDocument(0);
+    const column = anElement(1033, 1048);
+    const release = holdScroll(document, [column]);
+    expect([column.style.overflow, column.style.paddingRight]).toEqual(["hidden", "31px"]);
+    release();
+    expect([column.style.overflow, column.style.paddingRight]).toEqual(["", ""]);
+    expect(column.attributes.has("style")).toBe(false);
   });
 });

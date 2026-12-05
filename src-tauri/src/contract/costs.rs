@@ -147,15 +147,25 @@ pub struct ShareOfALine {
 }
 
 /// A line that has a cost, an ingredient or a nested recipe, as the page of its recipe shows it:
-/// its cost written (`6,15 €`), and its share, `null` when the total is nothing, which no share
-/// is of.
+/// its cost written (`6,15 €`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PricedLineOnItsPage {
     pub component_id: String,
     pub outcome: Priced,
     pub cost_shown: String,
-    pub share: Option<ShareOfALine>,
+}
+
+/// A part of the bar of a cost and of its legend: a line that has a cost, by its component and its
+/// name, or the other lines together, `componentId` `null` and named by their number
+/// (`19 autres composants`); its cost written and its share.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CostPart {
+    pub component_id: Option<String>,
+    pub name: String,
+    pub cost_shown: String,
+    pub share: ShareOfALine,
 }
 
 /// The line of an ingredient without a cost, as the page of its recipe shows it: what it misses.
@@ -186,12 +196,42 @@ pub struct MissingOnItsPage {
     pub said_shown: String,
 }
 
+/// A purchase price the cost of a recipe is costed at: the component whose line holds it, its
+/// article, the names of the nested recipes from that line down to the one holding it, none for an
+/// ingredient of the recipe itself, the day it applies from (`2026-11-12`), and how many days
+/// before today at the venue that day is, none for today.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DatedPrice {
+    pub component_id: String,
+    pub article: Named,
+    pub through: Vec<String>,
+    pub date: String,
+    pub days_old: u32,
+}
+
+/// A purchase price the cost of a recipe is costed at, as its page says it once grown old: the
+/// component whose line holds it, its article, the nested recipes that lead to the one holding it
+/// (`Pâte sucrée`, `Pâte › Crème`), `null` for an ingredient of the recipe itself, its day beside
+/// today (`28 juil.`, `2 juin 2025`) and how many days before today it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DatedPriceOnItsPage {
+    pub component_id: String,
+    pub article: Named,
+    pub through_shown: Option<String>,
+    pub day_shown: String,
+    pub days_old: u32,
+}
+
 /// The material cost of a recipe as its page shows it, every value written: the total of the
 /// batch (`9,20 €`, `au moins 9,20 €` when incomplete), the cost for the reference quantity of its
 /// yield (`0,77 €`, `0,0045 €` below a cent), what comes before it when the cost is incomplete
 /// (`au moins`, `null` otherwise) and that quantity (`par pièce`, `par kg`), whether it is
 /// incomplete, the shares of the bar said for assistive technology (`Crème citron 67 %, Pâte
-/// sucrée 18 %`, empty without a share), each line, and each article it misses, said.
+/// sucrée 18 %`, empty without a share), the parts of the bar, the costliest first, five of them
+/// and the others together when there are more than six, none when the total is nothing, each
+/// line, and each article it misses, said.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RecipeCostOnItsPage {
@@ -202,8 +242,11 @@ pub struct RecipeCostOnItsPage {
     pub per_shown: String,
     pub is_incomplete: bool,
     pub shares_shown: String,
+    pub parts: Vec<CostPart>,
     pub lines: Vec<CostLineOnItsPage>,
     pub missing: Vec<MissingOnItsPage>,
+    /// Each purchase price the cost is costed at, with its day: the window says those grown old.
+    pub dated_prices: Vec<DatedPriceOnItsPage>,
 }
 
 /// The cost of every recipe, each computed once, in no order that is promised.

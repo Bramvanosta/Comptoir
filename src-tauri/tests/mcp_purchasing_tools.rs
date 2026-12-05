@@ -8,12 +8,13 @@ mod mcp_support;
 use std::path::Path;
 use std::sync::Arc;
 
+use comptoir_kernel::{CalendarDay, StationTime};
 use comptoir_lib::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
 use comptoir_lib::commands::{
     add_offer_inner, add_purchase_price_inner, create_article_inner, create_supplier_inner,
-    list_articles_inner, list_offers_of_article_inner, list_purchase_prices_of_offer_inner,
-    list_suppliers_inner, read_article_inner, read_supplier_inner,
-    read_unit_price_of_article_inner,
+    list_articles_inner, list_offers_and_variants_of_article_inner, list_offers_of_article_inner,
+    list_purchase_prices_of_offer_inner, list_suppliers_inner, read_article_inner,
+    read_supplier_inner, read_unit_price_of_article_inner,
 };
 use comptoir_lib::contract::{
     ArticleCreation, ArticleType, OfferAddition, PurchasePriceAddition, Quantity, Ratio,
@@ -65,6 +66,29 @@ fn id_of(text: &str) -> Uuid {
     Uuid::parse_str(text).expect("an identifier")
 }
 
+/// How many days before today at the venue the day is, as a read answers it beside a date.
+fn days_old(day: &str) -> u32 {
+    let today = SystemStationTime::new(SystemClock).today();
+    CalendarDay::parse(day).expect("a day").days_before(&today)
+}
+
+/// The answer of a tool without the age it adds beside the date of each price: what the operation
+/// answers.
+fn without_days_old(mut value: Value) -> Value {
+    fn strip(value: &mut Value) {
+        match value {
+            Value::Object(object) => {
+                object.remove("daysOld");
+                object.values_mut().for_each(strip);
+            }
+            Value::Array(values) => values.iter_mut().for_each(strip),
+            _ => {}
+        }
+    }
+    strip(&mut value);
+    value
+}
+
 async fn a_supplier(purchasing: &Purchasing, name: &str) -> Uuid {
     let supplier = create_supplier_inner(
         &purchasing.ports(),
@@ -108,6 +132,12 @@ async fn a_priced_offer(purchasing: &Purchasing, article: Uuid, supplier: Uuid) 
                 unit: Unit::Kilogram,
             },
             pack_name: Some("sac".to_string()),
+            brand: None,
+            range: None,
+            label: None,
+            link: None,
+            note: None,
+            variant_id: None,
         },
     )
     .await
@@ -141,13 +171,18 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
         ("about", true, false),
         ("add_offer", false, false),
         ("add_purchase_price", false, false),
+        ("add_variant", false, false),
         ("change_article", false, true),
         ("change_offer", false, true),
         ("change_supplier", false, true),
+        ("change_variant", false, true),
         ("choose_preferred_offer", false, true),
+        ("choose_variant_for_article", false, true),
         ("correct_purchase_price", false, true),
         ("create_article", false, false),
         ("create_supplier", false, false),
+        // It moves the offers of the article into its first variant.
+        ("create_variants", false, true),
         ("list_articles", true, false),
         ("list_purchase_prices_of_offer", true, false),
         ("list_suppliers", true, false),
@@ -205,14 +240,16 @@ async fn ac2_the_reading_tools_return_what_the_operations_return() {
         .expect("the prices");
     let mut read = Vec::new();
     for article in [priced, without_offer] {
+        let listed = list_offers_and_variants_of_article_inner(&ports, article)
+            .await
+            .expect("its offers");
         read.push(json!({
             "article": json_of(read_article_inner(&ports, article).await.expect("the article")),
             "unitPrice": json_of(
                 read_unit_price_of_article_inner(&ports, article).await.expect("its unit price")
             ),
-            "offers": json_of(
-                list_offers_of_article_inner(&ports, article).await.expect("its offers").offers
-            ),
+            "offers": json_of(listed.offers),
+            "variants": json_of(listed.variants),
         }));
     }
     drop(purchasing);
@@ -232,12 +269,24 @@ async fn ac2_the_reading_tools_return_what_the_operations_return() {
 
     let mut articles = json_of(articles);
     articles["next"] = Value::Null;
-    assert_eq!(without_rounded(listed.clone()), articles);
-    assert_eq!(without_rounded(farine.clone()), read[0]);
-    assert_eq!(without_rounded(sucre.clone()), read[1]);
+    assert_eq!(without_days_old(without_rounded(listed.clone())), articles);
+    assert_eq!(without_days_old(without_rounded(farine.clone())), read[0]);
+    assert_eq!(without_days_old(without_rounded(sucre.clone())), read[1]);
     let mut prices = json_of(prices);
     prices["next"] = Value::Null;
-    assert_eq!(without_rounded(listed_prices.clone()), prices);
+    assert_eq!(
+        without_days_old(without_rounded(listed_prices.clone())),
+        prices
+    );
+    // Beside the date of each price, how many days before today it is.
+    let age = json!(days_old("2020-01-01"));
+    assert_eq!(listed["articles"][0]["unitPrice"]["daysOld"], age);
+    assert_eq!(farine["unitPrice"]["daysOld"], age);
+    assert_eq!(farine["offers"][0]["currentPrice"]["daysOld"], age);
+    assert_eq!(farine["offers"][0]["unitPrice"]["daysOld"], age);
+    assert_eq!(listed_prices["prices"][0]["daysOld"], age);
+    assert_eq!(farine["variants"], json!([]));
+    assert_eq!(farine["offers"][0]["variantId"], Value::Null);
     let mut suppliers = json_of(suppliers);
     suppliers["next"] = Value::Null;
     assert_eq!(listed_suppliers, suppliers);
@@ -773,4 +822,319 @@ async fn arguments_of_another_shape_are_refused_as_an_error_of_the_tool_naming_t
     assert_eq!(after_null, first);
     assert_eq!(first["articles"][0]["name"], "Farine exemple");
     closed(client).await;
+}
+
+#[tokio::test]
+async fn an_offer_keeps_its_details_which_the_assistant_writes_reads_and_removes() {
+    let folder = TempDir::new().expect("a temporary folder");
+    opened(folder.path()).await.0.close().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+    let supplier = answered(
+        &client,
+        "create_supplier",
+        json!({"name": "Fournisseur exemple"}),
+    )
+    .await;
+    let article = answered(
+        &client,
+        "create_article",
+        json!({"name": "Chocolat exemple", "type": "ingredient", "unit": "kilogram"}),
+    )
+    .await;
+
+    let added = answered(
+        &client,
+        "add_offer",
+        json!({
+            "articleId": article["id"],
+            "supplierId": supplier["id"],
+            "packSize": {"value": "5", "unit": "kilogram"},
+            "brand": "Marque exemple",
+            "range": "Gamme exemple, pistoles",
+            "label": "bio",
+            "link": "https://fournisseur.example/produit",
+            "note": "Un exemple de note.",
+        }),
+    )
+    .await;
+    let changed = answered(
+        &client,
+        "change_offer",
+        json!({"id": added["id"], "brand": null, "note": "Une autre note exemple."}),
+    )
+    .await;
+    let read = answered(&client, "read_article", json!({"id": article["id"]})).await;
+    let refused = called(
+        &client,
+        "add_offer",
+        json!({
+            "articleId": article["id"],
+            "supplierId": supplier["id"],
+            "packSize": {"value": "1", "unit": "kilogram"},
+            "link": "fournisseur.example/produit",
+        }),
+    )
+    .await;
+    closed(client).await;
+
+    assert_eq!(
+        added["details"],
+        json!({
+            "brand": "Marque exemple",
+            "range": "Gamme exemple, pistoles",
+            "label": "bio",
+            "link": "https://fournisseur.example/produit",
+            "note": "Un exemple de note.",
+        })
+    );
+    let details = json!({
+        "brand": null,
+        "range": "Gamme exemple, pistoles",
+        "label": "bio",
+        "link": "https://fournisseur.example/produit",
+        "note": "Une autre note exemple.",
+    });
+    assert_eq!(changed["details"], details);
+    assert_eq!(read["offers"][0]["details"], details);
+    let (refusal, _) = refusal_of(&refused);
+    assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+    assert_eq!(refusal["data"]["field"], "link", "{refusal}");
+}
+
+#[tokio::test]
+async fn an_assistant_gives_an_article_variants_their_offers_and_chooses_the_variant_for_it() {
+    let folder = TempDir::new().expect("a temporary folder");
+    opened(folder.path()).await.0.close().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+    let supplier = answered(
+        &client,
+        "create_supplier",
+        json!({"name": "Fournisseur exemple"}),
+    )
+    .await;
+    let article = answered(
+        &client,
+        "create_article",
+        json!({"name": "Chocolat exemple", "type": "ingredient", "unit": "kilogram"}),
+    )
+    .await;
+    let other = answered(
+        &client,
+        "create_article",
+        json!({"name": "Sucre exemple", "type": "ingredient", "unit": "kilogram"}),
+    )
+    .await;
+    let first_offer = answered(
+        &client,
+        "add_offer",
+        json!({"articleId": article["id"], "supplierId": supplier["id"],
+               "packSize": {"value": "10", "unit": "kilogram"}}),
+    )
+    .await;
+    answered(
+        &client,
+        "add_purchase_price",
+        json!({"offerId": first_offer["id"], "date": "2020-01-01", "amount": "94"}),
+    )
+    .await;
+
+    let created = answered(
+        &client,
+        "create_variants",
+        json!({"articleId": article["id"], "firstName": "64 %", "name": "70 %",
+               "litreWeight": {"value": "1,2", "unit": "kilogram"}}),
+    )
+    .await;
+    let variant_of = |answer: &Value, name: &str| -> Value {
+        answer["variants"]
+            .as_array()
+            .expect("the variants")
+            .iter()
+            .find(|variant| variant["name"] == name)
+            .cloned()
+            .unwrap_or_else(|| panic!("the variant {name}: {answer}"))
+    };
+    let sixty_four = variant_of(&created, "64 %")["id"].clone();
+    let seventy = variant_of(&created, "70 %")["id"].clone();
+    let without_variant = called(
+        &client,
+        "add_offer",
+        json!({"articleId": article["id"], "supplierId": supplier["id"],
+               "packSize": {"value": "5", "unit": "kilogram"}}),
+    )
+    .await;
+    let second_offer = answered(
+        &client,
+        "add_offer",
+        json!({"articleId": article["id"], "supplierId": supplier["id"], "variantId": seventy,
+               "packSize": {"value": "5", "unit": "kilogram"}}),
+    )
+    .await;
+    answered(
+        &client,
+        "add_purchase_price",
+        json!({"offerId": second_offer["id"], "date": "2020-01-01", "amount": "60"}),
+    )
+    .await;
+    let third_offer = answered(
+        &client,
+        "add_offer",
+        json!({"articleId": article["id"], "supplierId": supplier["id"], "variantId": seventy,
+               "packSize": {"value": "1", "unit": "kilogram"}}),
+    )
+    .await;
+    let chosen_in_its_variant = answered(
+        &client,
+        "choose_preferred_offer",
+        json!({"articleId": article["id"], "offerId": third_offer["id"]}),
+    )
+    .await;
+    answered(
+        &client,
+        "choose_preferred_offer",
+        json!({"articleId": article["id"], "offerId": second_offer["id"]}),
+    )
+    .await;
+    let added = answered(
+        &client,
+        "add_variant",
+        json!({"articleId": article["id"], "name": "50 %",
+               "pieceWeight": {"value": "0,01", "unit": "kilogram"}}),
+    )
+    .await;
+    let fifty = variant_of(&added, "50 %")["id"].clone();
+    let renamed = answered(
+        &client,
+        "change_variant",
+        json!({"id": fifty, "name": "55 %", "pieceWeight": null}),
+    )
+    .await;
+    let for_the_article = answered(
+        &client,
+        "choose_variant_for_article",
+        json!({"id": seventy}),
+    )
+    .await;
+    // (tool, arguments, kind)
+    let refusals = [
+        (
+            "choose_variant_for_article",
+            json!({"id": fifty}),
+            "variant_without_offer",
+        ),
+        (
+            "add_variant",
+            json!({"articleId": other["id"], "name": "Blond"}),
+            "article_without_variants",
+        ),
+        (
+            "create_variants",
+            json!({"articleId": article["id"], "firstName": "Noir", "name": "Lait"}),
+            "article_has_variants",
+        ),
+        (
+            "add_variant",
+            json!({"articleId": article["id"], "name": "64 %"}),
+            "variant_name_already_used",
+        ),
+        (
+            "change_variant",
+            json!({"id": Uuid::nil(), "name": "80 %"}),
+            "unknown_variant",
+        ),
+    ];
+    let mut refused = Vec::new();
+    for (tool, arguments, kind) in refusals {
+        refused.push((called(&client, tool, arguments.clone()).await, kind));
+    }
+    let listed = answered(&client, "list_articles", json!({})).await;
+    closed(client).await;
+
+    // The first variant holds the offer the article had, and is the variant for it.
+    let first = variant_of(&created, "64 %");
+    assert_eq!(first["isForTheArticle"], true);
+    assert_eq!(first["offerCount"], 1);
+    assert_eq!(first["unitPrice"]["offerId"], first_offer["id"]);
+    assert_eq!(first["unitPrice"]["daysOld"], json!(days_old("2020-01-01")));
+    let second = variant_of(&created, "70 %");
+    assert_eq!(
+        (
+            second["isForTheArticle"].clone(),
+            second["offerCount"].clone()
+        ),
+        (json!(false), json!(0))
+    );
+    assert_eq!(second["unitPrice"], Value::Null);
+    assert_eq!(
+        second["litreWeight"],
+        json!({"value": {"numerator": "6", "denominator": "5", "rounded": "1,20"}, "unit": "kilogram"})
+    );
+    assert_eq!(created["offers"][0]["variantId"], sixty_four);
+    let (refusal, _) = refusal_of(&without_variant);
+    assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+    assert_eq!(refusal["data"]["field"], "variantId", "{refusal}");
+    assert_eq!(second_offer["variantId"], seventy);
+    assert_eq!(second_offer["isPreferredInVariant"], true);
+    assert_eq!(third_offer["isPreferredInVariant"], false);
+    // Chosen in its variant, which is not the variant for the article: the article keeps its own.
+    let third_read = chosen_in_its_variant["offers"]
+        .as_array()
+        .expect("the offers")
+        .iter()
+        .find(|offer| offer["id"] == third_offer["id"])
+        .cloned()
+        .expect("the third offer");
+    assert_eq!(
+        (
+            third_read["isPreferredInVariant"].clone(),
+            third_read["isPreferred"].clone()
+        ),
+        (json!(true), json!(false))
+    );
+    let fifty_five = variant_of(&renamed, "55 %");
+    assert_eq!(fifty_five["pieceWeight"], Value::Null);
+    assert_eq!(
+        variant_of(&added, "50 %")["pieceWeight"]["unit"],
+        "kilogram"
+    );
+    // The variant for the article gives it its preferred offer: 60 € the 5 kg, 12 € a kilogram.
+    assert_eq!(
+        variant_of(&for_the_article, "70 %")["isForTheArticle"],
+        true
+    );
+    assert_eq!(
+        variant_of(&for_the_article, "64 %")["isForTheArticle"],
+        false
+    );
+    assert_eq!(for_the_article["unitPrice"]["offerId"], second_offer["id"]);
+    assert_eq!(for_the_article["unitPrice"]["amount"]["rounded"], "12,00");
+    assert_eq!(
+        for_the_article["unitPrice"]["daysOld"],
+        json!(days_old("2020-01-01"))
+    );
+    assert_eq!(
+        listed["articles"][0]["unitPrice"]["offerId"],
+        second_offer["id"]
+    );
+    for (answer, kind) in refused {
+        let (refusal, _) = refusal_of(&answer);
+        assert_eq!(refusal["kind"], kind, "{refusal}");
+    }
+    let entries = entries_journaled(folder.path()).await;
+    let variants_created = entries
+        .iter()
+        .filter(|entry| *entry == &("variant".to_string(), "created".to_string()))
+        .count();
+    assert_eq!(variants_created, 3, "{entries:?}");
+    assert!(
+        entries.contains(&("variant".to_string(), "changed".to_string())),
+        "{entries:?}"
+    );
+    let actors = actors_journaled(folder.path()).await;
+    assert!(
+        actors
+            .iter()
+            .all(|actor| actor == &("assistant".to_string(), Some(CLIENT_NAME.to_string()))),
+        "{actors:?}"
+    );
 }

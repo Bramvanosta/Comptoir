@@ -104,3 +104,17 @@ s.draft-line-quantity {
   color: var(--muted);
   font-size: var(--caption-size);
 }
+
+/* The mark of what the reading proposed in the place of what the sheet writes: the sparkles, a
+   size smaller than the text it stands before, a space after it, in the hue the catalogue gives
+   them. */
+.draft-interpreted {
+  display: inline-flex;
+  vertical-align: -2px;
+  color: var(--hue-lavender);
+}
+
+.draft-interpreted > svg {
+  width: 14px;
+  height: 14px;
+}

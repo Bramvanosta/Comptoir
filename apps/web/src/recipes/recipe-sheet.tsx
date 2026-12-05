@@ -17,7 +17,8 @@ import {
 import { type ReactElement, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, Link, useLocation, useNavigate } from "react-router";
-import { TYPE_SHOWN } from "../purchasing/article-types.ts";
+import { badgeOfArticle, TYPE_SHOWN } from "../purchasing/article-types.ts";
+import { OfferTags } from "../purchasing/offer-details.tsx";
 import { Path } from "../routes/paths.ts";
 import { useMenuItem } from "../shell/menu-events.tsx";
 import { MenuItem } from "../shell/menu-items.ts";
@@ -26,6 +27,7 @@ import { CATEGORY_COLOUR } from "./category-shown.ts";
 import type { BadgeShown } from "./component-line.tsx";
 import type { Category } from "./listed-recipes.ts";
 import { asksThePrint } from "./print-asked.ts";
+import { useHeadKept } from "./recipe-heads.ts";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
 import { RecipePrintedPage } from "./recipe-printed-page.tsx";
 import type { Sheet, SheetShown } from "./recipe-sheet.ts";
@@ -76,17 +78,34 @@ function BaseRow({
   );
 }
 
-/** An article to weigh: the badge and the name of its type, its quantity as a figure. */
+/**
+ * An article to weigh: its own badge, the name of its type, or the supplier of the offer it is
+ * pinned on and its brand, range and label as tags, which the cook buys (mockup
+ * Offre-recette-fiche), its quantity as a figure.
+ */
 function IngredientRow({ ingredient }: { readonly ingredient: Ingredient }): ReactElement {
   const { t } = useTranslation();
-  const { colour, icon, label } = TYPE_SHOWN[ingredient.type];
   return (
     <ListRow
-      badge={{ colour, icon }}
+      badge={badgeOfArticle(ingredient)}
       title={ingredient.nameShown}
-      subtitle={t(label)}
+      subtitle={
+        ingredient.offerShown === null ? (
+          t(TYPE_SHOWN[ingredient.type].label)
+        ) : (
+          <>
+            {ingredient.offerShown}
+            {ingredient.offerTags.length === 0 ? null : (
+              <span className="recipe-sheet-offer-tags">
+                <OfferTags tags={ingredient.offerTags} />
+              </span>
+            )}
+          </>
+        )
+      }
       value={ingredient.quantityShown}
       isFigure
+      isTop={ingredient.offerTags.length > 0}
     />
   );
 }
@@ -192,17 +211,14 @@ function SheetToolbar({ shown }: { readonly shown: SheetShown }): ReactElement {
   const { sheet, categories } = shown;
   usePrint(sheet.printAvailable);
   const category = categoryOf(categories, sheet.categoryId);
+  const subtitle =
+    category === undefined
+      ? t("recipes.page.batch", { batch: sheet.batchShown })
+      : t("recipes.sheet.subtitle", { category: category.name, batch: sheet.batchShown });
+  const badge = badgeOfARecipe(sheet.icon, category);
+  useHeadKept(sheet.id, { name: sheet.name, subtitle, badge });
   return (
-    <ScreenToolbar
-      title={sheet.name}
-      subtitle={
-        category === undefined
-          ? t("recipes.page.batch", { batch: sheet.batchShown })
-          : t("recipes.sheet.subtitle", { category: category.name, batch: sheet.batchShown })
-      }
-      isReachedFromAList
-      badge={badgeOfARecipe(sheet.icon, category)}
-    >
+    <ScreenToolbar title={sheet.name} subtitle={subtitle} isReachedFromAList badge={badge}>
       <RecipeModeSwitch recipeId={sheet.id} mode={RecipeMode.Sheet} />
       {sheet.printAvailable ? (
         <>

@@ -347,6 +347,7 @@ fn gives_every_article_in_the_order_of_its_name_each_with_the_count_of_its_offer
                 Some(PreferredOffer {
                     offer: preferred(),
                     supplier_name: supplier_name.clone(),
+                    variant_name: None,
                 }),
                 Ok(ArticlePriced {
                     amount: Amount::of_cents(890),
@@ -360,6 +361,7 @@ fn gives_every_article_in_the_order_of_its_name_each_with_the_count_of_its_offer
                 Some(PreferredOffer {
                     offer: sugar_offer,
                     supplier_name,
+                    variant_name: None,
                 }),
                 Err(NoUnitPriceReason::NoPrice)
             ),

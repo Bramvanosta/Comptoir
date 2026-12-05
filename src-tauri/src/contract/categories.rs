@@ -1,6 +1,7 @@
 //! The wire types of the categories of recipes and of the recipes listed by category, in the shape
 //! of the JSON of the routes of the TypeScript server they replaced (removed in CPT-07.27).
 
+use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -10,8 +11,9 @@ use super::recipes::ListedRecipe;
 
 /// The colour of a category, one of its set, named after the colour: the interface draws it with
 /// the token of the same name (`--hue-gold` for `gold`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum CategoryColour {
     Amber,
     Gold,

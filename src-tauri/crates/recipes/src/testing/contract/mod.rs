@@ -43,7 +43,7 @@ use uuid::Uuid;
 use crate::testing::{InMemoryIngredients, InMemoryRecipes};
 use crate::{
     Article, ArticleId, ArticleType, CategoryReading, CategoryRepository, Ingredient,
-    IngredientReading, Ingredients, RecipeReading, RecipeRepository,
+    IngredientReading, Ingredients, OfferId, RecipeReading, RecipeRepository, VariantId,
 };
 
 /// What the contract needs of an adapter of the ports of Recipes.
@@ -169,6 +169,36 @@ impl<S, H: RecipesHarness> Ingredients<S> for ToldArticles<H> {
         let found = Ingredients::<S>::article_of_component(&self.articles, stores, id);
         found.await.map_err(|e| H::failure(e.0))
     }
+
+    async fn offer_of_article_kept_from_deletion(
+        &self,
+        stores: &mut S,
+        article_id: ArticleId,
+        offer_id: OfferId,
+    ) -> Result<bool, H::Error> {
+        let found = Ingredients::<S>::offer_of_article_kept_from_deletion(
+            &self.articles,
+            stores,
+            article_id,
+            offer_id,
+        );
+        found.await.map_err(|e| H::failure(e.0))
+    }
+
+    async fn variant_of_article_kept_from_deletion(
+        &self,
+        stores: &mut S,
+        article_id: ArticleId,
+        variant_id: VariantId,
+    ) -> Result<bool, H::Error> {
+        let found = Ingredients::<S>::variant_of_article_kept_from_deletion(
+            &self.articles,
+            stores,
+            article_id,
+            variant_id,
+        );
+        found.await.map_err(|e| H::failure(e.0))
+    }
 }
 
 impl<H: RecipesHarness> IngredientReading for ToldArticles<H> {
@@ -198,6 +228,8 @@ pub async fn articles_of<H: RecipesHarness>(harness: &H, case: u32) -> ArticlesO
         name,
         r#type: ArticleType::Ingredient,
         unit,
+        icon: crate::testing::wheat(),
+        variants: Vec::new(),
     };
     let flour = article(1, format!("Farine exemple {case}"), Unit::Gram);
     let egg = article(2, format!("Oeuf exemple {case}"), Unit::Piece);

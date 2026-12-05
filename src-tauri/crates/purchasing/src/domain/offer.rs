@@ -4,8 +4,10 @@ use comptoir_kernel::{Quantity, Refusal};
 use uuid::Uuid;
 
 use super::article::ArticleId;
+use super::offer_details::{OfferDetail, OfferDetails};
 use super::pack::{Pack, PackDefinitionOutcome, PackDescription};
 use super::supplier::SupplierId;
+use super::variant::{Variant, VariantChanging, VariantField, VariantId};
 
 /// The identifier of an offer, made by the core (UUID v7).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -37,26 +39,83 @@ pub enum OfferField {
     PackSize,
     PackName,
     IsPreferred,
+    Brand,
+    Range,
+    Label,
+    Link,
+    Note,
+    /// The variant of its article the offer belongs to.
+    VariantId,
+    /// Whether it is the preferred offer of its variant.
+    IsPreferredInVariant,
 }
 
 impl OfferField {
     /// Every field, in the order the change journal lists them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 10] = [
         Self::ArticleId,
         Self::SupplierId,
         Self::PackSize,
         Self::PackName,
         Self::IsPreferred,
+        Self::Brand,
+        Self::Range,
+        Self::Label,
+        Self::Link,
+        Self::Note,
     ];
+
+    /// The fields of an offer of a variant beside every field, which an offer of an article
+    /// without variants has none of: its entries name them only when it has a variant.
+    pub const OF_A_VARIANT: [Self; 2] = [Self::VariantId, Self::IsPreferredInVariant];
+
+    /// Every field of the offer, those of its variant when it has one.
+    pub fn all_of(offer: &Offer) -> Vec<Self> {
+        let mut fields = Self::ALL.to_vec();
+        if offer.variant.is_some() {
+            fields.extend(Self::OF_A_VARIANT);
+        }
+        fields
+    }
+
+    /// The field of a detail of the offer.
+    fn of_detail(detail: OfferDetail) -> Self {
+        match detail {
+            OfferDetail::Brand => Self::Brand,
+            OfferDetail::Range => Self::Range,
+            OfferDetail::Label => Self::Label,
+            OfferDetail::Link => Self::Link,
+            OfferDetail::Note => Self::Note,
+        }
+    }
 }
 
-/// Why an offer is refused: its pack is not one.
+/// Every detail of an offer, in the order of their fields.
+const DETAILS: [OfferDetail; 5] = [
+    OfferDetail::Brand,
+    OfferDetail::Range,
+    OfferDetail::Label,
+    OfferDetail::Link,
+    OfferDetail::Note,
+];
+
+/// Why an offer is refused: its pack is not one, or a detail of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OfferDefinitionOutcome {
     /// `invalid_pack_size`: the size is not above zero.
     InvalidPackSize,
     /// `invalid_pack_name`: the name is not one line of 60 characters at most.
     InvalidPackName,
+    /// `invalid_brand`: the brand is not one line of 60 characters at most.
+    InvalidBrand,
+    /// `invalid_range`: the range is not one line of 60 characters at most.
+    InvalidRange,
+    /// `invalid_label`: the label is not one line of 60 characters at most.
+    InvalidLabel,
+    /// `invalid_link`: the link is not the address of a page on the web.
+    InvalidLink,
+    /// `invalid_note`: the note is not one line of 120 characters at most.
+    InvalidNote,
 }
 
 impl OfferDefinitionOutcome {
@@ -65,6 +124,23 @@ impl OfferDefinitionOutcome {
         match self {
             Self::InvalidPackSize => OfferField::PackSize,
             Self::InvalidPackName => OfferField::PackName,
+            Self::InvalidBrand => OfferField::Brand,
+            Self::InvalidRange => OfferField::Range,
+            Self::InvalidLabel => OfferField::Label,
+            Self::InvalidLink => OfferField::Link,
+            Self::InvalidNote => OfferField::Note,
+        }
+    }
+}
+
+impl From<OfferDetail> for OfferDefinitionOutcome {
+    fn from(detail: OfferDetail) -> Self {
+        match detail {
+            OfferDetail::Brand => Self::InvalidBrand,
+            OfferDetail::Range => Self::InvalidRange,
+            OfferDetail::Label => Self::InvalidLabel,
+            OfferDetail::Link => Self::InvalidLink,
+            OfferDetail::Note => Self::InvalidNote,
         }
     }
 }
@@ -91,14 +167,30 @@ pub struct OfferDescription {
     pub pack_name: Option<String>,
     /// Whether it is the preferred offer of its article.
     pub is_preferred: bool,
+    /// Its brand, range, label, link and note, as given: each is checked.
+    pub details: OfferDetails,
+    /// The variant of its article the offer belongs to, none for an article without variants.
+    pub variant: Option<OfferVariant>,
 }
 
-/// What a person changes of the pack of an offer: only the fields given change. A name given as
-/// `Some(None)`, or empty, is removed.
+/// The variant an offer belongs to, and whether it is the preferred offer of that variant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct OfferVariant {
+    pub id: VariantId,
+    pub is_preferred: bool,
+}
+
+/// What a person changes of an offer, its pack and its details: only the fields given change. A
+/// name or a detail given as `Some(None)`, or empty, is removed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct PackChange {
+pub struct OfferChange {
     pub pack_size: Option<Quantity>,
     pub pack_name: Option<Option<String>>,
+    pub brand: Option<Option<String>>,
+    pub range: Option<Option<String>>,
+    pub label: Option<Option<String>>,
+    pub link: Option<Option<String>>,
+    pub note: Option<Option<String>>,
 }
 
 /// The offer once changed, with the fields whose value differs.
@@ -115,6 +207,18 @@ fn pack_of(description: PackDescription) -> Result<Pack, Refusal<OfferDefinition
     })
 }
 
+fn details_of(given: OfferDetails) -> Result<OfferDetails, Refusal<OfferDefinitionOutcome>> {
+    OfferDetails::define(given).map_err(|refusal| Refusal {
+        outcome: refusal.outcome.into(),
+        message: refusal.message,
+    })
+}
+
+/// A detail as a change gives it, or as it was when the change does not name it.
+fn given_or(given: Option<Option<String>>, was: Option<&str>) -> Option<String> {
+    given.unwrap_or_else(|| was.map(str::to_string))
+}
+
 /// What ties an article to a supplier that sells it: a pack, and whether it is the preferred offer
 /// of its article, the one the computation uses. Never changed: a change gives another offer. That
 /// an article with offers has exactly one preferred offer is held by `ArticleOffers`, which alone
@@ -126,6 +230,8 @@ pub struct Offer {
     supplier_id: SupplierId,
     pack: Pack,
     is_preferred: bool,
+    details: OfferDetails,
+    variant: Option<OfferVariant>,
 }
 
 impl Offer {
@@ -135,12 +241,15 @@ impl Offer {
             size: description.pack_size,
             name: description.pack_name,
         })?;
+        let details = details_of(description.details)?;
         Ok(Self {
             id: description.id,
             article_id: description.article_id,
             supplier_id: description.supplier_id,
             pack,
             is_preferred: description.is_preferred,
+            details,
+            variant: description.variant,
         })
     }
 
@@ -160,16 +269,37 @@ impl Offer {
         &self.pack
     }
 
+    /// Its brand, range, label, link and note.
+    pub fn details(&self) -> &OfferDetails {
+        &self.details
+    }
+
     /// Whether it is the preferred offer of its article.
     pub fn is_preferred(&self) -> bool {
         self.is_preferred
     }
 
-    /// This offer with the pack a change gives, and which of its fields differ: none when every
-    /// field given has the value it had, and the offer is then this one.
+    /// The variant of its article it belongs to, and whether it is the preferred offer of that
+    /// variant; none for an article without variants.
+    pub fn variant(&self) -> Option<OfferVariant> {
+        self.variant
+    }
+
+    /// The identifier of the variant it belongs to, none for an article without variants.
+    pub fn variant_id(&self) -> Option<VariantId> {
+        self.variant.map(|variant| variant.id)
+    }
+
+    /// Whether it is the preferred offer of its variant: never without one.
+    pub fn is_preferred_in_variant(&self) -> bool {
+        self.variant.is_some_and(|variant| variant.is_preferred)
+    }
+
+    /// This offer with the pack and the details a change gives, and which of its fields differ:
+    /// none when every field given has the value it had, and the offer is then this one.
     pub fn changed_by(
         &self,
-        change: PackChange,
+        change: OfferChange,
     ) -> Result<OfferChanging, Refusal<OfferDefinitionOutcome>> {
         let pack = pack_of(PackDescription {
             size: change.pack_size.unwrap_or_else(|| self.pack.size().clone()),
@@ -177,18 +307,33 @@ impl Offer {
                 .pack_name
                 .unwrap_or_else(|| self.pack.name().map(str::to_string)),
         })?;
+        let was = &self.details;
+        let details = details_of(OfferDetails {
+            brand: given_or(change.brand, was.brand.as_deref()),
+            range: given_or(change.range, was.range.as_deref()),
+            label: given_or(change.label, was.label.as_deref()),
+            link: given_or(change.link, was.link.as_deref()),
+            note: given_or(change.note, was.note.as_deref()),
+        })?;
         let changed_fields: Vec<OfferField> = [
             (!self.pack.has_same_size_as(&pack)).then_some(OfferField::PackSize),
             (self.pack.name() != pack.name()).then_some(OfferField::PackName),
         ]
         .into_iter()
         .flatten()
+        .chain(
+            DETAILS
+                .into_iter()
+                .filter(|&detail| was.of(detail) != details.of(detail))
+                .map(OfferField::of_detail),
+        )
         .collect();
         let offer = if changed_fields.is_empty() {
             self.clone()
         } else {
             Self {
                 pack,
+                details,
                 ..self.clone()
             }
         };
@@ -220,8 +365,39 @@ pub enum OfferChoiceOutcome {
 pub enum ArticleOffersOutcome {
     /// `not_an_offer_of_the_article`: the offer is not one of the offers of the article.
     NotAnOfferOfTheArticle,
-    /// `offer_is_preferred`: the offer is the preferred one of an article that has others.
+    /// `offer_is_preferred`: the offer is the preferred one of an article, or of a variant, that
+    /// has others.
     OfferIsPreferred,
+}
+
+/// Why an offer added to an article is refused the variant it names, or names none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum OfferVariantOutcome {
+    /// `variant_required`: the article has variants, and the offer names none of them.
+    VariantRequired,
+    /// `unknown_variant`: the variant is not one of the variants of the article, which may have
+    /// none.
+    UnknownVariant,
+}
+
+/// Why a change of the variants of an article is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VariantsOutcome {
+    /// `variant_name_already_used`: another variant of the article has the name, whatever the
+    /// case of its letters.
+    NameAlreadyUsed,
+    /// `article_has_variants`: the article has variants already, which a variant is added to.
+    ArticleHasVariants,
+    /// `article_without_variants`: the article has no variants yet, whose first ones are created
+    /// with its offers.
+    ArticleWithoutVariants,
+    /// `unknown_variant`: the variant is not one of the variants of the article.
+    UnknownVariant,
+    /// `variant_without_offer`: the variant has no offer, so no preferred offer to give the
+    /// article.
+    VariantWithoutOffer,
+    /// `variant_has_offers`: the variant holds offers, which are deleted first.
+    VariantHasOffers,
 }
 
 /// An offer to keep in the place of the one it was, with the fields whose value differs.
@@ -236,8 +412,8 @@ pub struct OfferReplacement {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OffersToWrite {
     /// The offers to keep in the place of what they were, in this order: the one that stops being
-    /// preferred comes before the one that becomes it, so that the article has one preferred offer
-    /// at most after each write.
+    /// preferred, of its article or of its variant, comes before the one that becomes it, so that
+    /// the article and each variant have one preferred offer at most after each write.
     pub to_replace: Vec<OfferReplacement>,
     pub to_add: Vec<Offer>,
     pub to_remove: Vec<Offer>,
@@ -250,6 +426,25 @@ pub struct OfferAdding {
     pub to_write: OffersToWrite,
 }
 
+/// A variant to keep in the place of the one it was, with the fields whose value differs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VariantReplacement {
+    pub before: Variant,
+    pub after: Variant,
+    pub changed_fields: Vec<VariantField>,
+}
+
+/// What is written of the variants of an article and of its offers once a change of its variants
+/// is decided: the variants added first, then the offers, then the variants removed, so that an
+/// offer never names a variant that is not kept.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct VariantsToWrite {
+    pub to_add: Vec<Variant>,
+    pub to_replace: Vec<VariantReplacement>,
+    pub offers: OffersToWrite,
+    pub to_remove: Vec<Variant>,
+}
+
 const NOT_AN_OFFER_OF_THE_ARTICLE: &str = "the offer is not one of the offers of the article";
 
 fn preference_replaced(before: &Offer, is_preferred: bool) -> OfferReplacement {
@@ -260,21 +455,87 @@ fn preference_replaced(before: &Offer, is_preferred: bool) -> OfferReplacement {
     }
 }
 
-/// The offers of one article, and the one place of the rules of its preferred offer: an article
-/// with offers has exactly one, the first offer added is it, choosing another makes that one the
-/// only preferred offer, and the preferred offer is not removed while the article has others.
-/// Each change answers its refusal, or what is to be written of it; it writes nothing itself and
-/// is never changed: what reads the offers of the article, under the lock that keeps them from
-/// another change, writes what is answered.
+/// The offer as it is preferred in its article and in its variant, with the fields that differ.
+fn preferences_replaced(
+    before: &Offer,
+    is_preferred: bool,
+    is_preferred_in_variant: bool,
+) -> OfferReplacement {
+    let after = Offer {
+        is_preferred,
+        variant: before.variant.map(|variant| OfferVariant {
+            is_preferred: is_preferred_in_variant,
+            ..variant
+        }),
+        ..before.clone()
+    };
+    let changed_fields = [
+        (before.is_preferred != after.is_preferred).then_some(OfferField::IsPreferred),
+        (before.is_preferred_in_variant() != after.is_preferred_in_variant())
+            .then_some(OfferField::IsPreferredInVariant),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    OfferReplacement {
+        before: before.clone(),
+        after,
+        changed_fields,
+    }
+}
+
+fn refused<O>(outcome: O, message: impl Into<String>) -> Refusal<O> {
+    Refusal {
+        outcome,
+        message: message.into(),
+    }
+}
+
+fn unknown_variant(id: VariantId) -> Refusal<VariantsOutcome> {
+    refused(
+        VariantsOutcome::UnknownVariant,
+        format!("the article has no variant with the identifier {id}"),
+    )
+}
+
+fn name_already_used(name: &Variant) -> Refusal<VariantsOutcome> {
+    refused(
+        VariantsOutcome::NameAlreadyUsed,
+        format!(
+            "the name is already used by the variant \"{}\" of the article",
+            name.name().value()
+        ),
+    )
+}
+
+/// The offers of one article and its variants, and the one place of the rules of its preferred
+/// offers: an article with offers has exactly one, the first offer added is it, choosing another
+/// makes that one the only preferred offer, and the preferred offer is not removed while the
+/// article has others. An article with variants has every offer in one of them, each variant with
+/// offers has exactly one preferred offer of its own under the same rules, and the preferred offer
+/// of the article is the preferred offer of one variant, the variant for the article. Each change
+/// answers its refusal, or what is to be written of it; it writes nothing itself and is never
+/// changed: what reads the offers and the variants of the article, under the lock that keeps them
+/// from another change, writes what is answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticleOffers {
     offers: Vec<Offer>,
+    variants: Vec<Variant>,
 }
 
 impl ArticleOffers {
-    /// The offers of one article: every offer it has, in any order.
+    /// The offers of one article: every offer it has, in any order, read without its variants,
+    /// for a change that does not decide which offer is preferred.
     pub fn of(offers: Vec<Offer>) -> Self {
-        Self { offers }
+        Self {
+            offers,
+            variants: Vec::new(),
+        }
+    }
+
+    /// The offers of one article and its variants, every one of each, in any order.
+    pub fn with_variants(offers: Vec<Offer>, variants: Vec<Variant>) -> Self {
+        Self { offers, variants }
     }
 
     /// The offer of the article that has the identifier.
@@ -282,26 +543,126 @@ impl ArticleOffers {
         self.offers.iter().find(|offer| offer.id == offer_id)
     }
 
-    /// Adds an offer to the article: the first is its preferred offer, a later one is not,
-    /// whatever the offer was defined as. Answers the offer as it is added, the one to write.
-    pub fn add(&self, offer: &Offer) -> OfferAdding {
-        let added = offer.with_preference(self.offers.is_empty());
-        OfferAdding {
+    /// The variant of the article that has the identifier.
+    pub fn find_variant(&self, variant_id: VariantId) -> Option<&Variant> {
+        self.variants
+            .iter()
+            .find(|variant| variant.id() == variant_id)
+    }
+
+    /// The variant for the article: the one its preferred offer belongs to, none without variants
+    /// or without offers.
+    pub fn variant_for_article(&self) -> Option<VariantId> {
+        let preferred = self.offers.iter().find(|offer| offer.is_preferred);
+        preferred.and_then(Offer::variant_id)
+    }
+
+    fn offers_of_variant(&self, variant_id: VariantId) -> impl Iterator<Item = &Offer> {
+        self.offers
+            .iter()
+            .filter(move |offer| offer.variant_id() == Some(variant_id))
+    }
+
+    /// Adds an offer to the article: the first is its preferred offer, a later one is not, and the
+    /// first of a variant is the preferred offer of that variant, whatever the offer was defined
+    /// as. An article with variants takes an offer of one of them alone, one without variants an
+    /// offer of none. Answers the offer as it is added, the one to write.
+    pub fn add(&self, offer: &Offer) -> Result<OfferAdding, Refusal<OfferVariantOutcome>> {
+        let variant = match (offer.variant_id(), self.variants.is_empty()) {
+            (None, true) => None,
+            (None, false) => {
+                return Err(refused(
+                    OfferVariantOutcome::VariantRequired,
+                    "the article has variants: an offer of it belongs to one of them",
+                ));
+            }
+            (Some(id), _) if self.find_variant(id).is_none() => {
+                return Err(refused(
+                    OfferVariantOutcome::UnknownVariant,
+                    format!("the article has no variant with the identifier {id}"),
+                ));
+            }
+            (Some(id), _) => Some(OfferVariant {
+                id,
+                is_preferred: self.offers_of_variant(id).next().is_none(),
+            }),
+        };
+        let added = Offer {
+            is_preferred: self.offers.is_empty(),
+            variant,
+            ..offer.clone()
+        };
+        Ok(OfferAdding {
             to_write: OffersToWrite {
                 to_add: vec![added.clone()],
                 ..OffersToWrite::default()
             },
             offer: added,
-        }
+        })
     }
 
     /// Chooses an offer of the article as its preferred offer: the one that was stops being it,
-    /// then the chosen one is. Choosing the preferred offer changes nothing.
+    /// then the chosen one is. An offer of a variant becomes the preferred offer of its variant,
+    /// and of the article only when its variant is the variant for the article. Choosing the
+    /// preferred offer changes nothing.
     pub fn choose(&self, offer_id: OfferId) -> Result<OffersToWrite, Refusal<OfferChoiceOutcome>> {
-        let chosen = self.find(offer_id).ok_or_else(|| Refusal {
-            outcome: OfferChoiceOutcome::NotAnOfferOfTheArticle,
-            message: NOT_AN_OFFER_OF_THE_ARTICLE.to_string(),
+        let chosen = self.find(offer_id).ok_or_else(|| {
+            refused(
+                OfferChoiceOutcome::NotAnOfferOfTheArticle,
+                NOT_AN_OFFER_OF_THE_ARTICLE,
+            )
         })?;
+        let Some(variant_id) = chosen.variant_id() else {
+            if chosen.is_preferred {
+                return Ok(OffersToWrite::default());
+            }
+            let to_replace = self
+                .offers
+                .iter()
+                .filter(|offer| offer.is_preferred)
+                .map(|earlier| preference_replaced(earlier, false))
+                .chain([preference_replaced(chosen, true)])
+                .collect();
+            return Ok(OffersToWrite {
+                to_replace,
+                ..OffersToWrite::default()
+            });
+        };
+        if chosen.is_preferred_in_variant() {
+            return Ok(OffersToWrite::default());
+        }
+        let for_the_article = self.variant_for_article() == Some(variant_id);
+        let to_replace = self
+            .offers_of_variant(variant_id)
+            .filter(|offer| offer.is_preferred_in_variant())
+            .map(|earlier| preferences_replaced(earlier, false, false))
+            .chain([preferences_replaced(chosen, for_the_article, true)])
+            .collect();
+        Ok(OffersToWrite {
+            to_replace,
+            ..OffersToWrite::default()
+        })
+    }
+
+    /// Makes a variant the variant for the article: the preferred offer of the variant becomes the
+    /// preferred offer of the article, the one that was stays the preferred offer of its own
+    /// variant. Refused for a variant without offer. Choosing the variant for the article changes
+    /// nothing.
+    pub fn choose_variant(
+        &self,
+        variant_id: VariantId,
+    ) -> Result<OffersToWrite, Refusal<VariantsOutcome>> {
+        self.find_variant(variant_id)
+            .ok_or_else(|| unknown_variant(variant_id))?;
+        let Some(chosen) = self
+            .offers_of_variant(variant_id)
+            .find(|offer| offer.is_preferred_in_variant())
+        else {
+            return Err(refused(
+                VariantsOutcome::VariantWithoutOffer,
+                "the variant has no offer: an offer is added to it first",
+            ));
+        };
         if chosen.is_preferred {
             return Ok(OffersToWrite::default());
         }
@@ -318,25 +679,159 @@ impl ArticleOffers {
         })
     }
 
-    /// Removes an offer of the article, unless it is the preferred one and the article has others:
-    /// another is chosen first. The only offer of an article is removed.
+    /// Removes an offer of the article, unless it is the preferred one and the article has others,
+    /// or the preferred one of its variant and the variant has others: another is chosen first.
+    /// The only offer of an article, or of a variant, is removed.
     pub fn remove(
         &self,
         offer_id: OfferId,
     ) -> Result<OffersToWrite, Refusal<ArticleOffersOutcome>> {
-        let removed = self.find(offer_id).ok_or_else(|| Refusal {
-            outcome: ArticleOffersOutcome::NotAnOfferOfTheArticle,
-            message: NOT_AN_OFFER_OF_THE_ARTICLE.to_string(),
+        let removed = self.find(offer_id).ok_or_else(|| {
+            refused(
+                ArticleOffersOutcome::NotAnOfferOfTheArticle,
+                NOT_AN_OFFER_OF_THE_ARTICLE,
+            )
         })?;
         if removed.is_preferred && self.offers.len() > 1 {
-            return Err(Refusal {
-                outcome: ArticleOffersOutcome::OfferIsPreferred,
-                message: "the offer is the preferred one of an article that has other offers: choose another offer of the article as the preferred one first".to_string(),
-            });
+            return Err(refused(
+                ArticleOffersOutcome::OfferIsPreferred,
+                "the offer is the preferred one of an article that has other offers: choose another offer of the article as the preferred one first",
+            ));
+        }
+        if let Some(variant_id) = removed.variant_id()
+            && removed.is_preferred_in_variant()
+            && self.offers_of_variant(variant_id).count() > 1
+        {
+            return Err(refused(
+                ArticleOffersOutcome::OfferIsPreferred,
+                "the offer is the preferred one of a variant that has other offers: choose another offer of the variant as its preferred one first",
+            ));
         }
         Ok(OffersToWrite {
             to_remove: vec![removed.clone()],
             ..OffersToWrite::default()
         })
+    }
+
+    /// The first variants of an article that has none: the first takes every offer of the article,
+    /// its preferred offer the preferred offer of the variant, which becomes the variant for the
+    /// article, and the second has no offer yet. Refused for an article that has variants, and
+    /// for two variants of one name.
+    pub fn create_variants(
+        &self,
+        first: &Variant,
+        second: &Variant,
+    ) -> Result<VariantsToWrite, Refusal<VariantsOutcome>> {
+        if !self.variants.is_empty() {
+            return Err(refused(
+                VariantsOutcome::ArticleHasVariants,
+                "the article has variants already: a variant is added to them",
+            ));
+        }
+        if first.name().is_same_as(second.name()) {
+            return Err(name_already_used(first));
+        }
+        let to_replace = self
+            .offers
+            .iter()
+            .map(|offer| {
+                let after = Offer {
+                    variant: Some(OfferVariant {
+                        id: first.id(),
+                        is_preferred: offer.is_preferred,
+                    }),
+                    ..offer.clone()
+                };
+                let changed_fields = if offer.is_preferred {
+                    OfferField::OF_A_VARIANT.to_vec()
+                } else {
+                    vec![OfferField::VariantId]
+                };
+                OfferReplacement {
+                    before: offer.clone(),
+                    after,
+                    changed_fields,
+                }
+            })
+            .collect();
+        Ok(VariantsToWrite {
+            to_add: vec![first.clone(), second.clone()],
+            offers: OffersToWrite {
+                to_replace,
+                ..OffersToWrite::default()
+            },
+            ..VariantsToWrite::default()
+        })
+    }
+
+    /// Adds a variant to an article that has variants, without offer yet. Refused for an article
+    /// without variants, whose first ones take its offers, and for a name another variant has.
+    pub fn add_variant(
+        &self,
+        added: &Variant,
+    ) -> Result<VariantsToWrite, Refusal<VariantsOutcome>> {
+        if self.variants.is_empty() {
+            return Err(refused(
+                VariantsOutcome::ArticleWithoutVariants,
+                "the article has no variants yet: its first ones are created with its offers",
+            ));
+        }
+        if let Some(named) = self.named_alike(added) {
+            return Err(name_already_used(named));
+        }
+        Ok(VariantsToWrite {
+            to_add: vec![added.clone()],
+            ..VariantsToWrite::default()
+        })
+    }
+
+    /// Keeps a variant as a change made it, unless another variant of the article has its name.
+    /// A change that changes nothing writes nothing.
+    pub fn change_variant(
+        &self,
+        before: &Variant,
+        changing: VariantChanging,
+    ) -> Result<VariantsToWrite, Refusal<VariantsOutcome>> {
+        if changing.changed_fields.is_empty() {
+            return Ok(VariantsToWrite::default());
+        }
+        if let Some(named) = self.named_alike(&changing.variant) {
+            return Err(name_already_used(named));
+        }
+        Ok(VariantsToWrite {
+            to_replace: vec![VariantReplacement {
+                before: before.clone(),
+                after: changing.variant,
+                changed_fields: changing.changed_fields,
+            }],
+            ..VariantsToWrite::default()
+        })
+    }
+
+    /// Removes a variant without offer. The last variants of an article stay variants.
+    pub fn remove_variant(
+        &self,
+        variant_id: VariantId,
+    ) -> Result<VariantsToWrite, Refusal<VariantsOutcome>> {
+        let removed = self
+            .find_variant(variant_id)
+            .ok_or_else(|| unknown_variant(variant_id))?;
+        if self.offers_of_variant(variant_id).next().is_some() {
+            return Err(refused(
+                VariantsOutcome::VariantHasOffers,
+                "the variant has offers: they are deleted first",
+            ));
+        }
+        Ok(VariantsToWrite {
+            to_remove: vec![removed.clone()],
+            ..VariantsToWrite::default()
+        })
+    }
+
+    /// Another variant of the article named as this one, whatever the case of its letters.
+    fn named_alike(&self, variant: &Variant) -> Option<&Variant> {
+        self.variants
+            .iter()
+            .find(|other| other.id() != variant.id() && other.name().is_same_as(variant.name()))
     }
 }

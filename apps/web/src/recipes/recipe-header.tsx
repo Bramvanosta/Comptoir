@@ -20,6 +20,7 @@ import { CategoryPicker } from "./category-picker.tsx";
 import { CATEGORY_COLOUR } from "./category-shown.ts";
 import { IconPicker } from "./icon-picker.tsx";
 import type { Category } from "./listed-recipes.ts";
+import { useHeadKept } from "./recipe-heads.ts";
 import { RecipeMenu } from "./recipe-menu.tsx";
 import { RecipeMode, RecipeModeSwitch } from "./recipe-mode-switch.tsx";
 import type { Recipe } from "./recipe-page.ts";
@@ -115,6 +116,7 @@ function YieldOfTheRecipe({
           setIsOpen(false);
           await onChanged(changed);
         }}
+        onCancel={() => setIsOpen(false)}
       />
     </Popover>
   );
@@ -128,7 +130,8 @@ function refusalOfAnIcon(t: TFunction, failed: Exclude<Sent<Recipe, ErrorDto>, {
 /**
  * The toolbar of the page (P-15): back and forward, the recipe's own icon in the hue of its
  * category, grey in none, which opens the grid of the catalogue to choose another, its name edited
- * in place, and under it its batch, which opens the form of its yield; on the right, the chip of
+ * in place, and under it its batch, which opens the form of its yield, then how many of its prices
+ * grew old (mockup Prix-ancien-recette); on the right, the chip of
  * its category, which opens the choice of another, the mode switch and the menu of the recipe,
  * which says why what it was asked did not go through.
  */
@@ -138,8 +141,11 @@ export function RecipeHeader({
   onChanged,
   onCategoriesChanged,
   onSaid,
+  oldPrices = 0,
 }: {
   readonly recipe: Recipe;
+  /** How many prices its cost is costed at grew old: said after its batch. */
+  readonly oldPrices?: number;
   /** Every category, in its order. */
   readonly categories: readonly Category[];
   readonly onChanged: (recipe: Recipe) => Promise<void>;
@@ -148,6 +154,15 @@ export function RecipeHeader({
 }): ReactElement {
   const { t } = useTranslation();
   const category = categories.find(({ id }) => id === recipe.categoryId);
+  const badge = {
+    colour: category === undefined ? BadgeColour.Grey : CATEGORY_COLOUR[category.colour],
+    icon: iconOfKey(recipe.icon, ChefHatIcon),
+  };
+  useHeadKept(recipe.id, {
+    name: recipe.name,
+    subtitle: t("recipes.page.batch", { batch: recipe.batchShown }),
+    badge,
+  });
 
   async function chooseTheIcon(icon: string): Promise<string | undefined> {
     const changed = await sent(() => answerOrError(desktopApi.changeRecipe(recipe.id, { icon })));
@@ -161,16 +176,24 @@ export function RecipeHeader({
   return (
     <ScreenToolbar
       title={<RecipeName recipe={recipe} onChanged={onChanged} />}
-      subtitle={<YieldOfTheRecipe recipe={recipe} onChanged={onChanged} />}
+      subtitle={
+        <>
+          <YieldOfTheRecipe recipe={recipe} onChanged={onChanged} />
+          {oldPrices === 0 ? null : (
+            <span className="recipe-header-old">
+              {t("recipes.page.afterTheBatch", {
+                said: t("recipes.page.oldPrices", { count: oldPrices }),
+              })}
+            </span>
+          )}
+        </>
+      }
       isReachedFromAList
       badge={
         <IconPicker
           icon={recipe.icon}
           name={recipe.name}
-          badge={{
-            colour: category === undefined ? BadgeColour.Grey : CATEGORY_COLOUR[category.colour],
-            icon: iconOfKey(recipe.icon, ChefHatIcon),
-          }}
+          badge={badge}
           size={BadgeSize.Medium}
           title={t("icons.ofTheRecipe")}
           onChoose={chooseTheIcon}

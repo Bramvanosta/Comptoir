@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useDataChanged } from "../data/data-changed.ts";
 import type * as Bindings from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 
@@ -13,6 +14,18 @@ export type Article = Bindings.ArticleOnItsPage;
  * unit price the article has from it and its difference to the preferred offer, written.
  */
 export type Offer = Bindings.ShownOffer;
+
+/**
+ * A variant of the article as the core answers it beside its offers: its name, how many offers it
+ * has, whether it is the one for the article, its weights and its unit price, written.
+ */
+export type Variant = Bindings.ShownVariant;
+
+/** The offers of the article and its variants, as one read answers them. */
+type OffersAndVariants = {
+  readonly offers: readonly Offer[];
+  readonly variants: readonly Variant[];
+};
 
 /** Where the page of an article is: loading, shown, unknown to the core, or failed. */
 export const PageStatus = {
@@ -31,6 +44,11 @@ export type ArticleShown = {
    * article has from it, written: the one of the preferred offer is the unit price of the article.
    */
   readonly offers: readonly Offer[];
+  /**
+   * Its variants, the one for the article first, each with how many offers it has and its unit
+   * price; none for an article without variants.
+   */
+  readonly variants: readonly Variant[];
 };
 
 export type ArticlePage =
@@ -39,10 +57,13 @@ export type ArticlePage =
   | { readonly status: typeof PageStatus.Failed }
   | ({ readonly status: typeof PageStatus.Shown } & ArticleShown);
 
-/** The offers of the article, each with its unit price; nothing when the core failed or did not answer. */
-async function askForOffers(id: string): Promise<readonly Offer[] | undefined> {
+/**
+ * The offers of the article, each with its unit price, and its variants; nothing when the core
+ * failed or did not answer.
+ */
+async function askForOffers(id: string): Promise<OffersAndVariants | undefined> {
   const listed = await desktopApi.listOffersOfArticle(id).catch(() => undefined);
-  return listed?.offers;
+  return listed === undefined ? undefined : { offers: listed.offers, variants: listed.variants };
 }
 
 async function askForArticle(id: string): Promise<ArticlePage> {
@@ -57,7 +78,7 @@ async function askForArticle(id: string): Promise<ArticlePage> {
   }
   return offers === undefined
     ? { status: PageStatus.Failed }
-    : { status: PageStatus.Shown, article: article.data, offers };
+    : { status: PageStatus.Shown, article: article.data, ...offers };
 }
 
 /** What came of a read of the offers asked again. */
@@ -121,16 +142,34 @@ export function useArticlePage(id: string): ArticlePageState {
   async function readOffersAgain(): Promise<OffersReadAgain> {
     reads.current += 1;
     const read = reads.current;
-    const offers = await askForOffers(id).catch(() => undefined);
+    const listed = await askForOffers(id).catch(() => undefined);
     if (read !== reads.current) {
       return { outcome: ReadAgain.Superseded };
     }
-    if (offers === undefined) {
+    if (listed === undefined) {
       return { outcome: ReadAgain.Failed };
     }
-    show({ offers });
-    return { outcome: ReadAgain.Read, offers };
+    show(listed);
+    return { outcome: ReadAgain.Read, offers: listed.offers };
   }
+
+  // What the database holds changed, an assistant's write: the article and its offers are read
+  // again, a read asked later superseding it.
+  useDataChanged(() => {
+    if (page.status !== PageStatus.Shown) {
+      return;
+    }
+    reads.current += 1;
+    const read = reads.current;
+    void askForArticle(id).then(
+      (asked) => {
+        if (read === reads.current && asked.status === PageStatus.Shown) {
+          setPage(asked);
+        }
+      },
+      () => undefined,
+    );
+  });
 
   return {
     page,

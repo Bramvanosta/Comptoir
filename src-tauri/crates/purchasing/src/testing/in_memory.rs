@@ -10,7 +10,8 @@ use crate::{
     OfferRepository, PreferredOfferOfArticle, PurchasePrice, PurchasePriceAddition,
     PurchasePriceFault, PurchasePriceId, PurchasePriceReading, PurchasePriceRepository, Supplier,
     SupplierAddition, SupplierId, SupplierReading, SupplierReplacement, SupplierRepository,
-    SupplierUses, current_price_among, in_the_order_named, in_the_order_of_their_names,
+    SupplierUses, Variant, VariantId, current_price_among, in_the_order_named,
+    in_the_order_of_their_names,
 };
 
 /// The stores of Purchasing in memory, as the stores of the database will be: the articles, the
@@ -23,6 +24,7 @@ pub struct InMemoryPurchasing {
     articles: Vec<Article>,
     suppliers: Vec<Supplier>,
     offers: Vec<Offer>,
+    variants: Vec<Variant>,
     purchase_prices: Vec<PurchasePrice>,
     /// The offers these stores answer they neither replaced nor removed, as stores at fault would.
     offers_written_nothing_of: Vec<OfferId>,
@@ -47,6 +49,12 @@ impl InMemoryPurchasing {
     /// These stores with the offer kept: its article is among them.
     pub fn holding_offer(mut self, offer: Offer) -> Self {
         self.offers.push(offer);
+        self
+    }
+
+    /// These stores with the variant kept: its article is among them.
+    pub fn holding_variant(mut self, variant: Variant) -> Self {
+        self.variants.push(variant);
         self
     }
 
@@ -130,6 +138,12 @@ impl InMemoryPurchasing {
             .filter(move |o| o.article_id() == article_id)
     }
 
+    fn variants_of(&self, article_id: ArticleId) -> impl Iterator<Item = &Variant> {
+        self.variants
+            .iter()
+            .filter(move |v| v.article_id() == article_id)
+    }
+
     fn writes_nothing_of(&self, offer_id: OfferId) -> bool {
         self.offers_written_nothing_of.contains(&offer_id)
     }
@@ -208,6 +222,40 @@ impl ArticlesKeptFromDeletion for InMemoryPurchasing {
             .filter(|article| ids.contains(&article.id()))
             .cloned()
             .collect())
+    }
+
+    async fn find_variants_of_articles_kept_from_deletion(
+        &mut self,
+        ids: &[ArticleId],
+    ) -> Result<Vec<Variant>, InMemoryFailure> {
+        Ok(self
+            .variants
+            .iter()
+            .filter(|variant| ids.contains(&variant.article_id()))
+            .cloned()
+            .collect())
+    }
+
+    async fn is_offer_of_article_kept_from_deletion(
+        &mut self,
+        article_id: ArticleId,
+        offer_id: OfferId,
+    ) -> Result<bool, InMemoryFailure> {
+        Ok(self
+            .offers
+            .iter()
+            .any(|offer| offer.id() == offer_id && offer.article_id() == article_id))
+    }
+
+    async fn is_variant_of_article_kept_from_deletion(
+        &mut self,
+        article_id: ArticleId,
+        variant_id: VariantId,
+    ) -> Result<bool, InMemoryFailure> {
+        Ok(self
+            .variants
+            .iter()
+            .any(|variant| variant.id() == variant_id && variant.article_id() == article_id))
     }
 }
 
@@ -340,6 +388,50 @@ impl OfferRepository for InMemoryPurchasing {
             .collect::<Result<Vec<_>, InMemoryFailure>>()?;
         Ok(in_the_order_of_their_names(uses))
     }
+
+    async fn find_variant_for_change(
+        &mut self,
+        id: VariantId,
+    ) -> Result<Option<Variant>, InMemoryFailure> {
+        Ok(self.variants.iter().find(|v| v.id() == id).cloned())
+    }
+
+    async fn list_variants_of_article(
+        &mut self,
+        article_id: ArticleId,
+    ) -> Result<Vec<Variant>, InMemoryFailure> {
+        Ok(self.variants_of(article_id).cloned().collect())
+    }
+
+    /// As the table: a name belongs to one variant of an article, then an identifier is never
+    /// met twice.
+    async fn add_variant(&mut self, variant: &Variant) -> Result<(), InMemoryFailure> {
+        let named = self
+            .variants_of(variant.article_id())
+            .any(|v| v.name().is_same_as(variant.name()));
+        if named || self.variants.iter().any(|v| v.id() == variant.id()) {
+            let id = variant.id();
+            return Err(InMemoryFailure(format!(
+                "the variant {id} has the identifier or the name of another"
+            )));
+        }
+        self.variants.push(variant.clone());
+        Ok(())
+    }
+
+    async fn replace_variant(&mut self, variant: &Variant) -> Result<bool, InMemoryFailure> {
+        let Some(at) = self.variants.iter().position(|v| v.id() == variant.id()) else {
+            return Ok(false);
+        };
+        self.variants[at] = variant.clone();
+        Ok(true)
+    }
+
+    async fn remove_variant(&mut self, id: VariantId) -> Result<bool, InMemoryFailure> {
+        let before = self.variants.len();
+        self.variants.retain(|variant| variant.id() != id);
+        Ok(self.variants.len() != before)
+    }
 }
 
 /// In memory the units run one after the other: reading inside one is reading alone.
@@ -444,6 +536,16 @@ impl ArticlesByIdentifier for InMemoryWriteUnit<InMemoryPurchasing> {
         let articles = self.stores().articles.into_iter();
         Ok(articles.filter(|a| ids.contains(&a.id())).collect())
     }
+
+    async fn find_variants_of_articles(
+        &self,
+        ids: &[ArticleId],
+    ) -> Result<Vec<Variant>, InMemoryFailure> {
+        let variants = self.stores().variants.into_iter();
+        Ok(variants
+            .filter(|variant| ids.contains(&variant.article_id()))
+            .collect())
+    }
 }
 
 /// The suppliers as the units committed them, read outside any unit.
@@ -514,6 +616,29 @@ impl OfferReading for InMemoryWriteUnit<InMemoryPurchasing> {
             })
             .collect()
     }
+
+    async fn every_offer(
+        &self,
+        today: &CalendarDay,
+    ) -> Result<Vec<OfferOfArticle>, InMemoryFailure> {
+        let stores = self.stores();
+        stores
+            .offers
+            .iter()
+            .map(|offer| stores.of_article(offer, today))
+            .collect()
+    }
+
+    async fn variants_of_article(
+        &self,
+        article_id: ArticleId,
+    ) -> Result<Vec<Variant>, InMemoryFailure> {
+        Ok(self.stores().variants_of(article_id).cloned().collect())
+    }
+
+    async fn every_variant(&self) -> Result<Vec<Variant>, InMemoryFailure> {
+        Ok(self.stores().variants)
+    }
 }
 
 /// The purchase prices as the units committed them, read outside any unit.
@@ -534,6 +659,8 @@ impl PurchasePriceReading for InMemoryWriteUnit<InMemoryPurchasing> {
 pub struct InMemoryArticleUses {
     uses: Vec<(ArticleId, ArticleUse)>,
     uses_as_an_ingredient: Vec<(ArticleId, ArticleUse)>,
+    offer_uses: Vec<(OfferId, ArticleUse)>,
+    variant_uses: Vec<(VariantId, ArticleUse)>,
 }
 
 impl InMemoryArticleUses {
@@ -549,6 +676,20 @@ impl InMemoryArticleUses {
         let told = uses.iter().map(|used| (article_id, used.clone()));
         self.uses_as_an_ingredient.extend(told);
         self.used_by(article_id, uses)
+    }
+
+    /// These uses, and these too of the variant: the recipes that ask for it.
+    pub fn variant_used_by(mut self, variant_id: VariantId, uses: &[ArticleUse]) -> Self {
+        let told = uses.iter().map(|used| (variant_id, used.clone()));
+        self.variant_uses.extend(told);
+        self
+    }
+
+    /// These uses, and these too of the offer: the recipes costed at it.
+    pub fn offer_used_by(mut self, offer_id: OfferId, uses: &[ArticleUse]) -> Self {
+        let told = uses.iter().map(|used| (offer_id, used.clone()));
+        self.offer_uses.extend(told);
+        self
     }
 }
 
@@ -576,6 +717,27 @@ impl<S: OfferRepository<Error = InMemoryFailure>> ArticleUses<S> for InMemoryArt
         article_id: ArticleId,
     ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
         Ok(told_of(&self.uses_as_an_ingredient, article_id))
+    }
+
+    async fn uses_of_offer(
+        &self,
+        _: &mut S,
+        offer_id: OfferId,
+    ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
+        let of_the_offer = self.offer_uses.iter().filter(|(used, _)| *used == offer_id);
+        Ok(of_the_offer.map(|(_, used)| used.clone()).collect())
+    }
+
+    async fn uses_of_variant(
+        &self,
+        _: &mut S,
+        variant_id: VariantId,
+    ) -> Result<Vec<ArticleUse>, InMemoryFailure> {
+        let of_the_variant = self
+            .variant_uses
+            .iter()
+            .filter(|(used, _)| *used == variant_id);
+        Ok(of_the_variant.map(|(_, used)| used.clone()).collect())
     }
 }
 

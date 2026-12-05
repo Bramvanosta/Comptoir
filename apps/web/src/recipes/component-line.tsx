@@ -12,14 +12,16 @@ import {
   Trash2Icon,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, useEffect, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, Link } from "react-router";
 import type { ErrorDto, QuantityNudge } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
-import { Path } from "../routes/paths.ts";
 import { sent } from "../api/sent.ts";
+import { Path } from "../routes/paths.ts";
 import { LONGEST_NOTE } from "../typed-lengths.ts";
+import { MissingWeight } from "./missing-weight.tsx";
+import { OfferChoice } from "./offer-choice.tsx";
 import type { Component, ComponentChange, RecipeCost } from "./recipe-page.ts";
 
 type CostLine = RecipeCost["lines"][number];
@@ -28,7 +30,7 @@ type CostLine = RecipeCost["lines"][number];
 export type BadgeShown = { readonly colour: BadgeColour; readonly icon: Icon };
 
 /** The fields of a line a refusal is said on. */
-type LineField = "quantity" | "note" | "loss";
+type LineField = "quantity" | "note" | "loss" | "offer";
 
 /** The name of a component as a person knows it: the article of an ingredient, or the recipe. */
 export function nameOfComponent(component: Component): string {
@@ -66,9 +68,14 @@ const errorOf = (refusal: Refusal, field: LineField) => {
 
 /**
  * What a line costs, as the core writes it, or why it has none, in the tone of a warning: the
- * price or the conversion it misses. Nothing while its cost is read again after it was added.
+ * price it misses, or the conversion, which opens the conversions of its article to type the
+ * weight it lacks. Nothing while its cost is read again after it was added.
  */
-function useAmountOf(line: CostLine | undefined): { value?: string; valueTone?: RowTone } {
+function useAmountOf(
+  line: CostLine | undefined,
+  component: Component,
+  onConverted: () => Promise<void>,
+): { value?: ReactNode; valueTone?: RowTone } {
   const { t } = useTranslation();
   if (line === undefined) {
     return {};
@@ -76,14 +83,31 @@ function useAmountOf(line: CostLine | undefined): { value?: string; valueTone?: 
   if (line.outcome === "priced") {
     return { value: line.costShown };
   }
+  if (line.misses === "price") {
+    return { value: t("recipes.page.withoutPrice"), valueTone: RowTone.Warn };
+  }
   return {
     value:
-      line.misses === "price"
-        ? t("recipes.page.withoutPrice")
-        : t("recipes.page.withoutConversion"),
+      component.kind === "ingredient" ? (
+        <MissingWeight
+          articleId={component.ingredient.id}
+          name={component.ingredient.name}
+          onChanged={onConverted}
+        />
+      ) : (
+        t("recipes.page.withoutConversion")
+      ),
     valueTone: RowTone.Warn,
   };
 }
+
+/** The nudge minus or plus asks for, of the size of the quantity or, with Option, the finest. */
+const NUDGES: Readonly<
+  Record<StepDirection, { readonly sized: QuantityNudge; readonly fine: QuantityNudge }>
+> = {
+  [StepDirection.Down]: { sized: "down", fine: "fine_down" },
+  [StepDirection.Up]: { sized: "up", fine: "fine_up" },
+};
 
 /** The buttons minus and plus of the stepper of a line, which the line finds in it. */
 function buttonsOf(stepper: HTMLElement | null): {
@@ -103,6 +127,11 @@ export type ComponentLineProps = {
   readonly badge?: BadgeShown;
   /** What it is, said under its name: the type of its article, or "Recette". */
   readonly kind: string;
+  /**
+   * Its price grown old, after what it is: the day of the price of an ingredient, how many prices
+   * grew old down a recipe; none when no price did.
+   */
+  readonly aged?: string;
   readonly onChanged: (component: Component) => Promise<void>;
   /** Its bin was pressed: the line is to be hidden, and its removal sent once its banner closes. */
   readonly onRemove: (component: Component) => void;
@@ -111,7 +140,7 @@ export type ComponentLineProps = {
 /**
  * A component as a row of the list of the recipe: its badge, its name, which links to its article
  * or to its recipe, its note and, for an ingredient, its loss, each changed in place; its quantity
- * changed in place in its stepper or by minus and plus, each a nudge of its unit the core takes
+ * changed in place in its stepper or by minus and plus, each a nudge of its size the core takes
  * from the quantity it has; its bin, which hides it at once behind the banner that undoes it
  * (CPT-07.12); and what it costs, or what it misses in the tone of a warning.
  * Every value is the core's, written; what is typed is sent as typed, and the core's
@@ -123,10 +152,14 @@ export function ComponentLine({
   costLine,
   badge,
   kind,
+  aged,
   onChanged,
   onRemove,
 }: ComponentLineProps): ReactElement {
   const { t } = useTranslation();
+  // The details of the offer the line is pinned on, on lines of their own under its subtitle: the
+  // quantity and the cost then stay on the line of its name, at the top.
+  const [isOfferDetailed, setIsOfferDetailed] = useState(false);
   const [refusal, setRefusal] = useState<Refusal>({});
   const name = nameOfComponent(component);
   // The changes of the line, sent one after the other: a second click before the first answer
@@ -135,7 +168,7 @@ export function ComponentLine({
   // The stepper, whose minus and plus are where the focus goes when minus is disabled under it, at
   // the smallest quantity.
   const stepper = useRef<HTMLSpanElement>(null);
-  const amount = useAmountOf(costLine);
+  const amount = useAmountOf(costLine, component, () => onChanged(component));
   // Whether minus can take a nudge, as the core last answered it: a nudge down queued behind one
   // that reached the smallest quantity is dropped, not sent to be refused.
   const canNudgeDown = useRef(component.canNudgeDown);
@@ -179,11 +212,12 @@ export function ComponentLine({
         canNudgeDown.current = answered.canNudgeDown;
         // Only when minus still has the focus: a click elsewhere meanwhile keeps where it went.
         const { minus, plus } = buttonsOf(stepper.current);
-        if (way === "down" && !answered.canNudgeDown && document.activeElement === minus) {
+        const isDown = way === "down" || way === "fine_down";
+        if (isDown && !answered.canNudgeDown && document.activeElement === minus) {
           plus?.focus();
         }
       },
-      () => way === "up" || canNudgeDown.current,
+      () => way === "up" || way === "fine_up" || canNudgeDown.current,
     );
   }
 
@@ -217,6 +251,27 @@ export function ComponentLine({
       subtitle={
         <span className="component-line-kind">
           {kind}
+          {aged === undefined ? null : (
+            <span className="component-line-aged">
+              {t("recipes.page.lossBefore")}
+              {aged}
+            </span>
+          )}
+          {component.kind === "ingredient" ? (
+            <OfferChoice
+              articleId={component.ingredient.id}
+              name={name}
+              offerId={component.offerId}
+              variant={component.variant}
+              onChoose={(asked) => commit("offer", asked)}
+              onDetailed={setIsOfferDetailed}
+            />
+          ) : null}
+          {refusal.offer === undefined ? null : (
+            <span className="component-line-refusal" role="alert">
+              {refusal.offer}
+            </span>
+          )}
           {component.kind === "ingredient" ? (
             <span
               className="component-line-loss"
@@ -239,7 +294,8 @@ export function ComponentLine({
           ) : null}
         </span>
       }
-      {...(isMissing ? { subtitleTone: RowTone.Warn } : {})}
+      {...(isMissing || aged !== undefined ? { subtitleTone: RowTone.Warn } : {})}
+      isTop={component.kind === "ingredient" && component.offerId !== null && isOfferDetailed}
       {...amount}
     >
       <span ref={stepper} className="component-line-stepper">
@@ -261,8 +317,8 @@ export function ComponentLine({
           downLabel={t("recipes.page.less", { name })}
           upLabel={t("recipes.page.more", { name })}
           isDownDisabled={!component.canNudgeDown}
-          onStep={(direction) => {
-            void nudge(direction === StepDirection.Down ? "down" : "up");
+          onStep={(direction, isFine) => {
+            void nudge(NUDGES[direction][isFine ? "fine" : "sized"]);
           }}
         />
       </span>

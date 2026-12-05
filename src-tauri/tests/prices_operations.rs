@@ -613,6 +613,9 @@ async fn cpt_06_4_ac1_answers_the_offers_of_an_article_each_with_its_current_pri
         "packSize": quantity("1", "kilogram"),
         "packName": null,
         "isPreferred": true,
+        "variantId": null,
+        "isPreferredInVariant": false,
+        "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
         "currentPrice": as_held(of_november()),
     });
     assert_eq!(
@@ -629,6 +632,9 @@ async fn cpt_06_4_ac1_answers_the_offers_of_an_article_each_with_its_current_pri
                 "id": OTHER_OFFER,
                 "packName": "sac",
                 "isPreferred": false,
+                "variantId": null,
+                "isPreferredInVariant": false,
+                "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
                 "currentPrice": null,
                 "unitPrice": { "outcome": "not_priced", "reason": "no_price" },
             })),
@@ -1087,14 +1093,16 @@ async fn shown(station: &InMemory, offer: &str) -> Value {
         .expect("the prices")
 }
 
-/// A price as the panel shows it, where it stands, written and drawn.
+/// A price as the panel shows it, where it stands, written and drawn, its amount in the unit of
+/// the figure that of its pack (a pack of 1 kg) and its change given.
 fn shown_price(
     id: &str,
     standing: &str,
-    written: (&str, &str, &str, &str),
+    written: (&str, &str, &str, &str, &str),
+    change: &Value,
     drawn: (i32, i32),
 ) -> Value {
-    let (amount, value, day, day_of_the_year) = written;
+    let (amount, value, day, day_of_the_year, day_beside) = written;
     json!({
         "id": id,
         "standing": standing,
@@ -1102,8 +1110,11 @@ fn shown_price(
         "value": value,
         "day": day,
         "dayOfTheYear": day_of_the_year,
+        "dayBeside": day_beside,
+        "shown": amount,
+        "change": change,
         "drawnDay": drawn.0,
-        "drawnAmount": drawn.1,
+        "drawnShown": drawn.1,
     })
 }
 
@@ -1122,37 +1133,153 @@ async fn cpt_23_5_ac2_answers_each_price_from_the_earliest_with_its_standing_its
     let prices = shown(&station, OFFER).await;
 
     assert_eq!(
-        prices,
-        json!({
-            "prices": [
-                shown_price(
-                    FIRST_PRICE,
-                    "past",
-                    ("84,50\u{a0}€", "84,50", "2 oct. 2025", "2 oct."),
-                    (20_363, 8450),
+        prices["prices"],
+        json!([
+            shown_price(
+                FIRST_PRICE,
+                "past",
+                (
+                    "84,50\u{a0}€",
+                    "84,50",
+                    "2 oct. 2025",
+                    "2 oct.",
+                    "2 oct. 2025"
                 ),
-                shown_price(
-                    SECOND_PRICE,
-                    "current",
-                    ("89,00\u{a0}€", "89,00", "12 nov. 2025", "12 nov."),
-                    (20_404, 8900),
+                &Value::Null,
+                (20_363, 845_000),
+            ),
+            shown_price(
+                SECOND_PRICE,
+                "current",
+                (
+                    "89,00\u{a0}€",
+                    "89,00",
+                    "12 nov. 2025",
+                    "12 nov.",
+                    "12 nov. 2025"
                 ),
-                shown_price(
-                    THIRD_PRICE,
-                    "waiting",
-                    ("500,50\u{a0}€", "500,50", "3 mars 2026", "3 mars"),
-                    (20_515, 50_050),
-                ),
-            ],
-            "today": TODAY,
-            "drawnToday": 20_514,
-            "todayShown": "2 mars 2026",
+                &json!({ "way": "more", "amount": "+4,50\u{a0}€", "percent": "+5,3\u{a0}%" }),
+                (20_404, 890_000),
+            ),
+            shown_price(
+                THIRD_PRICE,
+                "waiting",
+                ("500,50\u{a0}€", "500,50", "3 mars 2026", "3 mars", "3 mars"),
+                &json!({ "way": "more", "amount": "+411,50\u{a0}€", "percent": "+462,4\u{a0}%" }),
+                (20_515, 5_005_000),
+            ),
+        ])
+    );
+    assert_eq!(prices["countShown"], json!("3"));
+    assert_eq!(prices["per"], json!("kg"));
+    assert_eq!(prices["today"], json!(TODAY));
+    assert_eq!(prices["drawnToday"], json!(20_514));
+    assert_eq!(prices["todayShown"], json!("2 mars 2026"));
+}
+
+/// Recette rc.5, entry 32: each price is said in the unit of the figure, the unit price it gives
+/// the article (a plaque of 250 g at 2,23 € is 8,92 € / kg), with its change from the one before
+/// it, a fall as a rise, in euros and in percent of the one before.
+#[tokio::test]
+async fn recette_rc5_entry_32_each_price_is_said_in_the_unit_of_the_figure_with_its_change() {
+    let station = with_an_article().await;
+    offer_added(
+        &station,
+        json!({ "supplierId": WHOLESALER, "packSize": typed_quantity("250", "gram"), "packName": "plaquette" }),
+    )
+    .await;
+    for dated in [
+        json!({ "date": "2025-10-02", "amount": "2,23" }),
+        json!({ "date": "2025-11-12", "amount": "2,18" }),
+        json!({ "date": "2026-02-02", "amount": "2,18" }),
+    ] {
+        added(&station, OFFER, dated).await.expect("the price");
+    }
+
+    let prices = shown(&station, OFFER).await;
+
+    assert_eq!(prices["per"], json!("kg"));
+    let in_the_unit: Vec<(Value, Value, Value)> = prices["prices"]
+        .as_array()
+        .expect("the prices")
+        .iter()
+        .map(|price| {
+            (
+                price["shown"].clone(),
+                price["change"].clone(),
+                price["drawnShown"].clone(),
+            )
         })
+        .collect();
+    assert_eq!(
+        in_the_unit,
+        vec![
+            (json!("8,92\u{a0}€"), Value::Null, json!(89_200)),
+            (
+                json!("8,72\u{a0}€"),
+                json!({ "way": "less", "amount": "-0,20\u{a0}€", "percent": "-2,2\u{a0}%" }),
+                json!(87_200),
+            ),
+            (
+                json!("8,72\u{a0}€"),
+                json!({ "way": "same", "amount": "0,00\u{a0}€", "percent": "0,0\u{a0}%" }),
+                json!(87_200),
+            ),
+        ]
+    );
+    assert_eq!(prices["prices"][0]["amount"], json!("2,23\u{a0}€"));
+    assert_eq!(prices["prices"][2]["dayBeside"], json!("2 févr."));
+}
+
+/// Recette rc.5, entry 32: a pack that does not convert to the unit of the article leaves the
+/// prices in the amounts of the pack, and says no unit.
+#[tokio::test]
+async fn recette_rc5_entry_32_a_pack_that_does_not_convert_leaves_the_prices_in_the_amounts_of_the_pack()
+ {
+    let station = with_an_article().await;
+    offer_added(
+        &station,
+        json!({ "supplierId": WHOLESALER, "packSize": typed_quantity("30", "piece") }),
+    )
+    .await;
+    added(&station, OFFER, of_november())
+        .await
+        .expect("the price");
+
+    let prices = shown(&station, OFFER).await;
+
+    assert_eq!(prices["per"], Value::Null);
+    assert_eq!(prices["prices"][0]["shown"], json!("89,00\u{a0}€"));
+}
+
+/// Recette rc.5, entry 32: the axis may mark the first and the fifteenth of each month after the
+/// first price and up to today, each with its day, its month alone and with its year.
+#[tokio::test]
+async fn recette_rc5_entry_32_the_marks_of_the_axis_are_the_first_and_the_fifteenth_of_each_month_after_the_first_price()
+ {
+    let station = with_offers().await;
+    added(
+        &station,
+        OFFER,
+        json!({ "date": "2026-01-15", "amount": "89" }),
+    )
+    .await
+    .expect("the price");
+
+    let prices = shown(&station, OFFER).await;
+
+    assert_eq!(
+        prices["marks"],
+        json!([
+            { "drawnDay": 20_485, "day": "1 févr.", "month": "févr.", "monthOfTheYear": "févr. 2026", "isFirstOfAMonth": true, "drawnYear": 2026 },
+            { "drawnDay": 20_499, "day": "15 févr.", "month": "févr.", "monthOfTheYear": "févr. 2026", "isFirstOfAMonth": false, "drawnYear": 2026 },
+            { "drawnDay": 20_513, "day": "1 mars", "month": "mars", "monthOfTheYear": "mars 2026", "isFirstOfAMonth": true, "drawnYear": 2026 },
+        ])
     );
 }
 
 #[tokio::test]
-async fn cpt_23_5_ac2_answers_every_price_waiting_when_none_is_current_and_draws_an_amount_in_cents_rounded_half_away_from_zero()
+async fn cpt_23_5_ac2_answers_every_price_waiting_when_none_is_current_and_draws_an_amount_in_hundredths_of_a_cent_rounded_half_away_from_zero()
  {
     let station = with_offers().await;
     added(
@@ -1175,8 +1302,8 @@ async fn cpt_23_5_ac2_answers_every_price_waiting_when_none_is_current_and_draws
 
     assert_eq!(waiting["prices"][0]["standing"], json!("waiting"));
     assert_eq!(waiting["prices"][0]["amount"], json!("0,01\u{a0}€"));
-    assert_eq!(waiting["prices"][0]["drawnAmount"], json!(1));
+    assert_eq!(waiting["prices"][0]["drawnShown"], json!(50));
     assert_eq!(below_half["prices"][0]["standing"], json!("current"));
-    assert_eq!(below_half["prices"][0]["drawnAmount"], json!(100));
+    assert_eq!(below_half["prices"][0]["drawnShown"], json!(10_010));
     assert_eq!(below_half["prices"][0]["value"], json!("1,00"));
 }

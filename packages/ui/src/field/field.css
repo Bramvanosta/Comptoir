@@ -86,3 +86,26 @@ input.ui-input[data-after] {
   align-items: center;
   pointer-events: none;
 }
+
+/* A form whose labels stand on the left of their fields, right-aligned in one column, as macOS
+   lays out a form in a popover: a hint and an error under the field. A select reads it too. */
+.ui-fields-beside .ui-field {
+  display: grid;
+  grid-template-columns: var(--fields-label-width, 112px) minmax(0, 1fr);
+  column-gap: var(--space-8);
+  align-items: start;
+}
+
+.ui-fields-beside .ui-field > * {
+  grid-column: 2;
+}
+
+.ui-fields-beside .ui-field > .ui-label {
+  grid-column: 1;
+  justify-self: end;
+  margin-bottom: 0;
+  padding-top: var(--space-6);
+  color: var(--menu-fg);
+  font-weight: 400;
+  text-align: right;
+}

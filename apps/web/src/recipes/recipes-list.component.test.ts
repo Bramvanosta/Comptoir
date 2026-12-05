@@ -48,6 +48,7 @@ import {
   TART,
   TARTS,
 } from "../testing/recipes-of-the-mockup.ts";
+import { roomAcross } from "../testing/geometry.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional recipes of the mockup (m1.html, view 2, and Prune A's Recettes): the
@@ -283,6 +284,24 @@ test("CPT-07.5 AC1: a card opens the page of its recipe", async ({ page }) => {
 
   await expect(page).toHaveURL(new RegExp(`/recettes/${PARIS_BREST.id}$`, "u"));
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(PARIS_BREST.name);
+});
+
+test("Recette rc.5, entry 33: once the database changed, an assistant's write, the list and the sidebar are read again without a gesture", async ({
+  page,
+}) => {
+  const firstRead = answerTheRecipes(page, OF_THE_MOCKUP);
+  await openTheRecipes(page, "data-changed");
+  await expect(cardsOf(page, "Choux")).toHaveCount(1);
+  const renamed: ShownRecipes = JSON.parse(
+    JSON.stringify(OF_THE_MOCKUP).replaceAll(PARIS_BREST.name, "Paris-brest praliné"),
+  );
+  const readAgain = answerTheRecipes(page, renamed);
+
+  await page.evaluate(() => window.dispatchEvent(new Event("comptoir:data-changed")));
+
+  await expect(cardsOf(page, "Choux")).toContainText(["Paris-brest praliné"]);
+  expect(firstRead.length).toBeGreaterThan(0);
+  expect(readAgain.length).toBe(1);
 });
 
 test("CPT-07.5 AC3, CPT-25.16: the card of a recipe whose cost is incomplete says incomplet, and at its foot what its cost is at least and what it misses", async ({
@@ -1116,4 +1135,35 @@ test("CPT-24.8: Nouvelle recette in the menu Fichier opens the list on the creat
   await chooseInTheMenu(page, MenuItem.NewRecipe);
 
   await expect(sheet(page)).toBeVisible();
+});
+
+test("Recette rc.5, entry 3: the search stands 8 points before Nouvelle recette", async ({
+  page,
+}) => {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  await openTheRecipes(page, "search-apart");
+
+  const actions = page.locator(".ui-toolbar-actions > *");
+  await expect(actions.last()).toHaveText("Nouvelle recette");
+
+  expect(await roomAcross(actions.nth(-2), actions.last())).toBe(8);
+});
+
+test("Recette rc.5, entry 5: with no recipe and the reading of a photo on, the Nouvelle recette of the empty list offers its ways too", async ({
+  page,
+}) => {
+  answerNoRecipe(page);
+  answerTheReadingOn(page);
+  answerCommand(page, { command: "readPhotoReading", arguments: [], answer: { state: "none" } });
+  await openTheRecipes(page, "empty-new-recipe-menu");
+
+  await page.getByRole("main").getByRole("button", { name: NEW_RECIPE_BUTTON }).last().click();
+
+  const menu = page.getByRole("menu", { name: NEW_RECIPE_BUTTON });
+  await expect(menu.getByRole("menuitem")).toHaveText(["Recette vide⌘N", "Depuis une photo…⌥⌘N"]);
+  await keepScreen(page);
+  await menu.getByRole("menuitem", { name: "Depuis une photo…" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Nouvelle recette depuis une photo" }),
+  ).toBeVisible();
 });

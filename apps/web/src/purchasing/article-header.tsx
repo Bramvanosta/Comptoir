@@ -9,7 +9,7 @@ import { ArticleConversions } from "./article-conversions.tsx";
 import { type ArticleChangeNotDone, ArticleName } from "./article-name.tsx";
 import type { Article } from "./article-page.ts";
 import { ARTICLE_TYPES, type ArticleType, TYPE_SHOWN } from "./article-types.ts";
-import { badgeOfArticle } from "./articles-table.tsx";
+import { badgeOfArticle } from "./article-types.ts";
 
 /** What is said in the choice of the type when the core refused it, or did not answer. */
 function refusalOfAType(t: TFunction, failed: ArticleChangeNotDone): string {
@@ -134,11 +134,12 @@ function ArticleIcon({
  * The head of the inspector of an article, Prune A's `InspectorHeader`: the badge of its icon,
  * which opens the grid of the catalogue, its name changed where it is shown, and its tags: its
  * type and its unit, which open the choice of another type and the conversions of the article,
- * then how many recipes use it, as the core writes it, once read; and its menu "…" at the end.
+ * then how many variants it has, and how many recipes use it, as the core writes it, once read; and its menu "…" at the end.
  */
 export function ArticleHeader({
   article,
   recipesShown,
+  variantsShown,
   menu,
   onChanged,
   onConversionsChanged,
@@ -146,6 +147,8 @@ export function ArticleHeader({
   readonly article: Article;
   /** How many recipes use the article, written: `6 recettes`; nothing while read, or for none. */
   readonly recipesShown: string | undefined;
+  /** How many variants the article has, written: `3 variantes`; nothing without variants. */
+  readonly variantsShown?: string;
   /** The menu "…" of the article, at the end of the head. */
   readonly menu: ReactNode;
   readonly onChanged: (article: Article) => void;
@@ -160,6 +163,7 @@ export function ArticleHeader({
         <div className="article-inspector-tags">
           <TypeChip article={article} onChanged={onChanged} />
           <ArticleConversions article={article} onChanged={onConversionsChanged} />
+          {variantsShown === undefined ? null : <Tag>{variantsShown}</Tag>}
           {recipesShown === undefined ? null : <Tag>{recipesShown}</Tag>}
         </div>
       </div>

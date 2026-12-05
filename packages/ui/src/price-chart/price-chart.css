@@ -1,22 +1,47 @@
-/* Prune A's `PriceChart`: the steps in raspberry, the axis a hairline, the texts in the caption. */
+/* Prune A's `PriceChart`, compact (acceptance of 0.1.0-rc.5): the steps in raspberry, the axis a
+   hairline, a small open point at each change, the dot of today filled, the texts in the
+   caption; the current price in the text colour. */
 .ui-price-chart {
   display: block;
   overflow: visible;
 }
 
-.ui-price-chart line {
+.ui-price-chart-axis {
   stroke: var(--line);
 }
 
-.ui-price-chart path {
+.ui-price-chart-tick {
+  stroke: var(--line-strong);
+  opacity: 0.5;
+}
+
+.ui-price-chart-guide {
+  stroke: var(--line-strong);
+  stroke-dasharray: 2 3;
+  opacity: 0.7;
+}
+
+.ui-price-chart-steps {
   fill: none;
   stroke: var(--raspberry);
-  stroke-width: 2.25;
+  stroke-width: 2;
   stroke-linejoin: round;
 }
 
-.ui-price-chart circle {
+.ui-price-chart-point {
+  fill: var(--bg);
+  stroke: var(--raspberry);
+  stroke-width: 1.5;
+}
+
+.ui-price-chart-dot {
   fill: var(--raspberry);
+}
+
+.ui-price-chart-hovered {
+  fill: var(--raspberry);
+  stroke: var(--bg);
+  stroke-width: 2;
 }
 
 .ui-price-chart text {
@@ -25,9 +50,20 @@
   font-size: var(--micro-size);
 }
 
-.ui-price-chart .ui-price-chart-value {
+.ui-price-chart .ui-price-chart-day,
+.ui-price-chart .ui-price-chart-extreme {
+  text-anchor: middle;
+}
+
+.ui-price-chart .ui-price-chart-current {
+  text-anchor: end;
   fill: var(--fg);
   font-weight: 600;
+}
+
+.ui-price-chart .ui-price-chart-current-word {
+  fill: var(--muted);
+  font-weight: 400;
 }
 
 /* The actions of the points over the drawing: only their targets take the pointer. */
@@ -47,19 +83,61 @@
   pointer-events: auto;
 }
 
-/* A point shows its mark only under the pointer, with the focus and while what it opened is
-   open: at rest the chart is drawn as Prune A draws it, its steps alone. */
+/* A point draws neither its mark nor its ground: the chart draws its small point, and the point
+   under the pointer, with the focus or open, larger, with the guide and the tooltip. */
 .ui-price-chart-actions .ui-point-mark {
   opacity: 0;
 }
 
-.ui-price-chart-actions .ui-point[data-popup-open] .ui-point-mark,
-.ui-keys-focus .ui-price-chart-actions .ui-point:focus .ui-point-mark {
-  opacity: 1;
+.ui-price-chart-actions .ui-point,
+.ui-price-chart-actions .ui-point[data-popup-open] {
+  background: transparent;
 }
 
 @media (hover: hover) {
-  .ui-price-chart-actions .ui-point:hover .ui-point-mark {
-    opacity: 1;
+  .ui-price-chart-actions .ui-point:hover {
+    background: transparent;
   }
+}
+
+/* A point brought by the focus shows its tooltip only while the focus rings show, after a key. */
+html:not(.ui-keys-focus) .ui-price-chart-guide[data-by="focus"],
+html:not(.ui-keys-focus) .ui-price-chart-hovered[data-by="focus"],
+html:not(.ui-keys-focus) .ui-price-chart-tip[data-by="focus"] {
+  display: none;
+}
+
+/* The tooltip of a point: its day and its value, then what a click does, over the point. */
+.ui-price-chart-tip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-6);
+  background: var(--surface);
+  box-shadow: var(--shadow-tip);
+  color: var(--fg);
+  font-size: var(--micro-size);
+  line-height: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ui-price-chart-tip[data-lean="right"] {
+  transform: translate(-12px, -100%);
+}
+
+.ui-price-chart-tip[data-lean="left"] {
+  transform: translate(calc(-100% + 12px), -100%);
+}
+
+.ui-price-chart-tip > span,
+.ui-price-chart-tip > small {
+  display: block;
+}
+
+/* Muted rather than the mockup's faint, which the surface does not hold at the contrast of a
+   text. */
+.ui-price-chart-tip > small {
+  color: var(--muted);
+  font-size: 10.5px;
 }

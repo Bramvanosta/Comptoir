@@ -34,6 +34,7 @@ const NNBSP = " ";
 function aLine(line: Partial<DraftLine> & Pick<DraftLine, "written" | "content">): DraftLine {
   return {
     readShown: `Lu «${NNBSP}${line.written}${NNBSP}»`,
+    isInterpreted: false,
     quantity: null,
     unitWritten: null,
     note: null,
@@ -48,6 +49,8 @@ const pieces = (value: string) => ({ value, unit: "piece" as const, unitShown: "
 
 const DRAFT: RecipeDraft = {
   name: "Cake citron pavot",
+  nameReadShown: null,
+  category: null,
   yield: { written: "pour 2 cakes", quantity: pieces("2"), noun: "cakes" },
   lines: [
     aLine({
@@ -99,20 +102,29 @@ const DRAFT: RecipeDraft = {
   steps: [
     {
       text: "Blanchir les oeufs et le sucre, ajouter les zestes.",
+      textReadShown: null,
       workingMinutes: 10,
       workingShown: "10 min",
+      restingMinutes: null,
+      restingShown: null,
       appliance: null,
     },
     {
       text: "Cuire à 165 °C.",
+      textReadShown: null,
       workingMinutes: null,
       workingShown: null,
+      restingMinutes: null,
+      restingShown: null,
       appliance: { name: "Four ventilé", minutes: 45, timeShown: "45 min" },
     },
     {
       text: "Imbiber de sirop de citron à la sortie du four.",
+      textReadShown: null,
       workingMinutes: null,
       workingShown: null,
+      restingMinutes: null,
+      restingShown: null,
       appliance: null,
     },
   ],
@@ -390,6 +402,8 @@ const MILK_EGGS = "00000000-0000-4000-8000-000000000a07";
 const LEMON = "00000000-0000-4000-8000-000000000a08";
 const OF_THE_MOCKUP_DRAFT: RecipeDraft = {
   name: "Cake citron pavot",
+  nameReadShown: null,
+  category: null,
   yield: { written: "2 cakes", quantity: pieces("2"), noun: "cakes" },
   lines: [
     aLine({
@@ -426,20 +440,29 @@ const OF_THE_MOCKUP_DRAFT: RecipeDraft = {
   steps: [
     {
       text: "Blanchir les oeufs et le sucre, ajouter les zestes",
+      textReadShown: null,
       workingMinutes: 10,
       workingShown: "10 min",
+      restingMinutes: null,
+      restingShown: null,
       appliance: null,
     },
     {
       text: "Incorporer la farine et le pavot, puis le beurre fondu",
+      textReadShown: null,
       workingMinutes: 10,
       workingShown: "10 min",
+      restingMinutes: null,
+      restingShown: null,
       appliance: null,
     },
     {
       text: "Cuire à 165 °C",
+      textReadShown: null,
       workingMinutes: null,
       workingShown: null,
+      restingMinutes: null,
+      restingShown: null,
       appliance: { name: "Four ventilé", minutes: 45, timeShown: "45 min" },
     },
   ],
@@ -488,4 +511,192 @@ test("CPT-25.23 AC2: the draft shows in Prune A's sheet over the list, the photo
   // The list stays under the sheet, hidden from assistive technology while it shows.
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
   await keepScreen(page);
+});
+
+// The acceptance of 0.1.0-rc.5: a fictional brioche written short on its sheet, read and proposed
+// by the reading, what differs from the sheet marked and what was read quoted under it.
+const BRIOCHE = "00000000-0000-4000-8000-000000000a11";
+const INTERPRETED = "Interprété par l'IA";
+const read = (written: string) => `Lu «${NNBSP}${written}${NNBSP}»`;
+// What was read in an accessible description, whose spaces are plain ones.
+const described = (written: string) => `Lu « ${written} »`;
+
+function aStep(step: Partial<RecipeDraft["steps"][number]> & { readonly text: string }) {
+  return {
+    textReadShown: null,
+    workingMinutes: null,
+    workingShown: null,
+    restingMinutes: null,
+    restingShown: null,
+    appliance: null,
+    ...step,
+  };
+}
+
+const THE_BRIOCHE: RecipeDraft = {
+  name: "Brioche",
+  nameReadShown: read("Recette brioche"),
+  category: { kind: "new", name: "Viennoiseries" },
+  yield: { written: null, quantity: null, noun: null },
+  lines: [
+    aLine({
+      written: "500 g farine, → 25g (475g restants)",
+      content: { kind: "article", id: FLOUR, name: "Farine T55", icon: "farine" },
+      isInterpreted: true,
+      quantity: grams("500"),
+      note: "dont 25 g mis de côté",
+    }),
+    aLine({
+      written: "250 g lait",
+      content: { kind: "new_ingredient", name: "Lait", unit: "gram", icon: "milk" },
+      isInterpreted: true,
+      quantity: grams("250"),
+    }),
+    aLine({
+      written: "100 g Beurre doux",
+      content: { kind: "article", id: BUTTER, name: "Beurre doux", icon: "beurre" },
+      quantity: grams("100"),
+    }),
+  ],
+  steps: [
+    aStep({
+      text: "Pétrir 5 min, puis ajouter le sel.",
+      textReadShown: read("petrir 5 min de pétrissage + sel"),
+      appliance: { name: "Pétrin", minutes: 5, timeShown: "5 min" },
+    }),
+    aStep({
+      text: "Laisser pousser 1 h à 1 h 15 à température ambiante.",
+      textReadShown: read("laisser pousser 1h à 1h15 a température"),
+      restingMinutes: 75,
+      restingShown: "1 h 15",
+    }),
+    aStep({
+      text: "Dégazer, rabattre, puis mettre au frais 30 min.",
+      textReadShown: read("degazer rabattre, mettre au repos au frais 30 min"),
+      restingMinutes: 30,
+      restingShown: "30 min",
+    }),
+    aStep({ text: "Façonner.", workingMinutes: 10, workingShown: "10 min" }),
+  ],
+  linesToReview: 0,
+  linesToReviewShown: null,
+  toReviewLeftShown: [null],
+};
+
+async function openTheBrioche(page: Page, state: string): Promise<void> {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  answerCommand(page, {
+    command: "readPhotoReading",
+    arguments: [],
+    answer: { state: "drafted", draft: THE_BRIOCHE },
+  });
+  answerCommand(page, {
+    command: "readReadingPhoto",
+    arguments: [],
+    answer: { name: "fiche-brioche.jpg", jpeg: PHOTO },
+  });
+  answerCommand(page, {
+    command: "listCategories",
+    arguments: [],
+    answer: { categories: [...CATEGORIES] },
+  });
+  await openScreen(page, { screen: Screen.RecipePhoto, state });
+  await expect(page.getByRole("textbox", { name: "Nom", exact: true })).toHaveValue("Brioche");
+}
+
+const stepOf = (page: Page, text: string) => page.locator(".ui-line").filter({ hasText: text });
+
+test("Recette rc.5, entries 9 and 16: the name and the category proposed show the mark, the name read under it, a new category to create", async ({
+  page,
+}) => {
+  await openTheBrioche(page, "brioche-name");
+  const name = page.getByRole("textbox", { name: "Nom", exact: true });
+  const category = page.getByRole("combobox", { name: "Catégorie" });
+
+  await expect(name).toHaveAccessibleDescription(`${INTERPRETED} ${described("Recette brioche")}`);
+  await expect(category).toHaveText("Viennoiseries");
+  await expect(category).toHaveAccessibleDescription(`${INTERPRETED} à créer`);
+
+  await category.click();
+  await page.getByRole("option", { name: BISCUITS.name }).click();
+
+  await expect(category).toHaveText(BISCUITS.name);
+  await expect(category).not.toHaveAccessibleDescription(/à créer/u);
+  await expect(name).toHaveAccessibleDescription(`${INTERPRETED} ${described("Recette brioche")}`);
+});
+
+test("Recette rc.5, entries 10 and 13: a component and a step the reading proposed show the mark and what was read, those taken as written none", async ({
+  page,
+}) => {
+  await openTheBrioche(page, "brioche-lines");
+  const mark = (within: ReturnType<typeof lineOf>) =>
+    within.getByRole("img", { name: INTERPRETED });
+
+  const flour = lineOf(page, "Changer l'article de la ligne Farine T55");
+  await expect(mark(flour)).toHaveCount(1);
+  await expect(flour).toContainText(", dont 25 g mis de côté");
+  await expect(flour).toContainText(read("500 g farine, → 25g (475g restants)"));
+  await expect(mark(lineOf(page, "Changer l'article de la ligne Lait"))).toHaveCount(1);
+  await expect(mark(lineOf(page, "Changer l'article de la ligne Beurre doux"))).toHaveCount(0);
+
+  const kneading = stepOf(page, "Pétrir 5 min, puis ajouter le sel.");
+  await expect(kneading.getByRole("img", { name: INTERPRETED })).toHaveCount(1);
+  await expect(kneading).toContainText(read("petrir 5 min de pétrissage + sel"));
+  const shaping = stepOf(page, "Façonner.");
+  await expect(shaping.getByRole("img", { name: INTERPRETED })).toHaveCount(0);
+  await expect(shaping).not.toContainText("Lu «");
+});
+
+test("Recette rc.5, entries 11, 12 and 19: the times of a step say work, rest and appliance, and are sent as they are, with the category to create", async ({
+  page,
+}) => {
+  await openTheBrioche(page, "brioche");
+  const created = answerCommand(page, {
+    command: "createRecipeFromDraft",
+    arguments: [
+      {
+        name: "Brioche",
+        yield: { value: "2", unit: "piece" },
+        yieldNoun: "pièces",
+        newCategory: "Viennoiseries",
+        lines: [
+          {
+            content: { kind: "article", id: FLOUR },
+            quantity: { value: "500", unit: "gram" },
+            note: "dont 25 g mis de côté",
+          },
+          {
+            content: { kind: "new_ingredient", name: "Lait", unit: "gram" },
+            quantity: { value: "250", unit: "gram" },
+          },
+          { content: { kind: "article", id: BUTTER }, quantity: { value: "100", unit: "gram" } },
+        ],
+        steps: [
+          {
+            text: "Pétrir 5 min, puis ajouter le sel.",
+            appliance: "Pétrin",
+            applianceTime: "5",
+          },
+          { text: "Laisser pousser 1 h à 1 h 15 à température ambiante.", restingTime: "75" },
+          { text: "Dégazer, rabattre, puis mettre au frais 30 min.", restingTime: "30" },
+          { text: "Façonner.", workingTime: "10" },
+        ],
+      },
+    ],
+    answer: { id: BRIOCHE, articlesCreated: [], createdShown: "Recette créée depuis la photo." },
+  });
+  answerTheRecipePage(page, {
+    recipe: aRecipe().withId(BRIOCHE).build(),
+    cost: aRecipeCost().build(),
+  });
+
+  await expect(stepOf(page, "Pétrir 5 min")).toContainText("Pétrin 5 min");
+  await expect(stepOf(page, "Laisser pousser")).toContainText("Repos 1 h 15");
+  await expect(stepOf(page, "Dégazer")).toContainText("Repos 30 min");
+  await expect(stepOf(page, "Façonner.")).toContainText("Travail 10 min");
+  await keepScreen(page);
+  await page.getByRole("textbox", { name: "Rendement", exact: true }).fill("2");
+  await create(page).click();
+
+  await expect.poll(() => created.length).toBe(1);
 });

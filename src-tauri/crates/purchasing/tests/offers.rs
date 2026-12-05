@@ -25,8 +25,8 @@ use comptoir_purchasing::{
     DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, DeleteOfferOutcome,
     DeleteOfferPorts, DeleteOfferRequest, DeleteSupplierOutcome, DeleteSupplierPorts,
     DeleteSupplierRequest, ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer,
-    NoUnitPriceReason, Offer, OfferField, OfferId, OfferOfArticle, OfferOfSupplier,
-    OfferRepository, PackChange, SupplierId, SupplierReading, add_offer, change_offer,
+    NoUnitPriceReason, Offer, OfferChange, OfferDetails, OfferField, OfferId, OfferOfArticle,
+    OfferOfSupplier, OfferRepository, SupplierId, SupplierReading, add_offer, change_offer,
     choose_preferred_offer, delete_article, delete_offer, delete_supplier, list_offers_of_article,
     read_article_uses,
 };
@@ -215,7 +215,7 @@ impl Given {
     fn change_failing(
         &self,
         id: OfferId,
-        change: PackChange,
+        change: OfferChange,
     ) -> Result<Result<ChangedOffer, Refusal<ChangeOfferOutcome>>, WriteFailure<InMemoryFailure>>
     {
         let ports = ChangeOfferPorts {
@@ -233,7 +233,7 @@ impl Given {
     fn change(
         &self,
         id: OfferId,
-        change: PackChange,
+        change: OfferChange,
     ) -> Result<ChangedOffer, Refusal<ChangeOfferOutcome>> {
         self.change_failing(id, change)
             .unwrap_or_else(|e| panic!("the change: {e}"))
@@ -243,7 +243,10 @@ impl Given {
         &self,
         id: OfferId,
     ) -> Result<Result<(), Refusal<DeleteOfferOutcome>>, WriteFailure<InMemoryFailure>> {
-        let ports = DeleteOfferPorts { writes: &self.unit };
+        let ports = DeleteOfferPorts {
+            writes: &self.unit,
+            uses: &self.uses,
+        };
         at_once(delete_offer(
             ports,
             DeleteOfferRequest {
@@ -328,7 +331,9 @@ fn of_flour() -> AddOfferRequest {
         supplier_id: wholesaler_id(),
         pack_size: one_kilogram(),
         pack_name: None,
+        details: OfferDetails::default(),
         actor: an_actor(),
+        variant_id: None,
     }
 }
 
@@ -439,6 +444,11 @@ fn adds_to_an_article_without_an_offer_one_with_a_pack_of_1_kg_named_plaque_whic
                 FieldChange::created("packSize", one_kilogram_kept()),
                 FieldChange::created("packName", json!("plaque")),
                 FieldChange::created("isPreferred", json!(true)),
+                FieldChange::created("brand", Value::Null),
+                FieldChange::created("range", Value::Null),
+                FieldChange::created("label", Value::Null),
+                FieldChange::created("link", Value::Null),
+                FieldChange::created("note", Value::Null),
             ],
         )]
     );
@@ -462,7 +472,12 @@ fn adds_a_second_offer_of_an_article_from_the_same_supplier_too_which_is_not_pre
     let last_fields: Vec<Option<FieldChange>> = given
         .entries()
         .iter()
-        .map(|e| e.fields().last().cloned())
+        .map(|e| {
+            e.fields()
+                .iter()
+                .find(|field| field.name() == "isPreferred")
+                .cloned()
+        })
         .collect();
     assert_eq!(
         last_fields,
@@ -768,9 +783,10 @@ fn keeps_the_pack_size_and_the_name_of_the_pack_given_answers_the_offer_with_the
 
     let result = given.change(
         first_offer(),
-        PackChange {
+        OfferChange {
             pack_size: Some(twenty_five_kilograms()),
             pack_name: Some(None),
+            ..OfferChange::default()
         },
     );
 
@@ -813,9 +829,9 @@ fn changes_the_pack_of_an_offer_that_is_not_preferred_and_leaves_the_preference_
     given.add(of_flour()).ok();
     given.add(of_flour_from(mill_id())).ok();
 
-    let named_sac = PackChange {
+    let named_sac = OfferChange {
         pack_name: Some(Some("sac".to_string())),
-        ..PackChange::default()
+        ..OfferChange::default()
     };
     given.change(second_offer(), named_sac).ok();
 
@@ -843,23 +859,24 @@ fn records_no_entry_for_a_change_that_changes_nothing_and_refuses_an_identifier_
 
     let unchanged = given.change(
         first_offer(),
-        PackChange {
+        OfferChange {
             pack_size: Some(one_kilogram()),
             pack_name: Some(Some(" plaque".to_string())),
+            ..OfferChange::default()
         },
     );
     let unknown = given.change(
         unknown_id().into(),
-        PackChange {
+        OfferChange {
             pack_name: Some(Some("sac".to_string())),
-            ..PackChange::default()
+            ..OfferChange::default()
         },
     );
     let refused = given.change(
         first_offer(),
-        PackChange {
+        OfferChange {
             pack_size: Some(Quantity::of(-1, Unit::Gram)),
-            ..PackChange::default()
+            ..OfferChange::default()
         },
     );
 
@@ -891,9 +908,9 @@ fn refuses_a_name_of_the_pack_that_is_not_one_and_names_its_field() {
 
     let refused = given.change(
         first_offer(),
-        PackChange {
+        OfferChange {
             pack_name: Some(Some("a".repeat(61))),
-            ..PackChange::default()
+            ..OfferChange::default()
         },
     );
 
@@ -922,9 +939,9 @@ fn fails_a_change_of_an_offer_kept_without_its_supplier_and_records_nothing() {
 
     let changing = given.change_failing(
         first_offer(),
-        PackChange {
+        OfferChange {
             pack_name: Some(Some("sac".to_string())),
-            ..PackChange::default()
+            ..OfferChange::default()
         },
     );
 
@@ -1001,9 +1018,9 @@ fn throws_out_of_a_choice_whose_unit_keeps_nothing_the_earlier_preferred_offer_i
 fn throws_out_of_a_change_of_the_pack_and_out_of_a_deletion_and_records_nothing() {
     let given = given_two_offers_one_written_nothing_of();
 
-    let named_sac = PackChange {
+    let named_sac = OfferChange {
         pack_name: Some(Some("sac".to_string())),
-        ..PackChange::default()
+        ..OfferChange::default()
     };
     let changing = given.change_failing(second_offer(), named_sac);
     let deleting = given.delete_failing(second_offer());
@@ -1245,6 +1262,11 @@ fn deletes_an_offer_that_is_not_the_preferred_one_of_its_article_which_leaves_th
                 FieldChange::deleted("packSize", one_kilogram_kept()),
                 FieldChange::deleted("packName", json!("sac")),
                 FieldChange::deleted("isPreferred", json!(false)),
+                FieldChange::deleted("brand", Value::Null),
+                FieldChange::deleted("range", Value::Null),
+                FieldChange::deleted("label", Value::Null),
+                FieldChange::deleted("link", Value::Null),
+                FieldChange::deleted("note", Value::Null),
             ],
         ))
     );
@@ -1280,6 +1302,37 @@ fn refuses_to_delete_the_preferred_offer_of_an_article_that_has_other_offers_wit
             ChangeAction::Deleted,
         ]
     );
+}
+
+#[test]
+fn refuses_to_delete_an_offer_recipes_are_costed_at_naming_them_and_keeps_it_with_its_entries() {
+    let recipe = ArticleUse::Recipe {
+        id: id(0x9e2).into(),
+        name: "Tarte exemple".to_string(),
+    };
+    let given = Given {
+        uses: InMemoryArticleUses::default()
+            .offer_used_by(second_offer(), std::slice::from_ref(&recipe)),
+        ..Given::new()
+    };
+    given.add(of_flour()).ok();
+    given.add(of_flour_from(mill_id())).ok();
+
+    let refused = given.delete(second_offer());
+
+    assert_eq!(
+        refused,
+        Err(Refusal {
+            outcome: DeleteOfferOutcome::OfferInUse { uses: vec![recipe] },
+            message: "the offer cannot be deleted: it is used by the recipe \"Tarte exemple\""
+                .to_string(),
+        })
+    );
+    assert_eq!(
+        given.preferences(),
+        [(first_offer(), true), (second_offer(), false)]
+    );
+    assert_eq!(given.entries().len(), 2);
 }
 
 #[test]

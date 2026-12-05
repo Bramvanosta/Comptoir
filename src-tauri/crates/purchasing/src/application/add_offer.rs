@@ -4,12 +4,16 @@ use comptoir_kernel::{IdGenerator, Quantity, Refusal};
 use super::article_ports::ArticleRepository;
 use super::article_writes::unknown_article_message;
 use super::offer_ports::{OfferOfArticle, OfferRepository};
-use super::offer_writes::{offers_for_change_of, refused, write_with_their_entries};
+use super::offer_writes::{offers_and_variants_for_change_of, refused, write_with_their_entries};
 use super::supplier_ports::SupplierRepository;
 use super::supplier_writes::unknown_supplier_message;
 use crate::domain::article::ArticleId;
-use crate::domain::offer::{Offer, OfferDefinitionOutcome, OfferDescription, OfferField};
+use crate::domain::offer::{
+    Offer, OfferDefinitionOutcome, OfferDescription, OfferField, OfferVariant, OfferVariantOutcome,
+};
+use crate::domain::offer_details::OfferDetails;
 use crate::domain::supplier::SupplierId;
+use crate::domain::variant::VariantId;
 
 /// Why adding an offer is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -18,10 +22,25 @@ pub enum AddOfferOutcome {
     InvalidPackSize,
     /// `invalid_pack_name`: the name is not one line of 60 characters at most.
     InvalidPackName,
+    /// `invalid_brand`: the brand is not one line of 60 characters at most.
+    InvalidBrand,
+    /// `invalid_range`: the range is not one line of 60 characters at most.
+    InvalidRange,
+    /// `invalid_label`: the label is not one line of 60 characters at most.
+    InvalidLabel,
+    /// `invalid_link`: the link is not the address of a page on the web.
+    InvalidLink,
+    /// `invalid_note`: the note is not one line of 120 characters at most.
+    InvalidNote,
     /// `unknown_article`: no article has the identifier.
     UnknownArticle,
     /// `unknown_supplier`: no supplier has the identifier.
     UnknownSupplier,
+    /// `variant_required`: the article has variants, and the offer names none of them.
+    VariantRequired,
+    /// `unknown_variant`: the variant is not one of the variants of the article, which may have
+    /// none.
+    UnknownVariant,
 }
 
 impl AddOfferOutcome {
@@ -30,6 +49,12 @@ impl AddOfferOutcome {
         match self {
             Self::InvalidPackSize => Some(OfferField::PackSize),
             Self::InvalidPackName => Some(OfferField::PackName),
+            Self::InvalidBrand => Some(OfferField::Brand),
+            Self::InvalidRange => Some(OfferField::Range),
+            Self::InvalidLabel => Some(OfferField::Label),
+            Self::InvalidLink => Some(OfferField::Link),
+            Self::InvalidNote => Some(OfferField::Note),
+            Self::VariantRequired | Self::UnknownVariant => Some(OfferField::VariantId),
             Self::UnknownArticle | Self::UnknownSupplier => None,
         }
     }
@@ -40,6 +65,11 @@ impl From<OfferDefinitionOutcome> for AddOfferOutcome {
         match outcome {
             OfferDefinitionOutcome::InvalidPackSize => Self::InvalidPackSize,
             OfferDefinitionOutcome::InvalidPackName => Self::InvalidPackName,
+            OfferDefinitionOutcome::InvalidBrand => Self::InvalidBrand,
+            OfferDefinitionOutcome::InvalidRange => Self::InvalidRange,
+            OfferDefinitionOutcome::InvalidLabel => Self::InvalidLabel,
+            OfferDefinitionOutcome::InvalidLink => Self::InvalidLink,
+            OfferDefinitionOutcome::InvalidNote => Self::InvalidNote,
         }
     }
 }
@@ -59,6 +89,11 @@ pub struct AddOfferRequest {
     pub pack_size: Quantity,
     /// What the pack is called. Empty once trimmed, it is no name.
     pub pack_name: Option<String>,
+    /// Its brand, range, label, link and note, each optional.
+    pub details: OfferDetails,
+    /// The variant of the article the offer belongs to: one of its variants for an article that
+    /// has some, none otherwise.
+    pub variant_id: Option<VariantId>,
     pub actor: Actor,
 }
 
@@ -67,8 +102,9 @@ type Adding = Result<OfferOfArticle, Refusal<AddOfferOutcome>>;
 /// Adds an offer of a supplier to an article, and records its creation in the change journal with
 /// the value of every field, both as one unit. Whether it is the preferred offer is decided by the
 /// offers of the article, read once the article is read for a change, so that of two offers added
-/// to one article one alone is the first. When two refusals could apply, the pack is judged first,
-/// before the unit starts, then the article, then the supplier. Gives the offer added with the name
+/// to one article one alone is the first; so is whether it is the preferred offer of its variant.
+/// When two refusals could apply, the pack is judged first, before the unit starts, then the
+/// article, then the supplier, then the variant. Gives the offer added with the name
 /// of its supplier, and no current price: it has no price yet.
 pub async fn add_offer<U>(
     ports: AddOfferPorts<'_, U>,
@@ -85,6 +121,8 @@ where
         supplier_id,
         pack_size,
         pack_name,
+        details,
+        variant_id,
         actor,
     } = request;
     let description = OfferDescription {
@@ -94,6 +132,11 @@ where
         pack_size,
         pack_name,
         is_preferred: false,
+        details,
+        variant: variant_id.map(|id| OfferVariant {
+            id,
+            is_preferred: false,
+        }),
     };
     let defined = match Offer::define(description) {
         Ok(defined) => defined,
@@ -116,7 +159,7 @@ where
     S: ArticleRepository<Error = E> + SupplierRepository<Error = E> + OfferRepository<Error = E>,
 {
     let article_id = defined.article_id();
-    let Some(of_the_article) = offers_for_change_of(stores, article_id).await? else {
+    let Some(of_the_article) = offers_and_variants_for_change_of(stores, article_id).await? else {
         return Ok(undone(
             AddOfferOutcome::UnknownArticle,
             unknown_article_message(article_id),
@@ -129,7 +172,16 @@ where
             unknown_supplier_message(supplier_id),
         ));
     };
-    let adding = of_the_article.add(defined);
+    let adding = match of_the_article.add(defined) {
+        Ok(adding) => adding,
+        Err(refusal) => {
+            let outcome = match refusal.outcome {
+                OfferVariantOutcome::VariantRequired => AddOfferOutcome::VariantRequired,
+                OfferVariantOutcome::UnknownVariant => AddOfferOutcome::UnknownVariant,
+            };
+            return Ok(undone(outcome, refusal.message));
+        }
+    };
     write_with_their_entries(stores, entries, &adding.to_write).await?;
     Ok(Outcome::Commit(Ok(OfferOfArticle {
         offer: adding.offer,

@@ -51,8 +51,8 @@ impl MissingItemReason {
 /// One article a cost misses for one reason and, for a quantity that does not convert, from one
 /// dimension: once however many lines and recipes hold it, with every path that leads to a recipe
 /// holding such a line, each path once, in the order first met. A price reason appears at most once
-/// per article; an article used in pieces and in litres that convert to neither is two items, one
-/// from each dimension.
+/// per article, or per variant of an article a line asks for, named with the variant; an article
+/// used in pieces and in litres that convert to neither is two items, one from each dimension.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MissingItem {
     pub article: NamedToCost<ArticleId>,
@@ -63,6 +63,7 @@ pub struct MissingItem {
 /// What makes two items one: the article, the reason and the dimension that does not convert.
 type KeyOfItem = (
     ArticleId,
+    String,
     Discriminant<MissingItemReason>,
     Option<Dimension>,
 );
@@ -70,6 +71,7 @@ type KeyOfItem = (
 fn key_of_item(item: &MissingItem) -> KeyOfItem {
     (
         item.article.id,
+        item.article.name.clone(),
         discriminant(&item.reason),
         item.reason.from(),
     )

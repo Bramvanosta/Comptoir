@@ -13,6 +13,7 @@ import { aCategory } from "../testing/category-builder.ts";
 import {
   answerCommand,
   answerCommandOnceReleased,
+  answerEveryCall,
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
@@ -21,8 +22,23 @@ import { answerTheArticle } from "../testing/article-page-answered.ts";
 import { aListedRecipe, aRatio } from "../testing/listed-recipe-builder.ts";
 import { aRecipe, type LineQuantity, nudgedTo } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
+import { aShownOffer } from "../testing/shown-offer-builder.ts";
+import {
+  DARK_CHOCOLATE,
+  DELICATESSEN_70,
+  FIFTY,
+  MILL,
+  PLAIN_FLOUR,
+  SEVENTY,
+  SIXTY_FOUR,
+  SUPERMARKET_64,
+  T45,
+  T55,
+  WHOLESALER_64,
+} from "../testing/variants-of-the-mockup.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
 import { answerNoRecipe } from "../testing/recipes-answered.ts";
+import { boxOf, roomAcross } from "../testing/geometry.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tart of the mockup (m1.html, view 3): the core is the test's, in the
@@ -720,6 +736,24 @@ test("CPT-07.6 AC2: each component is a line with its name, its note, what it is
   await expect(lossField(page, "Crème citron")).toHaveCount(0);
 });
 
+test("Recette rc.5 A: the preferred offer, unseen, leaves no room before the loss, which reads right after the type", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "loss-after-kind");
+  const lime = lineOf(page, "Citron vert");
+  const kind = await lime.locator(".component-line-kind").boundingBox();
+  const loss = await lime.locator(".component-line-loss").boundingBox();
+  const offer = await lime.locator(".component-line-offer").boundingBox();
+
+  expect(kind).not.toBeNull();
+  expect(loss).not.toBeNull();
+  expect(offer).not.toBeNull();
+  // "Ingrédient" is under 80 wide: the loss starts there, and the offer only after it.
+  expect((loss?.x ?? 0) - (kind?.x ?? 0)).toBeLessThan(80);
+  expect(offer?.x ?? 0).toBeGreaterThanOrEqual((loss?.x ?? 0) + (loss?.width ?? 0) - 1);
+  await keepScreen(page);
+});
+
 test("CPT-07.6 AC2: an empty note and a missing loss show nothing until their line is hovered or focused, as in the mockup", async ({
   page,
 }) => {
@@ -964,6 +998,189 @@ test("CPT-07.6 AC2, CPT-23.9 AC2: a loss changed in place is sent as typed, one 
   expect(changed).toHaveLength(1);
 });
 
+// The offers of the butter, as listOffersOfArticle answers them: the plaque of the dairy, the
+// preferred one, and the carton of the wholesaler, without a price.
+const DAIRY_PLAQUE = aShownOffer().build();
+const WHOLESALER_CARTON = aShownOffer()
+  .withId("00000000-0000-4000-8000-0000000007b2")
+  .from("Grossiste exemple")
+  .inAPack("carton de 10 kg", "Carton de 10 kg")
+  .withoutAPrice()
+  .notPreferred()
+  .build();
+const offerOf = (page: Page, name: string) =>
+  lineOf(page, name).getByRole("button", { name: new RegExp(`^Offre de ${name}`) });
+
+test("Recette rc.5 A: the offer of an ingredient is said under the pointer, its menu lists the offers of its article with their unit prices, and an offer chosen is sent and said with a lock", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "offer-choice");
+  answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [BUTTER.id],
+    answer: { offers: [DAIRY_PLAQUE, WHOLESALER_CARTON], variants: [] },
+  });
+  const pinnedLine: ComponentOnItsPage =
+    BUTTER_LINE.kind === "ingredient"
+      ? { ...BUTTER_LINE, offerId: WHOLESALER_CARTON.id }
+      : BUTTER_LINE;
+  const chosen = answerTheLineChange(
+    page,
+    BUTTER_LINE,
+    { offerId: WHOLESALER_CARTON.id },
+    pinnedLine,
+  );
+  answerTheCost(page, THE_FULL_TART.cost);
+  const offer = lineOf(page, "Beurre doux").locator(".component-line-offer");
+
+  await expect(offer).toHaveCSS("opacity", "0");
+  await lineOf(page, "Beurre doux").hover();
+  await expect(offer).toHaveCSS("opacity", "1");
+  await expect(offerOf(page, "Beurre doux")).toHaveText("offre retenue");
+  await offerOf(page, "Beurre doux").click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitemradio")).toHaveText([
+    /L'offre retenue de l'article.*Laiterie exemple aujourd'hui.*9,40/,
+    /Laiterie exemple, plaque de 1 kg.*9,40/,
+    /Grossiste exemple, carton de 10 kg.*sans prix/,
+  ]);
+  await expect(menu.getByRole("menuitemradio", { checked: true })).toHaveCount(1);
+  await keepScreen(page);
+  await menu.getByRole("menuitemradio", { name: /Grossiste exemple/ }).click();
+
+  await expect.poll(() => chosen.length).toBe(1);
+  await expect(offerOf(page, "Beurre doux")).toHaveText("Grossiste exemple, sans prix");
+  await expect(offer).toHaveAttribute("data-tone", "warn");
+  await page.mouse.move(0, 0);
+  await expect(offer).toHaveCSS("opacity", "1");
+});
+
+// The carton of the wholesaler with a brand, a range, a label and a note, which the butter line is
+// pinned on, and the plaque of the dairy with a note alone.
+const DETAILED_CARTON = aShownOffer()
+  .withId(WHOLESALER_CARTON.id)
+  .from("Grossiste exemple")
+  .inAPack("carton de 10 kg", "Carton de 10 kg")
+  .notPreferred()
+  .detailed({ brand: "Marque exemple", range: "Baratte", label: "bio", note: "Épuisé en décembre" })
+  .build();
+const NOTED_PLAQUE = aShownOffer().detailed({ note: "Livrée le mardi" }).build();
+
+/** The full tart, its butter pinned on the detailed carton, whose offers are answered. */
+async function openTheTartPinnedOnTheCarton(page: Page, state: string): Promise<void> {
+  const recipe = {
+    ...FULL_TART,
+    components: FULL_TART.components.map((line) =>
+      line.id === BUTTER_LINE.id && line.kind === "ingredient"
+        ? { ...line, offerId: DETAILED_CARTON.id }
+        : line,
+    ),
+  };
+  answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [BUTTER.id],
+    answer: { offers: [NOTED_PLAQUE, DETAILED_CARTON], variants: [] },
+  });
+  await openTheFullTart(page, state, { ...THE_FULL_TART, recipe });
+}
+
+test("Recette rc.5 A: a line pinned on an offer says its tags and its note under its subtitle, its quantity and its cost on the line of its name", async ({
+  page,
+}) => {
+  await openTheTartPinnedOnTheCarton(page, "offer-details");
+  const butter = lineOf(page, "Beurre doux");
+
+  await expect(page.getByRole("heading", { level: 2, name: /^Composants/u })).toHaveAccessibleName(
+    "Composants 5, dont 1 sur une offre choisie",
+  );
+  await expect(butter.locator(".offer-tag")).toHaveText(["Marque exemple", "Baratte", "bio"]);
+  await expect(butter.locator(".component-line-offer-note")).toHaveText("Épuisé en décembre");
+  await expect(lineOf(page, "Citron vert").locator(".component-line-offer-details")).toHaveCount(0);
+  const [offer, details, name, quantity] = await Promise.all([
+    butter.locator(".component-line-offer").boundingBox(),
+    butter.locator(".component-line-offer-details").boundingBox(),
+    butter.getByRole("link", { name: "Beurre doux" }).boundingBox(),
+    quantityField(page, "Beurre doux").boundingBox(),
+  ]);
+  expect(details?.y).toBeGreaterThanOrEqual((offer?.y ?? 0) + (offer?.height ?? 0));
+  // At the top of the line, as the mockup draws it, not in the middle of its height.
+  expect(quantity?.y).toBeLessThan((name?.y ?? 0) + (name?.height ?? 0));
+  await keepScreen(page);
+});
+
+test("Recette rc.5 A: the menu says the brand, range, label and note of each offer under it", async ({
+  page,
+}) => {
+  await openTheTartPinnedOnTheCarton(page, "offer-details-menu");
+
+  await offerOf(page, "Beurre doux").click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitemradio")).toHaveText([
+    /L'offre retenue de l'article/,
+    /Laiterie exemple, plaque de 1 kg.*«\u202fLivrée le mardi\u202f»/,
+    /Grossiste exemple, carton de 10 kg.*Marque exemple, Baratte, bio\. «\u202fÉpuisé en décembre\u202f»/,
+  ]);
+  await keepScreen(page);
+});
+
+const FLOUR = { id: "00000000-0000-4000-8000-0000000006a4", name: "Farine T55" } as const;
+const SUGAR = { id: "00000000-0000-4000-8000-0000000006a5", name: "Sucre semoule" } as const;
+
+/**
+ * The full tart whose cost is costed at the butter of 28 juil., 130 days ago, the flour of the
+ * pastry of 2 juin, 186 days ago, and the sugar of the meringue of 3 nov., 32 days ago.
+ */
+async function openTheTartWithOldPrices(page: Page, state: string): Promise<void> {
+  const cost = costOfTheFullTart()
+    .datedPrice(BUTTER_LINE, BUTTER, "28 juil.", 130)
+    .datedPrice(PASTRY_LINE, FLOUR, "2 juin", 186, "Pâte sucrée")
+    .datedPrice(MERINGUE_LINE, SUGAR, "3 nov.", 32, "Meringue italienne")
+    .build();
+  await openTheFullTart(page, state, { ...THE_FULL_TART, cost });
+}
+
+const oldPricesOf = (page: Page) => page.getByRole("list", { name: "Prix anciens" });
+
+test("Recette rc.5 E: a price older than the days the station sets is said on its line, counted in the heading and the subtitle, and listed in the inspector with Relever", async ({
+  page,
+}) => {
+  await openTheTartWithOldPrices(page, "old-prices");
+
+  await expect(page.getByRole("heading", { level: 2, name: /^Composants/u })).toHaveAccessibleName(
+    "Composants 5, dont 2 avec un prix ancien",
+  );
+  await expect(page.locator(".recipe-header-old")).toHaveText(", 2 prix anciens");
+  await expect(lineOf(page, "Beurre doux").locator(".component-line-aged")).toHaveText(
+    ", prix du 28 juil.",
+  );
+  await expect(lineOf(page, "Pâte sucrée").locator(".component-line-aged")).toHaveText(
+    ", 1 prix ancien",
+  );
+  await expect(lineOf(page, "Meringue italienne").locator(".component-line-aged")).toHaveCount(0);
+  await expect(oldPricesOf(page).getByRole("listitem")).toHaveText([
+    /^Beurre douxdu 28 juil\., il y a 130 jours/u,
+    /^Farine T55, dans Pâte sucréedu 2 juin, il y a 186 jours/u,
+  ]);
+  await expect(page.getByRole("button", { name: "Relever le prix de Farine T55" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Prix anciens 2" })).toBeVisible();
+  await expect(
+    page.getByText("Un prix devient ancien après 90 jours, réglable dans Réglages."),
+  ).toBeVisible();
+  await keepScreen(page);
+});
+
+test("Recette rc.5 E: a price is old only after the days the station sets, and no part says them when none is", async ({
+  page,
+}) => {
+  answerEveryCall(page, "read_old_price_setting", { days: 200 });
+  await openTheTartWithOldPrices(page, "old-prices-none");
+
+  await expect(page.getByRole("heading", { level: 2, name: "Composants 5" })).toBeVisible();
+  await expect(page.locator(".component-line-aged")).toHaveCount(0);
+  await expect(page.locator(".recipe-header-old")).toHaveCount(0);
+  await expect(oldPricesOf(page)).toHaveCount(0);
+});
+
 test("CPT-07.6 AC2, CPT-23.9 AC4: a quantity the core refuses is said beside the field", async ({
   page,
 }) => {
@@ -1159,6 +1376,32 @@ test("CPT-07.6 AC3: a recipe with four priced components shows its cost per piec
   await keepScreen(page);
 });
 
+test("A long recipe's cost shows the parts the core gives, the others together last, in the bar and in its legend", async ({
+  page,
+}) => {
+  const cost = costOfThePricedTart();
+  const withTheOthers: RecipePageHeld = {
+    ...THE_PRICED_TART,
+    cost: {
+      ...cost,
+      parts: [
+        ...cost.parts,
+        {
+          componentId: null,
+          name: "19 autres composants",
+          costShown: "2,40 €",
+          share: { shown: "4 %", drawnStart: "96", drawnWidth: "4" },
+        },
+      ],
+    },
+  };
+  await openTheFullTart(page, "default", withTheOthers);
+
+  await expect(costBar(page).locator("rect")).toHaveCount(5);
+  await expect(costBar(page).locator("rect").last()).toHaveAttribute("x", "96");
+  await expect(legend(page).last()).toHaveText("19 autres composants2,40 €");
+});
+
 test("CPT-07.6 AC4, CPT-25.17 AC2: an incomplete recipe has its line without a price in a warning, and its inspector says what the cost is at least and each article it misses, whose Donner un prix opens it in Articles", async ({
   page,
 }) => {
@@ -1195,6 +1438,101 @@ test("CPT-07.6 AC4, CPT-25.17 AC2: an incomplete recipe has its line without a p
   await expect(page.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue("Lait entier");
 });
 
+/** The lime, an article counted in pieces that weighs nothing yet, answered from now on. */
+const LIME_ARTICLE = anArticle()
+  .withId(LIME.id)
+  .named(LIME.name)
+  .dosedIn("piece")
+  .typedIn("piece")
+  .holding(["pieceWeight"])
+  .build();
+const answerTheLimeArticle = (page: Page) =>
+  answerCommand(page, { command: "readArticle", arguments: [LIME.id], answer: LIME_ARTICLE });
+
+/** The full tart, its lime without a conversion, its butter priced. */
+function costWithoutTheLimeConversion() {
+  const [curd, pastry, meringue, butter] = SHARES_OF_THE_PRICED_TART;
+  return aRecipeCost()
+    .of(FULL_TART)
+    .withLine(CURD_LINE, "6,15 €", curd)
+    .withLine(PASTRY_LINE, "1,66 €", pastry)
+    .withLine(MERINGUE_LINE, "1,20 €", meringue)
+    .withLine(BUTTER_LINE, "0,19 €", butter)
+    .withMissingLine(LIME_LINE, "conversion")
+    .sayingTheShares(SHARES_SAID_OF_THE_PRICED_TART)
+    .incomplete()
+    .build();
+}
+
+const missingWeightOf = (page: Page, name: string) =>
+  page.getByRole("button", { name: `Sans conversion, donner le poids de ${name}` });
+
+test("Recette rc.5 G: Sans conversion opens the conversions of the article on the line, none set, and the cost is read again once its weight is saved", async ({
+  page,
+}) => {
+  answerTheLimeArticle(page);
+  await openTheFullTart(page, "missing-weight", {
+    ...THE_FULL_TART,
+    cost: costWithoutTheLimeConversion(),
+  });
+
+  await missingWeightOf(page, "Citron vert").click();
+  const weight = page.getByRole("textbox", { name: "Poids d'une pièce", exact: true });
+  await expect(weight).toBeFocused();
+  await expect(weight).toHaveValue("");
+  await expect(page.getByRole("dialog")).toContainText("Conversions de Citron vert");
+  await keepScreen(page);
+
+  const sent = answerCommand(page, {
+    command: "changeArticle",
+    arguments: [LIME.id, { pieceWeight: { value: "120", unit: "gram" } }],
+    answer: { ...LIME_ARTICLE, pieceWeight: { value: "120", unit: "gram" } },
+  });
+  const [curd, pastry, meringue, butter] = SHARES_OF_THE_PRICED_TART;
+  answerTheCost(
+    page,
+    aRecipeCost()
+      .of(FULL_TART)
+      .perUnit("0,80 €", "par pièce")
+      .totalling("9,60 €")
+      .withLine(CURD_LINE, "6,15 €", curd)
+      .withLine(PASTRY_LINE, "1,66 €", pastry)
+      .withLine(MERINGUE_LINE, "1,20 €", meringue)
+      .withLine(BUTTER_LINE, "0,19 €", butter)
+      .withLine(LIME_LINE, "0,40 €", ["4 %", "97.93", "4.00"])
+      .build(),
+  );
+  await weight.fill("120");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(lineOf(page, "Citron vert")).toContainText("0,40 €");
+});
+
+test("Recette rc.5 G: the weight of a litre is suggested in its field, that of water, to be checked", async ({
+  page,
+}) => {
+  answerCommand(page, {
+    command: "readArticle",
+    arguments: [LIME.id],
+    answer: { ...LIME_ARTICLE, conversions: ["pieceWeight", "litreWeight"] },
+  });
+  await openTheFullTart(page, "missing-weight-litre", {
+    ...THE_FULL_TART,
+    cost: costWithoutTheLimeConversion(),
+  });
+
+  await missingWeightOf(page, "Citron vert").click();
+
+  await expect(
+    page.getByRole("textbox", { name: "Poids d'un litre", exact: true }),
+  ).toHaveAttribute("placeholder", "1000 pour l'eau, à vérifier");
+  await expect(page.getByRole("textbox", { name: "Poids d'un litre", exact: true })).toHaveValue(
+    "",
+  );
+});
+
 test("CPT-23.8: a line says what it misses as the core answers it, a price or a conversion", async ({
   page,
 }) => {
@@ -1209,6 +1547,7 @@ test("CPT-23.8: a line says what it misses as the core answers it, a price or a 
     .sayingTheShares("Crème citron 67 %, Pâte sucrée 18 %, Meringue italienne 13 %")
     .incomplete()
     .build();
+  answerTheLimeArticle(page);
   await openTheFullTart(page, "line-misses", { ...THE_FULL_TART, cost });
 
   await expect(lineOf(page, "Beurre doux")).toContainText("Sans prix");
@@ -1317,3 +1656,366 @@ for (const [name, quantity, button, nudged] of STEPS) {
     await expect(lineOf(page, "Beurre doux")).toContainText(nudged[2]);
   });
 }
+
+test("Recette rc.5, entry 4: the mode switch stands 8 points before the menu of the recipe", async ({
+  page,
+}) => {
+  await openTheTart(page, "menu-apart");
+
+  const actions = page.locator(".ui-toolbar-actions > *");
+  await expect(actions).toHaveCount(4);
+
+  expect(await roomAcross(actions.nth(2), actions.nth(3))).toBe(8);
+});
+
+test("Recette rc.5, entry 7: the loss stands against its « % de perte », the room of the field on its left", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "loss-against");
+
+  await expect(lossField(page, "Citron vert")).toHaveCSS("text-align", "right");
+});
+
+test("Recette rc.5, entry 6: an ingredient's badge is its article's own icon in its hue, as in Articles", async ({
+  page,
+}) => {
+  const butter = aRecipe()
+    .withId(TART_ID)
+    .withIngredient({ ...BUTTER, icon: "beurre" }, ["20", "gram", "g"])
+    .counting("1")
+    .build();
+  await openTheFullTart(page, "article-icon", { ...THE_FULL_TART, recipe: butter });
+
+  const badge = lineOf(page, "Beurre doux").locator(".ui-badge");
+  await expect(badge.locator("[data-icon]")).toHaveAttribute("data-icon", "beurre");
+  await expect(badge).toHaveAttribute("data-colour", "gold");
+});
+
+test("Recette rc.5, entry 17: minus and plus with Option held ask the core for the finest nudge", async ({
+  page,
+}) => {
+  const butter = aRecipe()
+    .withId(TART_ID)
+    .withIngredient(BUTTER, ["600", "gram", "g"])
+    .counting("1")
+    .build();
+  await openTheFullTart(page, "fine-nudge", { ...THE_FULL_TART, recipe: butter });
+  const line = butter.components[0] ?? BUTTER_LINE;
+  const up = answerTheNudge(page, line, "fine_up", nudgedTo(line, ["601", "gram", "g"]));
+  const down = answerTheNudge(page, line, "fine_down", nudgedTo(line, ["599", "gram", "g"]));
+  answerTheCost(page, THE_FULL_TART.cost);
+
+  await page
+    .getByRole("button", { name: "Augmenter la quantité de Beurre doux" })
+    .click({ modifiers: ["Alt"] });
+  await expect.poll(() => up.length).toBe(1);
+  await expect(quantityField(page, "Beurre doux")).toHaveValue("601");
+  await page
+    .getByRole("button", { name: "Diminuer la quantité de Beurre doux" })
+    .click({ modifiers: ["Alt"] });
+  await expect.poll(() => down.length).toBe(1);
+});
+
+test("Recette rc.5, entry 21: the yield is laid out as macOS lays out a form, each label on the left of its field, Annuler beside Enregistrer, which closes it with nothing sent", async ({
+  page,
+}) => {
+  await openTheTart(page, "yield-beside");
+
+  await yieldChip(page).click();
+  const form = page.getByRole("dialog");
+  for (const name of ["Rendement", "Nom d'une pièce"]) {
+    const [label, control] = await Promise.all([
+      boxOf(form.locator(".ui-label", { hasText: name })),
+      boxOf(field(page, name)),
+    ]);
+    expect(label.x + label.width).toBeLessThan(control.x);
+    expect(Math.abs(label.y - control.y)).toBeLessThan(8);
+  }
+  const [cancel, save] = await Promise.all([
+    boxOf(form.getByRole("button", { name: "Annuler" })),
+    boxOf(form.getByRole("button", { name: "Enregistrer" })),
+  ]);
+  expect(cancel.x).toBeLessThan(save.x);
+  expect(Math.round(cancel.y)).toBe(Math.round(save.y));
+  await keepScreen(page);
+
+  await form.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("Recette rc.5, entry 29: a popover is drawn on the material of the menu, without a border, its radius the menu's", async ({
+  page,
+}) => {
+  await openTheTart(page, "popover-material");
+
+  await yieldChip(page).click();
+  const popover = page.getByRole("dialog");
+
+  await expect(popover).toHaveCSS("border-top-width", "0px");
+  await expect(popover).toHaveCSS("border-radius", "8px");
+  await expect(popover).toHaveCSS("padding-top", "14px");
+  // Without an arrow, what opened it says so: the text of the yield on the pressed ground.
+  await expect(yieldChip(page).locator(".ui-text-trigger-label")).not.toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await keepScreen(page);
+  await page.keyboard.press("Escape");
+  await expect(yieldChip(page).locator(".ui-text-trigger-label")).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+
+  // The badge of the recipe stays pressed while its grid is open.
+  answerCommand(page, { command: "searchIcons", arguments: [""], answer: { icons: [] } });
+  answerCommand(page, {
+    command: "searchIcons",
+    arguments: ["Tartelette citron meringuée"],
+    answer: { icons: [] },
+  });
+  const badge = page.locator(".ui-toolbar").getByRole("button", { name: /^Icône :/u });
+  await badge.click();
+  await expect(badge).toHaveCSS("filter", "brightness(0.9)");
+});
+
+// The tart of the mockups of the variants (J of the acceptance of 0.1.0-rc.5): its three bases,
+// then the dark chocolate, whose variants are 64 % for the article, 50 % without offer and 70 %,
+// in shavings and in a ganache, and the flour of the base, whose variants are T55 and T45.
+const DARK_CHOCOLATE_LINE_ARTICLE = {
+  id: DARK_CHOCOLATE.id,
+  name: DARK_CHOCOLATE.name,
+  unit: "gram",
+  icon: "chocolat",
+} as const;
+const FLOUR_OF_THE_BASE = {
+  id: PLAIN_FLOUR.id,
+  name: PLAIN_FLOUR.name,
+  unit: "gram",
+  icon: "farine",
+} as const;
+const OFFERS_OF_THE_DARK_CHOCOLATE = {
+  offers: [SUPERMARKET_64, DELICATESSEN_70, WHOLESALER_64],
+  variants: [SIXTY_FOUR, FIFTY, SEVENTY],
+};
+const OFFERS_OF_THE_FLOUR = {
+  offers: [{ ...MILL, variantId: T55.id, isPreferredInVariant: true }],
+  variants: [T55, T45],
+};
+
+/** The tart whose shavings of dark chocolate ask for any variant, as Variante-recette-choix. */
+const TART_OF_THE_CHOICE = aRecipe()
+  .withId(TART_ID)
+  .inCategory(TARTS)
+  .withRecipe(LEMON_CURD, ["600", "gram", "g"], { category: BASES })
+  .withRecipe(PASTRY, ["360", "gram", "g"], { category: BASES })
+  .withRecipe(MERINGUE, ["300", "gram", "g"], { category: BASES })
+  .withIngredient(DARK_CHOCOLATE_LINE_ARTICLE, ["40", "gram", "g"], { note: "copeaux" })
+  .withIngredient(LIME, ["1", "piece", "pièce"], { note: "zestes" })
+  .counting("5")
+  .build();
+
+/** The tart of Variante-recette-lignes: shavings pinned on the 70 %, a ganache asking the 50 %. */
+const TART_OF_THE_LINES = aRecipe()
+  .withId(TART_ID)
+  .inCategory(TARTS)
+  .withRecipe(LEMON_CURD, ["600", "gram", "g"], { category: BASES })
+  .withRecipe(PASTRY, ["360", "gram", "g"], { category: BASES })
+  .withRecipe(MERINGUE, ["300", "gram", "g"], { category: BASES })
+  .withIngredient(DARK_CHOCOLATE_LINE_ARTICLE, ["40", "gram", "g"], {
+    note: "copeaux",
+    offerId: DELICATESSEN_70.id,
+  })
+  .withIngredient(DARK_CHOCOLATE_LINE_ARTICLE, ["120", "gram", "g"], {
+    note: "ganache",
+    variant: { id: FIFTY.id, name: FIFTY.name },
+  })
+  .withIngredient(FLOUR_OF_THE_BASE, ["200", "gram", "g"], { note: "pour le fond" })
+  .counting("6")
+  .build();
+
+/** The cost of a tart of the variants, each of its lines priced but those given. */
+function costOfATartOfTheVariants(
+  recipe: RecipeOnItsPage,
+  costs: readonly string[],
+  missed: readonly number[] = [],
+) {
+  const builder = aRecipeCost().of(recipe).perUnit("0,77 €", "par pièce");
+  recipe.components.forEach((line, place) => {
+    if (missed.includes(place)) {
+      builder.withMissingLine(line);
+    } else {
+      builder.withLine(line, costs[place] ?? "0,00 €");
+    }
+  });
+  return builder;
+}
+
+async function openATartOfTheVariants(
+  page: Page,
+  state: string,
+  recipe: RecipeOnItsPage,
+  cost = costOfATartOfTheVariants(recipe, [
+    "6,15 €",
+    "1,66 €",
+    "1,20 €",
+    "0,56 €",
+    "0,40 €",
+  ]).build(),
+): Promise<void> {
+  answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [DARK_CHOCOLATE.id],
+    answer: OFFERS_OF_THE_DARK_CHOCOLATE,
+  });
+  answerCommand(page, {
+    command: "listOffersOfArticle",
+    arguments: [PLAIN_FLOUR.id],
+    answer: OFFERS_OF_THE_FLOUR,
+  });
+  await openTheFullTart(page, state, { recipe, cost, categories: [TARTS, BASES] });
+}
+
+/** The line of an ingredient of the tart at a place, from 0. */
+function lineAt(recipe: RecipeOnItsPage, place: number) {
+  const line = recipe.components[place];
+  if (line?.kind !== "ingredient") {
+    throw new Error(`The tart has no ingredient at ${place}.`);
+  }
+  return line;
+}
+
+// The notes of the lines are in their fields, which a text filter does not read: the lines of the
+// dark chocolate are found by their place.
+const SHAVINGS = 3;
+const GANACHE = 4;
+const FLOUR_LINE = 5;
+const askedOn = (page: Page, place: number) =>
+  lines(page)
+    .nth(place)
+    .getByRole("button", { name: /^Variante de /u });
+const popUp = (page: Page, name: string) =>
+  page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${name}\\s:`, "u") });
+
+test("Recette rc.5 J: a line of an article with variants says toute variante, and its popover chooses a variant, sent with no offer", async ({
+  page,
+}) => {
+  await openATartOfTheVariants(page, "variant-choice", TART_OF_THE_CHOICE);
+  const shavings = lineAt(TART_OF_THE_CHOICE, SHAVINGS);
+  const chosen = answerTheLineChange(
+    page,
+    shavings,
+    { offerId: null, variantId: SEVENTY.id },
+    {
+      ...shavings,
+      variant: { id: SEVENTY.id, name: SEVENTY.name },
+    },
+  );
+  answerTheCost(page, costOfATartOfTheVariants(TART_OF_THE_CHOICE, []).build());
+
+  await expect(askedOn(page, SHAVINGS)).toHaveText("toute variante");
+  await askedOn(page, SHAVINGS).click();
+  const popover = page.getByRole("dialog", { name: "Chocolat noir de cette ligne" });
+  await expect(popover).toBeVisible();
+  await popUp(page, "Variante").click();
+  await expect(page.getByRole("menu").getByRole("menuitemradio")).toHaveText([
+    /Toute variante.*l'offre retenue de l'article.*13,95 € \/ kg/u,
+    /64 %.*13,95 € \/ kg/u,
+    /50 %.*aucune offre/u,
+    /70 %.*19,40 € \/ kg/u,
+  ]);
+  await page.getByRole("menuitemradio", { name: /^70 %/u }).click();
+  await expect(popUp(page, "Variante")).toHaveText("70 %");
+  await expect(popover).toContainText("19,40 € / kg");
+  await popUp(page, "Variante").click();
+  await expect(page.getByRole("menuitemradio", { checked: true })).toHaveText(/70 %/u);
+  await keepScreen(page);
+  await page.keyboard.press("Escape");
+  await popover.getByRole("button", { name: "Appliquer" }).click();
+
+  await expect.poll(() => chosen.length).toBe(1);
+  await expect(popover).toBeHidden();
+  await expect(askedOn(page, SHAVINGS)).toHaveText("70 %");
+});
+
+test("Recette rc.5 J: an offer of a variant chosen in the popover pins the line on it, sent with no variant", async ({
+  page,
+}) => {
+  await openATartOfTheVariants(page, "variant-choice-offer", TART_OF_THE_CHOICE);
+  const shavings = lineAt(TART_OF_THE_CHOICE, SHAVINGS);
+  const chosen = answerTheLineChange(
+    page,
+    shavings,
+    { offerId: WHOLESALER_64.id, variantId: null },
+    { ...shavings, offerId: WHOLESALER_64.id },
+  );
+
+  await askedOn(page, SHAVINGS).click();
+  await popUp(page, "Variante").click();
+  await page.getByRole("menuitemradio", { name: /^64 %/u }).click();
+  await popUp(page, "Offre").click();
+  await expect(page.getByRole("menu").getByRole("menuitemradio")).toHaveText([
+    /La retenue de la variante.*13,95 € \/ kg/u,
+    /Supermarché exemple, sachet de 1 kg.*13,95 € \/ kg/u,
+    /Grossiste exemple, carton de 5 kg.*14,80 € \/ kg/u,
+  ]);
+  await page.getByRole("menuitemradio", { name: /^Grossiste exemple/u }).click();
+  await page.getByRole("button", { name: "Appliquer" }).click();
+
+  await expect.poll(() => chosen.length).toBe(1);
+  await expect(askedOn(page, SHAVINGS)).toHaveText("64 %");
+});
+
+test("Recette rc.5 J: a line pinned on an offer of a variant says the variant after a lock and the supplier first among its tags; a line asking a variant without offer says so as a warning, its cost missing; another article with variants says toute variante", async ({
+  page,
+}) => {
+  const cost = costOfATartOfTheVariants(
+    TART_OF_THE_LINES,
+    ["6,15 €", "1,66 €", "1,20 €", "0,78 €", "", "0,18 €"],
+    [4],
+  )
+    .missing(DARK_CHOCOLATE_LINE_ARTICLE, "50 %, aucune offre")
+    .incomplete()
+    .build();
+  await openATartOfTheVariants(page, "variant-lines", TART_OF_THE_LINES, cost);
+  const shavings = lines(page).nth(SHAVINGS);
+  const ganache = lines(page).nth(GANACHE);
+
+  await expect(askedOn(page, SHAVINGS)).toHaveText("70 %");
+  await expect(shavings.locator(".offer-tag")).toHaveText([
+    "Épicerie fine exemple",
+    "Guanaja 70 %",
+    "pistoles",
+  ]);
+  await expect(askedOn(page, GANACHE)).toHaveText("50 %, aucune offre");
+  await expect(ganache.locator(".component-line-offer")).toHaveAttribute("data-tone", "warn");
+  await expect(askedOn(page, FLOUR_LINE)).toHaveAccessibleName(
+    /^Variante de Farine\s:\stoute variante$/u,
+  );
+  await keepScreen(page);
+});
+
+test("Recette rc.5 J: toute variante chosen on a line that asked a variant is sent as neither offer nor variant", async ({
+  page,
+}) => {
+  const cost = costOfATartOfTheVariants(TART_OF_THE_LINES, [], [4]).incomplete().build();
+  await openATartOfTheVariants(page, "variant-any", TART_OF_THE_LINES, cost);
+  const ganacheLine = lineAt(TART_OF_THE_LINES, GANACHE);
+  const chosen = answerTheLineChange(
+    page,
+    ganacheLine,
+    { offerId: null, variantId: null },
+    {
+      ...ganacheLine,
+      variant: null,
+    },
+  );
+
+  await askedOn(page, GANACHE).click();
+  await expect(popUp(page, "Variante")).toHaveText("50 %");
+  await popUp(page, "Variante").click();
+  await page.getByRole("menuitemradio", { name: /^Toute variante/u }).click();
+  await page.getByRole("button", { name: "Appliquer" }).click();
+
+  await expect.poll(() => chosen.length).toBe(1);
+  await expect(askedOn(page, GANACHE)).toHaveText("toute variante");
+});

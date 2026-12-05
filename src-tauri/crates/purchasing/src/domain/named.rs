@@ -3,3 +3,4 @@
 
 pub const OF_AN_ARTICLE: &str = "the name of an article";
 pub const OF_A_SUPPLIER: &str = "the name of a supplier";
+pub const OF_A_VARIANT: &str = "the name of a variant";

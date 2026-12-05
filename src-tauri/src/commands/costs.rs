@@ -7,7 +7,7 @@ use std::fmt::Display;
 use std::sync::Arc;
 
 use comptoir_kernel::{
-    self as kernel, AT_LEAST, Dimension, DrawnPart, UnitPrice, drawn_bar, joined_in_french,
+    self as kernel, AT_LEAST, Dimension, Sign, UnitPrice, drawn_bar, joined_in_french,
     shown_amount, shown_by_reference_unit, shown_share, shown_unit_price_amount,
 };
 use comptoir_profitability::{
@@ -20,11 +20,12 @@ use comptoir_recipes::{IngredientReading, RecipeReading};
 use uuid::Uuid;
 
 use crate::contract::{
-    ConversionMissing, ConversionMissingReason, CostLine, CostLineOnItsPage, CostUnitPrice,
-    ErrorDto, IngredientKind, Missing, MissingIngredientLine, MissingItem, MissingLineOnItsPage,
-    MissingOfALine, MissingOnItsPage, MissingPrice, Named, NestedRecipeLine, NoUnitPriceReason,
-    Priced, PricedIngredientLine, PricedLineOnItsPage, Quantity, Ratio, RecipeCost,
-    RecipeCostOnItsPage, RecipeCosts, RecipeKind, ShareOfALine, sentence_of,
+    ConversionMissing, ConversionMissingReason, CostLine, CostLineOnItsPage, CostPart,
+    CostUnitPrice, DatedPrice, DatedPriceOnItsPage, ErrorDto, IngredientKind, Missing,
+    MissingIngredientLine, MissingItem, MissingLineOnItsPage, MissingOfALine, MissingOnItsPage,
+    MissingPrice, Named, NestedRecipeLine, NoUnitPriceReason, Priced, PricedIngredientLine,
+    PricedLineOnItsPage, Quantity, Ratio, RecipeCost, RecipeCostOnItsPage, RecipeCosts, RecipeKind,
+    ShareOfALine, sentence_of,
 };
 use crate::profitability::CostsPorts;
 
@@ -44,6 +45,39 @@ where
     Ok(recipe_cost_of(material_cost(ports, id).await?.as_ref()))
 }
 
+/// The material cost of the recipe that has the identifier as `read_recipe_cost_inner` answers it,
+/// and each purchase price it is costed at, in the order of its lines, with its day and how many
+/// days before today at the venue that day is: what the assistant reads of the age of the prices
+/// of a recipe.
+pub async fn read_recipe_cost_and_its_prices_inner<P, R, I, E>(
+    ports: &CostsPorts<'_, P, R, I>,
+    id: Uuid,
+) -> Result<(RecipeCost, Vec<DatedPrice>), ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    E: Display,
+{
+    let today = ports.station_time.today();
+    let cost = material_cost(ports, id).await?;
+    let prices = cost
+        .dated_prices()
+        .iter()
+        .map(|dated| DatedPrice {
+            component_id: dated.line.to_string(),
+            article: Named {
+                id: dated.article_id.to_string(),
+                name: dated.name.clone(),
+            },
+            through: dated.through.clone(),
+            date: dated.day.to_string(),
+            days_old: dated.day.days_before(&today),
+        })
+        .collect();
+    Ok((recipe_cost_of(cost.as_ref()), prices))
+}
+
 /// The material cost of the recipe that has the identifier as its page shows it, every value
 /// written: the total, the cost per unit and its reference quantity, each line's cost and share
 /// with where its part of the bar is drawn, and what it misses.
@@ -57,7 +91,11 @@ where
     I: IngredientReading<Error = E>,
     E: Display,
 {
-    Ok(cost_on_its_page(material_cost(ports, id).await?.as_ref()))
+    let today = ports.station_time.today();
+    Ok(cost_on_its_page(
+        material_cost(ports, id).await?.as_ref(),
+        &today,
+    ))
 }
 
 /// The material cost of the recipe that has the identifier, or the refusal of one no recipe has.
@@ -213,16 +251,6 @@ fn recipe_cost_of(cost: &MaterialCost) -> RecipeCost {
     }
 }
 
-/// The cost of a line that has one, none for the line of an ingredient without a cost.
-fn cost_of_a_line(line: &profitability::CostLine) -> Option<&kernel::Amount> {
-    match line {
-        profitability::CostLine::NestedRecipe(line) => Some(&line.line_cost.cost),
-        profitability::CostLine::Ingredient(line) => {
-            line.line_cost.as_ref().ok().map(|priced| &priced.cost)
-        }
-    }
-}
-
 /// What the line of an ingredient without a cost misses: the price of its article, or a
 /// conversion of its quantity or of the pack of its offer.
 fn misses_of(missing: &MissingCost) -> MissingOfALine {
@@ -235,27 +263,85 @@ fn misses_of(missing: &MissingCost) -> MissingOfALine {
     }
 }
 
-/// A line that has a cost as the page of its recipe shows it, with its part of the bar when the
-/// total has shares.
-fn priced_line(
-    component_id: String,
-    line_cost: &kernel::Amount,
-    total: &kernel::Amount,
-    drawn: Option<DrawnPart>,
-) -> CostLineOnItsPage {
-    let share = shown_share(line_cost.euros(), total.euros())
-        .zip(drawn)
-        .map(|(shown, drawn)| ShareOfALine {
-            shown,
-            drawn_start: drawn.start,
-            drawn_width: drawn.width,
-        });
+/// A line that has a cost as the page of its recipe shows it.
+fn priced_line(component_id: String, line_cost: &kernel::Amount) -> CostLineOnItsPage {
     CostLineOnItsPage::Priced(PricedLineOnItsPage {
         component_id,
         outcome: Priced::Priced,
         cost_shown: shown_amount(line_cost),
-        share,
     })
+}
+
+/// How many lines the bar and its legend show apart, the costliest, before the others together.
+const PARTS_SHOWN_APART: usize = 5;
+
+/// A part of the bar before it is drawn: its component, none for the others together, its name and
+/// its cost.
+struct PartToDraw {
+    component_id: Option<String>,
+    name: String,
+    cost: kernel::Amount,
+}
+
+/// The parts of the bar of a cost, the costliest line first, the lines of one cost in their order:
+/// every line that has a cost when they are six at most, else the five costliest and the others
+/// together, named by their number. None when the total is nothing, which no share is of.
+fn parts_of(cost: &MaterialCost) -> Vec<CostPart> {
+    let mut lines: Vec<PartToDraw> = cost
+        .lines
+        .iter()
+        .filter_map(|line| {
+            named_cost_of_a_line(line).map(|(name, line_cost)| PartToDraw {
+                component_id: Some(component_id_of(line)),
+                name: name.to_string(),
+                cost: line_cost.clone(),
+            })
+        })
+        .collect();
+    lines.sort_by(|a, b| match b.cost.compare(&a.cost) {
+        Sign::Negative => std::cmp::Ordering::Less,
+        Sign::Zero => std::cmp::Ordering::Equal,
+        Sign::Positive => std::cmp::Ordering::Greater,
+    });
+    if lines.len() > PARTS_SHOWN_APART + 1 {
+        let others = lines.split_off(PARTS_SHOWN_APART);
+        let euros = others.iter().fold(kernel::Ratio::zero(), |sum, part| {
+            sum.plus(part.cost.euros())
+        });
+        lines.push(PartToDraw {
+            component_id: None,
+            name: format!("{} autres composants", others.len()),
+            cost: kernel::Amount::of_euros(euros),
+        });
+    }
+    let euros: Vec<kernel::Ratio> = lines.iter().map(|part| part.cost.euros().clone()).collect();
+    let Some(drawn) = drawn_bar(&euros, cost.total.euros()) else {
+        return Vec::new();
+    };
+    lines
+        .into_iter()
+        .zip(drawn)
+        .filter_map(|(part, drawn)| {
+            shown_share(part.cost.euros(), cost.total.euros()).map(|shown| CostPart {
+                component_id: part.component_id,
+                name: part.name,
+                cost_shown: shown_amount(&part.cost),
+                share: ShareOfALine {
+                    shown,
+                    drawn_start: drawn.start,
+                    drawn_width: drawn.width,
+                },
+            })
+        })
+        .collect()
+}
+
+/// The identifier of the component of a line.
+fn component_id_of(line: &profitability::CostLine) -> String {
+    match line {
+        profitability::CostLine::NestedRecipe(line) => line.component.id.to_string(),
+        profitability::CostLine::Ingredient(line) => line.component.id.to_string(),
+    }
 }
 
 /// Why an article is missing, as the notice says it: its price, its offer, or the weight that
@@ -318,35 +404,20 @@ fn named_cost_of_a_line(line: &profitability::CostLine) -> Option<(&str, &kernel
     }
 }
 
-/// A material cost as the page of its recipe shows it. The parts of the bar are those of the lines
-/// that have a cost, in their order, drawn from the running sum of their exact shares; a total of
-/// nothing has no share and no bar. An incomplete cost is an at least, said before its amounts.
-fn cost_on_its_page(cost: &MaterialCost) -> RecipeCostOnItsPage {
-    let priced: Vec<kernel::Ratio> = cost
-        .lines
-        .iter()
-        .filter_map(cost_of_a_line)
-        .map(|line_cost| line_cost.euros().clone())
-        .collect();
-    let mut parts = drawn_bar(&priced, cost.total.euros()).map(Vec::into_iter);
-    let mut next_part = move || parts.as_mut().and_then(Iterator::next);
+/// A material cost as the page of its recipe shows it: the parts of its bar (`parts_of`), the
+/// shares said in their order, and each line. An incomplete cost is an at least, said before its
+/// amounts.
+fn cost_on_its_page(cost: &MaterialCost, today: &kernel::CalendarDay) -> RecipeCostOnItsPage {
+    let parts = parts_of(cost);
     let lines = cost
         .lines
         .iter()
         .map(|line| match line {
-            profitability::CostLine::NestedRecipe(line) => priced_line(
-                line.component.id.to_string(),
-                &line.line_cost.cost,
-                &cost.total,
-                next_part(),
-            ),
+            profitability::CostLine::NestedRecipe(line) => {
+                priced_line(line.component.id.to_string(), &line.line_cost.cost)
+            }
             profitability::CostLine::Ingredient(line) => match &line.line_cost {
-                Ok(priced) => priced_line(
-                    line.component.id.to_string(),
-                    &priced.cost,
-                    &cost.total,
-                    next_part(),
-                ),
+                Ok(priced) => priced_line(line.component.id.to_string(), &priced.cost),
                 Err(missing) => CostLineOnItsPage::Missing(MissingLineOnItsPage {
                     component_id: line.component.id.to_string(),
                     outcome: Missing::Missing,
@@ -355,14 +426,9 @@ fn cost_on_its_page(cost: &MaterialCost) -> RecipeCostOnItsPage {
             },
         })
         .collect();
-    let shares: Vec<String> = cost
-        .lines
+    let shares: Vec<String> = parts
         .iter()
-        .filter_map(named_cost_of_a_line)
-        .filter_map(|(name, line_cost)| {
-            shown_share(line_cost.euros(), cost.total.euros())
-                .map(|share| format!("{name} {share}"))
-        })
+        .map(|part| format!("{} {}", part.name, part.share.shown))
         .collect();
     let is_incomplete = !cost.missing.is_empty();
     let total = shown_amount(&cost.total);
@@ -378,8 +444,31 @@ fn cost_on_its_page(cost: &MaterialCost) -> RecipeCostOnItsPage {
         per_shown: shown_by_reference_unit(cost.per_unit.unit()),
         is_incomplete,
         shares_shown: shares.join(", "),
+        parts,
         lines,
         missing: cost.missing.iter().map(missing_on_its_page).collect(),
+        dated_prices: cost
+            .dated_prices()
+            .iter()
+            .map(|dated| dated_price_on_its_page(dated, today))
+            .collect(),
+    }
+}
+
+/// A purchase price the cost is costed at, as its page says it, on the day it is read.
+fn dated_price_on_its_page(
+    dated: &profitability::DatedPrice,
+    today: &kernel::CalendarDay,
+) -> DatedPriceOnItsPage {
+    DatedPriceOnItsPage {
+        component_id: dated.line.to_string(),
+        article: Named {
+            id: dated.article_id.to_string(),
+            name: dated.name.clone(),
+        },
+        through_shown: (!dated.through.is_empty()).then(|| dated.through.join(" \u{203A} ")),
+        day_shown: kernel::shown_day_beside(&dated.day, today),
+        days_old: dated.day.days_before(today),
     }
 }
 

@@ -14,13 +14,13 @@ import {
   Split,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate, useParams } from "react-router";
 import { desktopApi } from "../api/desktop-client.ts";
 import { Created, useCreationAsked } from "../creation/creation-asked.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
-import { usePendingRemovals } from "../removal/pending-removal.tsx";
+import { usePendingRemovals, useReadAfterARemoval } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ArticleCreationSheet } from "./article-creation-sheet.tsx";
@@ -28,6 +28,7 @@ import { ALL_TYPES, type ArticleFilter, isFiltering, NO_FILTER } from "./article
 import { ArticleInspector } from "./article-inspector.tsx";
 import { ARTICLE_TYPES } from "./article-types.ts";
 import { ArticlesTable } from "./articles-table.tsx";
+import { isOld, useOldPriceDays } from "./old-prices.ts";
 import { type ListedArticles, useListedArticles } from "./listed-articles.ts";
 import { PurchasingSubEntry, usePurchasingInTheSidebar } from "./purchasing-in-the-sidebar.ts";
 import "./article-page.css";
@@ -36,18 +37,25 @@ import { ScreenSearchField } from "../shell/screen-search-field.tsx";
 
 /**
  * How many articles there are, and how many have no price when some have none, as the core
- * counts and writes them; that there is none.
+ * counts and writes them, then how many prices grew old when some did; that there is none.
  */
-function summaryOf({ count, countShown, withoutPriceShown }: ListedArticles, t: TFunction): string {
+function summaryOf(
+  { count, countShown, withoutPriceShown, daysOldOfEveryPrice }: ListedArticles,
+  oldAfter: number,
+  t: TFunction,
+): string {
   if (count === 0) {
     return t("purchasing.articles.none");
   }
-  return withoutPriceShown === null
-    ? countShown
-    : t("purchasing.articles.summaryWithoutPrice", {
-        summary: countShown,
-        withoutPrice: withoutPriceShown,
-      });
+  const summary =
+    withoutPriceShown === null
+      ? countShown
+      : t("purchasing.articles.summaryWithoutPrice", {
+          summary: countShown,
+          withoutPrice: withoutPriceShown,
+        });
+  const old = daysOldOfEveryPrice.filter((daysOld) => isOld(daysOld, oldAfter)).length;
+  return old === 0 ? summary : t("purchasing.articles.summaryOld", { summary, count: old });
 }
 
 /**
@@ -212,9 +220,10 @@ function ListedArticlesShown({
   const articles = listed.articles.filter(({ id }) => !isHidden(id));
   const isEmpty = listed.count === 0;
   const selected = selectedOf(articles, chosen);
+  const oldAfter = useOldPriceDays();
 
   const toolbar = (
-    <ScreenToolbar title={t("purchasing.tabs.articles")} subtitle={summaryOf(listed, t)}>
+    <ScreenToolbar title={t("purchasing.tabs.articles")} subtitle={summaryOf(listed, oldAfter, t)}>
       {isEmpty ? null : (
         <>
           <TypeFilter filter={filter} onChange={onFilter} />
@@ -247,6 +256,7 @@ function ListedArticlesShown({
             <ArticlesTable
               articles={articles}
               selected={selected}
+              oldAfter={oldAfter}
               onSelect={(id) =>
                 void navigate(generatePath(Path.Article, { id }), { replace: true })
               }
@@ -262,22 +272,6 @@ function ListedArticlesShown({
 }
 
 /**
- * Reads the articles again once a deletion is sent behind its banner, the sidebar's counts with
- * them; the deletions sent before the list opened are in its first answer.
- */
-function useReadAfterADeletion(readAgain: () => void): void {
-  const { sentCount } = usePendingRemovals();
-  const readAfterTheDeletion = useEffectEvent(readAgain);
-  const sentBefore = useRef(sentCount);
-  useEffect(() => {
-    if (sentCount !== sentBefore.current) {
-      sentBefore.current = sentCount;
-      readAfterTheDeletion();
-    }
-  }, [sentCount]);
-}
-
-/**
  * The list once asked: the toolbar alone while it loads, the articles, or the failure and a new
  * try. A failure after the first answer keeps the articles listed and says it beside them. The
  * counts of the sidebar are read once the list answered, and again with it. An article the
@@ -288,7 +282,7 @@ function ArticlesList({ onRetry }: { readonly onRetry: () => void }): ReactEleme
   const { id: chosen } = useParams();
   const [filter, setFilter] = useState(NO_FILTER);
   const { listed, hasFailed, readAgain } = useListedArticles(filter);
-  useReadAfterADeletion(readAgain);
+  useReadAfterARemoval(readAgain);
   usePurchasingInTheSidebar(PurchasingSubEntry.Articles, {
     isAsked: listed !== undefined,
     counted: listed === undefined ? "" : `${listed.countShown} ${listed.withoutPriceShown}`,

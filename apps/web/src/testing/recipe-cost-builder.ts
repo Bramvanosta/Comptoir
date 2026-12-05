@@ -1,5 +1,6 @@
 import type {
   ComponentOnItsPage,
+  DatedPriceOnItsPage,
   MissingOfALine,
   MissingOnItsPage,
   RecipeCostOnItsPage,
@@ -7,6 +8,7 @@ import type {
 
 type Named = { readonly id: string; readonly name: string };
 type Line = RecipeCostOnItsPage["lines"][number];
+type Part = RecipeCostOnItsPage["parts"][number];
 
 /**
  * The share of a line as the core writes it: in whole percent, then where its part of the bar
@@ -40,7 +42,9 @@ class RecipeCostBuilder {
   #isIncomplete = false;
   #sharesShown = "";
   #lines: readonly Line[] = [];
+  #parts: readonly Part[] = [];
   #missing: readonly MissingOnItsPage[] = [];
+  #datedPrices: readonly DatedPriceOnItsPage[] = [];
 
   /** The recipe costed. */
   of(recipe: Named): this {
@@ -77,19 +81,23 @@ class RecipeCostBuilder {
     return this;
   }
 
-  /** The line of a component priced, in the order given: its cost written and its share. */
+  /**
+   * The line of a component priced, in the order given, its cost written; with a share, its part
+   * of the bar too, after the parts given before, named by its article or its recipe.
+   */
   withLine(component: ComponentOnItsPage, costShown: string, share: LineShare | null = null): this {
-    const [shown, drawnStart, drawnWidth] = share ?? [];
-    const line: Line = {
-      componentId: component.id,
-      outcome: "priced",
-      costShown,
-      share:
-        shown === undefined || drawnStart === undefined || drawnWidth === undefined
-          ? null
-          : { shown, drawnStart, drawnWidth },
-    };
-    this.#lines = [...this.#lines, line];
+    this.#lines = [...this.#lines, { componentId: component.id, outcome: "priced", costShown }];
+    if (share !== null) {
+      const name =
+        component.kind === "ingredient" ? component.ingredient.name : component.recipe.name;
+      this.#parts = [...this.#parts, partOf(component.id, name, costShown, share)];
+    }
+    return this;
+  }
+
+  /** The other lines together, the last part of the bar: `19 autres composants`. */
+  withTheOthers(name: string, costShown: string, share: LineShare): this {
+    this.#parts = [...this.#parts, partOf(null, name, costShown, share)];
     return this;
   }
 
@@ -105,6 +113,25 @@ class RecipeCostBuilder {
    */
   missing(article: string | Named, saidShown: string): this {
     this.#missing = [...this.#missing, { article: this.#articleNamed(article), saidShown }];
+    return this;
+  }
+
+  /**
+   * A purchase price the cost is costed at, on the line of the component given: its article, its
+   * day beside today (`28 juil.`), how many days before today it is, and the nested recipes down
+   * to the one that holds it (`Pâte sucrée`), none for an ingredient of the recipe.
+   */
+  datedPrice(
+    component: ComponentOnItsPage,
+    article: Named,
+    dayShown: string,
+    daysOld: number,
+    throughShown: string | null = null,
+  ): this {
+    this.#datedPrices = [
+      ...this.#datedPrices,
+      { componentId: component.id, article, throughShown, dayShown, daysOld },
+    ];
     return this;
   }
 
@@ -125,8 +152,19 @@ class RecipeCostBuilder {
       perShown: this.#perShown,
       isIncomplete: this.#isIncomplete,
       sharesShown: this.#sharesShown,
+      parts: [...this.#parts],
       lines: [...this.#lines],
       missing: [...this.#missing],
+      datedPrices: [...this.#datedPrices],
     };
   }
+}
+
+function partOf(
+  componentId: string | null,
+  name: string,
+  costShown: string,
+  [shown, drawnStart, drawnWidth]: LineShare,
+): Part {
+  return { componentId, name, costShown, share: { shown, drawnStart, drawnWidth } };
 }

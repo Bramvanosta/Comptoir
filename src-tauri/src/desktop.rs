@@ -6,7 +6,8 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use comptoir_sqlite::Database;
+use comptoir_sqlite::{Database, SqliteReadingLedger};
+use std::time::Duration;
 use tauri::menu::{
     AboutMetadata, CheckMenuItem, IsMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem,
     Submenu as NativeSubmenu,
@@ -19,8 +20,9 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use crate::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
 use crate::appearance::{AppearanceFile, Theme, theme_of};
 use crate::assistant::{
-    ClaudeKeyCheck, ClaudeSheetReading, Keychain, SipsPreparation, keychain_service,
+    ClaudeKeyCheck, ClaudeSheetReading, Keychain, ReadingsKept, SipsPreparation, keychain_service,
 };
+use crate::commands::ReadingsOfTheStation;
 use crate::commands::photo_reading_commands::DesktopPhotoReader;
 use crate::contract::Appearance;
 use crate::export::{
@@ -74,6 +76,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         // Its Rust API alone, called by the updates in the background (`updates::shell`).
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(commands.invoke_handler())
@@ -137,7 +140,7 @@ pub fn run() {
                 Arc::new(SystemClock),
                 Arc::new(UuidV7Generator),
             ));
-            app.manage(Journal::on(&database, station, station_time));
+            app.manage(Journal::on(&database, station, station_time.clone()));
             app.manage(Keychain::under(keychain_service()));
             app.manage(ClaudeKeyCheck::on(claude_api::ANTHROPIC_API));
             app.manage(DesktopPhotoReader::new(
@@ -145,8 +148,18 @@ pub fn run() {
                 ClaudeSheetReading::on(
                     claude_api::ANTHROPIC_API,
                     Keychain::under(keychain_service()),
+                    ReadingsKept {
+                        ledger: SqliteReadingLedger::on(&database),
+                        clock: Arc::new(SystemClock),
+                        ids: Arc::new(UuidV7Generator),
+                    },
                 ),
             ));
+            app.manage(ReadingsOfTheStation {
+                ledger: SqliteReadingLedger::on(&database),
+                clock: Arc::new(SystemClock),
+                station_time,
+            });
             app.manage(database);
             let mut window = app
                 .config()
@@ -167,6 +180,7 @@ pub fn run() {
             let built = WebviewWindowBuilder::from_config(&handle, &window)?.build()?;
             follow_the_ground(&built);
             crate::updates::start_the_updates(&handle, folder);
+            watch_the_data(&handle);
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -179,6 +193,45 @@ pub fn run() {
                 updates.install_at_quit();
             }
         });
+}
+
+/// The event every window gets when the database changed, from another process (the assistant's
+/// server) or from the application itself: what a screen shows of it is read again.
+pub const DATA_CHANGED_EVENT: &str = "comptoir:data-changed";
+
+/// How often the database is asked whether it changed: a second, which costs nothing, the
+/// question reading no data.
+const DATA_WATCH_INTERVAL: Duration = Duration::from_secs(1);
+
+/// Asks the database every second whether it changed (`PRAGMA data_version`, decided by Bram on
+/// 2026-12-05) and tells every window when it did. Without a watch, nothing is told.
+fn watch_the_data(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let Some(database) = app.try_state::<Database>() else {
+            return;
+        };
+        let mut watch = match database.watch_the_changes().await {
+            Ok(watch) => watch,
+            Err(e) => {
+                eprintln!("The changes of the database cannot be watched: {e}");
+                return;
+            }
+        };
+        let script = format!("window.dispatchEvent(new Event({DATA_CHANGED_EVENT:?}))");
+        loop {
+            tokio::time::sleep(DATA_WATCH_INTERVAL).await;
+            match watch.has_changed().await {
+                Ok(true) => {
+                    for window in app.webview_windows().into_values() {
+                        let _ = window.eval(&script);
+                    }
+                }
+                Ok(false) => {}
+                Err(e) => eprintln!("The changes of the database could not be read: {e}"),
+            }
+        }
+    });
 }
 
 /// Whether the appearance may be chosen on the macOS the application runs on, as `NSProcessInfo`

@@ -10,13 +10,13 @@ use std::sync::Arc;
 use comptoir_example_data::{ReferenceCase, example_data, reference_cases};
 use comptoir_kernel::{Amount, CalendarDay, Dimension, Quantity, Ratio, Unit};
 use comptoir_profitability::{
-    CostFault, CostLine, MaterialCost, MissingCost, NoUnitPriceReason, PricedCost, RecipeId,
-    material_costs_of,
+    CostFault, CostLine, DatedPrice, MaterialCost, MissingCost, MissingItemReason,
+    NoUnitPriceReason, PricedCost, RecipeId, material_costs_of,
 };
 use support::example_set::{ExampleSetToCost, assert_costs_as_written, example_set_to_cost};
 use support::{
     a_nested_recipe, a_recipe_to_cost, an_article_to_cost, an_ingredient, conversion, euros, id,
-    per_kilogram, unit_price,
+    line_of, per_kilogram, unit_price,
 };
 use uuid::Uuid;
 
@@ -24,6 +24,12 @@ use uuid::Uuid;
 const SYRUP: u128 = 0xc1;
 const SUGAR: u128 = 0xc2;
 const BASE: u128 = 0xe2;
+const SUGAR_IN_BULK: u128 = 0xf1;
+const SUGAR_IN_BAGS: u128 = 0xf2;
+const SUGAR_IN_CUBES: u128 = 0xf3;
+const CANE: u128 = 0xa1;
+const BEET: u128 = 0xa2;
+const ICING: u128 = 0xa3;
 
 fn sugar() -> support::ArticleToCostBuilder {
     an_article_to_cost()
@@ -136,6 +142,200 @@ fn gives_no_cost_to_a_line_whose_article_has_no_unit_price_says_why_and_leaves_i
         Err(&MissingCost::NoUnitPrice(NoUnitPriceReason::NoOffer))
     );
     assert_eq!(cost.total, euros(3375, 10000));
+}
+
+#[test]
+fn costs_an_ingredient_pinned_on_an_offer_at_that_offer_alone_and_a_pinned_offer_without_a_price_misses_it_never_taking_the_preferred_one()
+ {
+    // The preferred offer of the sugar is 1,35 € / kg, its bags 2 € / kg, its bulk without a price.
+    let sugar = sugar()
+        .with_offer(
+            id(SUGAR_IN_BAGS),
+            Ok(unit_price(euros(2, 1), &per_kilogram())),
+        )
+        .with_offer(id(SUGAR_IN_BULK), Err(NoUnitPriceReason::NoPrice));
+    let recipe = a_recipe_to_cost()
+        .with(sugar_line().pinned_on(id(SUGAR_IN_BAGS)))
+        .with(sugar_line().pinned_on(id(SUGAR_IN_BULK)))
+        .with(sugar_line());
+
+    let cost = first_cost(&[recipe.build()], &[sugar.build()]);
+
+    assert_eq!(priced(&cost.lines[0]).cost, euros(1, 2));
+    assert_eq!(
+        cost.lines[1].line_cost(),
+        Err(&MissingCost::NoUnitPrice(NoUnitPriceReason::NoPrice))
+    );
+    assert_eq!(priced(&cost.lines[2]).cost, euros(3375, 10000));
+    assert_eq!(cost.total, euros(8375, 10000));
+}
+
+#[test]
+fn rc5_e_gives_the_day_of_each_purchase_price_the_cost_is_costed_at_on_its_line_and_down_a_nested_recipe_none_for_a_line_without_a_price()
+ {
+    let (in_june, in_july) = (day("2026-06-02"), day("2026-07-28"));
+    // The preferred offer of the sugar is priced from 2 June, its bags from 28 July, its bulk
+    // without a price.
+    let sugar = sugar()
+        .named("Sucre exemple")
+        .priced_on(in_june)
+        .with_offer_priced_on(
+            id(SUGAR_IN_BAGS),
+            Ok(unit_price(euros(2, 1), &per_kilogram())),
+            in_july,
+        )
+        .with_offer(id(SUGAR_IN_BULK), Err(NoUnitPriceReason::NoPrice));
+    let base = a_recipe_to_cost()
+        .with_id(id(BASE))
+        .named("Sirop exemple")
+        .yielding(Quantity::of(1, Unit::Kilogram))
+        .with(sugar_line());
+    let recipe = a_recipe_to_cost()
+        .with(
+            a_nested_recipe()
+                .with_id(line_of(id(0xa1)))
+                .of(id(BASE))
+                .using(Quantity::of(300, Unit::Gram)),
+        )
+        .with(
+            sugar_line()
+                .with_id(line_of(id(0xa2)))
+                .pinned_on(id(SUGAR_IN_BAGS)),
+        )
+        .with(
+            sugar_line()
+                .with_id(line_of(id(0xa3)))
+                .pinned_on(id(SUGAR_IN_BULK)),
+        );
+
+    let cost = first_cost(&[recipe.build(), base.build()], &[sugar.build()]);
+
+    assert_eq!(
+        cost.dated_prices(),
+        vec![
+            DatedPrice {
+                line: line_of(id(0xa1)),
+                article_id: id(SUGAR).into(),
+                name: "Sucre exemple".to_string(),
+                through: vec!["Sirop exemple".to_string()],
+                day: in_june,
+            },
+            DatedPrice {
+                line: line_of(id(0xa2)),
+                article_id: id(SUGAR).into(),
+                name: "Sucre exemple".to_string(),
+                through: Vec::new(),
+                day: in_july,
+            },
+        ]
+    );
+}
+
+fn day(text: &str) -> CalendarDay {
+    CalendarDay::parse(text).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+}
+
+#[test]
+fn costs_an_ingredient_asking_for_a_variant_at_its_preferred_offer_and_one_without_offer_misses_it_named_with_the_variant_never_taking_another()
+ {
+    // The preferred offer of the sugar is that of "Canne", 1,35 € / kg; "Betterave" is 2 € / kg;
+    // "Glace" has no offer.
+    let sugar = sugar()
+        .named("Sucre exemple")
+        .with_variant(
+            id(CANE),
+            "Canne",
+            Ok(unit_price(euros(135, 100), &per_kilogram())),
+            [],
+        )
+        .with_variant(
+            id(BEET),
+            "Betterave",
+            Ok(unit_price(euros(2, 1), &per_kilogram())),
+            [],
+        )
+        .with_variant(id(ICING), "Glace", Err(NoUnitPriceReason::NoOffer), []);
+    let recipe = a_recipe_to_cost()
+        .with(sugar_line().asking_for(id(BEET)))
+        .with(sugar_line().asking_for(id(ICING)))
+        .with(sugar_line());
+
+    let cost = first_cost(&[recipe.build()], &[sugar.build()]);
+
+    assert_eq!(priced(&cost.lines[0]).cost, euros(1, 2));
+    assert_eq!(
+        cost.lines[1].line_cost(),
+        Err(&MissingCost::NoUnitPrice(NoUnitPriceReason::NoOffer))
+    );
+    assert_eq!(priced(&cost.lines[2]).cost, euros(3375, 10000));
+    let missing: Vec<(String, MissingItemReason)> = cost
+        .missing
+        .iter()
+        .map(|item| (item.article.name.clone(), item.reason))
+        .collect();
+    assert_eq!(
+        missing,
+        [(
+            "Sucre exemple Glace".to_string(),
+            MissingItemReason::NoOffer
+        )]
+    );
+}
+
+#[test]
+fn an_offer_of_a_variant_pinned_converts_with_the_conversions_of_its_variant() {
+    // The sugar in cubes, of the variant "Canne", is priced 4 € a piece: a cube of that variant
+    // weighs 5 g, so 250 g are 50 pieces, 200 €. The article itself has no weight of a piece.
+    let sugar = sugar()
+        .with_variant(
+            id(CANE),
+            "Canne",
+            Ok(unit_price(euros(135, 100), &per_kilogram())),
+            [conversion(
+                Quantity::of(1, Unit::Piece),
+                Quantity::of(5, Unit::Gram),
+            )],
+        )
+        .with_offer_of_variant(
+            id(SUGAR_IN_CUBES),
+            id(CANE),
+            Ok(unit_price(euros(4, 1), &Quantity::of(1, Unit::Piece))),
+        );
+    let recipe = a_recipe_to_cost().with(sugar_line().pinned_on(id(SUGAR_IN_CUBES)));
+
+    let cost = first_cost(&[recipe.build()], &[sugar.build()]);
+
+    assert_eq!(priced(&cost.lines[0]).cost, euros(200, 1));
+}
+
+#[test]
+fn refuses_as_a_fault_naming_the_recipe_an_ingredient_asking_for_a_variant_its_article_was_not_given_with()
+ {
+    let recipe = a_recipe_to_cost().with(sugar_line().asking_for(id(CANE)));
+    let built = recipe.build();
+
+    assert_eq!(
+        material_costs_of(std::slice::from_ref(&built), &[sugar().build()]),
+        Err(CostFault::VariantNotGiven {
+            recipe: built.id,
+            variant: id(CANE).into(),
+        })
+    );
+}
+
+#[test]
+fn refuses_as_a_fault_naming_the_recipe_an_ingredient_pinned_on_an_offer_its_article_was_not_given_with()
+ {
+    let recipe = a_recipe_to_cost().with(sugar_line().pinned_on(id(SUGAR_IN_BAGS)));
+    let built = recipe.build();
+
+    assert_eq!(
+        material_costs_of(std::slice::from_ref(&built), &[sugar().build()]),
+        Err(CostFault::OfferNotGiven {
+            recipe: built.id,
+            offer: id(SUGAR_IN_BAGS).into(),
+        })
+    );
 }
 
 #[test]

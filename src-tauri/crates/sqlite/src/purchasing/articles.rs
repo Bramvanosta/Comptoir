@@ -3,7 +3,8 @@
 use comptoir_kernel::{Name, Quantity, QuantityWireForm, RatioWireForm, Unit};
 use comptoir_purchasing::{
     Article, ArticleAddition, ArticleDescription, ArticleId, ArticleReading, ArticleReplacement,
-    ArticleRepository, ArticleType, ArticlesByIdentifier, ArticlesKeptFromDeletion,
+    ArticleRepository, ArticleType, ArticlesByIdentifier, ArticlesKeptFromDeletion, OfferId,
+    Variant, VariantId,
 };
 use serde_json::Value;
 use sqlx::{Executor, Sqlite};
@@ -39,9 +40,9 @@ type ArticleRow = (
 );
 
 /// The columns of an optional quantity: its numerator, its denominator and its unit.
-type QuantityColumns = (Option<String>, Option<String>, Option<String>);
+pub(super) type QuantityColumns = (Option<String>, Option<String>, Option<String>);
 
-fn columns_of(quantity: Option<&Quantity>) -> QuantityColumns {
+pub(super) fn columns_of(quantity: Option<&Quantity>) -> QuantityColumns {
     match quantity {
         Some(quantity) => {
             let RatioWireForm {
@@ -59,7 +60,8 @@ fn columns_of(quantity: Option<&Quantity>) -> QuantityColumns {
 }
 
 /// The quantity its three columns hold, none when they are null together.
-fn quantity_of(
+pub(super) fn quantity_of(
+    of_what: &str,
     id: &str,
     what: &str,
     columns: QuantityColumns,
@@ -75,8 +77,8 @@ fn quantity_of(
         }
         .read()
         .map(Some)
-        .map_err(|refusal| corrupted("article", id, &format!("{what}: {}", refusal.message))),
-        _ => Err(corrupted("article", id, &format!("{what} is half kept"))),
+        .map_err(|refusal| corrupted(of_what, id, &format!("{what}: {}", refusal.message))),
+        _ => Err(corrupted(of_what, id, &format!("{what} is half kept"))),
     }
 }
 
@@ -98,8 +100,8 @@ fn article_of(row: ArticleRow) -> Result<Article, sqlx::Error> {
         name,
         article_type: type_of(&id, &word)?,
         unit: unit_of(&id, &unit)?,
-        piece_weight: quantity_of(&id, "its weight of a piece", (pn, pd, pu))?,
-        litre_weight: quantity_of(&id, "its weight of a litre", (ln, ld, lu))?,
+        piece_weight: quantity_of("article", &id, "its weight of a piece", (pn, pd, pu))?,
+        litre_weight: quantity_of("article", &id, "its weight of a litre", (ln, ld, lu))?,
         // Null only between the migration that made the column and the icons given after it: the
         // domain then gives the one the name suggests, as they are given.
         icon,
@@ -167,6 +169,13 @@ impl ArticlesByIdentifier for SqliteWriteUnit {
     /// One statement, so one snapshot: the identifiers travel as one JSON list.
     async fn find_articles_by_ids(&self, ids: &[ArticleId]) -> Result<Vec<Article>, sqlx::Error> {
         articles_by_ids(self.pool(), ids).await
+    }
+
+    async fn find_variants_of_articles(
+        &self,
+        ids: &[ArticleId],
+    ) -> Result<Vec<Variant>, sqlx::Error> {
+        super::variants::of_articles(self.pool(), ids).await
     }
 }
 
@@ -288,6 +297,39 @@ impl ArticlesKeptFromDeletion for SqliteStores {
         ids: &[ArticleId],
     ) -> Result<Vec<Article>, sqlx::Error> {
         articles_by_ids(self.connection(), ids).await
+    }
+
+    async fn find_variants_of_articles_kept_from_deletion(
+        &mut self,
+        ids: &[ArticleId],
+    ) -> Result<Vec<Variant>, sqlx::Error> {
+        super::variants::of_articles(self.connection(), ids).await
+    }
+
+    async fn is_offer_of_article_kept_from_deletion(
+        &mut self,
+        article_id: ArticleId,
+        offer_id: OfferId,
+    ) -> Result<bool, sqlx::Error> {
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM offer WHERE id = ? AND article_id = ?)")
+            .bind(offer_id.to_string())
+            .bind(article_id.to_string())
+            .fetch_one(self.connection())
+            .await
+    }
+
+    async fn is_variant_of_article_kept_from_deletion(
+        &mut self,
+        article_id: ArticleId,
+        variant_id: VariantId,
+    ) -> Result<bool, sqlx::Error> {
+        sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM article_variant WHERE id = ? AND article_id = ?)",
+        )
+        .bind(variant_id.to_string())
+        .bind(article_id.to_string())
+        .fetch_one(self.connection())
+        .await
     }
 }
 

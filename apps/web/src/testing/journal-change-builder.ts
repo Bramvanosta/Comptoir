@@ -14,12 +14,20 @@ export const aPersonActor = (station: string, nameShown: string): JournalActor =
   nameShown,
 });
 
-/** An assistant of the example, on a station, with the name it declared. */
-export const anAssistantActor = (name: string, station: string = THIS_STATION): JournalActor => ({
+/**
+ * An assistant of the example, on a station, with the name it declared and the name the screen
+ * says, the one it declared unless told otherwise (`Claude` for a client of Claude).
+ */
+export const anAssistantActor = (
+  name: string,
+  station: string = THIS_STATION,
+  nameShown: string = name,
+): JournalActor => ({
   kind: "assistant",
   key: `assistant:${station}:${name}`,
   name,
   station,
+  nameShown,
 });
 
 /** The system of the example, named after what acted. */

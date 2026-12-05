@@ -15,6 +15,7 @@ class SupplierBuilder {
     name: "Grossiste exemple",
     note: null,
     offersShown: "1 offre",
+    hasOffers: true,
   };
 
   withId(id: string): this {
@@ -35,7 +36,7 @@ class SupplierBuilder {
   /** How many offers the supplier has, written as the core writes them (`4 offres`). */
   offering(offerCount: number): this {
     const offersShown = `${offerCount} ${offerCount >= 2 ? "offres" : "offre"}`;
-    this.#supplier = { ...this.#supplier, offersShown };
+    this.#supplier = { ...this.#supplier, offersShown, hasOffers: offerCount > 0 };
     return this;
   }
 

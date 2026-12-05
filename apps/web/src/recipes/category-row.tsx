@@ -43,7 +43,7 @@ export type CategoryRowActions = {
   readonly onDropped: (category: Category, clientY: number) => void;
 };
 
-/** The choice of a category: its badge and its name, marked when it is the recipe's. */
+/** The choice of a category: its badge and its name, checked before them when it is the recipe's. */
 function CategoryChoice({
   category,
   isCurrent,
@@ -63,13 +63,13 @@ function CategoryChoice({
       aria-current={isCurrent ? "true" : undefined}
       onClick={() => onChosen(category)}
     >
+      <span className="category-picker-check">{isCurrent ? <CheckIcon aria-hidden /> : null}</span>
       <Badge
         colour={CATEGORY_COLOUR[category.colour]}
         icon={categoryIcon(category.icon)}
-        size={BadgeSize.Small}
+        size={BadgeSize.Menu}
       />
       <span className="category-picker-name">{category.name}</span>
-      {isCurrent ? <CheckIcon aria-hidden className="category-picker-check" /> : null}
     </button>
   );
 }
@@ -177,8 +177,8 @@ function NameInPlace({
 }
 
 /**
- * A category of the popover: its handle, its choice, which a name typed in place replaces while
- * it is renamed, and the button that renames it.
+ * A category of the popover, a row of a menu: its choice, which a name typed in place replaces
+ * while it is renamed, then its handle and the button that renames it, shown under the pointer.
  */
 export function CategoryRow({
   category,
@@ -211,10 +211,10 @@ export function CategoryRow({
     <li
       className="category-picker-row"
       data-current={isCurrent ? "" : undefined}
+      data-renamed={isRenamed ? "" : undefined}
       // Escape in the name typed in place ends the renaming alone: the popover stays open.
       onKeyDown={(event) => isRenamed && event.key === "Escape" && event.stopPropagation()}
     >
-      <Handle category={category} hintId={hintId} actions={actions} />
       {isRenamed ? (
         <NameInPlace
           category={category}
@@ -232,6 +232,7 @@ export function CategoryRow({
           choiceRef={choiceRef}
         />
       )}
+      <Handle category={category} hintId={hintId} actions={actions} />
       <Button
         ref={renameButton}
         variant={ButtonVariant.Quiet}

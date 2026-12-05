@@ -83,6 +83,22 @@ export function usePendingRemovals(): PendingRemovals {
 }
 
 /**
+ * Reads the list again once a removal is sent, the sidebar's counts with it; the removals sent
+ * before the list opened are in its first answer.
+ */
+export function useReadAfterARemoval(readAgain: () => void): void {
+  const { sentCount } = usePendingRemovals();
+  const readAfterTheRemoval = useEffectEvent(readAgain);
+  const sentBefore = useRef(sentCount);
+  useEffect(() => {
+    if (sentCount !== sentBefore.current) {
+      sentBefore.current = sentCount;
+      readAfterTheRemoval();
+    }
+  }, [sentCount]);
+}
+
+/**
  * Whether the component is still drawn: a removal sent once its page was left reads nothing
  * again for a page no longer there.
  */

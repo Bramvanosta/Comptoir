@@ -2,11 +2,13 @@ use std::future::Future;
 
 use crate::domain::sheet_as_read::{PhotoShows, SheetAsRead};
 
-/// The names the reading is given, so that it writes a name as the station knows it.
+/// The names the reading is given, so that it proposes a name as the station knows it: the
+/// articles and the recipes a line may name, and the categories a recipe may be put in.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct NamesKnown {
     pub articles: Vec<String>,
     pub recipes: Vec<String>,
+    pub categories: Vec<String>,
 }
 
 /// Why a sheet was not read.
@@ -44,7 +46,8 @@ impl ReadingFailure {
 }
 
 /// Reads the photo of a sheet, a JPEG made ready: through a provider of the station's choice,
-/// which transcribes and never decides.
+/// which reads what is written and proposes the name, the components, the steps, their times and
+/// a category; the core checks every number and decides.
 pub trait RecipeSheetReading: Send + Sync {
     fn read_sheet(
         &self,

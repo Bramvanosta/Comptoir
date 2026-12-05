@@ -38,9 +38,10 @@ test("CPT-25.24 AC1 and AC2: an icon chosen by hand from the badge of a recipe a
   // The badge of the recipe: the grid, a text searched by the core, and Return on the first icon.
   await badge(page, "Flan").click();
   await expect(searchField(page, "Icône de la recette")).toBeFocused();
-  await expect(tiles(page, "Icône de la recette")).toHaveCount(8);
+  // The whole catalogue, after the icons of the name: far more than a row.
+  await expect(tiles(page, "Icône de la recette").nth(100)).toBeAttached();
   await searchField(page, "Icône de la recette").fill("tartel");
-  await expect(tiles(page, "Icône de la recette")).toHaveText(["Tartelettetartelette"]);
+  await expect(tiles(page, "Icône de la recette").first()).toHaveAccessibleName("Tartelette");
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-icon" });
   await page.keyboard.press("Enter");
   await expect(grid(page, "Icône de la recette")).toHaveCount(0);
@@ -71,7 +72,9 @@ test("CPT-25.24 AC1 and AC2: an icon chosen by hand from the badge of a recipe a
   await expect(page.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue(BUTTER);
   await badge(page, "Beurre").click();
   await searchField(page, "Icône de l'article").fill("crème");
-  await tiles(page, "Icône de l'article").getByText("Crème", { exact: true }).click();
+  await tiles(page, "Icône de l'article")
+    .and(page.getByRole("option", { name: "Crème", exact: true }))
+    .click();
   await expect(badge(page, "Crème")).toBeVisible();
   await drawsTheIcon(row, "creme");
 

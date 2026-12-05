@@ -1,5 +1,6 @@
 import type { OfferWithItsUnitPrice, Quantity } from "../api/bindings.ts";
 import { quantityOf } from "./quantities.ts";
+import { noDetails } from "./shown-offer-builder.ts";
 
 type Dimension = "mass" | "volume" | "piece";
 
@@ -26,6 +27,9 @@ class OfferBuilder {
     packName: "plaque",
     isPreferred: true,
     currentPrice: { date: "2026-11-12", amount: { numerator: "47", denominator: "5" } },
+    details: noDetails(),
+    variantId: null,
+    isPreferredInVariant: false,
   };
   #unitPrice: UnitPriceGiven = { cents: 940, per: "kilogram" };
 

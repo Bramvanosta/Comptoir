@@ -1,11 +1,15 @@
-//! The draft of a recipe from a sheet as read (CPT-24.4): every number, unit, time and match is
-//! the core's, and what it cannot read is a line to review with its reason. Examples on the
-//! fictional sheet of the mockup, a lemon and poppy seed cake.
+//! The draft of a recipe from a sheet as read (CPT-24.4): the draft keeps what the reading
+//! proposes and what was written beside it; every number, unit, time and match is the core's, and
+//! what it cannot read is a line to review with its reason. Examples on the fictional sheet of the
+//! mockup, a lemon and poppy seed cake, and on a fictional brioche written short, the model of the
+//! acceptance of 0.1.0-rc.5.
 
 use comptoir_kernel::{Quantity, Ratio, Unit};
 use comptoir_recipes::{
-    Article, ArticleId, ArticleType, DraftContent, DraftStep, LineAsRead, PhotoShows, RecipeId,
-    RecipeNamed, ReviewReason, SheetAsRead, StepAsRead, draft_of,
+    ApplianceAsRead, Article, ArticleId, ArticleType, CategoryColour, CategoryId, CategoryNamed,
+    DraftCategory, DraftContent, DraftStep, Known, LineAsRead, PhotoShows, ReadAndProposed,
+    RecipeDraft, RecipeId, RecipeNamed, ReviewReason, SheetAsRead, StepAsRead, TimeAsRead,
+    draft_of, look_of_a_new_category,
 };
 use uuid::Uuid;
 
@@ -15,6 +19,8 @@ fn article(number: u128, name: &str, unit: Unit) -> Article {
         name: name.to_string(),
         r#type: ArticleType::Ingredient,
         unit,
+        icon: comptoir_recipes::testing::wheat(),
+        variants: Vec::new(),
     }
 }
 
@@ -37,26 +43,77 @@ fn lemon_curd() -> RecipeNamed {
     }
 }
 
+fn biscuits() -> CategoryNamed {
+    CategoryNamed {
+        id: CategoryId::from(Uuid::from_u128(20)),
+        name: "Biscuits".to_string(),
+    }
+}
+
+/// A line whose name is taken as written.
 fn line(written: &str, quantity: &str, unit: &str, name: &str) -> LineAsRead {
     let given = |text: &str| (!text.is_empty()).then(|| text.to_string());
     LineAsRead {
         written: written.to_string(),
         quantity: given(quantity),
         unit: given(unit),
-        name: given(name),
+        name: ReadAndProposed {
+            written: given(name),
+            proposed: None,
+        },
         note: None,
         is_legible: true,
     }
 }
 
+/// A line whose name the reading proposes in the place of the one written.
+fn proposed_line(written: &str, quantity: &str, unit: &str, name: (&str, &str)) -> LineAsRead {
+    LineAsRead {
+        name: ReadAndProposed::proposing(name.0, name.1),
+        ..line(written, quantity, unit, name.0)
+    }
+}
+
+fn step(text: &str) -> StepAsRead {
+    StepAsRead {
+        text: ReadAndProposed::as_written(text),
+        ..StepAsRead::default()
+    }
+}
+
+fn time(written: &str, minutes: i64) -> Option<TimeAsRead> {
+    Some(TimeAsRead {
+        written: written.to_string(),
+        minutes,
+    })
+}
+
 fn sheet(lines: Vec<LineAsRead>, r#yield: &str, steps: Vec<StepAsRead>) -> SheetAsRead {
     SheetAsRead {
         shows: PhotoShows::ARecipe,
-        name: Some("Cake citron pavot".to_string()),
+        name: ReadAndProposed::as_written("Cake citron pavot"),
         r#yield: Some(r#yield.to_string()),
+        category: None,
         lines,
         steps,
     }
+}
+
+/// The draft of the sheet on the articles, the recipes and the categories given.
+fn drafted(
+    sheet: &SheetAsRead,
+    articles: &[Article],
+    recipes: &[RecipeNamed],
+    categories: &[CategoryNamed],
+) -> RecipeDraft {
+    draft_of(
+        sheet,
+        &Known {
+            articles,
+            recipes,
+            categories,
+        },
+    )
 }
 
 fn grams(value: i64) -> Option<Quantity> {
@@ -65,7 +122,7 @@ fn grams(value: i64) -> Option<Quantity> {
 
 #[test]
 fn ac1_a_name_the_search_answers_alone_is_that_article_in_the_quantity_read() {
-    let draft = draft_of(
+    let draft = drafted(
         &sheet(
             vec![line("250 g farine", "250", "g", "farine")],
             "2 cakes",
@@ -73,6 +130,7 @@ fn ac1_a_name_the_search_answers_alone_is_that_article_in_the_quantity_read() {
         ),
         &[flour(), butter()],
         &[lemon_curd()],
+        &[],
     );
 
     let read = &draft.lines[0];
@@ -90,7 +148,7 @@ fn ac1_a_name_the_search_answers_alone_is_that_article_in_the_quantity_read() {
 
 #[test]
 fn a_name_folded_as_a_recipe_is_that_recipe_nested() {
-    let draft = draft_of(
+    let draft = drafted(
         &sheet(
             vec![line("300 g crème citron", "300", "g", "Creme citron")],
             "2 cakes",
@@ -98,6 +156,7 @@ fn a_name_folded_as_a_recipe_is_that_recipe_nested() {
         ),
         &[flour()],
         &[lemon_curd()],
+        &[],
     );
 
     assert_eq!(
@@ -112,7 +171,7 @@ fn a_name_folded_as_a_recipe_is_that_recipe_nested() {
 
 #[test]
 fn ac2_a_name_of_nothing_known_is_a_new_ingredient_in_the_unit_read() {
-    let draft = draft_of(
+    let draft = drafted(
         &sheet(
             vec![
                 line("20 g graines de pavot", "20", "g", "graines de pavot"),
@@ -124,19 +183,20 @@ fn ac2_a_name_of_nothing_known_is_a_new_ingredient_in_the_unit_read() {
         ),
         &[flour()],
         &[],
+        &[],
     );
 
     let new = |name: &str, unit| DraftContent::NewIngredient {
         name: name.to_string(),
         unit,
     };
-    assert_eq!(draft.lines[0].content, new("graines de pavot", Unit::Gram));
-    assert_eq!(draft.lines[1].content, new("lait entier", Unit::Millilitre));
+    assert_eq!(draft.lines[0].content, new("Graines de pavot", Unit::Gram));
+    assert_eq!(draft.lines[1].content, new("Lait entier", Unit::Millilitre));
     assert_eq!(
         draft.lines[1].quantity,
         Some(Quantity::of(Ratio::of(100, 1), Unit::Millilitre))
     );
-    assert_eq!(draft.lines[2].content, new("citrons jaunes", Unit::Piece));
+    assert_eq!(draft.lines[2].content, new("Citrons jaunes", Unit::Piece));
     assert!(draft.lines.iter().all(|line| line.to_review.is_none()));
 }
 
@@ -144,7 +204,7 @@ fn ac2_a_name_of_nothing_known_is_a_new_ingredient_in_the_unit_read() {
 fn ac3_each_line_the_core_cannot_complete_is_to_review_with_its_reason() {
     let mut illegible = line("1 pinc… s…", "", "", "");
     illegible.is_legible = false;
-    let draft = draft_of(
+    let draft = drafted(
         &sheet(
             vec![
                 line("1 sachet levure", "1", "sachet", "levure"),
@@ -156,6 +216,7 @@ fn ac3_each_line_the_core_cannot_complete_is_to_review_with_its_reason() {
             vec![],
         ),
         &[flour(), eggs(), butter()],
+        &[],
         &[],
     );
 
@@ -183,25 +244,29 @@ fn ac3_each_line_the_core_cannot_complete_is_to_review_with_its_reason() {
 
 #[test]
 fn ac4_the_yield_and_the_times_of_the_steps_are_read_by_the_core() {
-    let draft = draft_of(
+    let draft = drafted(
         &sheet(
             vec![],
             "2 cakes",
             vec![
                 StepAsRead {
-                    text: "Blanchir les oeufs et le sucre.".to_string(),
-                    times: vec!["10 min".to_string()],
+                    working: time("10 min", 10),
+                    ..step("Blanchir les oeufs et le sucre.")
                 },
                 StepAsRead {
-                    text: "Cuire.".to_string(),
-                    times: vec!["45 min four ventilé".to_string()],
+                    appliance: Some(ApplianceAsRead {
+                        name: "four ventilé".to_string(),
+                        time: time("45 min", 45).expect("a time"),
+                    }),
+                    ..step("Cuire.")
                 },
                 StepAsRead {
-                    text: "Laisser reposer.".to_string(),
-                    times: vec!["une nuit".to_string()],
+                    resting: time("une nuit", 720),
+                    ..step("Laisser reposer.")
                 },
             ],
         ),
+        &[],
         &[],
         &[],
     );
@@ -211,40 +276,37 @@ fn ac4_the_yield_and_the_times_of_the_steps_are_read_by_the_core() {
         Some(Quantity::of(Ratio::of(2, 1), Unit::Piece))
     );
     assert_eq!(draft.r#yield.noun.as_deref(), Some("cakes"));
+    let step = |text: &str, working, appliance: Option<(&str, i64)>| DraftStep {
+        text: text.to_string(),
+        text_written: None,
+        working_time: working,
+        resting_time: None,
+        appliance: appliance.map(|(name, minutes)| (name.to_string(), minutes)),
+    };
     assert_eq!(
         draft.steps,
         vec![
-            DraftStep {
-                text: "Blanchir les oeufs et le sucre.".to_string(),
-                working_time: Some(10),
-                appliance: None,
-            },
-            DraftStep {
-                text: "Cuire.".to_string(),
-                working_time: None,
-                appliance: Some(("Four ventilé".to_string(), 45)),
-            },
-            DraftStep {
-                text: "Laisser reposer.".to_string(),
-                working_time: None,
-                appliance: None,
-            },
+            step("Blanchir les oeufs et le sucre.", Some(10), None),
+            step("Cuire.", None, Some(("Four ventilé", 45))),
+            // "une nuit" writes no number: the 720 minutes proposed are not the sheet's.
+            step("Laisser reposer.", None, None),
         ]
     );
 }
 
 #[test]
 fn a_yield_in_a_mass_hours_and_fractions_are_read() {
-    let draft = draft_of(
+    let draft = drafted(
         &sheet(
             vec![line("1/2 kg beurre", "1/2", "kg", "beurre doux")],
             "pour 1,2 kg",
             vec![StepAsRead {
-                text: "Reposer.".to_string(),
-                times: vec!["1 h 30".to_string()],
+                resting: time("1 h 30", 90),
+                ..step("Reposer.")
             }],
         ),
         &[butter()],
+        &[],
         &[],
     );
 
@@ -257,13 +319,335 @@ fn a_yield_in_a_mass_hours_and_fractions_are_read() {
         draft.lines[0].quantity,
         Some(Quantity::of(Ratio::of(1, 2), Unit::Kilogram))
     );
-    assert_eq!(draft.steps[0].working_time, Some(90));
+    assert_eq!(draft.steps[0].resting_time, Some(90));
 }
 
 #[test]
 fn a_yield_the_core_cannot_read_is_left_empty() {
-    let draft = draft_of(&sheet(vec![], "un grand plat", vec![]), &[], &[]);
+    let draft = drafted(&sheet(vec![], "un grand plat", vec![]), &[], &[], &[]);
 
     assert_eq!(draft.r#yield.quantity, None);
     assert_eq!(draft.r#yield.written.as_deref(), Some("un grand plat"));
+}
+
+// The acceptance of 0.1.0-rc.5: a fictional brioche written short, read and proposed.
+
+fn brioche(name: ReadAndProposed, category: Option<&str>, steps: Vec<StepAsRead>) -> SheetAsRead {
+    SheetAsRead {
+        name,
+        category: category.map(str::to_string),
+        steps,
+        ..sheet(vec![], "", vec![])
+    }
+}
+
+#[test]
+fn recette_rc5_entry_9_the_name_proposed_is_kept_and_the_name_written_beside_it() {
+    let proposed = drafted(
+        &brioche(
+            ReadAndProposed::proposing("Recette brioche (2 pièces)", "Brioche"),
+            None,
+            vec![],
+        ),
+        &[],
+        &[],
+        &[],
+    );
+    let as_written = drafted(
+        &brioche(
+            ReadAndProposed::proposing("Brioche", "Brioche"),
+            None,
+            vec![],
+        ),
+        &[],
+        &[],
+        &[],
+    );
+    let without_its_capital = drafted(
+        &brioche(
+            ReadAndProposed::proposing("brioche", "brioche"),
+            None,
+            vec![],
+        ),
+        &[],
+        &[],
+        &[],
+    );
+
+    assert_eq!(proposed.name.as_deref(), Some("Brioche"));
+    assert_eq!(
+        proposed.name_written.as_deref(),
+        Some("Recette brioche (2 pièces)")
+    );
+    assert_eq!(as_written.name.as_deref(), Some("Brioche"));
+    assert_eq!(as_written.name_written, None);
+    assert_eq!(without_its_capital.name.as_deref(), Some("Brioche"));
+    assert_eq!(without_its_capital.name_written.as_deref(), Some("brioche"));
+}
+
+#[test]
+fn recette_rc5_entry_10_a_new_article_takes_its_capital_a_known_one_keeps_its_name_and_what_follows_is_a_note()
+ {
+    let mut flour_set_aside = proposed_line(
+        "500 g farine, → 25g (475g restants)",
+        "500",
+        "g",
+        ("farine", "Farine T55"),
+    );
+    flour_set_aside.note = Some("dont 25 g mis de côté".to_string());
+    let draft = drafted(
+        &sheet(
+            vec![
+                flour_set_aside,
+                proposed_line("250 g lait", "250", "g", ("lait", "Lait")),
+                line("9 g sel", "9", "g", "sel"),
+                line("100 g Beurre doux", "100", "g", "Beurre doux"),
+            ],
+            "",
+            vec![],
+        ),
+        &[flour(), butter()],
+        &[],
+        &[],
+    );
+
+    assert_eq!(
+        draft.lines[0].content,
+        DraftContent::Article {
+            id: flour().id,
+            name: "Farine T55".to_string()
+        }
+    );
+    assert_eq!(
+        draft.lines[0].note.as_deref(),
+        Some("dont 25 g mis de côté")
+    );
+    assert!(draft.lines[0].is_interpreted);
+    assert_eq!(
+        draft.lines[1].content,
+        DraftContent::NewIngredient {
+            name: "Lait".to_string(),
+            unit: Unit::Gram
+        }
+    );
+    assert!(draft.lines[1].is_interpreted);
+    // A name taken as written is not marked, even given its capital by the core.
+    assert_eq!(
+        draft.lines[2].content,
+        DraftContent::NewIngredient {
+            name: "Sel".to_string(),
+            unit: Unit::Gram
+        }
+    );
+    assert!(!draft.lines[2].is_interpreted);
+    assert!(!draft.lines[3].is_interpreted);
+}
+
+#[test]
+fn recette_rc5_entry_10_a_name_proposed_unknown_but_written_as_a_known_one_is_that_one() {
+    let draft = drafted(
+        &sheet(
+            vec![proposed_line(
+                "150 g beurre doux",
+                "150",
+                "g",
+                ("beurre doux", "Beurre AOP"),
+            )],
+            "",
+            vec![],
+        ),
+        &[butter()],
+        &[],
+        &[],
+    );
+
+    assert_eq!(
+        draft.lines[0].content,
+        DraftContent::Article {
+            id: butter().id,
+            name: "Beurre doux".to_string()
+        }
+    );
+}
+
+/// The times of a step of the draft: working, resting, and the appliance with its time.
+type StepTimes = (Option<i64>, Option<i64>, Option<(String, i64)>);
+
+/// The steps of the fictional brioche as the reading sorts their times.
+fn steps_of_the_brioche() -> Vec<StepAsRead> {
+    vec![
+        StepAsRead {
+            text: ReadAndProposed::proposing(
+                "petrir 5 min de pétrissage + sel",
+                "Pétrir 5 min, puis ajouter le sel.",
+            ),
+            appliance: Some(ApplianceAsRead {
+                name: "pétrin".to_string(),
+                time: time("5 min de pétrissage", 5).expect("a time"),
+            }),
+            ..StepAsRead::default()
+        },
+        StepAsRead {
+            text: ReadAndProposed::proposing(
+                "petrir encore 8 a 12 min",
+                "Pétrir encore 8 à 12 min.",
+            ),
+            appliance: Some(ApplianceAsRead {
+                name: "Pétrin".to_string(),
+                time: time("8 a 12 min", 12).expect("a time"),
+            }),
+            ..StepAsRead::default()
+        },
+        StepAsRead {
+            text: ReadAndProposed::proposing(
+                "laisser pousser 1h à 1h15 a température",
+                "Laisser pousser 1 h à 1 h 15 à température ambiante.",
+            ),
+            resting: time("1h à 1h15", 75),
+            ..StepAsRead::default()
+        },
+        StepAsRead {
+            text: ReadAndProposed::proposing(
+                "degazer rabattre, mettre au repos au frais 30 min",
+                "Dégazer, rabattre, puis mettre au frais 30 min.",
+            ),
+            resting: time("au repos au frais 30 min", 30),
+            ..StepAsRead::default()
+        },
+        StepAsRead {
+            text: ReadAndProposed::proposing("Façonner.", "Façonner."),
+            working: time("10 min", 10),
+            ..StepAsRead::default()
+        },
+    ]
+}
+
+#[test]
+fn recette_rc5_entries_11_12_and_19_the_times_sorted_by_the_reading_are_kept_a_range_at_its_upper_bound()
+ {
+    let draft = drafted(
+        &brioche(
+            ReadAndProposed::as_written("Brioche"),
+            None,
+            steps_of_the_brioche(),
+        ),
+        &[],
+        &[],
+        &[],
+    );
+
+    let times: Vec<StepTimes> = draft
+        .steps
+        .iter()
+        .map(|step| (step.working_time, step.resting_time, step.appliance.clone()))
+        .collect();
+    assert_eq!(
+        times,
+        vec![
+            (None, None, Some(("Pétrin".to_string(), 5))),
+            (None, None, Some(("Pétrin".to_string(), 12))),
+            (None, Some(75), None),
+            (None, Some(30), None),
+            (Some(10), None, None),
+        ]
+    );
+}
+
+#[test]
+fn recette_rc5_entry_11_a_time_the_words_of_the_sheet_do_not_hold_is_never_kept() {
+    let draft = drafted(
+        &brioche(
+            ReadAndProposed::as_written("Brioche"),
+            None,
+            vec![
+                StepAsRead {
+                    working: time("5 min", 6),
+                    resting: time("pousse", 60),
+                    appliance: Some(ApplianceAsRead {
+                        name: "Four".to_string(),
+                        time: time("45 min", -45).expect("a time"),
+                    }),
+                    ..step("Cuire.")
+                },
+                StepAsRead {
+                    appliance: Some(ApplianceAsRead {
+                        name: " ".to_string(),
+                        time: time("12 min", 12).expect("a time"),
+                    }),
+                    ..step("Pétrir.")
+                },
+            ],
+        ),
+        &[],
+        &[],
+        &[],
+    );
+
+    for step in &draft.steps {
+        assert_eq!(
+            (step.working_time, step.resting_time, &step.appliance),
+            (None, None, &None),
+            "{}",
+            step.text
+        );
+    }
+}
+
+#[test]
+fn recette_rc5_entry_13_the_text_proposed_is_kept_and_the_text_written_beside_it() {
+    let draft = drafted(
+        &brioche(
+            ReadAndProposed::as_written("Brioche"),
+            None,
+            steps_of_the_brioche(),
+        ),
+        &[],
+        &[],
+        &[],
+    );
+
+    assert_eq!(draft.steps[0].text, "Pétrir 5 min, puis ajouter le sel.");
+    assert_eq!(
+        draft.steps[0].text_written.as_deref(),
+        Some("petrir 5 min de pétrissage + sel")
+    );
+    assert_eq!(draft.steps[4].text, "Façonner.");
+    assert_eq!(draft.steps[4].text_written, None);
+}
+
+#[test]
+fn recette_rc5_entry_16_a_category_proposed_is_the_one_of_its_folded_name_or_a_new_one() {
+    let category_of = |proposed: Option<&str>| {
+        drafted(
+            &brioche(ReadAndProposed::as_written("Brioche"), proposed, vec![]),
+            &[],
+            &[],
+            &[biscuits()],
+        )
+        .category
+    };
+
+    let existing = Some(DraftCategory::Existing {
+        id: biscuits().id,
+        name: "Biscuits".to_string(),
+    });
+    assert_eq!(category_of(Some("biscuits")), existing);
+    assert_eq!(category_of(Some("Bîscuits ")), existing);
+    assert_eq!(
+        category_of(Some("viennoiseries")),
+        Some(DraftCategory::New {
+            name: "Viennoiseries".to_string()
+        })
+    );
+    assert_eq!(category_of(Some(" ")), None);
+    assert_eq!(category_of(None), None);
+}
+
+#[test]
+fn recette_rc5_entry_16_a_new_category_takes_the_icon_and_the_hue_the_lexicon_gives_its_name() {
+    let (icon, colour) = look_of_a_new_category("Viennoiseries");
+    assert_eq!((icon.name(), colour), ("croissant", CategoryColour::Amber));
+
+    let (icon, colour) = look_of_a_new_category("Zzz exemple");
+    assert_eq!((icon.name(), colour), ("tartelette", CategoryColour::Gold));
 }

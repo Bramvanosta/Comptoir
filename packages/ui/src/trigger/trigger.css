@@ -41,7 +41,6 @@
   box-sizing: border-box;
   width: 40px;
   height: 40px;
-  margin: 0;
   padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
@@ -109,6 +108,41 @@
   color: var(--fg);
 }
 
+/* While what it opened is open, its text stands on the pressed ground, a little beyond it, so
+   that the popover, which has no arrow, says what it was opened from (Bram, acceptance of
+   0.1.0-rc.5). */
+.ui-text-trigger[data-popup-open] > .ui-text-trigger-label {
+  border-radius: var(--radius-4);
+  background: var(--track-on-soft);
+  box-shadow: 0 0 0 var(--space-4) var(--track-on-soft);
+}
+
+/* A pop-up in a line of text: its icon, its text underlined dotted, and a chevron, as the offer of a
+   line of a recipe is drawn. */
+.ui-text-trigger-label[data-pop-up] {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ui-text-trigger-label[data-pop-up] > svg {
+  flex: none;
+  width: 11px;
+  height: 11px;
+}
+
+.ui-text-trigger-label[data-pop-up] > svg:first-child {
+  margin-right: 3px;
+}
+
+.ui-text-trigger-label[data-pop-up] > svg:last-child {
+  margin-left: 3px;
+}
+
+/* Dotted, as Safari 13.1 draws no dotted underline: a border under the text. */
+.ui-text-trigger-label[data-pop-up] > .ui-text-trigger-text {
+  border-bottom: 1px dotted currentColor;
+}
+
 .ui-keys-focus .ui-text-trigger:focus {
   outline: var(--focus-ring);
   outline-offset: 0;
@@ -117,7 +151,6 @@
 /* A tag that opens something: the tag of its header, a ring under the pointer, with the focus
    ring, and while what it opened is open. */
 .ui-tag-trigger {
-  margin: 0;
   border: 0;
   font-family: inherit;
   line-height: inherit;
@@ -130,8 +163,10 @@
   }
 }
 
+/* While what it opened is open, pressed: darker, ringed, as long as the popover is there. */
 .ui-tag-trigger[data-popup-open] {
   box-shadow: inset 0 0 0 1px var(--line-strong);
+  filter: brightness(0.9);
 }
 
 .ui-keys-focus .ui-tag-trigger:focus {
@@ -142,7 +177,6 @@
 /* A badge that opens something: the badge of its object as it is drawn, a ring under the pointer,
    with the focus ring, and while what it opened is open, as a tag that opens something. */
 .ui-badge-trigger {
-  margin: 0;
   padding: 0;
   border: 0;
   cursor: default;
@@ -156,6 +190,7 @@
 
 .ui-badge-trigger[data-popup-open] {
   box-shadow: inset 0 0 0 1px var(--line-strong);
+  filter: brightness(0.9);
 }
 
 .ui-keys-focus .ui-badge-trigger:focus {

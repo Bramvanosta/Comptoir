@@ -12,7 +12,8 @@ use comptoir_lib::adapters::{SystemClock, SystemStationTime, UuidV7Generator};
 use comptoir_lib::commands::{
     add_component_inner, add_offer_inner, add_purchase_price_inner, add_step_inner,
     change_recipe_inner, create_article_inner, create_category_inner, create_recipe_inner,
-    create_supplier_inner, list_recipes_inner, read_recipe_cost_inner, read_recipe_inner,
+    create_supplier_inner, list_recipes_inner, read_recipe_cost_and_its_prices_inner,
+    read_recipe_cost_inner, read_recipe_inner,
 };
 use comptoir_lib::contract::{
     ArticleCreation, ArticleType, CategoryColour, CategoryCreation, ComponentAddition,
@@ -111,6 +112,12 @@ impl Station {
                     unit: Unit::Kilogram,
                 },
                 pack_name: None,
+                brand: None,
+                range: None,
+                label: None,
+                link: None,
+                note: None,
+                variant_id: None,
             },
         )
         .await
@@ -164,6 +171,18 @@ impl Station {
             read_recipe_cost_inner(&costs, recipe)
                 .await
                 .expect("the cost"),
+        )
+    }
+
+    /// The purchase prices the cost of the recipe is costed at, with their age today.
+    async fn prices(&self, recipe: Uuid) -> Value {
+        let (purchasing, recipes) = (self.purchasing.ports(), self.recipes.ports());
+        let costs = CostsPorts::of(&purchasing, &recipes);
+        json_of(
+            read_recipe_cost_and_its_prices_inner(&costs, recipe)
+                .await
+                .expect("the cost")
+                .1,
         )
     }
 }
@@ -243,7 +262,11 @@ async fn ac1_a_recipe_is_read_with_its_components_its_steps_its_material_cost_an
         .await
         .expect("the step is added");
     }
-    let expected = json!({"recipe": station.read(tart).await, "cost": station.cost(tart).await});
+    let expected = json!({
+        "recipe": station.read(tart).await,
+        "cost": station.cost(tart).await,
+        "prices": station.prices(tart).await,
+    });
     let mut expected_list = json_of(
         list_recipes_inner(&station.recipes.ports())
             .await
@@ -283,6 +306,13 @@ async fn ac1_a_recipe_is_read_with_its_components_its_steps_its_material_cost_an
             "reason": "no_offer",
         }])
     );
+    // The price of the flour, reached through the base, with its age today.
+    let prices = read["prices"].as_array().expect("the prices");
+    assert_eq!(prices.len(), 1, "{prices:?}");
+    assert_eq!(prices[0]["article"], named(flour, "Farine exemple"));
+    assert_eq!(prices[0]["through"], json!(["Pâte exemple"]));
+    assert_eq!(prices[0]["date"], "2020-01-01");
+    assert!(prices[0]["daysOld"].as_u64() > Some(2000), "{prices:?}");
     // The list holds both recipes, by name, without their components.
     assert_eq!(without_rounded(listed), expected_list);
     closed(client).await;
@@ -673,12 +703,15 @@ async fn ac4_the_tools_of_recipes_have_a_title_and_their_hints_and_none_deletes(
     let expected = [
         ("add_component", false, false),
         ("add_step", false, false),
+        ("change_category", false, true),
         ("change_component", false, true),
         ("change_recipe", false, true),
         ("change_step", false, true),
+        ("create_category", false, false),
         ("create_recipe", false, false),
         ("list_categories", true, false),
         ("list_recipes", true, false),
+        ("move_category", false, true),
         ("read_recipe", true, false),
     ];
     assert_eq!(expected.map(|(name, _, _)| name), RECIPES_TOOLS);
@@ -968,4 +1001,248 @@ async fn cpt_25_9_ac4_an_assistant_creates_a_recipe_in_a_category_and_changes_it
         assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
         assert_eq!(refusal["data"]["field"], "icon", "{refusal}");
     }
+}
+
+#[tokio::test]
+async fn an_assistant_creates_changes_and_moves_a_category_and_puts_a_recipe_in_it_journaled_with_its_name()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let station = Station::opened(folder.path()).await;
+    create_category_inner(
+        &station.recipes.ports(),
+        CategoryCreation {
+            name: "Tartes exemple".to_string(),
+            colour: CategoryColour::Gold,
+            icon: "tarte".to_string(),
+        },
+    )
+    .await
+    .expect("the category is created");
+    station.closed().await;
+    let seeded = actors_journaled(folder.path()).await.len();
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+
+    let created = answered(
+        &client,
+        "create_category",
+        json!({"name": "Viennoiseries exemple", "colour": "amber", "icon": "croissant"}),
+    )
+    .await;
+    let changed = answered(
+        &client,
+        "change_category",
+        json!({"id": created["id"], "name": "Viennoiseries", "colour": "copper"}),
+    )
+    .await;
+    let moved = answered(
+        &client,
+        "move_category",
+        json!({"id": created["id"], "position": 1}),
+    )
+    .await;
+    let recipe = answered(
+        &client,
+        "create_recipe",
+        json!({"name": "Croissant exemple", "yield": {"value": "12", "unit": "piece"}, "yieldNoun": "croissants"}),
+    )
+    .await;
+    let put = answered(
+        &client,
+        "change_recipe",
+        json!({"id": recipe["id"], "categoryId": created["id"]}),
+    )
+    .await;
+    let used = called(
+        &client,
+        "create_category",
+        json!({"name": "tartes EXEMPLE", "colour": "rose", "icon": "tarte"}),
+    )
+    .await;
+    let unknown_colour = called(
+        &client,
+        "create_category",
+        json!({"name": "Exemple", "colour": "purple", "icon": "tarte"}),
+    )
+    .await;
+    let out_of_the_order = called(
+        &client,
+        "move_category",
+        json!({"id": created["id"], "position": 0}),
+    )
+    .await;
+    closed(client).await;
+
+    assert_eq!(created["name"], "Viennoiseries exemple");
+    assert_eq!(created["icon"], "croissant");
+    assert_eq!(changed["name"], "Viennoiseries");
+    assert_eq!(changed["colour"], "copper");
+    assert_eq!(changed["icon"], "croissant");
+    let order: Vec<&str> = moved["categories"]
+        .as_array()
+        .expect("the categories")
+        .iter()
+        .map(|category| category["name"].as_str().expect("a name"))
+        .collect();
+    assert_eq!(order, ["Viennoiseries", "Tartes exemple"]);
+    assert_eq!(put["categoryId"], created["id"]);
+    let (refusal, _) = refusal_of(&used);
+    assert_eq!(refusal["kind"], "category_name_already_used", "{refusal}");
+    let (refusal, _) = refusal_of(&unknown_colour);
+    assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+    let (refusal, _) = refusal_of(&out_of_the_order);
+    assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+    let actors = actors_journaled(folder.path()).await;
+    let written = &actors[seeded..];
+    assert!(written.len() >= 4, "{written:?}");
+    assert!(
+        written
+            .iter()
+            .all(|actor| *actor == ("assistant".to_string(), Some(CLIENT_NAME.to_string()))),
+        "{written:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_ingredient_pinned_on_an_offer_or_asking_for_a_variant_is_costed_there() {
+    let folder = TempDir::new().expect("a temporary folder");
+    Station::opened(folder.path()).await.closed().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+    let supplier = answered(
+        &client,
+        "create_supplier",
+        json!({"name": "Fournisseur exemple"}),
+    )
+    .await;
+    let article = answered(
+        &client,
+        "create_article",
+        json!({"name": "Chocolat exemple", "type": "ingredient", "unit": "kilogram"}),
+    )
+    .await;
+    let mut offers = Vec::new();
+    for amount in ["10", "20"] {
+        let offer = answered(
+            &client,
+            "add_offer",
+            json!({"articleId": article["id"], "supplierId": supplier["id"],
+                   "packSize": {"value": "1", "unit": "kilogram"}}),
+        )
+        .await;
+        answered(
+            &client,
+            "add_purchase_price",
+            json!({"offerId": offer["id"], "date": "2020-01-01", "amount": amount}),
+        )
+        .await;
+        offers.push(offer["id"].clone());
+    }
+    let recipe = answered(
+        &client,
+        "create_recipe",
+        json!({"name": "Ganache exemple", "yield": {"value": "1", "unit": "kilogram"}}),
+    )
+    .await;
+    let component = answered(
+        &client,
+        "add_component",
+        json!({"recipeId": recipe["id"], "articleId": article["id"],
+               "quantity": {"value": "1", "unit": "kilogram"}}),
+    )
+    .await;
+    let change = |field: &str, value: Value| {
+        let mut arguments = json!({"recipeId": recipe["id"], "id": component["id"]});
+        arguments[field] = value;
+        arguments
+    };
+    let total = |read: &Value| read["cost"]["total"]["rounded"].clone();
+
+    let preferred = answered(&client, "read_recipe", json!({"id": recipe["id"]})).await;
+    let pinned = answered(
+        &client,
+        "change_component",
+        change("offerId", offers[1].clone()),
+    )
+    .await;
+    let at_the_pinned = answered(&client, "read_recipe", json!({"id": recipe["id"]})).await;
+    answered(&client, "change_component", change("offerId", Value::Null)).await;
+    let back = answered(&client, "read_recipe", json!({"id": recipe["id"]})).await;
+    let created = answered(
+        &client,
+        "create_variants",
+        json!({"articleId": article["id"], "firstName": "64 %", "name": "70 %"}),
+    )
+    .await;
+    let seventy = created["variants"]
+        .as_array()
+        .expect("the variants")
+        .iter()
+        .find(|variant| variant["name"] == "70 %")
+        .expect("the variant 70 %")["id"]
+        .clone();
+    let offer = answered(
+        &client,
+        "add_offer",
+        json!({"articleId": article["id"], "supplierId": supplier["id"], "variantId": seventy,
+               "packSize": {"value": "1", "unit": "kilogram"}}),
+    )
+    .await;
+    answered(
+        &client,
+        "add_purchase_price",
+        json!({"offerId": offer["id"], "date": "2020-01-01", "amount": "30"}),
+    )
+    .await;
+    let asking = answered(
+        &client,
+        "change_component",
+        change("variantId", seventy.clone()),
+    )
+    .await;
+    let at_the_variant = answered(&client, "read_recipe", json!({"id": recipe["id"]})).await;
+    let unknown = called(
+        &client,
+        "change_component",
+        change("variantId", json!(Uuid::nil())),
+    )
+    .await;
+    answered(
+        &client,
+        "change_component",
+        change("variantId", Value::Null),
+    )
+    .await;
+    let any = answered(&client, "read_recipe", json!({"id": recipe["id"]})).await;
+    closed(client).await;
+
+    assert_eq!(total(&preferred), "10,00");
+    assert_eq!(pinned["offerId"], offers[1]);
+    assert_eq!(
+        at_the_pinned["recipe"]["components"][0]["offerId"],
+        offers[1]
+    );
+    assert_eq!(total(&at_the_pinned), "20,00");
+    assert_eq!(back["recipe"]["components"][0]["offerId"], Value::Null);
+    assert_eq!(total(&back), "10,00");
+    assert_eq!(asking["variantId"], seventy);
+    assert_eq!(
+        at_the_variant["recipe"]["components"][0]["variantId"],
+        seventy
+    );
+    assert_eq!(total(&at_the_variant), "30,00");
+    let (refusal, _) = refusal_of(&unknown);
+    assert_eq!(refusal["kind"], "invalid_input", "{refusal}");
+    assert_eq!(refusal["data"]["field"], "variantId", "{refusal}");
+    assert_eq!(any["recipe"]["components"][0]["variantId"], Value::Null);
+    assert_eq!(total(&any), "10,00");
+    // The price the line is costed at, with its age.
+    assert_eq!(at_the_variant["prices"][0]["componentId"], component["id"]);
+    assert_eq!(at_the_variant["prices"][0]["date"], "2020-01-01");
+    assert!(at_the_variant["prices"][0]["daysOld"].is_u64());
+    let actors = actors_journaled(folder.path()).await;
+    assert!(
+        actors
+            .iter()
+            .all(|actor| *actor == ("assistant".to_string(), Some(CLIENT_NAME.to_string()))),
+        "{actors:?}"
+    );
 }

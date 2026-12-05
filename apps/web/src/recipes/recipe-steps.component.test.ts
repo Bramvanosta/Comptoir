@@ -13,6 +13,7 @@ import {
 import { aRecipe, aStep } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
+import { boxOf } from "../testing/geometry.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tart of the mockup (m1.html, view 3, the block Étapes): the core is
@@ -635,4 +636,30 @@ test("CPT-07.9 AC4, CPT-07.12: a step moved while the one above it waits for its
   await expect(numbers(page)).toHaveText(["1", "2"]);
   await expect(textOf(page, "1")).toHaveValue(FILL.text);
   expect(commandsCalledBy(page)).not.toContain("remove_step");
+});
+
+test("Recette rc.5, entry 18: « Ajouter une étape », its « + » and its keys stand on one line, centred together", async ({
+  page,
+}) => {
+  await openTheTart(page, "adder-centred");
+
+  const row = page.locator(".recipe-step-adder");
+  // The middle of the first line of the field: its top, its padding, half its line.
+  const textMiddle = await adder(page).evaluate((field) => {
+    const style = getComputedStyle(field);
+    return (
+      field.getBoundingClientRect().top +
+      Number.parseFloat(style.paddingTop) +
+      Number.parseFloat(style.lineHeight) / 2
+    );
+  });
+  const middleOf = async (located: ReturnType<Page["locator"]>) => {
+    const box = await boxOf(located);
+    return box.y + box.height / 2;
+  };
+
+  expect(
+    Math.abs((await middleOf(row.locator(".recipe-step-adder-mark"))) - textMiddle),
+  ).toBeLessThanOrEqual(0.5);
+  expect(Math.abs((await middleOf(row.locator(".ui-kbd"))) - textMiddle)).toBeLessThanOrEqual(0.5);
 });

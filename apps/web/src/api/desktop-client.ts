@@ -3,6 +3,7 @@ import {
   type About,
   type Appearance,
   type AppearanceSetting,
+  type OldPriceSetting,
   type Article,
   type ArticleChange,
   type ArticleCreation,
@@ -29,6 +30,7 @@ import {
   type LastExportShown,
   type Offer,
   type OfferAddition,
+  type OfferChange,
   type OffersWithTheirUnitPrices,
   type PhotoGiven,
   type PhotoReading,
@@ -38,6 +40,7 @@ import {
   type PurchasePriceCorrection,
   type QuantityNudge,
   type ReadingPhoto,
+  type ReadingsOfTheMonth,
   type ReadyUpdate,
   type Recipe,
   type RecipeCardMenu,
@@ -68,6 +71,9 @@ import {
   type TypedStepAddition,
   type TypedStepChange,
   type UpdatesShown,
+  type VariantAddition,
+  type VariantChange,
+  type VariantsCreation,
 } from "./bindings.ts";
 import type { Answer } from "./sent.ts";
 
@@ -122,7 +128,15 @@ const KINDS_OF_THE_CORE = {
   supplier_name_already_used: "supplier_name_already_used",
   supplier_in_use: "supplier_in_use",
   unknown_offer: "unknown_offer",
+  offer_in_use: "offer_in_use",
   offer_is_preferred: "offer_is_preferred",
+  unknown_variant: "unknown_variant",
+  variant_name_already_used: "variant_name_already_used",
+  article_has_variants: "article_has_variants",
+  article_without_variants: "article_without_variants",
+  variant_without_offer: "variant_without_offer",
+  variant_has_offers: "variant_has_offers",
+  variant_in_use: "variant_in_use",
   unknown_purchase_price: "unknown_purchase_price",
   date_already_priced: "date_already_priced",
   unknown_recipe: "unknown_recipe",
@@ -251,6 +265,9 @@ export const desktopApi = {
   /** Removes the key kept, which turns the reading of a photo off. */
   removeAssistantKey: (): Promise<AssistantSettings> =>
     answered(() => commands.removeAssistantKey()),
+  /** The readings by AI of the month at the station, as the pane Assistant says them. */
+  readReadingsOfTheMonth: (): Promise<ReadingsOfTheMonth> =>
+    answered(() => commands.readReadingsOfTheMonth()),
   /** Opens the open panel of macOS on the images alone: the path of the file chosen, or none. */
   chooseRecipePhoto: (): Promise<string | null> => answered(() => commands.chooseRecipePhoto()),
   /** Starts the reading of a photo, by its path or its bytes, in the place of the one held. */
@@ -309,8 +326,31 @@ export const desktopApi = {
     choice: PreferredOfferChoice,
   ): Promise<OffersWithTheirUnitPrices> =>
     answered(() => commands.choosePreferredOffer(articleId, choice)),
+  /** Changes the fields given of an offer, its pack and its details, and answers it. */
+  changeOffer: (id: string, change: OfferChange): Promise<Offer> =>
+    answered(() => commands.changeOffer(id, change)),
+  /** Opens the page of the product of an offer in the default browser. */
+  openProductPage: (id: string): Promise<null> => answered(() => commands.openProductPage(id)),
   /** Deletes an offer with its prices. */
   deleteOffer: (id: string): Promise<null> => answered(() => commands.deleteOffer(id)),
+  /**
+   * Makes the first two variants of an article: the one its current offers go into, and a new one
+   * without offer. Answers the article as its page shows it.
+   */
+  createVariants: (articleId: string, creation: VariantsCreation): Promise<ArticleOnItsPage> =>
+    answered(() => commands.createVariants(articleId, creation)),
+  /** Adds a variant to an article that has variants, and answers the article. */
+  addVariant: (articleId: string, addition: VariantAddition): Promise<ArticleOnItsPage> =>
+    answered(() => commands.addVariant(articleId, addition)),
+  /** Changes the fields given of a variant, and answers its article. */
+  changeVariant: (id: string, change: VariantChange): Promise<ArticleOnItsPage> =>
+    answered(() => commands.changeVariant(id, change)),
+  /** Makes a variant the variant for its article, and answers its article. */
+  chooseVariantForArticle: (id: string): Promise<ArticleOnItsPage> =>
+    answered(() => commands.chooseVariantForArticle(id)),
+  /** Deletes a variant that holds no offer and that no recipe asks for, and answers its article. */
+  deleteVariant: (id: string): Promise<ArticleOnItsPage> =>
+    answered(() => commands.deleteVariant(id)),
   /**
    * The purchase prices of an offer as the panel of the prices shows them, from the earliest, each
    * with where it stands, its values written and what its point is drawn with, and today.
@@ -359,6 +399,14 @@ export const desktopApi = {
   /** Applies the appearance chosen at once, then keeps it for the next start. */
   chooseAppearance: (appearance: Appearance): Promise<null> =>
     answered(() => commands.chooseAppearance(appearance)),
+  /** The number of days after which a purchase price is old, 90 before any is set. */
+  readOldPriceSetting: (): Promise<OldPriceSetting> =>
+    answered(() => commands.readOldPriceSetting()),
+  /** Keeps the number of days typed after which a price is old; another text is refused. */
+  setOldPriceAfter: (days: string): Promise<OldPriceSetting> =>
+    answered(() => commands.setOldPriceAfter(days)),
+  nameAssistant: (declared: string, name: string): Promise<null> =>
+    answered(() => commands.nameAssistant(declared, name)),
   /** The folder of the data of this station, written from the home folder (`~/Library/…`). */
   readDataFolder: (): Promise<string> => answered(() => commands.readDataFolder()),
   /** Shows the folder of the data in the Finder. */

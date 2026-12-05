@@ -11,11 +11,18 @@ license.workspace = true
 
 [dependencies]
 comptoir-kernel = { workspace = true }
+# The moment of a reading by AI, and its identifier.
+chrono = { workspace = true, features = ["alloc"] }
+uuid = { workspace = true }
 
 [features]
-# The key's store and its check in memory: for tests only.
+# The key's store and its check, the preparation of a photo and the ledger of the readings in
+# memory, and the contract of a ledger: for tests only.
 test-support = []
 
 [dev-dependencies]
 # The crate itself with its test support, for its own tests.
 comptoir-assistant = { path = ".", features = ["test-support"] }
+# The clock, the identifiers and the time at the station a test fixes.
+comptoir-journal = { workspace = true, features = ["test-support"] }
+comptoir-kernel = { workspace = true, features = ["test-support"] }

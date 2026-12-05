@@ -1,56 +1,292 @@
-import { Figure } from "@comptoir/ui";
-import { type ReactElement, useId, useRef } from "react";
+import { Callout, ClockIcon, Figure, Popover, Segmented, SegmentedSize } from "@comptoir/ui";
+import type { TFunction } from "i18next";
+import { type ReactElement, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { type Offer, PageStatus } from "./article-page.ts";
-import { type OfferPrices, useOfferPrices } from "./offer-prices.ts";
+import { isOld, useOldPriceDays } from "./old-prices.ts";
+import { type OfferPrices, type PurchasePrice, useOfferPrices } from "./offer-prices.ts";
 import { PriceAdditionForm } from "./price-addition-form.tsx";
 import { usePriceChanges } from "./price-changes.ts";
-import { type PriceChanges, PriceCurve } from "./price-curve.tsx";
-import { PriceStanding } from "./price-curve.ts";
+import {
+  FIRST_PERIOD,
+  hasPeriods,
+  PRICES_DRAWN,
+  PRICES_LISTED,
+  Period,
+  PriceStanding,
+} from "./price-curve.ts";
+import {
+  type OpenedPrice,
+  type PriceChanges,
+  PriceCurve,
+  PriceOfThePoint,
+  pointName,
+} from "./price-curve.tsx";
 import "./article-prices.css";
 
 /**
- * The unit price of the preferred offer, large, as Prune A's `Figure`, with its supplier, its pack
- * and the day it holds since under it, and the price that waits for its day; or that there is none
- * yet. An offer whose pack does not convert shows its current price without a unit. Which price is
- * current is the core's to say.
+ * The preferred offer of an article with variants: the name of its variant, and the name of the
+ * article, which a line asks for without a variant.
+ */
+type OfAVariant = { readonly variant: string; readonly name: string };
+
+/** The current price among the prices of an offer, as the core says which it is. */
+function currentOf(read: OfferPrices): PurchasePrice | undefined {
+  return read.prices.find(({ standing }) => standing === PriceStanding.Current);
+}
+
+/** What opens the correction of a price from the section, outside the chart. */
+type Opener = (price: PurchasePrice, from: HTMLElement) => void;
+
+/** The amount of a price in the unit of the figure, with that unit: `4,36 € / l`, or `2,18 €`. */
+function inTheUnit(t: TFunction, read: OfferPrices, price: PurchasePrice): string {
+  return read.per === null
+    ? price.shown
+    : t("purchasing.article.prices.inTheUnit", { amount: price.shown, unit: read.per });
+}
+
+/**
+ * The unit price of the preferred offer, large, as Prune A's `Figure`, a button that opens its
+ * price to correct or remove it; under it its supplier, its pack and the price of the pack; then,
+ * when it grew old, how many days ago it was taken (mockup Prix-ancien-article). An offer whose
+ * pack does not convert shows its current price without a unit. Which price is current is the
+ * core's to say.
  */
 function CurrentPrice({
   offer,
-  read,
+  ofAVariant,
+  current,
+  onOpen,
 }: {
   readonly offer: Offer;
-  readonly read: OfferPrices;
+  readonly ofAVariant: OfAVariant | undefined;
+  readonly current: PurchasePrice;
+  readonly onOpen: Opener;
 }): ReactElement {
   const { t } = useTranslation();
-  const current = read.prices.find(({ standing }) => standing === PriceStanding.Current);
-  // A price is dated tomorrow at the latest: one at most waits.
-  const waiting = read.prices.find(({ standing }) => standing === PriceStanding.Waiting);
   const { unitPrice } = offer;
+  const source = {
+    supplier: offer.supplier.name,
+    pack: offer.pack,
+    amount: current.amount,
+  };
+  return (
+    <>
+      <p className="article-prices-current">
+        <button
+          type="button"
+          className="article-prices-figure"
+          aria-haspopup="dialog"
+          onClick={(event) => onOpen(current, event.currentTarget)}
+        >
+          {unitPrice.outcome === "priced" ? (
+            <Figure
+              value={unitPrice.amountShown}
+              unit={t("purchasing.article.prices.per", { unit: unitPrice.referenceUnitShown })}
+            />
+          ) : (
+            <Figure value={current.amount} />
+          )}
+        </button>
+      </p>
+      <p className="article-prices-since">
+        {ofAVariant === undefined
+          ? t("purchasing.article.prices.source", source)
+          : t("purchasing.article.prices.anyVariant", {
+              since: t("purchasing.article.prices.sourceOfVariant", {
+                ...source,
+                variant: ofAVariant.variant,
+              }),
+              name: ofAVariant.name,
+            })}
+      </p>
+    </>
+  );
+}
+
+/**
+ * How the current price moved: unchanged since its day when it is the first, otherwise its change
+ * from the price before it, a rise in the tone that warns and a fall in the good one, with that
+ * price, which opens it (recette rc.5, entry 32).
+ */
+function Movement({
+  read,
+  current,
+  onOpen,
+}: {
+  readonly read: OfferPrices;
+  readonly current: PurchasePrice;
+  readonly onOpen: Opener;
+}): ReactElement {
+  const { t } = useTranslation();
+  const place = read.prices.indexOf(current);
+  const before = read.prices[place - 1];
+  const { change } = current;
+  if (change === null || before === undefined) {
+    return (
+      <p className="article-prices-since">
+        {t("purchasing.article.prices.unchangedSince", { day: current.day })}
+      </p>
+    );
+  }
+  return (
+    <p className="article-prices-change">
+      <span className="article-prices-pill" data-way={change.way}>
+        {change.percent === null
+          ? t("purchasing.article.prices.change.amount", {
+              arrow: t(`purchasing.article.prices.arrow.${change.way}`),
+              amount: change.amount,
+            })
+          : t("purchasing.article.prices.change.both", {
+              arrow: t(`purchasing.article.prices.arrow.${change.way}`),
+              amount: change.amount,
+              percent: change.percent,
+            })}
+      </span>
+      <span>
+        {t("purchasing.article.prices.changedOn", { day: current.dayBeside })}
+        <button
+          type="button"
+          className="article-prices-before"
+          aria-haspopup="dialog"
+          onClick={(event) => onOpen(before, event.currentTarget)}
+        >
+          {t("purchasing.article.prices.before", { amount: inTheUnit(t, read, before) })}
+        </button>
+      </span>
+    </p>
+  );
+}
+
+/**
+ * The last prices under the chart of a long history, from the latest: each its day, its amount in
+ * the unit of the figure and its change from the one before, a button that opens it; all of them
+ * on demand.
+ */
+function LastPrices({
+  read,
+  onOpen,
+}: {
+  readonly read: OfferPrices;
+  readonly onOpen: Opener;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [isAll, setIsAll] = useState(false);
+  const headingId = useId();
+  const latestFirst = [...read.prices].reverse();
+  const listed = isAll ? latestFirst : latestFirst.slice(0, PRICES_LISTED);
+  return (
+    <div className="article-prices-last">
+      <div className="article-prices-last-head">
+        <h3 id={headingId}>{t("purchasing.article.prices.last")}</h3>
+        <button
+          type="button"
+          className="article-prices-all"
+          aria-expanded={isAll}
+          onClick={() => setIsAll(!isAll)}
+        >
+          {isAll
+            ? t("purchasing.article.prices.fewer")
+            : t("purchasing.article.prices.all", { total: read.countShown })}
+        </button>
+      </div>
+      <ul aria-labelledby={headingId}>
+        {listed.map((price) => (
+          <li key={price.id}>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={(event) => onOpen(price, event.currentTarget)}
+            >
+              <span className="article-prices-last-day">{price.day}</span>
+              <span className="article-prices-last-amount">
+                <b>{price.shown}</b>
+                {read.per === null
+                  ? null
+                  : ` ${t("purchasing.article.prices.per", { unit: read.per })}`}
+              </span>
+              <span className="article-prices-last-change" data-way={price.change?.way}>
+                {price.change === null
+                  ? null
+                  : price.change.percent === null
+                    ? t("purchasing.article.prices.lastChange.amount", {
+                        amount: price.change.amount,
+                      })
+                    : t("purchasing.article.prices.lastChange.both", {
+                        amount: price.change.amount,
+                        percent: price.change.percent,
+                      })}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The prices once read: the current one, how it moved, the chart and the last prices. */
+function PricesShown({
+  offer,
+  ofAVariant,
+  read,
+  changes,
+  oldAfter,
+}: {
+  readonly offer: Offer;
+  readonly ofAVariant: OfAVariant | undefined;
+  readonly read: OfferPrices;
+  readonly changes: PriceChanges;
+  readonly oldAfter: number;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { isHidden } = usePendingRemovals();
+  // The price whose correction is open, one at a time, and the control it was opened from.
+  const [opened, setOpened] = useState<OpenedPrice | undefined>(undefined);
+  const openedFrom = useRef<HTMLElement | null>(null);
+  const [period, setPeriod] = useState<Period>(FIRST_PERIOD);
+  // A price removed is hidden from its banner on, until the core kept it.
+  const shown = { ...read, prices: read.prices.filter(({ id }) => !isHidden(id)) };
+  if (shown.prices.length === 0) {
+    return <p className="article-prices-none">{t("purchasing.article.prices.none")}</p>;
+  }
+  const current = currentOf(shown);
+  // A price is dated tomorrow at the latest: one at most waits.
+  const waiting = shown.prices.find(({ standing }) => standing === PriceStanding.Waiting);
+  const daysOld = current === undefined ? 0 : shown.drawnToday - current.drawnDay;
+  const isLong = hasPeriods(shown);
+  const openFromTheSection: Opener = (price, from) => {
+    openedFrom.current = from;
+    setOpened({ id: price.id, from: "section" });
+  };
+  const openedHere =
+    opened?.from === "section" ? shown.prices.find(({ id }) => id === opened.id) : undefined;
   return (
     <>
       {current === undefined ? (
         <p className="article-prices-none">{t("purchasing.article.prices.noCurrent")}</p>
       ) : (
         <>
-          <p className="article-prices-current">
-            {unitPrice.outcome === "priced" ? (
-              <Figure
-                value={unitPrice.amountShown}
-                unit={t("purchasing.article.prices.per", { unit: unitPrice.referenceUnitShown })}
-              />
-            ) : (
-              <Figure value={current.amount} />
-            )}
-          </p>
-          <p className="article-prices-since">
-            {t("purchasing.article.prices.since", {
-              supplier: offer.supplier.name,
-              pack: offer.pack,
-              day: current.day,
-            })}
-          </p>
+          <CurrentPrice
+            offer={offer}
+            ofAVariant={ofAVariant}
+            current={current}
+            onOpen={openFromTheSection}
+          />
+          <Movement read={shown} current={current} onOpen={openFromTheSection} />
+          {isOld(daysOld, oldAfter) ? (
+            <div className="article-prices-old">
+              <Callout
+                isCompact
+                icon={ClockIcon}
+                title={t("purchasing.article.prices.old.title", { days: oldAfter })}
+              >
+                <p>{t("purchasing.article.prices.old.text", { count: daysOld })}</p>
+              </Callout>
+            </div>
+          ) : null}
         </>
       )}
       {waiting === undefined ? null : (
@@ -61,28 +297,71 @@ function CurrentPrice({
           })}
         </p>
       )}
-    </>
-  );
-}
-
-/** The prices once read: the current one and the curve, or that the offer has none. */
-function PricesShown({
-  offer,
-  read,
-  changes,
-}: {
-  readonly offer: Offer;
-  readonly read: OfferPrices;
-  readonly changes: PriceChanges;
-}): ReactElement {
-  const { t } = useTranslation();
-  if (read.prices.length === 0) {
-    return <p className="article-prices-none">{t("purchasing.article.prices.none")}</p>;
-  }
-  return (
-    <>
-      <CurrentPrice offer={offer} read={read} />
-      <PriceCurve read={read} changes={changes} />
+      {shown.prices.length < PRICES_DRAWN ? null : (
+        <>
+          <div className="article-prices-evolution">
+            <span>
+              {shown.per === null
+                ? t("purchasing.article.prices.evolutionOfThePack")
+                : t("purchasing.article.prices.evolution", { unit: shown.per })}
+            </span>
+            {isLong ? (
+              <Segmented
+                label={t("purchasing.article.prices.period.label")}
+                size={SegmentedSize.Small}
+                options={[
+                  {
+                    value: Period.SixMonths,
+                    label: t("purchasing.article.prices.period.sixMonths"),
+                  },
+                  { value: Period.OneYear, label: t("purchasing.article.prices.period.oneYear") },
+                  { value: Period.All, label: t("purchasing.article.prices.period.all") },
+                ]}
+                value={period}
+                onValueChange={(chosen) => {
+                  const next = Object.values(Period).find((known) => known === chosen);
+                  if (next !== undefined) {
+                    setPeriod(next);
+                  }
+                }}
+              />
+            ) : null}
+          </div>
+          <PriceCurve
+            read={shown}
+            period={isLong ? period : Period.All}
+            changes={changes}
+            opened={opened}
+            onOpened={setOpened}
+          />
+          {shown.prices.length > PRICES_LISTED ? (
+            <LastPrices read={shown} onOpen={openFromTheSection} />
+          ) : null}
+        </>
+      )}
+      <Popover
+        anchor={openedFrom}
+        label={
+          openedHere === undefined ? t("purchasing.article.prices.title") : pointName(t, openedHere)
+        }
+        open={openedHere !== undefined}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) {
+            setOpened(undefined);
+            // A correction refused and left is put back.
+            changes.onRevert();
+          }
+        }}
+      >
+        {openedHere === undefined ? null : (
+          <PriceOfThePoint
+            key={openedHere.id}
+            price={openedHere}
+            changes={changes}
+            onCorrected={() => setOpened(undefined)}
+          />
+        )}
+      </Popover>
     </>
   );
 }
@@ -90,6 +369,8 @@ function PricesShown({
 export type ArticlePricesProps = {
   /** The preferred offer of the article. */
   readonly offer: Offer;
+  /** For an article with variants, the variant of the offer and the name of the article. */
+  readonly ofAVariant?: OfAVariant;
   /** Reads the offers again, once the current price changed. */
   readonly onPricesChanged: () => Promise<unknown>;
   /** Says what changed in the status region of the page, which announces it. */
@@ -97,13 +378,15 @@ export type ArticlePricesProps = {
 };
 
 /**
- * The prices of the preferred offer in the inspector of its article (CPT-06.8, CPT-25.20): its
- * unit price with the day it holds since, the chart of its prices, each point opening its price to
- * correct or remove it, and the form that saves a dated price; read from their route, one call,
- * again after a change.
+ * The prices of the preferred offer in the inspector of its article (CPT-06.8, CPT-25.20, recette
+ * rc.5 entry 32): its unit price and the pack it comes from, how it moved since the price before,
+ * from three prices the chart of their history in the unit of the figure, from four the last of
+ * them, each price opening to be corrected or removed, and the form that saves a dated price;
+ * read from their route, one call, again after a change.
  */
 export function ArticlePrices({
   offer,
+  ofAVariant,
   onPricesChanged,
   onSaid,
 }: ArticlePricesProps): ReactElement {
@@ -113,6 +396,15 @@ export function ArticlePrices({
   const prices = useOfferPrices(offer.id);
   const { changes, add, notice } = usePriceChanges({ prices, onPricesChanged, onSaid, heading });
   const { read, retry } = prices;
+  const oldAfter = useOldPriceDays();
+  const current = read.status === PageStatus.Shown ? currentOf(read) : undefined;
+  // The price of the day, when the current one grew old: its amount again, from today.
+  const unchanged =
+    read.status === PageStatus.Shown &&
+    current !== undefined &&
+    isOld(read.drawnToday - current.drawnDay, oldAfter)
+      ? current.value
+      : undefined;
   return (
     <section className="article-inspector-section" aria-labelledby={headingId}>
       <h2 id={headingId} className="article-inspector-heading" ref={heading} tabIndex={-1}>
@@ -123,8 +415,19 @@ export function ArticlePrices({
       ) : null}
       {read.status === PageStatus.Shown ? (
         <>
-          <PricesShown offer={offer} read={read} changes={changes} />
-          <PriceAdditionForm offerId={offer.id} today={read.todayShown} send={add} />
+          <PricesShown
+            offer={offer}
+            ofAVariant={ofAVariant}
+            read={read}
+            changes={changes}
+            oldAfter={oldAfter}
+          />
+          <PriceAdditionForm
+            offerId={offer.id}
+            today={read.todayShown}
+            send={add}
+            {...(unchanged === undefined ? {} : { unchanged })}
+          />
         </>
       ) : null}
       {notice === undefined ? null : (

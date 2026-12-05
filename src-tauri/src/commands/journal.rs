@@ -16,6 +16,7 @@ use comptoir_kernel::{CalendarDay, shown_count, shown_day, shown_number};
 
 use super::input::bounded;
 use super::journal_said::{detail_shown, names_shown, said_of};
+use crate::assistant_names::AssistantNames;
 use crate::contract::{
     ActorHue, CountedActor, ErrorDto, JournalAction, JournalActor, JournalActors, JournalChange,
     JournalField, JournalObject, JournalObjectName, JournalPage, JournalQuery, ShownJournalChange,
@@ -86,7 +87,7 @@ where
         changes: page
             .changes
             .into_iter()
-            .map(|listed| change_of(listed, ports.station))
+            .map(|listed| change_of(listed, ports.station, &ports.assistant_names))
             .collect(),
         next: page.next.map(|next| next.to_string()),
     })
@@ -139,7 +140,7 @@ where
     let mut days: Vec<(CalendarDay, ShownJournalDay)> = Vec::new();
     for listed in page.changes {
         let day = listed.at_the_station.day;
-        let change = shown_change_of(listed, ports.station);
+        let change = shown_change_of(listed, ports.station, &ports.assistant_names);
         match days.last_mut() {
             Some((last, shown)) if *last == day => shown.changes.push(change),
             last => {
@@ -192,7 +193,7 @@ where
         actors: actors
             .iter()
             .map(|counted| CountedActor {
-                actor: actor_of(&counted.actor, ports.station),
+                actor: actor_of(&counted.actor, ports.station, &ports.assistant_names),
                 count_shown: shown_number(counted.entry_count),
                 hue: hue_of(&counted.actor),
             })
@@ -231,7 +232,7 @@ fn person_shown(station: StationId, this_station: StationId) -> String {
     format!("{ANOTHER_STATION} {}", &identifier[end..])
 }
 
-fn actor_of(actor: &ActorKey, this_station: StationId) -> JournalActor {
+fn actor_of(actor: &ActorKey, this_station: StationId, names: &AssistantNames) -> JournalActor {
     let key = actor.to_string();
     match actor {
         ActorKey::Person { station } => JournalActor::Person {
@@ -243,6 +244,7 @@ fn actor_of(actor: &ActorKey, this_station: StationId) -> JournalActor {
             key,
             name: name.clone(),
             station: station.uuid().hyphenated().to_string(),
+            name_shown: names.shown(name),
         },
         ActorKey::System { name } => JournalActor::System {
             key,
@@ -267,7 +269,11 @@ fn action_of(action: ChangeAction) -> JournalAction {
     }
 }
 
-fn shown_change_of(listed: ListedChange, this_station: StationId) -> ShownJournalChange {
+fn shown_change_of(
+    listed: ListedChange,
+    this_station: StationId,
+    given: &AssistantNames,
+) -> ShownJournalChange {
     let ListedChange {
         entry,
         actor,
@@ -282,18 +288,26 @@ fn shown_change_of(listed: ListedChange, this_station: StationId) -> ShownJourna
             .happened_at()
             .to_rfc3339_opts(SecondsFormat::Millis, true),
         time: at_the_station.time.format("%H:%M").to_string(),
-        actor: actor_of(&actor, this_station),
+        actor: actor_of(&actor, this_station, given),
         action: action_of(entry.action()),
         said: said_of(kind),
-        detail_shown: with_its_source(
-            entry.source(),
-            detail_shown(kind, entry.action(), entry.fields(), &names),
+        detail_shown: with_its_declared_name(
+            &actor,
+            given,
+            with_its_source(
+                entry.source(),
+                detail_shown(kind, entry.action(), entry.fields(), &names),
+            ),
         ),
         names_shown: names,
     }
 }
 
-fn change_of(listed: ListedChange, this_station: StationId) -> JournalChange {
+fn change_of(
+    listed: ListedChange,
+    this_station: StationId,
+    names: &AssistantNames,
+) -> JournalChange {
     let ListedChange {
         entry,
         actor,
@@ -307,7 +321,7 @@ fn change_of(listed: ListedChange, this_station: StationId) -> JournalChange {
             .to_rfc3339_opts(SecondsFormat::Millis, true),
         day: at_the_station.day.to_string(),
         time: at_the_station.time.format("%H:%M").to_string(),
-        actor: actor_of(&actor, this_station),
+        actor: actor_of(&actor, this_station, names),
         action: action_of(entry.action()),
         object: JournalObject {
             kind: entry.object_kind().to_string(),
@@ -338,6 +352,27 @@ fn with_its_source(source: Option<Source>, detail: Option<String>) -> Option<Str
     Some(match detail {
         Some(detail) => format!("{said} {detail}"),
         None => said.to_string(),
+    })
+}
+
+/// The detail of a change by an assistant the screens say by another name than the one it declared,
+/// opened by that name: `Déclaré comme local-agent-mode-comptoir.`, so that the journal's own word
+/// stays readable.
+fn with_its_declared_name(
+    actor: &ActorKey,
+    given: &AssistantNames,
+    detail: Option<String>,
+) -> Option<String> {
+    let ActorKey::Assistant { name, .. } = actor else {
+        return detail;
+    };
+    if given.shown(name) == *name {
+        return detail;
+    }
+    let said = format!("Déclaré comme {name}.");
+    Some(match detail {
+        Some(detail) => format!("{said} {detail}"),
+        None => said,
     })
 }
 

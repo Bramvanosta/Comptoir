@@ -1,7 +1,8 @@
-import { type ReactElement, useId } from "react";
+import { type ReactElement, type ReactNode, useId } from "react";
 
 export type MessagesProps = {
-  readonly hint?: string | undefined;
+  /** What is said under the control: a text, or a text with a mark before it. */
+  readonly hint?: ReactNode | undefined;
   readonly error?: string | undefined;
 };
 

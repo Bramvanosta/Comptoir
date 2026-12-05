@@ -14,7 +14,7 @@ use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
     DraftCreationPorts, create_article_inner, create_recipe_from_draft_inner, create_recipe_inner,
-    read_recipe_inner,
+    list_categories_inner, read_recipe_inner,
 };
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::{IngredientsOfPurchasing, Recipes};
@@ -339,4 +339,68 @@ async fn ac4_a_new_ingredient_named_as_an_article_takes_it_and_two_lines_of_one_
         recipe["components"][7]["ingredient"]["id"],
         recipe["components"][8]["ingredient"]["id"]
     );
+}
+
+#[tokio::test]
+async fn recette_rc5_entry_16_a_new_category_is_created_with_the_recipe_its_icon_and_hue_from_the_lexicon()
+ {
+    let (station, articles, curd) = the_shop().await;
+    let before = usize::try_from(station.count("change_entry").await).expect("a count");
+    let mut draft = the_cake(&articles, &curd);
+    draft["newCategory"] = json!("Viennoiseries");
+
+    let created = station.create(draft).await.expect("the recipe");
+
+    let categories = json_of(
+        list_categories_inner(&station.recipes.ports())
+            .await
+            .expect("the categories"),
+    );
+    let created_category = &categories["categories"][0];
+    assert_eq!(created_category["name"], "Viennoiseries");
+    assert_eq!(created_category["icon"], "croissant");
+    assert_eq!(created_category["colour"], "amber");
+    let recipe = station.read(created["id"].as_str().expect("its id")).await;
+    assert_eq!(recipe["categoryId"], created_category["id"]);
+    // The category, two articles, the recipe, eight components and three steps.
+    let journal = station.journal().await;
+    assert_eq!(journal.len() - before, 15);
+
+    // A second draft proposing the same name, folded, takes the category created.
+    let mut again = the_cake(&articles, &curd);
+    again["name"] = json!("Brioche exemple");
+    again["lines"] = json!([line(article(&articles[0]), "500", "gram")]);
+    again["newCategory"] = json!("viennoiséries");
+    let second = station.create(again).await.expect("the second recipe");
+    let categories = json_of(
+        list_categories_inner(&station.recipes.ports())
+            .await
+            .expect("the categories"),
+    );
+    assert_eq!(
+        categories["categories"]
+            .as_array()
+            .expect("the categories")
+            .len(),
+        1
+    );
+    let second = station.read(second["id"].as_str().expect("its id")).await;
+    assert_eq!(second["categoryId"], created_category["id"]);
+}
+
+#[tokio::test]
+async fn recette_rc5_entry_19_a_time_of_rest_kept_in_the_draft_is_the_rest_of_its_step() {
+    let (station, articles, curd) = the_shop().await;
+    let mut draft = the_cake(&articles, &curd);
+    draft["steps"] = json!([
+        { "text": "Laisser pousser 1 h à 1 h 15 à température ambiante.", "restingTime": "75" },
+    ]);
+
+    let created = station.create(draft).await.expect("the recipe");
+
+    let recipe = station.read(created["id"].as_str().expect("its id")).await;
+    let step = &recipe["steps"][0];
+    assert_eq!(step["restingTime"], json!(75));
+    assert_eq!(step["appliance"], Value::Null);
+    assert_eq!(step["workingTime"], Value::Null);
 }

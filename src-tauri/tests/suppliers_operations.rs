@@ -578,9 +578,9 @@ async fn cpt_23_4_lists_the_suppliers_in_the_order_of_french_each_with_the_numbe
         shown,
         Ok(json!({
             "suppliers": [
-                { "id": ids[2], "name": "Chocolatier exemple", "note": null, "offersShown": "2 offres" },
-                { "id": ids[1], "name": "Épicerie exemple", "note": null, "offersShown": "0 offre" },
-                { "id": ids[0], "name": "grossiste exemple", "note": null, "offersShown": "1 offre" },
+                { "id": ids[2], "name": "Chocolatier exemple", "note": null, "offersShown": "2 offres", "hasOffers": true },
+                { "id": ids[1], "name": "Épicerie exemple", "note": null, "offersShown": "0 offre", "hasOffers": false },
+                { "id": ids[0], "name": "grossiste exemple", "note": null, "offersShown": "1 offre", "hasOffers": true },
             ],
             "countShown": "3 fournisseurs",
         }))

@@ -282,11 +282,16 @@ function give<Name extends CommandName>(
 }
 
 /**
- * Answers every call of a command with nothing from now on, whatever its arguments: for the stage,
- * which answers `enable_menu_items` to every screen since it shows no menu bar, a test answering a
- * call of its own after it. The command is named as the core names it.
+ * Answers every call of a command with nothing, or with the answer given, from now on, whatever
+ * its arguments: for the stage, which answers `enable_menu_items` to every screen since it shows
+ * no menu bar, a test answering a call of its own after it. The command is named as the core
+ * names it.
  */
-export function answerEveryCall(page: Page, command: CoreCommandName): void {
+export function answerEveryCall(
+  page: Page,
+  command: CoreCommandName,
+  answer: unknown = null,
+): void {
   const given = answersOf.get(page);
   if (given === undefined) {
     throw new Error(
@@ -296,7 +301,31 @@ export function answerEveryCall(page: Page, command: CoreCommandName): void {
   given.push({
     invocation: { command, args: {} },
     isForEveryCall: true,
-    handBack: () => Promise.resolve({ answer: null }),
+    handBack: () => Promise.resolve({ answer }),
+  });
+}
+
+/**
+ * Answers every call of a command with the answer given, whatever its arguments, unless an answer
+ * given before or after it matches the call: the answer a screen gets when its test cares for
+ * none, as the offers of each line of a recipe, read once the line shows. The command is named as
+ * the core names it.
+ */
+export function answerEveryCallUnlessAnswered(
+  page: Page,
+  command: CoreCommandName,
+  answer: unknown,
+): void {
+  const given = answersOf.get(page);
+  if (given === undefined) {
+    throw new Error(
+      "A component test of a screen takes `test` from src/testing/stage.ts, whose page keeps the commands for the typed answers.",
+    );
+  }
+  given.unshift({
+    invocation: { command, args: {} },
+    isForEveryCall: true,
+    handBack: () => Promise.resolve({ answer }),
   });
 }
 

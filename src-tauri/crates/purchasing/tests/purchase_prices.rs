@@ -17,7 +17,8 @@ use comptoir_journal::{
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, CalendarDay, Ratio, Refusal};
 use comptoir_purchasing::testing::{
-    InMemoryPurchasing, a_purchase_price, a_supplier, an_article, an_offer, day,
+    InMemoryArticleUses, InMemoryPurchasing, a_purchase_price, a_supplier, an_article, an_offer,
+    day,
 };
 use comptoir_purchasing::{
     AddPurchasePriceOutcome, AddPurchasePricePorts, AddPurchasePriceRequest, ArticleId,
@@ -25,7 +26,7 @@ use comptoir_purchasing::{
     ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, CorrectPurchasePriceOutcome,
     CorrectPurchasePricePorts, CorrectPurchasePriceRequest, DeleteOfferOutcome, DeleteOfferPorts,
     DeleteOfferRequest, ListOffersOfArticlePorts, ListPurchasePricesOfOfferPorts,
-    ListPurchasePricesOutcome, ListedOffer, OfferId, OfferReading, PackChange, PurchasePrice,
+    ListPurchasePricesOutcome, ListedOffer, OfferChange, OfferId, OfferReading, PurchasePrice,
     PurchasePriceCorrection, PurchasePriceField, PurchasePriceId, PurchasePriceRepository,
     PurchasePricesOfOffer, RemovePurchasePriceOutcome, RemovePurchasePricePorts,
     RemovePurchasePriceRequest, SupplierId, add_purchase_price, change_offer,
@@ -235,7 +236,10 @@ impl Given {
     }
 
     fn delete_offer_failing(&self, id: OfferId) -> Failing<(), DeleteOfferOutcome> {
-        let ports = DeleteOfferPorts { writes: &self.unit };
+        let ports = DeleteOfferPorts {
+            writes: &self.unit,
+            uses: &InMemoryArticleUses::default(),
+        };
         let request = DeleteOfferRequest {
             id,
             actor: an_actor(),
@@ -255,9 +259,9 @@ impl Given {
         };
         let request = ChangeOfferRequest {
             id,
-            change: PackChange {
+            change: OfferChange {
                 pack_name: Some(Some("sac".to_string())),
-                ..PackChange::default()
+                ..OfferChange::default()
             },
             actor: an_actor(),
         };

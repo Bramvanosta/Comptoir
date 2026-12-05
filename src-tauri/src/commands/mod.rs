@@ -6,6 +6,7 @@ mod about;
 mod appearance;
 mod articles;
 mod assistant;
+mod assistant_names;
 mod categories;
 mod component_proposals;
 mod components;
@@ -17,6 +18,7 @@ mod journal;
 mod journal_said;
 mod menus;
 mod offers;
+mod old_prices;
 mod photo_reading;
 mod purchase_prices;
 mod recipe_draft;
@@ -30,6 +32,7 @@ mod steps;
 mod suppliers;
 mod unit_prices;
 mod updates;
+mod variants;
 
 pub use about::{StationSource, about_inner};
 pub use appearance::{choose_appearance_inner, read_appearance_inner};
@@ -39,8 +42,10 @@ pub use articles::{
     read_article_on_its_page_inner, read_article_uses_inner,
 };
 pub use assistant::{
-    read_assistant_settings_inner, remove_assistant_key_inner, save_assistant_key_inner,
+    ReadingsOfTheStation, read_assistant_settings_inner, read_readings_of_the_month_inner,
+    remove_assistant_key_inner, save_assistant_key_inner,
 };
+pub use assistant_names::name_assistant_inner;
 pub use categories::{
     change_category_inner, create_category_inner, list_categories_inner,
     list_recipes_by_category_inner, move_category_inner,
@@ -54,16 +59,19 @@ pub use components::{
     nudge_component_quantity_inner, remove_component_inner,
 };
 pub use costs::{
-    list_recipe_costs_inner, read_recipe_cost_inner, read_recipe_cost_on_its_page_inner,
+    list_recipe_costs_inner, read_recipe_cost_and_its_prices_inner, read_recipe_cost_inner,
+    read_recipe_cost_on_its_page_inner,
 };
 pub use exports::read_last_export_inner;
-pub use icons::{ICONS_PROPOSED, search_icons_inner};
+pub use icons::search_icons_inner;
 pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inner};
 pub use menus::{enable_menu_items_inner, open_recipe_card_menu_inner};
 pub use offers::{
     add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
-    list_offers_of_article_inner, list_shown_offers_of_article_inner,
+    list_offers_and_variants_of_article_inner, list_offers_of_article_inner,
+    list_shown_offers_of_article_inner, product_page_of_offer_inner,
 };
+pub use old_prices::{read_old_price_setting_inner, set_old_price_after_inner};
 #[cfg(feature = "desktop")]
 pub use photo_reading::tauri_commands as photo_reading_commands;
 pub use photo_reading::{
@@ -104,6 +112,10 @@ pub use updates::{
     checked_shown, choose_automatic_update_check_inner, read_update_ready_inner,
     read_updates_inner, status_shown,
 };
+pub use variants::{
+    add_variant_inner, change_variant_inner, choose_variant_for_article_inner,
+    create_variants_inner, delete_variant_inner,
+};
 
 /// The commands of the interface, registered in the application (`desktop.rs`) and written as
 /// TypeScript by `tests/codegen.rs`. A command added here is also allowed to the window that calls
@@ -117,6 +129,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             about::about,
             appearance::tauri_commands::read_appearance,
             appearance::tauri_commands::choose_appearance,
+            old_prices::tauri_commands::read_old_price_setting,
+            old_prices::tauri_commands::set_old_price_after,
+            assistant_names::tauri_commands::name_assistant,
             articles::tauri_commands::list_articles,
             articles::tauri_commands::read_article,
             articles::tauri_commands::read_article_uses,
@@ -133,6 +148,12 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             offers::tauri_commands::choose_preferred_offer,
             offers::tauri_commands::change_offer,
             offers::tauri_commands::delete_offer,
+            variants::tauri_commands::create_variants,
+            variants::tauri_commands::add_variant,
+            variants::tauri_commands::change_variant,
+            variants::tauri_commands::choose_variant_for_article,
+            variants::tauri_commands::delete_variant,
+            offers::tauri_commands::open_product_page,
             purchase_prices::tauri_commands::list_purchase_prices_of_offer,
             purchase_prices::tauri_commands::add_purchase_price,
             purchase_prices::tauri_commands::correct_purchase_price,
@@ -188,6 +209,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             assistant::read_assistant_settings,
             assistant::save_assistant_key,
             assistant::remove_assistant_key,
+            assistant::read_readings_of_the_month,
             photo_reading::tauri_commands::choose_recipe_photo,
             photo_reading::tauri_commands::start_photo_reading,
             photo_reading::tauri_commands::read_photo_reading,

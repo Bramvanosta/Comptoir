@@ -20,7 +20,7 @@ use comptoir_purchasing::testing::{
 };
 use comptoir_purchasing::{
     Article, ArticleId, ArticleReading, ArticleType, Offer, OfferCounts, OfferId, OfferOfArticle,
-    OfferReading, PreferredOfferOfArticle, PurchasePrice, Supplier, SupplierId,
+    OfferReading, PreferredOfferOfArticle, PurchasePrice, Supplier, SupplierId, Variant,
 };
 use comptoir_recipes::testing::{InMemoryIngredients, InMemoryRecipes, a_component, a_recipe};
 use comptoir_recipes::{
@@ -49,6 +49,8 @@ fn as_recipes_read_it(article: &Article) -> comptoir_recipes::Article {
         name: article.name().value().to_string(),
         r#type,
         unit: article.unit(),
+        icon: article.icon(),
+        variants: Vec::new(),
     }
 }
 
@@ -269,6 +271,17 @@ impl<T: OfferReading> OfferReading for Counted<'_, T> {
         today: &CalendarDay,
     ) -> Result<Vec<PreferredOfferOfArticle>, T::Error> {
         self.read().preferred_offers(today).await
+    }
+    async fn every_offer(&self, today: &CalendarDay) -> Result<Vec<OfferOfArticle>, T::Error> {
+        self.read().every_offer(today).await
+    }
+
+    async fn variants_of_article(&self, article_id: ArticleId) -> Result<Vec<Variant>, T::Error> {
+        self.read().variants_of_article(article_id).await
+    }
+
+    async fn every_variant(&self) -> Result<Vec<Variant>, T::Error> {
+        self.read().every_variant().await
     }
 }
 

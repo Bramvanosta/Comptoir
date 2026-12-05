@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
 import { ButtonSize, ButtonVariant } from "../button/button.tsx";
-import type { Icon } from "../icons.tsx";
+import { ChevronDownIcon, ChevronsUpDownIcon, type Icon } from "../icons.tsx";
 
 /**
  * How the control that opens a menu, a popover or a dialog looks: a button, a chip as the facts
@@ -9,7 +9,8 @@ import type { Icon } from "../icons.tsx";
  * curve (a price, which opens its correction), the text of the line it is in (the yield in the
  * subtitle of a recipe, which opens its form), a tag of a header (the unit of an article, which
  * opens its conversions), or the badge of an object (the icon of a recipe or an article, which
- * opens the grid of the catalogue).
+ * opens the grid of the catalogue), or a pop-up button as a select draws it, for a menu whose
+ * entries say more than a select's options (a price, a line under the label).
  */
 export const TriggerLook = {
   Button: "button",
@@ -18,6 +19,7 @@ export const TriggerLook = {
   Text: "text",
   Tag: "tag",
   Badge: "badge",
+  PopUp: "pop-up",
 } as const;
 export type TriggerLook = (typeof TriggerLook)[keyof typeof TriggerLook];
 
@@ -70,6 +72,10 @@ export type TextTrigger = {
   readonly label: string;
   /** The name assistive technology hears, for a text that alone does not say what it changes. */
   readonly name?: string;
+  /** An icon before the text, as the lock of an offer chosen on a line. */
+  readonly icon?: Icon;
+  /** A chevron after the text, underlined dotted, as a pop-up in a line of text is drawn. */
+  readonly isPopUp?: boolean;
 };
 
 /** A trigger drawn as a `Tag` of a header, as Prune A draws the facts of an article: "En grammes". */
@@ -93,9 +99,21 @@ export type BadgeTrigger = {
   readonly size?: BadgeSize;
 };
 
+/**
+ * A trigger drawn as Prune A's `PopUpButton`, the look of a select: the entry chosen and the
+ * chevrons after it. Its name says what it chooses ("Variante : 70 %").
+ */
+export type PopUpTrigger = {
+  readonly look: typeof TriggerLook.PopUp;
+  /** The entry chosen, which it shows. */
+  readonly label: string;
+  readonly name: string;
+};
+
 /** What a menu, a popover or a dialog is opened by, as its owner describes it. */
 export type Trigger =
   | ButtonTrigger
+  | PopUpTrigger
   | ChipTrigger
   | PointTrigger
   | TextTrigger
@@ -144,6 +162,9 @@ export function attributesOf(trigger: Trigger): TriggerAttributes {
       ...(trigger.name === undefined ? {} : { "aria-label": trigger.name }),
     };
   }
+  if (trigger.look === TriggerLook.PopUp) {
+    return { className: "ui-input ui-select ui-trigger", "aria-label": trigger.name };
+  }
   if (trigger.look === TriggerLook.Text) {
     return {
       className: "ui-text-trigger ui-trigger",
@@ -172,10 +193,30 @@ export function TriggerContent({ trigger }: { readonly trigger: Trigger }): Reac
     return <span className="ui-point-mark" aria-hidden="true" />;
   }
   if (trigger.look === TriggerLook.Text) {
-    return <span className="ui-text-trigger-label">{trigger.label}</span>;
+    const { icon: TextIcon, isPopUp = false } = trigger;
+    if (TextIcon === undefined && !isPopUp) {
+      return <span className="ui-text-trigger-label">{trigger.label}</span>;
+    }
+    return (
+      <span className="ui-text-trigger-label" data-pop-up={isPopUp ? "" : undefined}>
+        {TextIcon === undefined ? null : <TextIcon aria-hidden />}
+        <span className="ui-text-trigger-text">{trigger.label}</span>
+        {isPopUp ? <ChevronDownIcon aria-hidden /> : null}
+      </span>
+    );
   }
   if (trigger.look === TriggerLook.Tag) {
     return <>{trigger.label}</>;
+  }
+  if (trigger.look === TriggerLook.PopUp) {
+    return (
+      <>
+        <span className="ui-select-value">{trigger.label}</span>
+        <span className="ui-select-icon" aria-hidden="true">
+          <ChevronsUpDownIcon />
+        </span>
+      </>
+    );
   }
   if (trigger.look === TriggerLook.Badge) {
     const { icon: BadgeIcon } = trigger;

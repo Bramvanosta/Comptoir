@@ -2,9 +2,10 @@ import { BadgeColour, ChefHatIcon, iconOfKey, List } from "@comptoir/ui";
 import { type ReactElement, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
+import type { DatedPriceOnItsPage } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
-import { TYPE_SHOWN } from "../purchasing/article-types.ts";
+import { badgeOfArticle, TYPE_SHOWN } from "../purchasing/article-types.ts";
 import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
 import { CATEGORY_COLOUR } from "./category-shown.ts";
 import { ComponentAdder } from "./component-adder.tsx";
@@ -21,12 +22,15 @@ import type { Component, RecipeShown } from "./recipe-page.ts";
  */
 export function ComponentLines({
   shown,
+  oldPrices = [],
   isRecipeStale,
   onChanged,
   onAdded,
   onRemoved,
 }: {
   readonly shown: RecipeShown;
+  /** The prices the cost is costed at that grew old, each on the line that holds it. */
+  readonly oldPrices?: readonly DatedPriceOnItsPage[];
   readonly isRecipeStale: boolean;
   readonly onChanged: (component: Component) => Promise<void>;
   readonly onAdded: (component: Component) => Promise<void>;
@@ -79,13 +83,15 @@ export function ComponentLines({
   }
   /**
    * What a component is, said under its name, and its badge, by what its line carries: the type
-   * of its article, or "Recette" and the category of the recipe it nests, its own icon in the hue
+   * of its article and its own icon, or "Recette" and the category of the recipe it nests, its own icon in the hue
    * of that category, grey out of one.
    */
   function kindOf(component: Component): { readonly kind: string; readonly badge: BadgeShown } {
     if (component.kind === "ingredient") {
-      const { label, colour, icon } = TYPE_SHOWN[component.type];
-      return { kind: t(label), badge: { colour, icon } };
+      return {
+        kind: t(TYPE_SHOWN[component.type].label),
+        badge: badgeOfArticle({ type: component.type, icon: component.ingredient.icon }),
+      };
     }
     const category =
       component.categoryId === null ? undefined : shown.categories.get(component.categoryId);
@@ -99,12 +105,33 @@ export function ComponentLines({
   }
 
   const lineOf = new Map(cost.lines.map((line) => [line.componentId, line]));
+  /** Its price grown old, as the line says it after what it is, none when no price did. */
+  function agedOf(component: Component): { readonly aged?: string } {
+    const aged = oldPrices.filter(({ componentId }) => componentId === component.id);
+    const own = aged.find(({ throughShown }) => throughShown === null);
+    if (component.kind === "ingredient" && own !== undefined) {
+      return { aged: t("recipes.page.priceOf", { day: own.dayShown }) };
+    }
+    return aged.length === 0 ? {} : { aged: t("recipes.page.oldPrices", { count: aged.length }) };
+  }
+  // The lines that hold a price grown old, as the heading counts them.
+  const withAnOldPrice = new Set(oldPrices.map(({ componentId }) => componentId)).size;
+  // Counted as the core counts the components: a line hidden until its removal is sent counts.
+  const pinned = recipe.components.filter(
+    (component) => component.kind === "ingredient" && component.offerId !== null,
+  ).length;
   return (
     <section className="component-lines" aria-labelledby="components-heading">
       <h2 id="components-heading" className="recipe-page-heading" ref={heading} tabIndex={-1}>
         <span className="recipe-page-heading-line">
           <span>{t("recipes.page.components")} </span>
-          <small>{recipe.componentsShown}</small>
+          <small>
+            {recipe.componentsShown}
+            {pinned === 0 ? null : t("recipes.page.pinnedOnAnOffer", { count: pinned })}
+            {withAnOldPrice === 0
+              ? null
+              : t("recipes.page.withAnOldPrice", { count: withAnOldPrice })}
+          </small>
         </span>
       </h2>
       {components.length === 0 ? (
@@ -119,6 +146,7 @@ export function ComponentLines({
               component={component}
               costLine={lineOf.get(component.id)}
               {...kindOf(component)}
+              {...agedOf(component)}
               onChanged={onChanged}
               onRemove={remove}
             />

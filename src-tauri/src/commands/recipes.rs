@@ -8,7 +8,7 @@ use std::fmt::Display;
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
     self as kernel, Refusal, length_of, listed_in_french, optional_line_of, shown_number,
-    shown_quantity, shown_quantity_value, shown_unit,
+    shown_quantity, shown_quantity_value, shown_unit, shown_with_its_noun,
 };
 use comptoir_recipes::{
     self as recipes, ChangeRecipeOutcome, ChangeRecipePorts, ChangeRecipeRequest, ComponentRead,
@@ -517,7 +517,7 @@ fn recipe_of(recipe: &RecipeWithComponents) -> Recipe {
 pub(super) fn batch_shown(r#yield: &Yield) -> String {
     let quantity = r#yield.quantity();
     match r#yield.noun() {
-        Some(noun) => format!("{} {noun}", shown_quantity_value(quantity.value())),
+        Some(noun) => shown_with_its_noun(quantity.value(), noun),
         None => shown_quantity(quantity),
     }
 }
@@ -569,6 +569,7 @@ pub(super) fn component_on_its_page(read: &ComponentRead) -> ComponentOnItsPage 
                 id: ingredient.id.to_string(),
                 name: ingredient.name.clone(),
                 unit: ingredient.unit.into(),
+                icon: ingredient.icon.as_str().to_string(),
             },
             article_type: article_type_of(ingredient.r#type),
             quantity: quantity_of_a_line(component.quantity()),
@@ -577,6 +578,15 @@ pub(super) fn component_on_its_page(read: &ComponentRead) -> ComponentOnItsPage 
             loss_value: component
                 .loss()
                 .map(|loss| shown_quantity_value(loss.percentage())),
+            offer_id: component.offer_id().map(|id| id.to_string()),
+            // The component keeps its variant from deletion: it is among those of its article.
+            variant: component.variant_id().map(|id| Named {
+                id: id.to_string(),
+                name: ingredient
+                    .variant_name(id)
+                    .map(str::to_string)
+                    .unwrap_or_default(),
+            }),
         }),
         ComponentRead::WithNestedRecipe(ComponentWithNestedRecipe {
             component,
@@ -631,8 +641,11 @@ pub(super) fn ingredient_component_of(read: &ComponentWithIngredient) -> Ingredi
             id: ingredient.id.to_string(),
             name: ingredient.name.clone(),
             unit: ingredient.unit.into(),
+            icon: ingredient.icon.as_str().to_string(),
         },
         loss: component.loss().map(|loss| Ratio::of(loss.percentage())),
+        offer_id: component.offer_id().map(|id| id.to_string()),
+        variant_id: component.variant_id().map(|id| id.to_string()),
     }
 }
 

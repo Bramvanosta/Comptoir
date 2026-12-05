@@ -563,11 +563,23 @@ async fn ac4_reads_through_the_write_unit_an_article_of_each_type_as_purchasing_
         let id = id_in(as_json(
             create_article_inner(&station.ports(), creation).await,
         ));
+        // The icon Purchasing gives an article created without one: the one its name suggests,
+        // or its type's.
+        let icon = comptoir_icons::suggested_for(name).unwrap_or_else(|| {
+            let of_its_type = match article_type {
+                comptoir_recipes::ArticleType::Ingredient => "wheat",
+                comptoir_recipes::ArticleType::Packaging => "package",
+                comptoir_recipes::ArticleType::ResoldAsItIs => "the",
+            };
+            comptoir_icons::IconKey::of(of_its_type).expect("the icon of a type is known")
+        });
         kept.push(Article {
             id: article_id(&id),
             name: name.to_string(),
             r#type: article_type,
             unit,
+            icon,
+            variants: Vec::new(),
         });
     }
     let no_article = ArticleId::from(Uuid::from_u128(0xc9));

@@ -310,6 +310,8 @@ fn a_loss_of_0_percent_is_kept_as_no_loss_with_the_same_quantity_bought() {
         &ComponentHeldContent::Ingredient {
             article_id: example_article_id(),
             loss: None,
+            offer_id: None,
+            variant_id: None,
         }
     );
     assert_eq!(component.quantity_bought(), Some(grams(80)));
@@ -531,6 +533,8 @@ fn cpt_07_3_ac4_a_change_refuses_a_quantity_of_zero_before_a_loss_of_100_percent
             quantity: Some(grams(0)),
             note: None,
             loss: Some(Some(percent(100, 1))),
+            offer: None,
+            variant: None,
         })
         .map(|_| ()),
         Err((
@@ -543,6 +547,8 @@ fn cpt_07_3_ac4_a_change_refuses_a_quantity_of_zero_before_a_loss_of_100_percent
             quantity: None,
             note: Some(Some("a".repeat(121))),
             loss: Some(Some(percent(100, 1))),
+            offer: None,
+            variant: None,
         })
         .map(|_| ()),
         Err((
@@ -593,6 +599,8 @@ fn cpt_07_3_ac3_a_change_refuses_a_loss_on_a_nested_recipe_after_a_quantity_of_a
                 quantity: None,
                 note: Some(Some("abaisse".to_string())),
                 loss: Some(Some(percent(0, 1))),
+                offer: None,
+                variant: None,
             },
             None,
         ),
@@ -606,6 +614,8 @@ fn cpt_07_3_ac3_a_change_refuses_a_loss_on_a_nested_recipe_after_a_quantity_of_a
                     quantity: Some(grams(300)),
                     note: None,
                     loss: Some(Some(percent(20, 1))),
+                    offer: None,
+                    variant: None,
                 },
                 Some(&nested),
             )

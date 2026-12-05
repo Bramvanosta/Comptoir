@@ -5,12 +5,12 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
-use comptoir_kernel::{Amount, Conversion, Dimension, Quantity, UnitPrice};
+use comptoir_kernel::{Amount, CalendarDay, Conversion, Dimension, Quantity, UnitPrice};
 
 use super::incomplete_cost::{
     MissingItem, MissingItemReason, NamedToCost, joined_items, missing_through,
 };
-use super::{ArticleId, ComponentId, RecipeId};
+use super::{ArticleId, ComponentId, OfferId, RecipeId, VariantId};
 
 /// Why an article has no unit price, as Purchasing says it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -27,15 +27,56 @@ pub enum NoUnitPriceReason {
 /// The unit price of an article, for its reference quantity, or why it has none.
 pub type ArticlePrice = Result<UnitPrice, NoUnitPriceReason>;
 
-/// What the material cost needs of an article: its unit price and what converts its units.
+/// An offer of an article an ingredient may be pinned on, with the unit price of the article at
+/// that offer, or why it has none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OfferToCost {
+    pub id: OfferId,
+    pub price: ArticlePrice,
+    /// The day of the purchase price its unit price is of, none without one.
+    pub priced_on: Option<CalendarDay>,
+    /// The variant of the article the offer belongs to, whose conversions it converts with; none
+    /// for an article without variants.
+    pub variant_id: Option<VariantId>,
+}
+
+/// A variant of an article an ingredient may ask for, with the unit price of the article at the
+/// preferred offer of the variant, or why it has none, and the conversions of the variant.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VariantToCost {
+    pub id: VariantId,
+    /// The name of the variant, which follows the name of the article where a line names it:
+    /// "Chocolat noir 70 %".
+    pub name: String,
+    /// The unit price at the preferred offer of the variant; `NoOffer` for a variant without offer,
+    /// never another variant's.
+    pub price: ArticlePrice,
+    /// The day of the purchase price of that offer its unit price is of, none without one.
+    pub priced_on: Option<CalendarDay>,
+    /// The conversions an offer of the variant converts with: its own weights, the article's where
+    /// it has none.
+    pub conversions: Vec<Conversion>,
+}
+
+/// What the material cost needs of an article: its unit price, the unit price at each of its
+/// offers, and what converts its units.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArticleToCost {
     pub id: ArticleId,
     /// The name of the article, as what is missing names it.
     pub name: String,
+    /// The unit price at the preferred offer.
     pub price: ArticlePrice,
-    /// The conversions the article holds: the weight of a piece, the weight of a litre.
+    /// The day of the purchase price of the preferred offer its unit price is of, none without one.
+    pub priced_on: Option<CalendarDay>,
+    /// The unit price at each offer of the article, the preferred one included: what an ingredient
+    /// pinned on one of them costs.
+    pub offers: Vec<OfferToCost>,
+    /// The conversions the preferred offer converts with: the weight of a piece, the weight of a
+    /// litre, those of its variant when it has one.
     pub conversions: Vec<Conversion>,
+    /// The variants of the article, none for an article without variants.
+    pub variants: Vec<VariantToCost>,
 }
 
 /// An ingredient of a recipe to cost, with its quantity bought, its loss applied.
@@ -46,6 +87,12 @@ pub struct IngredientToCost {
     pub article_id: ArticleId,
     /// The quantity bought, as Recipes gives it: the quantity divided by one minus the loss.
     pub quantity_bought: Quantity,
+    /// The offer of the article the ingredient is pinned on, costed at its price and never at
+    /// another's; none for the preferred offer.
+    pub offer_id: Option<OfferId>,
+    /// The variant of the article the ingredient asks for, costed at the preferred offer of that
+    /// variant and never at another variant's; none for any variant, or when it is pinned.
+    pub variant_id: Option<VariantId>,
 }
 
 /// A nested recipe of a recipe to cost, with the quantity used, of the dimension of its yield.
@@ -101,9 +148,12 @@ pub type LineCost = Result<PricedCost, MissingCost>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IngredientLine {
     pub component: IngredientToCost,
-    /// The name of its article, as the share of the line names it.
+    /// The name of its article, followed by the name of its variant when the line asks for one or
+    /// is pinned on an offer of one, as the share of the line names it.
     pub name: String,
     pub line_cost: LineCost,
+    /// The day of the purchase price the line is costed at, none when it has no price.
+    pub priced_on: Option<CalendarDay>,
 }
 
 /// The line of a nested recipe, with the material cost of that recipe, the one the costs of the
@@ -147,6 +197,66 @@ pub struct MaterialCost {
     pub missing: Vec<MissingItem>,
 }
 
+/// A purchase price a material cost is costed at, with its day: on a line of the recipe, or down a
+/// nested recipe of that line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DatedPrice {
+    /// The component of the recipe whose line holds it.
+    pub line: ComponentId,
+    pub article_id: ArticleId,
+    /// The name of the article.
+    pub name: String,
+    /// The nested recipes from that line down to the one that holds the ingredient, empty for an
+    /// ingredient of the recipe itself.
+    pub through: Vec<String>,
+    pub day: CalendarDay,
+}
+
+impl MaterialCost {
+    /// The purchase prices the cost is costed at, with their days, in the order of the lines, those
+    /// down a nested recipe in the order of its own lines.
+    #[must_use]
+    pub fn dated_prices(&self) -> Vec<DatedPrice> {
+        let mut dated = Vec::new();
+        for line in &self.lines {
+            let id = match line {
+                CostLine::Ingredient(ingredient) => ingredient.component.id,
+                CostLine::NestedRecipe(nested) => nested.component.id,
+            };
+            dated_prices_of(line, id, &[], &mut dated);
+        }
+        dated
+    }
+}
+
+fn dated_prices_of(
+    line: &CostLine,
+    held_by: ComponentId,
+    through: &[String],
+    dated: &mut Vec<DatedPrice>,
+) {
+    match line {
+        CostLine::Ingredient(ingredient) => {
+            if let Some(day) = &ingredient.priced_on {
+                dated.push(DatedPrice {
+                    line: held_by,
+                    article_id: ingredient.component.article_id,
+                    name: ingredient.name.clone(),
+                    through: through.to_vec(),
+                    day: *day,
+                });
+            }
+        }
+        CostLine::NestedRecipe(nested) => {
+            let mut down = through.to_vec();
+            down.push(nested.name.clone());
+            for below in &nested.nested_cost.lines {
+                dated_prices_of(below, held_by, &down, dated);
+            }
+        }
+    }
+}
+
 /// A fault of the inputs, which Recipes and Purchasing never read: what a recipe holds was not
 /// read with it. Its message names the recipe.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -155,6 +265,14 @@ pub enum CostFault {
     ArticleNotGiven {
         recipe: RecipeId,
         article: ArticleId,
+    },
+    /// The offer an ingredient is pinned on was not given among the offers of its article.
+    OfferNotGiven { recipe: RecipeId, offer: OfferId },
+    /// The variant an ingredient asks for, or of the offer it is pinned on, was not given among
+    /// the variants of its article.
+    VariantNotGiven {
+        recipe: RecipeId,
+        variant: VariantId,
     },
     /// A recipe a recipe nests was not given.
     RecipeNotGiven { recipe: RecipeId, nested: RecipeId },
@@ -170,6 +288,8 @@ impl fmt::Display for CostFault {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (recipe, without) = match self {
             Self::ArticleNotGiven { recipe, article } => (recipe, format!("the article {article}")),
+            Self::OfferNotGiven { recipe, offer } => (recipe, format!("the offer {offer}")),
+            Self::VariantNotGiven { recipe, variant } => (recipe, format!("the variant {variant}")),
             Self::RecipeNotGiven { recipe, nested } => {
                 (recipe, format!("the recipe {nested} it nests"))
             }
@@ -213,14 +333,25 @@ fn cost_at(quantity: &Quantity, unit_price: &UnitPrice, conversions: &[Conversio
     })
 }
 
-fn ingredient_line(component: &IngredientToCost, article: &ArticleToCost) -> IngredientLine {
-    let line_cost = match &article.price {
+/// What a line of an ingredient is costed at: a unit price or why it has none, the day of its
+/// price, the conversions its quantity converts with, and the name the line is said by.
+struct PricedAt<'a> {
+    price: &'a ArticlePrice,
+    priced_on: Option<&'a CalendarDay>,
+    conversions: &'a [Conversion],
+    name: String,
+}
+
+fn ingredient_line(component: &IngredientToCost, at: PricedAt<'_>) -> IngredientLine {
+    let line_cost = match at.price {
         Err(reason) => Err(MissingCost::NoUnitPrice(*reason)),
-        Ok(unit_price) => cost_at(&component.quantity_bought, unit_price, &article.conversions),
+        Ok(unit_price) => cost_at(&component.quantity_bought, unit_price, at.conversions),
     };
+    let priced_on = at.priced_on;
     IngredientLine {
         component: component.clone(),
-        name: article.name.clone(),
+        name: at.name,
+        priced_on: at.price.is_ok().then(|| priced_on.cloned()).flatten(),
         line_cost,
     }
 }
@@ -350,7 +481,53 @@ impl<'a> MaterialCosts<'a> {
                             recipe: recipe.id,
                             article: component.article_id,
                         })?;
-                Ok(CostLine::Ingredient(ingredient_line(component, article)))
+                let variant_of = |variant_id: VariantId| {
+                    article
+                        .variants
+                        .iter()
+                        .find(|variant| variant.id == variant_id)
+                        .ok_or(CostFault::VariantNotGiven {
+                            recipe: recipe.id,
+                            variant: variant_id,
+                        })
+                };
+                let named = |variant: &VariantToCost| format!("{} {}", article.name, variant.name);
+                let at = match (component.offer_id, component.variant_id) {
+                    (Some(offer_id), _) => {
+                        let pinned = article
+                            .offers
+                            .iter()
+                            .find(|offer| offer.id == offer_id)
+                            .ok_or(CostFault::OfferNotGiven {
+                                recipe: recipe.id,
+                                offer: offer_id,
+                            })?;
+                        let variant = pinned.variant_id.map(variant_of).transpose()?;
+                        PricedAt {
+                            price: &pinned.price,
+                            priced_on: pinned.priced_on.as_ref(),
+                            conversions: variant
+                                .map_or(&article.conversions, |variant| &variant.conversions),
+                            name: variant.map_or_else(|| article.name.clone(), named),
+                        }
+                    }
+                    (None, Some(variant_id)) => {
+                        let variant = variant_of(variant_id)?;
+                        PricedAt {
+                            price: &variant.price,
+                            priced_on: variant.priced_on.as_ref(),
+                            conversions: &variant.conversions,
+                            name: named(variant),
+                        }
+                    }
+                    (None, None) => PricedAt {
+                        price: &article.price,
+                        priced_on: article.priced_on.as_ref(),
+                        conversions: &article.conversions,
+                        name: article.name.clone(),
+                    },
+                };
+                Ok(CostLine::Ingredient(ingredient_line(component, at)))
             }
         }
     }
@@ -371,7 +548,7 @@ impl<'a> MaterialCosts<'a> {
                 vec![MissingItem {
                     article: NamedToCost {
                         id: article.id,
-                        name: article.name.clone(),
+                        name: line.name.clone(),
                     },
                     reason,
                     paths: vec![vec![named.clone()]],
@@ -384,7 +561,8 @@ impl<'a> MaterialCosts<'a> {
 /// The material cost of each recipe given, in their order: a line per component, the total of the
 /// batch and the cost per unit of the yield, exact. An ingredient costs its quantity bought,
 /// converted to the unit of the price with the conversion its article holds, times the unit price
-/// of the article. A nested recipe costs the quantity used, in the unit of its own cost per unit,
+/// of the article, at the offer it is pinned on when it is, whose price alone counts: without one,
+/// the line misses its price. A nested recipe costs the quantity used, in the unit of its own cost per unit,
 /// times that cost. A line without a unit price or whose quantity does not convert has no cost and
 /// counts for nothing in the total, and the cost says what it misses and where (`missing`), at any
 /// depth. Every recipe a recipe nests is given among the recipes, as the expanded read of Recipes

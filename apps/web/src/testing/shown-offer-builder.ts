@@ -1,4 +1,10 @@
-import type { Named, NoUnitPriceKind, OfferDifference, ShownOffer } from "../api/bindings.ts";
+import type {
+  Named,
+  NoUnitPriceKind,
+  OfferDetails,
+  OfferDifference,
+  ShownOffer,
+} from "../api/bindings.ts";
 import { pricedUnit } from "./shown-article-builder.ts";
 
 /**
@@ -11,11 +17,38 @@ export function aShownOffer(): ShownOfferBuilder {
   return new ShownOfferBuilder();
 }
 
-/** An example difference to the preferred offer, its percentage written: `less("5,3")`. */
-export const less = (percent: string): OfferDifference => ({ way: "less", percent });
-export const more = (percent: string): OfferDifference => ({ way: "more", percent });
+/** The details of an offer that has none. */
+export const noDetails = (): OfferDetails => ({
+  brand: null,
+  range: null,
+  label: null,
+  link: null,
+  note: null,
+});
+
+/**
+ * An example difference to the preferred offer, its percentage and its amount per kilogram
+ * written: `less("5,3", "0,50 €")`.
+ */
+export const less = (percent: string, amount: string): OfferDifference => ({
+  way: "less",
+  percent,
+  amount,
+  per: "par kg",
+});
+export const more = (percent: string, amount: string): OfferDifference => ({
+  way: "more",
+  percent,
+  amount,
+  per: "par kg",
+});
 /** A difference written `0,0`, which the core says is the same price. */
-export const same = (): OfferDifference => ({ way: "same", percent: "0,0" });
+export const same = (): OfferDifference => ({
+  way: "same",
+  percent: "0,0",
+  amount: "0,00 €",
+  per: "par kg",
+});
 
 class ShownOfferBuilder {
   #offer: ShownOffer = {
@@ -23,10 +56,15 @@ class ShownOfferBuilder {
     supplier: { id: "00000000-0000-4000-8000-0000000007f1", name: "Laiterie exemple" },
     isPreferred: true,
     pack: "plaque de 1 kg",
+    packSizeHeld: { value: "1", unit: "kilogram" },
+    packName: "plaque",
     packStartingASentence: "Plaque de 1 kg",
     currentPrice: "9,40 €",
     unitPrice: pricedUnit("9,40 € / kg", "12 nov. 2026"),
     difference: null,
+    details: noDetails(),
+    variantId: null,
+    isPreferredInVariant: false,
   };
 
   withId(id: string): this {
@@ -51,15 +89,24 @@ class ShownOfferBuilder {
     return this;
   }
 
+  /** The size of its pack and its name as the fields of its change hold them: `heldAs("3", "kilogram", "seau")`. */
+  heldAs(value: string, unit: ShownOffer["packSizeHeld"]["unit"], packName: string | null): this {
+    this.#offer = { ...this.#offer, packSizeHeld: { value, unit }, packName };
+    return this;
+  }
+
   /** The current price of the pack, written: `89,00 €`. */
   pricedAt(currentPrice: string): this {
     this.#offer = { ...this.#offer, currentPrice };
     return this;
   }
 
-  /** The unit price for the reference quantity and the day of its price, written. */
-  unitPricedAt(shown: string, since: string): this {
-    this.#offer = { ...this.#offer, unitPrice: pricedUnit(shown, since) };
+  /**
+   * The unit price for the reference quantity and the day of its price, written, and how many
+   * days before today that day is.
+   */
+  unitPricedAt(shown: string, since: string, daysOld?: number): this {
+    this.#offer = { ...this.#offer, unitPrice: pricedUnit(shown, since, daysOld) };
     return this;
   }
 
@@ -85,8 +132,26 @@ class ShownOfferBuilder {
     return this;
   }
 
+  /**
+   * Its details, those not given none:
+   * `detailed({ brand: "Marque exemple", note: "Épuisé en décembre" })`.
+   */
+  detailed(details: Partial<OfferDetails>): this {
+    this.#offer = { ...this.#offer, details: { ...noDetails(), ...details } };
+    return this;
+  }
+
   notPreferred(): this {
     this.#offer = { ...this.#offer, isPreferred: false };
+    return this;
+  }
+
+  /**
+   * The variant of its article it belongs to, and whether it is the preferred offer of that
+   * variant: `ofVariant(SIXTY_FOUR.id, true)`.
+   */
+  ofVariant(variantId: string, isPreferredInVariant = false): this {
+    this.#offer = { ...this.#offer, variantId, isPreferredInVariant };
     return this;
   }
 

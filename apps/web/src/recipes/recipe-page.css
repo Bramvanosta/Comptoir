@@ -8,85 +8,103 @@
   min-width: 0;
 }
 
-/* Prune A's popover of the category (`catPop`), 340 wide: its title, `popHead`. */
+/* The popover of the category, laid out as a menu of macOS (decided by Bram at the acceptance of
+   0.1.0-rc.5): its title, then its categories as the rows of a menu, then the form of a new one
+   after a hairline, 272 wide. */
 .category-picker-title {
-  width: 308px;
+  width: 272px;
   max-width: 100%;
-  margin: 0 0 var(--space-4);
-  font-family: var(--title-section-family);
-  font-weight: var(--title-section-weight);
-  font-size: var(--title-section-size);
-  line-height: var(--title-section-leading);
-  letter-spacing: var(--title-section-tracking);
+  margin: 0 0 var(--space-6);
+  font-weight: 600;
 }
 
-/* The categories one under the other, 2 points apart, reaching 8 points into the padding of the
-   popover on each side, as drawn. */
+/* The rows one under the other, reaching 9 points into the padding of the popover on each side,
+   as the rows of a menu. */
 .category-picker-list {
   display: flex;
   flex-direction: column;
-  margin: 0 calc(0px - var(--space-8));
+  margin: 0 -9px;
   padding: 0;
   list-style: none;
 }
 
-/* A row, `catRow`: the handle, the choice or the name typed in its place, the button that
-   renames; the recipe's in the soft accent. */
+/* A row of 24, as a menu's: under the pointer, or holding the focus of the keys, in the blue of
+   the system, its text white; its handle and the button that renames it there alone. */
 .category-picker-row {
   display: flex;
   align-items: center;
-  padding: 0 var(--space-8) 0 var(--space-4);
-  border-radius: var(--radius-8);
+  min-height: 24px;
+  padding: 0 var(--space-4) 0 var(--space-6);
+  border-radius: var(--radius-4);
+  color: var(--menu-fg);
 }
 
-.category-picker-row + .category-picker-row {
-  margin-top: var(--space-2);
-}
-
-.category-picker-row[data-current] {
-  background: var(--selected);
+.category-picker-row:not([data-renamed]):hover,
+.ui-keys-focus .category-picker-row:not([data-renamed]):focus-within {
+  background: var(--menu-highlight);
+  color: var(--on-accent-fixed);
 }
 
 .category-picker-row > :not(:first-child) {
-  margin-left: var(--space-2);
+  margin-left: 0;
+}
+
+.category-picker-row > .category-picker-handle,
+.category-picker-row > .ui-button {
+  opacity: 0;
+}
+
+.category-picker-row:hover > .category-picker-handle,
+.category-picker-row:hover > .ui-button,
+.ui-keys-focus .category-picker-row:focus-within > .category-picker-handle,
+.ui-keys-focus .category-picker-row:focus-within > .ui-button {
+  opacity: 1;
+}
+
+.category-picker-row > .ui-button[data-square][data-size] {
+  flex: none;
+  width: 24px;
+  min-width: 0;
+  height: 24px;
+  min-height: 0;
+  color: inherit;
 }
 
 .category-picker-row > .ui-inline-field,
 .category-picker-renaming {
   flex: 1;
   min-width: 0;
-  padding: var(--space-4) var(--space-6);
+  padding: var(--space-2) 0;
 }
 
-/* The grip of a step: muted, the pointer grabbing it. */
+/* The grip of a row: the pointer grabbing it. */
 .category-picker-handle {
   box-sizing: border-box;
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-6);
+  border-radius: var(--radius-4);
   background: none;
-  color: var(--muted);
+  color: inherit;
   cursor: grab;
   touch-action: none;
 }
 
 .category-picker-handle[data-dragged] {
   cursor: grabbing;
-  background: var(--selected);
 }
 
 .ui-keys-focus .category-picker-handle:focus {
-  outline: var(--focus-ring);
+  outline: 2px solid var(--on-accent-fixed);
 }
 
 .category-picker-handle svg {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
 }
 
 .category-picker-choice {
@@ -94,43 +112,46 @@
   display: flex;
   flex: 1;
   min-width: 0;
+  min-height: 24px;
   align-items: center;
-  padding: var(--space-6);
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-8);
   background: none;
-  color: var(--fg);
+  color: inherit;
   font: inherit;
-  font-weight: 600;
   text-align: start;
-  cursor: pointer;
+  cursor: default;
 }
 
-.category-picker-row:not([data-current]) .category-picker-choice:hover {
-  background: var(--selected);
+.category-picker-choice:focus {
+  outline: 0;
 }
 
-.ui-keys-focus .category-picker-choice:focus {
-  outline: var(--focus-ring);
-  outline-offset: calc(0px - var(--focus-ring-offset));
+/* The check of the recipe's, in a column of 18 before the badge, empty on the other rows. */
+.category-picker-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: var(--space-4);
+}
+
+.category-picker-check > svg {
+  width: 12px;
+  height: 12px;
+}
+
+.category-picker-row:hover .ui-badge {
+  box-shadow: 0 0 0 1px var(--on-accent-fixed);
 }
 
 /* The gap after the badge, a margin: Safari 13.1 has no gap in a flex container. A long word
    breaks, and the name keeps its width, as `overflow-wrap: anywhere` would. */
 .category-picker-name {
   min-width: 0;
-  margin-left: var(--space-10);
+  margin-left: var(--space-8);
   word-break: break-word;
-}
-
-/* At the end of the choice, the gap before it inside its own box, since its margin is what pushes
-   it there. */
-.category-picker-check {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-left: auto;
-  padding-left: var(--space-10);
 }
 
 /* What a choice that did not go through says, under the list and inside its block: the region
@@ -141,56 +162,60 @@
   color: var(--bad);
 }
 
-/* The new category, under the list after a hairline: its name, the hues, the icons, then "Créer"
-   at the end, 12 points apart. As wide as the title, so that the icons wrap rather than widening
-   the popover. */
+/* The new category, under the list after a hairline: its title, its name, its hues and its icons
+   with their labels on the left, then "Créer" at the bottom right. */
 .category-creation {
-  width: 308px;
+  width: 272px;
   max-width: 100%;
+  margin-top: var(--space-6);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--menu-line);
+}
+
+.category-creation-title {
+  margin: 0 0 var(--space-8);
+  color: var(--menu-muted);
+  font-size: var(--micro-size);
+  font-weight: 600;
+  line-height: 14px;
+}
+
+.category-creation-fields {
+  --fields-label-width: 50px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-12);
-  padding-top: var(--space-12);
-  border-top: 1px solid var(--line);
+  row-gap: var(--space-8);
 }
 
-.category-creation > .ui-button {
-  justify-self: end;
+.category-creation-fields .ui-input {
+  width: 208px;
 }
 
-/* The options of a set side by side, wrapping, a gap after each, on its right and under it, which
-   the set takes back on its right and under it. */
-.category-creation-choices {
+.category-creation-actions {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: var(--space-12);
+}
+
+/* The hues and the icons on eight columns of 26, the exact width of the field, the ring of the one
+   chosen inside its cell. */
+.category-creation-choices {
+  display: grid;
+  grid-template-columns: repeat(8, 26px);
+  width: 208px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.category-creation-choices[data-swatches] {
-  margin: 0 calc(0px - var(--space-10)) calc(0px - var(--space-10)) 0;
-}
-
-.category-creation-choices[data-swatches] > .category-creation-option {
-  margin: 0 var(--space-10) var(--space-10) 0;
-}
-
-.category-creation-choices[data-icons] {
-  margin: 0 calc(0px - var(--space-6)) calc(0px - var(--space-6)) 0;
-}
-
-.category-creation-choices[data-icons] > .category-creation-option {
-  margin: 0 var(--space-6) var(--space-6) 0;
-}
-
-/* An option: its radio button lies unseen over what draws it, so that a press anywhere on the
-   drawing chooses it and its focus is drawn around it. */
+/* An option, a cell of 28: its radio button lies unseen over what draws it, so that a press
+   anywhere on the drawing chooses it and its focus is drawn around it. */
 .category-creation-option {
   position: relative;
   display: grid;
   place-items: center;
+  height: 28px;
 }
 
 .category-creation-option > input {
@@ -203,19 +228,19 @@
   height: 100%;
   margin: 0;
   opacity: 0;
-  cursor: pointer;
+  cursor: default;
 }
 
 .ui-keys-focus .category-creation-option > input:focus ~ * {
-  outline: var(--focus-ring);
+  outline: var(--focus-ring-system);
   outline-offset: 2px;
 }
 
-/* A hue, `swatch`: a round of 20, the one chosen ringed in its hue past a ring of the surface. */
+/* A hue: a round of 16, the one chosen ringed in its hue past a ring of the menu. */
 .category-creation-swatch {
   display: block;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   border-radius: var(--radius-pill);
   background: var(--swatch);
 }
@@ -223,7 +248,7 @@
 .category-creation-option > input:checked ~ .category-creation-swatch {
   box-shadow:
     0 0 0 2px var(--surface),
-    0 0 0 4px var(--swatch);
+    0 0 0 3.5px var(--swatch);
 }
 
 .category-creation-swatch[data-colour="amber"] {
@@ -258,22 +283,24 @@
   --swatch: var(--hue-slate);
 }
 
-/* An icon of the catalogue, a tile of 30 with its icon at 18, its radius 6 where it draws 7: muted on the sunken surface, the one
-   chosen filled with the hue chosen. */
+/* An icon offered, 24 with its icon at 15, muted; the one chosen filled with the hue chosen. */
 .category-creation-icon {
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   border-radius: var(--radius-6);
-  background: var(--surface-sunken);
-  color: var(--muted);
+  color: var(--menu-muted);
+}
+
+.category-creation-option:hover > .category-creation-icon:not([data-colour]) {
+  background: var(--track-on-soft);
 }
 
 .category-creation-icon > svg {
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
 }
 
 .category-creation-icon[data-colour] {
@@ -312,17 +339,24 @@
   background: var(--hue-slate);
 }
 
-/* The form of the yield, in its popover: the fields one under the other, the button last. */
+/* The form of the yield, in its popover, as macOS lays one out: each label on the left of its
+   field, then Annuler and Enregistrer at the bottom right. */
 .recipe-yield-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-10);
-  width: 260px;
+  row-gap: var(--space-8);
+  width: 300px;
   max-width: 100%;
 }
 
-.recipe-yield-form > .ui-button {
-  justify-self: start;
+.recipe-yield-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-6);
+}
+
+.recipe-yield-actions > * + * {
+  margin-left: var(--space-8);
 }
 
 /* What a change that did not go through says, and that the cost could not be read again. */
@@ -462,6 +496,125 @@
    the pointer or holds the focus, which is how a loss or a note is added. */
 .component-lines .ui-row:not(:hover, :focus-within) .component-line-loss[data-empty] {
   opacity: 0;
+}
+
+/* The offer of an ingredient (mockup Offre-recette-choix): the preferred one of the article is said
+   under the pointer and on the line that holds the focus alone; an offer chosen always, after a
+   lock, in the tone of a warning without a price. */
+.component-lines .ui-row:not(:hover, :focus-within) .component-line-offer[data-preferred] {
+  opacity: 0;
+}
+
+/* Unseen, the preferred offer comes after the loss, so that a loss reads right after "Ingrédient"
+   and not after the room of an offer no one sees. */
+.component-line-offer[data-preferred] {
+  order: 1;
+}
+
+.component-line-offer[data-tone="warn"] {
+  color: var(--warn);
+}
+
+/* Any variant of an article with variants is said always, as a fact of the line; its chevron and
+   its dotted line under the pointer alone (mockup Variante-recette-lignes). */
+.component-lines .ui-row:not(:hover, :focus-within) .component-line-offer[data-any] .ui-text-trigger-text {
+  border-bottom-color: transparent;
+}
+
+.component-lines .ui-row:not(:hover, :focus-within) .component-line-offer[data-any] svg {
+  visibility: hidden;
+}
+
+/* What a line of an article with variants asks for, in its popover (mockup Variante-recette-choix):
+   a pop-up a row, its label on its left and its price on its right, then what any variant costs. */
+.variant-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-8);
+  width: 412px;
+  max-width: 100%;
+}
+
+.variant-choice-title {
+  margin: 0 0 var(--space-4);
+  font-weight: 600;
+}
+
+.variant-choice-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 76px;
+  column-gap: var(--space-8);
+  align-items: center;
+}
+
+.variant-choice-row > .ui-label {
+  justify-self: end;
+  margin: 0;
+  color: var(--menu-fg);
+  font-weight: 400;
+}
+
+.variant-choice-pop-up {
+  display: flex;
+  min-width: 0;
+}
+
+.variant-choice-pop-up > .ui-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.variant-choice-price {
+  color: var(--muted);
+  font-size: var(--caption-size);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.variant-choice-note {
+  margin: var(--space-2) 0 0 120px;
+  color: var(--muted);
+  font-size: var(--micro-size);
+}
+
+.variant-choice-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-6);
+}
+
+.variant-choice-actions > * + * {
+  margin-left: var(--space-8);
+}
+
+/* The details of the offer a line is pinned on, last in its subtitle, on lines of their own: its
+   tags, then its note after a pencil (mockup Offre-recette-choisie). */
+.component-line-offer-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex-basis: 100%;
+  order: 1;
+  margin-top: var(--space-6);
+  color: var(--muted);
+}
+
+.component-line-offer-note {
+  display: inline-flex;
+  align-items: center;
+}
+
+.component-line-offer-note > svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--space-4);
+}
+
+.component-line-refusal {
+  margin-left: var(--space-8);
+  color: var(--bad);
 }
 
 .component-lines .ui-row:not(:hover, :focus-within) .component-line-name .ui-inline-input:placeholder-shown {

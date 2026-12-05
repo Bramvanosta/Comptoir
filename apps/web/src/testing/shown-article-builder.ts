@@ -8,9 +8,9 @@ import type {
 /**
  * A unit price as the core writes it, from the whole (`9,40 € / kg`) and its day (`12 nov.
  * 2026`): the same apart, as the core writes them, the day without its year in 2026, the year of
- * the examples' today.
+ * the examples' today, and how many days before today it is: 30 by default, a price not old yet.
  */
-export function pricedUnit(shown: string, since: string): ShownUnitPrice {
+export function pricedUnit(shown: string, since: string, daysOld = 30): ShownUnitPrice {
   const [amountShown = shown, referenceUnitShown = ""] = shown.split(" / ");
   return {
     outcome: "priced",
@@ -19,6 +19,7 @@ export function pricedUnit(shown: string, since: string): ShownUnitPrice {
     amountShown,
     referenceUnitShown,
     sinceBeside: since.replace(/ 2026$/u, ""),
+    daysOld,
   };
 }
 
@@ -40,7 +41,14 @@ class ShownArticleBuilder {
     icon: "farine",
     offerCount: 1,
     offersShown: "1 offre",
-    preferredOffer: { supplierName: "Minoterie exemple", packName: "sac", packSize: "25 kg" },
+    variantCount: 0,
+    variantsShown: null,
+    preferredOffer: {
+      supplierName: "Minoterie exemple",
+      packName: "sac",
+      packSize: "25 kg",
+      variantName: null,
+    },
     unitPrice: pricedUnit("0,92 € / kg", "3 nov. 2026"),
   };
 
@@ -74,14 +82,29 @@ class ShownArticleBuilder {
       ...this.#article,
       offerCount,
       offersShown: `${offerCount} ${offerCount >= 2 ? "offres" : "offre"}`,
-      preferredOffer: { supplierName, packName, packSize },
+      preferredOffer: { supplierName, packName, packSize, variantName: null },
+    };
+    return this;
+  }
+
+  /**
+   * Its variants counted as the core writes them (`3 variantes`), and the variant of its preferred
+   * offer, which the detail of the offer starts with.
+   */
+  withVariants(variantCount: number, variantName: string): this {
+    const { preferredOffer } = this.#article;
+    this.#article = {
+      ...this.#article,
+      variantCount,
+      variantsShown: `${variantCount} variantes`,
+      preferredOffer: preferredOffer === null ? null : { ...preferredOffer, variantName },
     };
     return this;
   }
 
   /** The unit price for the reference quantity and the day of its price, written: `9,40 € / kg`. */
-  pricedAt(shown: string, since: string): this {
-    this.#article = { ...this.#article, unitPrice: pricedUnit(shown, since) };
+  pricedAt(shown: string, since: string, daysOld?: number): this {
+    this.#article = { ...this.#article, unitPrice: pricedUnit(shown, since, daysOld) };
     return this;
   }
 

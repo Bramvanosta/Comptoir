@@ -233,7 +233,10 @@ h1 {
   height: auto;
 }
 
+/* The main column of the window is as high as the window, 100vh: in a frame of the gallery it
+   is as high as the frame, so that the sidebar beside it keeps Réglages at its foot. */
 .frame .ui-main {
+  height: auto;
   min-height: 0;
 }
 

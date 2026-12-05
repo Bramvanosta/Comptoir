@@ -1,4 +1,5 @@
-//! The components of the recipes on SQLite, in the table `recipe_component` (migration 0008).
+//! The components of the recipes on SQLite, in the table `recipe_component` (migrations 0008 and
+//! 0016).
 
 use comptoir_kernel::{QuantityWireForm, RatioWireForm};
 use comptoir_recipes::{
@@ -10,12 +11,15 @@ use super::{missing, quantity_columns};
 use crate::rows::{corrupted, id_of};
 
 /// The columns of a component: its identifier, its article, its nested recipe, its position, its
-/// quantity, its note and its loss; null together when a recipe read with its components has none.
+/// quantity, its note, its loss, its offer and its variant; null together when a recipe read with
+/// its components has none.
 pub(super) type ComponentColumns = (
     Option<String>,
     Option<String>,
     Option<String>,
     Option<i64>,
+    Option<String>,
+    Option<String>,
     Option<String>,
     Option<String>,
     Option<String>,
@@ -30,8 +34,20 @@ pub(super) fn component_of(
     recipe_id: &str,
     columns: ComponentColumns,
 ) -> Result<Option<ComponentDescription>, sqlx::Error> {
-    let (id, article_id, nested_recipe_id, position, numerator, denominator, unit, note, ln, ld) =
-        columns;
+    let (
+        id,
+        article_id,
+        nested_recipe_id,
+        position,
+        numerator,
+        denominator,
+        unit,
+        note,
+        ln,
+        ld,
+        offer_id,
+        variant_id,
+    ) = columns;
     let Some(id) = id else {
         return Ok(None);
     };
@@ -76,6 +92,12 @@ pub(super) fn component_of(
         ),
         _ => return Err(said("the loss of a component is half kept")),
     };
+    let offer_id = offer_id
+        .map(|offer_id| id_of("recipe_component", &offer_id).map(Into::into))
+        .transpose()?;
+    let variant_id = variant_id
+        .map(|variant_id| id_of("recipe_component", &variant_id).map(Into::into))
+        .transpose()?;
     Ok(Some(ComponentDescription {
         id,
         content,
@@ -83,6 +105,8 @@ pub(super) fn component_of(
         note,
         loss,
         position,
+        offer_id,
+        variant_id,
     }))
 }
 
@@ -118,7 +142,7 @@ pub(super) async fn add(
     sqlx::query(
         "INSERT INTO recipe_component (id, recipe_id, article_id, nested_recipe_id, position, \
          quantity_numerator, quantity_denominator, quantity_unit, note, loss_numerator, \
-         loss_denominator) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         loss_denominator, offer_id, variant_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(component.id().to_string())
     .bind(recipe_id.to_string())
@@ -131,13 +155,15 @@ pub(super) async fn add(
     .bind(component.note())
     .bind(loss_numerator)
     .bind(loss_denominator)
+    .bind(component.offer_id().map(|id| id.to_string()))
+    .bind(component.variant_id().map(|id| id.to_string()))
     .execute(connection)
     .await
     .map(|_| ())
 }
 
-/// Writes the quantity, the note and the loss alone: what the component is a quantity of and its
-/// position stay.
+/// Writes the quantity, the note, the loss, the offer and the variant alone: what the component is a quantity
+/// of and its position stay.
 pub(super) async fn replace(
     connection: &mut SqliteConnection,
     recipe_id: RecipeId,
@@ -147,7 +173,8 @@ pub(super) async fn replace(
     let (loss_numerator, loss_denominator) = loss_columns(component);
     let done = sqlx::query(
         "UPDATE recipe_component SET quantity_numerator = ?, quantity_denominator = ?, \
-         quantity_unit = ?, note = ?, loss_numerator = ?, loss_denominator = ? \
+         quantity_unit = ?, note = ?, loss_numerator = ?, loss_denominator = ?, offer_id = ?, \
+         variant_id = ? \
          WHERE id = ? AND recipe_id = ?",
     )
     .bind(numerator)
@@ -156,6 +183,8 @@ pub(super) async fn replace(
     .bind(component.note())
     .bind(loss_numerator)
     .bind(loss_denominator)
+    .bind(component.offer_id().map(|id| id.to_string()))
+    .bind(component.variant_id().map(|id| id.to_string()))
     .bind(component.id().to_string())
     .bind(recipe_id.to_string())
     .execute(connection)

@@ -1,8 +1,10 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router";
 import type { ErrorDto } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
+import { useIsDrawn, usePendingRemovals } from "../removal/pending-removal.tsx";
 import { PageStatus, ReadAgain } from "./article-page.ts";
 import type { AddedPrice, OfferPrices, OfferPricesState, PurchasePrice } from "./offer-prices.ts";
 import { amountRefusal } from "./price-addition-form.tsx";
@@ -47,6 +49,9 @@ export function usePriceChanges({
   readonly heading: RefObject<HTMLElement | null>;
 }): PriceChangesState {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const { removeLater } = usePendingRemovals();
+  const isDrawn = useIsDrawn();
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const [refused, setRefused] = useState<{ id: string; reason: string } | undefined>(undefined);
   // The changes, sent one after the other.
@@ -135,16 +140,35 @@ export function usePriceChanges({
     setRemovals((count) => count + 1);
   }
 
+  /**
+   * Hides the price at once behind the banner that brings it back, as the deletion of an article
+   * (decisions.md, "Every deletion behind its banner"), the focus on the heading of the panel, its
+   * point gone; the removal is sent once the banner closes, in turn with the other changes, and a
+   * price the core keeps shows again with why under the banner.
+   */
   function remove(price: PurchasePrice): void {
-    void inTurn(async () => {
-      const removed = await sent(() => answerOrError(desktopApi.removePurchasePrice(price.id)));
-      // A price the core no longer has is removed as well.
-      if ("data" in removed || isGone(removed)) {
-        await afterRemoval(t("purchasing.article.prices.removed", { day: price.day }));
-        return;
-      }
-      setNotice(reasonOf(removed));
+    setNotice(undefined);
+    removeLater({
+      id: price.id,
+      message: t("purchasing.article.prices.removedLater", { day: price.day }),
+      page: pathname,
+      send: () =>
+        inTurn(async () => {
+          const removed = await sent(() => answerOrError(desktopApi.removePurchasePrice(price.id)));
+          // A price the core no longer has is removed as well.
+          if (!("data" in removed || isGone(removed))) {
+            return t("purchasing.article.prices.notRemoved", {
+              day: price.day,
+              why: reasonOf(removed),
+            });
+          }
+          if (isDrawn.current) {
+            await afterChange(() => undefined);
+          }
+          return undefined;
+        }),
     });
+    setRemovals((count) => count + 1);
   }
 
   async function add(addition: () => Promise<AddedPrice | undefined>): Promise<void> {

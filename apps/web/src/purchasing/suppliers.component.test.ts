@@ -3,6 +3,7 @@ import type { ShownSupplier } from "../api/bindings.ts";
 import {
   answerCommand,
   answerCommandOnceReleased,
+  commandsCalledBy,
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
@@ -107,6 +108,7 @@ const nameField = (page: Page) => page.getByRole("textbox", { name: "Nom du four
 const noteField = (page: Page) => page.getByRole("textbox", { name: "Note du fournisseur" });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Nouveau fournisseur" });
 const dialog = (page: Page) => page.getByRole("alertdialog");
+const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 
 test("CPT-06.6 AC1 and CPT-25.22 AC1: each supplier shows its badge, its name, its note on its lines and the number of its offers, in the order of the names in French, the first in the inspector, as in the mockup", async ({
   page,
@@ -217,6 +219,7 @@ test("CPT-25.20 and CPT-25.22: Articles and Fournisseurs are the sub-entries of 
       countShown: "0 article",
       keptShown: "0 article",
       withoutPriceShown: null,
+      daysOldOfEveryPrice: [],
     },
   });
   await openTheSuppliers(page, "sub-entries");
@@ -599,10 +602,7 @@ test("CPT-06.6 AC4: the deletion of a supplier with offers is refused, and the s
   });
 
   await page.getByRole("button", { name: "Supprimer le fournisseur" }).click();
-  await expect(dialog(page)).toHaveAccessibleDescription(
-    "Le fournisseur « Grossiste exemple » sera supprimé.",
-  );
-  await dialog(page).getByRole("button", { name: "Supprimer le fournisseur" }).click();
+  await expect(dialog(page)).toHaveCount(0);
 
   const refusal = page.getByRole("alert");
   await expect(refusal).toContainText(
@@ -658,7 +658,6 @@ test("CPT-06.6 AC4: two offers of one article in the same pack are each named in
   });
 
   await page.getByRole("button", { name: "Supprimer le fournisseur" }).click();
-  await dialog(page).getByRole("button", { name: "Supprimer le fournisseur" }).click();
 
   await expect(page.getByRole("alert").getByRole("link")).toHaveText([
     "Farine T55, sac de 25 kg",
@@ -667,7 +666,7 @@ test("CPT-06.6 AC4: two offers of one article in the same pack are each named in
   expect(warnings).toEqual([]);
 });
 
-test("CPT-06.6 AC4: a supplier without an offer is deleted after a confirmation, and leaves the list", async ({
+test("CPT-06.6 AC4, rc5 entry 30: a supplier without an offer leaves the list at once behind the banner, without a question, and is deleted once the banner closes", async ({
   page,
 }) => {
   await openTheSuppliers(page, "deletion");
@@ -684,17 +683,18 @@ test("CPT-06.6 AC4: a supplier without an offer is deleted after a confirmation,
   );
 
   await page.getByRole("button", { name: "Supprimer le fournisseur" }).click();
-  await expect(dialog(page).getByRole("button", { name: "Annuler" })).toBeFocused();
-  await keepScreen(page);
-  await dialog(page).getByRole("button", { name: "Supprimer le fournisseur" }).click();
 
+  await expect(dialog(page)).toHaveCount(0);
   await expect(lineOf(page, "Épicerie exemple")).toHaveCount(0);
-  await expect(page.getByRole("status")).toHaveText(
-    "Le fournisseur « Épicerie exemple » est supprimé.",
-  );
+  await expect(banner(page)).toContainText("Fournisseur supprimé : Épicerie exemple.");
   await expect(lineOf(page, "Chocolatier exemple")).toBeFocused();
+  expect(deleted).toHaveLength(0);
+  await keepScreen(page);
+
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect.poll(() => deleted.length).toBe(1);
   await expect(page.getByText("6 fournisseurs")).toBeVisible();
-  expect(deleted).toHaveLength(1);
+  await expect(lineOf(page, "Épicerie exemple")).toHaveCount(0);
 });
 
 test("CPT-23.4: a supplier deleted while the core lists the suppliers again stays out of the list, though the read under way answers it", async ({
@@ -724,10 +724,11 @@ test("CPT-23.4: a supplier deleted while the core lists the suppliers again stay
   listing(page, [PACKAGING, WHOLESALER, DAIRY, MILL, GREENGROCER, renamed]);
   await lineOf(page, "Épicerie exemple").click();
   await page.getByRole("button", { name: "Supprimer le fournisseur" }).click();
-  await dialog(page).getByRole("button", { name: "Supprimer le fournisseur" }).click();
   await expect(lineOf(page, "Épicerie exemple")).toHaveCount(0);
   read.release();
   await read.handedBack();
+  await expect(lineOf(page, "Épicerie exemple")).toHaveCount(0);
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
   await expect(page.getByText("6 fournisseurs")).toBeVisible();
   await expect(names(page).last()).toHaveText("Torréfacteur exemple");
@@ -750,7 +751,7 @@ test("CPT-06.18: a supplier the core no longer has leaves the list when it is de
   );
 
   await page.getByRole("button", { name: "Supprimer le fournisseur" }).click();
-  await dialog(page).getByRole("button", { name: "Supprimer le fournisseur" }).click();
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
   await expect(lineOf(page, "Épicerie exemple")).toHaveCount(0);
   await expect(page.getByText("6 fournisseurs")).toBeVisible();
@@ -763,7 +764,6 @@ test("CPT-06.18: a deletion that does not reach the core says so, and the suppli
   failToReachCommand(page, { command: "deleteSupplier", arguments: [CHOCOLATIER.id] });
 
   await page.getByRole("button", { name: "Supprimer le fournisseur" }).click();
-  await dialog(page).getByRole("button", { name: "Supprimer le fournisseur" }).click();
 
   await expect(page.getByRole("alert")).toHaveText(
     "Comptoir ne répond pas. Vérifie ta connexion à Internet, puis réessaie.",
@@ -790,22 +790,38 @@ test("CPT-06.18: a change the core fails is said beside the field, and the list 
   await expect(names(page).first()).toHaveText("Chocolatier exemple");
 });
 
-test("CPT-06.6 AC4: a supplier whose deletion is cancelled is kept, and nothing is sent", async ({
+test("CPT-06.6 AC4, rc5 entry 30: Annuler on the banner of a supplier removed brings it back, and nothing is sent", async ({
   page,
 }) => {
   await openTheSuppliers(page, "deletion-cancelled");
-  const deleted = answerCommand(page, {
+  await lineOf(page, "Épicerie exemple").click();
+
+  await page.getByRole("button", { name: "Supprimer le fournisseur" }).click();
+  await expect(names(page)).toHaveCount(OF_THE_MOCKUP.length - 1);
+  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+
+  await expect(names(page)).toHaveCount(OF_THE_MOCKUP.length);
+  expect(commandsCalledBy(page)).not.toContain("delete_supplier");
+});
+
+test("rc5 entry 30: a supplier without an offer the core keeps once sent shows again, and the banner says why", async ({
+  page,
+}) => {
+  await openTheSuppliers(page, "deletion-refused-later");
+  await lineOf(page, "Épicerie exemple").click();
+  failCommand(page, {
     command: "deleteSupplier",
-    arguments: [CHOCOLATIER.id],
-    answer: null,
+    arguments: [GROCER.id],
+    refusal: { kind: "database", message: MESSAGE },
   });
 
   await page.getByRole("button", { name: "Supprimer le fournisseur" }).click();
-  await dialog(page).getByRole("button", { name: "Annuler" }).click();
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
-  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimé" })).toHaveText(
+    "Le fournisseur « Épicerie exemple » n'a pas été supprimé. La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+  );
   await expect(names(page)).toHaveCount(OF_THE_MOCKUP.length);
-  expect(deleted).toHaveLength(0);
 });
 
 test("when the core does not give the suppliers, the screen says so and asks again on demand", async ({

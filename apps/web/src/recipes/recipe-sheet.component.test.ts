@@ -7,6 +7,7 @@ import { answerCommand, commandsCalledBy, failCommand } from "../testing/command
 import { aRecipe, aStep } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
+import { roomAcross } from "../testing/geometry.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tart of the mockup (Prune A's `Recette-fiche`): the core is the test's,
@@ -68,14 +69,20 @@ const TART: ShownRecipeSheet = {
     {
       id: "00000000-0000-4000-8000-0000000008b4",
       type: "ingredient",
+      icon: "beurre",
       nameShown: "Beurre doux, pour les moules",
       quantityShown: "20 g",
+      offerShown: null,
+      offerTags: [],
     },
     {
       id: "00000000-0000-4000-8000-0000000008b5",
       type: "ingredient",
+      icon: "citron",
       nameShown: "Citron vert, zestes",
       quantityShown: "1 pièce",
+      offerShown: null,
+      offerTags: [],
     },
   ],
   ingredientsShown: "2 ingrédients",
@@ -134,8 +141,11 @@ const DOUGH: ShownRecipeSheet = {
     {
       id: "00000000-0000-4000-8000-0000000008c1",
       type: "ingredient",
+      icon: "farine",
       nameShown: "Farine T55",
       quantityShown: "475 g",
+      offerShown: null,
+      offerTags: [],
     },
   ],
   ingredientsShown: "1 ingrédient",
@@ -297,6 +307,101 @@ test("CPT-07.7 AC2: nothing on the sheet changes the recipe and no cost shows: n
   expect(commandsCalledBy(page)).not.toContain("read_recipe_cost");
 });
 
+test("Recette rc.5 A: an ingredient pinned on an offer says its supplier on the sheet, which the cook buys, in the place of its type", async ({
+  page,
+}) => {
+  const [butter, lime] = TART.ingredients;
+  if (butter === undefined || lime === undefined) {
+    throw new Error("The tart has two ingredients.");
+  }
+  await openTheSheet(page, "offer-pinned", {
+    ...TART,
+    ingredients: [{ ...butter, offerShown: "Crémerie exemple" }, lime],
+  });
+
+  await expect(toWeigh(page).getByRole("listitem")).toHaveText([
+    "Beurre doux, pour les moulesCrémerie exemple20 g",
+    "Citron vert, zestesIngrédient1 pièce",
+  ]);
+  await keepScreen(page);
+});
+
+test("Recette rc.5 A: the offer an ingredient is pinned on says its brand, range and label as tags under its supplier, its note kept on the page of the article", async ({
+  page,
+}) => {
+  const [butter, lime] = TART.ingredients;
+  if (butter === undefined || lime === undefined) {
+    throw new Error("The tart has two ingredients.");
+  }
+  await openTheSheet(page, "offer-tags", {
+    ...TART,
+    ingredients: [
+      {
+        ...butter,
+        offerShown: "Crémerie exemple",
+        offerTags: ["Marque exemple", "Baratte", "bio"],
+      },
+      lime,
+    ],
+  });
+
+  const pinned = toWeigh(page).getByRole("listitem").nth(0);
+  await expect(pinned.locator(".offer-tag")).toHaveText(["Marque exemple", "Baratte", "bio"]);
+  await expect(toWeigh(page).getByRole("listitem").nth(1).locator(".offer-tag")).toHaveCount(0);
+  // Under the supplier: lower than the title and the line of the supplier under it.
+  const [title, firstTag] = await Promise.all([
+    pinned.getByText("Beurre doux, pour les moules", { exact: true }).boundingBox(),
+    pinned.locator(".offer-tag").nth(0).boundingBox(),
+  ]);
+  expect(firstTag?.y).toBeGreaterThan((title?.y ?? 0) + 2 * (title?.height ?? 0));
+  await keepScreen(page);
+});
+
+test("Recette rc.5 J: an ingredient that asks a variant, or is pinned on an offer of one, is named with its variant on the sheet, as the core names it", async ({
+  page,
+}) => {
+  await openTheSheet(page, "variants", {
+    ...TART,
+    ingredients: [
+      {
+        id: "00000000-0000-4000-8000-0000000008b4",
+        type: "ingredient",
+        icon: "chocolat",
+        nameShown: "Chocolat noir 70 %, copeaux",
+        quantityShown: "40 g",
+        offerShown: "Épicerie fine exemple",
+        offerTags: ["Guanaja 70 %", "pistoles"],
+      },
+      {
+        id: "00000000-0000-4000-8000-0000000008b5",
+        type: "ingredient",
+        icon: "chocolat",
+        nameShown: "Chocolat noir 50 %, ganache",
+        quantityShown: "120 g",
+        offerShown: null,
+        offerTags: [],
+      },
+      {
+        id: "00000000-0000-4000-8000-0000000008b6",
+        type: "ingredient",
+        icon: "farine",
+        nameShown: "Farine, pour le fond",
+        quantityShown: "200 g",
+        offerShown: null,
+        offerTags: [],
+      },
+    ],
+    ingredientsShown: "3 ingrédients",
+  });
+
+  await expect(toWeigh(page).getByRole("listitem")).toHaveText([
+    "Chocolat noir 70 %, copeauxÉpicerie fine exempleGuanaja 70 %pistoles40 g",
+    "Chocolat noir 50 %, ganacheIngrédient120 g",
+    "Farine, pour le fondIngrédient200 g",
+  ]);
+  await keepScreen(page);
+});
+
 test("CPT-07.7 AC3: following the link of a base opens the sheet of that recipe", async ({
   page,
 }) => {
@@ -399,4 +504,73 @@ test("CPT-07.7: a sheet the core could not read says it failed", async ({ page }
   });
 
   await expect(page.getByText("La recette n'a pas pu être chargée.")).toBeVisible();
+});
+
+test("Recette rc.5, entry 24: Imprimer stands 12 points after the separator, as far as the mode switch before it", async ({
+  page,
+}) => {
+  await openTheSheet(page, "print-apart");
+
+  const actions = page.locator(".ui-toolbar-actions > *");
+
+  expect(await roomAcross(actions.nth(0), actions.nth(1))).toBe(12);
+  expect(await roomAcross(actions.nth(1), actions.nth(2))).toBe(12);
+});
+
+test("Recette rc.5, entry 6: what to weigh shows each article's own icon", async ({ page }) => {
+  await openTheSheet(page, "article-icons");
+
+  const icons = toWeigh(page).locator(".ui-badge [data-icon]");
+  await expect(icons).toHaveCount(2);
+  expect(
+    await icons.evaluateAll((all) => all.map((icon) => icon.getAttribute("data-icon"))),
+  ).toEqual(["beurre", "citron"]);
+});
+
+test("Recette rc.5, entry 23: going from the sheet to the editing and back, the toolbar keeps the name and the badge of the recipe in their place, and the sidebar its categories", async ({
+  page,
+}) => {
+  await openTheSheet(page, "no-flash");
+  const editing = aRecipe().withId(TART_ID).inCategory(TARTS).build();
+  answerTheRecipePage(page, {
+    recipe: editing,
+    cost: aRecipeCost().of(editing).build(),
+    categories: [TARTS, BASES],
+  });
+  const title = page.locator(".ui-toolbar .ui-toolbar-title").first();
+  const badge = page.locator(".ui-toolbar .ui-badge").first();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART.name);
+  const onTheSheet = { title: await title.boundingBox(), badge: await badge.boundingBox() };
+  // Every title of the toolbar and every sidebar the page draws from now on, change by change: the
+  // name is the heading on the sheet and the value of its field in editing.
+  await page.evaluate(() => {
+    const titles: string[] = [];
+    const sidebars: string[] = [];
+    const seen = { titles, sidebars };
+    Reflect.set(window, "seen", seen);
+    new MutationObserver(() => {
+      const title = document.querySelector(".ui-toolbar-title");
+      const field = title?.querySelector("input");
+      seen.titles.push(
+        field === null || field === undefined ? (title?.textContent ?? "") : field.value,
+      );
+      seen.sidebars.push(document.querySelector("nav")?.textContent ?? "");
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+
+  await modeSwitch(page).getByRole("radio", { name: "Édition" }).click();
+  await expect(page.getByRole("textbox", { name: "Nom de la recette" })).toBeVisible();
+  const inEditing = { title: await title.boundingBox(), badge: await badge.boundingBox() };
+  await modeSwitch(page).getByRole("radio", { name: "Fiche technique" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART.name);
+
+  const seen: { titles: string[]; sidebars: string[] } = await page.evaluate(() =>
+    Reflect.get(window, "seen"),
+  );
+  expect(seen.titles.filter((title) => !title.includes(TART.name))).toEqual([]);
+  expect(seen.sidebars.filter((sidebar) => !sidebar.includes(TARTS.name))).toEqual([]);
+  expect(inEditing.badge).toEqual(onTheSheet.badge);
+  expect(inEditing.title?.x).toBe(onTheSheet.title?.x);
+  // The field of the name keeps the room of its underline: a point at most.
+  expect(Math.abs((inEditing.title?.y ?? 0) - (onTheSheet.title?.y ?? 0))).toBeLessThanOrEqual(1);
 });

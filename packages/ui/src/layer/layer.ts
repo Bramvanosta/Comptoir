@@ -18,6 +18,10 @@ import {
   useLayoutEffect,
   useState,
 } from "react";
+/** The columns of the frame that scroll on their own, the window never scrolling under them. */
+function scrollingColumnsOf(document: Document): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>(".ui-main"));
+}
 
 /**
  * The layer of the popups of `packages/ui`: what a dialog, a popover, a menu, a select and an
@@ -505,7 +509,9 @@ export function useLayer({
           isPressOutsideLet: hasPressOutside,
         })
       : undefined;
-    const releaseScroll = isModal ? holdScroll<HTMLElement>(popup.ownerDocument) : undefined;
+    const releaseScroll = isModal
+      ? holdScroll<HTMLElement>(popup.ownerDocument, scrollingColumnsOf(popup.ownerDocument))
+      : undefined;
     if (isFocusToMove && unplace === undefined) {
       moveFocusIn();
     }

@@ -16,6 +16,7 @@ mod icons;
 mod journal;
 mod menus;
 mod offers;
+mod old_prices;
 mod photo_reading;
 mod purchase_prices;
 mod quantity;
@@ -29,6 +30,7 @@ mod sidebar;
 mod steps;
 mod suppliers;
 mod updates;
+mod variants;
 
 pub use about::About;
 pub use appearance::{Appearance, AppearanceSetting};
@@ -40,7 +42,7 @@ pub use articles::{
     ShownArticle, ShownArticles, ShownPreferredOffer, ShownUnitPrice, ShownWeight,
     UsesAsAnIngredient, UsesOfAnArticle,
 };
-pub use assistant::AssistantSettings;
+pub use assistant::{AssistantSettings, ReadingsOfTheMonth};
 pub use categories::{
     Categories, Category, CategoryChange, CategoryColour, CategoryCreation, CategoryMove,
     CategoryNameAlreadyUsed, CategoryWithRecipes, RecipesByCategory,
@@ -49,10 +51,11 @@ pub use component_proposals::{
     ComponentProposal, ComponentProposals, IngredientProposal, RecipeProposal,
 };
 pub use costs::{
-    ConversionMissing, ConversionMissingReason, CostLine, CostLineOnItsPage, CostUnitPrice,
-    Missing, MissingIngredientLine, MissingItem, MissingLineOnItsPage, MissingOfALine,
-    MissingOnItsPage, MissingPrice, NestedRecipeLine, PricedIngredientLine, PricedLineOnItsPage,
-    RecipeCost, RecipeCostOnItsPage, RecipeCosts, ShareOfALine,
+    ConversionMissing, ConversionMissingReason, CostLine, CostLineOnItsPage, CostPart,
+    CostUnitPrice, DatedPrice, DatedPriceOnItsPage, Missing, MissingIngredientLine, MissingItem,
+    MissingLineOnItsPage, MissingOfALine, MissingOnItsPage, MissingPrice, NestedRecipeLine,
+    PricedIngredientLine, PricedLineOnItsPage, RecipeCost, RecipeCostOnItsPage, RecipeCosts,
+    ShareOfALine,
 };
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
 pub use exports::LastExportShown;
@@ -64,20 +67,22 @@ pub use journal::{
 };
 pub use menus::{CategoryOffered, RecipeCardMenu, ScreenAction};
 pub use offers::{
-    CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDifference,
-    OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice, ShownOffer,
-    ShownOffers,
+    CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDetails, OfferDifference,
+    OfferWithItsUnitPrice, OffersAndVariantsOfArticle, OffersWithTheirUnitPrices,
+    PreferredOfferChoice, ShownOffer, ShownOffers,
 };
+pub use old_prices::OldPriceSetting;
 pub use photo_reading::{FailureShown, PhotoGiven, PhotoReading, ReadingFailureKind, ReadingPhoto};
 pub use purchase_prices::{
-    DateAlreadyPriced, OfferPurchasePrices, PriceStanding, PurchasePrice, PurchasePriceAddition,
-    PurchasePriceCorrection, ShownPurchasePrice, ShownPurchasePrices,
+    DateAlreadyPriced, MarkOfTheAxis, OfferPurchasePrices, PriceChange, PriceStanding,
+    PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection, ShownPurchasePrice,
+    ShownPurchasePrices,
 };
 pub use quantity::{Dimension, Quantity, Ratio, TypedQuantity, Unit};
 pub use reading::{InvalidInput, TypedRefusal};
 pub(crate) use reading::{given, present};
 pub use recipe_draft::{
-    ArticleCreatedFromDraft, DraftAppliance, DraftContent, DraftCreation, DraftLine,
+    ArticleCreatedFromDraft, DraftAppliance, DraftCategory, DraftContent, DraftCreation, DraftLine,
     DraftLineCreation, DraftLineKept, DraftStep, DraftStepCreation, DraftYield,
     RecipeCreatedFromDraft, RecipeDraft, ReviewReason,
 };
@@ -106,3 +111,4 @@ pub use suppliers::{
     SupplierCreation, SupplierInUse, SupplierNameAlreadyUsed, Suppliers,
 };
 pub use updates::{ReadyUpdate, UpdateStatusShown, UpdatesShown};
+pub use variants::{ShownVariant, Variant, VariantAddition, VariantChange, VariantsCreation};

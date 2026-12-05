@@ -927,6 +927,7 @@ pub async fn deletes_an_offer_with_its_prices_from_the_latest_then_the_offer_and
 
     let ports = DeleteOfferPorts {
         writes: harness.unit(),
+        uses: harness.uses(),
     };
     let request = DeleteOfferRequest {
         id: kept.other_offer,

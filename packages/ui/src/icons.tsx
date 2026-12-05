@@ -102,8 +102,16 @@ export const SettingsIcon = iconOf("settings");
 export const SnowflakeIcon = iconOf("snowflake");
 /** What chooses an image from the files of the Mac. */
 export const ImageIcon = iconOf("image");
+/** What the reading of a photo proposed in the place of what the sheet writes. */
+export const SparklesIcon = iconOf("sparkles");
 /** What turns in a busy button. */
 export const SpinnerIcon = iconOf("loader-circle");
+/** An offer chosen on a line of a recipe, which the line keeps in the place of the preferred one. */
+export const LockIcon = iconOf("lock");
+/** A price grown old: older than the days the station sets. */
+export const ClockIcon = iconOf("clock");
+/** A page of the web, which a link opens in the browser. */
+export const GlobeIcon = iconOf("globe");
 /** What renames. */
 export const PencilIcon = iconOf("pencil");
 /** Packaging. */

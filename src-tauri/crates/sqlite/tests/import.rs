@@ -8,13 +8,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use comptoir_assistant::ReadingLedger;
+use comptoir_assistant::testing::contract::a_reading;
 use comptoir_journal::testing::FixedClock;
 use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{IdsInOrder, TheseIds};
 use comptoir_journal::{Actor, ChangeRecorder, Entries, Outcome, StationId, WriteUnit};
 use comptoir_kernel::{Amount, Quantity, Unit};
 use comptoir_purchasing::testing::contract::{an_example_write, example_id};
-use comptoir_purchasing::testing::{a_purchase_price, a_supplier, an_article, an_offer};
+use comptoir_purchasing::testing::{a_purchase_price, a_supplier, a_variant, an_article, an_offer};
 use comptoir_purchasing::{
     ArticleRepository, OfferRepository, PurchasePriceRepository, SupplierRepository,
 };
@@ -47,8 +49,8 @@ fn fixture(name: &str) -> PathBuf {
 
 /// A database with data: two articles, a supplier, an offer and its price, a category, a recipe in
 /// it with an ingredient, a step and a nested recipe, each written in a unit with its entry, most
-/// on the example station and one on another; its own station `EXPORTED_STATION`, made unless
-/// `without_station`.
+/// on the example station and one on another; a reading by AI, which has no entry; its own station
+/// `EXPORTED_STATION`, made unless `without_station`.
 async fn a_station_with_data(without_station: bool) -> TestDatabase {
     let database = TestDatabase::new().await;
     // One generator for both units, so that their entries never share an identifier.
@@ -98,7 +100,24 @@ async fn a_station_with_data(without_station: bool) -> TestDatabase {
             .with_id(example_id(0x2208).into())
             .of_offer(offer.into())
             .of(Amount::of_cents(1250));
-        stores.add_purchase_price(&price.build()).await.map(|_| ())
+        stores.add_purchase_price(&price.build()).await?;
+        // The honey has two variants: its offer is the preferred one of the first, which is the
+        // variant for the article; a line of the base asks for the second.
+        let honey = example_id(0x2207);
+        for (id, name) in [(0x220c, "Acacia exemple"), (0x220d, "Lavande exemple")] {
+            let variant = a_variant()
+                .with_id(example_id(id).into())
+                .of_article(honey.into())
+                .named(name);
+            stores.add_variant(&variant.build()).await?;
+        }
+        let of_honey = an_offer()
+            .with_id(example_id(0x220e).into())
+            .of_article(honey.into())
+            .from_supplier(supplier.into())
+            .preferred()
+            .of_variant(example_id(0x220c).into(), true);
+        stores.add_offer(&of_honey.build()).await
     })
     .await;
     written(&here, async |stores: &mut SqliteStores| {
@@ -121,6 +140,13 @@ async fn a_station_with_data(without_station: bool) -> TestDatabase {
             .of(flour.into())
             .build();
         stores.add_component(base.into(), &ingredient).await?;
+        let of_a_variant = a_component()
+            .with_id(example_id(0x220f).into())
+            .of(example_id(0x2207).into())
+            .asking_for(example_id(0x220d).into())
+            .at(2)
+            .build();
+        stores.add_component(base.into(), &of_a_variant).await?;
         let nested = a_component()
             .with_id(example_id(0x220a).into())
             .nesting(base.into())
@@ -131,6 +157,11 @@ async fn a_station_with_data(without_station: bool) -> TestDatabase {
         stores.add_step(tart.into(), &step).await
     })
     .await;
+    // A reading by AI, which no entry of the journal goes with.
+    comptoir_sqlite::SqliteReadingLedger::on(database.database())
+        .keep_reading(&a_reading(0x2210, "2026-01-14T08:30:00.123456789Z"))
+        .await
+        .expect("the reading");
     if !without_station {
         database
             .database()
@@ -343,13 +374,15 @@ async fn ac1_the_station_holds_every_row_of_the_export_its_station_and_the_stati
     assert_eq!(
         counts,
         [
+            ("ai_reading", 1),
             ("article", 2),
+            ("article_variant", 2),
             ("category", 1),
             ("change_entry", 4),
-            ("offer", 1),
+            ("offer", 2),
             ("purchase_price", 1),
             ("recipe", 2),
-            ("recipe_component", 2),
+            ("recipe_component", 3),
             ("recipe_step", 1),
             ("supplier", 1),
         ]

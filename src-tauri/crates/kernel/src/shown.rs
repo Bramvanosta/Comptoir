@@ -292,6 +292,29 @@ fn is_plural(value: &Ratio) -> bool {
     Rounded::of(value, QUANTITY_DECIMALS).whole() >= BigInt::from(2)
 }
 
+/// A number of pieces followed by the noun of a piece, as the recipe names it, typed in the
+/// plural: in the singular for a value French writes so, its first word without its final s or x
+/// (`1 pièce`, `1,5 part`, `12 pièces`), a rule that misses the nouns whose singular ends so
+/// (`1 entremet` for `entremets`) and the words after the first, as decided by Bram on 2026-12-05.
+pub fn shown_with_its_noun(value: &Ratio, noun: &str) -> String {
+    let shown = shown_quantity_value(value);
+    if is_plural(value) {
+        return format!("{shown} {noun}");
+    }
+    let (first, rest) = noun
+        .split_once(' ')
+        .map_or((noun, None), |(f, r)| (f, Some(r)));
+    let singular = first
+        .strip_suffix('s')
+        .or_else(|| first.strip_suffix('x'))
+        .filter(|kept| !kept.is_empty())
+        .unwrap_or(first);
+    match rest {
+        Some(rest) => format!("{shown} {singular} {rest}"),
+        None => format!("{shown} {singular}"),
+    }
+}
+
 /// The word of a unit after a value, in the plural or not: `kg`, `pièce`, `pièces`.
 fn word_of(unit: Unit, plural: bool) -> &'static str {
     match unit {
@@ -423,6 +446,17 @@ pub fn shown_day(day: &CalendarDay) -> String {
 /// year is not beside it, the day is said whole too.
 pub fn shown_day_of_the_year(day: &CalendarDay) -> String {
     format!("{} {}", day.day(), month_of(day))
+}
+
+/// The month of a day alone, as the axis of a curve marks it: `mars`, `févr.`.
+pub fn shown_month(day: &CalendarDay) -> &'static str {
+    month_of(day)
+}
+
+/// The month of a day and its year, as the axis of a curve marks the first month it shows of a
+/// year: `mars 2026`, `févr. 2026`.
+pub fn shown_month_of_the_year(day: &CalendarDay) -> String {
+    format!("{} {}", month_of(day), day.year())
 }
 
 /// A day of the calendar as a line of a list writes it beside a figure: without its year when it

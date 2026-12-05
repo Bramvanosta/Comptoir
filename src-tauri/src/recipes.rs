@@ -15,17 +15,17 @@ use comptoir_journal::{Actor, ChangeRecorder, Source, StationId, WriteUnit};
 use comptoir_kernel::{Clock, IdGenerator};
 use comptoir_purchasing::{ArticlesByIdentifier, ArticlesKeptFromDeletion};
 use comptoir_recipes::{
-    Article, ArticleId, ArticleType, CategoryReading, CategoryRepository, Ingredient,
-    IngredientReading, Ingredients, RecipeAndWhatItHolds, RecipeAndWhatItHoldsReading, RecipeId,
-    RecipeReading, RecipeRepository, article_ids_of, nested_recipe_ids_of,
+    Article, ArticleId, ArticleType, ArticleVariant, CategoryReading, CategoryRepository,
+    Ingredient, IngredientReading, Ingredients, RecipeAndWhatItHolds, RecipeAndWhatItHoldsReading,
+    RecipeId, RecipeReading, RecipeRepository, article_ids_of, nested_recipe_ids_of,
 };
 use comptoir_sqlite::{Database, SqliteReadUnit, SqliteStores, SqliteWriteUnit};
 use uuid::Uuid;
 
 use crate::purchasing::SqliteFailure;
 
-/// An article of Purchasing as a recipe reads it: its identifier, its name as it is written, its
-/// type and the unit it is dosed in.
+/// An article of Purchasing as a recipe reads it, without its variants: its identifier, its name
+/// as it is written, its type, the unit it is dosed in and its icon.
 pub(crate) fn as_recipes_read_it(article: &comptoir_purchasing::Article) -> Article {
     let r#type = match article.article_type() {
         comptoir_purchasing::ArticleType::Ingredient => ArticleType::Ingredient,
@@ -37,6 +37,8 @@ pub(crate) fn as_recipes_read_it(article: &comptoir_purchasing::Article) -> Arti
         name: article.name().value().to_string(),
         r#type,
         unit: article.unit(),
+        icon: article.icon(),
+        variants: Vec::new(),
     }
 }
 
@@ -50,14 +52,37 @@ fn article_not_kept(id: ArticleId) -> SqliteFailure {
     SqliteFailure::Decode(format!("the article {id} of a component is not kept").into())
 }
 
-/// The ingredients of the components asked, from the articles of Purchasing found for them: each
-/// once, or the failure of the first asked that no article answers, which only a store kept
-/// corrupted meets.
+/// An article of Purchasing as a recipe reads it, with those of the variants given that are its
+/// own.
+fn with_its_variants(
+    article: &comptoir_purchasing::Article,
+    variants: &[comptoir_purchasing::Variant],
+) -> Article {
+    Article {
+        variants: variants
+            .iter()
+            .filter(|variant| variant.article_id() == article.id())
+            .map(|variant| ArticleVariant {
+                id: Uuid::from(variant.id()).into(),
+                name: variant.name().value().to_string(),
+            })
+            .collect(),
+        ..as_recipes_read_it(article)
+    }
+}
+
+/// The ingredients of the components asked, from the articles of Purchasing found for them and
+/// their variants: each once, or the failure of the first asked that no article answers, which
+/// only a store kept corrupted meets.
 fn ingredients_of(
     ids: &[ArticleId],
     found: &[comptoir_purchasing::Article],
+    variants: &[comptoir_purchasing::Variant],
 ) -> Result<Vec<Ingredient>, SqliteFailure> {
-    let read: Vec<Article> = found.iter().map(as_recipes_read_it).collect();
+    let read: Vec<Article> = found
+        .iter()
+        .map(|article| with_its_variants(article, variants))
+        .collect();
     if let Some(&missing) = ids.iter().find(|id| !read.iter().any(|a| a.id == **id)) {
         return Err(article_not_kept(missing));
     }
@@ -83,7 +108,10 @@ impl IngredientsOfPurchasing {
         let asked: Vec<_> = ids.iter().copied().map(in_purchasing).collect();
         let found =
             ArticlesKeptFromDeletion::find_articles_kept_from_deletion(stores, &asked).await?;
-        ingredients_of(ids, &found)
+        let variants =
+            ArticlesKeptFromDeletion::find_variants_of_articles_kept_from_deletion(stores, &asked)
+                .await?;
+        ingredients_of(ids, &found, &variants)
     }
 }
 
@@ -98,7 +126,15 @@ impl Ingredients<SqliteStores> for IngredientsOfPurchasing {
         let found =
             ArticlesKeptFromDeletion::find_article_kept_from_deletion(stores, in_purchasing(id))
                 .await?;
-        Ok(found.as_ref().map(as_recipes_read_it))
+        let Some(found) = found else {
+            return Ok(None);
+        };
+        let variants = ArticlesKeptFromDeletion::find_variants_of_articles_kept_from_deletion(
+            stores,
+            &[in_purchasing(id)],
+        )
+        .await?;
+        Ok(Some(with_its_variants(&found, &variants)))
     }
 
     async fn article_of_component(
@@ -108,6 +144,36 @@ impl Ingredients<SqliteStores> for IngredientsOfPurchasing {
     ) -> Result<Article, SqliteFailure> {
         let found = self.find_article_kept_from_deletion(stores, id).await?;
         found.ok_or_else(|| article_not_kept(id))
+    }
+
+    async fn offer_of_article_kept_from_deletion(
+        &self,
+        stores: &mut SqliteStores,
+        article_id: ArticleId,
+        offer_id: comptoir_recipes::OfferId,
+    ) -> Result<bool, SqliteFailure> {
+        let offer_id: comptoir_purchasing::OfferId = Uuid::from(offer_id).into();
+        ArticlesKeptFromDeletion::is_offer_of_article_kept_from_deletion(
+            stores,
+            in_purchasing(article_id),
+            offer_id,
+        )
+        .await
+    }
+
+    async fn variant_of_article_kept_from_deletion(
+        &self,
+        stores: &mut SqliteStores,
+        article_id: ArticleId,
+        variant_id: comptoir_recipes::VariantId,
+    ) -> Result<bool, SqliteFailure> {
+        let variant_id: comptoir_purchasing::VariantId = Uuid::from(variant_id).into();
+        ArticlesKeptFromDeletion::is_variant_of_article_kept_from_deletion(
+            stores,
+            in_purchasing(article_id),
+            variant_id,
+        )
+        .await
     }
 }
 
@@ -135,14 +201,15 @@ where
     ) -> Result<Vec<Ingredient>, SqliteFailure> {
         let asked: Vec<_> = ids.iter().copied().map(in_purchasing).collect();
         let found = self.articles.find_articles_by_ids(&asked).await?;
-        ingredients_of(ids, &found)
+        let variants = self.articles.find_variants_of_articles(&asked).await?;
+        ingredients_of(ids, &found, &variants)
     }
 }
 
 /// What a recipe is read with, through the stores of one read transaction: the recipe with its
 /// components (one statement) and its steps (one), the articles its ingredients are of, as
-/// Recipes reads them (`IngredientsOfPurchasing`, one), and the recipes its components nest (one),
-/// each once: four statements whatever the number of its components. Read through `stores` alone,
+/// Recipes reads them with their variants (`IngredientsOfPurchasing`, two), and the recipes its
+/// components nest (one), each once: five statements whatever the number of its components. Read through `stores` alone,
 /// so that it sees the database as it was at the first read of the transaction.
 pub async fn recipe_and_what_it_holds_in(
     stores: &mut SqliteStores,

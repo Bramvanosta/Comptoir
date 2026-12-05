@@ -1,30 +1,16 @@
-import {
-  ColumnAlign,
-  hueOfIcon,
-  iconOfKey,
-  NameCell,
-  PriceCell,
-  Rate,
-  RateTone,
-  RowText,
-  Table,
-} from "@comptoir/ui";
+import { ColumnAlign, NameCell, PriceCell, Rate, RateTone, RowText, Table } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShownArticle } from "../api/bindings.ts";
-import { TYPE_SHOWN } from "./article-types.ts";
+import { badgeOfArticle, TYPE_SHOWN } from "./article-types.ts";
+import { isOld } from "./old-prices.ts";
 import { REASONS } from "./unit-price-reasons.ts";
-
-/** The badge of an article: its own icon in the hue the catalogue gives it, or its type's. */
-export function badgeOfArticle(article: { readonly type: ShownArticle["type"]; icon: string }) {
-  const { colour, icon } = TYPE_SHOWN[article.type];
-  return { colour: hueOfIcon(article.icon, colour), icon: iconOfKey(article.icon, icon) };
-}
 
 /**
  * The preferred offer of an article: its supplier, then its pack under it, its size written by the
- * core, `plaque de 1 kg`; or, without an offer, why it has no price.
+ * core, `plaque de 1 kg`, after the name of its variant for an article with variants, `64 %,
+ * sachet de 1 kg`; or, without an offer, why it has no price.
  */
 function offerCell(t: TFunction, { preferredOffer, unitPrice }: ShownArticle): ReactNode {
   if (preferredOffer === null) {
@@ -32,25 +18,41 @@ function offerCell(t: TFunction, { preferredOffer, unitPrice }: ShownArticle): R
       <Rate tone={RateTone.Warn}>{t(REASONS[unitPrice.reason])}</Rate>
     );
   }
-  const { supplierName, packName, packSize } = preferredOffer;
+  const { supplierName, packName, packSize, variantName } = preferredOffer;
   const pack =
     packName === null
       ? packSize
       : t("purchasing.articles.namedPack", { name: packName, size: packSize });
-  return <RowText title={supplierName} subtitle={pack} />;
+  return (
+    <RowText
+      title={supplierName}
+      subtitle={
+        variantName === null
+          ? pack
+          : t("purchasing.articles.ofItsVariant", { variant: variantName, pack })
+      }
+    />
+  );
 }
 
 /**
  * The unit price of an article: its amount, its unit and the day it holds since; or, for an
  * article with an offer and no price, why.
  */
-function priceCell(t: TFunction, { preferredOffer, unitPrice }: ShownArticle): ReactNode {
+function priceCell(
+  t: TFunction,
+  { preferredOffer, unitPrice }: ShownArticle,
+  oldAfter: number,
+): ReactNode {
   if (unitPrice.outcome === "priced") {
+    const since = isOld(unitPrice.daysOld, oldAfter)
+      ? "purchasing.articles.sinceOld"
+      : "purchasing.articles.since";
     return (
       <PriceCell
         price={unitPrice.amountShown}
         unit={unitPrice.referenceUnitShown}
-        since={t("purchasing.articles.since", { day: unitPrice.sinceBeside })}
+        since={t(since, { day: unitPrice.sinceBeside })}
       />
     );
   }
@@ -61,26 +63,33 @@ function priceCell(t: TFunction, { preferredOffer, unitPrice }: ShownArticle): R
 
 /**
  * The articles in Prune A's `Table`, those without a price first as the core orders them: each with
- * its icon, its name, its type and how many offers it has when it has more than one, its preferred
+ * its icon, its name, its type and how many variants it has, or how many offers when it has more
+ * than one, its preferred
  * offer and its unit price with the day it holds since. The row of the article in the inspector is
  * selected; a row chosen, by the pointer or the arrows, opens its article there.
  */
 export function ArticlesTable({
   articles,
   selected,
+  oldAfter,
   onSelect,
 }: {
   readonly articles: readonly ShownArticle[];
   readonly selected: string | undefined;
+  /** The number of days after which a price is old, said "ancien" under it. */
+  readonly oldAfter: number;
   readonly onSelect: (id: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const rows = articles.map((article) => {
     const type = t(TYPE_SHOWN[article.type].label);
+    // An article with variants says how many it has, rather than its offers.
+    const counted =
+      article.variantsShown ?? (article.offerCount > 1 ? article.offersShown : undefined);
     const kind =
-      article.offerCount > 1
-        ? t("purchasing.articles.typeAndOffers", { type, offers: article.offersShown })
-        : type;
+      counted === undefined
+        ? type
+        : t("purchasing.articles.typeAndOffers", { type, offers: counted });
     return {
       id: article.id,
       cells: [
@@ -91,7 +100,7 @@ export function ArticlesTable({
           subtitle={kind}
         />,
         offerCell(t, article),
-        priceCell(t, article),
+        priceCell(t, article, oldAfter),
       ],
     };
   });

@@ -9,7 +9,8 @@ use comptoir_assistant::{
     ApiKey, KeyCheck, KeyCheckFailure, KeyStore, PhotoPreparation, PhotoUnreadable, PreparedPhoto,
 };
 use comptoir_recipes::{
-    LineAsRead, NamesKnown, PhotoShows, ReadingFailure, RecipeSheetReading, SheetAsRead, StepAsRead,
+    ApplianceAsRead, LineAsRead, NamesKnown, PhotoShows, ReadAndProposed, ReadingFailure,
+    RecipeSheetReading, SheetAsRead, StepAsRead, TimeAsRead,
 };
 
 /// What a fictional key holds for the check of the journeys to refuse it.
@@ -94,51 +95,98 @@ impl RecipeSheetReading for JourneysSheetReading {
     }
 }
 
-/// The sheet of the mockup as a reading writes it: eight lines, two of them to review, and four
-/// steps (examples, fictional).
+/// The sheet of the mockup as a reading reads it: eight lines, two of them to review, the names
+/// proposed with their capital, and four steps, written short on the sheet and proposed as
+/// sentences, their times sorted (examples, fictional).
 pub fn the_cake_of_the_mockup() -> SheetAsRead {
-    let line = |written: &str, quantity: &str, unit: &str, name: &str, note: Option<&str>| {
-        let given = |text: &str| (!text.is_empty()).then(|| text.to_string());
-        LineAsRead {
-            written: written.to_string(),
-            quantity: given(quantity),
-            unit: given(unit),
-            name: given(name),
-            note: note.map(str::to_string),
-            is_legible: true,
-        }
+    let line =
+        |written: &str, quantity: &str, unit: &str, name: (&str, &str), note: Option<&str>| {
+            let given = |text: &str| (!text.is_empty()).then(|| text.to_string());
+            LineAsRead {
+                written: written.to_string(),
+                quantity: given(quantity),
+                unit: given(unit),
+                name: ReadAndProposed {
+                    written: given(name.0),
+                    proposed: given(name.1),
+                },
+                note: note.map(str::to_string),
+                is_legible: true,
+            }
+        };
+    let time = |written: &str, minutes: i64| TimeAsRead {
+        written: written.to_string(),
+        minutes,
     };
-    let step = |text: &str, times: &[&str]| StepAsRead {
-        text: text.to_string(),
-        times: times.iter().map(ToString::to_string).collect(),
-    };
-    let mut illegible = line("1 pinc… s…", "", "", "", None);
+    let mut illegible = line("1 pinc… s…", "", "", ("", ""), None);
     illegible.is_legible = false;
     SheetAsRead {
         shows: PhotoShows::ARecipe,
-        name: Some("Cake citron pavot".to_string()),
+        name: ReadAndProposed::proposing("Cake citron pavot (2 cakes)", "Cake citron pavot"),
         r#yield: Some("Pour 2 cakes".to_string()),
+        category: Some("Biscuits".to_string()),
         lines: vec![
-            line("250 g farine", "250", "g", "farine", None),
-            line("200 g sucre", "200", "g", "sucre", None),
-            line("150 g beurre fondu", "150", "g", "beurre", Some("fondu")),
-            line("4 oeufs", "4", "", "oeufs", None),
-            line("zestes 2 citrons", "2", "", "citron jaune", Some("zestes")),
-            line("20 g pavot", "20", "g", "graines de pavot", None),
-            line("1 sachet levure", "1", "sachet", "levure chimique", None),
+            line("250 g farine", "250", "g", ("farine", "Farine T55"), None),
+            line("200 g sucre", "200", "g", ("sucre", "Sucre semoule"), None),
+            line(
+                "150 g beurre fondu",
+                "150",
+                "g",
+                ("beurre", "Beurre doux"),
+                Some("fondu"),
+            ),
+            line("4 oeufs", "4", "", ("oeufs", "Oeufs entiers"), None),
+            line(
+                "zestes 2 citrons",
+                "2",
+                "",
+                ("citrons", "Citron jaune"),
+                Some("zestes"),
+            ),
+            line("20 g pavot", "20", "g", ("pavot", "Graines de pavot"), None),
+            line(
+                "1 sachet levure",
+                "1",
+                "sachet",
+                ("levure", "Levure chimique"),
+                None,
+            ),
             illegible,
         ],
         steps: vec![
-            step(
-                "Blanchir les oeufs et le sucre, ajouter les zestes.",
-                &["10 min"],
-            ),
-            step(
-                "Ajouter la farine, la levure et le pavot, puis le beurre fondu.",
-                &["10 min"],
-            ),
-            step("Cuire à 165 °C.", &["45 min four ventilé"]),
-            step("Imbiber de sirop de citron à la sortie du four.", &[]),
+            StepAsRead {
+                text: ReadAndProposed::proposing(
+                    "blanchir oeufs + sucre, zestes 10 min",
+                    "Blanchir les oeufs et le sucre, ajouter les zestes.",
+                ),
+                working: Some(time("10 min", 10)),
+                ..StepAsRead::default()
+            },
+            StepAsRead {
+                text: ReadAndProposed::proposing(
+                    "farine, levure, pavot puis beurre 10 min",
+                    "Ajouter la farine, la levure et le pavot, puis le beurre fondu.",
+                ),
+                working: Some(time("10 min", 10)),
+                ..StepAsRead::default()
+            },
+            StepAsRead {
+                text: ReadAndProposed::proposing(
+                    "cuire 45 min à 165, four ventilé",
+                    "Cuire à 165 °C.",
+                ),
+                appliance: Some(ApplianceAsRead {
+                    name: "Four ventilé".to_string(),
+                    time: time("45 min", 45),
+                }),
+                ..StepAsRead::default()
+            },
+            StepAsRead {
+                text: ReadAndProposed::as_written(
+                    "Imbiber de sirop de citron à la sortie du four.",
+                ),
+                ..StepAsRead::default()
+            },
         ],
     }
 }

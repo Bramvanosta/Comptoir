@@ -9,7 +9,7 @@ import type {
 
 type Named = { readonly id: string; readonly name: string };
 /** An article as a component names it: its identifier, its name and the unit it is dosed in. */
-export type ArticleOfAComponent = Named & { readonly unit: Unit };
+export type ArticleOfAComponent = Named & { readonly unit: Unit; readonly icon?: string };
 /** A recipe as a component nests it: its identifier, its name and its yield. */
 export type NestedRecipe = Named &
   Pick<NestedByTheCore, "yield" | "yieldNoun"> &
@@ -33,6 +33,10 @@ const EXAMPLE_COMPONENT_ID = "00000000-0000-4000-8000-0000000008";
 type Extras = {
   readonly note?: string;
   readonly lossValue?: string;
+  /** The offer the ingredient is pinned on, none for the preferred one. */
+  readonly offerId?: string;
+  /** The variant of its article the ingredient asks for, by its name, none for any. */
+  readonly variant?: Named;
   readonly type?: ArticleType;
   readonly category?: { readonly id: string };
   readonly canNudgeDown?: boolean;
@@ -98,12 +102,19 @@ class RecipeBuilder {
     return this.#with({
       id: this.#nextComponentId(),
       kind: "ingredient",
-      ingredient: { id: article.id, name: article.name, unit: article.unit },
+      ingredient: {
+        id: article.id,
+        name: article.name,
+        unit: article.unit,
+        icon: article.icon ?? "wheat",
+      },
       type: extras.type ?? "ingredient",
       quantity: lineQuantity(quantity),
       canNudgeDown: extras.canNudgeDown ?? true,
       note: extras.note ?? null,
       lossValue: extras.lossValue ?? null,
+      offerId: extras.offerId ?? null,
+      variant: extras.variant ?? null,
     });
   }
 

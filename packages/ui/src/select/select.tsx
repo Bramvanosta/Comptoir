@@ -1,6 +1,7 @@
 import {
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
   type Ref,
   useCallback,
   useEffect,
@@ -27,7 +28,8 @@ export type SelectProps = Requirement & {
   /** A select named for assistive technology alone, where the screen shows what it is for. */
   readonly isLabelHidden?: boolean;
   readonly options: readonly SelectOption[];
-  readonly hint?: string;
+  /** What is said under the select: a text, or a text with a mark before it. */
+  readonly hint?: ReactNode;
   /** Why the choice is refused: its presence makes the select invalid. */
   readonly error?: string;
   readonly name?: string;

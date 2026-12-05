@@ -13,7 +13,7 @@ use comptoir_kernel::Unit;
 use comptoir_lib::commands::{
     add_offer_inner, add_purchase_price_inner, change_offer_inner, choose_preferred_offer_inner,
     create_article_inner, create_supplier_inner, delete_offer_inner, list_offers_of_article_inner,
-    list_shown_offers_of_article_inner, read_article_inner,
+    list_shown_offers_of_article_inner, product_page_of_offer_inner, read_article_inner,
 };
 use comptoir_lib::contract::{ErrorDto, OfferAddition, OfferChange, PreferredOfferChoice};
 use serde_json::{Value, json};
@@ -408,6 +408,9 @@ async fn cpt_06_3_ac2_adds_to_an_article_without_an_offer_one_named_plaque_which
         "packSize": one_kilogram(),
         "packName": "plaque",
         "isPreferred": true,
+        "variantId": null,
+        "isPreferredInVariant": false,
+        "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
         "currentPrice": null,
     });
     assert_eq!(addition, Ok(offer.clone()));
@@ -428,6 +431,11 @@ async fn cpt_06_3_ac2_adds_to_an_article_without_an_offer_one_named_plaque_which
                 FieldChange::created("packSize", one_kilogram()),
                 FieldChange::created("packName", json!("plaque")),
                 FieldChange::created("isPreferred", json!(true)),
+                FieldChange::created("brand", Value::Null),
+                FieldChange::created("range", Value::Null),
+                FieldChange::created("label", Value::Null),
+                FieldChange::created("link", Value::Null),
+                FieldChange::created("note", Value::Null),
             ],
         })
     );
@@ -457,6 +465,9 @@ async fn cpt_06_3_ac3_chooses_the_second_of_two_offers_read_in_upper_case_answer
             "packSize": one_kilogram(),
             "packName": null,
             "isPreferred": true,
+            "variantId": null,
+            "isPreferredInVariant": false,
+            "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
             "currentPrice": null,
             "unitPrice": no_price(),
         },
@@ -466,6 +477,9 @@ async fn cpt_06_3_ac3_chooses_the_second_of_two_offers_read_in_upper_case_answer
             "packSize": one_kilogram(),
             "packName": "plaque",
             "isPreferred": false,
+            "variantId": null,
+            "isPreferredInVariant": false,
+            "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
             "currentPrice": null,
             "unitPrice": no_price(),
         },
@@ -535,6 +549,9 @@ async fn cpt_06_17_ac2_the_choice_of_the_other_of_two_offers_answers_both_the_ne
                 "packSize": ten_kilograms,
                 "packName": null,
                 "isPreferred": true,
+                "variantId": null,
+                "isPreferredInVariant": false,
+                "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
                 "currentPrice": current("89"),
                 "unitPrice": priced(SECOND_OFFER, json!({ "numerator": "89", "denominator": "10" })),
             },
@@ -544,6 +561,9 @@ async fn cpt_06_17_ac2_the_choice_of_the_other_of_two_offers_answers_both_the_ne
                 "packSize": one_kilogram(),
                 "packName": "plaque",
                 "isPreferred": false,
+                "variantId": null,
+                "isPreferredInVariant": false,
+                "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
                 "currentPrice": current("5"),
                 "unitPrice": priced(FIRST_OFFER, json!({ "numerator": "5", "denominator": "1" })),
             },
@@ -606,6 +626,9 @@ async fn changes_the_pack_size_of_an_offer_removes_the_name_of_its_pack_given_as
         "packSize": half,
         "packName": null,
         "isPreferred": true,
+        "variantId": null,
+        "isPreferredInVariant": false,
+        "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
         "currentPrice": null,
     });
     assert_eq!(change, Ok(offer.clone()));
@@ -621,6 +644,76 @@ async fn changes_the_pack_size_of_an_offer_removes_the_name_of_its_pack_given_as
                 FieldChange::changed("packName", json!("plaque"), Value::Null),
             ]
         ))
+    );
+}
+
+/// Acceptance of 0.1.0-rc.5, B: the details of an offer.
+#[tokio::test]
+async fn rc5_b_changes_the_details_of_an_offer_answers_them_and_refuses_a_link_that_is_not_a_page_and_a_brand_too_long()
+ {
+    let station = with_an_article_and_suppliers().await;
+    added(&station, ARTICLE, plaque()).await.expect("the offer");
+
+    let change = changed(
+        &station,
+        FIRST_OFFER,
+        json!({
+            "brand": " Marque exemple ",
+            "range": "Inaya 65 %, pistoles",
+            "label": "bio",
+            "link": "https://epicerie-exemple.fr/inaya-65",
+            "note": "Épuisé en décembre",
+        }),
+    )
+    .await;
+    let not_a_page = changed(
+        &station,
+        FIRST_OFFER,
+        json!({ "link": "epicerie-exemple.fr" }),
+    )
+    .await;
+    let too_long = changed(&station, FIRST_OFFER, json!({ "brand": "a".repeat(61) })).await;
+    let page = as_json(product_page_of_offer_inner(&station.ports(), id_of(FIRST_OFFER)).await);
+    let removed = changed(
+        &station,
+        FIRST_OFFER,
+        json!({ "note": null, "label": "", "link": null }),
+    )
+    .await;
+    let no_page = as_json(product_page_of_offer_inner(&station.ports(), id_of(FIRST_OFFER)).await);
+
+    assert_eq!(
+        change.map(|offer| offer["details"].clone()),
+        Ok(json!({
+            "brand": "Marque exemple",
+            "range": "Inaya 65 %, pistoles",
+            "label": "bio",
+            "link": "https://epicerie-exemple.fr/inaya-65",
+            "note": "Épuisé en décembre",
+        }))
+    );
+    assert_eq!(
+        not_a_page.map_err(|refusal| refusal["data"].clone()),
+        Err(json!({ "field": "link", "reason": "not_a_link" }))
+    );
+    assert_eq!(
+        too_long.map_err(|refusal| refusal["data"].clone()),
+        Err(json!({ "field": "brand", "reason": "too_long" }))
+    );
+    assert_eq!(
+        removed.map(|offer| offer["details"].clone()),
+        Ok(json!({
+            "brand": "Marque exemple",
+            "range": "Inaya 65 %, pistoles",
+            "label": null,
+            "link": null,
+            "note": null,
+        }))
+    );
+    assert_eq!(page, Ok(json!("https://epicerie-exemple.fr/inaya-65")));
+    assert_eq!(
+        no_page.map_err(|refusal| refusal["data"].clone()),
+        Err(json!({ "field": "link" }))
     );
 }
 
@@ -783,7 +876,12 @@ async fn cpt_23_5_ac1_ac3_answers_each_offer_its_pack_its_price_and_unit_price_w
             "id": preferred,
             "supplier": { "id": dairy, "name": "Laiterie exemple" },
             "isPreferred": true,
+            "variantId": null,
+            "isPreferredInVariant": false,
+            "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
             "pack": "plaque de 1 kg",
+            "packSizeHeld": { "value": "1", "unit": "kilogram" },
+            "packName": "plaque",
             "packStartingASentence": "Plaque de 1 kg",
             "currentPrice": "9,40\u{a0}€",
             "unitPrice": {
@@ -793,13 +891,14 @@ async fn cpt_23_5_ac1_ac3_answers_each_offer_its_pack_its_price_and_unit_price_w
                 "amountShown": "9,40\u{a0}€",
                 "referenceUnitShown": "kg",
                 "sinceBeside": "12 févr.",
+                "daysOld": 18,
             },
             "difference": null,
         })
     );
     assert_eq!(
         offer_in(&list, &cheaper)["difference"],
-        json!({ "way": "less", "percent": "5,3" })
+        json!({ "way": "less", "percent": "5,3", "amount": "0,50\u{a0}€", "per": "par kg" })
     );
     assert_eq!(
         offer_in(&list, &cheaper)["packStartingASentence"],
@@ -811,7 +910,12 @@ async fn cpt_23_5_ac1_ac3_answers_each_offer_its_pack_its_price_and_unit_price_w
             "id": dearer,
             "supplier": { "id": creamery, "name": "Crémerie exemple" },
             "isPreferred": false,
+            "variantId": null,
+            "isPreferredInVariant": false,
+            "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
             "pack": "500 g",
+            "packSizeHeld": { "value": "500", "unit": "gram" },
+            "packName": null,
             "packStartingASentence": "500 g",
             "currentPrice": "4,94\u{a0}€",
             "unitPrice": {
@@ -821,8 +925,9 @@ async fn cpt_23_5_ac1_ac3_answers_each_offer_its_pack_its_price_and_unit_price_w
                 "amountShown": "9,88\u{a0}€",
                 "referenceUnitShown": "kg",
                 "sinceBeside": "12 févr.",
+                "daysOld": 18,
             },
-            "difference": { "way": "more", "percent": "5,1" },
+            "difference": { "way": "more", "percent": "5,1", "amount": "0,48\u{a0}€", "per": "par kg" },
         })
     );
     assert_eq!(offer_in(&list, &unpriced)["currentPrice"], Value::Null);
@@ -880,7 +985,7 @@ async fn cpt_23_5_ac1_answers_no_difference_when_the_preferred_offer_costs_nothi
 
     assert_eq!(
         offer_in(&list, &a_cent_more)["difference"],
-        json!({ "way": "same", "percent": "0,0" })
+        json!({ "way": "same", "percent": "0,0", "amount": "0,01\u{a0}€", "per": "par kg" })
     );
     assert_eq!(
         offer_in(&list, &a_cent_more)["currentPrice"],

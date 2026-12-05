@@ -441,6 +441,8 @@ async fn renames_a_recipe_and_sets_its_yield_answers_it_with_its_components_and_
                 "kind": "ingredient",
                 "ingredient": the_flour(),
                 "loss": null,
+                "offerId": null,
+                "variantId": null,
                 "quantity": quantity("250", "gram"),
                 "note": "pour les moules",
             }],
@@ -653,8 +655,10 @@ async fn cpt_07_2_ac3_reads_the_first_of_five_recipes_nested_one_in_the_next_exp
             json!({
                 "id": lines[depth][1],
                 "kind": "ingredient",
-                "ingredient": { "id": id(JAM), "name": "Confiture exemple", "unit": "kilogram" },
+                "ingredient": { "id": id(JAM), "name": "Confiture exemple", "unit": "kilogram", "icon": "the" },
                 "loss": null,
+                "offerId": null,
+                "variantId": null,
                 "quantity": quantity("2", "piece"),
                 "note": "à part",
             })
@@ -678,6 +682,8 @@ async fn cpt_07_2_ac3_reads_the_first_of_five_recipes_nested_one_in_the_next_exp
                     "kind": "ingredient",
                     "ingredient": the_flour(),
                     "loss": null,
+                    "offerId": null,
+                    "variantId": null,
                     "quantity": quantity("250", "gram"),
                     "note": null,
                 },
@@ -862,8 +868,10 @@ async fn reads_a_recipe_with_its_ingredients_from_purchasing_and_its_nested_reci
                         {
                             "id": flour_line,
                             "kind": "ingredient",
-                            "ingredient": { "id": id(FLOUR), "name": "Farine exemple T55", "unit": "gram" },
+                            "ingredient": { "id": id(FLOUR), "name": "Farine exemple T55", "unit": "gram", "icon": "wheat" },
                             "loss": null,
+                            "offerId": null,
+                            "variantId": null,
                             "quantity": quantity("250", "gram"),
                             "note": null,
                         },
@@ -1386,7 +1394,8 @@ fn cpt_23_7_ac3_answers_each_batch_and_each_cost_per_unit_written_as_the_tile_sh
             ]),
             json!([
                 "E citron exemple",
-                "1 entremets",
+                // The singular drops the final s, which "entremets" keeps (2026-12-05).
+                "1 entremet",
                 cost(
                     "0,002\u{a0}€",
                     "/ pièce",
@@ -1472,6 +1481,8 @@ async fn cpt_23_8_ac1_reads_the_recipe_as_its_page_shows_it_its_yield_and_batch_
                     "canNudgeDown": false,
                     "note": "pour les moules",
                     "lossValue": "12,5",
+                    "offerId": null,
+                    "variant": null,
                     "type": "ingredient",
                 },
                 {

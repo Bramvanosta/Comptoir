@@ -1,12 +1,18 @@
-//! The key's store and its check, and the preparation of a photo, in memory, for tests.
+//! The key's store and its check, the preparation of a photo and the ledger of the readings, in
+//! memory, for tests; and the contract every ledger of the readings passes.
+
+pub mod contract;
 
 use std::pin::pin;
 use std::sync::Mutex;
 use std::task::{Context, Poll, Waker};
 
 use crate::application::photo::{PhotoPreparation, PhotoUnreadable, PreparedPhoto};
-use crate::application::ports::{KeyCheck, KeyCheckFailure, KeyStore};
+use chrono::{DateTime, Utc};
+
+use crate::application::ports::{KeyCheck, KeyCheckFailure, KeyStore, ReadingLedger};
 use crate::domain::api_key::ApiKey;
+use crate::domain::reading::AiReading;
 
 /// A store of the key in memory.
 #[derive(Debug, Default)]
@@ -129,6 +135,44 @@ impl PhotoPreparation for ScriptedPreparation {
     async fn prepare(&self, _: &[u8]) -> Result<PreparedPhoto, PhotoUnreadable> {
         *self.given.lock().expect("the preparation of the test") += 1;
         self.answer.clone()
+    }
+}
+
+/// A ledger of the readings in memory.
+#[derive(Debug, Default)]
+pub struct InMemoryReadingLedger {
+    readings: Mutex<Vec<AiReading>>,
+}
+
+impl InMemoryReadingLedger {
+    /// Every reading kept, in the order they were kept.
+    pub fn kept(&self) -> Vec<AiReading> {
+        self.readings
+            .lock()
+            .expect("the ledger of the test")
+            .clone()
+    }
+}
+
+impl ReadingLedger for InMemoryReadingLedger {
+    type Error = Never;
+
+    async fn keep_reading(&self, reading: &AiReading) -> Result<(), Never> {
+        self.readings
+            .lock()
+            .expect("the ledger of the test")
+            .push(reading.clone());
+        Ok(())
+    }
+
+    async fn readings_since(&self, since: DateTime<Utc>) -> Result<Vec<AiReading>, Never> {
+        let mut readings: Vec<AiReading> = self
+            .kept()
+            .into_iter()
+            .filter(|reading| reading.at >= since)
+            .collect();
+        readings.sort_by_key(|reading| reading.at);
+        Ok(readings)
     }
 }
 

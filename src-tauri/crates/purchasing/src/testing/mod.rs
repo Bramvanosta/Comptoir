@@ -14,9 +14,9 @@ use comptoir_kernel::{Amount, CalendarDay, Quantity, Unit};
 use uuid::Uuid;
 
 use crate::{
-    Article, ArticleDescription, ArticleId, ArticleType, Offer, OfferDescription, OfferId,
-    PurchasePrice, PurchasePriceDescription, PurchasePriceId, Supplier, SupplierDescription,
-    SupplierId,
+    Article, ArticleDescription, ArticleId, ArticleType, Offer, OfferDescription, OfferDetails,
+    OfferId, OfferVariant, PurchasePrice, PurchasePriceDescription, PurchasePriceId, Supplier,
+    SupplierDescription, SupplierId, Variant, VariantDescription, VariantId,
 };
 
 /// An example article, valid as it is: an ingredient dosed in grams, without any weight.
@@ -122,6 +122,8 @@ pub fn an_offer() -> OfferBuilder {
         pack_size: Quantity::of(1, Unit::Kilogram),
         pack_name: None,
         is_preferred: false,
+        details: OfferDetails::default(),
+        variant: None,
     })
 }
 
@@ -153,14 +155,72 @@ impl OfferBuilder {
         self
     }
 
+    /// With these details: `detailed(OfferDetails { brand: Some("Marque exemple".into()), ..Default::default() })`.
+    pub fn detailed(mut self, details: OfferDetails) -> Self {
+        self.0.details = details;
+        self
+    }
+
     pub fn preferred(mut self) -> Self {
         self.0.is_preferred = true;
+        self
+    }
+
+    /// An offer of the variant, its preferred offer or not.
+    pub fn of_variant(mut self, id: VariantId, is_preferred: bool) -> Self {
+        self.0.variant = Some(OfferVariant { id, is_preferred });
         self
     }
 
     /// The offer, or a panic: a builder builds no offer the domain refuses.
     pub fn build(self) -> Offer {
         Offer::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
+    }
+}
+
+/// An example variant, valid as it is: "70 %" of the example article, weighing as its article.
+/// `a_variant().with_id(id).named("64 %").build()`.
+pub fn a_variant() -> VariantBuilder {
+    VariantBuilder(VariantDescription {
+        id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00e1).into(),
+        article_id: Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_00c1).into(),
+        name: "70 %".to_string(),
+        piece_weight: None,
+        litre_weight: None,
+    })
+}
+
+pub struct VariantBuilder(VariantDescription);
+
+impl VariantBuilder {
+    pub fn with_id(mut self, id: VariantId) -> Self {
+        self.0.id = id;
+        self
+    }
+
+    pub fn of_article(mut self, article_id: ArticleId) -> Self {
+        self.0.article_id = article_id;
+        self
+    }
+
+    pub fn named(mut self, name: &str) -> Self {
+        self.0.name = name.to_string();
+        self
+    }
+
+    pub fn weighing_a_litre(mut self, weight: Quantity) -> Self {
+        self.0.litre_weight = Some(weight);
+        self
+    }
+
+    pub fn weighing_a_piece(mut self, weight: Quantity) -> Self {
+        self.0.piece_weight = Some(weight);
+        self
+    }
+
+    /// The variant, or a panic: a builder builds no variant the domain refuses.
+    pub fn build(self) -> Variant {
+        Variant::define(self.0).unwrap_or_else(|refusal| panic!("{}", refusal.message))
     }
 }
 

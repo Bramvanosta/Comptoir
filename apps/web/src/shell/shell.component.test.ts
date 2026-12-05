@@ -82,7 +82,7 @@ test("CPT-25.6 AC1: a screen sits beside the sidebar under its toolbar, which ho
   await keepScreen(page);
 });
 
-test("CPT-25.6 AC1: the toolbar stays at the top of the window while the screen scrolls under it", async ({
+test("CPT-25.6 AC1: the toolbar stays at the top of the window while the screen scrolls under it, and the window and its sidebar never move", async ({
   page,
 }) => {
   await openScreen(page, {
@@ -91,8 +91,13 @@ test("CPT-25.6 AC1: the toolbar stays at the top of the window while the screen 
     path: AreaFixturePath.Activity,
   });
 
+  await page.mouse.move(700, 400);
   await page.mouse.wheel(0, 600);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  // The main column scrolls on its own; the window does not, so the sidebar cannot bounce with it.
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector(".ui-main")?.scrollTop ?? 0))
+    .toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   const title = page.getByRole("heading", { level: 1, name: "Exemple d'activité" });
   await expect(title).toBeInViewport();
   await expect(navigationOf(page).getByRole("link", { name: "Recettes" })).toBeInViewport();

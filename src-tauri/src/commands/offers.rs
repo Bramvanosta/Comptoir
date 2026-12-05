@@ -7,24 +7,33 @@ use std::fmt::Display;
 
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
-    CalendarDay, Name, Ratio as Exact, Refusal, Sign, shown_amount, shown_percent, shown_quantity,
+    Amount, CalendarDay, Name, Ratio as Exact, Refusal, Sign, Unit, shown_amount,
+    shown_by_reference_unit, shown_percent, shown_quantity, shown_quantity_value,
+    shown_unit_price_amount,
 };
 use comptoir_purchasing::{
-    self as purchasing, AddOfferOutcome, AddOfferPorts, AddOfferRequest, ChangeOfferOutcome,
-    ChangeOfferPorts, ChangeOfferRequest, ChoosePreferredOfferOutcome, ChoosePreferredOfferPorts,
-    ChoosePreferredOfferRequest, DeleteOfferOutcome, DeleteOfferPorts, DeleteOfferRequest,
-    ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer, MAXIMUM_PACK_NAME_LENGTH, PackChange,
-    add_offer, change_offer, choose_preferred_offer, delete_offer, list_offers_of_article,
+    self as purchasing, AddOfferOutcome, AddOfferPorts, AddOfferRequest, ArticleUses as UsesPort,
+    ChangeOfferOutcome, ChangeOfferPorts, ChangeOfferRequest, ChoosePreferredOfferOutcome,
+    ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, DeleteOfferOutcome, DeleteOfferPorts,
+    DeleteOfferRequest, ListOffersOfArticlePorts, ListOffersOutcome, ListedOffer,
+    MAXIMUM_DETAIL_LENGTH, MAXIMUM_LINK_LENGTH, MAXIMUM_OFFER_NOTE_LENGTH,
+    MAXIMUM_PACK_NAME_LENGTH, OfferField, OffersAndVariants, add_offer, change_offer,
+    choose_preferred_offer, delete_offer, list_offers_and_variants_of_article,
 };
 use uuid::Uuid;
 
-use super::articles::shown_unit_price_of;
-use super::input::{LONGEST_PACK_NAME_READ, line_refused, typed_bounded, typed_quantity};
+use super::articles::{shown_unit_price_of, uses_of_an_article};
+use super::input::{
+    LONGEST_PACK_NAME_READ, MARGIN_FOR_THE_SPACES_OF_A_NAME, line_refused, typed_bounded,
+    typed_quantity,
+};
 use super::unit_prices::unit_price_of;
+use super::variants::{shown_variant, variant_of};
 use crate::contract::{
-    CurrentPrice, DifferenceWay, ErrorDto, Named, Offer, OfferAddition, OfferChange,
-    OfferDifference, OfferWithItsUnitPrice, OffersWithTheirUnitPrices, PreferredOfferChoice,
-    Quantity, Ratio, ShownOffer, ShownOffers, TypedRefusal, sentence_of,
+    CurrentPrice, DifferenceWay, ErrorDto, Named, Offer, OfferAddition, OfferChange, OfferDetails,
+    OfferDifference, OfferWithItsUnitPrice, OffersAndVariantsOfArticle, OffersWithTheirUnitPrices,
+    PreferredOfferChoice, Quantity, Ratio, ShownOffer, ShownOffers, ShownWeight, TypedRefusal,
+    sentence_of,
 };
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 
@@ -45,6 +54,26 @@ where
     })
 }
 
+/// The offers of the article that has the identifier as `list_offers_of_article_inner` answers
+/// them, and its variants, the variant for the article first, then by name, each with its own
+/// weights and the unit price of the article at its preferred offer: what the assistant reads of an
+/// article.
+pub async fn list_offers_and_variants_of_article_inner<U, A, R, E>(
+    ports: &PurchasingPorts<'_, U, A, R>,
+    article_id: Uuid,
+) -> Result<OffersAndVariantsOfArticle, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    E: Display,
+{
+    let OffersAndVariants { offers, variants } =
+        offers_and_variants_of_article(ports, article_id).await?;
+    Ok(OffersAndVariantsOfArticle {
+        offers: offers.iter().map(listed_offer).collect(),
+        variants: variants.iter().map(variant_of).collect(),
+    })
+}
+
 /// The offers of the article that has the identifier as its page shows them, in the order of their
 /// list, each value written: its pack, its current price, its unit price and its difference to the
 /// preferred offer.
@@ -57,7 +86,8 @@ where
     E: Display,
 {
     let today = ports.station_time.today();
-    let offers = offers_of_article(ports, article_id).await?;
+    let OffersAndVariants { offers, variants } =
+        offers_and_variants_of_article(ports, article_id).await?;
     let preferred = offers
         .iter()
         .find(|listed| listed.offer.is_preferred())
@@ -73,6 +103,7 @@ where
                 )
             })
             .collect(),
+        variants: variants.iter().map(shown_variant).collect(),
     })
 }
 
@@ -85,7 +116,22 @@ where
     U: PurchasingUnit<E>,
     E: Display,
 {
-    let listed = list_offers_of_article(
+    Ok(offers_and_variants_of_article(ports, article_id)
+        .await?
+        .offers)
+}
+
+/// The offers of the article that has the identifier, in the order of their list, and its
+/// variants, in theirs, or its refusal.
+pub(super) async fn offers_and_variants_of_article<U, A, R, E>(
+    ports: &PurchasingPorts<'_, U, A, R>,
+    article_id: Uuid,
+) -> Result<OffersAndVariants, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    E: Display,
+{
+    let listed = list_offers_and_variants_of_article(
         ListOffersOfArticlePorts {
             articles: ports.unit,
             offers: ports.unit,
@@ -117,11 +163,21 @@ where
         typed_bounded("packName", pack_name, LONGEST_PACK_NAME_READ)?;
     }
     let typed_pack_name = addition.pack_name.clone().unwrap_or_default();
+    let typed = purchasing::OfferDetails {
+        brand: addition.brand,
+        range: addition.range,
+        label: addition.label,
+        link: addition.link,
+        note: addition.note,
+    };
+    details_bounded(&typed)?;
     let request = AddOfferRequest {
         article_id: article_id.into(),
         supplier_id: addition.supplier_id.into(),
         pack_size: typed_quantity("packSize", &addition.pack_size)?,
         pack_name: addition.pack_name,
+        details: typed.clone(),
+        variant_id: addition.variant_id.map(Into::into),
         actor: ports.actor.clone(),
     };
     let ports = AddOfferPorts {
@@ -138,8 +194,20 @@ where
                 AddOfferOutcome::InvalidPackName => {
                     pack_name_refused(&typed_pack_name, &refusal.message)
                 }
+                AddOfferOutcome::InvalidBrand
+                | AddOfferOutcome::InvalidRange
+                | AddOfferOutcome::InvalidLabel
+                | AddOfferOutcome::InvalidLink
+                | AddOfferOutcome::InvalidNote => {
+                    let field = refusal.outcome.field().unwrap_or(OfferField::Note);
+                    detail_refused(field, &typed, &refusal.message)
+                }
                 AddOfferOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
                 AddOfferOutcome::UnknownSupplier => ErrorDto::UnknownSupplier { message },
+                AddOfferOutcome::VariantRequired => {
+                    ErrorDto::invalid_input("variantId", &refusal.message)
+                }
+                AddOfferOutcome::UnknownVariant => ErrorDto::UnknownVariant { message },
             }
         })
 }
@@ -194,11 +262,24 @@ where
         .map(|size| typed_quantity("packSize", size))
         .transpose()?;
     let typed_pack_name = change.pack_name.clone().flatten().unwrap_or_default();
+    let typed = purchasing::OfferDetails {
+        brand: change.brand.clone().flatten(),
+        range: change.range.clone().flatten(),
+        label: change.label.clone().flatten(),
+        link: change.link.clone().flatten(),
+        note: change.note.clone().flatten(),
+    };
+    details_bounded(&typed)?;
     let request = ChangeOfferRequest {
         id: id.into(),
-        change: PackChange {
+        change: purchasing::OfferChange {
             pack_size,
             pack_name: change.pack_name,
+            brand: change.brand,
+            range: change.range,
+            label: change.label,
+            link: change.link,
+            note: change.note,
         },
         actor: ports.actor.clone(),
     };
@@ -222,31 +303,78 @@ where
                 ChangeOfferOutcome::InvalidPackName => {
                     pack_name_refused(&typed_pack_name, &refusal.message)
                 }
+                ChangeOfferOutcome::InvalidBrand
+                | ChangeOfferOutcome::InvalidRange
+                | ChangeOfferOutcome::InvalidLabel
+                | ChangeOfferOutcome::InvalidLink
+                | ChangeOfferOutcome::InvalidNote => {
+                    let field = refusal.outcome.field().unwrap_or(OfferField::Note);
+                    detail_refused(field, &typed, &refusal.message)
+                }
                 ChangeOfferOutcome::UnknownOffer => ErrorDto::UnknownOffer { message },
             }
         })
 }
 
+/// The link to the page of the product of the offer that has the identifier, as the core keeps
+/// it: an address of the web, `https://` or `http://`; the refusal of an offer unknown, or that has
+/// no link.
+pub async fn product_page_of_offer_inner<U, A, R, E>(
+    ports: &PurchasingPorts<'_, U, A, R>,
+    id: Uuid,
+) -> Result<String, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    E: Display,
+{
+    let offer_id = id.into();
+    let offer = ports
+        .unit
+        .find_offer(offer_id)
+        .await
+        .map_err(ErrorDto::database)?;
+    let Some(offer) = offer else {
+        return Err(ErrorDto::UnknownOffer {
+            message: sentence_of(&format!("no offer has the identifier {id}")),
+        });
+    };
+    offer
+        .details()
+        .link
+        .clone()
+        .ok_or_else(|| ErrorDto::invalid_input("link", "the offer has no link to a page"))
+}
+
 /// Deletes the offer that has the identifier with its prices, when it is not the preferred one of
-/// an article that has others, each deletion journaled with the actor of the ports.
+/// an article that has others and no recipe is costed at it, each deletion journaled with the
+/// actor of the ports.
 pub async fn delete_offer_inner<U, A, R, E>(
     ports: &PurchasingPorts<'_, U, A, R>,
     id: Uuid,
 ) -> Result<(), ErrorDto>
 where
     U: PurchasingUnit<E>,
+    A: UsesPort<U::Stores, Error = E>,
     E: Display,
 {
     let request = DeleteOfferRequest {
         id: id.into(),
         actor: ports.actor.clone(),
     };
-    let deleted = delete_offer(DeleteOfferPorts { writes: ports.unit }, request)
+    let deletion_ports = DeleteOfferPorts {
+        writes: ports.unit,
+        uses: ports.uses,
+    };
+    let deleted = delete_offer(deletion_ports, request)
         .await
         .map_err(failed)?;
     deleted.map_err(|refusal: Refusal<DeleteOfferOutcome>| {
         let message = sentence_of(&refusal.message);
         match refusal.outcome {
+            DeleteOfferOutcome::OfferInUse { uses } => ErrorDto::OfferInUse {
+                message,
+                data: uses_of_an_article(&uses, &[]),
+            },
             DeleteOfferOutcome::OfferIsPreferred => ErrorDto::OfferIsPreferred { message },
             DeleteOfferOutcome::UnknownOffer => ErrorDto::UnknownOffer { message },
         }
@@ -261,6 +389,71 @@ pub(super) fn pack_size_refused(message: &str) -> ErrorDto {
 /// The refusal of the name of a pack the domain refused with its message, and why.
 pub(super) fn pack_name_refused(typed: &str, message: &str) -> ErrorDto {
     line_refused("packName", typed, MAXIMUM_PACK_NAME_LENGTH, message)
+}
+
+/// The name of a detail of an offer in the arguments, the most characters it has, and what a
+/// person typed of it.
+fn detail_typed(
+    field: OfferField,
+    typed: &purchasing::OfferDetails,
+) -> (&'static str, usize, &str) {
+    let (name, most, text) = match field {
+        OfferField::Brand => ("brand", MAXIMUM_DETAIL_LENGTH, &typed.brand),
+        OfferField::Range => ("range", MAXIMUM_DETAIL_LENGTH, &typed.range),
+        OfferField::Label => ("label", MAXIMUM_DETAIL_LENGTH, &typed.label),
+        OfferField::Link => ("link", MAXIMUM_LINK_LENGTH, &typed.link),
+        _ => ("note", MAXIMUM_OFFER_NOTE_LENGTH, &typed.note),
+    };
+    (name, most, text.as_deref().unwrap_or_default())
+}
+
+const DETAILS: [OfferField; 5] = [
+    OfferField::Brand,
+    OfferField::Range,
+    OfferField::Label,
+    OfferField::Link,
+    OfferField::Note,
+];
+
+/// The refusal of a detail too long to be read at all, before the use case: as a name is read,
+/// with a margin for its spaces.
+fn details_bounded(typed: &purchasing::OfferDetails) -> Result<(), ErrorDto> {
+    for field in DETAILS {
+        let (name, most, text) = detail_typed(field, typed);
+        typed_bounded(name, text, most + MARGIN_FOR_THE_SPACES_OF_A_NAME)?;
+    }
+    Ok(())
+}
+
+/// The refusal of a detail of an offer the domain refused with its message, and why: a link that
+/// is one line of the length a link has is not the address of a page.
+pub(super) fn detail_refused(
+    field: OfferField,
+    typed: &purchasing::OfferDetails,
+    message: &str,
+) -> ErrorDto {
+    let (name, most, text) = detail_typed(field, typed);
+    let refused = line_refused(name, text, most, message);
+    let is_a_line = matches!(
+        &refused,
+        ErrorDto::InvalidInput { data, .. } if data.reason == Some(TypedRefusal::NotOneLine)
+    );
+    if field == OfferField::Link && is_a_line && !text.contains(['\n', '\r']) {
+        return ErrorDto::refused_as_typed(name, TypedRefusal::NotALink, message);
+    }
+    refused
+}
+
+/// The details of an offer as the wire writes them.
+fn details_of(offer: &purchasing::Offer) -> OfferDetails {
+    let details = offer.details();
+    OfferDetails {
+        brand: details.brand.clone(),
+        range: details.range.clone(),
+        label: details.label.clone(),
+        link: details.link.clone(),
+        note: details.note.clone(),
+    }
 }
 
 /// The failure of a unit, which the database's message says.
@@ -287,6 +480,9 @@ fn offer_of(
             date: price.date().to_string(),
             amount: Ratio::of(price.amount().euros()),
         }),
+        details: details_of(offer),
+        variant_id: offer.variant_id().map(|id| id.to_string()),
+        is_preferred_in_variant: offer.is_preferred_in_variant(),
     }
 }
 
@@ -298,6 +494,9 @@ fn listed_offer(listed: &ListedOffer) -> OfferWithItsUnitPrice {
         pack_name,
         is_preferred,
         current_price,
+        details,
+        variant_id,
+        is_preferred_in_variant,
     } = offer_of(
         &listed.offer,
         &listed.supplier_name,
@@ -311,6 +510,9 @@ fn listed_offer(listed: &ListedOffer) -> OfferWithItsUnitPrice {
         is_preferred,
         current_price,
         unit_price: unit_price_of(&listed.unit_price),
+        details,
+        variant_id,
+        is_preferred_in_variant,
     }
 }
 
@@ -336,10 +538,17 @@ fn starting_a_sentence(text: &str) -> String {
 const NO_PERCENT: &str = "0,0";
 
 /// The difference of a unit price to the one of the preferred offer, in percent of the latter
-/// written to one decimal, and its way; none when the preferred offer costs nothing, which no
-/// percentage compares with. A difference written as nothing is the same price.
-fn difference_to(unit_price: &Exact, preferred: &Exact) -> Option<OfferDifference> {
+/// written to one decimal, its amount in euros for the reference quantity of `unit`, and its way;
+/// none when the preferred offer costs nothing, which no percentage compares with. A difference
+/// written as nothing is the same price.
+fn difference_to(unit_price: &Exact, preferred: &Exact, unit: Unit) -> Option<OfferDifference> {
     let share = unit_price.divided_by(preferred).ok()?;
+    let gap = unit_price.minus(preferred);
+    let gap = if gap.sign() == Sign::Negative {
+        gap.times(&Exact::from(-1))
+    } else {
+        gap
+    };
     let change = share.minus(&Exact::one()).times(&Exact::from(100));
     let way = match change.sign() {
         Sign::Negative => DifferenceWay::Less,
@@ -357,7 +566,12 @@ fn difference_to(unit_price: &Exact, preferred: &Exact) -> Option<OfferDifferenc
     } else {
         way
     };
-    Some(OfferDifference { way, percent })
+    Some(OfferDifference {
+        way,
+        percent,
+        amount: shown_unit_price_amount(&Amount::of_euros(gap)),
+        per: shown_by_reference_unit(unit),
+    })
 }
 
 /// An offer as the page of its article shows it, compared with the unit price of the preferred
@@ -366,7 +580,7 @@ fn shown_offer(listed: &ListedOffer, preferred: Option<&Exact>, today: &Calendar
     let pack = shown_pack(listed.offer.pack());
     let difference = match (&listed.unit_price, preferred) {
         (Ok(priced), Some(preferred)) if !listed.offer.is_preferred() => {
-            difference_to(priced.amount.euros(), preferred)
+            difference_to(priced.amount.euros(), preferred, priced.per.unit())
         }
         _ => None,
     };
@@ -377,6 +591,11 @@ fn shown_offer(listed: &ListedOffer, preferred: Option<&Exact>, today: &Calendar
             name: listed.supplier_name.value().to_string(),
         },
         is_preferred: listed.offer.is_preferred(),
+        pack_size_held: ShownWeight {
+            value: shown_quantity_value(listed.offer.pack().size().value()),
+            unit: listed.offer.pack().size().unit().into(),
+        },
+        pack_name: listed.offer.pack().name().map(str::to_string),
         pack_starting_a_sentence: starting_a_sentence(&pack),
         pack,
         current_price: listed
@@ -385,6 +604,9 @@ fn shown_offer(listed: &ListedOffer, preferred: Option<&Exact>, today: &Calendar
             .map(|price| shown_amount(price.amount())),
         unit_price: shown_unit_price_of(&listed.unit_price, today),
         difference,
+        details: details_of(&listed.offer),
+        variant_id: listed.offer.variant_id().map(|id| id.to_string()),
+        is_preferred_in_variant: listed.offer.is_preferred_in_variant(),
     }
 }
 
@@ -442,6 +664,21 @@ pub mod tauri_commands {
         change: OfferChange,
     ) -> Result<Offer, ErrorDto> {
         super::change_offer_inner(&purchasing.ports(), id, change).await
+    }
+
+    /// Opens the page of the product of an offer in the default browser of the Mac.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn open_product_page(
+        app: tauri::AppHandle,
+        purchasing: State<'_, Purchasing>,
+        id: Uuid,
+    ) -> Result<(), ErrorDto> {
+        use tauri_plugin_opener::OpenerExt;
+        let link = super::product_page_of_offer_inner(&purchasing.ports(), id).await?;
+        app.opener()
+            .open_url(link, None::<&str>)
+            .map_err(|error| ErrorDto::invalid_input("link", &error.to_string()))
     }
 
     /// Deletes an offer with its prices.

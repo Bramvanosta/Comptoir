@@ -28,6 +28,7 @@ import {
   Select,
   SheetActions,
   SheetPart,
+  SparklesIcon,
   Tag,
   TagTone,
   TriangleAlertIcon,
@@ -58,12 +59,14 @@ import { isUnit, PIECE, UNITS } from "../recipes/typed-yield.ts";
 import { Path } from "../routes/paths.ts";
 import { LONGEST_NAME, LONGEST_NOUN } from "../typed-lengths.ts";
 import {
+  categoryProposed,
   creationOf,
   isToReview,
   type KeptDraft,
   type KeptLine,
   keptOf,
   lineChosen,
+  NEW_CATEGORY,
   placeOf,
   toReviewLeft,
 } from "./draft-kept.ts";
@@ -135,6 +138,32 @@ function refusalOf(t: TFunction, error: ErrorDto, sentLines: readonly number[]):
         ),
       };
   }
+}
+
+/**
+ * The mark of what the reading proposed in the place of what the sheet writes: the sparkles,
+ * named "Interprété par l'IA" for assistive technology. A value taken as written has none.
+ */
+function InterpretedMark(): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <span
+      className="draft-interpreted"
+      role="img"
+      aria-label={t("recipes.photo.draft.interpreted")}
+    >
+      <SparklesIcon />
+    </span>
+  );
+}
+
+/** What is said under a field whose value the reading proposed: the mark, then what was read. */
+function readUnder(readShown: string | null): ReactNode {
+  return readShown === null ? undefined : (
+    <>
+      <InterpretedMark /> {readShown}
+    </>
+  );
 }
 
 /** The name of the line: what it is a quantity of, or that it could not be read. */
@@ -272,6 +301,13 @@ function DraftLineRow({ line, categories, refused, onChange }: DraftLineProps): 
   const name = nameOf(t, line);
   const toReview = isToReview(line);
   const badge = badgeOf(line, categories);
+  // The mark while the line is what the reading proposed, until the person chooses another.
+  const read = line.read.content;
+  const isInterpreted =
+    line.read.isInterpreted &&
+    read.kind !== "unknown" &&
+    line.content.kind !== "unknown" &&
+    line.content.name === read.name;
   if (isSearching) {
     return (
       <ListFormRow>
@@ -290,6 +326,11 @@ function DraftLineRow({ line, categories, refused, onChange }: DraftLineProps): 
   const unit = t(`recipes.photo.draft.unit.${line.unit}`);
   const title = (
     <span className="draft-line-name" data-left={line.isLeft ? "" : undefined}>
+      {isInterpreted ? (
+        <>
+          <InterpretedMark />{" "}
+        </>
+      ) : null}
       <button
         type="button"
         className="draft-line-change"
@@ -373,11 +414,15 @@ function DraftLineRow({ line, categories, refused, onChange }: DraftLineProps): 
   );
 }
 
-/** A step of the draft, its text and its times as the core wrote them, or that it has none. */
+/**
+ * A step of the draft, its text and its times as the core wrote them, or that it has none: the
+ * mark before a text the reading proposed, and what was read under it.
+ */
 function DraftStepLine({ step }: { readonly step: DraftStep }): ReactElement {
   const { t } = useTranslation();
   const times = [
     step.workingShown === null ? null : t("recipes.steps.working", { time: step.workingShown }),
+    step.restingShown === null ? null : t("recipes.steps.resting", { time: step.restingShown }),
     step.appliance === null
       ? null
       : t("recipes.steps.appliance", {
@@ -385,11 +430,45 @@ function DraftStepLine({ step }: { readonly step: DraftStep }): ReactElement {
           time: step.appliance.timeShown,
         }),
   ].filter((time) => time !== null);
-  return times.length === 0 ? (
-    <Line label={step.text} value={t("recipes.photo.draft.noTime")} />
-  ) : (
-    <Line label={step.text} value={times.join(t("recipes.photo.draft.timesSeparator"))} />
+  const label =
+    step.textReadShown === null ? (
+      step.text
+    ) : (
+      <>
+        <InterpretedMark /> {step.text}
+      </>
+    );
+  return (
+    <Line
+      label={label}
+      {...(step.textReadShown === null ? {} : { detail: step.textReadShown })}
+      value={
+        times.length === 0
+          ? t("recipes.photo.draft.noTime")
+          : times.join(t("recipes.photo.draft.timesSeparator"))
+      }
+    />
   );
+}
+
+/**
+ * The options of the category: none, the categories of the station, and the one the reading
+ * proposed when it is not among them yet: a new one, or one of the station before they are read.
+ */
+function categoryOptions(
+  t: TFunction,
+  categories: readonly Category[],
+  proposed: RecipeDraft["category"],
+): readonly { readonly value: string; readonly label: string }[] {
+  const listed = categories.map((category) => ({ value: category.id, label: category.name }));
+  const isMissing =
+    proposed !== null &&
+    (proposed.kind === "new" || !categories.some((category) => category.id === proposed.id));
+  const added =
+    proposed === null || !isMissing
+      ? []
+      : [{ value: proposed.kind === "new" ? NEW_CATEGORY : proposed.id, label: proposed.name }];
+  return [{ value: "", label: t("recipes.photo.draft.noCategory") }, ...listed, ...added];
 }
 
 /** The categories a recipe may be put in, read once; none while they are not read. */
@@ -451,7 +530,7 @@ export function RecipeDraftForm({
     }
     isUnderWay.current = true;
     setIsCreating(true);
-    const { creation, sentLines } = creationOf(kept, draft.steps);
+    const { creation, sentLines } = creationOf(kept, draft);
     const created = await sent(() => answerOrError(desktopApi.createRecipeFromDraft(creation)));
     isUnderWay.current = false;
     setIsCreating(false);
@@ -476,6 +555,21 @@ export function RecipeDraftForm({
   }
 
   const errorOf = (said: string | undefined) => (said === undefined ? {} : { error: said });
+  const nameRead = readUnder(draft.nameReadShown);
+  // The mark of the category while it is the one the reading proposed, "à créer" for a new one.
+  const isCategoryProposed =
+    kept.categoryId !== null && kept.categoryId === categoryProposed(draft);
+  const categoryHint = isCategoryProposed ? (
+    <>
+      <InterpretedMark />
+      {draft.category?.kind === "new" ? (
+        <>
+          {" "}
+          <Tag tone={TagTone.Warn}>{t("recipes.photo.draft.newCategory")}</Tag>
+        </>
+      ) : null}
+    </>
+  ) : undefined;
   return (
     <form className="draft" noValidate onSubmit={submit} aria-label={t("recipes.photo.title")}>
       <SheetPart>
@@ -499,14 +593,13 @@ export function RecipeDraftForm({
                 onValueChange={(name) => setKept({ ...kept, name })}
                 maxLength={LONGEST_NAME}
                 required
+                {...(nameRead === undefined ? {} : { hint: nameRead })}
                 {...errorOf(refusal.name)}
               />
               <Select
                 label={t("recipes.photo.draft.category")}
-                options={[
-                  { value: "", label: t("recipes.photo.draft.noCategory") },
-                  ...categories.map((category) => ({ value: category.id, label: category.name })),
-                ]}
+                options={categoryOptions(t, categories, draft.category)}
+                {...(categoryHint === undefined ? {} : { hint: categoryHint })}
                 value={kept.categoryId ?? ""}
                 onValueChange={(id) => setKept({ ...kept, categoryId: id === "" ? null : id })}
                 required

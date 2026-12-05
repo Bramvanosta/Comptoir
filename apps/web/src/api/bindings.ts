@@ -17,6 +17,12 @@ export const commands = {
 	 *  that could not be kept still applies until the application quits.
 	 */
 	chooseAppearance: (appearance: Appearance, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("choose_appearance", { appearance }, options)),
+	/**  The number of days after which a price is old. */
+	readOldPriceSetting: (options?: InvokeOptions) => typedError<OldPriceSetting, ErrorDto>(__TAURI_INVOKE("read_old_price_setting", undefined, options)),
+	/**  Keeps the number of days typed after which a price is old. */
+	setOldPriceAfter: (days: string, options?: InvokeOptions) => typedError<OldPriceSetting, ErrorDto>(__TAURI_INVOKE("set_old_price_after", { days }, options)),
+	/**  Gives a name to an assistant, which the screens say from their next reading. */
+	nameAssistant: (declared: string, name: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("name_assistant", { declared, name }, options)),
 	/**  The articles the filter keeps, in the order of the list, each as its line shows it. */
 	listArticles: (filter: ArticleFilter, options?: InvokeOptions) => typedError<ShownArticles, ErrorDto>(__TAURI_INVOKE("list_articles", { filter }, options)),
 	/**  One article, as its page shows it. */
@@ -49,6 +55,21 @@ export const commands = {
 	changeOffer: (id: string, change: OfferChange, options?: InvokeOptions) => typedError<Offer, ErrorDto>(__TAURI_INVOKE("change_offer", { id, change }, options)),
 	/**  Deletes an offer with its prices. */
 	deleteOffer: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("delete_offer", { id }, options)),
+	/**  Makes the first two variants of an article, and answers it as its page shows it. */
+	createVariants: (articleId: string, creation: VariantsCreation, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE("create_variants", { articleId, creation }, options)),
+	/**  Adds a variant to an article that has variants, and answers it as its page shows it. */
+	addVariant: (articleId: string, addition: VariantAddition, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE("add_variant", { articleId, addition }, options)),
+	/**  Changes the fields given of a variant, and answers its article as its page shows it. */
+	changeVariant: (id: string, change: VariantChange, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE("change_variant", { id, change }, options)),
+	/**  Makes a variant the variant for its article, and answers its article as its page shows it. */
+	chooseVariantForArticle: (id: string, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE("choose_variant_for_article", { id }, options)),
+	/**
+	 *  Deletes a variant that holds no offer and that no recipe asks for, and answers its article
+	 *  as its page shows it.
+	 */
+	deleteVariant: (id: string, options?: InvokeOptions) => typedError<ArticleOnItsPage, ErrorDto>(__TAURI_INVOKE("delete_variant", { id }, options)),
+	/**  Opens the page of the product of an offer in the default browser of the Mac. */
+	openProductPage: (id: string, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_product_page", { id }, options)),
 	/**  The purchase prices of an offer as the panel of the prices shows them, from the earliest. */
 	listPurchasePricesOfOffer: (offerId: string, options?: InvokeOptions) => typedError<ShownPurchasePrices, ErrorDto>(__TAURI_INVOKE("list_purchase_prices_of_offer", { offerId }, options)),
 	/**  Adds a dated purchase price to an offer. */
@@ -121,7 +142,7 @@ export const commands = {
 	 *  logged.
 	 */
 	openRecipeCardMenu: (menu: RecipeCardMenu, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_recipe_card_menu", { menu }, options)),
-	/**  The icons of the catalogue a text finds, eight at most. */
+	/**  The icons of the catalogue a text finds. */
 	searchIcons: (text: string, options?: InvokeOptions) => typedError<FoundIcons, ErrorDto>(__TAURI_INVOKE("search_icons", { text }, options)),
 	/**  One recipe as its page shows it, its yield, its batch and its components written. */
 	readRecipe: (id: string, options?: InvokeOptions) => typedError<RecipeOnItsPage, ErrorDto>(__TAURI_INVOKE("read_recipe", { id }, options)),
@@ -208,6 +229,8 @@ export const commands = {
 	saveAssistantKey: (key: string, options?: InvokeOptions) => typedError<AssistantSettings, ErrorDto>(__TAURI_INVOKE("save_assistant_key", { key }, options)),
 	/**  Removes the key: `remove_assistant_key_inner` on the Keychain. */
 	removeAssistantKey: (options?: InvokeOptions) => typedError<AssistantSettings, ErrorDto>(__TAURI_INVOKE("remove_assistant_key", undefined, options)),
+	/**  The readings by AI of the month: `read_readings_of_the_month_inner` on the database. */
+	readReadingsOfTheMonth: (options?: InvokeOptions) => typedError<ReadingsOfTheMonth, ErrorDto>(__TAURI_INVOKE("read_readings_of_the_month", undefined, options)),
 	/**  Opens the open panel of macOS on the images alone: the path of the file chosen, or none. */
 	chooseRecipePhoto: (options?: InvokeOptions) => typedError<string | null, ErrorDto>(__TAURI_INVOKE("choose_recipe_photo", undefined, options)),
 	/**  Starts the reading of a photo: `start_photo_reading_inner`. */
@@ -342,7 +365,8 @@ export type ArticleNameAlreadyUsed = {
  *  not known; and the conversions its form shows, in their order: the weight of a piece unless the
  *  article is dosed by volume, the weight of a litre unless it is dosed in pieces, since no
  *  conversion links a volume and pieces, and a weight it holds whatever its unit, so that it can be
- *  seen and removed.
+ *  seen and removed. Its variants, the variant for the article first, then by name in the order of
+ *  French; none for an article without variants.
  */
 export type ArticleOnItsPage = {
 	id: string,
@@ -354,6 +378,7 @@ export type ArticleOnItsPage = {
 	pieceWeight: ShownWeight | null,
 	litreWeight: ShownWeight | null,
 	conversions: Conversion[],
+	variants: ShownVariant[],
 };
 
 /**  What an article is bought for. */
@@ -501,12 +526,15 @@ export type ComponentAddition = {
 
 /**
  *  What changes a component, as a person typed it: only the fields given change, its quantity a
- *  decimal text in a unit; a note or a loss given as `null`, or blank, is removed.
+ *  decimal text in a unit; a note or a loss given as `null`, or blank, is removed. `offerId` pins
+ *  an ingredient on an offer of its article, `null` on the preferred one.
  */
 export type ComponentChange = {
 	quantity?: TypedQuantity,
 	note?: string | null,
 	loss?: string | null,
+	offerId?: string | null,
+	variantId?: string | null,
 };
 
 /**
@@ -542,6 +570,18 @@ export type Conversion = "pieceWeight" | "litreWeight";
 export type CostLineOnItsPage = PricedLineOnItsPage | MissingLineOnItsPage;
 
 /**
+ *  A part of the bar of a cost and of its legend: a line that has a cost, by its component and its
+ *  name, or the other lines together, `componentId` `null` and named by their number
+ *  (`19 autres composants`); its cost written and its share.
+ */
+export type CostPart = {
+	componentId: string | null,
+	name: string,
+	costShown: string,
+	share: ShareOfALine,
+};
+
+/**
  *  An exact amount in euros, excluding tax, never rounded, of the quantity `per`: one kilogram,
  *  one litre or one piece. The unit price of a line, the cost per unit of a recipe.
  */
@@ -573,6 +613,20 @@ export type DateAlreadyPriced = {
 };
 
 /**
+ *  A purchase price the cost of a recipe is costed at, as its page says it once grown old: the
+ *  component whose line holds it, its article, the nested recipes that lead to the one holding it
+ *  (`Pâte sucrée`, `Pâte › Crème`), `null` for an ingredient of the recipe itself, its day beside
+ *  today (`28 juil.`, `2 juin 2025`) and how many days before today it is.
+ */
+export type DatedPriceOnItsPage = {
+	componentId: string,
+	article: Named,
+	throughShown: string | null,
+	dayShown: string,
+	daysOld: number,
+};
+
+/**
  *  How the unit price of an offer compares with the one of the preferred offer: less, more, or the
  *  same once its difference is written to one decimal.
  */
@@ -589,6 +643,12 @@ export type DraftAppliance = {
 };
 
 /**
+ *  The category the reading proposes for the draft: one of the station by its identifier and its
+ *  name, or a new one, created with the recipe under its name.
+ */
+export type DraftCategory = { kind: "existing"; id: string; name: string } | { kind: "new"; name: string };
+
+/**
  *  What a line of the draft is a quantity of: an article or a recipe of the station, by its
  *  identifier and its name, an ingredient to create in the unit given, or nothing the core named.
  *  Each but the last with the key of its icon in the catalogue: an article's own, a recipe's own
@@ -599,7 +659,8 @@ export type DraftContent = { kind: "article"; id: string; name: string; icon: st
 
 /**
  *  What creates a recipe from its draft, as the person kept it: its name, its yield, a decimal
- *  text in a unit, the noun of a piece, its category, its lines and its steps, in their order. A
+ *  text in a unit, the noun of a piece, its category, or the name of a new category to create with
+ *  it, its icon and its colour given by the lexicon, its lines and its steps, in their order. A
  *  refusal names its field by its path, such as `lines.2.quantity.value`, the lines and the steps
  *  counted from 0.
  */
@@ -608,20 +669,23 @@ export type DraftCreation = {
 	yield: TypedQuantity,
 	yieldNoun?: string,
 	categoryId?: string,
+	newCategory?: string,
 	lines: DraftLineCreation[],
 	steps: DraftStepCreation[],
 };
 
 /**
  *  A line of a component of the draft: its text as written, and as the screen quotes it (`Lu « 250 g
- *  farine »`), what it is a quantity of, its quantity as its field holds it, `null` when the core
- *  read none, the unit as written when the core does not count in it, its note, why it is to
- *  review, `null` when it is not, and what the screen says to do of it then.
+ *  farine »`), what it is a quantity of, whether the reading proposed another name than the one
+ *  written, which the screen marks, its quantity as its field holds it, `null` when the core read
+ *  none, the unit as written when the core does not count in it, its note, why it is to review,
+ *  `null` when it is not, and what the screen says to do of it then.
  */
 export type DraftLine = {
 	written: string,
 	readShown: string,
 	content: DraftContent,
+	isInterpreted: boolean,
 	quantity: QuantityOfALine | null,
 	unitWritten: string | null,
 	note: string | null,
@@ -646,13 +710,18 @@ export type DraftLineCreation = {
 export type DraftLineKept = { kind: "article"; id: string } | { kind: "recipe"; id: string } | { kind: "new_ingredient"; name: string; unit: Unit };
 
 /**
- *  A step of the draft, its time of work in whole minutes, `null` when the core read none, never
- *  guessed, and written (`10 min`).
+ *  A step of the draft: its text as the reading proposes it, and what was written as the screen
+ *  quotes it (`Lu « pétrir 5 min + sel »`), `null` when the two are one; its time of work and its
+ *  time of rest in whole minutes, each `null` when the sheet writes none, never guessed, and
+ *  written (`10 min`); and its appliance.
  */
 export type DraftStep = {
 	text: string,
+	textReadShown: string | null,
 	workingMinutes: number | null,
 	workingShown: string | null,
+	restingMinutes: number | null,
+	restingShown: string | null,
 	appliance: DraftAppliance | null,
 };
 
@@ -705,8 +774,27 @@ export type ErrorDto =
 { kind: "supplier_in_use"; message: string; data: SupplierInUse } | 
 /**  No offer has the identifier, or the article has no offer that has it. */
 { kind: "unknown_offer"; message: string } | 
-/**  The offer is the preferred one of an article that has other offers: it is kept. */
+/**  Recipes are costed at the offer, one of their ingredients pinned on it: it is kept. */
+{ kind: "offer_in_use"; message: string; data: UsesOfAnArticle } | 
+/**
+ *  The offer is the preferred one of an article, or of a variant, that has other offers: it is
+ *  kept.
+ */
 { kind: "offer_is_preferred"; message: string } | 
+/**  No variant has the identifier, or the article has no variant that has it. */
+{ kind: "unknown_variant"; message: string } | 
+/**  Another variant of the article has the name, whatever the case of its letters. */
+{ kind: "variant_name_already_used"; message: string } | 
+/**  The article already has variants: they are added one at a time. */
+{ kind: "article_has_variants"; message: string } | 
+/**  The article has no variants: its first two are created together. */
+{ kind: "article_without_variants"; message: string } | 
+/**  The variant has no offer, which the article could be costed at. */
+{ kind: "variant_without_offer"; message: string } | 
+/**  The variant holds offers: it is kept. */
+{ kind: "variant_has_offers"; message: string } | 
+/**  Recipes ask for the variant, one of their ingredients: it is kept, and they are named. */
+{ kind: "variant_in_use"; message: string; data: UsesOfAnArticle } | 
 /**  No purchase price has the identifier. */
 { kind: "unknown_purchase_price"; message: string } | 
 /**  The offer already has a purchase price for the date: nothing is kept. */
@@ -836,18 +924,21 @@ export type GroupOfResults = {
 };
 
 /**
- *  The article an ingredient is: its identifier, its name as it is written and the unit it is
- *  dosed in.
+ *  The article an ingredient is: its identifier, its name as it is written, the unit it is dosed
+ *  in and the key of its icon in the catalogue of `packages/icons`.
  */
 export type Ingredient = {
 	id: string,
 	name: string,
 	unit: Unit,
+	icon: string,
 };
 
 /**
  *  A component that is an ingredient: `note` is `null` when it has none, and so is `loss`, the
- *  percentage of the ingredient lost in its preparation.
+ *  percentage of the ingredient lost in its preparation, and `offerId`, the offer of its article
+ *  it is pinned on, `null` for the preferred one, and `variantId`, the variant of its article it
+ *  asks for, `null` for any.
  */
 export type IngredientComponent = {
 	id: string,
@@ -856,6 +947,8 @@ export type IngredientComponent = {
 	kind: IngredientKind,
 	ingredient: Ingredient,
 	loss: Ratio | null,
+	offerId: string | null,
+	variantId: string | null,
 };
 
 /**  The word of a component that is an ingredient. */
@@ -863,15 +956,27 @@ export type IngredientKind = "ingredient";
 
 /**
  *  An article the recipe of the sheet holds, as the sheet lists it under what to weigh: the
- *  identifier of its component, the type of its article, which draws its badge, its name followed
+ *  identifier of its component, the type of its article and the key of its icon, which draw its
+ *  badge, its name followed
  *  by the note of its component (`Beurre doux, pour les moules`), and its quantity written
  *  (`20 g`, `1 pièce`).
  */
 export type IngredientOnASheet = {
 	id: string,
 	type: ArticleType,
+	icon: string,
 	nameShown: string,
 	quantityShown: string,
+	/**
+	 *  The supplier of the offer the ingredient is pinned on, which the cook reads; `null` for the
+	 *  preferred offer of its article.
+	 */
+	offerShown: string | null,
+	/**
+	 *  The brand, the range and the label of that offer, those it has, which the cook looks for on
+	 *  the shelf; empty for the preferred offer of its article.
+	 */
+	offerTags: string[],
 };
 
 /**
@@ -889,6 +994,10 @@ export type IngredientOnItsPage = {
 	canNudgeDown: boolean,
 	note: string | null,
 	lossValue: string | null,
+	/**  The offer of its article the ingredient is pinned on, `null` for the preferred one. */
+	offerId: string | null,
+	/**  The variant of its article the ingredient asks for, by its name, `null` for any. */
+	variant: Named | null,
 };
 
 /**
@@ -933,8 +1042,8 @@ export type JournalAction = "created" | "changed" | "deleted";
 export type JournalActor = 
 /**  The person at a station, named as a change says it: `Ce poste`, `Autre poste 0002`. */
 { kind: "person"; key: string; station: string; nameShown: string } | 
-/**  An assistant on a station, with the name it declared, as it was then. */
-{ kind: "assistant"; key: string; name: string; station: string } | 
+/**  An assistant on a station: the name it declared, as it was then, and the one screens say. */
+{ kind: "assistant"; key: string; name: string; station: string; nameShown: string } | 
 /**  The system, named after what acted. */
 { kind: "system"; key: string; name: string };
 
@@ -976,7 +1085,7 @@ export type JournalQuery = {
  *  Which sentences of the catalog say a change, by the kind of its object: `other` for a kind the
  *  journal does not tell.
  */
-export type JournalSaid = "article" | "supplier" | "offer" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "other";
+export type JournalSaid = "article" | "supplier" | "offer" | "variant" | "purchasePrice" | "recipe" | "component" | "step" | "category" | "other";
 
 /**
  *  The last export written from this station: its day at the station written (`4 déc. 2026`), its
@@ -996,6 +1105,21 @@ export type LineOfRecipes = {
 	category: Category | null,
 	countShown: string,
 	recipes: ShownRecipe[],
+};
+
+/**
+ *  A day the axis of the curve of the prices may mark, the first or the fifteenth of a month:
+ *  the number it is drawn at, as the days of the prices are, the day without its year (`1 mars`),
+ *  its month alone (`mars`) and with its year (`mars 2026`), whether it is the first of its
+ *  month, and its year as a number, never shown, which tells the marks of two years apart.
+ */
+export type MarkOfTheAxis = {
+	drawnDay: number,
+	day: string,
+	month: string,
+	monthOfTheYear: string,
+	isFirstOfAMonth: boolean,
+	drawnYear: number,
 };
 
 /**  The word of a line without a cost. */
@@ -1075,7 +1199,9 @@ export type NotPriced = "not_priced";
 
 /**
  *  An offer: a supplier and a pack for one article. `packName` is `null` when the pack has no
- *  name, and `currentPrice` when the offer has no purchase price dated today or before.
+ *  name, and `currentPrice` when the offer has no purchase price dated today or before. The
+ *  variant of its article it belongs to, `null` for an article without variants, and whether it is
+ *  the preferred offer of that variant.
  */
 export type Offer = {
 	id: string,
@@ -1084,36 +1210,72 @@ export type Offer = {
 	packName: string | null,
 	isPreferred: boolean,
 	currentPrice: CurrentPrice | null,
+	details: OfferDetails,
+	variantId: string | null,
+	isPreferredInVariant: boolean,
 };
 
 /**
  *  What adds an offer to an article: its supplier, which does not change afterwards, the quantity
  *  it is sold in as typed, above zero, in any unit, and what the pack is called as typed, if
- *  anything, empty for nothing.
+ *  anything, empty for nothing, and its details as typed, each left out or empty for none, and the variant of the article it
+ *  belongs to.
  */
 export type OfferAddition = {
 	supplierId: string,
 	packSize: TypedQuantity,
 	packName?: string,
+	brand?: string,
+	range?: string,
+	label?: string,
+	link?: string,
+	note?: string,
+	/**
+	 *  The variant of the article the offer belongs to: required when the article has variants,
+	 *  refused when it has none.
+	 */
+	variantId?: string,
 };
 
 /**
- *  What changes the pack of an offer: only the fields given change, as typed, and a name of the
- *  pack given as `null`, or empty, is removed. Which offer is the preferred one is not changed
+ *  What changes the pack and the details of an offer: only the fields given change, as typed, and
+ *  a name of the pack or a detail given as `null`, or empty, is removed. Which offer is the preferred one is not changed
  *  here.
  */
 export type OfferChange = {
 	packSize?: TypedQuantity,
 	packName?: string | null,
+	brand?: string | null,
+	range?: string | null,
+	label?: string | null,
+	link?: string | null,
+	note?: string | null,
 };
 
 /**
- *  The difference of the unit price of an offer to the one of the preferred offer: its way, and
- *  its size in percent of the latter, written to one decimal without a sign (`5,3`).
+ *  What tells an offer from another beside its pack, each `null` when the offer has none: the
+ *  brand of the product, its range, its label as a free text, the link to its page at the
+ *  supplier, and a note.
+ */
+export type OfferDetails = {
+	brand: string | null,
+	range: string | null,
+	label: string | null,
+	link: string | null,
+	note: string | null,
+};
+
+/**
+ *  The difference of the unit price of an offer to the one of the preferred offer: its way, its
+ *  size in percent of the latter, written to one decimal without a sign (`5,3`), and in euros for
+ *  the reference quantity of the article, without a sign (`0,19 €`), with that quantity as a
+ *  sentence ends with it (`par kg`).
  */
 export type OfferDifference = {
 	way: DifferenceWay,
 	percent: string,
+	amount: string,
+	per: string,
 };
 
 /**
@@ -1133,7 +1295,8 @@ export type OfferOfSupplier = {
 
 /**
  *  An offer as the list of the offers of its article answers it: the offer, and the unit price
- *  the article has from it today at the venue.
+ *  the article has from it today at the venue, an offer of a variant converting with the weights
+ *  of its variant. Its variant as `Offer` gives it.
  */
 export type OfferWithItsUnitPrice = {
 	id: string,
@@ -1143,6 +1306,9 @@ export type OfferWithItsUnitPrice = {
 	isPreferred: boolean,
 	currentPrice: CurrentPrice | null,
 	unitPrice: ArticleUnitPrice,
+	details: OfferDetails,
+	variantId: string | null,
+	isPreferredInVariant: boolean,
 };
 
 /**
@@ -1151,6 +1317,14 @@ export type OfferWithItsUnitPrice = {
  */
 export type OffersWithTheirUnitPrices = {
 	offers: OfferWithItsUnitPrice[],
+};
+
+/**
+ *  The number of days after which a purchase price is old: the articles, their offers and the
+ *  recipes say it then, until the next price.
+ */
+export type OldPriceSetting = {
+	days: number,
 };
 
 /**  The word of an article whose pack does not convert to its unit. */
@@ -1173,6 +1347,18 @@ export type PreferredOfferChoice = {
 	offerId: string,
 };
 
+/**
+ *  How a price changed from the one before it, in the unit of the figure: its way, up, down or
+ *  the same once its percentage is written to one decimal, and its difference written with its
+ *  sign, in euros (`-0,18 €`, `+1,30 €`) and in percent of the price before it (`-4,1 %`),
+ *  `null` when the price before it was zero, which no percentage compares with.
+ */
+export type PriceChange = {
+	way: DifferenceWay,
+	amount: string,
+	percent: string | null,
+};
+
 /**  Where a price stands in time: past, the current price, or waiting for its day. */
 export type PriceStanding = "past" | "current" | "waiting";
 
@@ -1181,14 +1367,12 @@ export type Priced = "priced";
 
 /**
  *  A line that has a cost, an ingredient or a nested recipe, as the page of its recipe shows it:
- *  its cost written (`6,15 €`), and its share, `null` when the total is nothing, which no share
- *  is of.
+ *  its cost written (`6,15 €`).
  */
 export type PricedLineOnItsPage = {
 	componentId: string,
 	outcome: Priced,
 	costShown: string,
-	share: ShareOfALine | null,
 };
 
 /**  A purchase price: the dated price of an offer, the amount of its pack from `date`. */
@@ -1231,8 +1415,11 @@ export type Quantity = {
 	unit: Unit,
 };
 
-/**  Which way minus and plus move the quantity of a component: one nudge of its unit down, or up. */
-export type QuantityNudge = "down" | "up";
+/**
+ *  Which way minus and plus move the quantity of a component, and how far: one nudge of the size
+ *  of its value down or up, or the finest nudge of its unit, minus and plus with the Option key.
+ */
+export type QuantityNudge = "down" | "up" | "fine_down" | "fine_up";
 
 /**
  *  The quantity of a component as the line of its recipe shows it: its value written as its field
@@ -1270,6 +1457,30 @@ export type ReadingFailureKind = "key_missing" | "key_refused" | "no_credit" | "
 export type ReadingPhoto = {
 	name: string | null,
 	jpeg: string,
+};
+
+/**
+ *  The readings by AI of the month at the station, as the row "Ce mois-ci" of Réglages, Assistant
+ *  says them, and their figures.
+ */
+export type ReadingsOfTheMonth = {
+	/**  How many readings the month holds. */
+	count: number,
+	/**
+	 *  What the row says under its name: `12 lectures en décembre, la dernière aujourd'hui à
+	 *  14:12`, `1 lecture en décembre, hier à 09:40`, `Aucune lecture en décembre`.
+	 */
+	said: string,
+	/**
+	 *  Their cost at the right of the row, in dollars as Anthropic bills them: `environ 0,94 $`,
+	 *  `moins de 0,01 $`; none without a reading.
+	 */
+	costShown: string | null,
+	/**
+	 *  Their cost in millionths of a dollar, a whole number written in base ten (`"940000"`),
+	 *  which a number of TypeScript could not always hold.
+	 */
+	costInMillionthsOfADollar: string,
 };
 
 /**
@@ -1359,7 +1570,9 @@ export type RecipeComponent = {
  *  yield (`0,77 €`, `0,0045 €` below a cent), what comes before it when the cost is incomplete
  *  (`au moins`, `null` otherwise) and that quantity (`par pièce`, `par kg`), whether it is
  *  incomplete, the shares of the bar said for assistive technology (`Crème citron 67 %, Pâte
- *  sucrée 18 %`, empty without a share), each line, and each article it misses, said.
+ *  sucrée 18 %`, empty without a share), the parts of the bar, the costliest first, five of them
+ *  and the others together when there are more than six, none when the total is nothing, each
+ *  line, and each article it misses, said.
  */
 export type RecipeCostOnItsPage = {
 	recipeId: string,
@@ -1369,8 +1582,11 @@ export type RecipeCostOnItsPage = {
 	perShown: string,
 	isIncomplete: boolean,
 	sharesShown: string,
+	parts: CostPart[],
 	lines: CostLineOnItsPage[],
 	missing: MissingOnItsPage[],
+	/**  Each purchase price the cost is costed at, with its day: the window says those grown old. */
+	datedPrices: DatedPriceOnItsPage[],
 };
 
 /**
@@ -1400,13 +1616,17 @@ export type RecipeCreation = {
 
 /**
  *  A recipe as the core read it from a photo of its sheet, what the person checks before it is
- *  created: its name, empty when none was read, its yield, its lines, its steps, and how many lines
- *  are to review, counted and written (`2 lignes à revoir`), `null` written when none is. As the
- *  person settles them, the screen says how many are left as `to_review_left_shown` writes them,
- *  by their count: its item 1 is `1 ligne à revoir`, its item 0 `null`.
+ *  created: its name as the reading proposes it, empty when none was read, and the name written as
+ *  the screen quotes it (`Lu « Recette brioche »`), `null` when the two are one; the category
+ *  proposed, `null` when none is; its yield, its lines, its steps, and how many lines are to
+ *  review, counted and written (`2 lignes à revoir`), `null` written when none is. As the person
+ *  settles them, the screen says how many are left as `to_review_left_shown` writes them, by their
+ *  count: its item 1 is `1 ligne à revoir`, its item 0 `null`.
  */
 export type RecipeDraft = {
 	name: string,
+	nameReadShown: string | null,
+	category: DraftCategory | null,
 	yield: DraftYield,
 	lines: DraftLine[],
 	steps: DraftStep[],
@@ -1587,7 +1807,8 @@ export type ShareOfALine = {
 /**
  *  An article as its line in the list shows it: its name, its type and the key of its icon, how
  *  many offers it has, as
- *  a number the screen decides by and written (`2 offres`), its preferred offer, `null` without an
+ *  a number the screen decides by and written (`2 offres`), how many variants it has, the same way
+ *  (`3 variantes`, `null` for an article without variants), its preferred offer, `null` without an
  *  offer, and its unit price today at the venue.
  */
 export type ShownArticle = {
@@ -1597,6 +1818,8 @@ export type ShownArticle = {
 	icon: string,
 	offerCount: number,
 	offersShown: string,
+	variantCount: number,
+	variantsShown: string | null,
 	preferredOffer: ShownPreferredOffer | null,
 	unitPrice: ShownUnitPrice,
 };
@@ -1606,7 +1829,8 @@ export type ShownArticle = {
  *  those without a unit price first, then in the order of French; `count` the number of every
  *  article, whatever the filter keeps, and written (`9 articles`), `keptShown` the number of the
  *  articles kept written, and `withoutPriceShown` the number of every article without a unit
- *  price written (`1`), `null` when every article has one.
+ *  price written (`1`), `null` when every article has one, and the age in days of the price of
+ *  every article that has one.
  */
 export type ShownArticles = {
 	articles: ShownArticle[],
@@ -1614,6 +1838,11 @@ export type ShownArticles = {
 	countShown: string,
 	keptShown: string,
 	withoutPriceShown: string | null,
+	/**
+	 *  How many days before today the price of every article that has one is, kept or not: the
+	 *  window counts those grown old.
+	 */
+	daysOldOfEveryPrice: number[],
 };
 
 /**
@@ -1676,43 +1905,59 @@ export type ShownJournalPage = {
  *  (`Plaque de 1 kg`), the amount of its current price (`9,40 €`), `null` without one, the unit
  *  price the article has from it, and its difference to the preferred offer, `null` for the
  *  preferred offer itself, for an offer or a preferred offer without a unit price, and when the
- *  preferred offer costs nothing, which no percentage compares with.
+ *  preferred offer costs nothing, which no percentage compares with. The size of its pack and its
+ *  name as the fields of its change hold them (`2,5` and `kilogram`, `seau`), its details, and its
+ *  variant as `Offer` gives it.
  */
 export type ShownOffer = {
 	id: string,
 	supplier: Named,
 	isPreferred: boolean,
 	pack: string,
+	packSizeHeld: ShownWeight,
+	packName: string | null,
 	packStartingASentence: string,
 	currentPrice: string | null,
 	unitPrice: ShownUnitPrice,
 	difference: OfferDifference | null,
+	details: OfferDetails,
+	variantId: string | null,
+	isPreferredInVariant: boolean,
 };
 
 /**
  *  The offers of one article as its page shows them, in the order of their list: the preferred one
- *  first, then by the name of the supplier whatever the case of its letters, then by the pack.
+ *  first, then by the name of the supplier whatever the case of its letters, then by the pack. And
+ *  the variants of the article, as the page of the article shows them.
  */
 export type ShownOffers = {
 	offers: ShownOffer[],
+	variants: ShownVariant[],
 };
 
 /**
  *  The preferred offer of an article as its line in the list shows it: the name of its supplier,
- *  the name of its pack, `null` when it has none, and the size of its pack written (`1 kg`).
+ *  the name of its pack, `null` when it has none, the size of its pack written (`1 kg`), and the
+ *  name of its variant, which its detail starts with (`64 %, sachet de 1 kg`), `null` for an
+ *  article without variants.
  */
 export type ShownPreferredOffer = {
 	supplierName: string,
 	packName: string | null,
 	packSize: string,
+	variantName: string | null,
 };
 
 /**
- *  A purchase price as the panel of the prices shows it: where it stands, its amount written
- *  (`9,40 €`) and as a field holds it (`9,40`), its day written (`12 nov. 2026`) and without its
- *  year (`12 nov.`), and what its point is drawn with, never shown: its day as a whole number of
- *  days since 1 January 1970 and its amount as a whole number of cents, rounded half away from
- *  zero.
+ *  A purchase price as the panel of the prices shows it: where it stands, the amount of its pack
+ *  written (`2,23 €`) and as a field holds it (`2,23`), its day written (`12 nov. 2026`), without
+ *  its year (`12 nov.`) and as a line writes it beside a figure, without its year when it is of
+ *  this year at the venue; its amount in the unit of the figure of the section (`8,92 €`, for
+ *  the reference quantity of the article, the amount of the pack when the pack does not convert),
+ *  its change from the price before it in that unit, `null` for the first; and what its point
+ *  is drawn with, never shown: its day as a whole number of days since 1 January 1970 and its
+ *  amount in the unit of the figure as a whole number of hundredths of a cent, rounded half away
+ *  from zero.
  */
 export type ShownPurchasePrice = {
 	id: string,
@@ -1721,21 +1966,30 @@ export type ShownPurchasePrice = {
 	value: string,
 	day: string,
 	dayOfTheYear: string,
+	dayBeside: string,
+	shown: string,
+	change: PriceChange | null,
 	drawnDay: number,
-	drawnAmount: number,
+	drawnShown: number,
 };
 
 /**
  *  The purchase prices of one offer as the panel of the prices shows them, from the earliest to the
- *  latest, a price that waits included; `today`, the day at the venue the standings are read for,
- *  as the wire writes it (`2026-11-30`), the same written as the field of the day of a price holds
- *  it (`30 nov. 2026`), and as a number of days to draw with.
+ *  latest, a price that waits included, and how many they are, written (`30`); the word of the
+ *  reference unit of the article their amounts in the unit of the figure are for (`kg`, `l`,
+ *  `pièce`), `null` when the pack does not convert and those amounts are the pack's; `today`, the
+ *  day at the venue the standings are read for, as the wire writes it (`2026-11-30`), the same
+ *  written as the field of the day of a price holds it (`30 nov. 2026`), and as a number of days
+ *  to draw with; and the days the axis of the curve may mark, from the first price to today.
  */
 export type ShownPurchasePrices = {
 	prices: ShownPurchasePrice[],
+	countShown: string,
+	per: string | null,
 	today: string,
 	todayShown: string,
 	drawnToday: number,
+	marks: MarkOfTheAxis[],
 };
 
 /**
@@ -1799,13 +2053,15 @@ export type ShownRecipes = {
 
 /**
  *  A supplier as its line in the list of the screen shows it: its name, its note, `null` when it
- *  has none, and the number of its offers written (`4 offres`).
+ *  has none, the number of its offers written (`4 offres`), and whether it has any: one without
+ *  is deleted behind the banner that brings it back, one with offers is refused at once.
  */
 export type ShownSupplier = {
 	id: string,
 	name: string,
 	note: string | null,
 	offersShown: string,
+	hasOffers: boolean,
 };
 
 /**
@@ -1823,11 +2079,35 @@ export type ShownUnitPrice =
  *  The unit price for the reference quantity, written (`9,40 € / kg`), and the day its price
  *  applies from, written (`12 nov. 2026`); the same apart, as a table or a figure draws them:
  *  its amount (`9,40 €`), the word of its reference unit (`kg`), and its day as a line writes it
- *  beside the price, without its year when it is of this year at the venue (`12 nov.`).
+ *  beside the price, without its year when it is of this year at the venue (`12 nov.`), and
+ *  how many days before today that day is.
  */
-({ outcome: Priced; shown: string; since: string; amountShown: string; referenceUnitShown: string; sinceBeside: string }) & { reason?: never } | 
+({ outcome: Priced; shown: string; since: string; amountShown: string; referenceUnitShown: string; sinceBeside: string; 
+/**
+ *  How many days before today at the venue its price is: the window says it old past the
+ *  days the station sets.
+ */
+daysOld: number }) & { reason?: never } | 
 /**  The kind of the reason the article has no unit price. */
-({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never };
+({ outcome: NotPriced; reason: NoUnitPriceKind }) & { amountShown?: never; daysOld?: never; referenceUnitShown?: never; shown?: never; since?: never; sinceBeside?: never };
+
+/**
+ *  A variant of an article as the page of its article shows it, every value written: its name,
+ *  how many offers it has (`2 offres`, `1 offre`, `aucune offre`), whether it is the variant for the
+ *  article, the one whose preferred offer is the article's, each weight it holds of its own, its
+ *  value as a field holds it, and the unit price of the article at its preferred offer
+ *  (`13,95 € / kg`), `null` without offer or without a unit price.
+ */
+export type ShownVariant = {
+	id: string,
+	name: string,
+	offerCount: number,
+	offersShown: string,
+	isForTheArticle: boolean,
+	pieceWeight: ShownWeight | null,
+	litreWeight: ShownWeight | null,
+	unitPrice: string | null,
+};
 
 /**
  *  A weight of an article as its conversions show it: its value as a field holds it (`60`, `1,032`)
@@ -1958,7 +2238,9 @@ export type TypedRefusal = "empty" | "too_long" | "not_one_line" | "not_a_number
 /**  A key of the assistant holding a space, a line break or an invisible character. */
 "not_one_word" | 
 /**  A text no day is read from, in French or as the wire writes it. */
-"not_a_day";
+"not_a_day" | 
+/**  A text that is not the address of a page on the web, `https://` or `http://` and a host. */
+"not_a_link";
 
 /**
  *  What adds a step to a recipe from its page, after those it has: its text as it was typed, which
@@ -2043,6 +2325,38 @@ export type UsesAsAnIngredient = {
 export type UsesOfAnArticle = {
 	uses: ArticleUse[],
 	usesShown: string,
+};
+
+/**
+ *  What adds a variant to an article that has variants: its name as typed, and each weight as
+ *  typed when it weighs otherwise than its article, left out for none.
+ */
+export type VariantAddition = {
+	name: string,
+	pieceWeight?: TypedQuantity,
+	litreWeight?: TypedQuantity,
+};
+
+/**
+ *  What changes a variant: only the fields given change, the name and the weights as typed, a
+ *  weight given as `null` or blank is removed, so that the article's counts.
+ */
+export type VariantChange = {
+	name?: string,
+	pieceWeight?: TypedQuantity | null,
+	litreWeight?: TypedQuantity | null,
+};
+
+/**
+ *  What creates the first variants of an article that has none: the name of the variant every
+ *  current offer of the article goes into, and the name of a new variant, without offer yet, with
+ *  each weight as typed when it weighs otherwise than its article, left out for none.
+ */
+export type VariantsCreation = {
+	firstName: string,
+	name: string,
+	pieceWeight?: TypedQuantity,
+	litreWeight?: TypedQuantity,
 };
 
 /* Tauri Specta runtime */

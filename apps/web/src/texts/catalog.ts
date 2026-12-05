@@ -142,6 +142,11 @@ export const catalog = {
         // After the name of a line, its note as it was read: `Beurre doux, fondu`.
         note: ", {{note}}",
         newArticle: "à créer",
+        // The category the reading proposes when the station has none of its name.
+        newCategory: "à créer",
+        // The name of the mark before what the reading proposed in the place of what the sheet
+        // writes, for assistive technology.
+        interpreted: "Interprété par l'IA",
         illegible: "Ligne illisible",
         change: "Changer l'article de la ligne {{name}}",
         search: "Article ou recette de la ligne",
@@ -285,9 +290,12 @@ export const catalog = {
       rename: "Renommer {{name}}",
       name: "Nouveau nom de {{name}}",
       new: "Nouvelle catégorie",
-      namePlaceholder: "Nom",
+      nameLabel: "Nom",
       colour: "Couleur",
       icon: "Icône",
+      // The last of the icons offered, which opens the whole catalogue under them.
+      everyIcon: "Toutes les icônes",
+      iconsOfTheName: "Proposées d'après le nom.",
       create: "Créer",
       creating: "Création en cours…",
       nameMissing: "Écris le nom de la catégorie.",
@@ -327,12 +335,24 @@ export const catalog = {
         piece: "Cette recette est dans {{uses}}\u202f: son rendement reste en pièces.",
       },
       save: "Enregistrer",
+      cancel: "Annuler",
       saving: "Enregistrement en cours…",
       loadFailed: "La recette n'a pas pu être chargée.",
       unknown: "Recette introuvable",
       unknownExplanation: "Cette recette n'existe pas, ou plus.",
       backToRecipes: "Revenir aux recettes",
       components: "Composants",
+      // After the count of the components, those pinned on an offer: `5, dont 2 sur une offre
+      // choisie`. The words stay the same whatever the count.
+      pinnedOnAnOffer: ", dont {{count}} sur une offre choisie",
+      // After the count of the components, those that hold a price grown old.
+      withAnOldPrice: ", dont {{count}} avec un prix ancien",
+      // On the line of an ingredient whose price grew old, and of a recipe that holds some:
+      // `Ingrédient, prix du 28 juil.`, `Recette, Bases, 1 prix ancien`.
+      priceOf: "prix du {{day}}",
+      afterTheBatch: ", {{said}}",
+      oldPrices_one: "{{count}} prix ancien",
+      oldPrices_other: "{{count}} prix anciens",
       noComponent: "Aucun composant pour l'instant.",
       nestedRecipe: "Recette",
       // A nested recipe in a category: `Recette, Bases`.
@@ -352,6 +372,45 @@ export const catalog = {
       lossAfter: "% de perte",
       lossPlaceholder: "0",
       lossRefused: "Écris un pourcentage d'au moins 0 et de moins de 100, comme 20.",
+      offerRefused: "Cette offre n'est plus une offre de l'article. Choisis-en une autre.",
+      // The offer a line is costed at, in the line of what it is: `Ingrédient, offre retenue`.
+      offer: {
+        before: ", ",
+        preferredShort: "offre retenue",
+        chosen: "offre choisie",
+        supplierWithoutPrice: "{{supplier}}, sans prix",
+        name: "Offre de {{name}} : {{offer}}",
+        preferred: "L'offre retenue de l'article",
+        today: "{{supplier}} aujourd'hui",
+        named: "{{supplier}}, {{pack}}",
+        withoutPrice: "sans prix",
+      },
+      // What a line of an article with variants asks for (J of the acceptance of 0.1.0-rc.5): any
+      // variant, a variant, or an offer of one, in a popover from its subtitle.
+      variant: {
+        any: "toute variante",
+        // A variant asked for whose preferred offer has no price, or that has no offer.
+        withoutPrice: "{{variant}}, sans prix",
+        withoutOffer: "{{variant}}, aucune offre",
+        name: "Variante de {{name}}\u202f: {{asked}}",
+        title: "{{name}} de cette ligne",
+        variant: "Variante",
+        offer: "Offre",
+        // The pop-ups, named with what they show: `Variante : 70 %`.
+        variantChosen: "Variante\u202f: {{chosen}}",
+        offerChosen: "Offre\u202f: {{chosen}}",
+        anyVariant: "Toute variante",
+        anyDetail: "l'offre retenue de l'article",
+        noOffer: "aucune offre",
+        preferredOfTheVariant: "La retenue de la variante",
+        preferredOfTheArticle: "La retenue de l'article",
+        // What any variant costs: `Toute variante : l'offre retenue de l'article, aujourd'hui 64 %
+        // chez Supermarché exemple, 13,95 € / kg.`.
+        anyToday:
+          "Toute variante\u202f: l'offre retenue de l'article, aujourd'hui {{variant}} chez {{supplier}}, {{price}}.",
+        apply: "Appliquer",
+        cancel: "Annuler",
+      },
       remove: "Retirer {{name}} de la recette",
       // The banner of a component removed, and what is said when the removal did not go through.
       removed: "{{name}} retiré de la recette",
@@ -367,6 +426,13 @@ export const catalog = {
       usedNow: "Elle est utilisée dans {{uses}}.",
       withoutPrice: "Sans prix",
       withoutConversion: "Sans conversion",
+      // What "Sans conversion" opens: the conversions of the article, the weight of a litre of
+      // water suggested, to be checked.
+      missingWeight: {
+        name: "Sans conversion, donner le poids de {{name}}",
+        title: "Conversions de {{name}}",
+        usualLitre: "1000 pour l'eau, à vérifier",
+      },
       // The material cost beside the components.
       cost: {
         title: "Coût matière",
@@ -382,6 +448,17 @@ export const catalog = {
         givePriceTo: "Donner un prix à {{name}}",
         // The legend of the bar, the share of each component.
         legend: "Coût de chaque composant",
+        // The prices the cost is costed at that grew old, each opening its article.
+        oldPrices: "Prix anciens",
+        oldPriceThrough: "{{name}}, dans {{through}}",
+        oldPriceAge_one: "du {{day}}, il y a {{count}} jour",
+        oldPriceAge_other: "du {{day}}, il y a {{count}} jours",
+        takePrice: "Relever",
+        takePriceOf: "Relever le prix de {{name}}",
+        oldPricesCounted_one:
+          "Le coût les compte tels quels. Un prix devient ancien après {{count}} jour, réglable dans Réglages.",
+        oldPricesCounted_other:
+          "Le coût les compte tels quels. Un prix devient ancien après {{count}} jours, réglable dans Réglages.",
         times: "Les temps",
         noTime: "Aucune étape n'a de temps pour l'instant.",
       },
@@ -438,6 +515,12 @@ export const catalog = {
   },
   purchasing: {
     title: "Achats",
+    // The details of an offer on one line, as a menu says it under the offer: its brand, range and
+    // label, then its note quoted.
+    offerDetails: {
+      tagsAndNote: "{{tags}}. «\u202f{{note}}\u202f»",
+      note: "«\u202f{{note}}\u202f»",
+    },
     tabs: {
       articles: "Articles",
       suppliers: "Fournisseurs",
@@ -475,9 +558,9 @@ export const catalog = {
       changeFailed:
         "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
       deleteSupplier: "Supprimer le fournisseur",
-      deleteTitle: "Supprimer le fournisseur\u202f?",
-      deleteSentence: "Le fournisseur «\u202f{{name}}\u202f» sera supprimé.",
-      deleted: "Le fournisseur «\u202f{{name}}\u202f» est supprimé.",
+      // The banner of a supplier deleted, and what it says when the core kept the supplier.
+      removed: "Fournisseur supprimé\u202f: {{name}}.",
+      notDeleted: "Le fournisseur «\u202f{{name}}\u202f» n'a pas été supprimé. {{why}}",
       opened: "Le fournisseur «\u202f{{name}}\u202f» est ouvert.",
       // Its offers counted, and what to do of them agreeing with their number, as the core
       // writes them: `2 offres`, `Supprime-les d'abord depuis la page de leur article`.
@@ -487,6 +570,9 @@ export const catalog = {
     },
     articles: {
       summaryWithoutPrice: "{{summary}}, {{withoutPrice}} sans prix",
+      // After the count of the articles, those whose price grew old: `15 articles, 2 anciens`.
+      summaryOld_one: "{{summary}}, {{count}} ancien",
+      summaryOld_other: "{{summary}}, {{count}} anciens",
       column: {
         article: "Article",
         preferredOffer: "Offre retenue",
@@ -494,8 +580,13 @@ export const catalog = {
       },
       // The day a unit price holds since, under it in the table: `depuis le 12 nov.`.
       since: "depuis le {{day}}",
+      // A unit price grown old, under it in the table: `ancien, du 28 juil.`.
+      sinceOld: "ancien, du {{day}}",
       typeAndOffers: "{{type}}, {{offers}}",
       offer: "{{supplier}}, {{pack}}",
+      // The pack of the preferred offer of an article with variants, after the name of its
+      // variant: `64 %, sachet de 1 kg`.
+      ofItsVariant: "{{variant}}, {{pack}}",
       namedPack: "{{name}} de {{size}}",
       noOffer: "Aucune offre",
       noPrice: "Aucun prix",
@@ -586,11 +677,12 @@ export const catalog = {
       noOffer: "Aucune offre pour l'instant.",
       // The pack of an offer and its current price: `Plaque de 1 kg à 9,40 €`.
       packAt: "{{pack}} à {{price}}",
-      // The difference of the unit price of an offer to the one of the preferred offer.
+      // The difference of the unit price of an offer to the one of the preferred offer, on its own
+      // line under its pack and its price: `0,19 € de plus par kg (8,5 %)`.
       difference: {
-        less: "{{description}}, {{percent}} % de moins",
-        more: "{{description}}, {{percent}} % de plus",
-        same: "{{description}}, au même prix",
+        less: "{{amount}} de moins {{per}} ({{percent}} %)",
+        more: "{{amount}} de plus {{per}} ({{percent}} %)",
+        same: "Au même prix",
       },
       preferred: "Retenue",
       choose: "Retenir",
@@ -598,12 +690,41 @@ export const catalog = {
       choosing: "Choix en cours…",
       chosen: "L'offre {{offer}} est retenue.",
       deleteOfferNamed: "Supprimer l'offre {{offer}}",
-      deleteOfferTitle: "Supprimer l'offre ?",
-      deleteOfferSentence: "L'offre {{offer}} et ses prix seront supprimés.",
+      // The menu "…" of an offer, its entries, the link of its card, and its form in a popover.
+      offerActions: "Autres actions, l'offre {{offer}}",
       deleteOffer: "Supprimer l'offre",
+      openProductPage: "Ouvrir la page du produit",
+      productPage: "Page du produit",
+      pageNotOpened: "La page du produit n'a pas pu être ouverte.",
+      offerChanged: "L'offre de {{supplier}} est enregistrée.",
+      // The price of an offer grown old, under its pack: `Prix du 28 juil. 2026, ancien`.
+      priceOld: "Prix du {{day}}, ancien",
+      offerEdit: {
+        open: "Modifier l'offre…",
+        title: "Offre de {{supplier}}",
+        packName: "Nom du conditionnement",
+        brand: "Marque",
+        range: "Gamme",
+        label: "Label",
+        labelHint: "Bio, Label Rouge, AOP… Un texte libre.",
+        link: "Page du produit",
+        note: "Note",
+        refused: {
+          brand: "Écris une marque d'une ligne, de 60 caractères au plus.",
+          range: "Écris une gamme d'une ligne, de 60 caractères au plus.",
+          label: "Écris un label d'une ligne, de 60 caractères au plus.",
+          link: "Écris l'adresse d'une page, comme https://exemple.fr/produit.",
+          note: "Écris une note d'une ligne, de 120 caractères au plus.",
+        },
+      },
       offerIsPreferred:
         "L'offre retenue ne peut pas être supprimée tant que l'article a d'autres offres : retiens-en d'abord une autre.",
-      offerDeleted: "L'offre a été supprimée.",
+      // The recipes an ingredient of is costed at the offer, as the core writes them.
+      offerInUse:
+        "Cette offre ne peut pas être supprimée tant qu'une recette est calculée à son prix : {{uses}}.",
+      // The banner of an offer deleted, and what it says when the core kept the offer.
+      offerRemoved: "Offre supprimée\u202f: {{offer}}.",
+      offerNotDeleted: "L'offre {{offer}} n'a pas été supprimée. {{why}}",
       added: "L'offre {{offer}} est ajoutée.",
       // An offer added whose pack the core has not written yet, its offers not read again.
       addedOfSupplier: "L'offre de {{supplier}} est ajoutée.",
@@ -648,15 +769,128 @@ export const catalog = {
       recipesUseIt_other: "Ces {{recipes}} l'utilisent.",
       offersUseIt: "Ses offres l'utilisent\u202f: supprime-les d'abord.",
       ok: "OK",
+      // The tag of the variants of an article, in its head: `3 variantes`.
+      variantsTag_one: "{{count}} variante",
+      variantsTag_other: "{{count}} variantes",
+      // The variants of an article (J of the acceptance of 0.1.0-rc.5), in its inspector.
+      variants: {
+        title: "Variantes",
+        forTheArticle: "Pour l'article",
+        // The menu "…" of a variant and its entries.
+        actions: "Autres actions, la variante {{name}}",
+        addOffer: "Ajouter une offre",
+        rename: "Renommer la variante…",
+        chooseForTheArticle: "Retenir pour l'article",
+        weights: "Poids d'un litre ou d'une pièce…",
+        delete: "Supprimer la variante",
+        noOffer: "Pas encore de prix pour cette variante.",
+        addOfferTo: "Ajouter une offre à la variante {{name}}",
+        // The offers of a variant, and the form of a new one in it.
+        offersOf: "Offres de la variante {{name}}",
+        add: "Ajouter une variante",
+        // The first variants of an article that had none.
+        first: {
+          title: "Des variantes pour {{name}}",
+          text: "L'offre actuelle va dans une première variante. Les recettes qui demandent {{name}} gardent leur prix.",
+          current: "Offre actuelle",
+          name: "Nouvelle variante",
+          create: "Créer les variantes",
+          creating: "Création en cours…",
+        },
+        // A variant added to an article that has variants.
+        addition: {
+          title: "Nouvelle variante de {{name}}",
+          name: "Nom",
+          add: "Ajouter la variante",
+          adding: "Ajout en cours…",
+        },
+        renaming: {
+          title: "Renommer la variante {{name}}",
+          name: "Nom",
+        },
+        weighing: {
+          title: "Poids de la variante {{name}}",
+        },
+        // The weight of a variant that weighs as its article: its field left empty.
+        likeTheArticle: "comme l'article",
+        weightHint: "Seulement si la variante pèse autrement.",
+        gram: "g",
+        nameMissing: "Écris le nom de la variante.",
+        nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
+        nameUsed: "Une autre variante de l'article a déjà ce nom.",
+        withoutOffer: "Cette variante n'a pas encore d'offre\u202f: ajoute-en une d'abord.",
+        // What the status region says once a change is made.
+        created: "Les variantes de {{name}} sont créées.",
+        added: "La variante {{name}} est ajoutée.",
+        renamed: "La variante s'appelle maintenant {{name}}.",
+        weightsSaved: "Les poids de la variante {{name}} sont enregistrés.",
+        chosen: "La variante {{name}} est retenue pour l'article.",
+        // The banner of a variant deleted, and what it says when the core kept the variant.
+        removed: "Variante supprimée\u202f: {{name}}.",
+        notDeleted: "La variante «\u202f{{name}}\u202f» n'a pas été supprimée. {{why}}",
+        hasOffers:
+          "Cette variante ne peut pas être supprimée tant qu'elle a des offres\u202f: supprime-les d'abord.",
+        // The recipes that ask for the variant, as the core writes them.
+        inUse:
+          "Cette variante ne peut pas être supprimée tant qu'une recette la demande\u202f: {{uses}}.",
+      },
       // The prices of the preferred offer, beside the offers (CPT-06.8).
       prices: {
         title: "Prix de l'offre retenue",
         // The unit price after the figure of the price: `/ kg`.
         per: "/ {{unit}}",
-        // The supplier, the pack and the day the current price holds since:
-        // `Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026`.
-        since: "{{supplier}}, {{pack}}, depuis le {{day}}",
+        // An amount in the unit of the figure, with it: `4,36 € / l`.
+        inTheUnit: "{{amount}} / {{unit}}",
+        // The supplier, the pack and the price of the pack under the figure:
+        // `Grossiste exemple, plaquette de 250 g à 2,23 € HT`.
+        source: "{{supplier}}, {{pack}} à {{amount}} HT",
+        // The same for an article with variants, after the variant of the offer, then the line it
+        // prices: `64 %, Supermarché exemple, sachet de 1 kg à 13,95 € HT. Le prix d'une ligne
+        // qui demande Chocolat noir, sans variante.`.
+        sourceOfVariant: "{{variant}}, {{supplier}}, {{pack}} à {{amount}} HT",
+        anyVariant: "{{since}}. Le prix d'une ligne qui demande {{name}}, sans variante.",
+        // How the current price moved (recette rc.5, entry 32): unchanged since its day, or its
+        // change from the price before, which opens it: `▼ -0,18 € (-4,1 %)`, `depuis le
+        // 2 déc., avant 4,36 € / l`.
+        unchangedSince: "Prix inchangé depuis le {{day}}",
+        change: {
+          both: "{{arrow}} {{amount}} ({{percent}})",
+          amount: "{{arrow}} {{amount}}",
+        },
+        arrow: { more: "▲", less: "▼", same: "=" },
+        changedOn: "depuis le {{day}}, ",
+        before: "avant {{amount}}",
+        // The chart of a history of three prices or more, in the unit of the figure, and the
+        // periods of a long one.
+        evolution: "Évolution, en € / {{unit}} HT",
+        evolutionOfThePack: "Évolution, en € HT",
+        period: {
+          label: "Période de la courbe",
+          sixMonths: "6 mois",
+          oneYear: "1 an",
+          all: "Tout",
+        },
+        // The labels of the lowest and the highest price on the curve, and what a click on a
+        // point does, under its day and its amount in its tooltip.
+        lowest: "min",
+        highest: "max",
+        tipHint: "Cliquer pour corriger",
+        // The last prices of a long history, from the latest, each with its change.
+        last: "Derniers prix",
+        all: "Voir tout ({{total}})",
+        fewer: "Voir moins",
+        lastChange: {
+          both: "{{amount}} ({{percent}})",
+          amount: "{{amount}}",
+        },
         noCurrent: "Aucun prix actuel",
+        // The current price grown old, older than the days the station sets.
+        old: {
+          title: "Prix de plus de {{days}} jours",
+          text: "Relevé il y a {{count}} jours. Saisis le prix du jour, même s'il n'a pas changé\u202f: les recettes cesseront de le signaler.",
+        },
+        // Saves the current amount again from today, as the price of the day.
+        unchanged: "Le prix n'a pas changé",
         // A price dated tomorrow, which waits until its day.
         waiting: "Puis {{amount}} à partir du {{day}}.",
         none: "Aucun prix pour cette offre pour l'instant.",
@@ -694,10 +928,9 @@ export const catalog = {
         euro: "€",
         corrected: "Le prix du {{day}} est maintenant de {{amount}}.",
         remove: "Supprimer ce prix",
-        removeTitle: "Supprimer le prix ?",
-        removeSentence: "Le prix de {{amount}} du {{day}} sera supprimé.",
-        removeConfirm: "Supprimer le prix",
-        removed: "Le prix du {{day}} est supprimé.",
+        // The banner of a price removed, and what it says when the core kept the price.
+        removedLater: "Prix du {{day}} supprimé.",
+        notRemoved: "Le prix du {{day}} n'a pas été supprimé. {{why}}",
         // A price corrected after it was removed elsewhere, in another tab or by another person.
         gone: "Le prix du {{day}} n'existe plus\u202f: il a été supprimé entre-temps.",
         readAgainFailed: "Les prix n'ont pas pu être relus. Recharge la page.",
@@ -707,6 +940,7 @@ export const catalog = {
         title: "Sert dans",
         none: "Aucune recette ne l'utilise.",
         loadFailed: "Les recettes qui l'utilisent n'ont pas pu être chargées.",
+        noCategory: "Sans catégorie",
       },
     },
   },
@@ -725,6 +959,14 @@ export const catalog = {
       },
       notChoosable: `Ce Mac reste en clair\u202f: son macOS n'a pas d'apparence sombre.`,
       loadFailed: "L'apparence n'a pas pu être lue.",
+      // When a price grows old, a number of days typed beside "jours".
+      oldPrice: "Un prix devient ancien après",
+      oldPriceHint:
+        "Les articles, leurs offres et les recettes le signalent ensuite, jusqu'au prochain prix relevé.",
+      oldPriceDays: "Nombre de jours après lequel un prix devient ancien",
+      oldPriceAfter: "jours",
+      oldPriceRefused: "Écris un nombre entier de jours, de 1 à 3650.",
+      oldPriceLoadFailed: "Le nombre de jours n'a pas pu être lu.",
     },
     data: {
       tab: "Données",
@@ -743,6 +985,10 @@ export const catalog = {
       tab: "Assistant",
       lastChange: "Dernière modification\u202f: {{day}}, {{time}}",
       noAssistant: "Aucun assistant",
+      names: "Noms des assistants",
+      nameOf: "Nom de {{declared}}",
+      declared: "Se déclare {{declared}}",
+      namesHint: `Le nom que ${PRODUCT_NAME} dit de chaque assistant. Vide, il reprend son nom par défaut.`,
       noChange: `Aucun assistant n'a encore modifié les données de ${PRODUCT_NAME}.`,
       connect: "Brancher un assistant",
       copy: "Copier",
@@ -759,6 +1005,9 @@ export const catalog = {
       replace: "Remplacer…",
       remove: "Retirer",
       removing: "Retrait de la clé",
+      thisMonth: "Ce mois-ci",
+      atThePrice:
+        "Au tarif d'Anthropic pour le modèle de chaque lecture. La facture fait foi, dans la console d'Anthropic.",
       leaves:
         "Part du Mac, à chaque lecture que tu demandes\u202f: la photo de la fiche et les noms de tes articles et de tes recettes, chez Anthropic. Jamais tes prix, tes coûts ni ton journal.",
       keyEmpty: "Colle la clé que te donne Anthropic.",
@@ -841,6 +1090,11 @@ export const catalog = {
         created: "a créé le fournisseur",
         changed: "a modifié le fournisseur",
         deleted: "a supprimé le fournisseur",
+      },
+      variant: {
+        created: "a ajouté une variante à",
+        changed: "a modifié une variante de",
+        deleted: "a supprimé une variante de",
       },
       offer: {
         created: "a ajouté une offre de {{supplier}} à",

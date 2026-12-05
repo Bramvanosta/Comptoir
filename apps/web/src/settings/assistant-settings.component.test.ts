@@ -1,5 +1,10 @@
 import type { Page } from "@playwright/test";
-import type { AssistantSettings, JournalActors, ShownJournalPage } from "../api/bindings.ts";
+import type {
+  AssistantSettings,
+  JournalActors,
+  ReadingsOfTheMonth,
+  ShownJournalPage,
+} from "../api/bindings.ts";
 import { answerCommand, failCommand } from "../testing/command-answers.ts";
 import {
   anAssistantActor,
@@ -7,6 +12,7 @@ import {
   aShownChange,
   THIS_STATION,
 } from "../testing/journal-change-builder.ts";
+import { roomAcross, roomDown } from "../testing/geometry.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples: a fictional key and its ending, as the core answers them; a fictional assistant, its
@@ -18,6 +24,22 @@ const ASSISTANT = anAssistantActor("Assistant exemple");
 const PERSON = aPersonActor(THIS_STATION, "Ce poste");
 const ENTRY =
   '"comptoir": {\n  "command": "/Applications/Comptoir.app/Contents/MacOS/comptoir-mcp"\n}';
+// Examples: the readings by AI of the month, as the core says them, those of the mockup; and a
+// month without one.
+const TWELVE: ReadingsOfTheMonth = {
+  count: 12,
+  said: "12 lectures en décembre, la dernière aujourd'hui à 14:12",
+  costShown: "environ 0,94\u00a0$",
+  costInMillionthsOfADollar: "940000",
+};
+const NONE: ReadingsOfTheMonth = {
+  count: 0,
+  said: "Aucune lecture en décembre",
+  costShown: null,
+  costInMillionthsOfADollar: "0",
+};
+const AT_THE_PRICE =
+  "Au tarif d'Anthropic pour le modèle de chaque lecture. La facture fait foi, dans la console d'Anthropic.";
 
 // The person acted last, then the assistant: the pane names the assistant, not the first actor.
 const ACTORS: JournalActors = {
@@ -54,12 +76,16 @@ const OF_THE_ASSISTANT: ShownJournalPage = {
 const theSwitch = (page: Page) => page.getByRole("switch", { name: "Lecture par IA" });
 const theKey = (page: Page) => page.getByLabel("Clé API Anthropic");
 
-/** Opens the window on its pane Assistant, the core answering each of its reads. */
+/**
+ * Opens the window on its pane Assistant, the core answering each of its reads: the readings of
+ * the month those of the mockup while a key is kept, none otherwise, unless given.
+ */
 async function openWith(
   page: Page,
   settings: AssistantSettings,
   state: string,
   actors: JournalActors = ACTORS,
+  readings: ReadingsOfTheMonth = settings.on ? TWELVE : NONE,
 ): Promise<void> {
   answerCommand(page, {
     command: "readAppearance",
@@ -74,6 +100,7 @@ async function openWith(
   });
   answerCommand(page, { command: "readAssistantEntry", arguments: [], answer: ENTRY });
   answerCommand(page, { command: "readAssistantSettings", arguments: [], answer: settings });
+  answerCommand(page, { command: "readReadingsOfTheMonth", arguments: [], answer: readings });
   await openScreen(page, { screen: Screen.SettingsAssistant, state });
   await page.getByRole("tab", { name: "Assistant" }).click();
   await expect(theSwitch(page)).toBeVisible();
@@ -85,7 +112,9 @@ test("CPT-25.28 AC2: Assistant matches its mockup: the last change an assistant 
   await openWith(page, KEPT, "default");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Assistant");
-  await expect(page.getByText("Assistant exemple")).toBeVisible();
+  await expect(
+    page.locator(".settings-row").filter({ hasText: "Dernière modification" }),
+  ).toContainText("Assistant exemple");
   await expect(page.getByText("Dernière modification : Aujourd'hui, 14:12")).toBeVisible();
   await expect(page.locator("pre")).toHaveText(ENTRY);
   await expect(theSwitch(page)).toHaveAttribute("aria-checked", "true");
@@ -93,6 +122,53 @@ test("CPT-25.28 AC2: Assistant matches its mockup: the last change an assistant 
     page.getByText("Dans le trousseau de ce Mac, se termine par 7Qa2", { exact: true }),
   ).toBeVisible();
   await keepScreen(page);
+});
+
+/** The row of the readings of the month. */
+const theMonth = (page: Page) => page.locator(".settings-row").filter({ hasText: "Ce mois-ci" });
+
+test("Recette rc.5 K: under the key, the month's readings, the last one, their cost in dollars at the right, and where the bill is", async ({
+  page,
+}) => {
+  await openWith(page, KEPT, "readings");
+
+  const row = theMonth(page);
+  await expect(row).toContainText("12 lectures en décembre, la dernière aujourd'hui à 14:12");
+  await expect(row.locator(".settings-figure")).toHaveText("environ 0,94\u00a0$");
+  await expect(page.getByText(AT_THE_PRICE, { exact: true })).toBeVisible();
+  const key = page.locator(".settings-row").filter({ hasText: "Clé API Anthropic" });
+  expect(await roomDown(key, row)).toBe(0);
+  const name = await row.getByText("Ce mois-ci", { exact: true }).boundingBox();
+  const figure = await row.locator(".settings-figure").boundingBox();
+  expect(figure?.x ?? 0).toBeGreaterThan((name?.x ?? 0) + 300);
+});
+
+test("Recette rc.5 K: with no reading this month, the row says so, with no cost nor the hint of the price", async ({
+  page,
+}) => {
+  await openWith(page, KEPT, "no-reading", ACTORS, NONE);
+
+  await expect(theMonth(page)).toContainText("Aucune lecture en décembre");
+  await expect(theMonth(page).locator(".settings-figure")).toHaveCount(0);
+  await expect(page.getByText(AT_THE_PRICE, { exact: true })).toHaveCount(0);
+  await keepScreen(page);
+});
+
+test("Recette rc.5 K: with the reading off, the month's readings stay said", async ({ page }) => {
+  await openWith(page, OFF, "off-with-readings", ACTORS, TWELVE);
+
+  await expect(theMonth(page)).toContainText("12 lectures en décembre");
+  await expect(theMonth(page).locator(".settings-figure")).toHaveText("environ 0,94\u00a0$");
+  await checkScreen(page);
+});
+
+test("Recette rc.5 K: with the reading off and no reading this month, the pane says nothing of them", async ({
+  page,
+}) => {
+  await openWith(page, OFF, "off-without-readings");
+
+  await expect(theMonth(page)).toHaveCount(0);
+  await expect(page.getByText(AT_THE_PRICE, { exact: true })).toHaveCount(0);
 });
 
 test("CPT-25.28 AC2: before any assistant has changed anything, the pane says so", async ({
@@ -254,4 +330,90 @@ test("CPT-24.2, CPT-25.28 AC3: Remplacer… shows the field of the key again, th
   await expect(
     page.getByText("Dans le trousseau de ce Mac, se termine par 7Qa2", { exact: true }),
   ).toBeVisible();
+});
+
+test("Recette rc.5, entry 1: Copier stands apart from the entry it copies", async ({ page }) => {
+  await openWith(page, KEPT, "copy-apart");
+
+  const copy = page.getByRole("button", { name: "Copier" });
+  const entry = page.getByText('"comptoir": {', { exact: false });
+
+  expect(await roomDown(copy, entry)).toBe(8);
+});
+
+test("Recette rc.5, entry 2: Remplacer… and Retirer stand apart", async ({ page }) => {
+  await openWith(page, KEPT, "key-buttons-apart");
+
+  const replace = page.getByRole("button", { name: "Remplacer…" });
+  const remove = page.getByRole("button", { name: "Retirer" });
+
+  expect(await roomAcross(replace, remove)).toBe(8);
+});
+
+test("Entry 34 of rc.5: each assistant of the journal takes a name typed in Réglages, and an empty one gives back its name by default", async ({
+  page,
+}) => {
+  const claude = anAssistantActor("local-agent-mode-comptoir", THIS_STATION, "Claude");
+  answerCommand(page, {
+    command: "listChanges",
+    arguments: [{ actor: claude.key }],
+    answer: OF_THE_ASSISTANT,
+  });
+  await openWith(page, KEPT, "names", {
+    actors: [
+      { actor: claude, countShown: "3", hue: "blue" },
+      { actor: PERSON, countShown: "4", hue: "slate" },
+    ],
+    countShown: "7",
+  });
+  const field = page.getByLabel("Nom de local-agent-mode-comptoir");
+  await expect(field).toHaveValue("Claude");
+  await expect(page.getByText("Se déclare local-agent-mode-comptoir")).toBeVisible();
+  await keepScreen(page);
+
+  const named = answerCommand(page, {
+    command: "nameAssistant",
+    arguments: ["local-agent-mode-comptoir", "Claude du labo"],
+    answer: null,
+  });
+  answerCommand(page, {
+    command: "listActors",
+    arguments: [],
+    answer: {
+      actors: [
+        {
+          actor: anAssistantActor("local-agent-mode-comptoir", THIS_STATION, "Claude du labo"),
+          countShown: "3",
+          hue: "blue",
+        },
+      ],
+      countShown: "3",
+    },
+  });
+  await field.fill("Claude du labo");
+  await field.press("Enter");
+
+  await expect(page.locator(".settings-row").filter({ has: field })).toContainText(
+    "Claude du labo",
+  );
+  expect(named).toHaveLength(1);
+
+  const emptied = answerCommand(page, {
+    command: "nameAssistant",
+    arguments: ["local-agent-mode-comptoir", ""],
+    answer: null,
+  });
+  answerCommand(page, {
+    command: "listActors",
+    arguments: [],
+    answer: {
+      actors: [{ actor: claude, countShown: "3", hue: "blue" }],
+      countShown: "3",
+    },
+  });
+  await field.fill("");
+  await field.blur();
+
+  await expect(field).toHaveValue("Claude");
+  expect(emptied).toHaveLength(1);
 });

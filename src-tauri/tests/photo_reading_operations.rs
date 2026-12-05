@@ -18,7 +18,8 @@ use comptoir_lib::commands::{
 use comptoir_lib::contract::{ErrorDto, PhotoGiven, PhotoReading, ReadingFailureKind};
 use comptoir_lib::photo_reading::failure_shown;
 use comptoir_recipes::{
-    LineAsRead, NamesKnown, PhotoShows, ReadingFailure, RecipeSheetReading, SheetAsRead,
+    LineAsRead, NamesKnown, PhotoShows, ReadAndProposed, ReadingFailure, RecipeSheetReading,
+    SheetAsRead,
 };
 use costs_support::{Kept, Station};
 use tokio::sync::Semaphore;
@@ -40,7 +41,7 @@ fn the_cake_of_the_mockup() -> SheetAsRead {
             written: written.to_string(),
             quantity: quantity.map(str::to_string),
             unit: unit.map(str::to_string),
-            name: Some(written.to_string()),
+            name: ReadAndProposed::as_written(written),
             note: None,
             is_legible: legible,
         };
@@ -52,8 +53,9 @@ fn the_cake_of_the_mockup() -> SheetAsRead {
     lines.push(line("1 pinc… s…", None, None, false));
     SheetAsRead {
         shows: PhotoShows::ARecipe,
-        name: Some("Cake citron pavot".to_string()),
+        name: ReadAndProposed::as_written("Cake citron pavot"),
         r#yield: Some("Pour 2 cakes".to_string()),
+        category: None,
         lines,
         steps: Vec::new(),
     }
@@ -95,7 +97,7 @@ impl RecipeSheetReading for HeldReading {
         let permit = self.released.acquire().await.expect("the reading released");
         permit.forget();
         let mut sheet = the_cake_of_the_mockup();
-        sheet.name = Some(format!("Fiche {number}"));
+        sheet.name = ReadAndProposed::as_written(&format!("Fiche {number}"));
         Ok(sheet)
     }
 }

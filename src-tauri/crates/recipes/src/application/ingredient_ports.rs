@@ -1,17 +1,33 @@
 use std::future::Future;
 
+use comptoir_icons::IconKey;
 use comptoir_kernel::Unit;
 
-use crate::domain::ingredient::{Article, ArticleId, ArticleType};
+use crate::domain::ingredient::{
+    Article, ArticleId, ArticleType, ArticleVariant, OfferId, VariantId,
+};
 
 /// An article of Purchasing as a recipe shows it beside a component: its identifier, its name as
-/// it is written, its type, which the line of the component shows, and the unit it is dosed in.
+/// it is written, its type and its icon, which the line of the component shows, and the unit it is
+/// dosed in, and its variants, which a line asking for one names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ingredient {
     pub id: ArticleId,
     pub name: String,
     pub r#type: ArticleType,
     pub unit: Unit,
+    pub icon: IconKey,
+    pub variants: Vec<ArticleVariant>,
+}
+
+impl Ingredient {
+    /// The name of its variant that has the identifier; none for one it does not have.
+    pub fn variant_name(&self, id: VariantId) -> Option<&str> {
+        self.variants
+            .iter()
+            .find(|variant| variant.id == id)
+            .map(|variant| variant.name.as_str())
+    }
 }
 
 impl From<&Article> for Ingredient {
@@ -21,6 +37,8 @@ impl From<&Article> for Ingredient {
             name: article.name.clone(),
             r#type: article.r#type,
             unit: article.unit,
+            icon: article.icon,
+            variants: article.variants.clone(),
         }
     }
 }
@@ -48,6 +66,24 @@ pub trait Ingredients<S> {
         stores: &mut S,
         id: ArticleId,
     ) -> impl Future<Output = Result<Article, Self::Error>>;
+
+    /// Whether the offer is one of the article, kept from deletion until the unit ends, so that an
+    /// ingredient is never pinned on an offer deleted meanwhile.
+    fn offer_of_article_kept_from_deletion(
+        &self,
+        stores: &mut S,
+        article_id: ArticleId,
+        offer_id: OfferId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
+
+    /// Whether the variant is one of the article, kept from deletion until the unit ends, so that
+    /// an ingredient never asks for a variant deleted meanwhile.
+    fn variant_of_article_kept_from_deletion(
+        &self,
+        stores: &mut S,
+        article_id: ArticleId,
+        variant_id: VariantId,
+    ) -> impl Future<Output = Result<bool, Self::Error>>;
 }
 
 /// The articles of Purchasing as a recipe shows them beside its components, read outside any

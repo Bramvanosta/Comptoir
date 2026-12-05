@@ -6,22 +6,25 @@ use std::fmt::Display;
 
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
-    Amount, Sign, shown_amount, shown_amount_value, shown_day, shown_day_of_the_year, typed_day,
+    Amount, CalendarDay, Ratio as Exact, Sign, shown_amount, shown_amount_value, shown_day,
+    shown_day_beside, shown_day_of_the_year, shown_month, shown_month_of_the_year, shown_number,
+    shown_percentage, shown_reference_unit, shown_unit_price_amount, typed_day,
 };
 use comptoir_purchasing::{
     self as purchasing, AddPurchasePriceOutcome, AddPurchasePricePorts, AddPurchasePriceRequest,
     CorrectPurchasePriceOutcome, CorrectPurchasePricePorts, CorrectPurchasePriceRequest,
     ListPurchasePricesOfOfferPorts, ListPurchasePricesOutcome, RemovePurchasePriceOutcome,
     RemovePurchasePricePorts, RemovePurchasePriceRequest, add_purchase_price,
-    correct_purchase_price, list_purchase_prices_of_offer, remove_purchase_price,
+    correct_purchase_price, list_purchase_prices_of_offer, reference_quantity_of,
+    remove_purchase_price, unit_price_of,
 };
 use uuid::Uuid;
 
 use super::input::typed_amount;
 use crate::contract::{
-    DateAlreadyPriced, ErrorDto, OfferPurchasePrices, PriceStanding, PurchasePrice,
-    PurchasePriceAddition, PurchasePriceCorrection, Ratio, ShownPurchasePrice, ShownPurchasePrices,
-    TypedRefusal, sentence_of,
+    DateAlreadyPriced, DifferenceWay, ErrorDto, MarkOfTheAxis, OfferPurchasePrices, PriceChange,
+    PriceStanding, PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection, Ratio,
+    ShownPurchasePrice, ShownPurchasePrices, TypedRefusal, sentence_of,
 };
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 
@@ -48,7 +51,10 @@ where
 /// The purchase prices of the offer that has the identifier as the panel of the prices shows them,
 /// from the earliest to the latest, each with where it stands today at the venue, its values
 /// written and what its point is drawn with: the current price, the prices before it past, and
-/// those after it waiting, every price waiting when none is current.
+/// those after it waiting, every price waiting when none is current. Each is also said in the
+/// unit of the figure of the section, the unit price it gives the article, and with its change
+/// from the one before it (recette rc.5, entry 32); a pack that does not convert to the unit of
+/// the article leaves them in the amounts of the pack.
 pub async fn list_shown_purchase_prices_of_offer_inner<U, A, R, E>(
     ports: &PurchasingPorts<'_, U, A, R>,
     offer_id: Uuid,
@@ -64,8 +70,9 @@ where
             .iter()
             .position(|price| price.id() == current.id())
     });
+    let in_the_unit = unit_of_the_figure(ports, offer_id, of_the_offer.prices.first()).await?;
     // Listed from the latest: those before the current price wait, those after it are past.
-    let mut prices: Vec<ShownPurchasePrice> = of_the_offer
+    let mut listed: Vec<(&purchasing::PurchasePrice, PriceStanding)> = of_the_offer
         .prices
         .iter()
         .enumerate()
@@ -75,16 +82,166 @@ where
                 Some(current) if place > current => PriceStanding::Past,
                 _ => PriceStanding::Waiting,
             };
-            shown_price(price, standing)
+            (price, standing)
         })
         .collect();
-    prices.reverse();
+    listed.reverse();
+    let today = &of_the_offer.today;
+    let mut before: Option<Amount> = None;
+    let prices: Vec<ShownPurchasePrice> = listed
+        .into_iter()
+        .map(|(price, standing)| {
+            let figure = in_the_unit
+                .as_ref()
+                .map_or_else(|| price.amount().clone(), |unit| unit.of(price));
+            let change = before
+                .as_ref()
+                .and_then(|before| change_from(before, &figure));
+            let shown = shown_price(price, standing, today, &figure, change);
+            before = Some(figure);
+            shown
+        })
+        .collect();
+    let marks = of_the_offer
+        .prices
+        .last()
+        .map(|first| marks_between(first.date(), today))
+        .unwrap_or_default();
     Ok(ShownPurchasePrices {
+        count_shown: shown_number(u64::try_from(prices.len()).unwrap_or(u64::MAX)),
         prices,
-        today: of_the_offer.today.to_string(),
-        today_shown: shown_day(&of_the_offer.today),
-        drawn_today: of_the_offer.today.days_since_1970(),
+        per: in_the_unit.map(|unit| unit.word.to_string()),
+        today: today.to_string(),
+        today_shown: shown_day(today),
+        drawn_today: today.days_since_1970(),
+        marks,
     })
+}
+
+/// What brings the price of a pack to the unit of the figure of the section: the article and the
+/// offer the unit price is read from, and the word of the reference unit of the article.
+struct UnitOfTheFigure {
+    article: purchasing::Article,
+    offer: purchasing::Offer,
+    word: &'static str,
+}
+
+impl UnitOfTheFigure {
+    /// The unit price the price gives the article, for its reference quantity, exact.
+    fn of(&self, price: &purchasing::PurchasePrice) -> Amount {
+        unit_price_of(&self.article, Some(&self.offer), Some(price))
+            .map_or_else(|_| price.amount().clone(), |priced| priced.amount)
+    }
+}
+
+/// The unit of the figure of the prices of the offer that has the identifier, one of its prices
+/// given: the reference unit of its article, when its pack converts to it; none when it does not,
+/// or without a price, the prices then said in the amounts of the pack.
+async fn unit_of_the_figure<U, A, R, E>(
+    ports: &PurchasingPorts<'_, U, A, R>,
+    offer_id: Uuid,
+    any_price: Option<&purchasing::PurchasePrice>,
+) -> Result<Option<UnitOfTheFigure>, ErrorDto>
+where
+    U: PurchasingUnit<E>,
+    E: Display,
+{
+    if any_price.is_none() {
+        return Ok(None);
+    }
+    let Some(offer) = ports
+        .unit
+        .find_offer(offer_id.into())
+        .await
+        .map_err(ErrorDto::database)?
+    else {
+        return Ok(None);
+    };
+    let Some(article) = ports
+        .unit
+        .find_article(offer.article_id())
+        .await
+        .map_err(ErrorDto::database)?
+    else {
+        return Ok(None);
+    };
+    // Any price says whether the pack converts: the conversion does not depend on its amount.
+    let converts =
+        any_price.is_some_and(|price| unit_price_of(&article, Some(&offer), Some(price)).is_ok());
+    let word = shown_reference_unit(reference_quantity_of(&article).unit());
+    Ok(converts.then_some(UnitOfTheFigure {
+        article,
+        offer,
+        word,
+    }))
+}
+
+/// A difference in percent as it is written once rounded to nothing: the same price.
+const NO_PERCENT: &str = "0,0\u{a0}%";
+
+/// The change of a price from the one before it, both in the unit of the figure: its way, its
+/// amount and its percentage written with their sign; the way is the same when the percentage
+/// is written as nothing, and read from the amount when the price before cost nothing.
+fn change_from(before: &Amount, after: &Amount) -> Option<PriceChange> {
+    let gap = after.minus(before);
+    let percent = gap
+        .euros()
+        .divided_by(before.euros())
+        .ok()
+        .map(|share| shown_percentage(&share.times(&Exact::from(100))));
+    let way = match (&percent, gap.sign()) {
+        (Some(percent), _) if percent == NO_PERCENT => DifferenceWay::Same,
+        (_, Sign::Negative) => DifferenceWay::Less,
+        (_, Sign::Zero) => DifferenceWay::Same,
+        (_, Sign::Positive) => DifferenceWay::More,
+    };
+    let signed = |written: String| {
+        if way == DifferenceWay::More {
+            format!("+{written}")
+        } else {
+            written
+        }
+    };
+    Some(PriceChange {
+        way,
+        amount: signed(shown_unit_price_amount(&gap)),
+        percent: percent.map(signed),
+    })
+}
+
+// The days of a month the axis of the curve may mark.
+const FIRST_OF_A_MONTH: u32 = 1;
+const MIDDLE_OF_A_MONTH: u32 = 15;
+const MONTHS_IN_A_YEAR: u32 = 12;
+
+/// The days the axis of the curve may mark after the first price and up to today: the first and
+/// the fifteenth of each month.
+fn marks_between(first: &CalendarDay, today: &CalendarDay) -> Vec<MarkOfTheAxis> {
+    let mut marks = Vec::new();
+    let (mut year, mut month) = (first.year(), first.month());
+    while (year, month) <= (today.year(), today.month()) {
+        for day in [FIRST_OF_A_MONTH, MIDDLE_OF_A_MONTH] {
+            let Ok(marked) = CalendarDay::parse(&format!("{year:04}-{month:02}-{day:02}")) else {
+                continue;
+            };
+            if marked.compare(first) == Sign::Positive && marked.compare(today) != Sign::Positive {
+                marks.push(MarkOfTheAxis {
+                    drawn_day: marked.days_since_1970(),
+                    day: shown_day_of_the_year(&marked),
+                    month: shown_month(&marked).to_string(),
+                    month_of_the_year: shown_month_of_the_year(&marked),
+                    is_first_of_a_month: day == FIRST_OF_A_MONTH,
+                    drawn_year: year,
+                });
+            }
+        }
+        if month == MONTHS_IN_A_YEAR {
+            (year, month) = (year + 1, 1);
+        } else {
+            month += 1;
+        }
+    }
+    marks
 }
 
 /// The prices of the offer that has the identifier, or its refusal.
@@ -239,8 +396,15 @@ fn price_of(price: &purchasing::PurchasePrice) -> PurchasePrice {
     }
 }
 
-/// A purchase price as the panel of the prices shows it, where it stands given.
-fn shown_price(price: &purchasing::PurchasePrice, standing: PriceStanding) -> ShownPurchasePrice {
+/// A purchase price as the panel of the prices shows it, where it stands given, with its amount
+/// in the unit of the figure and its change from the price before it.
+fn shown_price(
+    price: &purchasing::PurchasePrice,
+    standing: PriceStanding,
+    today: &CalendarDay,
+    figure: &Amount,
+    change: Option<PriceChange>,
+) -> ShownPurchasePrice {
     ShownPurchasePrice {
         id: price.id().to_string(),
         standing,
@@ -248,16 +412,25 @@ fn shown_price(price: &purchasing::PurchasePrice, standing: PriceStanding) -> Sh
         value: shown_amount_value(price.amount()),
         day: shown_day(price.date()),
         day_of_the_year: shown_day_of_the_year(price.date()),
+        day_beside: shown_day_beside(price.date(), today),
+        shown: shown_unit_price_amount(figure),
+        change,
         drawn_day: price.date().days_since_1970(),
-        drawn_amount: drawn_cents(price.amount()),
+        drawn_shown: drawn_hundredths_of_a_cent(figure),
     }
 }
 
-/// An amount as a curve is drawn with: its whole number of cents, rounded half away from zero,
-/// held at the bounds of an `i32` past them, which no price reaches.
-fn drawn_cents(amount: &Amount) -> i32 {
-    let cents = amount.rounded_to_cents();
-    i32::try_from(&cents).unwrap_or(if amount.sign() == Sign::Negative {
+/// The hundredths of a cent in one cent, so that a unit price below a cent is drawn apart from
+/// zero.
+const HUNDREDTHS_IN_A_CENT: i64 = 100;
+
+/// An amount as a curve is drawn with: its whole number of hundredths of a cent, rounded half away
+/// from zero, held at the bounds of an `i32` past them, which no price reaches.
+fn drawn_hundredths_of_a_cent(amount: &Amount) -> i32 {
+    let hundredths = amount
+        .times(&Exact::from(HUNDREDTHS_IN_A_CENT))
+        .rounded_to_cents();
+    i32::try_from(&hundredths).unwrap_or(if amount.sign() == Sign::Negative {
         i32::MIN
     } else {
         i32::MAX

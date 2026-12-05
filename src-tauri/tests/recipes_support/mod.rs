@@ -90,6 +90,11 @@ pub struct InMemory {
     actor: Actor,
 }
 
+/// The icon of the catalogue of the key given.
+fn icon(key: &str) -> comptoir_icons::IconKey {
+    comptoir_icons::IconKey::of(key).expect("the icon is in the catalogue")
+}
+
 /// The example flour, an ingredient dosed in grams.
 pub fn flour() -> Article {
     Article {
@@ -97,6 +102,8 @@ pub fn flour() -> Article {
         name: "Farine exemple T55".to_string(),
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
+        icon: icon("wheat"),
+        variants: Vec::new(),
     }
 }
 
@@ -107,6 +114,8 @@ pub fn a_box() -> Article {
         name: "Boîte exemple".to_string(),
         r#type: ArticleType::Packaging,
         unit: Unit::Piece,
+        icon: icon("package"),
+        variants: Vec::new(),
     }
 }
 
@@ -117,6 +126,8 @@ pub fn jam() -> Article {
         name: "Confiture exemple".to_string(),
         r#type: ArticleType::ResoldAsItIs,
         unit: Unit::Kilogram,
+        icon: icon("the"),
+        variants: Vec::new(),
     }
 }
 
@@ -288,7 +299,7 @@ pub fn of_flour() -> Value {
 
 /// The example flour as an ingredient shows it.
 pub fn the_flour() -> Value {
-    json!({ "id": id(FLOUR), "name": "Farine exemple T55", "unit": "gram" })
+    json!({ "id": id(FLOUR), "name": "Farine exemple T55", "unit": "gram", "icon": "wheat" })
 }
 
 /// What a recipe without a step is answered with: no step, and totals of zero.

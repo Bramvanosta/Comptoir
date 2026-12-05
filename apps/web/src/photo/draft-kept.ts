@@ -44,12 +44,30 @@ export type KeptLine = {
   readonly isLeft: boolean;
 };
 
-/** The draft as the person keeps it, from what the core read. */
+/**
+ * What the select of the category holds for the new category the reading proposed, which no
+ * identifier names yet.
+ */
+export const NEW_CATEGORY = "new";
+
+/**
+ * The draft as the person keeps it, from what the core read: its category an identifier, the new
+ * category proposed (`NEW_CATEGORY`), or none.
+ */
 export type KeptDraft = TypedYield & {
   readonly name: string;
   readonly categoryId: string | null;
   readonly lines: readonly KeptLine[];
 };
+
+/** What the select of the category holds for the category the reading proposed. */
+export function categoryProposed(draft: RecipeDraft): string | null {
+  const { category } = draft;
+  if (category === null) {
+    return null;
+  }
+  return category.kind === "existing" ? category.id : NEW_CATEGORY;
+}
 
 // What a line is counted in when the core read no unit: what a new ingredient is dosed in.
 const UNIT_OF_A_NEW_INGREDIENT: Unit = "gram";
@@ -81,7 +99,7 @@ export function keptOf(draft: RecipeDraft, firstNoun: string): KeptDraft {
     quantity: yielded?.value ?? "",
     unit: yielded?.unit ?? PIECE,
     noun: draft.yield.noun ?? firstNoun,
-    categoryId: null,
+    categoryId: categoryProposed(draft),
     lines: draft.lines.map((line) => ({
       read: line,
       content: contentOf(line),
@@ -156,7 +174,22 @@ function stepOf(step: DraftStep): DraftStepCreation {
     ...(step.appliance === null
       ? {}
       : { appliance: step.appliance.name, applianceTime: String(step.appliance.minutes) }),
+    ...(step.restingMinutes === null ? {} : { restingTime: String(step.restingMinutes) }),
   };
+}
+
+/** The category sent: an identifier, or the name of the new category the reading proposed. */
+function categoryOf(
+  draft: KeptDraft,
+  proposed: RecipeDraft["category"],
+): Pick<DraftCreation, "categoryId" | "newCategory"> {
+  if (draft.categoryId === null) {
+    return {};
+  }
+  if (draft.categoryId === NEW_CATEGORY) {
+    return proposed?.kind === "new" ? { newCategory: proposed.name } : {};
+  }
+  return { categoryId: draft.categoryId };
 }
 
 /**
@@ -165,7 +198,7 @@ function stepOf(step: DraftStep): DraftStepCreation {
  */
 export function creationOf(
   draft: KeptDraft,
-  steps: readonly DraftStep[],
+  read: Pick<RecipeDraft, "steps" | "category">,
 ): { readonly creation: DraftCreation; readonly sentLines: readonly number[] } {
   const lines: DraftLineCreation[] = [];
   const sentLines: number[] = [];
@@ -187,9 +220,9 @@ export function creationOf(
       name: draft.name,
       yield: yielded,
       ...(draft.unit === PIECE ? { yieldNoun: draft.noun } : {}),
-      ...(draft.categoryId === null ? {} : { categoryId: draft.categoryId }),
+      ...categoryOf(draft, read.category),
       lines,
-      steps: steps.map(stepOf),
+      steps: read.steps.map(stepOf),
     },
     sentLines,
   };

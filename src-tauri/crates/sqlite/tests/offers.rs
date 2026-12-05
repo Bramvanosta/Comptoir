@@ -15,9 +15,9 @@ use comptoir_purchasing::testing::{a_supplier, an_article, an_offer, day};
 use comptoir_purchasing::{
     AddOfferOutcome, AddOfferPorts, AddOfferRequest, ArticleId, ArticleRepository, ArticleUse,
     DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, DeleteSupplierOutcome,
-    DeleteSupplierPorts, DeleteSupplierRequest, OfferId, OfferOfArticle, OfferOfSupplier,
-    OfferReading, OfferRepository, SupplierRepository, SupplierUses, add_offer, delete_article,
-    delete_supplier,
+    DeleteSupplierPorts, DeleteSupplierRequest, OfferDetails, OfferId, OfferOfArticle,
+    OfferOfSupplier, OfferReading, OfferRepository, SupplierRepository, SupplierUses, add_offer,
+    delete_article, delete_supplier,
 };
 use comptoir_sqlite::SqliteStores;
 use comptoir_sqlite::testing::{HoldingTheLock, one_after_the_other};
@@ -79,7 +79,9 @@ async fn add_through<U: WriteUnit<Stores = SqliteStores, Error = sqlx::Error>>(
         supplier_id: uuid(SUPPLIER).into(),
         pack_size: Quantity::of(1, Unit::Kilogram),
         pack_name: Some("plaque".to_string()),
+        details: OfferDetails::default(),
         actor: Actor::Person,
+        variant_id: None,
     };
     add_offer(ports, request)
         .await

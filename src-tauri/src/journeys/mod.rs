@@ -23,11 +23,11 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use comptoir_journal::StationId;
 use comptoir_kernel::{CalendarDay, Clock, StationTime};
-use comptoir_sqlite::Database;
+use comptoir_sqlite::{Database, SqliteReadingLedger};
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::adapters::{SystemClock, UuidV7Generator};
-use crate::commands::PhotoReader;
+use crate::commands::{PhotoReader, ReadingsOfTheStation};
 use crate::journal::Journal;
 use crate::purchasing::Purchasing;
 use crate::recipes::Recipes;
@@ -58,6 +58,9 @@ pub struct Shell {
     pub photos: PhotoReader<JourneysPreparation, JourneysSheetReading>,
     /// The updates of the application, which a journey never checks: no feed is read.
     pub updates: UpdatesInBackground,
+    /// The readings by AI kept in its database, which its reading of a photo, without the
+    /// provider, never adds to.
+    pub readings: ReadingsOfTheStation<SqliteReadingLedger>,
 }
 
 impl Shell {
@@ -86,6 +89,11 @@ impl Shell {
             Arc::new(UuidV7Generator),
         );
         let journal = Journal::on(&database, station, Arc::clone(&station_time));
+        let readings = ReadingsOfTheStation {
+            ledger: SqliteReadingLedger::on(&database),
+            clock: Arc::clone(&clock),
+            station_time: Arc::clone(&station_time),
+        };
         Ok(Self {
             database,
             purchasing,
@@ -100,6 +108,7 @@ impl Shell {
                 semver::Version::parse(env!("CARGO_PKG_VERSION"))
                     .unwrap_or_else(|_| semver::Version::new(0, 0, 0)),
             ),
+            readings,
         })
     }
 }

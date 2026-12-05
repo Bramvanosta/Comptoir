@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-old-price-setting"
+description = "Enables the read_old_price_setting command without any pre-configured scope."
+commands.allow = ["read_old_price_setting"]
+
+[[permission]]
+identifier = "deny-read-old-price-setting"
+description = "Denies the read_old_price_setting command without any pre-configured scope."
+commands.deny = ["read_old_price_setting"]

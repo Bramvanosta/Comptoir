@@ -5,6 +5,7 @@
 pub mod adapters;
 pub mod appearance;
 pub mod assistant;
+pub mod assistant_names;
 pub mod commands;
 pub mod contract;
 pub mod export;
@@ -12,6 +13,7 @@ pub mod import;
 pub mod journal;
 pub mod journal_to_read;
 pub mod menu;
+pub mod old_prices;
 pub mod photo_reading;
 pub mod profitability;
 pub mod purchasing;

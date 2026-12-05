@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useDataChanged } from "../data/data-changed.ts";
 
 /** How long the typing rests before a list is asked again, in milliseconds. */
 export const REST_BEFORE_ASKING = 250;
@@ -30,6 +31,8 @@ const NOTHING = { listed: undefined, answeredFor: undefined, hasFailed: false, i
  * An answer to an earlier ask that arrives after a later one is dropped. `ask` is the one of the
  * last render when it is called: the keys may be the text trimmed while it sends the text as
  * typed. While `skip`, nothing is asked and nothing is listed; what is typed after it rests.
+ * Once the database changed, or the window takes the focus again, it is asked again
+ * (`useDataChanged`).
  */
 export function useAskedListing<Listed>(
   ask: () => Promise<Listed | undefined>,
@@ -79,6 +82,13 @@ export function useAskedListing<Listed>(
     const rest = setTimeout(asking, REST_BEFORE_ASKING);
     return () => clearTimeout(rest);
   }, [atOnce, resting, skip, again]);
+
+  // What the database holds changed: the list is asked again, its last answer kept meanwhile.
+  useDataChanged(() => {
+    if (!skip) {
+      setAgain((count) => count + 1);
+    }
+  });
 
   return {
     ...asked,

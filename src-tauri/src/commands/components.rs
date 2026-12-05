@@ -222,8 +222,8 @@ where
     ))
 }
 
-/// Moves the quantity of the component `id` of the recipe `recipe_id` one nudge of its unit down or
-/// up, as minus and plus ask, from the quantity it has when the step is made: two steps sent one
+/// Moves the quantity of the component `id` of the recipe `recipe_id` one nudge down or up, of
+/// the size of its value or the finest of its unit, as minus and plus ask, from the quantity it has when the step is made: two steps sent one
 /// after the other make two steps. The step is journaled as a change of the quantity with the
 /// actor of the ports; a nudge down that would leave nothing is refused on the quantity, as its
 /// change would be. Answers the component as the page of its recipe shows it.
@@ -244,6 +244,8 @@ where
         nudge: match nudge {
             QuantityNudge::Down => recipes::QuantityNudge::Down,
             QuantityNudge::Up => recipes::QuantityNudge::Up,
+            QuantityNudge::FineDown => recipes::QuantityNudge::FineDown,
+            QuantityNudge::FineUp => recipes::QuantityNudge::FineUp,
         },
         actor: ports.actor.clone(),
     };
@@ -299,6 +301,10 @@ where
             quantity,
             note: change.note,
             loss,
+            offer: change.offer_id.map(|offer_id| offer_id.map(Into::into)),
+            variant: change
+                .variant_id
+                .map(|variant_id| variant_id.map(Into::into)),
         },
         actor: ports.actor.clone(),
     };
@@ -325,6 +331,12 @@ fn change_refused(typed: &Typed, refusal: Refusal<ChangeComponentOutcome>) -> Er
         }
         ChangeComponentOutcome::InvalidLoss => {
             typed.refused(ComponentField::Loss, &refusal.message)
+        }
+        ChangeComponentOutcome::InvalidOffer | ChangeComponentOutcome::UnknownOffer => {
+            typed.refused(ComponentField::Offer, &refusal.message)
+        }
+        ChangeComponentOutcome::InvalidVariant | ChangeComponentOutcome::UnknownVariant => {
+            typed.refused(ComponentField::Variant, &refusal.message)
         }
         ChangeComponentOutcome::UnknownRecipe => ErrorDto::UnknownRecipe { message },
         ChangeComponentOutcome::UnknownComponent => ErrorDto::UnknownComponent { message },
@@ -430,6 +442,8 @@ impl Typed {
                 }
                 _ => ErrorDto::invalid_input("loss", message),
             },
+            ComponentField::Offer => ErrorDto::invalid_input("offerId", message),
+            ComponentField::Variant => ErrorDto::invalid_input("variantId", message),
         }
     }
 }

@@ -2,7 +2,6 @@ import {
   Button,
   ButtonType,
   ButtonVariant,
-  ConfirmationDialog,
   Field,
   FieldType,
   Popover,
@@ -14,7 +13,7 @@ import type { TFunction } from "i18next";
 import { type ReactElement, type SubmitEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OfferPrices, PurchasePrice } from "./offer-prices.ts";
-import { CHART_HEIGHT, CHART_WIDTH, chartOf } from "./price-curve.ts";
+import { CHART_HEIGHT, CHART_WIDTH, chartOf, type Period } from "./price-curve.ts";
 
 /** A price as a point of the curve and its text alternative name it: `9,40 € le 12 nov. 2026`. */
 export function pointName(t: TFunction, price: PurchasePrice): string {
@@ -37,10 +36,10 @@ export type PriceChanges = {
 
 /**
  * What a point opens, Prune A's popover of a price: its day as its title, its amount before tax,
- * which "Enregistrer" or Enter sends as typed, and the removal of the price, which asks first. An
+ * which "Enregistrer" or Enter sends as typed, and the removal of the price, behind its banner. An
  * amount the core refuses is said under it; once the core kept it, the popover closes.
  */
-function PriceOfThePoint({
+export function PriceOfThePoint({
   price,
   changes,
   onCorrected,
@@ -82,22 +81,10 @@ function PriceOfThePoint({
         />
       </div>
       <div className="price-curve-point-actions">
-        <ConfirmationDialog
-          trigger={{
-            label: t("purchasing.article.prices.remove"),
-            icon: Trash2Icon,
-            variant: ButtonVariant.Plain,
-          }}
-          title={t("purchasing.article.prices.removeTitle")}
-          sentence={t("purchasing.article.prices.removeSentence", {
-            amount: price.amount,
-            day,
-          })}
-          confirmLabel={t("purchasing.article.prices.removeConfirm")}
-          cancelLabel={t("purchasing.article.cancel")}
-          isDestructive
-          onConfirm={() => changes.onRemove(price)}
-        />
+        <Button variant={ButtonVariant.Plain} onClick={() => changes.onRemove(price)}>
+          <Trash2Icon aria-hidden />
+          {t("purchasing.article.prices.remove")}
+        </Button>
         <Button
           type={ButtonType.Submit}
           variant={ButtonVariant.Primary}
@@ -110,54 +97,78 @@ function PriceOfThePoint({
   );
 }
 
+/** The price whose correction is open, one at a time, and where it was opened from. */
+export type OpenedPrice = {
+  readonly id: string;
+  /** The point of the chart, or another control of the section, which the popover is placed by. */
+  readonly from: "chart" | "section";
+};
+
 /**
- * The chart of the prices of the preferred offer, Prune A's `PriceChart`: the steps of the prices
- * in time, each labelled with its amount and its day, the last ending in its dot; each point a
- * button over its step that opens its price. The text alternative of the figure lists every price,
- * from the earliest.
+ * The chart of the prices of the preferred offer over a period, Prune A's `PriceChart` as Bram
+ * validated it at the acceptance of 0.1.0-rc.5: the steps of the prices in the unit of the
+ * figure, the current price, the lowest and the highest labelled; each change a point, a button
+ * over its step that opens its price, whose tooltip says its day and its amount. The text
+ * alternative of the figure lists every price, from the earliest.
  */
 export function PriceCurve({
   read,
+  period,
   changes,
+  opened,
+  onOpened,
 }: {
   readonly read: OfferPrices;
+  readonly period: Period;
   readonly changes: PriceChanges;
+  readonly opened: OpenedPrice | undefined;
+  readonly onOpened: (opened: OpenedPrice | undefined) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
-  // The price whose point is open, one at a time.
-  const [opened, setOpened] = useState<string | undefined>(undefined);
-  const chart = chartOf(read);
+  const chart = chartOf(read, period);
   if (chart === undefined) {
     return null;
   }
+  const per = read.per;
   const [first, ...others] = chart.points.map((point) => {
     const { price } = point;
     const name = pointName(t, price);
     return {
       day: point.day,
       value: point.value,
-      text: price.amount,
-      date: price.dayOfTheYear,
-      action: (
-        <Popover
-          trigger={{ look: TriggerLook.Point, label: name, tone: price.standing }}
-          label={name}
-          open={opened === price.id}
-          onOpenChange={(isOpen) => {
-            setOpened(isOpen ? price.id : undefined);
-            // A correction refused and left is put back.
-            if (!isOpen) {
-              changes.onRevert();
-            }
-          }}
-        >
-          <PriceOfThePoint
-            price={price}
-            changes={changes}
-            onCorrected={() => setOpened(undefined)}
-          />
-        </Popover>
-      ),
+      text: price.shown,
+      isCarried: point.isCarried,
+      ...(point.isCarried
+        ? {}
+        : {
+            tip: (
+              <>
+                {`${price.day}, `}
+                <b>{price.shown}</b>
+                {per === null ? null : ` ${t("purchasing.article.prices.per", { unit: per })}`}
+              </>
+            ),
+            action: (
+              <Popover
+                trigger={{ look: TriggerLook.Point, label: name, tone: price.standing }}
+                label={name}
+                open={opened?.id === price.id && opened.from === "chart"}
+                onOpenChange={(isOpen) => {
+                  onOpened(isOpen ? { id: price.id, from: "chart" } : undefined);
+                  // A correction refused and left is put back.
+                  if (!isOpen) {
+                    changes.onRevert();
+                  }
+                }}
+              >
+                <PriceOfThePoint
+                  price={price}
+                  changes={changes}
+                  onCorrected={() => onOpened(undefined)}
+                />
+              </Popover>
+            ),
+          }),
     };
   });
   if (first === undefined) {
@@ -168,17 +179,21 @@ export function PriceCurve({
       <PriceChart
         label={t("purchasing.article.prices.chart")}
         actionsLabel={t("purchasing.article.prices.points")}
+        tipHint={t("purchasing.article.prices.tipHint")}
+        lowestWord={t("purchasing.article.prices.lowest")}
+        highestWord={t("purchasing.article.prices.highest")}
         points={[first, ...others]}
-        min={chart.min}
-        max={chart.max}
+        current={chart.current}
         days={chart.days}
+        today={chart.today}
+        ticks={chart.ticks}
         width={CHART_WIDTH}
         height={CHART_HEIGHT}
       />
       <figcaption className="visually-hidden">
         {t("purchasing.article.prices.listed")}
         <ul>
-          {chart.points.map(({ price }) => (
+          {read.prices.map((price) => (
             <li key={price.id}>{pointName(t, price)}</li>
           ))}
         </ul>

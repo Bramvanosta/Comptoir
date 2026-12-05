@@ -123,8 +123,8 @@ const windowsOfShownScreens = new WeakMap<Page, WindowSize>();
  * `testOfABuiltPage`). The page has the global Tauri defines in its webview, whose `invoke` hands
  * each command to the test, which answers it with the typed answers of command-answers.ts; a
  * command it answered nothing to fails, and fails the test, with its name and its arguments; but
- * `enable_menu_items`, which the stage answers to every screen, having no menu bar, and
- * `read_update_ready`, answered with no update.
+ * `enable_menu_items`, which the stage answers to every screen, having no menu bar,
+ * `read_update_ready`, answered with no update, and `read_old_price_setting`, answered with 90 days.
  */
 export const test = testOfTheStage.extend({
   page: async ({ page }, use) => {
@@ -136,6 +136,9 @@ export const test = testOfTheStage.extend({
     // No update is downloaded on the stage: the frame of every screen reads none, a test answering
     // an update ready of its own after it.
     answerEveryCall(page, "read_update_ready");
+    // A price grows old after 90 days on the stage, the default of the station; a test answering
+    // a setting of its own after it.
+    answerEveryCall(page, "read_old_price_setting", { days: 90 });
     // Runs in the page before its own scripts, as Tauri's own script does in its webview.
     await standInForTheIpc(page);
     await use(page);

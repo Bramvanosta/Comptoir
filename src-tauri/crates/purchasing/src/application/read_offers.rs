@@ -3,10 +3,12 @@ use comptoir_kernel::{Name, Refusal, StationTime};
 use super::article_ports::ArticleReading;
 use super::article_writes::unknown_article_message;
 use super::offer_ports::{OfferOfArticle, OfferReading, in_the_order_shown};
+use super::read_unit_prices::as_the_variant_of;
 use crate::domain::article::ArticleId;
 use crate::domain::offer::Offer;
 use crate::domain::offer_price::{ArticleUnitPrice, unit_price_of};
 use crate::domain::purchase_price::PurchasePrice;
+use crate::domain::variant::{Variant, in_the_order_shown as variants_in_the_order_shown};
 
 /// Why listing the offers of an article is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -37,13 +39,52 @@ pub struct ListedOffer {
     pub unit_price: ArticleUnitPrice,
 }
 
+/// A variant of an article as the page of its article shows it: how many offers it has, whether it
+/// is the variant for the article, and the unit price of its preferred offer, none without offer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedVariant {
+    pub variant: Variant,
+    pub offer_count: usize,
+    /// Whether its preferred offer is the preferred offer of the article.
+    pub is_for_the_article: bool,
+    /// The unit price of the article at the preferred offer of the variant; none without offer.
+    pub unit_price: Option<ArticleUnitPrice>,
+}
+
+/// The offers of an article and its variants, as the page of the article shows them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OffersAndVariants {
+    /// The offers in the order they are shown (`in_the_order_shown`).
+    pub offers: Vec<ListedOffer>,
+    /// The variants in the order they are shown: the variant for the article first, then by
+    /// name in the order of French; none for an article without variants.
+    pub variants: Vec<ListedVariant>,
+}
+
 /// The offers of an article, each with the name of its supplier, its current price today at the
 /// venue and the unit price it gives the article, in the order they are shown
-/// (`in_the_order_shown`): two reads whatever the number of offers, the article then its offers.
+/// (`in_the_order_shown`): three reads whatever the number of offers, the article, its offers then
+/// its variants.
 pub async fn list_offers_of_article<R, O>(
     ports: ListOffersOfArticlePorts<'_, R, O>,
     article_id: ArticleId,
 ) -> Result<Result<Vec<ListedOffer>, Refusal<ListOffersOutcome>>, R::Error>
+where
+    R: ArticleReading,
+    O: OfferReading<Error = R::Error>,
+{
+    let listed = list_offers_and_variants_of_article(ports, article_id).await?;
+    Ok(listed.map(|listed| listed.offers))
+}
+
+/// The offers of an article as `list_offers_of_article` gives them, an offer of a variant
+/// converting as its variant (`Article::as_its_variant`), and its variants, each with how many
+/// offers it has, whether it is the variant for the article and the unit price of its preferred
+/// offer.
+pub async fn list_offers_and_variants_of_article<R, O>(
+    ports: ListOffersOfArticlePorts<'_, R, O>,
+    article_id: ArticleId,
+) -> Result<Result<OffersAndVariants, Refusal<ListOffersOutcome>>, R::Error>
 where
     R: ArticleReading,
     O: OfferReading<Error = R::Error>,
@@ -56,17 +97,47 @@ where
     };
     let today = ports.station_time.today();
     let offers = ports.offers.offers_of_article(article_id, &today).await?;
-    let listed = in_the_order_shown(offers).into_iter().map(
-        |OfferOfArticle {
-             offer,
-             supplier_name,
-             current_price,
-         }| ListedOffer {
-            unit_price: unit_price_of(&article, Some(&offer), current_price.as_ref()),
-            offer,
-            supplier_name,
-            current_price,
-        },
-    );
-    Ok(Ok(listed.collect()))
+    let variants = ports.offers.variants_of_article(article_id).await?;
+    let offers: Vec<ListedOffer> = in_the_order_shown(offers)
+        .into_iter()
+        .map(
+            |OfferOfArticle {
+                 offer,
+                 supplier_name,
+                 current_price,
+             }| ListedOffer {
+                unit_price: unit_price_of(
+                    &as_the_variant_of(&article, &offer, &variants),
+                    Some(&offer),
+                    current_price.as_ref(),
+                ),
+                offer,
+                supplier_name,
+                current_price,
+            },
+        )
+        .collect();
+    let for_the_article = offers
+        .iter()
+        .find(|listed| listed.offer.is_preferred())
+        .and_then(|listed| listed.offer.variant_id());
+    let variants = variants_in_the_order_shown(variants, for_the_article)
+        .into_iter()
+        .map(|variant| {
+            let of_the_variant = || {
+                offers
+                    .iter()
+                    .filter(|listed| listed.offer.variant_id() == Some(variant.id()))
+            };
+            ListedVariant {
+                offer_count: of_the_variant().count(),
+                is_for_the_article: for_the_article == Some(variant.id()),
+                unit_price: of_the_variant()
+                    .find(|listed| listed.offer.is_preferred_in_variant())
+                    .map(|listed| listed.unit_price.clone()),
+                variant,
+            }
+        })
+        .collect();
+    Ok(Ok(OffersAndVariants { offers, variants }))
 }

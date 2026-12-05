@@ -82,6 +82,7 @@
   --shadow-menu: 0 0 0 0.5px rgba(0, 0, 0, 0.25), 0 12px 34px rgba(0, 0, 0, 0.24);
   --shadow-sheet: 0 0 0 1px rgba(44, 26, 46, 0.12), 0 24px 70px rgba(30, 10, 40, 0.35);
   --shadow-float: 0 14px 34px rgba(30, 10, 40, 0.35);
+  --shadow-tip: 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 3px 10px rgba(30, 10, 40, 0.16);
 }
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -328,6 +329,8 @@
   /* the focus ring of every control, its gap, and the ring of a control on the side colour */
   --focus-ring: 2px solid var(--focus); --focus-ring-offset: 2px;
   --focus-ring-on-side: 2px solid var(--side-fg);
+  /* the ring of a control on the material of the menu, a popover's, in the blue of the system */
+  --focus-ring-system: 2px solid var(--menu-highlight);
   /* the corners of the hue dot of a category in the sidebar, Prune A's three points */
   --radius-dot: 3px;
   /* the font of a key of the catalogue, written as code */

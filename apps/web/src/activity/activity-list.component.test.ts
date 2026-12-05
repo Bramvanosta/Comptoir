@@ -293,6 +293,23 @@ test("CPT-09.6 AC2: the person at this station, the person of each other station
   await expect(page.getByRole("main")).not.toContainText("Pour ");
 });
 
+test("Recette rc.5, entry 34: an assistant a client of Claude declared is said Claude, on its line and its chip, as the core writes it", async ({
+  page,
+}) => {
+  const claude = anAssistantActor("local-agent-mode-comptoir", THIS_STATION, "Claude");
+  await openTheActivity(page, "assistant-claude", {
+    actors: [claude],
+    journal: pageOf([dayOf("Aujourd'hui", [change(30).by(claude).at("10:00").build()])]),
+  });
+
+  expect((await linesSaid(page))[0]?.[0]).toBe("Claude a créé l'article Citron vert");
+  expect(await chipsSaid(page)).toEqual([
+    ["Tout", "1"],
+    ["Claude", "1"],
+  ]);
+  await expect(page.getByRole("main")).not.toContainText("local-agent-mode");
+});
+
 test("CPT-09.3 AC1: a day before yesterday shows as its date", async ({ page }) => {
   await openTheActivity(page, "older", {
     actors: [THIS_PERSON],

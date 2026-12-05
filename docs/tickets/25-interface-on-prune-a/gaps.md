@@ -22,7 +22,7 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 ### G-25.19-2
 - Ticket: CPT-25.19
 - Gap: An ingredient's badge is its type's green wheat, where the mockup draws the article's own icon (gold butter, green lemon): the sheet's answer from the core carries no icon.
-- Followed: Add the article's icon to the sheet's line in the core in a later ticket.
+- Followed: Add the article's icon to the sheet's line in the core in a later ticket. Closed at the acceptance of 0.1.0-rc.5: the core gives the icon of the article on the sheet and on the page of a recipe.
 - Mockup: assets/25.19/mockup-recipe-sheet-default-light-1280.png
 - Built: evidence/25.19/recipe-sheet-default-light-1280.png
 
@@ -154,6 +154,20 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
 - Built: evidence/25.20/articles-list-default-light-1280.png
 
+### G-25.20-16
+- Ticket: CPT-25.20
+- Gap: The pack, the price and the difference of an offer wrap rather than end in an ellipsis, the difference on its own line in euros for the reference quantity and in percent (`0,50 € de moins par kg (5,3 %)`), dearer in the tone of an alert, cheaper in the tone of a good outcome; the mockup cuts them on one line ("Carton de 10 kg, 5,3 % …"). Bram reversed the mockup at the acceptance of 0.1.0-rc.5: "garder le pourcentage et ajouter l'écart en euros".
+- Followed: The difference whole on its own line; the core writes its amount (`OfferDifference.amount`, `per`).
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
+### G-25.20-15
+- Ticket: CPT-25.20
+- Gap: The badge of the article stands on the top of its name, where the mockup centres it on the name and its tags; Bram found the mockup wrong at the acceptance of 0.1.0-rc.5.
+- Followed: The badge on the top of the name.
+- Mockup: assets/25.20/mockup-articles-list-default-light-1280.png
+- Built: evidence/25.20/articles-list-default-light-1280.png
+
 ## CPT-25.21, the sheets and states of an article
 
 ### G-25.21-1
@@ -222,7 +236,7 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 ### G-25.21-10
 - Ticket: CPT-25.21
 - Gap: The focus ring is the components' black outline, where the mockups draw a halo of the accent; it was so before this ticket.
-- Followed: Align the ring in packages/ui later.
+- Followed: Align the ring in packages/ui later. In a popover the ring is the blue of the system since the acceptance of 0.1.0-rc.5 (`decisions.md`, "Popovers on the material of the menu"); elsewhere it stays.
 - Mockup: assets/25.21/mockup-articles-list-new-light-1280.png
 - Built: evidence/25.21/articles-list-new-light-1280.png
 
@@ -405,7 +419,7 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 ### G-25.24-1
 - Ticket: CPT-25.24
 - Gap: The popover of the icon is 760 wide, to hold a row of eight tiles, where the category popover is 340; in Articles it is pushed left to stay in the window and covers part of the table.
-- Followed: Prune A's IconGrid of eight tiles to a row, under the badge, kept inside the window.
+- Followed: Prune A's IconGrid of eight tiles to a row, under the badge, kept inside the window. Closed at the acceptance of 0.1.0-rc.5: Bram asked for the compact grid of the emoji picker of macOS, nine badges of 28 to a row with no tile and no name under them, each named under the pointer, the whole catalogue scrolled after the icons of the name, in a popover 330 wide.
 - Mockup: assets/25.18/mockup-recipe-editing-category-light-1280.png
 - Built: evidence/25.24/articles-list-icon-light-1280.png
 
@@ -726,3 +740,96 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: Keep the download in the background, as P-25 decided, without a bar: the card shows once the update is downloaded; an update found but not downloaded yet installs from "Installer et redémarrer" after its download, the button saying it.
 - Mockup: assets/25.29/mockup-update-offer-light-1280.png
 - Built: evidence/25.29.md (the download, the install at quit and the start again are checked once on the Mac)
+
+## Recette 0.1.0-rc.5, the offers and their details
+
+### G-rc5-1
+- Ticket: Recette rc.5 B
+- Gap: The form of "Modifier l'offre…" opens in a popover on the left of the card, its top on the top of the card, where the mockup raises it above the card to centre it on the window.
+- Followed: Place it as every popover anchored on a row is placed, its top on the row, kept inside the window: it moves with its card and never hides the head of the card.
+- Mockup: assets/rc5/Offre-modifier.png
+- Built: evidence/rc5/article-offers-offer-edit-light-1280.png
+
+### G-rc5-2
+- Ticket: Recette rc.5 A
+- Gap: The mockup draws the full cost of M2 beside the components ("Coût de revient complet", its line "Matière" saying "au prix des offres retenues, 2 offres choisies sur la recette", its notice "Citron vert, offre sans prix"); the panel of D0 is the material cost, which says the lime under what it misses, "aucun prix", with "Donner un prix".
+- Followed: Keep the material cost of D0 and say the offers chosen in the heading of the components ("5, dont 1 sur une offre choisie"); the full cost of M2 says the line "Matière" and the offer without a price when it lands.
+- Mockup: assets/rc5/Offre-recette-choisie.png
+- Built: evidence/rc5/recipe-editing-offer-details-light-1280.png
+
+### G-rc5-3
+- Ticket: Recette rc.5 E
+- Gap: The mockup draws the line of an ingredient whose price grew old on two lines, its name, then "Ingrédient, prix du 28 juil."; the line built is a line taller, the preferred offer and the empty loss, unseen until the line is under the pointer, wrapping under the day of the price. The mockup's inspector is the full cost of M2; D0 says the old prices under its material cost.
+- Followed: Keep the fields of the line in their place, as every line does (CPT-07.6), and the material cost of D0 above "Prix anciens"; the part "Prix anciens" is the one the mockup draws.
+- Mockup: assets/rc5/Prix-ancien-recette.png
+- Built: evidence/rc5/recipe-editing-old-prices-light-1280.png
+
+### G-rc5-4
+- Ticket: Recette rc.5, entry 15
+- Gap: The mockup 25.23 writes the name of the file above the photo; the photo then stands lower than the frame of the reading beside it.
+- Followed: The photo on the top of the frame of the reading, its name and "Changer de photo" under it, as Bram asked at the acceptance of 0.1.0-rc.5.
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/rc5/recipe-photo-name-under-light-1280.png
+
+### G-rc5-5
+- Ticket: Recette rc.5 J
+- Gap: The mockups list the variants by name, 50 %, 64 %, 70 %, in the pop-up of a line; the core gives the variant for the article first, then the others by name, so the pop-up and the inspector show 64 %, 50 %, 70 %.
+- Followed: Show the variants in the order the core gives them, as every list of the interface does: the core sorts, the interface does not.
+- Mockup: assets/rc5/Variante-recette-choix.png
+- Built: evidence/rc5/recipe-editing-variant-choice-light-1280.png
+
+### G-rc5-6
+- Ticket: Recette rc.5 J
+- Gap: In the inspector, the offer preferred within its variant says "Retenue", where the mockup leaves "Retenir" on every offer; the menu "…" of a variant has one more entry, "Ajouter une offre", for a variant that has offers, and "Supprimer la variante" is in the tone of what removes; the chart of the prices stays above "Variantes", which so stands lower than in the mockup.
+- Followed: Say the offer each variant buys at, as the offers of an article without variants say theirs; give a variant with offers a way to take one more, since the button sits only on a variant without offer; keep the tone every removal has in a menu, and the chart of the prices every article shows.
+- Mockup: assets/rc5/Variante-article.png
+- Built: evidence/rc5/articles-list-variants-light-1280.png
+
+### G-rc5-7
+- Ticket: Recette rc.5 J
+- Gap: The mockup titles the popover "Des variantes pour la farine" and writes "de la farine" in its text; the weight field says "g" after it, which the mockup does not draw.
+- Followed: Use the name of the article as it is written, as every other text of the interface does: an article named by the person has no article the interface could know. The weight is typed in grams and the field says so.
+- Mockup: assets/rc5/Variante-premiere.png
+- Built: evidence/rc5/articles-list-first-variant-light-1280.png
+
+### G-rc5-8
+- Ticket: Recette rc.5 J
+- Gap: The mockup draws the full cost of M2 beside the components, its notice "Chocolat noir 50 %, aucune offre", and writes "manque" on the line of the ganache; D0 shows its material cost, which lists the chocolate under what it misses, "50 %, aucune offre", and the line says "Sans prix" as every line without a price does.
+- Followed: Keep the material cost of D0 and the word of every line without a price; the full cost of M2 says the variant without offer when it lands (as G-rc5-2).
+- Mockup: assets/rc5/Variante-recette-lignes.png
+- Built: evidence/rc5/recipe-editing-variant-lines-light-1280.png
+
+### G-rc5-9
+- Ticket: Recette rc.5 J
+- Gap: The mockup writes "Toute variante" under the flour of the sheet; the sheet of the core says nothing of the variant a line does not ask for, so the line says "Ingrédient".
+- Followed: Show what the core gives; "Toute variante" on the sheet needs a field of the core, left for its ticket.
+- Mockup: assets/rc5/Variante-fiche.png
+- Built: evidence/rc5/recipe-sheet-variants-light-1280.png
+
+### G-rc5-10
+- Ticket: Recette rc.5, entries 9 to 13, 16 and 19
+- Gap: The mockup 25.23 draws the draft with the name, the components and the steps as the reading proposes them and no mark; the draft built puts the sparkles, named "Interprété par l'IA", before every value the reading proposed in the place of what the sheet writes, quotes what was read under the name and under each step ("Lu « … »"), and says "à créer" under a category to create, which the mockup does not draw.
+- Followed: Mark what the reading interpreted and keep what was read in sight, as Bram asked at the acceptance of 0.1.0-rc.5 (decisions.md, "The reading of a sheet proposes"); a value taken as written has no mark.
+- Mockup: assets/25.23/mockup-recipe-photo-draft-light-1280.png
+- Built: evidence/rc5/recipe-photo-draft-interpreted-light-1280.png
+
+### G-rc5-11
+- Ticket: Recette rc.5 K
+- Gap: The mockup ends the group "IA dans Comptoir" with the hint on the price; the pane keeps under it the hint that says what leaves the Mac at each reading.
+- Followed: Keep both: what leaves the Mac is said wherever the reading is turned on (CPT-24.2).
+- Mockup: assets/rc5/Cout-lectures.png
+- Built: evidence/rc5/settings-assistant-default-light-600.png
+
+### G-rc5-12
+- Ticket: Recette rc.5, entry 32
+- Gap: The mockup draws the section in an inspector 440 wide, its chart 392 wide and the columns of "Derniers prix" 104 and 128; the inspector of D0 is 352 wide (`--size-inspector`), so the chart is 304 wide, the columns 92 and 116, and the line of the offer and the line of the change wrap where the mockup keeps them on one line ("… à 27,65 € HT", "depuis le 2 déc., avant 54,00 € / kg" under the pill).
+- Followed: Keep the width every inspector has; the chart, its margins, its labels and its marks are those of the mockup, scaled to the width.
+- Mockup: assets/rc5/Prix-historique-4.png
+- Built: evidence/rc5/article-prices-history-many-light-1280.png
+
+### G-rc5-13
+- Ticket: Recette rc.5, entry 32
+- Gap: The line "Cliquer pour corriger" of the tooltip is in the muted colour, where the mockup draws it faint; the title of "Derniers prix" stands on a line of 24, "Voir tout" a target of 24, where the mockup gives it 19 and 2 under it. "Voir tout (30)" lists every price in place, then reads "Voir moins", which the mockup does not draw.
+- Followed: The faint colour does not hold the contrast of a text on the surface, and a target is 24 high (WCAG 2.5.8); the list grows in place, as the section shows the rest.
+- Mockup: assets/rc5/Prix-historique-4.png
+- Built: evidence/rc5/article-prices-history-tooltip-light-1280.png

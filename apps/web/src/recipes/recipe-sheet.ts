@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type * as Bindings from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
+import { useDataChanged } from "../data/data-changed.ts";
 import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
 import type { BadgeShown } from "./component-line.tsx";
 import type { Category } from "./listed-recipes.ts";
@@ -64,5 +65,15 @@ export function useRecipeSheet(id: string): SheetPage {
       isCurrent = false;
     };
   }, [id]);
+  // What the database holds changed, an assistant's write: the sheet shown is read again.
+  useDataChanged(() => {
+    if (page.status !== PageStatus.Shown) {
+      return;
+    }
+    askForTheSheet(id).then(
+      (asked) => asked.status === PageStatus.Shown && setPage(asked),
+      () => undefined,
+    );
+  });
   return page;
 }

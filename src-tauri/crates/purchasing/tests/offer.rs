@@ -4,9 +4,9 @@
 use comptoir_kernel::{Quantity, Refusal, Unit};
 use comptoir_purchasing::testing::{OfferBuilder, an_offer};
 use comptoir_purchasing::{
-    ArticleOffers, ArticleOffersOutcome, Offer, OfferAdding, OfferChanging, OfferChoiceOutcome,
-    OfferDefinitionOutcome, OfferDescription, OfferField, OfferId, OfferReplacement, OffersToWrite,
-    PackChange,
+    ArticleOffers, ArticleOffersOutcome, Offer, OfferAdding, OfferChange, OfferChanging,
+    OfferChoiceOutcome, OfferDefinitionOutcome, OfferDescription, OfferDetails, OfferField,
+    OfferId, OfferReplacement, OffersToWrite,
 };
 use uuid::Uuid;
 
@@ -19,6 +19,8 @@ fn an_offer_description() -> OfferDescription {
         pack_size: Quantity::of(1, Unit::Kilogram),
         pack_name: None,
         is_preferred: false,
+        details: OfferDetails::default(),
+        variant: None,
     }
 }
 
@@ -26,7 +28,7 @@ fn five_hundred_grams() -> Quantity {
     Quantity::of(500, Unit::Gram)
 }
 
-fn changed(offer: &Offer, change: PackChange) -> OfferChanging {
+fn changed(offer: &Offer, change: OfferChange) -> OfferChanging {
     offer
         .changed_by(change)
         .unwrap_or_else(|refusal| panic!("{}", refusal.message))
@@ -90,9 +92,10 @@ fn changed_takes_the_fields_given_keeps_its_article_its_supplier_and_its_prefere
  {
     let offer = an_offer().in_a_pack_named("plaque").preferred().build();
 
-    let changing = offer.changed_by(PackChange {
+    let changing = offer.changed_by(OfferChange {
         pack_size: Some(five_hundred_grams()),
         pack_name: Some(Some("plaque".to_string())),
+        ..OfferChange::default()
     });
 
     assert_eq!(
@@ -113,9 +116,10 @@ fn changed_keeps_the_name_of_its_pack_when_only_its_size_is_given() {
     let changing = an_offer()
         .in_a_pack_named("sac")
         .build()
-        .changed_by(PackChange {
+        .changed_by(OfferChange {
             pack_size: Some(Quantity::of(25, Unit::Kilogram)),
             pack_name: None,
+            ..OfferChange::default()
         });
 
     assert_eq!(
@@ -134,9 +138,9 @@ fn changed_keeps_the_name_of_its_pack_when_only_its_size_is_given() {
 fn changed_takes_a_size_of_the_same_quantity_written_in_another_unit_for_another_size() {
     let changing = changed(
         &an_offer().build(),
-        PackChange {
+        OfferChange {
             pack_size: Some(Quantity::of(1000, Unit::Gram)),
-            ..PackChange::default()
+            ..OfferChange::default()
         },
     );
 
@@ -147,9 +151,9 @@ fn changed_takes_a_size_of_the_same_quantity_written_in_another_unit_for_another
 fn changed_takes_a_size_of_the_same_number_in_another_unit_1_kg_then_1_g_for_another_size() {
     let changing = changed(
         &an_offer().build(),
-        PackChange {
+        OfferChange {
             pack_size: Some(Quantity::of(1, Unit::Gram)),
-            ..PackChange::default()
+            ..OfferChange::default()
         },
     );
 
@@ -163,9 +167,9 @@ fn changed_has_no_name_of_its_pack_any_more_when_it_is_given_as_none_or_an_empty
         let changing = an_offer()
             .in_a_pack_named("sac")
             .build()
-            .changed_by(PackChange {
+            .changed_by(OfferChange {
                 pack_name: Some(pack_name.map(str::to_string)),
-                ..PackChange::default()
+                ..OfferChange::default()
             });
 
         assert_eq!(
@@ -185,9 +189,10 @@ fn changed_is_itself_no_field_changed_when_every_field_given_has_the_value_it_ha
 
     let changing = changed(
         &offer,
-        PackChange {
+        OfferChange {
             pack_size: Some(Quantity::of(1, Unit::Kilogram)),
             pack_name: Some(Some(" sac".to_string())),
+            ..OfferChange::default()
         },
     );
 
@@ -197,9 +202,9 @@ fn changed_is_itself_no_field_changed_when_every_field_given_has_the_value_it_ha
 
 #[test]
 fn changed_is_refused_with_a_pack_that_is_not_one() {
-    let refusal = an_offer().build().changed_by(PackChange {
+    let refusal = an_offer().build().changed_by(OfferChange {
         pack_size: Some(Quantity::of(0, Unit::Litre)),
-        ..PackChange::default()
+        ..OfferChange::default()
     });
 
     assert_eq!(
@@ -239,13 +244,13 @@ fn adds_the_first_offer_of_an_article_as_its_preferred_offer_whatever_it_was_def
 
     assert_eq!(
         adding,
-        OfferAdding {
+        Ok(OfferAdding {
             offer: first().preferred().build(),
             to_write: OffersToWrite {
                 to_add: vec![first().preferred().build()],
                 ..OffersToWrite::default()
             },
-        }
+        })
     );
 }
 
@@ -258,13 +263,13 @@ fn adds_a_later_offer_as_one_that_is_not_preferred_whatever_it_was_defined_as_an
 
     assert_eq!(
         adding,
-        OfferAdding {
+        Ok(OfferAdding {
             offer: second().build(),
             to_write: OffersToWrite {
                 to_add: vec![second().build()],
                 ..OffersToWrite::default()
             },
-        }
+        })
     );
 }
 
@@ -369,5 +374,54 @@ fn finds_one_of_its_offers_by_its_identifier() {
     assert_eq!(
         [offers.find(id_of(SECOND)), offers.find(id_of(THIRD))],
         [Some(&second().build()), None]
+    );
+}
+
+#[test]
+fn changed_takes_the_details_given_keeps_the_others_and_removes_one_given_empty() {
+    let offer = an_offer()
+        .detailed(OfferDetails {
+            brand: Some("Marque exemple".to_string()),
+            note: Some("Épuisé en décembre".to_string()),
+            ..OfferDetails::default()
+        })
+        .build();
+
+    let changing = changed(
+        &offer,
+        OfferChange {
+            range: Some(Some(" Inaya 65 %, pistoles ".to_string())),
+            label: Some(Some("bio".to_string())),
+            note: Some(Some(String::new())),
+            ..OfferChange::default()
+        },
+    );
+
+    assert_eq!(
+        changing.changed_fields,
+        vec![OfferField::Range, OfferField::Label, OfferField::Note]
+    );
+    assert_eq!(
+        changing.offer.details(),
+        &OfferDetails {
+            brand: Some("Marque exemple".to_string()),
+            range: Some("Inaya 65 %, pistoles".to_string()),
+            label: Some("bio".to_string()),
+            link: None,
+            note: None,
+        }
+    );
+}
+
+#[test]
+fn changed_is_refused_with_a_link_that_is_not_the_address_of_a_page() {
+    let refusal = an_offer().build().changed_by(OfferChange {
+        link: Some(Some("epicerie-exemple.fr/inaya".to_string())),
+        ..OfferChange::default()
+    });
+
+    assert_eq!(
+        refusal.map_err(|refusal| refusal.outcome.field()),
+        Err(OfferField::Link)
     );
 }

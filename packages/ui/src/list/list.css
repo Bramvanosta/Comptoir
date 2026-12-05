@@ -111,7 +111,8 @@
   font-weight: 400;
 }
 
-.ui-row-text > small {
+.ui-row-text > small,
+.ui-row-under > small {
   display: block;
   margin-top: 1px;
   overflow: hidden;
@@ -125,20 +126,38 @@
 /* A text that wraps: a long word breaks inside the row (`overflow-wrap: anywhere` as Safari 13.1
    has it), and a line break written in a note is kept. */
 .ui-row-text[data-wrapped] > b,
-.ui-row-text[data-wrapped] > small {
+.ui-row-text[data-wrapped] > small,
+.ui-row-text[data-wrapped] > .ui-row-under > small {
   overflow: visible;
   white-space: pre-line;
   word-break: break-word;
 }
 
 .ui-row-text > small[data-tone="warn"],
+.ui-row-under > small[data-tone="warn"],
 .ui-row-value[data-tone="warn"],
 .ui-row-figure[data-tone="warn"] {
   color: var(--warn);
 }
 
-.ui-row-text > small[data-tone="good"] {
+.ui-row-text > small[data-tone="good"],
+.ui-row-under > small[data-tone="good"] {
   color: var(--good);
+}
+
+/* The subtitle and the controls beside it, under a title as wide as the row. */
+.ui-row-under {
+  display: flex;
+  align-items: center;
+}
+
+.ui-row-under > small {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-row-under > .ui-row-end {
+  margin-left: var(--space-12);
 }
 
 .ui-row-end {

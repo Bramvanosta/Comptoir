@@ -20,6 +20,7 @@ import {
   openTheArticles,
   RECIPES_OF_THE_BUTTER,
 } from "../testing/articles-of-the-mockup.ts";
+import { aCategory } from "../testing/category-builder.ts";
 import {
   answerCommand,
   answerCommandOnceReleased,
@@ -30,9 +31,18 @@ import {
 import { anOffer } from "../testing/offer-builder.ts";
 import { aShownPrice, thePricesOfAnOffer } from "../testing/offer-prices-builder.ts";
 import { quantityOf } from "../testing/quantities.ts";
+import { aRecipe } from "../testing/recipe-builder.ts";
 import { aShownOffer, less, more, same } from "../testing/shown-offer-builder.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import { aSupplier } from "../testing/supplier-builder.ts";
+import {
+  DARK_CHOCOLATE,
+  FIFTY,
+  SEVENTY,
+  SIXTY_FOUR,
+  THE_DARK_CHOCOLATE,
+  WHOLESALER_64,
+} from "../testing/variants-of-the-mockup.ts";
 
 // Examples, on the fictional butter of the mockup (m1.html, view 6): the core is the test's, in
 // the stage.
@@ -92,12 +102,25 @@ const chip = (page: Page, name: string) =>
 /** The lines of the offers, in their order. */
 const offerLines = (page: Page) =>
   page.getByRole("region", { name: /^Offres/u }).getByRole("listitem");
-/** What a line says under its supplier, as its text is, spaces that never break included. */
+/**
+ * What a card says under its supplier, its pack and its price then its difference on a line of its
+ * own, as their text is, spaces that never break included.
+ */
 const descriptionOf = (page: Page, line: number) =>
   offerLines(page)
     .nth(line)
-    .locator(".ui-row-text small")
-    .evaluate((element) => element.textContent);
+    .locator(".offer-card-body")
+    .evaluate((body) =>
+      [body.querySelector(".offer-card-pack > span"), body.querySelector(".offer-difference")]
+        .map((element) => element?.textContent)
+        .filter((text) => text !== undefined)
+        .join("\n"),
+    );
+/** Deletes an offer from its menu "…", named by its supplier and its pack. */
+async function deleteTheOffer(page: Page, offer: string): Promise<void> {
+  await page.getByRole("button", { name: `Autres actions, l'offre ${offer}` }).click();
+  await page.getByRole("menuitem", { name: "Supprimer l'offre" }).click();
+}
 /** What the inspector says of a change, to assistive technology. */
 const said = (page: Page) =>
   page.getByRole("region", { name: "Inspecteur de l'article" }).getByRole("status");
@@ -289,7 +312,7 @@ const eggOffer = () =>
 const EGG_PRICES = itsPriceAlone(
   ["18,00\u00a0€", "18,00"],
   ["3 nov. 2026", "3 nov."],
-  [20_760, 1800],
+  [20_760, 180_000],
 );
 const EGG_HELD: ArticleHeld = {
   article: EGG,
@@ -421,6 +444,7 @@ test("CPT-06.7: an article the core does not know says so, with the way back to 
       countShown: "1 article",
       keptShown: "1 article",
       withoutPriceShown: "1",
+      daysOldOfEveryPrice: [],
     },
   });
   answerTheSidebarOfPurchasing(page, { articlesShown: "1", suppliersShown: "0" });
@@ -466,7 +490,7 @@ const wholesaler = () =>
     .pricedAt("89,00\u00a0€")
     .unitPricedAt("8,90\u00a0€ / kg", "3 nov. 2026")
     .notPreferred();
-const WHOLESALER = wholesaler().differing(less("5,3")).build();
+const WHOLESALER = wholesaler().differing(less("5,3", "0,50\u00a0€")).build();
 const OF_THE_MOCKUP: ArticleHeld = { article: BUTTER, offers: [DAIRY, WHOLESALER] };
 // The offers as the core holds them, which a choice of the preferred one answers.
 const DAIRY_HELD = anOffer().build();
@@ -516,7 +540,9 @@ test("CPT-06.7 AC2: the preferred offer is selected, and the other shows its uni
   await expect(preferred).toContainText("Retenue");
   await expect(preferred).toHaveAttribute("data-selected", "");
   await expect(other).toContainText("Grossiste exemple");
-  expect(await descriptionOf(page, 1)).toBe("Carton de 10 kg à 89,00\u00a0€, 5,3\u00a0% de moins");
+  expect(await descriptionOf(page, 1)).toBe(
+    "Carton de 10 kg à 89,00\u00a0€\n0,50\u00a0€ de moins par kg (5,3\u00a0%)",
+  );
   await expect(other).not.toContainText("Retenue");
   await expect(other).not.toHaveAttribute("data-selected");
   await expect(
@@ -534,7 +560,7 @@ test("CPT-06.7 AC2: an offer dearer than the preferred one says how much more, a
     .inAPack("500 g", "500 g")
     .pricedAt("4,94\u00a0€")
     .unitPricedAt("9,88\u00a0€ / kg", "20 nov. 2026")
-    .differing(more("5,1"))
+    .differing(more("5,1", "0,48\u00a0€"))
     .notPreferred()
     .build();
   const unpriced = aShownOffer()
@@ -557,7 +583,8 @@ test("CPT-06.7 AC2: an offer dearer than the preferred one says how much more, a
     offers: [DAIRY, dearer, unpriced, inPieces],
   });
 
-  await expect(offerLines(page).nth(1)).toContainText("500 g à 4,94 €, 5,1 % de plus");
+  await expect(offerLines(page).nth(1)).toContainText("500 g à 4,94 €");
+  await expect(offerLines(page).nth(1)).toContainText("0,48 € de plus par kg (5,1 %)");
   await expect(offerLines(page).nth(2)).toContainText("Bloc de 2 kg");
   await expect(offerLines(page).nth(2)).toContainText("Aucun prix");
   await expect(offerLines(page).nth(3)).toContainText("Lot de 20 pièces à 15,00 €");
@@ -581,7 +608,11 @@ test("CPT-06.7 AC2: the difference in percent keeps a space that never breaks be
     .build();
   await openTheArticle(page, "same-price", {
     article: BUTTER,
-    offers: [atAThousand.build(), aCentMore, wholesaler().differing(less("99,1")).build()],
+    offers: [
+      atAThousand.build(),
+      aCentMore,
+      wholesaler().differing(less("99,1", "9,31\u00a0€")).build(),
+    ],
     prices: itsPriceAlone(
       ["1\u202f000,00\u00a0€", "1\u202f000,00"],
       ["12 nov. 2026", "12 nov."],
@@ -589,8 +620,10 @@ test("CPT-06.7 AC2: the difference in percent keeps a space that never breaks be
     ),
   });
 
-  expect(await descriptionOf(page, 1)).toBe("Plaque de 1 kg à 1\u202f000,01\u00a0€, au même prix");
-  expect(await descriptionOf(page, 2)).toBe("Carton de 10 kg à 89,00\u00a0€, 99,1\u00a0% de moins");
+  expect(await descriptionOf(page, 1)).toBe("Plaque de 1 kg à 1\u202f000,01\u00a0€\nAu même prix");
+  expect(await descriptionOf(page, 2)).toBe(
+    "Carton de 10 kg à 89,00\u00a0€\n9,31\u00a0€ de moins par kg (99,1\u00a0%)",
+  );
 });
 
 test("CPT-06.7 AC2: when the preferred offer costs nothing, the other offers show no difference in percent", async ({
@@ -665,7 +698,7 @@ test("CPT-06.7 AC3: an offer added with a supplier, a pack and its name shows as
   await page.getByRole("button", { name: "Ajouter l'offre" }).click();
 
   await expect(offerLines(page)).toHaveCount(2);
-  await expect(offerLines(page).nth(1)).toContainText("Carton de 10 kg à 89,00 €, 5,3 % de moins");
+  await expect(offerLines(page).nth(1)).toContainText("0,50 € de moins par kg (5,3 %)");
   await expect(packSize(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ajouter une offre" })).toBeFocused();
   await expect(said(page)).toHaveText("L'offre Grossiste exemple, carton de 10 kg est ajoutée.");
@@ -727,14 +760,17 @@ test("CPT-23.5: an offer added is said by its supplier when a choice made meanwh
   const third = plaquette().build();
   await openTheArticle(page, "addition-superseded", {
     ...OF_THE_MOCKUP,
-    offers: [DAIRY, plaquette().differing(more("5,1")).build()],
+    offers: [DAIRY, plaquette().differing(more("5,1", "0,48\u00a0€")).build()],
   });
   listingTheSuppliers(page);
   addingTheCarton(page);
   const readAfterTheAddition = answerCommandOnceReleased(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: [DAIRY, WHOLESALER, plaquette().differing(more("5,1")).build()] },
+    answer: {
+      offers: [DAIRY, WHOLESALER, plaquette().differing(more("5,1", "0,48\u00a0€")).build()],
+      variants: [],
+    },
   });
 
   await addTheCarton(page);
@@ -754,8 +790,8 @@ test("CPT-23.5: an offer added is said by its supplier when a choice made meanwh
     article: BUTTER,
     offers: [
       { ...third, ...preferred },
-      { ...DAIRY, ...notPreferred, difference: less("4,9") },
-      wholesaler().differing(less("9,9")).build(),
+      { ...DAIRY, ...notPreferred, difference: less("4,9", "0,46\u00a0€") },
+      wholesaler().differing(less("9,9", "0,93\u00a0€")).build(),
     ],
     prices: PLAQUETTE_PRICES,
   });
@@ -868,7 +904,7 @@ test("CPT-06.7 AC3: when another offer is made the preferred one, the selection 
   const third = plaquette().build();
   const reads = await openTheArticle(page, "choice", {
     ...OF_THE_MOCKUP,
-    offers: [DAIRY, WHOLESALER, plaquette().differing(more("5,1")).build()],
+    offers: [DAIRY, WHOLESALER, plaquette().differing(more("5,1", "0,48\u00a0€")).build()],
   });
   const chosen = answerCommand(page, {
     command: "choosePreferredOffer",
@@ -885,8 +921,8 @@ test("CPT-06.7 AC3: when another offer is made the preferred one, the selection 
     article: BUTTER,
     offers: [
       { ...third, ...preferred },
-      { ...DAIRY, ...notPreferred, difference: less("4,9") },
-      wholesaler().differing(less("9,9")).build(),
+      { ...DAIRY, ...notPreferred, difference: less("4,9", "0,46\u00a0€") },
+      wholesaler().differing(less("9,9", "0,93\u00a0€")).build(),
     ],
     prices: PLAQUETTE_PRICES,
   });
@@ -901,7 +937,7 @@ test("CPT-06.7 AC3: when another offer is made the preferred one, the selection 
   await expect(offerLines(page).nth(0)).toBeFocused();
   await expect(offerLines(page).nth(1)).toContainText("Laiterie exemple");
   await expect(offerLines(page).nth(1)).not.toHaveAttribute("data-selected");
-  await expect(offerLines(page).nth(1)).toContainText("Plaque de 1 kg à 9,40 €, 4,9 % de moins");
+  await expect(offerLines(page).nth(1)).toContainText("0,46 € de moins par kg (4,9 %)");
   await expect(said(page)).toHaveText("L'offre Crémerie exemple, plaquette de 500 g est retenue.");
   expect(chosen).toHaveLength(1);
   expect(reads).toHaveLength(1);
@@ -917,13 +953,13 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
   // As the core answers each choice, and the offers it reads again after it.
   const wholesalerChosen = [
     { ...wholesaler().build(), ...preferred },
-    { ...DAIRY, ...notPreferred, difference: more("5,6") },
-    plaquette().differing(more("11,0")).build(),
+    { ...DAIRY, ...notPreferred, difference: more("5,6", "0,53\u00a0€") },
+    plaquette().differing(more("11,0", "1,03\u00a0€")).build(),
   ];
   const thirdChosen = [
     { ...third, ...preferred },
-    { ...DAIRY, ...notPreferred, difference: less("4,9") },
-    wholesaler().differing(less("9,9")).build(),
+    { ...DAIRY, ...notPreferred, difference: less("4,9", "0,46\u00a0€") },
+    wholesaler().differing(less("9,9", "0,93\u00a0€")).build(),
   ];
   for (const [chosen, offers] of [
     [
@@ -950,7 +986,7 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
   const firstRead = answerCommandOnceReleased(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: wholesalerChosen },
+    answer: { offers: wholesalerChosen, variants: [] },
   });
 
   await page
@@ -960,7 +996,7 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
   answerCommand(page, {
     command: "listOffersOfArticle",
     arguments: [BUTTER.id],
-    answer: { offers: thirdChosen },
+    answer: { offers: thirdChosen, variants: [] },
   });
   await page
     .getByRole("button", { name: "Retenir l'offre Crémerie exemple, plaquette de 500 g" })
@@ -976,9 +1012,27 @@ test("CPT-06.7 AC3: of two choices made one after the other, a read of the offer
   await expect(said(page)).toHaveText("L'offre Crémerie exemple, plaquette de 500 g est retenue.");
 });
 
-const dialog = (page: Page) => page.getByRole("alertdialog");
+const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 
-test("CPT-06.7 AC4: an offer that is not the preferred one is deleted after a confirmation", async ({
+test("rc5 entry 30: an offer deleted from its menu leaves at once behind the banner, without a question; Annuler brings it back and sends nothing", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-deletion-cancelled", OF_THE_MOCKUP);
+
+  await deleteTheOffer(page, "Grossiste exemple, carton de 10 kg");
+
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(banner(page)).toContainText("Offre supprimée : Grossiste exemple, carton de 10 kg.");
+  await expect(offerLines(page)).toHaveCount(1);
+  expect(commandsCalledBy(page)).not.toContain("delete_offer");
+  await keepScreen(page);
+
+  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect(offerLines(page)).toHaveCount(2);
+  expect(commandsCalledBy(page)).not.toContain("delete_offer");
+});
+
+test("CPT-06.7 AC4, rc5 entry 30: an offer that is not the preferred one is deleted once its banner closes, and the offers are read again", async ({
   page,
 }) => {
   await openTheArticle(page, "offer-deletion", OF_THE_MOCKUP);
@@ -989,45 +1043,16 @@ test("CPT-06.7 AC4: an offer that is not the preferred one is deleted after a co
   });
   const readAgain = answerTheArticle(page, { ...OF_THE_MOCKUP, offers: [DAIRY] });
 
-  await page
-    .getByRole("button", { name: "Supprimer l'offre Grossiste exemple, carton de 10 kg" })
-    .click();
-  await expect(dialog(page)).toHaveAccessibleName("Supprimer l'offre\u202f?");
-  await expect(dialog(page)).toHaveAccessibleDescription(
-    "L'offre Grossiste exemple, carton de 10 kg et ses prix seront supprimés.",
-  );
-  await expect(dialog(page).getByRole("button", { name: "Annuler" })).toBeFocused();
-  await keepScreen(page);
-  await dialog(page).getByRole("button", { name: "Supprimer l'offre" }).click();
+  await deleteTheOffer(page, "Grossiste exemple, carton de 10 kg");
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
+  await expect.poll(() => deleted.length).toBe(1);
+  await expect.poll(() => readAgain.length).toBe(1);
   await expect(offerLines(page)).toHaveCount(1);
   await expect(offerLines(page)).toContainText(["Laiterie exemple"]);
-  await expect(said(page)).toHaveText("L'offre a été supprimée.");
-  expect(deleted).toHaveLength(1);
-  expect(readAgain).toHaveLength(1);
 });
 
-test("CPT-06.7 AC4: an offer whose deletion is cancelled is kept, and nothing is sent", async ({
-  page,
-}) => {
-  await openTheArticle(page, "offer-deletion-cancelled", OF_THE_MOCKUP);
-  const deleted = answerCommand(page, {
-    command: "deleteOffer",
-    arguments: [WHOLESALER.id],
-    answer: null,
-  });
-
-  await page
-    .getByRole("button", { name: "Supprimer l'offre Grossiste exemple, carton de 10 kg" })
-    .click();
-  await dialog(page).getByRole("button", { name: "Annuler" }).click();
-
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(offerLines(page)).toHaveCount(2);
-  expect(deleted).toHaveLength(0);
-});
-
-test("CPT-06.7 AC4: the deletion of the preferred offer of an article with other offers is refused, and the page says why", async ({
+test("CPT-06.7 AC4, rc5 entry 30: the deletion of the preferred offer of an article with other offers is refused once sent, the offer back and the reason said", async ({
   page,
 }) => {
   await openTheArticle(page, "offer-preferred", OF_THE_MOCKUP);
@@ -1037,15 +1062,114 @@ test("CPT-06.7 AC4: the deletion of the preferred offer of an article with other
     refusal: { kind: "offer_is_preferred", message: MESSAGE },
   });
 
-  await page
-    .getByRole("button", { name: "Supprimer l'offre Laiterie exemple, plaque de 1 kg" })
-    .click();
-  await dialog(page).getByRole("button", { name: "Supprimer l'offre" }).click();
+  await deleteTheOffer(page, "Laiterie exemple, plaque de 1 kg");
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
 
-  await expect(page.getByRole("alert")).toHaveText(
-    "L'offre retenue ne peut pas être supprimée tant que l'article a d'autres offres : retiens-en d'abord une autre.",
+  await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
+    "L'offre Laiterie exemple, plaque de 1 kg n'a pas été supprimée. L'offre retenue ne peut pas être supprimée tant que l'article a d'autres offres : retiens-en d'abord une autre.",
   );
   await expect(offerLines(page)).toHaveCount(2);
+  await keepScreen(page);
+});
+
+test("Recette rc.5 A: the deletion of an offer a recipe is costed at is refused once sent, the offer back and the recipes said", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-pinned", OF_THE_MOCKUP);
+  failCommand(page, {
+    command: "deleteOffer",
+    arguments: [WHOLESALER.id],
+    refusal: {
+      kind: "offer_in_use",
+      message: MESSAGE,
+      data: {
+        uses: [
+          { kind: "recipe", id: "00000000-0000-4000-8000-0000000007a1", name: "Tarte exemple" },
+        ],
+        usesShown: "la recette «\u202fTarte exemple\u202f»",
+      },
+    },
+  });
+
+  await deleteTheOffer(page, "Grossiste exemple, carton de 10 kg");
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+
+  await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
+    "L'offre Grossiste exemple, carton de 10 kg n'a pas été supprimée. Cette offre ne peut pas être supprimée tant qu'une recette est calculée à son prix : la recette «\u202fTarte exemple\u202f».",
+  );
+  await expect(offerLines(page)).toHaveCount(2);
+});
+
+test("Recette rc.5 B: the name of a supplier is on one line with Retenir and the menu of its offer, what the offer says below on the whole width of its card", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-name-whole", OF_THE_MOCKUP);
+
+  const line = offerLines(page).nth(1);
+  const name = line.locator(".offer-card-name");
+  await expect(name).toHaveText("Grossiste exemple");
+  const nameBox = await name.boundingBox();
+  const lineHeight = await name.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).lineHeight),
+  );
+  expect(nameBox?.height).toBeLessThanOrEqual(lineHeight);
+  const choose = await line.getByRole("button", { name: /^Retenir/u }).boundingBox();
+  const menu = await line.getByRole("button", { name: /^Autres actions/u }).boundingBox();
+  const pack = await line.locator(".offer-card-pack").boundingBox();
+  const card = await line.boundingBox();
+  expect(choose?.y).toBeLessThan((nameBox?.y ?? 0) + (nameBox?.height ?? 0));
+  expect(menu?.x).toBeGreaterThan(choose?.x ?? 0);
+  expect(pack?.y).toBeGreaterThanOrEqual((nameBox?.y ?? 0) + (nameBox?.height ?? 0));
+  // The width of the card within its padding of 16 on each side.
+  expect(pack?.width).toBeGreaterThanOrEqual((card?.width ?? 0) - 2 * 16 - 8);
+});
+
+test("Recette rc.5, entry 27: Sert dans shows each recipe as a row, its icon in the hue of its category, its category and the quantity of the article under its name, the whole row its link", async ({
+  page,
+}) => {
+  const tarts = aCategory().build();
+  const tart = aRecipe()
+    .withId("00000000-0000-4000-8000-00000000b000")
+    .named("Tartelette citron meringuée")
+    .inCategory(tarts)
+    .withIngredient(BUTTER, ["120", "gram", "g"])
+    .build();
+  const dough = aRecipe()
+    .withId("00000000-0000-4000-8000-00000000b010")
+    .named("Pâte sucrée")
+    .withIngredient(BUTTER, ["0,25", "kilogram", "kg"])
+    .build();
+  await openTheArticle(page, "uses-rows", {
+    article: BUTTER,
+    uses: {
+      uses: [
+        { kind: "recipe", id: tart.id, name: tart.name },
+        { kind: "recipe", id: dough.id, name: dough.name },
+      ],
+      recipesShown: "2 recettes",
+    },
+    recipesUsing: [tart, dough],
+    categories: [tarts],
+  });
+
+  const uses = page.getByRole("region", { name: /^Sert dans/u });
+  const rows = uses.getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("Tartes et flans, 120\u00a0g");
+  await expect(rows.nth(1)).toContainText("Sans catégorie, 0,25\u00a0kg");
+  await expect(rows.nth(0).locator(".ui-badge")).toHaveAttribute("data-colour", "gold");
+  await expect(rows.nth(1).locator(".ui-badge")).toHaveAttribute("data-colour", "grey");
+  await expect(uses.getByRole("link", { name: "Tartelette citron meringuée" })).toHaveAttribute(
+    "href",
+    `/recettes/${tart.id}`,
+  );
+  // The chevron, at the end of the row, is under its link.
+  const box = await rows.nth(0).boundingBox();
+  const under = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.closest("a")?.textContent ?? "",
+    [(box?.x ?? 0) + (box?.width ?? 0) - 8, (box?.y ?? 0) + (box?.height ?? 0) / 2],
+  );
+  expect(under).toBe("Tartelette citron meringuée");
   await keepScreen(page);
 });
 
@@ -1059,9 +1183,9 @@ async function openTheButterOfTheMockup(page: Page, state: string): Promise<void
   await openTheArticles(page, state, BUTTER_ROW);
 }
 
-const menuButton = (page: Page) => page.getByRole("button", { name: "Autres actions" });
+const menuButton = (page: Page) =>
+  page.getByRole("button", { name: "Autres actions", exact: true });
 const deleteEntry = (page: Page) => page.getByRole("menuitem", { name: "Supprimer l'article" });
-const banner = (page: Page) => page.getByRole("status").filter({ hasText: "Annuler" });
 const rowsOfTheTable = (page: Page) =>
   page.getByRole("table", { name: "Articles" }).locator("tbody tr td:first-child b");
 
@@ -1421,4 +1545,469 @@ test("CPT-25.21 AC2: a pack typed without a supplier is refused on the supplier,
   await expect(supplier).toHaveAccessibleDescription("Choisis le fournisseur de l'offre.");
   await expect(supplier).toBeFocused();
   expect(commandsCalledBy(page)).not.toContain("create_article");
+});
+
+test("Recette rc.5, entry 31: the difference of an offer is read whole on its own line, in euros and in percent, dearer in the tone of an alert and cheaper in the tone of a good outcome", async ({
+  page,
+}) => {
+  const dearer = aShownOffer()
+    .withId("00000000-0000-4000-8000-0000000007b3")
+    .from("Crémerie exemple")
+    .inAPack("500 g", "500 g")
+    .pricedAt("4,94\u00a0€")
+    .unitPricedAt("9,88\u00a0€ / kg", "20 nov. 2026")
+    .differing(more("5,1", "0,48\u00a0€"))
+    .notPreferred()
+    .build();
+  await page.setViewportSize({ width: 1180, height: 800 });
+  await openTheArticle(page, "difference-whole", {
+    ...OF_THE_MOCKUP,
+    offers: [DAIRY, WHOLESALER, dearer],
+  });
+
+  for (const line of [1, 2]) {
+    const subtitle = offerLines(page).nth(line).locator(".offer-card-body");
+    expect(await subtitle.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+  }
+  const cheaper = offerLines(page).nth(1).locator(".offer-difference");
+  const dearerDifference = offerLines(page).nth(2).locator(".offer-difference");
+  await expect(cheaper).toHaveText("0,50\u00a0€ de moins par kg (5,3\u00a0%)");
+  await expect(dearerDifference).toHaveText("0,48\u00a0€ de plus par kg (5,1\u00a0%)");
+  const [good, warn] = await Promise.all(
+    ["--good", "--warn"].map((token) =>
+      page.evaluate(
+        (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(),
+        token,
+      ),
+    ),
+  );
+  expect(good).not.toBe("");
+  expect(warn).not.toBe("");
+  await expect(cheaper).not.toHaveCSS(
+    "color",
+    await dearerDifference.evaluate((e) => getComputedStyle(e).color),
+  );
+  await keepScreen(page);
+});
+
+// B of the acceptance of 0.1.0-rc.5: the details of an offer, on the fictional chocolate of the
+// mockups Offre-menu and Offre-modifier.
+const CHOCOLATE = anArticle().named("Chocolat noir 64 %").build();
+const SUPERMARKET = aShownOffer()
+  .from("Supermarché exemple")
+  .inAPack("sachet de 1 kg", "Sachet de 1 kg")
+  .heldAs("1", "kilogram", "sachet")
+  .pricedAt("13,95 €")
+  .unitPricedAt("13,95 € / kg", "20 nov. 2026")
+  .detailed({ brand: "Marque exemple", range: "Dessert 64 %" })
+  .build();
+const DELICATESSEN = aShownOffer()
+  .withId("00000000-0000-4000-8000-0000000007b6")
+  .from("Épicerie fine exemple")
+  .inAPack("seau de 3 kg", "Seau de 3 kg")
+  .heldAs("3", "kilogram", "seau")
+  .pricedAt("52,62 €")
+  .unitPricedAt("17,54 € / kg", "20 nov. 2026")
+  .differing(more("25,7", "3,59 €"))
+  .detailed({
+    brand: "Marque exemple",
+    range: "Inaya 65 %, pistoles",
+    label: "bio",
+    link: "https://epicerie-exemple.fr/inaya-65",
+    note: "Épuisé en décembre",
+  })
+  .notPreferred()
+  .build();
+const CARTON = wholesaler()
+  .inAPack("carton de 5 kg", "Carton de 5 kg")
+  .pricedAt("74,00 €")
+  .unitPricedAt("14,80 € / kg", "3 nov. 2026")
+  .differing(more("6,1", "0,85 €"))
+  .build();
+const THE_CHOCOLATE: ArticleHeld = {
+  article: CHOCOLATE,
+  offers: [SUPERMARKET, DELICATESSEN, CARTON],
+  prices: itsPriceAlone(["13,95 €", "13,95"], ["20 nov. 2026", "20 nov."], [20_769, 1_395]),
+};
+const ITS_MENU = "Autres actions, l'offre Épicerie fine exemple, seau de 3 kg";
+
+test("Recette rc.5 B: an offer shows its brand, its range and its label as tags, the page of its product and its note, and its menu, as in the mockup Offre-menu", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-details", THE_CHOCOLATE);
+
+  const card = offerLines(page).nth(1);
+  await expect(card.locator(".offer-tag")).toHaveText([
+    "Marque exemple",
+    "Inaya 65 %, pistoles",
+    "bio",
+  ]);
+  await expect(card.getByRole("button", { name: "Page du produit" })).toBeVisible();
+  await expect(card.locator(".offer-card-note")).toHaveText("Épuisé en décembre");
+  await expect(offerLines(page).nth(0).locator(".offer-tag")).toHaveText([
+    "Marque exemple",
+    "Dessert 64 %",
+  ]);
+  await expect(offerLines(page).nth(2).locator(".offer-card-details")).toHaveCount(0);
+
+  await page.getByRole("button", { name: ITS_MENU }).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Modifier l'offre…",
+    "Ouvrir la page du produit",
+    "Supprimer l'offre",
+  ]);
+  await keepScreen(page);
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: "Autres actions, l'offre Grossiste exemple, carton de 5 kg" })
+    .click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Modifier l'offre…", "Supprimer l'offre"]);
+});
+
+test("Recette rc.5 B: the page of the product opens from the menu and from the link of the card", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-page", THE_CHOCOLATE);
+  const opened = answerCommand(page, {
+    command: "openProductPage",
+    arguments: [DELICATESSEN.id],
+    answer: null,
+  });
+
+  await page.getByRole("button", { name: ITS_MENU }).click();
+  await page.getByRole("menuitem", { name: "Ouvrir la page du produit" }).click();
+  await offerLines(page).nth(1).getByRole("button", { name: "Page du produit" }).click();
+
+  await expect.poll(() => opened.length).toBe(2);
+});
+
+const inThePopover = (page: Page) =>
+  page.getByRole("dialog", { name: "Offre de Épicerie fine exemple" });
+
+test("Recette rc.5 B: Modifier l'offre opens its form beside the card, each value as the offer holds it, as in the mockup Offre-modifier", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-edit", THE_CHOCOLATE);
+
+  await page.getByRole("button", { name: ITS_MENU }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
+
+  const form = inThePopover(page);
+  await expect(form.getByRole("textbox", { name: "Taille" })).toHaveValue("3");
+  await expect(form.getByRole("combobox", { name: "Unité" })).toHaveText(/kg/u);
+  await expect(form.getByRole("textbox", { name: "Nom du conditionnement" })).toHaveValue("seau");
+  await expect(form.getByRole("textbox", { name: "Marque" })).toHaveValue("Marque exemple");
+  await expect(form.getByRole("textbox", { name: "Gamme" })).toHaveValue("Inaya 65 %, pistoles");
+  await expect(form.getByRole("textbox", { name: "Label" })).toHaveValue("bio");
+  await expect(form.getByRole("textbox", { name: "Label" })).toHaveAccessibleDescription(
+    "Bio, Label Rouge, AOP… Un texte libre.",
+  );
+  await expect(form.getByRole("textbox", { name: "Page du produit" })).toHaveValue(
+    "https://epicerie-exemple.fr/inaya-65",
+  );
+  await expect(form.getByRole("textbox", { name: "Note" })).toHaveValue("Épuisé en décembre");
+  const popover = await form.boundingBox();
+  const card = await offerLines(page).nth(1).boundingBox();
+  expect((popover?.x ?? 0) + (popover?.width ?? 0)).toBeLessThanOrEqual(card?.x ?? 0);
+  await form.getByRole("textbox", { name: "Marque" }).focus();
+  await keepScreen(page);
+});
+
+test("Recette rc.5 B: what differs is sent as typed, a detail emptied removed, and the offers are read again", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-edited", THE_CHOCOLATE);
+  const changed = answerCommand(page, {
+    command: "changeOffer",
+    arguments: [DELICATESSEN.id, { brand: "Autre marque exemple", note: "" }],
+    answer: anOffer().withId(DELICATESSEN.id).build(),
+  });
+  const readAgain = answerTheArticle(page, THE_CHOCOLATE);
+
+  await page.getByRole("button", { name: ITS_MENU }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
+  const form = inThePopover(page);
+  await form.getByRole("textbox", { name: "Marque" }).fill("Autre marque exemple");
+  await form.getByRole("textbox", { name: "Note" }).fill("");
+  await form.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect.poll(() => changed.length).toBe(1);
+  await expect(form).toHaveCount(0);
+  await expect.poll(() => readAgain.length).toBe(1);
+  await expect(said(page)).toHaveText("L'offre de Épicerie fine exemple est enregistrée.");
+});
+
+test("Recette rc.5 B: a link the core refuses as no page is said beside its field, which takes the focus", async ({
+  page,
+}) => {
+  await openTheArticle(page, "offer-link-refused", THE_CHOCOLATE);
+  failCommand(page, {
+    command: "changeOffer",
+    arguments: [DELICATESSEN.id, { link: "epicerie-exemple.fr" }],
+    refusal: {
+      kind: "invalid_input",
+      message: MESSAGE,
+      data: { field: "link", reason: "not_a_link" },
+    },
+  });
+
+  await page.getByRole("button", { name: ITS_MENU }).click();
+  await page.getByRole("menuitem", { name: "Modifier l'offre…" }).click();
+  const link = inThePopover(page).getByRole("textbox", { name: "Page du produit" });
+  await link.fill("epicerie-exemple.fr");
+  await inThePopover(page).getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(link).toHaveAccessibleDescription(
+    "Écris l'adresse d'une page, comme https://exemple.fr/produit.",
+  );
+  await expect(link).toBeFocused();
+});
+
+// J of the acceptance of 0.1.0-rc.5: the variants of the fictional dark chocolate of the mockup
+// Variante-article.
+const variantsOf = (page: Page) => page.getByRole("region", { name: /^Variantes/u });
+/** Chooses an entry of the menu "…" of a variant. */
+async function chooseForTheVariant(page: Page, variant: string, entry: string): Promise<void> {
+  await page.getByRole("button", { name: `Autres actions, la variante ${variant}` }).click();
+  await page.getByRole("menuitem", { name: entry }).click();
+}
+/** The chocolate as the core answers it once a change of its variants is made. */
+const chocolateWith = (variants: Article["variants"]): Article => ({ ...DARK_CHOCOLATE, variants });
+
+test("Recette rc.5 J: Retenir chooses an offer in its variant; Retenir pour l'article sends the variant, greyed on the one for the article and on one without offer", async ({
+  page,
+}) => {
+  await openTheArticle(page, "variant-chosen", THE_DARK_CHOCOLATE);
+  const offerChosen = answerCommand(page, {
+    command: "choosePreferredOffer",
+    arguments: [DARK_CHOCOLATE.id, { offerId: WHOLESALER_64.id }],
+    answer: { offers: [] },
+  });
+  const seventyForTheArticle = { ...SEVENTY, isForTheArticle: true };
+  const variantChosen = answerCommand(page, {
+    command: "chooseVariantForArticle",
+    arguments: [SEVENTY.id],
+    answer: chocolateWith([seventyForTheArticle, { ...SIXTY_FOUR, isForTheArticle: false }, FIFTY]),
+  });
+
+  await variantsOf(page)
+    .getByRole("button", { name: /^Retenir l'offre Grossiste/u })
+    .click();
+  await expect.poll(() => offerChosen.length).toBe(1);
+
+  await page.getByRole("button", { name: "Autres actions, la variante 50 %" }).click();
+  await expect(page.getByRole("menuitem", { name: "Retenir pour l'article" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  // Greyed, it is chosen in vain: the menu stays, and nothing is sent.
+  await page.getByRole("menuitem", { name: "Retenir pour l'article" }).click({ force: true });
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  answerTheArticle(page, {
+    ...THE_DARK_CHOCOLATE,
+    article: chocolateWith([
+      seventyForTheArticle,
+      { ...SIXTY_FOUR, isForTheArticle: false },
+      FIFTY,
+    ]),
+  });
+  await chooseForTheVariant(page, "70 %", "Retenir pour l'article");
+
+  await expect.poll(() => variantChosen.length).toBe(1);
+  await expect(said(page)).toHaveText("La variante 70 % est retenue pour l'article.");
+  await expect(variantsOf(page).locator(".article-variant-head").first()).toHaveText(
+    /^70 %1 offrePour l'article/u,
+  );
+  expect(commandsCalledBy(page)).not.toContain("delete_variant");
+});
+
+test("Recette rc.5 J: Renommer la variante opens its name beside its head, sent as typed; a name another variant has is said beside it", async ({
+  page,
+}) => {
+  await openTheArticle(page, "variant-renamed", THE_DARK_CHOCOLATE);
+  failCommand(page, {
+    command: "changeVariant",
+    arguments: [SEVENTY.id, { name: "64 %" }],
+    refusal: { kind: "variant_name_already_used", message: MESSAGE },
+  });
+  const renamed = answerCommand(page, {
+    command: "changeVariant",
+    arguments: [SEVENTY.id, { name: "72 %" }],
+    answer: chocolateWith([SIXTY_FOUR, FIFTY, { ...SEVENTY, name: "72 %" }]),
+  });
+
+  await chooseForTheVariant(page, "70 %", "Renommer la variante…");
+  const form = page.getByRole("dialog", { name: "Renommer la variante 70 %" });
+  const name = form.getByRole("textbox", { name: "Nom" });
+  await expect(name).toHaveValue("70 %");
+  await name.fill("64 %");
+  await form.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(name).toHaveAccessibleDescription("Une autre variante de l'article a déjà ce nom.");
+  await expect(name).toBeFocused();
+  await keepScreen(page);
+
+  answerTheArticle(page, {
+    ...THE_DARK_CHOCOLATE,
+    article: chocolateWith([SIXTY_FOUR, FIFTY, { ...SEVENTY, name: "72 %" }]),
+  });
+  await name.fill("72 %");
+  await form.getByRole("button", { name: "Enregistrer" }).click();
+  await expect.poll(() => renamed.length).toBe(1);
+  await expect(form).toHaveCount(0);
+  await expect(said(page)).toHaveText("La variante s'appelle maintenant 72 %.");
+});
+
+test("Recette rc.5 J: Poids d'un litre ou d'une pièce opens the weights of the variant, comme l'article when it has none, sent to the variant", async ({
+  page,
+}) => {
+  await openTheArticle(page, "variant-weights", THE_DARK_CHOCOLATE);
+  const weighed = answerCommand(page, {
+    command: "changeVariant",
+    arguments: [SEVENTY.id, { litreWeight: { value: "1100", unit: "gram" } }],
+    answer: chocolateWith([
+      SIXTY_FOUR,
+      FIFTY,
+      { ...SEVENTY, litreWeight: { value: "1100", unit: "gram" } },
+    ]),
+  });
+
+  await chooseForTheVariant(page, "70 %", "Poids d'un litre ou d'une pièce…");
+  const form = page.getByRole("dialog", { name: "Poids de la variante 70 %" });
+  await expect(form.getByRole("textbox", { name: "Poids d'une pièce" })).toHaveAttribute(
+    "placeholder",
+    "comme l'article",
+  );
+  await form.getByRole("textbox", { name: "Poids d'un litre" }).fill("1100");
+  await keepScreen(page);
+  await form.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect.poll(() => weighed.length).toBe(1);
+  await expect(said(page)).toHaveText("Les poids de la variante 70 % sont enregistrés.");
+});
+
+test("Recette rc.5 J, entry 30: a variant deleted leaves at once behind the banner, without a question; one with offers or that recipes ask for comes back once refused, and why is said", async ({
+  page,
+}) => {
+  await openTheArticle(page, "variant-deletion-refused", THE_DARK_CHOCOLATE);
+  failCommand(page, {
+    command: "deleteVariant",
+    arguments: [SEVENTY.id],
+    refusal: { kind: "variant_has_offers", message: MESSAGE },
+  });
+  failCommand(page, {
+    command: "deleteVariant",
+    arguments: [FIFTY.id],
+    refusal: {
+      kind: "variant_in_use",
+      message: MESSAGE,
+      data: {
+        uses: [
+          { kind: "recipe", id: "00000000-0000-4000-8000-0000000007a1", name: "Tarte exemple" },
+        ],
+        usesShown: "la recette « Tarte exemple »",
+      },
+    },
+  });
+
+  await chooseForTheVariant(page, "50 %", "Supprimer la variante");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(banner(page)).toContainText("Variante supprimée : 50 %.");
+  await expect(variantsOf(page).locator(".article-variant-head")).toHaveCount(2);
+  expect(commandsCalledBy(page)).not.toContain("delete_variant");
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
+    "La variante « 50 % » n'a pas été supprimée. Cette variante ne peut pas être supprimée tant qu'une recette la demande : la recette « Tarte exemple ».",
+  );
+  await expect(variantsOf(page).locator(".article-variant-head")).toHaveCount(3);
+  await keepScreen(page);
+
+  await chooseForTheVariant(page, "70 %", "Supprimer la variante");
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "n'a pas été supprimée" })).toHaveText(
+    "La variante « 70 % » n'a pas été supprimée. Cette variante ne peut pas être supprimée tant qu'elle a des offres : supprime-les d'abord.",
+  );
+});
+
+test("Recette rc.5 J: a variant without offer is deleted once its banner closes, and the article is read again", async ({
+  page,
+}) => {
+  await openTheArticle(page, "variant-deletion", THE_DARK_CHOCOLATE);
+  const deleted = answerCommand(page, {
+    command: "deleteVariant",
+    arguments: [FIFTY.id],
+    answer: chocolateWith([SIXTY_FOUR, SEVENTY]),
+  });
+  const readAgain = answerTheArticle(page, {
+    ...THE_DARK_CHOCOLATE,
+    article: chocolateWith([SIXTY_FOUR, SEVENTY]),
+  });
+
+  await chooseForTheVariant(page, "50 %", "Supprimer la variante");
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+
+  await expect.poll(() => deleted.length).toBe(1);
+  await expect.poll(() => readAgain.length).toBe(1);
+  await expect(variantsOf(page).getByRole("heading", { level: 2 })).toHaveText("Variantes 2");
+});
+
+test("Recette rc.5 J: Ajouter une offre of a variant without offer adds the offer to that variant", async ({
+  page,
+}) => {
+  listingTheSuppliersOfTheMockup(page);
+  await openTheArticle(page, "variant-offer-added", THE_DARK_CHOCOLATE);
+  const added = answerCommand(page, {
+    command: "addOffer",
+    arguments: [
+      DARK_CHOCOLATE.id,
+      {
+        supplierId: "00000000-0000-4000-8000-0000000007f2",
+        packSize: { value: "5", unit: "kilogram" },
+        packName: "seau",
+        variantId: FIFTY.id,
+      },
+    ],
+    answer: (({ unitPrice: _, ...offer }) => ({ ...offer, variantId: FIFTY.id }))(
+      anOffer().build(),
+    ),
+  });
+
+  await page.getByRole("button", { name: "Ajouter une offre à la variante 50 %" }).click();
+  await page.getByRole("combobox", { name: "Fournisseur" }).click();
+  await page.getByRole("option", { name: "Grossiste exemple" }).click();
+  await page.getByRole("textbox", { name: "Taille" }).fill("5");
+  await page.getByRole("textbox", { name: "Conditionnement" }).fill("seau");
+  await keepScreen(page);
+  await page.getByRole("button", { name: "Ajouter l'offre" }).click();
+
+  await expect.poll(() => added.length).toBe(1);
+});
+
+test("Recette rc.5 J: Ajouter une variante at the end adds a variant, with the weight of a litre typed in grams", async ({
+  page,
+}) => {
+  await openTheArticle(page, "variant-added", THE_DARK_CHOCOLATE);
+  const ninety = { ...FIFTY, id: "00000000-0000-4000-8000-0000000009a4", name: "90 %" };
+  const added = answerCommand(page, {
+    command: "addVariant",
+    arguments: [DARK_CHOCOLATE.id, { name: "90 %", litreWeight: { value: "1200", unit: "gram" } }],
+    answer: chocolateWith([SIXTY_FOUR, FIFTY, SEVENTY, ninety]),
+  });
+
+  await variantsOf(page).getByRole("button", { name: "Ajouter une variante" }).click();
+  const form = page.getByRole("dialog", { name: "Nouvelle variante de Chocolat noir" });
+  await form.getByRole("textbox", { name: "Nom" }).fill("90 %");
+  await form.getByRole("textbox", { name: "Poids d'un litre" }).fill("1200");
+  await keepScreen(page);
+  answerTheArticle(page, {
+    ...THE_DARK_CHOCOLATE,
+    article: chocolateWith([SIXTY_FOUR, FIFTY, SEVENTY, ninety]),
+  });
+  await form.getByRole("button", { name: "Ajouter la variante" }).click();
+
+  await expect.poll(() => added.length).toBe(1);
+  await expect(said(page)).toHaveText("La variante 90 % est ajoutée.");
+  await expect(variantsOf(page).getByRole("heading", { level: 2 })).toHaveText("Variantes 4");
 });

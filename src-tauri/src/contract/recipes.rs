@@ -56,18 +56,22 @@ pub struct NestedRecipe {
     pub icon: String,
 }
 
-/// The article an ingredient is: its identifier, its name as it is written and the unit it is
-/// dosed in.
+/// The article an ingredient is: its identifier, its name as it is written, the unit it is dosed
+/// in and the key of its icon in the catalogue of `packages/icons`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct Ingredient {
     pub id: String,
     pub name: String,
     pub unit: Unit,
+    pub icon: String,
 }
 
 /// A component that is an ingredient: `note` is `null` when it has none, and so is `loss`, the
-/// percentage of the ingredient lost in its preparation.
+/// percentage of the ingredient lost in its preparation, and `offerId`, the offer of its article
+/// it is pinned on, `null` for the preferred one, and `variantId`, the variant of its article it
+/// asks for, `null` for any.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct IngredientComponent {
     pub id: String,
     pub quantity: Quantity,
@@ -75,6 +79,8 @@ pub struct IngredientComponent {
     pub kind: IngredientKind,
     pub ingredient: Ingredient,
     pub loss: Option<Ratio>,
+    pub offer_id: Option<String>,
+    pub variant_id: Option<String>,
 }
 
 /// A component that is a nested recipe, answered with its name and its yield, without its own
@@ -169,6 +175,10 @@ pub struct IngredientOnItsPage {
     pub can_nudge_down: bool,
     pub note: Option<String>,
     pub loss_value: Option<String>,
+    /// The offer of its article the ingredient is pinned on, `null` for the preferred one.
+    pub offer_id: Option<String>,
+    /// The variant of its article the ingredient asks for, by its name, `null` for any.
+    pub variant: Option<Named>,
 }
 
 /// A component that is a nested recipe as the page of its recipe shows it: the category of that
@@ -220,12 +230,15 @@ pub struct RecipeOnItsPage {
     pub step_totals: Option<String>,
 }
 
-/// Which way minus and plus move the quantity of a component: one nudge of its unit down, or up.
+/// Which way minus and plus move the quantity of a component, and how far: one nudge of the size
+/// of its value down or up, or the finest nudge of its unit, minus and plus with the Option key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum QuantityNudge {
     Down,
     Up,
+    FineDown,
+    FineUp,
 }
 
 /// A recipe named by its identifier alone, which is among the recipes of an expanded read.
@@ -364,9 +377,10 @@ pub struct ComponentAddition {
 }
 
 /// What changes a component, as a person typed it: only the fields given change, its quantity a
-/// decimal text in a unit; a note or a loss given as `null`, or blank, is removed.
+/// decimal text in a unit; a note or a loss given as `null`, or blank, is removed. `offerId` pins
+/// an ingredient on an offer of its article, `null` on the preferred one.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ComponentChange {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = TypedQuantity, optional)]
@@ -377,6 +391,12 @@ pub struct ComponentChange {
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]
     pub loss: Option<Option<String>>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<Uuid>, optional)]
+    pub offer_id: Option<Option<Uuid>>,
+    #[serde(default, deserialize_with = "given")]
+    #[specta(type = Option<Uuid>, optional)]
+    pub variant_id: Option<Option<Uuid>>,
 }
 
 /// The recipe that has the name, as it is written; absent when it was deleted while the refusal

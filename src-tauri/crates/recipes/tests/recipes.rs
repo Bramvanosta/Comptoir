@@ -117,6 +117,8 @@ fn flour() -> Ingredient {
         name: "Farine exemple T55".to_string(),
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
+        icon: comptoir_recipes::testing::wheat(),
+        variants: Vec::new(),
     }
 }
 
@@ -126,6 +128,8 @@ fn butter() -> Ingredient {
         name: "Beurre exemple".to_string(),
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
+        icon: comptoir_recipes::testing::wheat(),
+        variants: Vec::new(),
     }
 }
 
@@ -135,6 +139,8 @@ fn article(id: ArticleId, name: &str, r#type: ArticleType, unit: Unit) -> Articl
         name: name.to_string(),
         r#type,
         unit,
+        icon: comptoir_recipes::testing::wheat(),
+        variants: Vec::new(),
     }
 }
 
@@ -1307,6 +1313,8 @@ fn keeps_and_journals_nothing_when_a_change_gives_a_component_the_quantity_and_t
             quantity: Some(grams(20)),
             note: Some(Some(" pour les moules ".to_string())),
             loss: None,
+            offer: None,
+            variant: None,
         },
     );
 
@@ -1325,6 +1333,8 @@ fn refuses_a_quantity_of_zero_and_keeps_and_journals_nothing() {
             quantity: Some(grams(0)),
             note: Some(Some("au pinceau".to_string())),
             loss: None,
+            offer: None,
+            variant: None,
         },
     );
 

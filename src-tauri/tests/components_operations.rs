@@ -102,6 +102,8 @@ fn flour_line(component: u128, grams: &str, note: Value) -> Value {
         "loss": null,
         "quantity": quantity(grams, "gram"),
         "note": note,
+        "offerId": null,
+        "variantId": null,
     })
 }
 
@@ -518,7 +520,7 @@ async fn cpt_07_1_ac4_refuses_an_article_of_the_type_packaging_saying_that_packa
     assert_eq!(entries_after_the_refusal, entries);
     assert_eq!(
         resold["ingredient"],
-        json!({ "id": id(JAM), "name": "Confiture exemple", "unit": "kilogram" })
+        json!({ "id": id(JAM), "name": "Confiture exemple", "unit": "kilogram", "icon": "the" })
     );
     assert_eq!(
         station.components_of(TART).await[0]["ingredient"]["id"],
@@ -1087,7 +1089,8 @@ async fn cpt_23_8_ac1_nudges_600_g_0_3_kg_20_ml_and_1_piece_down_and_up_as_the_b
             shown("1", "piece", "pi\u{E8}ce", false),
         ]
     );
-    // 10 g, a tenth of a kilogram and 10 ml down, then up: what minus and plus asked for.
+    // 10 g under 1 000 g, a hundredth of a kilogram under 1 kg and 1 ml under 100 ml, down then
+    // up: what minus and plus asked for.
     assert_eq!(
         moved,
         [
@@ -1096,11 +1099,11 @@ async fn cpt_23_8_ac1_nudges_600_g_0_3_kg_20_ml_and_1_piece_down_and_up_as_the_b
                 shown("600", "gram", "g", true),
             ],
             [
-                shown("0,2", "kilogram", "kg", true),
+                shown("0,29", "kilogram", "kg", true),
                 shown("0,3", "kilogram", "kg", true),
             ],
             [
-                shown("10", "millilitre", "ml", false),
+                shown("19", "millilitre", "ml", true),
                 shown("20", "millilitre", "ml", true),
             ],
         ]
@@ -1191,6 +1194,8 @@ async fn cpt_23_8_ac1_answers_a_line_added_or_changed_as_the_page_shows_it_and_r
             "canNudgeDown": true,
             "note": note,
             "lossValue": "12,5",
+            "offerId": null,
+            "variant": null,
             "type": "ingredient",
         })
     };
@@ -1213,14 +1218,14 @@ async fn cpt_23_8_ac1_answers_a_line_added_or_changed_as_the_page_shows_it_and_r
 }
 
 #[tokio::test]
-async fn cpt_23_8_ac1_nudges_595_g_and_0_25_kg_down_keeps_minus_off_at_0_05_kg_and_nudges_the_line_of_a_nested_recipe()
+async fn cpt_23_8_ac1_nudges_595_g_and_0_25_kg_down_keeps_minus_off_at_0_01_kg_and_nudges_the_line_of_a_nested_recipe()
  {
     let station = InMemory::with_a_tart().await;
     let of = |article: u128, value: &str, unit: &str| json!({ "articleId": id(article), "quantity": typed(value, unit) });
     for addition in [
         of(FLOUR, "595", "gram"),
         of(JAM, "0,25", "kilogram"),
-        of(JAM, "0,05", "kilogram"),
+        of(JAM, "0,01", "kilogram"),
     ] {
         station.add(TART, addition).await.expect("a line");
     }
@@ -1255,16 +1260,17 @@ async fn cpt_23_8_ac1_nudges_595_g_and_0_25_kg_down_keeps_minus_off_at_0_05_kg_a
         [
             shown("595", "gram", "g", true),
             shown("0,25", "kilogram", "kg", true),
-            shown("0,05", "kilogram", "kg", false),
+            shown("0,01", "kilogram", "kg", false),
             shown("300", "gram", "g", true),
         ]
     );
-    // 10 g and a tenth of a kilogram taken from what the line holds, not rounded to a multiple of it.
+    // 10 g and a hundredth of a kilogram taken from what the line holds, not rounded to a multiple
+    // of it.
     assert_eq!(
         [grams_down, a_quarter_down].map(|answer| answer.map(|line| shown_of(&line))),
         [
             Ok(shown("585", "gram", "g", true)),
-            Ok(shown("0,15", "kilogram", "kg", true)),
+            Ok(shown("0,24", "kilogram", "kg", true)),
         ]
     );
     assert_eq!(
@@ -1412,4 +1418,41 @@ async fn cpt_23_9_refuses_a_line_on_its_first_field_a_note_then_a_loss_before_th
         ]
     );
     assert_eq!(station.entry_count(), entries);
+}
+
+#[tokio::test]
+async fn a_nudge_follows_the_size_of_the_value_it_moves_from_and_one_with_the_option_key_is_the_finest_of_its_unit()
+ {
+    let station = InMemory::with_a_tart().await;
+    let of =
+        |value: &str, unit: &str| json!({ "articleId": id(FLOUR), "quantity": typed(value, unit) });
+    let cases = [
+        ("99", "gram", QuantityNudge::Up, "100"),
+        ("100", "gram", QuantityNudge::Down, "90"),
+        ("999", "gram", QuantityNudge::Up, "1\u{202F}009"),
+        ("1000", "gram", QuantityNudge::Down, "900"),
+        ("1000", "gram", QuantityNudge::FineDown, "999"),
+        ("250", "millilitre", QuantityNudge::FineUp, "251"),
+        ("0,99", "kilogram", QuantityNudge::Up, "1"),
+        ("1", "kilogram", QuantityNudge::Down, "0,9"),
+        ("1,5", "litre", QuantityNudge::FineUp, "1,51"),
+        ("3", "piece", QuantityNudge::FineDown, "2"),
+    ];
+    let mut moved = Vec::new();
+    for (value, unit, nudge, _) in &cases {
+        let line = station.add(TART, of(value, unit)).await.expect("a line");
+        let id_of_the_line = line["id"].as_str().expect("an id").to_string();
+        let answer = station
+            .call(nudge_component_quantity_inner(
+                &station.ports(),
+                id_of(&id(TART)),
+                id_of(&id_of_the_line),
+                *nudge,
+            ))
+            .await
+            .expect("a nudge");
+        moved.push(answer["quantity"]["value"].clone());
+    }
+
+    assert_eq!(moved, cases.map(|(_, _, _, nudged)| json!(nudged)).to_vec());
 }

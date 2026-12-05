@@ -15,14 +15,17 @@ export const GiveSubEntries = createContext<
 >(undefined);
 
 /**
- * Gives the sidebar the sub-entries of the screen's area while the screen shows, `undefined` for
- * none yet; they leave with the screen. `given` keeps its identity between renders that do not
- * change it.
+ * Gives the sidebar the sub-entries of the screen's area once the screen has them, `undefined`
+ * while it reads them. The last given stay while the next screen of the same area reads its own,
+ * so that nothing in the sidebar moves from one page of a recipe to the next (Recette rc.5, 23);
+ * the shell shows them only under the area of the screen. `given` keeps its identity between
+ * renders that do not change it.
  */
 export function useSubEntriesInTheSidebar(given: SubEntriesOfAnArea | undefined): void {
   const give = useContext(GiveSubEntries);
   useEffect(() => {
-    give?.(given);
+    if (given !== undefined) {
+      give?.(given);
+    }
   }, [give, given]);
-  useEffect(() => () => give?.(undefined), [give]);
 }

@@ -1,11 +1,12 @@
 import type { Page } from "@playwright/test";
 import { REST_BEFORE_ASKING } from "../listing/asked-listing.ts";
 import { anArticle } from "../testing/article-builder.ts";
-import { answerTheInspector } from "../testing/article-page-answered.ts";
+import { type ArticleHeld, answerTheInspector, rowOf } from "../testing/article-page-answered.ts";
 import {
   answerOf,
   article,
   BOX,
+  BUTTER_HELD,
   BUTTER_ROW,
   countsOf,
   FLOUR,
@@ -26,11 +27,23 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
+import { boxOf, roomAcross } from "../testing/geometry.ts";
+import { aPrice, aShownPrice, thePricesOfAnOffer } from "../testing/offer-prices-builder.ts";
+import { aShownOffer } from "../testing/shown-offer-builder.ts";
 import { expect, keepScreen, test } from "../testing/stage.ts";
+import {
+  MILL,
+  PLAIN_FLOUR,
+  T45,
+  T55,
+  THE_DARK_CHOCOLATE,
+  THE_FLOUR,
+} from "../testing/variants-of-the-mockup.ts";
 
 // Examples, on the fictional articles of the mockup (Prune A, Articles): the core is the test's, in
 // the stage. The core keeps, orders and writes the articles; the screen shows what it answers.
 const MESSAGE = "An example of a message.";
+const OLD_PRICE_ID = "00000000-0000-4000-8000-0000000007c9";
 
 const table = (page: Page) => page.getByRole("table", { name: "Articles" });
 const rows = (page: Page) => table(page).getByRole("row");
@@ -95,9 +108,7 @@ test("CPT-25.20 AC2: the address of an article selects its row, and the inspecto
   await expect(inspector(page).locator(".ui-tag", { hasText: "6 recettes" })).toBeVisible();
   const prices = inspector(page).getByRole("region", { name: "Prix de l'offre retenue" });
   await expect(prices.locator(".ui-figure")).toHaveText("9,40 € / kg");
-  await expect(
-    prices.getByText("Laiterie exemple, plaque de 1 kg, depuis le 12 nov. 2026"),
-  ).toBeVisible();
+  await expect(prices.getByText("Laiterie exemple, plaque de 1 kg à 9,40 € HT")).toBeVisible();
   const offers = inspector(page).getByRole("region", { name: /^Offres/u });
   await expect(offers.getByRole("listitem")).toHaveCount(2);
   await expect(offers.getByRole("listitem").first()).toContainText("Retenue");
@@ -578,5 +589,244 @@ test("CPT-25.20 AC4: an import that does not start is said under its button", as
 
   await expect(page.getByRole("alert")).toHaveText(
     "L'import n'a pas pu commencer. Réessaie dans un instant.",
+  );
+});
+
+test("Recette rc.5, entry 26: the search stands 8 points before Nouvel article", async ({
+  page,
+}) => {
+  listing(page, OF_THE_MOCKUP, MOCKUP_COUNTS);
+  await openTheArticles(page, "search-apart");
+
+  const actions = page.locator(".ui-toolbar-actions > *");
+  await expect(actions.last()).toHaveText("Nouvel article");
+
+  expect(await roomAcross(actions.nth(-2), actions.last())).toBe(8);
+});
+
+test("Recette rc.5, entry 28: the badge of the article in its inspector stands on the top of its name", async ({
+  page,
+}) => {
+  listing(page, OF_THE_MOCKUP, MOCKUP_COUNTS);
+  await openTheArticles(page, "badge-on-top");
+
+  const head = inspector(page).locator(".article-inspector-head");
+  const [badge, name] = await Promise.all([
+    boxOf(head.locator("> .ui-badge")),
+    boxOf(inspectedName(page)),
+  ]);
+
+  expect(Math.round(badge.y)).toBe(Math.round(name.y));
+});
+
+// The butter of the mockup, its plaque priced on 28 July 2026, 125 days before today at the
+// venue, 30 November 2026: older than the 90 days a price grows old after.
+const OLD_PLAQUE = aShownOffer()
+  .pricedAt("9,40\u00a0€")
+  .unitPricedAt("9,40\u00a0€ / kg", "28 juil. 2026", 125)
+  .build();
+const OLD_BUTTER_HELD = {
+  ...BUTTER_HELD,
+  offers: [OLD_PLAQUE],
+  prices: thePricesOfAnOffer()
+    .listing([
+      aShownPrice(
+        OLD_PRICE_ID,
+        "current",
+        ["9,40 €", "9,40"],
+        ["28 juil. 2026", "28 juil."],
+        [20_662, 94_000],
+      ),
+    ])
+    .build(),
+};
+
+test("Recette rc.5 E: a price older than the days of the station says ancien in the list, which counts it, its inspector says how old it is and saves it again from today, and its card says it", async ({
+  page,
+}) => {
+  const oldButter = rowOf(OLD_BUTTER_HELD);
+  const articles = OF_THE_MOCKUP.map((one) => (one.id === oldButter.id ? oldButter : one));
+  listing(page, articles, countsOf(15, 1, [125, 30, 18]));
+  answerTheInspector(page, OLD_BUTTER_HELD);
+  const saved = answerCommand(page, {
+    command: "addPurchasePrice",
+    arguments: [OLD_PLAQUE.id, { date: "30 nov. 2026", amount: "9,40" }],
+    answer: aPrice(OLD_PRICE_ID, "2026-11-30", 940),
+  });
+  await openTheArticles(page, "old-price", oldButter);
+
+  await expect(page.getByText("15 articles, 1 sans prix, 1 ancien")).toBeVisible();
+  await expect(cellsOf(page, "Beurre doux 82 %").nth(2)).toHaveText(
+    /9,40\s€\s\/ kg\s*ancien, du 28 juil\./u,
+  );
+  await expect(cellsOf(page, "Boîte à tartelette").nth(2)).toContainText("depuis le 8 sept.");
+  const prices = inspector(page).getByRole("region", { name: "Prix de l'offre retenue" });
+  await expect(prices.getByRole("status")).toHaveText(
+    "Prix de plus de 90 joursRelevé il y a 125 jours. Saisis le prix du jour, même s'il n'a pas changé\u202f: les recettes cesseront de le signaler.",
+  );
+  const offers = inspector(page).getByRole("region", { name: /^Offres/u });
+  await expect(offers.locator(".offer-card-old")).toHaveText("Prix du 28 juil. 2026, ancien");
+  await keepScreen(page);
+
+  await prices.getByRole("button", { name: "Le prix n'a pas changé" }).click();
+  await expect.poll(() => saved.length).toBe(1);
+});
+
+test("Recette rc.5 E: a price as old as the days of the station is not old yet, and says the day it holds since", async ({
+  page,
+}) => {
+  const held = {
+    ...OLD_BUTTER_HELD,
+    offers: [
+      aShownOffer()
+        .pricedAt("9,40\u00a0€")
+        .unitPricedAt("9,40\u00a0€ / kg", "31 août 2026", 90)
+        .build(),
+    ],
+    prices: thePricesOfAnOffer()
+      .listing([
+        aShownPrice(
+          OLD_PRICE_ID,
+          "current",
+          ["9,40 €", "9,40"],
+          ["31 août 2026", "31 août"],
+          [20_697, 94_000],
+        ),
+      ])
+      .build(),
+  };
+  const butter = rowOf(held);
+  listing(page, [butter], countsOf(1, 0, [90]));
+  answerTheInspector(page, held);
+  await openTheArticles(page, "price-not-old-yet", butter);
+
+  await expect(page.getByText("1 article", { exact: true })).toBeVisible();
+  await expect(cellsOf(page, "Beurre doux 82 %").nth(2)).toContainText("depuis le 31 août");
+  await expect(inspector(page).getByRole("button", { name: "Le prix n'a pas changé" })).toHaveCount(
+    0,
+  );
+  await expect(inspector(page).locator(".offer-card-old")).toHaveCount(0);
+});
+
+// J of the acceptance of 0.1.0-rc.5: the variants of an article, on the fictional dark chocolate
+// and flour of the mockups Variante-article and Variante-premiere.
+const withTheRowOf = (held: ArticleHeld) => {
+  const row = rowOf(held);
+  return { row, articles: OF_THE_MOCKUP.map((one) => (one.id === row.id ? row : one)) };
+};
+
+test("Recette rc.5 J: an article with variants says how many in its line and its tags, its preferred offer after its variant, and its inspector its offers by variant, as in the mockup Variante-article", async ({
+  page,
+}) => {
+  const { row, articles } = withTheRowOf(THE_DARK_CHOCOLATE);
+  listing(page, articles, MOCKUP_COUNTS);
+  answerTheInspector(page, THE_DARK_CHOCOLATE);
+  await openTheArticles(page, "variants", row);
+
+  await expect(cellsOf(page, "Chocolat noir").nth(0)).toHaveText(/Ingrédient, 3 variantes/u);
+  await expect(cellsOf(page, "Chocolat noir").nth(1)).toHaveText(
+    /Supermarché exemple\s*64 %, sachet de 1 kg/u,
+  );
+  await expect(inspector(page).locator(".article-inspector-tags .ui-tag")).toHaveText([
+    "Ingrédient",
+    "En grammes",
+    "3 variantes",
+    "5 recettes",
+  ]);
+  const prices = inspector(page).getByRole("region", { name: "Prix de l'offre retenue" });
+  await expect(prices.locator(".article-prices-since").first()).toHaveText(
+    "64 %, Supermarché exemple, sachet de 1 kg à 13,95 € HT. Le prix d'une ligne qui demande Chocolat noir, sans variante.",
+  );
+  const variants = inspector(page).getByRole("region", { name: /^Variantes/u });
+  await expect(variants.getByRole("heading", { level: 2 })).toHaveText("Variantes 3");
+  await expect(variants.locator(".article-variant-head")).toHaveText([
+    /^64 %2 offresPour l'article/u,
+    /^50 %aucune offre/u,
+    /^70 %1 offre/u,
+  ]);
+  const sixtyFour = variants.getByRole("list", { name: "Offres de la variante 64 %" });
+  await expect(sixtyFour.getByRole("listitem")).toHaveCount(2);
+  await expect(sixtyFour.getByRole("listitem").first()).toContainText("Retenue");
+  await expect(sixtyFour.getByRole("listitem").first()).toHaveAttribute("data-selected", "");
+  await expect(
+    sixtyFour.getByRole("button", { name: /^Retenir l'offre Grossiste/u }),
+  ).toBeVisible();
+  await expect(variants.locator(".article-variant-empty")).toHaveText(
+    /Pas encore de prix pour cette variante\.\s*Ajouter une offre/u,
+  );
+  await expect(variants.getByRole("button", { name: "Ajouter une variante" })).toBeVisible();
+
+  // The variants on the top of the inspector, as the mockup draws them under the price.
+  await variants.getByRole("heading", { level: 2 }).evaluate((heading) => {
+    let scrolled = heading.parentElement;
+    while (scrolled !== null && scrolled.scrollHeight <= scrolled.clientHeight) {
+      scrolled = scrolled.parentElement;
+    }
+    if (scrolled !== null) {
+      const above = heading.getBoundingClientRect().top - scrolled.getBoundingClientRect().top;
+      scrolled.scrollTop += above - 24;
+    }
+  });
+  await variants.getByRole("button", { name: "Autres actions, la variante 64 %" }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Renommer la variante…",
+    "Retenir pour l'article",
+    "Poids d'un litre ou d'une pièce…",
+    "Ajouter une offre",
+    "Supprimer la variante",
+  ]);
+  await expect(menu.getByRole("menuitem", { name: "Retenir pour l'article" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await keepScreen(page);
+});
+
+test("Recette rc.5 J: Ajouter une variante beside Ajouter une offre asks for the variant of the current offer and the new one, as in the mockup Variante-premiere, and Créer les variantes sends them", async ({
+  page,
+}) => {
+  const { row, articles } = withTheRowOf(THE_FLOUR);
+  listing(page, articles, MOCKUP_COUNTS);
+  answerTheInspector(page, THE_FLOUR);
+  const created = answerCommand(page, {
+    command: "createVariants",
+    arguments: [PLAIN_FLOUR.id, { firstName: "T55", name: "T45" }],
+    answer: { ...PLAIN_FLOUR, variants: [T55, T45] },
+  });
+  await openTheArticles(page, "first-variant", row);
+
+  const offers = inspector(page).getByRole("region", { name: /^Offres/u });
+  await offers.getByRole("button", { name: "Ajouter une variante" }).click();
+  const form = page.getByRole("dialog", { name: "Des variantes pour Farine" });
+  await expect(form).toContainText(
+    "L'offre actuelle va dans une première variante. Les recettes qui demandent Farine gardent leur prix.",
+  );
+  await form.getByRole("textbox", { name: "Offre actuelle" }).fill("T55");
+  await form.getByRole("textbox", { name: "Nouvelle variante" }).fill("T45");
+  await expect(form.getByRole("textbox", { name: "Poids d'un litre" })).toHaveAttribute(
+    "placeholder",
+    "comme l'article",
+  );
+  await expect(form.getByRole("textbox", { name: "Poids d'un litre" })).toHaveAccessibleDescription(
+    "Seulement si la variante pèse autrement.",
+  );
+  await keepScreen(page);
+
+  answerTheInspector(page, {
+    ...THE_FLOUR,
+    article: { ...PLAIN_FLOUR, variants: [T55, T45] },
+    offers: [{ ...MILL, variantId: T55.id, isPreferredInVariant: true }],
+  });
+  await form.getByRole("button", { name: "Créer les variantes" }).click();
+
+  await expect.poll(() => created.length).toBe(1);
+  const variants = inspector(page).getByRole("region", { name: /^Variantes/u });
+  await expect(variants.locator(".article-variant-head")).toHaveText([
+    /^T551 offrePour l'article/u,
+    /^T45aucune offre/u,
+  ]);
+  await expect(inspector(page).getByRole("status").last()).toHaveText(
+    "Les variantes de Farine sont créées.",
   );
 });

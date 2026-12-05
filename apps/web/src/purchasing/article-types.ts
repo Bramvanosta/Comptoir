@@ -1,4 +1,12 @@
-import { BadgeColour, type Icon, LeafIcon, PackageIcon, WheatIcon } from "@comptoir/ui";
+import {
+  BadgeColour,
+  hueOfIcon,
+  type Icon,
+  iconOfKey,
+  LeafIcon,
+  PackageIcon,
+  WheatIcon,
+} from "@comptoir/ui";
 import type { ArticleType, Unit } from "../api/bindings.ts";
 
 /** The type of an article, as the core answers it. */
@@ -35,3 +43,15 @@ export const TYPE_SHOWN: Readonly<Record<ArticleType, TypeShown>> = {
     label: "articleType.resold_as_it_is",
   },
 };
+
+/**
+ * The badge of an article: its own icon in the hue the catalogue gives it, or its type's. Articles,
+ * the lines of a recipe and its sheet draw it alike.
+ */
+export function badgeOfArticle(article: { readonly type: ArticleType; readonly icon: string }): {
+  readonly colour: BadgeColour;
+  readonly icon: Icon;
+} {
+  const { colour, icon } = TYPE_SHOWN[article.type];
+  return { colour: hueOfIcon(article.icon, colour), icon: iconOfKey(article.icon, icon) };
+}

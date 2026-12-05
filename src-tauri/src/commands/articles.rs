@@ -16,9 +16,9 @@ use comptoir_purchasing::{
     ChangeArticleRequest, CreateArticleOutcome, CreateArticlePorts, CreateArticleRequest,
     CreateArticleWithAnOfferOutcome, CreateArticleWithAnOfferPorts, DeleteArticleOutcome,
     DeleteArticlePorts, DeleteArticleRequest, FirstOffer, ListedOffer, NoUnitPriceReason,
-    ReadArticleOutcome, ReadUnitPricePorts, WeightField, change_article, create_article,
-    create_article_with_an_offer, delete_article, list_articles_with_their_unit_prices,
-    list_the_articles_kept, read_article, read_article_uses,
+    OfferDetails, OfferField, ReadArticleOutcome, ReadUnitPricePorts, WeightField, change_article,
+    create_article, create_article_with_an_offer, delete_article,
+    list_articles_with_their_unit_prices, list_the_articles_kept, read_article, read_article_uses,
 };
 use uuid::Uuid;
 
@@ -26,16 +26,17 @@ use super::input::{
     LONGEST_NAME_READ, LONGEST_PACK_NAME_READ, name_refused, typed_amount, typed_bounded,
     typed_quantity,
 };
+use super::offers::{detail_refused, pack_name_refused, pack_size_refused};
 use super::offers::{offers_of_article, shown_pack};
-use super::offers::{pack_name_refused, pack_size_refused};
 use super::purchase_prices::amount_refused;
 use super::unit_prices::unit_price_of;
+use super::variants::shown_variants_of;
 use crate::contract::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,
     ArticleOnItsPage, ArticleType, ArticleUse, ArticleUseKind, ArticleUses, Articles, Conversion,
     ErrorDto, ListedArticle, Named, NoUnitPriceKind, NotPriced, PreferredOffer, Priced, Quantity,
-    ShownArticle, ShownArticles, ShownPreferredOffer, ShownUnitPrice, ShownWeight, TypedQuantity,
-    TypedRefusal, UsesAsAnIngredient, UsesOfAnArticle, sentence_of,
+    ShownArticle, ShownArticles, ShownPreferredOffer, ShownUnitPrice, ShownVariant, ShownWeight,
+    TypedQuantity, TypedRefusal, UsesAsAnIngredient, UsesOfAnArticle, sentence_of,
 };
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 
@@ -97,6 +98,11 @@ where
         kept_shown: articles_shown(list.kept.len()),
         without_price_shown: (list.count_without_price > 0)
             .then(|| shown_number(counted(list.count_without_price).into())),
+        days_old_of_every_price: list
+            .priced_on
+            .iter()
+            .map(|day| day.days_before(&today))
+            .collect(),
     })
 }
 
@@ -119,6 +125,14 @@ fn shown_article(listed: &ArticleWithItsUnitPrice, today: &CalendarDay) -> Shown
         icon: listed.article.icon().as_str().to_string(),
         offer_count: counted(listed.offer_count),
         offers_shown: shown_count(counted(listed.offer_count).into(), "offre", "offres"),
+        variant_count: counted(listed.variant_count),
+        variants_shown: (listed.variant_count > 0).then(|| {
+            shown_count(
+                counted(listed.variant_count).into(),
+                "variante",
+                "variantes",
+            )
+        }),
         preferred_offer: listed
             .preferred_offer
             .as_ref()
@@ -126,6 +140,10 @@ fn shown_article(listed: &ArticleWithItsUnitPrice, today: &CalendarDay) -> Shown
                 supplier_name: preferred.supplier_name.value().to_string(),
                 pack_name: preferred.offer.pack().name().map(str::to_string),
                 pack_size: shown_quantity(preferred.offer.pack().size()),
+                variant_name: preferred
+                    .variant_name
+                    .as_ref()
+                    .map(|name| name.value().to_string()),
             }),
         unit_price: shown_unit_price_of(&listed.unit_price, today),
     }
@@ -148,6 +166,7 @@ pub(super) fn shown_unit_price_of(
                 amount_shown: shown_unit_price_amount(&priced.amount),
                 reference_unit_shown: shown_reference_unit(priced.per.unit()).to_string(),
                 since_beside: shown_day_beside(priced.price.date(), today),
+                days_old: priced.price.date().days_before(today),
             };
         }
         Err(NoUnitPriceReason::NoOffer) => NoUnitPriceKind::NoOffer,
@@ -190,7 +209,9 @@ where
     U: PurchasingUnit<E>,
     E: Display,
 {
-    Ok(article_on_its_page(&article_read(ports, id).await?))
+    let article = article_read(ports, id).await?;
+    let variants = shown_variants_of(ports, id).await?;
+    Ok(article_on_its_page(&article, variants))
 }
 
 async fn article_read<U, A, R, E>(
@@ -321,10 +342,24 @@ where
                 AddOfferOutcome::UnknownSupplier => ErrorDto::UnknownSupplier {
                     message: sentence_of(&refusal.message),
                 },
+                // The first offer is created without details: never met, said as they are.
+                AddOfferOutcome::InvalidBrand
+                | AddOfferOutcome::InvalidRange
+                | AddOfferOutcome::InvalidLabel
+                | AddOfferOutcome::InvalidLink
+                | AddOfferOutcome::InvalidNote => detail_refused(
+                    outcome.field().unwrap_or(OfferField::Note),
+                    &OfferDetails::default(),
+                    &refusal.message,
+                ),
                 // The article is kept in the unit before its offer: never met, said as it is.
                 AddOfferOutcome::UnknownArticle => ErrorDto::UnknownArticle {
                     message: sentence_of(&refusal.message),
                 },
+                // A new article has no variant, nor is its first offer given one: never met.
+                AddOfferOutcome::VariantRequired | AddOfferOutcome::UnknownVariant => {
+                    ErrorDto::invalid_input("variantId", &refusal.message)
+                }
             },
             CreateArticleWithAnOfferOutcome::Price(_) => amount_refused(&refusal.message),
         })
@@ -357,9 +392,9 @@ where
     A: UsesPort<U::Stores, Error = E>,
     E: Display,
 {
-    Ok(article_on_its_page(
-        &article_changed(ports, id, change).await?,
-    ))
+    let article = article_changed(ports, id, change).await?;
+    let variants = shown_variants_of(ports, id).await?;
+    Ok(article_on_its_page(&article, variants))
 }
 
 async fn article_changed<U, A, R, E>(
@@ -465,7 +500,7 @@ where
 }
 
 /// The failure of a unit, which the database's message says.
-fn failed<E: Display>(failure: WriteFailure<E>) -> ErrorDto {
+pub(super) fn failed<E: Display>(failure: WriteFailure<E>) -> ErrorDto {
     ErrorDto::database(failure)
 }
 
@@ -478,15 +513,15 @@ fn unknown(refusal: Refusal<ReadArticleOutcome>) -> ErrorDto {
 }
 
 /// The weights a creation or a change gives, read, which a refusal of one says why of.
-struct Weights {
-    piece: Option<comptoir_kernel::Quantity>,
-    litre: Option<comptoir_kernel::Quantity>,
+pub(super) struct Weights {
+    pub(super) piece: Option<comptoir_kernel::Quantity>,
+    pub(super) litre: Option<comptoir_kernel::Quantity>,
 }
 
 impl Weights {
     /// The refusal of the weight of `field` the domain refused with its message: a quantity that is
     /// not a mass, or one that is not above zero.
-    fn refused(&self, field: WeightField, message: &str) -> ErrorDto {
+    pub(super) fn refused(&self, field: WeightField, message: &str) -> ErrorDto {
         let (field, weight) = match field {
             WeightField::PieceWeight => ("pieceWeight", self.piece.as_ref()),
             WeightField::LitreWeight => ("litreWeight", self.litre.as_ref()),
@@ -511,7 +546,7 @@ fn name_already_used(message: String, existing: Option<Box<purchasing::Article>>
     }
 }
 
-fn weight(
+pub(super) fn weight(
     field: &str,
     weight: Option<&TypedQuantity>,
 ) -> Result<Option<comptoir_kernel::Quantity>, ErrorDto> {
@@ -520,7 +555,7 @@ fn weight(
         .transpose()
 }
 
-fn changed_weight(
+pub(super) fn changed_weight(
     field: &str,
     weight: Option<Option<TypedQuantity>>,
 ) -> Result<Option<Option<comptoir_kernel::Quantity>>, ErrorDto> {
@@ -534,7 +569,10 @@ fn changed_weight(
 /// The uses of an article a deletion is refused for, and all of them in a sentence: each offer as
 /// the line of the offer writes it, by its supplier and its pack, among the offers of the article,
 /// by the name its use gives it otherwise, and each recipe by its name.
-fn uses_of_an_article(uses: &[purchasing::ArticleUse], offers: &[ListedOffer]) -> UsesOfAnArticle {
+pub(super) fn uses_of_an_article(
+    uses: &[purchasing::ArticleUse],
+    offers: &[ListedOffer],
+) -> UsesOfAnArticle {
     let said: Vec<String> = uses
         .iter()
         .map(|used| match used {
@@ -626,8 +664,11 @@ pub fn article_of(article: &purchasing::Article) -> Article {
 }
 
 /// An article as its page shows it: each weight it holds, its value as a field holds it, the unit of
-/// its reference quantity, and the conversions its form shows.
-fn article_on_its_page(article: &purchasing::Article) -> ArticleOnItsPage {
+/// its reference quantity, the conversions its form shows, and its variants.
+fn article_on_its_page(
+    article: &purchasing::Article,
+    variants: Vec<ShownVariant>,
+) -> ArticleOnItsPage {
     let weight = |weight: &comptoir_kernel::Quantity| ShownWeight {
         value: shown_quantity_value(weight.value()),
         unit: weight.unit().into(),
@@ -649,6 +690,7 @@ fn article_on_its_page(article: &purchasing::Article) -> ArticleOnItsPage {
         piece_weight: article.piece_weight().map(weight),
         litre_weight: article.litre_weight().map(weight),
         conversions: conversions.into_iter().flatten().collect(),
+        variants,
     }
 }
 

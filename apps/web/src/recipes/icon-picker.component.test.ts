@@ -47,15 +47,17 @@ const OF_THE_TART: readonly FoundIcon[] = [
   { key: "tartelette", name: "Tartelette" },
   { key: "citron", name: "Citron" },
 ];
-/** The grid of the tart while nothing is typed: its name's icons, then the catalogue's first. */
-const GRID_OF_THE_TART = [
-  ...OF_THE_TART,
-  ...FIRST_EIGHT.filter(({ key }) => key !== "tartelette"),
-].slice(0, 8);
+/** The grid of the tart while nothing is typed: its name's icons, then the rest of the catalogue. */
+const GRID_OF_THE_TART = [...OF_THE_TART, ...FIRST_EIGHT.filter(({ key }) => key !== "tartelette")];
 
 const grid = (page: Page, title: string) => page.getByRole("dialog", { name: title });
 const tiles = (page: Page, title: string) =>
   grid(page, title).getByRole("listbox", { name: "Icônes" }).getByRole("option");
+/** The names of the icons of the grid, which the compact grid says under the pointer only. */
+const namesIn = (page: Page, title: string) =>
+  tiles(page, title).evaluateAll((options) =>
+    options.map((option) => option.getAttribute("aria-label")),
+  );
 const searchField = (page: Page, title: string) =>
   grid(page, title).getByRole("combobox", { name: "Chercher une icône" });
 
@@ -82,9 +84,9 @@ test("CPT-25.24 AC1: the badge of a recipe opens the grid of the eight icons the
   await recipeBadge(page, "Tarte").click();
   await expect(grid(page, "Icône de la recette").getByText("Icône de la recette")).toBeVisible();
   await expect(searchField(page, "Icône de la recette")).toBeFocused();
-  await expect(tiles(page, "Icône de la recette")).toHaveText(
-    GRID_OF_THE_TART.map(({ key, name }) => `${name}${key}`),
-  );
+  await expect
+    .poll(() => namesIn(page, "Icône de la recette"))
+    .toEqual(GRID_OF_THE_TART.map(({ name }) => name));
   const own = tiles(page, "Icône de la recette").nth(2);
   await expect(own).toHaveAttribute("aria-current", "true");
   await expect(own).toHaveAttribute("aria-selected", "true");
@@ -92,7 +94,7 @@ test("CPT-25.24 AC1: the badge of a recipe opens the grid of the eight icons the
 
   searching(page, "citron", [{ key: "citron", name: "Citron" }]);
   await searchField(page, "Icône de la recette").fill("citron");
-  await expect(tiles(page, "Icône de la recette")).toHaveText(["Citroncitron"]);
+  await expect.poll(() => namesIn(page, "Icône de la recette")).toEqual(["Citron"]);
   // The recipe's own icon not among them, the first is highlighted.
   await expect(tiles(page, "Icône de la recette").first()).toHaveAttribute("aria-selected", "true");
 });
@@ -124,7 +126,7 @@ test("CPT-25.24 AC1: an icon chosen in the grid is written by the core and the t
 
   await recipeBadge(page, "Tarte").click();
   await searchField(page, "Icône de la recette").fill("tartel");
-  await expect(tiles(page, "Icône de la recette")).toHaveText(["Tartelettetartelette"]);
+  await expect.poll(() => namesIn(page, "Icône de la recette")).toEqual(["Tartelette"]);
   await page.keyboard.press("Enter");
 
   await expect(grid(page, "Icône de la recette")).toHaveCount(0);
@@ -174,7 +176,7 @@ test("CPT-25.24 AC2: an icon chosen from the badge of an article is written by t
 
   await articleBadge(page, "Beurre").click();
   await expect(searchField(page, "Icône de l'article")).toBeFocused();
-  await expect(tiles(page, "Icône de l'article")).toHaveCount(8);
+  await expect(tiles(page, "Icône de l'article")).toHaveCount(1 + FIRST_EIGHT.length);
   await expect(tiles(page, "Icône de l'article").first()).toHaveAttribute("aria-current", "true");
   await keepScreen(page);
 
@@ -210,4 +212,37 @@ test("CPT-25.24 AC2: an icon chosen from the badge of an article is written by t
     name: new RegExp(`^${BUTTER_HELD.article.name}`, "u"),
   });
   await expect(row.locator(".ui-badge svg")).toHaveAttribute("data-icon", "creme");
+});
+
+test("Recette rc.5, entry 20: the grid of the icons is compact, nine to a row with no name under them, each named under the pointer, and the arrows move through it by row", async ({
+  page,
+}) => {
+  await openTheTart(page, "icon-compact");
+  const more: readonly FoundIcon[] = [
+    { key: "croissant", name: "Croissant" },
+    { key: "brioche", name: "Brioche" },
+    { key: "cookie", name: "Cookie" },
+    { key: "the", name: "Thé" },
+  ];
+  searching(page, "", [...FIRST_EIGHT, ...more]);
+
+  await recipeBadge(page, "Tarte").click();
+  const cells = tiles(page, "Icône de la recette");
+  await expect(cells).toHaveCount(GRID_OF_THE_TART.length + more.length);
+  await expect(cells.first()).toHaveAttribute("title", "Tartelette");
+  await expect(cells.first()).toHaveText("");
+  const [first, ninth, tenth] = await Promise.all([
+    cells.nth(0).boundingBox(),
+    cells.nth(8).boundingBox(),
+    cells.nth(9).boundingBox(),
+  ]);
+  expect(ninth?.y).toBe(first?.y);
+  expect(tenth?.y).toBeGreaterThan(first?.y ?? 0);
+  expect(first?.height).toBe(34);
+
+  // The tart's own icon is highlighted: down moves nine further, to the next row.
+  await expect(cells.nth(2)).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(cells.nth(11)).toHaveAttribute("aria-selected", "true");
+  await keepScreen(page);
 });

@@ -95,6 +95,8 @@ fn flour() -> Ingredient {
         name: "Farine exemple T55".to_string(),
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
+        icon: comptoir_recipes::testing::wheat(),
+        variants: Vec::new(),
     }
 }
 
@@ -391,6 +393,8 @@ fn cpt_07_3_ac2_changes_the_quantity_and_the_note_of_a_component_that_has_a_loss
                 quantity: Some(grams(120)),
                 note: Some(Some("à part".to_string())),
                 loss: None,
+                offer: None,
+                variant: None,
             },
         )
         .ok();
@@ -471,6 +475,8 @@ fn cpt_07_3_ac4_refuses_a_quantity_of_zero_before_a_loss_of_100_percent_and_keep
             quantity: Some(grams(0)),
             note: None,
             loss: Some(Some(percent(100, 1))),
+            offer: None,
+            variant: None,
         },
     );
 
@@ -496,6 +502,8 @@ fn cpt_07_3_ac3_refuses_a_loss_on_a_component_that_is_a_nested_recipe_and_keeps_
             quantity: None,
             note: Some(Some("abaisse".to_string())),
             loss: Some(Some(percent(20, 1))),
+            offer: None,
+            variant: None,
         },
     );
 

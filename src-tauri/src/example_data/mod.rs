@@ -32,7 +32,7 @@ use comptoir_kernel::{IdGenerator, Refusal};
 use comptoir_purchasing::{
     AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, ArticleType,
     ChoosePreferredOfferPorts, ChoosePreferredOfferRequest, CreateArticlePorts,
-    CreateArticleRequest, CreateSupplierPorts, CreateSupplierRequest, add_offer,
+    CreateArticleRequest, CreateSupplierPorts, CreateSupplierRequest, OfferDetails, add_offer,
     add_purchase_price, choose_preferred_offer, create_article, create_supplier,
 };
 use comptoir_recipes::{
@@ -438,6 +438,8 @@ impl Loader {
             pack_size: offer.pack_size.clone(),
             pack_name: Some(offer.pack_name.to_string()),
             actor: self.actor(),
+            details: OfferDetails::default(),
+            variant_id: None,
         };
         let ports = AddOfferPorts {
             writes: self.purchasing.ports().unit,

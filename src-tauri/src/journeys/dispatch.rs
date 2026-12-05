@@ -24,14 +24,20 @@ use crate::commands::{
     list_shown_articles_inner, list_shown_changes_inner, list_shown_offers_of_article_inner,
     list_shown_purchase_prices_of_offer_inner, list_shown_recipes_inner,
     list_shown_suppliers_inner, move_category_inner, move_step_on_its_page_inner,
-    nudge_component_quantity_inner, read_appearance_inner, read_article_on_its_page_inner,
-    read_article_uses_inner, read_assistant_settings_inner, read_expanded_recipe_inner,
-    read_last_export_inner, read_photo_reading_inner, read_reading_photo_inner,
-    read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner,
-    read_shown_recipe_sheet_inner, read_sidebar_inner, read_supplier_inner,
-    read_unit_price_of_article_inner, remove_assistant_key_inner, remove_component_inner,
-    remove_purchase_price_inner, remove_step_on_its_page_inner, save_assistant_key_inner,
+    name_assistant_inner, nudge_component_quantity_inner, product_page_of_offer_inner,
+    read_appearance_inner, read_article_on_its_page_inner, read_article_uses_inner,
+    read_assistant_settings_inner, read_expanded_recipe_inner, read_last_export_inner,
+    read_old_price_setting_inner, read_photo_reading_inner, read_reading_photo_inner,
+    read_readings_of_the_month_inner, read_recipe_cost_on_its_page_inner,
+    read_recipe_on_its_page_inner, read_recipe_uses_inner, read_shown_recipe_sheet_inner,
+    read_sidebar_inner, read_supplier_inner, read_unit_price_of_article_inner,
+    remove_assistant_key_inner, remove_component_inner, remove_purchase_price_inner,
+    remove_step_on_its_page_inner, save_assistant_key_inner, set_old_price_after_inner,
     start_photo_reading_inner,
+};
+use crate::commands::{
+    add_variant_inner, change_variant_inner, choose_variant_for_article_inner,
+    create_variants_inner, delete_variant_inner,
 };
 use crate::commands::{
     choose_automatic_update_check_inner, read_update_ready_inner, read_updates_inner,
@@ -103,6 +109,17 @@ routes! { shell;
         let folder = crate::export::folder_of_the_data(&shell.database);
         answer(choose_appearance_inner(folder, appearance))
     };
+    "read_old_price_setting" () => {
+        answer(read_old_price_setting_inner(crate::export::folder_of_the_data(&shell.database)))
+    };
+    "set_old_price_after" (days) => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        answer(set_old_price_after_inner(folder, String::as_str(&days)))
+    };
+    "name_assistant" (declared, name) => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        answer(name_assistant_inner(folder, String::as_str(&declared), String::as_str(&name)))
+    };
     "list_articles" (filter) => {
         answer(list_shown_articles_inner(&shell.purchasing.ports(), filter).await)
     };
@@ -141,6 +158,25 @@ routes! { shell;
         answer(change_offer_inner(&shell.purchasing.ports(), id, change).await)
     };
     "delete_offer" (id) => answer(delete_offer_inner(&shell.purchasing.ports(), id).await);
+    "create_variants" (article_id, creation) => {
+        answer(create_variants_inner(&shell.purchasing.ports(), article_id, creation).await)
+    };
+    "add_variant" (article_id, addition) => {
+        answer(add_variant_inner(&shell.purchasing.ports(), article_id, addition).await)
+    };
+    "change_variant" (id, change) => {
+        answer(change_variant_inner(&shell.purchasing.ports(), id, change).await)
+    };
+    "choose_variant_for_article" (id) => {
+        answer(choose_variant_for_article_inner(&shell.purchasing.ports(), id).await)
+    };
+    "delete_variant" (id) => answer(delete_variant_inner(&shell.purchasing.ports(), id).await);
+    // The page of the journeys opens no browser: the link of the offer is read, and opened nowhere.
+    "open_product_page" (id) => {
+        answer(
+            product_page_of_offer_inner(&shell.purchasing.ports(), id).await.map(|_link| ()),
+        )
+    };
     "list_purchase_prices_of_offer" (offer_id) => {
         answer(list_shown_purchase_prices_of_offer_inner(&shell.purchasing.ports(), offer_id).await)
     };
@@ -231,7 +267,16 @@ routes! { shell;
         let (purchasing, recipes) = (shell.purchasing.ports(), shell.recipes.ports());
         // The browser of the journeys prints the page itself.
         let printing = Printing::Available;
-        answer(read_shown_recipe_sheet_inner(&recipes, purchasing.station_time, printing, id).await)
+        answer(
+            read_shown_recipe_sheet_inner(
+                &recipes,
+                purchasing.unit,
+                purchasing.station_time,
+                printing,
+                id,
+            )
+            .await,
+        )
     };
     "add_component" (recipe_id, addition) => {
         let ports = shell.recipes.ports();
@@ -302,6 +347,9 @@ routes! { shell;
         answer(save_assistant_key_inner(&shell.keys, &shell.key_check, key).await)
     };
     "remove_assistant_key" () => answer(remove_assistant_key_inner(&shell.keys).await);
+    "read_readings_of_the_month" () => {
+        answer(read_readings_of_the_month_inner(&shell.readings).await)
+    };
     // The open panel is a person's: a journey gives its photo by its bytes.
     "choose_recipe_photo" () => answer(Ok::<Option<String>, ErrorDto>(None));
     "start_photo_reading" (photo) => {

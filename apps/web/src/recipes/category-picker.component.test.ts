@@ -18,6 +18,7 @@ import {
   failCommand,
   failToReachCommand,
 } from "../testing/command-answers.ts";
+import { boxOf, roomAcross } from "../testing/geometry.ts";
 import { isWiderThanTheWindow, ONE_LONG_WORD, textBoxOf } from "../testing/long-word.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
@@ -393,8 +394,7 @@ async function openTheList(
 
 const lineHeadings = (page: Page) => page.getByRole("heading", { level: 2 });
 
-const newName = (page: Page) =>
-  popover(page).getByRole("textbox", { name: "Nouvelle catégorie", exact: true });
+const newName = (page: Page) => popover(page).getByRole("textbox", { name: "Nom", exact: true });
 const create = (page: Page) => popover(page).getByRole("button", { name: "Créer", exact: true });
 const handle = (page: Page, name: string) =>
   choices(page).getByRole("button", { name: `Déplacer ${name}`, exact: true });
@@ -988,7 +988,7 @@ test("CPT-25.18 AC3: a category created with one of the eight hues and an icon o
   await expect(hues).toHaveCount(8);
   const icons = popover(page).getByRole("group", { name: "Icône" }).getByRole("radio");
   await expect(icons.first()).toHaveAccessibleName("Tartelette");
-  await expect(icons).toHaveCount(8);
+  await expect(icons).toHaveCount(7);
   await newName(page).fill("Viennoiseries");
   await popover(page).getByRole("radio", { name: "Ambre" }).check();
   // The core proposes the croissant for the name: first in the grid, and chosen.
@@ -1050,4 +1050,63 @@ test("CPT-25.18 AC3: the recipe's category renamed is kept by the core, and the 
   await page.keyboard.press("Escape");
   await expect(categoryChip(page, "Tartes fines")).toBeVisible();
   await expect(sidebarEntry(page, "Tartes fines")).toHaveAttribute("aria-current", "page");
+});
+
+test("Recette rc.5, entries 21 and 22: the categories are the rows of a menu, and a new category offers seven icons of its name and the whole catalogue in a popover of its own behind its last button", async ({
+  page,
+}) => {
+  await openTheTart(page, "category-catalogue");
+  answerCommand(page, {
+    command: "searchIcons",
+    arguments: [""],
+    answer: {
+      icons: [
+        { key: "tartelette", name: "Tartelette" },
+        { key: "the", name: "Thé" },
+        { key: "brioche", name: "Brioche" },
+      ],
+    },
+  });
+
+  await openThePopover(page, "Tartes et flans");
+  // A row of 24, as a menu's, in the blue of the system under the pointer.
+  const row = choices(page).getByRole("listitem").nth(1);
+  expect((await boxOf(row)).height).toBe(24);
+  await row.hover();
+  await expect(row).toHaveCSS("background-color", "rgb(10, 104, 216)");
+  await expect(renameButton(page, "Biscuits")).toHaveCSS("opacity", "1");
+  await expect(renameButton(page, "Choux")).toHaveCSS("opacity", "0");
+
+  // The labels on the left of the name, the hues and the icons.
+  await expect(popover(page).getByText("Nouvelle catégorie", { exact: true })).toBeVisible();
+  expect(await roomAcross(popover(page).getByText("Nom", { exact: true }), newName(page))).toBe(8);
+
+  const icons = popover(page).getByRole("group", { name: "Icône" }).getByRole("radio");
+  await expect(icons).toHaveCount(7);
+  const every = popover(page).getByRole("button", { name: "Toutes les icônes" });
+  await every.click();
+  const ofTheCatalogue = page.getByRole("dialog", { name: "Toutes les icônes" });
+  const catalogue = ofTheCatalogue.getByRole("listbox", { name: "Icônes" });
+  await expect(catalogue.getByRole("option")).toHaveCount(3);
+  await expect(ofTheCatalogue.getByRole("combobox", { name: "Chercher une icône" })).toBeFocused();
+  // Its own popover, beside the one of the category, which stays open.
+  expect(await popover(page).locator("[role=listbox]").count()).toBe(0);
+  await expect(popover(page)).toBeVisible();
+  await keepScreen(page);
+
+  // An icon of the catalogue chosen: first of the row and chosen, the catalogue closed.
+  await catalogue.getByRole("option", { name: "Thé" }).click();
+  await expect(ofTheCatalogue).toHaveCount(0);
+  await expect(popover(page)).toBeVisible();
+  await expect(icons.first()).toHaveAccessibleName("Thé");
+  await expect(icons.first()).toBeChecked();
+  await expect(icons).toHaveCount(7);
+  await expect(every).toBeFocused();
+
+  // Escape in the catalogue closes it alone: the popover stays open.
+  await every.click();
+  await ofTheCatalogue.getByRole("combobox", { name: "Chercher une icône" }).press("Escape");
+  await expect(ofTheCatalogue).toHaveCount(0);
+  await expect(every).toBeFocused();
+  await expect(popover(page)).toBeVisible();
 });

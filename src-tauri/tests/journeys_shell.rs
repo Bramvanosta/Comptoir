@@ -988,7 +988,15 @@ async fn cpt_06_17_ac4_the_binary_started_with_a_day_answers_that_day_as_today_o
         (prices.status, prices.json()),
         (
             200,
-            json!({ "prices": [], "today": "2027-03-28", "todayShown": "28 mars 2027", "drawnToday": 20905 })
+            json!({
+                "prices": [],
+                "countShown": "0",
+                "per": null,
+                "today": "2027-03-28",
+                "todayShown": "28 mars 2027",
+                "drawnToday": 20905,
+                "marks": [],
+            })
         )
     );
 }

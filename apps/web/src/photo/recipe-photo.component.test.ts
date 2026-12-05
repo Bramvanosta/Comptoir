@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import type { PhotoGiven, PhotoReading, ReadingPhoto } from "../api/bindings.ts";
 import { answerCommand } from "../testing/command-answers.ts";
+import { boxOf } from "../testing/geometry.ts";
 import { answerTheRecipes } from "../testing/recipes-answered.ts";
 import { OF_THE_MOCKUP } from "../testing/recipes-of-the-mockup.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
@@ -114,6 +115,26 @@ test("CPT-24.8 AC2: a photo dropped is sent to the core with its name, and shows
   await expect(page.getByRole("img", { name: "La photo de la fiche" })).toBeVisible();
   await expect(page.getByText(FILE_NAME)).toBeVisible();
   expect(started).toEqual([[DROPPED]]);
+  await keepScreen(page);
+});
+
+test("Recette rc.5, entry 15: the photo stands on the top of what the reading says, its name under it", async ({
+  page,
+}) => {
+  await openThePhoto(page, "name-under");
+  readingOf(page, DROPPED, READING);
+
+  await sendThePhoto(page, "drop");
+
+  await expect(readingSaid(page)).toContainText("Lecture de la fiche…");
+  const [paper, name, state] = await Promise.all([
+    boxOf(page.locator(".photo-sheet-paper")),
+    boxOf(page.getByText(FILE_NAME)),
+    boxOf(page.locator(".photo-reading > :last-child")),
+  ]);
+  // The paper is turned a little: its box stands a few points above its top.
+  expect(Math.abs(paper.y - state.y)).toBeLessThanOrEqual(3);
+  expect(name.y).toBeGreaterThan(paper.y + paper.height - 3);
   await keepScreen(page);
 });
 

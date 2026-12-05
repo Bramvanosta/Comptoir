@@ -134,9 +134,9 @@ async fn a_recipe_read_at_one_time_asks_as_many_statements_with_one_ingredient_a
     let (of_ten, asked_for_ten) = asked(ten).await;
 
     assert_eq!((of_one, of_ten), ((2, 1, 1), (21, 10, 10)), "what was read");
-    // The recipe with its components, its steps, the articles of its ingredients, the recipes it
-    // nests.
-    assert_eq!(asked_for_one, 4, "the statements asked for one of each");
+    // The recipe with its components, its steps, the articles of its ingredients and their
+    // variants, the recipes it nests.
+    assert_eq!(asked_for_one, 5, "the statements asked for one of each");
     assert_eq!(asked_for_ten, asked_for_one, "the statements asked");
     drop((purchasing, recipes, reading));
     database.close().await;

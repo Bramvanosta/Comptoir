@@ -1,10 +1,13 @@
-import { type ReactElement, useId, useState } from "react";
+import { Field, FieldType } from "@comptoir/ui";
+import { type ReactElement, type SubmitEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Appearance, AppearanceSetting } from "../api/bindings.ts";
-import { desktopApi } from "../api/desktop-client.ts";
+import type { Appearance, AppearanceSetting, OldPriceSetting } from "../api/bindings.ts";
+import { answerOrError, desktopApi } from "../api/desktop-client.ts";
+import { sent } from "../api/sent.ts";
 import { Reading, SettingsGroup, SettingsPane, SettingsRow, useAsked } from "./settings-parts.tsx";
 
 const askForAppearance = (): Promise<AppearanceSetting> => desktopApi.readAppearance();
+const askForOldPrice = (): Promise<OldPriceSetting> => desktopApi.readOldPriceSetting();
 
 /** The appearances, in the order of the pane. */
 const APPEARANCES = ["automatic", "light", "dark"] as const satisfies readonly Appearance[];
@@ -90,13 +93,76 @@ function AppearanceChoice({ read }: { readonly read: AppearanceSetting }): React
   );
 }
 
-/** The pane Général: the appearance of the window, where this Mac lets it be chosen. */
+/**
+ * The number of days after which a price is old (mockup Prix-ancien-reglage), typed and kept once
+ * the field is left or Return is pressed; a number the core refuses is said beside the field.
+ */
+function OldPriceDays({ read }: { readonly read: OldPriceSetting }): ReactElement {
+  const { t } = useTranslation();
+  const [kept, setKept] = useState(String(read.days));
+  const [typed, setTyped] = useState(kept);
+  const [refusal, setRefusal] = useState<string | undefined>(undefined);
+  const isSending = useRef(false);
+
+  async function keep(): Promise<void> {
+    if (typed === kept || isSending.current) {
+      return;
+    }
+    isSending.current = true;
+    const answer = await sent(() => answerOrError(desktopApi.setOldPriceAfter(typed)));
+    isSending.current = false;
+    if ("data" in answer) {
+      const days = String(answer.data.days);
+      setKept(days);
+      setTyped(days);
+      setRefusal(undefined);
+    } else {
+      setRefusal(
+        "failure" in answer && answer.failure.kind === "invalid_input"
+          ? t("settings.general.oldPriceRefused")
+          : t("settings.notAnswered"),
+      );
+    }
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    void keep();
+  }
+
+  return (
+    <SettingsGroup>
+      <SettingsRow name={t("settings.general.oldPrice")} said={t("settings.general.oldPriceHint")}>
+        <form className="settings-days" noValidate onSubmit={submit}>
+          <Field
+            label={t("settings.general.oldPriceDays")}
+            isLabelHidden
+            type={FieldType.Decimal}
+            value={typed}
+            onValueChange={setTyped}
+            onBlur={() => void keep()}
+            after={t("settings.general.oldPriceAfter")}
+            {...(refusal === undefined ? {} : { error: refusal })}
+          />
+        </form>
+      </SettingsRow>
+    </SettingsGroup>
+  );
+}
+
+/**
+ * The pane Général: the appearance of the window, where this Mac lets it be chosen, then the
+ * number of days after which a price is old.
+ */
 export function GeneralPane(): ReactElement {
   const { t } = useTranslation();
   return (
     <SettingsPane>
       <Reading ask={askForAppearance} failure={t("settings.general.loadFailed")}>
         {(read) => <AppearanceChoice read={read} />}
+      </Reading>
+      <Reading ask={askForOldPrice} failure={t("settings.general.oldPriceLoadFailed")}>
+        {(read) => <OldPriceDays read={read} />}
       </Reading>
     </SettingsPane>
   );

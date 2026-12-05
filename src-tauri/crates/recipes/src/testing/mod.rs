@@ -16,8 +16,8 @@ use uuid::Uuid;
 use crate::{
     Article, ArticleId, ArticleType, Category, CategoryColour, CategoryDescription, CategoryIcon,
     CategoryId, Component, ComponentContent, ComponentDescription, ComponentId, ComponentOutcome,
-    Recipe, RecipeDescription, RecipeId, Step, StepContent, StepDescription, StepId,
-    YieldDescription,
+    OfferId, Recipe, RecipeDescription, RecipeId, Step, StepContent, StepDescription, StepId,
+    VariantId, YieldDescription,
 };
 
 /// The identifier of the example article.
@@ -66,7 +66,14 @@ pub fn a_component() -> ComponentBuilder {
         note: None,
         loss: None,
         position: 1,
+        offer_id: None,
+        variant_id: None,
     })
+}
+
+/// The icon of an example ingredient, the wheat of its type.
+pub fn wheat() -> comptoir_icons::IconKey {
+    comptoir_icons::IconKey::of("wheat").expect("the wheat is in the catalogue")
 }
 
 /// An example article as the recipes read it from Purchasing: the example flour, an ingredient
@@ -78,6 +85,8 @@ pub fn an_ingredient_article() -> Article {
         name: "Farine exemple T55".to_string(),
         r#type: ArticleType::Ingredient,
         unit: Unit::Gram,
+        icon: wheat(),
+        variants: Vec::new(),
     }
 }
 
@@ -115,6 +124,18 @@ impl ComponentBuilder {
     /// The percentage of the loss of an ingredient, such as `Ratio::from(20)` for 20 %.
     pub fn losing(mut self, percentage: Ratio) -> Self {
         self.0.loss = Some(percentage);
+        self
+    }
+
+    /// Asking for the variant of its article.
+    pub fn asking_for(mut self, variant_id: VariantId) -> Self {
+        self.0.variant_id = Some(variant_id);
+        self
+    }
+
+    /// Pinned on the offer of its article.
+    pub fn pinned_on(mut self, offer_id: OfferId) -> Self {
+        self.0.offer_id = Some(offer_id);
         self
     }
 

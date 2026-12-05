@@ -1,12 +1,4 @@
-import {
-  Button,
-  ButtonSize,
-  ButtonType,
-  ButtonVariant,
-  Field,
-  FieldType,
-  Select,
-} from "@comptoir/ui";
+import { Button, ButtonType, ButtonVariant, Field, FieldType, Select } from "@comptoir/ui";
 import type { TFunction } from "i18next";
 import { type ReactElement, type SubmitEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -61,9 +53,12 @@ const errorOf = (refusal: YieldRefusal, field: YieldField | "unit") => {
 export function YieldForm({
   recipe,
   onChanged,
+  onCancel,
 }: {
   readonly recipe: Recipe;
   readonly onChanged: (recipe: Recipe) => Promise<void>;
+  /** Closes the popover, nothing sent. */
+  readonly onCancel: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const [typed, setTyped] = useState<TypedYield>(() => typedOf(t, recipe));
@@ -92,7 +87,7 @@ export function YieldForm({
   }
 
   return (
-    <form className="recipe-yield-form" noValidate onSubmit={submit}>
+    <form className="recipe-yield-form ui-fields-beside" noValidate onSubmit={submit}>
       <Field
         label={t("recipes.yield.quantity")}
         type={FieldType.Decimal}
@@ -125,14 +120,16 @@ export function YieldForm({
           {refusal.form}
         </p>
       )}
-      <Button
-        type={ButtonType.Submit}
-        variant={ButtonVariant.Primary}
-        size={ButtonSize.Small}
-        busy={isSending ? t("recipes.page.saving") : undefined}
-      >
-        {t("recipes.page.save")}
-      </Button>
+      <div className="recipe-yield-actions">
+        <Button onClick={onCancel}>{t("recipes.page.cancel")}</Button>
+        <Button
+          type={ButtonType.Submit}
+          variant={ButtonVariant.Primary}
+          busy={isSending ? t("recipes.page.saving") : undefined}
+        >
+          {t("recipes.page.save")}
+        </Button>
+      </div>
     </form>
   );
 }

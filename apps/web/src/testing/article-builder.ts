@@ -1,4 +1,4 @@
-import type { ArticleOnItsPage as Article, ShownWeight } from "../api/bindings.ts";
+import type { ArticleOnItsPage as Article, ShownVariant, ShownWeight } from "../api/bindings.ts";
 
 /**
  * An example article as the command `readArticle` answers it, valid as it is: the butter of the
@@ -21,6 +21,7 @@ class ArticleBuilder {
     litreWeight: null,
     referenceUnit: "kilogram",
     conversions: ["pieceWeight", "litreWeight"],
+    variants: [],
   };
 
   withId(id: string): this {
@@ -62,6 +63,12 @@ class ArticleBuilder {
 
   weighingALitre(litreWeight: ShownWeight): this {
     this.#article = { ...this.#article, litreWeight };
+    return this;
+  }
+
+  /** Its variants, as the core orders them: the one for the article first. */
+  withVariants(variants: readonly ShownVariant[]): this {
+    this.#article = { ...this.#article, variants: [...variants] };
     return this;
   }
 

@@ -20,12 +20,21 @@ fn name_of(field: OfferField) -> &'static str {
         OfferField::PackSize => "packSize",
         OfferField::PackName => "packName",
         OfferField::IsPreferred => "isPreferred",
+        OfferField::Brand => "brand",
+        OfferField::Range => "range",
+        OfferField::Label => "label",
+        OfferField::Link => "link",
+        OfferField::Note => "note",
+        OfferField::VariantId => "variantId",
+        OfferField::IsPreferredInVariant => "isPreferredInVariant",
     }
 }
 
 /// The value of a field of an offer as the change journal keeps it: its article and its supplier
 /// by their identifiers, the pack size in the exact wire form of a quantity, the name of the pack
-/// as it is written or `null` when it has none, and whether it is the preferred offer.
+/// as it is written or `null` when it has none, whether it is the preferred offer, each of its
+/// details as it is written or `null`, its variant by its identifier or `null`, and whether it is
+/// the preferred offer of its variant.
 fn value_of(offer: &Offer, field: OfferField) -> Value {
     match field {
         OfferField::ArticleId => json!(offer.article_id().to_string()),
@@ -33,7 +42,27 @@ fn value_of(offer: &Offer, field: OfferField) -> Value {
         OfferField::PackSize => journaled_quantity(Some(offer.pack().size())),
         OfferField::PackName => offer.pack().name().map_or(Value::Null, |name| json!(name)),
         OfferField::IsPreferred => json!(offer.is_preferred()),
+        OfferField::VariantId => json!(offer.variant_id().map(|id| id.to_string())),
+        OfferField::IsPreferredInVariant => json!(offer.is_preferred_in_variant()),
+        OfferField::Brand
+        | OfferField::Range
+        | OfferField::Label
+        | OfferField::Link
+        | OfferField::Note => detail_of(offer, field),
     }
+}
+
+/// A detail of an offer as the change journal keeps it: as it is written, `null` when it has none.
+fn detail_of(offer: &Offer, field: OfferField) -> Value {
+    let details = offer.details();
+    let detail = match field {
+        OfferField::Brand => details.brand.as_deref(),
+        OfferField::Range => details.range.as_deref(),
+        OfferField::Label => details.label.as_deref(),
+        OfferField::Link => details.link.as_deref(),
+        _ => details.note.as_deref(),
+    };
+    detail.map_or(Value::Null, |detail| json!(detail))
 }
 
 /// How the change journal tells the changes of an offer.
@@ -79,6 +108,24 @@ where
     Ok(Some(ArticleOffers::of(offers)))
 }
 
+/// The offers of an article with its variants, the article read for a change first, as
+/// `offers_for_change_of` reads them: what a change that decides which offer is preferred, or that
+/// changes the variants, reads. Nothing when no article has the identifier.
+pub async fn offers_and_variants_for_change_of<S, E>(
+    stores: &mut S,
+    article_id: ArticleId,
+) -> Result<Option<ArticleOffers>, E>
+where
+    S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
+{
+    if stores.find_article_for_change(article_id).await?.is_none() {
+        return Ok(None);
+    }
+    let offers = stores.list_offers_of_article(article_id).await?;
+    let variants = stores.list_variants_of_article(article_id).await?;
+    Ok(Some(ArticleOffers::with_variants(offers, variants)))
+}
+
 /// The offers of the article an offer belongs to, read as `offers_for_change_of` reads them: the
 /// offer is read to learn its article, then again among the offers of that article once the article
 /// is read for a change. Nothing when no offer has the identifier.
@@ -93,6 +140,21 @@ where
         return Ok(None);
     };
     offers_for_change_of(stores, found.article_id()).await
+}
+
+/// The offers and the variants of the article an offer belongs to, read as
+/// `offers_and_variants_for_change_of` reads them. Nothing when no offer has the identifier.
+pub async fn offers_and_variants_for_change_of_the_article_of<S, E>(
+    stores: &mut S,
+    offer_id: OfferId,
+) -> Result<Option<ArticleOffers>, E>
+where
+    S: ArticleRepository<Error = E> + OfferRepository<Error = E>,
+{
+    let Some(found) = stores.find_offer_for_change(offer_id).await? else {
+        return Ok(None);
+    };
+    offers_and_variants_for_change_of(stores, found.article_id()).await
 }
 
 /// Writes what was decided of the offers of an article, each write with its entry in the change
@@ -123,14 +185,14 @@ where
     for added in &to_write.to_add {
         stores.add_offer(added).await?;
         let id = added.id().to_string();
-        entries.record(JOURNALED_OFFER.created(id, &OfferField::ALL, added));
+        entries.record(JOURNALED_OFFER.created(id, &OfferField::all_of(added), added));
     }
     for removed in &to_write.to_remove {
         if !stores.remove_offer(removed.id()).await? {
             return Err(stores.offer_fault(OfferFault::NotRemoved(removed.id())));
         }
         let id = removed.id().to_string();
-        entries.record(JOURNALED_OFFER.deleted(id, &OfferField::ALL, removed));
+        entries.record(JOURNALED_OFFER.deleted(id, &OfferField::all_of(removed), removed));
     }
     Ok(())
 }

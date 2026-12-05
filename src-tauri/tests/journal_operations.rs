@@ -16,6 +16,7 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, a_cha
 use comptoir_journal::{Actor, ChangeEntry, ChangeRecorder, FieldChange, Source};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::adapters::UuidV7Generator;
+use comptoir_lib::assistant_names::AssistantNames;
 use comptoir_lib::commands::{
     create_article_inner, list_actors_inner, list_changes_inner, list_shown_changes_inner,
 };
@@ -34,6 +35,7 @@ const STATION: &str = "01930000-0000-7000-8000-000000000001";
 struct InMemory {
     journal: InMemoryWriteUnit<()>,
     station_time: FixedStationTime,
+    assistant_names: AssistantNames,
 }
 
 impl InMemory {
@@ -46,6 +48,7 @@ impl InMemory {
         Self {
             journal: InMemoryWriteUnit::new((), recorder).holding_entries(entries),
             station_time: FixedStationTime::at(time(NOW), 1),
+            assistant_names: AssistantNames::default(),
         }
     }
 
@@ -54,6 +57,7 @@ impl InMemory {
             journal: &self.journal,
             station_time: &self.station_time,
             station: example_station(),
+            assistant_names: self.assistant_names.clone(),
         }
     }
 
@@ -150,6 +154,7 @@ fn assistant_actor() -> Value {
         "key": format!("assistant:{STATION}:Assistant exemple"),
         "name": "Assistant exemple",
         "station": STATION,
+        "nameShown": "Assistant exemple",
     })
 }
 
@@ -599,7 +604,7 @@ fn ac3_the_bindings_type_the_actor_as_a_union_told_apart_by_its_kind_and_the_sho
         declaration("JournalActor"),
         "export type JournalActor = { kind: \"person\"; key: string; station: string; \
          nameShown: string } | \
-         { kind: \"assistant\"; key: string; name: string; station: string } | \
+         { kind: \"assistant\"; key: string; name: string; station: string; nameShown: string } | \
          { kind: \"system\"; key: string; name: string }"
     );
     assert_eq!(
@@ -631,6 +636,7 @@ const RECIPE: &str = "00000000-0000-4000-8000-0000000000a4";
 const COMPONENT: &str = "00000000-0000-4000-8000-0000000000a5";
 const STEP: &str = "00000000-0000-4000-8000-0000000000a6";
 const PRICE: &str = "00000000-0000-4000-8000-0000000000a7";
+const VARIANT: &str = "00000000-0000-4000-8000-0000000000a8";
 
 fn ratio(numerator: &str, denominator: &str) -> Value {
     json!({ "numerator": numerator, "denominator": denominator })
@@ -1000,6 +1006,74 @@ async fn ac4_writes_the_heading_of_a_step_the_period_of_a_detail_and_sans_nom() 
     );
 }
 
+/// A variant is said by its kind, named by its article, its own name said by its detail; an offer
+/// that becomes the preferred one of its variant, and a line that asks for a variant, say so.
+#[tokio::test]
+async fn a_variant_is_said_named_by_its_article_and_a_line_that_asks_for_one_says_it() {
+    let changes = vec![
+        (
+            "article",
+            ARTICLE,
+            vec![FieldChange::created("name", json!("Chocolat noir exemple"))],
+            "created",
+        ),
+        (
+            "variant",
+            VARIANT,
+            vec![
+                FieldChange::created("articleId", json!(ARTICLE)),
+                FieldChange::created("name", json!("70 %")),
+                FieldChange::created("pieceWeight", Value::Null),
+                FieldChange::created("litreWeight", Value::Null),
+            ],
+            "created",
+        ),
+        (
+            "offer",
+            OFFER,
+            vec![FieldChange::changed(
+                "isPreferredInVariant",
+                json!(false),
+                json!(true),
+            )],
+            "changed",
+        ),
+        (
+            "recipe-component",
+            COMPONENT,
+            vec![FieldChange::changed(
+                "variantId",
+                Value::Null,
+                json!(VARIANT),
+            )],
+            "changed",
+        ),
+    ];
+    let journal = InMemory::holding(entries_on("2026-03-02", 0x680, changes));
+
+    let page = journal.shown(json!({})).await;
+
+    let said = every(&page, "said");
+    let details = every(&page, "detailShown");
+    assert_eq!(said[2], json!("variant"));
+    assert_eq!(
+        every(&page, "namesShown")[2]["article"],
+        json!("Chocolat noir exemple")
+    );
+    assert_eq!(
+        details[..3].to_vec(),
+        [
+            json!(format!(
+                "sans nom{NARROW}: Variante{NARROW}: toute variante devient une variante retenue."
+            )),
+            json!(format!(
+                "Retenue dans sa variante{NARROW}: non devient oui."
+            )),
+            json!(format!("Nom{NARROW}: 70 %.")),
+        ]
+    );
+}
+
 /// AC2: the day of a change is its day at the station, not in UTC: two changes of the same day in
 /// UTC, at 22:30 and 23:30, are at 23:30 and 00:30 at the venue an hour ahead, so a page that ends
 /// on the second is not continued by the next, which starts on the first.
@@ -1222,4 +1296,39 @@ async fn ac3_an_entry_from_a_photo_opens_its_detail_with_depuis_une_photo() {
         .map(|change| change["source"].clone())
         .collect();
     assert_eq!(sources, vec![Value::Null, json!("photo"), json!("photo")]);
+}
+
+/// Entry 34 of the acceptance of rc.5: an assistant the person gave a name is said by it, in the
+/// list of the actors as in each change, and the detail of its changes opens with the name it
+/// declared, which the journal keeps; an assistant said by the name it declared has its detail
+/// as it was.
+#[tokio::test]
+async fn an_assistant_given_a_name_is_said_by_it_and_its_detail_opens_with_the_name_it_declared() {
+    let unnamed = InMemory::holding(three_changes());
+    let detail_as_it_was = unnamed.shown(json!({})).await["days"][0]["changes"][1]["detailShown"]
+        .as_str()
+        .expect("the detail of the change of the assistant")
+        .to_string();
+    assert!(!detail_as_it_was.starts_with("D\u{e9}clar\u{e9}"));
+
+    let mut journal = InMemory::holding(three_changes());
+    journal
+        .assistant_names
+        .give("Assistant exemple", "Commis exemple");
+    let shown = journal.shown(json!({})).await;
+    let actors = as_json(list_actors_inner(&journal.ports()).await).expect("the actors");
+
+    let change = &shown["days"][0]["changes"][1];
+    assert_eq!(change["actor"]["nameShown"], json!("Commis exemple"));
+    assert_eq!(change["actor"]["name"], json!("Assistant exemple"));
+    assert_eq!(
+        change["detailShown"],
+        json!(format!(
+            "D\u{e9}clar\u{e9} comme Assistant exemple. {detail_as_it_was}"
+        ))
+    );
+    assert_eq!(
+        actors["actors"][1]["actor"]["nameShown"],
+        json!("Commis exemple")
+    );
 }

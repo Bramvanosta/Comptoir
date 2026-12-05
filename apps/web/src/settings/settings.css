@@ -70,6 +70,13 @@
   margin-left: var(--space-8);
 }
 
+/* A figure at the end of a row, as Prune A's `.pa-num` in semibold: the cost of the readings. */
+.settings-figure {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* Prune A's `.pa-hint`. */
 .settings-hint {
   margin: 2px 0 0;
@@ -108,7 +115,7 @@
 
 /* The entry to paste into an assistant, in the font of code. */
 .settings-entry {
-  margin: 0;
+  margin-bottom: 0;
   padding: var(--space-12) 14px;
   overflow-x: auto;
   border-radius: var(--radius-10);
@@ -264,6 +271,10 @@
   min-width: 0;
 }
 
+.settings-name {
+  width: 180px;
+}
+
 .settings-key-row {
   display: flex;
   align-items: flex-end;
@@ -273,4 +284,18 @@
   flex: 1;
   min-width: 0;
   margin-right: var(--space-8);
+}
+
+/* The number of days after which a price is old: a field of 64 points, "jours" after it. */
+.settings-days {
+  width: 120px;
+  margin: 0;
+}
+
+.settings-days .ui-input {
+  width: 64px;
+}
+
+.settings-days input {
+  text-align: right;
 }

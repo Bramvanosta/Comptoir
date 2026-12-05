@@ -103,8 +103,10 @@ async fn supplier_deleted(station: &OnSqlite, id: &str) -> Result<Value, Value> 
 
 /// Deletes an offer as the person at the station.
 async fn offer_deleted(station: &OnSqlite, offer: &str) {
+    let station_ports = station.ports();
     let ports = DeleteOfferPorts {
-        writes: station.ports().unit,
+        writes: station_ports.unit,
+        uses: station_ports.uses,
     };
     let request = DeleteOfferRequest {
         id: id_of(offer).into(),
@@ -761,6 +763,9 @@ async fn cpt_06_3_ac2_ac4_adds_a_first_offer_named_plaque_which_is_the_preferred
             "packSize": one_kilogram(),
             "packName": "plaque",
             "isPreferred": true,
+            "variantId": null,
+            "isPreferredInVariant": false,
+            "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
             "currentPrice": null,
         }))
     );
@@ -811,7 +816,10 @@ async fn lists_the_offers_of_an_article_the_preferred_first_then_by_the_name_of_
     let offer = |id: &str, supplier: &Value, pack_name: &str| {
         json!({
             "id": id, "supplier": supplier, "packSize": one_kilogram(), "packName": pack_name,
-            "isPreferred": false, "currentPrice": null,
+            "isPreferred": false,
+            "variantId": null,
+            "isPreferredInVariant": false,
+            "details": { "brand": null, "range": null, "label": null, "link": null, "note": null }, "currentPrice": null,
             "unitPrice": { "outcome": "not_priced", "reason": "no_price" },
         })
     };
@@ -931,6 +939,9 @@ async fn changes_the_pack_of_an_offer_and_answers_that_offer_alone_its_preferenc
             "packSize": one_kilogram(),
             "packName": "sac",
             "isPreferred": false,
+            "variantId": null,
+            "isPreferredInVariant": false,
+            "details": { "brand": null, "range": null, "label": null, "link": null, "note": null },
             "currentPrice": null,
         })
     );

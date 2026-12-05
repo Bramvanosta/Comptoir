@@ -101,7 +101,8 @@
   flex: none;
   width: 16px;
   height: 16px;
-  margin-top: 4px;
+  /* On the middle of the first line of the field, under its padding of 2. */
+  margin-top: calc(var(--space-2) + (var(--body-leading) - 16px) / 2);
 }
 
 .recipe-step-adder > .ui-inline-field {
@@ -110,7 +111,7 @@
 
 .recipe-step-adder > .ui-kbd {
   flex: none;
-  margin-top: 3px;
+  margin-top: calc(var(--space-2) + (var(--body-leading) - 18px) / 2);
 }
 
 .recipe-steps-none,

@@ -470,6 +470,8 @@ fn changing(quantity: Option<Quantity>, note: Option<&str>) -> ComponentChange {
         quantity,
         note: note.map(|note| Some(note.to_string())),
         loss: None,
+        offer: None,
+        variant: None,
     }
 }
 

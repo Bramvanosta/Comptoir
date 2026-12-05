@@ -11,14 +11,20 @@ import {
 } from "@comptoir/ui";
 import { type ReactElement, type SubmitEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ArticleChange } from "../api/bindings.ts";
+import type { ErrorDto, ShownWeight, TypedQuantity } from "../api/bindings.ts";
 import { answerOrError, desktopApi, refusedArgument } from "../api/desktop-client.ts";
-import { sent } from "../api/sent.ts";
+import { type Sent, sent } from "../api/sent.ts";
 import type { ArticleChangeNotDone } from "./article-name.tsx";
 import type { Article } from "./article-page.ts";
 
 /** A conversion an article holds: what a piece of it weighs, and what a litre of it weighs. */
 type Weight = Article["conversions"][number];
+
+/** The weights held, of the article or of a variant of it, each `null` for none. */
+export type HeldWeights = Readonly<Record<Weight, ShownWeight | null>>;
+
+/** The weights that differ from those held, each as typed: one left blank is removed. */
+export type WeightsChange = Partial<Record<Weight, TypedQuantity>>;
 
 /** The units a weight is written in. */
 const MassUnit = { Gram: "gram", Kilogram: "kilogram" } as const;
@@ -29,9 +35,9 @@ type TypedWeight = { readonly text: string; readonly unit: MassUnit };
 
 const isMassUnit = (unit: string): unit is MassUnit => unit === "gram" || unit === "kilogram";
 
-/** A weight of the article as the form first shows it: its number as French writes it, and its unit. */
-function typedOf(article: Article, weight: Weight): TypedWeight {
-  const held = article[weight];
+/** A weight held as the form first shows it: its number as French writes it, and its unit. */
+function typedOf(weights: HeldWeights, weight: Weight): TypedWeight {
+  const held = weights[weight];
   if (held === null) {
     return { text: "", unit: MassUnit.Gram };
   }
@@ -41,16 +47,16 @@ function typedOf(article: Article, weight: Weight): TypedWeight {
   };
 }
 
-/** The change of the weights that differ from the article's, each as it was typed: the core removes one left blank. */
+/** The change of the weights that differ from those held, each as it was typed: the core removes one left blank. */
 function changeOf(
-  article: Article,
+  held: HeldWeights,
   typed: Readonly<Record<Weight, TypedWeight>>,
   weights: readonly Weight[],
-): ArticleChange {
-  let change: ArticleChange = {};
+): WeightsChange {
+  let change: WeightsChange = {};
   for (const weight of weights) {
     const { text, unit } = typed[weight];
-    const first = typedOf(article, weight);
+    const first = typedOf(held, weight);
     if (text !== first.text || unit !== first.unit) {
       change = { ...change, [weight]: { value: text, unit } };
     }
@@ -75,22 +81,35 @@ function weightRefusedBy(
  * piece and the weight of a litre, as the article holds them, each in grams or kilograms; a
  * weight emptied is removed. What changed is sent as it was typed; a weight the core refuses is
  * said beside it and takes the focus, and the form closes once the core has the change, or once
- * it is cancelled.
+ * it is cancelled. The weights of a variant of the article are typed in the same form, sent by
+ * their own command.
  */
-function ConversionsForm({
+export function ConversionsForm({
   article,
+  usual = {},
+  held = article,
+  placeholder,
+  send = (change) => sent(() => answerOrError(desktopApi.changeArticle(article.id, change))),
   onChanged,
   onCancel,
 }: {
   readonly article: Article;
+  /** The usual value of a weight, suggested in its field to be checked, never set. */
+  readonly usual?: Partial<Record<Weight, string>>;
+  /** The weights the form shows: the article's unless said, a variant's. */
+  readonly held?: HeldWeights;
+  /** What an empty field says, "facultatif" unless said. */
+  readonly placeholder?: string;
+  /** Sends the change: to the article unless said, to a variant of it. */
+  readonly send?: (change: WeightsChange) => Promise<Sent<Article, ErrorDto>>;
   readonly onChanged: (article: Article) => void;
   readonly onCancel: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const weights = article.conversions;
   const [typed, setTyped] = useState<Readonly<Record<Weight, TypedWeight>>>({
-    pieceWeight: typedOf(article, "pieceWeight"),
-    litreWeight: typedOf(article, "litreWeight"),
+    pieceWeight: typedOf(held, "pieceWeight"),
+    litreWeight: typedOf(held, "litreWeight"),
   });
   const [refused, setRefused] = useState<Partial<Record<Weight, true>>>({});
   const [failure, setFailure] = useState<string | undefined>(undefined);
@@ -99,7 +118,7 @@ function ConversionsForm({
 
   async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    const change = changeOf(article, typed, weights);
+    const change = changeOf(held, typed, weights);
     setRefused({});
     setFailure(undefined);
     if (Object.keys(change).length === 0) {
@@ -107,7 +126,7 @@ function ConversionsForm({
       return;
     }
     setIsSending(true);
-    const changed = await sent(() => answerOrError(desktopApi.changeArticle(article.id, change)));
+    const changed = await send(change);
     setIsSending(false);
     if ("data" in changed) {
       onChanged(changed.data);
@@ -135,7 +154,7 @@ function ConversionsForm({
           <Field
             label={t(`purchasing.article.${weight}`)}
             type={FieldType.Decimal}
-            placeholder={t("purchasing.article.optional")}
+            placeholder={usual[weight] ?? placeholder ?? t("purchasing.article.optional")}
             value={typed[weight].text}
             onValueChange={(text) => setTyped({ ...typed, [weight]: { ...typed[weight], text } })}
             ref={(input) => {

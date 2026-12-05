@@ -1,8 +1,9 @@
 //! The tools of Recipes and of the material cost: the recipes and the categories read in pages, a
 //! recipe read with its components, its steps, its category and its material cost with what it
 //! misses; a recipe created and changed (its name, its yield, its category), a component and a
-//! step added and changed (a quantity, a loss, a note, the text and the times of a step), never
-//! deleted (Q-209). Each tool converts its input and calls the same `*_inner` operation as the
+//! step added and changed (a quantity, a loss, a note, the offer or the variant of its article an
+//! ingredient asks for, the text and the times of a step), a category created, changed and moved,
+//! never deleted (Q-209). Each tool converts its input and calls the same `*_inner` operation as the
 //! command of the application, on the Recipes the assistant writes (`ComptoirMcp::recipes`), so
 //! every write is journaled with the name its client declared. A quantity and a loss are taken as
 //! decimal texts and handed to the operation as they were given, which reads them as it reads what a
@@ -21,13 +22,15 @@ use super::answers::{
 };
 use super::server::ComptoirMcp;
 use crate::commands::{
-    add_component_inner, add_step_inner, change_component_inner, change_recipe_inner,
-    change_step_inner, create_recipe_inner, list_categories_inner, list_recipes_inner,
-    read_recipe_cost_inner, read_recipe_inner,
+    add_component_inner, add_step_inner, change_category_inner, change_component_inner,
+    change_recipe_inner, change_step_inner, create_category_inner, create_recipe_inner,
+    list_categories_inner, list_recipes_inner, move_category_inner,
+    read_recipe_cost_and_its_prices_inner, read_recipe_inner,
 };
 use crate::contract::{
-    Category, ComponentAddition, ComponentChange, ListedRecipe, Recipe, RecipeChange, RecipeCost,
-    RecipeCreation, StepAddition, StepChange, given, present,
+    Category, CategoryChange, CategoryColour, CategoryCreation, CategoryMove, ComponentAddition,
+    ComponentChange, DatedPrice, ListedRecipe, Recipe, RecipeChange, RecipeCost, RecipeCreation,
+    StepAddition, StepChange, given, present,
 };
 use crate::profitability::CostsPorts;
 
@@ -87,6 +90,53 @@ pub struct RecipeChangeInput {
     pub icon: Option<String>,
 }
 
+/// A new category of recipes, last of the order.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct CategoryCreationInput {
+    /// Its name, unique whatever the case of its letters.
+    pub name: String,
+    pub colour: CategoryColour,
+    /// The key of its icon in the catalogue of the icons, as a category read gives it
+    /// (`tartelette`, `croissant`).
+    pub icon: String,
+}
+
+/// A change of a category: only the fields given change. Its place is changed by
+/// `move_category`.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct CategoryChangeInput {
+    /// The identifier of the category, as a tool gave it.
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub id: Uuid,
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub name: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "CategoryColour")]
+    pub colour: Option<CategoryColour>,
+    /// The key of its icon in the catalogue of the icons.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String")]
+    pub icon: Option<String>,
+}
+
+/// A category moved to a place of the order.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct CategoryMoveInput {
+    /// The identifier of the category, as a tool gave it.
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub id: Uuid,
+    /// Its place, from 1, the first, to the number of categories.
+    #[schemars(range(min = 1))]
+    pub position: i32,
+}
+
 /// A new component of a recipe: an ingredient by `articleId` or a nested recipe by
 /// `nestedRecipeId`, exactly one of the two.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -140,6 +190,18 @@ pub struct ComponentChangeInput {
     #[serde(default, deserialize_with = "given")]
     #[schemars(with = "Option<String>")]
     pub loss: Option<Option<String>>,
+    /// The identifier of the offer of its article an ingredient is pinned on, as `read_article`
+    /// gives it, costed at that offer alone in place of the preferred one; `null` goes back to the
+    /// preferred offer.
+    #[serde(default, deserialize_with = "given")]
+    #[schemars(with = "Option<String>", extend("format" = "uuid"))]
+    pub offer_id: Option<Option<Uuid>>,
+    /// The identifier of the variant of its article an ingredient asks for, as `read_article`
+    /// gives it, costed at the preferred offer of that variant; `null` asks for any variant, costed
+    /// at the preferred offer of the article.
+    #[serde(default, deserialize_with = "given")]
+    #[schemars(with = "Option<String>", extend("format" = "uuid"))]
+    pub variant_id: Option<Option<Uuid>>,
 }
 
 /// A new step of the method of a recipe, after those it has.
@@ -215,11 +277,12 @@ struct CategoriesPage {
     next: Option<String>,
 }
 
-/// A recipe with its material cost today.
+/// A recipe with its material cost today and the purchase prices it is costed at.
 #[derive(Debug, Serialize)]
 struct RecipeWithItsCost {
     recipe: Recipe,
     cost: RecipeCost,
+    prices: Vec<DatedPrice>,
 }
 
 impl ComptoirMcp {
@@ -289,12 +352,100 @@ impl ComptoirMcp {
         }))
     }
 
+    /// `create_category_inner`.
+    #[tool(
+        name = "create_category",
+        input_schema = input_schema_of::<CategoryCreationInput>(),
+        title = "Create a category of recipes",
+        description = "Creates a category of recipes, last of their order, its name unique whatever the case of its letters, with its colour and the key of its icon in the catalogue of the icons (`tartelette`, `croissant`). A recipe is put in it by `change_recipe` with its `categoryId`. Answers the category. Kept in the change journal with your name.",
+        annotations(
+            title = "Create a category of recipes",
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn create_category(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: CategoryCreationInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        let creation = CategoryCreation {
+            name: input.name,
+            colour: input.colour,
+            icon: input.icon,
+        };
+        answer_of(create_category_inner(&self.recipes().ports(), creation).await)
+    }
+
+    /// `change_category_inner`.
+    #[tool(
+        name = "change_category",
+        input_schema = input_schema_of::<CategoryChangeInput>(),
+        title = "Change a category of recipes",
+        description = "Changes the fields given of a category of recipes: its name, unique whatever the case of its letters, its colour, its icon. Its recipes stay in it, and its place in the order is changed by `move_category`. Answers the category. Kept in the change journal with your name.",
+        annotations(
+            title = "Change a category of recipes",
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn change_category(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: CategoryChangeInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        let change = CategoryChange {
+            name: input.name,
+            colour: input.colour,
+            icon: input.icon,
+        };
+        answer_of(change_category_inner(&self.recipes().ports(), input.id, change).await)
+    }
+
+    /// `move_category_inner`.
+    #[tool(
+        name = "move_category",
+        input_schema = input_schema_of::<CategoryMoveInput>(),
+        title = "Move a category of recipes",
+        description = "Moves a category of recipes to a place of their order, from 1, the first, to the number of categories; the others keep their order around it. Answers every category in the new order. Kept in the change journal with your name.",
+        annotations(
+            title = "Move a category of recipes",
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
+    pub async fn move_category(
+        &self,
+        Parameters(arguments): Parameters<JsonObject>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let input: CategoryMoveInput = match input_of(arguments) {
+            Ok(input) => input,
+            Err(refusal) => return refused(&refusal),
+        };
+        let movement = CategoryMove {
+            position: input.position,
+        };
+        answer_of(move_category_inner(&self.recipes().ports(), input.id, movement).await)
+    }
+
     /// `read_recipe_inner` and `read_recipe_cost_inner`.
     #[tool(
         name = "read_recipe",
         input_schema = input_schema_of::<IdInput>(),
         title = "A recipe and its material cost",
-        description = "One recipe (`recipe`): its yield, its category, its components in their order (`kind` `ingredient` with its article, its quantity, its note and its loss in percent, or `recipe` with the recipe it nests), its steps in their order with their times in minutes and their totals (`stepTotals`). And its material cost at today's unit prices (`cost`): one line per component, its cost or `outcome` `missing`, the `total` of the batch in euros excluding tax and `perUnit` for one unit of its yield; `missing` lists each article without a price or a conversion with its `reason` and every path of recipes that leads to it, and when it is not empty the total is an at least. Each line names its component by `componentId`, the `id` of a component of `recipe`. An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a value under 0,005 reads 0,00 beside its exact ratio. Read only.",
+        description = "One recipe (`recipe`): its yield, its category, its components in their order (`kind` `ingredient` with its article, its quantity, its note, its loss in percent, the offer of its article it is pinned on (`offerId`, null for the preferred one) and the variant it asks for (`variantId`, null for any), or `recipe` with the recipe it nests), its steps in their order with their times in minutes and their totals (`stepTotals`). And its material cost at today's unit prices (`cost`): one line per component, its cost or `outcome` `missing`, the `total` of the batch in euros excluding tax and `perUnit` for one unit of its yield; `missing` lists each article without a price or a conversion with its `reason` and every path of recipes that leads to it, and when it is not empty the total is an at least. Each line names its component by `componentId`, the `id` of a component of `recipe`. And each purchase price the cost is costed at (`prices`), in the order of the lines: the `componentId` of its line, its article, the nested recipes it is reached `through`, its `date` and `daysOld`, how many days before today that date is. An exact number is given as `numerator` and `denominator` beside `rounded`, a decimal text rounded to the hundredth: a value under 0,005 reads 0,00 beside its exact ratio. Read only.",
         annotations(
             title = "A recipe and its material cost",
             read_only_hint = true,
@@ -315,8 +466,12 @@ impl ComptoirMcp {
         let read = async {
             let recipe = read_recipe_inner(&recipes, input.id).await?;
             let costs = CostsPorts::of(&purchasing, &recipes);
-            let cost = read_recipe_cost_inner(&costs, input.id).await?;
-            Ok(RecipeWithItsCost { recipe, cost })
+            let (cost, prices) = read_recipe_cost_and_its_prices_inner(&costs, input.id).await?;
+            Ok(RecipeWithItsCost {
+                recipe,
+                cost,
+                prices,
+            })
         };
         answer_of(read.await)
     }
@@ -422,7 +577,7 @@ impl ComptoirMcp {
         name = "change_component",
         input_schema = input_schema_of::<ComponentChangeInput>(),
         title = "Change a component of a recipe",
-        description = "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note and the loss of an ingredient (null or blank removes either). Answers the component. Kept in the change journal with your name.",
+        description = "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note, the loss of an ingredient (null or blank removes either), the offer of its article an ingredient is pinned on and costed at alone (`offerId`, null for the preferred offer), and the variant of its article it asks for, costed at the preferred offer of that variant (`variantId`, null for any variant). Answers the component. Kept in the change journal with your name.",
         annotations(
             title = "Change a component of a recipe",
             read_only_hint = false,
@@ -443,6 +598,8 @@ impl ComptoirMcp {
             quantity: input.quantity,
             loss: input.loss,
             note: input.note,
+            offer_id: input.offer_id,
+            variant_id: input.variant_id,
         };
         answer_of(
             change_component_inner(&self.recipes().ports(), input.recipe_id, input.id, change)

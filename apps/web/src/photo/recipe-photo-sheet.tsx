@@ -131,6 +131,9 @@ function SheetPhoto({
   const { t } = useTranslation();
   return (
     <figure className="photo-sheet" data-dim={isRead ? undefined : ""}>
+      <div className="photo-sheet-paper">
+        {photo === undefined ? null : <img src={photo.address} alt={t("recipes.photo.photo")} />}
+      </div>
       {photo === undefined ? null : (
         <figcaption>
           <span className="ui-label">{photo.name ?? t("recipes.photo.pasted")}</span>
@@ -141,9 +144,6 @@ function SheetPhoto({
           )}
         </figcaption>
       )}
-      <div className="photo-sheet-paper">
-        {photo === undefined ? null : <img src={photo.address} alt={t("recipes.photo.photo")} />}
-      </div>
     </figure>
   );
 }

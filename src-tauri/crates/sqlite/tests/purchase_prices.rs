@@ -27,7 +27,7 @@ use comptoir_sqlite::SqliteStores;
 use comptoir_sqlite::testing::{HoldingTheLock, one_after_the_other};
 use holding::{journaled, recorded_objects};
 use serde_json::json;
-use support::{Sqlite, insert_past_the_checks, refused_with, sqlite};
+use support::{OffersUseAnArticle, Sqlite, insert_past_the_checks, refused_with, sqlite};
 
 mod contract {
     use super::support::Sqlite;
@@ -108,7 +108,10 @@ async fn delete_the_other_offer_through<
 >(
     writes: &U,
 ) -> Result<(), DeleteOfferOutcome> {
-    let ports = DeleteOfferPorts { writes };
+    let ports = DeleteOfferPorts {
+        writes,
+        uses: &OffersUseAnArticle,
+    };
     let request = DeleteOfferRequest {
         id: uuid(OTHER_OFFER).into(),
         actor: Actor::Person,

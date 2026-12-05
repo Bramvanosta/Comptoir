@@ -92,7 +92,7 @@ pub use application::sheet_reading::{
 };
 pub use domain::category::{
     Category, CategoryChange, CategoryChanging, CategoryColour, CategoryDescription, CategoryField,
-    CategoryIcon, CategoryId, CategoryOutcome,
+    CategoryIcon, CategoryId, CategoryOutcome, look_of_a_new_category,
 };
 pub use domain::category_order::{
     CategoryMoved, CategoryMoving, CategoryMovingOutcome, CategoryOrder,
@@ -100,9 +100,10 @@ pub use domain::category_order::{
 pub use domain::component::{
     Component, ComponentChange, ComponentChanging, ComponentContent, ComponentDescription,
     ComponentField, ComponentHeldContent, ComponentId, ComponentOutcome, LOSS_OF_A_NESTED_RECIPE,
-    MAXIMUM_COMPONENT_NOTE_LENGTH, QuantityNudge, judged_loss, judged_note, judged_quantity,
+    MAXIMUM_COMPONENT_NOTE_LENGTH, OFFER_OF_A_NESTED_RECIPE, QuantityNudge,
+    VARIANT_BESIDE_AN_OFFER, VARIANT_OF_A_NESTED_RECIPE, judged_loss, judged_note, judged_quantity,
 };
-pub use domain::ingredient::{Article, ArticleId, ArticleType};
+pub use domain::ingredient::{Article, ArticleId, ArticleType, ArticleVariant, OfferId, VariantId};
 pub use domain::loss::{Loss, LossOutcome, RULE_OF_A_LOSS};
 pub use domain::name_of_a_copy::{FIRST_COPY, name_of_a_copy};
 pub use domain::nesting::{NamedRecipe, Nesting, NestingOutcome, nesting_of};
@@ -115,11 +116,13 @@ pub use domain::recipe::{
     YieldDescription, icon_suggested_for_a_recipe, judged_recipe_name,
 };
 pub use domain::recipe_draft::{
-    DraftContent, DraftLine, DraftStep, DraftYield, RecipeDraft, RecipeNamed, ReviewReason,
-    draft_of,
+    CategoryNamed, DraftCategory, DraftContent, DraftLine, DraftStep, DraftYield, Known,
+    RecipeDraft, RecipeNamed, ReviewReason, draft_of,
 };
 pub use domain::recipe_yield::{MAXIMUM_YIELD_NOUN_LENGTH, Yield, YieldOutcome};
-pub use domain::sheet_as_read::{LineAsRead, PhotoShows, SheetAsRead, StepAsRead};
+pub use domain::sheet_as_read::{
+    ApplianceAsRead, LineAsRead, PhotoShows, ReadAndProposed, SheetAsRead, StepAsRead, TimeAsRead,
+};
 pub use domain::step::{
     ApplianceField, MAXIMUM_STEP_TEXT_LENGTH, Step, StepAppliance, StepChange, StepChanging,
     StepContent, StepDescription, StepField, StepId, StepOutcome, TimeField,

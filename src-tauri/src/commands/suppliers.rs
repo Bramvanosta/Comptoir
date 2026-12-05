@@ -70,6 +70,7 @@ where
             name,
             note,
             offers_shown: shown_count(counted(listed.offer_count).into(), "offre", "offres"),
+            has_offers: listed.offer_count > 0,
         }
     });
     Ok(ShownSuppliers {
