@@ -39,8 +39,8 @@ const NOT_ONE_OF_AN_INGREDIENT_AND_A_RECIPE: &str = "a component is an ingredien
 /// the components it has, its creation journaled with the actor of the ports. The body is judged
 /// whole before the work: a loss given with a recipe, then both an article and a recipe or neither,
 /// are refused before the recipe, the article or the quantity is.
-pub async fn add_component_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn add_component_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     recipe_id: Uuid,
     addition: ComponentAddition,
 ) -> Result<Component, ErrorDto>
@@ -56,8 +56,8 @@ where
 
 /// Adds a component as `add_component_inner` does, and answers it as the page of its recipe shows
 /// it.
-pub async fn add_component_on_its_page_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn add_component_on_its_page_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     recipe_id: Uuid,
     addition: ComponentAddition,
 ) -> Result<ComponentOnItsPage, ErrorDto>
@@ -72,8 +72,8 @@ where
 }
 
 /// The component added, with what it is a quantity of, or why it is not.
-async fn component_added<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+async fn component_added<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     recipe_id: Uuid,
     addition: ComponentAddition,
 ) -> Result<ComponentRead, ErrorDto>
@@ -188,8 +188,8 @@ where
 
 /// Changes the fields the change gives of the component `id` of the recipe `recipe_id`, each
 /// change journaled with the actor of the ports.
-pub async fn change_component_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn change_component_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     recipe_id: Uuid,
     id: Uuid,
     change: ComponentChange,
@@ -206,8 +206,8 @@ where
 
 /// Changes a component as `change_component_inner` does, and answers it as the page of its recipe
 /// shows it.
-pub async fn change_component_on_its_page_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn change_component_on_its_page_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     recipe_id: Uuid,
     id: Uuid,
     change: ComponentChange,
@@ -227,8 +227,8 @@ where
 /// after the other make two steps. The step is journaled as a change of the quantity with the
 /// actor of the ports; a nudge down that would leave nothing is refused on the quantity, as its
 /// change would be. Answers the component as the page of its recipe shows it.
-pub async fn nudge_component_quantity_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn nudge_component_quantity_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     recipe_id: Uuid,
     id: Uuid,
     nudge: QuantityNudge,
@@ -259,8 +259,8 @@ where
 }
 
 /// The component changed, with what it is a quantity of, or why it is not.
-async fn component_changed<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+async fn component_changed<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     recipe_id: Uuid,
     id: Uuid,
     change: ComponentChange,
@@ -333,8 +333,8 @@ fn change_refused(typed: &Typed, refusal: Refusal<ChangeComponentOutcome>) -> Er
 
 /// Removes the component `id` of the recipe `recipe_id`, its deletion journaled with the actor of
 /// the ports; the other components keep their order.
-pub async fn remove_component_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn remove_component_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     recipe_id: Uuid,
     id: Uuid,
 ) -> Result<(), ErrorDto>

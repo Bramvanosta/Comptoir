@@ -3,6 +3,7 @@ use specta::Type;
 
 use super::articles::{ArticleNameAlreadyUsed, UsesAsAnIngredient, UsesOfAnArticle};
 use super::categories::CategoryNameAlreadyUsed;
+use super::channels::ChannelsNamed;
 use super::purchase_prices::DateAlreadyPriced;
 use super::reading::{InvalidInput, TypedRefusal};
 use super::recipes::{
@@ -95,6 +96,24 @@ pub enum ErrorDto {
     },
     /// Other recipes hold the recipe as a component: it is kept, and they are named.
     RecipeInUse { message: String, data: RecipeUses },
+    /// The recipe has a price on these channels, which are named: it is kept, deleted or given a
+    /// yield of a mass or a volume only once it is sold nowhere.
+    RecipeSold {
+        message: String,
+        data: ChannelsNamed,
+    },
+    /// The article has a price on these channels, which are named: it is kept, deleted, made
+    /// packaging or dosed in a mass or a volume only once it is sold nowhere.
+    ArticleSold {
+        message: String,
+        data: ChannelsNamed,
+    },
+    /// The article packs a product on these channels, which are named: it is kept, deleted or
+    /// given another type or another unit only once it packs nothing.
+    ArticleUsedAsPackaging {
+        message: String,
+        data: ChannelsNamed,
+    },
     /// The station has no venue yet: the core makes it at the opening.
     NoVenue { message: String },
     /// Another fixed charge has the name, whatever its accents and the case of its letters: the

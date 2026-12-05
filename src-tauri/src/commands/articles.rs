@@ -11,7 +11,7 @@ use comptoir_kernel::{
     shown_quantity, shown_quantity_value, shown_reference_unit, shown_unit_price_amount,
 };
 use comptoir_purchasing::{
-    self as purchasing, AddOfferOutcome, ArticleUses as UsesPort, ArticleUsesReading,
+    self as purchasing, AddOfferOutcome, ArticleSales, ArticleUses as UsesPort, ArticleUsesReading,
     ArticleWithItsUnitPrice, ArticlesKept, ChangeArticleOutcome, ChangeArticlePorts,
     ChangeArticleRequest, CreateArticleOutcome, CreateArticlePorts, CreateArticleRequest,
     CreateArticleWithAnOfferOutcome, CreateArticleWithAnOfferPorts, DeleteArticleOutcome,
@@ -32,18 +32,18 @@ use super::purchase_prices::amount_refused;
 use super::unit_prices::unit_price_of;
 use crate::contract::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,
-    ArticleOnItsPage, ArticleType, ArticleUse, ArticleUseKind, ArticleUses, Articles, Conversion,
-    ErrorDto, ListedArticle, Named, NoUnitPriceKind, NotPriced, PreferredOffer, Priced, Quantity,
-    ShownArticle, ShownArticles, ShownPreferredOffer, ShownUnitPrice, ShownWeight, TypedQuantity,
-    TypedRefusal, UsesAsAnIngredient, UsesOfAnArticle, sentence_of,
+    ArticleOnItsPage, ArticleType, ArticleUse, ArticleUseKind, ArticleUses, Articles,
+    ChannelsNamed, Conversion, ErrorDto, ListedArticle, Named, NoUnitPriceKind, NotPriced,
+    PreferredOffer, Priced, Quantity, ShownArticle, ShownArticles, ShownPreferredOffer,
+    ShownUnitPrice, ShownWeight, TypedQuantity, TypedRefusal, UsesAsAnIngredient, UsesOfAnArticle,
+    sentence_of,
 };
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
-use crate::sales::SoldOnNoChannel;
 
 /// Every article, sorted by its name whatever the case of its letters, each with the number of its
 /// offers, its preferred offer and its unit price today at the venue.
-pub async fn list_articles_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn list_articles_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
 ) -> Result<Articles, ErrorDto>
 where
     U: PurchasingUnit<E>,
@@ -64,8 +64,8 @@ where
 /// The articles the list of the screen keeps with the filter, in the order it shows them, those
 /// without a unit price first, then in the order of French, each with what its line shows
 /// written; and how many articles there are and how many have no unit price, whatever it keeps.
-pub async fn list_shown_articles_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn list_shown_articles_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     filter: ArticleFilter,
 ) -> Result<ShownArticles, ErrorDto>
 where
@@ -171,8 +171,8 @@ pub(super) fn shown_unit_price_of(
 }
 
 /// The article that has the identifier.
-pub async fn read_article_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn read_article_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
 ) -> Result<Article, ErrorDto>
 where
@@ -183,8 +183,8 @@ where
 }
 
 /// The article that has the identifier as its page shows it, its conversions written.
-pub async fn read_article_on_its_page_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn read_article_on_its_page_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
 ) -> Result<ArticleOnItsPage, ErrorDto>
 where
@@ -194,8 +194,8 @@ where
     Ok(article_on_its_page(&article_read(ports, id).await?))
 }
 
-async fn article_read<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+async fn article_read<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
 ) -> Result<purchasing::Article, ErrorDto>
 where
@@ -210,8 +210,8 @@ where
 
 /// What uses the article that has the identifier, as its deletion names it, read outside any
 /// write unit, at one time with the article.
-pub async fn read_article_uses_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn read_article_uses_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
 ) -> Result<ArticleUses, ErrorDto>
 where
@@ -233,8 +233,8 @@ where
 }
 
 /// Creates an article, its creation journaled with the actor of the ports.
-pub async fn create_article_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn create_article_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     creation: ArticleCreation,
 ) -> Result<Article, ErrorDto>
 where
@@ -333,14 +333,15 @@ where
 
 /// Changes the fields the change gives of the article that has the identifier, each change
 /// journaled with the actor of the ports.
-pub async fn change_article_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn change_article_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
     change: ArticleChange,
 ) -> Result<Article, ErrorDto>
 where
     U: PurchasingUnit<E>,
     A: UsesPort<U::Stores, Error = E>,
+    C: ArticleSales<U::Stores, Error = E>,
     E: Display,
 {
     Ok(article_of(&article_changed(ports, id, change).await?))
@@ -348,14 +349,15 @@ where
 
 /// Changes the fields the change gives of the article that has the identifier, as
 /// `change_article_inner` does, and answers the article as its page shows it.
-pub async fn change_article_on_its_page_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn change_article_on_its_page_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
     change: ArticleChange,
 ) -> Result<ArticleOnItsPage, ErrorDto>
 where
     U: PurchasingUnit<E>,
     A: UsesPort<U::Stores, Error = E>,
+    C: ArticleSales<U::Stores, Error = E>,
     E: Display,
 {
     Ok(article_on_its_page(
@@ -363,14 +365,15 @@ where
     ))
 }
 
-async fn article_changed<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+async fn article_changed<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
     change: ArticleChange,
 ) -> Result<purchasing::Article, ErrorDto>
 where
     U: PurchasingUnit<E>,
     A: UsesPort<U::Stores, Error = E>,
+    C: ArticleSales<U::Stores, Error = E>,
     E: Display,
 {
     if let Some(name) = &change.name {
@@ -399,7 +402,7 @@ where
         articles: ports.unit,
         writes: ports.unit,
         uses: ports.uses,
-        sales: &SoldOnNoChannel::<E>::new(),
+        sales: ports.sales,
     };
     let changed = change_article(ports, request).await.map_err(failed)?;
     changed.map(|changing| changing.article).map_err(|refusal| {
@@ -421,14 +424,14 @@ where
                     data: uses_as_an_ingredient(&uses),
                 }
             }
-            // Not met until CPT-13.9 composes the sales (`SoldOnNoChannel`), which gives them
-            // their kinds and the channels as data; until then they say their message as a use
-            // would.
-            ChangeArticleOutcome::ArticleSold { .. }
-            | ChangeArticleOutcome::ArticleUsedAsPackaging { .. } => {
-                ErrorDto::ArticleUsedAsAnIngredient {
+            ChangeArticleOutcome::ArticleSold { channels } => ErrorDto::ArticleSold {
+                message,
+                data: channels_named(&channels),
+            },
+            ChangeArticleOutcome::ArticleUsedAsPackaging { channels } => {
+                ErrorDto::ArticleUsedAsPackaging {
                     message,
-                    data: uses_as_an_ingredient(&[]),
+                    data: channels_named(&channels),
                 }
             }
             ChangeArticleOutcome::UnknownArticle => ErrorDto::UnknownArticle { message },
@@ -438,13 +441,14 @@ where
 
 /// Deletes the article that has the identifier when nothing uses it, its deletion journaled with
 /// the actor of the ports.
-pub async fn delete_article_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn delete_article_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
 ) -> Result<(), ErrorDto>
 where
     U: PurchasingUnit<E>,
     A: UsesPort<U::Stores, Error = E>,
+    C: ArticleSales<U::Stores, Error = E>,
     E: Display,
 {
     let request = DeleteArticleRequest {
@@ -454,7 +458,7 @@ where
     let deletion_ports = DeleteArticlePorts {
         writes: ports.unit,
         uses: ports.uses,
-        sales: &SoldOnNoChannel::<E>::new(),
+        sales: ports.sales,
     };
     let Err(refusal) = delete_article(deletion_ports, request)
         .await
@@ -473,15 +477,28 @@ where
                 data: uses_of_an_article(&uses, &offers),
             })
         }
-        // Not met until CPT-13.9 composes the sales (`SoldOnNoChannel`), which gives them their
-        // kinds and the channels as data; until then they say their message as a use would.
-        DeleteArticleOutcome::ArticleSold { .. }
-        | DeleteArticleOutcome::ArticleUsedAsPackaging { .. } => Err(ErrorDto::ArticleInUse {
+        DeleteArticleOutcome::ArticleSold { channels } => Err(ErrorDto::ArticleSold {
             message,
-            data: uses_of_an_article(&[], &[]),
+            data: channels_named(&channels),
         }),
+        DeleteArticleOutcome::ArticleUsedAsPackaging { channels } => {
+            Err(ErrorDto::ArticleUsedAsPackaging {
+                message,
+                data: channels_named(&channels),
+            })
+        }
         DeleteArticleOutcome::UnknownArticle => Err(ErrorDto::UnknownArticle { message }),
     }
+}
+
+/// The channels a refusal of an article sold or used as packaging names, in the order the refusal
+/// gives them: each once, in the order of their names.
+fn channels_named(channels: &[purchasing::NamedChannel]) -> ChannelsNamed {
+    ChannelsNamed::of(
+        channels
+            .iter()
+            .map(|channel| (channel.id.to_string(), channel.name.as_str())),
+    )
 }
 
 /// The failure of a unit, which the database's message says.

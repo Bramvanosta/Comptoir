@@ -6,8 +6,8 @@
 
 use comptoir_kernel::{Amount, Ratio, RatioWireForm};
 use comptoir_profitability::{
-    Channel, ChannelAddition, ChannelDescription, ChannelId, ChannelReading, ChannelReplacement,
-    ChannelRepository,
+    ArticleId, Channel, ChannelAddition, ChannelDescription, ChannelId, ChannelReading,
+    ChannelReplacement, ChannelRepository, Product,
 };
 use sqlx::{Executor, Sqlite};
 
@@ -89,6 +89,49 @@ fn channel_of(row: ChannelRow) -> Result<Channel, sqlx::Error> {
         target_margin_rate: setting(target_n, target_d, "its target margin rate")?,
     };
     Channel::define(description).map_err(|refusal| said(&refusal.message))
+}
+
+/// The channels a product has a price on, each once, in the order they were created: a recipe
+/// by `sale.recipe_id`, an article by `sale.article_id`, each looked up by its index.
+pub(crate) async fn channels_selling<'c>(
+    executor: impl Executor<'c, Database = Sqlite>,
+    product: Product,
+) -> Result<Vec<Channel>, sqlx::Error> {
+    let (statement, id) = match product {
+        Product::Recipe(id) => (
+            select_channels!(
+                "WHERE id IN (SELECT channel_id FROM sale WHERE recipe_id = ?) ORDER BY position"
+            ),
+            id.to_string(),
+        ),
+        Product::Article(id) => (
+            select_channels!(
+                "WHERE id IN (SELECT channel_id FROM sale WHERE article_id = ?) ORDER BY position"
+            ),
+            id.to_string(),
+        ),
+    };
+    let rows: Vec<ChannelRow> = sqlx::query_as(statement)
+        .bind(id)
+        .fetch_all(executor)
+        .await?;
+    rows.into_iter().map(channel_of).collect()
+}
+
+/// The channels the article packs a product on, each once, in the order they were created.
+pub(crate) async fn channels_packed_with<'c>(
+    executor: impl Executor<'c, Database = Sqlite>,
+    article_id: ArticleId,
+) -> Result<Vec<Channel>, sqlx::Error> {
+    let rows: Vec<ChannelRow> = sqlx::query_as(select_channels!(
+        "WHERE id IN (SELECT sale.channel_id FROM sale_packaging \
+         JOIN sale ON sale.id = sale_packaging.sale_id WHERE sale_packaging.article_id = ?) \
+         ORDER BY position"
+    ))
+    .bind(article_id.to_string())
+    .fetch_all(executor)
+    .await?;
+    rows.into_iter().map(channel_of).collect()
 }
 
 async fn every_channel<'c>(

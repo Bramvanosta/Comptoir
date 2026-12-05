@@ -1549,8 +1549,7 @@ once per channel; and read the products of a channel and the channels of a produ
 Purchasing ask where their object is sold through a port of their own each (`RecipeSales<S>`,
 `ArticleSales<S>`, answering `NamedChannel`s), and refuse a deletion, a yield of a mass or a
 volume, an article made packaging or dosed in a mass or a volume while it is sold, naming the
-channels in the order of their names (`said_sold_on`). The app crate answers that nothing is sold
-(`SoldOnNoChannel`) until CPT-13.9 composes the sales on SQLite.
+channels in the order of their names (`said_sold_on`).
 
 Since CPT-13.3 the VAT rate of a product on a channel is read from its sale, its channel and the
 venue (`domain/vat_rate.rs`): `VatRateOnAChannel::of` gives the rate of its own, else the default
@@ -1577,8 +1576,7 @@ the unit prices of their articles, converted as a component is, then the flat am
 channel, each a `ChannelCostPart`, exact; a packaging without a unit price is left out and named
 (`MissingPackaging`), the costs incomplete. Purchasing asks where an article is packaging through
 `ArticleSales::channels_using_article_as_packaging`, and refuses its deletion, a change of its type
-or of its unit while it is (`article_used_as_packaging`, `said_packaging_on`); the app crate
-answers none until CPT-13.9.
+or of its unit while it is (`article_used_as_packaging`, `said_packaging_on`).
 
 Since CPT-13.7 the channels and the sales are kept on SQLite (`src/channels.rs`, `src/sales.rs` of
 `comptoir-sqlite`). A channel is a row of `channel` (migration `0022_create_channel.sql`), its name
@@ -1616,6 +1614,17 @@ refusals cross on their field, eight new kinds among them (`channel_name_already
 `article_not_packaging`, `article_already_packing`, `article_not_packing`). Activité names a
 channel by its name, a sale by its channel and its product, whose kind its entry tells
 (`ToldReference` of `comptoir-journal`), and a packaging by its sale and its article.
+
+Since CPT-13.9 Recipes and Purchasing ask the sales of Profitability where their object is sold or
+packaging, through the stores of the unit that deletes or changes it: `SalesOfProfitability`
+(`src/sales.rs`) implements `RecipeSales` and `ArticleSales` with the two reads for a change of
+`SaleRepository` (`channels_selling_for_change`, `channels_packed_with_for_change`, one statement
+each on SQLite, cases of `sales_contract!`), and is the port `sales` of `RecipesPorts` and
+`PurchasingPorts` (`InMemoryRecipeSales`, `InMemoryArticleSales` in the tests in memory). The
+operations answer the refusals with their kinds and the channels as data (`recipe_sold`,
+`article_sold`, `article_used_as_packaging`, `ChannelsNamed`), never the failure of a foreign key:
+`tests/channels_recipes_and_purchasing_on_sqlite.rs` runs the composition on one SQLite, two
+writes meeting on two connections among its cases.
 
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
