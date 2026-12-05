@@ -1325,13 +1325,19 @@ async fn an_ingredient_asking_for_a_variant_names_it_on_its_page_and_its_sheet_k
         .await
         .expect("the sheet");
     let refused = on
-        .answer(delete_variant_inner(&on.purchasing.ports().await, id_of(&t65)))
+        .answer(delete_variant_inner(
+            &on.purchasing.ports().await,
+            id_of(&t65),
+        ))
         .await;
     let any = on
         .change_component(&tart, &component, json!({ "variantId": null }))
         .await;
     let deleted = on
-        .answer(delete_variant_inner(&on.purchasing.ports().await, id_of(&t65)))
+        .answer(delete_variant_inner(
+            &on.purchasing.ports().await,
+            id_of(&t65),
+        ))
         .await;
 
     assert_eq!(
@@ -1433,13 +1439,19 @@ async fn an_ingredient_pinned_on_an_offer_keeps_it_its_deletion_refused_naming_t
         .await
         .expect("the sheet");
     let refused = on
-        .answer(delete_offer_inner(&on.purchasing.ports().await, id_of(&offer)))
+        .answer(delete_offer_inner(
+            &on.purchasing.ports().await,
+            id_of(&offer),
+        ))
         .await;
     let unpinned = on
         .change_component(&tart, &component, json!({ "offerId": null }))
         .await;
     let deleted = on
-        .answer(delete_offer_inner(&on.purchasing.ports().await, id_of(&offer)))
+        .answer(delete_offer_inner(
+            &on.purchasing.ports().await,
+            id_of(&offer),
+        ))
         .await;
 
     assert_eq!(pinned.expect("pinned")["offerId"], json!(offer));
