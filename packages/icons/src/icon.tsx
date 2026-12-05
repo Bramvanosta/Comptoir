@@ -4,6 +4,16 @@ import { CATALOGUE_ENTRIES, ICONS } from "./icons.ts";
 /** The key of an icon the package draws, of the catalogue or of the interface. */
 export type IconName = keyof typeof ICONS;
 
+const NAMES: ReadonlySet<string> = new Set(Object.keys(ICONS));
+
+/**
+ * Whether a key read from elsewhere, the API or a file, is that of an icon the package draws: a
+ * category or a recipe keeps its icon as a text.
+ */
+export function isIconName(key: string): key is IconName {
+  return NAMES.has(key);
+}
+
 /** An entry of the catalogue: an icon in one of its nine groups. */
 export type CatalogueEntry = (typeof CATALOGUE_ENTRIES)[number];
 

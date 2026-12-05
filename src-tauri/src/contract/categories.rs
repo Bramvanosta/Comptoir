@@ -18,20 +18,9 @@ pub enum CategoryColour {
     Copper,
     Rose,
     Lavender,
-}
-
-/// The icon of a category, one of its set, by its name in Lucide.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "kebab-case")]
-pub enum CategoryIcon {
-    CakeSlice,
-    Cookie,
-    Citrus,
-    Croissant,
-    Layers,
-    Candy,
-    Egg,
-    Milk,
+    Green,
+    Blue,
+    Slate,
 }
 
 /// A category of recipes: a group of recipes chosen by the pastry chef, its name as it is written.
@@ -40,7 +29,8 @@ pub struct Category {
     pub id: String,
     pub name: String,
     pub colour: CategoryColour,
-    pub icon: CategoryIcon,
+    /// The key of an icon of the catalogue of the icons, or `layers`, the icon of a base.
+    pub icon: String,
 }
 
 /// Every category, in its order: a category created comes last, and one is moved to any place.
@@ -55,7 +45,7 @@ pub struct Categories {
 pub struct CategoryCreation {
     pub name: String,
     pub colour: CategoryColour,
-    pub icon: CategoryIcon,
+    pub icon: String,
 }
 
 /// What changes a category: only the fields given change. Its place is changed by moving it.
@@ -69,8 +59,8 @@ pub struct CategoryChange {
     #[specta(type = CategoryColour, optional)]
     pub colour: Option<CategoryColour>,
     #[serde(default, deserialize_with = "present")]
-    #[specta(type = CategoryIcon, optional)]
-    pub icon: Option<CategoryIcon>,
+    #[specta(type = String, optional)]
+    pub icon: Option<String>,
 }
 
 /// What moves a category to a place of the order: from 1, the first, to the number of categories.
@@ -86,7 +76,7 @@ pub struct CategoryWithRecipes {
     pub id: String,
     pub name: String,
     pub colour: CategoryColour,
-    pub icon: CategoryIcon,
+    pub icon: String,
     pub recipes: Vec<ListedRecipe>,
 }
 

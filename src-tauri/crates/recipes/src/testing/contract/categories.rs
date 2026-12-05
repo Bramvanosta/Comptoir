@@ -125,19 +125,36 @@ pub async fn keeps_a_category_lists_it_last_finds_it_by_its_name_and_reads_it_th
         (
             "Tartes exemple 1",
             CategoryColour::Gold,
-            CategoryIcon::Citrus
+            CategoryIcon::CITRUS
         )
     );
 }
 
-/// CPT-07.4 AC1: keeps a category of every colour and of every icon, read back as kept.
+/// CPT-07.4 AC1 and CPT-25.8 AC1: keeps a category of every colour and of icons of the catalogue
+/// and `layers`, read back as kept.
 pub async fn keeps_a_category_of_every_colour_and_of_every_icon_read_back_as_kept<
     H: RecipesHarness,
 >() {
     let harness = harness::<H>().await;
     let colours = CategoryColour::ALL.iter().cycle();
+    // The icons it could take before the catalogue, then two more of the catalogue.
+    let icons: Vec<CategoryIcon> = [
+        "layers",
+        "cake-slice",
+        "cookie",
+        "citrus",
+        "croissant",
+        "candy",
+        "egg",
+        "milk",
+        "tartelette",
+        "macaron",
+    ]
+    .into_iter()
+    .map(|name| CategoryIcon::of(name).expect("an icon a category can take"))
+    .collect();
     let of_every: Vec<Category> = (1..)
-        .zip(CategoryIcon::ALL.iter().zip(colours))
+        .zip(icons.iter().zip(colours))
         .map(|(number, (&icon, &colour))| {
             a_category()
                 .with_id(category_id(2, number))
@@ -213,7 +230,7 @@ pub async fn writes_the_name_the_colour_and_the_icon_a_replacement_gives_and_kee
         .with_id(category_id(4, 2))
         .named("Bases et crèmes exemple 4")
         .coloured(CategoryColour::Copper)
-        .showing(CategoryIcon::Egg);
+        .showing(CategoryIcon::EGG);
 
     let written = in_a_unit(&harness, async |stores: &mut H::Stores| {
         stores
@@ -407,12 +424,12 @@ pub async fn applies_two_creations_one_after_the_other_each_last_at_a_place_of_i
         creating(
             "Tartes exemple 11",
             CategoryColour::Gold,
-            CategoryIcon::Citrus,
+            CategoryIcon::CITRUS,
         ),
         creating(
             "Bases exemple 11",
             CategoryColour::Lavender,
-            CategoryIcon::Layers,
+            CategoryIcon::LAYERS,
         ),
     ])
     .await;

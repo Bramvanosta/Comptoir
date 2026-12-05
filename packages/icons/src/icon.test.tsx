@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import catalogueData from "./catalogue.json" with { type: "json" };
-import { CATALOGUE, Icon, type IconName } from "./icon.tsx";
+import { CATALOGUE, Icon, type IconName, isIconName } from "./icon.tsx";
 import { ICONS } from "./icons.ts";
 
 const NAMES = Object.keys(ICONS).filter((name): name is IconName => name in ICONS);
@@ -33,6 +33,13 @@ describe("CPT-25.2 AC1: an icon", () => {
     expect(beater).toContain('class="icon-m-buzz"');
     expect(beater).toContain('class="icon-m-beat"');
     expect(renderToStaticMarkup(<Icon name="trash-2" />)).not.toContain("data-motion");
+  });
+
+  it("knows a key read as a text when the package draws it", () => {
+    expect(isIconName("tartelette")).toBe(true);
+    expect(isIconName("layers")).toBe(true);
+    expect(isIconName("Tartelette")).toBe(false);
+    expect(isIconName("toString")).toBe(false);
   });
 
   it("refuses an unknown key by its types", () => {

@@ -32,7 +32,7 @@ import { ListingFailure } from "../listing/listing-failure.tsx";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
-import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
+import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
 import { asksTheCreation } from "./creates-a-recipe.ts";
 import { useListedRecipes } from "./listed-recipes.ts";
 import { RecipeCreationForm } from "./recipe-creation-form.tsx";
@@ -78,7 +78,7 @@ function RecipesLine({ line }: { readonly line: LineOfRecipes }): ReactElement {
     <section className="recipes-line" aria-labelledby={headingId}>
       <h2 id={headingId} className="recipes-line-heading">
         {category === null || colour === undefined ? null : (
-          <Badge colour={colour} icon={CATEGORY_ICON[category.icon]} size={BadgeSize.Small} />
+          <Badge colour={colour} icon={categoryIcon(category.icon)} size={BadgeSize.Small} />
         )}
         <span>{category === null ? t("recipes.list.withoutCategory") : category.name} </span>
         <small>{line.countShown}</small>
@@ -118,7 +118,7 @@ function CategoryChips({
       value: category.id,
       label: category.name,
       count: countShown,
-      badge: { colour: CATEGORY_COLOUR[category.colour], icon: CATEGORY_ICON[category.icon] },
+      badge: { colour: CATEGORY_COLOUR[category.colour], icon: categoryIcon(category.icon) },
     })),
   ];
   return (

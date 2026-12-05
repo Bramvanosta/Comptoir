@@ -9,22 +9,22 @@ import {
 } from "@comptoir/ui";
 import { type KeyboardEvent, type ReactElement, type SubmitEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LONGEST_NAME } from "../typed-lengths.ts";
 import {
   CATEGORY_COLOUR,
   CATEGORY_COLOURS,
-  CATEGORY_ICON,
   CATEGORY_ICONS,
   type CategoryColour,
-  type CategoryIcon,
+  categoryIcon,
+  type OfferedCategoryIcon,
 } from "./category-shown.ts";
-import { LONGEST_NAME } from "../typed-lengths.ts";
 import type { CategoryCreationBody } from "./use-category-picker.ts";
 
 /** What the form of a new category holds: a name, and the colour and the icon chosen. */
 type TypedCategory = {
   readonly name: string;
   readonly colour: CategoryColour;
-  readonly icon: CategoryIcon;
+  readonly icon: OfferedCategoryIcon;
 };
 
 /** The first of a set: a list the API describes is never empty, and the form starts on it. */
@@ -69,8 +69,8 @@ function IconChoice({
   onChosen,
 }: {
   readonly colour: CategoryColour;
-  readonly chosen: CategoryIcon;
-  readonly onChosen: (icon: CategoryIcon) => void;
+  readonly chosen: OfferedCategoryIcon;
+  readonly onChosen: (icon: OfferedCategoryIcon) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const name = useId();
@@ -89,7 +89,7 @@ function IconChoice({
           />
           <Badge
             colour={CATEGORY_COLOUR[colour]}
-            icon={CATEGORY_ICON[icon]}
+            icon={categoryIcon(icon)}
             size={BadgeSize.Medium}
           />
         </span>

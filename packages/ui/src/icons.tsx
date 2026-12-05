@@ -1,12 +1,11 @@
-import { Icon as Drawn, type IconName } from "@comptoir/icons";
+import { Icon as Drawn, type IconName, isIconName } from "@comptoir/icons";
 import type { ComponentType, ReactElement } from "react";
 
 // The icons of the components and of the screens, drawn by `Icon` of @comptoir/icons at a stroke
 // of 1.75 in the colour of their text. An icon is hidden from assistive technology unless it is
 // given a name: what holds it says what it means. A screen takes its icons from the entry of the
-// package, which exports them from here. The cake slice, the candy, the citrus, the cookie, the
-// croissant, the egg, the layers and the milk are the set a category of recipes takes its icon from
-// (`CategoryIcon` of Recipes), until the catalogue (CPT-25.8).
+// package, which exports them from here. An icon kept as a text, a category's or a recipe's, is
+// drawn by `iconOfKey`.
 
 /** What a screen may give an icon: its class, and whether assistive technology skips it. */
 export type IconAttributes = {
@@ -25,6 +24,26 @@ export function iconOf(name: IconName): Icon {
   }
   NamedIcon.displayName = `Icon(${name})`;
   return NamedIcon;
+}
+
+const OF_A_KEY = new Map<string, Icon>();
+
+/**
+ * The icon of a key kept as a text, a key of the catalogue the API answers: the same component for
+ * the same key, so that a list redrawn keeps its icons. A key the package does not draw, which a
+ * newer version could have written, is drawn as `otherwise`.
+ */
+export function iconOfKey(key: string, otherwise: Icon): Icon {
+  if (!isIconName(key)) {
+    return otherwise;
+  }
+  const known = OF_A_KEY.get(key);
+  if (known !== undefined) {
+    return known;
+  }
+  const icon = iconOf(key);
+  OF_A_KEY.set(key, icon);
+  return icon;
 }
 
 /** What a value became: the old one, this arrow, the new one. */

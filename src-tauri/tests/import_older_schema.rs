@@ -378,3 +378,148 @@ async fn cpt_25_7_ac4_each_article_of_an_older_schema_keeps_the_icon_its_name_su
     assert_eq!(icons, [&json!("beurre"), &json!("farine"), &json!("sucre")]);
     opened.close().await;
 }
+
+/// The categories an export written at the thirteenth migration holds, the last before the hues
+/// and icons of a category (CPT-25.8): one of each of the five colours and of the eight icons
+/// there were, with the colour and the icon the table of the ticket gives each.
+const CATEGORIES_AT_SCHEMA_13: [(&str, &str, &str); 8] = [
+    (
+        "00000000-0000-4000-8000-0000000000c1",
+        "amber",
+        "cake-slice",
+    ),
+    ("00000000-0000-4000-8000-0000000000c2", "gold", "cookie"),
+    ("00000000-0000-4000-8000-0000000000c3", "copper", "citrus"),
+    ("00000000-0000-4000-8000-0000000000c4", "rose", "croissant"),
+    ("00000000-0000-4000-8000-0000000000c5", "lavender", "layers"),
+    ("00000000-0000-4000-8000-0000000000c6", "amber", "candy"),
+    ("00000000-0000-4000-8000-0000000000c7", "gold", "egg"),
+    ("00000000-0000-4000-8000-0000000000c8", "copper", "milk"),
+];
+
+/// The export of the fixture brought to the thirteenth migration, with the categories of
+/// `CATEGORIES_AT_SCHEMA_13`, as the version before CPT-25.8 would have written it.
+async fn an_export_at_schema_13(folder: &Path) -> PathBuf {
+    let file = the_older_export(folder).await;
+    let up_to_13 = sqlx::migrate::Migrator::with_migrations(
+        MIGRATIONS
+            .iter()
+            .filter(|migration| migration.version <= 13)
+            .cloned()
+            .collect(),
+    );
+    let options = SqliteConnectOptions::new()
+        .filename(&file)
+        .foreign_keys(true)
+        .journal_mode(SqliteJournalMode::Delete);
+    let mut connection = SqliteConnection::connect_with(&options)
+        .await
+        .expect("the export opens");
+    up_to_13
+        .run(&mut connection)
+        .await
+        .expect("the export at the thirteenth migration");
+    for (position, (id, colour, icon)) in (1..).zip(CATEGORIES_AT_SCHEMA_13) {
+        let name = format!("Catégorie exemple {position}");
+        sqlx::query(
+            "INSERT INTO category (id, name, folded_name, colour, icon, position) \
+             VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(&name)
+        .bind(name.to_lowercase())
+        .bind(colour)
+        .bind(icon)
+        .bind(position)
+        .execute(&mut connection)
+        .await
+        .expect("a category of the export");
+    }
+    sqlx::query("UPDATE recipe SET category_id = ? WHERE id = ?")
+        .bind(CATEGORIES_AT_SCHEMA_13[0].0)
+        .bind(TART)
+        .execute(&mut connection)
+        .await
+        .expect("the tart in a category");
+    connection.close().await.expect("the export closes");
+    file
+}
+
+async fn categories_kept(database: &Database) -> Vec<(String, String, String)> {
+    sqlx::query_as("SELECT id, colour, icon FROM category ORDER BY position")
+        .fetch_all(database.pool())
+        .await
+        .expect("the categories")
+}
+
+fn the_table() -> Vec<(String, String, String)> {
+    CATEGORIES_AT_SCHEMA_13
+        .iter()
+        .map(|(id, colour, icon)| (id.to_string(), colour.to_string(), icon.to_string()))
+        .collect()
+}
+
+#[tokio::test]
+async fn cpt_25_8_ac2_a_database_before_the_hues_and_icons_of_a_category_keeps_the_colour_and_the_icon_of_the_table_once_migrated()
+ {
+    let folder = TempDir::new().expect("a folder");
+    let file = an_export_at_schema_13(folder.path()).await;
+    let opened_folder = TempDir::new().expect("a data folder");
+    std::fs::copy(&file, opened_folder.path().join("comptoir.db")).expect("the older database");
+
+    let opened = Database::open(opened_folder.path())
+        .await
+        .expect("the older database, migrated");
+
+    assert_eq!(categories_kept(&opened).await, the_table());
+    let in_a_category: Option<String> =
+        sqlx::query_scalar("SELECT category_id FROM recipe WHERE id = ?")
+            .bind(TART)
+            .fetch_one(opened.pool())
+            .await
+            .expect("the tart");
+    assert_eq!(in_a_category.as_deref(), Some(CATEGORIES_AT_SCHEMA_13[0].0));
+    let broken: Vec<(String,)> = sqlx::query_as("SELECT \"table\" FROM pragma_foreign_key_check")
+        .fetch_all(opened.pool())
+        .await
+        .expect("the foreign keys checked");
+    assert_eq!(broken, []);
+    opened.close().await;
+}
+
+#[tokio::test]
+async fn cpt_25_8_ac3_an_export_before_the_hues_and_icons_of_a_category_imported_gives_its_categories_the_values_of_the_table()
+ {
+    let folder = TempDir::new().expect("a folder");
+    let file = an_export_at_schema_13(folder.path()).await;
+    let station = an_empty_station().await;
+
+    station
+        .database
+        .import_into_empty(&file)
+        .await
+        .expect("the import");
+
+    assert_eq!(categories_kept(&station.database).await, the_table());
+    let listed = json_of(
+        comptoir_lib::commands::list_categories_inner(&station.recipes.ports())
+            .await
+            .expect("the categories"),
+    );
+    let read: Vec<(&str, &str)> = listed["categories"]
+        .as_array()
+        .expect("the categories")
+        .iter()
+        .map(|category| {
+            (
+                category["colour"].as_str().expect("a colour"),
+                category["icon"].as_str().expect("an icon"),
+            )
+        })
+        .collect();
+    let table: Vec<(&str, &str)> = CATEGORIES_AT_SCHEMA_13
+        .iter()
+        .map(|(_, colour, icon)| (*colour, *icon))
+        .collect();
+    assert_eq!(read, table);
+}

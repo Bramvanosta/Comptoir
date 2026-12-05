@@ -16,9 +16,8 @@ use uuid::Uuid;
 use super::input::{LONGEST_NAME_READ, from_the_first, name_refused, typed_bounded};
 use super::recipes::{failed, listed_recipe_of};
 use crate::contract::{
-    Categories, Category, CategoryChange, CategoryColour, CategoryCreation, CategoryIcon,
-    CategoryMove, CategoryNameAlreadyUsed, CategoryWithRecipes, ErrorDto, Named, RecipesByCategory,
-    sentence_of,
+    Categories, Category, CategoryChange, CategoryColour, CategoryCreation, CategoryMove,
+    CategoryNameAlreadyUsed, CategoryWithRecipes, ErrorDto, Named, RecipesByCategory, sentence_of,
 };
 use crate::recipes::{RecipesPorts, RecipesUnit};
 
@@ -95,7 +94,7 @@ where
     let request = CreateCategoryRequest {
         name: creation.name,
         colour: colour_in_recipes(creation.colour).name().to_string(),
-        icon: icon_in_recipes(creation.icon).name().to_string(),
+        icon: creation.icon,
         actor: ports.actor.clone(),
     };
     let create_ports = CreateCategoryPorts {
@@ -142,9 +141,7 @@ where
             colour: change
                 .colour
                 .map(|colour| colour_in_recipes(colour).name().to_string()),
-            icon: change
-                .icon
-                .map(|icon| icon_in_recipes(icon).name().to_string()),
+            icon: change.icon,
         },
         actor: ports.actor.clone(),
     };
@@ -235,13 +232,14 @@ pub(super) fn category_of(category: &recipes::Category) -> Category {
         id: category.id().to_string(),
         name: category.name().value().to_string(),
         colour: colour_on_the_wire(category.colour()),
-        icon: icon_on_the_wire(category.icon()),
+        icon: category.icon().name().to_string(),
     }
 }
 
-// The colours and the icons cross as enums of their names, so that the bindings type them as their
-// sets; Recipes takes them by name and owns their sets. Each is mapped to the domain's enum, and back,
-// by an exhaustive `match`, so that a colour or an icon added on either side fails the build.
+// The colours cross as an enum of their names, so that the bindings type them as their set;
+// Recipes takes them by name and owns their set. Each is mapped to the domain's enum, and back, by
+// an exhaustive `match`, so that a colour added on either side fails the build. The icon crosses as
+// its key: Recipes judges it against the catalogue of the icons.
 fn colour_in_recipes(colour: CategoryColour) -> recipes::CategoryColour {
     match colour {
         CategoryColour::Amber => recipes::CategoryColour::Amber,
@@ -249,6 +247,9 @@ fn colour_in_recipes(colour: CategoryColour) -> recipes::CategoryColour {
         CategoryColour::Copper => recipes::CategoryColour::Copper,
         CategoryColour::Rose => recipes::CategoryColour::Rose,
         CategoryColour::Lavender => recipes::CategoryColour::Lavender,
+        CategoryColour::Green => recipes::CategoryColour::Green,
+        CategoryColour::Blue => recipes::CategoryColour::Blue,
+        CategoryColour::Slate => recipes::CategoryColour::Slate,
     }
 }
 
@@ -259,32 +260,9 @@ fn colour_on_the_wire(colour: recipes::CategoryColour) -> CategoryColour {
         recipes::CategoryColour::Copper => CategoryColour::Copper,
         recipes::CategoryColour::Rose => CategoryColour::Rose,
         recipes::CategoryColour::Lavender => CategoryColour::Lavender,
-    }
-}
-
-fn icon_in_recipes(icon: CategoryIcon) -> recipes::CategoryIcon {
-    match icon {
-        CategoryIcon::CakeSlice => recipes::CategoryIcon::CakeSlice,
-        CategoryIcon::Cookie => recipes::CategoryIcon::Cookie,
-        CategoryIcon::Citrus => recipes::CategoryIcon::Citrus,
-        CategoryIcon::Croissant => recipes::CategoryIcon::Croissant,
-        CategoryIcon::Layers => recipes::CategoryIcon::Layers,
-        CategoryIcon::Candy => recipes::CategoryIcon::Candy,
-        CategoryIcon::Egg => recipes::CategoryIcon::Egg,
-        CategoryIcon::Milk => recipes::CategoryIcon::Milk,
-    }
-}
-
-fn icon_on_the_wire(icon: recipes::CategoryIcon) -> CategoryIcon {
-    match icon {
-        recipes::CategoryIcon::CakeSlice => CategoryIcon::CakeSlice,
-        recipes::CategoryIcon::Cookie => CategoryIcon::Cookie,
-        recipes::CategoryIcon::Citrus => CategoryIcon::Citrus,
-        recipes::CategoryIcon::Croissant => CategoryIcon::Croissant,
-        recipes::CategoryIcon::Layers => CategoryIcon::Layers,
-        recipes::CategoryIcon::Candy => CategoryIcon::Candy,
-        recipes::CategoryIcon::Egg => CategoryIcon::Egg,
-        recipes::CategoryIcon::Milk => CategoryIcon::Milk,
+        recipes::CategoryColour::Green => CategoryColour::Green,
+        recipes::CategoryColour::Blue => CategoryColour::Blue,
+        recipes::CategoryColour::Slate => CategoryColour::Slate,
     }
 }
 

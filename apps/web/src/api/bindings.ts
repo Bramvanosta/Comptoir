@@ -337,14 +337,15 @@ export type Category = {
 	id: string,
 	name: string,
 	colour: CategoryColour,
-	icon: CategoryIcon,
+	/**  The key of an icon of the catalogue of the icons, or `layers`, the icon of a base. */
+	icon: string,
 };
 
 /**  What changes a category: only the fields given change. Its place is changed by moving it. */
 export type CategoryChange = {
 	name?: string,
 	colour?: CategoryColour,
-	icon?: CategoryIcon,
+	icon?: string,
 };
 
 /**  The chip of a category that holds a recipe, with the number of its recipes written (`4`). */
@@ -357,17 +358,14 @@ export type CategoryChip = {
  *  The colour of a category, one of its set, named after the colour: the interface draws it with
  *  the token of the same name (`--hue-gold` for `gold`).
  */
-export type CategoryColour = "amber" | "gold" | "copper" | "rose" | "lavender";
+export type CategoryColour = "amber" | "gold" | "copper" | "rose" | "lavender" | "green" | "blue" | "slate";
 
 /**  What creates a category, which comes last of the order. */
 export type CategoryCreation = {
 	name: string,
 	colour: CategoryColour,
-	icon: CategoryIcon,
+	icon: string,
 };
-
-/**  The icon of a category, one of its set, by its name in Lucide. */
-export type CategoryIcon = "cake-slice" | "cookie" | "citrus" | "croissant" | "layers" | "candy" | "egg" | "milk";
 
 /**  What moves a category to a place of the order: from 1, the first, to the number of categories. */
 export type CategoryMove = {

@@ -20,9 +20,9 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { CATEGORY_COLOUR, CATEGORY_ICON } from "./category-shown.ts";
-import type { Category } from "./listed-recipes.ts";
 import { LONGEST_NAME } from "../typed-lengths.ts";
+import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
+import type { Category } from "./listed-recipes.ts";
 
 /** Which way the keyboard moves a category: one place up, or one place down. */
 export const Step = { Up: -1, Down: 1 } as const;
@@ -65,7 +65,7 @@ function CategoryChoice({
     >
       <Badge
         colour={CATEGORY_COLOUR[category.colour]}
-        icon={CATEGORY_ICON[category.icon]}
+        icon={categoryIcon(category.icon)}
         size={BadgeSize.Small}
       />
       <span className="category-picker-name">{category.name}</span>
