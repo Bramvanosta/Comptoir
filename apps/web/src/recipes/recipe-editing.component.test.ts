@@ -23,7 +23,7 @@ import { aRecipe, type LineQuantity, nudgedTo } from "../testing/recipe-builder.
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
 import { answerNoRecipe } from "../testing/recipes-answered.ts";
-import { roomAcross } from "../testing/geometry.ts";
+import { boxOf, roomAcross } from "../testing/geometry.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tart of the mockup (m1.html, view 3): the core is the test's, in the
@@ -1376,6 +1376,33 @@ test("Recette rc.5, entry 17: minus and plus with Option held ask the core for t
     .getByRole("button", { name: "Diminuer la quantité de Beurre doux" })
     .click({ modifiers: ["Alt"] });
   await expect.poll(() => down.length).toBe(1);
+});
+
+test("Recette rc.5, entry 21: the yield is laid out as macOS lays out a form, each label on the left of its field, Annuler beside Enregistrer, which closes it with nothing sent", async ({
+  page,
+}) => {
+  await openTheTart(page, "yield-beside");
+
+  await yieldChip(page).click();
+  const form = page.getByRole("dialog");
+  for (const name of ["Rendement", "Nom d'une pièce"]) {
+    const [label, control] = await Promise.all([
+      boxOf(form.locator(".ui-label", { hasText: name })),
+      boxOf(field(page, name)),
+    ]);
+    expect(label.x + label.width).toBeLessThan(control.x);
+    expect(Math.abs(label.y - control.y)).toBeLessThan(8);
+  }
+  const [cancel, save] = await Promise.all([
+    boxOf(form.getByRole("button", { name: "Annuler" })),
+    boxOf(form.getByRole("button", { name: "Enregistrer" })),
+  ]);
+  expect(cancel.x).toBeLessThan(save.x);
+  expect(Math.round(cancel.y)).toBe(Math.round(save.y));
+  await keepScreen(page);
+
+  await form.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("Recette rc.5, entry 29: a popover is drawn on the material of the menu, without a border, its radius the menu's", async ({

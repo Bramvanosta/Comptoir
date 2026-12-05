@@ -327,6 +327,7 @@ export const catalog = {
         piece: "Cette recette est dans {{uses}}\u202f: son rendement reste en pièces.",
       },
       save: "Enregistrer",
+      cancel: "Annuler",
       saving: "Enregistrement en cours…",
       loadFailed: "La recette n'a pas pu être chargée.",
       unknown: "Recette introuvable",

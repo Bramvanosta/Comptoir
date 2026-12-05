@@ -312,17 +312,24 @@
   background: var(--hue-slate);
 }
 
-/* The form of the yield, in its popover: the fields one under the other, the button last. */
+/* The form of the yield, in its popover, as macOS lays one out: each label on the left of its
+   field, then Annuler and Enregistrer at the bottom right. */
 .recipe-yield-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-10);
-  width: 260px;
+  row-gap: var(--space-8);
+  width: 300px;
   max-width: 100%;
 }
 
-.recipe-yield-form > .ui-button {
-  justify-self: start;
+.recipe-yield-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-6);
+}
+
+.recipe-yield-actions > * + * {
+  margin-left: var(--space-8);
 }
 
 /* What a change that did not go through says, and that the cost could not be read again. */

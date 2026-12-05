@@ -115,6 +115,7 @@ function YieldOfTheRecipe({
           setIsOpen(false);
           await onChanged(changed);
         }}
+        onCancel={() => setIsOpen(false)}
       />
     </Popover>
   );
