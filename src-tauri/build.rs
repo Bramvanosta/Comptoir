@@ -4,6 +4,8 @@
 #[cfg(feature = "desktop")]
 const COMMANDS: &[&str] = &[
     "about",
+    "read_appearance",
+    "choose_appearance",
     "list_articles",
     "read_article",
     "read_article_uses",

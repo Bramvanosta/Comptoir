@@ -133,6 +133,7 @@ const KINDS_OF_THE_CORE = {
   key_refused: "key_refused",
   provider_unreachable: "provider_unreachable",
   keychain: "keychain",
+  preference_not_kept: "preference_not_kept",
 } as const satisfies {
   readonly [Kind in ErrorKind]: Kind;
 };

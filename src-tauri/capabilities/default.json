@@ -5,6 +5,8 @@
   "windows": ["main"],
   "permissions": [
     "allow-about",
+    "allow-read-appearance",
+    "allow-choose-appearance",
     "allow-list-articles",
     "allow-read-article",
     "allow-read-article-uses",

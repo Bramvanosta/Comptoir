@@ -947,6 +947,16 @@ Claude's calls, 2026-12-04, for CPT-25.25; Bram can reverse each. Where the scre
 - A result of the search carries the colour of its category (`colour` of `SearchResult`): a recipe's badge takes the hue of its category, as everywhere else, which the interface could not read from the result alone.
 - A result chosen gives back its key, what it opens or runs; the frame opens the page of a recipe, of an article, or the list of recipes on a category, or runs the command: Nouvelle recette and Nouvel article or Nouveau fournisseur open their screen on the creation (a state of the navigation, `creationAsked`), Réglages… opens the Réglages, Exporter and Importer call the shell's commands as the menu does.
 
+### The dark appearance
+
+Claude's calls, 2026-12-04, for CPT-25.26; Bram can reverse each.
+
+- The dark values apply on a screen alone (`@media screen and (prefers-color-scheme: dark)`): the printed sheet stays on the light values in a Mac in dark. `color-scheme: light dark` is said by the page (`index.html`), each theme then naming its own.
+- The setting is kept as one word in the file `appearance` of the folder of the data, as `last-update-check` and `last-export.json` are, and applied app-wide at start with `AppHandle::set_theme`, before the window is made, so the window never opens in the other appearance. The ground of the window follows the theme at start and on every `ThemeChanged`.
+- The commands `read_appearance` (the appearance chosen, and whether it may be chosen on this Mac) and `choose_appearance` (applied at once, then kept) are given to the main window until the window Réglages (CPT-25.28) takes them. A choice that cannot be written still applies until the application quits, said by the new kind of error `preference_not_kept`.
+- On macOS 10.13 the setting answers `choosable: false` and whatever was kept is not applied: the window follows the system, which is light there.
+- Every screen is checked by axe and kept in light then in dark by the one function that keeps screens (`checkAndKeepScreenIn`), for the journeys and the component tests alike.
+
 ### The menus and the right click
 
 Claude's calls, 2026-12-04, for CPT-25.27; Bram can reverse each. Where the menus differ from their mockups, the gaps are in the registry (`tickets/25-interface-on-prune-a/gaps.md`, G-25.27-1 to 11), not decided here.

@@ -3,6 +3,7 @@
 //! command beside it, behind the feature `desktop`, only gives it the application's state.
 
 mod about;
+mod appearance;
 mod articles;
 mod assistant;
 mod categories;
@@ -29,6 +30,7 @@ mod suppliers;
 mod unit_prices;
 
 pub use about::{StationSource, about_inner};
+pub use appearance::{choose_appearance_inner, read_appearance_inner};
 pub use articles::{
     change_article_inner, change_article_on_its_page_inner, create_article_inner,
     delete_article_inner, list_articles_inner, list_shown_articles_inner, read_article_inner,
@@ -101,6 +103,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
             about::about,
+            appearance::tauri_commands::read_appearance,
+            appearance::tauri_commands::choose_appearance,
             articles::tauri_commands::list_articles,
             articles::tauri_commands::read_article,
             articles::tauri_commands::read_article_uses,

@@ -15,22 +15,23 @@ use crate::commands::{
     add_purchase_price_inner, add_step_on_its_page_inner, cancel_photo_reading_inner,
     change_article_on_its_page_inner, change_category_inner, change_component_on_its_page_inner,
     change_offer_inner, change_recipe_on_its_page_inner, change_step_on_its_page_inner,
-    change_supplier_inner, check_component_quantity_inner, choose_preferred_offer_inner,
-    correct_purchase_price_inner, create_article_inner, create_category_inner,
-    create_recipe_from_draft_inner, create_recipe_inner, create_supplier_inner,
-    delete_article_inner, delete_offer_inner, delete_recipe_inner, delete_supplier_inner,
-    duplicate_recipe_inner, forgotten_once_created, list_actors_inner, list_categories_inner,
-    list_component_proposals_inner, list_draft_proposals_inner, list_shown_articles_inner,
-    list_shown_changes_inner, list_shown_offers_of_article_inner,
+    change_supplier_inner, check_component_quantity_inner, choose_appearance_inner,
+    choose_preferred_offer_inner, correct_purchase_price_inner, create_article_inner,
+    create_category_inner, create_recipe_from_draft_inner, create_recipe_inner,
+    create_supplier_inner, delete_article_inner, delete_offer_inner, delete_recipe_inner,
+    delete_supplier_inner, duplicate_recipe_inner, forgotten_once_created, list_actors_inner,
+    list_categories_inner, list_component_proposals_inner, list_draft_proposals_inner,
+    list_shown_articles_inner, list_shown_changes_inner, list_shown_offers_of_article_inner,
     list_shown_purchase_prices_of_offer_inner, list_shown_recipes_inner,
     list_shown_suppliers_inner, move_category_inner, move_step_on_its_page_inner,
-    nudge_component_quantity_inner, read_article_on_its_page_inner, read_article_uses_inner,
-    read_assistant_settings_inner, read_expanded_recipe_inner, read_last_export_inner,
-    read_photo_reading_inner, read_reading_photo_inner, read_recipe_cost_on_its_page_inner,
-    read_recipe_on_its_page_inner, read_recipe_uses_inner, read_shown_recipe_sheet_inner,
-    read_sidebar_inner, read_supplier_inner, read_unit_price_of_article_inner,
-    remove_assistant_key_inner, remove_component_inner, remove_purchase_price_inner,
-    remove_step_on_its_page_inner, save_assistant_key_inner, start_photo_reading_inner,
+    nudge_component_quantity_inner, read_appearance_inner, read_article_on_its_page_inner,
+    read_article_uses_inner, read_assistant_settings_inner, read_expanded_recipe_inner,
+    read_last_export_inner, read_photo_reading_inner, read_reading_photo_inner,
+    read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner,
+    read_shown_recipe_sheet_inner, read_sidebar_inner, read_supplier_inner,
+    read_unit_price_of_article_inner, remove_assistant_key_inner, remove_component_inner,
+    remove_purchase_price_inner, remove_step_on_its_page_inner, save_assistant_key_inner,
+    start_photo_reading_inner,
 };
 use crate::commands::{
     enable_menu_items_inner, open_recipe_card_menu_inner, search_everything_inner,
@@ -88,6 +89,15 @@ macro_rules! routes {
 // application's.
 routes! { shell;
     "about" () => answer(about_inner(&shell.database).await);
+    // The page of the journeys has no window whose theme a choice could hold: the appearance is
+    // kept in the folder of the journey's data, as the desktop keeps it.
+    "read_appearance" () => {
+        answer(read_appearance_inner(crate::export::folder_of_the_data(&shell.database), true))
+    };
+    "choose_appearance" (appearance) => {
+        let folder = crate::export::folder_of_the_data(&shell.database);
+        answer(choose_appearance_inner(folder, appearance))
+    };
     "list_articles" (filter) => {
         answer(list_shown_articles_inner(&shell.purchasing.ports(), filter).await)
     };
