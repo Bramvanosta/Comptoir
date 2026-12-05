@@ -1038,3 +1038,13 @@ Claude's calls, 2026-12-05, for CPT-12.2; Bram can reverse each. Nothing of them
 - The history says each value with its first day and its last, the day before the next value (`held_values`), so the screen of CPT-12.4 writes "du 1er sept. au 31 oct." without computing it.
 - One outcome for every refusal of both settings (`WorkSettingOutcome`), each with its field (`date`, `amount`, `hoursPerWeek`, `weeksPerYear`); a second value on a day names the setting and the day.
 - One port for both settings (`WorkSettingRepository`, `WorkSettingReading`) with the methods of each named for it, as the other ports are, so that CPT-12.7 writes one adapter; the use cases share one body for both through a private trait of the application.
+
+### The hourly cost of the workshop in the core
+
+Claude's calls, 2026-12-05, for CPT-12.3; Bram can reverse each. Nothing of them shows on a screen yet: the hourly cost has no command until CPT-12.8 and no screen until CPT-12.9.
+
+- The hourly cost of the workshop on a day (`WorkshopHourlyCost`) is computed by the domain from the charges and the history of the production hours (`workshop_hourly_cost_on`), not stored: it holds its two parts, the fixed charges per month of that day (`total_per_month_on`) and the production hours of the month of that day (`hours_of_a_month`), and the cost per hour, exact and never rounded, so that the operation of CPT-12.8 carries them and the screen of CPT-12.9 writes "1 035 € de charges fixes par mois ÷ 115 h de production" from the same values that give "9,00 €".
+- The two parts are each the value of the day asked: a charge raised or production hours changed from a day count from that day, the days before keeping theirs.
+- Production hours missing on the day make the cost missing, answered as the setting missing (`MissingWorkSetting`, `productionHours`, with its day) rather than a refusal or an error, as the read of a setting answers; no fixed charge on the day is not a missing setting, the cost is then zero per hour. The target hourly rate plays no part.
+- The division by the hours of a month has no refusal: the production hours are above zero by their rules, so the domain states it rather than carrying an outcome no venue can reach.
+- The use case (`read_workshop_hourly_cost`) reads through the two reading ports of CPT-12.1 and CPT-12.2, which share one error type, as the ports of the costs of the recipes do, on the day asked or today at the venue (`StationTime::today`), and answers the day it read with the cost or the setting missing.
