@@ -2,7 +2,8 @@
 //! memory, as the route tests of the TypeScript kept their ports, and Purchasing on SQLite, as the
 //! application composes it; what writes their examples (an offer, a price), and the arguments of
 //! a command read from the JSON a route took; the venue and its settings in memory and on SQLite,
-//! and the settings of the venue of the mockup of Établissement, written through the operations.
+//! and the settings of the venue of the mockup of Établissement, written through the operations;
+//! the channels of a venue and the products sold on them, written through their use cases.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -17,7 +18,7 @@ use comptoir_kernel::testing::FixedStationTime;
 use comptoir_kernel::{Amount, IdGenerator, Quantity, Ratio, TimeZone, Unit};
 use comptoir_lib::adapters::UuidV7Generator;
 use comptoir_lib::commands::{
-    add_fixed_charge_amount_inner, add_step_inner, create_appliance_inner,
+    add_fixed_charge_amount_inner, add_step_inner, create_appliance_inner, create_article_inner,
     create_fixed_charge_inner, create_recipe_inner, read_recipe_inner, set_production_hours_inner,
     set_target_hourly_rate_inner,
 };
@@ -40,6 +41,13 @@ use comptoir_profitability::{
     create_appliance, create_fixed_charge, set_kwh_price, set_production_hours,
     set_target_hourly_rate,
 };
+use comptoir_profitability::{
+    AddPackagingPorts, AddPackagingRequest, ArticleToSell, ArticleTypeToSell, ChangeChannelRequest,
+    Channel, ChannelChange, ChannelPorts, ChannelReading, ChannelWithIdsPorts,
+    CreateChannelRequest, Product, ProductToSell, ProductsToSell, RecipeToSell, Sale, SalePorts,
+    SaleReading, SellProductPorts, SellProductRequest, SetProductVatRateRequest, add_packaging,
+    change_channel, create_channel, sell_product, set_product_vat_rate,
+};
 use comptoir_purchasing::testing::{
     InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing, day,
 };
@@ -47,7 +55,7 @@ use comptoir_purchasing::{
     AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest,
     PurchasePriceRepository, add_offer, add_purchase_price,
 };
-use comptoir_sqlite::{Database, SqliteReadUnit, SqliteWriteUnit};
+use comptoir_sqlite::{Database, SqliteReadUnit, SqliteStores, SqliteWriteUnit};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -492,6 +500,205 @@ pub async fn settings_of_the_venue(database: &Database) -> SettingsOfTheVenue {
             .await
             .expect("the price of the kWh"),
     }
+}
+
+/// The channels a database holds in the order they were created, and the sales on them, those of
+/// each channel in the order of their identifiers, each with its rate of its own and its
+/// packaging, read back outside any unit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChannelsAndSales {
+    pub channels: Vec<Channel>,
+    pub sales: Vec<Sale>,
+}
+
+/// The products Recipes and Purchasing give the sales of these tests, as they keep them.
+struct ProductsGiven(Vec<ProductToSell>);
+
+impl ProductsToSell<SqliteStores> for ProductsGiven {
+    type Error = sqlx::Error;
+
+    async fn find_product_to_sell(
+        &self,
+        _: &mut SqliteStores,
+        product: Product,
+    ) -> Result<Option<ProductToSell>, sqlx::Error> {
+        Ok(self
+            .0
+            .iter()
+            .find(|kept| kept.product() == product)
+            .cloned())
+    }
+}
+
+/// Writes the channels of an example venue and what it sells into `database`, through the use
+/// cases, by the person at its station: Salon de thé at 10 % of VAT, then Marché at 5,5 % with a
+/// flat amount of 0,15 € a piece and a target of 35 %; a tart of 8 parts sold at 6,90 € in the tea
+/// room and at 7,20 € at the market with 10 % of its own and one box a piece, and a lemonade
+/// resold as it is at 3,00 € at the market.
+pub async fn the_channels_and_sales_of_a_venue(database: &Database) {
+    let station = database
+        .kept_station()
+        .await
+        .expect("the station")
+        .expect("a station made");
+    let clock = Arc::new(FixedClock::at(time(NOW)));
+    let recorder = ChangeRecorder::new(clock.clone(), Arc::new(UuidV7Generator), station);
+    let unit = SqliteWriteUnit::new(database.pool().clone(), recorder);
+    let ids = UuidV7Generator;
+    let purchasing = Purchasing::of_the_person_at_the_station(
+        database,
+        station,
+        clock.clone(),
+        Arc::new(UuidV7Generator),
+        Arc::new(FixedStationTime::at(time(NOW), 1)),
+    );
+    let article = async |creation: Value| {
+        let created = create_article_inner(&purchasing.ports().await, arguments(creation)).await;
+        id_of(&created.unwrap_or_else(|e| panic!("the article: {e:?}")).id)
+    };
+    let lemonade = article(json!({
+        "name": "Limonade exemple", "type": "resold_as_it_is", "unit": "piece"
+    }))
+    .await;
+    let a_box =
+        article(json!({ "name": "Boîte exemple", "type": "packaging", "unit": "piece" })).await;
+    let recipes =
+        Recipes::of_the_person_at_the_station(database, station, clock, Arc::new(UuidV7Generator));
+    let creation = json!({
+        "name": "Tartelette exemple",
+        "yield": { "value": "8", "unit": "piece" },
+        "yieldNoun": "parts"
+    });
+    let tart = create_recipe_inner(&recipes.ports(), arguments(creation))
+        .await
+        .unwrap_or_else(|e| panic!("the recipe: {e:?}"));
+    let tart = id_of(&tart.id);
+    let products = ProductsGiven(vec![
+        ProductToSell::Recipe(RecipeToSell {
+            id: tart.into(),
+            name: "Tartelette exemple".to_string(),
+            yield_unit: Unit::Piece,
+        }),
+        ProductToSell::Article(ArticleToSell {
+            id: lemonade.into(),
+            name: "Limonade exemple".to_string(),
+            article_type: ArticleTypeToSell::ResoldAsItIs,
+            unit: Unit::Piece,
+        }),
+        ProductToSell::Article(ArticleToSell {
+            id: a_box.into(),
+            name: "Boîte exemple".to_string(),
+            article_type: ArticleTypeToSell::Packaging,
+            unit: Unit::Piece,
+        }),
+    ]);
+    let mut channels = Vec::new();
+    for (name, change) in [
+        (
+            "Salon de thé",
+            ChannelChange {
+                default_vat_rate: Some(Some(Ratio::of(10, 1))),
+                ..ChannelChange::default()
+            },
+        ),
+        (
+            "Marché",
+            ChannelChange {
+                default_vat_rate: Some(Some(Ratio::of(11, 2))),
+                flat_amount_per_piece: Some(Some(Amount::of_cents(15))),
+                target_margin_rate: Some(Some(Ratio::of(35, 1))),
+                ..ChannelChange::default()
+            },
+        ),
+    ] {
+        let ports = ChannelWithIdsPorts {
+            writes: &unit,
+            ids: &ids,
+        };
+        let request = CreateChannelRequest {
+            name: name.to_string(),
+            actor: Actor::Person,
+        };
+        let created = create_channel(ports, request)
+            .await
+            .expect("the unit")
+            .unwrap_or_else(|refusal| panic!("the channel {name}: {}", refusal.message));
+        let request = ChangeChannelRequest {
+            id: created.id(),
+            change,
+            actor: Actor::Person,
+        };
+        change_channel(ChannelPorts { writes: &unit }, request)
+            .await
+            .expect("the unit")
+            .unwrap_or_else(|refusal| panic!("the settings of {name}: {}", refusal.message));
+        channels.push(created.id());
+    }
+    let (tea_room, market) = (channels[0], channels[1]);
+    let the_tart = Product::Recipe(tart.into());
+    for (channel_id, product, cents) in [
+        (tea_room, the_tart, 690),
+        (market, the_tart, 720),
+        (market, Product::Article(lemonade.into()), 300),
+    ] {
+        let ports = SellProductPorts {
+            writes: &unit,
+            products: &products,
+            ids: &ids,
+        };
+        let request = SellProductRequest {
+            channel_id,
+            product,
+            price: Amount::of_cents(cents),
+            actor: Actor::Person,
+        };
+        sell_product(ports, request)
+            .await
+            .expect("the unit")
+            .unwrap_or_else(|refusal| panic!("the sale: {}", refusal.message));
+    }
+    let request = SetProductVatRateRequest {
+        channel_id: market,
+        product: the_tart,
+        vat_rate: Ratio::of(10, 1),
+        actor: Actor::Person,
+    };
+    set_product_vat_rate(SalePorts { writes: &unit }, request)
+        .await
+        .expect("the unit")
+        .unwrap_or_else(|refusal| panic!("the rate: {}", refusal.message));
+    let ports = AddPackagingPorts {
+        writes: &unit,
+        articles: &products,
+        ids: &ids,
+    };
+    let request = AddPackagingRequest {
+        channel_id: market,
+        product: the_tart,
+        article_id: a_box.into(),
+        quantity_per_piece: Ratio::of(1, 1),
+        actor: Actor::Person,
+    };
+    add_packaging(ports, request)
+        .await
+        .expect("the unit")
+        .unwrap_or_else(|refusal| panic!("the packaging: {}", refusal.message));
+}
+
+/// The channels and the sales `database` holds, read back outside any unit.
+pub async fn channels_and_sales_of(database: &Database) -> ChannelsAndSales {
+    let reading = SqliteReadUnit::new(database.pool().clone());
+    let channels = reading.list_channels().await.expect("the channels");
+    let mut sales = Vec::new();
+    for channel in &channels {
+        let mut on_it = reading
+            .sales_on_channel(channel.id())
+            .await
+            .expect("the sales");
+        on_it.sort_by_key(|sale| Uuid::from(sale.id()));
+        sales.extend(on_it);
+    }
+    ChannelsAndSales { channels, sales }
 }
 
 /// The time of the cases of the venue: 1 December 2026 at 10:00 in Paris, one hour ahead of UTC,

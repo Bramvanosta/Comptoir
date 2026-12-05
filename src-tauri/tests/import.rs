@@ -24,8 +24,8 @@ use comptoir_lib::purchasing::Purchasing;
 use comptoir_sqlite::{Database, ImportError, SchemaObject, SqliteWriteUnit};
 use serde_json::json;
 use support::{
-    NOW, OnSqlite, arguments, settings_of_the_venue, the_settings_of_a_venue, the_systems_zone,
-    venue_making,
+    NOW, OnSqlite, arguments, channels_and_sales_of, settings_of_the_venue,
+    the_channels_and_sales_of_a_venue, the_settings_of_a_venue, the_systems_zone, venue_making,
 };
 use tempfile::TempDir;
 
@@ -447,4 +447,48 @@ async fn cpt_12_7_ac4_the_charges_the_rates_and_the_production_hours_exported_an
 
     assert_eq!(dialogs.refused(), Vec::<String>::new());
     assert_eq!(settings_of_the_venue(&empty.database).await, settings);
+}
+
+/// CPT-13.7 AC4: a station with channels, sales and packaging, exported and imported into an empty
+/// station, reads the same channels in the order they were created, and the same sales, each with
+/// its rate of its own and its packaging.
+#[tokio::test]
+async fn cpt_13_7_ac4_the_channels_the_sales_and_their_packaging_exported_and_imported_read_back_as_they_were()
+ {
+    let elsewhere = TempDir::new().expect("a folder");
+    let exported = OnSqlite::new().await;
+    the_channels_and_sales_of_a_venue(&exported.database).await;
+    let held = channels_and_sales_of(&exported.database).await;
+    let names: Vec<&str> = held
+        .channels
+        .iter()
+        .map(|channel| channel.name().value())
+        .collect();
+    assert_eq!(names, ["Salon de thé", "Marché"]);
+    let packed: usize = held.sales.iter().map(|sale| sale.packaging().len()).sum();
+    let with_a_rate = held.sales.iter().filter(|sale| sale.vat_rate().is_some());
+    assert_eq!((held.sales.len(), with_a_rate.count(), packed), (3, 1, 1));
+    let file = elsewhere.path().join("Comptoir 2026-12-05.comptoir");
+    exported
+        .database
+        .export(&file, &FixedClock::at(time(NOW)), "1.2.3-exemple")
+        .await
+        .expect("the export");
+    let empty = an_empty_station().await;
+    assert_eq!(
+        channels_and_sales_of(&empty.database).await.channels,
+        Vec::new()
+    );
+    let dialogs = DialogsStandIn::answering(Some(file));
+
+    import_from_the_menu(
+        &empty.database,
+        &dialogs,
+        &FixedStationTime::at(time(NOW), 1),
+        venue_making(&the_systems_zone()),
+    )
+    .await;
+
+    assert_eq!(dialogs.refused(), Vec::<String>::new());
+    assert_eq!(channels_and_sales_of(&empty.database).await, held);
 }

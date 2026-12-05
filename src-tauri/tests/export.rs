@@ -368,6 +368,47 @@ async fn cpt_12_7_ac4_the_file_holds_the_charges_their_amounts_the_rates_and_the
     file.close().await.expect("the file closes");
 }
 
+/// CPT-13.7 AC4: the channels, the sales and their packaging travel in the export, each row of
+/// their tables in the file as it is in the database, the position of each channel and of each
+/// packaging with it.
+#[tokio::test]
+async fn cpt_13_7_ac4_the_file_holds_the_channels_the_sales_and_their_packaging() {
+    let data = TempDir::new().expect("a data folder");
+    let database = Database::open(data.path()).await.expect("the database");
+    database
+        .station(&ExampleStation)
+        .await
+        .expect("the station");
+    support::the_channels_and_sales_of_a_venue(&database).await;
+    let elsewhere = TempDir::new().expect("a folder for the export");
+    let destination = elsewhere.path().join("Comptoir 2026-12-05.comptoir");
+    let dialogs = DialogsStandIn::answering(Some(destination.clone()));
+
+    chosen_in_the_menu(&database, &dialogs).await;
+
+    assert_eq!(
+        dialogs.said(),
+        [ExportSaid::Done {
+            destination: destination.clone()
+        }]
+    );
+    let options = SqliteConnectOptions::new()
+        .filename(&destination)
+        .read_only(true);
+    let mut file = SqliteConnection::connect_with(&options)
+        .await
+        .expect("the file opens");
+    for (table, rows) in [("channel", 2), ("sale", 3), ("sale_packaging", 1)] {
+        let statement = format!("SELECT * FROM {table} ORDER BY id");
+        let in_the_file = rows_of(&mut file, &statement).await;
+        let mut in_the_database = database.pool().acquire().await.expect("a connection");
+        let in_the_database = rows_of(&mut in_the_database, &statement).await;
+        assert_eq!(in_the_file.len(), rows, "{table}");
+        assert_eq!(in_the_file, in_the_database, "{table}");
+    }
+    file.close().await.expect("the file closes");
+}
+
 /// Every row a statement reads, each column read as its text.
 async fn rows_of(connection: &mut SqliteConnection, statement: &str) -> Vec<Vec<Option<String>>> {
     use sqlx::Row;
