@@ -129,6 +129,11 @@ fn three_changes() -> Vec<ChangeEntry> {
     ]
 }
 
+/// An actor among the actors, with its count written and the hue of its badge.
+fn counted(actor: Value, count_shown: &str, hue: &str) -> Value {
+    json!({ "actor": actor, "countShown": count_shown, "hue": hue })
+}
+
 /// The person at a station, said as the screen says it.
 fn person_actor(station: &str, said: &str) -> Value {
     json!({
@@ -274,9 +279,11 @@ async fn lists_each_actor_once_with_the_key_that_lists_its_changes_alone() {
 
     assert_eq!(
         actors,
-        Ok(
-            json!({ "actors": [system_actor(), assistant_actor(), person_actor(STATION, "Ce poste")] })
-        )
+        Ok(json!({ "actors": [
+            counted(system_actor(), "1", "grey"),
+            counted(assistant_actor(), "1", "blue"),
+            counted(person_actor(STATION, "Ce poste"), "1", "slate"),
+        ] }))
     );
     for (actor, id) in [
         (system_actor(), 0xe3),
@@ -342,12 +349,66 @@ async fn says_the_person_at_this_station_ce_poste_and_the_person_of_another_autr
     assert_eq!(
         actors,
         Ok(json!({ "actors": [
-            person_actor(other, "Autre poste 0002"),
-            system_actor(),
-            assistant_actor(),
-            person_actor(STATION, "Ce poste"),
+            counted(person_actor(other, "Autre poste 0002"), "1", "slate"),
+            counted(system_actor(), "1", "grey"),
+            counted(assistant_actor(), "1", "blue"),
+            counted(person_actor(STATION, "Ce poste"), "1", "slate"),
         ] }))
     );
+}
+
+/// CPT-25.11 AC1: each actor with the number of its changes written, the person of every station
+/// in `slate`, an assistant in `blue`. Two changes by this station, one by another, three by the
+/// assistant.
+#[tokio::test]
+async fn cpt_25_11_ac1_each_actor_has_its_count_written_and_every_station_the_hue_slate() {
+    let other = "01930000-0000-7000-8000-000000000002";
+    let entries: Vec<ChangeEntry> = [
+        (0xf1, Who::ThisStation),
+        (0xf2, Who::Assistant),
+        (0xf3, Who::OtherStation),
+        (0xf4, Who::Assistant),
+        (0xf5, Who::ThisStation),
+        (0xf6, Who::Assistant),
+    ]
+    .into_iter()
+    .map(|(id, who)| {
+        let entry = a_change_entry()
+            .with_id(entry_id(id))
+            .of_object("article", ARTICLE)
+            .changing([FieldChange::changed(
+                "name",
+                json!("Beurre exemple"),
+                json!("Beurre doux exemple"),
+            )]);
+        match who {
+            Who::ThisStation => entry,
+            Who::OtherStation => entry.on(other_station()),
+            Who::Assistant => entry.by(&assistant()),
+        }
+        .build()
+    })
+    .collect();
+    let journal = InMemory::holding(entries);
+
+    let actors = as_json(list_actors_inner(&journal.ports()).await);
+
+    assert_eq!(
+        actors,
+        Ok(json!({ "actors": [
+            counted(assistant_actor(), "3", "blue"),
+            counted(person_actor(STATION, "Ce poste"), "2", "slate"),
+            counted(person_actor(other, "Autre poste 0002"), "1", "slate"),
+        ] }))
+    );
+}
+
+/// Who records a change of the example of CPT-25.11.
+#[derive(Clone, Copy)]
+enum Who {
+    ThisStation,
+    OtherStation,
+    Assistant,
 }
 
 /// CPT-09.2 AC1 and the route tests of the key of an actor: a mark that is no recording number as
@@ -502,7 +563,7 @@ async fn lists_on_sqlite_the_change_the_person_at_the_station_just_made() {
     );
     assert_eq!(
         actors,
-        Ok(json!({ "actors": [person_actor(&station_id, "Ce poste")] }))
+        Ok(json!({ "actors": [counted(person_actor(&station_id, "Ce poste"), "1", "slate")] }))
     );
 }
 

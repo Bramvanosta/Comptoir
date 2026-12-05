@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type {
   JournalActor,
+  JournalActors,
   JournalQuery,
   ShownJournalChange,
   ShownJournalDay,
@@ -99,13 +100,19 @@ const answerTheChanges = (page: Page, query: JournalQuery, answer: ShownJournalP
 const holdTheChanges = (page: Page, query: JournalQuery, answer: ShownJournalPage) =>
   answerCommandOnceReleased(page, { command: "listChanges", arguments: [query], answer });
 
+/** The actors as the core answers them, each with a count of one written and the hue of its kind. */
+function counted(actors: readonly JournalActor[]): JournalActors {
+  const hueOf = { person: "slate", assistant: "blue", system: "grey" } as const;
+  return { actors: actors.map((actor) => ({ actor, countShown: "1", hue: hueOf[actor.kind] })) };
+}
+
 async function openTheActivity(
   page: Page,
   state: string,
   given: { readonly actors?: readonly JournalActor[]; readonly journal?: ShownJournalPage } = {},
 ): Promise<readonly (readonly [JournalQuery])[]> {
   const { actors = ACTORS_OF_THE_MOCKUP, journal = OF_THE_MOCKUP } = given;
-  answerCommand(page, { command: "listActors", arguments: [], answer: { actors: [...actors] } });
+  answerCommand(page, { command: "listActors", arguments: [], answer: counted(actors) });
   const asked = answerTheChanges(page, EVERY, journal);
   await openScreen(page, { screen: Screen.ActivityList, state });
   return asked;
@@ -490,7 +497,7 @@ test("when the journal cannot be read, the screen says so, and a new try reads i
   answerCommand(page, {
     command: "listActors",
     arguments: [],
-    answer: { actors: [...ACTORS_OF_THE_MOCKUP] },
+    answer: counted(ACTORS_OF_THE_MOCKUP),
   });
   failToReachCommand(page, { command: "listChanges", arguments: [EVERY] });
   await openScreen(page, { screen: Screen.ActivityList, state: "failed" });

@@ -773,3 +773,12 @@ Claude's calls, 2026-12-04, for CPT-25.10; Bram can reverse each.
 - "À compléter" is always answered, `0` for none; whether the sidebar shows it then is the screen's choice (CPT-25.16).
 - A count is a number alone, written as the chips write theirs (`12`), without its noun: the sidebar puts it beside the name of its entry.
 - The read reuses the reads of the lists (the recipes with their material costs, the articles, the suppliers) rather than counting in SQL: the counts are those the lists show, "À compléter" depending on the costs. The interface is to ask it again after each write, from the screens of the sidebar.
+
+### The count of each actor of Activité
+
+Claude's calls, 2026-12-04, for CPT-25.11; Bram can reverse each.
+
+- The count of an actor is the number of its entries in the journal, each a change the page lists, written as a number alone (`5`); the system, one actor on every station, counts its entries on all of them.
+- `JournalActors` gives each actor as `{ actor, countShown, hue }`, the actor as a change says it, rather than adding the count and the hue to `JournalActor`: a change says its actor without a count.
+- The hue of a badge follows the kind of the actor: `slate` for the person of any station (P-20), `blue` for an assistant, `grey` for the system, as the table of the badges of Prune A gives them.
+- The port of the journal answers each actor with its count in the same read (`ActorWithItsEntries`), one `GROUP BY` on SQLite. The Activité page keeps its chips without a count until its screen (CPT-25.22).

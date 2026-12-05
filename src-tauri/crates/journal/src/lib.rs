@@ -9,7 +9,9 @@ mod domain;
 #[cfg(feature = "test-support")]
 pub mod testing;
 
-pub use application::journal_reading::{ChangeJournalReading, EntriesAsked, ValueAsked};
+pub use application::journal_reading::{
+    ActorWithItsEntries, ChangeJournalReading, EntriesAsked, ValueAsked,
+};
 pub use application::list_changes::{
     CHANGES_PER_PAGE, ChangesPage, ListChangesPorts, ListChangesRequest, ListedChange, list_actors,
     list_changes,

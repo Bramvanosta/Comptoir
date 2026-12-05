@@ -52,7 +52,7 @@ function askForPage(chip: string, after?: string): Promise<ShownJournalPage> {
 /** The actors of the journal, the latest to act first; rejects when the core failed. */
 export async function askForActors(): Promise<readonly JournalActor[]> {
   const { actors } = await desktopApi.listActors();
-  return actors;
+  return actors.map(({ actor }) => actor);
 }
 
 /**

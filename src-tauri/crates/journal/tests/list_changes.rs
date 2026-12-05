@@ -14,10 +14,10 @@ use comptoir_journal::testing::{
     at_once,
 };
 use comptoir_journal::{
-    Actor, ActorKey, ActorKeyOutcome, CHANGES_PER_PAGE, ChangeAction, ChangeEntry,
-    ChangeJournalReading, ChangeRecorder, ChangesPage, EntriesAsked, FieldChange, KindNaming,
-    ListChangesPorts, ListChangesRequest, ObjectName, ObjectNaming, ObjectNamings, RecordedEntry,
-    Reference, StationId, ValueAsked, list_actors, list_changes,
+    Actor, ActorKey, ActorKeyOutcome, ActorWithItsEntries, CHANGES_PER_PAGE, ChangeAction,
+    ChangeEntry, ChangeJournalReading, ChangeRecorder, ChangesPage, EntriesAsked, FieldChange,
+    KindNaming, ListChangesPorts, ListChangesRequest, ObjectName, ObjectNaming, ObjectNamings,
+    RecordedEntry, Reference, StationId, ValueAsked, list_actors, list_changes,
 };
 use comptoir_kernel::CalendarDay;
 use comptoir_kernel::testing::FixedStationTime;
@@ -188,7 +188,7 @@ impl ChangeJournalReading for Opened {
         self.unit.entry_values_at(asked).await
     }
 
-    async fn entry_actors(&self) -> Result<Vec<ActorKey>, InMemoryFailure> {
+    async fn entry_actors(&self) -> Result<Vec<ActorWithItsEntries>, InMemoryFailure> {
         self.reads.borrow_mut().actors += 1;
         self.unit.entry_actors().await
     }
@@ -543,7 +543,10 @@ fn ac2_lists_each_actor_once_the_latest_to_act_first_in_one_read_whatever_the_nu
     let actors = at_once(list_actors(&journal)).unwrap_or_else(|e| panic!("{e}"));
 
     assert_eq!(
-        actors,
+        actors
+            .into_iter()
+            .map(|counted| counted.actor)
+            .collect::<Vec<_>>(),
         [
             Who::Assistant.key(),
             Who::Person.key(),
@@ -579,7 +582,10 @@ fn ac2_lists_each_actor_with_the_key_that_filters_by_it() {
 
     let actors = at_once(list_actors(&journal)).unwrap_or_else(|e| panic!("{e}"));
 
-    let keys: Vec<String> = actors.iter().map(ActorKey::to_string).collect();
+    let keys: Vec<String> = actors
+        .iter()
+        .map(|counted| counted.actor.to_string())
+        .collect();
     assert_eq!(
         keys,
         [

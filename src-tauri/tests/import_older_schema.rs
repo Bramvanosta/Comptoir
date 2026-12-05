@@ -292,10 +292,14 @@ async fn ac2_an_export_of_the_first_schema_is_brought_to_the_current_one_and_rea
     assert_eq!(
         actors,
         json!({ "actors": [{
-            "kind": "person",
-            "key": format!("person:{EXPORTED_STATION}"),
-            "station": EXPORTED_STATION,
-            "nameShown": "Ce poste",
+            "actor": {
+                "kind": "person",
+                "key": format!("person:{EXPORTED_STATION}"),
+                "station": EXPORTED_STATION,
+                "nameShown": "Ce poste",
+            },
+            "countShown": "16",
+            "hue": "slate",
         }] })
     );
     assert_eq!(

@@ -49,9 +49,9 @@ pub use costs::{
 };
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, sentence_of};
 pub use journal::{
-    JournalAction, JournalActor, JournalActors, JournalChange, JournalField, JournalNamesShown,
-    JournalObject, JournalObjectName, JournalPage, JournalQuery, JournalSaid, JournalSource,
-    ShownJournalChange, ShownJournalDay, ShownJournalPage,
+    ActorHue, CountedActor, JournalAction, JournalActor, JournalActors, JournalChange,
+    JournalField, JournalNamesShown, JournalObject, JournalObjectName, JournalPage, JournalQuery,
+    JournalSaid, JournalSource, ShownJournalChange, ShownJournalDay, ShownJournalPage,
 };
 pub use offers::{
     CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDifference,

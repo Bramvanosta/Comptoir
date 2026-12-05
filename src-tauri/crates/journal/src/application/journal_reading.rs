@@ -6,6 +6,13 @@ use crate::domain::actor_key::ActorKey;
 use crate::domain::change_entry::RecordedEntry;
 
 /// Which entries are asked, the latest first.
+/// An actor of the journal with the number of the entries it recorded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ActorWithItsEntries {
+    pub actor: ActorKey,
+    pub entry_count: u64,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EntriesAsked<'a> {
     /// At most this many.
@@ -47,7 +54,7 @@ pub trait ChangeJournalReading {
         asked: &[ValueAsked],
     ) -> impl Future<Output = Result<Vec<Option<Value>>, Self::Error>>;
 
-    /// Every actor of the journal once, the one whose latest entry was recorded last first: what
-    /// the journal can be filtered by.
-    fn entry_actors(&self) -> impl Future<Output = Result<Vec<ActorKey>, Self::Error>>;
+    /// Every actor of the journal once, with the number of its entries, the one whose latest entry
+    /// was recorded last first: what the journal can be filtered by.
+    fn entry_actors(&self) -> impl Future<Output = Result<Vec<ActorWithItsEntries>, Self::Error>>;
 }
