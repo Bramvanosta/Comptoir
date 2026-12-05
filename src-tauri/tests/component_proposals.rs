@@ -646,6 +646,7 @@ fn counted(
         station_time: &station.station_time,
         recipes: &recipes,
         ingredient_reading: &ingredients,
+        appliances: &station.appliances,
     };
 
     let answer = at_once(list_component_proposals_inner(

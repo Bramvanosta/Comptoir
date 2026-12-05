@@ -93,8 +93,8 @@ impl KnownToADraft {
 
 /// The articles, the recipes and the categories a draft is matched to: three reads whatever their
 /// number, not one transaction.
-pub async fn known_to_a_draft<P, R, I, E>(
-    ports: &CostsPorts<'_, P, R, I>,
+pub async fn known_to_a_draft<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
 ) -> Result<KnownToADraft, ErrorDto>
 where
     P: ArticleReading<Error = E>,
@@ -159,8 +159,8 @@ pub fn draft_shown(sheet: &SheetAsRead, known: &KnownToADraft) -> RecipeDraft {
 
 /// The draft of the sheet, its names matched to the articles of the station that are not packaging,
 /// to its recipes and to its categories. Three reads whatever their number, not one transaction.
-pub async fn draft_of_a_sheet_inner<P, R, I, E>(
-    ports: &CostsPorts<'_, P, R, I>,
+pub async fn draft_of_a_sheet_inner<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
     sheet: &SheetAsRead,
 ) -> Result<RecipeDraft, ErrorDto>
 where
