@@ -410,12 +410,14 @@ export type ApplianceOfAStep = {
 };
 
 /**
- *  An appliance as Appareils shows it: the appliance, and the recipes that use it said (`Sert dans
- *  5 recettes`, `Ne sert dans aucune recette`).
+ *  An appliance as Appareils shows it: the appliance, the recipes that use it said (`Sert dans
+ *  5 recettes`, `Ne sert dans aucune recette`), and where its utilisation is drawn on a bar of 100,
+ *  as a number of SVG (`60`, `62.5`).
  */
 export type ApplianceOnItsPage = {
 	appliance: ShownAppliance,
 	usesShown: string,
+	utilisationDrawn: string,
 };
 
 /**  What renames an appliance: its name as typed. */
@@ -434,7 +436,8 @@ export type ApplianceTime = {
 
 /**
  *  The screen Appareils as the core writes it, today at the venue: its subtitle (`4 appareils dont
- *  l'énergie se compte à l'étape`), the names without an appliance with their count written, each
+ *  l'énergie se compte à l'étape`), today as a field of a day holds it (`1er déc. 2026`), which
+ *  "À partir du" of a new price of the kWh holds as it opens, the names without an appliance with their count written, each
  *  appliance in the order of their names, the price of the kWh of today, `null` without one, and
  *  the computation of the step of the venue whose energy is highest (`Étape 2 de Flan vanille : 6
  *  kW × 50 min × 60 % × 0,25 € = 0,75 € pour la fournée`), `null` without a price or a step that
@@ -442,6 +445,7 @@ export type ApplianceTime = {
  */
 export type AppliancesOnTheirPage = {
 	subtitle: string,
+	dayShown: string,
 	namesWithoutAnAppliance: ShownNameWithoutAnAppliance[],
 	namesCountShown: string,
 	appliances: ApplianceOnItsPage[],

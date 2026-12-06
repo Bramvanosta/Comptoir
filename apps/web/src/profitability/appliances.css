@@ -1,0 +1,121 @@
+/* Appareils on Prune A (CPT-11.6): the names without an appliance, the appliances and their forms,
+   and the inspector of the price of the kWh. */
+
+/* A name without an appliance in the callout: its text, then its two buttons, 12 points apart,
+   and what a link not done says under them. */
+.appliance-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.appliance-name > .ui-row-text > b {
+  font-size: var(--body-size);
+}
+
+.appliance-name > :not(:first-child) {
+  margin-left: var(--space-12);
+}
+
+.appliance-name > .appliance-refusal {
+  flex-basis: 100%;
+  margin: var(--space-8) 0 0;
+}
+
+/* What a name without an appliance does, 8 points under the names, as the mockup sets it: the
+   paragraphs of a callout have no margin of their own. */
+.ui-callout-body > .appliance-names-said {
+  margin-top: var(--space-8);
+}
+
+/* The bar of a row's utilisation, 112 points wide, and its figure, 40 wide at its end. */
+.appliance-bar {
+  display: block;
+  width: 112px;
+}
+
+.appliance-utilisation {
+  width: 40px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* The form of an appliance in its row: the name, the power, the utilisation and the actions, as
+   Prune A's `FieldGrid` "2fr 1fr 1fr auto" lays them, their controls on one line. */
+.appliance-form {
+  flex: 1;
+  min-width: 0;
+}
+
+.appliance-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-column-gap: var(--space-12);
+  align-items: end;
+}
+
+.appliance-actions {
+  display: flex;
+}
+
+.appliance-actions > :not(:first-child) {
+  margin-left: var(--space-8);
+}
+
+/* A figure typed at the end of its field, as Prune A aligns it. */
+.appliance-figure .ui-input {
+  text-align: right;
+}
+
+/* What the core refused for the whole form, or did not answer. */
+.appliance-refusal {
+  margin: var(--space-10) 0 0;
+  color: var(--bad);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+/* The inspector: "Prix du kWh", then "Comment se compte l'énergie d'une étape", as Prune A's
+   `InspectorSection`s, 24 points apart, a hairline between them. A column is a grid of one column,
+   whose gap Safari 13.1 has. */
+.appliances-inspector {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-24);
+  min-width: 0;
+}
+
+.appliances-inspector-section {
+  min-width: 0;
+}
+
+.appliances-inspector-section + .appliances-inspector-section {
+  padding-top: var(--space-24);
+  border-top: 1px solid var(--line);
+}
+
+/* Prune A's `.pa-isec-text`. */
+.appliances-inspector-text {
+  margin: var(--space-8) 0 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 19px;
+}
+
+/* The new price 16 points under the figure, "Enregistrer" at its end, as Prune A's `Actions`. */
+.kwh-price-form {
+  margin-top: var(--space-16);
+}
+
+.kwh-price-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-12);
+}
+
+/* The computation of a step, 12 points from the texts around it. */
+.appliances-example {
+  margin: var(--space-12) 0;
+}

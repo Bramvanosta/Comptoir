@@ -531,9 +531,6 @@ export const catalog = {
       },
       appliances: {
         title: "Appareils",
-        toCome: "Les appareils",
-        toComeExplanation:
-          "Chaque appareil sera ici, avec sa puissance et son utilisation, qui comptent l'énergie de chaque étape.",
       },
     },
     labour: {
@@ -651,6 +648,68 @@ export const catalog = {
           "Une charge garde au moins un montant. Pour l'arrêter, ajoute 0 € à partir du jour où elle s'arrête ; pour l'effacer, supprime la charge.",
         gone: "Cette charge n'est plus dans la liste.",
       },
+    },
+    // Appareils: the names without an appliance, the appliances and the price of the kWh (CPT-11.6).
+    appliances: {
+      loadFailed: "Les appareils n'ont pas pu être chargés.",
+      unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
+      changeFailed:
+        "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+      newAppliance: "Nouvel appareil",
+      // The names the steps hold that match no appliance.
+      namesWithout: "Nommés dans des étapes, sans appareil",
+      namesWithoutSaid:
+        "Une étape nomme son appareil librement. Un nom qui ne correspond à aucun appareil rend la recette incomplète jusqu'à ce qu'il soit relié ou créé.",
+      link: "Relier à un appareil",
+      create: "Créer cet appareil",
+      linkFailed: "{{name}} n'a pas été relié. {{why}}",
+      // The appliances.
+      title: "Appareils",
+      meta: "la puissance de la plaque signalétique",
+      // The bar of a row, said with the core's figure: `Utilisation 60 %`.
+      utilisationBar: "Utilisation {{utilisation}}",
+      actions: "Actions de {{name}}",
+      edit: "Modifier…",
+      // The form of a new appliance, the last row of the list, and of an appliance changed.
+      name: "Nom",
+      power: "Puissance",
+      powerPlaceholder: "kW",
+      utilisation: "Utilisation",
+      // The utilisation of a new appliance until another is typed, as the core writes 100 %.
+      utilisationGiven: "100\u00a0%",
+      add: "Ajouter",
+      adding: "Ajout en cours…",
+      editing: "Modification de {{name}}",
+      cancel: "Annuler",
+      save: "Enregistrer",
+      saving: "Enregistrement en cours…",
+      nameMissing: "Écris le nom de l'appareil.",
+      nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
+      nameTaken: "Un autre appareil porte déjà ce nom.",
+      powerMissing: "Écris la puissance, comme 6 kW.",
+      powerAmbiguous: "Une virgule avant les décimales, comme 3,5 kW.",
+      powerRefused: "Écris une puissance au-dessus de zéro, comme 6 kW.",
+      utilisationAmbiguous: "Une virgule avant les décimales, comme 62,5 %.",
+      utilisationRefused: "Écris une utilisation au-dessus de 0 et de 100 % au plus, comme 60 %.",
+      gone: "Cet appareil n'est plus dans la liste.",
+      // The inspector: the price of the kWh and how the energy of a step is counted.
+      inspector: "Prix du kWh et énergie d'une étape",
+      kwhPrice: "Prix du kWh",
+      kwhUnit: "le kWh, hors taxes",
+      kwhMissing: "Saisis le prix du kWh pour compter l'énergie des étapes.",
+      from: "À partir du",
+      newPrice: "Nouveau prix",
+      pricePlaceholder: "0,00\u00a0€",
+      dateMissing: "Choisis le jour à partir duquel le prix compte.",
+      dateUnread: "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
+      dateTaken: "Le {{day}} a déjà un prix.",
+      priceMissing: "Écris le prix du kWh, comme 0,25 €.",
+      priceAmbiguous: "Une virgule avant les centimes, comme 0,25 €.",
+      priceRefused: "Écris un prix au-dessus de zéro, comme 0,25 €.",
+      howCounted: "Comment se compte l'énergie d'une étape",
+      formula: "Puissance × durée de l'étape × utilisation × prix du kWh.",
+      utilisationSaid:
+        "L'utilisation dit quelle part du temps l'appareil tire sa pleine puissance : un four chaud ne chauffe pas en continu. Seuls les appareils principaux sont ici ; le reste de l'électricité est dans les charges fixes.",
     },
   },
   purchasing: {

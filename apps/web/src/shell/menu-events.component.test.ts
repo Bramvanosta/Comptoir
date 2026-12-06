@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
 import type { ScreenAction, ShownRecipeSheet, ShownRecipes } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
+import { answerTheAppliancesScreen } from "../testing/appliances-of-the-example.ts";
 import { anArticle } from "../testing/article-builder.ts";
 import { answerTheArticle } from "../testing/article-page-answered.ts";
 import { aCategory } from "../testing/category-builder.ts";
@@ -287,6 +288,7 @@ test("CPT-12.6 AC3: Rentabilité (⌘3), chosen in Présentation from any screen
   page,
 }) => {
   answerTheRecipes(page, WITH_THE_TART);
+  answerTheAppliancesScreen(page);
   await openScreen(page, { screen: Screen.RecipesList, state: "menu-profitability" });
 
   await chooseInTheMenu(page, MenuItem.Profitability);
