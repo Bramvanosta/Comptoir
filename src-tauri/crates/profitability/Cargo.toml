@@ -7,8 +7,9 @@
 # their port; the hourly cost of the workshop on a day, and the use case that reads it through the
 # ports of the charges and the settings; the working time of a recipe with what its bases bring,
 # and its labour cost at the target hourly rate; the energy of a recipe with what its bases bring,
-# and its cost at the price of the kWh. Pure: no shell, no wire format, no I/O, no store and no other context (see
-# tests/dependency_rules.rs); a recipe and an article are given to it in its own words, through
+# and its cost at the price of the kWh; the channels, their name and their settings, and the use
+# cases that create, change and list them through their ports. Pure: no shell, no wire format, no
+# I/O, no store and no other context (see tests/dependency_rules.rs); a recipe and an article are given to it in its own words, through
 # the ports of the recipes and the articles to cost, which the app crate composes from Recipes and
 # Purchasing.
 [package]
@@ -21,8 +22,8 @@ license.workspace = true
 
 [dependencies]
 comptoir-kernel = { workspace = true }
-# The write unit through which the venue, the fixed charges and the settings of the work are
-# written, and the entries of the change journal it records.
+# The write unit through which the venue, the fixed charges, the settings of the work and the
+# channels are written, and the entries of the change journal it records.
 comptoir-journal = { workspace = true }
 uuid = { workspace = true }
 # The values of the fields of an entry of the change journal.
@@ -30,9 +31,9 @@ serde_json = { workspace = true }
 
 [features]
 # The recipes and the articles to cost kept in memory, as Recipes and Purchasing would read them,
-# the builders of the venue, of a fixed charge and of the dated settings of the work, their stores
-# in memory, written through the in-memory write unit of the journal, with the time at the station
-# a test fixes, and the contract suites every adapter of their ports passes: for tests only.
+# the builders of the venue, of a fixed charge, of the dated settings of the work and of a
+# channel, their stores in memory, written through the in-memory write unit of the journal, with
+# the time at the station a test fixes, and the contract suites every adapter of their ports passes: for tests only.
 test-support = ["comptoir-journal/test-support", "comptoir-kernel/test-support"]
 
 [dev-dependencies]
