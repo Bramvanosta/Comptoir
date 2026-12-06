@@ -291,7 +291,7 @@ where
 /// The work of the unit that sells: the channel, then the product, then whether it may be sold,
 /// then whether each article of its packaging may pack it, then the sale kept unless the product
 /// is sold there already.
-async fn sell_in_a_unit<S, P>(
+pub(super) async fn sell_in_a_unit<S, P>(
     stores: &mut S,
     products: &P,
     sale: &Sale,

@@ -340,8 +340,10 @@ where
 }
 
 /// Makes a copy of the recipe that has the identifier, with its category, its yield, its
-/// components and its steps, each creation journaled with the actor of the ports, then reads the
-/// copy as `read_recipe_inner` reads it.
+/// components and its steps, sold wherever the original is at the same prices, with the same VAT
+/// rates of its own and the same packaging (Q-1107), each creation journaled with the actor of the
+/// ports, then reads the copy as `read_recipe_inner` reads it. Sales not copied are a failure of
+/// the stores, as only a store kept corrupted meets them: the operation keeps its refusals.
 pub async fn duplicate_recipe_inner<U, I, R, S, A, C, E>(
     ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     id: Uuid,
@@ -349,6 +351,7 @@ pub async fn duplicate_recipe_inner<U, I, R, S, A, C, E>(
 where
     U: RecipesUnit<E>,
     S: RecipeAndWhatItHoldsReading<Error = E>,
+    C: RecipeSales<U::Stores, Error = E>,
     E: Display,
 {
     let request = DuplicateRecipeRequest {
@@ -357,6 +360,7 @@ where
     };
     let duplicate_ports = DuplicateRecipePorts {
         writes: ports.unit,
+        sales: ports.sales,
         ids: ports.ids,
     };
     let duplicated = duplicate_recipe(duplicate_ports, request)
@@ -366,6 +370,7 @@ where
         DuplicateRecipeOutcome::UnknownRecipe => ErrorDto::UnknownRecipe {
             message: sentence_of(&refusal.message),
         },
+        DuplicateRecipeOutcome::SalesNotCopied => ErrorDto::database(&refusal.message),
     })?;
     // The copy is answered with the names of its ingredients: it is read as a recipe is read.
     read_recipe_inner(ports, copy.id().into()).await
