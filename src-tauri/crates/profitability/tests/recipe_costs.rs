@@ -134,33 +134,34 @@ fn the_example_set() -> InMemoryCostsToRead {
 }
 
 #[test]
-fn cpt_08_2_ac1_reads_the_cost_of_the_tart_of_the_example_data_the_citron_vert_without_an_offer_left_out_of_the_total_and_named_with_its_reason()
+fn cpt_08_2_ac1_reads_the_cost_of_the_entremets_of_the_example_data_the_puree_de_framboise_without_an_offer_left_out_of_the_total_and_named_with_its_reason()
  {
+    // Since CPT-14.9 the tart is complete: the entremets has taken its role.
     let kept = the_example_set();
-    let tart = "Tartelette citron meringuée";
-    let tart_id = RecipeId::from(id_of_example(tart));
+    let entremets = "Entremets framboise pistache";
+    let entremets_id = RecipeId::from(id_of_example(entremets));
 
-    let read = at_once(read_recipe_cost(kept.ports(), tart_id));
+    let read = at_once(read_recipe_cost(kept.ports(), entremets_id));
 
     let cost = read
         .expect("in memory, nothing fails")
-        .expect("the tart is found");
-    assert_eq!(cost.recipe_id, tart_id);
+        .expect("the entremets is found");
+    assert_eq!(cost.recipe_id, entremets_id);
     assert_eq!(
         cost.missing,
         vec![MissingItem {
             article: NamedToCost {
-                id: ArticleId::from(id_of_example("Citron vert")),
-                name: "Citron vert".to_string(),
+                id: ArticleId::from(id_of_example("Purée de framboise")),
+                name: "Purée de framboise".to_string(),
             },
             reason: MissingItemReason::NoOffer,
             paths: vec![vec![NamedToCost {
-                id: tart_id,
-                name: tart.to_string(),
+                id: entremets_id,
+                name: entremets.to_string(),
             }]],
         }]
     );
-    assert_eq!(cost.total.rounded_to_cents().to_string(), "920");
+    assert_eq!(cost.total.rounded_to_cents().to_string(), "1880");
 }
 
 #[test]
@@ -232,7 +233,7 @@ fn cpt_08_2_ac3_reads_the_missing_conversion_of_a_quantity_in_pieces_of_an_artic
 }
 
 #[test]
-fn cpt_08_2_ac4_reads_every_recipe_of_the_example_data_none_incomplete_but_the_tart() {
+fn cpt_08_2_ac4_reads_every_recipe_of_the_example_data_none_incomplete_but_the_entremets() {
     let kept = the_example_set();
 
     let every = at_once(list_recipe_costs(kept.ports())).expect("in memory, nothing fails");
@@ -247,7 +248,7 @@ fn cpt_08_2_ac4_reads_every_recipe_of_the_example_data_none_incomplete_but_the_t
         .collect();
     assert_eq!(
         incomplete,
-        vec![id_of_example("Tartelette citron meringuée")]
+        vec![id_of_example("Entremets framboise pistache")]
     );
 }
 

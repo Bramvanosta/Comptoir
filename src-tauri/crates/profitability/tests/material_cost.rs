@@ -601,16 +601,9 @@ fn cpt_08_1_ac1_to_ac3_costs_each_recipe_of_the_example_data_as_its_reference_ca
     }
 }
 
-#[test]
-fn cpt_08_1_ac1_costs_the_tart_three_recipes_and_two_ingredients_one_of_them_without_a_price_9_20_euros_for_the_batch_and_0_77_euros_per_piece()
- {
-    let tart = cost_named(
-        "Tartelette citron meringuée",
-        &costs_of_the_set(&example_set_to_cost(None)),
-    );
-
-    let kinds: Vec<(bool, bool)> = tart
-        .lines
+/// For each line of a cost: whether it is a nested recipe, and whether it is priced.
+fn kinds_of(cost: &MaterialCost) -> Vec<(bool, bool)> {
+    cost.lines
         .iter()
         .map(|line| {
             (
@@ -618,21 +611,60 @@ fn cpt_08_1_ac1_costs_the_tart_three_recipes_and_two_ingredients_one_of_them_wit
                 line.line_cost().is_ok(),
             )
         })
-        .collect();
+        .collect()
+}
+
+#[test]
+fn cpt_08_1_ac1_and_cpt_14_9_ac1_costs_the_tart_three_recipes_and_two_ingredients_each_priced_9_5976_euros_for_the_batch_and_0_80_euros_per_piece()
+ {
+    // Since CPT-14.9 the citron vert has an offer, 2,00 € / kg: the tart is complete.
+    let tart = cost_named(
+        "Tartelette citron meringuée",
+        &costs_of_the_set(&example_set_to_cost(None)),
+    );
+
     // (a nested recipe, priced) for each line.
     assert_eq!(
-        kinds,
+        kinds_of(&tart),
         [
             (true, true),
             (true, true),
             (true, true),
             (false, true),
-            (false, false)
+            (false, true)
         ]
     );
-    assert_eq!(shown(&tart.total), "9,20 €");
+    assert_eq!(tart.total, Amount::of_euros(Ratio::of(95_976, 10_000)));
+    assert_eq!(shown(&tart.total), "9,60 €");
     assert_eq!(tart.per_unit.unit(), Unit::Piece);
-    assert_eq!(shown(tart.per_unit.amount()), "0,77 €");
+    assert_eq!(shown(tart.per_unit.amount()), "0,80 €");
+}
+
+#[test]
+fn cpt_08_1_ac1_and_cpt_14_9_ac4_costs_the_entremets_with_its_puree_de_framboise_without_a_price_at_least_18_80_euros_for_the_batch_and_9_40_euros_per_piece()
+ {
+    // The entremets has taken the role of the tart as the recipe whose cost is incomplete.
+    let entremets = cost_named(
+        "Entremets framboise pistache",
+        &costs_of_the_set(&example_set_to_cost(None)),
+    );
+
+    let unpriced: Vec<&str> = entremets
+        .missing
+        .iter()
+        .map(|missing| missing.article.name.as_str())
+        .collect();
+    assert_eq!(unpriced, ["Purée de framboise"]);
+    let kinds = kinds_of(&entremets);
+    assert_eq!(
+        kinds.iter().filter(|(_, priced)| !priced).count(),
+        1,
+        "{kinds:?}"
+    );
+    assert_eq!(kinds.last(), Some(&(false, false)));
+    assert_eq!(shown(&entremets.total), "18,80 €");
+    assert_eq!(entremets.per_unit.unit(), Unit::Piece);
+    assert_eq!(shown(entremets.per_unit.amount()), "9,40 €");
 }
 
 #[test]
