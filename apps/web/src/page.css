@@ -35,9 +35,13 @@ a {
 }
 
 /* What assistive technology reads and the eye does not see: the title of a page whose field shows
-   it to the eye. */
+   it to the eye. It is placed at the top of what holds it, not where the flow would put it: at the
+   foot of a long page, it would stretch the document under the window, which would then scroll as
+   a whole (rc.6). */
 .visually-hidden {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   margin: -1px;

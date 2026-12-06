@@ -2019,3 +2019,28 @@ test("Recette rc.5 J: toute variante chosen on a line that asked a variant is se
   await expect.poll(() => chosen.length).toBe(1);
   await expect(askedOn(page, GANACHE)).toHaveText("toute variante");
 });
+
+test("Recette rc.6: a long recipe, scrolled to its end, never stretches the document under the window, so the window never scrolls as a whole past the page", async ({
+  page,
+}) => {
+  const components = Array.from({ length: 5 }, (_, round) =>
+    FULL_TART.components.map((line) => ({ ...line, id: `${line.id.slice(0, -1)}${round}` })),
+  ).flat();
+  await openTheFullTart(page, "long-recipe", {
+    ...THE_FULL_TART,
+    recipe: { ...FULL_TART, components, componentsShown: "25" },
+  });
+  const main = page.locator(".ui-main");
+  await expect(lines(page)).toHaveCount(25);
+  await main.evaluate((column) => {
+    column.scrollTop = column.scrollHeight;
+  });
+  await main.hover();
+  await page.mouse.wheel(0, 3000);
+
+  const document_ = await page.evaluate(() => {
+    const root = document.scrollingElement ?? document.documentElement;
+    return { height: root.scrollHeight, scrolled: root.scrollTop };
+  });
+  expect(document_).toEqual({ height: page.viewportSize()?.height, scrolled: 0 });
+});

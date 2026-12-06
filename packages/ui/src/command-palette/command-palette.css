@@ -160,9 +160,12 @@
   margin-left: var(--space-16);
 }
 
-/* Said to assistive technology alone: the palette shows the results. */
+/* Said to assistive technology alone: the palette shows the results. At the top of what holds it,
+   as every text said to assistive technology alone. */
 .ui-palette-status {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   margin: 0;

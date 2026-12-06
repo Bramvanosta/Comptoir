@@ -125,9 +125,12 @@
   font-weight: 600;
 }
 
-/* Said to assistive technology alone: the screen shows the list. */
+/* Said to assistive technology alone: the screen shows the list. At the top of what holds it, so
+   that at the foot of a long page it never stretches the document under the window. */
 .ui-proposal-status {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
