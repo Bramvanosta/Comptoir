@@ -19,11 +19,11 @@ use comptoir_recipes::{
     CategoryId, ChangeComponentOutcome, ChangeComponentPorts, ChangeComponentRequest,
     ChangeRecipeOutcome, ChangeRecipePorts, ChangeRecipeRequest, ChangedComponent, ComponentChange,
     ComponentField, ComponentId, ComponentRead, ComponentWithIngredient, CreateRecipeOutcome,
-    CreateRecipePorts, CreateRecipeRequest, Ingredient, ListedRecipe, ReadRecipeOutcome,
+    CreateRecipePorts, CreateRecipeRequest, Ingredient, ListedRecipe, OfferId, ReadRecipeOutcome,
     ReadRecipePorts, Recipe, RecipeChange, RecipeChanging, RecipeField, RecipeId,
     RecipeWithComponents, RemoveComponentOutcome, RemoveComponentPorts, RemoveComponentRequest,
-    YieldDescription, add_component, change_component, change_recipe, create_recipe, list_recipes,
-    read_recipe, remove_component,
+    VariantId, YieldDescription, add_component, change_component, change_recipe, create_recipe,
+    list_recipes, read_recipe, remove_component,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -56,6 +56,26 @@ fn tart_id() -> RecipeId {
 
 fn cream_id() -> RecipeId {
     id(0xe2).into()
+}
+
+/// An offer of the example flour.
+fn offer_of_the_flour() -> OfferId {
+    id(0xd1).into()
+}
+
+/// An offer of the example butter, none of the flour.
+fn offer_of_the_butter() -> OfferId {
+    id(0xd2).into()
+}
+
+/// A variant of the example flour.
+fn variant_of_the_flour() -> VariantId {
+    id(0xd3).into()
+}
+
+/// A variant of the example butter, none of the flour.
+fn variant_of_the_butter() -> VariantId {
+    id(0xd4).into()
 }
 
 /// An identifier nothing has, of any kind.
@@ -145,8 +165,8 @@ fn article(id: ArticleId, name: &str, r#type: ArticleType, unit: Unit) -> Articl
 }
 
 /// The ports over stores kept in memory, the recipes and the change journal written as one unit.
-/// Purchasing has the example flour and the example butter, dosed in grams, an example box, which
-/// is packaging, and an example jam, resold as it is. The recipes given are kept as they are; what
+/// Purchasing has the example flour and the example butter, dosed in grams, each with an offer and
+/// a variant, an example box, which is packaging, and an example jam, resold as it is. The recipes given are kept as they are; what
 /// the use cases create gets the identifiers 91 and 92, and the entries 1, 2 and so on.
 struct Given {
     unit: InMemoryWriteUnit<InMemoryRecipes>,
@@ -183,7 +203,11 @@ impl Given {
                 "Confiture exemple",
                 ArticleType::ResoldAsItIs,
                 Unit::Gram,
-            ));
+            ))
+            .holding_offer(flour_id(), offer_of_the_flour())
+            .holding_offer(butter_id(), offer_of_the_butter())
+            .holding_variant(flour_id(), variant_of_the_flour())
+            .holding_variant(butter_id(), variant_of_the_butter());
         Self {
             unit: InMemoryWriteUnit::new(stores, recorder),
             ingredients,
@@ -338,6 +362,8 @@ fn of_flour() -> AddComponentRequest {
         quantity: grams(200),
         note: None,
         loss: None,
+        offer_id: None,
+        variant_id: None,
         actor: an_actor(),
     }
 }
@@ -1142,6 +1168,177 @@ fn adds_after_the_last_component_left_at_a_position_no_component_has_once_one_in
         .map(|read| (read.component().id(), read.component().position()))
         .collect();
     assert_eq!(positions, [(first(), 2), (third(), 7), (new().into(), 8)]);
+}
+
+#[test]
+fn adds_an_ingredient_pinned_on_an_offer_of_its_article_and_journals_its_creation_with_the_offer_in_one_entry()
+ {
+    let given = Given::with(&[the_tart()]);
+
+    let result = given.add(AddComponentRequest {
+        offer_id: Some(offer_of_the_flour()),
+        ..of_flour()
+    });
+
+    let added = a_component()
+        .with_id(new().into())
+        .measuring(grams(200))
+        .pinned_on(offer_of_the_flour())
+        .at(1)
+        .build();
+    assert_eq!(
+        result,
+        Ok(ComponentWithIngredient {
+            component: added.clone(),
+            ingredient: flour(),
+        })
+    );
+    let read: Vec<_> = given
+        .components_read(tart_id())
+        .iter()
+        .map(|read| read.component().clone())
+        .collect();
+    assert_eq!(read, [added]);
+    assert_eq!(
+        given.journaled(),
+        [entry(
+            "recipe-component",
+            new(),
+            ChangeAction::Created,
+            vec![
+                FieldChange::created("recipeId", json!(tart_id().to_string())),
+                FieldChange::created("articleId", json!(flour_id().to_string())),
+                FieldChange::created("nestedRecipeId", Value::Null),
+                FieldChange::created("quantity", grams_kept("200")),
+                FieldChange::created("note", Value::Null),
+                FieldChange::created("loss", Value::Null),
+                FieldChange::created("offerId", json!(offer_of_the_flour().to_string())),
+                FieldChange::created("position", json!(1)),
+            ],
+        )]
+    );
+}
+
+#[test]
+fn adds_an_ingredient_asking_for_a_variant_of_its_article_and_journals_its_creation_with_the_variant_in_one_entry()
+ {
+    let given = Given::with(&[the_tart()]);
+
+    let result = given.add(AddComponentRequest {
+        variant_id: Some(variant_of_the_flour()),
+        ..of_flour()
+    });
+
+    let added = a_component()
+        .with_id(new().into())
+        .measuring(grams(200))
+        .asking_for(variant_of_the_flour())
+        .at(1)
+        .build();
+    assert_eq!(
+        result,
+        Ok(ComponentWithIngredient {
+            component: added.clone(),
+            ingredient: flour(),
+        })
+    );
+    let read: Vec<_> = given
+        .components_read(tart_id())
+        .iter()
+        .map(|read| read.component().clone())
+        .collect();
+    assert_eq!(read, [added]);
+    assert_eq!(
+        given.journaled(),
+        [entry(
+            "recipe-component",
+            new(),
+            ChangeAction::Created,
+            vec![
+                FieldChange::created("recipeId", json!(tart_id().to_string())),
+                FieldChange::created("articleId", json!(flour_id().to_string())),
+                FieldChange::created("nestedRecipeId", Value::Null),
+                FieldChange::created("quantity", grams_kept("200")),
+                FieldChange::created("note", Value::Null),
+                FieldChange::created("loss", Value::Null),
+                FieldChange::created("variantId", json!(variant_of_the_flour().to_string())),
+                FieldChange::created("position", json!(1)),
+            ],
+        )]
+    );
+}
+
+#[test]
+fn refuses_to_add_an_ingredient_pinned_on_an_offer_or_asking_for_a_variant_its_article_does_not_have_or_a_variant_beside_an_offer_and_keeps_and_journals_nothing()
+ {
+    let cases = [
+        (
+            AddComponentRequest {
+                offer_id: Some(offer_of_the_butter()),
+                ..of_flour()
+            },
+            AddComponentOutcome::UnknownOffer,
+            format!(
+                "the article of the ingredient has no offer {}",
+                offer_of_the_butter()
+            ),
+        ),
+        (
+            AddComponentRequest {
+                offer_id: Some(unknown().into()),
+                ..of_flour()
+            },
+            AddComponentOutcome::UnknownOffer,
+            format!("the article of the ingredient has no offer {}", unknown()),
+        ),
+        (
+            AddComponentRequest {
+                variant_id: Some(variant_of_the_butter()),
+                ..of_flour()
+            },
+            AddComponentOutcome::UnknownVariant,
+            format!(
+                "the article of the ingredient has no variant {}",
+                variant_of_the_butter()
+            ),
+        ),
+        (
+            AddComponentRequest {
+                variant_id: Some(unknown().into()),
+                ..of_flour()
+            },
+            AddComponentOutcome::UnknownVariant,
+            format!("the article of the ingredient has no variant {}", unknown()),
+        ),
+        (
+            AddComponentRequest {
+                offer_id: Some(offer_of_the_flour()),
+                variant_id: Some(variant_of_the_flour()),
+                ..of_flour()
+            },
+            AddComponentOutcome::InvalidVariant,
+            comptoir_recipes::VARIANT_BESIDE_AN_OFFER.to_string(),
+        ),
+    ];
+    for (request, outcome, message) in cases {
+        let given = Given::with(&[the_tart()]);
+
+        assert_eq!(given.add(request), Err(Refusal { outcome, message }));
+        assert_eq!(given.components_read(tart_id()), []);
+        assert_eq!(given.journaled(), []);
+    }
+    assert_eq!(
+        AddComponentOutcome::UnknownOffer.field(),
+        Some(ComponentField::Offer)
+    );
+    assert_eq!(
+        AddComponentOutcome::UnknownVariant.field(),
+        Some(ComponentField::Variant)
+    );
+    assert_eq!(
+        AddComponentOutcome::InvalidVariant.field(),
+        Some(ComponentField::Variant)
+    );
 }
 
 // Changing a component.

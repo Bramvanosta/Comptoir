@@ -19,7 +19,6 @@ import {
   useEffect,
   useId,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -154,7 +153,10 @@ function IconChoices({
           </span>
         );
       })}
-      {every}
+      {/* The button of the whole catalogue, in a cell of its own as the icons are, centred in it. */}
+      <span className="category-creation-option" data-every="">
+        {every}
+      </span>
     </fieldset>
   );
 }
@@ -203,18 +205,7 @@ export function CategoryCreation({
   );
   const [isCatalogueOpen, setIsCatalogueOpen] = useState(false);
   const offered = iconsInTheRow(useIconsOffered(typed.name), chosenInTheCatalogue);
-  // The icons the catalogue answered, by key, for the name of the one chosen in it.
-  const answered = useRef(new Map<string, IconChoice>());
-  const searchOfTheName = useMemo(() => {
-    const search = searchOfAnObject(typed.name);
-    return async (text: string): Promise<readonly IconChoice[]> => {
-      const icons = await search(text);
-      for (const icon of icons) {
-        answered.current.set(icon.key, icon);
-      }
-      return icons;
-    };
-  }, [typed.name]);
+  const searchOfTheName = useMemo(() => searchOfAnObject(typed.name), [typed.name]);
   // The icon chosen by hand, while it is offered; the first offered otherwise, the one the name
   // suggests.
   const icon =
@@ -222,8 +213,8 @@ export function CategoryCreation({
       ? typed.icon
       : (offered[0]?.key ?? "tartelette");
 
-  function chooseInTheCatalogue(key: CategoryIcon): void {
-    setChosenInTheCatalogue(answered.current.get(key));
+  function chooseInTheCatalogue(key: CategoryIcon, chosen: IconChoice): void {
+    setChosenInTheCatalogue(chosen);
     setTyped((before) => ({ ...before, icon: key }));
     setIsCatalogueOpen(false);
   }
@@ -302,6 +293,8 @@ export function CategoryCreation({
                     onChoose={chooseInTheCatalogue}
                     current={icon}
                     look={IconSearchLook.Compact}
+                    byGroups
+                    groupsLabel={t("icons.groups")}
                     nothingFound={t("icons.nothingFound")}
                   />
                 </div>

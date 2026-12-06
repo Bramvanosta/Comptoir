@@ -345,6 +345,8 @@ fn ac3_names_a_price_an_offer_and_a_component_by_the_names_their_article_supplie
             quantity: Quantity::of(250, Unit::Gram),
             note: None,
             loss: None,
+            offer_id: None,
+            variant_id: None,
             actor: person(),
         },
     )));

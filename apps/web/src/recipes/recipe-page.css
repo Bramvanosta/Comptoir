@@ -339,6 +339,29 @@
   background: var(--hue-slate);
 }
 
+/* The button of the whole catalogue, the last cell of the row: 24 as the icons, its three dots
+   centred in it on the ground of a control, as the mockup draws "…". */
+.category-creation-option[data-every] > * {
+  display: grid;
+  place-items: center;
+}
+
+.category-creation-option[data-every] .ui-button[data-square] {
+  box-sizing: border-box;
+  justify-content: center;
+  width: 24px;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--radius-6);
+  background: var(--track-on-soft);
+  color: var(--menu-fg);
+}
+
+.category-creation-option[data-every] .ui-button > svg {
+  margin: 0;
+}
+
 /* The form of the yield, in its popover, as macOS lays one out: each label on the left of its
    field, then Annuler and Enregistrer at the bottom right. */
 .recipe-yield-form {

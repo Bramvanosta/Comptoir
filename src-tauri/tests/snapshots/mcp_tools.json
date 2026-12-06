@@ -26,7 +26,7 @@
         "readOnlyHint": false,
         "title": "Add a component to a recipe"
       },
-      "description": "Adds a component after those of a recipe: an ingredient (`articleId`, an article that is no packaging) or a nested recipe (`nestedRecipeId`, which may not contain the recipe), its quantity whose value is a decimal text, a note, and for an ingredient the percentage lost in its preparation. Answers the component. Kept in the change journal with your name.",
+      "description": "Adds a component after those of a recipe: an ingredient (`articleId`, an article that is no packaging) or a nested recipe (`nestedRecipeId`, which may not contain the recipe), its quantity whose value is a decimal text, a note, and for an ingredient the percentage lost in its preparation, the offer of its article it is pinned on and costed at alone (`offerId`, absent for the preferred offer) or the variant of its article it asks for, costed at the preferred offer of that variant (`variantId`, absent for any variant), not both. Answers the component. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "QuantityInput": {
@@ -80,12 +80,22 @@
             "description": "A note of at most 120 characters.",
             "type": "string"
           },
+          "offerId": {
+            "description": "The identifier of the offer of its article the ingredient is pinned on, as `read_article` gives it, costed at that offer alone in place of the preferred one; never beside `variantId`, never for a nested recipe.",
+            "format": "uuid",
+            "type": "string"
+          },
           "quantity": {
             "$ref": "#/$defs/QuantityInput",
             "description": "How much goes into the recipe, above zero: in the dimension of the article's unit, or of the nested recipe's yield."
           },
           "recipeId": {
             "description": "The identifier of the recipe the component is added to, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "variantId": {
+            "description": "The identifier of the variant of its article the ingredient asks for, as `read_article` gives it, costed at the preferred offer of that variant; never beside `offerId`, never for a nested recipe.",
             "format": "uuid",
             "type": "string"
           }

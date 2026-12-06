@@ -353,6 +353,8 @@ fn cpt_07_3_ac4_a_component_with_a_loss_of_100_percent_is_refused_naming_the_rul
             quantity: grams(80),
             note: None,
             loss: Some(percent(100, 1)),
+            offer_id: None,
+            variant_id: None,
         })
         .expect_err("a refusal");
 

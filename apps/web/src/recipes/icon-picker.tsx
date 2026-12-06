@@ -67,10 +67,11 @@ export type IconPickerProps = {
 };
 
 /**
- * The badge of a recipe or an article, which opens the grid of the catalogue under its title: a
- * field whose text the core searches, the object's name while nothing is typed, and the icons it
- * proposes in the compact grid of the emoji picker of macOS, scrolled, each named under the
- * pointer, the object's own marked and highlighted. A
+ * The badge of a recipe or an article, which opens the grid of the catalogue, named by its title
+ * but showing none, as the mockup draws it: a field whose text the core searches, and the compact
+ * grid of the emoji picker of macOS, the whole catalogue by its groups while nothing is typed with
+ * the bar of the groups under it, the icons the core answers once something is, each named under
+ * the pointer, the object's own marked and highlighted. A
  * click on an icon, or Return on the one highlighted, writes it through the core and closes the
  * popover, the focus back on the badge; a refusal is said in the popover, which stays open.
  */
@@ -119,10 +120,6 @@ export function IconPicker({
       open={isOpen}
       onOpenChange={openOrClose}
     >
-      {/* The dialog is named by it already: shown to the eye alone. */}
-      <p className="icon-picker-title" aria-hidden="true">
-        {title}
-      </p>
       <div className="icon-picker-grid">
         <IconSearch
           label={t("icons.search")}
@@ -131,6 +128,8 @@ export function IconPicker({
           onChoose={(key) => void choose(key)}
           current={icon}
           look={IconSearchLook.Compact}
+          byGroups
+          groupsLabel={t("icons.groups")}
           nothingFound={t("icons.nothingFound")}
         />
       </div>

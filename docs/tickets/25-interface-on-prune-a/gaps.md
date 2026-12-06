@@ -833,3 +833,21 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 - Followed: The faint colour does not hold the contrast of a text on the surface, and a target is 24 high (WCAG 2.5.8); the list grows in place, as the section shows the rest.
 - Mockup: assets/rc5/Prix-historique-4.png
 - Built: evidence/rc5/article-prices-history-tooltip-light-1280.png
+
+## Acceptance of 0.1.0-rc.6
+
+The mockup of the popover of an icon is the pane "Après" of the section "Icône de la recette" of the mockup of the popovers of 0.1.0-rc.5 (artifact "Comptoir, popovers à la manière de macOS"), which no file of the repository holds.
+
+### G-rc6-1
+- Ticket: Recette rc.6, the icon picker by groups
+- Gap: The mockup notes that for a category the icons the name suggests come first in the catalogue; the catalogue that "…" opens shows the groups alone, and the icons of the name stay in the row of seven of the form, beside "…".
+- Followed: One grid of the catalogue, the same for a recipe, an article and a category, as the emoji picker of macOS has; the suggestions of the name are already the row the form offers.
+- Mockup: artifact "Comptoir, popovers à la manière de macOS", section "Icône de la recette", pane "Après"
+- Built: evidence/rc6/recipe-editing-category-catalogue-light-1280.png
+
+### G-rc6-2
+- Ticket: Recette rc.6, the icon picker by groups
+- Gap: The mockup draws the grid while nothing is typed; once a text is typed, the grid built shows the icons the core finds, in the order of the search, without the names of the groups and without the bar of the groups, which the mockup does not draw.
+- Followed: The emoji picker of macOS answers a search in one list without its groups.
+- Mockup: artifact "Comptoir, popovers à la manière de macOS", section "Icône de la recette", pane "Après"
+- Built: evidence/rc6/recipe-editing-icon-groups-light-1280.png

@@ -514,7 +514,8 @@ export type Component = IngredientComponent | RecipeComponent;
  *  What adds a component to a recipe, after those it has, as a person typed it: an ingredient by
  *  `articleId` or a nested recipe by `recipeId`, exactly one of the two, its quantity a decimal
  *  text in a unit, its note, and a loss, a decimal text in percent, for an ingredient only, none
- *  when blank.
+ *  when blank. `offerId` pins an ingredient on an offer of its article and `variantId` asks for a
+ *  variant of it, never both, never for a nested recipe; absent, the preferred offer counts.
  */
 export type ComponentAddition = {
 	articleId?: string,
@@ -522,6 +523,8 @@ export type ComponentAddition = {
 	quantity: TypedQuantity,
 	note?: string,
 	loss?: string,
+	offerId?: string,
+	variantId?: string,
 };
 
 /**

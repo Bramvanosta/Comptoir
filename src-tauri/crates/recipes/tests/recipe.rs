@@ -79,6 +79,8 @@ fn the_flour_of(id: ComponentId, quantity: Quantity) -> ComponentAddition {
         quantity,
         note: None,
         loss: None,
+        offer_id: None,
+        variant_id: None,
     }
 }
 

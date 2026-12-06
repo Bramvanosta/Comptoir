@@ -155,6 +155,8 @@ where
                         quantity: line.quantity.clone(),
                         note: line.note.clone(),
                         loss: None,
+                        offer_id: None,
+                        variant_id: None,
                     })
                     .map_err(|refusal| {
                         (

@@ -85,6 +85,8 @@ async fn a_change_of_a_component_asked_while_its_removal_holds_the_lock_meets_no
         quantity: comptoir_kernel::Quantity::of(250, Unit::Gram),
         note: None,
         loss: None,
+        offer_id: None,
+        variant_id: None,
         actor: comptoir_recipes::testing::contract::an_actor(),
     };
     let added = add_component(ports, adding).await.expect("the unit");

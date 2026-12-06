@@ -132,6 +132,8 @@ fn adding(
         quantity,
         note: note.map(str::to_string),
         loss: None,
+        offer_id: None,
+        variant_id: None,
         actor: an_actor(),
     }
 }

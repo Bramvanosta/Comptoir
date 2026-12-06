@@ -166,6 +166,18 @@ pub struct ComponentAdditionInput {
     #[serde(default, deserialize_with = "present")]
     #[schemars(with = "String")]
     pub loss: Option<String>,
+    /// The identifier of the offer of its article the ingredient is pinned on, as `read_article`
+    /// gives it, costed at that offer alone in place of the preferred one; never beside
+    /// `variantId`, never for a nested recipe.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub offer_id: Option<Uuid>,
+    /// The identifier of the variant of its article the ingredient asks for, as `read_article`
+    /// gives it, costed at the preferred offer of that variant; never beside `offerId`, never for
+    /// a nested recipe.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "String", extend("format" = "uuid"))]
+    pub variant_id: Option<Uuid>,
 }
 
 /// A change of a component of a recipe: only the fields given change.
@@ -545,7 +557,7 @@ impl ComptoirMcp {
         name = "add_component",
         input_schema = input_schema_of::<ComponentAdditionInput>(),
         title = "Add a component to a recipe",
-        description = "Adds a component after those of a recipe: an ingredient (`articleId`, an article that is no packaging) or a nested recipe (`nestedRecipeId`, which may not contain the recipe), its quantity whose value is a decimal text, a note, and for an ingredient the percentage lost in its preparation. Answers the component. Kept in the change journal with your name.",
+        description = "Adds a component after those of a recipe: an ingredient (`articleId`, an article that is no packaging) or a nested recipe (`nestedRecipeId`, which may not contain the recipe), its quantity whose value is a decimal text, a note, and for an ingredient the percentage lost in its preparation, the offer of its article it is pinned on and costed at alone (`offerId`, absent for the preferred offer) or the variant of its article it asks for, costed at the preferred offer of that variant (`variantId`, absent for any variant), not both. Answers the component. Kept in the change journal with your name.",
         annotations(
             title = "Add a component to a recipe",
             read_only_hint = false,
@@ -568,6 +580,8 @@ impl ComptoirMcp {
             article_id: input.article_id,
             recipe_id: input.nested_recipe_id,
             note: input.note,
+            offer_id: input.offer_id,
+            variant_id: input.variant_id,
         };
         answer_of(add_component_inner(&self.recipes().ports(), input.recipe_id, addition).await)
     }

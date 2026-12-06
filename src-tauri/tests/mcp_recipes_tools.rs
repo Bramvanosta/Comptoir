@@ -205,6 +205,8 @@ fn of_article(article: Uuid, value: &str, unit: Unit) -> ComponentAddition {
         quantity: quantity(value, unit),
         note: None,
         loss: None,
+        offer_id: None,
+        variant_id: None,
     }
 }
 
@@ -215,6 +217,8 @@ fn of_recipe(recipe: Uuid, value: &str, unit: Unit) -> ComponentAddition {
         quantity: quantity(value, unit),
         note: None,
         loss: None,
+        offer_id: None,
+        variant_id: None,
     }
 }
 
@@ -1245,4 +1249,141 @@ async fn an_ingredient_pinned_on_an_offer_or_asking_for_a_variant_is_costed_ther
             .all(|actor| *actor == ("assistant".to_string(), Some(CLIENT_NAME.to_string()))),
         "{actors:?}"
     );
+}
+
+#[tokio::test]
+async fn an_ingredient_added_pinned_on_an_offer_or_asking_for_a_variant_is_costed_there_journaled_as_one_creation_and_a_wrong_one_writes_nothing()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    Station::opened(folder.path()).await.closed().await;
+    let (client, _stderr) = client_on(folder.path(), CLIENT_NAME).await;
+    let supplier = answered(
+        &client,
+        "create_supplier",
+        json!({"name": "Fournisseur exemple"}),
+    )
+    .await;
+    let article = answered(
+        &client,
+        "create_article",
+        json!({"name": "Chocolat exemple", "type": "ingredient", "unit": "kilogram"}),
+    )
+    .await;
+    let mut offers = Vec::new();
+    let mut seventy = Value::Null;
+    for amount in ["10", "20", "30"] {
+        if amount == "30" {
+            // The variants are created once the article has its first offers, which go to the
+            // first variant; the last offer is one of the variant 70 %.
+            let created = answered(
+                &client,
+                "create_variants",
+                json!({"articleId": article["id"], "firstName": "64 %", "name": "70 %"}),
+            )
+            .await;
+            seventy = created["variants"]
+                .as_array()
+                .expect("the variants")
+                .iter()
+                .find(|variant| variant["name"] == "70 %")
+                .expect("the variant 70 %")["id"]
+                .clone();
+        }
+        let mut addition = json!({"articleId": article["id"], "supplierId": supplier["id"],
+                                  "packSize": {"value": "1", "unit": "kilogram"}});
+        if !seventy.is_null() {
+            addition["variantId"] = seventy.clone();
+        }
+        let offer = answered(&client, "add_offer", addition).await;
+        answered(
+            &client,
+            "add_purchase_price",
+            json!({"offerId": offer["id"], "date": "2020-01-01", "amount": amount}),
+        )
+        .await;
+        offers.push(offer["id"].clone());
+    }
+    let recipe = |name: &str| json!({"name": name, "yield": {"value": "1", "unit": "kilogram"}});
+    let pinned_recipe = answered(&client, "create_recipe", recipe("Ganache exemple")).await;
+    let asking_recipe = answered(&client, "create_recipe", recipe("Glaçage exemple")).await;
+    let kilogram = json!({"value": "1", "unit": "kilogram"});
+    let journaled = entries_journaled(folder.path()).await;
+
+    let pinned = answered(
+        &client,
+        "add_component",
+        json!({"recipeId": pinned_recipe["id"], "articleId": article["id"],
+               "quantity": kilogram, "offerId": offers[1]}),
+    )
+    .await;
+    let asking = answered(
+        &client,
+        "add_component",
+        json!({"recipeId": asking_recipe["id"], "articleId": article["id"],
+               "quantity": kilogram, "variantId": seventy}),
+    )
+    .await;
+    let at_the_pinned = answered(&client, "read_recipe", json!({"id": pinned_recipe["id"]})).await;
+    let at_the_variant = answered(&client, "read_recipe", json!({"id": asking_recipe["id"]})).await;
+    let written = entries_journaled(folder.path()).await;
+    // (arguments, field)
+    let cases = [
+        (
+            json!({"recipeId": pinned_recipe["id"], "articleId": article["id"],
+                   "quantity": kilogram, "offerId": Uuid::nil()}),
+            "offerId",
+        ),
+        (
+            json!({"recipeId": pinned_recipe["id"], "articleId": article["id"],
+                   "quantity": kilogram, "variantId": Uuid::nil()}),
+            "variantId",
+        ),
+        (
+            json!({"recipeId": pinned_recipe["id"], "articleId": article["id"],
+                   "quantity": kilogram, "offerId": offers[2], "variantId": seventy}),
+            "variantId",
+        ),
+        (
+            json!({"recipeId": pinned_recipe["id"], "nestedRecipeId": asking_recipe["id"],
+                   "quantity": kilogram, "offerId": offers[1]}),
+            "offerId",
+        ),
+        (
+            json!({"recipeId": pinned_recipe["id"], "nestedRecipeId": asking_recipe["id"],
+                   "quantity": kilogram, "variantId": seventy}),
+            "variantId",
+        ),
+    ];
+    let mut refusals = Vec::new();
+    for (arguments, field) in cases {
+        let answer = called(&client, "add_component", arguments.clone()).await;
+        let (refusal, _) = refusal_of(&answer);
+        refusals.push((refusal["kind"].clone(), refusal["data"]["field"].clone()));
+        assert_eq!(
+            refusals.last(),
+            Some(&(json!("invalid_input"), json!(field))),
+            "{arguments}: {refusal}"
+        );
+    }
+    let total = |read: &Value| read["cost"]["total"]["rounded"].clone();
+    let after_the_refusals = entries_journaled(folder.path()).await;
+    closed(client).await;
+
+    assert_eq!(pinned["offerId"], offers[1]);
+    assert_eq!(pinned["variantId"], Value::Null);
+    assert_eq!(
+        at_the_pinned["recipe"]["components"][0]["offerId"],
+        offers[1]
+    );
+    assert_eq!(total(&at_the_pinned), "20,00");
+    assert_eq!(asking["variantId"], seventy);
+    assert_eq!(asking["offerId"], Value::Null);
+    assert_eq!(
+        at_the_variant["recipe"]["components"][0]["variantId"],
+        seventy
+    );
+    assert_eq!(total(&at_the_variant), "30,00");
+    let creation = ("recipe-component".to_string(), "created".to_string());
+    assert_eq!(written[journaled.len()..], [creation.clone(), creation]);
+    assert_eq!(after_the_refusals, written);
 }

@@ -65,28 +65,64 @@
   text-align: center;
 }
 
-/* The compact grid, as the emoji picker of macOS: nine to a row, each icon in its hue on a badge
-   of 28, no tile around it, the grid scrolled under the field. The one under the pointer on the
-   ground of a control, the one Return chooses ringed in the blue of the system, the object's own
-   on the selected ground. */
+/* The compact grid, as the emoji picker of macOS (the mockup "Icône de la recette" of the
+   popovers of 0.1.0-rc.5): nine to a row, each icon in its hue on a badge of 28, no tile around
+   it, the grid scrolled under the field, 296 high. The one under the pointer on the ground of a
+   control with its name in a bubble under it, the one Return chooses ringed in the blue of the
+   system, the object's own on the blue of the system, as the current row of a menu. */
 .ui-icon-grid[data-columns="9"] {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: var(--space-2) 0;
 }
 
+/* The field as wide as the grid, as the emoji picker has it. */
 .ui-icon-search[data-look="compact"] > .ui-search {
+  box-sizing: border-box;
+  width: 100%;
   margin-bottom: var(--space-8);
 }
 
 .ui-icon-search[data-look="compact"] > .ui-icon-grid {
+  position: relative;
   max-height: 296px;
   overflow-y: auto;
   margin: 0 calc(0px - var(--space-6));
   padding: 0 var(--space-6) var(--space-4);
 }
 
+/* By groups, the grid is a column of groups, each its own grid of nine under its name. */
+.ui-icon-search[data-look="compact"] > .ui-icon-grid[data-groups] {
+  display: block;
+  height: 296px;
+}
+
+.ui-icon-group {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: var(--space-2) 0;
+}
+
+/* The name of a group, pinned at the top of the grid while the group is in view, on the material
+   of the menu, then pushed up by the next one. */
+.ui-icon-group-name {
+  position: -webkit-sticky;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--space-6) var(--space-4) var(--space-4);
+  background: var(--menu);
+  -webkit-backdrop-filter: blur(30px) saturate(1.8);
+  color: var(--menu-muted);
+  font-size: var(--micro-size);
+  font-weight: 600;
+  line-height: 14px;
+}
+
 .ui-icon-cell {
+  position: relative;
   display: grid;
   place-items: center;
   height: 34px;
@@ -95,13 +131,83 @@
 }
 
 .ui-icon-cell:hover {
-  background: var(--track);
+  background: var(--track-on-soft);
+}
+
+/* Its name under the pointer, in a bubble under it, as the emoji picker says it. */
+.ui-icon-cell:hover::after,
+.ui-icon-groups-button:hover::after {
+  content: attr(data-name);
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  z-index: 3;
+  padding: 3px 7px;
+  border-radius: var(--radius-4);
+  background: var(--surface);
+  box-shadow: var(--shadow-tip);
+  color: var(--menu-fg);
+  font-size: var(--micro-size);
+  font-weight: 400;
+  line-height: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+/* The bubble of a group is said above its button: the bar is at the foot of the popover. */
+.ui-icon-groups-button:hover::after {
+  top: auto;
+  bottom: calc(100% + 2px);
 }
 
 .ui-icon-cell[data-current] {
-  background: var(--selected);
+  background: var(--menu-highlight);
 }
 
 .ui-icon-cell[data-highlighted] {
   box-shadow: inset 0 0 0 2px var(--menu-highlight);
+}
+
+.ui-icon-cell[data-current][data-highlighted] {
+  box-shadow:
+    inset 0 0 0 2px var(--menu-highlight),
+    inset 0 0 0 3px var(--surface);
+}
+
+/* The bar of the groups, under the grid past a line: the icon of each group, the one in view on
+   the blue of the system; a press goes to its group. */
+.ui-icon-groups {
+  display: flex;
+  justify-content: space-between;
+  margin: var(--space-4) calc(0px - var(--space-6)) 0;
+  padding: var(--space-6) var(--space-4) 0;
+  border-top: 1px solid var(--menu-line);
+}
+
+.ui-icon-groups-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-4);
+  background: none;
+  color: var(--menu-muted);
+}
+
+.ui-icon-groups-button:hover {
+  background: var(--track-on-soft);
+}
+
+.ui-icon-groups-button > svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ui-icon-groups-button[aria-pressed="true"] {
+  background: var(--menu-highlight);
+  color: var(--on-accent-fixed);
 }

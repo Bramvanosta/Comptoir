@@ -478,6 +478,8 @@ impl Loader {
                         quantity: ingredient.quantity.clone(),
                         note: ingredient.note.map(str::to_string),
                         loss: ingredient.loss.clone(),
+                        offer_id: None,
+                        variant_id: None,
                         actor: self.actor(),
                     };
                     let add = AddComponentPorts {
