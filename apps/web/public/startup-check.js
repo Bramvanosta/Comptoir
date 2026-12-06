@@ -1,5 +1,5 @@
 /*
- * The check of the start of the interface, a classic script run before the module of the
+ * The check of the start of the interface, a classic script run before the script of the
  * application, in JavaScript the WebKit of Safari 11.1 runs: on a WebKit that cannot run the
  * interface (High Sierra without the update of Safari 13.1.2, or a feature the bundle misses), the
  * window would stay blank. It keeps the errors of the page and, when the interface has drawn
@@ -60,7 +60,7 @@
       `String.prototype.replaceAll (Safari 13.1) : ${has(typeof String.prototype.replaceAll === "function")}`,
       `Promise.allSettled (Safari 13) : ${has(typeof Promise.allSettled === "function")}`,
       `Modules : ${has("noModule" in document.createElement("script"))}`,
-      `Module de l'application lancé : ${has(document.documentElement.hasAttribute("data-module-ran"))}`,
+      `Script de l'application lancé : ${has(document.documentElement.hasAttribute("data-application-ran"))}`,
       `Feuilles de style : ${document.styleSheets.length}`,
       "",
       errors.length === 0 ? "Aucune erreur relevée." : "Erreurs :",
