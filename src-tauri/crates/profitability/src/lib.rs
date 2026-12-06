@@ -46,7 +46,12 @@
 //! type packaging, each with the quantity of it a piece takes, added, changed and removed through
 //! their use cases, each journaled as `sale-packaging`; and the costs of a channel for one piece,
 //! its packaging at the unit prices of its articles plus the flat amount of the channel, each part
-//! named, exact, incomplete when a packaging has no unit price.
+//! named, exact, incomplete when a packaging has no unit price. The full cost of a recipe before the costs of
+//! a channel, on a day: its material, its labour, its energy and its share of the workshop, the
+//! working time at the hourly cost of the workshop, each with its bases pro rata, and the total of
+//! the batch and per unit of the yield with and without labour, exact; what it misses gathers the
+//! causes of the four parts with their paths, their steps and their settings; read today at the
+//! venue for one recipe and for every recipe through the ports of the costs and of the settings.
 
 mod application;
 mod domain;
@@ -81,6 +86,7 @@ pub use application::fixed_charges::{
     add_fixed_charge_amount, correct_fixed_charge_amount, create_fixed_charge, delete_fixed_charge,
     read_fixed_charges, remove_fixed_charge_amount, rename_fixed_charge,
 };
+pub use application::full_costs::{FullCostPorts, list_full_costs, read_full_cost};
 pub use application::kwh_price::{
     CorrectKwhPriceRequest, KWH_PRICE_OBJECT_KIND, RemoveKwhPriceRequest, SetKwhPriceRequest,
     correct_kwh_price, read_kwh_price, remove_kwh_price, set_kwh_price,
@@ -156,6 +162,9 @@ pub use domain::fixed_charge::{
     NAME_ALREADY_USED_MESSAGE, NEGATIVE_AMOUNT_MESSAGE, WITHOUT_AMOUNT_MESSAGE,
     date_already_has_an_amount_message, total_per_month_on, unknown_fixed_charge_amount_message,
     unknown_fixed_charge_message,
+};
+pub use domain::full_cost::{
+    FullCost, FullCostCause, FullCostTotal, SettingsToCost, WorkshopShare, full_costs_of,
 };
 pub use domain::incomplete_cost::{MissingItem, MissingItemReason, NamedToCost, PathToCost};
 pub use domain::kwh_price::{KWH_PRICE_NOT_ABOVE_ZERO_MESSAGE, KwhPrice, KwhPriceId};
