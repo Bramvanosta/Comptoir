@@ -14,6 +14,7 @@ mod component_proposals;
 mod costs;
 mod error;
 mod exports;
+mod full_costs;
 mod icons;
 mod journal;
 mod menus;
@@ -71,6 +72,11 @@ pub use costs::{
 };
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
 pub use exports::LastExportShown;
+pub use full_costs::{
+    DrawnShare, FullCostPartKind, Labour, MarginStateShown, ShownChannelOfAProduct, ShownFullCost,
+    ShownFullCostPart, ShownMargin, ShownMissing, ShownRateOfATile, ShownRecipeTile,
+    TileOnAChannel,
+};
 pub use icons::{FoundIcon, FoundIcons};
 pub use journal::{
     ActorHue, CountedActor, JournalAction, JournalActor, JournalActors, JournalChange,

@@ -116,7 +116,7 @@ where
 }
 
 /// The type of an article of Purchasing, in the words of Profitability.
-fn type_to_sell(article_type: ArticleType) -> ArticleTypeToSell {
+pub(crate) fn type_to_sell(article_type: ArticleType) -> ArticleTypeToSell {
     match article_type {
         ArticleType::Ingredient => ArticleTypeToSell::Ingredient,
         ArticleType::Packaging => ArticleTypeToSell::Packaging,
