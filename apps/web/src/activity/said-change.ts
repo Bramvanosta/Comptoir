@@ -36,6 +36,9 @@ const OBJECT_OF: Readonly<Record<JournalSaid, keyof JournalNamesShown | undefine
   productionHours: "name",
   appliance: "name",
   kwhPrice: "name",
+  channel: "name",
+  sale: "channel",
+  salePackaging: "channel",
   other: undefined,
 };
 

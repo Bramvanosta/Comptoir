@@ -7,25 +7,28 @@
 //! The venue and its settings composed at the root of the application (CPT-12.8): their use cases
 //! on the stores of SQLite, with the identifiers, the time at the venue and the actor of every
 //! write. The operations of the venue, of the settings of the work, of the fixed charges, of the
-//! appliances and of the price of the kWh (CPT-11.8) (`commands`) take their ports, generic over
-//! the write unit, so that their tests run them on the stores in memory as well. An appliance
-//! created or renamed links the steps of its name in its unit (CPT-11.9), through the steps of the
-//! recipes the ports carry (`StepsNamingAnAppliance`). The actor is composed, never given by a
-//! command.
+//! appliances and of the price of the kWh (CPT-11.8), and of the channels and the sales on them
+//! (CPT-13.8) (`commands`) take their ports, generic over the write unit, so that their tests run
+//! them on the stores in memory as well. An appliance created or renamed links the steps of its
+//! name in its unit (CPT-11.9), through the steps of the recipes the ports carry
+//! (`StepsNamingAnAppliance`); a product sold and an article given as packaging are read in the
+//! unit that sells or packs them, through the products to sell the same ports carry
+//! (`ProductsToSell`). The actor is composed, never given by a command.
 
 use std::sync::Arc;
 
 use comptoir_journal::{Actor, ChangeRecorder, Entries, StationId, WriteFailure, WriteUnit};
 use comptoir_kernel::{Clock, IdGenerator, StationTime, TimeZone};
 use comptoir_profitability::{
-    Appliance, ApplianceReading, ApplianceRepository, FixedChargeReading, FixedChargeRepository,
-    KwhPriceReading, KwhPriceRepository, MakeVenuePorts, MakeVenueRequest, VenueMaking,
-    VenueReading, VenueRepository, WorkSettingReading, WorkSettingRepository, make_the_venue,
+    Appliance, ApplianceReading, ApplianceRepository, ChannelReading, ChannelRepository,
+    FixedChargeReading, FixedChargeRepository, KwhPriceReading, KwhPriceRepository, MakeVenuePorts,
+    MakeVenueRequest, SaleReading, SaleRepository, VenueMaking, VenueReading, VenueRepository,
+    WorkSettingReading, WorkSettingRepository, make_the_venue,
 };
 use comptoir_sqlite::{Database, SqliteWriteUnit};
 
 use crate::purchasing::SqliteFailure;
-use crate::recipes::StepsOfRecipes;
+use crate::recipes::RecipesAndPurchasing;
 
 /// The system that makes the venue as the application opens a database that has none.
 pub const MADE_AT_THE_OPENING: &str = "opening";
@@ -33,13 +36,16 @@ pub const MADE_AT_THE_OPENING: &str = "opening";
 /// The system that makes the venue after an import of a file that has none.
 pub const MADE_AFTER_AN_IMPORT: &str = "import";
 
-/// The stores of a unit, as the operations of the venue and its settings write through them.
+/// The stores of a unit, as the operations of the venue, its settings and its channels write
+/// through them.
 pub trait VenueSettingsStores<E>:
     VenueRepository<Error = E>
     + FixedChargeRepository<Error = E>
     + WorkSettingRepository<Error = E>
     + ApplianceRepository<Error = E>
     + KwhPriceRepository<Error = E>
+    + ChannelRepository<Error = E>
+    + SaleRepository<Error = E>
 {
 }
 
@@ -49,6 +55,8 @@ impl<E, S> VenueSettingsStores<E> for S where
         + WorkSettingRepository<Error = E>
         + ApplianceRepository<Error = E>
         + KwhPriceRepository<Error = E>
+        + ChannelRepository<Error = E>
+        + SaleRepository<Error = E>
 {
 }
 
@@ -61,6 +69,8 @@ pub trait VenueSettingsUnit<E>:
     + WorkSettingReading<Error = E>
     + ApplianceReading<Error = E>
     + KwhPriceReading<Error = E>
+    + ChannelReading<Error = E>
+    + SaleReading<Error = E>
 {
 }
 
@@ -71,13 +81,15 @@ impl<E, U> VenueSettingsUnit<E> for U where
         + WorkSettingReading<Error = E>
         + ApplianceReading<Error = E>
         + KwhPriceReading<Error = E>
+        + ChannelReading<Error = E>
+        + SaleReading<Error = E>
 {
 }
 
 /// The steps of the recipes that name an appliance, linked to it inside the unit that creates or
 /// renames it (CPT-11.9), so that the appliance and its steps are kept all or nothing. The one
 /// place where the operations of the appliances meet Recipes, which they never name: the app crate
-/// composes Recipes behind it on SQLite (`StepsOfRecipes`).
+/// composes Recipes behind it on SQLite (`RecipesAndPurchasing`).
 pub trait StepsNamingAnAppliance<S> {
     type Error;
 
@@ -92,23 +104,24 @@ pub trait StepsNamingAnAppliance<S> {
     ) -> impl Future<Output = Result<(), Self::Error>>;
 }
 
-/// What the operations of the venue and its settings go through: the write unit, the steps of the
-/// recipes that name an appliance, linked inside it, what gives an identifier, the time at the
-/// venue, which today is read from, and the actor every write is journaled with.
+/// What the operations of the venue and its settings go through: the write unit; Recipes and
+/// Purchasing as they are asked inside it, the steps of the recipes that name an appliance and the
+/// products to sell (`contexts`); what gives an identifier, the time at the venue, which today is
+/// read from, and the actor every write is journaled with.
 pub struct VenueSettingsPorts<'a, U, L> {
     pub unit: &'a U,
-    pub steps: &'a L,
+    pub contexts: &'a L,
     pub ids: &'a dyn IdGenerator,
     pub station_time: &'a dyn StationTime,
     pub actor: &'a Actor,
 }
 
 /// The venue and its settings on the database of the station: its write unit, which journals each
-/// change with the station, the clock, the identifiers it is given and its actor, and the steps of
-/// the recipes linked to an appliance in the unit that creates or renames it.
+/// change with the station, the clock, the identifiers it is given and its actor, and Recipes and
+/// Purchasing as its operations ask them inside that unit.
 pub struct VenueSettings {
     unit: SqliteWriteUnit,
-    steps: StepsOfRecipes,
+    contexts: RecipesAndPurchasing,
     ids: Arc<dyn IdGenerator>,
     station_time: Arc<dyn StationTime>,
     actor: Actor,
@@ -139,7 +152,7 @@ impl VenueSettings {
         let recorder = ChangeRecorder::new(clock, Arc::clone(&ids), station);
         Self {
             unit: SqliteWriteUnit::new(database.pool().clone(), recorder),
-            steps: StepsOfRecipes,
+            contexts: RecipesAndPurchasing,
             ids,
             station_time,
             actor,
@@ -148,11 +161,11 @@ impl VenueSettings {
 
     /// The ports the operations take, the time at the venue read again first (`read_again`), so
     /// that the operation reads the venue's zone as it is now.
-    pub async fn ports(&self) -> VenueSettingsPorts<'_, SqliteWriteUnit, StepsOfRecipes> {
+    pub async fn ports(&self) -> VenueSettingsPorts<'_, SqliteWriteUnit, RecipesAndPurchasing> {
         self.station_time.read_again().await;
         VenueSettingsPorts {
             unit: &self.unit,
-            steps: &self.steps,
+            contexts: &self.contexts,
             ids: self.ids.as_ref(),
             station_time: self.station_time.as_ref(),
             actor: &self.actor,

@@ -9,6 +9,7 @@ mod articles;
 mod assistant;
 mod assistant_names;
 mod categories;
+mod channels;
 mod component_proposals;
 mod components;
 mod costs;
@@ -27,6 +28,7 @@ mod purchase_prices;
 mod recipe_draft;
 mod recipe_list;
 mod recipes;
+mod sales;
 mod search;
 mod settings_window;
 mod sheet;
@@ -58,6 +60,9 @@ pub use assistant_names::name_assistant_inner;
 pub use categories::{
     change_category_inner, create_category_inner, list_categories_inner,
     list_recipes_by_category_inner, move_category_inner,
+};
+pub use channels::{
+    change_channel_inner, create_channel_inner, list_channels_inner, read_channel_inner,
 };
 pub use component_proposals::{
     PROPOSALS_PER_KIND, list_component_proposals_inner, list_draft_proposals_inner,
@@ -108,6 +113,10 @@ pub use recipes::{
     change_recipe_inner, change_recipe_on_its_page_inner, create_recipe_inner, delete_recipe_inner,
     duplicate_recipe_inner, list_recipes_inner, read_expanded_recipe_inner, read_recipe_inner,
     read_recipe_on_its_page_inner, read_recipe_uses_inner,
+};
+pub use sales::{
+    add_packaging_inner, change_packaging_quantity_inner, change_product_vat_rate_inner,
+    change_selling_price_inner, remove_packaging_inner, sell_product_inner, stop_selling_inner,
 };
 pub use search::search_everything_inner;
 pub use settings_window::{
@@ -267,6 +276,17 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             kwh_price::tauri_commands::set_kwh_price,
             kwh_price::tauri_commands::correct_kwh_price,
             kwh_price::tauri_commands::remove_kwh_price,
+            channels::tauri_commands::list_channels,
+            channels::tauri_commands::read_channel,
+            channels::tauri_commands::create_channel,
+            channels::tauri_commands::change_channel,
+            sales::tauri_commands::sell_product,
+            sales::tauri_commands::change_selling_price,
+            sales::tauri_commands::change_product_vat_rate,
+            sales::tauri_commands::stop_selling,
+            sales::tauri_commands::add_packaging,
+            sales::tauri_commands::change_packaging_quantity,
+            sales::tauri_commands::remove_packaging,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

@@ -105,7 +105,7 @@ impl InMemoryChannels {
             .any(|kept| kept.id() != channel.id() && kept.has_the_name_of(channel))
     }
 
-    fn every_channel(&self) -> Vec<Channel> {
+    pub(super) fn every_channel(&self) -> Vec<Channel> {
         self.channels.clone()
     }
 }

@@ -327,3 +327,38 @@ fn cpt_11_9_the_link_of_a_name_to_an_appliance_is_granted_to_the_main_window_alo
         );
     }
 }
+
+/// CPT-13.8: the commands of the channels and of the sales are granted to the main window, which
+/// Canaux is a page of, and to no other.
+#[test]
+fn cpt_13_8_the_commands_of_the_channels_and_the_sales_are_granted_to_the_main_window_alone() {
+    let main = read("capabilities/default.json");
+    let settings = read("capabilities/settings.json");
+    let update = read("capabilities/update.json");
+    for command in [
+        "list-channels",
+        "read-channel",
+        "create-channel",
+        "change-channel",
+        "sell-product",
+        "change-selling-price",
+        "change-product-vat-rate",
+        "stop-selling",
+        "add-packaging",
+        "change-packaging-quantity",
+        "remove-packaging",
+    ] {
+        let permission = format!("allow-{command}");
+        assert!(
+            permissions_of(&main).contains(&permission.as_str()),
+            "the main window does not grant {permission}"
+        );
+        for other in [&settings, &update] {
+            assert!(
+                !permissions_of(other).contains(&permission.as_str()),
+                "{} grants {permission}",
+                other["identifier"]
+            );
+        }
+    }
+}

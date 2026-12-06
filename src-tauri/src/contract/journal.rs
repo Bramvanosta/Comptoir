@@ -202,13 +202,17 @@ pub enum JournalSaid {
     ProductionHours,
     Appliance,
     KwhPrice,
+    Channel,
+    Sale,
+    SalePackaging,
     Other,
 }
 
 /// The names the sentence of a change says, as they were then, each written: the object itself (a
 /// dated value of a setting by its day, `1er nov. 2026`), the article and the supplier it refers
 /// to, the recipe a component or a step belongs to, what a component is (its article or the recipe
-/// it nests), and the fixed charge an amount belongs to; `sans nom` for one no entry named.
+/// it nests), the fixed charge an amount belongs to, and the channel and the product a sale or a
+/// packaging is of, the article a packaging is then; `sans nom` for one no entry named.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 pub struct JournalNamesShown {
     pub name: String,
@@ -217,6 +221,8 @@ pub struct JournalNamesShown {
     pub recipe: String,
     pub component: String,
     pub charge: String,
+    pub channel: String,
+    pub product: String,
 }
 
 /// Every actor of the journal once, the one whose latest entry was recorded last first, each with

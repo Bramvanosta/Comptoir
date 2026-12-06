@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-change-product-vat-rate"
+description = "Enables the change_product_vat_rate command without any pre-configured scope."
+commands.allow = ["change_product_vat_rate"]
+
+[[permission]]
+identifier = "deny-change-product-vat-rate"
+description = "Denies the change_product_vat_rate command without any pre-configured scope."
+commands.deny = ["change_product_vat_rate"]
