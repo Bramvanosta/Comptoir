@@ -70,7 +70,7 @@ function answerTheSidebar(page: Page, recipes: Sidebar["recipes"]): void {
   answerCommand(page, {
     command: "readSidebar",
     arguments: [],
-    answer: { recipes, purchasing: { articlesShown: "0", suppliersShown: "0" } },
+    answer: { venueName: null, recipes, purchasing: { articlesShown: "0", suppliersShown: "0" } },
   });
 }
 
@@ -153,6 +153,7 @@ test("CPT-25.16 AC1: the sidebar shows under Recettes À compléter, then every 
     "Entremets1",
     "Bases4",
     "Achats",
+    "Rentabilité",
     "Activité",
   ]);
   // The dot of each category in its hue.
@@ -385,7 +386,12 @@ test("CPT-25.16: when the core fails to give the recipes or their costs, the scr
     "Les recettes n'ont pas pu être chargées",
   );
   await expect(page.getByRole("button", { name: "Nouvelle recette" })).toBeVisible();
-  await expect(navigation(page).getByRole("link")).toHaveText(["Recettes", "Achats", "Activité"]);
+  await expect(navigation(page).getByRole("link")).toHaveText([
+    "Recettes",
+    "Achats",
+    "Rentabilité",
+    "Activité",
+  ]);
   await keepScreen(page);
 
   answerTheRecipes(page, OF_THE_MOCKUP);

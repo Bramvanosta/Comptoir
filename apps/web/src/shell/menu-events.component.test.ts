@@ -69,6 +69,7 @@ const SHEET: ShownRecipeSheet = {
   steps: [],
   stepTotals: null,
   dayShown: "30 nov. 2026",
+  venueName: null,
   printAvailable: true,
 };
 
@@ -279,5 +280,30 @@ test("CPT-14.8 AC4: Avec la main d'oeuvre and a channel of Marge sur le canal, c
   });
   await chooseInTheMenu(page, `${CHANNEL_MENU_ITEM}${MARKET_ID}`);
   await expect.poll(() => market.length).toBe(1);
+  await checkScreen(page);
+});
+
+test("CPT-12.6 AC3: Rentabilité (⌘3), chosen in Présentation from any screen, opens Canaux, its first entry", async ({
+  page,
+}) => {
+  answerTheRecipes(page, WITH_THE_TART);
+  await openScreen(page, { screen: Screen.RecipesList, state: "menu-profitability" });
+
+  await chooseInTheMenu(page, MenuItem.Profitability);
+
+  await expect(page).toHaveURL(/\/rentabilite\/canaux$/u);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Canaux");
+  await expect(
+    page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Canaux" }),
+  ).toHaveAttribute("aria-current", "page");
+
+  // From an entry of Rentabilité, the item opens Canaux again.
+  await page
+    .getByRole("navigation", { name: "Navigation" })
+    .getByRole("link", { name: "Appareils" })
+    .click();
+  await expect(page).toHaveURL(/\/rentabilite\/appareils$/u);
+  await chooseInTheMenu(page, MenuItem.Profitability);
+  await expect(page).toHaveURL(/\/rentabilite\/canaux$/u);
   await checkScreen(page);
 });

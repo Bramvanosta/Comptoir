@@ -229,6 +229,7 @@ async fn ac2_an_appliance_renamed_is_named_so_by_the_recipe_read_its_page_and_it
         read_shown_recipe_sheet_inner(
             &ports,
             &offers_of(&station),
+            &offers_of(&station),
             &station_time,
             Printing::Available,
             tart,

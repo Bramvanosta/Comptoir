@@ -1,5 +1,10 @@
 import type { ReactElement } from "react";
 import { ActivityScreen } from "../activity/activity-screen.tsx";
+import {
+  AppliancesScreen,
+  ChannelsScreen,
+  VenueScreen,
+} from "../profitability/profitability-entries.tsx";
 import { ArticlesScreen } from "../purchasing/articles-screen.tsx";
 import { SuppliersScreen } from "../purchasing/suppliers-screen.tsx";
 import { RecipePageScreen } from "../recipes/recipe-page-screen.tsx";
@@ -40,6 +45,10 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   { path: Path.Purchasing, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
   { path: Path.Article, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
   { path: Path.Suppliers, area: Area.Purchasing, isSplit: true, element: <SuppliersScreen /> },
+  // The entries of Rentabilité, each until its screen.
+  { path: Path.Channels, area: Area.Profitability, element: <ChannelsScreen /> },
+  { path: Path.Venue, area: Area.Profitability, element: <VenueScreen /> },
+  { path: Path.Appliances, area: Area.Profitability, element: <AppliancesScreen /> },
   { path: Path.Activity, area: Area.Activity, element: <ActivityScreen /> },
   // The window Réglages, a window of its own and no frame.
   { path: Path.Settings, isBare: true, element: <SettingsWindow /> },

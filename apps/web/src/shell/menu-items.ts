@@ -24,6 +24,7 @@ export const MenuItem = {
   Search: "search",
   Recipes: "recipes",
   Purchasing: "purchasing",
+  Profitability: "profitability",
   Activity: "activity",
   SheetOrEditing: "sheet-or-editing",
   Labour: "labour",

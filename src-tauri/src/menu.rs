@@ -168,6 +168,8 @@ pub const SEARCH_MENU_ITEM: &str = "search";
 pub const RECIPES_MENU_ITEM: &str = "recipes";
 /// The id of "Achats" in Présentation.
 pub const PURCHASING_MENU_ITEM: &str = "purchasing";
+/// The id of "Rentabilité" in Présentation.
+pub const PROFITABILITY_MENU_ITEM: &str = "profitability";
 /// The id of "Activité" in Présentation.
 pub const ACTIVITY_MENU_ITEM: &str = "activity";
 /// The id of "Fiche technique ou édition" in Présentation.
@@ -277,6 +279,12 @@ pub fn menu_bar_showing(presentation: &Presentation) -> Vec<Submenu> {
     let mut view = vec![
         own(RECIPES_MENU_ITEM, "Recettes", Some("CmdOrCtrl+1"), None),
         own(PURCHASING_MENU_ITEM, "Achats", Some("CmdOrCtrl+2"), None),
+        own(
+            PROFITABILITY_MENU_ITEM,
+            "Rentabilité",
+            Some("CmdOrCtrl+3"),
+            None,
+        ),
         own(ACTIVITY_MENU_ITEM, "Activité", Some("CmdOrCtrl+4"), None),
         Entry::Separator,
         own(

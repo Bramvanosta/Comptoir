@@ -5,7 +5,7 @@ use std::fmt::Display;
 
 use comptoir_kernel::TimeZone;
 use comptoir_profitability::{
-    self as profitability, ChangeVenueOutcome, ChangeVenuePorts, ChangeVenueRequest,
+    self as profitability, ChangeVenueOutcome, ChangeVenuePorts, ChangeVenueRequest, VenueReading,
     change_the_venue, read_the_venue,
 };
 
@@ -53,6 +53,17 @@ where
         .await
         .map_err(ErrorDto::database)?;
     venue.as_ref().map(shown_venue).ok_or_else(no_venue)
+}
+
+/// The name of the venue, which the sidebar and the foot of a printed sheet give: none while the
+/// venue has none, or before the core made it.
+pub(super) async fn venue_name_of<V, E>(venue: &V) -> Result<Option<String>, ErrorDto>
+where
+    V: VenueReading<Error = E>,
+    E: Display,
+{
+    let venue = read_the_venue(venue).await.map_err(ErrorDto::database)?;
+    Ok(venue.and_then(|venue| venue.name().map(|name| name.value().to_string())))
 }
 
 /// Changes the fields of the venue a change gives, the fields that differ journaled with the actor

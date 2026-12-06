@@ -1,22 +1,36 @@
 //! The read of the sidebar (`read_sidebar_inner`), on the example data loaded into a SQLite of the
-//! test helper: the counts under Recettes and under Achats, written, and read again after a write.
+//! test helper: the name of the venue, and the counts under Recettes and under Achats, written,
+//! and read again after a write.
 
 use std::sync::Arc;
 
 use comptoir_example_data::example_data;
 use comptoir_journal::StationId;
+use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
-use comptoir_lib::commands::{create_category_inner, create_recipe_inner, read_sidebar_inner};
+use comptoir_lib::commands::{
+    change_venue_inner, create_category_inner, create_recipe_inner, read_sidebar_inner,
+};
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
+use comptoir_lib::venue::{
+    MADE_AT_THE_OPENING, VenueMakingPorts, VenueSettings, venue_made_when_none,
+};
 use comptoir_sqlite::Database;
 use comptoir_sqlite::test_database::TestDatabase;
 use serde_json::{Value, json};
 
-/// The example data loaded into a migrated database, and Purchasing and Recipes on it as the
-/// person at the station writes and reads them, at the set's today.
+/// The example data loaded into a migrated database, its venue made as the core makes it at the
+/// opening, and Purchasing and Recipes on it as the person at the station writes and reads them,
+/// at the set's today.
 async fn the_example_data() -> (TestDatabase, Purchasing, Recipes) {
+    let (database, station) = the_example_data_and_its_station().await;
+    let (purchasing, recipes) = the_contexts(database.database(), station).await;
+    (database, purchasing, recipes)
+}
+
+async fn the_example_data_and_its_station() -> (TestDatabase, StationId) {
     let database = TestDatabase::new().await;
     let station = database
         .database()
@@ -26,8 +40,37 @@ async fn the_example_data() -> (TestDatabase, Purchasing, Recipes) {
     load_example_data(database.database(), station, &example_data())
         .await
         .expect("the example data is loaded");
-    let (purchasing, recipes) = the_contexts(database.database(), station).await;
-    (database, purchasing, recipes)
+    let zone = TimeZone::parse("Europe/Paris").expect("a zone of the tz database");
+    let making = VenueMakingPorts {
+        clock: Arc::new(SystemClock),
+        ids: Arc::new(UuidV7Generator),
+        time_zone: &zone,
+    };
+    venue_made_when_none(database.database(), station, MADE_AT_THE_OPENING, making)
+        .await
+        .expect("the venue");
+    (database, station)
+}
+
+/// Names the venue as Établissement does, the person at the station its actor.
+async fn the_venue_named(database: &Database, station: StationId, name: &str) {
+    let ShellTime {
+        clock,
+        station_time,
+    } = ShellTime::starting(Some(example_data().today), SystemClock, database)
+        .await
+        .expect("a noon");
+    let venue = VenueSettings::of_the_person_at_the_station(
+        database,
+        station,
+        clock,
+        Arc::new(UuidV7Generator),
+        station_time,
+    );
+    let change = serde_json::from_value(json!({ "name": name })).expect("a change");
+    change_venue_inner(&venue.ports().await, change)
+        .await
+        .expect("the venue is named");
 }
 
 async fn the_contexts(database: &Database, station: StationId) -> (Purchasing, Recipes) {
@@ -52,7 +95,7 @@ async fn the_contexts(database: &Database, station: StationId) -> (Purchasing, R
 /// The sidebar as the wire carries it.
 async fn the_sidebar(purchasing: &Purchasing, recipes: &Recipes) -> Value {
     let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
-    let sidebar = read_sidebar_inner(&purchasing, &recipes)
+    let sidebar = read_sidebar_inner(&purchasing, &recipes, purchasing.unit)
         .await
         .expect("the sidebar is read");
     serde_json::to_value(sidebar).expect("the sidebar as JSON")
@@ -166,4 +209,34 @@ async fn cpt_25_10_ac1_a_category_without_a_recipe_comes_last_with_a_count_of_ze
         categories_of(&sidebar).last(),
         owned(&[("Catégorie exemple", "slate", "macaron", "0")]).first()
     );
+}
+
+#[tokio::test]
+async fn cpt_12_6_ac4_the_sidebar_gives_the_name_of_the_venue_once_it_is_named() {
+    let (database, station) = the_example_data_and_its_station().await;
+    let (purchasing, recipes) = the_contexts(database.database(), station).await;
+    let unnamed = the_sidebar(&purchasing, &recipes).await;
+
+    the_venue_named(database.database(), station, "Pâtisserie exemple").await;
+    let named = the_sidebar(&purchasing, &recipes).await;
+
+    assert_eq!(unnamed["venueName"], Value::Null);
+    assert_eq!(named["venueName"], json!("Pâtisserie exemple"));
+    assert_eq!(named["recipes"], unnamed["recipes"]);
+    assert_eq!(named["purchasing"], unnamed["purchasing"]);
+}
+
+#[tokio::test]
+async fn cpt_12_6_ac4_a_database_whose_venue_is_not_made_yet_gives_no_name() {
+    let database = TestDatabase::new().await;
+    let station = database
+        .database()
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let (purchasing, recipes) = the_contexts(database.database(), station).await;
+
+    let sidebar = the_sidebar(&purchasing, &recipes).await;
+
+    assert_eq!(sidebar["venueName"], Value::Null);
 }

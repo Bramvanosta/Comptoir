@@ -67,6 +67,7 @@ function answerTheSidebar(page: Page, suppliersShown: string): void {
     command: "readSidebar",
     arguments: [],
     answer: {
+      venueName: null,
       recipes: { toCompleteShown: "0", categories: [] },
       purchasing: { articlesShown: "15", suppliersShown },
     },
