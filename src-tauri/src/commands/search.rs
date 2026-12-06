@@ -81,9 +81,9 @@ const ACTIONS: [ActionListed; 6] = [
 /// whatever its accents and its capitals, grouped in that order: in each group the names that
 /// start with it first, then in the order of French. An empty text answers the recipes changed
 /// last, the latest first, and every action.
-pub async fn search_everything_inner<'a, U, A, Q, R, J, I, S, L, K, E>(
-    purchasing: &PurchasingPorts<'a, U, A, Q>,
-    recipes: &'a RecipesPorts<'a, R, J, I, S, AppliancesOfProfitability<'a, L>>,
+pub async fn search_everything_inner<'a, U, A, Q, B, R, J, I, S, L, D, K, E>(
+    purchasing: &PurchasingPorts<'a, U, A, Q, B>,
+    recipes: &'a RecipesPorts<'a, R, J, I, S, AppliancesOfProfitability<'a, L>, D>,
     journal: &JournalPorts<'_, K>,
     text: String,
 ) -> Result<SearchResults, ErrorDto>

@@ -31,8 +31,8 @@ const LONGEST_NOTE_READ: usize = 2 * MAXIMUM_NOTE_LENGTH;
 
 /// Every supplier, sorted by its name whatever the case of its letters, each with the number of
 /// its offers.
-pub async fn list_suppliers_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn list_suppliers_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
 ) -> Result<Suppliers, ErrorDto>
 where
     U: PurchasingUnit<E>,
@@ -49,8 +49,8 @@ where
 
 /// Every supplier, in the order of French the list of the screen shows them in, each with the
 /// number of its offers written, and their number written.
-pub async fn list_shown_suppliers_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn list_shown_suppliers_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
 ) -> Result<ShownSuppliers, ErrorDto>
 where
     U: PurchasingUnit<E>,
@@ -101,8 +101,8 @@ fn suppliers_of(listed: Vec<SupplierWithItsOfferCount>) -> Suppliers {
 }
 
 /// The supplier that has the identifier.
-pub async fn read_supplier_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn read_supplier_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
 ) -> Result<Supplier, ErrorDto>
 where
@@ -122,8 +122,8 @@ where
 }
 
 /// Creates a supplier, its creation journaled with the actor of the ports.
-pub async fn create_supplier_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn create_supplier_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     creation: SupplierCreation,
 ) -> Result<Supplier, ErrorDto>
 where
@@ -166,8 +166,8 @@ where
 
 /// Changes the fields the change gives of the supplier that has the identifier, each change
 /// journaled with the actor of the ports.
-pub async fn change_supplier_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn change_supplier_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
     change: SupplierChange,
 ) -> Result<Supplier, ErrorDto>
@@ -216,8 +216,8 @@ where
 
 /// Deletes the supplier that has the identifier when it has no offer, its deletion journaled with
 /// the actor of the ports.
-pub async fn delete_supplier_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn delete_supplier_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
 ) -> Result<(), ErrorDto>
 where

@@ -1,7 +1,8 @@
 //! Recipes composed at the root of the application: its use cases on the stores of SQLite, with
 //! what Recipes reads of Purchasing and of Profitability, the identifiers and the actor of every
 //! write. What it reads of Profitability: the appliances of the venue its steps use, inside a unit
-//! and outside any (`AppliancesOfProfitability`, CPT-11.9). What it reads of
+//! and outside any (`AppliancesOfProfitability`, CPT-11.9), and the channels a recipe is sold on,
+//! inside the unit that deletes it or changes its yield (`SalesOfProfitability`, CPT-13.9). What it reads of
 //! Purchasing: the article of a component, read through the stores of the unit that adds or
 //! changes the component, which keeps the article from deletion until it ends, and the
 //! ingredients a recipe is shown with, read by their identifiers outside any unit. Recipes never
@@ -27,6 +28,7 @@ use comptoir_sqlite::{Database, SqliteReadUnit, SqliteStores, SqliteWriteUnit};
 use uuid::Uuid;
 
 use crate::purchasing::SqliteFailure;
+use crate::sales::SalesOfProfitability;
 use crate::venue::StepsNamingAnAppliance;
 
 /// An article of Purchasing as a recipe reads it, without its variants: its identifier, its name
@@ -445,14 +447,16 @@ impl<E, U> RecipesUnit<E> for U where
 /// What the operations of Recipes go through: the write unit, the articles of Purchasing read
 /// inside it (`ingredients`) and outside any (`ingredient_reading`), a recipe and what it holds
 /// read at one time (`recipe_reading`), the appliances of the venue read inside the unit and
-/// outside any (`appliances`), what gives an identifier, and the actor every write is journaled
+/// outside any (`appliances`), where a recipe is sold, read inside the unit that deletes it or
+/// changes its yield (`sales`), what gives an identifier, and the actor every write is journaled
 /// with.
-pub struct RecipesPorts<'a, U, I, R, S, A> {
+pub struct RecipesPorts<'a, U, I, R, S, A, C> {
     pub unit: &'a U,
     pub ingredients: &'a I,
     pub ingredient_reading: R,
     pub recipe_reading: S,
     pub appliances: A,
+    pub sales: &'a C,
     pub ids: &'a dyn IdGenerator,
     pub actor: &'a Actor,
 }
@@ -522,6 +526,7 @@ impl Recipes {
         IngredientsReadFromPurchasing<'_, SqliteWriteUnit>,
         &RecipeReadAtOneTime,
         AppliancesOfProfitability<'_, SqliteWriteUnit>,
+        SalesOfProfitability,
     > {
         RecipesPorts {
             unit: &self.unit,
@@ -529,6 +534,7 @@ impl Recipes {
             ingredient_reading: IngredientsReadFromPurchasing::new(&self.unit),
             recipe_reading: &self.recipe_reading,
             appliances: AppliancesOfProfitability::new(&self.unit),
+            sales: &SalesOfProfitability,
             ids: self.ids.as_ref(),
             actor: &self.actor,
         }

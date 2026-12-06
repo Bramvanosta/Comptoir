@@ -17,12 +17,13 @@ use super::{SalesHarness, recorder};
 use crate::testing::{a_channel, a_channel_id, a_packaging_id, a_sale, a_sale_id};
 use crate::{
     AddPackagingPorts, AddPackagingRequest, ArticleId, ArticleToSell, ArticleTypeToSell,
-    ChangePackagingQuantityRequest, ChangeSellingPriceRequest, ChannelId, ChannelRepository,
-    Packaging, PackagingAddition, Product, ProductToSell, ProductsToSell, RecipeId, RecipeToSell,
-    RemovePackagingRequest, SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND, Sale, SaleAddition,
-    SaleOutcome, SalePorts, SaleReading, SaleRepository, SellProductPorts, SellProductRequest,
-    SetProductVatRateRequest, StopSellingRequest, add_packaging, change_packaging_quantity,
-    change_selling_price, remove_packaging, sell_product, set_product_vat_rate, stop_selling,
+    ChangePackagingQuantityRequest, ChangeSellingPriceRequest, Channel, ChannelId,
+    ChannelRepository, Packaging, PackagingAddition, Product, ProductToSell, ProductsToSell,
+    RecipeId, RecipeToSell, RemovePackagingRequest, SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND,
+    Sale, SaleAddition, SaleOutcome, SalePorts, SaleReading, SaleRepository, SellProductPorts,
+    SellProductRequest, SetProductVatRateRequest, StopSellingRequest, add_packaging,
+    change_packaging_quantity, change_selling_price, remove_packaging, sell_product,
+    set_product_vat_rate, stop_selling,
 };
 
 type Written<T> = Result<T, Refusal<SaleOutcome>>;
@@ -328,6 +329,62 @@ pub async fn keeps_a_sale_with_its_rate_and_its_packaging_in_their_order_and_rea
         for_a_change(&harness, tea_room(), the_lemonade()).await,
         None
     );
+}
+
+/// The names of the channels read in a unit as for a change, in the order of their names: the read
+/// promises none.
+async fn named_for_a_change<H: SalesHarness>(
+    harness: &H,
+    read: impl AsyncFnOnce(&mut H::Stores) -> Result<Vec<Channel>, H::Error>,
+) -> Vec<String> {
+    let channels = in_a_unit(harness, read).await;
+    let mut names: Vec<String> = channels
+        .iter()
+        .map(|channel| channel.name().value().to_string())
+        .collect();
+    names.sort();
+    names
+}
+
+/// CPT-13.9: the channels a product has a price on, and those an article packs a product on, read
+/// in a unit as for a change, each once however many products it packs there; none for a product
+/// sold nowhere or an article that packs nothing.
+pub async fn reads_the_channels_a_product_is_sold_on_and_an_article_packs_on_each_once_inside_a_unit<
+    H: SalesHarness,
+>() {
+    let harness = harness::<H>().await;
+    the_three_sales(&harness).await;
+    let the_box_on_the_lemonade = Packaging {
+        id: a_packaging_id(3),
+        article_id: box_id(),
+        quantity_per_piece: whole(1),
+    };
+    let added = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        stores
+            .add_packaging(the_lemonade_on_the_market().id(), &the_box_on_the_lemonade)
+            .await
+    })
+    .await;
+    assert_eq!(added, PackagingAddition::Added);
+
+    let selling = async |product: Product| {
+        named_for_a_change(&harness, async |stores: &mut H::Stores| {
+            stores.channels_selling_for_change(product).await
+        })
+        .await
+    };
+    let packing = async |article_id: ArticleId| {
+        named_for_a_change(&harness, async |stores: &mut H::Stores| {
+            stores.channels_packed_with_for_change(article_id).await
+        })
+        .await
+    };
+    assert_eq!(selling(the_tart()).await, ["Marché", "Salon de thé"]);
+    assert_eq!(selling(the_lemonade()).await, ["Marché"]);
+    assert!(selling(Product::Article(box_id())).await.is_empty());
+    assert_eq!(packing(box_id()).await, ["Marché"]);
+    assert_eq!(packing(paper_id()).await, ["Marché"]);
+    assert!(packing(lemonade_id()).await.is_empty());
 }
 
 /// AC2 of CPT-13.7: a price, a rate of its own and a quantity per piece of forty digits above and
@@ -914,6 +971,7 @@ macro_rules! sales_contract {
             reads_no_sale_before_one_is_added,
             keeps_a_sale_with_its_rate_and_its_packaging_in_their_order_and_reads_it_by_its_channel_and_its_product,
             keeps_a_price_a_rate_and_a_quantity_of_forty_digits_above_and_below_exactly,
+            reads_the_channels_a_product_is_sold_on_and_an_article_packs_on_each_once_inside_a_unit,
             refuses_a_second_sale_of_a_product_on_a_channel_and_keeps_the_first,
             replaces_the_price_and_the_rate_of_a_sale_never_its_packaging_and_says_when_none_has_its_identifier,
             removes_a_sale_with_its_packaging_and_says_when_none_has_its_identifier,

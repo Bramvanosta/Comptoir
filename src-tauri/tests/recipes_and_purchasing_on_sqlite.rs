@@ -26,7 +26,7 @@ use comptoir_lib::purchasing::{
     Purchasing, PurchasingPorts, WhatUsesAnArticle, WhereAnArticleIsUsed,
 };
 use comptoir_lib::recipes::{IngredientsOfPurchasing, IngredientsReadFromPurchasing};
-use comptoir_lib::sales::SoldOnNoChannel;
+use comptoir_lib::sales::SalesOfProfitability;
 use comptoir_purchasing::{
     ArticleChange, ArticleType, ChangeArticleOutcome, ChangeArticlePorts, ChangeArticleRequest,
     DeleteArticleOutcome, DeleteArticlePorts, DeleteArticleRequest, change_article, delete_article,
@@ -79,7 +79,13 @@ impl Composed {
 
     async fn ports(
         &self,
-    ) -> PurchasingPorts<'_, SqliteWriteUnit, WhatUsesAnArticle, WhereAnArticleIsUsed> {
+    ) -> PurchasingPorts<
+        '_,
+        SqliteWriteUnit,
+        WhatUsesAnArticle,
+        WhereAnArticleIsUsed,
+        SalesOfProfitability,
+    > {
         self.purchasing.ports().await
     }
 
@@ -210,7 +216,7 @@ impl Composed {
         let ports = DeleteArticlePorts {
             writes,
             uses: &WhatUsesAnArticle,
-            sales: &SoldOnNoChannel::new(),
+            sales: &SalesOfProfitability,
         };
         let request = DeleteArticleRequest {
             id: id_of(article).into(),
@@ -234,7 +240,7 @@ impl Composed {
             articles: self.unit().await,
             writes,
             uses: &WhatUsesAnArticle,
-            sales: &SoldOnNoChannel::new(),
+            sales: &SalesOfProfitability,
         };
         let request = ChangeArticleRequest {
             id: id_of(article).into(),

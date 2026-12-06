@@ -17,9 +17,9 @@ use crate::recipes::{AppliancesOfProfitability, RecipesPorts};
 
 /// Under Recettes, "À compléter" and each category with its count; under Achats, the number of
 /// the articles and of the suppliers; each count written.
-pub async fn read_sidebar_inner<'a, U, A, Q, R, J, I, S, L, E>(
-    purchasing: &PurchasingPorts<'a, U, A, Q>,
-    recipes: &'a RecipesPorts<'a, R, J, I, S, AppliancesOfProfitability<'a, L>>,
+pub async fn read_sidebar_inner<'a, U, A, Q, B, R, J, I, S, L, D, E>(
+    purchasing: &PurchasingPorts<'a, U, A, Q, B>,
+    recipes: &'a RecipesPorts<'a, R, J, I, S, AppliancesOfProfitability<'a, L>, D>,
 ) -> Result<Sidebar, ErrorDto>
 where
     U: PurchasingUnit<E>,

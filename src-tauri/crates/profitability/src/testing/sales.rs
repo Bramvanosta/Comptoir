@@ -8,8 +8,8 @@ use uuid::Uuid;
 use super::a_channel_id;
 use super::channels::InMemoryChannels;
 use crate::{
-    ArticleId, ArticleToCost, ArticlesToCost, ChannelId, Packaging, PackagingAddition, PackagingId,
-    Product, ProductToSell, ProductToSellReading, ProductsToSell, Sale, SaleAddition,
+    ArticleId, ArticleToCost, ArticlesToCost, Channel, ChannelId, Packaging, PackagingAddition,
+    PackagingId, Product, ProductToSell, ProductToSellReading, ProductsToSell, Sale, SaleAddition,
     SaleDescription, SaleId, SaleReading, SaleRepository,
 };
 
@@ -99,6 +99,19 @@ impl InMemoryChannels {
         self.sales.iter().position(|sale| sale.id() == id)
     }
 
+    /// The channels a sale kept is on, each once, the last created first, so that no order is
+    /// read as promised.
+    fn channels_of_sales_where(&self, kept: impl Fn(&Sale) -> bool) -> Vec<Channel> {
+        let mut channels = self.every_channel();
+        channels.reverse();
+        channels.retain(|channel| {
+            self.sales
+                .iter()
+                .any(|sale| sale.channel_id() == channel.id() && kept(sale))
+        });
+        channels
+    }
+
     pub(super) fn sales_where(&self, kept: impl Fn(&Sale) -> bool) -> Vec<Sale> {
         // The last made first, so that no order is read as promised.
         self.sales
@@ -123,6 +136,24 @@ impl SaleRepository for InMemoryChannels {
             .iter()
             .find(|sale| sale.channel_id() == channel_id && sale.product() == product)
             .cloned())
+    }
+
+    async fn channels_selling_for_change(
+        &mut self,
+        product: Product,
+    ) -> Result<Vec<Channel>, InMemoryFailure> {
+        Ok(self.channels_of_sales_where(|sale| sale.product() == product))
+    }
+
+    async fn channels_packed_with_for_change(
+        &mut self,
+        article_id: ArticleId,
+    ) -> Result<Vec<Channel>, InMemoryFailure> {
+        Ok(self.channels_of_sales_where(|sale| {
+            sale.packaging()
+                .iter()
+                .any(|packaging| packaging.article_id == article_id)
+        }))
     }
 
     async fn add_sale(&mut self, sale: &Sale) -> Result<SaleAddition, InMemoryFailure> {

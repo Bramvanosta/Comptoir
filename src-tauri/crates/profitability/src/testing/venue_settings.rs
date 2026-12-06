@@ -13,14 +13,14 @@ use super::venue::InMemoryVenue;
 use super::work_settings::{InMemoryWorkSettings, history_of};
 use crate::{
     Appliance, ApplianceAddition, ApplianceId, ApplianceReading, ApplianceRenaming,
-    ApplianceRepository, Channel, ChannelAddition, ChannelId, ChannelReading, ChannelReplacement,
-    ChannelRepository, Dated, DatedValueAddition, FixedCharge, FixedChargeAddition,
-    FixedChargeAmount, FixedChargeAmountAddition, FixedChargeAmountId, FixedChargeId,
-    FixedChargeReading, FixedChargeRenaming, FixedChargeRepository, History, KwhPrice, KwhPriceId,
-    KwhPriceReading, KwhPriceRepository, Packaging, PackagingAddition, PackagingId, Product,
-    ProductionHours, ProductionHoursId, Sale, SaleAddition, SaleId, SaleReading, SaleRepository,
-    TargetHourlyRate, TargetHourlyRateId, Venue, VenueAddition, VenueReading, VenueRepository,
-    WorkSettingReading, WorkSettingRepository,
+    ApplianceRepository, ArticleId, Channel, ChannelAddition, ChannelId, ChannelReading,
+    ChannelReplacement, ChannelRepository, Dated, DatedValueAddition, FixedCharge,
+    FixedChargeAddition, FixedChargeAmount, FixedChargeAmountAddition, FixedChargeAmountId,
+    FixedChargeId, FixedChargeReading, FixedChargeRenaming, FixedChargeRepository, History,
+    KwhPrice, KwhPriceId, KwhPriceReading, KwhPriceRepository, Packaging, PackagingAddition,
+    PackagingId, Product, ProductionHours, ProductionHoursId, Sale, SaleAddition, SaleId,
+    SaleReading, SaleRepository, TargetHourlyRate, TargetHourlyRateId, Venue, VenueAddition,
+    VenueReading, VenueRepository, WorkSettingReading, WorkSettingRepository,
 };
 
 /// The venue, its fixed charges, the settings of its work, its appliances, the price of its kWh and
@@ -252,6 +252,22 @@ impl SaleRepository for InMemoryVenueSettings {
     ) -> Result<Option<Sale>, InMemoryFailure> {
         self.channels
             .find_sale_for_change(channel_id, product)
+            .await
+    }
+
+    async fn channels_selling_for_change(
+        &mut self,
+        product: Product,
+    ) -> Result<Vec<Channel>, InMemoryFailure> {
+        self.channels.channels_selling_for_change(product).await
+    }
+
+    async fn channels_packed_with_for_change(
+        &mut self,
+        article_id: ArticleId,
+    ) -> Result<Vec<Channel>, InMemoryFailure> {
+        self.channels
+            .channels_packed_with_for_change(article_id)
             .await
     }
 

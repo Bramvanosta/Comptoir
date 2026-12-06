@@ -8,12 +8,12 @@
 
 use comptoir_kernel::{Amount, RatioWireForm};
 use comptoir_profitability::{
-    ChannelId, Packaging, PackagingAddition, PackagingId, Product, Sale, SaleAddition,
-    SaleDescription, SaleId, SaleReading, SaleRepository,
+    ArticleId, Channel, ChannelId, Packaging, PackagingAddition, PackagingId, Product, Sale,
+    SaleAddition, SaleDescription, SaleId, SaleReading, SaleRepository,
 };
 use sqlx::{Executor, Sqlite};
 
-use crate::channels::{columns_of, setting_of};
+use crate::channels::{channels_packed_with, channels_selling, columns_of, setting_of};
 use crate::rows::{column_id_of, corrupted, id_of};
 use crate::{SqliteReadUnit, SqliteStores, SqliteWriteUnit};
 
@@ -230,6 +230,20 @@ impl SaleRepository for SqliteStores {
             .fetch_all(self.connection())
             .await?;
         Ok(sales_of(rows)?.pop())
+    }
+
+    async fn channels_selling_for_change(
+        &mut self,
+        product: Product,
+    ) -> Result<Vec<Channel>, sqlx::Error> {
+        channels_selling(self.connection(), product).await
+    }
+
+    async fn channels_packed_with_for_change(
+        &mut self,
+        article_id: ArticleId,
+    ) -> Result<Vec<Channel>, sqlx::Error> {
+        channels_packed_with(self.connection(), article_id).await
     }
 
     /// A product sold on the channel already is answered as a value, read under the write lock of
