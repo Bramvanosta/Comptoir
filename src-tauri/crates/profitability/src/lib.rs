@@ -9,7 +9,11 @@
 //! through its use cases, each write journaled as `venue`. The fixed charges: each a name and its
 //! dated amounts, per month or per year, and their total per month on a day, exact; created,
 //! renamed, deleted, their amounts added, corrected and removed through their use cases, each
-//! write journaled as `fixed-charge` or `fixed-charge-amount`.
+//! write journaled as `fixed-charge` or `fixed-charge-amount`. The settings of the work, each
+//! dated with its history: the target hourly rate, and the production hours per week with the
+//! weeks worked per year, which give the hours of a month, exact; set from a day, corrected,
+//! removed and read on a day through their use cases, each write journaled as
+//! `target-hourly-rate` or `production-hours`.
 
 mod application;
 mod domain;
@@ -39,6 +43,18 @@ pub use application::venue::{
     make_the_venue, read_the_venue,
 };
 pub use application::venue_ports::{VenueAddition, VenueReading, VenueRepository};
+pub use application::work_setting_ports::{
+    DatedValueAddition, WorkSettingReading, WorkSettingRepository,
+};
+pub use application::work_settings::{
+    CorrectProductionHoursRequest, CorrectTargetHourlyRateRequest, PRODUCTION_HOURS_OBJECT_KIND,
+    ReadWorkSettingPorts, RemoveProductionHoursRequest, RemoveTargetHourlyRateRequest,
+    SetProductionHoursRequest, SetTargetHourlyRateRequest, TARGET_HOURLY_RATE_OBJECT_KIND,
+    WorkSettingOnADay, WorkSettingPorts, WorkSettingWithIdsPorts, correct_production_hours,
+    correct_target_hourly_rate, read_production_hours, read_target_hourly_rate,
+    remove_production_hours, remove_target_hourly_rate, set_production_hours,
+    set_target_hourly_rate,
+};
 pub use domain::fixed_charge::{
     ChargePeriod, FixedCharge, FixedChargeAmount, FixedChargeAmountCorrection,
     FixedChargeAmountDescription, FixedChargeAmountId, FixedChargeAmountRemoval,
@@ -56,5 +72,11 @@ pub use domain::material_cost::{
 pub use domain::venue::{
     SAID_OF_AN_UNKNOWN_TIME_ZONE, Venue, VenueChange, VenueChanging, VenueDefinitionOutcome,
     VenueDescription, VenueField, VenueId,
+};
+pub use domain::work_settings::{
+    Dated, DatedCorrection, HOURS_PER_WEEK_MESSAGE, HeldValue, History, MissingWorkSetting,
+    ProductionHours, ProductionHoursId, RATE_NOT_ABOVE_ZERO_MESSAGE, TargetHourlyRate,
+    TargetHourlyRateId, WEEKS_PER_YEAR_MESSAGE, WorkSetting, WorkSettingField, WorkSettingOutcome,
+    WorkSettingValue, date_already_has_a_value_message, unknown_dated_value_message,
 };
 pub use domain::{ArticleId, ComponentId, OfferId, RecipeId, VariantId};

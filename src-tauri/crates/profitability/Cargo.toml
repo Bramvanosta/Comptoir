@@ -2,7 +2,9 @@
 # misses with its paths, and the use cases that read the cost of one recipe and of every recipe
 # through its ports; the venue, its name, its time zone and its VAT, and the use cases that make,
 # read and change it through its ports; the fixed charges, their dated amounts and their total per
-# month on a day, and the use cases that write and read them through their ports. Pure: no shell, no wire format, no I/O, no store and no other context (see
+# month on a day, and the use cases that write and read them through their ports; the target
+# hourly rate and the production hours, dated, and the use cases that write and read them through
+# their port. Pure: no shell, no wire format, no I/O, no store and no other context (see
 # tests/dependency_rules.rs); a recipe and an article are given to it in its own words, through
 # the ports of the recipes and the articles to cost, which the app crate composes from Recipes and
 # Purchasing.
@@ -16,8 +18,8 @@ license.workspace = true
 
 [dependencies]
 comptoir-kernel = { workspace = true }
-# The write unit through which the venue and the fixed charges are written, and the entries of the
-# change journal it records.
+# The write unit through which the venue, the fixed charges and the settings of the work are
+# written, and the entries of the change journal it records.
 comptoir-journal = { workspace = true }
 uuid = { workspace = true }
 # The values of the fields of an entry of the change journal.
@@ -25,9 +27,9 @@ serde_json = { workspace = true }
 
 [features]
 # The recipes and the articles to cost kept in memory, as Recipes and Purchasing would read them,
-# the builders of the venue and of a fixed charge, their stores in memory, written through the
-# in-memory write unit of the journal, with the time at the station a test fixes, and the contract
-# suites every adapter of their ports passes: for tests only.
+# the builders of the venue, of a fixed charge and of the dated settings of the work, their stores
+# in memory, written through the in-memory write unit of the journal, with the time at the station
+# a test fixes, and the contract suites every adapter of their ports passes: for tests only.
 test-support = ["comptoir-journal/test-support", "comptoir-kernel/test-support"]
 
 [dev-dependencies]
