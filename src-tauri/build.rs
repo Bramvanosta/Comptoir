@@ -79,6 +79,7 @@ const COMMANDS: &[&str] = &[
     "change_step",
     "move_step",
     "remove_step",
+    "link_name_to_appliance",
     "list_categories",
     "create_category",
     "change_category",

@@ -103,7 +103,8 @@ pub enum Component {
 }
 
 /// A step of the method of a recipe, its times in whole minutes: a time it does not have is
-/// `null`, and so is an appliance.
+/// `null`, and so is an appliance. Its appliance is named as it is written now, and an appliance
+/// of the venue has its identifier (`applianceId`), `null` for a name without an appliance.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Step {
@@ -111,6 +112,7 @@ pub struct Step {
     pub text: String,
     pub working_time: Option<u32>,
     pub appliance: Option<String>,
+    pub appliance_id: Option<String>,
     pub appliance_time: Option<u32>,
     pub resting_time: Option<u32>,
 }
@@ -428,7 +430,10 @@ pub struct Steps {
 }
 
 /// What adds a step to a recipe, after those it has: each time a whole number of minutes, the
-/// time of an appliance given with the appliance, an appliance left empty being none.
+/// time of an appliance given with the appliance, an appliance left empty being none. The
+/// appliance is given by its name (`appliance`), which uses the appliance of the venue it matches
+/// or stays a name without an appliance, or by the identifier of an appliance of the venue
+/// (`applianceId`), never both.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StepAddition {
@@ -440,6 +445,9 @@ pub struct StepAddition {
     #[specta(type = String, optional)]
     pub appliance: Option<String>,
     #[serde(default, deserialize_with = "present")]
+    #[specta(type = Uuid, optional)]
+    pub appliance_id: Option<Uuid>,
+    #[serde(default, deserialize_with = "present")]
     #[specta(type = i32, optional)]
     pub appliance_time: Option<i32>,
     #[serde(default, deserialize_with = "present")]
@@ -448,7 +456,9 @@ pub struct StepAddition {
 }
 
 /// What changes a step: only the fields given change, a time or an appliance given as `null` is
-/// removed; an appliance is removed with its time, both given as `null`.
+/// removed; an appliance is removed with its time, both given as `null`. An appliance is given by
+/// its name (`appliance`) or by the identifier of an appliance of the venue (`applianceId`), never
+/// both.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StepChange {
@@ -461,6 +471,9 @@ pub struct StepChange {
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<String>, optional)]
     pub appliance: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = Uuid, optional)]
+    pub appliance_id: Option<Uuid>,
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<i32>, optional)]
     pub appliance_time: Option<Option<i32>>,

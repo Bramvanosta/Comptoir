@@ -28,7 +28,7 @@ use comptoir_lib::commands::{
 };
 use comptoir_lib::contract::ErrorDto;
 use comptoir_lib::profitability::CostsPorts;
-use comptoir_lib::recipes::{NoApplianceOfTheVenue, Recipes};
+use comptoir_lib::recipes::Recipes;
 use comptoir_recipes::{
     AddStepPorts, AddStepRequest, CreateCategoryPorts, CreateCategoryRequest, StepContent,
     add_step, create_category,
@@ -1007,7 +1007,7 @@ async fn whole_tart(on: &Composed) -> (String, String, String) {
         AddStepPorts {
             writes: ports.unit,
             ids: ports.ids,
-            appliances: &NoApplianceOfTheVenue::new(),
+            appliances: &ports.appliances,
         },
         AddStepRequest {
             recipe_id: id_of(&tart).into(),
@@ -1686,6 +1686,7 @@ async fn cpt_07_8_ac1_ac2_ac3_adds_a_step_with_a_text_and_no_time_last_refuses_a
             "text": "Zester le citron.",
             "workingTime": null,
             "appliance": null,
+            "applianceId": null,
             "applianceTime": null,
             "restingTime": null,
         })
@@ -1741,6 +1742,7 @@ async fn cpt_07_8_ac2_ac3_changes_the_resting_time_alone_of_a_step_refuses_a_wor
             "text": "Cuire.",
             "workingTime": 15,
             "appliance": "Four exemple",
+            "applianceId": null,
             "applianceTime": 25,
             "restingTime": 90,
         }))

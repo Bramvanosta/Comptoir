@@ -132,6 +132,21 @@ pub fn jam() -> Article {
     }
 }
 
+/// The ports of the recipes in memory, as the operations take them.
+pub type PortsInMemory<'a> = RecipesPorts<
+    'a,
+    InMemoryWriteUnit<InMemoryRecipes>,
+    InMemoryIngredients,
+    InMemoryIngredients,
+    ReadRecipePorts<
+        'a,
+        InMemoryWriteUnit<InMemoryRecipes>,
+        InMemoryIngredients,
+        InMemoryAppliances,
+    >,
+    InMemoryAppliances,
+>;
+
 impl InMemory {
     /// Recipes in memory with the example flour, box and jam, and no recipe: what is created gets
     /// the identifiers 4, then 5, then 6.
@@ -158,6 +173,12 @@ impl InMemory {
         }
     }
 
+    /// These recipes, the appliances of the venue holding this one too (`InMemoryAppliances`).
+    pub fn holding_appliance(mut self, appliance: comptoir_recipes::Appliance) -> Self {
+        self.appliances = self.appliances.holding_appliance(appliance);
+        self
+    }
+
     /// The example articles, then the example tart, which yields 8 "parts": the identifier 4.
     pub async fn with_a_tart() -> Self {
         let station = Self::new();
@@ -166,20 +187,7 @@ impl InMemory {
         station
     }
 
-    pub fn ports(
-        &self,
-    ) -> RecipesPorts<
-        '_,
-        InMemoryWriteUnit<InMemoryRecipes>,
-        InMemoryIngredients,
-        InMemoryIngredients,
-        ReadRecipePorts<
-            '_,
-            InMemoryWriteUnit<InMemoryRecipes>,
-            InMemoryIngredients,
-            InMemoryAppliances,
-        >,
-    > {
+    pub fn ports(&self) -> PortsInMemory<'_> {
         RecipesPorts {
             unit: &self.unit,
             ingredients: &self.ingredients,
@@ -189,6 +197,7 @@ impl InMemory {
                 ingredients: &self.ingredients,
                 appliances: &self.appliances,
             },
+            appliances: self.appliances.clone(),
             ids: self.ids.as_ref(),
             actor: &self.actor,
         }

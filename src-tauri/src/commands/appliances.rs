@@ -1,15 +1,16 @@
 //! The operations of the appliances of the venue: list them in the order of their names; create an
 //! appliance, rename it, and change its power or its utilisation. Each write answers the appliance
-//! as it is after it. No appliance is deleted in M2 (Q-1105).
+//! as it is after it. An appliance created or renamed links the steps of its name in its unit
+//! (CPT-11.9). No appliance is deleted in M2 (Q-1105).
 
 use std::fmt::Display;
 
-use comptoir_journal::WriteFailure;
+use comptoir_journal::{Entries, Outcome, WriteFailure};
 use comptoir_kernel::{Ratio, Refusal, Sign, shown_quantity_value};
 use comptoir_profitability::{
-    Appliance, ApplianceOutcome, AppliancePorts, ApplianceWithIdsPorts, ChangeApplianceRequest,
-    CreateApplianceRequest, RenameApplianceRequest, change_appliance, create_appliance,
-    read_appliances, rename_appliance,
+    APPLIANCE_NAME_ALREADY_USED_MESSAGE, Appliance, ApplianceAddition, ApplianceDescription,
+    ApplianceOutcome, AppliancePorts, ChangeApplianceRequest, change_appliance,
+    create_appliance_in_a_unit, read_appliances, rename_appliance_in_a_unit,
 };
 use uuid::Uuid;
 
@@ -18,7 +19,7 @@ use crate::contract::{
     ApplianceChange, ApplianceCreation, ApplianceRenaming, ErrorDto, RefusedField, ShownAppliance,
     TypedRefusal, sentence_of,
 };
-use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
+use crate::venue::{StepsNamingAnAppliance, VenueSettingsPorts, VenueSettingsUnit};
 
 /// The unit of a rated power, after its number and a space that never breaks.
 const KILOWATTS: &str = "kW";
@@ -47,8 +48,8 @@ fn shown_appliance(appliance: &Appliance) -> ShownAppliance {
 }
 
 /// Every appliance of the venue, in the order of their names in French.
-pub async fn list_appliances_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn list_appliances_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
 ) -> Result<Vec<ShownAppliance>, ErrorDto>
 where
     U: VenueSettingsUnit<E>,
@@ -60,14 +61,16 @@ where
     Ok(appliances.iter().map(shown_appliance).collect())
 }
 
-/// Creates an appliance, 100 % of utilisation when none is typed, its creation journaled with the
-/// actor of the ports.
-pub async fn create_appliance_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+/// Creates an appliance, 100 % of utilisation when none is typed, and links to it every step whose
+/// name without an appliance is its name, whatever its accents and case, in one unit: the
+/// appliance and each step journaled with the actor of the ports, or nothing kept.
+pub async fn create_appliance_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     creation: ApplianceCreation,
 ) -> Result<ShownAppliance, ErrorDto>
 where
     U: VenueSettingsUnit<E>,
+    L: StepsNamingAnAppliance<U::Stores, Error = E>,
     E: Display,
 {
     let power = typed_number_in("power", &creation.power, KILOWATTS)?;
@@ -80,43 +83,64 @@ where
             PERCENT,
         )?)
     };
-    let request = CreateApplianceRequest {
+    let description = ApplianceDescription {
+        id: ports.ids.new_id().into(),
         name: creation.name.clone(),
         power,
         utilisation: utilisation.clone(),
-        actor: ports.actor.clone(),
     };
-    let ids = ApplianceWithIdsPorts {
-        writes: ports.unit,
-        ids: ports.ids,
+    let appliance = Appliance::define(description)
+        .map_err(|refusal| refused(&refusal, &creation.name, utilisation.as_ref()))?;
+    let steps = ports.steps;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        if create_appliance_in_a_unit(stores, entries, &appliance).await?
+            == ApplianceAddition::NameAlreadyUsed
+        {
+            return Ok(Outcome::Undo(Err(Refusal {
+                outcome: ApplianceOutcome::NameAlreadyUsed,
+                message: APPLIANCE_NAME_ALREADY_USED_MESSAGE.to_string(),
+            })));
+        }
+        steps
+            .link_steps_named_as(stores, entries, &appliance)
+            .await?;
+        Ok(Outcome::Commit(Ok(appliance.clone())))
     };
-    let created = create_appliance(ids, request).await;
+    let created = ports.unit.run(ports.actor, work).await;
     written(created, &creation.name, utilisation.as_ref())
 }
 
-/// Renames an appliance, journaled with the actor of the ports.
-pub async fn rename_appliance_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+/// Renames an appliance and links to it every step whose name without an appliance is its new
+/// name, whatever its accents and case, in one unit: the name before and after and each step
+/// journaled with the actor of the ports, or nothing kept.
+pub async fn rename_appliance_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     id: Uuid,
     renaming: ApplianceRenaming,
 ) -> Result<ShownAppliance, ErrorDto>
 where
     U: VenueSettingsUnit<E>,
+    L: StepsNamingAnAppliance<U::Stores, Error = E>,
     E: Display,
 {
-    let request = RenameApplianceRequest {
-        id: id.into(),
-        name: renaming.name.clone(),
-        actor: ports.actor.clone(),
+    let steps = ports.steps;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let renamed =
+            match rename_appliance_in_a_unit(stores, entries, id.into(), &renaming.name).await? {
+                Ok(renamed) => renamed,
+                Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+            };
+        steps.link_steps_named_as(stores, entries, &renamed).await?;
+        Ok(Outcome::Commit(Ok(renamed)))
     };
-    let renamed = rename_appliance(AppliancePorts { writes: ports.unit }, request).await;
+    let renamed = ports.unit.run(ports.actor, work).await;
     written(renamed, &renaming.name, None)
 }
 
 /// Changes the power or the utilisation of an appliance, the field not given keeping its value,
 /// journaled with the actor of the ports.
-pub async fn change_appliance_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn change_appliance_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     id: Uuid,
     change: ApplianceChange,
 ) -> Result<ShownAppliance, ErrorDto>
@@ -185,6 +209,9 @@ fn refused(
         }
         ApplianceOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
             message: sentence_of(message),
+            data: RefusedField {
+                field: "id".to_string(),
+            },
         },
     }
 }

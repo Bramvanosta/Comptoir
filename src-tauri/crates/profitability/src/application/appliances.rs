@@ -54,22 +54,18 @@ const JOURNALED_APPLIANCE: Journaled<Appliance, ApplianceField> = Journaled {
 
 type Written<T> = Result<T, Refusal<ApplianceOutcome>>;
 
-fn undone<T>(outcome: ApplianceOutcome, message: String) -> Outcome<Written<T>> {
-    Outcome::Undo(Err(Refusal { outcome, message }))
+fn unknown_appliance(id: ApplianceId) -> Refusal<ApplianceOutcome> {
+    Refusal {
+        outcome: ApplianceOutcome::UnknownAppliance,
+        message: unknown_appliance_message(id),
+    }
 }
 
-fn unknown_appliance<T>(id: ApplianceId) -> Outcome<Written<T>> {
-    undone(
-        ApplianceOutcome::UnknownAppliance,
-        unknown_appliance_message(id),
-    )
-}
-
-fn name_already_used<T>() -> Outcome<Written<T>> {
-    undone(
-        ApplianceOutcome::NameAlreadyUsed,
-        APPLIANCE_NAME_ALREADY_USED_MESSAGE.to_string(),
-    )
+fn name_already_used() -> Refusal<ApplianceOutcome> {
+    Refusal {
+        outcome: ApplianceOutcome::NameAlreadyUsed,
+        message: APPLIANCE_NAME_ALREADY_USED_MESSAGE.to_string(),
+    }
 }
 
 /// What creating an appliance goes through: the write unit, and what gives its identifier.
@@ -123,14 +119,32 @@ where
         Err(refusal) => return Ok(Err(refusal)),
     };
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        if stores.add_appliance(&appliance).await? == ApplianceAddition::NameAlreadyUsed {
-            return Ok(name_already_used());
-        }
-        let id = appliance.id().to_string();
-        entries.record(JOURNALED_APPLIANCE.created(id, &APPLIANCE_FIELDS, &appliance));
-        Ok(Outcome::Commit(Ok(appliance.clone())))
+        Ok(
+            match create_appliance_in_a_unit(stores, entries, &appliance).await? {
+                ApplianceAddition::Added => Outcome::Commit(Ok(appliance.clone())),
+                ApplianceAddition::NameAlreadyUsed => Outcome::Undo(Err(name_already_used())),
+            },
+        )
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Keeps an appliance defined already (`Appliance::define`) and records its creation with the
+/// value of every field, through the stores of a unit the caller runs beside writes of its own,
+/// such as the steps of its name linked to it (CPT-11.9). Gives `NameAlreadyUsed` and keeps nothing
+/// when an appliance has its name, whatever its accents and the case of its letters: the caller
+/// then undoes the unit.
+pub async fn create_appliance_in_a_unit<S: ApplianceRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    appliance: &Appliance,
+) -> Result<ApplianceAddition, S::Error> {
+    let addition = stores.add_appliance(appliance).await?;
+    if addition == ApplianceAddition::Added {
+        let id = appliance.id().to_string();
+        entries.record(JOURNALED_APPLIANCE.created(id, &APPLIANCE_FIELDS, appliance));
+    }
+    Ok(addition)
 }
 
 /// The new name of an appliance, and who renames it, as the change journal names it.
@@ -155,26 +169,44 @@ where
 {
     let RenameApplianceRequest { id, name, actor } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        let Some(before) = stores.find_appliance_for_change(id).await? else {
-            return Ok(unknown_appliance(id));
-        };
-        let (after, differs) = match before.renamed(&name) {
-            Ok(renaming) => renaming,
-            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
-        };
-        if !differs {
-            return Ok(Outcome::Commit(Ok(before)));
-        }
-        match stores.rename_appliance(&after).await? {
-            ApplianceRenaming::Renamed => {}
-            ApplianceRenaming::NameAlreadyUsed => return Ok(name_already_used()),
-            ApplianceRenaming::UnknownAppliance => return Ok(unknown_appliance(id)),
-        }
-        let fields = [ApplianceField::Name];
-        entries.record(JOURNALED_APPLIANCE.changed(id.to_string(), &fields, &before, &after));
-        Ok(Outcome::Commit(Ok(after)))
+        Ok(
+            match rename_appliance_in_a_unit(stores, entries, id, &name).await? {
+                Ok(renamed) => Outcome::Commit(Ok(renamed)),
+                Err(refusal) => Outcome::Undo(Err(refusal)),
+            },
+        )
     };
     ports.writes.run(&actor, work).await
+}
+
+/// Renames an appliance and records its name before and after, as `rename_appliance` does,
+/// through the stores of a unit the caller runs beside writes of its own, such as the steps of its
+/// new name linked to it (CPT-11.9). Gives the appliance after, or the refusal, which writes
+/// nothing: the caller then undoes the unit.
+pub async fn rename_appliance_in_a_unit<S: ApplianceRepository>(
+    stores: &mut S,
+    entries: &mut Entries,
+    id: ApplianceId,
+    name: &str,
+) -> Result<Result<Appliance, Refusal<ApplianceOutcome>>, S::Error> {
+    let Some(before) = stores.find_appliance_for_change(id).await? else {
+        return Ok(Err(unknown_appliance(id)));
+    };
+    let (after, differs) = match before.renamed(name) {
+        Ok(renaming) => renaming,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    if !differs {
+        return Ok(Ok(before));
+    }
+    match stores.rename_appliance(&after).await? {
+        ApplianceRenaming::Renamed => {}
+        ApplianceRenaming::NameAlreadyUsed => return Ok(Err(name_already_used())),
+        ApplianceRenaming::UnknownAppliance => return Ok(Err(unknown_appliance(id))),
+    }
+    let fields = [ApplianceField::Name];
+    entries.record(JOURNALED_APPLIANCE.changed(id.to_string(), &fields, &before, &after));
+    Ok(Ok(after))
 }
 
 /// The power and the utilisation a person gives an appliance, its name kept, and who changes it,
@@ -210,7 +242,7 @@ where
     } = request;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
         let Some(before) = stores.find_appliance_for_change(id).await? else {
-            return Ok(unknown_appliance(id));
+            return Ok(Outcome::Undo(Err(unknown_appliance(id))));
         };
         let power = power.clone().unwrap_or_else(|| before.power().clone());
         let utilisation = utilisation
@@ -224,7 +256,7 @@ where
             return Ok(Outcome::Commit(Ok(change.appliance)));
         }
         if !stores.replace_appliance(&change.appliance).await? {
-            return Ok(unknown_appliance(id));
+            return Ok(Outcome::Undo(Err(unknown_appliance(id))));
         }
         let (fields, after) = (&change.changed_fields, &change.appliance);
         entries.record(JOURNALED_APPLIANCE.changed(id.to_string(), fields, &before, after));

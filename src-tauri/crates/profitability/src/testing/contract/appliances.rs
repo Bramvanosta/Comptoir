@@ -172,7 +172,7 @@ pub async fn reads_no_appliance_before_one_is_added<H: AppliancesHarness>() {
 }
 
 /// Keeps appliances, a power and a utilisation with a fraction exact, and reads them back as they
-/// were added, outside a unit as for a change.
+/// were added, outside a unit as for a change, one by its identifier or every one at once.
 pub async fn keeps_appliances_as_they_were_added<H: AppliancesHarness>() {
     let harness = harness::<H>().await;
     let oven = an_appliance().named("Four ventilé exemple").build();
@@ -193,12 +193,18 @@ pub async fn keeps_appliances_as_they_were_added<H: AppliancesHarness>() {
 
     let added = ApplianceAddition::Added;
     assert_eq!(additions, (added, added));
-    assert_eq!(appliances(&harness).await, [oven.clone(), hob]);
-    let for_a_change = in_a_unit(&harness, async |stores: &mut H::Stores| {
-        stores.find_appliance_for_change(an_appliance_id(1)).await
+    assert_eq!(appliances(&harness).await, [oven.clone(), hob.clone()]);
+    let (for_a_change, every_one) = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        Ok((
+            stores.find_appliance_for_change(an_appliance_id(1)).await?,
+            stores.every_appliance_for_change().await?,
+        ))
     })
     .await;
-    assert_eq!(for_a_change, Some(oven));
+    assert_eq!(for_a_change, Some(oven.clone()));
+    let mut every_one = every_one;
+    every_one.sort_by_key(|appliance| appliance.id().to_string());
+    assert_eq!(every_one, [oven, hob]);
 }
 
 /// A name belongs to one appliance whatever its accents and the case of its letters: a second

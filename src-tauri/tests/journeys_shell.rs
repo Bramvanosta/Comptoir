@@ -15,15 +15,15 @@ use chrono::{DateTime, TimeDelta, Utc};
 use comptoir_kernel::{CalendarDay, Clock, StationTime, TimeZone};
 use comptoir_lib::adapters::{SystemClock, UuidV7Generator, VenueTime};
 use comptoir_lib::commands::{
-    about_inner, add_purchase_price_inner, change_offer_inner, check_fixed_charge_amount_inner,
-    correct_purchase_price_inner, create_article_inner, list_appliances_inner,
-    list_component_proposals_inner, list_fixed_charges_inner, list_offers_of_article_inner,
-    list_purchase_prices_of_offer_inner, list_shown_articles_inner,
-    list_shown_offers_of_article_inner, list_shown_purchase_prices_of_offer_inner,
-    list_shown_suppliers_inner, list_time_zones_inner, read_article_inner,
-    read_article_on_its_page_inner, read_article_uses_inner, read_expanded_recipe_inner,
-    read_kwh_price_inner, read_recipe_cost_on_its_page_inner, read_recipe_inner,
-    read_recipe_on_its_page_inner, read_recipe_uses_inner, read_supplier_inner,
+    about_inner, add_purchase_price_inner, add_step_inner, change_offer_inner,
+    check_fixed_charge_amount_inner, correct_purchase_price_inner, create_article_inner,
+    create_recipe_inner, list_appliances_inner, list_component_proposals_inner,
+    list_fixed_charges_inner, list_offers_of_article_inner, list_purchase_prices_of_offer_inner,
+    list_shown_articles_inner, list_shown_offers_of_article_inner,
+    list_shown_purchase_prices_of_offer_inner, list_shown_suppliers_inner, list_time_zones_inner,
+    read_article_inner, read_article_on_its_page_inner, read_article_uses_inner,
+    read_expanded_recipe_inner, read_kwh_price_inner, read_recipe_cost_on_its_page_inner,
+    read_recipe_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner, read_supplier_inner,
     read_unit_price_of_article_inner, read_venue_inner, read_work_settings_inner,
 };
 use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
@@ -1804,5 +1804,88 @@ async fn cpt_11_8_each_command_of_the_appliances_and_of_the_kwh_asked_over_the_l
     assert_eq!(
         (removed.status, removed.json()["amount"].clone()),
         (200, Value::Null)
+    );
+}
+
+/// CPT-11.9: an appliance created over the loopback links the steps of its name, and the link of a
+/// name to it answers as its operation does, an appliance none has refused on its field.
+#[tokio::test]
+async fn cpt_11_9_the_link_of_a_name_to_an_appliance_asked_over_the_loopback_answers_as_its_operation_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_a_venue_on(folder.path()).await;
+    let recipes = shell.recipes.ports();
+    let creation =
+        json!({ "name": "Tartelette exemple", "yield": { "value": "1", "unit": "kilogram" } });
+    let tart = create_recipe_inner(
+        &recipes,
+        serde_json::from_value(creation).expect("a creation"),
+    )
+    .await
+    .expect("the recipe");
+    let tart = uuid::Uuid::parse_str(&tart.id).expect("its identifier");
+    for (text, appliance) in [
+        ("Cuire les fonds.", "four ventil\u{E9}"),
+        ("Cuire la garniture.", "Four \u{E0} sole"),
+    ] {
+        let step = json!({ "text": text, "appliance": appliance, "applianceTime": 25 });
+        add_step_inner(
+            &recipes,
+            tart,
+            serde_json::from_value(step).expect("a step"),
+        )
+        .await
+        .expect("the step");
+    }
+    let four = json!({ "name": "Four ventil\u{E9}", "power": "6 kW", "utilisation": "60 %" });
+
+    let created = invoke(address, "create_appliance", &json!({ "creation": four })).await;
+    let id = created.json()["id"].clone();
+    let linked = invoke(
+        address,
+        "link_name_to_appliance",
+        &json!({ "linking": { "name": "four a sole", "applianceId": id } }),
+    )
+    .await;
+    let unknown = invoke(
+        address,
+        "link_name_to_appliance",
+        &json!({ "linking": { "name": "Four mixte", "applianceId": uuid::Uuid::nil() } }),
+    )
+    .await;
+
+    assert_eq!(created.status, 200);
+    assert_eq!(
+        (
+            linked.status,
+            linked.json()["appliance"].clone(),
+            linked.json()["steps"][0]["number"].clone()
+        ),
+        (200, json!("Four ventil\u{E9}"), json!("2"))
+    );
+    let read = as_json(read_recipe_inner(&recipes, tart).await);
+    let steps: Vec<_> = read["steps"]
+        .as_array()
+        .expect("the steps")
+        .iter()
+        .map(|step| (step["appliance"].clone(), step["applianceId"].clone()))
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            (json!("Four ventil\u{E9}"), id.clone()),
+            (json!("Four ventil\u{E9}"), id)
+        ]
+    );
+    assert_eq!(unknown.status, 422);
+    assert_eq!(
+        (
+            unknown.json()["kind"].clone(),
+            unknown.json()["data"].clone()
+        ),
+        (
+            json!("unknown_appliance"),
+            json!({ "field": "applianceId" })
+        )
     );
 }

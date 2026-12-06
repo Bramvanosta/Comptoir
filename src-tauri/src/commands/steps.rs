@@ -13,10 +13,11 @@ use comptoir_kernel::{
     shown_number,
 };
 use comptoir_recipes::{
-    self as recipes, AddStepOutcome, AddStepPorts, AddStepRequest, Appliance, ChangeStepOutcome,
-    ChangeStepPorts, ChangeStepRequest, MAXIMUM_STEP_TEXT_LENGTH, MoveStepOutcome, MoveStepPorts,
-    MoveStepRequest, RemoveStepOutcome, RemoveStepPorts, RemoveStepRequest, StepContent, StepField,
-    TimeField, add_step, change_step, move_step, remove_step, step_totals_of,
+    self as recipes, AddStepOutcome, AddStepPorts, AddStepRequest, Appliance, ApplianceReading,
+    Appliances, ChangeStepOutcome, ChangeStepPorts, ChangeStepRequest, MAXIMUM_STEP_TEXT_LENGTH,
+    MoveStepOutcome, MoveStepPorts, MoveStepRequest, RemoveStepOutcome, RemoveStepPorts,
+    RemoveStepRequest, StepContent, StepField, TimeField, add_step, change_step, move_step,
+    remove_step, step_totals_of,
 };
 use uuid::Uuid;
 
@@ -26,11 +27,11 @@ use super::input::{
 };
 use super::recipes::{failed, step_of};
 use crate::contract::{
-    ApplianceOfAStep, ErrorDto, FactKind, FactOfASheet, Step, StepAddition, StepChange, StepMove,
-    StepOnItsPage, Steps, StepsOnItsPage, TimeOfAStep, TypedRefusal, TypedStepAddition,
-    TypedStepChange, sentence_of,
+    ApplianceOfAStep, ErrorDto, FactKind, FactOfASheet, RefusedField, Step, StepAddition,
+    StepChange, StepMove, StepOnItsPage, Steps, StepsOnItsPage, TimeOfAStep, TypedRefusal,
+    TypedStepAddition, TypedStepChange, sentence_of,
 };
-use crate::recipes::{NO_APPLIANCE, NoApplianceOfTheVenue, RecipesPorts, RecipesUnit};
+use crate::recipes::{RecipesPorts, RecipesUnit};
 
 /// The longest text of a step read, a little above its longest, as a name is.
 pub(super) const LONGEST_TEXT_READ: usize =
@@ -41,13 +42,14 @@ pub(super) const LONGEST_APPLIANCE_READ: usize = LONGEST_NAME_READ;
 
 /// Adds a step to the recipe `recipe_id`, after the steps it has, its creation journaled with the
 /// actor of the ports.
-pub async fn add_step_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn add_step_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     recipe_id: Uuid,
     addition: StepAddition,
 ) -> Result<Step, ErrorDto>
 where
     U: RecipesUnit<E>,
+    A: Appliances<U::Stores, Error = E> + ApplianceReading<Error = E>,
     E: Display,
 {
     bounded("text", &addition.text, LONGEST_TEXT_READ)?;
@@ -60,7 +62,7 @@ where
             text: addition.text,
             working_time: addition.working_time.map(i64::from),
             appliance: addition.appliance,
-            appliance_id: None,
+            appliance_id: addition.appliance_id.map(Into::into),
             appliance_time: addition.appliance_time.map(i64::from),
             resting_time: addition.resting_time.map(i64::from),
         },
@@ -69,7 +71,7 @@ where
     let add_ports = AddStepPorts {
         writes: ports.unit,
         ids: ports.ids,
-        appliances: &NoApplianceOfTheVenue::<E>::new(),
+        appliances: &ports.appliances,
     };
     let added = add_step(add_ports, request).await.map_err(failed)?;
     let step = added.map_err(|refusal| {
@@ -79,27 +81,27 @@ where
             AddStepOutcome::InvalidTime { field } => invalid(field.into(), message),
             AddStepOutcome::InvalidAppliance => invalid(StepField::Appliance, message),
             AddStepOutcome::IncompleteAppliance { field } => invalid(field.into(), message),
-            AddStepOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
-                message: sentence_of(message),
-            },
+            AddStepOutcome::UnknownAppliance => unknown_appliance(message),
             AddStepOutcome::UnknownRecipe => ErrorDto::UnknownRecipe {
                 message: sentence_of(message),
             },
         }
     })?;
-    Ok(step_of(&step, NO_APPLIANCE))
+    let appliances = appliances_of(ports, std::slice::from_ref(&step)).await?;
+    Ok(step_of(&step, &appliances))
 }
 
 /// Changes the fields the change gives of the step `id` of the recipe `recipe_id`, where it is,
 /// each change journaled with the actor of the ports.
-pub async fn change_step_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn change_step_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     recipe_id: Uuid,
     id: Uuid,
     change: StepChange,
 ) -> Result<Step, ErrorDto>
 where
     U: RecipesUnit<E>,
+    A: Appliances<U::Stores, Error = E> + ApplianceReading<Error = E>,
     E: Display,
 {
     if let Some(text) = &change.text {
@@ -115,7 +117,7 @@ where
             text: change.text,
             working_time: change.working_time.map(|time| time.map(i64::from)),
             appliance: change.appliance,
-            appliance_id: None,
+            appliance_id: change.appliance_id.map(|id| Some(id.into())),
             appliance_time: change.appliance_time.map(|time| time.map(i64::from)),
             resting_time: change.resting_time.map(|time| time.map(i64::from)),
         },
@@ -123,7 +125,7 @@ where
     };
     let change_ports = ChangeStepPorts {
         writes: ports.unit,
-        appliances: &NoApplianceOfTheVenue::<E>::new(),
+        appliances: &ports.appliances,
     };
     let changed = change_step(change_ports, request).await.map_err(failed)?;
     let changing = changed.map_err(|refusal| {
@@ -133,9 +135,7 @@ where
             ChangeStepOutcome::InvalidTime { field } => invalid(field.into(), message),
             ChangeStepOutcome::InvalidAppliance => invalid(StepField::Appliance, message),
             ChangeStepOutcome::IncompleteAppliance { field } => invalid(field.into(), message),
-            ChangeStepOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
-                message: sentence_of(message),
-            },
+            ChangeStepOutcome::UnknownAppliance => unknown_appliance(message),
             ChangeStepOutcome::UnknownRecipe => ErrorDto::UnknownRecipe {
                 message: sentence_of(message),
             },
@@ -144,19 +144,21 @@ where
             },
         }
     })?;
-    Ok(step_of(&changing.step, NO_APPLIANCE))
+    let appliances = appliances_of(ports, std::slice::from_ref(&changing.step)).await?;
+    Ok(step_of(&changing.step, &appliances))
 }
 
 /// Moves the step `id` of the recipe `recipe_id` to a position, the order before and after
 /// journaled with the actor of the ports, and answers every step of the recipe in its new order.
-pub async fn move_step_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn move_step_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     recipe_id: Uuid,
     id: Uuid,
     movement: StepMove,
 ) -> Result<Steps, ErrorDto>
 where
     U: RecipesUnit<E>,
+    A: Appliances<U::Stores, Error = E> + ApplianceReading<Error = E>,
     E: Display,
 {
     from_the_first("position", movement.position)?;
@@ -181,23 +183,25 @@ where
             },
         }
     })?;
+    let appliances = appliances_of(ports, &steps).await?;
     Ok(Steps {
         steps: steps
             .iter()
-            .map(|step| step_of(step, NO_APPLIANCE))
+            .map(|step| step_of(step, &appliances))
             .collect(),
     })
 }
 
 /// Removes the step `id` of the recipe `recipe_id`, its deletion journaled with the actor of the
 /// ports; the steps after it each come one position closer to the first.
-pub async fn remove_step_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn remove_step_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     recipe_id: Uuid,
     id: Uuid,
 ) -> Result<(), ErrorDto>
 where
     U: RecipesUnit<E>,
+    A: Appliances<U::Stores, Error = E> + ApplianceReading<Error = E>,
     E: Display,
 {
     removed_steps(ports, recipe_id, id).await.map(|_| ())
@@ -205,30 +209,33 @@ where
 
 /// Removes the step `id` of the recipe `recipe_id` as `remove_step_inner` does, and answers the
 /// steps the recipe keeps, numbered in their order, as the page of its recipe shows them.
-pub async fn remove_step_on_its_page_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn remove_step_on_its_page_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     recipe_id: Uuid,
     id: Uuid,
 ) -> Result<StepsOnItsPage, ErrorDto>
 where
     U: RecipesUnit<E>,
+    A: Appliances<U::Stores, Error = E> + ApplianceReading<Error = E>,
     E: Display,
 {
     let steps = removed_steps(ports, recipe_id, id).await?;
+    let appliances = appliances_of(ports, &steps).await?;
     Ok(StepsOnItsPage {
-        steps: steps_on_its_page(&steps, NO_APPLIANCE),
+        steps: steps_on_its_page(&steps, &appliances),
     })
 }
 
 /// Removes the step `id` of the recipe `recipe_id`, its deletion journaled with the actor of the
 /// ports, and answers the steps the recipe keeps.
-async fn removed_steps<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+async fn removed_steps<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     recipe_id: Uuid,
     id: Uuid,
 ) -> Result<Vec<recipes::Step>, ErrorDto>
 where
     U: RecipesUnit<E>,
+    A: Appliances<U::Stores, Error = E> + ApplianceReading<Error = E>,
     E: Display,
 {
     let request = RemoveStepRequest {
@@ -251,13 +258,14 @@ where
 /// Adds a step to the recipe `recipe_id`, its text as it was typed, after the steps it has, and
 /// answers it as the page of its recipe shows it; a text the core refuses is refused on `text`
 /// with why.
-pub async fn add_step_on_its_page_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn add_step_on_its_page_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     recipe_id: Uuid,
     addition: TypedStepAddition,
 ) -> Result<StepOnItsPage, ErrorDto>
 where
     U: RecipesUnit<E>,
+    A: Appliances<U::Stores, Error = E> + ApplianceReading<Error = E>,
     E: Display,
 {
     typed_bounded("text", &addition.text, LONGEST_TEXT_READ)?;
@@ -277,7 +285,7 @@ where
     let add_ports = AddStepPorts {
         writes: ports.unit,
         ids: ports.ids,
-        appliances: &NoApplianceOfTheVenue::<E>::new(),
+        appliances: &ports.appliances,
     };
     let added = add_step(add_ports, request).await.map_err(failed)?;
     let step = added.map_err(|refusal| {
@@ -287,29 +295,29 @@ where
             AddStepOutcome::InvalidTime { field } => invalid(field.into(), message),
             AddStepOutcome::InvalidAppliance => invalid(StepField::Appliance, message),
             AddStepOutcome::IncompleteAppliance { field } => invalid(field.into(), message),
-            AddStepOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
-                message: sentence_of(message),
-            },
+            AddStepOutcome::UnknownAppliance => unknown_appliance(message),
             AddStepOutcome::UnknownRecipe => ErrorDto::UnknownRecipe {
                 message: sentence_of(message),
             },
         }
     })?;
-    Ok(step_on_its_page(&step, NO_APPLIANCE))
+    let appliances = appliances_of(ports, std::slice::from_ref(&step)).await?;
+    Ok(step_on_its_page(&step, &appliances))
 }
 
 /// Changes the fields the change gives of the step `id` of the recipe `recipe_id`, each as it was
 /// typed, where it is, and answers it as the page of its recipe shows it. A time is read as a
 /// number is typed (`15`), a blank one removing it; each field the core refuses is refused on its
 /// name with why, `empty` saying the half of an appliance given without the other is missing.
-pub async fn change_step_on_its_page_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn change_step_on_its_page_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     recipe_id: Uuid,
     id: Uuid,
     change: TypedStepChange,
 ) -> Result<StepOnItsPage, ErrorDto>
 where
     U: RecipesUnit<E>,
+    A: Appliances<U::Stores, Error = E> + ApplianceReading<Error = E>,
     E: Display,
 {
     if let Some(text) = &change.text {
@@ -333,7 +341,7 @@ where
             text: change.text.clone(),
             working_time,
             appliance: change.appliance.clone().map(Some),
-            appliance_id: None,
+            appliance_id: change.appliance_id.map(|id| Some(id.into())),
             appliance_time,
             resting_time,
         },
@@ -341,7 +349,7 @@ where
     };
     let change_ports = ChangeStepPorts {
         writes: ports.unit,
-        appliances: &NoApplianceOfTheVenue::<E>::new(),
+        appliances: &ports.appliances,
     };
     let changed = change_step(change_ports, request).await.map_err(failed)?;
     let changing = changed.map_err(|refusal| {
@@ -362,9 +370,7 @@ where
             ChangeStepOutcome::IncompleteAppliance { field } => {
                 ErrorDto::refused_as_typed(name_of(field.into()), TypedRefusal::Empty, message)
             }
-            ChangeStepOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
-                message: sentence_of(message),
-            },
+            ChangeStepOutcome::UnknownAppliance => unknown_appliance(message),
             ChangeStepOutcome::UnknownRecipe => ErrorDto::UnknownRecipe {
                 message: sentence_of(message),
             },
@@ -373,19 +379,21 @@ where
             },
         }
     })?;
-    Ok(step_on_its_page(&changing.step, NO_APPLIANCE))
+    let appliances = appliances_of(ports, std::slice::from_ref(&changing.step)).await?;
+    Ok(step_on_its_page(&changing.step, &appliances))
 }
 
 /// Moves the step `id` of the recipe `recipe_id` to a position, as `move_step_inner` does, and
 /// answers every step of the recipe in its new order as its page shows them.
-pub async fn move_step_on_its_page_inner<U, I, R, S, E>(
-    ports: &RecipesPorts<'_, U, I, R, S>,
+pub async fn move_step_on_its_page_inner<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
     recipe_id: Uuid,
     id: Uuid,
     movement: StepMove,
 ) -> Result<StepsOnItsPage, ErrorDto>
 where
     U: RecipesUnit<E>,
+    A: Appliances<U::Stores, Error = E> + ApplianceReading<Error = E>,
     E: Display,
 {
     from_the_first("position", movement.position)?;
@@ -410,9 +418,42 @@ where
             },
         }
     })?;
+    let appliances = appliances_of(ports, &steps).await?;
     Ok(StepsOnItsPage {
-        steps: steps_on_its_page(&steps, NO_APPLIANCE),
+        steps: steps_on_its_page(&steps, &appliances),
     })
+}
+
+/// The appliances of the venue the steps answered use, each with its name now, read outside the
+/// unit once the write is kept: none when no step uses one.
+async fn appliances_of<U, I, R, S, A, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A>,
+    steps: &[recipes::Step],
+) -> Result<Vec<Appliance>, ErrorDto>
+where
+    A: ApplianceReading<Error = E>,
+    E: Display,
+{
+    let ids: Vec<_> = steps
+        .iter()
+        .filter_map(recipes::Step::appliance)
+        .filter_map(|used| used.appliance.appliance_id())
+        .collect();
+    ports
+        .appliances
+        .appliances_of_steps(&ids)
+        .await
+        .map_err(ErrorDto::database)
+}
+
+/// The refusal of an appliance of the venue that no appliance is, on the field it was given by.
+pub(super) fn unknown_appliance(message: &str) -> ErrorDto {
+    ErrorDto::UnknownAppliance {
+        message: sentence_of(message),
+        data: RefusedField {
+            field: "applianceId".to_string(),
+        },
+    }
 }
 
 /// The minutes a person typed for a time of a step, in `field`: none for a text blank once
