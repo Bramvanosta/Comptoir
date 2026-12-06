@@ -3,7 +3,8 @@
 //! cost and the journal, composed as the application composes them (AC2 of CPT-21.2). The export
 //! is built from `fixtures/export-at-schema-8.sql`, a text kept as it was written. Imported from
 //! the menu into a station opened as the application opens it, the export, which holds no venue,
-//! leaves the station with the venue the core makes (CPT-12.5 AC1).
+//! leaves the station with the venue the core makes (CPT-12.5 AC1), and with no fixed charge, no
+//! target hourly rate and no production hours (CPT-12.7 AC4).
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
@@ -33,7 +34,10 @@ use comptoir_sqlite::{Database, ImportError, MIGRATIONS, SqliteReadUnit};
 use serde_json::{Value, json};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
 use sqlx::{AssertSqlSafe, Connection, SqliteConnection};
-use support::{NOW, arguments, id_of, json_of, the_systems_zone, venue_making};
+use support::{
+    NOW, arguments, id_of, json_of, settings_of_the_venue, the_settings_of_a_venue,
+    the_systems_zone, venue_making,
+};
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -743,6 +747,54 @@ async fn ac1_an_export_of_m1_imported_into_a_station_without_data_or_onto_one_th
                 "without data"
             }
         );
+        database.close().await;
+    }
+}
+
+/// CPT-12.7 AC4: the export at the first schema of M1, which has no table of the fixed charges,
+/// the target hourly rate or the production hours, imports into a station without data with none,
+/// and onto a station that has some replaces them with none.
+#[tokio::test]
+async fn cpt_12_7_ac4_an_export_of_m1_imports_with_no_fixed_charge_no_rate_and_no_production_hours()
+{
+    let folder = TempDir::new().expect("a folder");
+    let file = the_older_export(folder.path()).await;
+    for holds_settings in [false, true] {
+        let data = TempDir::new().expect("a data folder");
+        let OpenedData { database, .. } =
+            startup::open_data_in(data.path(), &the_systems_zone(), &NoRefusal, NoRefusal)
+                .await
+                .expect("the data open");
+        if holds_settings {
+            the_settings_of_a_venue(&database).await;
+            assert_eq!(
+                settings_of_the_venue(&database).await.fixed_charges.len(),
+                2
+            );
+        }
+
+        import_from_the_menu(
+            &database,
+            &Confirming(file.clone()),
+            &FixedStationTime::at(time(NOW), 1),
+            venue_making(&the_systems_zone()),
+        )
+        .await;
+
+        let settings = settings_of_the_venue(&database).await;
+        let said = if holds_settings {
+            "onto a station with settings"
+        } else {
+            "into a station without data"
+        };
+        assert_eq!(settings.fixed_charges, [], "{said}");
+        assert_eq!(settings.target_hourly_rate.values(), [], "{said}");
+        assert_eq!(settings.production_hours.values(), [], "{said}");
+        let recipes: i64 = sqlx::query_scalar("SELECT count(*) FROM recipe")
+            .fetch_one(database.pool())
+            .await
+            .expect("the recipes");
+        assert!(recipes > 0, "the file's recipes, {said}");
         database.close().await;
     }
 }

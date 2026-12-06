@@ -23,7 +23,10 @@ use comptoir_lib::import::{ImportDialogs, import_from_the_menu, reason_of};
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_sqlite::{Database, ImportError, SchemaObject, SqliteWriteUnit};
 use serde_json::json;
-use support::{NOW, OnSqlite, arguments, the_systems_zone, venue_making};
+use support::{
+    NOW, OnSqlite, arguments, settings_of_the_venue, the_settings_of_a_venue, the_systems_zone,
+    venue_making,
+};
 use tempfile::TempDir;
 
 /// The dialogs as a person would answer them: the open dialog gives `answer`.
@@ -395,4 +398,50 @@ async fn the_source_of_an_entry_is_kept_through_an_export_and_an_import() {
             ("venue".to_string(), None)
         ]
     );
+}
+
+/// CPT-12.7 AC4: a station with fixed charges, target hourly rates and production hours,
+/// exported and imported into an empty station, reads them back as they were, each charge with
+/// its amounts and each setting with its history.
+#[tokio::test]
+async fn cpt_12_7_ac4_the_charges_the_rates_and_the_production_hours_exported_and_imported_read_back_as_they_were()
+ {
+    let elsewhere = TempDir::new().expect("a folder");
+    let exported = OnSqlite::new().await;
+    the_settings_of_a_venue(&exported.database).await;
+    let settings = settings_of_the_venue(&exported.database).await;
+    assert_eq!(
+        (
+            settings.fixed_charges.len(),
+            settings.target_hourly_rate.values().len(),
+            settings.production_hours.values().len()
+        ),
+        (2, 2, 1)
+    );
+    let file = elsewhere.path().join("Comptoir 2026-03-02.comptoir");
+    exported
+        .database
+        .export(&file, &FixedClock::at(time(NOW)), "1.2.3-exemple")
+        .await
+        .expect("the export");
+    let empty = an_empty_station().await;
+    assert_eq!(
+        settings_of_the_venue(&empty.database)
+            .await
+            .fixed_charges
+            .len(),
+        0
+    );
+    let dialogs = DialogsStandIn::answering(Some(file));
+
+    import_from_the_menu(
+        &empty.database,
+        &dialogs,
+        &FixedStationTime::at(time(NOW), 1),
+        venue_making(&the_systems_zone()),
+    )
+    .await;
+
+    assert_eq!(dialogs.refused(), Vec::<String>::new());
+    assert_eq!(settings_of_the_venue(&empty.database).await, settings);
 }
