@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Panel, Select, type SelectProps } from "../../src/index.ts";
+import { GlobeIcon, Panel, Select, type SelectProps } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
 
@@ -29,6 +29,11 @@ export function KindOfArticle(select: Partial<SelectProps>): ReactElement {
 }
 
 const kindOfArticle = (select: Partial<SelectProps>) => () => <KindOfArticle {...select} />;
+
+const TIME_ZONES = [
+  { value: "Europe/Lisbon", label: "Europe/Lisbon, heure de Lisbon" },
+  { value: "Europe/Paris", label: "Europe/Paris, heure de Paris" },
+] as const;
 
 // The open list is drawn under the select, outside its box: the view keeps room for it, so that
 // its screenshot holds the list.
@@ -107,6 +112,24 @@ export const SELECT_VIEWS: readonly View[] = [
     ),
   },
   { ...SELECT, state: "label-hidden", render: kindOfArticle({ isLabelHidden: true }) },
+  {
+    // A select alone under its label, as wide as the option it shows, its icon before it: the time
+    // zone of a venue, with its hint.
+    ...SELECT,
+    state: "fitted",
+    render: () => (
+      <div className="column">
+        <Select
+          label="Fuseau horaire"
+          options={TIME_ZONES}
+          defaultValue="Europe/Paris"
+          icon={GlobeIcon}
+          isFitted
+          hint="Il dit quel jour on est."
+        />
+      </div>
+    ),
+  },
   {
     ...SELECT,
     state: "placeholder",

@@ -1,0 +1,96 @@
+/* Établissement on Prune A (CPT-12.4): the venue, the work and the production hours, and the sheet
+   of a setting changed from a date. */
+
+/* The VAT under its label, the segmented control as wide as its two ways. */
+.venue-vat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.venue-vat > .ui-label {
+  margin-bottom: var(--space-6);
+}
+
+/* The head of a setting: its label and its figure, 6 points apart, and its badge at the end. */
+.venue-figure-head {
+  display: flex;
+  align-items: flex-start;
+}
+
+.venue-figure {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  margin-right: var(--space-16);
+}
+
+.venue-figure > .ui-label {
+  margin-bottom: var(--space-6);
+}
+
+.venue-history,
+.venue-explanation {
+  margin-top: var(--space-16);
+}
+
+.venue-said {
+  margin-top: var(--space-12);
+}
+
+/* A figure typed, at the end of its field, as Prune A aligns it. */
+.work-setting-figure .ui-input {
+  text-align: right;
+}
+
+/* The buttons of a line of the history, at its end, 4 points apart, on the line's baseline as
+   Prune A sets them. */
+.work-setting-line-actions {
+  display: flex;
+  flex: none;
+}
+
+.work-setting-line-actions > * + * {
+  margin-left: var(--space-4);
+}
+
+/* A line of the history corrected in place: its fields, then its buttons at the end. */
+.work-setting-correction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-10);
+  align-items: start;
+  padding: var(--space-6) 0;
+}
+
+.work-setting-correction-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--space-10);
+}
+
+.work-setting-correction-fields[data-fields="2"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.work-setting-correction-actions {
+  display: flex;
+}
+
+.work-setting-correction-actions > * + * {
+  margin-left: var(--space-6);
+}
+
+.work-setting-correction > .work-setting-refusal {
+  grid-column: 1 / -1;
+}
+
+/* What the core refused for the whole form, or did not answer. */
+.work-setting-refusal {
+  margin: var(--space-10) 0 0;
+  color: var(--bad);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}

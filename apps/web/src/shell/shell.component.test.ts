@@ -3,6 +3,7 @@ import type { Sidebar } from "../api/bindings.ts";
 import { answerCommand, failToReachCommand } from "../testing/command-answers.ts";
 import { AreaFixturePath } from "../testing/stage/fixture-paths.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import { answerTheVenueScreen } from "../testing/venue-of-the-mockup.ts";
 
 // The stage adds a fixture screen of each area to the screens of the application, so the
 // navigation shows every entry; Rentabilité has its entries from the application.
@@ -281,7 +282,7 @@ const entryOf = (page: Page, name: string) =>
 test("CPT-12.6 AC1: the sidebar shows Recettes, Achats, Rentabilité and Activité, and under Rentabilité, current, Canaux, Établissement and Appareils, as in the mockup", async ({
   page,
 }) => {
-  answerTheVenue(page, VENUE);
+  answerTheVenueScreen(page);
   await openScreen(page, { screen: Screen.ProfitabilityVenue, state: "sidebar" });
 
   const navigation = navigationOf(page);
@@ -316,6 +317,7 @@ test("CPT-12.6 AC1: on a screen of another area, Rentabilité shows without its 
 test("CPT-12.6 AC2: an entry of Rentabilité chosen changes the address, is marked current to the eye and to a screen reader, and the address opened again shows it", async ({
   page,
 }) => {
+  answerTheVenueScreen(page);
   await openScreen(page, { screen: Screen.Shell, state: "profitability-entries" });
   const main = page.getByRole("main");
 
@@ -333,7 +335,7 @@ test("CPT-12.6 AC2: an entry of Rentabilité chosen changes the address, is mark
     await entryOf(page, name).click();
     await expect(page).toHaveURL(new RegExp(`/rentabilite/${path}$`, "u"));
     await expect(main.getByRole("heading", { level: 1 })).toHaveText(name);
-    await expect(main.getByRole("heading", { level: 2 })).toHaveText(said);
+    await expect(main.getByRole("heading", { level: 2 }).first()).toHaveText(said);
     // The entry is the page, the one marked in the navigation; the others and the area are not.
     await expect(entryOf(page, name)).toHaveAttribute("aria-current", "page");
     await expect(navigationOf(page).locator("[aria-current]")).toHaveCount(1);

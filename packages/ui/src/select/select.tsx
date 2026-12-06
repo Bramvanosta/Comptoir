@@ -12,7 +12,7 @@ import {
 import { createPortal } from "react-dom";
 import { LabelText, nameOf, type Requirement } from "../field/label-text.tsx";
 import { useMessages } from "../field/messages.tsx";
-import { CheckIcon, ChevronsUpDownIcon } from "../icons.tsx";
+import { CheckIcon, ChevronsUpDownIcon, type Icon } from "../icons.tsx";
 import { Align, Side, useLayer } from "../layer/layer.ts";
 import { useOverlayContainer } from "../overlay-layer/overlay-layer.tsx";
 import { revealInList } from "../reveal/reveal.ts";
@@ -38,6 +38,13 @@ export type SelectProps = Requirement & {
   readonly onValueChange?: (value: string) => void;
   /** What the select shows, in the muted colour, while nothing is chosen. */
   readonly placeholder?: string;
+  /** An icon before the option chosen: the globe of a time zone. */
+  readonly icon?: Icon;
+  /**
+   * A select as wide as the option it shows, as Prune A's `PopUpButton` is by default, where it
+   * stands alone under its label; it fills its field otherwise.
+   */
+  readonly isFitted?: boolean;
   readonly disabled?: boolean;
   /** The button of the select, for a screen that brings the focus to its first refused field. */
   readonly ref?: Ref<HTMLButtonElement>;
@@ -69,6 +76,8 @@ export function Select({
   hint,
   error,
   placeholder,
+  icon: ValueIcon,
+  isFitted = false,
   disabled = false,
   onValueChange,
   optional,
@@ -237,6 +246,7 @@ export function Select({
         aria-describedby={describedBy}
         aria-invalid={isInvalid ? true : undefined}
         data-invalid={isInvalid ? "" : undefined}
+        data-fitted={isFitted ? "" : undefined}
         data-popup-open={isOpen ? "" : undefined}
         onClick={() => (isOpen ? close() : open(false))}
         onKeyDown={onKey}
@@ -257,6 +267,7 @@ export function Select({
           className="ui-select-value"
           data-placeholder={chosenOption === undefined ? "" : undefined}
         >
+          {ValueIcon === undefined ? null : <ValueIcon aria-hidden />}
           {chosenOption?.label ?? placeholder}
         </span>
         <span className="ui-select-icon" aria-hidden="true">
