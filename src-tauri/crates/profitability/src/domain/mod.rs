@@ -55,6 +55,7 @@ pub mod appliance;
 pub mod fixed_charge;
 pub mod incomplete_cost;
 pub mod kwh_price;
+pub mod labour_cost;
 pub mod material_cost;
 pub mod venue;
 pub mod work_settings;

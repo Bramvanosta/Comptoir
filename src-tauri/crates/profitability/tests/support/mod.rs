@@ -1,14 +1,16 @@
-//! What the tests of the material cost share: the builders of a recipe, a component and an article
-//! to cost, valid by default and changed by one call, and the amounts, quantities, conversions and
+//! What the tests of the material cost and of the labour cost share: the builders of a recipe, a
+//! component, a step and an article to cost, valid by default and changed by one call, and the amounts, quantities, conversions and
 //! unit prices an example writes. Identifiers and names are examples.
 
 pub mod example_set;
 
-use comptoir_kernel::{Amount, CalendarDay, Conversion, Quantity, Ratio, Unit, UnitPrice};
+use comptoir_kernel::{
+    Amount, CalendarDay, Conversion, Duration, Quantity, Ratio, Unit, UnitPrice,
+};
 use comptoir_profitability::{
     ArticleId, ArticlePrice, ArticleToCost, ComponentId, ComponentToCost, IngredientToCost,
-    NestedRecipeToCost, NoUnitPriceReason, OfferId, OfferToCost, RecipeId, RecipeToCost, VariantId,
-    VariantToCost,
+    NestedRecipeToCost, NoUnitPriceReason, OfferId, OfferToCost, RecipeId, RecipeToCost,
+    StepToCost, VariantId, VariantToCost,
 };
 use uuid::Uuid;
 
@@ -267,6 +269,7 @@ pub fn a_recipe_to_cost() -> RecipeToCostBuilder {
         name: "Recette exemple".to_string(),
         r#yield: Quantity::of(8, Unit::Piece),
         components: Vec::new(),
+        steps: Vec::new(),
     })
 }
 
@@ -292,6 +295,19 @@ impl RecipeToCostBuilder {
     /// This component after those given before.
     pub fn with(mut self, component: impl Into<ComponentToCost>) -> Self {
         self.0.components.push(component.into());
+        self
+    }
+
+    /// A step of a working time in minutes after those given before, none for a step without one.
+    pub fn working(mut self, minutes: Option<i64>) -> Self {
+        let working_time = minutes.map(|minutes| {
+            Duration::of_minutes(minutes, "the working time of a step")
+                .unwrap_or_else(|refusal| panic!("{}", refusal.message))
+        });
+        self.0.steps.push(StepToCost {
+            working_time,
+            appliance: None,
+        });
         self
     }
 
