@@ -1,27 +1,34 @@
 //! The venue and its settings kept in memory behind one write unit, as one database keeps them:
-//! the venue, the fixed charges and the settings of the work, each store as its own tests keep it,
+//! the venue, the fixed charges, the settings of the work, the appliances and the price of the kWh,
+//! each store as its own tests keep it,
 //! so that an operation that reads or writes more than one of them runs on one unit.
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
 
+use super::appliances::InMemoryAppliances;
 use super::fixed_charges::InMemoryFixedCharges;
+use super::kwh_prices::InMemoryKwhPrices;
 use super::venue::InMemoryVenue;
 use super::work_settings::{InMemoryWorkSettings, history_of};
 use crate::{
-    Dated, DatedValueAddition, FixedCharge, FixedChargeAddition, FixedChargeAmount,
-    FixedChargeAmountAddition, FixedChargeAmountId, FixedChargeId, FixedChargeReading,
-    FixedChargeRenaming, FixedChargeRepository, History, ProductionHours, ProductionHoursId,
-    TargetHourlyRate, TargetHourlyRateId, Venue, VenueAddition, VenueReading, VenueRepository,
-    WorkSettingReading, WorkSettingRepository,
+    Appliance, ApplianceAddition, ApplianceId, ApplianceReading, ApplianceRenaming,
+    ApplianceRepository, Dated, DatedValueAddition, FixedCharge, FixedChargeAddition,
+    FixedChargeAmount, FixedChargeAmountAddition, FixedChargeAmountId, FixedChargeId,
+    FixedChargeReading, FixedChargeRenaming, FixedChargeRepository, History, KwhPrice, KwhPriceId,
+    KwhPriceReading, KwhPriceRepository, ProductionHours, ProductionHoursId, TargetHourlyRate,
+    TargetHourlyRateId, Venue, VenueAddition, VenueReading, VenueRepository, WorkSettingReading,
+    WorkSettingRepository,
 };
 
-/// The venue, its fixed charges and the settings of its work kept in memory, as the units
-/// committed them.
+/// The venue, its fixed charges, the settings of its work, its appliances and the price of its kWh
+/// kept in memory, as the units committed them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InMemoryVenueSettings {
     pub venue: InMemoryVenue,
     pub charges: InMemoryFixedCharges,
     pub work: InMemoryWorkSettings,
+    pub appliances: InMemoryAppliances,
+    pub kwh_prices: InMemoryKwhPrices,
 }
 
 impl VenueRepository for InMemoryVenueSettings {
@@ -148,6 +155,63 @@ impl WorkSettingRepository for InMemoryVenueSettings {
     }
 }
 
+impl ApplianceRepository for InMemoryVenueSettings {
+    type Error = InMemoryFailure;
+
+    async fn find_appliance_for_change(
+        &mut self,
+        id: ApplianceId,
+    ) -> Result<Option<Appliance>, InMemoryFailure> {
+        self.appliances.find_appliance_for_change(id).await
+    }
+
+    async fn add_appliance(
+        &mut self,
+        appliance: &Appliance,
+    ) -> Result<ApplianceAddition, InMemoryFailure> {
+        self.appliances.add_appliance(appliance).await
+    }
+
+    async fn rename_appliance(
+        &mut self,
+        appliance: &Appliance,
+    ) -> Result<ApplianceRenaming, InMemoryFailure> {
+        self.appliances.rename_appliance(appliance).await
+    }
+
+    async fn replace_appliance(&mut self, appliance: &Appliance) -> Result<bool, InMemoryFailure> {
+        self.appliances.replace_appliance(appliance).await
+    }
+}
+
+impl KwhPriceRepository for InMemoryVenueSettings {
+    type Error = InMemoryFailure;
+
+    async fn find_kwh_price_history_for_change(
+        &mut self,
+    ) -> Result<History<KwhPrice>, InMemoryFailure> {
+        self.kwh_prices.find_kwh_price_history_for_change().await
+    }
+
+    async fn add_kwh_price(
+        &mut self,
+        price: &Dated<KwhPrice>,
+    ) -> Result<DatedValueAddition, InMemoryFailure> {
+        self.kwh_prices.add_kwh_price(price).await
+    }
+
+    async fn replace_kwh_price(
+        &mut self,
+        price: &Dated<KwhPrice>,
+    ) -> Result<bool, InMemoryFailure> {
+        self.kwh_prices.replace_kwh_price(price).await
+    }
+
+    async fn remove_kwh_price(&mut self, id: KwhPriceId) -> Result<bool, InMemoryFailure> {
+        self.kwh_prices.remove_kwh_price(id).await
+    }
+}
+
 /// The venue as the units committed it, read outside any unit.
 impl VenueReading for InMemoryWriteUnit<InMemoryVenueSettings> {
     type Error = InMemoryFailure;
@@ -178,5 +242,23 @@ impl WorkSettingReading for InMemoryWriteUnit<InMemoryVenueSettings> {
 
     async fn production_hours_history(&self) -> Result<History<ProductionHours>, InMemoryFailure> {
         history_of(&self.stores().work.hours)
+    }
+}
+
+/// The appliances as the units committed them, read outside any unit.
+impl ApplianceReading for InMemoryWriteUnit<InMemoryVenueSettings> {
+    type Error = InMemoryFailure;
+
+    async fn list_appliances(&self) -> Result<Vec<Appliance>, InMemoryFailure> {
+        Ok(self.stores().appliances.every_appliance())
+    }
+}
+
+/// The price of the kWh as the units committed it, read outside any unit.
+impl KwhPriceReading for InMemoryWriteUnit<InMemoryVenueSettings> {
+    type Error = InMemoryFailure;
+
+    async fn kwh_price_history(&self) -> Result<History<KwhPrice>, InMemoryFailure> {
+        history_of(&self.stores().kwh_prices.prices)
     }
 }

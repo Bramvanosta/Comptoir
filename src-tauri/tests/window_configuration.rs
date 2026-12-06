@@ -274,3 +274,35 @@ fn cpt_12_8_ac5_the_commands_of_the_venue_are_granted_to_the_main_window_alone()
         }
     }
 }
+
+/// CPT-11.8: the commands of the appliances and of the price of the kWh are granted to the main
+/// window, which Appareils is a page of, and to no other.
+#[test]
+fn cpt_11_8_the_commands_of_the_appliances_and_of_the_kwh_are_granted_to_the_main_window_alone() {
+    let main = read("capabilities/default.json");
+    let settings = read("capabilities/settings.json");
+    let update = read("capabilities/update.json");
+    for command in [
+        "list-appliances",
+        "create-appliance",
+        "rename-appliance",
+        "change-appliance",
+        "read-kwh-price",
+        "set-kwh-price",
+        "correct-kwh-price",
+        "remove-kwh-price",
+    ] {
+        let permission = format!("allow-{command}");
+        assert!(
+            permissions_of(&main).contains(&permission.as_str()),
+            "the main window does not grant {permission}"
+        );
+        for other in [&settings, &update] {
+            assert!(
+                !permissions_of(other).contains(&permission.as_str()),
+                "{} grants {permission}",
+                other["identifier"]
+            );
+        }
+    }
+}
