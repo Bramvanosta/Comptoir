@@ -58,6 +58,9 @@ use crate::commands::{
     read_kwh_price_inner, remove_kwh_price_inner, rename_appliance_inner, set_kwh_price_inner,
 };
 use crate::commands::{
+    check_appliance_energy_inner, read_appliances_page_inner, read_step_costs_inner,
+};
+use crate::commands::{
     choose_automatic_update_check_inner, read_update_ready_inner, read_updates_inner,
 };
 use crate::commands::{choose_channel_inner, choose_labour_inner, read_station_preferences_inner};
@@ -395,6 +398,12 @@ routes! { shell;
     "link_name_to_appliance" (linking) => {
         answer(link_name_to_appliance_inner(&shell.recipes.ports(), linking).await)
     };
+    "read_step_costs" (id, labour) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        answer(read_step_costs_inner(&ports, id, labour).await)
+    };
     "list_categories" () => answer(list_categories_inner(&shell.recipes.ports()).await);
     "create_category" (creation) => {
         answer(create_category_inner(&shell.recipes.ports(), creation).await)
@@ -500,6 +509,15 @@ routes! { shell;
     };
     "change_appliance" (id, change) => {
         answer(change_appliance_inner(&shell.venue.ports().await, id, change).await)
+    };
+    "check_appliance_energy" (check) => {
+        answer(check_appliance_energy_inner(&shell.venue.ports().await, check).await)
+    };
+    "read_appliances_page" () => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        answer(read_appliances_page_inner(&ports).await)
     };
     "read_kwh_price" () => answer(read_kwh_price_inner(&shell.venue.ports().await).await);
     "set_kwh_price" (setting) => {

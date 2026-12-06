@@ -1,25 +1,27 @@
-//! The read of the sidebar: the name of the venue, and the counts under Recettes and under Achats,
-//! written, read together so the sidebar shows them whichever area is open. Recipes,
+//! The read of the sidebar: the name of the venue, and the counts under Recettes, under Achats and
+//! under Rentabilité, written, read together so the sidebar shows them whichever area is open. Recipes,
 //! Profitability and Purchasing meet here.
 
 use std::fmt::Display;
 
 use comptoir_kernel::shown_number;
-use comptoir_profitability::{ApplianceReading, VenueReading};
+use comptoir_profitability::{ApplianceReading, VenueReading, read_appliances};
 use comptoir_recipes::{CategoryReading, IngredientReading, RecipeReading};
 
 use super::articles::list_shown_articles_inner;
 use super::recipe_list::recipes_counted_inner;
 use super::suppliers::list_shown_suppliers_inner;
 use super::venue::venue_name_of;
-use crate::contract::{ArticleFilter, ErrorDto, PurchasingInTheSidebar, Sidebar};
+use crate::contract::{
+    ArticleFilter, ErrorDto, ProfitabilityInTheSidebar, PurchasingInTheSidebar, Sidebar,
+};
 use crate::profitability::CostsPorts;
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 use crate::recipes::{AppliancesOfProfitability, RecipesPorts};
 
 /// The name of the venue under the name of the product, none while it has none; under Recettes, "À compléter"
 /// and each category with its count; under Achats, the number of the articles and of the
-/// suppliers; each count written.
+/// suppliers; under Rentabilité, the number of the appliances; each count written.
 pub async fn read_sidebar_inner<'a, U, A, Q, B, R, J, I, S, L, D, V, E>(
     purchasing: &PurchasingPorts<'a, U, A, Q, B>,
     recipes: &'a RecipesPorts<'a, R, J, I, S, AppliancesOfProfitability<'a, L>, D>,
@@ -42,12 +44,20 @@ where
     let suppliers = list_shown_suppliers_inner(purchasing).await?;
     let suppliers_count = u32::try_from(suppliers.suppliers.len())
         .expect("suppliers are created one by one: far fewer than 2^32");
+    let appliances = read_appliances(recipes.appliances.reading())
+        .await
+        .map_err(ErrorDto::database)?;
+    let appliances_count = u32::try_from(appliances.len())
+        .expect("appliances are created one by one: far fewer than 2^32");
     Ok(Sidebar {
         venue_name: venue_name_of(venue).await?,
         recipes: recipes_counted,
         purchasing: PurchasingInTheSidebar {
             articles_shown: shown_number(articles.count.into()),
             suppliers_shown: shown_number(suppliers_count.into()),
+        },
+        profitability: ProfitabilityInTheSidebar {
+            appliances_shown: shown_number(appliances_count.into()),
         },
     })
 }

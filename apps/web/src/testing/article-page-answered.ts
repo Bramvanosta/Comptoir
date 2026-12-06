@@ -31,7 +31,12 @@ export function answerTheSidebarOfPurchasing(
   answerCommand(page, {
     command: "readSidebar",
     arguments: [],
-    answer: { venueName: null, recipes: { toCompleteShown: "0", categories: [] }, purchasing },
+    answer: {
+      venueName: null,
+      recipes: { toCompleteShown: "0", categories: [] },
+      purchasing,
+      profitability: { appliancesShown: "0" },
+    },
   });
 }
 

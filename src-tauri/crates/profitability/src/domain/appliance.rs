@@ -221,7 +221,9 @@ pub fn in_the_order_of_their_names(mut appliances: Vec<Appliance>) -> Vec<Applia
     appliances
 }
 
-fn power_and_utilisation(
+/// A power and a utilisation an appliance may hold, or the refusal of the power, then of the
+/// utilisation.
+pub(crate) fn power_and_utilisation(
     power: Ratio,
     utilisation: Ratio,
 ) -> Result<(Ratio, Ratio), Refusal<ApplianceOutcome>> {

@@ -102,10 +102,14 @@ impl Energy {
 /// The kWh an appliance draws for a time: its rated power in kW times the time in hours times its
 /// utilisation, exact.
 pub fn kwh_of(appliance: &Appliance, time: Duration) -> Ratio {
-    appliance
-        .power()
+    kwh_of_a_power(appliance.power(), appliance.utilisation(), time)
+}
+
+/// The kWh a rated power in kW draws for a time at a utilisation in percent, exact.
+pub(crate) fn kwh_of_a_power(power: &Ratio, utilisation: &Ratio, time: Duration) -> Ratio {
+    power
         .times(&Ratio::of(time.minutes(), MINUTES_IN_AN_HOUR))
-        .times(&appliance.utilisation().times(&Ratio::of(1, PERCENT)))
+        .times(&utilisation.times(&Ratio::of(1, PERCENT)))
 }
 
 /// The energies of recipes given with every recipe they hold, each computed once.

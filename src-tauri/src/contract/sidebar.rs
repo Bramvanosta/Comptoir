@@ -6,14 +6,15 @@ use specta::Type;
 
 use super::recipe_list::CategoryChip;
 
-/// The name of the venue, `null` while it has none, and the sub-entries of Recettes and of Achats
-/// with their counts written, read together.
+/// The name of the venue, `null` while it has none, and the sub-entries of Recettes, of Achats and
+/// of Rentabilité with their counts written, read together.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Sidebar {
     pub venue_name: Option<String>,
     pub recipes: RecipesInTheSidebar,
     pub purchasing: PurchasingInTheSidebar,
+    pub profitability: ProfitabilityInTheSidebar,
 }
 
 /// Under Recettes: "À compléter" with the number of the recipes whose material cost is incomplete
@@ -32,4 +33,11 @@ pub struct RecipesInTheSidebar {
 pub struct PurchasingInTheSidebar {
     pub articles_shown: String,
     pub suppliers_shown: String,
+}
+
+/// Under Rentabilité: the number of the appliances of the venue, written (`4`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfitabilityInTheSidebar {
+    pub appliances_shown: String,
 }

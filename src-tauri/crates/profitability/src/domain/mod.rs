@@ -64,6 +64,7 @@ pub mod labour_cost;
 pub mod margin;
 pub mod material_cost;
 pub mod sale;
+pub mod step_costs;
 pub mod vat_rate;
 pub mod venue;
 pub mod work_settings;

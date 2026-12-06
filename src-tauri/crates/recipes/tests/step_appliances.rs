@@ -21,9 +21,10 @@ use comptoir_recipes::{
     ChangeStepPorts, ChangeStepRequest, DraftOutcome, DraftToCreate, LinkStepsOutcome,
     LinkStepsPorts, LinkStepsRequest, NameWithoutAnAppliance, NamedRecipe, ReadRecipePorts, Recipe,
     RecipeDescription, RecipeId, RecipeReading, Step, StepChange, StepContent, StepField,
-    StepHoldingAName, StepId, StepOfARecipe, YieldDescription, add_step, change_step,
-    count_recipes_using_appliances, create_from_draft_in_a_unit, link_steps_to_appliance,
-    list_names_without_an_appliance, read_recipe, step_totals_of,
+    StepHoldingAName, StepId, StepOfARecipe, StepUsingAnAppliance, YieldDescription, add_step,
+    change_step, count_recipes_using_appliances, create_from_draft_in_a_unit,
+    link_steps_to_appliance, list_names_without_an_appliance, read_recipe,
+    read_steps_with_an_appliance, step_totals_of,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -608,4 +609,66 @@ fn ac4_the_names_without_an_appliance_come_each_once_with_their_steps_recipes_po
         ]
     );
     assert_eq!(counts, HashMap::from([(oven_id(), 2), (proofer_id(), 1)]));
+}
+
+/// CPT-11.10: every step that uses an appliance read at once gives the names without an
+/// appliance and the counts as their own reads give them, and the steps that use an appliance of
+/// the venue, each with its recipe, its position, its appliance and its time, in the order of the
+/// names of their recipes, then of their positions.
+#[test]
+fn cpt_11_10_the_steps_with_an_appliance_read_at_once_give_the_names_the_counts_and_the_steps_using_one()
+ {
+    let tart = a_recipe()
+        .with_id(tart_id())
+        .with_steps([
+            a_step()
+                .with_id(step_id(1))
+                .using_the_appliance(oven_id(), 25)
+                .at(1),
+            a_step().with_id(step_id(2)).using("Four à sole", 40).at(2),
+        ])
+        .build();
+    let flan = a_recipe()
+        .with_id(flan_id())
+        .named("Flan exemple")
+        .with_steps([
+            a_step()
+                .with_id(step_id(3))
+                .using_the_appliance(proofer_id(), 60)
+                .at(2),
+            a_step()
+                .with_id(step_id(4))
+                .using_the_appliance(oven_id(), 20)
+                .at(1),
+        ])
+        .build();
+    let given = Given::with(&[tart, flan]).holding(appliance(proofer_id(), "Étuve"));
+
+    let read = at_once(read_steps_with_an_appliance(&given.unit))
+        .unwrap_or_else(|e| panic!("the steps: {e}"));
+    let names = at_once(list_names_without_an_appliance(&given.unit))
+        .unwrap_or_else(|e| panic!("the names: {e}"));
+    let counts = at_once(count_recipes_using_appliances(&given.unit))
+        .unwrap_or_else(|e| panic!("the counts: {e}"));
+
+    let using =
+        |id: RecipeId, called: &str, position: i64, appliance, time: i64| StepUsingAnAppliance {
+            recipe: NamedRecipe {
+                id,
+                name: called.to_string(),
+            },
+            position,
+            appliance_id: appliance,
+            time: minutes(time),
+        };
+    assert_eq!(read.names_without_an_appliance, names);
+    assert_eq!(read.recipes_using, counts);
+    assert_eq!(
+        read.using_an_appliance,
+        [
+            using(flan_id(), "Flan exemple", 1, oven_id(), 20),
+            using(flan_id(), "Flan exemple", 2, proofer_id(), 60),
+            using(tart_id(), "Tarte exemple", 1, oven_id(), 25),
+        ]
+    );
 }

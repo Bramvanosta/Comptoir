@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-check-appliance-energy"
+description = "Enables the check_appliance_energy command without any pre-configured scope."
+commands.allow = ["check_appliance_energy"]
+
+[[permission]]
+identifier = "deny-check-appliance-energy"
+description = "Denies the check_appliance_energy command without any pre-configured scope."
+commands.deny = ["check_appliance_energy"]

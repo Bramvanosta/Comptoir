@@ -79,7 +79,7 @@ pub(crate) type AppliancesById = HashMap<ApplianceId, Appliance>;
 /// The times of a step of Recipes, in the words of Profitability: its appliance of the venue with
 /// its power and its utilisation, found among `appliances`, or its name without an appliance as it
 /// is written.
-fn step_to_cost(step: &Step, appliances: &AppliancesById) -> StepToCost {
+pub(crate) fn step_to_cost(step: &Step, appliances: &AppliancesById) -> StepToCost {
     let appliance = step.appliance().map(|used| StepApplianceToCost {
         appliance: match &used.appliance {
             ApplianceOfAStep::Appliance(id) => {
