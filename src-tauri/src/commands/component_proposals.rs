@@ -156,7 +156,7 @@ fn counted(proposals: &[ComponentProposal]) -> u64 {
 
 /// The search, or the route's refusal of it: longer than a name is read, or shorter than
 /// `SHORTEST_SEARCH` characters once its spaces around are dropped.
-fn judged(search: &str) -> Result<(), ErrorDto> {
+pub(super) fn judged(search: &str) -> Result<(), ErrorDto> {
     bounded("search", search, LONGEST_NAME_READ)?;
     if folded_for_a_search(search).chars().count() >= SHORTEST_SEARCH {
         return Ok(());
@@ -171,7 +171,7 @@ fn judged(search: &str) -> Result<(), ErrorDto> {
 
 /// Whether a name holds the search, already folded, whatever its accents, its ligatures and its
 /// case, as `holds_the_search` judges it with the search folded once for every name.
-fn holds(name: &str, searched: &str) -> bool {
+pub(super) fn holds(name: &str, searched: &str) -> bool {
     folded_for_a_search(name).contains(searched)
 }
 

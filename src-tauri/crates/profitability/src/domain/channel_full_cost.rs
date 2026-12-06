@@ -13,12 +13,14 @@ use comptoir_kernel::{Amount, CalendarDay, Quantity, Unit};
 
 use super::ArticleId;
 use super::channel::{Channel, ChannelId};
-use super::channel_costs::{ChannelCosts, MissingPackaging, channel_costs_with};
+use super::channel_costs::{
+    ChannelCosts, MissingPackaging, channel_costs_with, channel_costs_without_packaging,
+};
 use super::full_cost::{FullCost, FullCostCause};
 use super::incomplete_cost::{MissingItemReason, NamedToCost};
 use super::labour_cost::Labour;
 use super::material_cost::{ArticleToCost, CostFault, MissingCost, PricedCost, cost_at, reason_of};
-use super::sale::{ArticleToSell, Product, Sale, SaleId};
+use super::sale::{ArticleToSell, Product, ProductToSell, Sale, SaleId};
 
 /// The purchase price of one piece of an article resold as it is: its article, the piece, and what
 /// the piece costs at the unit price of its preferred offer, or why it has no cost.
@@ -195,21 +197,10 @@ pub fn channel_full_costs_of(
                 }
             };
             let channel_costs = channel_costs_with(sale, channel, &articles, &prices)?;
-            let total = |labour| ChannelFullCostTotal {
-                per_piece: before.per_piece(labour).plus(&channel_costs.total),
-                missing: before
-                    .missing(labour)
-                    .into_iter()
-                    .chain(
-                        channel_costs
-                            .missing
-                            .iter()
-                            .cloned()
-                            .map(ChannelFullCostCause::Packaging),
-                    )
-                    .collect(),
-            };
-            let (with_labour, without_labour) = (total(Labour::Included), total(Labour::LeftOut));
+            let (with_labour, without_labour) = (
+                total_of(&before, &channel_costs, Labour::Included),
+                total_of(&before, &channel_costs, Labour::LeftOut),
+            );
             Ok(ChannelFullCost {
                 sale_id: sale.id(),
                 product: sale.product(),
@@ -219,6 +210,115 @@ pub fn channel_full_costs_of(
                 channel_costs,
                 with_labour,
                 without_labour,
+            })
+        })
+        .collect()
+}
+
+/// The full cost of one piece with labour or without it: the cost before the channel plus the
+/// costs of the channel, and what both miss, those of the cost before the channel first.
+fn total_of(
+    before: &CostBeforeTheChannel,
+    channel_costs: &ChannelCosts,
+    labour: Labour,
+) -> ChannelFullCostTotal {
+    ChannelFullCostTotal {
+        per_piece: before.per_piece(labour).plus(&channel_costs.total),
+        missing: before
+            .missing(labour)
+            .into_iter()
+            .chain(
+                channel_costs
+                    .missing
+                    .iter()
+                    .cloned()
+                    .map(ChannelFullCostCause::Packaging),
+            )
+            .collect(),
+    }
+}
+
+/// The full cost one piece of a product not sold on a channel would have there, sold without
+/// packaging, on a day, exact (CPT-13.11): what it costs before the channel, plus the flat amount
+/// of the channel when one is typed, with and without labour, and what it misses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FullCostToSell {
+    pub product: Product,
+    pub channel_id: ChannelId,
+    /// The day whose prices and settings it is computed with.
+    pub day: CalendarDay,
+    pub before_the_channel: CostBeforeTheChannel,
+    /// The flat amount of the channel alone, no packaging being chosen yet.
+    pub channel_costs: ChannelCosts,
+    pub with_labour: ChannelFullCostTotal,
+    /// The same without the labour of a recipe, its share of the workshop kept; the same as with
+    /// labour for an article.
+    pub without_labour: ChannelFullCostTotal,
+}
+
+impl FullCostToSell {
+    /// The total with labour or without it, as the labour switch says (Q-1006).
+    pub fn total(&self, labour: Labour) -> &ChannelFullCostTotal {
+        match labour {
+            Labour::Included => &self.with_labour,
+            Labour::LeftOut => &self.without_labour,
+        }
+    }
+}
+
+/// The full cost each product given would have on the channel, in their order, on a day, sold
+/// there without packaging: the full cost per piece of its recipe (`full_costs`, computed on that
+/// day), or the purchase price of one piece of its article (`prices`, priced that day), plus the
+/// flat amount of the channel, with and without labour. A fault when the full cost of a recipe or
+/// the price of an article is not given, or when a product does not count in pieces, which a
+/// product to sell never does.
+pub fn full_costs_to_sell_on(
+    channel: &Channel,
+    products: &[ProductToSell],
+    full_costs: &[FullCost],
+    prices: &[ArticleToCost],
+    day: &CalendarDay,
+) -> Result<Vec<FullCostToSell>, CostFault> {
+    let full_costs: HashMap<_, Arc<FullCost>> = full_costs
+        .iter()
+        .map(|cost| (cost.recipe_id, Arc::new(cost.clone())))
+        .collect();
+    let prices: HashMap<ArticleId, &ArticleToCost> =
+        prices.iter().map(|price| (price.id, price)).collect();
+    let channel_costs = channel_costs_without_packaging(channel);
+    products
+        .iter()
+        .map(|to_sell| {
+            let product = to_sell.product();
+            let not_in_pieces = CostFault::ProductToSellNotInPieces { product };
+            let before = match to_sell {
+                ProductToSell::Recipe(recipe) => {
+                    let Some(cost) = full_costs.get(&recipe.id) else {
+                        return Err(CostFault::ProductToSellNotGiven { product });
+                    };
+                    if cost.with_labour.per_unit.unit() != Unit::Piece {
+                        return Err(not_in_pieces);
+                    }
+                    CostBeforeTheChannel::Recipe(Arc::clone(cost))
+                }
+                ProductToSell::Article(article) => {
+                    let Some(price) = prices.get(&article.id) else {
+                        return Err(CostFault::ProductToSellNotGiven { product });
+                    };
+                    if article.unit != Unit::Piece {
+                        return Err(not_in_pieces);
+                    }
+                    CostBeforeTheChannel::Article(Box::new(purchase_price_of(article, price)))
+                }
+            };
+            Ok(FullCostToSell {
+                product,
+                channel_id: channel.id(),
+                day: *day,
+                with_labour: total_of(&before, &channel_costs, Labour::Included),
+                without_labour: total_of(&before, &channel_costs, Labour::LeftOut),
+                before_the_channel: before,
+                channel_costs: channel_costs.clone(),
             })
         })
         .collect()

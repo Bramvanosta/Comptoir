@@ -1723,6 +1723,21 @@ reference cases are read through the operations in memory (`tests/full_cost_refe
 the example data loaded with its steps and the venue's stores, `tests/full_costs_support`) and on
 SQLite (`tests/full_costs_on_sqlite.rs`), and the reads counted in `tests/full_cost_operations.rs`.
 
+Since CPT-13.11 the screen Canaux reads what it shows beside the channels from the core:
+`list_channels` answers the channels with their count written (`ShownChannels`, `4 canaux de
+vente`), and `read_sidebar` the number of the channels under Rentabilité (`channelsShown`).
+`commands/products_to_sell.rs` (wire types in `contract/products_to_sell.rs`) serves, on
+`FullCostsPorts`, `list_products_to_sell` (the products a channel may still sell whose name holds
+the search, judged and folded as a component's, the recipes then the articles in the order of
+French, twenty of each at most, each with the full cost one piece would have there, sold without
+packaging, with the labour switch, through `read_full_costs_to_sell_on` and `full_costs_to_sell_on`
+of `comptoir-profitability`), `list_vat_rate_choices` (the channel's rate first, sent empty, then
+every other rate typed on a channel or a sale, each once, through `read_vat_rate_choices`; the rates
+of their own the sales hold are a read of `SaleReading`, `vat_rates_of_their_own`, one statement on
+SQLite and a case of `sales_contract!`) and `list_packaging_choices` (the packaging articles with
+their unit price, then `aucun`). They are tested in memory on the example data set
+(`tests/products_to_sell.rs`) and on SQLite (`tests/channels_on_sqlite.rs`).
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;

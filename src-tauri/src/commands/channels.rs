@@ -1,4 +1,5 @@
-//! The operations of the channels: list them in the order they were created, read one, create one
+//! The operations of the channels: list them in the order they were created with their count as
+//! the toolbar of Canaux says it (CPT-13.11), read one, create one
 //! by its name, and change its name or any of its settings. Each write answers the channel as it is
 //! after it, its rates and its flat amount written in French. No channel is deleted in M2
 //! (Q-1105).
@@ -8,7 +9,7 @@ use std::fmt::Display;
 use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
     Amount, Ratio, Refusal, Sign, shown_amount_of_a_bill, shown_amount_of_a_bill_value,
-    shown_quantity_value,
+    shown_count, shown_quantity_value,
 };
 use comptoir_profitability::{
     ChangeChannelRequest, Channel, ChannelId, ChannelOutcome, ChannelPorts, ChannelWithIdsPorts,
@@ -18,7 +19,8 @@ use uuid::Uuid;
 
 use super::input::{name_refused, typed_euros, typed_number_in};
 use crate::contract::{
-    ChannelChange, ChannelCreation, ErrorDto, RefusedField, ShownChannel, TypedRefusal, sentence_of,
+    ChannelChange, ChannelCreation, ErrorDto, RefusedField, ShownChannel, ShownChannels,
+    TypedRefusal, sentence_of,
 };
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
 
@@ -67,10 +69,16 @@ fn shown_channel(channel: &Channel) -> ShownChannel {
     }
 }
 
-/// Every channel, in the order they were created.
+/// The number of channels as the toolbar of Canaux says it: `4 canaux de vente`.
+fn channels_counted(count: usize) -> String {
+    let count = u64::try_from(count).expect("channels are created one by one: far fewer than 2^64");
+    shown_count(count, "canal de vente", "canaux de vente")
+}
+
+/// Every channel, in the order they were created, and their count written.
 pub async fn list_channels_inner<U, L, E>(
     ports: &VenueSettingsPorts<'_, U, L>,
-) -> Result<Vec<ShownChannel>, ErrorDto>
+) -> Result<ShownChannels, ErrorDto>
 where
     U: VenueSettingsUnit<E>,
     E: Display,
@@ -78,7 +86,10 @@ where
     let channels = read_channels(ports.unit)
         .await
         .map_err(ErrorDto::database)?;
-    Ok(channels.iter().map(shown_channel).collect())
+    Ok(ShownChannels {
+        count_shown: channels_counted(channels.len()),
+        channels: channels.iter().map(shown_channel).collect(),
+    })
 }
 
 /// The channel that has the identifier, or its refusal as unknown on `id`.
@@ -262,15 +273,13 @@ pub mod tauri_commands {
     use tauri::State;
     use uuid::Uuid;
 
-    use crate::contract::{ChannelChange, ChannelCreation, ErrorDto, ShownChannel};
+    use crate::contract::{ChannelChange, ChannelCreation, ErrorDto, ShownChannel, ShownChannels};
     use crate::venue::VenueSettings;
 
-    /// Every channel, in the order they were created.
+    /// Every channel, in the order they were created, and their count written.
     #[tauri::command]
     #[specta::specta]
-    pub async fn list_channels(
-        venue: State<'_, VenueSettings>,
-    ) -> Result<Vec<ShownChannel>, ErrorDto> {
+    pub async fn list_channels(venue: State<'_, VenueSettings>) -> Result<ShownChannels, ErrorDto> {
         super::list_channels_inner(&venue.ports().await).await
     }
 

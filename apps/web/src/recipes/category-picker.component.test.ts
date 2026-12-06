@@ -961,7 +961,7 @@ function answerTheSidebar(page: Page, categories: readonly Category[], tartIn: C
         })),
       },
       purchasing: { articlesShown: "0", suppliersShown: "0" },
-      profitability: { appliancesShown: "0" },
+      profitability: { channelsShown: "0", appliancesShown: "0" },
     },
   });
 }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-vat-rate-choices"
+description = "Enables the list_vat_rate_choices command without any pre-configured scope."
+commands.allow = ["list_vat_rate_choices"]
+
+[[permission]]
+identifier = "deny-list-vat-rate-choices"
+description = "Denies the list_vat_rate_choices command without any pre-configured scope."
+commands.deny = ["list_vat_rate_choices"]

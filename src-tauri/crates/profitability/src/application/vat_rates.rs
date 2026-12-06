@@ -1,6 +1,7 @@
 //! The use cases of the VAT rate of a product on a channel: give the product a rate of its own
 //! there, remove it so that it takes the default of the channel again (Q-1005), and read its rate
-//! with where it comes from and its price excluding tax. The tool decides no rate (Q-311). Each
+//! with where it comes from and its price excluding tax; and read the choices of VAT of a product
+//! on a channel, the rates already typed at the venue. The tool decides no rate (Q-311). Each
 //! write is journaled as a change of the `sale`, its field `vatRate` before and after, in percent
 //! in the exact wire form of a ratio, `null` when the product has no rate of its own.
 
@@ -14,7 +15,7 @@ use super::venue::NO_VENUE_MESSAGE;
 use super::venue_ports::VenueReading;
 use crate::domain::channel::{Channel, ChannelId, unknown_channel_message};
 use crate::domain::sale::{Product, Sale, SaleField, SaleOutcome};
-use crate::domain::vat_rate::{MissingVatRate, VatRateOnAChannel};
+use crate::domain::vat_rate::{MissingVatRate, VatRateChoices, VatRateOnAChannel};
 
 /// The rate of its own a person gives a product on a channel, in percent, and who gives it, as the
 /// change journal names it.
@@ -178,4 +179,45 @@ where
         channel,
         rate,
     }))
+}
+
+/// The choices of VAT of a product on a channel, read outside any unit (CPT-13.11): the default
+/// rate of the channel, then every other rate typed at the venue, on a channel or on a sale, each
+/// once, and the rate of its own of the product when it is sold there with one; none at a venue not
+/// subject to VAT (Q-1103), for which neither the sales nor their rates are read. A product not
+/// sold on the channel takes its rate. A channel none has is refused, and a station without a venue
+/// yet, since whether VAT applies is not known. Four reads, whatever the number of channels and
+/// sales.
+pub async fn read_vat_rate_choices<V, C, R>(
+    ports: VatRatePorts<'_, V, C, R>,
+    channel_id: ChannelId,
+    product: Product,
+) -> Result<Result<Option<VatRateChoices>, Refusal<SaleOutcome>>, V::Error>
+where
+    V: VenueReading,
+    C: ChannelReading<Error = V::Error>,
+    R: SaleReading<Error = V::Error>,
+{
+    let channels = ports.channels.list_channels().await?;
+    let Some(channel) = channels.iter().find(|channel| channel.id() == channel_id) else {
+        return Ok(Err(Refusal {
+            outcome: SaleOutcome::UnknownChannel,
+            message: unknown_channel_message(channel_id),
+        }));
+    };
+    let Some(venue) = ports.venue.find_venue().await? else {
+        return Ok(Err(Refusal {
+            outcome: SaleOutcome::NoVenue,
+            message: NO_VENUE_MESSAGE.to_string(),
+        }));
+    };
+    if !venue.is_subject_to_vat() {
+        return Ok(Ok(None));
+    }
+    let sales = ports.sales.sales_of_product(product).await?;
+    let sale = sales.iter().find(|sale| sale.channel_id() == channel_id);
+    let rates = ports.sales.vat_rates_of_their_own().await?;
+    Ok(Ok(VatRateChoices::of(
+        channel, &channels, &rates, sale, &venue,
+    )))
 }

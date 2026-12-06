@@ -1,0 +1,68 @@
+//! The wire types of what the screen Canaux reads beside the channels (CPT-13.11): the products a
+//! channel may still sell, searched by the core, each with the full cost it would have there; and
+//! the choices of the pop-ups of a product on a channel, its VAT and its packaging. Every figure
+//! and every word is written by the core in French, in the words of the mockups of M2.
+
+use serde::Serialize;
+use specta::Type;
+
+use super::channels::SoldProduct;
+use super::full_costs::{Labour, ShownMissing};
+
+/// A product a channel may sell and does not sell yet, as the search under its table proposes it:
+/// the product, its name, the key of its icon, its category, `null` for an article or a recipe in
+/// none, its subtitle (`Revendu tel quel, 1,10 € la pièce`, `Recette, Tartes et flans`), and the
+/// full cost one piece would have on the channel, sold without packaging, with labour or without
+/// it as asked: written (`1,10 €`, `au moins 3,70 €`), what it is made of
+/// (`son prix d'achat, sans main d'oeuvre ni atelier`), whether it misses something, and what.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProductProposal {
+    pub product: SoldProduct,
+    pub name: String,
+    pub icon: String,
+    pub category_id: Option<String>,
+    pub subtitle_shown: String,
+    pub labour: Labour,
+    pub full_cost_shown: String,
+    pub full_cost_detail_shown: String,
+    pub is_incomplete: bool,
+    pub missing: Vec<ShownMissing>,
+}
+
+/// The products a channel may still sell whose name holds the search: the recipes, then the
+/// articles resold as they are, each kind in the order of French and twenty at most, and how many
+/// there are as a polite status says them (`1 proposition`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProductProposals {
+    pub proposals: Vec<ProductProposal>,
+    pub proposals_shown: String,
+}
+
+/// A choice of the pop-up of VAT of a product on a channel: as it is written
+/// (`5,5 %, celle du canal`, `10 %`), the rate to send as typed to choose it (`10`, empty for the
+/// rate of the channel, which removes the product's own), whether it is the channel's, and whether
+/// the product has it now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct VatRateChoice {
+    pub label_shown: String,
+    pub vat_rate: String,
+    pub is_the_channels: bool,
+    pub is_chosen: bool,
+}
+
+/// A choice of the pop-up of packaging of a product on a channel: an article of the type packaging,
+/// by its identifier, its name, the key of its icon and its unit price today at the venue written
+/// (`0,28 € la pièce`, `sans prix`); or none, `aucun`, with no identifier, icon nor price. Whether
+/// the product is packed in it there now, `aucun` for a product without packaging.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackagingChoice {
+    pub article_id: Option<String>,
+    pub name: String,
+    pub icon: Option<String>,
+    pub unit_price_shown: Option<String>,
+    pub is_chosen: bool,
+}

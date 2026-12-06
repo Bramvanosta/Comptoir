@@ -144,6 +144,9 @@ const COMMANDS: &[&str] = &[
     "add_packaging",
     "change_packaging_quantity",
     "remove_packaging",
+    "list_products_to_sell",
+    "list_vat_rate_choices",
+    "list_packaging_choices",
 ];
 
 /// The configuration of the application, the one place of its name and its identifier.

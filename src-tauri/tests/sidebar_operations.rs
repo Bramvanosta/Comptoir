@@ -9,7 +9,8 @@ use comptoir_journal::StationId;
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    change_venue_inner, create_category_inner, create_recipe_inner, read_sidebar_inner,
+    change_venue_inner, create_category_inner, create_channel_inner, create_recipe_inner,
+    read_sidebar_inner,
 };
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::purchasing::Purchasing;
@@ -52,21 +53,26 @@ async fn the_example_data_and_its_station() -> (TestDatabase, StationId) {
     (database, station)
 }
 
-/// Names the venue as Établissement does, the person at the station its actor.
-async fn the_venue_named(database: &Database, station: StationId, name: &str) {
+/// The venue settings of the person at the station, on the set's today.
+async fn the_venue_settings(database: &Database, station: StationId) -> VenueSettings {
     let ShellTime {
         clock,
         station_time,
     } = ShellTime::starting(Some(example_data().today), SystemClock, database)
         .await
         .expect("a noon");
-    let venue = VenueSettings::of_the_person_at_the_station(
+    VenueSettings::of_the_person_at_the_station(
         database,
         station,
         clock,
         Arc::new(UuidV7Generator),
         station_time,
-    );
+    )
+}
+
+/// Names the venue as Établissement does, the person at the station its actor.
+async fn the_venue_named(database: &Database, station: StationId, name: &str) {
+    let venue = the_venue_settings(database, station).await;
     let change = serde_json::from_value(json!({ "name": name })).expect("a change");
     change_venue_inner(&venue.ports().await, change)
         .await
@@ -257,9 +263,37 @@ async fn cpt_11_10_ac4_the_sidebar_counts_the_four_appliances_of_the_example_dat
     let sidebar = the_sidebar(&purchasing, &recipes).await;
     let without_any = the_sidebar(&no_purchasing, &no_recipes).await;
 
-    assert_eq!(sidebar["profitability"], json!({ "appliancesShown": "4" }));
+    assert_eq!(sidebar["profitability"]["appliancesShown"], json!("4"));
+    assert_eq!(without_any["profitability"]["appliancesShown"], json!("0"));
+}
+
+/// CPT-13.11 AC1: under Rentabilité, the sidebar counts the four channels of the example data, then
+/// five once "Traiteur" is created, and none on a database that has none.
+#[tokio::test]
+async fn cpt_13_11_ac1_the_sidebar_counts_the_four_channels_of_the_example_data_then_five() {
+    let (database, station) = the_example_data_and_its_station().await;
+    let (purchasing, recipes) = the_contexts(database.database(), station).await;
+    let empty = TestDatabase::new().await;
+    let no_station = empty
+        .database()
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let (no_purchasing, no_recipes) = the_contexts(empty.database(), no_station).await;
+
+    let four = the_sidebar(&purchasing, &recipes).await;
+    let venue = the_venue_settings(database.database(), station).await;
+    let creation = serde_json::from_value(json!({ "name": "Traiteur" })).expect("a creation");
+    create_channel_inner(&venue.ports().await, creation)
+        .await
+        .expect("the channel is created");
+    let five = the_sidebar(&purchasing, &recipes).await;
+    let none = the_sidebar(&no_purchasing, &no_recipes).await;
+
     assert_eq!(
-        without_any["profitability"],
-        json!({ "appliancesShown": "0" })
+        four["profitability"],
+        json!({ "channelsShown": "4", "appliancesShown": "4" })
     );
+    assert_eq!(five["profitability"]["channelsShown"], json!("5"));
+    assert_eq!(none["profitability"]["channelsShown"], json!("0"));
 }

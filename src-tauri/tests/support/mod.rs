@@ -780,15 +780,20 @@ pub struct VenueInMemory {
 impl VenueInMemory {
     /// The venue at `now`, in Paris, one hour ahead of UTC in winter.
     pub fn at(now: &str) -> Self {
+        let stores = InMemoryVenueSettings {
+            venue: InMemoryVenue::holding(a_venue().build()),
+            ..InMemoryVenueSettings::default()
+        };
+        Self::holding(stores, now)
+    }
+
+    /// The venue and its settings as `stores` hold them, at `now`.
+    pub fn holding(stores: InMemoryVenueSettings, now: &str) -> Self {
         let recorder = ChangeRecorder::new(
             Arc::new(FixedClock::at(time(now))),
             Arc::new(IdsInOrder::default()),
             example_station(),
         );
-        let stores = InMemoryVenueSettings {
-            venue: InMemoryVenue::holding(a_venue().build()),
-            ..InMemoryVenueSettings::default()
-        };
         Self {
             unit: InMemoryWriteUnit::new(stores, recorder),
             ids: ExampleIds::default(),

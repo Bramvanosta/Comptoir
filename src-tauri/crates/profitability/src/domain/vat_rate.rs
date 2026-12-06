@@ -107,6 +107,54 @@ impl VatRateOnAChannel {
     }
 }
 
+/// The choices of VAT of a product on a channel, as a pop-up offers them (CPT-13.11): the default
+/// rate of the channel first, then every other rate typed at the venue, on another channel or on a
+/// sale, each once, from the lowest; and the rate of its own the product has there, none when it
+/// takes the channel's. The tool decides no rate (Q-311): each is one a person typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VatRateChoices {
+    /// The default rate of the channel, none until it is typed.
+    pub of_the_channel: Option<Ratio>,
+    /// The other rates typed at the venue, each once, from the lowest, the channel's left out.
+    pub others: Vec<Ratio>,
+    /// The rate of its own of the product on the channel, none when it takes the channel's.
+    pub of_its_own: Option<Ratio>,
+}
+
+impl VatRateChoices {
+    /// The choices of a product on `channel`, among the `channels` of the venue and the rates of
+    /// their own the sales of the venue hold (`rates_of_the_sales`), its sale there given when it
+    /// is sold; none at a venue not subject to VAT, where no rate applies (Q-1103).
+    pub fn of(
+        channel: &Channel,
+        channels: &[Channel],
+        rates_of_the_sales: &[Ratio],
+        sale: Option<&Sale>,
+        venue: &Venue,
+    ) -> Option<Self> {
+        if !venue.is_subject_to_vat() {
+            return None;
+        }
+        let of_the_channel = channel.default_vat_rate().cloned();
+        let mut others: Vec<Ratio> = Vec::new();
+        let typed = channels
+            .iter()
+            .filter_map(Channel::default_vat_rate)
+            .chain(rates_of_the_sales);
+        for rate in typed {
+            if of_the_channel.as_ref() != Some(rate) && !others.contains(rate) {
+                others.push(rate.clone());
+            }
+        }
+        others.sort_by(|first, second| first.compare(second).into());
+        Some(Self {
+            of_the_channel,
+            others,
+            of_its_own: sale.and_then(Sale::vat_rate).cloned(),
+        })
+    }
+}
+
 /// The price including tax divided by one plus the rate in percent. A rate is 0 % or more, as
 /// a sale and a channel hold, so the divisor is one or more.
 fn excluding_tax(price_including_tax: &Amount, rate: &Ratio) -> Amount {

@@ -285,6 +285,18 @@ impl SaleReading for InMemoryWriteUnit<InMemoryChannels> {
     async fn sales_of_product(&self, product: Product) -> Result<Vec<Sale>, InMemoryFailure> {
         Ok(self.stores().sales_where(|sale| sale.product() == product))
     }
+
+    async fn vat_rates_of_their_own(&self) -> Result<Vec<Ratio>, InMemoryFailure> {
+        let mut rates: Vec<Ratio> = Vec::new();
+        for sale in self.stores().sales_where(|_| true) {
+            if let Some(rate) = sale.vat_rate()
+                && !rates.contains(rate)
+            {
+                rates.push(rate.clone());
+            }
+        }
+        Ok(rates)
+    }
 }
 
 /// The products to sell as Recipes and Purchasing would give them, inside a unit and outside any,

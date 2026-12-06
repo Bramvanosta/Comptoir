@@ -11,7 +11,7 @@ use super::incomplete_cost::{
     MissingItem, MissingItemReason, NamedToCost, joined_items, missing_through,
 };
 use super::labour_cost::StepToCost;
-use super::sale::SaleId;
+use super::sale::{Product, SaleId};
 use super::{ArticleId, ComponentId, OfferId, RecipeId, VariantId};
 
 /// Why an article has no unit price, as Purchasing says it.
@@ -300,6 +300,11 @@ pub enum CostFault {
     SoldProductNotInPieces { sale: SaleId },
     /// The sale of a full cost on a channel was not given to compute its margin.
     MarginSaleNotGiven { sale: SaleId },
+    /// A product to sell on a channel, its full cost for a recipe or its article to cost, was not
+    /// given.
+    ProductToSellNotGiven { product: Product },
+    /// A product to sell on a channel does not count in pieces.
+    ProductToSellNotInPieces { product: Product },
 }
 
 impl fmt::Display for CostFault {
@@ -348,6 +353,22 @@ impl fmt::Display for CostFault {
                 return write!(
                     formatter,
                     "The margin of the sale {sale} is computed without its sale."
+                );
+            }
+            Self::ProductToSellNotGiven { product } => {
+                return write!(
+                    formatter,
+                    "The full cost of the {} {} to sell is computed without it.",
+                    product.kind_word(),
+                    product.said_id()
+                );
+            }
+            Self::ProductToSellNotInPieces { product } => {
+                return write!(
+                    formatter,
+                    "The full cost of the {} {} to sell is computed though it does not count in pieces.",
+                    product.kind_word(),
+                    product.said_id()
                 );
             }
         };

@@ -123,7 +123,7 @@ const NO_NAME_AND_NOTHING_COUNTED: Sidebar = {
   venueName: null,
   recipes: { toCompleteShown: "0", categories: [] },
   purchasing: { articlesShown: "0", suppliersShown: "0" },
-  profitability: { appliancesShown: "0" },
+  profitability: { channelsShown: "0", appliancesShown: "0" },
 };
 
 // Where the stage is served for the tests of this process is known here alone, so that a test

@@ -476,6 +476,10 @@ impl<T: SaleReading> SaleReading for Counted<'_, T> {
     async fn sales_of_product(&self, product: Product) -> Result<Vec<Sale>, T::Error> {
         self.read().sales_of_product(product).await
     }
+
+    async fn vat_rates_of_their_own(&self) -> Result<Vec<comptoir_kernel::Ratio>, T::Error> {
+        self.read().vat_rates_of_their_own().await
+    }
 }
 
 impl<T: VenueReading> VenueReading for Counted<'_, T> {

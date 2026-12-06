@@ -387,6 +387,54 @@ pub async fn reads_the_channels_a_product_is_sold_on_and_an_article_packs_on_eac
     assert!(packing(lemonade_id()).await.is_empty());
 }
 
+/// The VAT rates of their own the sales hold, read outside any unit, from the lowest: the read
+/// promises no order.
+async fn rates_of_their_own<H: SalesHarness>(harness: &H) -> Vec<Ratio> {
+    let read = harness.unit().vat_rates_of_their_own().await;
+    let mut rates = read.unwrap_or_else(|e| panic!("the rates of the sales: {e}"));
+    rates.sort_by(|first, second| first.compare(second).into());
+    rates
+}
+
+/// CPT-13.11: the VAT rates of their own the sales hold, each once however many sales hold it,
+/// none before a sale has one; a sale without a rate of its own gives none.
+pub async fn reads_the_vat_rates_of_their_own_of_the_sales_each_once<H: SalesHarness>() {
+    let harness = harness::<H>().await;
+    assert!(rates_of_their_own(&harness).await.is_empty());
+    the_three_sales(&harness).await;
+    assert_eq!(rates_of_their_own(&harness).await, [whole(10)]);
+
+    let the_tart_at_ten = a_sale()
+        .with_id(the_tart_in_the_tea_room().id())
+        .of(the_tart())
+        .on(tea_room())
+        .at(Amount::of_cents(650))
+        .with_vat_rate(whole(10))
+        .build();
+    let the_lemonade_at_five_and_a_half = a_sale()
+        .with_id(the_lemonade_on_the_market().id())
+        .of(the_lemonade())
+        .on(market())
+        .at(Amount::of_cents(300))
+        .with_vat_rate(Ratio::of(11, 2))
+        .build();
+    let replaced = in_a_unit(&harness, async |stores: &mut H::Stores| {
+        Ok(vec![
+            stores.replace_sale(&the_tart_at_ten).await?,
+            stores
+                .replace_sale(&the_lemonade_at_five_and_a_half)
+                .await?,
+        ])
+    })
+    .await;
+    assert_eq!(replaced, [true, true]);
+
+    assert_eq!(
+        rates_of_their_own(&harness).await,
+        [Ratio::of(11, 2), whole(10)]
+    );
+}
+
 /// AC2 of CPT-13.7: a price, a rate of its own and a quantity per piece of forty digits above and
 /// below are kept and read back exactly, as they were written.
 pub async fn keeps_a_price_a_rate_and_a_quantity_of_forty_digits_above_and_below_exactly<
@@ -972,6 +1020,7 @@ macro_rules! sales_contract {
             keeps_a_sale_with_its_rate_and_its_packaging_in_their_order_and_reads_it_by_its_channel_and_its_product,
             keeps_a_price_a_rate_and_a_quantity_of_forty_digits_above_and_below_exactly,
             reads_the_channels_a_product_is_sold_on_and_an_article_packs_on_each_once_inside_a_unit,
+            reads_the_vat_rates_of_their_own_of_the_sales_each_once,
             refuses_a_second_sale_of_a_product_on_a_channel_and_keeps_the_first,
             replaces_the_price_and_the_rate_of_a_sale_never_its_packaging_and_says_when_none_has_its_identifier,
             removes_a_sale_with_its_packaging_and_says_when_none_has_its_identifier,

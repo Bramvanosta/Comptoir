@@ -63,6 +63,9 @@
 //! the channel, and the minimum price including tax that reaches the target, rounded up to the
 //! cent, at most and without a minimum price when the cost is incomplete; read today at the venue
 //! for one product on every channel and for every product of one channel, those to look at first.
+//! The full cost one piece of a product not sold on a channel would have there, sold without
+//! packaging, read for the products given that may be sold there; and the choices of VAT of a
+//! product on a channel, its channel's rate then every other rate typed at the venue, each once.
 
 mod application;
 mod domain;
@@ -78,7 +81,8 @@ pub use application::appliances::{
     create_appliance_in_a_unit, read_appliances, rename_appliance, rename_appliance_in_a_unit,
 };
 pub use application::channel_full_costs::{
-    ChannelFullCostPorts, read_full_costs_of_product, read_full_costs_on_channel,
+    ChannelFullCostPorts, FullCostsToSellPorts, read_full_costs_of_product,
+    read_full_costs_on_channel, read_full_costs_to_sell_on,
 };
 pub use application::channel_ports::{
     ChannelAddition, ChannelReading, ChannelReplacement, ChannelRepository,
@@ -130,7 +134,7 @@ pub use application::sales::{
 };
 pub use application::vat_rates::{
     RemoveProductVatRateRequest, SetProductVatRateRequest, VatRateOfAProduct, VatRatePorts,
-    read_product_vat_rate, remove_product_vat_rate, set_product_vat_rate,
+    read_product_vat_rate, read_vat_rate_choices, remove_product_vat_rate, set_product_vat_rate,
 };
 pub use application::venue::{
     ChangeVenueOutcome, ChangeVenuePorts, ChangeVenueRequest, JOURNALED_VENUE, MakeVenuePorts,
@@ -168,7 +172,7 @@ pub use domain::channel_costs::{
 };
 pub use domain::channel_full_cost::{
     ChannelFullCost, ChannelFullCostCause, ChannelFullCostTotal, CostBeforeTheChannel,
-    PurchasePricePart, channel_full_costs_of,
+    FullCostToSell, PurchasePricePart, channel_full_costs_of, full_costs_to_sell_on,
 };
 pub use domain::energy_cost::{
     Energy, EnergyCause, EnergyCost, EnergyFromABase, StepEnergy, StepWithoutAnAppliance,
@@ -208,7 +212,7 @@ pub use domain::step_costs::{
     ApplianceUse, CostOfAStep, CostsOfTheSteps, EnergyOfAStep, EnergyOfAnApplianceToCreate, Valued,
     costs_of_the_steps, energy_of_an_appliance_to_create,
 };
-pub use domain::vat_rate::{MissingVatRate, VatRateOnAChannel};
+pub use domain::vat_rate::{MissingVatRate, VatRateChoices, VatRateOnAChannel};
 pub use domain::venue::{
     SAID_OF_AN_UNKNOWN_TIME_ZONE, Venue, VenueChange, VenueChanging, VenueDefinitionOutcome,
     VenueDescription, VenueField, VenueId,

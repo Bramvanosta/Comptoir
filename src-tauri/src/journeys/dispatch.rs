@@ -73,6 +73,9 @@ use crate::commands::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
     read_margins_of_product_inner, read_margins_on_channel_inner,
 };
+use crate::commands::{
+    list_packaging_choices_inner, list_products_to_sell_inner, list_vat_rate_choices_inner,
+};
 use crate::contract::ErrorDto;
 use crate::profitability::{CostsPorts, FullCostsPorts};
 use crate::recipes::IngredientsOfPurchasing;
@@ -562,6 +565,24 @@ routes! { shell;
     "remove_packaging" (channel_id, product, article_id) => {
         let ports = shell.venue.ports().await;
         answer(remove_packaging_inner(&ports, channel_id, product, article_id).await)
+    };
+    "list_products_to_sell" (channel_id, search, labour) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        answer(list_products_to_sell_inner(&ports, channel_id, search, labour).await)
+    };
+    "list_vat_rate_choices" (channel_id, product) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        answer(list_vat_rate_choices_inner(&ports, channel_id, product).await)
+    };
+    "list_packaging_choices" (channel_id, product) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        answer(list_packaging_choices_inner(&ports, channel_id, product).await)
     };
 }
 

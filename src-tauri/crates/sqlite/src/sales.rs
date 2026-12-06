@@ -6,7 +6,7 @@
 //! give a value half read. A unit holds the lock of writing from its first statement (`BEGIN
 //! IMMEDIATE`), so a read for a change is a plain read.
 
-use comptoir_kernel::{Amount, RatioWireForm};
+use comptoir_kernel::{Amount, Ratio, RatioWireForm};
 use comptoir_profitability::{
     ArticleId, Channel, ChannelId, Packaging, PackagingAddition, PackagingId, Product, Sale,
     SaleAddition, SaleDescription, SaleId, SaleReading, SaleRepository,
@@ -186,6 +186,30 @@ async fn sales_of_the_product<'c>(
     sales_of(rows)
 }
 
+/// The VAT rates of their own the sales hold, each once, read in one statement: a rate a row holds
+/// half or that is no ratio is a corrupted row, which names its sale.
+async fn vat_rates_of_the_sales<'c>(
+    executor: impl Executor<'c, Database = Sqlite>,
+) -> Result<Vec<Ratio>, sqlx::Error> {
+    let rows: Vec<(String, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT id, vat_rate_numerator, vat_rate_denominator FROM sale \
+         WHERE vat_rate_numerator IS NOT NULL OR vat_rate_denominator IS NOT NULL ORDER BY id",
+    )
+    .fetch_all(executor)
+    .await?;
+    let mut rates: Vec<Ratio> = Vec::new();
+    for (id, numerator, denominator) in rows {
+        let id: SaleId = id_of("sale", &id)?.into();
+        let said = |why: &str| corrupted("sale", &id.to_string(), &format!("its VAT rate: {why}"));
+        if let Some(rate) = setting_of(numerator, denominator, said)?
+            && !rates.contains(&rate)
+        {
+            rates.push(rate);
+        }
+    }
+    Ok(rates)
+}
+
 impl SaleReading for SqliteWriteUnit {
     type Error = sqlx::Error;
 
@@ -195,6 +219,10 @@ impl SaleReading for SqliteWriteUnit {
 
     async fn sales_of_product(&self, product: Product) -> Result<Vec<Sale>, sqlx::Error> {
         sales_of_the_product(self.pool(), product).await
+    }
+
+    async fn vat_rates_of_their_own(&self) -> Result<Vec<Ratio>, sqlx::Error> {
+        vat_rates_of_the_sales(self.pool()).await
     }
 }
 
@@ -208,6 +236,10 @@ impl SaleReading for SqliteReadUnit {
 
     async fn sales_of_product(&self, product: Product) -> Result<Vec<Sale>, sqlx::Error> {
         sales_of_the_product(self.pool(), product).await
+    }
+
+    async fn vat_rates_of_their_own(&self) -> Result<Vec<Ratio>, sqlx::Error> {
+        vat_rates_of_the_sales(self.pool()).await
     }
 }
 

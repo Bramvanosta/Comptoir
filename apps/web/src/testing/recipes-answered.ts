@@ -37,7 +37,7 @@ export function answerTheSidebarOf(page: Page, every: ShownRecipes): void {
         categories: every.chips.categories,
       },
       purchasing: { articlesShown: "0", suppliersShown: "0" },
-      profitability: { appliancesShown: "0" },
+      profitability: { channelsShown: "0", appliancesShown: "0" },
     },
   });
 }
