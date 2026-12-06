@@ -22,7 +22,8 @@ use comptoir_recipes::{
 /// of the kWh by its day; the others by the objects they belong to or are made of: an amount of a
 /// fixed charge by its charge, an offer by its article and its supplier, a variant by its article,
 /// its own name said by its detail, a purchase price by the offer it is a price of (so by the same
-/// two), a component by its recipe and its article or nested recipe, a step by its recipe, a sale
+/// two), a component by its recipe and its article or nested recipe, a step by its recipe, then by the
+/// appliance of the venue it uses after the entry and the one it used before (CPT-11.10), a sale
 /// by its channel and its product, a recipe or an article as its `productKind` tells, and a
 /// packaging by its sale (so by the same two) and its article. The
 /// pack of an offer and the date of a price are not part of a name: an entry of a price holds its
@@ -88,10 +89,16 @@ pub const OBJECT_NAMINGS: ObjectNamings = ObjectNamings(&[
     },
     KindNaming {
         kind: STEP_OBJECT_KIND,
-        naming: ObjectNaming::TheObjectsItRefersTo(&[Reference {
-            field: "recipeId",
-            kind: RECIPE_OBJECT_KIND,
-        }]),
+        naming: ObjectNaming::TheObjectsItRefersToThenBeforeAndAfter(
+            &[Reference {
+                field: "recipeId",
+                kind: RECIPE_OBJECT_KIND,
+            }],
+            &[Reference {
+                field: "applianceId",
+                kind: APPLIANCE_OBJECT_KIND,
+            }],
+        ),
     },
     KindNaming {
         kind: CATEGORY_OBJECT_KIND,

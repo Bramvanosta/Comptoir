@@ -92,3 +92,77 @@ pub struct KwhPriceSetting {
 pub struct KwhPriceCorrection {
     pub amount: String,
 }
+
+/// What asks the energy of a step for an appliance not yet created, each field as typed: its
+/// power (`9`, `9 kW`), its utilisation (`100 %`, blank for 100 %) and the time of the step
+/// (`35`, `35 min`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct ApplianceEnergyCheck {
+    pub power: String,
+    pub utilisation: String,
+    pub time: String,
+}
+
+/// The energy of a step for an appliance not yet created, written: `Énergie de l'étape : 9 kW ×
+/// 35 min × 100 % × 0,25 € = 1,31 €`, or the price of the kWh missing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownApplianceEnergy {
+    pub said: String,
+    pub is_missing: bool,
+}
+
+/// A step that holds a name without an appliance, as Appareils says it: its recipe and its step
+/// by their identifiers, and the step said (`Étape 3 de Entremets framboise pistache, 35 min`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownStepHoldingAName {
+    pub recipe_id: String,
+    pub step_id: String,
+    pub said: String,
+}
+
+/// A name the steps hold without an appliance, as Appareils shows it: the name as the steps hold
+/// it, the name quoted (`« Four à sole »`), and its steps.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownNameWithoutAnAppliance {
+    pub name: String,
+    pub name_shown: String,
+    pub steps: Vec<ShownStepHoldingAName>,
+}
+
+/// An appliance as Appareils shows it: the appliance, and the recipes that use it said (`Sert dans
+/// 5 recettes`, `Ne sert dans aucune recette`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplianceOnItsPage {
+    pub appliance: ShownAppliance,
+    pub uses_shown: String,
+}
+
+/// The price of the kWh of today as Appareils shows it: its amount as the bill gives it (`0,25 €`)
+/// and the days it holds (`depuis le 1er août 2026`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct KwhPriceOnTheAppliances {
+    pub amount: String,
+    pub held: String,
+}
+
+/// The screen Appareils as the core writes it, today at the venue: its subtitle (`4 appareils dont
+/// l'énergie se compte à l'étape`), the names without an appliance with their count written, each
+/// appliance in the order of their names, the price of the kWh of today, `null` without one, and
+/// the computation of the step of the venue whose energy is highest (`Étape 2 de Flan vanille : 6
+/// kW × 50 min × 60 % × 0,25 € = 0,75 € pour la fournée`), `null` without a price or a step that
+/// uses an appliance.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppliancesOnTheirPage {
+    pub subtitle: String,
+    pub names_without_an_appliance: Vec<ShownNameWithoutAnAppliance>,
+    pub names_count_shown: String,
+    pub appliances: Vec<ApplianceOnItsPage>,
+    pub kwh_price: Option<KwhPriceOnTheAppliances>,
+    pub example_step: Option<String>,
+}

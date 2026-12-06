@@ -104,3 +104,47 @@ pub struct StepsLinked {
     pub appliance: String,
     pub steps: Vec<LinkedStep>,
 }
+
+/// A cost of a step as its page writes it: `Main d'oeuvre 5,00 €`, `Énergie 0,38 €`, or the
+/// setting it misses (`Énergie : le prix du kWh manque`), and whether one is missing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownCostOfAStep {
+    pub shown: String,
+    pub is_missing: bool,
+}
+
+/// The appliance of a step that is a name without an appliance: the name as the step holds it,
+/// what the step says of it, and the action that creates it (`Créer « Four à sole »`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UnknownApplianceOfAStep {
+    pub name: String,
+    pub said: String,
+    pub create_shown: String,
+}
+
+/// What a step costs as its page shows it, at the values of today at the venue: its labour, `null`
+/// without a working time or with labour left out; its energy, `null` without an appliance of the
+/// venue, and the line of its computation (`Énergie 0,38 € : 6 kW × 25 min × 60 % × 0,25 € le
+/// kWh`), `null` without a price of the kWh; and its appliance when it is a name without an
+/// appliance.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StepCostOnItsPage {
+    pub id: String,
+    pub number: String,
+    pub labour: Option<ShownCostOfAStep>,
+    pub energy: Option<ShownCostOfAStep>,
+    pub energy_line: Option<String>,
+    pub unknown_appliance: Option<UnknownApplianceOfAStep>,
+}
+
+/// The costs of the steps of a recipe as its page shows them, with labour or without it: each
+/// step in its order, and the heading of the steps (`6, avec 40 min de travail à 13,33 €, 25 min
+/// de Four ventilé à 0,38 € et 2 h de repos`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct StepCostsOnItsPage {
+    pub steps: Vec<StepCostOnItsPage>,
+    pub heading: String,
+}

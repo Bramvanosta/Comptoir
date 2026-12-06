@@ -232,6 +232,8 @@ export const commands = {
 	 *  the steps linked.
 	 */
 	linkNameToAppliance: (linking: NameLinking, options?: InvokeOptions) => typedError<StepsLinked, ErrorDto>(__TAURI_INVOKE("link_name_to_appliance", { linking }, options)),
+	/**  The costs of the steps of one recipe as its page shows them, with labour or without it. */
+	readStepCosts: (id: string, labour: Labour, options?: InvokeOptions) => typedError<StepCostsOnItsPage, ErrorDto>(__TAURI_INVOKE("read_step_costs", { id, labour }, options)),
 	/**  Every category, in its order. */
 	listCategories: (options?: InvokeOptions) => typedError<Categories, ErrorDto>(__TAURI_INVOKE("list_categories", undefined, options)),
 	/**  Creates a category, last of the order. */
@@ -308,6 +310,10 @@ export const commands = {
 	renameAppliance: (id: string, renaming: ApplianceRenaming, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("rename_appliance", { id, renaming }, options)),
 	/**  Changes the power or the utilisation of an appliance. */
 	changeAppliance: (id: string, change: ApplianceChange, options?: InvokeOptions) => typedError<ShownAppliance, ErrorDto>(__TAURI_INVOKE("change_appliance", { id, change }, options)),
+	/**  The energy of a step for an appliance not yet created, as typed: nothing is written. */
+	checkApplianceEnergy: (check: ApplianceEnergyCheck, options?: InvokeOptions) => typedError<ShownApplianceEnergy, ErrorDto>(__TAURI_INVOKE("check_appliance_energy", { check }, options)),
+	/**  The screen Appareils. */
+	readAppliancesPage: (options?: InvokeOptions) => typedError<AppliancesOnTheirPage, ErrorDto>(__TAURI_INVOKE("read_appliances_page", undefined, options)),
 	/**  The price of the kWh today at the venue, with its history. */
 	readKwhPrice: (options?: InvokeOptions) => typedError<ShownKwhPrice, ErrorDto>(__TAURI_INVOKE("read_kwh_price", undefined, options)),
 	/**  Sets the price of the kWh from a day. */
@@ -386,10 +392,30 @@ export type ApplianceCreation = {
 	utilisation: string,
 };
 
+/**
+ *  What asks the energy of a step for an appliance not yet created, each field as typed: its
+ *  power (`9`, `9 kW`), its utilisation (`100 %`, blank for 100 %) and the time of the step
+ *  (`35`, `35 min`).
+ */
+export type ApplianceEnergyCheck = {
+	power: string,
+	utilisation: string,
+	time: string,
+};
+
 /**  The appliance a step uses as its page shows it: its name as it is written, and its time. */
 export type ApplianceOfAStep = {
 	name: string,
 	time: TimeOfAStep,
+};
+
+/**
+ *  An appliance as Appareils shows it: the appliance, and the recipes that use it said (`Sert dans
+ *  5 recettes`, `Ne sert dans aucune recette`).
+ */
+export type ApplianceOnItsPage = {
+	appliance: ShownAppliance,
+	usesShown: string,
 };
 
 /**  What renames an appliance: its name as typed. */
@@ -404,6 +430,23 @@ export type ApplianceRenaming = {
 export type ApplianceTime = {
 	appliance: string,
 	time: number,
+};
+
+/**
+ *  The screen Appareils as the core writes it, today at the venue: its subtitle (`4 appareils dont
+ *  l'énergie se compte à l'étape`), the names without an appliance with their count written, each
+ *  appliance in the order of their names, the price of the kWh of today, `null` without one, and
+ *  the computation of the step of the venue whose energy is highest (`Étape 2 de Flan vanille : 6
+ *  kW × 50 min × 60 % × 0,25 € = 0,75 € pour la fournée`), `null` without a price or a step that
+ *  uses an appliance.
+ */
+export type AppliancesOnTheirPage = {
+	subtitle: string,
+	namesWithoutAnAppliance: ShownNameWithoutAnAppliance[],
+	namesCountShown: string,
+	appliances: ApplianceOnItsPage[],
+	kwhPrice: KwhPriceOnTheAppliances | null,
+	exampleStep: string | null,
 };
 
 /**
@@ -1407,6 +1450,15 @@ export type KwhPriceCorrection = {
 };
 
 /**
+ *  The price of the kWh of today as Appareils shows it: its amount as the bill gives it (`0,25 €`)
+ *  and the days it holds (`depuis le 1er août 2026`).
+ */
+export type KwhPriceOnTheAppliances = {
+	amount: string,
+	held: string,
+};
+
+/**
  *  What sets the price of the kWh from a day: the day as typed in French (`1er août 2026`) or as
  *  the wire writes it, and the amount as typed, above zero (`0,25`, `0,2516 €`).
  */
@@ -1747,6 +1799,11 @@ export type ProductKind = "recipe" | "article";
  */
 export type ProductVatRateChange = {
 	vatRate: string,
+};
+
+/**  Under Rentabilité: the number of the appliances of the venue, written (`4`). */
+export type ProfitabilityInTheSidebar = {
+	appliancesShown: string,
 };
 
 /**  A purchase price: the dated price of an offer, the amount of its pack from `date`. */
@@ -2228,6 +2285,15 @@ export type ShownAppliance = {
 };
 
 /**
+ *  The energy of a step for an appliance not yet created, written: `Énergie de l'étape : 9 kW ×
+ *  35 min × 100 % × 0,25 € = 1,31 €`, or the price of the kWh missing.
+ */
+export type ShownApplianceEnergy = {
+	said: string,
+	isMissing: boolean,
+};
+
+/**
  *  An article as its line in the list shows it: its name, its type and the key of its icon, how
  *  many offers it has, as
  *  a number the screen decides by and written (`2 offres`), how many variants it has, the same way
@@ -2292,6 +2358,15 @@ export type ShownChannelOfAProduct = {
 	name: string,
 	targetShown: string | null,
 	margin: ShownMargin | null,
+};
+
+/**
+ *  A cost of a step as its page writes it: `Main d'oeuvre 5,00 €`, `Énergie 0,38 €`, or the
+ *  setting it misses (`Énergie : le prix du kWh manque`), and whether one is missing.
+ */
+export type ShownCostOfAStep = {
+	shown: string,
+	isMissing: boolean,
 };
 
 /**
@@ -2512,6 +2587,16 @@ export type ShownMargin = {
 export type ShownMissing = {
 	name: string,
 	saidShown: string,
+};
+
+/**
+ *  A name the steps hold without an appliance, as Appareils shows it: the name as the steps hold
+ *  it, the name quoted (`« Four à sole »`), and its steps.
+ */
+export type ShownNameWithoutAnAppliance = {
+	name: string,
+	nameShown: string,
+	steps: ShownStepHoldingAName[],
 };
 
 /**
@@ -2755,6 +2840,16 @@ export type ShownSale = {
 };
 
 /**
+ *  A step that holds a name without an appliance, as Appareils says it: its recipe and its step
+ *  by their identifiers, and the step said (`Étape 3 de Entremets framboise pistache, 35 min`).
+ */
+export type ShownStepHoldingAName = {
+	recipeId: string,
+	stepId: string,
+	said: string,
+};
+
+/**
  *  A supplier as its line in the list of the screen shows it: its name, its note, `null` when it
  *  has none, the number of its offers written (`4 offres`), and whether it has any: one without
  *  is deleted behind the banner that brings it back, one with offers is refused at once.
@@ -2886,13 +2981,14 @@ export type ShownWorkshopHourlyCost = {
 };
 
 /**
- *  The name of the venue, `null` while it has none, and the sub-entries of Recettes and of Achats
- *  with their counts written, read together.
+ *  The name of the venue, `null` while it has none, and the sub-entries of Recettes, of Achats and
+ *  of Rentabilité with their counts written, read together.
  */
 export type Sidebar = {
 	venueName: string | null,
 	recipes: RecipesInTheSidebar,
 	purchasing: PurchasingInTheSidebar,
+	profitability: ProfitabilityInTheSidebar,
 };
 
 /**  A product sold on a channel, by its kind and the identifier of its recipe or its article. */
@@ -2924,6 +3020,32 @@ export type Step = {
 	applianceId: string | null,
 	applianceTime: number | null,
 	restingTime: number | null,
+};
+
+/**
+ *  What a step costs as its page shows it, at the values of today at the venue: its labour, `null`
+ *  without a working time or with labour left out; its energy, `null` without an appliance of the
+ *  venue, and the line of its computation (`Énergie 0,38 € : 6 kW × 25 min × 60 % × 0,25 € le
+ *  kWh`), `null` without a price of the kWh; and its appliance when it is a name without an
+ *  appliance.
+ */
+export type StepCostOnItsPage = {
+	id: string,
+	number: string,
+	labour: ShownCostOfAStep | null,
+	energy: ShownCostOfAStep | null,
+	energyLine: string | null,
+	unknownAppliance: UnknownApplianceOfAStep | null,
+};
+
+/**
+ *  The costs of the steps of a recipe as its page shows them, with labour or without it: each
+ *  step in its order, and the heading of the steps (`6, avec 40 min de travail à 13,33 €, 25 min
+ *  de Four ventilé à 0,38 € et 2 h de repos`).
+ */
+export type StepCostsOnItsPage = {
+	steps: StepCostOnItsPage[],
+	heading: string,
 };
 
 /**  What moves a step of a recipe to a position: from 1, the first, to the number of its steps. */
@@ -3095,6 +3217,16 @@ export type TypedStepChange = {
 
 /**  A unit a quantity is written in. */
 export type Unit = "gram" | "kilogram" | "millilitre" | "litre" | "piece";
+
+/**
+ *  The appliance of a step that is a name without an appliance: the name as the step holds it,
+ *  what the step says of it, and the action that creates it (`Créer « Four à sole »`).
+ */
+export type UnknownApplianceOfAStep = {
+	name: string,
+	said: string,
+	createShown: string,
+};
 
 /**  Where the updates stand. */
 export type UpdateStatusShown = 

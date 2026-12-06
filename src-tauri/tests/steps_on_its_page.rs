@@ -2,17 +2,30 @@
 //! window call, `add_step_on_its_page_inner`, `change_step_on_its_page_inner` and
 //! `move_step_on_its_page_inner`, which take what was typed and answer the steps written, and the
 //! steps and their totals `read_recipe_on_its_page_inner` answers. Examples, on the fictional tart
-//! of the mockup (m1.html, view 3). Every write is by the person at the station.
+//! of the mockup (m1.html, view 3). Every write is by the person at the station. And what the
+//! steps cost on the page (`read_step_costs_inner`, CPT-11.10), on the example data of M2.
 
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod costs_support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod full_costs_support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod recipes_support;
 
 use comptoir_journal::{ActorKind, ChangeAction};
+use comptoir_lib::commands::read_step_costs_inner;
 use comptoir_lib::commands::{
     add_step_on_its_page_inner, change_step_on_its_page_inner, move_step_on_its_page_inner,
     read_recipe_on_its_page_inner, remove_step_inner, remove_step_on_its_page_inner,
 };
-use comptoir_lib::contract::{TypedStepAddition, TypedStepChange};
+use comptoir_lib::contract::{Labour, TypedStepAddition, TypedStepChange};
+use comptoir_profitability::testing::{
+    InMemoryKwhPrices, InMemoryVenueSettings, InMemoryWorkSettings,
+};
+use costs_support::the_example_set_with_its_steps;
+use full_costs_support::{
+    StationOfM2, id_of_example, the_example_of_m2, venue_of_the_set, written,
+};
 use recipes_support::{InMemory, TheseIds, Write, a_tart, arguments, id_of, unreadable};
 use serde_json::{Value, json};
 
@@ -502,4 +515,164 @@ fn cpt_07_9_refuses_before_any_operation_a_time_sent_as_a_number_a_property_it_d
         json!({ "text": "Cuire.", "workingTime": "15" })
     ));
     assert!(unreadable::<TypedStepAddition>(json!({})));
+}
+
+/// The costs of the steps of a recipe of the example data of M2, by its name, read on its page on
+/// the set's today, as the wire carries them.
+async fn costs_of_the_steps_of(station: &StationOfM2, recipe: &str, labour: Labour) -> Value {
+    let read = read_step_costs_inner(&station.ports(), id_of_example(recipe), labour)
+        .await
+        .unwrap_or_else(|refusal| panic!("the costs of the steps: {refusal:?}"));
+    serde_json::to_value(read).expect("the costs as JSON")
+}
+
+/// A text as the core writes it: a space that never breaks before `€`, `%` and the `kW` of a
+/// power.
+fn as_written(text: &str) -> String {
+    written(text).replace(" kW ", "\u{A0}kW ")
+}
+
+/// The example data of M2 without a target hourly rate nor a price of the kWh.
+fn the_example_of_m2_without_its_settings() -> StationOfM2 {
+    let today = comptoir_example_data::example_data().today.to_string();
+    let venue = InMemoryVenueSettings {
+        work: InMemoryWorkSettings::default(),
+        kwh_prices: InMemoryKwhPrices::default(),
+        ..venue_of_the_set()
+    };
+    StationOfM2::of(the_example_set_with_its_steps().on(&today), venue, &today)
+}
+
+/// CPT-11.10 AC1: the tart of the example data read on its page: step 1 its labour, step 2 its
+/// energy with the line of its computation, and the heading of the steps with the cost of the work
+/// and of the oven; a step without a time answers neither.
+#[tokio::test]
+async fn cpt_11_10_ac1_the_tart_answers_the_labour_and_the_energy_of_its_steps_and_their_heading() {
+    let station = the_example_of_m2();
+
+    let read = costs_of_the_steps_of(
+        &station,
+        "Tartelette citron meringu\u{E9}e",
+        Labour::Included,
+    )
+    .await;
+
+    let steps = &read["steps"];
+    assert_eq!(steps.as_array().map(Vec::len), Some(6));
+    assert_eq!(
+        (steps[0]["number"].clone(), steps[0]["labour"].clone()),
+        (
+            json!("1"),
+            json!({ "shown": as_written("Main d'oeuvre 5,00 €"), "isMissing": false })
+        )
+    );
+    assert_eq!(steps[0]["energy"], Value::Null);
+    assert_eq!(
+        (
+            steps[1]["labour"].clone(),
+            steps[1]["energy"].clone(),
+            steps[1]["energyLine"].clone(),
+            steps[1]["unknownAppliance"].clone(),
+        ),
+        (
+            Value::Null,
+            json!({ "shown": as_written("\u{C9}nergie 0,38 €"), "isMissing": false }),
+            json!(as_written(
+                "\u{C9}nergie 0,38 € : 6 kW \u{D7} 25 min \u{D7} 60 % \u{D7} 0,25 € le kWh"
+            )),
+            Value::Null,
+        )
+    );
+    assert_eq!(steps[5]["labour"], Value::Null);
+    assert_eq!(steps[5]["energy"], Value::Null);
+    assert_eq!(
+        read["heading"],
+        json!(as_written(
+            "6, avec 40 min de travail \u{E0} 13,33 €, 25 min de Four ventil\u{E9} \u{E0} 0,38 € \
+             et 2 h de repos"
+        ))
+    );
+}
+
+/// CPT-11.10 AC2: the entremets of the example data: step 3 answers its appliance unknown under
+/// the name "Four à sole", and the heading the work at its cost and the time of an unknown
+/// appliance.
+#[tokio::test]
+async fn cpt_11_10_ac2_the_entremets_answers_its_unknown_appliance_by_its_name() {
+    let station = the_example_of_m2();
+
+    let read =
+        costs_of_the_steps_of(&station, "Entremets framboise pistache", Labour::Included).await;
+
+    let third = &read["steps"][2];
+    assert_eq!(
+        third["unknownAppliance"],
+        json!({
+            "name": "Four \u{E0} sole",
+            "said": "\u{AB}\u{202F}Four \u{E0} sole\u{202F}\u{BB} n'est pas un appareil de \
+                     l'\u{E9}tablissement : l'\u{E9}nergie de cette \u{E9}tape n'est pas \
+                     compt\u{E9}e.",
+            "createShown": "Cr\u{E9}er \u{AB}\u{202F}Four \u{E0} sole\u{202F}\u{BB}",
+        })
+    );
+    assert_eq!(
+        (third["energy"].clone(), third["energyLine"].clone()),
+        (Value::Null, Value::Null)
+    );
+    assert_eq!(
+        read["heading"],
+        json!(as_written(
+            "3, avec 30 min de travail \u{E0} 10,00 € et 35 min d'appareil inconnu"
+        ))
+    );
+}
+
+/// CPT-11.10 AC2: without a target hourly rate nor a price of the kWh, the labour and the energy
+/// are answered missing and the heading writes the times alone; with labour left out, no labour is
+/// answered, the energy still is.
+#[tokio::test]
+async fn cpt_11_10_ac2_a_setting_missing_answers_its_cost_missing_and_labour_left_out_answers_none()
+{
+    let without = the_example_of_m2_without_its_settings();
+    let station = the_example_of_m2();
+    let tart = "Tartelette citron meringu\u{E9}e";
+
+    let missing = costs_of_the_steps_of(&without, tart, Labour::Included).await;
+    let left_out = costs_of_the_steps_of(&station, tart, Labour::LeftOut).await;
+
+    assert_eq!(
+        missing["steps"][0]["labour"],
+        json!({ "shown": "Main d'oeuvre : le taux horaire cible manque", "isMissing": true })
+    );
+    assert_eq!(
+        (
+            missing["steps"][1]["energy"].clone(),
+            missing["steps"][1]["energyLine"].clone()
+        ),
+        (
+            json!({ "shown": "\u{C9}nergie : le prix du kWh manque", "isMissing": true }),
+            Value::Null
+        )
+    );
+    assert_eq!(
+        missing["heading"],
+        json!("6, avec 40 min de travail, 25 min de Four ventil\u{E9} et 2 h de repos")
+    );
+    let labours: Vec<&Value> = left_out["steps"]
+        .as_array()
+        .expect("the steps")
+        .iter()
+        .map(|step| &step["labour"])
+        .collect();
+    assert!(labours.iter().all(|labour| labour.is_null()), "{labours:?}");
+    assert_eq!(
+        left_out["steps"][1]["energy"],
+        json!({ "shown": as_written("\u{C9}nergie 0,38 €"), "isMissing": false })
+    );
+    assert_eq!(
+        left_out["heading"],
+        json!(as_written(
+            "6, avec 40 min de travail, 25 min de Four ventil\u{E9} \u{E0} 0,38 € et 2 h de repos"
+        ))
+    );
 }

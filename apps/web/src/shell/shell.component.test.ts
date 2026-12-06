@@ -272,6 +272,7 @@ function answerTheVenue(page: Page, venueName: string | null): void {
     venueName,
     recipes: { toCompleteShown: "0", categories: [] },
     purchasing: { articlesShown: "0", suppliersShown: "0" },
+    profitability: { appliancesShown: "0" },
   };
   answerCommand(page, { command: "readSidebar", arguments: [], answer: sidebar });
 }

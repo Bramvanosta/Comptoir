@@ -39,6 +39,11 @@ pub enum ObjectNaming {
     /// The object has none and is named by the objects its fields refer to, then by the one a
     /// field refers to whose kind another field tells: a sale, by its channel, then by its product.
     TheObjectsItRefersToThenOfAToldKind(&'static [Reference], ToldReference),
+    /// The object has none and is named by the objects the first fields refer to, then by those
+    /// the second fields refer to after the entry and just before it, a reference that an entry
+    /// may change: a step, by its recipe, then by its appliance after and before. Each object
+    /// referred to is named as it was at the entry; one referred to by no value is left out.
+    TheObjectsItRefersToThenBeforeAndAfter(&'static [Reference], &'static [Reference]),
 }
 
 impl ObjectNaming {
@@ -54,6 +59,23 @@ impl ObjectNaming {
                 .map(|reference| reference.field)
                 .chain([told.field, told.kind_field])
                 .collect(),
+            Self::TheObjectsItRefersToThenBeforeAndAfter(references, changing) => references
+                .iter()
+                .chain(changing.iter())
+                .map(|reference| reference.field)
+                .collect(),
+        }
+    }
+
+    /// The fields whose values just before the entry name an object of the kind too.
+    pub(crate) fn fields_before(&self) -> Vec<&'static str> {
+        match self {
+            Self::TheObjectsItRefersToThenBeforeAndAfter(_, changing) => {
+                changing.iter().map(|reference| reference.field).collect()
+            }
+            Self::ItsField(_)
+            | Self::TheObjectsItRefersTo(_)
+            | Self::TheObjectsItRefersToThenOfAToldKind(..) => Vec::new(),
         }
     }
 }

@@ -1,6 +1,7 @@
 //! The operations of the appliances and of the price of the kWh (CPT-11.8 AC2 to AC4): create an
 //! appliance, change it, rename it and list the appliances; set, correct, remove and read the
-//! price of the kWh with its history; on the venue in memory and on SQLite, composed as the
+//! price of the kWh with its history; and the energy of a step for an appliance to create
+//! (CPT-11.10 AC3); on the venue in memory and on SQLite, composed as the
 //! application composes them, their answers compared as JSON. Each value is sent as a person types
 //! it. Examples of a fictional tea room in Paris.
 
@@ -10,8 +11,9 @@ mod support;
 use comptoir_journal::Actor;
 use comptoir_journal::testing::contract::time;
 use comptoir_lib::commands::{
-    change_appliance_inner, correct_kwh_price_inner, create_appliance_inner, list_appliances_inner,
-    read_kwh_price_inner, remove_kwh_price_inner, rename_appliance_inner, set_kwh_price_inner,
+    change_appliance_inner, check_appliance_energy_inner, correct_kwh_price_inner,
+    create_appliance_inner, list_appliances_inner, read_kwh_price_inner, remove_kwh_price_inner,
+    rename_appliance_inner, set_kwh_price_inner,
 };
 use comptoir_lib::contract::ErrorDto;
 use comptoir_lib::venue::{StepsNamingAnAppliance, VenueSettingsPorts, VenueSettingsUnit};
@@ -406,4 +408,129 @@ async fn ac4_a_price_dated_tomorrow_is_the_one_before_today_and_becomes_current_
     assert_eq!(corrected["amount"], json!(format!("0,27{EURO}")));
     assert_eq!(removed["amount"], json!(format!("0,22{EURO}")));
     assert_eq!(removed["values"].as_array().map(Vec::len), Some(1));
+}
+
+/// The energy of a step for an appliance to create, as typed, on the ports given, after a price of
+/// the kWh of "0,25 €" set from "1er août 2026" when `priced`.
+async fn the_energy_checked<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
+    priced: bool,
+    power: &str,
+    utilisation: &str,
+) -> Result<Value, Value>
+where
+    U: VenueSettingsUnit<E>,
+    E: std::fmt::Display,
+{
+    if priced {
+        set_kwh_price_inner(
+            ports,
+            arguments(json!({ "date": "1er ao\u{FB}t 2026", "amount": "0,25" })),
+        )
+        .await
+        .expect("the price set");
+    }
+    as_json(
+        check_appliance_energy_inner(
+            ports,
+            arguments(json!({ "power": power, "utilisation": utilisation, "time": "35 min" })),
+        )
+        .await,
+    )
+}
+
+/// CPT-11.10 AC3: "9 kW", "100 %" and the 35 minutes of a step answer the energy of the step at
+/// the price of the kWh, written whole, in memory and on SQLite, and nothing is written: no
+/// appliance, and no entry beside the price set (and the venue made at the opening on SQLite).
+#[tokio::test]
+async fn cpt_11_10_ac3_the_energy_of_an_appliance_to_create_is_answered_as_typed_and_nothing_is_written()
+ {
+    let in_memory = VenueInMemory::at(FIRST_OF_DECEMBER);
+    let on_sqlite = VenueOnSqlite::at(FIRST_OF_DECEMBER).await;
+    let expected = json!({
+        "said": format!(
+            "\u{C9}nergie de l'\u{E9}tape : 9{NBSP}kW \u{D7} 35 min \u{D7} 100{NBSP}% \u{D7} \
+             0,25{EURO} = 1,31{EURO}"
+        ),
+        "isMissing": false,
+    });
+
+    let checked = the_energy_checked(&in_memory.ports(), true, "9 kW", "100 %").await;
+    let on_sqlite_checked = the_energy_checked(&on_sqlite.ports().await, true, "9", "100").await;
+
+    assert_eq!(checked, Ok(expected.clone()));
+    assert_eq!(on_sqlite_checked, Ok(expected));
+    assert_eq!(
+        as_json(list_appliances_inner(&in_memory.ports()).await),
+        Ok(json!([]))
+    );
+    assert_eq!(in_memory.entries().len(), 1, "the price alone is journaled");
+    assert_eq!(
+        as_json(list_appliances_inner(&on_sqlite.ports().await).await),
+        Ok(json!([]))
+    );
+    assert_eq!(
+        on_sqlite.entries().await,
+        2,
+        "the venue made at the opening and the price alone are journaled"
+    );
+}
+
+/// CPT-11.10 AC3: a power or a utilisation an appliance could not hold is refused on its field,
+/// as the creation of the appliance refuses it; a utilisation left blank is 100 %; without a price
+/// of the kWh, the computation says that it is missing.
+#[tokio::test]
+async fn cpt_11_10_ac3_a_power_or_a_utilisation_refused_on_its_field_and_a_price_missing_said() {
+    let venue = VenueInMemory::at(FIRST_OF_DECEMBER);
+    let ports = venue.ports();
+
+    let missing = the_energy_checked(&ports, false, "9 kW", "").await;
+    let no_power = the_energy_checked(&ports, true, "0 kW", "100 %").await;
+    let too_much = the_energy_checked(&ports, false, "9 kW", "120 %").await;
+    let no_number = the_energy_checked(&ports, false, "neuf", "100 %").await;
+    let blank = the_energy_checked(&ports, false, "9 kW", "").await;
+
+    assert_eq!(
+        missing,
+        Ok(json!({
+            "said": format!(
+                "\u{C9}nergie de l'\u{E9}tape : 9{NBSP}kW \u{D7} 35 min \u{D7} 100{NBSP}%, le \
+                 prix du kWh manque"
+            ),
+            "isMissing": true,
+        }))
+    );
+    let refusal = |answer: &Result<Value, Value>| {
+        let refused = answer.clone().expect_err("a refusal");
+        (
+            refused["kind"].clone(),
+            refused["data"]["field"].clone(),
+            refused["data"]["reason"].clone(),
+        )
+    };
+    assert_eq!(
+        refusal(&no_power),
+        (
+            json!("invalid_input"),
+            json!("power"),
+            json!("not_above_zero")
+        )
+    );
+    assert_eq!(
+        refusal(&too_much),
+        (
+            json!("invalid_input"),
+            json!("utilisation"),
+            json!("out_of_range")
+        )
+    );
+    assert_eq!(refusal(&no_number).1, json!("power"));
+    assert_eq!(
+        blank.expect("an energy")["said"],
+        json!(format!(
+            "\u{C9}nergie de l'\u{E9}tape : 9{NBSP}kW \u{D7} 35 min \u{D7} 100{NBSP}% \u{D7} \
+             0,25{EURO} = 1,31{EURO}"
+        ))
+    );
+    assert_eq!(as_json(list_appliances_inner(&ports).await), Ok(json!([])));
 }

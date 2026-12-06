@@ -40,8 +40,10 @@ mod venue;
 pub use about::About;
 pub use appearance::{Appearance, AppearanceSetting};
 pub use appliances::{
-    ApplianceChange, ApplianceCreation, ApplianceRenaming, KwhPriceCorrection, KwhPriceSetting,
-    ShownAppliance, ShownKwhPrice, ShownKwhPriceValue,
+    ApplianceChange, ApplianceCreation, ApplianceEnergyCheck, ApplianceOnItsPage,
+    ApplianceRenaming, AppliancesOnTheirPage, KwhPriceCorrection, KwhPriceOnTheAppliances,
+    KwhPriceSetting, ShownAppliance, ShownApplianceEnergy, ShownKwhPrice, ShownKwhPriceValue,
+    ShownNameWithoutAnAppliance, ShownStepHoldingAName,
 };
 pub use articles::{
     Article, ArticleChange, ArticleCreation, ArticleFilter, ArticleNameAlreadyUsed,
@@ -120,11 +122,14 @@ pub use recipes::{
 };
 pub use search::{Found, GroupOfResults, PaletteAction, ResultGroup, SearchResult, SearchResults};
 pub use sheet::{BaseOnASheet, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet};
-pub use sidebar::{PurchasingInTheSidebar, RecipesInTheSidebar, Sidebar};
+pub use sidebar::{
+    ProfitabilityInTheSidebar, PurchasingInTheSidebar, RecipesInTheSidebar, Sidebar,
+};
 pub use station_preferences::StationPreferences;
 pub use steps::{
-    ApplianceOfAStep, LinkedStep, NameLinking, StepOnItsPage, StepsLinked, StepsOnItsPage,
-    TimeOfAStep, TypedStepAddition, TypedStepChange,
+    ApplianceOfAStep, LinkedStep, NameLinking, ShownCostOfAStep, StepCostOnItsPage,
+    StepCostsOnItsPage, StepOnItsPage, StepsLinked, StepsOnItsPage, TimeOfAStep, TypedStepAddition,
+    TypedStepChange, UnknownApplianceOfAStep,
 };
 pub use suppliers::{
     ListedSupplier, OfferOfSupplier, ShownSupplier, ShownSuppliers, Supplier, SupplierChange,

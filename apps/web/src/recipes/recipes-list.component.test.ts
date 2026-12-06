@@ -70,7 +70,12 @@ function answerTheSidebar(page: Page, recipes: Sidebar["recipes"]): void {
   answerCommand(page, {
     command: "readSidebar",
     arguments: [],
-    answer: { venueName: null, recipes, purchasing: { articlesShown: "0", suppliersShown: "0" } },
+    answer: {
+      venueName: null,
+      recipes,
+      purchasing: { articlesShown: "0", suppliersShown: "0" },
+      profitability: { appliancesShown: "0" },
+    },
   });
 }
 
