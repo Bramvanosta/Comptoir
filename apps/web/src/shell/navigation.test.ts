@@ -16,6 +16,7 @@ const PURCHASES = screenAt("/exemple-achats", Area.Purchasing);
 const ARTICLE = screenAt("/exemple-achats/:id", Area.Purchasing);
 const RECIPES = screenAt("/exemple-recettes", Area.Recipes);
 const ACTIVITY = screenAt("/exemple-activite", Area.Activity);
+const PROFITABILITY = screenAt("/exemple-rentabilite", Area.Profitability);
 
 describe("the entries of the navigation", () => {
   it("are those of the areas that have a screen, and no other", () => {
@@ -28,12 +29,13 @@ describe("the entries of the navigation", () => {
     expect(entriesWithAScreen([HOME])).toEqual([]);
   });
 
-  it("come in the order Recettes, Achats, Activité, whatever the order of the screens", () => {
-    const entries = entriesWithAScreen([ACTIVITY, ARTICLE, PURCHASES, RECIPES]);
+  it("come in the order Recettes, Achats, Rentabilité, Activité, whatever the order of the screens", () => {
+    const entries = entriesWithAScreen([ACTIVITY, PROFITABILITY, ARTICLE, PURCHASES, RECIPES]);
 
     expect(entries.map((entry) => entry.label)).toEqual([
       "navigation.recipes",
       "navigation.purchasing",
+      "navigation.profitability",
       "navigation.activity",
     ]);
   });

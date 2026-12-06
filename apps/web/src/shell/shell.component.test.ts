@@ -1,17 +1,22 @@
 import type { Page } from "@playwright/test";
-import { failToReachCommand } from "../testing/command-answers.ts";
+import type { Sidebar } from "../api/bindings.ts";
+import { answerCommand, failToReachCommand } from "../testing/command-answers.ts";
 import { AreaFixturePath } from "../testing/stage/fixture-paths.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // The stage adds a fixture screen of each area to the screens of the application, so the
-// navigation shows every entry.
-const ENTRIES = ["Recettes", "Achats", "Activité"];
+// navigation shows every entry; Rentabilité has its entries from the application.
+const ENTRIES = ["Recettes", "Achats", "Rentabilité", "Activité"];
+// The entries of Rentabilité, under it while it is current.
+const ENTRIES_OF_PROFITABILITY = ["Canaux", "Établissement", "Appareils"];
+// The venue of the mockup, a fictional one.
+const VENUE = "Pâtisserie exemple";
 // What a background without a colour of its own computes to.
 const NO_BACKGROUND = "rgba(0, 0, 0, 0)";
 
 const navigationOf = (page: Page) => page.getByRole("navigation", { name: "Navigation" });
 
-test("CPT-05.1 AC1: a screen shows the name of the product and the entries whose screens exist, in the order Recettes, Achats, Activité", async ({
+test("CPT-05.1 AC1: a screen shows the name of the product and the entries whose screens exist, in the order Recettes, Achats, Rentabilité, Activité", async ({
   page,
 }) => {
   await openScreen(page, { screen: Screen.Shell, state: "default" });
@@ -258,4 +263,140 @@ test("CPT-25.26 AC1: with the system in dark, the frame takes the dark values, a
   await page.emulateMedia({ colorScheme: "light" });
   expect(await forced(null)).toEqual(light);
   await keepScreen(page);
+});
+
+/** Answers the read of the sidebar with the venue named so, `null` for none, nothing counted. */
+function answerTheVenue(page: Page, venueName: string | null): void {
+  const sidebar: Sidebar = {
+    venueName,
+    recipes: { toCompleteShown: "0", categories: [] },
+    purchasing: { articlesShown: "0", suppliersShown: "0" },
+  };
+  answerCommand(page, { command: "readSidebar", arguments: [], answer: sidebar });
+}
+
+const entryOf = (page: Page, name: string) =>
+  navigationOf(page).getByRole("link", { name, exact: true });
+
+test("CPT-12.6 AC1: the sidebar shows Recettes, Achats, Rentabilité and Activité, and under Rentabilité, current, Canaux, Établissement and Appareils, as in the mockup", async ({
+  page,
+}) => {
+  answerTheVenue(page, VENUE);
+  await openScreen(page, { screen: Screen.ProfitabilityVenue, state: "sidebar" });
+
+  const navigation = navigationOf(page);
+  await expect(navigation.getByRole("link")).toHaveText([
+    "Recettes",
+    "Achats",
+    "Rentabilité",
+    ...ENTRIES_OF_PROFITABILITY,
+    "Activité",
+  ]);
+  // Rentabilité's entries are a list in its item, after its link.
+  const profitability = navigation
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link", { name: "Rentabilité", exact: true }) });
+  await expect(profitability.getByRole("list").getByRole("link")).toHaveText(
+    ENTRIES_OF_PROFITABILITY,
+  );
+  await expect(entryOf(page, "Établissement")).toHaveAttribute("aria-current", "page");
+  await expect(navigation.getByText(VENUE, { exact: true })).toBeVisible();
+  await keepScreen(page);
+});
+
+test("CPT-12.6 AC1: on a screen of another area, Rentabilité shows without its entries", async ({
+  page,
+}) => {
+  await openScreen(page, { screen: Screen.Shell, state: "profitability-closed" });
+
+  await expect(navigationOf(page).getByRole("link")).toHaveText(ENTRIES);
+  await expect(entryOf(page, "Rentabilité")).toHaveAttribute("href", "/rentabilite/canaux");
+});
+
+test("CPT-12.6 AC2: an entry of Rentabilité chosen changes the address, is marked current to the eye and to a screen reader, and the address opened again shows it", async ({
+  page,
+}) => {
+  await openScreen(page, { screen: Screen.Shell, state: "profitability-entries" });
+  const main = page.getByRole("main");
+
+  await entryOf(page, "Rentabilité").click();
+  await expect(page).toHaveURL(/\/rentabilite\/canaux$/u);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Canaux");
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText("Les canaux de vente");
+  await expect(entryOf(page, "Canaux")).toHaveAttribute("aria-current", "page");
+  await checkScreen(page);
+
+  for (const [name, path, said] of [
+    ["Établissement", "etablissement", "L'établissement"],
+    ["Appareils", "appareils", "Les appareils"],
+  ] as const) {
+    await entryOf(page, name).click();
+    await expect(page).toHaveURL(new RegExp(`/rentabilite/${path}$`, "u"));
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(name);
+    await expect(main.getByRole("heading", { level: 2 })).toHaveText(said);
+    // The entry is the page, the one marked in the navigation; the others and the area are not.
+    await expect(entryOf(page, name)).toHaveAttribute("aria-current", "page");
+    await expect(navigationOf(page).locator("[aria-current]")).toHaveCount(1);
+    await expect(entryOf(page, name)).not.toHaveCSS("background-color", NO_BACKGROUND);
+    await expect(entryOf(page, "Canaux")).toHaveCSS("background-color", NO_BACKGROUND);
+    // The area is current to the eye: its entries show under it.
+    await expect(entryOf(page, "Canaux")).toBeVisible();
+    await checkScreen(page);
+  }
+  await expect(main).toContainText(
+    "Chaque appareil sera ici, avec sa puissance et son utilisation, qui comptent l'énergie de chaque étape.",
+  );
+  await keepScreen(page);
+
+  await page.reload();
+  await expect(page).toHaveURL(/\/rentabilite\/appareils$/u);
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Appareils");
+  await expect(entryOf(page, "Appareils")).toHaveAttribute("aria-current", "page");
+  await expect(entryOf(page, "Rentabilité")).not.toHaveAttribute("aria-current");
+});
+
+test("CPT-12.6 AC2: Canaux says what it will hold until its screen", async ({ page }) => {
+  await openScreen(page, { screen: Screen.ProfitabilityChannels, state: "to-come" });
+
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Canaux");
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText("Les canaux de vente");
+  await expect(main).toContainText(
+    "Chaque canal où tu vends sera ici, avec ses prix, sa TVA, son forfait par pièce et son objectif de taux de marque.",
+  );
+  await keepScreen(page);
+});
+
+test("CPT-12.6 AC4: the name of the venue sits under Comptoir, and none shows while the venue has no name", async ({
+  page,
+}) => {
+  answerTheVenue(page, VENUE);
+  await openScreen(page, { screen: Screen.Shell, state: "venue" });
+
+  const navigation = navigationOf(page);
+  const product = navigation.getByText("Comptoir", { exact: true });
+  const venue = navigation.getByText(VENUE, { exact: true });
+  await expect(venue).toBeVisible();
+  const boxOf = async (located: typeof venue) => {
+    const box = await located.boundingBox();
+    if (box === null) {
+      throw new Error("a name of the sidebar is not drawn");
+    }
+    return box;
+  };
+  const [ofTheProduct, ofTheVenue, ofTheFirstEntry] = [
+    await boxOf(product),
+    await boxOf(venue),
+    await boxOf(entryOf(page, "Recettes")),
+  ];
+  // Under "Comptoir" on its left line, above the entries.
+  expect(ofTheVenue.x).toBe(ofTheProduct.x);
+  expect(ofTheVenue.y).toBeGreaterThanOrEqual(ofTheProduct.y + ofTheProduct.height);
+  expect(ofTheVenue.y + ofTheVenue.height).toBeLessThanOrEqual(ofTheFirstEntry.y);
+
+  answerTheVenue(page, null);
+  await page.reload();
+  await expect(product).toBeVisible();
+  await expect(venue).toHaveCount(0);
+  await expect(navigation.locator(".ui-sidebar-venue")).toHaveCount(0);
 });

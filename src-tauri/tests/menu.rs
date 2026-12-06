@@ -22,8 +22,9 @@ use comptoir_lib::import::IMPORT_MENU_ITEM;
 use comptoir_lib::menu::{
     APPLICATION_SUBMENU, Behaviour, CHECK_FOR_UPDATES_MENU_ITEM, Entry, FILES_SUBMENU,
     LABOUR_MENU_ITEM, MENU_ITEM_EVENT, NEW_ARTICLE_MENU_ITEM, NEW_RECIPE_MENU_ITEM, NativeItem,
-    Presentation, RECIPE_FROM_A_PHOTO_MENU_ITEM, SETTINGS_MENU_ITEM, Submenu, VIEW_SUBMENU,
-    about_shown, is_sent_to_the_window, keys_of, keys_shown, menu_bar, menu_bar_showing,
+    PROFITABILITY_MENU_ITEM, Presentation, RECIPE_FROM_A_PHOTO_MENU_ITEM, SETTINGS_MENU_ITEM,
+    Submenu, VIEW_SUBMENU, about_shown, is_sent_to_the_window, keys_of, keys_shown, menu_bar,
+    menu_bar_showing,
 };
 use support::{FIRST_OF_DECEMBER, VenueInMemory};
 use tempfile::TempDir;
@@ -121,6 +122,7 @@ fn ac1_every_submenu_and_item_has_its_french_title() {
                 owned(&[
                     "Recettes",
                     "Achats",
+                    "Rentabilité",
                     "Activité",
                     "Fiche technique ou édition",
                     "Avec la main d'oeuvre",
@@ -169,6 +171,7 @@ fn cpt_25_27_ac1_the_items_of_the_application_have_their_shortcuts_in_their_menu
                 owned(&[
                     "Recettes ⌘1",
                     "Achats ⌘2",
+                    "Rentabilité ⌘3",
                     "Activité ⌘4",
                     "Fiche technique ou édition ⌘E",
                     "Avec la main d'oeuvre ⇧⌘L",
@@ -178,6 +181,29 @@ fn cpt_25_27_ac1_the_items_of_the_application_have_their_shortcuts_in_their_menu
             ("Aide".to_string(), Vec::new()),
         ]
     );
+}
+
+#[test]
+fn cpt_12_6_ac3_presentation_holds_rentabilite_under_command_3_between_achats_and_activite_sent_to_the_window()
+ {
+    let presentation: Vec<String> = menu_bar()
+        .iter()
+        .filter(|submenu| submenu.id == VIEW_SUBMENU)
+        .flat_map(Submenu::items)
+        .filter_map(|item| {
+            item.shortcut
+                .map(|shortcut| format!("{} {}", item.title, keys_shown(shortcut)))
+        })
+        .take(4)
+        .collect();
+
+    assert_eq!(
+        presentation,
+        owned(&["Recettes ⌘1", "Achats ⌘2", "Rentabilité ⌘3", "Activité ⌘4"])
+    );
+    assert_eq!(PROFITABILITY_MENU_ITEM, "profitability");
+    assert_eq!(keys_of(PROFITABILITY_MENU_ITEM).as_deref(), Some("⌘3"));
+    assert!(is_sent_to_the_window(PROFITABILITY_MENU_ITEM));
 }
 
 #[test]
@@ -403,6 +429,7 @@ fn cpt_25_27_ac2_every_item_of_the_application_but_the_export_the_import_and_reg
             "search",
             "recipes",
             "purchasing",
+            "profitability",
             "activity",
             "sheet-or-editing",
         ]

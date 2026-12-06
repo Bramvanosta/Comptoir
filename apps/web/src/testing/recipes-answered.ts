@@ -31,6 +31,7 @@ export function answerTheSidebarOf(page: Page, every: ShownRecipes): void {
     command: "readSidebar",
     arguments: [],
     answer: {
+      venueName: null,
       recipes: {
         toCompleteShown: every.chips.toCompleteShown,
         categories: every.chips.categories,

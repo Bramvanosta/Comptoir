@@ -113,6 +113,7 @@ onTheExampleData(
       "Entremets1",
       "Bases4",
       "Achats",
+      "Rentabilité",
       "Activité",
     ]);
     await checkAndKeepScreen(page, { screen: "recipes-list", state: "example-data" });

@@ -16,6 +16,7 @@ export const catalog = {
     forward: "Suivant",
     recipes: "Recettes",
     purchasing: "Achats",
+    profitability: "Rentabilité",
     activity: "Activité",
   },
   // "Aller à…" (⌘K), its palette over the content (CPT-25.25).
@@ -274,6 +275,7 @@ export const catalog = {
       noStep: "Aucune étape pour l'instant.",
       // The foot of the printed page, the day written by the core: `Fiche du 30 nov. 2026`.
       printedOn: "Fiche du {{day}}",
+      printedOnAt: "{{venue}}, fiche du {{day}}",
     },
     // The chip of the category of a recipe and its popover: the choice of a category.
     category: {
@@ -516,6 +518,27 @@ export const catalog = {
     },
   },
   profitability: {
+    // The entries of Rentabilité in the sidebar, each saying what it will hold until its screen.
+    entries: {
+      channels: {
+        title: "Canaux",
+        toCome: "Les canaux de vente",
+        toComeExplanation:
+          "Chaque canal où tu vends sera ici, avec ses prix, sa TVA, son forfait par pièce et son objectif de taux de marque.",
+      },
+      venue: {
+        title: "Établissement",
+        toCome: "L'établissement",
+        toComeExplanation:
+          "Son nom, son fuseau horaire et sa TVA seront ici, avec le taux horaire cible, les heures de production et les charges fixes.",
+      },
+      appliances: {
+        title: "Appareils",
+        toCome: "Les appareils",
+        toComeExplanation:
+          "Chaque appareil sera ici, avec sa puissance et son utilisation, qui comptent l'énergie de chaque étape.",
+      },
+    },
     labour: {
       name: "Main d'oeuvre",
       included: "Les coûts comptent la main d'oeuvre",

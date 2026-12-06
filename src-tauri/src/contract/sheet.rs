@@ -70,8 +70,9 @@ pub struct IngredientOnASheet {
 /// the times of its steps that is not zero), its bases to prepare and what to weigh, in the order
 /// of its components, each list counted as its heading says it (`3 recettes`, `2 ingrédients`),
 /// its steps in their order, the totals of their times as the heading of the method says them,
-/// `null` when no step has a time, and the day the sheet is read at the station, which the foot of
-/// the printed page gives (`30 nov. 2026`).
+/// `null` when no step has a time, and the day the sheet is read at the station and the name of
+/// the venue, `null` while it has none, which the foot of the printed page gives (`30 nov. 2026`,
+/// `Pâtisserie exemple`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownRecipeSheet {
@@ -89,6 +90,7 @@ pub struct ShownRecipeSheet {
     pub steps: Vec<StepOnItsPage>,
     pub step_totals: Option<String>,
     pub day_shown: String,
+    pub venue_name: Option<String>,
     /// Whether the window can print on the system it runs on: `Imprimer` shows only then.
     pub print_available: bool,
 }

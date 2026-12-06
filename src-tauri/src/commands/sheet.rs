@@ -9,6 +9,7 @@ use std::fmt::Display;
 use comptoir_kernel::{
     StationTime, shown_count, shown_day, shown_quantity, shown_quantity_value, shown_unit,
 };
+use comptoir_profitability::VenueReading;
 use comptoir_purchasing::{OfferDetail, OfferDetails, OfferReading};
 use comptoir_recipes::{
     ComponentRead, ComponentWithIngredient, ComponentWithNestedRecipe, RecipeAndWhatItHoldsReading,
@@ -18,6 +19,7 @@ use uuid::Uuid;
 
 use super::recipes::{article_type_of, batch_shown, unknown_read};
 use super::steps::{step_totals_said, step_totals_shown, steps_on_its_page};
+use super::venue::venue_name_of;
 use crate::contract::{
     BaseOnASheet, ErrorDto, FactKind, FactOfASheet, IngredientOnASheet, ShownRecipeSheet,
 };
@@ -50,10 +52,12 @@ impl Printing {
 /// The technical sheet of the recipe that has the identifier, on the day it is at the station,
 /// saying whether it can be printed there. An ingredient pinned on an offer says the supplier of
 /// that offer and its brand, range and label, read from Purchasing for the articles of those
-/// ingredients alone; its note stays on the page of the article.
-pub async fn read_shown_recipe_sheet_inner<U, I, R, S, A, C, P, E>(
+/// ingredients alone; its note stays on the page of the article. The foot of the printed page
+/// gives the day and the name of the venue, none while it has none.
+pub async fn read_shown_recipe_sheet_inner<U, I, R, S, A, C, P, V, E>(
     ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     offers: &P,
+    venue: &V,
     station_time: &dyn StationTime,
     printing: Printing,
     id: Uuid,
@@ -62,6 +66,7 @@ where
     U: RecipesUnit<E>,
     S: RecipeAndWhatItHoldsReading<Error = E>,
     P: OfferReading<Error = E>,
+    V: VenueReading<Error = E>,
     E: Display,
 {
     let read = read_recipe(&ports.recipe_reading, id.into())
@@ -99,7 +104,17 @@ where
             );
         }
     }
-    Ok(sheet_of(&recipe, &suppliers, &shown_day(&today), printing))
+    let foot = Foot {
+        day_shown: shown_day(&today),
+        venue_name: venue_name_of(venue).await?,
+    };
+    Ok(sheet_of(&recipe, &suppliers, foot, printing))
+}
+
+/// What the foot of the printed page gives: the day written and the name of the venue.
+struct Foot {
+    day_shown: String,
+    venue_name: Option<String>,
 }
 
 /// The offer an ingredient is pinned on, as the sheet says it: its supplier and its tags, and the
@@ -118,11 +133,11 @@ fn tags_of(details: &OfferDetails) -> Vec<String> {
         .collect()
 }
 
-/// The sheet of a recipe read, its foot on the day written.
+/// The sheet of a recipe read, with its foot.
 fn sheet_of(
     recipe: &RecipeWithComponents,
     suppliers: &HashMap<Uuid, PinnedOffer>,
-    day_shown: &str,
+    foot: Foot,
     printing: Printing,
 ) -> ShownRecipeSheet {
     let bases: Vec<BaseOnASheet> = recipe.components.iter().filter_map(base_of).collect();
@@ -146,7 +161,8 @@ fn sheet_of(
         ingredients,
         steps: steps_on_its_page(&recipe.steps, &recipe.appliances),
         step_totals: step_totals_shown(&recipe.steps, &recipe.appliances),
-        day_shown: day_shown.to_string(),
+        day_shown: foot.day_shown,
+        venue_name: foot.venue_name,
         print_available: printing == Printing::Available,
     }
 }
@@ -255,6 +271,7 @@ pub mod tauri_commands {
         let purchasing = purchasing.ports().await;
         super::read_shown_recipe_sheet_inner(
             &recipes.ports(),
+            purchasing.unit,
             purchasing.unit,
             purchasing.station_time,
             printing_of_this_system(),

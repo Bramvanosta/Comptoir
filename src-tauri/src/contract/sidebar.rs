@@ -1,15 +1,17 @@
-//! The wire types of the sidebar: under each area its sub-entries with their counts, written by
-//! the core whichever area is open.
+//! The wire types of the sidebar: the name of the venue under the product's, and under each area
+//! its sub-entries with their counts, written by the core whichever area is open.
 
 use serde::Serialize;
 use specta::Type;
 
 use super::recipe_list::CategoryChip;
 
-/// The sub-entries of Recettes and of Achats with their counts written, read together.
+/// The name of the venue, `null` while it has none, and the sub-entries of Recettes and of Achats
+/// with their counts written, read together.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Sidebar {
+    pub venue_name: Option<String>,
     pub recipes: RecipesInTheSidebar,
     pub purchasing: PurchasingInTheSidebar,
 }
