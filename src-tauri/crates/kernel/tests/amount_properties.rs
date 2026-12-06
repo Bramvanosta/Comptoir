@@ -90,6 +90,15 @@ proptest! {
 
         prop_assert_eq!(opposite.rounded_to_cents(), -amount.rounded_to_cents());
     }
+
+    // Rounded up, an amount is at most a cent short of the cents it gives, and never above them.
+    #[test]
+    fn amounts_rounded_up_are_their_cents_or_less_within_a_cent(amount in amounts()) {
+        let gap = Amount::of_cents(amount.rounded_up_to_cents()).minus(&amount);
+
+        prop_assert_ne!(gap.sign(), Sign::Negative);
+        prop_assert_eq!(gap.compare(&Amount::of_cents(1)), Sign::Negative);
+    }
 }
 
 /// The source files of the kernel, read for what they must not name.

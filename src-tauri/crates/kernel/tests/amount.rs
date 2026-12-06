@@ -233,3 +233,25 @@ fn is_rounded_only_when_shown_half_a_cent_away_from_zero() {
         assert_eq!(shown(&euros(text)), expected, "{text} €");
     }
 }
+
+// A price that must reach a figure is rounded up: never a cent below what it must be.
+#[test]
+fn is_rounded_up_to_the_fewest_whole_cents_that_are_it_or_more() {
+    let cases = [
+        ("6,861", 687),
+        ("6,87", 687),
+        ("6,870001", 688),
+        ("0", 0),
+        ("0,0001", 1),
+        ("-0,019", -1),
+        ("-0,01", -1),
+        ("-0,0001", 0),
+    ];
+    for (text, cents) in cases {
+        assert_eq!(
+            euros(text).rounded_up_to_cents(),
+            BigInt::from(cents),
+            "{text} €"
+        );
+    }
+}

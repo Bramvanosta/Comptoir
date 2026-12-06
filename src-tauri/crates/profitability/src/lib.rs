@@ -56,7 +56,11 @@
 //! purchase price of one piece of an article resold as it is, plus the costs of the channel, with
 //! and without labour, exact; what it misses gathers the causes of the recipe, the purchase price
 //! missing and each packaging left out; read today at the venue for one product on every channel
-//! and for every product of one channel.
+//! and for every product of one channel. The margin of a product on a channel: the price excluding
+//! tax minus that full cost, its rate over the price excluding tax, its state against the target of
+//! the channel, and the minimum price including tax that reaches the target, rounded up to the
+//! cent, at most and without a minimum price when the cost is incomplete; read today at the venue
+//! for one product on every channel and for every product of one channel, those to look at first.
 
 mod application;
 mod domain;
@@ -100,6 +104,7 @@ pub use application::kwh_price::{
     correct_kwh_price, read_kwh_price, remove_kwh_price, set_kwh_price,
 };
 pub use application::kwh_price_ports::{KwhPriceReading, KwhPriceRepository};
+pub use application::margins::{MarginPorts, read_margins_of_product, read_margins_on_channel};
 pub use application::packaging::{
     AddPackagingPorts, AddPackagingRequest, ChangePackagingQuantityRequest, ChannelCostsPorts,
     RemovePackagingRequest, add_packaging, change_packaging_quantity, read_channel_costs,
@@ -184,6 +189,7 @@ pub use domain::labour_cost::{
     ApplianceOfAStepToCost, Labour, LabourCause, LabourCost, NO_WORKING_TIME_MESSAGE,
     StepApplianceToCost, StepToCost, TimeFromABase, WorkingTime, labour_cost_of, working_times_of,
 };
+pub use domain::margin::{Margin, MarginFigures, MarginState, MarginTotal, margins_of};
 pub use domain::material_cost::{
     ArticlePrice, ArticleToCost, ComponentToCost, CostFault, CostLine, DatedPrice, IngredientLine,
     IngredientToCost, LineCost, MaterialCost, MissingCost, NestedRecipeLine, NestedRecipeToCost,
