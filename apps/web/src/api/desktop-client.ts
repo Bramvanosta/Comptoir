@@ -13,6 +13,7 @@ import {
   type AssistantSettings,
   type Categories,
   type Category,
+  type CheckedChargeAmount,
   type CategoryChange,
   type CategoryCreation,
   type CategoryMove,
@@ -23,6 +24,9 @@ import {
   commands,
   type DraftCreation,
   type ErrorDto,
+  type FixedChargeAmountAddition,
+  type FixedChargeCreation,
+  type FixedChargeRenaming,
   type FoundIcons,
   type HoursCorrection,
   type HoursSetting,
@@ -59,6 +63,7 @@ import {
   type ScreenAction,
   type SearchResults,
   type ShownArticles,
+  type ShownFixedCharges,
   type ShownFullCost,
   type ShownJournalPage,
   type ShownOffers,
@@ -69,6 +74,7 @@ import {
   type ShownTimeZone,
   type ShownVenue,
   type ShownWorkSettings,
+  type TypedChargeAmount,
   type Sidebar,
   type StationPreferences,
   type StepMove,
@@ -473,6 +479,39 @@ export const desktopApi = {
   /** Removes dated production hours; answers the settings read again. */
   removeProductionHours: (id: string): Promise<ShownWorkSettings> =>
     answered(() => commands.removeProductionHours(id)),
+  /**
+   * The fixed charges with their total per month, each with its amounts, and the hourly cost of the
+   * workshop, today at the venue, every text written by the core.
+   */
+  listFixedCharges: (): Promise<ShownFixedCharges> => answered(() => commands.listFixedCharges()),
+  /** Creates a fixed charge with its first amount, as typed; answers the charges read again. */
+  createFixedCharge: (creation: FixedChargeCreation): Promise<ShownFixedCharges> =>
+    answered(() => commands.createFixedCharge(creation)),
+  /** Renames a fixed charge, as typed; answers the charges read again. */
+  renameFixedCharge: (id: string, renaming: FixedChargeRenaming): Promise<ShownFixedCharges> =>
+    answered(() => commands.renameFixedCharge(id, renaming)),
+  /** Deletes a fixed charge with its amounts; answers the charges read again. */
+  deleteFixedCharge: (id: string): Promise<ShownFixedCharges> =>
+    answered(() => commands.deleteFixedCharge(id)),
+  /** Adds an amount to a fixed charge from a day, as typed; answers the charges read again. */
+  addFixedChargeAmount: (
+    chargeId: string,
+    addition: FixedChargeAmountAddition,
+  ): Promise<ShownFixedCharges> =>
+    answered(() => commands.addFixedChargeAmount(chargeId, addition)),
+  /** Corrects an amount of a fixed charge and its period, as typed; answers the charges read again. */
+  correctFixedChargeAmount: (
+    chargeId: string,
+    id: string,
+    correction: TypedChargeAmount,
+  ): Promise<ShownFixedCharges> =>
+    answered(() => commands.correctFixedChargeAmount(chargeId, id, correction)),
+  /** Removes an amount of a fixed charge; answers the charges read again. */
+  removeFixedChargeAmount: (chargeId: string, id: string): Promise<ShownFixedCharges> =>
+    answered(() => commands.removeFixedChargeAmount(chargeId, id)),
+  /** An amount being typed, read into its amount per month and what its field says; writes nothing. */
+  checkFixedChargeAmount: (amount: TypedChargeAmount): Promise<CheckedChargeAmount> =>
+    answered(() => commands.checkFixedChargeAmount(amount)),
   /** The number of days after which a purchase price is old, 90 before any is set. */
   readOldPriceSetting: (): Promise<OldPriceSetting> =>
     answered(() => commands.readOldPriceSetting()),

@@ -16,17 +16,18 @@ export type ExampleStation = {
  * The journeys that read the example data: each gets a station of its own, so that what one
  * writes never reaches another, nor the empty station of the other journeys. Its shell is started
  * as the setup starts its own, in a data folder of the system's temporary folder, after
- * `load-example-data` has written the set into it, with the clock on the set's today; it is
- * stopped and its folder removed when the journey ends, whether it passed or failed.
+ * `load-example-data` has written the set into it, with the clock on the set's today, or on the
+ * day a journey asks (`test.use({ exampleDay })`, `YYYY-MM-DD`); it is stopped and its folder
+ * removed when the journey ends, whether it passed or failed.
  */
-export const test = base.extend<{ exampleStation: ExampleStation }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the fixtures a fixture needs from this pattern, and this one needs none.
-  exampleStation: async ({}, use) => {
+export const test = base.extend<{ exampleDay: string; exampleStation: ExampleStation }>({
+  exampleDay: [TODAY_OF_THE_SET, { option: true }],
+  exampleStation: async ({ exampleDay }, use) => {
     const shell = await startTheShell(
       setUpValue(BUILT_VARIABLES.shell),
       setUpValue(BUILT_VARIABLES.webFolder),
       tmpdir(),
-      { loader: setUpValue(BUILT_VARIABLES.loader), day: TODAY_OF_THE_SET },
+      { loader: setUpValue(BUILT_VARIABLES.loader), day: exampleDay },
     );
     try {
       await use({ address: (path = "/") => new URL(path, shell.address).href });

@@ -61,3 +61,54 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Followed: As G-12.6-1 and G-12.6-2 follow; the spacing is Prune A's tokens, as the evidence of CPT-12.6 says.
 - Mockup: assets/12.4/mockup-profitability-venue-default-light-1280.png
 - Built: evidence/12.4/profitability-venue-default-light-1280.png
+
+## CPT-12.9, Établissement: the hourly cost of the workshop and the fixed charges
+
+### G-12.9-1
+- Ticket: CPT-12.9
+- Gap: The mockup lists the charges from "Loyer du laboratoire" to "Banque et terminal" in an order of its own; the screen lists them in the order of their names, "Abonnements" first and "Loyer du laboratoire" last, as the core answers them.
+- Followed: Keep the order of the names, which the core gives and which finds a charge among many; a new charge takes its place by its name.
+- Mockup: assets/12.9/mockup-profitability-venue-default-light-1280.png
+- Built: evidence/12.9/profitability-venue-inspector-light-1280.png
+
+### G-12.9-2
+- Ticket: CPT-12.9
+- Gap: The mockup draws the lightning on "Électricité" and the euro on "Banque et terminal", the house on the others; every charge shows the slate house.
+- Followed: A charge has no icon of its own, so every charge carries the same badge, as the ticket says; an icon chosen per charge would be a field of the core first.
+- Mockup: assets/12.9/mockup-profitability-venue-default-light-1280.png
+- Built: evidence/12.9/profitability-venue-inspector-light-1280.png
+
+### G-12.9-3
+- Ticket: CPT-12.9
+- Gap: The mockup writes "hors appareils : éclairage, froid" under "Électricité" and "téléphone, logiciels" under "Abonnements"; the screen writes "depuis le 1er sept. 2026" under both.
+- Followed: A charge has no note: the screen writes its dates as the core does, as the ticket says.
+- Mockup: assets/12.9/mockup-profitability-venue-default-light-1280.png
+- Built: evidence/12.9/profitability-venue-inspector-light-1280.png
+
+### G-12.9-4
+- Ticket: CPT-12.9
+- Gap: "Nouvelle charge": the mockup scrolls the inspector 330 points and leaves an empty space under the form; the inspector is scrolled to its end, the form at its foot, so the charges show from "Abonnements" and the empty space is not there.
+- Followed: Bring the form into view whole when it opens and scroll no further than the inspector's end, which no scroll can pass.
+- Mockup: assets/12.9/mockup-profitability-venue-new-charge-light-1280.png
+- Built: evidence/12.9/profitability-venue-new-charge-light-1280.png
+
+### G-12.9-5
+- Ticket: CPT-12.9
+- Gap: The mockup of the new charge (`Rentabilite-charge-nouvelle`) draws the venue without the hint of the time zone and "Le travail" without its sentence, which the mockup of the screen draws; the screen shows both.
+- Followed: Keep the hint and the sentence in every state, as G-12.4-2 follows.
+- Mockup: assets/12.9/mockup-profitability-venue-new-charge-light-1280.png
+- Built: evidence/12.9/profitability-venue-new-charge-light-1280.png
+
+### G-12.9-6
+- Ticket: CPT-12.9
+- Gap: The focused "Nom" of the new charge shows the components' dark outline, where the mockup draws a halo of the accent.
+- Followed: Align the ring in packages/ui later, as G-25.21-10 and G-12.4-3 follow.
+- Mockup: assets/12.9/mockup-profitability-venue-new-charge-light-1280.png
+- Built: evidence/12.9/profitability-venue-new-charge-light-1280.png
+
+### G-12.9-7
+- Ticket: CPT-12.9
+- Gap: The sidebar shows no "4" beside Canaux and Appareils, no status card and no pill on Activité, and its entries stand 32 points apart where the PNG of the mockup puts them 34 apart.
+- Followed: As G-12.4-4 follows.
+- Mockup: assets/12.9/mockup-profitability-venue-default-light-1280.png
+- Built: evidence/12.9/profitability-venue-inspector-light-1280.png
