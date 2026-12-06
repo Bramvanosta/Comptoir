@@ -245,6 +245,8 @@ fn of_flour() -> AddComponentRequest {
         quantity: grams(80),
         note: None,
         loss: None,
+        offer_id: None,
+        variant_id: None,
         actor: an_actor(),
     }
 }

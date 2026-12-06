@@ -104,6 +104,8 @@ async fn a_recipe_is_read_as_it_was_at_the_first_read_whatever_is_written_meanwh
             quantity: quantity("1", Unit::Kilogram),
             note: None,
             loss: None,
+            offer_id: None,
+            variant_id: None,
         },
     )
     .await;
@@ -116,6 +118,8 @@ async fn a_recipe_is_read_as_it_was_at_the_first_read_whatever_is_written_meanwh
             quantity: quantity("2", Unit::Kilogram),
             note: None,
             loss: None,
+            offer_id: None,
+            variant_id: None,
         },
     )
     .await;

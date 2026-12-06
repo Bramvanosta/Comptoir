@@ -3,7 +3,7 @@ use super::component::{
     Component, ComponentChange, ComponentContent, ComponentDescription, ComponentField,
     ComponentId, ComponentOutcome,
 };
-use super::ingredient::{Article, ArticleType};
+use super::ingredient::{Article, ArticleType, OfferId, VariantId};
 use super::recipe_yield::{Yield, YieldOutcome};
 use super::step::{Step, StepChange, StepContent, StepDescription, StepField, StepId, StepOutcome};
 use comptoir_icons::suggested_for;
@@ -201,8 +201,8 @@ pub struct RecipeChanging {
     pub changed_fields: Vec<RecipeField>,
 }
 
-/// What an ingredient is added with: the article read from Purchasing, a quantity, a note and the
-/// percentage of its loss.
+/// What an ingredient is added with: the article read from Purchasing, a quantity, a note, the
+/// percentage of its loss, and the offer it is pinned on or the variant it asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComponentAddition {
     pub id: ComponentId,
@@ -211,6 +211,12 @@ pub struct ComponentAddition {
     pub note: Option<String>,
     /// The percentage lost in preparation, such as 20 for 20 %: 0 is no loss.
     pub loss: Option<Ratio>,
+    /// The offer of the article the ingredient is pinned on, costed at that offer alone; none for
+    /// the preferred offer. Whether it is one of the article is asked of Purchasing before.
+    pub offer_id: Option<OfferId>,
+    /// The variant of the article the ingredient asks for, costed at the preferred offer of that
+    /// variant; none for any variant. Refused beside an offer, whose variant is the offer's.
+    pub variant_id: Option<VariantId>,
 }
 
 /// What a nested recipe is added with: the recipe as it is now, a quantity and a note.
@@ -637,8 +643,9 @@ impl Recipe {
     /// The ingredient to add to the recipe, after every component it has: an article of any type
     /// but packaging, which belongs to the channels, in a quantity above zero of any unit, whether
     /// or not it converts to the unit of the article, and the same article as often as wanted,
-    /// with a loss when one is given. An article that is packaging is refused before a quantity, a
-    /// note and a loss, in that order.
+    /// with a loss when one is given, pinned on an offer or asking for a variant when one is given.
+    /// An article that is packaging is refused before a quantity, a note, a variant beside an offer
+    /// and a loss, in that order.
     pub fn add_component(
         &self,
         addition: &ComponentAddition,
@@ -649,6 +656,8 @@ impl Recipe {
             quantity,
             note,
             loss,
+            offer_id,
+            variant_id,
         } = addition;
         if article.r#type == ArticleType::Packaging {
             return Err(Refusal {
@@ -667,8 +676,8 @@ impl Recipe {
             quantity: quantity.clone(),
             note: note.clone(),
             loss: loss.clone(),
-            offer_id: None,
-            variant_id: None,
+            offer_id: *offer_id,
+            variant_id: *variant_id,
             position: self.position_after_the_last(),
         })
         .map_err(|refusal| refusal_of(refusal, ComponentAddingOutcome::Component))

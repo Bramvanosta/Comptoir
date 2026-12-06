@@ -53,6 +53,8 @@ async fn holding(recipes: &Recipes, recipe: Uuid, article: Option<Uuid>, nested:
             quantity: kilogram(),
             note: None,
             loss: None,
+            offer_id: None,
+            variant_id: None,
         },
     )
     .await

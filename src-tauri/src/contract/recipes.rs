@@ -357,7 +357,8 @@ pub struct RecipeChange {
 /// What adds a component to a recipe, after those it has, as a person typed it: an ingredient by
 /// `articleId` or a nested recipe by `recipeId`, exactly one of the two, its quantity a decimal
 /// text in a unit, its note, and a loss, a decimal text in percent, for an ingredient only, none
-/// when blank.
+/// when blank. `offerId` pins an ingredient on an offer of its article and `variantId` asks for a
+/// variant of it, never both, never for a nested recipe; absent, the preferred offer counts.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ComponentAddition {
@@ -374,6 +375,12 @@ pub struct ComponentAddition {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub loss: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = Uuid, optional)]
+    pub offer_id: Option<Uuid>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = Uuid, optional)]
+    pub variant_id: Option<Uuid>,
 }
 
 /// What changes a component, as a person typed it: only the fields given change, its quantity a

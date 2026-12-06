@@ -10,9 +10,9 @@ use comptoir_recipes::{
     AddNestedRecipeOutcome, AddNestedRecipePorts, AddNestedRecipeRequest, ChangeComponentOutcome,
     ChangeComponentPorts, ChangeComponentRequest, ComponentField, ComponentRead, Ingredients,
     LOSS_OF_A_NESTED_RECIPE, MAXIMUM_COMPONENT_NOTE_LENGTH, NudgeComponentQuantityRequest,
-    RemoveComponentOutcome, RemoveComponentPorts, RemoveComponentRequest, add_component,
-    add_nested_recipe, change_component, judged_loss, judged_note, judged_quantity,
-    nudge_component_quantity, remove_component,
+    OFFER_OF_A_NESTED_RECIPE, RemoveComponentOutcome, RemoveComponentPorts, RemoveComponentRequest,
+    VARIANT_OF_A_NESTED_RECIPE, add_component, add_nested_recipe, change_component, judged_loss,
+    judged_note, judged_quantity, nudge_component_quantity, remove_component,
 };
 use uuid::Uuid;
 
@@ -36,9 +36,10 @@ pub(super) const LONGEST_NOTE_READ: usize =
 const NOT_ONE_OF_AN_INGREDIENT_AND_A_RECIPE: &str = "a component is an ingredient or a recipe: it is given `articleId` or `recipeId`, exactly one of the two";
 
 /// Adds to the recipe `recipe_id` the ingredient or the nested recipe the addition gives, after
-/// the components it has, its creation journaled with the actor of the ports. The body is judged
-/// whole before the work: a loss given with a recipe, then both an article and a recipe or neither,
-/// are refused before the recipe, the article or the quantity is.
+/// the components it has, its creation journaled with the actor of the ports, pinned on the offer
+/// or asking for the variant the addition gives. The body is judged whole before the work: a loss,
+/// an offer or a variant given with a recipe, then both an article and a recipe or neither, are
+/// refused before the recipe, the article or the quantity is.
 pub async fn add_component_inner<U, I, R, S, E>(
     ports: &RecipesPorts<'_, U, I, R, S>,
     recipe_id: Uuid,
@@ -100,6 +101,13 @@ where
         (None, Some(_)) if loss.is_some() => {
             Err(ErrorDto::invalid_input("loss", LOSS_OF_A_NESTED_RECIPE))
         }
+        (None, Some(_)) if addition.offer_id.is_some() => {
+            Err(ErrorDto::invalid_input("offerId", OFFER_OF_A_NESTED_RECIPE))
+        }
+        (None, Some(_)) if addition.variant_id.is_some() => Err(ErrorDto::invalid_input(
+            "variantId",
+            VARIANT_OF_A_NESTED_RECIPE,
+        )),
         (Some(article_id), None) => {
             let request = AddComponentRequest {
                 recipe_id: recipe_id.into(),
@@ -107,6 +115,8 @@ where
                 quantity,
                 note: addition.note,
                 loss,
+                offer_id: addition.offer_id.map(Into::into),
+                variant_id: addition.variant_id.map(Into::into),
                 actor: ports.actor.clone(),
             };
             let add_ports = AddComponentPorts {
@@ -126,6 +136,12 @@ where
                     }
                     AddComponentOutcome::InvalidLoss => {
                         typed.refused(ComponentField::Loss, &refusal.message)
+                    }
+                    AddComponentOutcome::UnknownOffer => {
+                        typed.refused(ComponentField::Offer, &refusal.message)
+                    }
+                    AddComponentOutcome::InvalidVariant | AddComponentOutcome::UnknownVariant => {
+                        typed.refused(ComponentField::Variant, &refusal.message)
                     }
                     AddComponentOutcome::ArticleIsPackaging => {
                         ErrorDto::ArticleIsPackaging { message }

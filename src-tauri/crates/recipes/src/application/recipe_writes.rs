@@ -160,10 +160,11 @@ fn of_recipe(recipe_id: RecipeId, component: &Component) -> ComponentOfRecipe {
     }
 }
 
-/// The entry of the creation of a component: the value of every field.
+/// The entry of the creation of a component: the value of every field, its offer only when it is
+/// pinned on one and its variant only when it asks for one (an entry without them had none).
 pub fn component_created(recipe_id: RecipeId, added: &Component) -> comptoir_journal::ObjectChange {
     let object = of_recipe(recipe_id, added);
-    JOURNALED_COMPONENT.created(added.id().to_string(), &COMPONENT_FIELDS, &object)
+    JOURNALED_COMPONENT.created(added.id().to_string(), &fields_of_component(added), &object)
 }
 
 /// The entry of the change of a component: the fields that differ, each with its value before and
@@ -186,14 +187,24 @@ pub fn component_deleted(
     removed: &Component,
 ) -> comptoir_journal::ObjectChange {
     let object = of_recipe(recipe_id, removed);
+    JOURNALED_COMPONENT.deleted(
+        removed.id().to_string(),
+        &fields_of_component(removed),
+        &object,
+    )
+}
+
+/// The fields of a component its creation and its removal list: every field, with its offer only
+/// when it is pinned on one and its variant only when it asks for one, both before its position.
+fn fields_of_component(component: &Component) -> Vec<ComponentEntryField> {
     let mut fields = COMPONENT_FIELDS.to_vec();
-    if removed.offer_id().is_some() {
+    if component.offer_id().is_some() {
         fields.insert(fields.len() - 1, ComponentEntryField::Offer);
     }
-    if removed.variant_id().is_some() {
+    if component.variant_id().is_some() {
         fields.insert(fields.len() - 1, ComponentEntryField::Variant);
     }
-    JOURNALED_COMPONENT.deleted(removed.id().to_string(), &fields, &object)
+    fields
 }
 
 /// The fields of a step as the change journal names them: beyond those a person sets, its recipe.

@@ -140,14 +140,15 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `create_category` | Create a category of recipes | false | `create_category_inner`: `name`, `colour` (`amber`, `gold`, `copper`, `rose`, `lavender`, `green`, `blue`, `slate`), `icon`, the key of an icon of the catalogue; last of the order. |
 | `change_category` | Change a category of recipes | true | `change_category_inner` of `id`: the fields given change, its place stays. |
 | `move_category` | Move a category of recipes | true | `move_category_inner` of `id` to `position`, from 1; answers every category in the new order. |
-| `add_component` | Add a component to a recipe | false | `add_component_inner` to `recipeId`: `articleId` or `nestedRecipeId`, exactly one, `quantity`, `note` and, for an ingredient, `loss` in percent, a decimal text. |
+| `add_component` | Add a component to a recipe | false | `add_component_inner` to `recipeId`: `articleId` or `nestedRecipeId`, exactly one, `quantity`, `note` and, for an ingredient, `loss` in percent, a decimal text, and either `offerId`, the offer of its article it is pinned on and costed at alone, or `variantId`, the variant of its article it asks for, costed at the preferred offer of that variant (never both, never for a nested recipe), in one creation journaled. |
 | `change_component` | Change a component of a recipe | true | `change_component_inner` of `id` in `recipeId`: `quantity`, `note` and `loss` (`null` removes either), and for an ingredient `offerId`, the offer of its article it is pinned on and costed at alone, and `variantId`, the variant of its article it asks for, costed at the preferred offer of that variant (`null` goes back to the preferred offer, or to any variant). |
 | `add_step` | Add a step to a recipe | false | `add_step_inner` to `recipeId`: `text`, and `workingTime`, `appliance` with `applianceTime`, `restingTime`, in whole minutes. |
 | `change_step` | Change a step of a recipe | true | `change_step_inner` of `id` in `recipeId`: the fields given change, `null` removes a time or the appliance. |
 
 No tool deletes a recipe, a component, a step, a category or a variant, nor duplicates a recipe,
-nor moves a step: those wait for later tickets (Q-209). `add_component` takes no offer nor
-variant: `change_component` pins one afterwards. The variants of an article (decisions.md, the variants of an article,
+nor moves a step: those wait for later tickets (Q-209). `add_component` takes an offer or a
+variant as `change_component` does, so that a line pinned or asking for a variant is created in
+one entry of the journal, not added then changed. The variants of an article (decisions.md, the variants of an article,
 J) are created, changed and chosen since the acceptance of 0.1.0-rc.5,
 and the details of an offer and the offer or the variant of a line with them. The categories are created, changed and moved
 since the acceptance of 0.1.0-rc.5, as "Every operation" asks: an assistant could put a recipe in

@@ -145,6 +145,8 @@ impl Composed {
             quantity: of(250, Unit::Gram),
             note: None,
             loss: None,
+            offer_id: None,
+            variant_id: None,
             actor: Actor::Person,
         };
         match add_component(ports, request).await {
