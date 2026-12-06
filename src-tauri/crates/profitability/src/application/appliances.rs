@@ -1,0 +1,243 @@
+//! The use cases of the appliances of the venue: create an appliance, rename it, change its power
+//! and its utilisation, and read the appliances. No appliance is deleted in M2 (Q-1105). Each
+//! write is journaled as `appliance` with its fields `name`, `power`, in kW, and `utilisation`,
+//! in percent, the two numbers in the exact wire form of a ratio.
+
+use comptoir_journal::{
+    Actor, Entries, Journaled, Outcome, WriteFailure, WriteUnit, journaled_ratio,
+};
+use comptoir_kernel::{IdGenerator, Ratio, Refusal};
+use serde_json::{Value, json};
+
+use super::appliance_ports::{
+    ApplianceAddition, ApplianceReading, ApplianceRenaming, ApplianceRepository,
+};
+use crate::domain::appliance::{
+    APPLIANCE_NAME_ALREADY_USED_MESSAGE, Appliance, ApplianceDescription, ApplianceField,
+    ApplianceId, ApplianceOutcome, in_the_order_of_their_names, unknown_appliance_message,
+};
+
+/// The kind of object an appliance is in the change journal.
+pub const APPLIANCE_OBJECT_KIND: &str = "appliance";
+
+/// Every field of an appliance, in the order the change journal lists them.
+const APPLIANCE_FIELDS: [ApplianceField; 3] = [
+    ApplianceField::Name,
+    ApplianceField::Power,
+    ApplianceField::Utilisation,
+];
+
+fn field_name(field: ApplianceField) -> &'static str {
+    match field {
+        ApplianceField::Name => "name",
+        ApplianceField::Power => "power",
+        ApplianceField::Utilisation => "utilisation",
+    }
+}
+
+/// The value of a field of an appliance as the change journal keeps it: its name as it is
+/// written, its power in kW and its utilisation in percent, each in the exact wire form of a
+/// ratio.
+fn field_value(appliance: &Appliance, field: ApplianceField) -> Value {
+    match field {
+        ApplianceField::Name => json!(appliance.name().value()),
+        ApplianceField::Power => journaled_ratio(Some(appliance.power())),
+        ApplianceField::Utilisation => journaled_ratio(Some(appliance.utilisation())),
+    }
+}
+
+const JOURNALED_APPLIANCE: Journaled<Appliance, ApplianceField> = Journaled {
+    object_kind: APPLIANCE_OBJECT_KIND,
+    name_of: field_name,
+    value_of: field_value,
+};
+
+type Written<T> = Result<T, Refusal<ApplianceOutcome>>;
+
+fn undone<T>(outcome: ApplianceOutcome, message: String) -> Outcome<Written<T>> {
+    Outcome::Undo(Err(Refusal { outcome, message }))
+}
+
+fn unknown_appliance<T>(id: ApplianceId) -> Outcome<Written<T>> {
+    undone(
+        ApplianceOutcome::UnknownAppliance,
+        unknown_appliance_message(id),
+    )
+}
+
+fn name_already_used<T>() -> Outcome<Written<T>> {
+    undone(
+        ApplianceOutcome::NameAlreadyUsed,
+        APPLIANCE_NAME_ALREADY_USED_MESSAGE.to_string(),
+    )
+}
+
+/// What creating an appliance goes through: the write unit, and what gives its identifier.
+pub struct ApplianceWithIdsPorts<'a, U> {
+    pub writes: &'a U,
+    pub ids: &'a dyn IdGenerator,
+}
+
+/// What renaming an appliance or changing it goes through: the write unit.
+pub struct AppliancePorts<'a, U> {
+    pub writes: &'a U,
+}
+
+/// The appliance a person creates, and who creates it, as the change journal names it: its name,
+/// its rated power in kW, and its utilisation in percent, 100 when it is not given.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreateApplianceRequest {
+    pub name: String,
+    pub power: Ratio,
+    pub utilisation: Option<Ratio>,
+    pub actor: Actor,
+}
+
+/// Creates an appliance of the venue, 100 % of utilisation unless one is given, and records its
+/// creation in the change journal with the value of every field, both as one unit. A name of one
+/// line, which no other appliance has whatever its accents and the case of its letters, a power
+/// above zero and a utilisation above 0 and 100 % at most: anything else is refused on its field,
+/// and nothing is written. Gives the appliance created.
+pub async fn create_appliance<U>(
+    ports: ApplianceWithIdsPorts<'_, U>,
+    request: CreateApplianceRequest,
+) -> Result<Written<Appliance>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: ApplianceRepository<Error = U::Error>,
+{
+    let CreateApplianceRequest {
+        name,
+        power,
+        utilisation,
+        actor,
+    } = request;
+    let description = ApplianceDescription {
+        id: ports.ids.new_id().into(),
+        name,
+        power,
+        utilisation,
+    };
+    let appliance = match Appliance::define(description) {
+        Ok(appliance) => appliance,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        if stores.add_appliance(&appliance).await? == ApplianceAddition::NameAlreadyUsed {
+            return Ok(name_already_used());
+        }
+        let id = appliance.id().to_string();
+        entries.record(JOURNALED_APPLIANCE.created(id, &APPLIANCE_FIELDS, &appliance));
+        Ok(Outcome::Commit(Ok(appliance.clone())))
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// The new name of an appliance, and who renames it, as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenameApplianceRequest {
+    pub id: ApplianceId,
+    pub name: String,
+    pub actor: Actor,
+}
+
+/// Renames an appliance, and records its name before and after in the change journal, both as one
+/// unit. A name that is the one it had, as it is written, keeps nothing and records nothing; a
+/// change of the case of its letters alone is a change. Refused, writing nothing, when the text is
+/// not a name, or when another appliance has it whatever its accents and the case of its letters.
+pub async fn rename_appliance<U>(
+    ports: AppliancePorts<'_, U>,
+    request: RenameApplianceRequest,
+) -> Result<Written<Appliance>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: ApplianceRepository<Error = U::Error>,
+{
+    let RenameApplianceRequest { id, name, actor } = request;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let Some(before) = stores.find_appliance_for_change(id).await? else {
+            return Ok(unknown_appliance(id));
+        };
+        let (after, differs) = match before.renamed(&name) {
+            Ok(renaming) => renaming,
+            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+        };
+        if !differs {
+            return Ok(Outcome::Commit(Ok(before)));
+        }
+        match stores.rename_appliance(&after).await? {
+            ApplianceRenaming::Renamed => {}
+            ApplianceRenaming::NameAlreadyUsed => return Ok(name_already_used()),
+            ApplianceRenaming::UnknownAppliance => return Ok(unknown_appliance(id)),
+        }
+        let fields = [ApplianceField::Name];
+        entries.record(JOURNALED_APPLIANCE.changed(id.to_string(), &fields, &before, &after));
+        Ok(Outcome::Commit(Ok(after)))
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// The power and the utilisation a person gives an appliance, its name kept, and who changes it,
+/// as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChangeApplianceRequest {
+    pub id: ApplianceId,
+    /// The rated power, in kW; the one it had when none is given.
+    pub power: Option<Ratio>,
+    /// The utilisation, in percent; the one it had when none is given.
+    pub utilisation: Option<Ratio>,
+    pub actor: Actor,
+}
+
+/// Changes the power and the utilisation of an appliance, its name kept, and records in the
+/// change journal the fields whose value differs, each with its value before and after, both as
+/// one unit. A field not given keeps the value it had. A change that changes nothing keeps
+/// nothing and records nothing; a power of zero or below, or a utilisation of zero or below or
+/// above 100 %, is refused on its field, and nothing is written. Gives the appliance after.
+pub async fn change_appliance<U>(
+    ports: AppliancePorts<'_, U>,
+    request: ChangeApplianceRequest,
+) -> Result<Written<Appliance>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: ApplianceRepository<Error = U::Error>,
+{
+    let ChangeApplianceRequest {
+        id,
+        power,
+        utilisation,
+        actor,
+    } = request;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let Some(before) = stores.find_appliance_for_change(id).await? else {
+            return Ok(unknown_appliance(id));
+        };
+        let power = power.clone().unwrap_or_else(|| before.power().clone());
+        let utilisation = utilisation
+            .clone()
+            .unwrap_or_else(|| before.utilisation().clone());
+        let change = match before.with_power_and_utilisation(power, utilisation) {
+            Ok(change) => change,
+            Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+        };
+        if change.changed_fields.is_empty() {
+            return Ok(Outcome::Commit(Ok(change.appliance)));
+        }
+        if !stores.replace_appliance(&change.appliance).await? {
+            return Ok(unknown_appliance(id));
+        }
+        let (fields, after) = (&change.changed_fields, &change.appliance);
+        entries.record(JOURNALED_APPLIANCE.changed(id.to_string(), fields, &before, after));
+        Ok(Outcome::Commit(Ok(change.appliance)))
+    };
+    ports.writes.run(&actor, work).await
+}
+
+/// Every appliance of the venue, in the order of their names in French.
+pub async fn read_appliances<R: ApplianceReading>(
+    appliances: &R,
+) -> Result<Vec<Appliance>, R::Error> {
+    Ok(in_the_order_of_their_names(
+        appliances.list_appliances().await?,
+    ))
+}
