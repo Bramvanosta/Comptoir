@@ -1,4 +1,10 @@
-import { BookOpenIcon, HistoryIcon, type Icon, ShoppingBasketIcon } from "@comptoir/ui";
+import {
+  BookOpenIcon,
+  HistoryIcon,
+  type Icon,
+  ShoppingBasketIcon,
+  TrendingUpIcon,
+} from "@comptoir/ui";
 import { matchRoutes } from "react-router";
 import { Area } from "../routes/areas.ts";
 import { Path } from "../routes/paths.ts";
@@ -25,6 +31,12 @@ const ENTRIES = [
     label: "navigation.purchasing",
     icon: ShoppingBasketIcon,
     path: Path.Purchasing,
+  },
+  {
+    area: Area.Profitability,
+    label: "navigation.profitability",
+    icon: TrendingUpIcon,
+    path: Path.Channels,
   },
   {
     area: Area.Activity,

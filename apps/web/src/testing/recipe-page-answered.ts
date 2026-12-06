@@ -38,6 +38,7 @@ export function answerTheRecipePage(
     command: "readSidebar",
     arguments: [],
     answer: {
+      venueName: null,
       recipes: {
         toCompleteShown: cost.isIncomplete ? "1" : "0",
         categories: categories.map((category) => ({

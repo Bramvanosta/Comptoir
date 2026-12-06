@@ -85,7 +85,7 @@ export const commands = {
 	 *  cost per unit written, and the counts and the chips of the list.
 	 */
 	listRecipes: (filter: RecipeFilter, options?: InvokeOptions) => typedError<ShownRecipes, ErrorDto>(__TAURI_INVOKE("list_recipes", { filter }, options)),
-	/**  The counts of the sidebar, written: asked again after a write. */
+	/**  The name of the venue and the counts of the sidebar, written: asked again after a write. */
 	readSidebar: (options?: InvokeOptions) => typedError<Sidebar, ErrorDto>(__TAURI_INVOKE("read_sidebar", undefined, options)),
 	/**
 	 *  Starts the export as the item of the menu does: the save panel, the export, the dialog that
@@ -2672,8 +2672,9 @@ export type ShownRecipe = {
  *  the times of its steps that is not zero), its bases to prepare and what to weigh, in the order
  *  of its components, each list counted as its heading says it (`3 recettes`, `2 ingrédients`),
  *  its steps in their order, the totals of their times as the heading of the method says them,
- *  `null` when no step has a time, and the day the sheet is read at the station, which the foot of
- *  the printed page gives (`30 nov. 2026`).
+ *  `null` when no step has a time, and the day the sheet is read at the station and the name of
+ *  the venue, `null` while it has none, which the foot of the printed page gives (`30 nov. 2026`,
+ *  `Pâtisserie exemple`).
  */
 export type ShownRecipeSheet = {
 	id: string,
@@ -2690,6 +2691,7 @@ export type ShownRecipeSheet = {
 	steps: StepOnItsPage[],
 	stepTotals: string | null,
 	dayShown: string,
+	venueName: string | null,
 	/**  Whether the window can print on the system it runs on: `Imprimer` shows only then. */
 	printAvailable: boolean,
 };
@@ -2874,8 +2876,12 @@ export type ShownWorkshopHourlyCost = {
 	missing: string | null,
 };
 
-/**  The sub-entries of Recettes and of Achats with their counts written, read together. */
+/**
+ *  The name of the venue, `null` while it has none, and the sub-entries of Recettes and of Achats
+ *  with their counts written, read together.
+ */
 export type Sidebar = {
+	venueName: string | null,
 	recipes: RecipesInTheSidebar,
 	purchasing: PurchasingInTheSidebar,
 };

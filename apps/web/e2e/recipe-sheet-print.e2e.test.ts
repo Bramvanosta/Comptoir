@@ -163,3 +163,25 @@ test("CPT-07.7 AC5: a recipe too long for one page prints on two, the second sta
   );
   expect(onTheWindow).toEqual(pages);
 });
+
+test("CPT-12.6 AC4: the venue named, its name sits at the foot of the printed page beside the date, and under Comptoir in the sidebar", async ({
+  page,
+  exampleStation,
+}) => {
+  const address = exampleStation.address();
+  await invoke(page, address, "change_venue", { change: { name: "Pâtisserie exemple" } });
+  await page.goto(exampleStation.address(sheetOf(TART_ID)));
+  await expect(
+    page.getByRole("navigation", { name: "Navigation" }).getByText("Pâtisserie exemple"),
+  ).toBeVisible();
+  await laidOut(page);
+
+  const pages = await printedPages(page, { screen: "recipe-printed", state: "venue" });
+
+  expect(pages).toEqual([
+    PRINTED_TART.replace(
+      "Comptoir Fiche du 30 nov. 2026",
+      "Comptoir Pâtisserie exemple, fiche du 30 nov. 2026",
+    ),
+  ]);
+});

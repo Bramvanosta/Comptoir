@@ -159,7 +159,14 @@ function PrintedSheet({
       </div>
       <p className="recipe-print-foot">
         <strong>{t("productName")}</strong>
-        <span>{t("recipes.sheet.printedOn", { day: shown.sheet.dayShown })}</span>
+        <span>
+          {shown.sheet.venueName === null
+            ? t("recipes.sheet.printedOn", { day: shown.sheet.dayShown })
+            : t("recipes.sheet.printedOnAt", {
+                venue: shown.sheet.venueName,
+                day: shown.sheet.dayShown,
+              })}
+        </span>
       </p>
     </section>
   );

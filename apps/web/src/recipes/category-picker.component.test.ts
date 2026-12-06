@@ -952,6 +952,7 @@ function answerTheSidebar(page: Page, categories: readonly Category[], tartIn: C
     command: "readSidebar",
     arguments: [],
     answer: {
+      venueName: null,
       recipes: {
         toCompleteShown: "0",
         categories: categories.map((category) => ({

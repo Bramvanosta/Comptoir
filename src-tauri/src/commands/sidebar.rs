@@ -1,28 +1,33 @@
-//! The read of the sidebar: the counts under Recettes and under Achats, written, read together so
-//! the sidebar shows them whichever area is open. Recipes, Profitability and Purchasing meet here.
+//! The read of the sidebar: the name of the venue, and the counts under Recettes and under Achats,
+//! written, read together so the sidebar shows them whichever area is open. Recipes,
+//! Profitability and Purchasing meet here.
 
 use std::fmt::Display;
 
 use comptoir_kernel::shown_number;
-use comptoir_profitability::ApplianceReading;
+use comptoir_profitability::{ApplianceReading, VenueReading};
 use comptoir_recipes::{CategoryReading, IngredientReading, RecipeReading};
 
 use super::articles::list_shown_articles_inner;
 use super::recipe_list::recipes_counted_inner;
 use super::suppliers::list_shown_suppliers_inner;
+use super::venue::venue_name_of;
 use crate::contract::{ArticleFilter, ErrorDto, PurchasingInTheSidebar, Sidebar};
 use crate::profitability::CostsPorts;
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
 use crate::recipes::{AppliancesOfProfitability, RecipesPorts};
 
-/// Under Recettes, "À compléter" and each category with its count; under Achats, the number of
-/// the articles and of the suppliers; each count written.
-pub async fn read_sidebar_inner<'a, U, A, Q, B, R, J, I, S, L, D, E>(
+/// The name of the venue under the name of the product, none while it has none; under Recettes, "À compléter"
+/// and each category with its count; under Achats, the number of the articles and of the
+/// suppliers; each count written.
+pub async fn read_sidebar_inner<'a, U, A, Q, B, R, J, I, S, L, D, V, E>(
     purchasing: &PurchasingPorts<'a, U, A, Q, B>,
     recipes: &'a RecipesPorts<'a, R, J, I, S, AppliancesOfProfitability<'a, L>, D>,
+    venue: &V,
 ) -> Result<Sidebar, ErrorDto>
 where
     U: PurchasingUnit<E>,
+    V: VenueReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
     L: ApplianceReading<Error = E>,
@@ -38,6 +43,7 @@ where
     let suppliers_count = u32::try_from(suppliers.suppliers.len())
         .expect("suppliers are created one by one: far fewer than 2^32");
     Ok(Sidebar {
+        venue_name: venue_name_of(venue).await?,
         recipes: recipes_counted,
         purchasing: PurchasingInTheSidebar {
             articles_shown: shown_number(articles.count.into()),
@@ -54,13 +60,14 @@ pub mod tauri_commands {
     use crate::purchasing::Purchasing;
     use crate::recipes::Recipes as RecipesOfTheStation;
 
-    /// The counts of the sidebar, written: asked again after a write.
+    /// The name of the venue and the counts of the sidebar, written: asked again after a write.
     #[tauri::command]
     #[specta::specta]
     pub async fn read_sidebar(
         purchasing: State<'_, Purchasing>,
         recipes: State<'_, RecipesOfTheStation>,
     ) -> Result<Sidebar, ErrorDto> {
-        super::read_sidebar_inner(&purchasing.ports().await, &recipes.ports()).await
+        let purchasing = purchasing.ports().await;
+        super::read_sidebar_inner(&purchasing, &recipes.ports(), purchasing.unit).await
     }
 }

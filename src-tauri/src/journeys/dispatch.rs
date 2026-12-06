@@ -221,7 +221,7 @@ routes! { shell;
     };
     "read_sidebar" () => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
-        answer(read_sidebar_inner(&purchasing, &recipes).await)
+        answer(read_sidebar_inner(&purchasing, &recipes, purchasing.unit).await)
     };
     "start_export" () => answer(Ok::<(), ErrorDto>(()));
     "start_import" () => answer(Ok::<(), ErrorDto>(()));
@@ -307,6 +307,7 @@ routes! { shell;
         answer(
             read_shown_recipe_sheet_inner(
                 &recipes,
+                purchasing.unit,
                 purchasing.unit,
                 purchasing.station_time,
                 printing,

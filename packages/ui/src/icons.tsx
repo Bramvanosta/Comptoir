@@ -69,7 +69,11 @@ export const ChevronsUpDownIcon = iconOf("chevrons-up-down");
 /** What searches. */
 export const SearchIcon = iconOf("search");
 export const CitrusIcon = iconOf("citrus");
+/** A channel: the tea room. */
+export const CoffeeIcon = iconOf("coffee");
 export const CookieIcon = iconOf("cookie");
+/** An appliance: the induction hob. */
+export const CookingPotIcon = iconOf("cooking-pot");
 /** What makes a copy. */
 export const CopyIcon = iconOf("copy");
 export const CroissantIcon = iconOf("croissant");
@@ -84,6 +88,8 @@ export const EllipsisIcon = iconOf("ellipsis");
 export const FlameIcon = iconOf("flame");
 /** The working time, in a step of a recipe. */
 export const HandIcon = iconOf("hand");
+/** A fixed charge of the venue. */
+export const HouseIcon = iconOf("house");
 /** The handle a line of an ordered list is moved by. */
 export const GripVerticalIcon = iconOf("grip-vertical");
 /** The entry Activité of the navigation. */
@@ -126,12 +132,18 @@ export const RefreshIcon = iconOf("refresh-cw");
 export const ScaleIcon = iconOf("scale");
 /** The entry Achats of the navigation. */
 export const ShoppingBasketIcon = iconOf("shopping-basket");
+/** A channel: the order. */
+export const ShoppingBagIcon = iconOf("shopping-bag");
+/** A channel: the market. */
+export const StoreIcon = iconOf("store");
 /** The system, named after the command or the task that acted. */
 export const TerminalIcon = iconOf("terminal");
 /** What removes a line. */
 export const Trash2Icon = iconOf("trash-2");
 /** What is incomplete: a cost that misses a price or a conversion. */
 export const TriangleAlertIcon = iconOf("triangle-alert");
+/** The entry Rentabilité of the navigation. */
+export const TrendingUpIcon = iconOf("trending-up");
 /** A supplier. */
 export const TruckIcon = iconOf("truck");
 /** The entry Compte of the navigation. */

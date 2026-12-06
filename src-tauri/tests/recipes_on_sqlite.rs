@@ -1320,6 +1320,7 @@ async fn an_ingredient_asking_for_a_variant_names_it_on_its_page_and_its_sheet_k
         .answer(read_shown_recipe_sheet_inner(
             &on.recipes.ports(),
             purchasing.unit,
+            purchasing.unit,
             purchasing.station_time,
             Printing::Available,
             id_of(&tart),
@@ -1433,6 +1434,7 @@ async fn an_ingredient_pinned_on_an_offer_keeps_it_its_deletion_refused_naming_t
     let sheet = on
         .answer(read_shown_recipe_sheet_inner(
             &on.recipes.ports(),
+            purchasing.unit,
             purchasing.unit,
             purchasing.station_time,
             Printing::Available,
