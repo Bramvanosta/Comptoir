@@ -7,6 +7,7 @@ use std::fmt::Display;
 
 use comptoir_journal::{ChangeJournalReading, EntriesAsked};
 use comptoir_kernel::{AT_LEAST, folded_for_a_search, in_french_order};
+use comptoir_profitability::ApplianceReading;
 use comptoir_recipes::{CategoryReading, IngredientReading, RECIPE_OBJECT_KIND, RecipeReading};
 
 use super::articles::list_shown_articles_inner;
@@ -19,7 +20,7 @@ use crate::journal::JournalPorts;
 use crate::menu::{NEW_ARTICLE_MENU_ITEM, NEW_RECIPE_MENU_ITEM, SETTINGS_MENU_ITEM, keys_of};
 use crate::profitability::CostsPorts;
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
-use crate::recipes::RecipesPorts;
+use crate::recipes::{AppliancesOfProfitability, RecipesPorts};
 
 /// The most results a group of recipes, of categories or of articles shows.
 const MOST_IN_A_GROUP: usize = 6;
@@ -82,7 +83,7 @@ const ACTIONS: [ActionListed; 6] = [
 /// last, the latest first, and every action.
 pub async fn search_everything_inner<'a, U, A, Q, R, J, I, S, L, K, E>(
     purchasing: &PurchasingPorts<'a, U, A, Q>,
-    recipes: &'a RecipesPorts<'a, R, J, I, S, L>,
+    recipes: &'a RecipesPorts<'a, R, J, I, S, AppliancesOfProfitability<'a, L>>,
     journal: &JournalPorts<'_, K>,
     text: String,
 ) -> Result<SearchResults, ErrorDto>
@@ -90,6 +91,7 @@ where
     U: PurchasingUnit<E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
+    L: ApplianceReading<Error = E>,
     K: ChangeJournalReading,
     K::Error: Display,
     E: Display,

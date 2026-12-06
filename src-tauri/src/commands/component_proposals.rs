@@ -29,7 +29,7 @@ use crate::contract::{
     ComponentProposal, ComponentProposals, ErrorDto, IngredientKind, IngredientProposal, Quantity,
     RecipeKind, RecipeProposal, Unit, sentence_of,
 };
-use crate::profitability::{CostsPorts, articles_to_cost, recipe_to_cost};
+use crate::profitability::{CostsPorts, articles_to_cost, recipe_to_cost_of_its_material};
 
 /// The fewest characters a search is made with, once folded: one letter would match nearly every
 /// name.
@@ -47,8 +47,8 @@ pub const PROPOSALS_PER_KIND: usize = 20;
 /// is read, and `SHORTEST_SEARCH` characters at least once folded. Four reads whatever the number
 /// of articles and recipes: every recipe expanded (two), then, when the recipe is known, every
 /// article with its unit price (two); the rest is computed. The reads are not one transaction.
-pub async fn list_component_proposals_inner<P, R, I, E>(
-    ports: &CostsPorts<'_, P, R, I>,
+pub async fn list_component_proposals_inner<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
     recipe_id: Uuid,
     search: String,
 ) -> Result<ComponentProposals, ErrorDto>
@@ -64,8 +64,8 @@ where
 /// What the draft of a recipe read from a photo may take for a line, from a few letters of its
 /// name (CPT-24.9): as `list_component_proposals_inner` proposes them, for a recipe that does not
 /// exist yet, so that every recipe may be nested and none is held already.
-pub async fn list_draft_proposals_inner<P, R, I, E>(
-    ports: &CostsPorts<'_, P, R, I>,
+pub async fn list_draft_proposals_inner<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
     search: String,
 ) -> Result<ComponentProposals, ErrorDto>
 where
@@ -78,8 +78,8 @@ where
 }
 
 /// The proposals for the recipe that has the identifier, or for a recipe not created yet.
-async fn proposals_for<P, R, I, E>(
-    ports: &CostsPorts<'_, P, R, I>,
+async fn proposals_for<P, R, I, V, E>(
+    ports: &CostsPorts<'_, P, R, I, V>,
     recipe_id: Option<Uuid>,
     search: String,
 ) -> Result<ComponentProposals, ErrorDto>
@@ -93,7 +93,7 @@ where
     let recipes = list_expanded_recipes(ReadRecipePorts {
         recipes: ports.recipes,
         ingredients: ports.ingredient_reading,
-        // A read expanded carries no step: it reads no appliance.
+        // The costs take a step's appliance by its identifier: they read no name of one.
         appliances: &(),
     })
     .await
@@ -128,7 +128,10 @@ where
         .await
         .map_err(ErrorDto::database)?;
     let costs = material_costs_of(
-        &recipes.iter().map(recipe_to_cost).collect::<Vec<_>>(),
+        &recipes
+            .iter()
+            .map(recipe_to_cost_of_its_material)
+            .collect::<Vec<_>>(),
         &articles_to_cost(&articles, &offers, &variants),
     )
     .map_err(ErrorDto::database)?;

@@ -4,6 +4,7 @@
 use std::fmt::Display;
 
 use comptoir_kernel::shown_number;
+use comptoir_profitability::ApplianceReading;
 use comptoir_recipes::{CategoryReading, IngredientReading, RecipeReading};
 
 use super::articles::list_shown_articles_inner;
@@ -12,18 +13,19 @@ use super::suppliers::list_shown_suppliers_inner;
 use crate::contract::{ArticleFilter, ErrorDto, PurchasingInTheSidebar, Sidebar};
 use crate::profitability::CostsPorts;
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
-use crate::recipes::RecipesPorts;
+use crate::recipes::{AppliancesOfProfitability, RecipesPorts};
 
 /// Under Recettes, "À compléter" and each category with its count; under Achats, the number of
 /// the articles and of the suppliers; each count written.
 pub async fn read_sidebar_inner<'a, U, A, Q, R, J, I, S, L, E>(
     purchasing: &PurchasingPorts<'a, U, A, Q>,
-    recipes: &'a RecipesPorts<'a, R, J, I, S, L>,
+    recipes: &'a RecipesPorts<'a, R, J, I, S, AppliancesOfProfitability<'a, L>>,
 ) -> Result<Sidebar, ErrorDto>
 where
     U: PurchasingUnit<E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
+    L: ApplianceReading<Error = E>,
     E: Display,
 {
     let recipes_counted = recipes_counted_inner(&CostsPorts::of(purchasing, recipes)).await?;
