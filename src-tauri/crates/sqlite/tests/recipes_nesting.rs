@@ -18,7 +18,7 @@ use comptoir_recipes::testing::contract::nesting_writes::{RecipesOfACase, given_
 use comptoir_recipes::testing::contract::{
     InMemory, RecipesHarness, an_actor, articles_of, example_id, in_a_unit, recorder,
 };
-use comptoir_recipes::testing::{a_component, a_recipe};
+use comptoir_recipes::testing::{InMemoryRecipeSales, a_component, a_recipe};
 use comptoir_recipes::{
     AddNestedRecipeOutcome, AddNestedRecipePorts, AddNestedRecipeRequest, ChangeComponentPorts,
     ChangeComponentRequest, ChangeRecipeOutcome, ChangeRecipePorts, ChangeRecipeRequest,
@@ -193,6 +193,7 @@ where
     let ports = ChangeRecipePorts {
         recipes: &*the.harness.unit,
         writes,
+        sales: &InMemoryRecipeSales::default(),
     };
     let request = ChangeRecipeRequest {
         id: recipe_id(the.case, 2),
@@ -223,7 +224,10 @@ async fn deleted_through<U>(
 where
     U: WriteUnit<Stores = SqliteStores, Error = sqlx::Error>,
 {
-    let ports = DeleteRecipePorts { writes };
+    let ports = DeleteRecipePorts {
+        writes,
+        sales: &InMemoryRecipeSales::default(),
+    };
     let request = DeleteRecipeRequest {
         id: recipe_id(the.case, number),
         actor: an_actor(),

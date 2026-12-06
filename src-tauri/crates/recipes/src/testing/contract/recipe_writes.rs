@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{ArticlesOfACase, RecipesHarness, an_actor, articles_of, example_id, read, recorder};
-use crate::testing::a_recipe;
+use crate::testing::{InMemoryRecipeSales, a_recipe};
 use crate::{
     AddComponentOutcome, AddComponentPorts, AddComponentRequest, ArticleId, ChangeComponentOutcome,
     ChangeComponentPorts, ChangeComponentRequest, ChangeRecipeOutcome, ChangeRecipePorts,
@@ -100,6 +100,7 @@ pub(super) async fn change<H: RecipesHarness>(
     let ports = ChangeRecipePorts {
         recipes: harness.unit(),
         writes: harness.unit(),
+        sales: &InMemoryRecipeSales::default(),
     };
     let request = ChangeRecipeRequest {
         id,

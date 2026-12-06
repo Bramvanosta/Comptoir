@@ -11,19 +11,19 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, These
 use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, FieldChange, ObjectChange};
 use comptoir_kernel::{Quantity, Refusal, Unit};
 use comptoir_recipes::testing::{
-    InMemoryAppliances, InMemoryIngredients, InMemoryRecipes, RecipeBuilder, a_component, a_recipe,
-    a_step, an_ingredient_article,
+    InMemoryAppliances, InMemoryIngredients, InMemoryRecipeSales, InMemoryRecipes, RecipeBuilder,
+    a_component, a_recipe, a_step, an_ingredient_article,
 };
 use comptoir_recipes::{
     AddComponentOutcome, AddComponentPorts, AddComponentRequest, Article, ArticleId, ArticleType,
     CategoryId, ChangeComponentOutcome, ChangeComponentPorts, ChangeComponentRequest,
-    ChangeRecipeOutcome, ChangeRecipePorts, ChangeRecipeRequest, ChangedComponent, ComponentChange,
-    ComponentField, ComponentId, ComponentRead, ComponentWithIngredient, CreateRecipeOutcome,
-    CreateRecipePorts, CreateRecipeRequest, Ingredient, ListedRecipe, OfferId, ReadRecipeOutcome,
-    ReadRecipePorts, Recipe, RecipeChange, RecipeChanging, RecipeField, RecipeId,
-    RecipeWithComponents, RemoveComponentOutcome, RemoveComponentPorts, RemoveComponentRequest,
-    VariantId, YieldDescription, add_component, change_component, change_recipe, create_recipe,
-    list_recipes, read_recipe, remove_component,
+    ChangeRecipeOutcome, ChangeRecipePorts, ChangeRecipeRequest, ChangedComponent, ChannelId,
+    ComponentChange, ComponentField, ComponentId, ComponentRead, ComponentWithIngredient,
+    CreateRecipeOutcome, CreateRecipePorts, CreateRecipeRequest, Ingredient, ListedRecipe,
+    NamedChannel, OfferId, ReadRecipeOutcome, ReadRecipePorts, Recipe, RecipeChange,
+    RecipeChanging, RecipeField, RecipeId, RecipeWithComponents, RemoveComponentOutcome,
+    RemoveComponentPorts, RemoveComponentRequest, VariantId, YieldDescription, add_component,
+    change_component, change_recipe, create_recipe, list_recipes, read_recipe, remove_component,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -171,6 +171,7 @@ fn article(id: ArticleId, name: &str, r#type: ArticleType, unit: Unit) -> Articl
 struct Given {
     unit: InMemoryWriteUnit<InMemoryRecipes>,
     ingredients: InMemoryIngredients,
+    sales: InMemoryRecipeSales,
     ids: TheseIds,
 }
 
@@ -211,7 +212,16 @@ impl Given {
         Self {
             unit: InMemoryWriteUnit::new(stores, recorder),
             ingredients,
+            sales: InMemoryRecipeSales::default(),
             ids: TheseIds::new([new(), next()]),
+        }
+    }
+
+    /// The recipes given, sold where the port of the sales says.
+    fn sold(recipes: &[Recipe], sales: InMemoryRecipeSales) -> Self {
+        Self {
+            sales,
+            ..Self::with(recipes)
         }
     }
 
@@ -232,6 +242,7 @@ impl Given {
         let ports = ChangeRecipePorts {
             recipes: &self.unit,
             writes: &self.unit,
+            sales: &self.sales,
         };
         let request = ChangeRecipeRequest {
             id,
@@ -1717,4 +1728,93 @@ fn a_recipe_a_listed_recipe_and_a_recipe_read_differ_from_one_of_another_categor
     assert_ne!(tart, in_a_category);
     assert_ne!(listed, listed_in_a_category);
     assert_ne!(read, read_in_a_category);
+}
+
+// A recipe sold on channels (CPT-13.2).
+
+/// The channels Profitability would answer: Marché, then Commande, neither in the order of their
+/// names.
+fn the_market_and_the_order() -> [NamedChannel; 2] {
+    [
+        NamedChannel {
+            id: ChannelId::from(id(0x0c03)),
+            name: "Marché".to_string(),
+        },
+        NamedChannel {
+            id: ChannelId::from(id(0x0c02)),
+            name: "Commande".to_string(),
+        },
+    ]
+}
+
+#[test]
+fn cpt_13_2_ac5_refuses_a_yield_of_a_mass_or_a_volume_for_a_recipe_sold_on_two_channels_naming_both_and_keeps_and_journals_nothing()
+ {
+    let channels = the_market_and_the_order();
+    let given = Given::sold(
+        &[the_tart()],
+        InMemoryRecipeSales::default().sold_on(tart_id(), &channels),
+    );
+    let before = given
+        .read(tart_id())
+        .unwrap_or_else(|r| panic!("{}", r.message));
+    let [market, order] = channels;
+
+    for (quantity, said) in [
+        (grams(900), "a mass"),
+        (Quantity::of(1, Unit::Litre), "a volume"),
+    ] {
+        let refusal = given
+            .change_recipe(tart_id(), yielding(quantity, None))
+            .expect_err("a recipe sold keeps a yield in pieces");
+
+        assert_eq!(
+            refusal.outcome,
+            ChangeRecipeOutcome::RecipeSold {
+                channels: vec![order.clone(), market.clone()]
+            }
+        );
+        assert_eq!(
+            refusal.message,
+            format!(
+                "the yield of the recipe \"Tarte exemple\" cannot become {said}: it is sold on \
+                 the channel \"Commande\", the channel \"Marché\""
+            )
+        );
+    }
+    let after = given
+        .read(tart_id())
+        .unwrap_or_else(|r| panic!("{}", r.message));
+    assert_eq!(after.r#yield, before.r#yield);
+    assert_eq!(given.journaled(), []);
+}
+
+#[test]
+fn cpt_13_2_ac5_a_recipe_sold_keeps_its_other_changes_another_number_of_pieces_and_its_name() {
+    let given = Given::sold(
+        &[the_tart()],
+        InMemoryRecipeSales::default().sold_on(tart_id(), &the_market_and_the_order()),
+    );
+
+    let changing = given.change_recipe(
+        tart_id(),
+        yielding(Quantity::of(10, Unit::Piece), Some("parts")),
+    );
+    let renaming = given.change_recipe(tart_id(), renamed("Tarte exemple du marché"));
+
+    assert!(changing.is_ok(), "{changing:?}");
+    assert!(renaming.is_ok(), "{renaming:?}");
+    assert_eq!(given.journaled().len(), 2);
+}
+
+#[test]
+fn cpt_13_2_a_recipe_sold_nowhere_takes_a_yield_of_a_mass_as_in_m1() {
+    let given = Given::sold(
+        &[the_tart()],
+        InMemoryRecipeSales::default().sold_on(cream_id(), &the_market_and_the_order()),
+    );
+
+    let changing = given.change_recipe(tart_id(), yielding(grams(900), None));
+
+    assert!(changing.is_ok(), "{changing:?}");
 }

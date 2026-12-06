@@ -12,7 +12,9 @@
 //! category, list the categories and the recipes
 //! by category, each write with its entries in the change journal, and the ports they read and
 //! write through. And the port a photo of a sheet is read through, its answer a sheet as written,
-//! and the draft of a recipe the core makes of it.
+//! and the draft of a recipe the core makes of it. A recipe sold on a channel is neither deleted
+//! nor given a yield of a mass or a volume (Q-1102): where it is sold is asked of Profitability
+//! through a port of its own.
 
 mod application;
 mod domain;
@@ -91,6 +93,7 @@ pub use application::remove_component::{
 pub use application::remove_step::{
     RemoveStepOutcome, RemoveStepPorts, RemoveStepRequest, remove_step,
 };
+pub use application::sale_ports::RecipeSales;
 pub use application::sheet_reading::{
     NamesKnown, ReadingFailure, RecipeSheetReading, read_recipe_sheet,
 };
@@ -107,6 +110,7 @@ pub use domain::category::{
 pub use domain::category_order::{
     CategoryMoved, CategoryMoving, CategoryMovingOutcome, CategoryOrder,
 };
+pub use domain::channel::{ChannelId, NamedChannel};
 pub use domain::component::{
     Component, ComponentChange, ComponentChanging, ComponentContent, ComponentDescription,
     ComponentField, ComponentHeldContent, ComponentId, ComponentOutcome, LOSS_OF_A_NESTED_RECIPE,

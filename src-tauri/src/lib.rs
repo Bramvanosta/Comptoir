@@ -18,6 +18,7 @@ pub mod photo_reading;
 pub mod profitability;
 pub mod purchasing;
 pub mod recipes;
+pub mod sales;
 pub mod shells;
 pub mod updates;
 pub mod venue;
