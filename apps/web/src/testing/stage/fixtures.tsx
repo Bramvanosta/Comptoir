@@ -2,14 +2,18 @@ import { Button } from "@comptoir/ui";
 import { type ReactElement, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CoreFailure, desktopApi } from "../../api/desktop-client.ts";
+import { LabourButton } from "../../profitability/labour-button.tsx";
+import { useStationPreferences } from "../../profitability/station-preferences.tsx";
 import { Area } from "../../routes/areas.ts";
 import type { ApplicationScreen } from "../../routes/screens.tsx";
 import { ScreenToolbar } from "../../shell/screen-toolbar.tsx";
 import {
   AreaFixturePath,
   BARE_FIXTURE_PATH,
+  FIXTURE_RECIPE_ID,
   FIXTURE_SUPPLIER,
   FixturePath,
+  LABOUR_COST_FIXTURE_PATH,
   PAGE_FIXTURE_PATH,
 } from "./fixture-paths.ts";
 
@@ -123,6 +127,45 @@ export function fixtureAt(path: string): ReactElement | undefined {
   return Object.entries(FIXTURES).find(([fixturePath]) => fixturePath === path)?.[1]();
 }
 
+/**
+ * The full cost of an example recipe with the labour the station prefers, asked again each time
+ * the preference changes, under a toolbar with the button "Main d'oeuvre": what a screen that
+ * shows a cost does with the labour switch. Nothing of the catalog: an example.
+ */
+function CostWithTheLabourOfTheStation(): ReactElement {
+  const labour = useStationPreferences()?.preferences?.labour;
+  const [shown, setShown] = useState<string>();
+  useEffect(() => {
+    if (labour === undefined) {
+      return;
+    }
+    let isShown = true;
+    desktopApi.readFullCost(FIXTURE_RECIPE_ID, labour).then(
+      (cost) => {
+        if (isShown) {
+          setShown(`${cost.costShown} ${cost.perShown}`);
+        }
+      },
+      (failure: unknown) => {
+        if (isShown) {
+          setShown(shownFailure(failure));
+        }
+      },
+    );
+    return () => {
+      isShown = false;
+    };
+  }, [labour]);
+  return (
+    <>
+      <ScreenToolbar title="Exemple de coût">
+        <LabourButton />
+      </ScreenToolbar>
+      <p>{shown ?? ""}</p>
+    </>
+  );
+}
+
 // Enough lines of an example for the screen of Activity to be longer than the window of a phone,
 // whose last one shows above the bar of the navigation once the window is scrolled to the end;
 // each a control, so that the keyboard reaches one that the bar covers.
@@ -144,6 +187,11 @@ export const AREA_FIXTURES: readonly ApplicationScreen[] = [
         <p>{"Exemple de contenu"}</p>
       </>
     ),
+  },
+  {
+    path: LABOUR_COST_FIXTURE_PATH,
+    area: Area.Recipes,
+    element: <CostWithTheLabourOfTheStation />,
   },
   {
     path: AreaFixturePath.Purchasing,

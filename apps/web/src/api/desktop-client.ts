@@ -27,6 +27,7 @@ import {
   type InvalidInput,
   type JournalActors,
   type JournalQuery,
+  type Labour,
   type LastExportShown,
   type Offer,
   type OfferAddition,
@@ -54,6 +55,7 @@ import {
   type ScreenAction,
   type SearchResults,
   type ShownArticles,
+  type ShownFullCost,
   type ShownJournalPage,
   type ShownOffers,
   type ShownPurchasePrices,
@@ -61,6 +63,7 @@ import {
   type ShownRecipes,
   type ShownSuppliers,
   type Sidebar,
+  type StationPreferences,
   type StepMove,
   type StepOnItsPage,
   type StepsOnItsPage,
@@ -268,6 +271,18 @@ export const desktopApi = {
    */
   openRecipeCardMenu: (menu: RecipeCardMenu): Promise<null> =>
     answered(() => commands.openRecipeCardMenu(menu)),
+  /**
+   * The preferences of the station the costs and the margins read: whether the figures count
+   * labour, and the channel last chosen, `null` for none. Présentation says them too.
+   */
+  readStationPreferences: (): Promise<StationPreferences> =>
+    answered(() => commands.readStationPreferences()),
+  /** Keeps whether the figures count labour; answers the preferences as they are kept. */
+  chooseLabour: (labour: Labour): Promise<StationPreferences> =>
+    answered(() => commands.chooseLabour(labour)),
+  /** Keeps the channel chosen; answers the preferences as they are kept. */
+  chooseChannel: (channelId: string): Promise<StationPreferences> =>
+    answered(() => commands.chooseChannel(channelId)),
   /**
    * A page of the change journal as the Activité page shows it, the latest change first, of one
    * actor when the query names it, after the page whose mark it gives: its changes grouped by day
@@ -519,6 +534,9 @@ export const desktopApi = {
   removeComponent: (recipeId: string, id: string): Promise<null> =>
     answered(() => commands.removeComponent(recipeId, id)),
   /** The material cost of one recipe as its page shows it, every value written, with what it misses. */
+  /** The full cost of one recipe as its panel shows it, with labour or without it. */
+  readFullCost: (id: string, labour: Labour): Promise<ShownFullCost> =>
+    answered(() => commands.readFullCost(id, labour)),
   readRecipeCost: (id: string): Promise<RecipeCostOnItsPage> =>
     answered(() => commands.readRecipeCost(id)),
   /** Every category, in its order. */

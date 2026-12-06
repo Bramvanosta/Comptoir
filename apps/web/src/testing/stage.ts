@@ -12,11 +12,17 @@ import {
 import { expect, type Page } from "@playwright/test";
 import { Path } from "../routes/paths.ts";
 import {
+  answerCommand,
   answerEveryCall,
   keepTheCommandsForTypedAnswers,
   standInForTheIpc,
 } from "./command-answers.ts";
-import { AreaFixturePath, BARE_FIXTURE_PATH, FixturePath } from "./stage/fixture-paths.ts";
+import {
+  AreaFixturePath,
+  BARE_FIXTURE_PATH,
+  FixturePath,
+  LABOUR_COST_FIXTURE_PATH,
+} from "./stage/fixture-paths.ts";
 
 const VITE_CONFIGURATION = fileURLToPath(new URL("../../vite.stage.config.ts", import.meta.url));
 
@@ -70,6 +76,9 @@ export const Screen = {
   // The frame of the application, on the fixture screen of an area (Recipes unless the test asks
   // for the path of another): the stage alone shows them.
   Shell: { name: "shell", path: AreaFixturePath.Recipes },
+  // A screen of Recipes in the frame that shows a cost with the labour the station prefers
+  // (CPT-14.8): the stage alone shows it.
+  LabourCost: { name: "labour-cost", path: LABOUR_COST_FIXTURE_PATH },
   // A bare screen, without the frame: the stage alone shows it.
   Bare: { name: "bare", path: BARE_FIXTURE_PATH },
   // The fixtures of the stage, which break a rule on purpose: the stage alone shows them.
@@ -124,7 +133,8 @@ const windowsOfShownScreens = new WeakMap<Page, WindowSize>();
  * each command to the test, which answers it with the typed answers of command-answers.ts; a
  * command it answered nothing to fails, and fails the test, with its name and its arguments; but
  * `enable_menu_items`, which the stage answers to every screen, having no menu bar,
- * `read_update_ready`, answered with no update, and `read_old_price_setting`, answered with 90 days.
+ * `read_update_ready`, answered with no update, `read_old_price_setting`, answered with 90 days,
+ * and `read_station_preferences`, answered as a station that never touched them.
  */
 export const test = testOfTheStage.extend({
   page: async ({ page }, use) => {
@@ -139,6 +149,13 @@ export const test = testOfTheStage.extend({
     // A price grows old after 90 days on the stage, the default of the station; a test answering
     // a setting of its own after it.
     answerEveryCall(page, "read_old_price_setting", { days: 90 });
+    // The frame reads the preferences of the station once it shows: a station that never touched
+    // them, labour counted and no channel chosen, a test answering others after it.
+    answerCommand(page, {
+      command: "readStationPreferences",
+      arguments: [],
+      answer: { labour: "included", channelId: null },
+    });
     // Runs in the page before its own scripts, as Tauri's own script does in its webview.
     await standInForTheIpc(page);
     await use(page);
