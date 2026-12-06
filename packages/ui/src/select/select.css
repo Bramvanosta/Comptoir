@@ -13,6 +13,27 @@
   cursor: default;
 }
 
+/* A select as wide as the option it shows, under its label. */
+.ui-select[data-fitted] {
+  align-self: flex-start;
+  width: auto;
+  max-width: 100%;
+}
+
+/* The icon before the value, the globe of a time zone, 6 points from it. */
+.ui-select-value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.ui-select .ui-select-value > svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-right: var(--space-6);
+}
+
 /* The chevron after the value, a gap apart at least. */
 .ui-select > .ui-select-icon {
   margin-left: var(--space-8);

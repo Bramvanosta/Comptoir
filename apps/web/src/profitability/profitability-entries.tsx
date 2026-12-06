@@ -1,12 +1,9 @@
 import {
   BadgeColour,
-  ClockIcon,
   CoffeeIcon,
   CookingPotIcon,
   EmptyState,
   FlameIcon,
-  HandIcon,
-  HouseIcon,
   type Icon,
   type SidebarSubEntry,
   ShoppingBagIcon,
@@ -34,23 +31,20 @@ const PATH_OF: Readonly<Record<ProfitabilityEntry, Path>> = {
   [ProfitabilityEntry.Appliances]: Path.Appliances,
 };
 
+/** The entries of Rentabilité whose screen is still to come. */
+type EntryNotBuilt = Exclude<ProfitabilityEntry, typeof ProfitabilityEntry.Venue>;
+
 /**
  * What an entry holds until its screen is built, by the badges of what it will hold in their hues
- * of the mockups: the channels (CPT-13.5), the venue and its work (CPT-12.4), the appliances
- * (CPT-11.6).
+ * of the mockups: the channels (CPT-13.5), the appliances (CPT-11.6).
  */
 const MARKS_OF: Readonly<
-  Record<ProfitabilityEntry, readonly { readonly colour: BadgeColour; readonly icon: Icon }[]>
+  Record<EntryNotBuilt, readonly { readonly colour: BadgeColour; readonly icon: Icon }[]>
 > = {
   [ProfitabilityEntry.Channels]: [
     { colour: BadgeColour.Copper, icon: CoffeeIcon },
     { colour: BadgeColour.Blue, icon: ShoppingBagIcon },
     { colour: BadgeColour.Green, icon: StoreIcon },
-  ],
-  [ProfitabilityEntry.Venue]: [
-    { colour: BadgeColour.Rose, icon: HandIcon },
-    { colour: BadgeColour.Grey, icon: ClockIcon },
-    { colour: BadgeColour.Slate, icon: HouseIcon },
   ],
   [ProfitabilityEntry.Appliances]: [
     { colour: BadgeColour.Signal, icon: FlameIcon },
@@ -59,17 +53,12 @@ const MARKS_OF: Readonly<
   ],
 };
 
-/** The texts of each entry in the catalog: its name, and what it will hold. */
+/** The texts of each entry to come in the catalog: its name, and what it will hold. */
 const TEXTS_OF = {
   [ProfitabilityEntry.Channels]: {
     title: "profitability.entries.channels.title",
     toCome: "profitability.entries.channels.toCome",
     toComeExplanation: "profitability.entries.channels.toComeExplanation",
-  },
-  [ProfitabilityEntry.Venue]: {
-    title: "profitability.entries.venue.title",
-    toCome: "profitability.entries.venue.toCome",
-    toComeExplanation: "profitability.entries.venue.toComeExplanation",
   },
   [ProfitabilityEntry.Appliances]: {
     title: "profitability.entries.appliances.title",
@@ -82,10 +71,10 @@ const TEXTS_OF = {
  * Gives the sidebar the entries of Rentabilité, the one shown current. Their counts come with the
  * screens of Canaux and Appareils, from the read of the sidebar.
  */
-function useProfitabilityInTheSidebar(current: ProfitabilityEntry): void {
+export function useProfitabilityInTheSidebar(current: ProfitabilityEntry): void {
   const { t } = useTranslation();
   const channels = t(TEXTS_OF.channels.title);
-  const venue = t(TEXTS_OF.venue.title);
+  const venue = t("profitability.entries.venue.title");
   const appliances = t(TEXTS_OF.appliances.title);
   const given = useMemo(() => {
     const labels: Readonly<Record<ProfitabilityEntry, string>> = {
@@ -105,7 +94,7 @@ function useProfitabilityInTheSidebar(current: ProfitabilityEntry): void {
  * An entry of Rentabilité before its screen: its toolbar, and what it will hold said in an empty
  * state. It reads nothing from the core.
  */
-function EntryToCome({ entry }: { readonly entry: ProfitabilityEntry }): ReactElement {
+function EntryToCome({ entry }: { readonly entry: EntryNotBuilt }): ReactElement {
   const { t } = useTranslation();
   useProfitabilityInTheSidebar(entry);
   const texts = TEXTS_OF[entry];
@@ -124,11 +113,6 @@ function EntryToCome({ entry }: { readonly entry: ProfitabilityEntry }): ReactEl
 /** Canaux, the first entry of Rentabilité, until its screen (CPT-13.5). */
 export function ChannelsScreen(): ReactElement {
   return <EntryToCome entry={ProfitabilityEntry.Channels} />;
-}
-
-/** Établissement, the second entry of Rentabilité, until its screen (CPT-12.4). */
-export function VenueScreen(): ReactElement {
-  return <EntryToCome entry={ProfitabilityEntry.Venue} />;
 }
 
 /** Appareils, the third entry of Rentabilité, until its screen (CPT-11.6). */

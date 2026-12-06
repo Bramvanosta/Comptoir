@@ -3,8 +3,11 @@ import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
 import { ArrowRightIcon, type Icon, PlusIcon, TriangleAlertIcon } from "../icons.tsx";
 import { Kbd } from "../marks/marks.tsx";
 
-/** The tone of a text of a row or a line: as the rest, missing (`warn`) or met (`good`). */
-export const RowTone = { Plain: "plain", Warn: "warn", Good: "good" } as const;
+/**
+ * The tone of a text of a row or a line: as the rest, missing (`warn`), met (`good`), or of the
+ * past (`muted`), as the days a rate held before the one of today.
+ */
+export const RowTone = { Plain: "plain", Warn: "warn", Good: "good", Muted: "muted" } as const;
 export type RowTone = (typeof RowTone)[keyof typeof RowTone];
 
 /** The badge of a row: the hue and the icon of what it shows. */
