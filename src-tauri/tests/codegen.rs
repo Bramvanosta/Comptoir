@@ -231,6 +231,32 @@ fn cpt_11_9_ac3_the_bindings_carry_the_link_of_a_name_and_the_appliance_of_a_ste
     }
 }
 
+/// CPT-11.10: the bindings carry the costs of the steps, the energy of an appliance to create and
+/// the screen Appareils with the keys of their arguments, and the count of the appliances in the
+/// sidebar.
+#[test]
+fn cpt_11_10_the_bindings_carry_the_costs_of_the_steps_the_energy_of_an_appliance_to_create_and_the_screen_appareils()
+ {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "__TAURI_INVOKE(\"read_step_costs\", { id, labour }, options)",
+        "__TAURI_INVOKE(\"check_appliance_energy\", { check }, options)",
+        "__TAURI_INVOKE(\"read_appliances_page\", undefined, options)",
+        "export type ApplianceEnergyCheck = {\n\tpower: string,\n\tutilisation: string,\n\ttime: string,\n};",
+        "export type StepCostsOnItsPage = {\n\tsteps: StepCostOnItsPage[],\n\theading: string,\n};",
+        "export type ProfitabilityInTheSidebar = {\n\tappliancesShown: string,\n};",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}
+
 const COMMANDS_OF_THE_CHANNELS: [(&str, &str); 11] = [
     ("list_channels", ""),
     ("read_channel", "{ id }"),

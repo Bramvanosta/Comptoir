@@ -52,7 +52,7 @@ const NO_VAT_RATE_NOTE: &str =
 const PERCENT: i32 = 100;
 
 /// The labour switch of the wire in the words of Profitability.
-fn labour_of(labour: Labour) -> profitability::Labour {
+pub(super) fn labour_of(labour: Labour) -> profitability::Labour {
     match labour {
         Labour::Included => profitability::Labour::Included,
         Labour::LeftOut => profitability::Labour::LeftOut,

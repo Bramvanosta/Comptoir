@@ -22,19 +22,19 @@ use crate::contract::{
 use crate::venue::{StepsNamingAnAppliance, VenueSettingsPorts, VenueSettingsUnit};
 
 /// The unit of a rated power, after its number and a space that never breaks.
-const KILOWATTS: &str = "kW";
+pub(super) const KILOWATTS: &str = "kW";
 
 /// The sign of a utilisation, after its number and a space that never breaks.
-const PERCENT: &str = "%";
+pub(super) const PERCENT: &str = "%";
 
 /// A number of an appliance as its field holds it (`3,5`) and as a screen writes it with its unit
 /// (`3,5 kW`).
-fn shown_with(value: &Ratio, unit: &str) -> (String, String) {
+pub(super) fn shown_with(value: &Ratio, unit: &str) -> (String, String) {
     let number = shown_quantity_value(value);
     (format!("{number}\u{A0}{unit}"), number)
 }
 
-fn shown_appliance(appliance: &Appliance) -> ShownAppliance {
+pub(super) fn shown_appliance(appliance: &Appliance) -> ShownAppliance {
     let (power, power_value) = shown_with(appliance.power(), KILOWATTS);
     let (utilisation, utilisation_value) = shown_with(appliance.utilisation(), PERCENT);
     ShownAppliance {
@@ -182,7 +182,7 @@ fn written<E: Display>(
 
 /// A refusal of an appliance as the typed error, on its field: a utilisation not above zero, or
 /// above 100 %, told apart by the utilisation typed, the domain saying one message for both.
-fn refused(
+pub(super) fn refused(
     refusal: &Refusal<ApplianceOutcome>,
     typed_name: &str,
     utilisation: Option<&Ratio>,

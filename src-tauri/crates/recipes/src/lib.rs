@@ -100,8 +100,9 @@ pub use application::sheet_reading::{
 };
 pub use application::step_appliances::{
     LinkStepsOutcome, LinkStepsPorts, LinkStepsRequest, Linking, NameWithoutAnAppliance,
-    StepHoldingAName, count_recipes_using_appliances, link_steps_in_a_unit,
-    link_steps_to_appliance, list_names_without_an_appliance,
+    StepHoldingAName, StepUsingAnAppliance, StepsWithAnAppliance, count_recipes_using_appliances,
+    link_steps_in_a_unit, link_steps_to_appliance, list_names_without_an_appliance,
+    read_steps_with_an_appliance,
 };
 pub use domain::appliance::{Appliance, ApplianceId};
 pub use domain::category::{

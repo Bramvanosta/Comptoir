@@ -297,7 +297,7 @@ fn shown_change_of(
             given,
             with_its_source(
                 entry.source(),
-                detail_shown(kind, entry.action(), entry.fields(), &names),
+                detail_shown(kind, entry.action(), entry.fields(), &names, &object_names),
             ),
         ),
         names_shown: names,

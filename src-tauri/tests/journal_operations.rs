@@ -1589,3 +1589,114 @@ async fn cpt_11_8_each_change_of_an_appliance_and_of_the_price_of_the_kwh_is_nam
         ]
     );
 }
+
+const OTHER_APPLIANCE: &str = "00000000-0000-4000-8000-0000000000c8";
+
+/// CPT-11.10: the appliance of a step is said by its name, a name without an appliance as it is
+/// written and an appliance of the venue by the name it had at the entry, before and after: a step
+/// linked to "Four ventilé", moved to another appliance after the first was renamed, then left
+/// without one.
+#[tokio::test]
+async fn cpt_11_10_the_appliance_of_a_step_is_said_by_its_name_before_and_after() {
+    let changes = vec![
+        (
+            "recipe",
+            RECIPE,
+            vec![FieldChange::created("name", json!("Tartelette exemple"))],
+            "created",
+        ),
+        (
+            "appliance",
+            APPLIANCE,
+            vec![FieldChange::created("name", json!("Four ventil\u{E9}"))],
+            "created",
+        ),
+        (
+            "appliance",
+            OTHER_APPLIANCE,
+            vec![FieldChange::created("name", json!("Four mixte"))],
+            "created",
+        ),
+        (
+            "recipe-step",
+            STEP,
+            vec![
+                FieldChange::created("recipeId", json!(RECIPE)),
+                FieldChange::created("position", json!(2)),
+                FieldChange::created("text", json!("Cuire.")),
+                FieldChange::created("appliance", json!("four ventil\u{E9}")),
+                FieldChange::created("applianceId", Value::Null),
+                FieldChange::created("applianceTime", json!(25)),
+            ],
+            "created",
+        ),
+        (
+            "recipe-step",
+            STEP,
+            vec![
+                FieldChange::changed("appliance", json!("four ventil\u{E9}"), Value::Null),
+                FieldChange::changed("applianceId", Value::Null, json!(APPLIANCE)),
+            ],
+            "changed",
+        ),
+        (
+            "appliance",
+            APPLIANCE,
+            vec![FieldChange::changed(
+                "name",
+                json!("Four ventil\u{E9}"),
+                json!("Four \u{E0} air"),
+            )],
+            "changed",
+        ),
+        (
+            "recipe-step",
+            STEP,
+            vec![
+                FieldChange::changed("appliance", Value::Null, Value::Null),
+                FieldChange::changed("applianceId", json!(APPLIANCE), json!(OTHER_APPLIANCE)),
+            ],
+            "changed",
+        ),
+        (
+            "recipe-step",
+            STEP,
+            vec![
+                FieldChange::changed("appliance", Value::Null, Value::Null),
+                FieldChange::changed("applianceId", json!(OTHER_APPLIANCE), Value::Null),
+                FieldChange::changed("applianceTime", json!(25), Value::Null),
+            ],
+            "changed",
+        ),
+    ];
+    let journal = InMemory::holding(entries_on("2026-12-01", 0xa00, changes));
+
+    let page = journal.shown(json!({})).await;
+
+    let details = every(&page, "detailShown");
+    assert_eq!(
+        [&details[0], &details[1], &details[3], &details[4]],
+        [
+            &json!(format!(
+                "Appareil{NARROW}: Four mixte devient rien, Temps d'appareil{NARROW}: 25 min \
+                 devient rien."
+            )),
+            &json!(format!(
+                "Appareil{NARROW}: Four \u{E0} air devient Four mixte."
+            )),
+            &json!(format!(
+                "Appareil{NARROW}: four ventil\u{E9} devient Four ventil\u{E9}."
+            )),
+            &json!(format!(
+                "\u{C9}tape 2{NARROW}: \u{AB}{NARROW}Cuire.{NARROW}\u{BB}, Appareil{NARROW}: \
+                 four ventil\u{E9}, Temps d'appareil{NARROW}: 25 min."
+            )),
+        ]
+    );
+    let recipes: Vec<Value> = every(&page, "namesShown")
+        .iter()
+        .map(|names| names["recipe"].clone())
+        .collect();
+    assert_eq!(recipes[0], json!("Tartelette exemple"));
+    assert_eq!(recipes[4], json!("Tartelette exemple"));
+}
