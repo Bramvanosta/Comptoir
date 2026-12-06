@@ -108,7 +108,8 @@ impl Composed {
         if let Some(weight) = piece_weight {
             creation["pieceWeight"] = weight;
         }
-        let created = create_article_inner(&self.purchasing.ports(), arguments(creation)).await;
+        let created =
+            create_article_inner(&self.purchasing.ports().await, arguments(creation)).await;
         Named {
             id: created.expect("the article").id,
             name: name.to_string(),
@@ -118,7 +119,7 @@ impl Composed {
     /// An offer of 1 kg of the article from a supplier of its own: its identifier.
     async fn offer_of(&self, article: &Named) -> String {
         let supplier = create_supplier_inner(
-            &self.purchasing.ports(),
+            &self.purchasing.ports().await,
             arguments(json!({ "name": format!("Grossiste de {}", article.name) })),
         )
         .await
@@ -128,7 +129,7 @@ impl Composed {
         let addition =
             json!({ "supplierId": supplier, "packSize": { "value": "1", "unit": "kilogram" } });
         let added = add_offer_inner(
-            &self.purchasing.ports(),
+            &self.purchasing.ports().await,
             id_of(&article.id),
             arguments(addition),
         )
@@ -142,9 +143,13 @@ impl Composed {
 
     async fn price(&self, offer: &str, date: &str, euros: &str) {
         let addition = json!({ "date": date, "amount": euros });
-        add_purchase_price_inner(&self.purchasing.ports(), id_of(offer), arguments(addition))
-            .await
-            .expect("the price");
+        add_purchase_price_inner(
+            &self.purchasing.ports().await,
+            id_of(offer),
+            arguments(addition),
+        )
+        .await
+        .expect("the price");
     }
 
     /// An ingredient dosed in grams, with an offer of 1 kg from a supplier of its own, at the
@@ -194,13 +199,13 @@ impl Composed {
     }
 
     async fn read(&self, recipe: &str) -> Result<Value, Value> {
-        let (purchasing, recipes) = (self.purchasing.ports(), self.recipes.ports());
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         let ports = CostsPorts::of(&purchasing, &recipes);
         as_json(read_recipe_cost_inner(&ports, id_of(recipe)).await)
     }
 
     async fn list(&self) -> Result<Value, Value> {
-        let (purchasing, recipes) = (self.purchasing.ports(), self.recipes.ports());
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
         as_json(list_recipe_costs_inner(&CostsPorts::of(&purchasing, &recipes)).await)
     }
 }
@@ -510,7 +515,7 @@ async fn names_an_article_whose_preferred_pack_does_not_convert_to_its_unit_with
     let composed = Composed::new().await;
     let creation = json!({ "name": "Oeuf exemple coût 5", "type": "ingredient", "unit": "piece" });
     let egg = Named {
-        id: create_article_inner(&composed.purchasing.ports(), arguments(creation))
+        id: create_article_inner(&composed.purchasing.ports().await, arguments(creation))
             .await
             .expect("the article")
             .id,

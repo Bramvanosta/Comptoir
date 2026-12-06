@@ -1,6 +1,6 @@
 # What every context computes with. What this manifest lists is what the kernel may name: no
 # shell (tauri), no wire format (specta, schemars), no I/O (a database, an async runtime, a
-# network client). See tests/dependency_rules.rs.
+# network client), no clock of the machine. See tests/dependency_rules.rs.
 [package]
 name = "comptoir-kernel"
 description = "What every context of Comptoir computes with"
@@ -11,6 +11,9 @@ license.workspace = true
 
 [dependencies]
 chrono = { workspace = true }
+# The time zones of the tz database, its copy built in: an instant read in the time zone of the
+# venue. The kernel alone lists it (tests/dependency_rules.rs).
+jiff = { workspace = true }
 icu_collator = { workspace = true }
 icu_locale_core = { workspace = true }
 icu_normalizer = { workspace = true }
