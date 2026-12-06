@@ -312,6 +312,7 @@ const scrLink = () => screen({ nav: "ren", item: "app",
   over: linkMenu });
 
 import { drinksM2, cupM2 } from "./ideas-pilotage.mjs";
+import { scrPhotoAppliances, scrPhotoLink } from "./photo-appliances.mjs";
 
 export const SCREENS_M2 = [
   ["Recettes-marge-marche", "Recettes", "Liste, marge sur Marché", scrMarche, "M2"],
@@ -330,6 +331,8 @@ export const SCREENS_M2 = [
   ["Rentabilite-canal-article", "Rentabilité", "Vendre un article revendu tel quel", scrSellArticle, "M2"],
   ["Rentabilite-canaux-sans-tva", "Rentabilité", "Canaux, établissement sans TVA", scrNoVat, "M2"],
   ["Rentabilite-appareil-relier", "Rentabilité", "Relier un nom à un appareil", scrLink, "M2"],
+  ["Photo-appareils", "Recettes", "Photo, les appareils de l'établissement", scrPhotoAppliances, "M2"],
+  ["Photo-appareil-relier", "Recettes", "Photo, relier l'appareil inconnu", scrPhotoLink, "M2"],
   ["Boissons", "Recettes", "Les boissons, une recette par tasse", drinksM2, "M2"],
   ["Boisson-tasse", "Recettes", "Le thé vert, son coût et sa marge par canal", cupM2, "M2"],
 ];

@@ -1,4 +1,4 @@
-// A proposal of M2, to discuss with Bram: the photo reading is given the names of the venue's appliances,
+// M2, CPT-11.11 (validated by Bram on 2026-12-06): the photo reading is given the names of the venue's appliances,
 // so a step's appliance is one of the venue's when the photo names it, and says so when it names none.
 // Built on the draft of the acceptance of 0.1.0-rc.5 (the step's appliance and time on the right). Example data only.
 import { X, T, B, label, field, tf, scrRec, APP } from "./screens.mjs";
@@ -35,11 +35,6 @@ const linkMenu = X("ContextMenu", { x: 1004, y: 428, items: [
   ...APP.map((a, i) => ({ label: a[1], shortcut: a[3], ...(i === 0 ? { highlighted: true } : {}) })),
   "-", { label: "Créer l'appareil « Four à sole »…" }, { label: "Garder « Four à sole » sans appareil" }] });
 
-const scrDraft = () => scrRec(draft(false));
-const scrLink = () => scrRec([draft(true), linkMenu]);
+export const scrPhotoAppliances = () => scrRec(draft(false));
+export const scrPhotoLink = () => scrRec([draft(true), linkMenu]);
 
-// rows as PROPOSALS: [file, title, build, note, width, height]
-export const APPLIANCE_PROPOSALS = [
-  ["Photo-appareils", "Les appareils de l'établissement dans la lecture d'une photo", scrDraft, "La lecture reçoit les noms des appareils de l'établissement, comme elle reçoit déjà ceux des articles : « petrir » devient le Batteur mélangeur, et non un « Pétrin » qui n'existe pas.\n\nQuand la photo nomme un appareil que l'établissement n'a pas, le nom reste sur l'étape, en orange, comme un article « à créer ». La recette se crée quand même ; le coût complet dira ensuite que l'énergie de cette étape manque.\n\nCe qui part en plus : les noms des appareils, jamais leur puissance.", 1280, 800],
-  ["Photo-appareil-relier", "Relier l'appareil inconnu, sans quitter le brouillon", scrLink, "Un clic sur l'appareil inconnu ouvre un menu : les appareils de l'établissement avec leur puissance, créer l'appareil (le même popover que dans une étape : puissance et utilisation), ou garder le nom sans appareil.\n\nLe cœur rapproche le nom lu d'un appareil par son nom sans accents ni majuscules ; c'est le modèle qui choisit parmi les noms reçus, jamais le cœur qui devine.", 1280, 800],
-];
