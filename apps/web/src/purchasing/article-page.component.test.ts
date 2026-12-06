@@ -319,6 +319,9 @@ const EGG_HELD: ArticleHeld = {
   offers: [eggOffer().notPriced("missing_piece_weight").build()],
   prices: EGG_PRICES,
 };
+/** The tags of the weights the article holds, beside the tag of its unit. */
+const weightTags = (page: Page) =>
+  page.locator(".article-inspector-tags span.ui-tag").filter({ hasText: / (la pièce|le litre)$/u });
 const pieceWeight = (page: Page) =>
   page.getByRole("textbox", { name: "Poids d'une pièce", exact: true });
 
@@ -361,6 +364,8 @@ test("CPT-06.7 AC1: the weight of a piece typed in the conversions is sent, and 
   ).toHaveText("0,36 € / pièce");
   expect(reads).toHaveLength(1);
   expect(readAgain).toHaveLength(1);
+  // A tag beside the unit writes the weight once held.
+  await expect(weightTags(page)).toHaveText(["60\u00a0g la pièce"]);
 
   await reopen(page, priced);
   await chip(page, "À la pièce").click();
@@ -387,6 +392,7 @@ test("CPT-06.7 AC1: the conversions show the weights as the article holds them, 
     answer: { ...milk, litreWeight: null },
   });
 
+  await expect(weightTags(page)).toHaveText(["1,032\u00a0kg le litre"]);
   await chip(page, "En litres").click();
   const litreWeight = page.getByRole("textbox", { name: "Poids d'un litre", exact: true });
   await expect(litreWeight).toHaveValue("1,032");
@@ -397,6 +403,21 @@ test("CPT-06.7 AC1: the conversions show the weights as the article holds them, 
 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(sent).toHaveLength(1);
+  // Without a weight, the unit stands alone.
+  await expect(weightTags(page)).toHaveCount(0);
+});
+
+test("Acceptance of 0.1.0-rc.7: a tag beside the unit writes each weight the article holds, so a conversion is seen without opening it", async ({
+  page,
+}) => {
+  const butter = anArticle()
+    .weighingAPiece({ value: "250", unit: "gram" })
+    .weighingALitre({ value: "0,911", unit: "kilogram" })
+    .build();
+  await openTheArticle(page, "weights-on-the-tag", { article: butter });
+
+  await expect(weightTags(page)).toHaveText(["250\u00a0g la pièce", "0,911\u00a0kg le litre"]);
+  await keepScreen(page);
 });
 
 test("CPT-06.7 AC1 and CPT-23.6 AC4: a weight the core refuses as no number above zero is said beside it and takes the focus", async ({
