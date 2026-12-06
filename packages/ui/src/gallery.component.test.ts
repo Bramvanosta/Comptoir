@@ -207,6 +207,10 @@ function criterionOf(view: View): string {
   if (view.component === "command-palette") {
     return "CPT-25.25 AC1";
   }
+  // The bar of the utilisation of an appliance (CPT-11.6).
+  if (view.component === "margin-bar") {
+    return "CPT-11.6 AC1";
+  }
   if (COMPONENTS_OF_CPT_25_4.has(view.component)) {
     return "CPT-25.4 AC1";
   }

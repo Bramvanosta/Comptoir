@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { Sidebar } from "../api/bindings.ts";
+import { THE_APPLIANCES } from "../testing/appliances-of-the-example.ts";
 import { answerCommand, failToReachCommand } from "../testing/command-answers.ts";
 import { AreaFixturePath } from "../testing/stage/fixture-paths.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
@@ -319,6 +320,7 @@ test("CPT-12.6 AC2: an entry of Rentabilité chosen changes the address, is mark
   page,
 }) => {
   answerTheVenueScreen(page);
+  answerCommand(page, { command: "readAppliancesPage", arguments: [], answer: THE_APPLIANCES });
   await openScreen(page, { screen: Screen.Shell, state: "profitability-entries" });
   const main = page.getByRole("main");
 
@@ -331,7 +333,7 @@ test("CPT-12.6 AC2: an entry of Rentabilité chosen changes the address, is mark
 
   for (const [name, path, said] of [
     ["Établissement", "etablissement", "L'établissement"],
-    ["Appareils", "appareils", "Les appareils"],
+    ["Appareils", "appareils", "Nommés dans des étapes, sans appareil"],
   ] as const) {
     await entryOf(page, name).click();
     await expect(page).toHaveURL(new RegExp(`/rentabilite/${path}$`, "u"));
@@ -346,9 +348,7 @@ test("CPT-12.6 AC2: an entry of Rentabilité chosen changes the address, is mark
     await expect(entryOf(page, "Canaux")).toBeVisible();
     await checkScreen(page);
   }
-  await expect(main).toContainText(
-    "Chaque appareil sera ici, avec sa puissance et son utilisation, qui comptent l'énergie de chaque étape.",
-  );
+  await expect(main).toContainText("4 appareils dont l'énergie se compte à l'étape");
   await keepScreen(page);
 
   await page.reload();

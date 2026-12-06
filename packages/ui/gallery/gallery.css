@@ -40,6 +40,14 @@ h1 {
   margin: var(--space-4);
 }
 
+/* Bars one under the other, at the width a row of Appareils gives one. */
+.bars {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-12);
+  width: 112px;
+}
+
 /* The width of a form in a panel of a screen. */
 .column {
   display: grid;
