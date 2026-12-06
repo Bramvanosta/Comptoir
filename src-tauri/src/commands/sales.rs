@@ -9,21 +9,21 @@ use comptoir_journal::WriteFailure;
 use comptoir_kernel::{Ratio, Refusal, Sign, shown_quantity_value};
 use comptoir_profitability::{
     AddPackagingPorts, AddPackagingRequest, ChangePackagingQuantityRequest,
-    ChangeSellingPriceRequest, PACKAGING_QUANTITY_MESSAGE, PackagingToAdd, Product, ProductsToSell,
-    RemovePackagingRequest, RemoveProductVatRateRequest, Sale, SaleOutcome, SalePorts,
-    SellProductPorts, SellProductWithItsPackagingRequest, SetProductVatRateRequest,
-    StopSellingRequest, add_packaging, change_packaging_quantity, change_selling_price,
-    remove_packaging, remove_product_vat_rate, sell_product_with_its_packaging,
-    set_product_vat_rate, stop_selling,
+    ChangeSellingPriceRequest, ChoosePackagingRequest, PACKAGING_QUANTITY_MESSAGE, PackagingToAdd,
+    Product, ProductsToSell, RemovePackagingRequest, RemoveProductVatRateRequest, Sale,
+    SaleOutcome, SalePorts, SellProductPorts, SellProductWithItsPackagingRequest,
+    SetProductVatRateRequest, StopSellingRequest, add_packaging, change_packaging_quantity,
+    change_selling_price, choose_packaging, remove_packaging, remove_product_vat_rate,
+    sell_product_with_its_packaging, set_product_vat_rate, stop_selling,
 };
 use uuid::Uuid;
 
 use super::channels::{PERCENT, rate_refused, shown_euros, shown_rate, split, unknown_channel};
 use super::input::{typed_euros, typed_number, typed_number_in};
 use crate::contract::{
-    ErrorDto, PackagingQuantityChange, ProductKind, ProductVatRateChange, SaleCreation,
-    SellingPriceChange, ShownPackaging, ShownSale, SoldProduct, TypedPackaging, TypedRefusal,
-    sentence_of,
+    ErrorDto, PackagingChosen, PackagingQuantityChange, ProductKind, ProductVatRateChange,
+    SaleCreation, SellingPriceChange, ShownPackaging, ShownSale, SoldProduct, TypedPackaging,
+    TypedRefusal, sentence_of,
 };
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
 
@@ -301,6 +301,36 @@ where
     written(removed, product, None)
 }
 
+/// Packs a product on a channel in the article chosen alone, at one per piece unless it packs it
+/// already, or in none, as the pop-up of its row chooses it (CPT-13.10), journaled with the actor
+/// of the ports.
+pub async fn choose_packaging_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
+    channel_id: Uuid,
+    product: SoldProduct,
+    chosen: PackagingChosen,
+) -> Result<ShownSale, ErrorDto>
+where
+    U: VenueSettingsUnit<E>,
+    L: ProductsToSell<U::Stores, Error = E>,
+    E: Display,
+{
+    let product = product_of(product);
+    let request = ChoosePackagingRequest {
+        channel_id: channel_id.into(),
+        product,
+        article_id: chosen.article_id.map(Into::into),
+        actor: ports.actor.clone(),
+    };
+    let choose_ports = AddPackagingPorts {
+        writes: ports.unit,
+        articles: ports.contexts,
+        ids: ports.ids,
+    };
+    let chosen = choose_packaging(choose_ports, request).await;
+    written(chosen, product, None)
+}
+
 /// The sale a write gives, or its refusal as the typed error, the product asked and the rate typed
 /// telling what is refused and why.
 fn written<E: Display>(
@@ -353,8 +383,8 @@ pub mod tauri_commands {
     use uuid::Uuid;
 
     use crate::contract::{
-        ErrorDto, PackagingQuantityChange, ProductVatRateChange, SaleCreation, SellingPriceChange,
-        ShownSale, SoldProduct, TypedPackaging,
+        ErrorDto, PackagingChosen, PackagingQuantityChange, ProductVatRateChange, SaleCreation,
+        SellingPriceChange, ShownSale, SoldProduct, TypedPackaging,
     };
     use crate::venue::VenueSettings;
 
@@ -415,6 +445,18 @@ pub mod tauri_commands {
         packaging: TypedPackaging,
     ) -> Result<ShownSale, ErrorDto> {
         super::add_packaging_inner(&venue.ports().await, channel_id, product, packaging).await
+    }
+
+    /// Packs a product on a channel in the article chosen alone, or in none.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn choose_packaging(
+        venue: State<'_, VenueSettings>,
+        channel_id: Uuid,
+        product: SoldProduct,
+        chosen: PackagingChosen,
+    ) -> Result<ShownSale, ErrorDto> {
+        super::choose_packaging_inner(&venue.ports().await, channel_id, product, chosen).await
     }
 
     /// Changes the quantity per piece of a packaging of a product on a channel.

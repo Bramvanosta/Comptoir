@@ -5,6 +5,7 @@ import type { Labour, ProductsSoldOnChannel, ShownChannel } from "../api/binding
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { useReadAfterARemoval } from "../removal/pending-removal.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ChannelCreationSheet } from "./channel-creation-sheet.tsx";
 import { ChannelProducts } from "./channel-products.tsx";
@@ -52,8 +53,8 @@ function useChosenChannel(listed: readonly ShownChannel[] | undefined) {
  * the channels in a segmented control and "Nouveau canal"; the settings of the channel chosen, each
  * changed in place; and its products, with the labour switch the station keeps (Q-405, Q-1006).
  * Every word and figure of a cost or a margin is the core's; the products are read again once a
- * setting changed, the labour is switched, or the database changed. The frame puts it in a
- * `Content`.
+ * setting changed, the labour is switched, a product changed or was taken off, or the database
+ * changed. The frame puts it in a `Content`.
  */
 export function ChannelsScreen(): ReactElement {
   const { t } = useTranslation();
@@ -74,6 +75,8 @@ export function ChannelsScreen(): ReactElement {
     },
     { atOnce: key, skip: key === "" },
   );
+  // A product taken off once its banner closed: the products are read again.
+  useReadAfterARemoval(products.readAgain);
   const title = t("profitability.entries.channels.title");
 
   if (listed === undefined) {
@@ -108,10 +111,12 @@ export function ChannelsScreen(): ReactElement {
           />
         </Section>
         <ChannelProducts
-          channelName={chosen.name}
+          key={chosen.id}
+          channel={chosen}
           sold={sold}
           labour={labour}
           onLabourChosen={(chosenLabour) => station?.chooseLabour(chosenLabour)}
+          onChanged={products.readAgain}
         />
       </>
     );

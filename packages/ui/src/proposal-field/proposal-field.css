@@ -8,6 +8,28 @@
   border: 0;
 }
 
+/* A field drawn as the text of its row (`Rentabilite-canal-article`): the search typed in place of
+   the invitation of the row under a table, in its colour and its face, the caret alone showing
+   where it is. */
+.ui-proposal-bare {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  outline: 0;
+}
+
+.ui-proposal-bare::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 /* Prune A's `pop`, 420 wide or the width of the field, over what follows the field, below what
    opens over the page. The list scrolls inside it past a height, and the proposal the arrows are
    on is scrolled into view, the window too, above what the page keeps clear at its foot (its

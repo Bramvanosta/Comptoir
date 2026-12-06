@@ -1,14 +1,20 @@
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, Ref } from "react";
 import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
 import type { Icon } from "../icons.tsx";
 
 export type SectionProps = {
   readonly children: ReactNode;
+  /** The section, for a screen that brings the focus back to a control in it. */
+  readonly ref?: Ref<HTMLElement>;
 };
 
 /** Prune A's `Section`: a block of the content, its header then its body, 32 points from the next. */
-export function Section({ children }: SectionProps): ReactElement {
-  return <section className="ui-section">{children}</section>;
+export function Section({ children, ref }: SectionProps): ReactElement {
+  return (
+    <section ref={ref} className="ui-section">
+      {children}
+    </section>
+  );
 }
 
 export type SectionHeaderProps = {

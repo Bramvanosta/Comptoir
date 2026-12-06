@@ -60,9 +60,9 @@ pub use categories::{
     CategoryNameAlreadyUsed, CategoryWithRecipes, RecipesByCategory,
 };
 pub use channels::{
-    ChannelChange, ChannelCreation, ChannelsNamed, PackagingQuantityChange, ProductKind,
-    ProductVatRateChange, SaleCreation, SellingPriceChange, ShownChannel, ShownChannels,
-    ShownPackaging, ShownSale, SoldProduct, TypedPackaging,
+    ChannelChange, ChannelCreation, ChannelsNamed, PackagingChosen, PackagingQuantityChange,
+    ProductKind, ProductVatRateChange, SaleCreation, SellingPriceChange, ShownChannel,
+    ShownChannels, ShownPackaging, ShownSale, SoldProduct, TypedPackaging,
 };
 pub use component_proposals::{
     ComponentProposal, ComponentProposals, IngredientProposal, RecipeProposal,

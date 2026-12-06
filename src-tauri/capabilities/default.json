@@ -127,6 +127,7 @@
     "allow-add-packaging",
     "allow-change-packaging-quantity",
     "allow-remove-packaging",
+    "allow-choose-packaging",
     "allow-list-products-to-sell",
     "allow-list-vat-rate-choices",
     "allow-list-packaging-choices",

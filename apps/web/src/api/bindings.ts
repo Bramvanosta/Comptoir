@@ -344,6 +344,8 @@ export const commands = {
 	changePackagingQuantity: (channelId: string, product: SoldProduct, articleId: string, change: PackagingQuantityChange, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("change_packaging_quantity", { channelId, product, articleId, change }, options)),
 	/**  Removes the packaging of an article of a product on a channel. */
 	removePackaging: (channelId: string, product: SoldProduct, articleId: string, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("remove_packaging", { channelId, product, articleId }, options)),
+	/**  Packs a product on a channel in the article chosen alone, or in none. */
+	choosePackaging: (channelId: string, product: SoldProduct, chosen: PackagingChosen, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("choose_packaging", { channelId, product, chosen }, options)),
 	/**
 	 *  The products a channel may still sell whose name holds the search, with labour or without
 	 *  it.
@@ -1787,6 +1789,14 @@ export type PackagingChoice = {
 	isChosen: boolean,
 };
 
+/**
+ *  The packaging chosen for a product on a channel in the pop-up of its row: an article of the
+ *  type packaging, which then packs it alone, or none, `null`, which takes every packaging off.
+ */
+export type PackagingChosen = {
+	articleId: string | null,
+};
+
 /**  What changes the quantity per piece of a packaging of a product on a channel, as typed. */
 export type PackagingQuantityChange = {
 	quantityPerPiece: string,
@@ -1872,9 +1882,10 @@ export type ProductProposals = {
 };
 
 /**
- *  A product sold on a channel as a row of the table of Canaux shows it: its name, the key of its
- *  icon, its subtitle (`Tartes et flans`, the category of a recipe, `Recette` for one in none,
- *  `Revendu tel quel` for an article, then `, coût incomplet` when its full cost misses
+ *  A product sold on a channel as a row of the table of Canaux shows it: its sale, which names the
+ *  row and its removal waiting for its banner, a product sold again being another sale; its name,
+ *  the key of its icon, its subtitle (`Tartes et flans`, the category of a recipe, `Recette` for one
+ *  in none, `Revendu tel quel` for an article, then `, coût incomplet` when its full cost misses
  *  something), the names of the articles that pack it there (`Boîte à tartelette`), `null`
  *  without packaging, its margin and its rate as their cells write them (`0,57 €`,
  *  `au plus 22,90 €`; `11,9 %`, `au plus 50,3 %`, `TVA manquante`), the margin `null` without a VAT
@@ -1882,6 +1893,7 @@ export type ProductProposals = {
  *  table marks, and its margin with every figure of its row.
  */
 export type ProductSoldOnChannel = {
+	saleId: string,
 	name: string,
 	icon: string,
 	subtitleShown: string,

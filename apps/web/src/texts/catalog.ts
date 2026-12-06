@@ -610,6 +610,31 @@ export const catalog = {
       sell: "Vendre une recette ou un article revendu sur ce canal",
       withLabour: "Avec main d'oeuvre",
       withoutLabour: "Sans",
+      // A product changed in its row (CPT-13.10): its price in place, its VAT and its packaging in
+      // their pop-ups; its price emptied takes it off the channel behind the banner.
+      priceOf: "Prix de {{name}}",
+      vatOf: "TVA de {{name}}\u202f: {{rate}}",
+      packagingOf: "Emballage de {{name}}\u202f: {{packaging}}",
+      priceNotAboveZero: "Écris un prix au-dessus de 0,00 €.",
+      priceNotANumber: "Écris un prix en euros, comme 3,50 €.",
+      removed: "Retiré de {{channel}}\u202f: {{name}}.",
+      notRemoved: "«\u202f{{name}}\u202f» n'a pas été retiré de {{channel}}. {{why}}",
+      // The row under the table searches what the channel may still sell, and the popover sells it.
+      search: {
+        proposals: "Ce qui peut être vendu sur ce canal",
+        failed: "Les propositions n'ont pas pu être chargées.",
+        none: "Aucune proposition",
+      },
+      selling: {
+        title: "Vendre sur {{name}}",
+        sellingPrice: "Prix de vente TTC",
+        sellingPriceWithoutVat: "Prix de vente",
+        vat: "TVA",
+        fullCost: "Coût complet",
+        cancel: "Annuler",
+        sell: "Vendre sur {{name}}",
+        sending: "Mise en vente",
+      },
     },
     labour: {
       name: "Main d'oeuvre",

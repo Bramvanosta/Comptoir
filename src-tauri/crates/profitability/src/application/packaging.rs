@@ -232,6 +232,107 @@ where
     ports.writes.run(&actor, work).await
 }
 
+/// The packaging a person chooses for a product on a channel in the pop-up of its row: an article,
+/// or none, and who chooses it, as the change journal names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChoosePackagingRequest {
+    pub channel_id: ChannelId,
+    pub product: Product,
+    pub article_id: Option<ArticleId>,
+    pub actor: Actor,
+}
+
+/// Packs a product on a channel in the article chosen alone, or in none, as its pop-up chooses it
+/// (CPT-13.10): every other packaging it has there is removed, then the article is added at one per
+/// piece, in the unit it is dosed in, unless it packs the product already, when it keeps its
+/// quantity; each removal and the addition recorded in the change journal, all as one unit. A
+/// product without a price on the channel is refused as not sold there; an article none has, and
+/// an article that is not of the type packaging, naming the rule. A choice the product has already
+/// keeps everything and records nothing; nothing is written on a refusal. Gives the sale after.
+pub async fn choose_packaging<U, P>(
+    ports: AddPackagingPorts<'_, U, P>,
+    request: ChoosePackagingRequest,
+) -> Result<Written<Sale>, WriteFailure<U::Error>>
+where
+    U: WriteUnit,
+    U::Stores: SaleRepository<Error = U::Error>,
+    P: ProductsToSell<U::Stores, Error = U::Error>,
+{
+    let ChoosePackagingRequest {
+        channel_id,
+        product,
+        article_id,
+        actor,
+    } = request;
+    // The packaging the article chosen would be added as: one per piece, which is above zero.
+    let chosen = article_id
+        .map(|article_id| Packaging::of(ports.ids.new_id().into(), article_id, Ratio::one()))
+        .transpose()
+        .expect("one per piece is above zero");
+    let articles = ports.articles;
+    let work = async |stores: &mut U::Stores, entries: &mut Entries| {
+        let Some(before) = stores.find_sale_for_change(channel_id, product).await? else {
+            return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+        };
+        if let Some(packaging) = &chosen {
+            let found = articles
+                .find_product_to_sell(stores, Product::Article(packaging.article_id))
+                .await?;
+            let Some(ProductToSell::Article(to_pack)) = found else {
+                return Ok(Outcome::Undo(Err(unknown_article(packaging.article_id))));
+            };
+            if let Err(refused) = to_pack.may_pack() {
+                return Ok(Outcome::Undo(Err(refused)));
+            }
+        }
+        let mut after = before.clone();
+        let others: Vec<Packaging> = before
+            .packaging()
+            .iter()
+            .filter(|kept| Some(kept.article_id) != article_id)
+            .cloned()
+            .collect();
+        for other in others {
+            let (without, removed) = match after.without_packaging(other.article_id) {
+                Ok(removal) => removal,
+                Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+            };
+            if !stores.remove_packaging(before.id(), removed.id).await? {
+                return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+            }
+            let (id, removed) = (removed.id.to_string(), (before.id(), removed));
+            entries.record(JOURNALED_PACKAGING.deleted(id, &PACKAGING_FIELDS, &removed));
+            after = without;
+        }
+        if let Some(packaging) = chosen.as_ref()
+            && after.packaging_of(packaging.article_id).is_none()
+        {
+            let packed = match after.packed_in(packaging.clone()) {
+                Ok(packed) => packed,
+                Err(refusal) => return Ok(Outcome::Undo(Err(refusal))),
+            };
+            match stores.add_packaging(before.id(), packaging).await? {
+                PackagingAddition::Added => {}
+                PackagingAddition::AlreadyPacking => {
+                    return Ok(Outcome::Undo(Err(Refusal {
+                        outcome: SaleOutcome::AlreadyPacking,
+                        message: ALREADY_PACKING_MESSAGE.to_string(),
+                    })));
+                }
+                PackagingAddition::UnknownSale => {
+                    return Ok(Outcome::Undo(Err(not_sold(channel_id, product))));
+                }
+            }
+            let id = packaging.id.to_string();
+            let added = (before.id(), packaging.clone());
+            entries.record(JOURNALED_PACKAGING.created(id, &PACKAGING_FIELDS, &added));
+            after = packed;
+        }
+        Ok(Outcome::Commit(Ok(after)))
+    };
+    ports.writes.run(&actor, work).await
+}
+
 /// What the costs of a channel are read through: the channels, the sales, the articles of the
 /// packaging as Purchasing gives them to sell, which says the unit they are dosed in, and as it
 /// gives them to cost, with their unit price today at the venue.

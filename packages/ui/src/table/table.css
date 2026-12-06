@@ -56,6 +56,20 @@
   border-top: 1px solid var(--line);
 }
 
+/* While its last row searches, what it proposes drops out of the table: the table no longer clips
+   what it holds, its head keeping its corners inside the border. */
+.ui-table[data-searching] {
+  overflow: visible;
+}
+
+.ui-table[data-searching] th:first-child {
+  border-top-left-radius: var(--radius-8);
+}
+
+.ui-table[data-searching] th:last-child {
+  border-top-right-radius: var(--radius-8);
+}
+
 .ui-cell-name {
   display: flex;
   align-items: center;

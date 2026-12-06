@@ -70,6 +70,7 @@ export const ON_MARCHE: ProductsSoldOnChannel = {
   productsShown: "5, dont 1 sous l'objectif",
   products: [
     {
+      saleId: "98000000-0000-4000-8000-000000000008",
       name: "Tartelette citron meringuée",
       icon: "tartelette",
       subtitleShown: "Tartes et flans",
@@ -102,6 +103,7 @@ export const ON_MARCHE: ProductsSoldOnChannel = {
       },
     },
     {
+      saleId: "98000000-0000-4000-8000-000000000010",
       name: "Cookie chocolat noisette",
       icon: "cookie",
       subtitleShown: "Biscuits",
@@ -134,6 +136,7 @@ export const ON_MARCHE: ProductsSoldOnChannel = {
       },
     },
     {
+      saleId: "98000000-0000-4000-8000-000000000011",
       name: "Financier noisette",
       icon: "financier",
       subtitleShown: "Biscuits",
@@ -166,6 +169,7 @@ export const ON_MARCHE: ProductsSoldOnChannel = {
       },
     },
     {
+      saleId: "98000000-0000-4000-8000-000000000009",
       name: "Flan vanille",
       icon: "flan",
       subtitleShown: "Tartes et flans",
@@ -198,6 +202,7 @@ export const ON_MARCHE: ProductsSoldOnChannel = {
       },
     },
     {
+      saleId: "98000000-0000-4000-8000-000000000012",
       name: "Limonade 33 cl",
       icon: "limonade",
       subtitleShown: "Revendu tel quel",
@@ -238,6 +243,7 @@ export const ON_MARCHE_WITHOUT_LABOUR: ProductsSoldOnChannel = {
   productsShown: "5",
   products: [
     {
+      saleId: "98000000-0000-4000-8000-000000000010",
       name: "Cookie chocolat noisette",
       icon: "cookie",
       subtitleShown: "Biscuits",
@@ -270,6 +276,7 @@ export const ON_MARCHE_WITHOUT_LABOUR: ProductsSoldOnChannel = {
       },
     },
     {
+      saleId: "98000000-0000-4000-8000-000000000011",
       name: "Financier noisette",
       icon: "financier",
       subtitleShown: "Biscuits",
@@ -302,6 +309,7 @@ export const ON_MARCHE_WITHOUT_LABOUR: ProductsSoldOnChannel = {
       },
     },
     {
+      saleId: "98000000-0000-4000-8000-000000000009",
       name: "Flan vanille",
       icon: "flan",
       subtitleShown: "Tartes et flans",
@@ -334,6 +342,7 @@ export const ON_MARCHE_WITHOUT_LABOUR: ProductsSoldOnChannel = {
       },
     },
     {
+      saleId: "98000000-0000-4000-8000-000000000012",
       name: "Limonade 33 cl",
       icon: "limonade",
       subtitleShown: "Revendu tel quel",
@@ -366,6 +375,7 @@ export const ON_MARCHE_WITHOUT_LABOUR: ProductsSoldOnChannel = {
       },
     },
     {
+      saleId: "98000000-0000-4000-8000-000000000008",
       name: "Tartelette citron meringuée",
       icon: "tartelette",
       subtitleShown: "Tartes et flans",
@@ -406,6 +416,7 @@ export const ON_MARCHE_WITHOUT_VAT: ProductsSoldOnChannel = {
   productsShown: "5, dont 1 sous l'objectif",
   products: [
     {
+      saleId: "98000000-0000-4000-8000-000000000008",
       name: "Tartelette citron meringuée",
       icon: "tartelette",
       subtitleShown: "Tartes et flans",
@@ -438,6 +449,7 @@ export const ON_MARCHE_WITHOUT_VAT: ProductsSoldOnChannel = {
       },
     },
     {
+      saleId: "98000000-0000-4000-8000-000000000010",
       name: "Cookie chocolat noisette",
       icon: "cookie",
       subtitleShown: "Biscuits",
@@ -470,6 +482,7 @@ export const ON_MARCHE_WITHOUT_VAT: ProductsSoldOnChannel = {
       },
     },
     {
+      saleId: "98000000-0000-4000-8000-000000000011",
       name: "Financier noisette",
       icon: "financier",
       subtitleShown: "Biscuits",
@@ -502,6 +515,7 @@ export const ON_MARCHE_WITHOUT_VAT: ProductsSoldOnChannel = {
       },
     },
     {
+      saleId: "98000000-0000-4000-8000-000000000009",
       name: "Flan vanille",
       icon: "flan",
       subtitleShown: "Tartes et flans",
@@ -534,6 +548,7 @@ export const ON_MARCHE_WITHOUT_VAT: ProductsSoldOnChannel = {
       },
     },
     {
+      saleId: "98000000-0000-4000-8000-000000000012",
       name: "Limonade 33 cl",
       icon: "limonade",
       subtitleShown: "Revendu tel quel",

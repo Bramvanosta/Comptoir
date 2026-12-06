@@ -20,6 +20,11 @@ export type PopoverProps = {
    * Offre-modifier). The focus goes back to it once closed.
    */
   readonly anchor?: RefObject<HTMLElement | null>;
+  /**
+   * A popover placed against its anchor as against a trigger: under it, aligned on its start, or
+   * above it without room there; the row under a table it sells from (`Rentabilite-canal-article`).
+   */
+  readonly isUnderTheAnchor?: boolean;
   /** What the popover is for, which names it for assistive technology: the screen shows it otherwise. */
   readonly label: string;
   /** Whether it is open, for an owner that closes it itself (once a choice is made in it). */
@@ -66,6 +71,7 @@ const ON_THE_LEFT = {
 export function Popover({
   trigger,
   anchor,
+  isUnderTheAnchor = false,
   label,
   open,
   onOpenChange,
@@ -81,7 +87,7 @@ export function Popover({
   const close = (): void => change(false);
   const layer = useLayer({
     isOpen,
-    placement: anchor === undefined ? UNDER_AT_THE_START : ON_THE_LEFT,
+    placement: anchor === undefined || isUnderTheAnchor ? UNDER_AT_THE_START : ON_THE_LEFT,
     isFocusMovedIn: true,
     initialFocus,
     onEscape: close,

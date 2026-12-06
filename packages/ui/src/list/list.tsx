@@ -204,15 +204,31 @@ export type ListAddRowProps = {
   /** The icon before the invitation: the plus, or the glass when it searches what to add. */
   readonly icon?: Icon;
   readonly shortcut?: string;
+  /** While it searches what to add, the field of its search in place of its invitation. */
+  readonly search?: ReactNode;
 };
 
-/** Prune A's `ListAddRow`: the last row of a list, which adds to it. */
+/**
+ * Prune A's `ListAddRow`: the last row of a list, which adds to it. While it searches, its field
+ * stands in place of its invitation, drawn as the invitation is, after its icon.
+ */
 export function ListAddRow({
   children,
   onAdd,
   icon: AddIcon = PlusIcon,
   shortcut,
+  search,
 }: ListAddRowProps): ReactElement {
+  if (search !== undefined) {
+    return (
+      <li className="ui-row" data-add="">
+        <div className="ui-row-add" data-search="">
+          <AddIcon aria-hidden />
+          <span className="ui-row-add-text">{search}</span>
+        </div>
+      </li>
+    );
+  }
   return (
     <li className="ui-row" data-add="">
       <button type="button" className="ui-row-add" data-icon-holder="" onClick={onAdd}>
