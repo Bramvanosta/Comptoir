@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { generatePath } from "react-router";
 import type {
   ComponentChange,
@@ -2312,5 +2312,64 @@ test("CPT-14.3, G-rc5-8: a variant asked on the recipe without an offer is said 
   await expect(countedLines(page).first()).toHaveText(
     written("Matière connuesans chocolat noir, 1 variante demandée sur la recette0,77 €"),
   );
+  await keepScreen(page);
+});
+
+// Less than the half pixel a box is drawn at: a line a whole pixel high or low is seen.
+const HALF_A_PIXEL = 0.5;
+
+/** The middle, from top to bottom, of what an input draws its line in: its box less its borders. */
+const middleOfItsLine = (input: Locator) =>
+  input.evaluate((drawn) => {
+    const box = drawn.getBoundingClientRect();
+    const style = getComputedStyle(drawn);
+    const top = box.top + Number.parseFloat(style.borderTopWidth);
+    const bottom = box.bottom - Number.parseFloat(style.borderBottomWidth);
+    return (top + bottom) / 2;
+  });
+
+test("Recette, the stepper: the quantity of each line is in the middle of its pill, as much room above it as under it", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "quantity-in-the-middle");
+
+  for (const name of ["Crème citron", "Beurre doux", "Citron vert"]) {
+    const pill = await boxOf(lineOf(page, name).locator(".ui-stepper"));
+    const middle = await middleOfItsLine(quantityField(page, name));
+    expect(Math.abs(middle - (pill.y + pill.height / 2))).toBeLessThan(HALF_A_PIXEL);
+  }
+  await keepScreen(page);
+});
+
+/** Whether the input cuts the text it holds: wider than the room it draws it in. */
+const cutsItsText = (input: Locator) =>
+  input.evaluate((drawn) => drawn.scrollWidth > drawn.clientWidth);
+
+test("Recette, the toolbar: a name that fits in the toolbar is shown whole, its field as wide as its text", async ({
+  page,
+}) => {
+  await openTheTart(page, "name-whole");
+
+  expect(await cutsItsText(nameField(page))).toBe(false);
+});
+
+// An example, longer than the toolbar has room for.
+const A_LONG_NAME =
+  "Tartelette citron meringuée aux zestes de citron vert, sablé breton et crème de yuzu";
+
+test("Recette, the toolbar: a name longer than the toolbar ends with an ellipsis, clear of the chip of its category", async ({
+  page,
+}) => {
+  await openTheTart(page, "name-too-long", {
+    ...THE_TART,
+    recipe: { ...TART, name: A_LONG_NAME },
+  });
+
+  const name = nameField(page);
+  await expect(name).toHaveValue(A_LONG_NAME);
+  expect(await cutsItsText(name)).toBe(true);
+  await expect(name).toHaveCSS("text-overflow", "ellipsis");
+  const chip = page.getByRole("button", { name: "Catégorie\u202f: Tartes et flans" });
+  expect(await roomAcross(page.getByRole("heading", { level: 1 }), chip)).toBeGreaterThan(0);
   await keepScreen(page);
 });
