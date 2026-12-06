@@ -120,6 +120,7 @@ pub async fn keeps_a_recipe_yielding_a_mass_in_another_and_reads_each_component_
     let ports = ReadRecipePorts {
         recipes: harness.unit(),
         ingredients: &articles.ingredients,
+        appliances: &articles.appliances,
     };
     let read = read(read_recipe(ports, recipe_id(60, 1)).await, "the tart");
 
@@ -562,6 +563,7 @@ pub async fn reads_the_first_of_five_recipes_nested_one_in_the_next_expanded_lev
         let ports = ReadRecipePorts {
             recipes: harness.unit(),
             ingredients: &articles.ingredients,
+            appliances: &articles.appliances,
         };
         let expanded = read_expanded_recipe(ports, recipe_id(65, number)).await;
         read(expanded, "the expanded read").map_err(|refusal| refusal.outcome)
@@ -679,6 +681,7 @@ pub async fn reads_expanded_each_of_21_recipes_once_each_holding_the_next_twice<
     let ports = ReadRecipePorts {
         recipes: harness.unit(),
         ingredients: &articles.ingredients,
+        appliances: &articles.appliances,
     };
 
     let read = read(
@@ -759,6 +762,7 @@ pub async fn reads_every_recipe_expanded_each_once_with_its_components_in_their_
     let ports = ReadRecipePorts {
         recipes: harness.unit(),
         ingredients: &articles.ingredients,
+        appliances: &articles.appliances,
     };
 
     let mut every = read(list_expanded_recipes(ports).await, "every recipe expanded");

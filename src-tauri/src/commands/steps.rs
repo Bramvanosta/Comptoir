@@ -13,7 +13,7 @@ use comptoir_kernel::{
     shown_number,
 };
 use comptoir_recipes::{
-    self as recipes, AddStepOutcome, AddStepPorts, AddStepRequest, ChangeStepOutcome,
+    self as recipes, AddStepOutcome, AddStepPorts, AddStepRequest, Appliance, ChangeStepOutcome,
     ChangeStepPorts, ChangeStepRequest, MAXIMUM_STEP_TEXT_LENGTH, MoveStepOutcome, MoveStepPorts,
     MoveStepRequest, RemoveStepOutcome, RemoveStepPorts, RemoveStepRequest, StepContent, StepField,
     TimeField, add_step, change_step, move_step, remove_step, step_totals_of,
@@ -30,7 +30,7 @@ use crate::contract::{
     StepOnItsPage, Steps, StepsOnItsPage, TimeOfAStep, TypedRefusal, TypedStepAddition,
     TypedStepChange, sentence_of,
 };
-use crate::recipes::{RecipesPorts, RecipesUnit};
+use crate::recipes::{NO_APPLIANCE, NoApplianceOfTheVenue, RecipesPorts, RecipesUnit};
 
 /// The longest text of a step read, a little above its longest, as a name is.
 pub(super) const LONGEST_TEXT_READ: usize =
@@ -60,6 +60,7 @@ where
             text: addition.text,
             working_time: addition.working_time.map(i64::from),
             appliance: addition.appliance,
+            appliance_id: None,
             appliance_time: addition.appliance_time.map(i64::from),
             resting_time: addition.resting_time.map(i64::from),
         },
@@ -68,6 +69,7 @@ where
     let add_ports = AddStepPorts {
         writes: ports.unit,
         ids: ports.ids,
+        appliances: &NoApplianceOfTheVenue::<E>::new(),
     };
     let added = add_step(add_ports, request).await.map_err(failed)?;
     let step = added.map_err(|refusal| {
@@ -77,12 +79,15 @@ where
             AddStepOutcome::InvalidTime { field } => invalid(field.into(), message),
             AddStepOutcome::InvalidAppliance => invalid(StepField::Appliance, message),
             AddStepOutcome::IncompleteAppliance { field } => invalid(field.into(), message),
+            AddStepOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
+                message: sentence_of(message),
+            },
             AddStepOutcome::UnknownRecipe => ErrorDto::UnknownRecipe {
                 message: sentence_of(message),
             },
         }
     })?;
-    Ok(step_of(&step))
+    Ok(step_of(&step, NO_APPLIANCE))
 }
 
 /// Changes the fields the change gives of the step `id` of the recipe `recipe_id`, where it is,
@@ -110,14 +115,17 @@ where
             text: change.text,
             working_time: change.working_time.map(|time| time.map(i64::from)),
             appliance: change.appliance,
+            appliance_id: None,
             appliance_time: change.appliance_time.map(|time| time.map(i64::from)),
             resting_time: change.resting_time.map(|time| time.map(i64::from)),
         },
         actor: ports.actor.clone(),
     };
-    let changed = change_step(ChangeStepPorts { writes: ports.unit }, request)
-        .await
-        .map_err(failed)?;
+    let change_ports = ChangeStepPorts {
+        writes: ports.unit,
+        appliances: &NoApplianceOfTheVenue::<E>::new(),
+    };
+    let changed = change_step(change_ports, request).await.map_err(failed)?;
     let changing = changed.map_err(|refusal| {
         let message = &refusal.message;
         match refusal.outcome {
@@ -125,6 +133,9 @@ where
             ChangeStepOutcome::InvalidTime { field } => invalid(field.into(), message),
             ChangeStepOutcome::InvalidAppliance => invalid(StepField::Appliance, message),
             ChangeStepOutcome::IncompleteAppliance { field } => invalid(field.into(), message),
+            ChangeStepOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
+                message: sentence_of(message),
+            },
             ChangeStepOutcome::UnknownRecipe => ErrorDto::UnknownRecipe {
                 message: sentence_of(message),
             },
@@ -133,7 +144,7 @@ where
             },
         }
     })?;
-    Ok(step_of(&changing.step))
+    Ok(step_of(&changing.step, NO_APPLIANCE))
 }
 
 /// Moves the step `id` of the recipe `recipe_id` to a position, the order before and after
@@ -171,7 +182,10 @@ where
         }
     })?;
     Ok(Steps {
-        steps: steps.iter().map(step_of).collect(),
+        steps: steps
+            .iter()
+            .map(|step| step_of(step, NO_APPLIANCE))
+            .collect(),
     })
 }
 
@@ -202,7 +216,7 @@ where
 {
     let steps = removed_steps(ports, recipe_id, id).await?;
     Ok(StepsOnItsPage {
-        steps: steps_on_its_page(&steps),
+        steps: steps_on_its_page(&steps, NO_APPLIANCE),
     })
 }
 
@@ -254,6 +268,7 @@ where
             text: addition.text,
             working_time: None,
             appliance: None,
+            appliance_id: None,
             appliance_time: None,
             resting_time: None,
         },
@@ -262,6 +277,7 @@ where
     let add_ports = AddStepPorts {
         writes: ports.unit,
         ids: ports.ids,
+        appliances: &NoApplianceOfTheVenue::<E>::new(),
     };
     let added = add_step(add_ports, request).await.map_err(failed)?;
     let step = added.map_err(|refusal| {
@@ -271,12 +287,15 @@ where
             AddStepOutcome::InvalidTime { field } => invalid(field.into(), message),
             AddStepOutcome::InvalidAppliance => invalid(StepField::Appliance, message),
             AddStepOutcome::IncompleteAppliance { field } => invalid(field.into(), message),
+            AddStepOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
+                message: sentence_of(message),
+            },
             AddStepOutcome::UnknownRecipe => ErrorDto::UnknownRecipe {
                 message: sentence_of(message),
             },
         }
     })?;
-    Ok(step_on_its_page(&step))
+    Ok(step_on_its_page(&step, NO_APPLIANCE))
 }
 
 /// Changes the fields the change gives of the step `id` of the recipe `recipe_id`, each as it was
@@ -314,14 +333,17 @@ where
             text: change.text.clone(),
             working_time,
             appliance: change.appliance.clone().map(Some),
+            appliance_id: None,
             appliance_time,
             resting_time,
         },
         actor: ports.actor.clone(),
     };
-    let changed = change_step(ChangeStepPorts { writes: ports.unit }, request)
-        .await
-        .map_err(failed)?;
+    let change_ports = ChangeStepPorts {
+        writes: ports.unit,
+        appliances: &NoApplianceOfTheVenue::<E>::new(),
+    };
+    let changed = change_step(change_ports, request).await.map_err(failed)?;
     let changing = changed.map_err(|refusal| {
         let message = &refusal.message;
         match refusal.outcome {
@@ -340,6 +362,9 @@ where
             ChangeStepOutcome::IncompleteAppliance { field } => {
                 ErrorDto::refused_as_typed(name_of(field.into()), TypedRefusal::Empty, message)
             }
+            ChangeStepOutcome::UnknownAppliance => ErrorDto::UnknownAppliance {
+                message: sentence_of(message),
+            },
             ChangeStepOutcome::UnknownRecipe => ErrorDto::UnknownRecipe {
                 message: sentence_of(message),
             },
@@ -348,7 +373,7 @@ where
             },
         }
     })?;
-    Ok(step_on_its_page(&changing.step))
+    Ok(step_on_its_page(&changing.step, NO_APPLIANCE))
 }
 
 /// Moves the step `id` of the recipe `recipe_id` to a position, as `move_step_inner` does, and
@@ -386,7 +411,7 @@ where
         }
     })?;
     Ok(StepsOnItsPage {
-        steps: steps_on_its_page(&steps),
+        steps: steps_on_its_page(&steps, NO_APPLIANCE),
     })
 }
 
@@ -456,33 +481,43 @@ fn time_on_its_page(time: Duration) -> TimeOfAStep {
     }
 }
 
-/// A step as the page of its recipe shows it: its number its position, its times written.
-pub(super) fn step_on_its_page(step: &recipes::Step) -> StepOnItsPage {
+/// A step as the page of its recipe shows it: its number its position, its times written, its
+/// appliance by the name it has now among `appliances`, or its name without an appliance.
+pub(super) fn step_on_its_page(step: &recipes::Step, appliances: &[Appliance]) -> StepOnItsPage {
     let position = u64::try_from(step.position()).expect("a position is from 1");
     StepOnItsPage {
         id: step.id().to_string(),
         number: shown_number(position),
         text: step.text().to_string(),
         working_time: step.working_time().map(time_on_its_page),
-        appliance: step.appliance().map(|appliance| ApplianceOfAStep {
-            name: appliance.name.value().to_string(),
-            time: time_on_its_page(appliance.time),
+        appliance: step.appliance().map(|used| ApplianceOfAStep {
+            name: used.appliance.name_among(appliances).value().to_string(),
+            time: time_on_its_page(used.time),
         }),
         resting_time: step.resting_time().map(time_on_its_page),
     }
 }
 
 /// The steps of a recipe in their order as its page shows them.
-pub(super) fn steps_on_its_page(steps: &[recipes::Step]) -> Vec<StepOnItsPage> {
-    steps.iter().map(step_on_its_page).collect()
+pub(super) fn steps_on_its_page(
+    steps: &[recipes::Step],
+    appliances: &[Appliance],
+) -> Vec<StepOnItsPage> {
+    steps
+        .iter()
+        .map(|step| step_on_its_page(step, appliances))
+        .collect()
 }
 
 /// The totals of the times of the steps as the heading of the steps says them: the working time,
 /// the time of each appliance under its name as first written, then the resting time, each that
 /// is not nothing, apart by commas (`40 min de travail, 25 min de Four, 2 h de repos`); none when
 /// no step has a time.
-pub(super) fn step_totals_shown(steps: &[recipes::Step]) -> Option<String> {
-    let parts: Vec<String> = step_totals_said(steps)
+pub(super) fn step_totals_shown(
+    steps: &[recipes::Step],
+    appliances: &[Appliance],
+) -> Option<String> {
+    let parts: Vec<String> = step_totals_said(steps, appliances)
         .into_iter()
         .map(|fact| format!("{} {}", fact.value, fact.said))
         .collect();
@@ -491,8 +526,11 @@ pub(super) fn step_totals_shown(steps: &[recipes::Step]) -> Option<String> {
 
 /// Each total of the times of the steps that is not nothing, in the order the heading of the steps
 /// says them, as its kind, its time written and what it is a time of (`40 min` and `de travail`).
-pub(super) fn step_totals_said(steps: &[recipes::Step]) -> Vec<FactOfASheet> {
-    let totals = step_totals_of(steps);
+pub(super) fn step_totals_said(
+    steps: &[recipes::Step],
+    appliances: &[Appliance],
+) -> Vec<FactOfASheet> {
+    let totals = step_totals_of(steps, appliances);
     let said = |kind: FactKind, time: Duration, of: &str| {
         (time.minutes() > 0).then(|| FactOfASheet {
             kind,

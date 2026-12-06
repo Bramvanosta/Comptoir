@@ -12,7 +12,9 @@ use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, TheseIds, at_once};
 use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, FieldChange, ObjectChange};
 use comptoir_kernel::Refusal;
-use comptoir_recipes::testing::{InMemoryIngredients, InMemoryRecipes, a_recipe, a_step};
+use comptoir_recipes::testing::{
+    InMemoryAppliances, InMemoryIngredients, InMemoryRecipes, a_recipe, a_step,
+};
 use comptoir_recipes::{
     AddStepOutcome, AddStepPorts, AddStepRequest, ApplianceField, ChangeStepOutcome,
     ChangeStepPorts, ChangeStepRequest, MoveStepOutcome, MoveStepPorts, MoveStepRequest,
@@ -136,6 +138,7 @@ impl Given {
         let ports = AddStepPorts {
             writes: &self.unit,
             ids: &self.ids,
+            appliances: &InMemoryAppliances::default(),
         };
         at_once(add_step(ports, request)).unwrap_or_else(|e| panic!("the addition: {e}"))
     }
@@ -145,7 +148,10 @@ impl Given {
         step_id: StepId,
         change: StepChange,
     ) -> Result<StepChanging, Refusal<ChangeStepOutcome>> {
-        let ports = ChangeStepPorts { writes: &self.unit };
+        let ports = ChangeStepPorts {
+            writes: &self.unit,
+            appliances: &InMemoryAppliances::default(),
+        };
         let request = ChangeStepRequest {
             recipe_id: tart_id(),
             step_id,
@@ -225,6 +231,7 @@ fn written(text: &str) -> StepContent {
         text: text.to_string(),
         working_time: None,
         appliance: None,
+        appliance_id: None,
         appliance_time: None,
         resting_time: None,
     }
@@ -235,6 +242,7 @@ fn baking() -> StepContent {
     StepContent {
         working_time: Some(15),
         appliance: Some(OVEN.to_string()),
+        appliance_id: None,
         appliance_time: Some(25),
         resting_time: Some(120),
         ..written("Cuire à blanc.")
@@ -314,6 +322,7 @@ fn cpt_07_8_ac1_keeps_a_step_added_with_a_text_and_no_time_last_after_the_three_
                 FieldChange::created("text", json!("Zester le citron.\nServir.")),
                 FieldChange::created("workingTime", Value::Null),
                 FieldChange::created("appliance", Value::Null),
+                FieldChange::created("applianceId", Value::Null),
                 FieldChange::created("applianceTime", Value::Null),
                 FieldChange::created("restingTime", Value::Null),
                 FieldChange::created("position", json!(4)),
@@ -334,6 +343,7 @@ fn cpt_07_8_ac1_keeps_the_first_step_of_a_recipe_at_the_first_place_with_its_tim
     let every_time = StepContent {
         working_time: Some(15),
         appliance: Some(OVEN.to_string()),
+        appliance_id: None,
         appliance_time: Some(25),
         resting_time: Some(120),
         ..zesting()
@@ -349,10 +359,11 @@ fn cpt_07_8_ac1_keeps_the_first_step_of_a_recipe_at_the_first_place_with_its_tim
     assert_eq!(given.steps_kept(tart_id()), as_kept());
     let journaled = given.journaled();
     assert_eq!(
-        journaled[0].1.fields[2..6],
+        journaled[0].1.fields[2..7],
         [
             FieldChange::created("workingTime", json!(15)),
             FieldChange::created("appliance", json!(OVEN)),
+            FieldChange::created("applianceId", Value::Null),
             FieldChange::created("applianceTime", json!(25)),
             FieldChange::created("restingTime", json!(120)),
         ]
@@ -699,6 +710,7 @@ fn gives_an_appliance_with_its_time_to_the_third_step_and_removes_them_both_from
         third(),
         StepChange {
             appliance: Some(Some("Four à sole".to_string())),
+            appliance_id: None,
             appliance_time: Some(Some(40)),
             ..StepChange::default()
         },
@@ -707,6 +719,7 @@ fn gives_an_appliance_with_its_time_to_the_third_step_and_removes_them_both_from
         second(),
         StepChange {
             appliance: Some(None),
+            appliance_id: None,
             appliance_time: Some(None),
             ..StepChange::default()
         },
@@ -722,6 +735,7 @@ fn gives_an_appliance_with_its_time_to_the_third_step_and_removes_them_both_from
                 2,
                 StepContent {
                     appliance: None,
+                    appliance_id: None,
                     appliance_time: None,
                     ..baking()
                 }
@@ -731,6 +745,7 @@ fn gives_an_appliance_with_its_time_to_the_third_step_and_removes_them_both_from
                 3,
                 StepContent {
                     appliance: Some("Four à sole".to_string()),
+                    appliance_id: None,
                     appliance_time: Some(40),
                     ..filling()
                 }
@@ -962,6 +977,7 @@ fn removes_the_second_of_three_steps_brings_the_third_to_the_second_position_and
                 FieldChange::deleted("text", json!("Cuire à blanc.")),
                 FieldChange::deleted("workingTime", json!(15)),
                 FieldChange::deleted("appliance", json!(OVEN)),
+                FieldChange::deleted("applianceId", Value::Null),
                 FieldChange::deleted("applianceTime", json!(25)),
                 FieldChange::deleted("restingTime", json!(120)),
                 FieldChange::deleted("position", json!(2)),
@@ -1013,6 +1029,7 @@ fn cpt_07_8_ac4_reads_the_steps_of_a_recipe_in_their_order_after_a_move() {
     let ports = ReadRecipePorts {
         recipes: &given.unit,
         ingredients: &InMemoryIngredients::default(),
+        appliances: &InMemoryAppliances::default(),
     };
     let read = at_once(read_recipe(ports, tart_id()))
         .unwrap_or_else(|e| panic!("the read: {e}"))

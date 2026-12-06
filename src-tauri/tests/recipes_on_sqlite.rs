@@ -28,7 +28,7 @@ use comptoir_lib::commands::{
 };
 use comptoir_lib::contract::ErrorDto;
 use comptoir_lib::profitability::CostsPorts;
-use comptoir_lib::recipes::Recipes;
+use comptoir_lib::recipes::{NoApplianceOfTheVenue, Recipes};
 use comptoir_recipes::{
     AddStepPorts, AddStepRequest, CreateCategoryPorts, CreateCategoryRequest, StepContent,
     add_step, create_category,
@@ -1007,6 +1007,7 @@ async fn whole_tart(on: &Composed) -> (String, String, String) {
         AddStepPorts {
             writes: ports.unit,
             ids: ports.ids,
+            appliances: &NoApplianceOfTheVenue::new(),
         },
         AddStepRequest {
             recipe_id: id_of(&tart).into(),
@@ -1014,6 +1015,7 @@ async fn whole_tart(on: &Composed) -> (String, String, String) {
                 text: "Foncer.".to_string(),
                 working_time: Some(15),
                 appliance: None,
+                appliance_id: None,
                 appliance_time: None,
                 resting_time: None,
             },

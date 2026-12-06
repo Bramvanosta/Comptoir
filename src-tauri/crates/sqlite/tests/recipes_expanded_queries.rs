@@ -63,6 +63,7 @@ async fn a_recipe_read_expanded_asks_as_many_queries_whether_it_nests_one_recipe
             let ports = ReadRecipePorts {
                 recipes: harness.unit(),
                 ingredients: &articles.ingredients,
+                appliances: &articles.appliances,
             };
             let read = read_expanded_recipe(ports, id).await.expect("the read");
             read.map(|expanded| expanded.recipes.len())

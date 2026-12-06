@@ -25,7 +25,7 @@ use comptoir_purchasing::{
 use comptoir_recipes::testing::{InMemoryIngredients, InMemoryRecipes, a_component, a_recipe};
 use comptoir_recipes::{
     Category, Ingredient, IngredientReading, ListedRecipe, NamedRecipe, NestedRecipe, Recipe,
-    RecipeId, RecipeReading,
+    RecipeId, RecipeReading, StepOfARecipe,
 };
 use uuid::Uuid;
 
@@ -320,6 +320,10 @@ impl<T: RecipeReading> RecipeReading for Counted<'_, T> {
 
     async fn recipes_holding(&self, id: RecipeId) -> Result<Vec<NamedRecipe>, T::Error> {
         self.read().recipes_holding(id).await
+    }
+
+    async fn steps_with_an_appliance(&self) -> Result<Vec<StepOfARecipe>, T::Error> {
+        self.read().steps_with_an_appliance().await
     }
 }
 

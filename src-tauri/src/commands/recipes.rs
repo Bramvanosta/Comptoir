@@ -11,10 +11,10 @@ use comptoir_kernel::{
     shown_quantity, shown_quantity_value, shown_unit, shown_with_its_noun,
 };
 use comptoir_recipes::{
-    self as recipes, ChangeRecipeOutcome, ChangeRecipePorts, ChangeRecipeRequest, ComponentRead,
-    ComponentWithIngredient, ComponentWithNestedRecipe, CreateRecipeOutcome, CreateRecipePorts,
-    CreateRecipeRequest, DeleteRecipeOutcome, DeleteRecipePorts, DeleteRecipeRequest,
-    DuplicateRecipeOutcome, DuplicateRecipePorts, DuplicateRecipeRequest,
+    self as recipes, Appliance, ChangeRecipeOutcome, ChangeRecipePorts, ChangeRecipeRequest,
+    ComponentRead, ComponentWithIngredient, ComponentWithNestedRecipe, CreateRecipeOutcome,
+    CreateRecipePorts, CreateRecipeRequest, DeleteRecipeOutcome, DeleteRecipePorts,
+    DeleteRecipeRequest, DuplicateRecipeOutcome, DuplicateRecipePorts, DuplicateRecipeRequest,
     ExpandedComponent as ExpandedRead, IngredientReading, MAXIMUM_YIELD_NOUN_LENGTH, NamedRecipe,
     ReadRecipeOutcome, ReadRecipePorts, RecipeAndWhatItHoldsReading, RecipeField,
     RecipeWithComponents, Yield, YieldDescription, change_recipe, create_recipe, delete_recipe,
@@ -109,6 +109,8 @@ where
     let read_ports = ReadRecipePorts {
         recipes: ports.unit,
         ingredients: &ports.ingredient_reading,
+        // A read expanded carries no step: it reads no appliance.
+        appliances: &(),
     };
     let read = read_expanded_recipe(read_ports, id.into())
         .await
@@ -212,6 +214,7 @@ where
         icon: recipe.icon(),
         components: Vec::new(),
         steps: recipe.steps().to_vec(),
+        appliances: Vec::new(),
     }))
 }
 
@@ -507,8 +510,12 @@ fn recipe_of(recipe: &RecipeWithComponents) -> Recipe {
         category_id: recipe.category_id.map(|id| id.to_string()),
         icon: recipe.icon.name().to_string(),
         components: recipe.components.iter().map(component_of).collect(),
-        steps: recipe.steps.iter().map(step_of).collect(),
-        step_totals: step_totals(&recipe.steps),
+        steps: recipe
+            .steps
+            .iter()
+            .map(|step| step_of(step, &recipe.appliances))
+            .collect(),
+        step_totals: step_totals(&recipe.steps, &recipe.appliances),
     }
 }
 
@@ -542,8 +549,8 @@ fn recipe_on_its_page(recipe: &RecipeWithComponents) -> RecipeOnItsPage {
             .iter()
             .map(component_on_its_page)
             .collect(),
-        steps: steps_on_its_page(&recipe.steps),
-        step_totals: step_totals_shown(&recipe.steps),
+        steps: steps_on_its_page(&recipe.steps, &recipe.appliances),
+        step_totals: step_totals_shown(&recipe.steps, &recipe.appliances),
     }
 }
 
@@ -700,21 +707,25 @@ fn total_minutes(total: u64) -> u32 {
     u32::try_from(total).expect("the steps of a recipe last far fewer than 2^32 minutes")
 }
 
-pub(super) fn step_of(step: &recipes::Step) -> Step {
+/// A step as the JSON of its route answers it, its appliance by the name it has now among
+/// `appliances`, or its name without an appliance.
+pub(super) fn step_of(step: &recipes::Step, appliances: &[Appliance]) -> Step {
     let content = step.content();
     Step {
         id: step.id().to_string(),
         text: content.text,
         working_time: content.working_time.map(minutes),
-        appliance: content.appliance,
+        appliance: step
+            .appliance()
+            .map(|used| used.appliance.name_among(appliances).value().to_string()),
         appliance_time: content.appliance_time.map(minutes),
         resting_time: content.resting_time.map(minutes),
     }
 }
 
 /// The totals of the steps, computed by Recipes and answered in whole minutes.
-fn step_totals(steps: &[recipes::Step]) -> StepTotals {
-    let totals = step_totals_of(steps);
+fn step_totals(steps: &[recipes::Step], appliances: &[Appliance]) -> StepTotals {
+    let totals = step_totals_of(steps, appliances);
     StepTotals {
         working_time: total_minutes(totals.working_time.minutes()),
         appliance_times: totals

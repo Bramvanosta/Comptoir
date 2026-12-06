@@ -118,6 +118,7 @@ async fn a_tart_read_expanded<H: RecipesHarness>() -> ExpandedRecipe {
     let ports = ReadRecipePorts {
         recipes: harness.unit(),
         ingredients: &articles.ingredients,
+        appliances: &articles.appliances,
     };
     let read = read_expanded_recipe(ports, recipe_id(40, 1)).await;
     let read = read.unwrap_or_else(|e| panic!("the expanded read: {e}"));
