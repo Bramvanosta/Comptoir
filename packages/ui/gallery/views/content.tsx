@@ -18,6 +18,7 @@ import {
   Field,
   FieldGrid,
   FieldGridColumns,
+  FigureCell,
   FlameIcon,
   HandIcon,
   type IconChoice,
@@ -49,6 +50,7 @@ import {
   Swatch,
   Table,
   Text,
+  TextCell,
   TextSize,
   TextTone,
   TriggerLook,
@@ -154,6 +156,55 @@ const offerRows = [
       <Rate key="rate" tone={RateTone.Bad}>
         48 %
       </Rate>,
+    ],
+  },
+];
+
+const MARGIN_COLUMNS = [
+  { label: "Produit" },
+  { label: "TVA", align: ColumnAlign.End },
+  { label: "Emballage" },
+  { label: "Taux de marque", align: ColumnAlign.End },
+] as const;
+
+/** A row under its target, its rate bad; one at it, good; one at most, warn; one with none. */
+const marginRows = [
+  {
+    id: "under",
+    isFlagged: true,
+    cells: [
+      <NameCell key="name" badge={EGGS} title="Tartelette exemple" subtitle="Tartes et flans" />,
+      <TextCell key="vat" text="5,5 %" isMuted />,
+      <TextCell key="packaging" text="Boîte exemple" extra="0,28 €" />,
+      <FigureCell key="rate" figure="11,9 %" tone={RateTone.Bad} />,
+    ],
+  },
+  {
+    id: "reached",
+    cells: [
+      <NameCell key="name" badge={FLOUR} title="Flan exemple" subtitle="Tartes et flans" />,
+      <TextCell key="vat" text="5,5 %" isMuted />,
+      <TextCell key="packaging" text="aucun" isMuted />,
+      <FigureCell key="rate" figure="42,4 %" tone={RateTone.Good} />,
+    ],
+  },
+  {
+    id: "at-most",
+    isFlagged: true,
+    cells: [
+      <NameCell key="name" badge={BUTTER} title="Entremets exemple" subtitle="Entremets" />,
+      <TextCell key="vat" text="5,5 %" isMuted />,
+      <TextCell key="packaging" text="aucun" isMuted />,
+      <FigureCell key="rate" figure="au plus 50,3 %" tone={RateTone.Warn} />,
+    ],
+  },
+  {
+    id: "no-target",
+    cells: [
+      <NameCell key="name" badge={BOX} title="Limonade exemple" subtitle="Revendu tel quel" />,
+      <TextCell key="vat" text="5,5 %" isMuted />,
+      <TextCell key="packaging" text="aucun" isMuted />,
+      <FigureCell key="rate" figure="56,0 %" />,
     ],
   },
 ];
@@ -591,6 +642,16 @@ export const CONTENT_VIEWS: readonly View[] = [
     component: "table",
     state: "answered",
     render: () => <SelectedTable />,
+  },
+  {
+    ...MARKS,
+    component: "table",
+    state: "figures",
+    render: () => (
+      <div className="content">
+        <Table label="Produits" columns={MARGIN_COLUMNS} rows={marginRows} />
+      </div>
+    ),
   },
   {
     ...SHOWN,

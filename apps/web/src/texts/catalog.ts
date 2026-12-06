@@ -557,9 +557,6 @@ export const catalog = {
     entries: {
       channels: {
         title: "Canaux",
-        toCome: "Les canaux de vente",
-        toComeExplanation:
-          "Chaque canal où tu vends sera ici, avec ses prix, sa TVA, son forfait par pièce et son objectif de taux de marque.",
       },
       venue: {
         title: "Établissement",
@@ -567,6 +564,52 @@ export const catalog = {
       appliances: {
         title: "Appareils",
       },
+    },
+    // Canaux: the channels, the settings of the one chosen and its products (CPT-13.5).
+    channels: {
+      loadFailed: "Les canaux n'ont pas pu être chargés.",
+      productsLoadFailed: "Les produits du canal n'ont pas pu être chargés.",
+      unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
+      changeFailed:
+        "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+      channel: "Canal",
+      newChannel: "Nouveau canal",
+      // The sheet of a new channel.
+      creation: {
+        name: "Nom",
+        cancel: "Annuler",
+        create: "Créer le canal",
+        creating: "Création du canal",
+      },
+      settings: "Réglages du canal {{name}}",
+      name: "Nom",
+      nameMissing: "Écris le nom du canal.",
+      nameRefused: "Écris un nom d'une ligne, de 200 caractères au plus.",
+      nameUsed: "Un autre canal porte déjà ce nom.",
+      defaultVatRate: "TVA par défaut",
+      flatAmountPerPiece: "Forfait par pièce",
+      targetMarginRate: "Objectif de taux de marque",
+      ratePlaceholder: "%",
+      amountPlaceholder: "0,00 €",
+      rateNotANumber: "Écris un taux en pour cent, comme 5,5 %.",
+      rateBelowZero: "Écris un taux de 0 % ou plus.",
+      rateNotBelowAHundred: "Écris un taux sous 100 %.",
+      amountNotANumber: "Écris un montant en euros, comme 0,15 €.",
+      amountBelowZero: "Écris un montant de 0,00 € ou plus.",
+      // The products sold on the channel.
+      products: "Produits vendus sur ce canal",
+      productsOf: "Produits vendus sur {{name}}",
+      product: "Produit",
+      priceIncludingTax: "Prix TTC",
+      price: "Prix",
+      vat: "TVA",
+      packaging: "Emballage",
+      fullCost: "Coût complet",
+      margin: "Marge",
+      marginRate: "Taux de marque",
+      sell: "Vendre une recette ou un article revendu sur ce canal",
+      withLabour: "Avec main d'oeuvre",
+      withoutLabour: "Sans",
     },
     labour: {
       name: "Main d'oeuvre",

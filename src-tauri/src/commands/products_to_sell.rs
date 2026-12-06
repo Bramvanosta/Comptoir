@@ -1,6 +1,7 @@
 //! The reads of the screen Canaux beside the channels (CPT-13.11): the products a channel may still
 //! sell whose name holds a search, each with the full cost one piece would have there; the choices
-//! of VAT of a product on a channel; and its choices of packaging. Recipes, Purchasing and
+//! of VAT of a product on a channel; and its choices of packaging. Then the products a channel
+//! sells, as its table shows them (CPT-13.5). Recipes, Purchasing and
 //! Profitability meet here; every word and figure is written by the core, the interface shows
 //! them. They write nothing.
 
@@ -8,13 +9,14 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use comptoir_kernel::{
-    Ratio, Unit, folded_for_a_search, in_french_order, shown_amount,
-    shown_amount_per_reference_unit, shown_count, shown_quantity_value, shown_unit_price_amount,
+    Ratio, Unit, folded_for_a_search, in_french_order, joined_in_french, shown_amount,
+    shown_amount_per_reference_unit, shown_count, shown_number, shown_quantity_value,
+    shown_unit_price_amount,
 };
 use comptoir_profitability::{
     ApplianceReading, ArticleToSell, ChannelCostPart, CostBeforeTheChannel, FullCostPorts,
-    FullCostToSell, FullCostsToSellPorts, ProductToSell, RecipeToSell, VatRateChoices,
-    VatRatePorts, read_channels, read_full_costs_to_sell_on, read_vat_rate_choices,
+    FullCostToSell, FullCostsToSellPorts, Margin, ProductToSell, RecipeToSell, VatRateChoices,
+    VatRatePorts, read_channels, read_full_costs_to_sell_on, read_the_venue, read_vat_rate_choices,
     unknown_channel_message,
 };
 use comptoir_purchasing::{
@@ -27,11 +29,12 @@ use uuid::Uuid;
 use super::channels::{shown_rate, unknown_channel};
 use super::component_proposals::{PROPOSALS_PER_KIND, holds, judged};
 use super::full_costs::{
-    at_least, failure, labour_of, missing_on_a_channel, product_of, refused, sold_product,
+    at_least, failure, labour_of, margins_on_channel, missing_on_a_channel, product_of, refused,
+    shown_margin, sold_product,
 };
 use crate::contract::{
-    ErrorDto, Labour, PackagingChoice, ProductProposal, ProductProposals, SoldProduct,
-    VatRateChoice,
+    ErrorDto, Labour, MarginStateShown, PackagingChoice, ProductProposal, ProductProposals,
+    ProductSoldOnChannel, ProductsSoldOnChannel, ShownMargin, SoldProduct, VatRateChoice,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings};
 use crate::sales::type_to_sell;
@@ -41,6 +44,15 @@ const RESOLD_AS_IT_IS: &str = "Revendu tel quel";
 
 /// The subtitle of a recipe, before its category.
 const RECIPE: &str = "Recette";
+
+/// What a cost that misses something is said with, after the subtitle of its product.
+const INCOMPLETE_COST: &str = "co\u{FB}t incomplet";
+
+/// What the rate of a product without a VAT rate is said with, its margin being unknown.
+const VAT_RATE_MISSING: &str = "TVA manquante";
+
+/// What the section of a channel that sells nothing says of its products.
+const NO_PRODUCT: &str = "aucun";
 
 /// What a unit price or a cost is said with when there is none.
 const WITHOUT_A_PRICE: &str = "sans prix";
@@ -396,6 +408,141 @@ where
     Ok(choices.chain(std::iter::once(none)).collect())
 }
 
+/// The names of the articles that pack a product on its channel, in their order, those without a
+/// cost after those with one; none without packaging.
+fn packaging_named(margin: &Margin) -> Option<String> {
+    let costs = &margin.full_cost.channel_costs;
+    let costed = costs.parts.iter().filter_map(|part| match part {
+        ChannelCostPart::Packaging(part) => Some(part.article.name.as_str()),
+        ChannelCostPart::FlatAmount(_) => None,
+    });
+    let missing = costs
+        .missing
+        .iter()
+        .map(|missing| missing.article.name.as_str());
+    let names: Vec<&str> = costed.chain(missing).collect();
+    (!names.is_empty()).then(|| joined_in_french(&names))
+}
+
+/// Whether a margin is to look at, as the table marks it: under the target of its channel, its
+/// cost incomplete, or its VAT rate missing.
+fn is_to_look_at(state: MarginStateShown) -> bool {
+    matches!(
+        state,
+        MarginStateShown::Under | MarginStateShown::Incomplete | MarginStateShown::NoVatRate
+    )
+}
+
+/// The margin and the rate of a row as their cells write them: `au plus` before both when the
+/// cost is incomplete; without a VAT rate, no margin and the rate said missing.
+fn cells_of(shown: &ShownMargin) -> (Option<String>, String) {
+    let at_most = |figure: &str| match &shown.at_most_shown {
+        Some(words) => format!("{words} {figure}"),
+        None => figure.to_string(),
+    };
+    let margin = shown.margin_shown.as_deref().map(at_most);
+    let rate = shown
+        .rate_shown
+        .as_deref()
+        .map_or_else(|| VAT_RATE_MISSING.to_string(), at_most);
+    (margin, rate)
+}
+
+/// A product sold on the channel as its row shows it, by what the search keeps of it.
+fn sold_on_channel(listed: &Listed, margin: &Margin, labour: Labour) -> ProductSoldOnChannel {
+    let shown = shown_margin(margin, labour);
+    let named = match (&listed.to_sell, &listed.category) {
+        (ProductToSell::Article(_), _) => RESOLD_AS_IT_IS,
+        (ProductToSell::Recipe(_), Some((_, name))) => name.as_str(),
+        (ProductToSell::Recipe(_), None) => RECIPE,
+    };
+    let is_complete = margin.full_cost.total(labour_of(labour)).is_complete();
+    let subtitle_shown = if is_complete {
+        named.to_string()
+    } else {
+        format!("{named}, {INCOMPLETE_COST}")
+    };
+    let (margin_cell_shown, rate_cell_shown) = cells_of(&shown);
+    ProductSoldOnChannel {
+        name: listed.to_sell.name().to_string(),
+        icon: listed.icon.clone(),
+        subtitle_shown,
+        packaging_named: packaging_named(margin),
+        margin_cell_shown,
+        rate_cell_shown,
+        is_to_look_at: is_to_look_at(shown.state),
+        margin: shown,
+    }
+}
+
+/// How many products a channel sells and how many to look at, as its section says it: `aucun`,
+/// `5`, `5, dont 1 sous l'objectif` when every one to look at is under the target, `4, dont 3 à
+/// regarder` otherwise.
+fn products_said(products: &[ProductSoldOnChannel]) -> String {
+    let count = |kept: usize| shown_number(u64::try_from(kept).expect("a count fits a u64"));
+    if products.is_empty() {
+        return NO_PRODUCT.to_string();
+    }
+    let to_look_at = products.iter().filter(|sold| sold.is_to_look_at).count();
+    let under = products
+        .iter()
+        .filter(|sold| sold.margin.state == MarginStateShown::Under)
+        .count();
+    let all = count(products.len());
+    match to_look_at {
+        0 => all,
+        _ if to_look_at == under => format!("{all}, dont {} sous l'objectif", count(under)),
+        _ => format!("{all}, dont {} \u{E0} regarder", count(to_look_at)),
+    }
+}
+
+/// The products sold on the channel that has the identifier as its table shows them (CPT-13.5),
+/// today at the venue, with labour or without it: those to look at first (under the target,
+/// incomplete, or without a VAT rate), then the others, each in the order the products of a
+/// channel are listed, each with its name, its icon, its subtitle and its packaging named, its
+/// margin and its rate as their cells write them; how many there are; and whether the venue is
+/// subject to VAT, a station without a venue yet being so. A channel none has is refused on
+/// `id`, and a station without a venue yet when something is sold on it. The reads do not grow
+/// with the products: the margins, then the venue, the recipes, the categories and the articles
+/// once each.
+pub async fn read_products_sold_on_channel_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    channel_id: Uuid,
+    labour: Labour,
+) -> Result<ProductsSoldOnChannel, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let margins = margins_on_channel(ports, channel_id, labour).await?;
+    let venue = read_the_venue(ports.venue)
+        .await
+        .map_err(ErrorDto::database)?;
+    let listed = if margins.is_empty() {
+        Vec::new()
+    } else {
+        listed_with_the_search(ports.costs.purchasing, ports.costs.recipes, "").await?
+    };
+    let products: Vec<ProductSoldOnChannel> = margins
+        .iter()
+        .filter_map(|margin| {
+            listed
+                .iter()
+                .find(|found| found.to_sell.product() == margin.product())
+                .map(|found| sold_on_channel(found, margin, labour))
+        })
+        .collect();
+    Ok(ProductsSoldOnChannel {
+        subject_to_vat: venue.as_ref().is_none_or(|venue| venue.is_subject_to_vat()),
+        products_shown: products_said(&products),
+        products,
+    })
+}
+
 /// The Tauri commands of what the screen Canaux reads beside the channels, each its operation on
 /// the Purchasing, the Recipes and the venue settings of the application.
 #[cfg(feature = "desktop")]
@@ -404,7 +551,8 @@ pub mod tauri_commands {
     use uuid::Uuid;
 
     use crate::contract::{
-        ErrorDto, Labour, PackagingChoice, ProductProposals, SoldProduct, VatRateChoice,
+        ErrorDto, Labour, PackagingChoice, ProductProposals, ProductsSoldOnChannel, SoldProduct,
+        VatRateChoice,
     };
     use crate::profitability::{CostsPorts, FullCostsPorts};
     use crate::purchasing::Purchasing;
@@ -459,5 +607,21 @@ pub mod tauri_commands {
         let venue = venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         super::list_packaging_choices_inner(&ports, channel_id, product).await
+    }
+
+    /// The products sold on a channel as its table shows them, with labour or without it.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn read_products_sold_on_channel(
+        purchasing: State<'_, Purchasing>,
+        recipes: State<'_, Recipes>,
+        venue: State<'_, VenueSettings>,
+        channel_id: Uuid,
+        labour: Labour,
+    ) -> Result<ProductsSoldOnChannel, ErrorDto> {
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
+        let venue = venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        super::read_products_sold_on_channel_inner(&ports, channel_id, labour).await
     }
 }

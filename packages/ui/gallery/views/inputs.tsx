@@ -74,6 +74,31 @@ export const INPUT_VIEWS: readonly View[] = [
   {
     ...INPUT,
     component: "field-grid",
+    state: "name-and-three",
+    render: () => (
+      <FieldGrid columns={FieldGridColumns.NameAndThree}>
+        <Field label="Nom" defaultValue="Marché exemple" />
+        <Field label="TVA par défaut" defaultValue="5,5 %" />
+        <Field label="Forfait par pièce" defaultValue="0,15 €" />
+        <Field label="Objectif de taux de marque" defaultValue="35 %" />
+      </FieldGrid>
+    ),
+  },
+  {
+    ...INPUT,
+    component: "field-grid",
+    state: "name-and-two",
+    render: () => (
+      <FieldGrid columns={FieldGridColumns.NameAndTwo}>
+        <Field label="Nom" defaultValue="Marché exemple" />
+        <Field label="Forfait par pièce" defaultValue="0,15 €" />
+        <Field label="Objectif de taux de marque" defaultValue="35 %" />
+      </FieldGrid>
+    ),
+  },
+  {
+    ...INPUT,
+    component: "field-grid",
     state: "action",
     render: () => (
       <div className="as-wide-as-a-form">

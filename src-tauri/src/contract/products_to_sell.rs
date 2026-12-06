@@ -7,7 +7,7 @@ use serde::Serialize;
 use specta::Type;
 
 use super::channels::SoldProduct;
-use super::full_costs::{Labour, ShownMissing};
+use super::full_costs::{Labour, ShownMargin, ShownMissing};
 
 /// A product a channel may sell and does not sell yet, as the search under its table proposes it:
 /// the product, its name, the key of its icon, its category, `null` for an article or a recipe in
@@ -65,4 +65,37 @@ pub struct PackagingChoice {
     pub icon: Option<String>,
     pub unit_price_shown: Option<String>,
     pub is_chosen: bool,
+}
+
+/// A product sold on a channel as a row of the table of Canaux shows it: its name, the key of its
+/// icon, its subtitle (`Tartes et flans`, the category of a recipe, `Recette` for one in none,
+/// `Revendu tel quel` for an article, then `, coût incomplet` when its full cost misses
+/// something), the names of the articles that pack it there (`Boîte à tartelette`), `null`
+/// without packaging, its margin and its rate as their cells write them (`0,57 €`,
+/// `au plus 22,90 €`; `11,9 %`, `au plus 50,3 %`, `TVA manquante`), the margin `null` without a VAT
+/// rate, whether it is to look at (under the target, incomplete or without a VAT rate), which the
+/// table marks, and its margin with every figure of its row.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProductSoldOnChannel {
+    pub name: String,
+    pub icon: String,
+    pub subtitle_shown: String,
+    pub packaging_named: Option<String>,
+    pub margin_cell_shown: Option<String>,
+    pub rate_cell_shown: String,
+    pub is_to_look_at: bool,
+    pub margin: ShownMargin,
+}
+
+/// The products sold on a channel as the section of Canaux shows them: whether the venue is
+/// subject to VAT, which hides the VAT when it is not (Q-1103), how many there are and how many
+/// to look at (`5, dont 1 sous l'objectif`, `4, dont 3 à regarder`, `aucun`), and the products,
+/// those to look at first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProductsSoldOnChannel {
+    pub subject_to_vat: bool,
+    pub products_shown: String,
+    pub products: Vec<ProductSoldOnChannel>,
 }

@@ -2,6 +2,7 @@ import { type KeyboardEvent, type ReactElement, type ReactNode, useRef } from "r
 import { Badge, BadgeSize } from "../badge/badge.tsx";
 import { type Icon, PlusIcon } from "../icons.tsx";
 import { type RowBadge, RowText } from "../list/list.tsx";
+import { RateTone } from "../marks/marks.tsx";
 
 /** Where the text of a column goes: at its start, or at its end for figures. */
 export const ColumnAlign = { Start: "start", End: "end" } as const;
@@ -155,6 +156,45 @@ export function PriceCell({
     <span className="ui-cell-price">
       <b>{price}</b> <span>/ {unit}</span>
       {since === undefined ? null : <small>{since}</small>}
+    </span>
+  );
+}
+
+/**
+ * A figure of a table in the display face, a margin rate in the tone of its target: good at the
+ * target or above, bad under it, warn when it is at most.
+ */
+export function FigureCell({
+  figure,
+  tone = RateTone.Plain,
+}: {
+  readonly figure: string;
+  readonly tone?: RateTone;
+}): ReactElement {
+  return (
+    <b className="ui-cell-figure" data-tone={tone}>
+      {figure}
+    </b>
+  );
+}
+
+/**
+ * A text in a cell, muted when it says nothing is there ("aucun") or repeats a setting, and what
+ * it is worth after it, smaller and muted: "Boîte à tartelette 0,28 €".
+ */
+export function TextCell({
+  text,
+  extra,
+  isMuted = false,
+}: {
+  readonly text: string;
+  readonly extra?: string;
+  readonly isMuted?: boolean;
+}): ReactElement {
+  return (
+    <span className="ui-cell-text" data-muted={isMuted ? "" : undefined}>
+      {text}
+      {extra === undefined ? null : <span className="ui-cell-extra">{extra}</span>}
     </span>
   );
 }

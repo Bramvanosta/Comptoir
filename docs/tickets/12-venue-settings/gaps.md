@@ -14,7 +14,7 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 ### G-12.6-1
 - Ticket: CPT-12.6
 - Gap: The mockup writes "4" beside Canaux and Appareils; the sidebar shows no count there, since the core counts neither the channels nor the appliances in the read of the sidebar yet.
-- Followed: The screens of Canaux (CPT-13.5) and Appareils (CPT-11.6) add their counts to the read of the sidebar, as the ticket leaves them. Closed for Appareils by CPT-11.6: the core counts the appliances in the read of the sidebar (`profitability.appliancesShown`, CPT-11.10), and every screen of Rentabilité shows the count beside Appareils, none for nothing; the count beside Canaux waits for CPT-13.5.
+- Followed: The screens of Canaux (CPT-13.5) and Appareils (CPT-11.6) add their counts to the read of the sidebar, as the ticket leaves them. Closed for Appareils by CPT-11.6: the core counts the appliances in the read of the sidebar (`profitability.appliancesShown`, CPT-11.10), and every screen of Rentabilité shows the count beside Appareils, none for nothing; the count beside Canaux waits for CPT-13.5. Closed by CPT-13.5: every screen of Rentabilité shows the count of the channels beside Canaux, read from `profitability.channelsShown` of the read of the sidebar (CPT-13.11), none for nothing.
 - Mockup: assets/12.6/mockup-profitability-venue-default-light-1280.png
 - Built: evidence/12.6/profitability-venue-sidebar-light-1280.png
 

@@ -6,6 +6,7 @@ import { answerTheAppliancesScreen } from "../testing/appliances-of-the-example.
 import { anArticle } from "../testing/article-builder.ts";
 import { answerTheArticle } from "../testing/article-page-answered.ts";
 import { aCategory } from "../testing/category-builder.ts";
+import { answerTheChannelsScreen } from "../testing/channels-of-the-mockup.ts";
 import { answerCommand } from "../testing/command-answers.ts";
 import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { thePricesOfAnOffer } from "../testing/offer-prices-builder.ts";
@@ -287,6 +288,8 @@ test("CPT-14.8 AC4: Avec la main d'oeuvre and a channel of Marge sur le canal, c
 test("CPT-12.6 AC3: Rentabilité (⌘3), chosen in Présentation from any screen, opens Canaux, its first entry", async ({
   page,
 }) => {
+  // Canaux first, so that the sidebar of the screens that come before it is theirs.
+  answerTheChannelsScreen(page);
   answerTheRecipes(page, WITH_THE_TART);
   answerTheAppliancesScreen(page);
   await openScreen(page, { screen: Screen.RecipesList, state: "menu-profitability" });

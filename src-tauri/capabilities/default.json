@@ -130,6 +130,7 @@
     "allow-list-products-to-sell",
     "allow-list-vat-rate-choices",
     "allow-list-packaging-choices",
+    "allow-read-products-sold-on-channel",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

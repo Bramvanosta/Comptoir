@@ -95,7 +95,10 @@ pub use offers::{
 };
 pub use old_prices::OldPriceSetting;
 pub use photo_reading::{FailureShown, PhotoGiven, PhotoReading, ReadingFailureKind, ReadingPhoto};
-pub use products_to_sell::{PackagingChoice, ProductProposal, ProductProposals, VatRateChoice};
+pub use products_to_sell::{
+    PackagingChoice, ProductProposal, ProductProposals, ProductSoldOnChannel,
+    ProductsSoldOnChannel, VatRateChoice,
+};
 pub use purchase_prices::{
     DateAlreadyPriced, MarkOfTheAxis, OfferPurchasePrices, PriceChange, PriceStanding,
     PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection, ShownPurchasePrice,

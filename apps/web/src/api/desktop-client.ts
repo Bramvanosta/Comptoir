@@ -20,6 +20,8 @@ import {
   type CategoryChange,
   type CategoryCreation,
   type CategoryMove,
+  type ChannelChange,
+  type ChannelCreation,
   type CheckedChargeAmount,
   type ComponentAddition,
   type ComponentChange,
@@ -49,6 +51,7 @@ import {
   type PhotoGiven,
   type PhotoReading,
   type PreferredOfferChoice,
+  type ProductsSoldOnChannel,
   type PurchasePrice,
   type PurchasePriceAddition,
   type PurchasePriceCorrection,
@@ -72,6 +75,8 @@ import {
   type ShownAppliance,
   type ShownApplianceEnergy,
   type ShownArticles,
+  type ShownChannel,
+  type ShownChannels,
   type ShownFixedCharges,
   type ShownFullCost,
   type ShownJournalPage,
@@ -86,10 +91,10 @@ import {
   type ShownWorkSettings,
   type Sidebar,
   type StationPreferences,
+  type StepCostsOnItsPage,
   type StepMove,
   type StepOnItsPage,
   type StepsLinked,
-  type StepCostsOnItsPage,
   type StepsOnItsPage,
   type Supplier,
   type SupplierChange,
@@ -683,4 +688,18 @@ export const desktopApi = {
   /** Removes a step of a recipe, and answers the steps it keeps, numbered in their order. */
   removeStep: (recipeId: string, id: string): Promise<StepsOnItsPage> =>
     answered(() => commands.removeStep(recipeId, id)),
+  /** Every channel, in the order they were created, and their count written. */
+  listChannels: (): Promise<ShownChannels> => answered(() => commands.listChannels()),
+  /** Creates a channel by its name, as typed; answers it, its settings not yet typed. */
+  createChannel: (creation: ChannelCreation): Promise<ShownChannel> =>
+    answered(() => commands.createChannel(creation)),
+  /** Changes the name or a setting of a channel, as typed; answers the channel as it is then. */
+  changeChannel: (id: string, change: ChannelChange): Promise<ShownChannel> =>
+    answered(() => commands.changeChannel(id, change)),
+  /**
+   * The products sold on a channel as its table shows them, with labour or without it, those to
+   * look at first, and whether the venue is subject to VAT.
+   */
+  readProductsSoldOnChannel: (channelId: string, labour: Labour): Promise<ProductsSoldOnChannel> =>
+    answered(() => commands.readProductsSoldOnChannel(channelId, labour)),
 };

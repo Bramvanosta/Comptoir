@@ -32,9 +32,12 @@ use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
     change_product_vat_rate_inner, change_venue_inner, list_channels_inner,
     list_packaging_choices_inner, list_products_to_sell_inner, list_shown_changes_inner,
-    list_vat_rate_choices_inner, sell_product_inner, stop_selling_inner,
+    list_vat_rate_choices_inner, read_products_sold_on_channel_inner, sell_product_inner,
+    stop_selling_inner,
 };
-use comptoir_lib::contract::{ErrorDto, Labour, PackagingChoice, ProductProposals, VatRateChoice};
+use comptoir_lib::contract::{
+    ErrorDto, Labour, PackagingChoice, ProductProposals, ProductsSoldOnChannel, VatRateChoice,
+};
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::journal::Journal;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -351,6 +354,15 @@ impl TheExampleSet {
         list_packaging_choices_inner(&ports, id_of_example(channel), product).await
     }
 
+    async fn sold_on(&self, channel: &str) -> ProductsSoldOnChannel {
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
+        let venue = self.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        read_products_sold_on_channel_inner(&ports, id_of_example(channel), Labour::Included)
+            .await
+            .expect("the products sold")
+    }
+
     /// Gives the recipe a rate of its own on the channel, typed as a person types it.
     async fn given_a_rate(&self, channel: &str, recipe: &str, rate: &str) {
         let product = arguments(json!({ "kind": "recipe", "id": id_of_example(recipe) }));
@@ -524,5 +536,48 @@ async fn cpt_13_11_ac4_on_sqlite_the_tart_on_marche_offers_the_box_at_0_28_euro_
     assert_eq!(
         tart[0].article_id,
         Some(id_of_example("Bo\u{EE}te \u{E0} tartelette").to_string())
+    );
+}
+
+/// CPT-13.5 AC1 on SQLite: Marché sells five products, the tart first and to look at, each recipe
+/// said by its category and the lemonade resold as it is, with its packaging named.
+#[tokio::test]
+async fn cpt_13_5_ac1_on_sqlite_marche_says_each_product_by_its_category() {
+    let set = TheExampleSet::without_the_lemonade_on_commande().await;
+
+    let sold = set.sold_on("March\u{E9}").await;
+
+    let rows: Vec<(&str, &str, Option<&str>, bool)> = sold
+        .products
+        .iter()
+        .map(|product| {
+            (
+                product.name.as_str(),
+                product.subtitle_shown.as_str(),
+                product.packaging_named.as_deref(),
+                product.is_to_look_at,
+            )
+        })
+        .collect();
+    assert_eq!(sold.products_shown, "5, dont 1 sous l'objectif");
+    assert_eq!(
+        rows,
+        [
+            (
+                "Tartelette citron meringu\u{E9}e",
+                "Tartes et flans",
+                Some("Bo\u{EE}te \u{E0} tartelette"),
+                true
+            ),
+            (
+                "Cookie chocolat noisette",
+                "Biscuits",
+                Some("Sachet kraft"),
+                false
+            ),
+            ("Financier noisette", "Biscuits", None, false),
+            ("Flan vanille", "Tartes et flans", None, false),
+            ("Limonade 33 cl", "Revendu tel quel", None, false),
+        ]
     );
 }

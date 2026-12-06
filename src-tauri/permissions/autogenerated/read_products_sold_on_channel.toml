@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-products-sold-on-channel"
+description = "Enables the read_products_sold_on_channel command without any pre-configured scope."
+commands.allow = ["read_products_sold_on_channel"]
+
+[[permission]]
+identifier = "deny-read-products-sold-on-channel"
+description = "Denies the read_products_sold_on_channel command without any pre-configured scope."
+commands.deny = ["read_products_sold_on_channel"]
