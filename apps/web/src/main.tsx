@@ -16,5 +16,5 @@ async function start(): Promise<void> {
 
 // Read by the check of the start (public/startup-check.js), which says it when the window stays
 // blank.
-document.documentElement.setAttribute("data-module-ran", "");
+document.documentElement.setAttribute("data-application-ran", "");
 void start();

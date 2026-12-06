@@ -18,8 +18,8 @@ const pageWith = (...head: readonly string[]) =>
     "<!doctype html>",
     '<html lang="fr">',
     "  <head>",
-    `    <script type="module" crossorigin src="/${SCRIPT}"></script>`,
-    `    <link rel="stylesheet" crossorigin href="/${STYLESHEET}">`,
+    `    <script defer src="/${SCRIPT}"></script>`,
+    `    <link rel="stylesheet" href="/${STYLESHEET}">`,
     ...head.map((line) => `    ${line}`),
     "  </head>",
     '  <body><div id="root"></div></body>',
@@ -120,6 +120,22 @@ describe("the built interface read against Safari 13.1", () => {
     );
     expect(await checkBundle(root, BUNDLE)).toEqual([
       `${BUNDLE}/${PAGE}:6: browser support: inline ${tag}, which the check of the bundle does not read: the build writes it to a file`,
+    ]);
+  });
+
+  it("refuses a page that loads a module, which the WebKit of High Sierra refuses from the desktop application", async () => {
+    const root = await aBundle(
+      new Map([
+        [SCRIPT, HAD_SCRIPT],
+        [STYLESHEET, HAD_STYLESHEET],
+        [
+          PAGE,
+          pageWith('<script type="module" crossorigin src="/assets/chunk-Ex4mp1e.js"></script>'),
+        ],
+      ]),
+    );
+    expect(await checkBundle(root, BUNDLE)).toEqual([
+      `${BUNDLE}/${PAGE}:6: browser support: a module, which Safari 13.1 does not load from the tauri:// scheme of the desktop application: the build writes a classic script (apps/web/classic-script.ts)`,
     ]);
   });
 

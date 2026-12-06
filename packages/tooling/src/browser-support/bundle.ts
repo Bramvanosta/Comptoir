@@ -13,6 +13,9 @@ const PAGE = /\.html?$/;
 // The opening tag of a script or a style block, its attributes after its name.
 const INLINE_BLOCK = /<(script|style)\b([^>]*)>/gi;
 const SOURCE_ATTRIBUTE = /\ssrc\s*=/i;
+// A script of type module, which the WebKit of macOS High Sierra does not load from the `tauri://`
+// scheme of the desktop application.
+const MODULE_TYPE = /\stype\s*=\s*["']?module\b/i;
 
 /** What `es-check` says of one file, as its programmatic API gives it. */
 type EsCheckError = {
@@ -114,10 +117,14 @@ async function checkStylesheets(
   return findUnsupported(stylesheets, targetBrowsersOf(query)).map(formatFinding);
 }
 
+/** The line, in `text`, of the character at `at`. */
+const lineAt = (text: string, at: number) => text.slice(0, at).split("\n").length;
+
 /**
  * The script and style blocks a page of the bundle writes inline, which neither `es-check` nor the
  * check of the stylesheets reads: a finding each, by its line. A script that names its file
- * (`src`) is a file of the bundle, read as one.
+ * (`src`) is a file of the bundle, read as one. Then each script of type module, which the WebKit
+ * of High Sierra refuses from the desktop application.
  */
 async function checkPages(
   root: string,
@@ -127,14 +134,25 @@ async function checkPages(
   const texts = await Promise.all(files.map((file) => readFile(join(root, folder, file), "utf8")));
   return files.flatMap((file, index) => {
     const text = texts[index] ?? "";
-    return [...text.matchAll(INLINE_BLOCK)]
+    const blocks = [...text.matchAll(INLINE_BLOCK)];
+    const inline = blocks
       .filter(([, tag = "", attributes = ""]) =>
         tag.toLowerCase() === "style" ? true : !SOURCE_ATTRIBUTE.test(attributes),
       )
-      .map(({ 1: tag = "", index: at = 0 }) => {
-        const line = text.slice(0, at).split("\n").length;
-        return `${folder}/${file}:${line}: browser support: inline ${tag.toLowerCase()}, which the check of the bundle does not read: the build writes it to a file`;
-      });
+      .map(
+        ({ 1: tag = "", index: at = 0 }) =>
+          `${folder}/${file}:${lineAt(text, at)}: browser support: inline ${tag.toLowerCase()}, which the check of the bundle does not read: the build writes it to a file`,
+      );
+    const modules = blocks
+      .filter(
+        ([, tag = "", attributes = ""]) =>
+          tag.toLowerCase() === "script" && MODULE_TYPE.test(attributes),
+      )
+      .map(
+        ({ index: at = 0 }) =>
+          `${folder}/${file}:${lineAt(text, at)}: browser support: a module, which Safari 13.1 does not load from the tauri:// scheme of the desktop application: the build writes a classic script (apps/web/classic-script.ts)`,
+      );
+    return [...inline, ...modules];
   });
 }
 
