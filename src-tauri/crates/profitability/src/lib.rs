@@ -41,7 +41,11 @@
 //! a channel: its rate of its own, given and removed through their use cases, each journaled as a
 //! change of the `sale`, else the default of the channel, else missing, naming the channel, none
 //! applying at a venue not subject to VAT; and its price excluding tax, the price including tax
-//! divided by one plus that rate, exact.
+//! divided by one plus that rate, exact. The packaging of a product on a channel: articles of the
+//! type packaging, each with the quantity of it a piece takes, added, changed and removed through
+//! their use cases, each journaled as `sale-packaging`; and the costs of a channel for one piece,
+//! its packaging at the unit prices of its articles plus the flat amount of the channel, each part
+//! named, exact, incomplete when a packaging has no unit price.
 
 mod application;
 mod domain;
@@ -80,13 +84,19 @@ pub use application::kwh_price::{
     correct_kwh_price, read_kwh_price, remove_kwh_price, set_kwh_price,
 };
 pub use application::kwh_price_ports::{KwhPriceReading, KwhPriceRepository};
+pub use application::packaging::{
+    AddPackagingPorts, AddPackagingRequest, ChangePackagingQuantityRequest, ChannelCostsPorts,
+    RemovePackagingRequest, add_packaging, change_packaging_quantity, read_channel_costs,
+    remove_packaging,
+};
 pub use application::recipe_costs::{
     ArticlesToCost, CostReadFailure, ReadRecipeCostOutcome, RecipeCostPorts, RecipesToCost,
     list_recipe_costs, read_recipe_cost, unknown_recipe_to_cost_message,
 };
 
 pub use application::sale_ports::{
-    ProductToSellReading, ProductsToSell, SaleAddition, SaleReading, SaleRepository,
+    PackagingAddition, ProductToSellReading, ProductsToSell, SaleAddition, SaleReading,
+    SaleRepository,
 };
 pub use application::sales::{
     ChangeSellingPriceRequest, ChannelOfAProduct, ChannelsOfProductPorts, ProductOnAChannel,
@@ -129,6 +139,9 @@ pub use domain::channel::{
     ChannelField, ChannelId, ChannelOutcome, FLAT_AMOUNT_MESSAGE, TARGET_MARGIN_RATE_MESSAGE,
     VAT_RATE_MESSAGE, unknown_channel_message,
 };
+pub use domain::channel_costs::{
+    ChannelCostPart, ChannelCosts, MissingPackaging, PackagingPart, channel_costs_of,
+};
 pub use domain::energy_cost::{
     Energy, EnergyCause, EnergyCost, EnergyFromABase, StepEnergy, StepWithoutAnAppliance,
     energies_of, energy_cost_of, kwh_of,
@@ -153,10 +166,11 @@ pub use domain::material_cost::{
     NoUnitPriceReason, OfferToCost, PricedCost, RecipeToCost, VariantToCost, material_costs_of,
 };
 pub use domain::sale::{
-    ALREADY_SOLD_MESSAGE, ArticleToSell, ArticleTypeToSell, DOSED_IN_PIECES_MESSAGE,
-    PACKAGING_MESSAGE, PACKAGING_QUANTITY_MESSAGE, PRICE_MESSAGE, PRODUCT_VAT_RATE_MESSAGE,
-    Packaging, PackagingId, Product, ProductToSell, RecipeToSell, Sale, SaleDescription, SaleField,
-    SaleId, SaleOutcome, YIELD_IN_PIECES_MESSAGE, not_sold_message, unknown_product_message,
+    ALREADY_PACKING_MESSAGE, ALREADY_SOLD_MESSAGE, ArticleToSell, ArticleTypeToSell,
+    DOSED_IN_PIECES_MESSAGE, NOT_PACKAGING_MESSAGE, PACKAGING_MESSAGE, PACKAGING_QUANTITY_MESSAGE,
+    PRICE_MESSAGE, PRODUCT_VAT_RATE_MESSAGE, Packaging, PackagingId, Product, ProductToSell,
+    RecipeToSell, Sale, SaleDescription, SaleField, SaleId, SaleOutcome, YIELD_IN_PIECES_MESSAGE,
+    not_packing_message, not_sold_message, unknown_product_message,
 };
 pub use domain::vat_rate::{MissingVatRate, VatRateOnAChannel};
 pub use domain::venue::{
