@@ -84,6 +84,7 @@ async fn ac1_the_seven_charges_of_the_mockup_read_on_1_december_make_1035_euros_
                 "amount": format!("100,00{EURO}"),
                 "value": "100,00",
                 "period": "month",
+                "label": format!("100,00{EURO} par mois"),
                 "perMonth": format!("100,00{EURO}"),
                 "held": "depuis le 1er nov. 2026",
                 "standing": "current",
@@ -95,6 +96,7 @@ async fn ac1_the_seven_charges_of_the_mockup_read_on_1_december_make_1035_euros_
                 "amount": format!("90,00{EURO}"),
                 "value": "90,00",
                 "period": "month",
+                "label": format!("90,00{EURO} par mois"),
                 "perMonth": format!("90,00{EURO}"),
                 "held": "du 1er sept. au 31 oct.",
                 "standing": "past",
@@ -132,6 +134,7 @@ async fn ac2_a_charge_sent_as_typed_answers_what_the_screen_shows_next_and_its_c
     let maintenance = charge(&created, "Entretien des machines");
     assert_eq!(maintenance.per_month, format!("35,00{EURO}"));
     assert_eq!(maintenance.said, format!("420,00{EURO} par an"));
+    assert_eq!(maintenance.amounts[0].label, format!("420,00{EURO} par an"));
     assert_eq!(maintenance.amounts[0].held, "depuis le 1er d\u{E9}c. 2026");
     assert_eq!(created.total_said, format!("1{NARROW}070{EURO} par mois"));
     assert_eq!(

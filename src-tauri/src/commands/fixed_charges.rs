@@ -104,6 +104,11 @@ fn shown_charge(charge: &profitability::FixedCharge, today: &CalendarDay) -> Sho
             amount: shown_amount(amount.amount()),
             value: shown_amount_value(amount.amount()),
             period: amount.period().into(),
+            label: format!(
+                "{} {}",
+                shown_amount(amount.amount()),
+                period_said(amount.period())
+            ),
             per_month: shown_amount(&amount.per_month()),
             held: held_said(&from, until.as_ref(), today),
             standing: standing_of(&from, until.as_ref(), today),

@@ -9,35 +9,53 @@ import {
   Figure,
   HandIcon,
   type Icon,
+  Inspector,
   Line,
   Lines,
   Panel,
   RowTone,
   Section,
   SectionHeader,
+  Split,
   Text,
   TextSize,
   TextTone,
 } from "@comptoir/ui";
 import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ShownVenue, ShownWorkSettings } from "../api/bindings.ts";
+import type {
+  ShownFixedCharges,
+  ShownVenue,
+  ShownWorkSettings,
+  ShownWorkshopHourlyCost,
+} from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
 import { useAskedListing } from "../listing/asked-listing.ts";
 import { ListingFailure } from "../listing/listing-failure.tsx";
+import { useReadAfterARemoval } from "../removal/pending-removal.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ProfitabilityEntry, useProfitabilityInTheSidebar } from "./profitability-entries.tsx";
+import { FixedCharges } from "./fixed-charges.tsx";
 import { VenueFields } from "./venue-fields.tsx";
 import { WorkSettingSheet } from "./work-setting-sheet.tsx";
 import { PRODUCTION_HOURS, TARGET_HOURLY_RATE, type WorkSettingOf } from "./work-settings.ts";
+import { WorkshopHourlyCost } from "./workshop-hourly-cost.tsx";
 import "./venue.css";
 
-/** The venue and its work as the core answered them, read together. */
-type VenueRead = { readonly venue: ShownVenue; readonly work: ShownWorkSettings };
+/** The venue, its work and its fixed charges as the core answered them, read together. */
+type VenueRead = {
+  readonly venue: ShownVenue;
+  readonly work: ShownWorkSettings;
+  readonly charges: ShownFixedCharges;
+};
 
 async function readTheVenue(): Promise<VenueRead> {
-  const [venue, work] = await Promise.all([desktopApi.readVenue(), desktopApi.readWorkSettings()]);
-  return { venue, work };
+  const [venue, work, charges] = await Promise.all([
+    desktopApi.readVenue(),
+    desktopApi.readWorkSettings(),
+    desktopApi.listFixedCharges(),
+  ]);
+  return { venue, work, charges };
 }
 
 const RATE_BADGE = { colour: BadgeColour.Rose, icon: HandIcon } as const;
@@ -208,39 +226,60 @@ function TheProductionHours({
 }
 
 /**
- * The venue and its work as read, each write's answer shown from then on; read again once the
- * database changed or the window takes the focus back.
+ * The venue, its work and its charges as read, each write's answer shown from then on, the hourly
+ * cost of the workshop that of the last answer that carries it; read again once the database
+ * changed, the window takes the focus back, or a charge deleted is sent.
  */
 function useTheVenue() {
   const asked = useAskedListing(readTheVenue);
+  useReadAfterARemoval(asked.readAgain);
   const [venue, setVenue] = useState<ShownVenue | undefined>(undefined);
   const [work, setWork] = useState<ShownWorkSettings | undefined>(undefined);
+  const [charges, setCharges] = useState<ShownFixedCharges | undefined>(undefined);
+  const [workshop, setWorkshop] = useState<ShownWorkshopHourlyCost | undefined>(undefined);
   useEffect(() => {
     if (asked.listed !== undefined) {
       setVenue(asked.listed.venue);
       setWork(asked.listed.work);
+      setCharges(asked.listed.charges);
+      setWorkshop(asked.listed.charges.workshopHourlyCost);
     }
   }, [asked.listed]);
-  return { asked, venue, work, setVenue, setWork };
+  const workAnswered = (answered: ShownWorkSettings): void => {
+    setWork(answered);
+    setWorkshop(answered.workshopHourlyCost);
+  };
+  const chargesAnswered = (answered: ShownFixedCharges): void => {
+    setCharges(answered);
+    setWorkshop(answered.workshopHourlyCost);
+  };
+  return { asked, venue, work, charges, workshop, setVenue, workAnswered, chargesAnswered };
 }
 
 /**
  * Établissement, the second entry of Rentabilité (`Etablissement`): its toolbar, then the venue,
  * its name, its time zone and its VAT, each saved when it changes; the work, the target hourly
  * rate; and the production hours, each the value of today with its history and its sentence, and
- * its sheet that changes it from a date. Every figure and sentence of them is the core's.
+ * its sheet that changes it from a date; beside them, its inspector, the hourly cost of the
+ * workshop and the fixed charges. Every figure and sentence of them is the core's.
  */
 export function VenueScreen(): ReactElement {
   const { t } = useTranslation();
   useProfitabilityInTheSidebar(ProfitabilityEntry.Venue);
-  const { asked, venue, work, setVenue, setWork } = useTheVenue();
+  const { asked, venue, work, charges, workshop, setVenue, workAnswered, chargesAnswered } =
+    useTheVenue();
   const toolbar = (
     <ScreenToolbar
       title={t("profitability.entries.venue.title")}
       subtitle={t("profitability.venue.subtitle")}
     />
   );
-  if (venue === undefined || work === undefined) {
+  if (
+    venue === undefined ||
+    work === undefined ||
+    charges === undefined ||
+    workshop === undefined
+  ) {
     return (
       <>
         {toolbar}
@@ -258,16 +297,24 @@ export function VenueScreen(): ReactElement {
   return (
     <>
       {toolbar}
-      <Content>
-        <Section>
-          <SectionHeader title={t("profitability.venue.theVenue")} />
-          <Panel>
-            <VenueFields venue={venue} onChanged={setVenue} />
-          </Panel>
-        </Section>
-        <TheWork work={work} onAnswered={setWork} />
-        <TheProductionHours work={work} onAnswered={setWork} />
-      </Content>
+      <Split>
+        <Content>
+          <Section>
+            <SectionHeader title={t("profitability.venue.theVenue")} />
+            <Panel>
+              <VenueFields venue={venue} onChanged={setVenue} />
+            </Panel>
+          </Section>
+          <TheWork work={work} onAnswered={workAnswered} />
+          <TheProductionHours work={work} onAnswered={workAnswered} />
+        </Content>
+        <Inspector label={t("profitability.venue.inspector")}>
+          <div className="venue-inspector">
+            <WorkshopHourlyCost cost={workshop} />
+            <FixedCharges charges={charges} onAnswered={chargesAnswered} />
+          </div>
+        </Inspector>
+      </Split>
     </>
   );
 }
