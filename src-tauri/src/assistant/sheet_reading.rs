@@ -188,15 +188,26 @@ pub fn question_of(names: &NamesKnown) -> String {
          empty written when the step has none. working: the time of work by hand or of a mixing \
          done while watching. resting: a time the dough waits: a rise (pousse), a rest in the cold \
          (au frais, au froid), a proof in a proofer (étuve) when it is a rest; a rest is never an \
-         appliance. appliance: name: the appliance a time runs on, with a capital, among those of \
-         a pastry shop (Pétrin, Batteur, Four, Four ventilé, Étuve, Cuiseur), empty when none; \
-         time: its time. A time the sheet does not write is 0, never guessed.\n\
+         appliance. appliance: name: the appliance a time runs on: when the sheet names it or the \
+         step clearly runs on it, one of the known appliances below written as it is; else the \
+         name the sheet gives, with a capital (\"four à sole\" gives \"Four à sole\"); empty when \
+         none. time: its time. A time the sheet does not write is 0, never guessed.\n\
          Write an empty text for any part the sheet does not give. Never invent a quantity.\n\
-         Known articles: {}\nKnown recipes: {}\nKnown categories: {}",
-        names.articles.join(" | "),
-        names.recipes.join(" | "),
-        names.categories.join(" | ")
+         Known articles: {}\nKnown recipes: {}\nKnown categories: {}\nKnown appliances: {}",
+        listed(&names.articles),
+        listed(&names.recipes),
+        listed(&names.categories),
+        listed(&names.appliances)
     )
+}
+
+/// The names of a kind as the question lists them, `none` when there is none.
+fn listed(names: &[String]) -> String {
+    if names.is_empty() {
+        "none".to_string()
+    } else {
+        names.join(" | ")
+    }
 }
 
 #[derive(Deserialize)]

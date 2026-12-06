@@ -44,6 +44,27 @@ export type KeptLine = {
   readonly isLeft: boolean;
 };
 
+/** An appliance of the venue a step uses: its identifier and its name. */
+export type ApplianceChosen = { readonly id: string; readonly name: string };
+
+/**
+ * A step of the draft as the person keeps it: what was read, and the appliance of the venue the
+ * person chose for a name the venue does not have; none while the name is kept as it was read.
+ */
+export type KeptStep = {
+  readonly read: DraftStep;
+  readonly chosen: ApplianceChosen | null;
+};
+
+/**
+ * Whether the step names an appliance the venue does not have, which the screen marks "aucun
+ * appareil de ce nom" while no appliance is chosen for it, and whose name opens the menu that
+ * links it.
+ */
+export function namesAnUnknownAppliance(step: DraftStep): boolean {
+  return step.appliance !== null && step.appliance.applianceId === null;
+}
+
 /**
  * What the select of the category holds for the new category the reading proposed, which no
  * identifier names yet.
@@ -58,6 +79,7 @@ export type KeptDraft = TypedYield & {
   readonly name: string;
   readonly categoryId: string | null;
   readonly lines: readonly KeptLine[];
+  readonly steps: readonly KeptStep[];
 };
 
 /** What the select of the category holds for the category the reading proposed. */
@@ -107,6 +129,7 @@ export function keptOf(draft: RecipeDraft, firstNoun: string): KeptDraft {
       unit: unitOf(line),
       isLeft: false,
     })),
+    steps: draft.steps.map((step) => ({ read: step, chosen: null })),
   };
 }
 
@@ -167,14 +190,29 @@ function keptContentOf(line: KeptLine): DraftLineKept | undefined {
   }
 }
 
-function stepOf(step: DraftStep): DraftStepCreation {
+/**
+ * The appliance of a step sent: the one the person chose, or the one of the venue the reading
+ * named, by its identifier; else the name read, which the recipe keeps without an appliance.
+ */
+function applianceOf({ read, chosen }: KeptStep): Partial<DraftStepCreation> {
+  const { appliance } = read;
+  if (appliance === null) {
+    return {};
+  }
+  const time = String(appliance.minutes);
+  const id = chosen?.id ?? appliance.applianceId;
+  return id === null
+    ? { appliance: appliance.name, applianceTime: time }
+    : { applianceId: id, applianceTime: time };
+}
+
+function stepOf(step: KeptStep): DraftStepCreation {
+  const { read } = step;
   return {
-    text: step.text,
-    ...(step.workingMinutes === null ? {} : { workingTime: String(step.workingMinutes) }),
-    ...(step.appliance === null
-      ? {}
-      : { appliance: step.appliance.name, applianceTime: String(step.appliance.minutes) }),
-    ...(step.restingMinutes === null ? {} : { restingTime: String(step.restingMinutes) }),
+    text: read.text,
+    ...(read.workingMinutes === null ? {} : { workingTime: String(read.workingMinutes) }),
+    ...applianceOf(step),
+    ...(read.restingMinutes === null ? {} : { restingTime: String(read.restingMinutes) }),
   };
 }
 
@@ -198,7 +236,7 @@ function categoryOf(
  */
 export function creationOf(
   draft: KeptDraft,
-  read: Pick<RecipeDraft, "steps" | "category">,
+  read: Pick<RecipeDraft, "category">,
 ): { readonly creation: DraftCreation; readonly sentLines: readonly number[] } {
   const lines: DraftLineCreation[] = [];
   const sentLines: number[] = [];
@@ -222,7 +260,7 @@ export function creationOf(
       ...(draft.unit === PIECE ? { yieldNoun: draft.noun } : {}),
       ...categoryOf(draft, read.category),
       lines,
-      steps: read.steps.map(stepOf),
+      steps: draft.steps.map(stepOf),
     },
     sentLines,
   };

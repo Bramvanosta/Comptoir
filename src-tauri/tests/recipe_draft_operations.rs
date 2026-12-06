@@ -9,6 +9,7 @@ mod costs_support;
 use comptoir_journal::testing::at_once;
 use comptoir_kernel::{Quantity, Unit};
 use comptoir_lib::commands::draft_of_a_sheet_inner;
+use comptoir_profitability::testing::an_appliance;
 use comptoir_purchasing::ArticleType;
 use comptoir_purchasing::testing::an_article;
 use comptoir_recipes::testing::{a_category, a_recipe};
@@ -280,6 +281,7 @@ fn ac4_the_yield_and_the_times_are_read_and_a_time_unread_is_left_empty() {
     );
     let none = json!({
         "textReadShown": null,
+        "readShown": null,
         "workingMinutes": null,
         "workingShown": null,
         "restingMinutes": null,
@@ -303,7 +305,7 @@ fn ac4_the_yield_and_the_times_are_read_and_a_time_unread_is_left_empty() {
             ),
             with(
                 "Cuire.",
-                json!({ "appliance": { "name": "Four ventilé", "minutes": 45, "timeShown": "45 min" } })
+                json!({ "appliance": { "name": "Four ventilé", "applianceId": null, "minutes": 45, "timeShown": "45 min" } })
             ),
             with("Laisser reposer.", json!({})),
         ])
@@ -379,7 +381,7 @@ fn recette_rc5_entries_11_12_and_19_a_rise_is_a_rest_at_its_upper_bound_and_a_kn
     assert_eq!(draft["steps"][0]["appliance"], Value::Null);
     assert_eq!(
         draft["steps"][1]["appliance"],
-        json!({ "name": "Pétrin", "minutes": 12, "timeShown": "12 min" })
+        json!({ "name": "Pétrin", "applianceId": null, "minutes": 12, "timeShown": "12 min" })
     );
     assert_eq!(draft["steps"][1]["restingMinutes"], Value::Null);
 }
@@ -396,5 +398,90 @@ fn recette_rc5_entry_16_a_category_proposed_is_the_stations_by_its_folded_name_o
     assert_eq!(
         new["category"],
         json!({ "kind": "new", "name": "Viennoiseries" })
+    );
+}
+
+const CONVECTION_OVEN: u128 = 0x401;
+const MIXER: u128 = 0x402;
+
+/// The fictional brioche of CPT-11.11, read on a venue whose appliances are "Four ventilé" and
+/// "Batteur mélangeur": its kneading read on "batteur melangeur", its baking on "Four à sole".
+#[test]
+fn cpt_11_11_ac1_and_ac2_a_step_names_the_appliance_of_the_venue_by_its_identifier_or_a_name_alone()
+{
+    let station = Kept::default()
+        .holding_appliance(
+            an_appliance()
+                .with_id(example_id(CONVECTION_OVEN).into())
+                .named("Four ventilé")
+                .build(),
+        )
+        .holding_appliance(
+            an_appliance()
+                .with_id(example_id(MIXER).into())
+                .named("Batteur mélangeur")
+                .build(),
+        )
+        .on("2026-12-06");
+    let sheet = SheetAsRead {
+        steps: vec![
+            StepAsRead {
+                text: ReadAndProposed::proposing(
+                    "petrir 5 min + sel",
+                    "Pétrir 5 min, puis ajouter le sel.",
+                ),
+                appliance: Some(ApplianceAsRead {
+                    name: "batteur melangeur".to_string(),
+                    time: time("5 min", 5).expect("a time"),
+                }),
+                ..StepAsRead::default()
+            },
+            StepAsRead {
+                appliance: Some(ApplianceAsRead {
+                    name: "Four ventilé".to_string(),
+                    time: time("20 min", 20).expect("a time"),
+                }),
+                ..step("Cuire 20 min.")
+            },
+            StepAsRead {
+                text: ReadAndProposed::proposing(
+                    "cuire 20 min four à sole 180",
+                    "Cuire 20 min à 180 °C.",
+                ),
+                appliance: Some(ApplianceAsRead {
+                    name: "four à sole".to_string(),
+                    time: time("20 min", 20).expect("a time"),
+                }),
+                ..StepAsRead::default()
+            },
+        ],
+        ..the_brioche("Biscuits")
+    };
+
+    let draft = at_once(draft_of_a_sheet_inner(&station.ports(), &sheet)).expect("a draft");
+    let draft = serde_json::to_value(draft).expect("JSON");
+
+    let mixer = example_id(MIXER).to_string();
+    let oven = example_id(CONVECTION_OVEN).to_string();
+    assert_eq!(
+        draft["steps"][0]["appliance"],
+        json!({ "name": "Batteur mélangeur", "applianceId": mixer, "minutes": 5, "timeShown": "5 min" })
+    );
+    assert_eq!(
+        draft["steps"][0]["readShown"],
+        "Lu «\u{202F}petrir 5 min + sel\u{202F}», au batteur mélangeur de l'établissement"
+    );
+    assert_eq!(draft["steps"][1]["appliance"]["applianceId"], json!(oven));
+    assert_eq!(
+        draft["steps"][1]["readShown"],
+        "Au four ventilé de l'établissement"
+    );
+    assert_eq!(
+        draft["steps"][2]["appliance"],
+        json!({ "name": "Four à sole", "applianceId": null, "minutes": 20, "timeShown": "20 min" })
+    );
+    assert_eq!(
+        draft["steps"][2]["readShown"],
+        "Lu «\u{202F}cuire 20 min four à sole 180\u{202F}»"
     );
 }

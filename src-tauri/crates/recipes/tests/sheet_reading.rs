@@ -45,6 +45,7 @@ fn ac2_the_sheet_read_is_answered_and_the_reading_is_given_the_photo_and_the_nam
         articles: vec!["Farine T55".to_string()],
         recipes: vec!["Crème citron".to_string()],
         categories: vec!["Biscuits".to_string()],
+        appliances: vec!["Four ventilé".to_string()],
     };
 
     let read = at_once(read_recipe_sheet(&reading, JPEG, &names));

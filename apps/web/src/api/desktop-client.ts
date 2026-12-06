@@ -5,6 +5,7 @@ import {
   type AppearanceSetting,
   type ApplianceChange,
   type ApplianceCreation,
+  type ApplianceEnergyCheck,
   type ApplianceRenaming,
   type AppliancesOnTheirPage,
   type Article,
@@ -69,6 +70,7 @@ import {
   type ScreenAction,
   type SearchResults,
   type ShownAppliance,
+  type ShownApplianceEnergy,
   type ShownArticles,
   type ShownFixedCharges,
   type ShownFullCost,
@@ -527,6 +529,11 @@ export const desktopApi = {
    */
   readAppliancesPage: (): Promise<AppliancesOnTheirPage> =>
     answered(() => commands.readAppliancesPage()),
+  /** The appliances of the venue, in the order of their names, their power written. */
+  listAppliances: (): Promise<ShownAppliance[]> => answered(() => commands.listAppliances()),
+  /** The energy of a step for an appliance not yet created, as typed; writes nothing. */
+  checkApplianceEnergy: (check: ApplianceEnergyCheck): Promise<ShownApplianceEnergy> =>
+    answered(() => commands.checkApplianceEnergy(check)),
   /** Creates an appliance, as typed, linking the steps of its name; answers it. */
   createAppliance: (creation: ApplianceCreation): Promise<ShownAppliance> =>
     answered(() => commands.createAppliance(creation)),

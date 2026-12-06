@@ -8,11 +8,12 @@
 mod support;
 
 use comptoir_journal::testing::InMemoryFailure;
-use comptoir_journal::{ActorKind, ChangeAction, Entries, FieldChange, RecordedEntry};
+use comptoir_journal::{ActorKind, ChangeAction, Entries, FieldChange, RecordedEntry, Source};
 use comptoir_lib::commands::{
-    create_appliance_inner, link_name_to_appliance_inner, list_appliances_inner,
-    rename_appliance_inner,
+    DraftCreationPorts, create_appliance_inner, create_recipe_from_draft_inner,
+    link_name_to_appliance_inner, list_appliances_inner, rename_appliance_inner,
 };
+use comptoir_lib::recipes::IngredientsOfPurchasing;
 use comptoir_lib::venue::StepsNamingAnAppliance;
 use comptoir_profitability::Appliance;
 use comptoir_profitability::testing::InMemoryVenueSettings;
@@ -327,4 +328,58 @@ async fn ac2_an_appliance_renamed_four_a_sole_is_used_by_every_step_of_that_name
         ]
     );
     assert_eq!(appliance_of(&heated).1, json!(hob.to_string()));
+}
+
+/// The brioche of CPT-11.11 read from a photo (an example), its three bakings on the appliance
+/// chosen in the menu, on the appliance created from the draft, and on a name kept without an
+/// appliance.
+#[tokio::test]
+async fn cpt_11_11_ac3_a_draft_creates_its_steps_on_the_appliance_chosen_or_created_or_on_the_name_kept()
+ {
+    let station = RecipesAndVenueOnSqlite::at(FIRST_OF_DECEMBER).await;
+    let oven = station.appliance(FOUR_VENTILE, "6 kW", "60 %").await;
+    let deck = station.appliance(FOUR_A_SOLE, "9 kW", "100 %").await;
+    let journaled: Vec<_> = station.latest_entries(1).await.iter().map(said).collect();
+    let (actor, kind, id, action, _) = &journaled[0];
+    assert_eq!(
+        (*actor, kind.as_str(), id.as_str(), *action),
+        (
+            ActorKind::Person,
+            "appliance",
+            deck.to_string().as_str(),
+            ChangeAction::Created
+        ),
+        "the appliance created from the draft, journaled"
+    );
+    let draft = json!({
+        "name": "Brioche",
+        "yield": { "value": "2", "unit": "piece" },
+        "yieldNoun": "moules",
+        "lines": [],
+        "steps": [
+            { "text": "Cuire 20 min.", "applianceId": oven, "applianceTime": "20" },
+            { "text": "Cuire encore 20 min.", "applianceId": deck, "applianceTime": "20" },
+            { "text": "Cuire enfin 20 min.", "appliance": "Four \u{E0} bois", "applianceTime": "20" },
+        ],
+    });
+    let unit = station.recipes.unit_from(Source::Photo);
+    let ports = DraftCreationPorts {
+        unit: &unit,
+        ingredients: &IngredientsOfPurchasing,
+        ids: station.recipes.ids(),
+        actor: station.recipes.actor(),
+    };
+
+    let created = create_recipe_from_draft_inner(&ports, arguments(draft))
+        .await
+        .unwrap_or_else(|e| panic!("the brioche: {e:?}"));
+
+    assert_eq!(
+        appliances_read(&station, created.id.parse().expect("an identifier")).await,
+        [
+            (json!(FOUR_VENTILE), json!(oven.to_string())),
+            (json!(FOUR_A_SOLE), json!(deck.to_string())),
+            (json!("Four \u{E0} bois"), Value::Null),
+        ]
+    );
 }

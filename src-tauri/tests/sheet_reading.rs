@@ -127,6 +127,7 @@ fn names() -> NamesKnown {
         articles: vec!["Farine T55".to_string(), "Sucre semoule".to_string()],
         recipes: vec!["Crème citron".to_string()],
         categories: vec!["Biscuits".to_string(), "Tartes".to_string()],
+        appliances: vec!["Four ventilé".to_string(), "Batteur mélangeur".to_string()],
     }
 }
 
@@ -267,7 +268,7 @@ fn recette_rc5_entries_11_12_and_13_the_schema_sorts_the_times_of_a_step_and_pro
         json!(["name", "time"])
     );
     for asked in [
-        "Pétrin, Batteur, Four, Four ventilé, Étuve",
+        "one of the known appliances below written as it is",
         "a rest is never an appliance",
         "a range is its upper bound (\"1h à 1h15\" is 75)",
         "in the infinitive or the imperative",
@@ -286,6 +287,57 @@ fn recette_rc5_entry_16_the_schema_proposes_a_category_among_the_known_ones_or_a
         json!(["proposed", "isNew"])
     );
     assert!(question_of(&names()).contains("Known categories: Biscuits | Tartes"));
+}
+
+#[tokio::test]
+async fn cpt_11_11_ac1_the_reading_is_told_the_names_of_the_appliances_of_the_venue_and_nothing_else()
+ {
+    let answer = json!({
+        "shows": "recipe",
+        "name": { "written": "Brioche", "proposed": "Brioche" },
+        "yield": "",
+        "category": { "proposed": "", "isNew": false },
+        "lines": [],
+        "steps": [],
+    });
+    let (base, request) = played(200, message(&answer)).await;
+    let reading = reading_on(&base, InMemoryKeyStore::holding(KEY));
+
+    reading
+        .read_sheet(JPEG, &names())
+        .await
+        .expect("a sheet read");
+
+    let request = request.await.expect("the request");
+    let body: serde_json::Value =
+        serde_json::from_str(&request[request.find("\r\n\r\n").expect("a body") + 4..])
+            .expect("a JSON body");
+    let question = body["messages"][0]["content"][1]["text"]
+        .as_str()
+        .expect("a question");
+    assert!(
+        question.ends_with("\nKnown appliances: Four ventilé | Batteur mélangeur"),
+        "{question}"
+    );
+    // Their names alone: the appliances are named once, and nothing of their power nor their use.
+    assert_eq!(
+        question.matches("Batteur mélangeur").count(),
+        1,
+        "{question}"
+    );
+    for never in ["kW", "%"] {
+        assert!(!question.contains(never), "{never}: {question}");
+    }
+}
+
+#[test]
+fn cpt_11_11_ac4_a_venue_without_an_appliance_is_said_to_have_none() {
+    let question = question_of(&NamesKnown {
+        appliances: Vec::new(),
+        ..names()
+    });
+
+    assert!(question.ends_with("\nKnown appliances: none"), "{question}");
 }
 
 #[tokio::test]

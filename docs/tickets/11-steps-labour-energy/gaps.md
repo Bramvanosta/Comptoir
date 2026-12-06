@@ -45,3 +45,47 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Followed: As G-12.4-4 follows: no status card (P-13), the pill of Activité with the requests to validate in M3, the spacing of Prune A's tokens. The "4" beside Appareils is shown, from the core.
 - Mockup: assets/11.6/mockup-appliances-default-light-1280.png
 - Built: evidence/11.6/appliances-default-light-1280.png
+
+## CPT-11.11, the appliances of the venue in the reading of a photo
+
+### G-11.11-1
+- Ticket: CPT-11.11
+- Gap: The mockups draw the steps and the category without a mark; the draft keeps the sparkles before every value the reading proposed in the place of what the sheet writes, the category's included, and "Lu « … »" in italics under each component.
+- Followed: Mark what the reading interpreted and keep what was read in sight, as G-rc5-10 and G-25.23-4 follow; the line of a step says the appliance of the venue the reading named under it, as drawn.
+- Mockup: assets/11.11/mockup-photo-appliances-light-1280.png
+- Built: evidence/11.11/recipe-photo-appliances-light-1280.png
+
+### G-11.11-2
+- Ticket: CPT-11.11
+- Gap: The draft has the three fields of the yield and an ✕ at the end of each component, which the mockups do not draw, so the steps stand 70 points lower and the buttons of the sheet are under its edge, the sheet scrolling inside.
+- Followed: As G-25.23-5, G-25.23-6 and G-25.23-7 follow: three fields as in the sheet of a new recipe, the ✕ of the flow of CPT-24.9, the scroll accepted.
+- Mockup: assets/11.11/mockup-photo-appliances-light-1280.png
+- Built: evidence/11.11/recipe-photo-appliances-light-1280.png
+
+### G-11.11-3
+- Ticket: CPT-11.11
+- Gap: The photo is the example sheet of the component tests, a cake on lined paper, where the mockups draw the brioche handwritten; "Changer de photo" is a text button where the mockups draw it outlined.
+- Followed: The photo of the tests stands for any photo, as in CPT-25.23; the read draft, its components and its steps are those of the mockups. The button is the draft's of CPT-25.23.
+- Mockup: assets/11.11/mockup-photo-appliances-light-1280.png
+- Built: evidence/11.11/recipe-photo-appliances-light-1280.png
+
+### G-11.11-4
+- Ticket: CPT-11.11
+- Gap: The menu lists the appliances in the order of their names, "Batteur mélangeur" first and highlighted, where the mockup puts "Four ventilé" first; it opens above "Four à sole 20 min" with its end on the end of the name, where the mockup draws it 46 points further right; the name open shows the pressed ground of a text trigger, where the mockup draws a ring of 2 points inside.
+- Followed: The order of the names, as G-11.6-1 follows for the same menu on Appareils, and the menu of `packages/ui` placed and drawn as every menu of the application, as G-11.6-4 follows.
+- Mockup: assets/11.11/mockup-photo-appliance-link-light-1280.png
+- Built: evidence/11.11/recipe-photo-appliance-link-light-1280.png
+
+### G-11.11-5
+- Ticket: CPT-11.11
+- Gap: The sentence "Les appareils lus sont ceux de l'établissement…" shows only while a step names an appliance the venue does not have; the mockups draw it in that state alone.
+- Followed: Say it only when it explains a mark on the screen, so that a draft whose appliances are all the venue's says nothing of it.
+- Mockup: assets/11.11/mockup-photo-appliances-light-1280.png
+- Built: evidence/11.11/recipe-photo-appliances-light-1280.png
+
+### G-11.11-6
+- Ticket: CPT-11.11
+- Gap: Behind the sheet, the sidebar shows no name of the venue, no status card and no pill on Activité, the toolbar holds "Main d'oeuvre" where the mockup holds "Marge sur Salon de thé", and the counts are those of the stage.
+- Followed: The frame of the stage behind the sheet, as G-11.6-5 follows; none of it belongs to this ticket.
+- Mockup: assets/11.11/mockup-photo-appliances-light-1280.png
+- Built: evidence/11.11/recipe-photo-appliances-light-1280.png

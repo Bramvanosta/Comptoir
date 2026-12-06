@@ -17,7 +17,6 @@ import {
   IconButton,
   InlineField,
   iconOfKey,
-  Line,
   Lines,
   List,
   ListFormRow,
@@ -28,9 +27,11 @@ import {
   Select,
   SheetActions,
   SheetPart,
-  SparklesIcon,
   Tag,
   TagTone,
+  Text,
+  TextSize,
+  TextTone,
   TriangleAlertIcon,
   XIcon,
 } from "@comptoir/ui";
@@ -45,7 +46,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate } from "react-router";
-import type { Category, DraftStep, ErrorDto, RecipeDraft } from "../api/bindings.ts";
+import type { Category, ErrorDto, RecipeDraft } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { TYPE_SHOWN } from "../purchasing/article-types.ts";
@@ -64,12 +65,19 @@ import {
   isToReview,
   type KeptDraft,
   type KeptLine,
+  type KeptStep,
   keptOf,
   lineChosen,
   NEW_CATEGORY,
   placeOf,
   toReviewLeft,
 } from "./draft-kept.ts";
+import {
+  DraftStepLine,
+  InterpretedMark,
+  namesAnyUnknownAppliance,
+  useAppliances,
+} from "./draft-step.tsx";
 import "./recipe-draft.css";
 
 /** Why the creation was refused: on a field of the recipe, on a field of a line, or for the form. */
@@ -138,23 +146,6 @@ function refusalOf(t: TFunction, error: ErrorDto, sentLines: readonly number[]):
         ),
       };
   }
-}
-
-/**
- * The mark of what the reading proposed in the place of what the sheet writes: the sparkles,
- * named "Interprété par l'IA" for assistive technology. A value taken as written has none.
- */
-function InterpretedMark(): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <span
-      className="draft-interpreted"
-      role="img"
-      aria-label={t("recipes.photo.draft.interpreted")}
-    >
-      <SparklesIcon />
-    </span>
-  );
 }
 
 /** What is said under a field whose value the reading proposed: the mark, then what was read. */
@@ -415,43 +406,6 @@ function DraftLineRow({ line, categories, refused, onChange }: DraftLineProps): 
 }
 
 /**
- * A step of the draft, its text and its times as the core wrote them, or that it has none: the
- * mark before a text the reading proposed, and what was read under it.
- */
-function DraftStepLine({ step }: { readonly step: DraftStep }): ReactElement {
-  const { t } = useTranslation();
-  const times = [
-    step.workingShown === null ? null : t("recipes.steps.working", { time: step.workingShown }),
-    step.restingShown === null ? null : t("recipes.steps.resting", { time: step.restingShown }),
-    step.appliance === null
-      ? null
-      : t("recipes.steps.appliance", {
-          name: step.appliance.name,
-          time: step.appliance.timeShown,
-        }),
-  ].filter((time) => time !== null);
-  const label =
-    step.textReadShown === null ? (
-      step.text
-    ) : (
-      <>
-        <InterpretedMark /> {step.text}
-      </>
-    );
-  return (
-    <Line
-      label={label}
-      {...(step.textReadShown === null ? {} : { detail: step.textReadShown })}
-      value={
-        times.length === 0
-          ? t("recipes.photo.draft.noTime")
-          : times.join(t("recipes.photo.draft.timesSeparator"))
-      }
-    />
-  );
-}
-
-/**
  * The options of the category: none, the categories of the station, and the one the reading
  * proposed when it is not among them yet: a new one, or one of the station before they are read.
  */
@@ -522,6 +476,8 @@ export function RecipeDraftForm({
   const isUnderWay = useRef(false);
   const left = toReviewLeft(kept);
   const leftShown = draft.toReviewLeftShown[left] ?? null;
+  const isAnApplianceUnknown = namesAnyUnknownAppliance(kept.steps);
+  const { appliances, readAgain } = useAppliances(isAnApplianceUnknown);
 
   async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -545,6 +501,13 @@ export function RecipeDraftForm({
         ? { form: t("recipes.creation.unreachable") }
         : refusalOf(t, created.failure, sentLines),
     );
+  }
+
+  function stepChanged(index: number, step: KeptStep): void {
+    setKept((before) => ({
+      ...before,
+      steps: before.steps.map((one, at) => (at === index ? step : one)),
+    }));
   }
 
   function lineChanged(index: number, line: KeptLine): void {
@@ -650,19 +613,30 @@ export function RecipeDraftForm({
                 ))}
               </List>
             </section>
-            {draft.steps.length === 0 ? null : (
+            {kept.steps.length === 0 ? null : (
               <section aria-labelledby="draft-steps">
                 <h3 id="draft-steps" className="ui-label draft-part">
-                  {t("recipes.photo.draft.steps", { count: draft.steps.length })}
+                  {t("recipes.photo.draft.steps", { count: kept.steps.length })}
                 </h3>
                 <Lines>
-                  {draft.steps.map((step, index) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: the steps of a draft never move
-                    <DraftStepLine key={index} step={step} />
+                  {kept.steps.map((step, index) => (
+                    <DraftStepLine
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the steps of a draft never move
+                      key={index}
+                      step={step}
+                      appliances={appliances}
+                      onChange={(changed) => stepChanged(index, changed)}
+                      onApplianceCreated={readAgain}
+                    />
                   ))}
                 </Lines>
               </section>
             )}
+            {isAnApplianceUnknown ? (
+              <Text tone={TextTone.Muted} size={TextSize.Small}>
+                {t("recipes.photo.draft.appliancesSaid")}
+              </Text>
+            ) : null}
             {refusal.form === undefined ? null : (
               <p className="draft-refusal" role="alert">
                 {refusal.form}

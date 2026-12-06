@@ -162,6 +162,21 @@ export const catalog = {
         // Between the times of a step, a time of work and one of an appliance.
         timesSeparator: ", ",
         noTime: "Aucun temps",
+        // The appliance of a step the venue does not have (CPT-11.11), and the menu its name opens.
+        noApplianceOfThatName: "aucun appareil de ce nom",
+        applianceOfTheStep: "Appareil de l'étape\u202f: {{appliance}}",
+        createAppliance: "Créer l'appareil «\u202f{{name}}\u202f»…",
+        keepName: "Garder «\u202f{{name}}\u202f» sans appareil",
+        appliancesSaid:
+          "Les appareils lus sont ceux de l'établissement. Un nom qu'il n'a pas reste sur l'étape\u202f: son énergie ne sera pas comptée tant qu'il n'est relié à aucun appareil.",
+        // The popover that creates the appliance of a name read, its power and its utilisation.
+        applianceCreation: {
+          title: "Créer l'appareil «\u202f{{name}}\u202f»",
+          none: "Aucun appareil de ce nom",
+          cancel: "Annuler",
+          create: "Créer",
+          creating: "Création en cours…",
+        },
         // The unit after the quantity of a line, as the mockup writes it.
         unit: {
           gram: "g",
