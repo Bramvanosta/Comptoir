@@ -47,6 +47,8 @@ export const catalog = {
     badge: "Icône\u202f: {{name}}",
     search: "Chercher une icône",
     grid: "Icônes",
+    // The bar under the grid, the icon of each group of the catalogue, which goes to it.
+    groups: "Groupes d'icônes",
     nothingFound: "Aucune icône ne correspond.",
   },
   // The banner a removal shows until it is sent, which brings the thing back (CPT-07.12).

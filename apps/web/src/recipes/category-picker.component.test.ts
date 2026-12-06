@@ -1056,17 +1056,6 @@ test("Recette rc.5, entries 21 and 22: the categories are the rows of a menu, an
   page,
 }) => {
   await openTheTart(page, "category-catalogue");
-  answerCommand(page, {
-    command: "searchIcons",
-    arguments: [""],
-    answer: {
-      icons: [
-        { key: "tartelette", name: "Tartelette" },
-        { key: "the", name: "Thé" },
-        { key: "brioche", name: "Brioche" },
-      ],
-    },
-  });
 
   await openThePopover(page, "Tartes et flans");
   // A row of 24, as a menu's, in the blue of the system under the pointer.
@@ -1084,10 +1073,38 @@ test("Recette rc.5, entries 21 and 22: the categories are the rows of a menu, an
   const icons = popover(page).getByRole("group", { name: "Icône" }).getByRole("radio");
   await expect(icons).toHaveCount(7);
   const every = popover(page).getByRole("button", { name: "Toutes les icônes" });
+  // Recette rc.6: "…" is a cell of the row as an icon is, its points centred in it.
+  const [cell, button, points, icon] = await Promise.all([
+    boxOf(popover(page).locator(".category-creation-option[data-every]")),
+    boxOf(every),
+    boxOf(every.locator("svg")),
+    boxOf(popover(page).locator(".category-creation-icon").first()),
+  ]);
+  const middle = ({
+    x,
+    y,
+    width,
+    height,
+  }: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }) => [x + width / 2, y + height / 2];
+  expect([button.width, button.height]).toEqual([icon.width, icon.height]);
+  expect(middle(button)).toEqual(middle(cell));
+  for (const [axis, value] of middle(points).entries()) {
+    expect(Math.abs(value - (middle(button)[axis] ?? 0))).toBeLessThanOrEqual(0.5);
+  }
   await every.click();
   const ofTheCatalogue = page.getByRole("dialog", { name: "Toutes les icônes" });
   const catalogue = ofTheCatalogue.getByRole("listbox", { name: "Icônes" });
-  await expect(catalogue.getByRole("option")).toHaveCount(3);
+  // Recette rc.6: the whole catalogue by its groups, as the popover of a recipe's icon.
+  await expect(catalogue.getByRole("group")).toHaveCount(9);
+  await expect(catalogue.getByRole("option")).toHaveCount(177);
+  await expect(
+    ofTheCatalogue.getByRole("toolbar", { name: "Groupes d'icônes" }).getByRole("button"),
+  ).toHaveCount(9);
   await expect(ofTheCatalogue.getByRole("combobox", { name: "Chercher une icône" })).toBeFocused();
   // Its own popover, beside the one of the category, which stays open.
   expect(await popover(page).locator("[role=listbox]").count()).toBe(0);
@@ -1095,10 +1112,11 @@ test("Recette rc.5, entries 21 and 22: the categories are the rows of a menu, an
   await keepScreen(page);
 
   // An icon of the catalogue chosen: first of the row and chosen, the catalogue closed.
-  await catalogue.getByRole("option", { name: "Thé" }).click();
+  await ofTheCatalogue.getByRole("button", { name: "Thé et boissons" }).click();
+  await catalogue.getByRole("option", { name: "Thé en feuilles" }).click();
   await expect(ofTheCatalogue).toHaveCount(0);
   await expect(popover(page)).toBeVisible();
-  await expect(icons.first()).toHaveAccessibleName("Thé");
+  await expect(icons.first()).toHaveAccessibleName("Thé en feuilles");
   await expect(icons.first()).toBeChecked();
   await expect(icons).toHaveCount(7);
   await expect(every).toBeFocused();

@@ -1,11 +1,6 @@
-/* The popover of the badge of a recipe or an article: its title, as a popover on the material of
-   the menu says it, then the field and the compact grid of the catalogue, nine to a row, as wide
-   as the popover of the category, never wider than the room the popover has. */
-.icon-picker-title {
-  margin: 0;
-  font-weight: 600;
-}
-
+/* The popover of the badge of a recipe or an article: the field and the compact grid of the
+   catalogue, nine to a row, as wide as the popover of the category, never wider than the room the
+   popover has. */
 .icon-picker-grid {
   width: 330px;
   max-width: 100%;
