@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from "react";
+import { type ReactElement, type ReactNode, useId } from "react";
 
 /** What a rate says by its colour: above the target, near it, below it; none says nothing more. */
 export const RateTone = { Plain: "plain", Good: "good", Warn: "warn", Bad: "bad" } as const;
@@ -57,6 +57,75 @@ export function MarginBar({
       preserveAspectRatio="none"
     >
       <rect x={0} y={0} width={drawn} height={6} rx={3} ry={3} />
+    </svg>
+  );
+}
+
+/**
+ * The colour of a part of a full cost, on its `CostStack` and on the swatch of its `Line`: the
+ * material, the labour, the energy, the share of the workshop, or what a cost misses.
+ */
+export const Swatch = {
+  Material: "seg-1",
+  Labour: "seg-2",
+  Energy: "seg-3",
+  Workshop: "seg-4",
+  Warn: "warn",
+} as const;
+export type Swatch = (typeof Swatch)[keyof typeof Swatch];
+
+/** A part of a `CostStack`, where the core draws it on a bar of 100, numbers of SVG: "21.36". */
+export type StackedPart = {
+  readonly drawnStart: string;
+  readonly drawnWidth: string;
+  readonly swatch: Swatch;
+};
+
+export type CostStackProps = {
+  readonly parts: readonly StackedPart[];
+  /** What the stack says to assistive technology, the shares as the core says them. */
+  readonly label: string;
+};
+
+/** The gap between two parts of a stack, in points. */
+const GAP_OF_A_STACK = 2;
+
+/**
+ * Prune A's `CostStack`: the parts of a full cost side by side, each in its colour, 2 points
+ * between two, the ends round; always followed by `Lines` with the same swatches, which say the
+ * figures. Drawn as SVG, whose widths are attributes: the policy of the page refuses a style. The
+ * gaps are cut by a mask at the start of every part but the first.
+ */
+export function CostStack({ parts, label }: CostStackProps): ReactElement {
+  const gaps = `ui-cost-stack-gaps-${useId().replaceAll(":", "")}`;
+  return (
+    <svg className="ui-cost-stack" role="img" aria-label={label}>
+      <defs>
+        <mask id={gaps}>
+          <rect width="100%" height="100%" fill="white" />
+          {parts.slice(1).map(({ drawnStart }) => (
+            <rect
+              key={drawnStart}
+              x={`${drawnStart}%`}
+              width={GAP_OF_A_STACK}
+              height="100%"
+              transform={`translate(${-GAP_OF_A_STACK / 2} 0)`}
+              fill="black"
+            />
+          ))}
+        </mask>
+      </defs>
+      <g mask={`url(#${gaps})`}>
+        {parts.map(({ drawnStart, drawnWidth, swatch }) => (
+          <rect
+            key={`${swatch}-${drawnStart}`}
+            x={`${drawnStart}%`}
+            width={`${drawnWidth}%`}
+            height="100%"
+            data-swatch={swatch}
+          />
+        ))}
+      </g>
     </svg>
   );
 }

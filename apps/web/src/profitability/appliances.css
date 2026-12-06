@@ -9,6 +9,12 @@
   align-items: center;
 }
 
+/* The name the cost of a recipe asked to link, once it took the focus. */
+.appliance-name:focus {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .appliance-name > .ui-row-text > b {
   font-size: var(--body-size);
 }

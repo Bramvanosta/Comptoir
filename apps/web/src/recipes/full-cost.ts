@@ -1,0 +1,57 @@
+import { useEffect, useRef, useState } from "react";
+import type * as Bindings from "../api/bindings.ts";
+import { desktopApi } from "../api/desktop-client.ts";
+import { useDataChanged } from "../data/data-changed.ts";
+import { useStationPreferences } from "../profitability/station-preferences.tsx";
+
+/**
+ * The full cost of a recipe as its inspector shows it (CPT-14.3), every figure and sentence
+ * written by the core: the cost with its parts and what it misses, and the totals of the times of
+ * its steps with what they cost.
+ */
+export type FullCostShown = {
+  readonly cost: Bindings.ShownFullCost;
+  readonly times: readonly Bindings.ShownTimeOfTheSteps[];
+};
+
+/**
+ * The full cost of the recipe of the identifier given, with the labour the station prefers: two
+ * calls, the cost and the costs of the steps, asked once the preferences are read, then again each
+ * time the labour changes, what the page holds changes (`revision`, what the core last answered of
+ * the components and the steps, written as one text), or the database changes, a setting of the
+ * venue for one. A read for an earlier change that arrives after a later one is dropped; one that
+ * fails keeps what was shown and says it is stale.
+ */
+export function useFullCost(id: string, revision: string) {
+  const labour = useStationPreferences()?.preferences?.labour;
+  const [shown, setShown] = useState<FullCostShown | undefined>(undefined);
+  const [isStale, setIsStale] = useState(false);
+  const [changes, setChanges] = useState(0);
+  const reads = useRef(0);
+
+  useDataChanged(() => setChanges((count) => count + 1));
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a revision or a change of the database is what asks again.
+  useEffect(() => {
+    if (labour === undefined) {
+      return;
+    }
+    reads.current += 1;
+    const read = reads.current;
+    Promise.all([desktopApi.readFullCost(id, labour), desktopApi.readStepCosts(id, labour)]).then(
+      ([cost, steps]) => {
+        if (read === reads.current) {
+          setShown({ cost, times: steps.times });
+          setIsStale(false);
+        }
+      },
+      () => {
+        if (read === reads.current) {
+          setIsStale(true);
+        }
+      },
+    );
+  }, [id, labour, revision, changes]);
+
+  return { shown, isStale };
+}

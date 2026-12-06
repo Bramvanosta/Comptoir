@@ -383,6 +383,11 @@
   background: var(--surface);
 }
 
+.ui-inspector:focus {
+  outline: var(--focus-ring);
+  outline-offset: calc(var(--focus-ring-offset) * -1);
+}
+
 /* On paper, the screen alone: neither the sidebar, nor the toolbar, nor the inspector, and no
    margin but the page's. */
 @media print {

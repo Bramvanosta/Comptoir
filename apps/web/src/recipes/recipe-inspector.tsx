@@ -2,9 +2,13 @@ import {
   Button,
   ButtonSize,
   Callout,
+  CostStack,
   Figure,
   Inspector,
   Line,
+  Lines,
+  SectionHeader,
+  Swatch,
   Text,
   TextSize,
   TextTone,
@@ -12,100 +16,171 @@ import {
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, useNavigate } from "react-router";
-import type { DatedPriceOnItsPage } from "../api/bindings.ts";
+import type {
+  CauseAction,
+  DatedPriceOnItsPage,
+  FullCostPartKind,
+  ShownCause,
+  ShownFullCost,
+  ShownFullCostPart,
+  ShownTimeOfTheSteps,
+} from "../api/bindings.ts";
+import { NAME_TO_LINK } from "../profitability/name-to-link.ts";
 import { Path } from "../routes/paths.ts";
-import type { RecipeShown } from "./recipe-page.ts";
+import type { FullCostShown } from "./full-cost.ts";
 
-type Cost = RecipeShown["cost"];
-type Missing = Cost["missing"][number];
-type Part = Cost["parts"][number];
-
-/** How many colours the parts of the bar take in turn: the tokens `--seg-1` to `--seg-4`. */
-const COLOURS_OF_THE_BAR = 4;
-
-/**
- * The bar of what each component weighs in the cost, one part per priced line, where the core
- * draws it; named for assistive technology by the shares as the core says them. Drawn as SVG,
- * whose widths are attributes: the policy of the page refuses a style.
- */
-function CostBar({
-  parts,
-  sharesShown,
-}: {
-  readonly parts: readonly Part[];
-  readonly sharesShown: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <svg
-      className="recipe-cost-bar"
-      role="img"
-      aria-label={t("recipes.page.cost.bar", { shares: sharesShown })}
-      viewBox="0 0 100 10"
-      preserveAspectRatio="none"
-    >
-      {parts.map(({ componentId, share }, place) => (
-        <rect
-          key={componentId ?? "others"}
-          x={share.drawnStart}
-          y={0}
-          width={share.drawnWidth}
-          height={10}
-          data-part={(place % COLOURS_OF_THE_BAR) + 1}
-        />
-      ))}
-    </svg>
-  );
-}
+/** The colour of each part of a full cost, on its stack and on its line. */
+const SWATCH_OF: Readonly<Record<FullCostPartKind, Swatch>> = {
+  material: Swatch.Material,
+  labour: Swatch.Labour,
+  energy: Swatch.Energy,
+  workshop: Swatch.Workshop,
+};
 
 /**
- * Each article the cost misses, a line of its own: its name, what the core says of it, the
- * reason and the nested recipes it is in, and "Donner un prix", which opens it in Articles.
+ * Where the button of a cause leads: the article in Articles, Appareils on the name a step holds,
+ * Appareils for the price of the kWh, Établissement for a setting of the work.
  */
-function MissingArticles({ missing }: { readonly missing: readonly Missing[] }): ReactElement {
-  const { t } = useTranslation();
+function useOpenTheCause(): (action: CauseAction) => void {
   const navigate = useNavigate();
-  return (
-    <ul className="recipe-cost-missing" aria-label={t("recipes.page.cost.missing")}>
-      {missing.map((item) => (
-        <li key={`${item.article.id}-${item.saidShown}`}>
-          <Line label={item.article.name} detail={item.saidShown}>
-            <Button
-              size={ButtonSize.Small}
-              aria-label={t("recipes.page.cost.givePriceTo", { name: item.article.name })}
-              onClick={() => void navigate(generatePath(Path.Article, { id: item.article.id }))}
-            >
-              {t("recipes.page.cost.givePrice")}
-            </Button>
-          </Line>
-        </li>
-      ))}
-    </ul>
-  );
+  return (action) => {
+    switch (action.kind) {
+      case "give_price":
+        void navigate(generatePath(Path.Article, { id: action.articleId }));
+        return;
+      case "link":
+        void navigate(Path.Appliances, { state: NAME_TO_LINK(action.name) });
+        return;
+      case "type_setting":
+        void navigate(action.setting === "kwh_price" ? Path.Appliances : Path.Venue);
+        return;
+      default:
+        return;
+    }
+  };
 }
 
-/**
- * The cost per unit at the head of the inspector: the figure, large; or, when it is incomplete,
- * the callout of what it is at least, the reason under it, then each article it misses.
- */
-function PerUnit({ cost }: { readonly cost: Cost }): ReactElement {
+/** The button of the line of a cause, named with what it acts on; none for a cause without one. */
+function ButtonOfTheCause({ cause }: { readonly cause: ShownCause }): ReactElement | null {
   const { t } = useTranslation();
-  if (cost.atLeastShown === null) {
-    return <Figure value={cost.perUnitShown} unit={cost.perShown} />;
+  const open = useOpenTheCause();
+  const { action } = cause;
+  const said =
+    action.kind === "give_price"
+      ? {
+          text: t("recipes.page.cost.givePrice"),
+          name: t("recipes.page.cost.givePriceTo", { name: cause.labelShown }),
+        }
+      : action.kind === "link"
+        ? {
+            text: t("recipes.page.cost.link"),
+            name: t("recipes.page.cost.linkName", { name: action.name }),
+          }
+        : action.kind === "type_setting"
+          ? {
+              text: t("recipes.page.cost.typeSetting"),
+              name: t("recipes.page.cost.typeSettingNamed", { name: cause.labelShown }),
+            }
+          : undefined;
+  if (said === undefined) {
+    return null;
   }
   return (
+    <Button size={ButtonSize.Small} aria-label={said.name} onClick={() => open(action)}>
+      {said.text}
+    </Button>
+  );
+}
+
+/** Each part of a full cost, a line with its swatch, its detail and its value per unit. */
+function PartLines({
+  parts,
+  isIncomplete,
+}: {
+  readonly parts: readonly ShownFullCostPart[];
+  readonly isIncomplete: boolean;
+}): ReactElement {
+  return (
     <>
-      <Callout
-        title={
-          <span className="recipe-cost-at-least">
-            {cost.atLeastShown} {cost.perUnitShown} {cost.perShown}
-          </span>
-        }
-      >
-        <p>{t("recipes.page.cost.incompleteExplanation")}</p>
-      </Callout>
-      <MissingArticles missing={cost.missing} />
+      {parts.map((part) => (
+        <Line
+          key={part.part}
+          swatch={isIncomplete && part.isIncomplete ? Swatch.Warn : SWATCH_OF[part.part]}
+          label={part.labelShown}
+          detail={part.detailShown}
+          value={part.valueShown}
+          isStruck={!part.isCounted}
+        />
+      ))}
     </>
+  );
+}
+
+/**
+ * A complete cost: the figure per unit of the yield, the batch "avant les coûts de chaque canal",
+ * the stack of its parts where the core draws them, each part on its line, then the total.
+ */
+function CompleteCost({ cost }: { readonly cost: ShownFullCost }): ReactElement {
+  const stacked = cost.parts.flatMap(({ part, share }) =>
+    share === null
+      ? []
+      : [{ drawnStart: share.drawnStart, drawnWidth: share.drawnWidth, swatch: SWATCH_OF[part] }],
+  );
+  return (
+    <>
+      <Figure value={cost.amountShown} unit={cost.perShown} />
+      <p className="recipe-inspector-text">{cost.batchSaid}</p>
+      <div className="recipe-cost-stack">
+        <CostStack parts={stacked} label={cost.sharesShown} />
+      </div>
+      <Lines>
+        <PartLines parts={cost.parts} isIncomplete={false} />
+        <Line label={cost.totalLabelShown} value={cost.amountShown} isTotal />
+      </Lines>
+    </>
+  );
+}
+
+/**
+ * An incomplete cost: the callout of what it is at least and why, each cause a line with its
+ * button; then, in a section of their own, the parts already counted and the total at least.
+ */
+function IncompleteCost({ cost }: { readonly cost: ShownFullCost }): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Callout title={cost.atLeastSaid ?? cost.costShown}>
+        <p>{cost.incompleteSaid}</p>
+      </Callout>
+      <section className="recipe-cost-causes" aria-label={t("recipes.page.cost.missing")}>
+        <Lines>
+          {cost.causes.map((cause) => (
+            <Line
+              key={`${cause.labelShown}-${cause.detailShown}`}
+              swatch={Swatch.Warn}
+              label={cause.labelShown}
+              detail={cause.detailShown}
+            >
+              <ButtonOfTheCause cause={cause} />
+            </Line>
+          ))}
+        </Lines>
+      </section>
+    </>
+  );
+}
+
+/** The parts an incomplete cost already counts, and its total at least. */
+function CountedParts({ cost }: { readonly cost: ShownFullCost }): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <section className="recipe-inspector-section" aria-label={t("recipes.page.cost.counted")}>
+      <SectionHeader title={t("recipes.page.cost.counted")} />
+      <Lines>
+        <PartLines parts={cost.parts} isIncomplete />
+        <Line label={cost.totalLabelShown} value={cost.amountShown} isTotal />
+      </Lines>
+    </section>
   );
 }
 
@@ -164,76 +239,85 @@ function OldPrices({
   );
 }
 
-/** The totals of the times of the steps, as the core writes them, or that no step has a time. */
-function Times({ totals }: { readonly totals: string | null }): ReactElement {
+/** The totals of the times of the steps and what they cost, as the core writes them, or none. */
+function Times({ times }: { readonly times: readonly ShownTimeOfTheSteps[] }): ReactElement {
   const { t } = useTranslation();
   return (
-    <section className="recipe-inspector-part" aria-labelledby="times-heading">
-      <h2 id="times-heading" className="recipe-inspector-heading">
-        {t("recipes.page.cost.times")}
-      </h2>
-      <Text tone={TextTone.Muted}>{totals ?? t("recipes.page.cost.noTime")}</Text>
+    <section className="recipe-inspector-section" aria-label={t("recipes.page.cost.times")}>
+      <SectionHeader title={t("recipes.page.cost.times")} />
+      {times.length === 0 ? (
+        <Text tone={TextTone.Muted}>{t("recipes.page.cost.noTime")}</Text>
+      ) : (
+        <Lines>
+          {times.map((time) => (
+            <Line
+              key={time.labelShown}
+              label={time.labelShown}
+              detail={time.detailShown}
+              value={time.valueShown}
+            />
+          ))}
+        </Lines>
+      )}
     </section>
   );
 }
 
 /**
- * The inspector of the page (CPT-25.17), its version of M1: "Coût matière", per unit of the yield
- * as a figure and for the batch, an at least in a callout when it is incomplete, with each article
- * it misses; the bar of what each component weighs, and its legend with the amount of each; then
- * "Les temps", the totals of the times of the steps as the core writes them.
+ * The inspector of the page (CPT-14.3): "Coût de revient complet", per unit of the yield as a
+ * figure, the batch before the costs of each channel, the stack of its four parts and each on its
+ * line, labour struck through when it is left out; or, when it is incomplete, the callout of what
+ * it is at least with each cause and its button, then "Ce qui est déjà compté". Then the prices
+ * grown old, and "Les temps", each total with what it costs. Nothing of the cost until the core
+ * answered it.
  */
 export function RecipeInspector({
-  shown,
+  fullCost,
   isCostStale,
-  stepTotals,
   oldPrices = [],
   oldAfter,
 }: {
-  readonly shown: RecipeShown;
+  readonly fullCost: FullCostShown | undefined;
   readonly isCostStale: boolean;
-  /** The totals of the times of the steps, read again with the steps. */
-  readonly stepTotals: string | null;
   /** The prices the cost is costed at that grew old, none when none did. */
   readonly oldPrices?: readonly DatedPriceOnItsPage[];
   /** The days after which a price grows old, as the station sets them. */
   readonly oldAfter: number;
 }): ReactElement {
   const { t } = useTranslation();
-  const { cost } = shown;
-  const { parts } = cost;
+  const cost = fullCost?.cost;
+  const isLabourLeftOut = cost?.labour === "left_out";
+  const title =
+    cost?.isIncomplete === true
+      ? t("recipes.page.cost.incompleteTitle")
+      : t("recipes.page.cost.title");
+  const meta =
+    cost?.isIncomplete === true
+      ? t(
+          isLabourLeftOut
+            ? "recipes.page.cost.incompleteWithoutLabour"
+            : "recipes.page.cost.incomplete",
+        )
+      : isLabourLeftOut
+        ? t("recipes.page.cost.withoutLabour")
+        : undefined;
   return (
-    <Inspector label={t("recipes.page.inspector")}>
-      <section className="recipe-cost" aria-labelledby="cost-heading">
-        <h2 id="cost-heading" className="recipe-inspector-heading">
-          {t("recipes.page.cost.title")}
-          {cost.isIncomplete ? <small> {t("recipes.page.cost.incomplete")}</small> : null}
-        </h2>
-        <PerUnit cost={cost} />
-        <Text size={TextSize.Small} tone={TextTone.Muted}>
-          {t("recipes.page.cost.batch", { amount: cost.totalShown })}
-        </Text>
-        {parts.length === 0 ? null : (
-          <>
-            <CostBar parts={parts} sharesShown={cost.sharesShown} />
-            <ul className="recipe-cost-legend" aria-label={t("recipes.page.cost.legend")}>
-              {parts.map(({ componentId, name, costShown }, place) => (
-                <li key={componentId ?? "others"}>
-                  <b data-part={(place % COLOURS_OF_THE_BAR) + 1} />
-                  <span>{name}</span>
-                  <span className="recipe-cost-amount">{costShown}</span>
-                </li>
-              ))}
-            </ul>
-          </>
+    <Inspector label={t("recipes.page.inspector")} isFocusable>
+      <section className="recipe-cost" aria-label={title}>
+        <SectionHeader title={title} meta={meta} />
+        {cost === undefined ? null : cost.isIncomplete ? (
+          <IncompleteCost cost={cost} />
+        ) : (
+          <CompleteCost cost={cost} />
         )}
         {/* There before a failure, so that what it then says is announced. */}
         <p className="recipe-page-refusal" role="status">
           {isCostStale ? t("recipes.page.costStale") : ""}
         </p>
       </section>
+      {cost?.isIncomplete === true ? <CountedParts cost={cost} /> : null}
       {oldPrices.length === 0 ? null : <OldPrices prices={oldPrices} days={oldAfter} />}
-      <Times totals={stepTotals} />
+      {fullCost === undefined ? null : <Times times={fullCost.times} />}
     </Inspector>
   );
 }

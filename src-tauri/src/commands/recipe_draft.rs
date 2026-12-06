@@ -350,7 +350,10 @@ fn said_under(read: Option<&str>, appliance: Option<&DraftAppliance>) -> Option<
 
 /// A text with its first letter changed: small inside a sentence (`batteur mélangeur`), or a
 /// capital at its start (`Au batteur mélangeur`).
-fn with_its_first_letter<C: Iterator<Item = char>>(text: &str, changed: fn(char) -> C) -> String {
+pub(super) fn with_its_first_letter<C: Iterator<Item = char>>(
+    text: &str,
+    changed: fn(char) -> C,
+) -> String {
     let mut characters = text.chars();
     characters.next().map_or_else(String::new, |first| {
         changed(first).collect::<String>() + characters.as_str()

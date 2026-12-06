@@ -89,6 +89,7 @@ import {
   type StepMove,
   type StepOnItsPage,
   type StepsLinked,
+  type StepCostsOnItsPage,
   type StepsOnItsPage,
   type Supplier,
   type SupplierChange,
@@ -651,6 +652,9 @@ export const desktopApi = {
   /** The full cost of one recipe as its panel shows it, with labour or without it. */
   readFullCost: (id: string, labour: Labour): Promise<ShownFullCost> =>
     answered(() => commands.readFullCost(id, labour)),
+  /** What the steps of one recipe cost, and the totals of their times, with labour or without it. */
+  readStepCosts: (id: string, labour: Labour): Promise<StepCostsOnItsPage> =>
+    answered(() => commands.readStepCosts(id, labour)),
   readRecipeCost: (id: string): Promise<RecipeCostOnItsPage> =>
     answered(() => commands.readRecipeCost(id)),
   /** Every category, in its order. */

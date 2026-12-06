@@ -1,30 +1,54 @@
 import type { Page } from "@playwright/test";
-import type { Category, RecipeCostOnItsPage, RecipeOnItsPage } from "../api/bindings.ts";
+import type {
+  Category,
+  RecipeCostOnItsPage,
+  RecipeOnItsPage,
+  ShownFullCost,
+  StepCostsOnItsPage,
+} from "../api/bindings.ts";
 import { answerCommand, answerEveryCallUnlessAnswered } from "./command-answers.ts";
+import {
+  fullCostOfTheTart,
+  fullCostOfTheTartWithoutLabour,
+  stepCostsOfTheTart,
+} from "./full-costs-of-the-mockup.ts";
 
 /**
- * What the core holds for the page of a recipe, for a test: the recipe and its cost, and the
+ * What the core holds for the page of a recipe, for a test: the recipe and its material cost, the
  * categories, which the picker lists and the badges of the recipe and of the recipes it nests are
- * drawn from.
+ * drawn from, and the full cost of its inspector with labour and without it, with the costs of
+ * its steps, those of the tart of the mockups unless given.
  */
 export type RecipePageHeld = {
   readonly recipe: RecipeOnItsPage;
   readonly cost: RecipeCostOnItsPage;
   readonly categories?: readonly Category[];
+  readonly fullCost?: ShownFullCost;
+  readonly fullCostWithoutLabour?: ShownFullCost;
+  readonly stepCosts?: StepCostsOnItsPage | undefined;
 };
 
 /**
  * Answers the three commands the page of a recipe starts with, from now on: the recipe and its
- * cost, read by the identifier of the recipe, and the categories; the offers of the article of each
+ * cost, read by the identifier of the recipe, and the categories; the full cost of its inspector
+ * with labour and without it, and the costs of its steps; the offers of the article of each
  * line, none unless the test answers them; and the sidebar, which the page
  * reads once it shows, as the core counts the recipe alone: in its category, to complete when its
  * cost is incomplete. A test that wants other counts answers the sidebar after.
  */
 export function answerTheRecipePage(
   page: Page,
-  { recipe, cost, categories = [] }: RecipePageHeld,
+  {
+    recipe,
+    cost,
+    categories = [],
+    fullCost = fullCostOfTheTart(recipe.id),
+    fullCostWithoutLabour = fullCostOfTheTartWithoutLabour(recipe.id),
+    stepCosts,
+  }: RecipePageHeld,
 ): void {
   answerCommand(page, { command: "readRecipe", arguments: [recipe.id], answer: recipe });
+  answerTheFullCost(page, recipe.id, { fullCost, fullCostWithoutLabour, stepCosts });
   // The offers and the variants of the article of each line, read once the line shows: none,
   // unless the test answers them.
   answerEveryCallUnlessAnswered(page, "list_offers_of_article", { offers: [], variants: [] });
@@ -50,4 +74,32 @@ export function answerTheRecipePage(
       profitability: { appliancesShown: "0" },
     },
   });
+}
+
+/**
+ * Answers the full cost of the recipe of the identifier given, with labour and without it, and
+ * the costs of its steps, from now on: those of the tart of the mockups unless given.
+ */
+export function answerTheFullCost(
+  page: Page,
+  id: string,
+  {
+    fullCost = fullCostOfTheTart(id),
+    fullCostWithoutLabour = fullCostOfTheTartWithoutLabour(id),
+    stepCosts,
+  }: Pick<RecipePageHeld, "fullCost" | "fullCostWithoutLabour" | "stepCosts">,
+): void {
+  answerCommand(page, { command: "readFullCost", arguments: [id, "included"], answer: fullCost });
+  answerCommand(page, {
+    command: "readFullCost",
+    arguments: [id, "left_out"],
+    answer: fullCostWithoutLabour,
+  });
+  for (const labour of ["included", "left_out"] as const) {
+    answerCommand(page, {
+      command: "readStepCosts",
+      arguments: [id, labour],
+      answer: stepCosts ?? stepCostsOfTheTart(labour),
+    });
+  }
 }

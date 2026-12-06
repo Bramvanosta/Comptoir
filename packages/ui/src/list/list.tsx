@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode, Ref } from "react";
 import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
 import { ArrowRightIcon, type Icon, PlusIcon, TriangleAlertIcon } from "../icons.tsx";
-import { Kbd } from "../marks/marks.tsx";
+import { Kbd, type Swatch } from "../marks/marks.tsx";
 
 /**
  * The tone of a text of a row or a line: as the rest, missing (`warn`), met (`good`), or of the
@@ -344,6 +344,10 @@ export type LineProps = {
   readonly isTotal?: boolean;
   /** Inside a card, a size smaller. */
   readonly isTight?: boolean;
+  /** The square of the colour of what it counts, before its label: a part of a full cost. */
+  readonly swatch?: Swatch;
+  /** What the total does not count, its label and its value struck through and muted. */
+  readonly isStruck?: boolean;
   /** What goes before the value: a small button. */
   readonly children?: ReactNode;
 };
@@ -358,6 +362,8 @@ export function Line({
   before,
   isTotal = false,
   isTight = false,
+  swatch,
+  isStruck = false,
   children,
 }: LineProps): ReactElement {
   return (
@@ -365,7 +371,9 @@ export function Line({
       className="ui-line"
       data-total={isTotal ? "" : undefined}
       data-tight={isTight ? "" : undefined}
+      data-struck={isStruck ? "" : undefined}
     >
+      {swatch === undefined ? null : <span className="ui-line-swatch" data-swatch={swatch} />}
       <span className="ui-line-label">
         {label}
         {detail === undefined ? null : <small data-tone={toneOf(detailTone)}>{detail}</small>}

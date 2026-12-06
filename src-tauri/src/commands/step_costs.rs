@@ -34,8 +34,8 @@ use super::work_settings::held_said;
 use crate::contract::{
     ApplianceEnergyCheck, ApplianceOnItsPage, AppliancesOnTheirPage, ErrorDto,
     KwhPriceOnTheAppliances, Labour, ShownApplianceEnergy, ShownCostOfAStep,
-    ShownNameWithoutAnAppliance, ShownStepHoldingAName, StepCostOnItsPage, StepCostsOnItsPage,
-    TypedRefusal, UnknownApplianceOfAStep, sentence_of,
+    ShownNameWithoutAnAppliance, ShownStepHoldingAName, ShownTimeOfTheSteps, StepCostOnItsPage,
+    StepCostsOnItsPage, TypedRefusal, UnknownApplianceOfAStep, sentence_of,
 };
 use crate::profitability::{AppliancesById, FullCostsPorts, appliances_of, step_to_cost};
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
@@ -191,6 +191,58 @@ fn heading_of(steps: &[recipes::Step], costs: &CostsOfTheSteps) -> String {
     }
 }
 
+/// What a total of the times that is not counted says.
+const NOT_COUNTED: &str = "non compt\u{E9}";
+
+/// Each total of the steps that is not nothing as "Les temps" of the panel shows it: the working
+/// time with its labour for the batch (`13,33 € la fournée`), `hors du coût` when labour is left
+/// out, or the rate missing; each appliance with its energy (`0,38 € d'énergie`) or the price
+/// missing; the time of the names without an appliance and the resting time, not counted.
+fn times_of(steps: &[recipes::Step], costs: &CostsOfTheSteps) -> Vec<ShownTimeOfTheSteps> {
+    let resting = steps
+        .iter()
+        .filter_map(recipes::Step::resting_time)
+        .fold(Duration::ZERO, |total, time| total.plus(time));
+    let time = |label: &str, detail: String, value: &Duration| ShownTimeOfTheSteps {
+        label_shown: label.to_string(),
+        detail_shown: detail,
+        value_shown: shown_duration(value),
+    };
+    let mut times = Vec::new();
+    if costs.working_time.minutes() > 0 {
+        let detail = match &costs.labour {
+            Some(Ok(amount)) => format!("{} la fourn\u{E9}e", shown_amount(amount)),
+            Some(Err(_)) => RATE_MISSING.to_string(),
+            None => "hors du co\u{FB}t".to_string(),
+        };
+        times.push(time("Travail", detail, &costs.working_time));
+    }
+    for ApplianceUse {
+        appliance,
+        time: used,
+        cost,
+        ..
+    } in &costs.appliances
+    {
+        let detail = match cost {
+            Ok(amount) => format!("{} d'\u{E9}nergie", shown_amount(amount)),
+            Err(_) => PRICE_MISSING.to_string(),
+        };
+        times.push(time(appliance.name().value(), detail, used));
+    }
+    if costs.without_an_appliance.minutes() > 0 {
+        times.push(time(
+            "Appareil inconnu",
+            NOT_COUNTED.to_string(),
+            &costs.without_an_appliance,
+        ));
+    }
+    if resting.minutes() > 0 {
+        times.push(time("Repos", NOT_COUNTED.to_string(), &resting));
+    }
+    times
+}
+
 /// A value of a setting on a day as the domain values it: the value, or the setting missing.
 fn value_of<V: comptoir_profitability::WorkSettingValue>(
     on_a_day: &WorkSettingOnADay<V>,
@@ -272,6 +324,7 @@ where
             .map(|(step, cost)| step_cost_on_its_page(step, cost, known_price))
             .collect(),
         heading: heading_of(&recipe.steps, &costs),
+        times: times_of(&recipe.steps, &costs),
     })
 }
 

@@ -323,6 +323,11 @@ export function Split({ children }: SplitProps): ReactElement {
 export type InspectorProps = {
   /** The name of the column, for assistive technology: "Inspecteur". */
   readonly label: string;
+  /**
+   * Whether the column takes the focus itself, so that the keyboard scrolls it: for a column
+   * whose content may be taller than the window with nothing in it that takes the focus.
+   */
+  readonly isFocusable?: boolean;
   readonly children: ReactNode;
 };
 
@@ -331,9 +336,9 @@ export type InspectorProps = {
  * A region named by its label rather than Prune A's `aside`: it lies in the page's `main`, which a
  * complementary landmark may not.
  */
-export function Inspector({ label, children }: InspectorProps): ReactElement {
+export function Inspector({ label, isFocusable = false, children }: InspectorProps): ReactElement {
   return (
-    <section className="ui-inspector" aria-label={label}>
+    <section className="ui-inspector" aria-label={label} tabIndex={isFocusable ? 0 : undefined}>
       {children}
     </section>
   );

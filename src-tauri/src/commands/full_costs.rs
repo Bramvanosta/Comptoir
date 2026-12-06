@@ -8,16 +8,17 @@ use std::fmt::Display;
 
 use comptoir_kernel::Refusal;
 use comptoir_kernel::{
-    AT_LEAST, Amount, BigInt, Duration, Ratio, Unit, drawn_bar, joined_in_french,
+    AT_LEAST, Amount, BigInt, Duration, Ratio, Unit, drawn_bar, joined_in_french, listed_in_french,
     share_for_drawing, shown_amount, shown_by_reference_unit, shown_duration, shown_percentage,
     shown_quantity, shown_reference_unit, shown_share, shown_unit_price_amount,
 };
 use comptoir_profitability::{
     self as profitability, ApplianceReading, ChannelCostPart, ChannelFullCost,
-    ChannelFullCostCause, ChannelFullCostPorts, CostBeforeTheChannel, CostReadFailure, Energy,
-    FullCost, FullCostCause, FullCostPorts, Margin, MarginPorts, MarginState, MarginTotal, Product,
-    ReadRecipeCostOutcome, RecipeId, SaleOutcome, VatRateOnAChannel, WorkSetting, list_full_costs,
-    read_channels, read_full_cost, read_margins_of_product, read_margins_on_channel,
+    ChannelFullCostCause, ChannelFullCostPorts, CostBeforeTheChannel, CostLine, CostReadFailure,
+    Energy, FullCost, FullCostCause, FullCostPorts, Margin, MarginPorts, MarginState, MarginTotal,
+    MaterialCost, MissingItem, MissingItemReason, Product, ReadRecipeCostOutcome, RecipeId,
+    SaleOutcome, VatRateOnAChannel, WorkSetting, list_full_costs, read_channels, read_full_cost,
+    read_margins_of_product, read_margins_on_channel,
 };
 use comptoir_purchasing::{ArticleReading, OfferReading};
 use comptoir_recipes::{IngredientReading, RecipeReading};
@@ -25,10 +26,12 @@ use uuid::Uuid;
 
 use super::channels::{shown_rate, unknown_channel};
 use super::costs::{missing_on_its_page, reason_said};
+use super::recipe_draft::with_its_first_letter;
 use crate::contract::{
-    DrawnShare, ErrorDto, FullCostPartKind, Labour, MarginStateShown, ProductKind,
-    ShownChannelOfAProduct, ShownFullCost, ShownFullCostPart, ShownMargin, ShownMissing,
-    ShownRateOfATile, ShownRecipeTile, SoldProduct, TileOnAChannel, sentence_of,
+    CauseAction, DrawnShare, ErrorDto, FullCostPartKind, Labour, MarginStateShown, ProductKind,
+    ShownCause, ShownChannelOfAProduct, ShownFullCost, ShownFullCostPart, ShownMargin,
+    ShownMissing, ShownRateOfATile, ShownRecipeTile, SoldProduct, TileOnAChannel,
+    VenueSettingShown, sentence_of,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings};
 
@@ -85,13 +88,17 @@ fn at_least(shown: String, is_incomplete: bool) -> String {
     }
 }
 
-/// A number of minutes, exact, rounded half up to the whole minute, as a time is shown.
+/// The longest working time a duration holds: 30 days.
+const LONGEST_WORKING_TIME: i64 = 43_200;
+
+/// A number of minutes, exact, rounded half up to the whole minute, as a time is shown: a time
+/// under half a minute shows as a minute, one beyond 30 days as 30 days.
 fn whole_minutes(minutes: &Ratio) -> Duration {
     let two = BigInt::from(2);
     let rounded =
         (minutes.numerator() * &two + minutes.denominator()) / (minutes.denominator() * &two);
     let rounded = i64::try_from(&rounded).unwrap_or(i64::MAX);
-    Duration::of_minutes(rounded.max(0), "a working time")
+    Duration::of_minutes(rounded.clamp(1, LONGEST_WORKING_TIME), "a working time")
         .unwrap_or_else(|refusal| panic!("{}", refusal.message))
 }
 
@@ -180,20 +187,285 @@ fn appliances_of(energy: &Energy, names: &mut Vec<String>) {
     }
 }
 
-/// The parts of a full cost as the panel shows them, in their order.
+/// How the line of an ingredient a cost misses asks for its article: pinned on one of its offers,
+/// asking for one of its variants, or neither, costed at the preferred offer of the article.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Asked {
+    Offer,
+    Variant,
+    Article,
+}
+
+/// How the line that misses the item asks for its article, found down the lines of the material
+/// cost by its article and its name, which names its variant: the article's preferred offer when
+/// no line is found.
+fn asked_of(material: &MaterialCost, item: &MissingItem) -> Asked {
+    for line in &material.lines {
+        let asked = match line {
+            CostLine::Ingredient(line)
+                if line.component.article_id == item.article.id
+                    && line.name == item.article.name
+                    && line.line_cost.is_err() =>
+            {
+                if line.component.offer_id.is_some() {
+                    Asked::Offer
+                } else if line.component.variant_id.is_some() {
+                    Asked::Variant
+                } else {
+                    Asked::Article
+                }
+            }
+            CostLine::Ingredient(_) => continue,
+            CostLine::NestedRecipe(nested) => asked_of(&nested.nested_cost, item),
+        };
+        if asked != Asked::Article {
+            return asked;
+        }
+    }
+    Asked::Article
+}
+
+/// Why an article counts for nothing, as a line of the panel says it: the offer chosen without a
+/// price, the variant asked without an offer, an article without an offer, so without a price, or
+/// the reason of the material cost; then the nested recipes that lead to it, as the material cost
+/// says them (`aucun prix (dans Pâte › Crème)`).
+fn article_said(item: &MissingItem, asked: Asked) -> String {
+    let reason = match (&item.reason, asked) {
+        (MissingItemReason::NoPrice, Asked::Offer) => "offre sans prix",
+        (MissingItemReason::NoOffer, Asked::Variant) => "aucune offre",
+        (MissingItemReason::NoOffer, _) => "aucune offre, donc aucun prix",
+        (reason, _) => reason_said(reason),
+    };
+    let said = missing_on_its_page(item).said_shown;
+    let nested = said.strip_prefix(reason_said(&item.reason)).unwrap_or("");
+    format!("{reason}{nested}")
+}
+
+/// What a setting of the venue is on the wire.
+fn setting_shown(setting: WorkSetting) -> VenueSettingShown {
+    match setting {
+        WorkSetting::TargetHourlyRate => VenueSettingShown::TargetHourlyRate,
+        WorkSetting::ProductionHours => VenueSettingShown::ProductionHours,
+        WorkSetting::KwhPrice => VenueSettingShown::KwhPrice,
+    }
+}
+
+/// A cause of the full cost of a recipe as a line of its panel says it, with what its button
+/// leads to: the article by its name and why, to give it a price; the step by the name it holds
+/// quoted and its number, its recipe when it is another, to link the name; the setting by its name,
+/// to type it; no working time, which no button gives.
+fn cause_of(cause: &FullCostCause, cost: &FullCost) -> ShownCause {
+    match cause {
+        FullCostCause::Article(item) => ShownCause {
+            label_shown: item.article.name.clone(),
+            detail_shown: article_said(item, asked_of(&cost.material, item)),
+            action: CauseAction::GivePrice {
+                article_id: item.article.id.to_string(),
+            },
+        },
+        FullCostCause::NoWorkingTime => ShownCause {
+            label_shown: "Temps de travail".to_string(),
+            detail_shown: "aucune \u{E9}tape n'en a".to_string(),
+            action: CauseAction::None,
+        },
+        FullCostCause::NameWithoutAnAppliance { step, .. } => ShownCause {
+            label_shown: format!(
+                "{}, \u{E9}tape {}",
+                listed_in_french(&[&step.name]),
+                step.number
+            ),
+            detail_shown: if step.recipe_id == cost.recipe_id {
+                "appareil inconnu".to_string()
+            } else {
+                format!("appareil inconnu, dans {}", step.recipe_name)
+            },
+            action: CauseAction::Link {
+                name: step.name.clone(),
+            },
+        },
+        FullCostCause::MissingSetting(missing) => ShownCause {
+            label_shown: setting_named(missing.setting).to_string(),
+            detail_shown: SETTING_NOT_TYPED.to_string(),
+            action: CauseAction::TypeSetting {
+                setting: setting_shown(missing.setting),
+            },
+        },
+    }
+}
+
+/// A count at the start of a sentence, in words up to ten (`Deux`), in figures after.
+fn count_at_the_start(count: usize) -> String {
+    const IN_WORDS: [&str; 9] = [
+        "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf", "Dix",
+    ];
+    count
+        .checked_sub(2)
+        .and_then(|place| IN_WORDS.get(place))
+        .map_or_else(|| count.to_string(), |word| (*word).to_string())
+}
+
+/// The sentence of the callout of an incomplete cost: what a setting missing leaves out of every
+/// recipe, why an offer chosen or a variant asked counts for nothing, or how many things are
+/// missing; `None` when nothing is.
+fn incomplete_said(missing: &[FullCostCause], cost: &FullCost) -> Option<String> {
+    let said = match missing {
+        [] => return None,
+        [FullCostCause::MissingSetting(setting)] => match setting.setting {
+            WorkSetting::KwhPrice => {
+                "Le prix du kWh manque : l'\u{E9}nergie de chaque recette n'est pas compt\u{E9}e."
+            }
+            WorkSetting::TargetHourlyRate => {
+                "Le taux horaire cible manque : la main d'oeuvre de chaque recette n'est pas \
+                 compt\u{E9}e."
+            }
+            WorkSetting::ProductionHours => {
+                "Les heures de production manquent : la part de l'atelier de chaque recette n'est \
+                 pas compt\u{E9}e."
+            }
+        }
+        .to_string(),
+        [FullCostCause::Article(item)] => match (&item.reason, asked_of(&cost.material, item)) {
+            (MissingItemReason::NoPrice, Asked::Offer) => {
+                "L'offre choisie n'a pas de prix : le co\u{FB}t ne prend jamais une autre offre \
+                 \u{E0} sa place."
+            }
+            (MissingItemReason::NoOffer, Asked::Variant) => {
+                "La variante demand\u{E9}e n'a aucune offre : le co\u{FB}t ne prend jamais une \
+                 autre variante \u{E0} sa place."
+            }
+            _ => ONE_THING_MISSING,
+        }
+        .to_string(),
+        [_] => ONE_THING_MISSING.to_string(),
+        many => format!(
+            "{} choses manquent pour un co\u{FB}t complet.",
+            count_at_the_start(many.len())
+        ),
+    };
+    Some(said)
+}
+
+/// The sentence of the callout of a cost that misses one thing, which its line names.
+const ONE_THING_MISSING: &str = "Une chose manque pour un co\u{FB}t complet.";
+
+/// The offers chosen and the variants asked on the lines of the recipe itself, said after the
+/// material (`2 offres choisies sur la recette`), `None` when no line chooses one.
+fn chosen_on_the_recipe(material: &MaterialCost) -> Option<String> {
+    let (mut offers, mut variants) = (0_usize, 0_usize);
+    for line in &material.lines {
+        if let CostLine::Ingredient(line) = line {
+            if line.component.offer_id.is_some() {
+                offers += 1;
+            } else if line.component.variant_id.is_some() {
+                variants += 1;
+            }
+        }
+    }
+    let mut parts = Vec::new();
+    match offers {
+        0 => {}
+        1 => parts.push("1 offre choisie".to_string()),
+        _ => parts.push(format!("{offers} offres choisies")),
+    }
+    match variants {
+        0 => {}
+        1 => parts.push("1 variante demand\u{E9}e".to_string()),
+        _ => parts.push(format!("{variants} variantes demand\u{E9}es")),
+    }
+    (!parts.is_empty()).then(|| format!("{} sur la recette", joined_in_french(&parts)))
+}
+
+/// What the material is made of: its batch at the offers kept, or, when it misses an article,
+/// without the articles it misses, each name with a small first letter (`sans purée de
+/// framboise`); then the offers chosen and the variants asked on the recipe.
+fn material_said(material: &MaterialCost) -> String {
+    let head = if material.missing.is_empty() {
+        format!(
+            "{} la fourn\u{E9}e, au prix des offres retenues",
+            shown_amount(&material.total)
+        )
+    } else {
+        let mut names: Vec<String> = Vec::new();
+        for item in &material.missing {
+            let name = with_its_first_letter(&item.article.name, char::to_lowercase);
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        format!("sans {}", joined_in_french(&names))
+    };
+    match chosen_on_the_recipe(material) {
+        Some(chosen) => format!("{head}, {chosen}"),
+        None => head,
+    }
+}
+
+/// What the energy is made of: the price of the kWh missing; or without the steps whose name is
+/// no appliance (`sans l'étape 3, dont l'appareil est inconnu`); or the appliances used, as typed.
+fn energy_said(cost: &FullCost, missing: &[FullCostCause]) -> String {
+    let energy = &cost.energy;
+    if energy.price.is_none() {
+        return "le prix du kWh manque".to_string();
+    }
+    let unknown: Vec<String> = missing
+        .iter()
+        .filter_map(|cause| match cause {
+            FullCostCause::NameWithoutAnAppliance { step, .. } => {
+                Some(if step.recipe_id == cost.recipe_id {
+                    format!("l'\u{E9}tape {}", step.number)
+                } else {
+                    format!("l'\u{E9}tape {} de {}", step.number, step.recipe_name)
+                })
+            }
+            _ => None,
+        })
+        .collect();
+    match unknown.len() {
+        0 => {}
+        1 => {
+            return format!(
+                "sans {}, dont l'appareil est inconnu",
+                joined_in_french(&unknown)
+            );
+        }
+        _ => {
+            return format!(
+                "sans {}, dont les appareils sont inconnus",
+                joined_in_french(&unknown)
+            );
+        }
+    }
+    let mut appliances = Vec::new();
+    appliances_of(&energy.energy, &mut appliances);
+    if appliances.is_empty() {
+        "aucun appareil".to_string()
+    } else {
+        joined_in_french(&appliances)
+    }
+}
+
+/// The parts of a full cost as the panel shows them, in their order. A cost that misses something
+/// says what is already counted: the material known, and the share of the workshop without the
+/// cost of the workshop named.
 fn parts_of(cost: &FullCost, labour: profitability::Labour) -> Vec<ShownFullCostPart> {
     let total = cost.total(labour);
-    let duration = shown_duration(&whole_minutes(&cost.labour.working_time.minutes));
     let no_working_time = cost.labour.working_time.is_none();
+    // Said only of a recipe whose steps have a working time.
+    let duration = if no_working_time {
+        String::new()
+    } else {
+        shown_duration(&whole_minutes(&cost.labour.working_time.minutes))
+    };
     let labour_included = labour == profitability::Labour::Included;
     let per_unit = |amount: &Amount| shown_amount(cost.per_unit_of(amount).amount());
 
     let material = &cost.material;
     let material_incomplete = !material.missing.is_empty();
-    let material_detail = format!(
-        "{} la fourn\u{E9}e, au prix des offres retenues",
-        at_least(shown_amount(&material.total), material_incomplete)
-    );
+    let material_label = if material_incomplete {
+        "Mati\u{E8}re connue"
+    } else {
+        part_named(FullCostPartKind::Material)
+    };
 
     let rate = cost.labour.rate.as_ref();
     let labour_detail = if no_working_time {
@@ -211,22 +483,19 @@ fn parts_of(cost: &FullCost, labour: profitability::Labour) -> Vec<ShownFullCost
     let labour_incomplete = no_working_time || (labour_included && rate.is_none());
 
     let energy = &cost.energy;
-    let mut appliances = Vec::new();
-    appliances_of(&energy.energy, &mut appliances);
-    let energy_detail = if energy.price.is_none() {
-        "le prix du kWh manque".to_string()
-    } else if appliances.is_empty() {
-        "aucun appareil".to_string()
-    } else {
-        joined_in_french(&appliances)
-    };
-
     let workshop = &cost.workshop;
     let workshop_detail = match &workshop.hourly_cost {
-        Ok(hourly) if !no_working_time => format!(
-            "{duration} \u{E0} {} de l'heure, le co\u{FB}t de l'atelier",
-            shown_amount(hourly.per_hour())
-        ),
+        Ok(hourly) if !no_working_time => {
+            let at = format!(
+                "{duration} \u{E0} {} de l'heure",
+                shown_amount(hourly.per_hour())
+            );
+            if total.is_complete() {
+                format!("{at}, le co\u{FB}t de l'atelier")
+            } else {
+                at
+            }
+        }
         Ok(_) => "aucun temps de travail".to_string(),
         Err(_) => "les heures de production manquent".to_string(),
     };
@@ -234,13 +503,15 @@ fn parts_of(cost: &FullCost, labour: profitability::Labour) -> Vec<ShownFullCost
     let rows = [
         (
             FullCostPartKind::Material,
-            material_detail,
+            material_label,
+            material_said(material),
             &material.total,
             true,
             material_incomplete,
         ),
         (
             FullCostPartKind::Labour,
+            part_named(FullCostPartKind::Labour),
             labour_detail,
             &cost.labour.amount,
             labour_included,
@@ -248,13 +519,15 @@ fn parts_of(cost: &FullCost, labour: profitability::Labour) -> Vec<ShownFullCost
         ),
         (
             FullCostPartKind::Energy,
-            energy_detail,
+            part_named(FullCostPartKind::Energy),
+            energy_said(cost, &total.missing),
             &energy.amount,
             true,
             !energy.missing.is_empty(),
         ),
         (
             FullCostPartKind::Workshop,
+            part_named(FullCostPartKind::Workshop),
             workshop_detail,
             &workshop.amount,
             true,
@@ -263,12 +536,12 @@ fn parts_of(cost: &FullCost, labour: profitability::Labour) -> Vec<ShownFullCost
     ];
     let counted: Vec<Ratio> = rows
         .iter()
-        .filter(|row| row.3)
-        .map(|row| row.2.euros().clone())
+        .filter(|row| row.4)
+        .map(|row| row.3.euros().clone())
         .collect();
     let mut drawn = drawn_bar(&counted, total.batch.euros()).map(Vec::into_iter);
     rows.into_iter()
-        .map(|(part, detail, amount, is_counted, is_incomplete)| {
+        .map(|(part, label, detail, amount, is_counted, is_incomplete)| {
             let share = if is_counted {
                 let drawn = drawn.as_mut().and_then(Iterator::next);
                 shown_share(amount.euros(), total.batch.euros())
@@ -283,6 +556,7 @@ fn parts_of(cost: &FullCost, labour: profitability::Labour) -> Vec<ShownFullCost
             };
             ShownFullCostPart {
                 part,
+                label_shown: label.to_string(),
                 detail_shown: detail,
                 value_shown: per_unit(amount),
                 is_counted,
@@ -318,16 +592,33 @@ fn shown_full_cost(cost: &FullCost, labour: Labour) -> ShownFullCost {
         })
         .collect::<Vec<_>>()
         .join(", ");
+    let amount_shown = shown_unit_price_amount(total.per_unit.amount());
+    let per_shown = shown_by_reference_unit(total.per_unit.unit());
+    let batch_shown = at_least(shown_amount(&total.batch), is_incomplete);
+    let yield_shown = shown_quantity(&cost.r#yield);
     ShownFullCost {
         recipe_id: cost.recipe_id.to_string(),
         labour,
-        cost_shown: at_least(
-            shown_unit_price_amount(total.per_unit.amount()),
-            is_incomplete,
+        cost_shown: at_least(amount_shown.clone(), is_incomplete),
+        batch_said: format!(
+            "{batch_shown} la fourn\u{E9}e de {yield_shown}, avant les co\u{FB}ts de chaque canal."
         ),
-        per_shown: shown_by_reference_unit(total.per_unit.unit()),
-        batch_shown: at_least(shown_amount(&total.batch), is_incomplete),
-        yield_shown: shown_quantity(&cost.r#yield),
+        total_label_shown: if is_incomplete {
+            format!("Au moins, {per_shown}")
+        } else {
+            with_its_first_letter(&per_shown, char::to_uppercase)
+        },
+        at_least_said: is_incomplete.then(|| format!("Au moins {amount_shown} {per_shown}")),
+        incomplete_said: incomplete_said(&total.missing, cost),
+        causes: total
+            .missing
+            .iter()
+            .map(|cause| cause_of(cause, cost))
+            .collect(),
+        amount_shown,
+        per_shown,
+        batch_shown,
+        yield_shown,
         is_incomplete,
         parts,
         shares_shown,

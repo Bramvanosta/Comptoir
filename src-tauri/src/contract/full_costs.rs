@@ -37,15 +37,17 @@ pub struct DrawnShare {
     pub drawn_width: String,
 }
 
-/// A part of the full cost as the panel of the recipe shows it: its kind, what it is made of
-/// written (`1 h 12 de travail à 20,00 € de l'heure`), its amount for the reference quantity of the
-/// yield (`2,00 €`), whether the total counts it (labour left out is shown struck through), whether
-/// it misses something (a setting of the venue, a price), and its part of the cost stack, `null`
-/// when it is not counted or the total is nothing.
+/// A part of the full cost as the panel of the recipe shows it: its kind, its label (`Matière`,
+/// `Matière connue` when it misses an article), what it is made of written (`1 h 12 de travail à
+/// 20,00 € de l'heure`), its amount for the reference quantity of the yield (`2,00 €`), whether the
+/// total counts it (labour left out is shown struck through), whether it misses something (a
+/// setting of the venue, a price), and its part of the cost stack, `null` when it is not counted or
+/// the total is nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownFullCostPart {
     pub part: FullCostPartKind,
+    pub label_shown: String,
     pub detail_shown: String,
     pub value_shown: String,
     pub is_counted: bool,
@@ -63,24 +65,75 @@ pub struct ShownMissing {
     pub said_shown: String,
 }
 
+/// A setting of the venue a cost may miss, which the panel opens to type it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum VenueSettingShown {
+    TargetHourlyRate,
+    ProductionHours,
+    KwhPrice,
+}
+
+/// What the line of a cause of an incomplete cost leads to: the article to give a price to, in
+/// Articles; the name a step holds without an appliance, to link in Appareils; the setting of the
+/// venue to type; or nothing, for a recipe without a working time, whose steps are on its page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum CauseAction {
+    GivePrice {
+        #[serde(rename = "articleId")]
+        article_id: String,
+    },
+    Link {
+        name: String,
+    },
+    TypeSetting {
+        setting: VenueSettingShown,
+    },
+    None,
+}
+
+/// A cause of an incomplete full cost as a line of the panel of its recipe says it: what is missing
+/// (`Purée de framboise`, `« Four à sole », étape 3`, `Prix du kWh`), why (`aucune offre, donc aucun
+/// prix`, `offre sans prix`, `appareil inconnu`, `réglage de l'établissement, non saisi`), and what
+/// its button leads to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownCause {
+    pub label_shown: String,
+    pub detail_shown: String,
+    pub action: CauseAction,
+}
+
 /// The full cost of a recipe as the panel of its page shows it, every value written: the cost for
-/// the reference quantity of its yield (`3,74 €`, `au moins 3,70 €` when incomplete) and that
-/// quantity (`par pièce`, `par kg`), the batch (`44,93 €`) and its yield (`12 pièces`), its four
-/// parts with their shares of the cost stack, said in one text for assistive technology (`Matière
-/// 21 %, Main d'oeuvre 53 %, ...`), and what it misses.
+/// the reference quantity of its yield (`3,74 €`, `au moins 3,70 €` when incomplete), the same
+/// without `au moins` (`3,70 €`), and that quantity (`par pièce`, `par kg`), the batch (`44,93 €`)
+/// and its yield (`12 pièces`), said in one sentence (`44,93 € la fournée de 12 pièces, avant les
+/// coûts de chaque canal.`), its four parts with their shares of the cost stack, said in one text
+/// for assistive technology (`Matière 21 %, Main d'oeuvre 53 %, ...`), the label of its total
+/// (`Par pièce`, `Au moins, par pièce`), and what it misses: by its name and why, and as the panel
+/// says it, the title of its callout (`Au moins 3,70 € par pièce`), its sentence (`Le prix du kWh
+/// manque : l'énergie de chaque recette n'est pas comptée.`) and each cause, `null` and none when it
+/// is complete.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownFullCost {
     pub recipe_id: String,
     pub labour: Labour,
     pub cost_shown: String,
+    pub amount_shown: String,
     pub per_shown: String,
     pub batch_shown: String,
     pub yield_shown: String,
+    pub batch_said: String,
     pub is_incomplete: bool,
     pub parts: Vec<ShownFullCostPart>,
     pub shares_shown: String,
+    pub total_label_shown: String,
     pub missing: Vec<ShownMissing>,
+    pub at_least_said: Option<String>,
+    pub incomplete_said: Option<String>,
+    pub causes: Vec<ShownCause>,
 }
 
 /// Where a margin stands against the target of its channel (Q-1009): reached at the target or

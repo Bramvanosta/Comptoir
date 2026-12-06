@@ -13,7 +13,11 @@ import { checkAndKeepScreen, SCREENSHOTS_FOLDER } from "./testing/screen.ts";
 const tileOf = (page: Page, name: string) =>
   page.getByRole("link", { name: new RegExp(`^${name} `, "u") });
 const inspector = (page: Page) => page.getByRole("region", { name: "Inspecteur de la recette" });
-const cost = (page: Page) => inspector(page).getByRole("region", { name: "Coût matière" });
+/** The line of the material in the full cost of the inspector, complete or not (CPT-14.3). */
+const material = (page: Page) =>
+  inspector(page)
+    .locator(".ui-line")
+    .filter({ hasText: /^Matière/u });
 
 test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1: a recipe created with 200 g of butter at 9,40 € per kg and a yield of 10 pieces costs 0,19 € per piece on its page and in the list, every screen accessible and kept", async ({
   page,
@@ -37,7 +41,7 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1: a recipe created with 200 g of butter
   await expect(page.getByRole("button", { name: /par fournée$/u })).toHaveText(
     "10 pièces par fournée",
   );
-  await expect(cost(page).getByText("0,00 € la fournée", { exact: true })).toBeVisible();
+  await expect(material(page)).toContainText(/^Matière0,00\s€ la fournée/u);
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-created" });
 
   await page.getByRole("button", { name: /^Ajouter un article ou une recette/u }).click();
@@ -55,8 +59,8 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1: a recipe created with 200 g of butter
   await expect(
     page.getByRole("textbox", { name: "Quantité de Beurre doux 82 %", exact: true }),
   ).toHaveValue("200");
-  await expect(cost(page).getByText("1,88 € la fournée", { exact: true })).toBeVisible();
-  await expect(cost(page).locator(".ui-figure")).toHaveText("0,19 € par pièce");
+  await expect(material(page)).toContainText(/^Matière1,88\s€ la fournée/u);
+  await expect(material(page).locator(".ui-line-value")).toHaveText(/^0,19\s€$/u);
   // The lines, without the row that adds one, last.
   const lines = page
     .getByRole("list", { name: "Composants" })
