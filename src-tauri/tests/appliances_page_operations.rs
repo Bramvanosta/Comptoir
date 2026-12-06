@@ -36,6 +36,7 @@ fn appliance(name: &str, power: &str, utilisation: &str, uses: &str) -> Value {
         "utilisation": format!("{utilisation}{NBSP}%"),
         "utilisationValue": utilisation,
         "uses": uses,
+        "drawn": utilisation,
     })
 }
 
@@ -52,6 +53,7 @@ fn appliances_of(page: &Value) -> Vec<Value> {
                 .expect("an appliance")
                 .remove("id");
             appliance["uses"] = shown["usesShown"].clone();
+            appliance["drawn"] = shown["utilisationDrawn"].clone();
             appliance
         })
         .collect()
@@ -68,6 +70,7 @@ async fn cpt_11_10_ac4_the_screen_appareils_of_the_example_data_is_written_by_th
         page["subtitle"],
         json!("4 appareils dont l'\u{E9}nergie se compte \u{E0} l'\u{E9}tape")
     );
+    assert_eq!(page["dayShown"], json!("30 nov. 2026"));
     assert_eq!(page["namesCountShown"], json!("1"));
     let entremets = id_of_example("Entremets framboise pistache");
     let names = &page["namesWithoutAnAppliance"];

@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use comptoir_kernel::{
-    CalendarDay, Duration, Ratio, Sign, joined_in_french, listed_in_french, shown_amount,
-    shown_amount_of_a_bill, shown_duration, shown_number,
+    CalendarDay, Duration, Ratio, Sign, joined_in_french, listed_in_french, said_day,
+    share_for_drawing, shown_amount, shown_amount_of_a_bill, shown_duration, shown_number,
 };
 use comptoir_profitability::{
     Appliance, ApplianceId, ApplianceReading, ApplianceUse, CostOfAStep, CostsOfTheSteps, Dated,
@@ -39,6 +39,9 @@ use crate::contract::{
 };
 use crate::profitability::{AppliancesById, FullCostsPorts, appliances_of, step_to_cost};
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
+
+/// The whole of a bar of utilisation, in percent.
+const A_HUNDRED: i32 = 100;
 
 /// The unit a time of a step may be typed with.
 const MINUTES: &str = "min";
@@ -390,6 +393,12 @@ fn kwh_price_on_the_appliances(
     })
 }
 
+/// Where a utilisation in percent, above 0 and 100 at most, is drawn on a bar of 100.
+fn utilisation_drawn(utilisation: &Ratio) -> String {
+    share_for_drawing(utilisation, &Ratio::from(A_HUNDRED))
+        .expect("a hundred is above zero, which has a share")
+}
+
 /// The screen Appareils, today at the venue: the steps that use an appliance, in one read of the
 /// recipes; the appliances, in one read; and the price of the kWh with its history, in one read,
 /// whatever the number of recipes.
@@ -449,6 +458,7 @@ where
             ApplianceOnItsPage {
                 appliance: shown_appliance(appliance),
                 uses_shown: uses_said(steps.recipes_using.get(&id).copied().unwrap_or(0)),
+                utilisation_drawn: utilisation_drawn(appliance.utilisation()),
             }
         })
         .collect();
@@ -480,6 +490,7 @@ where
     };
     Ok(AppliancesOnTheirPage {
         subtitle: subtitle_of(appliances.len()),
+        day_shown: said_day(&price.day),
         names_count_shown: shown_number(
             u64::try_from(names_without_an_appliance.len()).expect("names fit a u64"),
         ),
