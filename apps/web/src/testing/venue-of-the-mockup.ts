@@ -1,16 +1,23 @@
 import type { Page } from "@playwright/test";
 import type {
+  ChargePeriod,
+  HeldStanding,
+  ShownFixedCharge,
+  ShownFixedChargeAmount,
+  ShownFixedCharges,
   ShownHours,
   ShownRate,
   ShownTimeZone,
   ShownVenue,
   ShownWorkSettings,
+  ShownWorkshopHourlyCost,
   Sidebar,
 } from "../api/bindings.ts";
 import { answerCommand } from "./command-answers.ts";
 
-// Examples: the fictional venue of the mockups `Etablissement` and `Rentabilite-taux-date`, its
-// work and its hours on 1 December 2026, as the core writes them (CPT-12.8), and a few time zones.
+// Examples: the fictional venue of the mockups `Etablissement`, `Rentabilite-taux-date` and
+// `Rentabilite-charge-nouvelle`, its work, its hours and its fixed charges on 1 December 2026, as
+// the core writes them (CPT-12.8), and a few time zones.
 
 export const VENUE_NAME = "Pâtisserie exemple";
 
@@ -94,13 +101,154 @@ export const THE_WORK: ShownWorkSettings = {
   },
 };
 
+/** The hourly cost of the workshop of the mockup, 1 035 € of charges a month over 115 h. */
+export const THE_WORKSHOP: ShownWorkshopHourlyCost = THE_WORK.workshopHourlyCost;
+
+/** The hourly cost of the workshop from a total of charges a month, over the 115 h of the mockup. */
+export function workshopOf(total: string, perHour: string): ShownWorkshopHourlyCost {
+  return {
+    ...THE_WORKSHOP,
+    perHour: `${perHour}\u00a0€`,
+    fixedChargesPerMonth: `${total}\u00a0€`,
+    explanation: `${total}\u00a0€ de charges fixes par mois ÷ 115 h de production`,
+  };
+}
+
+/** An amount of a charge, as the core writes it: its amount typed, its period, its days. */
+export function chargeAmount(
+  id: string,
+  {
+    date,
+    day,
+    value,
+    period = "month",
+    perMonth = value,
+    held = `depuis le ${day}`,
+    standing = "current",
+  }: {
+    readonly date: string;
+    readonly day: string;
+    readonly value: string;
+    readonly period?: ChargePeriod;
+    readonly perMonth?: string;
+    readonly held?: string;
+    readonly standing?: HeldStanding;
+  },
+): ShownFixedChargeAmount {
+  const amount = `${value}\u00a0€`;
+  return {
+    id,
+    date,
+    day,
+    amount,
+    value,
+    period,
+    label: `${amount} ${period === "month" ? "par mois" : "par an"}`,
+    perMonth: `${perMonth}\u00a0€`,
+    held,
+    standing,
+  };
+}
+
+/** A charge of one amount since 1 September 2026, as the mockup's monthly charges are. */
+function sinceSeptember(id: string, name: string, value: string): ShownFixedCharge {
+  return {
+    id,
+    name,
+    perMonth: `${value}\u00a0€`,
+    said: "depuis le 1er sept. 2026",
+    amounts: [
+      chargeAmount(`${id.slice(0, -1)}9`, { date: "2026-09-01", day: "1er sept. 2026", value }),
+    ],
+  };
+}
+
+/** A charge of one amount a year since 1 September 2026, said by its amount of a year. */
+function yearlySinceSeptember(
+  id: string,
+  name: string,
+  value: string,
+  perMonth: string,
+): ShownFixedCharge {
+  const amount = chargeAmount(`${id.slice(0, -1)}9`, {
+    date: "2026-09-01",
+    day: "1er sept. 2026",
+    value,
+    period: "year",
+    perMonth,
+  });
+  return { id, name, perMonth: amount.perMonth, said: amount.label, amounts: [amount] };
+}
+
+export const SUBSCRIPTIONS = sinceSeptember(
+  "00000000-0000-4000-8000-000000012901",
+  "Abonnements",
+  "35,00",
+);
+export const INSURANCE = yearlySinceSeptember(
+  "00000000-0000-4000-8000-000000012902",
+  "Assurance",
+  "576,00",
+  "48,00",
+);
+export const BANK = {
+  id: "00000000-0000-4000-8000-000000012903",
+  name: "Banque et terminal",
+  perMonth: "100,00\u00a0€",
+  said: "depuis le 1er nov., 90\u00a0€ avant",
+  amounts: [
+    chargeAmount("00000000-0000-4000-8000-000000012913", {
+      date: "2026-11-01",
+      day: "1er nov. 2026",
+      value: "100,00",
+    }),
+    chargeAmount("00000000-0000-4000-8000-000000012923", {
+      date: "2026-09-01",
+      day: "1er sept. 2026",
+      value: "90,00",
+      held: "du 1er sept. au 31 oct.",
+      standing: "past",
+    }),
+  ],
+} as const satisfies ShownFixedCharge;
+export const WATER = sinceSeptember("00000000-0000-4000-8000-000000012904", "Eau", "22,00");
+export const ELECTRICITY = sinceSeptember(
+  "00000000-0000-4000-8000-000000012905",
+  "Électricité",
+  "55,00",
+);
+export const ACCOUNTANT = yearlySinceSeptember(
+  "00000000-0000-4000-8000-000000012906",
+  "Expert-comptable",
+  "1\u202f140,00",
+  "95,00",
+);
+export const RENT = sinceSeptember(
+  "00000000-0000-4000-8000-000000012907",
+  "Loyer du laboratoire",
+  "680,00",
+);
+
+/** The seven charges of the mockup, in the order of their names, as the core lists them. */
+export const THE_CHARGES: ShownFixedCharges = {
+  day: "2026-12-01",
+  totalPerMonth: "1\u202f035\u00a0€",
+  totalSaid: "1\u202f035\u00a0€ par mois",
+  charges: [SUBSCRIPTIONS, INSURANCE, BANK, WATER, ELECTRICITY, ACCOUNTANT, RENT],
+  workshopHourlyCost: THE_WORKSHOP,
+};
+
 /**
- * Answers what Établissement reads as it opens, from now on: the venue, its work, the time zones
- * and the sidebar with the venue's name.
+ * Answers what Établissement reads as it opens, from now on: the venue, its work, its fixed
+ * charges, the time zones and the sidebar with the venue's name.
  */
 export function answerTheVenueScreen(
   page: Page,
-  { venue = THE_VENUE, work = THE_WORK }: { venue?: ShownVenue; work?: ShownWorkSettings } = {},
+  {
+    venue = THE_VENUE,
+    work = THE_WORK,
+    charges = THE_CHARGES,
+  }: { venue?: ShownVenue; work?: ShownWorkSettings; charges?: ShownFixedCharges } = {},
 ): void {
   const sidebar: Sidebar = {
     venueName: venue.name,
@@ -110,5 +258,6 @@ export function answerTheVenueScreen(
   answerCommand(page, { command: "readSidebar", arguments: [], answer: sidebar });
   answerCommand(page, { command: "readVenue", arguments: [], answer: venue });
   answerCommand(page, { command: "readWorkSettings", arguments: [], answer: work });
+  answerCommand(page, { command: "listFixedCharges", arguments: [], answer: charges });
   answerCommand(page, { command: "listTimeZones", arguments: [], answer: [...TIME_ZONES] });
 }

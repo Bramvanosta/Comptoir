@@ -37,7 +37,7 @@ test("CPT-12.4 AC1: on the example data of 1 December 2026, Établissement shows
   const main = mainOf(page);
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Établissement");
   await expect(main).toContainText("Ce que coûtent une heure de travail et une heure d'atelier");
-  await expect(main.getByRole("heading", { level: 2 })).toHaveText([
+  await expect(main.locator(".ui-content").getByRole("heading", { level: 2 })).toHaveText([
     "L'établissement",
     "Le travail",
     "Les heures de production",

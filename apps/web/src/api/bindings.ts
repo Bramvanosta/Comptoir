@@ -2325,9 +2325,9 @@ export type ShownFixedCharge = {
 
 /**
  *  A dated amount of a fixed charge as its charge shows it: its day said (`1er sept. 2026`), its
- *  amount as typed written (`576,00 €`) and as its field holds it (`576,00`), its period, its
- *  amount per month (`48,00 €`), and the days it holds (`depuis le 1er nov. 2026`, `du 1er sept.
- *  au 31 oct.`).
+ *  amount as typed written (`576,00 €`) and as its field holds it (`576,00`), its period, its line
+ *  with its period said (`576,00 € par an`), its amount per month (`48,00 €`), and the days it
+ *  holds (`depuis le 1er nov. 2026`, `du 1er sept. au 31 oct.`).
  */
 export type ShownFixedChargeAmount = {
 	id: string,
@@ -2336,6 +2336,7 @@ export type ShownFixedChargeAmount = {
 	amount: string,
 	value: string,
 	period: ChargePeriod,
+	label: string,
 	perMonth: string,
 	held: string,
 	standing: HeldStanding,
