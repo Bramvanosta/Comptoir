@@ -463,16 +463,18 @@ where
             })
         })
         .collect();
-    listed.sort_by(|first, second| {
-        let by_name = in_french_order(first.product.name(), second.product.name());
-        Ordering::from(by_name)
-            .then_with(|| kind_order(first.sale.product()).cmp(&kind_order(second.sale.product())))
-            .then_with(|| {
-                let (first, second) = (first.sale.product(), second.sale.product());
-                first.said_id().cmp(&second.said_id())
-            })
-    });
+    listed.sort_by(|first, second| in_the_order_of_products(&first.product, &second.product));
     Ok(listed)
+}
+
+/// The order the products of a channel are listed in: their names in French, a recipe before an
+/// article of the same name, then their identifiers.
+pub(super) fn in_the_order_of_products(first: &ProductToSell, second: &ProductToSell) -> Ordering {
+    let by_name = in_french_order(first.name(), second.name());
+    let (first, second) = (first.product(), second.product());
+    Ordering::from(by_name)
+        .then_with(|| kind_order(first).cmp(&kind_order(second)))
+        .then_with(|| first.said_id().cmp(&second.said_id()))
 }
 
 fn kind_order(product: Product) -> u8 {

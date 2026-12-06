@@ -15,7 +15,9 @@
 # cases, and its price excluding tax; the packaging of a product on a channel, added, changed and
 # removed through their use cases, and the costs of the channel for one piece; the full cost of a
 # recipe, its four parts and its total with and without labour, and the use cases that read it
-# for one recipe and for every recipe. Pure: no shell, no wire format, no
+# for one recipe and for every recipe; the full cost of a product on a channel, per piece, with and
+# without labour, and the use cases that read it for one product on every channel and for every
+# product of one channel. Pure: no shell, no wire format, no
 # I/O, no store and no other context (see tests/dependency_rules.rs); a recipe and an article are given to it in its own words, through
 # the ports of the recipes and the articles to cost, which the app crate composes from Recipes and
 # Purchasing.
