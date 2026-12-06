@@ -528,9 +528,6 @@ export const catalog = {
       },
       venue: {
         title: "Établissement",
-        toCome: "L'établissement",
-        toComeExplanation:
-          "Son nom, son fuseau horaire et sa TVA seront ici, avec le taux horaire cible, les heures de production et les charges fixes.",
       },
       appliances: {
         title: "Appareils",
@@ -543,6 +540,68 @@ export const catalog = {
       name: "Main d'oeuvre",
       included: "Les coûts comptent la main d'oeuvre",
       leftOut: "Les coûts sont sans la main d'oeuvre",
+    },
+    // Établissement: the venue and the work (CPT-12.4).
+    venue: {
+      subtitle: "Ce que coûtent une heure de travail et une heure d'atelier",
+      loadFailed: "L'établissement n'a pas pu être chargé.",
+      unreachable: `${PRODUCT_NAME} ne répond pas. Réessaie dans un instant.`,
+      changeFailed:
+        "La modification n'a pas abouti, et ce n'est pas de ton fait. Réessaie dans un instant.",
+      theVenue: "L'établissement",
+      name: "Nom",
+      namePlaceholder: "Le nom de ton établissement",
+      nameMissing: "Écris le nom de l'établissement.",
+      nameRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
+      timeZone: "Fuseau horaire",
+      timeZoneHint: "Il dit quel jour on est : un prix daté de demain attend minuit pour compter.",
+      timeZoneRefused: "Choisis un fuseau horaire de la liste.",
+      vat: "TVA",
+      subjectToVat: "Assujettie à la TVA",
+      notSubjectToVat: "Sans TVA",
+      changeFromADate: "Changer à partir d'une date",
+      // The work: the target hourly rate.
+      work: "Le travail",
+      rate: "Taux horaire cible",
+      perHour: "de l'heure",
+      rateSaid:
+        "Ce que vaut une heure de ton travail. Ce n'est pas un salaire : c'est ce que chaque minute de travail d'une étape coûte à la recette.",
+      // The production hours.
+      productionHours: "Les heures de production",
+      hours: "Heures de production",
+      perMonth: "par mois en moyenne",
+      // The sheet of a setting changed from a date, and its history.
+      sheet: {
+        rateTitle: "Changer le taux horaire cible",
+        rateText: "Les jours d'avant gardent leur taux.",
+        hoursTitle: "Changer les heures de production",
+        hoursText: "Les jours d'avant gardent leurs heures.",
+        from: "À partir du",
+        amount: "Taux horaire",
+        hoursPerWeek: "Heures par semaine",
+        weeksPerYear: "Semaines par an",
+        history: "Historique",
+        // The buttons of a line of the history, named with the line: `Corriger 20,00 € de l'heure`.
+        correct: "Corriger {{line}}",
+        remove: "Retirer {{line}}",
+        correction: "Correction de {{line}}",
+        cancel: "Annuler",
+        save: "Enregistrer",
+        saving: "Enregistrement en cours…",
+        saveCorrection: "Corriger",
+        correcting: "Correction en cours…",
+        dateMissing: "Choisis le jour à partir duquel la valeur compte.",
+        dateUnread: "Écris le jour comme 30 nov. 2026, 30/11/2026 ou 30/11.",
+        dateTaken: "Le {{day}} a déjà une valeur : corrige-la dans l'historique.",
+        amountMissing: "Écris le taux horaire, comme 20,00 €.",
+        amountAmbiguous: "Une virgule avant les centimes, comme 20,00 €.",
+        amountRefused: "Écris un taux au-dessus de zéro, comme 20,00 €.",
+        hoursPerWeekMissing: "Écris les heures par semaine, comme 30.",
+        hoursPerWeekRefused: "Écris des heures au-dessus de zéro, 168 au plus, comme 30.",
+        weeksPerYearMissing: "Écris les semaines par an, comme 46.",
+        weeksPerYearRefused: "Écris un nombre entier de semaines, de 1 à 52, comme 46.",
+        gone: "Cette valeur n'est plus dans l'historique.",
+      },
     },
   },
   purchasing: {

@@ -24,6 +24,8 @@ import {
   type DraftCreation,
   type ErrorDto,
   type FoundIcons,
+  type HoursCorrection,
+  type HoursSetting,
   type InvalidInput,
   type JournalActors,
   type JournalQuery,
@@ -40,6 +42,8 @@ import {
   type PurchasePriceAddition,
   type PurchasePriceCorrection,
   type QuantityNudge,
+  type RateCorrection,
+  type RateSetting,
   type ReadingPhoto,
   type ReadingsOfTheMonth,
   type ReadyUpdate,
@@ -62,6 +66,9 @@ import {
   type ShownRecipeSheet,
   type ShownRecipes,
   type ShownSuppliers,
+  type ShownTimeZone,
+  type ShownVenue,
+  type ShownWorkSettings,
   type Sidebar,
   type StationPreferences,
   type StepMove,
@@ -74,6 +81,7 @@ import {
   type TypedStepAddition,
   type TypedStepChange,
   type UpdatesShown,
+  type VenueChange,
   type VariantAddition,
   type VariantChange,
   type VariantsCreation,
@@ -435,6 +443,36 @@ export const desktopApi = {
   /** Applies the appearance chosen at once, then keeps it for the next start. */
   chooseAppearance: (appearance: Appearance): Promise<null> =>
     answered(() => commands.chooseAppearance(appearance)),
+  /** The venue as Établissement shows it: its name, its time zone written and its VAT. */
+  readVenue: (): Promise<ShownVenue> => answered(() => commands.readVenue()),
+  /** Changes the fields given of the venue, and answers it as it is then. */
+  changeVenue: (change: VenueChange): Promise<ShownVenue> =>
+    answered(() => commands.changeVenue(change)),
+  /** The time zones a venue chooses among, each written, in the order of their names. */
+  listTimeZones: (): Promise<ShownTimeZone[]> => answered(() => commands.listTimeZones()),
+  /**
+   * The target hourly rate and the production hours with their histories, and the hourly cost of
+   * the workshop, today at the venue, every text written by the core.
+   */
+  readWorkSettings: (): Promise<ShownWorkSettings> => answered(() => commands.readWorkSettings()),
+  /** Sets the target hourly rate from a day, as typed; answers the settings read again. */
+  setTargetHourlyRate: (setting: RateSetting): Promise<ShownWorkSettings> =>
+    answered(() => commands.setTargetHourlyRate(setting)),
+  /** Corrects the amount of a dated rate, as typed; answers the settings read again. */
+  correctTargetHourlyRate: (id: string, correction: RateCorrection): Promise<ShownWorkSettings> =>
+    answered(() => commands.correctTargetHourlyRate(id, correction)),
+  /** Removes a dated rate; answers the settings read again. */
+  removeTargetHourlyRate: (id: string): Promise<ShownWorkSettings> =>
+    answered(() => commands.removeTargetHourlyRate(id)),
+  /** Sets the production hours from a day, as typed; answers the settings read again. */
+  setProductionHours: (setting: HoursSetting): Promise<ShownWorkSettings> =>
+    answered(() => commands.setProductionHours(setting)),
+  /** Corrects dated production hours, as typed; answers the settings read again. */
+  correctProductionHours: (id: string, correction: HoursCorrection): Promise<ShownWorkSettings> =>
+    answered(() => commands.correctProductionHours(id, correction)),
+  /** Removes dated production hours; answers the settings read again. */
+  removeProductionHours: (id: string): Promise<ShownWorkSettings> =>
+    answered(() => commands.removeProductionHours(id)),
   /** The number of days after which a purchase price is old, 90 before any is set. */
   readOldPriceSetting: (): Promise<OldPriceSetting> =>
     answered(() => commands.readOldPriceSetting()),

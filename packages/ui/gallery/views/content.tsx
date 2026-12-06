@@ -459,6 +459,24 @@ export const CONTENT_VIEWS: readonly View[] = [
     ),
   },
   {
+    // The history of a setting under its figure: the value of today, then one of the past, muted.
+    ...MARKS,
+    component: "lines",
+    state: "history",
+    render: () => (
+      <div className="content">
+        <Lines>
+          <Line label="20,00 € de l'heure" value="depuis le 1er nov. 2026" />
+          <Line
+            label="18,00 € de l'heure"
+            value="du 1er sept. au 31 oct."
+            valueTone={RowTone.Muted}
+          />
+        </Lines>
+      </div>
+    ),
+  },
+  {
     ...MARKS,
     component: "lines",
     state: "tight",

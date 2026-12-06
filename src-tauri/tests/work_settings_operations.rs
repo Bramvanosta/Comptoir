@@ -229,7 +229,9 @@ async fn ac3_a_rate_of_zero_170_hours_a_week_and_a_day_31_nov_are_refused_on_the
     assert_eq!(read.map(without_ids), Ok(the_work_settings_of_the_mockup()));
 }
 
-/// Without production hours, the hourly cost of the workshop says what is missing.
+/// Without production hours, the hourly cost of the workshop says what is missing; without a rate
+/// and production hours, each says it too, the sentence Établissement shows in their place
+/// (CPT-12.4).
 #[tokio::test]
 async fn without_production_hours_the_cost_of_the_workshop_says_what_is_missing() {
     let venue = VenueInMemory::at(FIRST_OF_DECEMBER);
@@ -238,11 +240,20 @@ async fn without_production_hours_the_cost_of_the_workshop_says_what_is_missing(
 
     assert_eq!(
         read["targetHourlyRate"],
-        json!({ "amount": null, "values": [] })
+        json!({
+            "amount": null,
+            "missing": "Saisis un taux horaire cible pour compter le travail dans le co\u{FB}t complet des recettes.",
+            "values": [],
+        })
     );
     assert_eq!(
         read["productionHours"],
-        json!({ "perMonth": null, "values": [] })
+        json!({
+            "perMonth": null,
+            "explanation": null,
+            "missing": "Saisis les heures de production pour calculer le co\u{FB}t horaire de l'atelier.",
+            "values": [],
+        })
     );
     assert_eq!(
         read["workshopHourlyCost"],

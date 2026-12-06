@@ -30,9 +30,21 @@ use crate::contract::{
 };
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
 
-/// What is said of the hourly cost of the workshop without production hours on its day.
+/// What is said of the hourly cost of the workshop, and of the production hours, without
+/// production hours on its day.
 const NO_PRODUCTION_HOURS: &str =
     "Saisis les heures de production pour calculer le coût horaire de l'atelier.";
+
+/// What is said of the target hourly rate without one on its day.
+const NO_TARGET_HOURLY_RATE: &str =
+    "Saisis un taux horaire cible pour compter le travail dans le coût complet des recettes.";
+
+/// What the weeks of closing do, said after how the hours of a month are counted.
+const WEEKS_OF_CLOSING: &str = "Les semaines de fermeture ne produisent rien, mais le loyer court \
+     quand même : elles comptent dans le coût de l'atelier.";
+
+/// The months the weeks worked in a year are shared over.
+const MONTHS_OF_A_YEAR: u32 = 12;
 
 /// The days a dated value holds, as its line says them: `depuis le 1er nov. 2026` for the latest
 /// once its day has come, `à partir du 1er janv. 2027` for the latest that waits, `du 1er sept. au
@@ -164,6 +176,17 @@ fn shown_hours(held: &HeldValue<ProductionHours>, today: &CalendarDay) -> ShownH
     }
 }
 
+/// How production hours give the hours of a month, and what the weeks of closing do: `30 h par
+/// semaine × 46 semaines travaillées ÷ 12 mois. Les semaines de fermeture…`.
+fn hours_explained(hours: &ProductionHours) -> String {
+    format!(
+        "{per_week} h par semaine × {weeks} semaines travaillées ÷ {MONTHS_OF_A_YEAR} mois. \
+         {WEEKS_OF_CLOSING}",
+        per_week = shown_quantity_value(hours.hours_per_week()),
+        weeks = hours.weeks_per_year(),
+    )
+}
+
 /// The target hourly rate, the production hours and the hourly cost of the workshop, today at the
 /// venue, as Établissement shows them.
 pub async fn read_work_settings_inner<U, L, E>(
@@ -184,14 +207,16 @@ where
         .await
         .map_err(ErrorDto::database)?;
     let today = rate.day;
+    let rate_today = rate.value.as_ref().ok();
+    let hours_today = hours.value.as_ref().ok();
     Ok(ShownWorkSettings {
         day: today.to_string(),
+        day_shown: said_day(&today),
         target_hourly_rate: ShownTargetHourlyRate {
-            amount: rate
-                .value
-                .as_ref()
-                .ok()
-                .map(|dated| shown_amount(dated.value().amount())),
+            amount: rate_today.map(|dated| shown_amount(dated.value().amount())),
+            missing: rate_today
+                .is_none()
+                .then(|| NO_TARGET_HOURLY_RATE.to_string()),
             values: rate
                 .history
                 .iter()
@@ -199,11 +224,11 @@ where
                 .collect(),
         },
         production_hours: ShownProductionHours {
-            per_month: hours
-                .value
-                .as_ref()
-                .ok()
-                .map(|dated| hours_said(&dated.value().hours_of_a_month())),
+            per_month: hours_today.map(|dated| hours_said(&dated.value().hours_of_a_month())),
+            explanation: hours_today.map(|dated| hours_explained(dated.value())),
+            missing: hours_today
+                .is_none()
+                .then(|| NO_PRODUCTION_HOURS.to_string()),
             values: hours
                 .history
                 .iter()

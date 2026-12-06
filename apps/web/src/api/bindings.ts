@@ -2574,10 +2574,14 @@ export type ShownPreferredOffer = {
 
 /**
  *  The production hours as Établissement shows them: the hours of a month on the day read
- *  (`115 h`), `null` without production hours that day, and their history, from the latest.
+ *  (`115 h`) with how they are counted (`30 h par semaine × 46 semaines travaillées ÷ 12 mois…`),
+ *  or, without production hours that day, both `null` and what is said in their place; and their
+ *  history, from the latest.
  */
 export type ShownProductionHours = {
 	perMonth: string | null,
+	explanation: string | null,
+	missing: string | null,
 	values: ShownHours[],
 };
 
@@ -2773,10 +2777,12 @@ export type ShownSuppliers = {
 
 /**
  *  The target hourly rate as Établissement shows it: the rate of the day read (`20,00 €`), `null`
- *  without one, and its history, from the latest.
+ *  without one, then what is said in its place (`Saisis un taux horaire cible…`), and its history,
+ *  from the latest.
  */
 export type ShownTargetHourlyRate = {
 	amount: string | null,
+	missing: string | null,
 	values: ShownRate[],
 };
 
@@ -2848,12 +2854,14 @@ export type ShownWeight = {
 };
 
 /**
- *  The work of the venue as Établissement shows it on a day, today at the venue: the target
- *  hourly rate, the production hours and the hourly cost of the workshop they give with the fixed
- *  charges. Each write of the rate or of the hours answers it read again.
+ *  The work of the venue as Établissement shows it on a day, today at the venue, as the wire writes
+ *  it and as a field of a day holds it (`1er déc. 2026`): the target hourly rate, the production
+ *  hours and the hourly cost of the workshop they give with the fixed charges. Each write of the
+ *  rate or of the hours answers it read again.
  */
 export type ShownWorkSettings = {
 	day: string,
+	dayShown: string,
 	targetHourlyRate: ShownTargetHourlyRate,
 	productionHours: ShownProductionHours,
 	workshopHourlyCost: ShownWorkshopHourlyCost,

@@ -296,6 +296,12 @@
   color: var(--warn);
 }
 
+/* A value of the past, as the days a rate held before the one of today. */
+.ui-row-value[data-tone="muted"],
+.ui-line-value[data-tone="muted"] {
+  color: var(--muted);
+}
+
 .ui-line-value,
 .ui-line-before {
   font-variant-numeric: tabular-nums;

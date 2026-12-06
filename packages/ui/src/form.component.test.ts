@@ -122,3 +122,24 @@ test("CPT-23.11 AC3: a field and a select are named by their label, described by
     await expect(control).not.toHaveAttribute("aria-invalid");
   }
 });
+
+test("CPT-12.4: a select fitted to its value is as wide as the option it shows, its icon before it, under its label and above its hint", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "select", state: "fitted" });
+  const zone = shown.getByRole("combobox", { name: "Fuseau horaire" });
+
+  await expect(zone).toHaveText("Europe/Paris, heure de Paris");
+  await expect(zone).toHaveAccessibleDescription("Il dit quel jour on est.");
+  const [select, field, icon] = [
+    await zone.boundingBox(),
+    await shown.locator(".ui-field").boundingBox(),
+    await zone.locator("svg").first().boundingBox(),
+  ];
+  if (select === null || field === null || icon === null) {
+    throw new Error("the select of the view is not drawn");
+  }
+  expect(select.width).toBeLessThan(field.width);
+  expect(select.x).toBe(field.x);
+  expect(icon.width).toBe(15);
+});
