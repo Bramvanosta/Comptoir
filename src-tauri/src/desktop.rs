@@ -102,7 +102,9 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             // The ground before the page draws follows the theme, the system's included.
-            if let WindowEvent::ThemeChanged(theme) = event {
+            if let WindowEvent::ThemeChanged(theme) = event
+                && ground_is_settable_here()
+            {
                 let _ = window.set_background_color(Some(ground_of(*theme)));
             }
         })
@@ -177,6 +179,7 @@ pub fn run() {
             );
             handle.set_theme(theme.map(tauri_theme));
             window.theme = theme.map(tauri_theme);
+            without_a_ground_where_it_fails(&mut window);
             let built = WebviewWindowBuilder::from_config(&handle, &window)?.build()?;
             follow_the_ground(&built);
             crate::updates::start_the_updates(&handle, folder);
@@ -292,7 +295,7 @@ fn open_one_window(app: &AppHandle, label: &str) -> tauri::Result<()> {
         window.show()?;
         return window.set_focus();
     }
-    let window = app
+    let mut window = app
         .config()
         .app
         .windows
@@ -300,6 +303,7 @@ fn open_one_window(app: &AppHandle, label: &str) -> tauri::Result<()> {
         .find(|window| window.label == label)
         .ok_or_else(|| tauri::Error::WindowNotFound)?
         .clone();
+    without_a_ground_where_it_fails(&mut window);
     let built = WebviewWindowBuilder::from_config(app, &window)?.build()?;
     follow_the_ground(&built);
     built.set_focus()
@@ -313,8 +317,34 @@ fn window_in_front(app: &AppHandle) -> Option<WebviewWindow> {
         .or_else(|| app.get_webview_window(MAIN_WINDOW))
 }
 
-/// Sets the ground of the window from the theme it is drawn in now.
+/// Whether the ground of a window may be set on the macOS the application runs on, as
+/// `NSProcessInfo` gives its version.
+#[cfg(target_os = "macos")]
+fn ground_is_settable_here() -> bool {
+    let version = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
+    crate::appearance::ground_is_settable_on_macos(version.majorVersion, version.minorVersion)
+}
+
+/// Another system sets the ground of its windows.
+#[cfg(not(target_os = "macos"))]
+fn ground_is_settable_here() -> bool {
+    true
+}
+
+/// Removes the ground `tauri.conf.json` gives a window where setting it makes the window fail as it
+/// is built: on High Sierra, the window is built without it, white until its page draws, which it
+/// is shown after.
+fn without_a_ground_where_it_fails(window: &mut tauri::utils::config::WindowConfig) {
+    if !ground_is_settable_here() {
+        window.background_color = None;
+    }
+}
+
+/// Sets the ground of the window from the theme it is drawn in now, where it may be set.
 fn follow_the_ground(window: &WebviewWindow) {
+    if !ground_is_settable_here() {
+        return;
+    }
     if let Ok(theme) = window.theme() {
         let _ = window.set_background_color(Some(ground_of(theme)));
     }

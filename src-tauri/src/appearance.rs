@@ -49,6 +49,13 @@ pub fn appearance_is_choosable_on_macos(major: isize, minor: isize) -> bool {
     (major, minor) >= (10, 14)
 }
 
+/// Whether the ground of a window may be set on macOS `major.minor`: from 10.14. Wry sets it
+/// through the key `drawsBackground` of `WKWebViewConfiguration`, which the WebKit of High Sierra
+/// does not have: the window then fails as it is built, and the application closes at launch.
+pub fn ground_is_settable_on_macos(major: isize, minor: isize) -> bool {
+    (major, minor) >= (10, 14)
+}
+
 /// The theme the window is held in for the appearance chosen, none to follow the system. Where the
 /// appearance cannot be chosen, the system is followed whatever was kept: it is light there.
 pub fn theme_of(chosen: Appearance, choosable: bool) -> Option<Theme> {
@@ -105,6 +112,13 @@ mod tests {
         assert!(!appearance_is_choosable_on_macos(10, 13));
         assert!(appearance_is_choosable_on_macos(10, 14));
         assert!(appearance_is_choosable_on_macos(11, 0));
+    }
+
+    #[test]
+    fn the_ground_of_a_window_is_set_from_macos_10_14() {
+        assert!(!ground_is_settable_on_macos(10, 13));
+        assert!(ground_is_settable_on_macos(10, 14));
+        assert!(ground_is_settable_on_macos(26, 0));
     }
 
     #[test]
