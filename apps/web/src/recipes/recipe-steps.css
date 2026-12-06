@@ -54,16 +54,86 @@
   height: 13px;
 }
 
+/* The form of the times of a step, in the place of its tags (`Recette-edition`): the mockup's
+   `FieldGrid` of columns 0.8fr 2fr 0.8fr, the appliance and its duration side by side in the
+   middle one, the line of its energy or the callout of its appliance under them. */
 .recipe-step-times-form {
   display: grid;
-  grid-row-gap: var(--space-8);
+  grid-row-gap: var(--space-10);
   padding: var(--space-10) 0 var(--space-4);
 }
 
 .recipe-step-times-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  grid-gap: var(--space-10);
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr) minmax(0, 0.8fr);
+  grid-column-gap: var(--space-12);
+  align-items: start;
+}
+
+/* A time is written as the mockup writes it, its minutes at the end, a space before "min",
+   which is wider than the "€" the room after a value of `Field` is kept for. */
+.recipe-step-times-fields input.ui-input {
+  text-align: right;
+}
+
+.recipe-step-times-fields input.ui-input[data-after] {
+  padding-right: calc(var(--space-10) + 3ch + var(--space-4));
+}
+
+/* A fieldset that draws nothing of its own, its legend the label of a field. */
+.recipe-step-appliance-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.recipe-step-appliance-field > legend {
+  padding: 0;
+}
+
+.recipe-step-appliance {
+  display: flex;
+  align-items: flex-start;
+}
+
+/* The pop-up as wide as the appliance it shows, the duration 76 wide at the end, 6 apart. */
+.recipe-step-appliance-choice {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin-right: var(--space-6);
+}
+
+.recipe-step-appliance-choice > .ui-select {
+  width: auto;
+  max-width: 100%;
+}
+
+.recipe-step-appliance-time {
+  flex: none;
+  width: 76px;
+}
+
+.recipe-step-appliance-refusal {
+  margin: var(--space-6) 0 0;
+  color: var(--bad);
+  font-size: var(--caption-size);
+}
+
+/* The line of the computation of the energy of the step, as the mockup's muted `Text` of 12. */
+.recipe-step-energy {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+
+.recipe-step-unknown-actions {
+  display: flex;
+  margin-top: var(--space-10);
+}
+
+.recipe-step-unknown-actions > * + * {
+  margin-left: var(--space-8);
 }
 
 .recipe-step-times-hint {

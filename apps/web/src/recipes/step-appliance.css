@@ -1,0 +1,14 @@
+/* The popover of the appliance of a step (`Recette-etape-appareil`): the field that searches or
+   creates, the appliances of the venue as the rows of Prune A's `prop`, then what the keys do,
+   12 points apart, 380 wide with its padding. */
+.step-appliance-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-12);
+  width: 352px;
+  max-width: 100%;
+}
+
+.step-appliance-search > .ui-proposal-list {
+  margin: 0 calc(0px - var(--space-6));
+}

@@ -2,8 +2,11 @@ import type {
   ShownFullCost,
   ShownFullCostPart,
   ShownTimeOfTheSteps,
+  StepCostOnItsPage,
   StepCostsOnItsPage,
+  StepOnItsPage,
 } from "../api/bindings.ts";
+import { aStep } from "./recipe-builder.ts";
 import { DARK_CHOCOLATE, FIFTY } from "./variants-of-the-mockup.ts";
 
 // Examples: the full costs of the fictional tart and entremets of the mockups of M2
@@ -253,23 +256,144 @@ const time = (label: string, detail: string, value: string): ShownTimeOfTheSteps
   valueShown: value,
 });
 
-/** The costs of the steps of the tart, with labour or without it, as "Les temps" reads them. */
+/** The six steps of the tart of the mockups (`Recette-edition`), each with its times. */
+export const STEPS_OF_THE_TART: readonly StepOnItsPage[] = [
+  aStep(
+    "01",
+    "1",
+    "Abaisser la pâte sucrée à 2,5 mm entre deux feuilles et la laisser reposer 10 minutes au froid. Détailler douze disques de 10 cm, foncer les cercles de 8 cm, araser et piquer le fond.",
+    { workingTime: ["15", "15 min"] },
+  ),
+  aStep(
+    "02",
+    "2",
+    "Cuire à blanc à 160 °C, four ventilé, sur plaque perforée, jusqu'à une couleur blonde uniforme. Décercler et laisser refroidir sur grille.",
+    { appliance: ["Four ventilé", ["25", "25 min"]] },
+  ),
+  aStep(
+    "03",
+    "3",
+    "Détendre la crème citron au fouet. Garnir chaque fond à ras bord à la poche, puis lisser à la spatule coudée.",
+    { workingTime: ["10", "10 min"] },
+  ),
+  aStep(
+    "04",
+    "4",
+    "Laisser prendre au froid, à 4 °C, sans couvrir, pour que la surface croûte légèrement.",
+    { restingTime: ["120", "2 h"] },
+  ),
+  aStep(
+    "05",
+    "5",
+    "Pocher la meringue italienne en flammes serrées à la douille Saint-Honoré, en partant du bord. Colorer au chalumeau.",
+    { workingTime: ["15", "15 min"] },
+  ),
+  aStep(
+    "06",
+    "6",
+    "Au moment de servir, zester le citron vert à la râpe fine au-dessus de chaque tartelette.",
+  ),
+];
+
+/** A cost of a step as the core writes it, its figure with the space that never breaks. */
+const costOfAStep = (shown: string) => ({ shown: written(shown), isMissing: false });
+
+/** What a step of the mockups costs: its labour, its energy and the line of its computation. */
+const stepCost = (
+  step: StepOnItsPage,
+  {
+    labour = null,
+    energy = null,
+    energyLine = null,
+    unknownAppliance = null,
+  }: Partial<Omit<StepCostOnItsPage, "id" | "number">> = {},
+): StepCostOnItsPage => ({
+  id: step.id,
+  number: step.number,
+  labour,
+  energy,
+  energyLine,
+  unknownAppliance,
+});
+
+/** The line of the energy of step 2 of the tart, in the Four ventilé (`Recette-edition`). */
+export const ENERGY_OF_THE_BAKING = written(
+  "Énergie 0,38 € : 6\u00a0kW × 25 min × 60 % × 0,25 € le kWh",
+);
+
+/**
+ * The costs of the steps of the tart, with labour or without it: each step's, the heading of the
+ * steps, and the totals "Les temps" reads.
+ */
 export function stepCostsOfTheTart(labour: ShownFullCost["labour"]): StepCostsOnItsPage {
+  const isIncluded = labour === "included";
+  const labourOf = (shown: string) => (isIncluded ? costOfAStep(shown) : null);
+  const step = (place: number): StepOnItsPage => {
+    const found = STEPS_OF_THE_TART[place];
+    if (found === undefined) {
+      throw new Error(`The tart has no step at ${place}.`);
+    }
+    return found;
+  };
   return {
-    steps: [],
-    heading: "",
+    steps: [
+      stepCost(step(0), { labour: labourOf("Main d'oeuvre 5,00 €") }),
+      stepCost(step(1), {
+        energy: costOfAStep("Énergie 0,38 €"),
+        energyLine: ENERGY_OF_THE_BAKING,
+      }),
+      stepCost(step(2), { labour: labourOf("Main d'oeuvre 3,33 €") }),
+      stepCost(step(3)),
+      stepCost(step(4), { labour: labourOf("Main d'oeuvre 5,00 €") }),
+      stepCost(step(5)),
+    ],
+    heading: written(
+      isIncluded
+        ? "6, avec 40 min de travail à 13,33 €, 25 min de Four ventilé à 0,38 € et 2 h de repos"
+        : "6, avec 40 min de travail, 25 min de Four ventilé à 0,38 € et 2 h de repos",
+    ),
     times: [
-      time("Travail", labour === "included" ? "13,33 € la fournée" : "hors du coût", "40 min"),
+      time("Travail", isIncluded ? "13,33 € la fournée" : "hors du coût", "40 min"),
       time("Four ventilé", "0,38 € d'énergie", "25 min"),
       time("Repos", "non compté", "2 h"),
     ],
   };
 }
 
+/** The three steps of the entremets of the mockups, the third on "Four à sole" (`Recette-etape-inconnu`). */
+export const STEPS_OF_THE_ENTREMETS: readonly StepOnItsPage[] = [
+  aStep(
+    "11",
+    "1",
+    "Mixer la purée de framboise avec le sucre, chauffer à 40 °C et incorporer la gélatine.",
+    { workingTime: ["15", "15 min"] },
+  ),
+  aStep("12", "2", "Monter la crème liquide mousseuse et l'incorporer en trois fois.", {
+    workingTime: ["15", "15 min"],
+  }),
+  aStep(
+    "13",
+    "3",
+    "Cuire le fond de pâte sucrée garni de pistache au four à sole, 35 min à 170 °C.",
+    { appliance: ["Four à sole", ["35", "35 min"]] },
+  ),
+];
+
+/** What the core says of the step of the entremets whose appliance the venue does not have. */
+export const UNKNOWN_OVEN = {
+  name: "Four à sole",
+  said: "«\u202fFour à sole\u202f» n'est pas un appareil de l'établissement : l'énergie de cette étape n'est pas comptée.",
+  createShown: "Créer «\u202fFour à sole\u202f»",
+} as const;
+
 /** The costs of the steps of the entremets: its work, and its oven the venue does not have. */
 export const STEP_COSTS_OF_THE_ENTREMETS: StepCostsOnItsPage = {
-  steps: [],
-  heading: "",
+  steps: STEPS_OF_THE_ENTREMETS.map((step, index) =>
+    index < 2
+      ? stepCost(step, { labour: costOfAStep("Main d'oeuvre 5,00 €") })
+      : stepCost(step, { unknownAppliance: UNKNOWN_OVEN }),
+  ),
+  heading: written("3, avec 30 min de travail à 10,00 € et 35 min d'appareil inconnu"),
   times: [
     time("Travail", "10,00 € la fournée", "30 min"),
     time("Appareil inconnu", "non compté", "35 min"),

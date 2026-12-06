@@ -63,7 +63,7 @@ function ShownRecipe({
   const { recipe, categories } = shown;
   const [said, setSaid] = useState<string | undefined>(undefined);
   const steps = useRecipeSteps(recipe);
-  const fullCost = useFullCost(recipe.id, JSON.stringify([shown.cost, steps.totals]));
+  const fullCost = useFullCost(recipe.id, JSON.stringify([shown.cost, steps.totals, steps.linked]));
   useRecipeInTheSidebar(shown);
   const oldAfter = useOldPriceDays();
   // The prices the cost is costed at that grew old, said on their lines, in the subtitle of the
@@ -96,7 +96,7 @@ function ShownRecipe({
             onAdded={onComponentAdded}
             onRemoved={onComponentRemoved}
           />
-          <RecipeSteps steps={steps} />
+          <RecipeSteps steps={steps} costs={fullCost.shown?.steps} />
         </div>
       </Content>
       <RecipeInspector

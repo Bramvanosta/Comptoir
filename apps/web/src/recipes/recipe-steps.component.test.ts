@@ -2,6 +2,8 @@ import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
 import type {
   RecipeOnItsPage,
+  ShownAppliance,
+  ShownRecipeSheet,
   StepCostsOnItsPage,
   StepOnItsPage,
   TypedStepChange,
@@ -16,7 +18,11 @@ import {
   failToReachCommand,
 } from "../testing/command-answers.ts";
 import { aRecipe, aStep } from "../testing/recipe-builder.ts";
-import { written } from "../testing/full-costs-of-the-mockup.ts";
+import {
+  ENERGY_OF_THE_BAKING,
+  STEPS_OF_THE_TART,
+  written,
+} from "../testing/full-costs-of-the-mockup.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
 import { boxOf } from "../testing/geometry.ts";
@@ -49,6 +55,20 @@ const FILL = aStep(
 );
 const TOTALS = "15 min de travail, 25 min de Four";
 
+/** The oven of the venue the tests choose, an appliance as the core lists it. */
+const OVEN: ShownAppliance = {
+  id: "00000000-0000-4000-8000-0000000005c1",
+  name: "Four",
+  power: "6\u00a0kW",
+  powerValue: "6",
+  utilisation: "60\u00a0%",
+  utilisationValue: "60",
+};
+
+/** Answers the appliances of the venue, the oven alone, from now on. */
+const answerTheAppliances = (page: Page) =>
+  answerCommand(page, { command: "listAppliances", arguments: [], answer: [OVEN] });
+
 // The totals of the times of the steps as "Les temps" of the inspector shows them (CPT-14.3), each
 // with what it costs, read from the costs of the steps, by the totals of the recipe they follow.
 const TIMES_OF: Readonly<Record<string, readonly (readonly [string, string, string])[]>> = {
@@ -65,11 +85,20 @@ const TIMES_OF: Readonly<Record<string, readonly (readonly [string, string, stri
   "15 min de travail": [["Travail", "5,00 € la fournée", "15 min"]],
 };
 
+// The heading of the steps the core writes, by the totals of the recipe it follows.
+const HEADING_OF: Readonly<Record<string, string>> = {
+  [TOTALS]: "3, avec 15 min de travail à 5,00 € et 25 min de Four à 0,38 €",
+  "25 min de travail, 30 min de Four, 2 h de repos":
+    "3, avec 25 min de travail à 8,33 €, 30 min de Four à 0,45 € et 2 h de repos",
+  "25 min de Four": "3, avec 15 min de travail à 5,00 € et 25 min de Four à 0,38 €",
+  "15 min de travail": "2, avec 15 min de travail à 5,00 €",
+};
+
 /** The costs of the steps that follow the totals given, none for none. */
 function stepCostsFollowing(totals: string | null): StepCostsOnItsPage {
   return {
     steps: [],
-    heading: "",
+    heading: totals === null ? "0" : written(HEADING_OF[totals] ?? ""),
     times: (totals === null ? [] : (TIMES_OF[totals] ?? [])).map(([label, detail, value]) => ({
       labelShown: label,
       detailShown: written(detail),
@@ -152,9 +181,11 @@ const said = (page: Page) => page.locator(".recipe-steps > [aria-live='polite']"
 test("CPT-07.9: the steps take the full width under the components and the cost, each with its number, its text, its times as pills, its handle and its bin, and the totals in the inspector", async ({
   page,
 }) => {
-  await openTheTart(page, "steps");
+  await openTheTart(page, "step-pills");
 
-  await expect(stepsHeading(page)).toHaveText("Étapes 3");
+  await expect(stepsHeading(page)).toHaveText(
+    written("Étapes 3, avec 15 min de travail à 5,00 € et 25 min de Four à 0,38 €"),
+  );
   await expectTheTotals(page, TOTALS);
   await expect(numbers(page)).toHaveText(["1", "2", "3"]);
   await expect(textOf(page, "1")).toHaveValue(ROLL.text);
@@ -178,12 +209,16 @@ test("CPT-07.9: the text of a step and the name of an appliance take no more tha
   page,
 }) => {
   await openTheTart(page, "step-lengths");
+  answerTheAppliances(page);
 
   // 2000 characters and 80 for the spaces the core trims; a name, 120 and 80.
   await expect(textOf(page, "1")).toHaveAttribute("maxlength", "2080");
   await expect(adder(page)).toHaveAttribute("maxlength", "2080");
   await timesOf(page, "1").click();
-  await expect(timeField(page, "Appareil")).toHaveAttribute("maxlength", "200");
+  await page.getByRole("button", { name: /^Appareil de l'étape 1/u }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Chercher ou créer un appareil" }),
+  ).toHaveAttribute("maxlength", "200");
 });
 
 test("CPT-07.9: a recipe without a step says so, and the inspector has no totals", async ({
@@ -281,10 +316,11 @@ test("CPT-07.9 AC1: a text changed in place is sent as typed, and the recipe is 
   await expect(textOf(page, "3")).toHaveValue(text);
 });
 
-test("CPT-07.9 AC2: a working time, an appliance with its duration and a resting time set on a step show on its pills, and the totals of the heading follow", async ({
+test("CPT-07.9 AC2, CPT-11.7: a working time, an appliance chosen with its duration and a resting time set on a step show on its pills, and the totals of the heading follow", async ({
   page,
 }) => {
   await openTheTart(page, "step-times");
+  answerTheAppliances(page);
   const timed = aStep("03", "3", FILL.text, {
     workingTime: ["10", "10 min"],
     appliance: ["Four", ["5", "5 min"]],
@@ -293,19 +329,22 @@ test("CPT-07.9 AC2: a working time, an appliance with its duration and a resting
   const sent = answerTheChange(
     page,
     FILL,
-    { workingTime: "10", appliance: "Four", applianceTime: "5", restingTime: "120" },
+    { workingTime: "10", applianceId: OVEN.id, applianceTime: "5", restingTime: "120" },
     timed,
   );
   const totals = "25 min de travail, 30 min de Four, 2 h de repos";
   const read = answerTheReadAgain(page, tartWith([ROLL, BAKE, timed], totals));
 
   await timesOf(page, "3").click();
-  await expect(timesOf(page, "3")).toHaveAttribute("aria-expanded", "true");
-  await expect(timeField(page, "Travail, en minutes")).toBeFocused();
-  await timeField(page, "Travail, en minutes").fill("10");
-  await timeField(page, "Appareil").fill("Four");
-  await timeField(page, "Appareil, en minutes").fill("5");
-  await timeField(page, "Repos, en minutes").fill("120");
+  await expect(timeField(page, "Travail")).toBeFocused();
+  await timeField(page, "Travail").fill("10");
+  // Chosen while no duration is typed, the appliance waits for the times.
+  await page.getByRole("button", { name: /^Appareil de l'étape 3\s: Aucun appareil$/u }).click();
+  await page.getByRole("option", { name: /^Four/u }).click();
+  await expect(timeField(page, "Durée de l'appareil")).toBeFocused();
+  expect(commandsCalledBy(page)).not.toContain("change_step");
+  await timeField(page, "Durée de l'appareil").fill("5");
+  await timeField(page, "Repos").fill("120");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
 
   await expect.poll(() => read.length).toBe(1);
@@ -315,7 +354,7 @@ test("CPT-07.9 AC2: a working time, an appliance with its duration and a resting
   await expect(timesOf(page, "3")).toContainText("Repos 2 h");
   await expectTheTotals(page, totals);
   // The form closes, the focus back on what opened it.
-  await expect(timeField(page, "Repos, en minutes")).toHaveCount(0);
+  await expect(timeField(page, "Repos")).toHaveCount(0);
   await expect(timesOf(page, "3")).toBeFocused();
 });
 
@@ -324,21 +363,38 @@ test("CPT-07.9 AC2: the form of the times starts from the times the step has, an
 }) => {
   await openTheTart(page, "step-time-removed");
   const untimed = aStep("01", "1", ROLL.text);
-  answerTheChange(
-    page,
-    ROLL,
-    { workingTime: "", appliance: "", applianceTime: "", restingTime: "" },
-    untimed,
-  );
+  answerTheChange(page, ROLL, { workingTime: "", applianceTime: "", restingTime: "" }, untimed);
   answerTheReadAgain(page, tartWith([untimed, BAKE, FILL], "25 min de Four"));
 
   await timesOf(page, "1").click();
-  await expect(timeField(page, "Travail, en minutes")).toHaveValue("15");
-  await timeField(page, "Travail, en minutes").fill("");
+  await expect(timeField(page, "Travail")).toHaveValue("15");
+  await timeField(page, "Travail").fill("");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
 
   await expect(timesOf(page, "1")).toContainText("Ajouter un temps");
   await expectTheTotals(page, "25 min de Four");
+});
+
+test("CPT-07.9 AC2, CPT-11.7: the duration of an appliance left blank removes the appliance with it", async ({
+  page,
+}) => {
+  await openTheTart(page, "step-appliance-removed");
+  const unbaked = aStep("02", "2", BAKE.text);
+  const sent = answerTheChange(
+    page,
+    BAKE,
+    { workingTime: "", appliance: "", applianceTime: "", restingTime: "" },
+    unbaked,
+  );
+  answerTheReadAgain(page, tartWith([ROLL, unbaked, FILL], "15 min de travail"));
+
+  await timesOf(page, "2").click();
+  await expect(timeField(page, "Durée de l'appareil")).toHaveValue("25");
+  await timeField(page, "Durée de l'appareil").fill("");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+
+  await expect(timesOf(page, "2")).toContainText("Ajouter un temps");
+  expect(sent).toHaveLength(1);
 });
 
 test("CPT-07.9 AC2: a time the core refuses is said beside its field, which takes the focus, and the form stays open", async ({
@@ -347,26 +403,24 @@ test("CPT-07.9 AC2: a time the core refuses is said beside its field, which take
   await openTheTart(page, "step-time-refused");
   failCommand(page, {
     command: "changeStep",
-    arguments: [
-      TART_ID,
-      FILL.id,
-      { workingTime: "", appliance: "Four", applianceTime: "", restingTime: "" },
-    ],
+    arguments: [TART_ID, BAKE.id, { workingTime: "", applianceTime: "0", restingTime: "" }],
     refusal: {
       kind: "invalid_input",
       message: MESSAGE,
-      data: { field: "applianceTime", reason: "empty" },
+      data: { field: "applianceTime", reason: "not_a_duration" },
     },
   });
 
-  await timesOf(page, "3").click();
-  await timeField(page, "Appareil").fill("Four");
+  await timesOf(page, "2").click();
+  await timeField(page, "Durée de l'appareil").fill("0");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
 
-  const appliance = timeField(page, "Appareil, en minutes");
-  await expect(appliance).toHaveAccessibleDescription("Écris le temps de l'appareil, en minutes.");
+  const appliance = timeField(page, "Durée de l'appareil");
+  await expect(appliance).toHaveAccessibleDescription(
+    "Écris un nombre entier de minutes, de 1 à 43\u202f200, comme 15 ou 120.",
+  );
   await expect(appliance).toBeFocused();
-  await expect(timeField(page, "Appareil")).toHaveValue("Four");
+  await expect(appliance).toHaveValue("0");
   await keepScreen(page);
 });
 
@@ -376,11 +430,7 @@ test("CPT-07.9 AC2: a time that is no whole number of minutes is said beside its
   await openTheTart(page, "step-time-not-a-duration");
   failCommand(page, {
     command: "changeStep",
-    arguments: [
-      TART_ID,
-      FILL.id,
-      { workingTime: "", appliance: "", applianceTime: "", restingTime: "1,5" },
-    ],
+    arguments: [TART_ID, FILL.id, { workingTime: "", applianceTime: "", restingTime: "1,5" }],
     refusal: {
       kind: "invalid_input",
       message: MESSAGE,
@@ -389,11 +439,11 @@ test("CPT-07.9 AC2: a time that is no whole number of minutes is said beside its
   });
 
   await timesOf(page, "3").click();
-  await timeField(page, "Repos, en minutes").fill("1,5");
-  await timeField(page, "Repos, en minutes").press("Enter");
+  await timeField(page, "Repos").fill("1,5");
+  await timeField(page, "Repos").press("Enter");
 
-  await expect(timeField(page, "Repos, en minutes")).toHaveAccessibleDescription(
-    "Écris un nombre entier de minutes, de 1 à 43 200, comme 15 ou 120.",
+  await expect(timeField(page, "Repos")).toHaveAccessibleDescription(
+    "Écris un nombre entier de minutes, de 1 à 43\u202f200, comme 15 ou 120.",
   );
 });
 
@@ -401,10 +451,10 @@ test("CPT-07.9 AC2: Escape closes the form of the times without sending them", a
   await openTheTart(page, "step-times-cancelled");
 
   await timesOf(page, "2").click();
-  await timeField(page, "Repos, en minutes").fill("30");
-  await timeField(page, "Repos, en minutes").press("Escape");
+  await timeField(page, "Repos").fill("30");
+  await timeField(page, "Repos").press("Escape");
 
-  await expect(timeField(page, "Repos, en minutes")).toHaveCount(0);
+  await expect(timeField(page, "Repos")).toHaveCount(0);
   await expect(timesOf(page, "2")).toBeFocused();
   expect(commandsCalledBy(page)).not.toContain("change_step");
 });
@@ -724,4 +774,107 @@ test("Recette rc.5, entry 18: « Ajouter une étape », its « + » and its keys
     Math.abs((await middleOf(row.locator(".recipe-step-adder-mark"))) - textMiddle),
   ).toBeLessThanOrEqual(0.5);
   expect(Math.abs((await middleOf(row.locator(".ui-kbd"))) - textMiddle)).toBeLessThanOrEqual(0.5);
+});
+
+/** The tart of the mockups with its six steps, its costs and its full cost those of the mockups. */
+const MOCKUP_TOTALS = "40 min de travail, 25 min de Four ventilé, 2 h de repos";
+const MOCKUP_TART = tartWith(STEPS_OF_THE_TART, MOCKUP_TOTALS);
+const THE_MOCKUP_TART: RecipePageHeld = {
+  recipe: MOCKUP_TART,
+  cost: aRecipeCost().of(MOCKUP_TART).build(),
+  categories: [TARTS],
+};
+/**
+ * The tags of the step of the number given, its times and their costs: from its row, a role named
+ * by a pattern that holds an apostrophe being no selector to chain.
+ */
+const tagsOf = (page: Page, number: string) =>
+  stepList(page)
+    .locator("li.ui-step")
+    .nth(Number(number) - 1)
+    .locator(".recipe-step-times .ui-tag");
+
+test("CPT-11.7 AC1: the steps of the tart show their labour and their energy, the heading what they cost, and step 2 opened the line of the computation of its energy, as in Recette-edition", async ({
+  page,
+}) => {
+  await openTheTart(page, "steps", THE_MOCKUP_TART);
+
+  await expect(stepsHeading(page)).toHaveText(
+    written(
+      "Étapes 6, avec 40 min de travail à 13,33 €, 25 min de Four ventilé à 0,38 € et 2 h de repos",
+    ),
+  );
+  await expect(tagsOf(page, "1")).toHaveText(["Travail 15 min", written("Main d'oeuvre 5,00 €")]);
+  await expect(tagsOf(page, "2")).toHaveText(["Four ventilé 25 min", written("Énergie 0,38 €")]);
+  await expect(tagsOf(page, "3")).toHaveText(["Travail 10 min", written("Main d'oeuvre 3,33 €")]);
+  await expect(tagsOf(page, "4")).toHaveText(["Repos 2 h"]);
+  await expect(tagsOf(page, "6")).toHaveText(["Ajouter un temps"]);
+
+  await timesOf(page, "2").click();
+  const opened = stepList(page).locator("li.ui-step").nth(1);
+  await expect(opened).toHaveAttribute("data-selected", "");
+  await expect(opened.locator(".recipe-step-energy")).toHaveText(ENERGY_OF_THE_BAKING);
+  await expect(
+    opened.getByRole("button", { name: /^Appareil de l'étape 2\s: Four ventilé$/u }),
+  ).toHaveText("Four ventilé");
+  await expect(opened.getByRole("group", { name: "Appareil et durée" })).toBeVisible();
+  await expect(timeField(page, "Durée de l'appareil")).toHaveValue("25");
+  await expect(timeField(page, "Travail")).toHaveValue("");
+  // Its tags give their place to its form.
+  await expect(tagsOf(page, "2")).toHaveCount(0);
+  await keepScreen(page);
+});
+
+/** The technical sheet of the tart of the mockups, its six steps as the page in editing has them. */
+const SHEET_OF_THE_TART: ShownRecipeSheet = {
+  id: TART_ID,
+  name: MOCKUP_TART.name,
+  categoryId: TARTS.id,
+  icon: "tartelette",
+  batchShown: "12 pièces",
+  facts: [{ kind: "batch", value: "12", said: "pièces" }],
+  bases: [],
+  basesShown: "",
+  ingredients: [],
+  ingredientsShown: "",
+  steps: [...STEPS_OF_THE_TART],
+  stepTotals: MOCKUP_TOTALS,
+  dayShown: "30 nov. 2026",
+  venueName: null,
+  printAvailable: true,
+};
+
+test("CPT-11.7 AC5: with labour left out no step shows labour, the heading says the working time without its cost, and the technical sheet of the tart shows no cost", async ({
+  page,
+}) => {
+  answerCommand(page, {
+    command: "readStationPreferences",
+    arguments: [],
+    answer: { labour: "left_out", channelId: null },
+  });
+  await openTheTart(page, "steps-without-labour", THE_MOCKUP_TART);
+
+  await expect(stepsHeading(page)).toHaveText(
+    written("Étapes 6, avec 40 min de travail, 25 min de Four ventilé à 0,38 € et 2 h de repos"),
+  );
+  await expect(tagsOf(page, "1")).toHaveText(["Travail 15 min"]);
+  await expect(tagsOf(page, "2")).toHaveText(["Four ventilé 25 min", written("Énergie 0,38 €")]);
+  await expect(stepList(page).locator(".ui-tag", { hasText: "Main d'oeuvre" })).toHaveCount(0);
+  await keepScreen(page);
+
+  answerCommand(page, {
+    command: "readRecipeSheet",
+    arguments: [TART_ID],
+    answer: SHEET_OF_THE_TART,
+  });
+  const calledBefore = commandsCalledBy(page).length;
+  await page.getByRole("radio", { name: "Fiche technique" }).click();
+
+  const sheet = page.locator(".recipe-sheet");
+  await expect(sheet.getByText(STEPS_OF_THE_TART[1]?.text ?? "")).toBeVisible();
+  await expect(sheet.getByText("Four ventilé 25 min")).toBeVisible();
+  await expect(sheet).not.toContainText("€");
+  await expect(sheet).not.toContainText("Main d'oeuvre");
+  await expect(sheet).not.toContainText("Énergie");
+  expect(commandsCalledBy(page).slice(calledBefore)).not.toContain("read_step_costs");
 });

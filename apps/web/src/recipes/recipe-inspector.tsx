@@ -317,7 +317,7 @@ export function RecipeInspector({
       </section>
       {cost?.isIncomplete === true ? <CountedParts cost={cost} /> : null}
       {oldPrices.length === 0 ? null : <OldPrices prices={oldPrices} days={oldAfter} />}
-      {fullCost === undefined ? null : <Times times={fullCost.times} />}
+      {fullCost === undefined ? null : <Times times={fullCost.steps.times} />}
     </Inspector>
   );
 }

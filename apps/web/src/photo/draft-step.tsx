@@ -1,43 +1,11 @@
-import {
-  Button,
-  ButtonType,
-  ButtonVariant,
-  Field,
-  FieldGrid,
-  FieldGridColumns,
-  FieldType,
-  Line,
-  Menu,
-  PlusIcon,
-  Popover,
-  SparklesIcon,
-  Tag,
-  TagTone,
-  TriggerLook,
-} from "@comptoir/ui";
+import { Line, Menu, Popover, SparklesIcon, Tag, TagTone, TriggerLook } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import {
-  type ReactElement,
-  type ReactNode,
-  type RefObject,
-  type SubmitEvent,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactElement, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShownAppliance } from "../api/bindings.ts";
 import { desktopApi } from "../api/desktop-client.ts";
-import {
-  APPLIANCE_FIELDS,
-  type ApplianceField,
-  applianceRefusalOf,
-  firstRefused,
-  type Refusal,
-  useWrite,
-} from "../profitability/appliance-writes.ts";
-import { type ApplianceChosen, type KeptStep, namesAnUnknownAppliance } from "./draft-kept.ts";
+import { ApplianceCreationForm } from "../profitability/appliance-creation.tsx";
+import { type KeptStep, namesAnUnknownAppliance } from "./draft-kept.ts";
 
 /**
  * The mark of what the reading proposed in the place of what the sheet writes: the sparkles,
@@ -86,138 +54,6 @@ export function useAppliances(isAsked: boolean): {
     };
   }, [isAsked, read]);
   return { appliances, readAgain: read };
-}
-
-/** What the core says of the energy of the step for the power and the utilisation typed. */
-function useEnergyOfTheStep(power: string, utilisation: string, minutes: number): string | null {
-  const [said, setSaid] = useState<string | null>(null);
-  useEffect(() => {
-    if (power.trim() === "") {
-      setSaid(null);
-      return;
-    }
-    let isLatest = true;
-    desktopApi.checkApplianceEnergy({ power, utilisation, time: String(minutes) }).then(
-      (energy) => {
-        if (isLatest) {
-          setSaid(energy.said);
-        }
-      },
-      () => {
-        if (isLatest) {
-          setSaid(null);
-        }
-      },
-    );
-    return () => {
-      isLatest = false;
-    };
-  }, [power, utilisation, minutes]);
-  return said;
-}
-
-/**
- * The popover that creates the appliance of a name the venue does not have (the popover of a
- * step, `Recette-etape-creer-appareil`): the name to create, its power and its utilisation typed,
- * 100 % until another is, the energy of the step as the core writes it, then "Annuler" or
- * "Créer". A refusal is said on its field; once created, the step uses the appliance.
- */
-function ApplianceCreationForm({
-  name,
-  minutes,
-  powerField,
-  onCreated,
-  onCancel,
-}: {
-  readonly name: string;
-  readonly minutes: number;
-  readonly powerField: RefObject<HTMLElement | null>;
-  readonly onCreated: (created: ApplianceChosen) => void;
-  readonly onCancel: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const [power, setPower] = useState("");
-  const [utilisation, setUtilisation] = useState<string>(() =>
-    t("profitability.appliances.utilisationGiven"),
-  );
-  const [refusal, setRefusal] = useState<Refusal<ApplianceField>>({});
-  const { isSending, send } = useWrite();
-  const said = useEnergyOfTheStep(power, utilisation, minutes);
-  const utilisationField = useRef<HTMLElement>(null);
-
-  async function submit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    // The popover is drawn in a portal, under the form of the draft for React: its submission
-    // stops here, and never creates the recipe.
-    event.stopPropagation();
-    let created: ShownAppliance | undefined;
-    const done = await send(async () => {
-      created = await desktopApi.createAppliance({ name, power, utilisation });
-      return created;
-    });
-    if (done === undefined) {
-      return;
-    }
-    if ("data" in done && created !== undefined) {
-      onCreated({ id: created.id, name: created.name });
-      return;
-    }
-    if (!("data" in done)) {
-      const refused = applianceRefusalOf(t, done);
-      // The name is the one read, which the person does not type here: said for the form.
-      const said = refused.name === undefined ? refused : { form: refused.name };
-      setRefusal(said);
-      const first = firstRefused(said, APPLIANCE_FIELDS);
-      (first === "utilisation" ? utilisationField : powerField).current?.focus();
-    }
-  }
-
-  return (
-    <form className="draft-appliance-creation" noValidate onSubmit={submit}>
-      <div className="draft-appliance-creation-name">
-        <PlusIcon aria-hidden />
-        <span className="ui-row-text">
-          <b>{t("recipes.photo.draft.applianceCreation.title", { name })}</b>
-          <small>{t("recipes.photo.draft.applianceCreation.none")}</small>
-        </span>
-      </div>
-      <FieldGrid columns={FieldGridColumns.Two}>
-        <Field
-          label={t("profitability.appliances.power")}
-          placeholder={t("profitability.appliances.powerPlaceholder")}
-          type={FieldType.Decimal}
-          value={power}
-          onValueChange={setPower}
-          ref={powerField}
-          {...(refusal.power === undefined ? {} : { error: refusal.power })}
-        />
-        <Field
-          label={t("profitability.appliances.utilisation")}
-          type={FieldType.Decimal}
-          value={utilisation}
-          onValueChange={setUtilisation}
-          ref={utilisationField}
-          {...(refusal.utilisation === undefined ? {} : { error: refusal.utilisation })}
-        />
-      </FieldGrid>
-      {said === null ? null : <p className="draft-appliance-energy">{said}</p>}
-      {refusal.form === undefined ? null : (
-        <p className="draft-refusal" role="alert">
-          {refusal.form}
-        </p>
-      )}
-      <div className="draft-appliance-actions">
-        <Button onClick={onCancel}>{t("recipes.photo.draft.applianceCreation.cancel")}</Button>
-        <Button
-          type={ButtonType.Submit}
-          variant={ButtonVariant.Primary}
-          busy={isSending ? t("recipes.photo.draft.applianceCreation.creating") : undefined}
-        >
-          {t("recipes.photo.draft.applianceCreation.create")}
-        </Button>
-      </div>
-    </form>
-  );
 }
 
 /** What the menu of a name the venue does not have tells, beside the appliances' identifiers. */
@@ -310,14 +146,14 @@ function UnknownAppliance({
       />
       <Popover
         anchor={trigger}
-        label={t("recipes.photo.draft.applianceCreation.title", { name })}
+        label={t("profitability.applianceCreation.title", { name })}
         open={isCreating}
         onOpenChange={setIsCreating}
         initialFocus={powerField}
       >
         <ApplianceCreationForm
           name={name}
-          minutes={appliance.minutes}
+          minutes={String(appliance.minutes)}
           powerField={powerField}
           onCreated={(created) => {
             setIsCreating(false);

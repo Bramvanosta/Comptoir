@@ -1,0 +1,46 @@
+/* The popover that creates the appliance of a name (`Recette-etape-creer-appareil`): the name to
+   create on the selected ground, its power and its utilisation, the energy of the step, then its
+   actions. */
+.appliance-creation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-12);
+  width: 352px;
+  max-width: 100%;
+}
+
+.appliance-creation-name {
+  display: flex;
+  align-items: center;
+  margin: 0 calc(-1 * var(--space-4));
+  padding: var(--space-8) 10px;
+  border-radius: var(--radius-8);
+  background: var(--selected);
+}
+
+.appliance-creation-name > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: var(--space-12);
+}
+
+.appliance-creation-energy {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+
+.appliance-creation-refusal {
+  margin: 0;
+  color: var(--bad);
+}
+
+.appliance-creation-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.appliance-creation-actions > * + * {
+  margin-left: var(--space-8);
+}
