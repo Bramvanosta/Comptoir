@@ -7,8 +7,12 @@
 
 use comptoir_journal::{ChangeAction, FieldChange, ObjectName};
 use comptoir_kernel::{
-    Amount, CalendarDay, Duration, QuantityWireForm, RatioWireForm, Unit, shown_amount, shown_day,
-    shown_minutes, shown_percentage, shown_quantity, shown_with_its_noun,
+    Amount, CalendarDay, Duration, QuantityWireForm, RatioWireForm, Unit, said_day, shown_amount,
+    shown_minutes, shown_percentage, shown_quantity, shown_quantity_value, shown_with_its_noun,
+};
+use comptoir_profitability::{
+    FIXED_CHARGE_AMOUNT_OBJECT_KIND, FIXED_CHARGE_OBJECT_KIND, PRODUCTION_HOURS_OBJECT_KIND,
+    TARGET_HOURLY_RATE_OBJECT_KIND, VENUE_OBJECT_KIND,
 };
 use comptoir_purchasing::{
     ARTICLE_OBJECT_KIND, OFFER_OBJECT_KIND, PURCHASE_PRICE_OBJECT_KIND, SUPPLIER_OBJECT_KIND,
@@ -49,7 +53,12 @@ enum Shape {
     Icon,
     Quantity,
     Amount,
-    /// The day a price applies from.
+    /// The amount of a fixed charge, said with its period when the entry tells it: `420,00 € par
+    /// an`.
+    AmountOfAPeriod,
+    /// The period of an amount of a fixed charge: `par mois`, `par an`.
+    Period,
+    /// The day a price or an amount applies from.
     Day,
     Percent,
     Minutes,
@@ -61,6 +70,10 @@ enum Shape {
     /// The variant a line asks for: none for any variant of its article, said only once a line
     /// asks for one or stops asking.
     Variant,
+    /// The production hours of a week: `30 h par semaine`.
+    HoursPerWeek,
+    /// The weeks worked in a year: `46 semaines par an`.
+    WeeksPerYear,
 }
 
 /// A field a detail says: its shape, and its label unless its value says what it is.
@@ -90,6 +103,9 @@ const NAME: SaidField = labelled("name", Shape::Text, "Nom");
 const NOTE: SaidField = labelled("note", Shape::Text, "Note");
 const YIELD: &str = "yield";
 const YIELD_NOUN: &str = "yieldNoun";
+const AMOUNT: &str = "amount";
+const PERIOD: &str = "period";
+const DATE: &str = "date";
 const POSITION: &str = "position";
 
 /// A kind of object the journal tells: the sentences that say it, the fields its detail says in
@@ -103,7 +119,7 @@ struct Kind {
     named_by: Option<&'static str>,
 }
 
-static KINDS: [Kind; 9] = [
+static KINDS: [Kind; 14] = [
     Kind {
         kind: ARTICLE_OBJECT_KIND,
         said: JournalSaid::Article,
@@ -203,6 +219,47 @@ static KINDS: [Kind; 9] = [
         fields: &[NAME, labelled(POSITION, Shape::WholeNumber, "Place")],
         named_by: Some("name"),
     },
+    Kind {
+        kind: VENUE_OBJECT_KIND,
+        said: JournalSaid::Venue,
+        fields: &[
+            NAME,
+            labelled("timeZone", Shape::Text, "Fuseau horaire"),
+            labelled("subjectToVat", Shape::YesOrNo, "Assujettie \u{E0} la TVA"),
+        ],
+        named_by: Some("name"),
+    },
+    Kind {
+        kind: FIXED_CHARGE_OBJECT_KIND,
+        said: JournalSaid::FixedCharge,
+        fields: &[NAME],
+        named_by: Some("name"),
+    },
+    Kind {
+        kind: FIXED_CHARGE_AMOUNT_OBJECT_KIND,
+        said: JournalSaid::FixedChargeAmount,
+        fields: &[
+            unlabelled(AMOUNT, Shape::AmountOfAPeriod),
+            unlabelled(PERIOD, Shape::Period),
+            unlabelled(DATE, Shape::Day),
+        ],
+        named_by: None,
+    },
+    Kind {
+        kind: TARGET_HOURLY_RATE_OBJECT_KIND,
+        said: JournalSaid::TargetHourlyRate,
+        fields: &[unlabelled(AMOUNT, Shape::Amount)],
+        named_by: Some(DATE),
+    },
+    Kind {
+        kind: PRODUCTION_HOURS_OBJECT_KIND,
+        said: JournalSaid::ProductionHours,
+        fields: &[
+            unlabelled("hoursPerWeek", Shape::HoursPerWeek),
+            unlabelled("weeksPerYear", Shape::WeeksPerYear),
+        ],
+        named_by: Some(DATE),
+    },
 ];
 
 fn kind_of(kind: &str) -> Option<&'static Kind> {
@@ -221,7 +278,7 @@ fn said_name(named: Option<&ObjectName>) -> String {
 }
 
 /// The names the sentence and the detail of a change say, read by the kind of what they name,
-/// `sans nom` for one no entry named. A component is named by its recipe, then by its article or
+/// `sans nom` for one no entry named; a dated value of a setting by its day. A component is named by its recipe, then by its article or
 /// the recipe it nests, which may be of the same kind: there alone the order of the names tells
 /// them apart.
 pub fn names_shown(kind: &str, names: &[ObjectName]) -> JournalNamesShown {
@@ -229,8 +286,15 @@ pub fn names_shown(kind: &str, names: &[ObjectName]) -> JournalNamesShown {
     let recipe = names
         .iter()
         .position(|named| named.kind == RECIPE_OBJECT_KIND);
+    // A dated value of a setting of the work is named by its day, said as a sentence says it.
+    let dated = [TARGET_HOURLY_RATE_OBJECT_KIND, PRODUCTION_HOURS_OBJECT_KIND].contains(&kind);
+    let name = of_kind(kind);
     JournalNamesShown {
-        name: of_kind(kind),
+        name: match CalendarDay::parse(&name) {
+            Ok(day) if dated => said_day(&day),
+            _ => name,
+        },
+        charge: of_kind(FIXED_CHARGE_OBJECT_KIND),
         article: of_kind(ARTICLE_OBJECT_KIND),
         supplier: of_kind(SUPPLIER_OBJECT_KIND),
         recipe: said_name(recipe.and_then(|place| names.get(place))),
@@ -302,18 +366,38 @@ fn text_said(shape: Shape, text: &str) -> Option<String> {
         },
         Shape::Day => CalendarDay::parse(text)
             .ok()
-            .map(|day| format!("\u{E0} partir du {}", shown_day(&day))),
+            .map(|day| format!("\u{E0} partir du {}", said_day(&day))),
+        Shape::Period => match text {
+            "month" => Some("par mois".to_string()),
+            "year" => Some("par an".to_string()),
+            _ => None,
+        },
         _ => Some(text.to_string()),
     }
 }
 
 /// A value as the page says it, or nothing for a value of another shape, `null` among them. A
-/// quantity in pieces is said with the noun of a piece when one is given.
-fn value_said(shape: Shape, value: Option<&Value>, noun: Option<&Value>) -> Option<String> {
+/// quantity in pieces is said with the noun of a piece when one is given, the amount of a fixed
+/// charge with its period.
+fn value_said(shape: Shape, value: Option<&Value>, companion: Option<&Value>) -> Option<String> {
     let value = value?;
     match shape {
-        Shape::Quantity => quantity_said(value, noun),
+        Shape::Quantity => quantity_said(value, companion),
         Shape::Amount => ratio_of(value).map(|euros| shown_amount(&Amount::of_euros(euros))),
+        Shape::AmountOfAPeriod => {
+            let amount = ratio_of(value).map(|euros| shown_amount(&Amount::of_euros(euros)))?;
+            let period = companion
+                .and_then(Value::as_str)
+                .and_then(|period| text_said(Shape::Period, period));
+            Some(match period {
+                Some(period) => format!("{amount} {period}"),
+                None => amount,
+            })
+        }
+        Shape::HoursPerWeek => {
+            ratio_of(value).map(|hours| format!("{} h par semaine", shown_quantity_value(&hours)))
+        }
+        Shape::WeeksPerYear => safe_integer(value).map(|weeks| format!("{weeks} semaines par an")),
         Shape::Percent => ratio_of(value).map(|percent| shown_percentage(&percent)),
         Shape::Minutes => safe_integer(value)
             .and_then(|minutes| Duration::of_minutes(minutes, "a time of the journal").ok())
@@ -343,6 +427,7 @@ fn value_said(shape: Shape, value: Option<&Value>, noun: Option<&Value>) -> Opti
         | Shape::ArticleType
         | Shape::DosedIn
         | Shape::Icon
+        | Shape::Period
         | Shape::Day => text_said(shape, value.as_str()?),
     }
 }
@@ -358,9 +443,12 @@ fn values_said(
     action: ChangeAction,
     fields: &[FieldChange],
 ) -> Option<String> {
-    let nouns = (said.name == YIELD)
-        .then(|| told(fields, YIELD_NOUN))
-        .flatten();
+    // A yield is said with its noun, the amount of a charge with its period.
+    let nouns = match said.shape {
+        Shape::Quantity if said.name == YIELD => told(fields, YIELD_NOUN),
+        Shape::AmountOfAPeriod => told(fields, PERIOD),
+        _ => None,
+    };
     let before = value_said(
         said.shape,
         field.before(),
@@ -435,12 +523,19 @@ pub fn detail_shown(
     let in_the_sentence = (action != ChangeAction::Changed)
         .then_some(kind.named_by)
         .flatten();
-    // A yield is told whole, with its noun, which says it: `24 financiers`.
+    // A yield is told whole, with its noun, which says it: `24 financiers`; the amount of a charge
+    // with its period: `420,00 € par an`.
     let in_the_yield = told(fields, YIELD).map(|_| YIELD_NOUN);
+    let in_the_amount = (kind.said == JournalSaid::FixedChargeAmount)
+        .then(|| told(fields, AMOUNT).map(|_| PERIOD))
+        .flatten();
     let said: Vec<String> = kind
         .fields
         .iter()
-        .filter(|said| Some(said.name) != in_the_sentence && Some(said.name) != in_the_yield)
+        .filter(|said| {
+            let told_elsewhere = [in_the_sentence, in_the_yield, in_the_amount];
+            !told_elsewhere.contains(&Some(said.name))
+        })
         .filter_map(|said| {
             let value = values_said(said, told(fields, said.name)?, action, fields)?;
             Some(match said.label {

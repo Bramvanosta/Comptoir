@@ -12,9 +12,10 @@ import type {
 
 export type { JournalActor, ShownJournalChange };
 
-/** The name of an actor, as the sentence and its chip say it, written by the core. */
+/** The name of an actor, as the sentence and its chip say it, written by the core: a person's and
+ * a system's in French, an assistant's as the screens say it. */
 export function saidActor(actor: JournalActor): string {
-  return actor.kind === "system" ? actor.name : actor.nameShown;
+  return actor.nameShown;
 }
 
 /** Which of the names of a change is its object, said last: none for an object of no kind known. */
@@ -28,6 +29,11 @@ const OBJECT_OF: Readonly<Record<JournalSaid, keyof JournalNamesShown | undefine
   component: "recipe",
   step: "recipe",
   category: "name",
+  venue: "name",
+  fixedCharge: "name",
+  fixedChargeAmount: "charge",
+  targetHourlyRate: "name",
+  productionHours: "name",
   other: undefined,
 };
 

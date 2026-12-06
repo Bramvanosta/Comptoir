@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window's own: the commands of the core its screens call, each by its own permission (the settings of the station are the window Réglages', `settings.json`, which the main window opens by `open_settings`; of the updates, the update ready that its sidebar shows, its install and the window of its notes), and the print of its page (`core:webview:allow-print`), which the technical sheet goes to paper through, and the start of a drag of the window (`core:window:allow-start-dragging`), which its toolbar and the top of its sidebar move it by; no plugin and no other API of the core. The window is shown from Rust.",
+  "description": "The main window's own: the commands of the core its screens call, each by its own permission (the settings of the station are the window Réglages', `settings.json`, which the main window opens by `open_settings`; of the updates, the update ready that its sidebar shows, its install and the window of its notes; the venue, its settings and its fixed charges, which Établissement reads and writes), and the print of its page (`core:webview:allow-print`), which the technical sheet goes to paper through, and the start of a drag of the window (`core:window:allow-start-dragging`), which its toolbar and the top of its sidebar move it by; no plugin and no other API of the core. The window is shown from Rust.",
   "windows": ["main"],
   "permissions": [
     "allow-about",
@@ -78,6 +78,24 @@
     "allow-read-reading-photo",
     "allow-cancel-photo-reading",
     "allow-create-recipe-from-draft",
+    "allow-read-venue",
+    "allow-change-venue",
+    "allow-list-time-zones",
+    "allow-read-work-settings",
+    "allow-set-target-hourly-rate",
+    "allow-correct-target-hourly-rate",
+    "allow-remove-target-hourly-rate",
+    "allow-set-production-hours",
+    "allow-correct-production-hours",
+    "allow-remove-production-hours",
+    "allow-list-fixed-charges",
+    "allow-create-fixed-charge",
+    "allow-rename-fixed-charge",
+    "allow-delete-fixed-charge",
+    "allow-add-fixed-charge-amount",
+    "allow-correct-fixed-charge-amount",
+    "allow-remove-fixed-charge-amount",
+    "allow-check-fixed-charge-amount",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

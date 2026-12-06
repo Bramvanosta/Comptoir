@@ -188,3 +188,32 @@ fn reads_the_hour_a_zone_skips_as_never_shown() {
     );
     assert_eq!(paris.at(change).time, at(3, 0, 0, 0));
 }
+
+/// CPT-12.8: the zones a venue chooses among are those of a place, by region, and UTC, in the
+/// order of their names, each read back as itself; those of a country, a rule or an offset are
+/// left out of the list and still read.
+#[test]
+fn cpt_12_8_lists_the_zones_of_every_place_and_utc_in_the_order_of_their_names() {
+    let zones = TimeZone::of_every_place();
+    let names: Vec<&str> = zones.iter().map(TimeZone::name).collect();
+
+    for listed in [
+        "Europe/Paris",
+        "America/Montreal",
+        "Pacific/Kiritimati",
+        "UTC",
+    ] {
+        assert!(names.contains(&listed), "{listed} is listed");
+    }
+    for left_out in ["US/Eastern", "CET", "Etc/GMT+1", "EST5EDT"] {
+        assert!(!names.contains(&left_out), "{left_out} is left out");
+        assert_eq!(zone(left_out).name(), left_out);
+    }
+    let mut sorted = names.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    assert_eq!(names, sorted);
+    for name in names {
+        assert_eq!(zone(name).name(), name);
+    }
+}

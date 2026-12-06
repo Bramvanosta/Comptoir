@@ -49,7 +49,7 @@ use crate::purchasing::{Purchasing, SqliteFailure};
 use crate::recipes::Recipes;
 
 /// The name of the system that writes the example data, which every entry of its load names.
-pub const LOADER: &str = "example-data";
+pub use crate::journal::EXAMPLE_DATA_LOADER as LOADER;
 
 /// What a load did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

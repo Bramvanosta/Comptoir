@@ -249,6 +249,7 @@ fn actor_of(actor: &ActorKey, this_station: StationId, names: &AssistantNames) -
         ActorKey::System { name } => JournalActor::System {
             key,
             name: name.clone(),
+            name_shown: crate::journal::system_shown(name),
         },
     }
 }

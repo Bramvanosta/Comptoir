@@ -8,7 +8,7 @@ use comptoir_journal::WriteFailure;
 use comptoir_kernel::{
     Amount, CalendarDay, Ratio as Exact, Sign, shown_amount, shown_amount_value, shown_day,
     shown_day_beside, shown_day_of_the_year, shown_month, shown_month_of_the_year, shown_number,
-    shown_percentage, shown_reference_unit, shown_unit_price_amount, typed_day,
+    shown_percentage, shown_reference_unit, shown_unit_price_amount,
 };
 use comptoir_purchasing::{
     self as purchasing, AddPurchasePriceOutcome, AddPurchasePricePorts, AddPurchasePriceRequest,
@@ -20,7 +20,7 @@ use comptoir_purchasing::{
 };
 use uuid::Uuid;
 
-use super::input::typed_amount;
+use super::input::{typed_amount, typed_date};
 use crate::contract::{
     DateAlreadyPriced, DifferenceWay, ErrorDto, MarkOfTheAxis, OfferPurchasePrices, PriceChange,
     PriceStanding, PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection, Ratio,
@@ -283,14 +283,7 @@ where
 {
     // The day is sent as typed, in French (`30 nov. 2026`, `30/11`) or as the wire writes it, and
     // read against today at the venue; a day left empty, or one no day is read from, is said so.
-    let date = typed_day(&addition.date, &ports.station_time.today()).map_err(|refusal| {
-        let reason = if addition.date.trim().is_empty() {
-            TypedRefusal::Empty
-        } else {
-            TypedRefusal::NotADay
-        };
-        ErrorDto::refused_as_typed("date", reason, &refusal.message)
-    })?;
+    let date = typed_date("date", &addition.date, &ports.station_time.today())?;
     let request = AddPurchasePriceRequest {
         offer_id: offer_id.into(),
         date,

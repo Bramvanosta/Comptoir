@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rename-fixed-charge"
+description = "Enables the rename_fixed_charge command without any pre-configured scope."
+commands.allow = ["rename_fixed_charge"]
+
+[[permission]]
+identifier = "deny-rename-fixed-charge"
+description = "Denies the rename_fixed_charge command without any pre-configured scope."
+commands.deny = ["rename_fixed_charge"]
