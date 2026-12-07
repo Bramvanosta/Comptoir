@@ -22,7 +22,7 @@ async fn main() -> ExitCode {
 async fn run() -> Result<(), Stop> {
     let folder = opening::data_folder()?;
     let (database, station) = opening::open_current(&folder).await?;
-    let server = ComptoirMcp::new(database, station);
+    let server = server_on(database, station).await;
     match mcp::serve(server, rmcp::transport::stdio(), watch()).await {
         Ok(Ended::Closed) => Ok(()),
         Ok(Ended::Migrated) => Err(Stop::Migrated),
@@ -30,6 +30,30 @@ async fn run() -> Result<(), Stop> {
             reason: e.to_string(),
         }),
     }
+}
+
+/// The server on the time of the system, or, in a development build alone, on noon of the day
+/// `COMPTOIR_MCP_DAY` names at the venue (`2026-11-30`, an example), its clock running on from
+/// there, as the journeys' shell takes `--day`: for the tests that drive the binary on the example
+/// data, whose figures are those of its day.
+async fn server_on(
+    database: comptoir_sqlite::Database,
+    station: comptoir_journal::StationId,
+) -> ComptoirMcp {
+    #[cfg(debug_assertions)]
+    if let Ok(day) = std::env::var("COMPTOIR_MCP_DAY") {
+        let day = comptoir_kernel::CalendarDay::parse(&day)
+            .unwrap_or_else(|refusal| panic!("COMPTOIR_MCP_DAY {day}: {}", refusal.message));
+        let time = comptoir_lib::adapters::ShellTime::starting(
+            Some(day),
+            comptoir_lib::adapters::SystemClock,
+            &database,
+        )
+        .await
+        .unwrap_or_else(|without_noon| panic!("COMPTOIR_MCP_DAY: {without_noon}"));
+        return ComptoirMcp::on_the_clock(database, station, time.clock);
+    }
+    ComptoirMcp::new(database, station)
 }
 
 /// The watch of the database: the shipped one, or, in a development build alone, one that reads

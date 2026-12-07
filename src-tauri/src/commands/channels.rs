@@ -19,8 +19,8 @@ use uuid::Uuid;
 
 use super::input::{name_refused, typed_euros, typed_number_in};
 use crate::contract::{
-    ChannelChange, ChannelCreation, ErrorDto, RefusedField, ShownChannel, ShownChannels,
-    TypedRefusal, sentence_of,
+    ChannelChange, ChannelCreation, ErrorDto, ExactChannel, Ratio as ExactRatio, RefusedField,
+    ShownChannel, ShownChannels, TypedRefusal, WithExact, sentence_of,
 };
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
 
@@ -83,13 +83,39 @@ where
     U: VenueSettingsUnit<E>,
     E: Display,
 {
+    Ok(list_channels_with_exact_inner(ports).await?.shown)
+}
+
+/// The channels as `list_channels_inner` reads them, with the exact values of their rates and
+/// their flat amounts beside them, in the same order.
+pub async fn list_channels_with_exact_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
+) -> Result<WithExact<ShownChannels, Vec<ExactChannel>>, ErrorDto>
+where
+    U: VenueSettingsUnit<E>,
+    E: Display,
+{
     let channels = read_channels(ports.unit)
         .await
         .map_err(ErrorDto::database)?;
-    Ok(ShownChannels {
-        count_shown: channels_counted(channels.len()),
-        channels: channels.iter().map(shown_channel).collect(),
+    Ok(WithExact {
+        shown: ShownChannels {
+            count_shown: channels_counted(channels.len()),
+            channels: channels.iter().map(shown_channel).collect(),
+        },
+        exact: channels.iter().map(exact_channel).collect(),
     })
+}
+
+fn exact_channel(channel: &Channel) -> ExactChannel {
+    ExactChannel {
+        id: channel.id().to_string(),
+        default_vat_rate: channel.default_vat_rate().map(ExactRatio::of),
+        flat_amount_per_piece: channel
+            .flat_amount_per_piece()
+            .map(|amount| ExactRatio::of(amount.euros())),
+        target_margin_rate: channel.target_margin_rate().map(ExactRatio::of),
+    }
 }
 
 /// The channel that has the identifier, or its refusal as unknown on `id`.

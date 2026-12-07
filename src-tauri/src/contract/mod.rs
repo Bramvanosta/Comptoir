@@ -13,6 +13,7 @@ mod channels;
 mod component_proposals;
 mod costs;
 mod error;
+mod exact;
 mod exports;
 mod full_costs;
 mod icons;
@@ -76,6 +77,12 @@ pub use costs::{
     ShareOfALine,
 };
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
+pub use exact::{
+    ExactAppliance, ExactAppliances, ExactChannel, ExactChannelOfAProduct, ExactDatedAmount,
+    ExactFixedCharge, ExactFixedChargeAmount, ExactFixedCharges, ExactFullCost, ExactFullCostPart,
+    ExactKwhPrice, ExactMargin, ExactProductionHours, ExactWorkSettings, ExactWorkshopHourlyCost,
+    ProductsSoldOnChannelWithExact, WithExact,
+};
 pub use exports::LastExportShown;
 pub use full_costs::{
     CauseAction, DrawnShare, FullCostPartKind, Labour, MarginStateShown, ShownCause,

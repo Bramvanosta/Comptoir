@@ -1469,6 +1469,17 @@ The appliances of the venue in the reading of a photo. Bram can reverse each. Wh
 - "Créer l'appareil « nom »…" opens its popover once the menu is gone (a task later): the sheet of the draft holds the focus and takes it back as the menu leaves, which closed a popover opened in the same turn. The popover's form stops its submission, since React carries it through the portal to the form of the draft, which would create the recipe.
 - The energy said in that popover is the core's, `check_appliance_energy` with the step's minutes, as on Appareils.
 
+### Claude's calls, 2026-12-07, for CPT-14.5
+
+The reading tools of M2 of the local MCP server. Bram can reverse each. Nothing of it shows on a screen.
+
+- Six tools, grouped as the screens read: `read_venue` (the venue, the settings of the work with their history and the hourly cost of the workshop with its parts, the price of the kWh with its history), `read_fixed_charges`, `read_appliances` (the appliances, the names without an appliance with their steps, the price of the kWh of today), `list_channels` (by page, as every list), `read_products_of_channel` (the products of a channel with their margins, the one read that answers both) and `read_full_cost` (the full cost of a recipe and its margin on every channel in one answer, as AC2 reads it). The full cost of every recipe at once and the tiles of a channel are left to `read_full_cost` called per recipe: an assistant reads one recipe at a time, and the tiles are a screen's arrangement.
+- "The figures as the core writes them beside their exact values": each tool answers what the command answers, every figure written (`3,74 €`, `40,3 %`), and beside it `exact`, each amount, rate and number of hours as an exact ratio with its `rounded` text, as every ratio a tool answers. The exact values come from the same read as the written figures: each operation has a form `*_with_exact_inner` that the command's `*_inner` calls and keeps the written part of, so the two never disagree and the interface never receives a ratio ("The web client does no exact arithmetic"). The exact types (`contract/exact.rs`) have no TypeScript.
+- `labour` is optional, `included` when left out, as the application opens; the preference of the station (CPT-14.8) is not read, the call says which it wants.
+- The assistant's venue and settings are composed in the server beside Purchasing and Recipes (`Writes::venue`), with the assistant as their actor, ready for the writing tools of CPT-14.11.
+- A development build of `comptoir-mcp` takes `COMPTOIR_MCP_DAY`, the day its clock starts at noon of at the venue, as the journeys' shell takes `--day`, so that the contract test drives the real binary on the example data's today; a release ignores it, as it ignores `COMPTOIR_MCP_SCHEMA_CHECK_MILLISECONDS`.
+- The instructions of the server name the settings of the venue, the channels and the margins among what Comptoir holds.
+
 ### Claude's calls, 2026-12-06, for CPT-14.14
 
 The drinks. Bram can reverse each. Where the screen differs from its mockups, the gaps are in the registry (`tickets/14-full-cost-margins/gaps.md`, G-14.14-1 to G-14.14-9), not decided here.

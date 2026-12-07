@@ -29,12 +29,13 @@ use uuid::Uuid;
 use super::channels::{shown_rate, unknown_channel};
 use super::component_proposals::{PROPOSALS_PER_KIND, holds, judged};
 use super::full_costs::{
-    at_least, failure, labour_of, margins_on_channel, missing_on_a_channel, product_of, refused,
-    shown_margin, sold_product,
+    at_least, exact_margin, failure, labour_of, margins_on_channel, missing_on_a_channel,
+    product_of, refused, shown_margin, sold_product,
 };
 use crate::contract::{
-    ErrorDto, Labour, MarginStateShown, PackagingChoice, ProductProposal, ProductProposals,
-    ProductSoldOnChannel, ProductsSoldOnChannel, ShownMargin, SoldProduct, VatRateChoice,
+    ErrorDto, ExactMargin, Labour, MarginStateShown, PackagingChoice, ProductProposal,
+    ProductProposals, ProductSoldOnChannel, ProductsSoldOnChannel, ProductsSoldOnChannelWithExact,
+    ShownMargin, SoldProduct, VatRateChoice, WithExact,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings};
 use crate::sales::type_to_sell;
@@ -519,6 +520,33 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
+    let read = read_products_sold_on_channel_with_exact_inner(ports, channel_id, labour).await?;
+    Ok(ProductsSoldOnChannel {
+        subject_to_vat: read.subject_to_vat,
+        products_shown: read.products_shown,
+        products: read
+            .products
+            .into_iter()
+            .map(|product| product.shown)
+            .collect(),
+    })
+}
+
+/// The products sold on a channel as `read_products_sold_on_channel_inner` reads them, each with
+/// the exact values of its margin beside it.
+pub async fn read_products_sold_on_channel_with_exact_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    channel_id: Uuid,
+    labour: Labour,
+) -> Result<ProductsSoldOnChannelWithExact, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
     let margins = margins_on_channel(ports, channel_id, labour).await?;
     let venue = read_the_venue(ports.venue)
         .await
@@ -528,18 +556,25 @@ where
     } else {
         listed_with_the_search(ports.costs.purchasing, ports.costs.recipes, "").await?
     };
-    let products: Vec<ProductSoldOnChannel> = margins
+    let products: Vec<WithExact<ProductSoldOnChannel, ExactMargin>> = margins
         .iter()
         .filter_map(|margin| {
             listed
                 .iter()
                 .find(|found| found.to_sell.product() == margin.product())
-                .map(|found| sold_on_channel(found, margin, labour))
+                .map(|found| WithExact {
+                    shown: sold_on_channel(found, margin, labour),
+                    exact: exact_margin(margin, labour),
+                })
         })
         .collect();
-    Ok(ProductsSoldOnChannel {
+    let shown: Vec<ProductSoldOnChannel> = products
+        .iter()
+        .map(|product| product.shown.clone())
+        .collect();
+    Ok(ProductsSoldOnChannelWithExact {
         subject_to_vat: venue.as_ref().is_none_or(|venue| venue.is_subject_to_vat()),
-        products_shown: products_said(&products),
+        products_shown: products_said(&shown),
         products,
     })
 }

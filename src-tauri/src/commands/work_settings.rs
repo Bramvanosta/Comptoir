@@ -24,9 +24,11 @@ use uuid::Uuid;
 
 use super::input::{typed_date, typed_euros, typed_number};
 use crate::contract::{
-    DateTaken, ErrorDto, HeldStanding, HoursCorrection, HoursSetting, RateCorrection, RateSetting,
-    ShownHours, ShownProductionHours, ShownRate, ShownTargetHourlyRate, ShownWorkSettings,
-    ShownWorkshopHourlyCost, TypedRefusal, sentence_of,
+    DateTaken, ErrorDto, ExactDatedAmount, ExactProductionHours, ExactWorkSettings,
+    ExactWorkshopHourlyCost, HeldStanding, HoursCorrection, HoursSetting, RateCorrection,
+    RateSetting, Ratio as ExactRatio, ShownHours, ShownProductionHours, ShownRate,
+    ShownTargetHourlyRate, ShownWorkSettings, ShownWorkshopHourlyCost, TypedRefusal, WithExact,
+    sentence_of,
 };
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
 
@@ -88,10 +90,10 @@ fn hours_said(hours: &Ratio) -> String {
 }
 
 /// The hourly cost of the workshop on the day read, today at the venue, with the fixed charges per
-/// month of that day, read through the unit outside any write.
+/// month of that day, read through the unit outside any write, with its exact values.
 pub(super) async fn workshop_hourly_cost_shown<U, L, E>(
     ports: &VenueSettingsPorts<'_, U, L>,
-) -> Result<ShownWorkshopHourlyCost, ErrorDto>
+) -> Result<WithExact<ShownWorkshopHourlyCost, ExactWorkshopHourlyCost>, ErrorDto>
 where
     U: VenueSettingsUnit<E>,
     E: Display,
@@ -136,14 +138,30 @@ where
         }
         Err(_) => (None, None, None, Some(NO_PRODUCTION_HOURS.to_string())),
     };
-    Ok(ShownWorkshopHourlyCost {
-        day: day.to_string(),
-        day_shown: said_day(&day),
-        per_hour,
-        fixed_charges_per_month,
-        production_hours_per_month: hours,
-        explanation,
-        missing,
+    let exact = ExactWorkshopHourlyCost {
+        fixed_charges_per_month: ExactRatio::of(fixed_charges.euros()),
+        production_hours_per_month: read
+            .cost
+            .as_ref()
+            .ok()
+            .map(|cost| ExactRatio::of(cost.production_hours_per_month())),
+        per_hour: read
+            .cost
+            .as_ref()
+            .ok()
+            .map(|cost| ExactRatio::of(cost.per_hour().euros())),
+    };
+    Ok(WithExact {
+        shown: ShownWorkshopHourlyCost {
+            day: day.to_string(),
+            day_shown: said_day(&day),
+            per_hour,
+            fixed_charges_per_month,
+            production_hours_per_month: hours,
+            explanation,
+            missing,
+        },
+        exact,
     })
 }
 
@@ -196,6 +214,19 @@ where
     U: VenueSettingsUnit<E>,
     E: Display,
 {
+    Ok(read_work_settings_with_exact_inner(ports).await?.shown)
+}
+
+/// The settings of the work as `read_work_settings_inner` reads them, with the exact values of
+/// their figures beside them: the amounts of the target hourly rate, the production hours and the
+/// hourly cost of the workshop.
+pub async fn read_work_settings_with_exact_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
+) -> Result<WithExact<ShownWorkSettings, ExactWorkSettings>, ErrorDto>
+where
+    U: VenueSettingsUnit<E>,
+    E: Display,
+{
     let reading = || ReadWorkSettingPorts {
         settings: ports.unit,
         station_time: ports.station_time,
@@ -209,7 +240,35 @@ where
     let today = rate.day;
     let rate_today = rate.value.as_ref().ok();
     let hours_today = hours.value.as_ref().ok();
-    Ok(ShownWorkSettings {
+    let workshop = workshop_hourly_cost_shown(ports).await?;
+    let exact = ExactWorkSettings {
+        target_hourly_rate: rate_today.map(|dated| ExactRatio::of(dated.value().amount().euros())),
+        target_hourly_rates: rate
+            .history
+            .iter()
+            .map(|held| ExactDatedAmount {
+                id: held.value.id().to_string(),
+                amount: ExactRatio::of(held.value.value().amount().euros()),
+            })
+            .collect(),
+        production_hours_per_month: hours_today
+            .map(|dated| ExactRatio::of(&dated.value().hours_of_a_month())),
+        production_hours: hours
+            .history
+            .iter()
+            .map(|held| {
+                let value = held.value.value();
+                ExactProductionHours {
+                    id: held.value.id().to_string(),
+                    hours_per_week: ExactRatio::of(value.hours_per_week()),
+                    weeks_per_year: value.weeks_per_year(),
+                    hours_per_month: ExactRatio::of(&value.hours_of_a_month()),
+                }
+            })
+            .collect(),
+        workshop_hourly_cost: workshop.exact,
+    };
+    let shown = ShownWorkSettings {
         day: today.to_string(),
         day_shown: said_day(&today),
         target_hourly_rate: ShownTargetHourlyRate {
@@ -235,8 +294,9 @@ where
                 .map(|held| shown_hours(held, &today))
                 .collect(),
         },
-        workshop_hourly_cost: workshop_hourly_cost_shown(ports).await?,
-    })
+        workshop_hourly_cost: workshop.shown,
+    };
+    Ok(WithExact { shown, exact })
 }
 
 /// Sets the target hourly rate from a day, the days before keeping theirs, its creation journaled
