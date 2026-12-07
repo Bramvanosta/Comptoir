@@ -16,4 +16,4 @@ The tickets were rewritten on 2026-12-04 for the Rust core and on the Prune A mo
 
 An appliance is not deleted in M2 (Q-1105): the screen Appareils has no "Supprimer", and the refusal of the deletion of an appliance in use left the tickets.
 
-The order inside the epic: CPT-11.2, CPT-11.8 (after the venue and its dated settings, CPT-12.5 and CPT-12.2); CPT-11.5, CPT-11.9; CPT-11.3, CPT-11.4; CPT-11.10 (after the example data of M2, CPT-14.9, and the labour switch, CPT-14.8); then the screens CPT-11.6 (after the entry Rentabilité, CPT-12.6) and CPT-11.7 (after the cost panel, CPT-14.3).
+The order inside the epic: CPT-11.2, CPT-11.8 (after the venue and its dated settings, CPT-12.5 and CPT-12.2); CPT-11.5, CPT-11.9; CPT-11.3, CPT-11.4; CPT-11.10 (after the example data of M2, CPT-14.9, and the labour switch, CPT-14.8); then the screens CPT-11.6 (after the entry Rentabilité, CPT-12.6) and CPT-11.7 (after the cost panel, CPT-14.3); CPT-11.11, the appliances of the venue in the reading of a photo, added on 2026-12-06 after its mockup was validated, after CPT-11.6.
