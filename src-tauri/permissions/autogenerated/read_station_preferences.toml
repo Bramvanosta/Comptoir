@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-station-preferences"
+description = "Enables the read_station_preferences command without any pre-configured scope."
+commands.allow = ["read_station_preferences"]
+
+[[permission]]
+identifier = "deny-read-station-preferences"
+description = "Denies the read_station_preferences command without any pre-configured scope."
+commands.deny = ["read_station_preferences"]

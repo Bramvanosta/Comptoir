@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import type { ErrorDto } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { type Sent, sent } from "../api/sent.ts";
+import { LabourButton } from "../profitability/labour-button.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { LONGEST_NAME } from "../typed-lengths.ts";
 import { CategoryPicker } from "./category-picker.tsx";
@@ -131,9 +132,9 @@ function refusalOfAnIcon(t: TFunction, failed: Exclude<Sent<Recipe, ErrorDto>, {
  * The toolbar of the page (P-15): back and forward, the recipe's own icon in the hue of its
  * category, grey in none, which opens the grid of the catalogue to choose another, its name edited
  * in place, and under it its batch, which opens the form of its yield, then how many of its prices
- * grew old (mockup Prix-ancien-recette); on the right, the chip of
- * its category, which opens the choice of another, the mode switch and the menu of the recipe,
- * which says why what it was asked did not go through.
+ * grew old (mockup Prix-ancien-recette); on the right, the chip of its category, which opens the
+ * choice of another, the mode switch, the labour switch "Main d'oeuvre" and the menu of the
+ * recipe, which says why what it was asked did not go through.
  */
 export function RecipeHeader({
   recipe,
@@ -208,6 +209,8 @@ export function RecipeHeader({
       />
       <ToolbarSeparator />
       <RecipeModeSwitch recipeId={recipe.id} mode={RecipeMode.Editing} />
+      <ToolbarSeparator />
+      <LabourButton />
       <RecipeMenu recipe={recipe} onSaid={onSaid} />
     </ScreenToolbar>
   );

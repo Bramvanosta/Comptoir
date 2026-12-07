@@ -18,6 +18,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { Created, creationAsked } from "../creation/creation-asked.ts";
+import { StationPreferencesProvider } from "../profitability/station-preferences.tsx";
 import { CREATES_A_RECIPE } from "../recipes/creates-a-recipe.ts";
 import { PendingRemovalsBanner } from "../removal/pending-removal.tsx";
 import { Path } from "../routes/paths.ts";
@@ -104,7 +105,8 @@ function RouterLink({ href, children, ...link }: SidebarLinkProps): ReactElement
  * opens over the content, from any screen. The sidebar is hidden while there is no entry. The
  * items of the menu bar run what the screen shown does for them, and WebKit's own menu never shows
  * on a right click but in a field. Once an update is downloaded, its card sits at the foot of the
- * sidebar.
+ * sidebar. The preferences of the station that the costs read, labour and the channel, are read
+ * once for every screen, and changed from a screen or from Présentation.
  */
 export function Shell({ screens, children }: ShellProps): ReactElement {
   const { t } = useTranslation();
@@ -133,36 +135,38 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
   return (
     <MenuItemsProvider>
       <ItemsOfEveryScreen />
-      <ScreenHistoryProvider>
-        <div className="shell" data-empty={entries.length === 0 ? "" : undefined}>
-          <a className="shell-skip" href={`#${CONTENT_ID}`} onClick={skipToContent}>
-            {t("navigation.skipToContent")}
-          </a>
-          <Window>
-            <Sidebar
-              label={t("navigation.name")}
-              name={t("productName")}
-              entries={entries}
-              {...(current === undefined ? {} : { current })}
-              {...(subEntries?.current === undefined
-                ? {}
-                : { currentSubEntry: subEntries.current })}
-              link={RouterLink}
-              {...(ready === undefined ? {} : { foot: <UpdateCard ready={ready} /> })}
-            />
-            <Main id={CONTENT_ID} tabIndex={-1} ref={content}>
-              <OverlayLayer>
-                <PendingRemovalsBanner content={content}>
-                  <GiveSubEntries.Provider value={setGiven}>
-                    {isSplit ? <Outlet /> : <Content>{children ?? <Outlet />}</Content>}
-                  </GiveSubEntries.Provider>
-                </PendingRemovalsBanner>
-                <GoTo />
-              </OverlayLayer>
-            </Main>
-          </Window>
-        </div>
-      </ScreenHistoryProvider>
+      <StationPreferencesProvider>
+        <ScreenHistoryProvider>
+          <div className="shell" data-empty={entries.length === 0 ? "" : undefined}>
+            <a className="shell-skip" href={`#${CONTENT_ID}`} onClick={skipToContent}>
+              {t("navigation.skipToContent")}
+            </a>
+            <Window>
+              <Sidebar
+                label={t("navigation.name")}
+                name={t("productName")}
+                entries={entries}
+                {...(current === undefined ? {} : { current })}
+                {...(subEntries?.current === undefined
+                  ? {}
+                  : { currentSubEntry: subEntries.current })}
+                link={RouterLink}
+                {...(ready === undefined ? {} : { foot: <UpdateCard ready={ready} /> })}
+              />
+              <Main id={CONTENT_ID} tabIndex={-1} ref={content}>
+                <OverlayLayer>
+                  <PendingRemovalsBanner content={content}>
+                    <GiveSubEntries.Provider value={setGiven}>
+                      {isSplit ? <Outlet /> : <Content>{children ?? <Outlet />}</Content>}
+                    </GiveSubEntries.Provider>
+                  </PendingRemovalsBanner>
+                  <GoTo />
+                </OverlayLayer>
+              </Main>
+            </Window>
+          </div>
+        </ScreenHistoryProvider>
+      </StationPreferencesProvider>
     </MenuItemsProvider>
   );
 }

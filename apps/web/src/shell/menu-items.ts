@@ -26,8 +26,15 @@ export const MenuItem = {
   Purchasing: "purchasing",
   Activity: "activity",
   SheetOrEditing: "sheet-or-editing",
+  Labour: "labour",
 } as const;
 export type MenuItem = (typeof MenuItem)[keyof typeof MenuItem];
+
+/**
+ * What the id of a channel under "Marge sur le canal" in Présentation starts with, its identifier
+ * after it (`CHANNEL_MENU_ITEM` of `src-tauri/src/menu.rs`).
+ */
+export const CHANNEL_MENU_ITEM = "channel:";
 
 /**
  * The action of a screen each item waits for, the core's word for it: the shell greys such an

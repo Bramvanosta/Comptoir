@@ -34,6 +34,7 @@ mod search;
 mod settings_window;
 mod sheet;
 mod sidebar;
+mod station_preferences;
 mod step_appliances;
 mod steps;
 mod suppliers;
@@ -130,6 +131,10 @@ pub use settings_window::{
 };
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
 pub use sidebar::read_sidebar_inner;
+pub use station_preferences::{
+    PreferencesRead, choose_channel_inner, choose_channel_read, choose_labour_inner,
+    choose_labour_read, read_station_preferences_inner, station_preferences_read,
+};
 pub use step_appliances::link_name_to_appliance_inner;
 pub use steps::{
     add_step_inner, add_step_on_its_page_inner, change_step_inner, change_step_on_its_page_inner,
@@ -217,6 +222,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             search::tauri_commands::search_everything,
             menus::tauri_commands::enable_menu_items,
             menus::tauri_commands::open_recipe_card_menu,
+            station_preferences::tauri_commands::read_station_preferences,
+            station_preferences::tauri_commands::choose_labour,
+            station_preferences::tauri_commands::choose_channel,
             icons::tauri_commands::search_icons,
             recipes::tauri_commands::read_recipe,
             recipes::tauri_commands::read_expanded_recipe,
