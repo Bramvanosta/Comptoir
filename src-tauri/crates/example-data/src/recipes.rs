@@ -1,5 +1,5 @@
 //! The recipes of the pastry shop of the mockups (mockups/m1.html, Recettes, and the Prune A
-//! mockups of M2): ten recipes in five categories. What the mockups show is kept as they show it:
+//! mockups of M2): fourteen recipes in six categories, the four drinks of one cup included. What the mockups show is kept as they show it:
 //! the names, the categories, the yields, the components and the steps of the tart, the appliances
 //! of its bases and the steps of the entremets. The rest is an example written so that each cost is
 //! the one the mockups show; reference-cases.md, beside this crate's sources, writes them out.
@@ -46,6 +46,12 @@ pub(crate) fn categories() -> Vec<ExampleCategory> {
             ExampleCategoryIcon::CakeSlice,
         ),
         category(
+            category_id::BOISSONS,
+            "Boissons",
+            ExampleCategoryColour::Green,
+            ExampleCategoryIcon::TasseThe,
+        ),
+        category(
             category_id::BASES,
             "Bases",
             ExampleCategoryColour::Lavender,
@@ -61,6 +67,7 @@ enum Part {
         quantity: Quantity,
         note: Option<&'static str>,
         loss: Option<Ratio>,
+        on_demand: bool,
     },
     Nested {
         recipe_id: Uuid,
@@ -74,6 +81,18 @@ fn ingredient(article_id: Uuid, quantity: Quantity) -> Part {
         quantity,
         note: None,
         loss: None,
+        on_demand: false,
+    }
+}
+
+/// An ingredient offered on demand, out of the cost.
+fn on_demand(article_id: Uuid, quantity: Quantity) -> Part {
+    Part::Ingredient {
+        article_id,
+        quantity,
+        note: None,
+        loss: None,
+        on_demand: true,
     }
 }
 
@@ -83,6 +102,7 @@ fn noted(article_id: Uuid, quantity: Quantity, note: &'static str, loss: Option<
         quantity,
         note: Some(note),
         loss: loss.map(Ratio::from),
+        on_demand: false,
     }
 }
 
@@ -123,6 +143,7 @@ fn using(step: StepOf, appliance: &'static str, minutes: i64) -> StepOf {
 const FOUR_VENTILE: &str = "Four ventilé";
 const PLAQUE_A_INDUCTION: &str = "Plaque à induction";
 const BATTEUR_MELANGEUR: &str = "Batteur mélangeur";
+const BOUILLOIRE: &str = "Bouilloire";
 /// A name no appliance of the venue has: the step's energy is left out.
 const FOUR_A_SOLE: &str = "Four à sole";
 
@@ -136,6 +157,8 @@ struct RecipeOf {
     r#yield: ExampleYield,
     components: Vec<Part>,
     steps: Vec<StepOf>,
+    /// The key of its icon, none for the one its name suggests.
+    icon: Option<&'static str>,
 }
 
 fn recipe(recipe: RecipeOf) -> ExampleRecipe {
@@ -150,12 +173,14 @@ fn recipe(recipe: RecipeOf) -> ExampleRecipe {
                     quantity,
                     note,
                     loss,
+                    on_demand,
                 } => ExampleComponent::Ingredient(ExampleIngredient {
                     id,
                     article_id,
                     quantity,
                     note,
                     loss,
+                    on_demand,
                 }),
                 Part::Nested {
                     recipe_id,
@@ -184,6 +209,7 @@ fn recipe(recipe: RecipeOf) -> ExampleRecipe {
         name: recipe.name,
         category_id: recipe.category_id,
         r#yield: recipe.r#yield,
+        icon: recipe.icon,
         components,
         steps,
     }
@@ -245,6 +271,7 @@ fn creme_patissiere() -> ExampleRecipe {
             ),
             working("Débarrasser, filmer au contact et refroidir rapidement.", 5),
         ],
+        icon: None,
     })
 }
 
@@ -275,6 +302,7 @@ fn pate_sucree() -> ExampleRecipe {
                 )
             },
         ],
+        icon: None,
     })
 }
 
@@ -311,6 +339,7 @@ fn creme_citron() -> ExampleRecipe {
                 )
             },
         ],
+        icon: None,
     })
 }
 
@@ -338,6 +367,7 @@ fn meringue() -> ExampleRecipe {
                 15,
             ),
         ],
+        icon: None,
     })
 }
 
@@ -386,6 +416,7 @@ fn tartelette() -> ExampleRecipe {
                 ..StepOf::default()
             },
         ],
+        icon: None,
     })
 }
 
@@ -421,6 +452,7 @@ fn flan() -> ExampleRecipe {
                 ..StepOf::default()
             },
         ],
+        icon: None,
     })
 }
 
@@ -454,6 +486,7 @@ fn cookie() -> ExampleRecipe {
                 12,
             ),
         ],
+        icon: None,
     })
 }
 
@@ -486,6 +519,7 @@ fn financier() -> ExampleRecipe {
                 15,
             ),
         ],
+        icon: None,
     })
 }
 
@@ -521,6 +555,7 @@ fn paris_brest() -> ExampleRecipe {
                 8,
             ),
         ],
+        icon: None,
     })
 }
 
@@ -559,6 +594,139 @@ fn entremets() -> ExampleRecipe {
                 35,
             ),
         ],
+        icon: None,
+    })
+}
+
+fn millilitres(value: u32) -> Quantity {
+    Quantity::of(value, Unit::Millilitre)
+}
+
+/// A drink: a recipe of one cup in Boissons (CPT-14.14).
+fn one_cup() -> ExampleYield {
+    of_pieces(1, "tasse")
+}
+
+/// The tea of the mockups, the reference case of a cup: its leaves resold as they are bought, a
+/// lump of sugar, the milk on demand, out of the cost, the kettle and a minute of work.
+fn the_vert_sencha() -> ExampleRecipe {
+    use article_id::{LAIT_ENTIER, SUCRE, THE_VERT};
+    recipe(RecipeOf {
+        count: 11,
+        id: recipe_id::THE_VERT_SENCHA,
+        name: "Thé vert sencha",
+        category_id: category_id::BOISSONS,
+        r#yield: one_cup(),
+        components: vec![
+            ingredient(THE_VERT, grams(4)),
+            noted(SUCRE, grams(5), "1 morceau", None),
+            on_demand(LAIT_ENTIER, millilitres(20)),
+        ],
+        steps: vec![
+            using(
+                StepOf {
+                    text: "Chauffer l'eau à 80 °C, pas plus, pour ne pas brûler les feuilles.",
+                    ..StepOf::default()
+                },
+                BOUILLOIRE,
+                2,
+            ),
+            StepOf {
+                resting_time: Some(3),
+                ..working(
+                    "Infuser 3 minutes dans la théière, retirer les feuilles et servir avec le sucre à part.",
+                    1,
+                )
+            },
+        ],
+        icon: Some("tasse-the"),
+    })
+}
+
+fn cafe_creme() -> ExampleRecipe {
+    use article_id::{CAFE, LAIT_ENTIER};
+    recipe(RecipeOf {
+        count: 12,
+        id: recipe_id::CAFE_CREME,
+        name: "Café crème",
+        category_id: category_id::BOISSONS,
+        r#yield: one_cup(),
+        components: vec![
+            ingredient(CAFE, grams(8)),
+            ingredient(LAIT_ENTIER, millilitres(120)),
+        ],
+        steps: vec![
+            using(
+                StepOf {
+                    text: "Chauffer le lait sans le faire bouillir.",
+                    ..StepOf::default()
+                },
+                PLAQUE_A_INDUCTION,
+                3,
+            ),
+            working(
+                "Moudre et passer le café, puis verser le lait chaud dessus.",
+                1,
+            ),
+        ],
+        icon: Some("coffee"),
+    })
+}
+
+fn chocolat_chaud() -> ExampleRecipe {
+    use article_id::{CHOCOLAT_EN_POUDRE, LAIT_ENTIER};
+    recipe(RecipeOf {
+        count: 13,
+        id: recipe_id::CHOCOLAT_CHAUD,
+        name: "Chocolat chaud",
+        category_id: category_id::BOISSONS,
+        r#yield: one_cup(),
+        components: vec![
+            ingredient(CHOCOLAT_EN_POUDRE, grams(25)),
+            ingredient(LAIT_ENTIER, millilitres(200)),
+        ],
+        steps: vec![
+            using(
+                working(
+                    "Chauffer le lait avec le chocolat en fouettant, sans le faire bouillir.",
+                    1,
+                ),
+                PLAQUE_A_INDUCTION,
+                4,
+            ),
+            working("Faire mousser au fouet et servir aussitôt.", 1),
+        ],
+        icon: Some("chocolat-chaud"),
+    })
+}
+
+fn matcha_latte() -> ExampleRecipe {
+    use article_id::{LAIT_ENTIER, MATCHA};
+    recipe(RecipeOf {
+        count: 14,
+        id: recipe_id::MATCHA_LATTE,
+        name: "Matcha latte",
+        category_id: category_id::BOISSONS,
+        r#yield: one_cup(),
+        components: vec![
+            ingredient(MATCHA, grams(3)),
+            ingredient(LAIT_ENTIER, millilitres(200)),
+        ],
+        steps: vec![
+            using(
+                StepOf {
+                    text: "Chauffer le lait à 70 °C.",
+                    ..StepOf::default()
+                },
+                PLAQUE_A_INDUCTION,
+                3,
+            ),
+            working(
+                "Fouetter le matcha avec un peu d'eau chaude, puis verser le lait et faire mousser.",
+                2,
+            ),
+        ],
+        icon: Some("matcha"),
     })
 }
 
@@ -574,5 +742,9 @@ pub(crate) fn recipes() -> Vec<ExampleRecipe> {
         financier(),
         paris_brest(),
         entremets(),
+        the_vert_sencha(),
+        cafe_creme(),
+        chocolat_chaud(),
+        matcha_latte(),
     ]
 }

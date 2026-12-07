@@ -88,7 +88,7 @@ onTheExampleData(
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
     await expect(
-      page.getByText("10 recettes, 2 à regarder sur Salon de thé", { exact: true }),
+      page.getByText("14 recettes, 2 à regarder sur Salon de thé", { exact: true }),
     ).toBeVisible();
     await expect(page.getByRole("heading", { level: 2 })).toHaveText([
       "À regarder",
@@ -96,6 +96,7 @@ onTheExampleData(
       "Biscuits",
       "Choux",
       "Entremets",
+      "Boissons",
       "Bases",
     ]);
     const toLookAt = page.getByRole("list", { name: "À regarder", exact: true });
@@ -119,6 +120,7 @@ onTheExampleData(
       "Biscuits2",
       "Choux1",
       "Entremets1",
+      "Boissons4",
       "Bases4",
       "Achats",
       "Rentabilité",

@@ -11,6 +11,7 @@ How a line is computed:
 - The unit price of an article is the current price of its preferred offer, the latest dated on or before 30 November 2026, divided by the pack size: 9,40 € for a plaque of 1 kg of beurre is 9,40 € / kg. A price dated later waits.
 - The unit price of a nested recipe is its own material cost divided by its yield, from its own case below.
 - The cost of a line is the quantity bought, in the unit of the price, times the unit price.
+- A component on demand, out of the cost (the milk offered with a tea), has the cost of its line, written with `, on demand` after it, which counts in no total.
 
 Every figure is exact, none rounded, except the cost per unit of the yield, rounded to the cent as a screen shows it. A line of an article without a price counts for nothing: the total is then what the recipe costs at least, and the cost is incomplete.
 
@@ -172,6 +173,61 @@ Total: 18,80 €
 
 Per unit: 9,40 € per piece, rounded to the cent
 
+## Thé vert sencha
+
+A drink, a recipe of one cup, its leaves an article resold as it is, and a component on demand: the milk offered with the tea has its cost on its line, which counts in no total.
+
+Yield: 1 piece
+
+| Component | Quantity | Loss | Quantity bought | Converted | Unit price | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Thé vert en vrac | 4 g |  | 4 g |  | 38,00 € / kg | 0,152 € |
+| Sucre semoule | 5 g |  | 5 g |  | 1,35 € / kg | 0,00675 € |
+| Lait entier | 20 ml |  | 20 ml |  | 1,00 € / l | 0,02 €, on demand |
+
+Total: 0,15875 €
+
+Per unit: 0,16 € per piece, rounded to the cent
+
+## Café crème
+
+Yield: 1 piece
+
+| Component | Quantity | Loss | Quantity bought | Converted | Unit price | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Café en grains | 8 g |  | 8 g |  | 25,00 € / kg | 0,20 € |
+| Lait entier | 120 ml |  | 120 ml |  | 1,00 € / l | 0,12 € |
+
+Total: 0,32 €
+
+Per unit: 0,32 € per piece, rounded to the cent
+
+## Chocolat chaud
+
+Yield: 1 piece
+
+| Component | Quantity | Loss | Quantity bought | Converted | Unit price | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Chocolat en poudre | 25 g |  | 25 g |  | 16,24 € / kg | 0,406 € |
+| Lait entier | 200 ml |  | 200 ml |  | 1,00 € / l | 0,20 € |
+
+Total: 0,606 €
+
+Per unit: 0,61 € per piece, rounded to the cent
+
+## Matcha latte
+
+Yield: 1 piece
+
+| Component | Quantity | Loss | Quantity bought | Converted | Unit price | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| Thé matcha | 3 g |  | 3 g |  | 130,00 € / kg | 0,39 € |
+| Lait entier | 200 ml |  | 200 ml |  | 1,00 € / l | 0,20 € |
+
+Total: 0,59 €
+
+Per unit: 0,59 € per piece, rounded to the cent
+
 # Reference cases of the full cost and the margin
 
 Each case of this second part is a product of the example data set sold on a channel (`src/profitability.rs` of this crate): its full cost before the costs of a channel, part by part, then its margin on each channel it is sold on, computed by hand from the figures of the set on the day of the set, 30 November 2026. The full cost of a recipe is proven against it (docs/decisions.md, Q-105, Q-405, Q-1002, Q-1003), as its margin is (Q-311, Q-312).
@@ -183,15 +239,15 @@ The settings of the venue on 30 November 2026, as the mockup Établissement show
 - The fixed charges are 1 035 € a month: Loyer du laboratoire 680 €, Assurance 576 € a year so 48 € a month, Expert-comptable 1 140 € a year so 95 € a month, Électricité 55 €, Eau 22 €, Abonnements 35 €, Banque et terminal 100 € since 1 November 2026 (90 € before).
 - The hourly cost of the workshop is the fixed charges of the month divided by the production hours of the month: 1 035 € ÷ 115 h = 9,00 € an hour.
 - The kWh costs 0,25 € since 1 August 2026, excluding tax.
-- The appliances are Four ventilé, 6 kW at 60 % of utilisation; Plaque à induction, 3,5 kW at 100 %; Batteur mélangeur, 0,8 kW at 100 %; Cellule de refroidissement, 1,2 kW at 100 %.
-- The channels are Salon de thé, 10 % of VAT by default, no flat amount, a target of 40 %; Commande, 5,5 %, no flat amount, 35 %; Marché, 5,5 %, 0,15 € per piece, 35 %; Événement, 10 %, no flat amount, 40 %. Every product here takes the default VAT rate of its channel.
+- The appliances are Four ventilé, 6 kW at 60 % of utilisation; Plaque à induction, 3,5 kW at 100 %; Batteur mélangeur, 0,8 kW at 100 %; Cellule de refroidissement, 1,2 kW at 100 %; Bouilloire, 2 kW at 100 %.
+- The channels are Salon de thé, 10 % of VAT by default, no flat amount, a target of 40 %; Commande, 5,5 %, no flat amount, 35 %; Marché, 5,5 %, 0,15 € per piece, 35 %; Événement, 10 %, no flat amount, 40 %. Every product here takes the default VAT rate of its channel, but the drinks, sold at 10 % on Marché too.
 
 How a case is computed:
 
 - The working time of a recipe is the working time of its own steps, plus what each recipe it contains brings: that recipe's own working time times the share of its batch the product takes, through every level. The tart takes 600 g of the 1,5 kg of crème citron, 2/5 of its batch; the crème citron takes 360 g of the 1,8 kg of crème pâtissière vanille, so the tart takes 600 g × 360 g ÷ 1,5 kg = 144 g of it, 2/25 of its batch.
 - The labour is the working time at the target hourly rate. The share of the workshop is the same working time at the hourly cost of the workshop.
 - The energy of a step is the power of its appliance × the time of the appliance × its utilisation, times the share of its recipe's batch the product takes; its cost is that energy at the price of the kWh. A step whose appliance is a name without an appliance is left out, and the cost is incomplete.
-- The material is the total of the recipe's case in the first part. An article resold as it is costs its purchase price for one piece, with no labour, energy or share of the workshop.
+- The material is the total of the recipe's case in the first part, a component on demand left out. An article resold as it is costs its purchase price for one piece, with no labour, energy or share of the workshop.
 - The full cost of the batch is the sum of its parts; without labour, the same without its labour. The full cost per unit is the batch divided by the yield.
 - On a channel, the full cost per piece adds the costs of the channel: the packaging a piece takes at the unit price of its article, and the flat amount per piece of the channel.
 - The price excluding tax is the price including tax ÷ (1 + the VAT rate). The margin is the price excluding tax minus the full cost on the channel; the margin rate is the margin ÷ the price excluding tax. The rate reaches the target at the target or above, and is under it below.
@@ -412,3 +468,77 @@ Margin rate: 56,0 %, rounded to the tenth
 Target: 35 %, reached
 
 Minimum price: 2,03 €, rounded up to the cent
+
+## Thé vert sencha
+
+The reference case of a drink, as the mockup `Boisson-tasse` draws it: a recipe of one cup, its milk on demand left out of the material, the kettle for its energy and a minute of work, sold at the tea room and in a cup to take away at the market, at 10 % of VAT on both.
+
+Product: recipe
+
+Yield: 1 piece
+
+| Recipe | Through | Taken | Of its batch | Working time | Brought |
+| --- | --- | --- | --- | --- | --- |
+| Thé vert sencha |  |  |  | 1 min | 1 min |
+
+| Appliance | Recipe | Through | Step | Power | Time | Utilisation | Taken | Of its batch | Energy | Cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bouilloire | Thé vert sencha |  | 1 | 2 kW | 2 min | 100 % |  |  | 1/15 kWh | 1/60 € |
+
+| Part | Basis | Rate | Batch | Per unit |
+| --- | --- | --- | --- | --- |
+| Material |  |  | 0,15875 € | 0,16 € |
+| Labour | 1 min | 20,00 € / h | 1/3 € | 0,33 € |
+| Energy | 1/15 kWh | 0,25 € / kWh | 1/60 € | 0,02 € |
+| Workshop | 1 min | 9,00 € / h | 0,15 € | 0,15 € |
+
+Batch: 0,65875 €
+
+Per unit: 0,66 € per piece, rounded to the cent
+
+Batch without labour: 781/2400 €
+
+Per unit without labour: 0,33 € per piece, rounded to the cent
+
+### On Salon de thé
+
+No packaging, no flat amount: the full cost on the channel is the full cost per piece.
+
+Price including tax: 4,50 €
+
+VAT rate: 10 %
+
+Price excluding tax: 4,09 €, rounded to the cent
+
+Full cost on the channel: 0,66 €, rounded to the cent
+
+Margin: 3,43 €, rounded to the cent
+
+Margin rate: 83,9 %, rounded to the tenth
+
+Target: 40 %, reached
+
+Minimum price: 1,21 €, rounded up to the cent
+
+### On Marché
+
+Price including tax: 3,50 €
+
+VAT rate: 10 %
+
+Price excluding tax: 3,18 €, rounded to the cent
+
+| Channel cost | Quantity | Unit price | Cost |
+| --- | --- | --- | --- |
+| Gobelet à emporter | 1 piece | 0,12 € / piece | 0,12 € |
+| Flat amount per piece |  |  | 0,15 € |
+
+Full cost on the channel: 0,93 €, rounded to the cent
+
+Margin: 2,25 €, rounded to the cent
+
+Margin rate: 70,8 %, rounded to the tenth
+
+Target: 35 %, reached
+
+Minimum price: 1,58 €, rounded up to the cent

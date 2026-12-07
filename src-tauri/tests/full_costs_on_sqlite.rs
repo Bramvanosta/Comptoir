@@ -740,63 +740,19 @@ struct TeaOfTheMockup {
 }
 
 impl LoadedSet {
+    /// The tea of the mockup, as the example data hold it since CPT-14.14, its milk counted: the
+    /// tea and the sugar priced again today at the same price, so that no price of the cup has
+    /// grown old, as the mockup draws none.
     async fn the_tea_of_the_mockup(&self) -> TeaOfTheMockup {
-        use comptoir_example_data::{article_id, channel_id, offer_id, supplier_id};
+        use comptoir_example_data::{
+            ExampleComponent, article_id, category_id, offer_id, recipe_id,
+        };
         use comptoir_lib::commands::{
-            add_component_on_its_page_inner, add_purchase_price_inner, add_step_inner,
-            create_appliance_inner, create_article_inner, create_category_inner,
-            sell_product_inner,
+            add_purchase_price_inner, change_component_on_its_page_inner, list_categories_inner,
         };
         use serde_json::json;
         let purchasing = self.purchasing.ports().await;
         let recipes = self.recipes.ports();
-        let venue = self.venue.ports().await;
-        let category = create_category_inner(
-            &recipes,
-            typed(json!({ "name": "Boissons", "colour": "green", "icon": "tasse-the" })),
-        )
-        .await
-        .expect("the category");
-        let article = |name: &str, r#type: &str, unit: &str, pack: (&str, &str), amount: &str| {
-            json!({
-                "name": name,
-                "type": r#type,
-                "unit": unit,
-                "firstOffer": {
-                    "supplierId": supplier_id::LAITERIE.to_string(),
-                    "packSize": { "value": pack.0, "unit": pack.1 },
-                    "amount": amount,
-                },
-            })
-        };
-        let milk = create_article_inner(
-            &purchasing,
-            typed(article(
-                "Lait entier",
-                "ingredient",
-                "millilitre",
-                ("1", "litre"),
-                "1,00",
-            )),
-        )
-        .await
-        .expect("the milk")
-        .id;
-        let cup = create_article_inner(
-            &purchasing,
-            typed(article(
-                "Gobelet à emporter",
-                "packaging",
-                "piece",
-                ("100", "piece"),
-                "12,00",
-            )),
-        )
-        .await
-        .expect("the cup")
-        .id;
-        // The tea and the sugar priced again today at the same price, so that no price of the cup
-        // has grown old, as the mockup draws none.
         let today = example_data().today.to_string();
         for (offer, amount) in [(offer_id::THE_VERT, "38,00"), (offer_id::SUCRE, "13,50")] {
             add_purchase_price_inner(
@@ -807,82 +763,41 @@ impl LoadedSet {
             .await
             .expect("a price of today");
         }
-        let kettle = create_appliance_inner(
-            &venue,
-            typed(json!({ "name": "Bouilloire", "power": "2 kW", "utilisation": "100 %" })),
-        )
-        .await
-        .expect("the kettle")
-        .id;
-        let recipe = create_recipe_inner(
+        let category = list_categories_inner(&recipes)
+            .await
+            .expect("the categories")
+            .categories
+            .into_iter()
+            .find(|category| category.id == category_id::BOISSONS.to_string())
+            .expect("Boissons");
+        let set = example_data();
+        let milk = set
+            .recipes
+            .iter()
+            .find(|recipe| recipe.id == recipe_id::THE_VERT_SENCHA)
+            .and_then(|tea| {
+                tea.components.iter().find_map(|component| match component {
+                    ExampleComponent::Ingredient(line)
+                        if line.article_id == article_id::LAIT_ENTIER =>
+                    {
+                        Some(line.id)
+                    }
+                    _ => None,
+                })
+            })
+            .expect("the milk of the tea");
+        change_component_on_its_page_inner(
             &recipes,
-            typed(json!({
-                "name": "Thé vert sencha",
-                "yield": { "value": "1", "unit": "piece" },
-                "yieldNoun": "tasse",
-                "categoryId": category.id,
-                "icon": "tasse-the",
-            })),
+            recipe_id::THE_VERT_SENCHA,
+            milk,
+            typed(json!({ "onDemand": false })),
         )
         .await
-        .expect("the tea")
-        .id;
-        let recipe = Uuid::parse_str(&recipe).expect("an identifier");
-        let lines = [
-            json!({ "articleId": article_id::THE_VERT.to_string(), "quantity": { "value": "4", "unit": "gram" } }),
-            json!({ "articleId": article_id::SUCRE.to_string(), "quantity": { "value": "5", "unit": "gram" }, "note": "1 morceau" }),
-            json!({ "articleId": milk, "quantity": { "value": "20", "unit": "millilitre" } }),
-        ];
-        let mut milk_line = String::new();
-        for line in lines {
-            milk_line = match add_component_on_its_page_inner(&recipes, recipe, typed(line))
-                .await
-                .expect("a component")
-            {
-                ComponentOnItsPage::Ingredient(line) => line.id,
-                ComponentOnItsPage::Recipe(line) => line.id,
-            };
-        }
-        for step in [
-            json!({
-                "text": "Chauffer l'eau à 80 °C, pas plus, pour ne pas brûler les feuilles.",
-                "applianceId": kettle,
-                "applianceTime": 2,
-            }),
-            json!({
-                "text": "Infuser 3 minutes dans la théière, retirer les feuilles et servir avec le sucre à part.",
-                "workingTime": 1,
-                "restingTime": 3,
-            }),
-        ] {
-            add_step_inner(&recipes, recipe, typed(step))
-                .await
-                .expect("a step");
-        }
-        let tea = json!({ "kind": "recipe", "id": recipe.to_string() });
-        sell_product_inner(
-            &venue,
-            channel_id::SALON_DE_THE,
-            typed(json!({ "product": tea, "price": "4,50", "vatRate": "10", "packaging": [] })),
-        )
-        .await
-        .expect("sold at the tea room");
-        sell_product_inner(
-            &venue,
-            channel_id::MARCHE,
-            typed(json!({
-                "product": tea,
-                "price": "3,50",
-                "vatRate": "10",
-                "packaging": [{ "articleId": cup, "quantityPerPiece": "1" }],
-            })),
-        )
-        .await
-        .expect("sold at the market");
+        .expect("the milk counted");
         TeaOfTheMockup {
-            recipe,
+            recipe: recipe_id::THE_VERT_SENCHA,
             category,
-            milk: Uuid::parse_str(&milk_line).expect("an identifier"),
+            milk,
         }
     }
 }

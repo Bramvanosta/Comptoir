@@ -8,8 +8,8 @@ use std::fmt::Display;
 use std::sync::Arc;
 
 use comptoir_kernel::{
-    AT_LEAST, folded_for_a_search, holds_the_search, in_french_order, shown_count, shown_number,
-    shown_per_reference_unit, shown_unit_price_amount,
+    AT_LEAST, Ratio, Unit, folded_for_a_search, holds_the_search, in_french_order, shown_count,
+    shown_number, shown_per_reference_unit, shown_unit_price_amount, shown_with_its_noun,
 };
 use comptoir_profitability::{
     ApplianceReading, MaterialCost, MissingItemReason, RecipeCostPorts, RecipeId,
@@ -24,7 +24,7 @@ use uuid::Uuid;
 
 use super::categories::category_of;
 use super::channels::shown_rate;
-use super::full_costs::tiles_of_every_recipe;
+use super::full_costs::{costs_of_the_list, tiles_of_every_recipe};
 use super::recipes::batch_shown;
 use crate::contract::{
     Category, CategoryChip, CategoryColour, ChannelOfTheList, ErrorDto, Labour, LineOfRecipes,
@@ -189,8 +189,20 @@ where
     .await?;
     let channels = channels_of_the_list(ports).await?;
     let shown = channel_shown(&channels, channel_id);
-    let tiles = tiles_of_every_recipe(ports, shown.map(|channel| channel.id), labour).await?;
+    let costs = costs_of_the_list(ports, shown.map(|channel| channel.id), labour).await?;
+    let tiles = costs.tiles();
     let to_look_at_count = tiles.iter().filter(|tile| tile.is_to_look_at).count();
+    let in_the_category = match category_id {
+        Some(chosen) => recipes_of_the_category(ports, chosen).await?,
+        None => None,
+    };
+    let to_look_at_here = match &in_the_category {
+        Some(category) => tiles
+            .iter()
+            .filter(|tile| tile.is_to_look_at && category.holds(&tile.recipe_id))
+            .count(),
+        None => to_look_at_count,
+    };
     let mut tile_of: HashMap<String, ShownRecipeTile> = tiles
         .into_iter()
         .map(|tile| (tile.recipe_id.clone(), tile))
@@ -226,20 +238,27 @@ where
     let every_kept = lines.iter().flat_map(|line| &line.recipes);
     let kept_count = every_kept.clone().count();
     let kept_to_look_at = every_kept.filter(|recipe| is_to_look_at(recipe)).count();
-    let summary_shown = match (to_look_at_count, shown) {
-        (0, _) => listed.count_shown.clone(),
+    let counted_shown = in_the_category.as_ref().map_or_else(
+        || listed.count_shown.clone(),
+        CategoryOfTheList::count_shown,
+    );
+    let summary_shown = match (to_look_at_here, shown) {
+        (0, _) => counted_shown,
         (count, Some(channel)) => format!(
-            "{}, {} \u{E0} regarder sur {}",
-            listed.count_shown,
+            "{counted_shown}, {} \u{E0} regarder sur {}",
             number_shown(count),
             channel.shown.name
         ),
-        (count, None) => format!(
-            "{}, {} \u{E0} regarder",
-            listed.count_shown,
-            number_shown(count)
-        ),
+        (count, None) => format!("{counted_shown}, {} \u{E0} regarder", number_shown(count)),
     };
+    let cups = in_the_category
+        .as_ref()
+        .filter(|category| category.is_of_cups())
+        .map(|_| {
+            let kept: Vec<&TileOfARecipe> = lines.iter().flat_map(|line| &line.recipes).collect();
+            costs.cups(&kept)
+        })
+        .filter(|cups| !cups.is_empty());
     Ok(RecipeTiles {
         lines,
         count: listed.count,
@@ -250,7 +269,76 @@ where
         kept_shown: (listed.kept_shown.is_some() || to_look_at).then(|| recipes_shown(kept_count)),
         channel: shown.map(|channel| channel.shown.clone()),
         channels: channels.into_iter().map(|channel| channel.shown).collect(),
+        cups,
     })
+}
+
+/// The recipes of the category chosen, whatever the filter keeps: what the toolbar counts of it
+/// and whether it is a category of cups.
+struct CategoryOfTheList {
+    recipes: Vec<ListedRecipe>,
+}
+
+impl CategoryOfTheList {
+    fn holds(&self, recipe_id: &str) -> bool {
+        self.recipes
+            .iter()
+            .any(|recipe| recipe.id.to_string() == recipe_id)
+    }
+
+    /// Whether it holds a recipe and each of its recipes yields one cup.
+    fn is_of_cups(&self) -> bool {
+        !self.recipes.is_empty() && self.recipes.iter().all(yields_one_cup)
+    }
+
+    /// The number of its recipes written, of cups when it is a category of cups: `4 recettes`,
+    /// `4 recettes d'une tasse`.
+    fn count_shown(&self) -> String {
+        let count = counted(self.recipes.len()).into();
+        if self.is_of_cups() {
+            shown_count(count, "recette d'une tasse", "recettes d'une tasse")
+        } else {
+            shown_count(count, "recette", "recettes")
+        }
+    }
+}
+
+/// What a cup is called, the noun of a piece in the singular as a batch of one writes it.
+const ONE_CUP: &str = "1 tasse";
+
+/// Whether a recipe yields one cup (CPT-14.14): one piece, its noun `tasse` in the singular as the
+/// batch of one writes it, whatever its case.
+fn yields_one_cup(recipe: &ListedRecipe) -> bool {
+    let quantity = recipe.r#yield.quantity();
+    quantity.unit() == Unit::Piece
+        && *quantity.value() == Ratio::one()
+        && recipe.r#yield.noun().is_some_and(|noun| {
+            shown_with_its_noun(quantity.value(), noun).to_lowercase() == ONE_CUP
+        })
+}
+
+/// The recipes of the category chosen, none for a category none has.
+async fn recipes_of_the_category<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    chosen: Uuid,
+) -> Result<Option<CategoryOfTheList>, ErrorDto>
+where
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
+    E: Display,
+{
+    let by_category = list_recipes_by_category(ListRecipesByCategoryPorts {
+        recipes: ports.costs.recipes,
+        categories: ports.costs.recipes,
+    })
+    .await
+    .map_err(ErrorDto::database)?;
+    Ok(by_category
+        .categories
+        .into_iter()
+        .find(|listed| Uuid::from(listed.category.id()) == chosen)
+        .map(|listed| CategoryOfTheList {
+            recipes: listed.recipes,
+        }))
 }
 
 /// Whether the tile of a recipe of the list is among those to look at.

@@ -410,13 +410,16 @@ async fn cpt_13_11_ac2_on_sqlite_commande_and_lim_propose_the_lemonade_alone_at_
             "proposalsShown": "1 proposition",
         })
     );
-    for search in ["tartelette", "flan", "cr\u{E8}me", "the", "sucre"] {
+    // The drinks, sold on Salon de thé and Marché alone, are proposed on Commande (CPT-14.14).
+    for (search, proposed) in [
+        ("tartelette", &[][..]),
+        ("flan", &[]),
+        ("cr\u{E8}me", &["Caf\u{E9} cr\u{E8}me"]),
+        ("the", &["Th\u{E9} vert sencha"]),
+        ("sucre", &[]),
+    ] {
         let found = set.proposals("Commande", search).await;
-        assert!(
-            found.proposals.is_empty(),
-            "{search}: {:?}",
-            names_of(&found)
-        );
+        assert_eq!(names_of(&found), proposed, "{search}");
     }
     assert_eq!(
         names_of(&set.proposals("Commande", "noisette").await),
@@ -527,6 +530,7 @@ async fn cpt_13_11_ac4_on_sqlite_the_tart_on_marche_offers_the_box_at_0_28_euro_
                 written("0,28 € la pièce"),
                 box_chosen
             ]),
+            json!(["Gobelet \u{E0} emporter", written("0,12 € la pièce"), false]),
             json!(["Sachet kraft", written("0,05 € la pièce"), false]),
             json!(["aucun", null, !box_chosen]),
         ]
@@ -539,8 +543,9 @@ async fn cpt_13_11_ac4_on_sqlite_the_tart_on_marche_offers_the_box_at_0_28_euro_
     );
 }
 
-/// CPT-13.5 AC1 on SQLite: Marché sells five products, the tart first and to look at, each recipe
-/// said by its category and the lemonade resold as it is, with its packaging named.
+/// CPT-13.5 AC1 on SQLite: Marché sells nine products since the drinks (CPT-14.14), the tart first
+/// and to look at, each recipe said by its category and the lemonade resold as it is, with its
+/// packaging named.
 #[tokio::test]
 async fn cpt_13_5_ac1_on_sqlite_marche_says_each_product_by_its_category() {
     let set = TheExampleSet::without_the_lemonade_on_commande().await;
@@ -559,7 +564,8 @@ async fn cpt_13_5_ac1_on_sqlite_marche_says_each_product_by_its_category() {
             )
         })
         .collect();
-    assert_eq!(sold.products_shown, "5, dont 1 sous l'objectif");
+    assert_eq!(sold.products_shown, "9, dont 1 sous l'objectif");
+    let cup = |name| (name, "Boissons", Some("Gobelet \u{E0} emporter"), false);
     assert_eq!(
         rows,
         [
@@ -569,6 +575,8 @@ async fn cpt_13_5_ac1_on_sqlite_marche_says_each_product_by_its_category() {
                 Some("Bo\u{EE}te \u{E0} tartelette"),
                 true
             ),
+            cup("Caf\u{E9} cr\u{E8}me"),
+            cup("Chocolat chaud"),
             (
                 "Cookie chocolat noisette",
                 "Biscuits",
@@ -578,6 +586,8 @@ async fn cpt_13_5_ac1_on_sqlite_marche_says_each_product_by_its_category() {
             ("Financier noisette", "Biscuits", None, false),
             ("Flan vanille", "Tartes et flans", None, false),
             ("Limonade 33 cl", "Revendu tel quel", None, false),
+            cup("Matcha latte"),
+            cup("Th\u{E9} vert sencha"),
         ]
     );
 }

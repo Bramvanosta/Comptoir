@@ -93,6 +93,11 @@ pub mod article_id {
     pub const PUREE_DE_FRAMBOISE: Uuid = identifier(ARTICLE, 10);
     pub const SACHET_KRAFT: Uuid = identifier(ARTICLE, 11);
     pub const LIMONADE: Uuid = identifier(ARTICLE, 12);
+    pub const LAIT_ENTIER: Uuid = identifier(ARTICLE, 13);
+    pub const GOBELET: Uuid = identifier(ARTICLE, 14);
+    pub const CAFE: Uuid = identifier(ARTICLE, 15);
+    pub const CHOCOLAT_EN_POUDRE: Uuid = identifier(ARTICLE, 16);
+    pub const MATCHA: Uuid = identifier(ARTICLE, 17);
 }
 
 /// The offers.
@@ -112,6 +117,11 @@ pub mod offer_id {
     pub const CITRON_VERT: Uuid = identifier(OFFER, 10);
     pub const SACHET_KRAFT: Uuid = identifier(OFFER, 11);
     pub const LIMONADE: Uuid = identifier(OFFER, 12);
+    pub const LAIT_ENTIER: Uuid = identifier(OFFER, 13);
+    pub const GOBELET: Uuid = identifier(OFFER, 14);
+    pub const CAFE: Uuid = identifier(OFFER, 15);
+    pub const CHOCOLAT_EN_POUDRE: Uuid = identifier(OFFER, 16);
+    pub const MATCHA: Uuid = identifier(OFFER, 17);
 }
 
 /// The categories.
@@ -124,6 +134,7 @@ pub mod category_id {
     pub const CHOUX: Uuid = identifier(CATEGORY, 3);
     pub const ENTREMETS: Uuid = identifier(CATEGORY, 4);
     pub const BASES: Uuid = identifier(CATEGORY, 5);
+    pub const BOISSONS: Uuid = identifier(CATEGORY, 6);
 }
 
 /// The recipes.
@@ -141,6 +152,10 @@ pub mod recipe_id {
     pub const FINANCIER: Uuid = identifier(RECIPE, 8);
     pub const PARIS_BREST: Uuid = identifier(RECIPE, 9);
     pub const ENTREMETS: Uuid = identifier(RECIPE, 10);
+    pub const THE_VERT_SENCHA: Uuid = identifier(RECIPE, 11);
+    pub const CAFE_CREME: Uuid = identifier(RECIPE, 12);
+    pub const CHOCOLAT_CHAUD: Uuid = identifier(RECIPE, 13);
+    pub const MATCHA_LATTE: Uuid = identifier(RECIPE, 14);
 }
 
 /// The identifier of a purchase price, by its count.
@@ -181,6 +196,7 @@ pub mod appliance_id {
     pub const PLAQUE_A_INDUCTION: Uuid = of_profitability(APPLIANCE, 2);
     pub const BATTEUR_MELANGEUR: Uuid = of_profitability(APPLIANCE, 3);
     pub const CELLULE_DE_REFROIDISSEMENT: Uuid = of_profitability(APPLIANCE, 4);
+    pub const BOUILLOIRE: Uuid = of_profitability(APPLIANCE, 5);
 }
 
 /// The channels.

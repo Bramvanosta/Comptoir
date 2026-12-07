@@ -52,6 +52,8 @@ import {
   TART,
   TARTS,
 } from "../testing/recipes-of-the-mockup.ts";
+import { DRINKS_ON_THE_TEA_ROOM, SIDEBAR_OF_THE_DRINKS } from "../testing/drinks-of-the-example.ts";
+import { written } from "../testing/full-costs-of-the-mockup.ts";
 import { roomAcross } from "../testing/geometry.ts";
 import {
   SIDEBAR_ON_NO_CHANNEL,
@@ -643,6 +645,98 @@ test("CPT-14.4 AC5: Marché chosen and the application started again, the list o
   await expect(channelPopUp(page)).toHaveText("Marge sur Marché");
   await expect(page.getByText("10 recettes, 2 à regarder sur Marché")).toBeVisible();
   await expect(cardOf(page, "Tartes et flans", "Tartelette")).toContainText("11,9\u00a0%");
+});
+
+// CPT-14.14: the drinks of the example data, "Boissons" chosen on Salon de thé, as the core writes
+// their cards and the table of their cups (drinks-of-the-example.ts).
+const BOISSONS_ID = "50000000-0000-4000-8000-000000000006";
+const cupsTable = (page: Page) =>
+  page.getByRole("main").getByRole("table", { name: "Ce qu'il y a dans une tasse" });
+const cupRows = (page: Page) => cupsTable(page).locator("tbody tr");
+
+/** Answers the list of a category chosen on the channel never chosen, and the sidebar of the drinks. */
+function answerTheCategory(page: Page, categoryId: string, tiles: RecipeTiles): void {
+  answerTheReadingOff(page);
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: {
+      venueName: "Pâtisserie exemple",
+      recipes: SIDEBAR_OF_THE_DRINKS,
+      purchasing: { articlesShown: "0", suppliersShown: "0" },
+      profitability: { channelsShown: "0", appliancesShown: "0" },
+    },
+  });
+  answerCommand(page, {
+    command: "listRecipes",
+    arguments: [{ ...NO_FILTER, categoryId }, null, "included"],
+    answer: tiles,
+  });
+}
+
+test("CPT-14.14 AC2: Boissons chosen, the toolbar names it with its four cups, each card gives the cost per cup and the rate on Salon de thé, and the table one line per drink in the order of the cards, as the core writes them", async ({
+  page,
+}) => {
+  answerTheCategory(page, BOISSONS_ID, DRINKS_ON_THE_TEA_ROOM);
+  await openScreen(page, {
+    screen: Screen.RecipesList,
+    state: "drinks-list",
+    path: `/?categorie=${BOISSONS_ID}`,
+  });
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Boissons");
+  await expect(page.getByText("4 recettes d'une tasse", { exact: true })).toBeVisible();
+  await expect(channelPopUp(page)).toHaveText("Marge sur Salon de thé");
+  await expect(entry(page, "Boissons")).toHaveAttribute("aria-current", "page");
+  await expect(sectionHeadings(page)).toHaveText(["Boissons", "Ce qu'il y a dans une tasse"]);
+  const cards = cardsOf(page, "Boissons");
+  await expect(cards).toHaveText(
+    [
+      /^Café crème1 tasse73,4 %0,85 €\/ pièce$/u,
+      /^Chocolat chaud1 tasse57,3 %1,63 €\/ pièce$/u,
+      /^Matcha latte1 tasse64,8 %1,60 €\/ pièce$/u,
+      /^Thé vert sencha1 tasse83,9 %0,66 €\/ pièce$/u,
+    ].map((pattern) => new RegExp(written(pattern.source), "u")),
+  );
+  await expect(cupsTable(page).locator("thead th")).toHaveText([
+    "Boisson",
+    "Matière",
+    "Travail",
+    "Coût complet",
+    "Prix TTC",
+    "Taux de marque",
+  ]);
+  await expect(cupRows(page)).toHaveText(
+    [
+      "Café crème8 g de café en grains, 120 ml de lait entier0,32 €1 min0,85 €3,50 €73,4 %",
+      "Chocolat chaud25 g de chocolat en poudre, 200 ml de lait entier0,61 €2 min1,63 €4,20 €57,3 %",
+      "Matcha latte3 g de thé matcha, 200 ml de lait entier0,59 €2 min1,60 €5,00 €64,8 %",
+      "Thé vert sencha4 g de thé vert en vrac, 5 g de sucre semoule0,16 €1 min0,66 €4,50 €83,9 %",
+    ].map(written),
+  );
+  const tea = cupRows(page).filter({ hasText: "Thé vert sencha" });
+  await expect(tea.locator(".ui-cell-figure")).toHaveAttribute("data-tone", "good");
+  await expect(tea.locator(".ui-cell-text[data-muted]")).toHaveText("1 min");
+  await keepScreen(page);
+});
+
+test("CPT-14.14 AC3: a category whose recipes do not all yield one cup has no table, nor has the list of every recipe", async ({
+  page,
+}) => {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  answerTheRecipes(page, OF_THE_MOCKUP, {
+    filter: filterOf({ categoryId: BASES.id }),
+    lines: [BASES_LINE],
+    keptShown: "4 recettes",
+  });
+  await openTheRecipes(page, "no-cups");
+  await expect(allCards(page)).toHaveCount(11);
+  await expect(cupsTable(page)).toHaveCount(0);
+
+  await entry(page, "Bases").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bases");
+  await expect(allCards(page)).toHaveCount(4);
+  await expect(cupsTable(page)).toHaveCount(0);
 });
 
 const search = (page: Page) => page.getByRole("searchbox", { name: "Chercher une recette" });

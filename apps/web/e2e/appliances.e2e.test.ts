@@ -8,7 +8,7 @@ import { checkAndKeepScreen } from "./testing/screen.ts";
 // Every figure and sentence the journeys read is the core's.
 
 const APPLIANCES_PATH = "/rentabilite/appareils";
-const SUBTITLE = "4 appareils dont l'énergie se compte à l'étape";
+const SUBTITLE = "5 appareils dont l'énergie se compte à l'étape";
 
 const mainOf = (page: Page) => page.getByRole("main");
 const contentOf = (page: Page) => mainOf(page).locator(".ui-content");
@@ -51,9 +51,10 @@ test.describe("on 1 December 2026", () => {
     );
     await expect(appliancesOf(page).locator(".ui-row:not([data-sunken]) .ui-row-text")).toHaveText([
       "Batteur mélangeurSert dans 1 recette",
+      "BouilloireSert dans 1 recette",
       "Cellule de refroidissementNe sert dans aucune recette",
       "Four ventiléSert dans 5 recettes",
-      "Plaque à inductionSert dans 2 recettes",
+      "Plaque à inductionSert dans 5 recettes",
     ]);
     await expect(rowOf(page, "Four ventilé").locator(".ui-rate")).toHaveText(/^6\skW$/u);
     await expect(rowOf(page, "Four ventilé").locator(".appliance-utilisation")).toHaveText(
@@ -68,7 +69,7 @@ test.describe("on 1 December 2026", () => {
     await expect(inspector.getByRole("note")).toHaveText(
       /^Étape 2 de Flan vanille : 6\skW × 50 min × 60\s% × 0,25\s€ = 0,75\s€ pour la fournée$/u,
     );
-    await expect(appliancesEntry(page)).toHaveText("Appareils4");
+    await expect(appliancesEntry(page)).toHaveText("Appareils5");
     await checkAndKeepScreen(page, { screen: "profitability-appliances", state: "journey" });
   });
 
@@ -83,6 +84,7 @@ test.describe("on 1 December 2026", () => {
     const menu = page.getByRole("menu", { name: "Relier à un appareil" });
     await expect(menu.getByRole("menuitem")).toHaveText([
       /^Batteur mélangeur0,8\skW$/u,
+      /^Bouilloire2\skW$/u,
       /^Cellule de refroidissement1,2\skW$/u,
       /^Four ventilé6\skW$/u,
       /^Plaque à induction3,5\skW$/u,
@@ -99,12 +101,12 @@ test.describe("on 1 December 2026", () => {
     await expect(namesWithoutOf(page)).toHaveCount(0);
   });
 
-  test("CPT-11.6 AC2: « Four à sole » created with 9 kW from Créer cet appareil: the section on top is gone, the new appliance counts the entremets, the subtitle and the sidebar count five", async ({
+  test("CPT-11.6 AC2: « Four à sole » created with 9 kW from Créer cet appareil: the section on top is gone, the new appliance counts the entremets, the subtitle and the sidebar count six", async ({
     page,
     exampleStation,
   }) => {
     await page.goto(exampleStation.address(APPLIANCES_PATH));
-    await expect(appliancesEntry(page)).toHaveText("Appareils4");
+    await expect(appliancesEntry(page)).toHaveText("Appareils5");
     const form = contentOf(page).getByRole("form", { name: "Nouvel appareil" });
 
     await namesWithoutOf(page).getByRole("button", { name: "Créer cet appareil" }).click();
@@ -116,9 +118,9 @@ test.describe("on 1 December 2026", () => {
     await expect(rowOf(page, "Four à sole")).toContainText("Sert dans 1 recette");
     await expect(rowOf(page, "Four à sole").locator(".ui-rate")).toHaveText(/^9\skW$/u);
     await expect(mainOf(page).locator(".ui-toolbar")).toContainText(
-      "5 appareils dont l'énergie se compte à l'étape",
+      "6 appareils dont l'énergie se compte à l'étape",
     );
-    await expect(appliancesEntry(page)).toHaveText("Appareils5");
+    await expect(appliancesEntry(page)).toHaveText("Appareils6");
     await checkAndKeepScreen(page, {
       screen: "profitability-appliances",
       state: "journey-created",

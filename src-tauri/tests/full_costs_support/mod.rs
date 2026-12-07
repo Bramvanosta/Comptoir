@@ -130,20 +130,22 @@ pub fn venue_of_the_set() -> InMemoryVenueSettings {
                 ExampleProduct::Recipe(id) => Product::Recipe(id.into()),
                 ExampleProduct::Article(id) => Product::Article(id.into()),
             };
-            sale.packaging.iter().fold(
-                a_sale()
-                    .with_id(sale.id.into())
-                    .of(product)
-                    .on(sale.channel_id.into())
-                    .at(sale.price.clone()),
-                |built, packaging| {
-                    built.packed_in(
-                        packaging.id.into(),
-                        packaging.article_id.into(),
-                        packaging.quantity_per_piece.clone(),
-                    )
-                },
-            )
+            let built = a_sale()
+                .with_id(sale.id.into())
+                .of(product)
+                .on(sale.channel_id.into())
+                .at(sale.price.clone());
+            let built = match &sale.vat_rate {
+                Some(rate) => built.with_vat_rate(rate.clone()),
+                None => built,
+            };
+            sale.packaging.iter().fold(built, |built, packaging| {
+                built.packed_in(
+                    packaging.id.into(),
+                    packaging.article_id.into(),
+                    packaging.quantity_per_piece.clone(),
+                )
+            })
         })
         .map(comptoir_profitability::testing::SaleBuilder::build)
         .collect();

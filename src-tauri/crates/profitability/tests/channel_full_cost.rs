@@ -330,8 +330,8 @@ fn every_channel_case_of_m2_is_computed_as_the_file_writes_it() {
         }
     }
     assert_eq!(
-        checked, 6,
-        "the tart on three channels, the entremets on one, the lemonade on two"
+        checked, 8,
+        "the tart on three channels, the entremets on one, the lemonade and the tea on two"
     );
 }
 

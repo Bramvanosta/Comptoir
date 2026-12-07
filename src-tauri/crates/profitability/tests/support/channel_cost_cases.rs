@@ -58,6 +58,10 @@ pub fn sales_of_the_set() -> Vec<Sale> {
                 .of(product_of(sale.product))
                 .on(sale.channel_id.into())
                 .at(sale.price.clone());
+            let built = match &sale.vat_rate {
+                Some(rate) => built.with_vat_rate(rate.clone()),
+                None => built,
+            };
             sale.packaging
                 .iter()
                 .fold(built, |built, packaging| {

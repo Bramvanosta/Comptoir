@@ -116,7 +116,8 @@ pub use recipe_draft::{
 };
 pub use recipe_list::{
     CategoryChip, ChannelOfTheList, LineOfRecipes, LineOfTiles, RecipeChips, RecipeFilter,
-    RecipeTiles, RecipeTilesFilter, ShownCostPerUnit, ShownRecipe, ShownRecipes, TileOfARecipe,
+    RecipeTiles, RecipeTilesFilter, ShownCostPerUnit, ShownCup, ShownRecipe, ShownRecipes,
+    TileOfARecipe,
 };
 pub use recipes::{
     ApplianceTime, Component, ComponentAddition, ComponentChange, ComponentOnItsPage,

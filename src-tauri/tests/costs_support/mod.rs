@@ -269,9 +269,14 @@ fn example_set(with_steps: bool) -> Kept {
             let held = match component {
                 ExampleComponent::Ingredient(ingredient) => {
                     let held = a_component().of(ingredient.article_id.into());
-                    match &ingredient.loss {
+                    let held = match &ingredient.loss {
                         Some(loss) => held.losing(loss.clone()),
                         None => held,
+                    };
+                    if ingredient.on_demand {
+                        held.on_demand()
+                    } else {
+                        held
                     }
                 }
                 ExampleComponent::Recipe(nested) => {

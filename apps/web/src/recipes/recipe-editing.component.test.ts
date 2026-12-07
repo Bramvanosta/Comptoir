@@ -2335,6 +2335,38 @@ function answerTheCup(page: Page, held: CupHeld): void {
   }
 }
 
+test("CPT-14.14 AC4: the tea's page shows the gobelet of Marché and the channel's flat amount on its card, as for any recipe, as the core writes them", async ({
+  page,
+}) => {
+  answerTheCup(page, CUP_ON_DEMAND);
+  await openScreen(page, {
+    screen: Screen.CupEditing,
+    state: "default",
+    path: generatePath(Path.Recipe, { id: CUP_ID }),
+  });
+
+  const channels = page.getByRole("list", { name: "Canaux de la recette" }).getByRole("listitem");
+  const market = channels.filter({ hasText: "Marché" });
+  await expect(market.locator(".ui-line")).toHaveText(
+    [
+      "TVA10 %",
+      "Prix hors taxes3,18 €",
+      "Coût de la recette0,66 €",
+      // The gobelet, under the label of the packaging of every card (CPT-14.7).
+      "Emballage0,12 €",
+      "Forfait du canal0,15 €",
+      "Coût complet0,93 €",
+    ].map(written),
+  );
+  await expect(market.locator(".ui-channel-rate-value")).toHaveText(written("70,8 %"));
+  const teaRoom = channels.filter({ hasText: "Salon de thé" });
+  await expect(teaRoom.locator(".ui-line").filter({ hasText: "Forfait du canal" })).toHaveText(
+    "Forfait du canalaucun",
+  );
+  await expect(teaRoom.locator(".ui-channel-rate-value")).toHaveText(written("83,9 %"));
+  await keepScreen(page);
+});
+
 test("CPT-14.13 AC5: a right click on the milk offers Sur demande, hors coût; chosen, its line says so with its cost, and the inspector's figure leaves it out", async ({
   page,
 }) => {

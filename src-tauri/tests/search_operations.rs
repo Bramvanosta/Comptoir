@@ -190,7 +190,12 @@ async fn cpt_25_15_ac1_the_names_that_start_with_the_text_come_first_whatever_it
 
     assert_eq!(
         names_in(&results, "Recettes"),
-        ["Crème citron", "Crème pâtissière vanille", "Pâte sucrée"]
+        [
+            "Crème citron",
+            "Crème pâtissière vanille",
+            "Café crème",
+            "Pâte sucrée"
+        ]
     );
     assert_eq!(names_in(&results, "Articles"), ["Sucre semoule"]);
     assert_eq!(

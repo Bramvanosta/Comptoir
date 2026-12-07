@@ -260,20 +260,28 @@ fn ac5_on_marche_the_tart_under_the_target_comes_first_with_labour_and_takes_its
         states(&with_labour, Labour::Included),
         [
             (the_tart(), MarginState::Under),
+            (recipe(recipe_id::CAFE_CREME), MarginState::Reached),
+            (recipe(recipe_id::CHOCOLAT_CHAUD), MarginState::Reached),
             (recipe(recipe_id::COOKIE), MarginState::Reached),
             (recipe(recipe_id::FINANCIER), MarginState::Reached),
             (recipe(recipe_id::FLAN), MarginState::Reached),
             (the_lemonade(), MarginState::Reached),
+            (recipe(recipe_id::MATCHA_LATTE), MarginState::Reached),
+            (recipe(recipe_id::THE_VERT_SENCHA), MarginState::Reached),
         ]
     );
     assert_eq!(
         states(&without_labour, Labour::LeftOut),
         [
+            (recipe(recipe_id::CAFE_CREME), MarginState::Reached),
+            (recipe(recipe_id::CHOCOLAT_CHAUD), MarginState::Reached),
             (recipe(recipe_id::COOKIE), MarginState::Reached),
             (recipe(recipe_id::FINANCIER), MarginState::Reached),
             (recipe(recipe_id::FLAN), MarginState::Reached),
             (the_lemonade(), MarginState::Reached),
+            (recipe(recipe_id::MATCHA_LATTE), MarginState::Reached),
             (the_tart(), MarginState::Reached),
+            (recipe(recipe_id::THE_VERT_SENCHA), MarginState::Reached),
         ]
     );
 }

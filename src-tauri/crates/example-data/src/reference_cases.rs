@@ -28,6 +28,9 @@ pub struct ReferenceLine {
     pub unit_price: Option<UnitPrice>,
     /// None for an article without a price.
     pub cost: Option<Amount>,
+    /// Whether the component is offered on demand, out of the cost: its cost is written and
+    /// counts in no total. Its cell of the cost ends with `, on demand`.
+    pub on_demand: bool,
 }
 
 /// The cost of one unit of the yield, rounded to the cent as a screen shows it.
@@ -44,7 +47,8 @@ pub struct ReferenceCase {
     pub recipe: String,
     pub r#yield: Quantity,
     pub lines: Vec<ReferenceLine>,
-    /// The cost of the batch, exact: of the lines that have a price, when one has none.
+    /// The cost of the batch, exact: of the lines that have a price, when one has none, but those on
+    /// demand.
     pub total: Amount,
     pub per_unit: PerUnit,
 }
@@ -76,6 +80,7 @@ const PER_UNIT_END: &str = ", rounded to the cent";
 const PER: &str = " per ";
 const HEADER_FIRST_CELL: &str = "Component";
 const NO_PRICE: &str = "no price";
+const ON_DEMAND: &str = ", on demand";
 const CELLS_OF_A_LINE: usize = 7;
 const EURO: &str = " €";
 const PERCENT: &str = " %";
@@ -215,6 +220,9 @@ fn line_of(cells: &[&str], line: usize) -> Result<ReferenceLine, MalformedCase> 
             format!("a line has {CELLS_OF_A_LINE} cells, its component first"),
         ));
     }
+    let (cost, on_demand) = cost
+        .strip_suffix(ON_DEMAND)
+        .map_or((*cost, false), |cost| (cost, true));
     Ok(ReferenceLine {
         component: (*component).to_string(),
         quantity: quantity_of(quantity, line)?,
@@ -223,6 +231,7 @@ fn line_of(cells: &[&str], line: usize) -> Result<ReferenceLine, MalformedCase> 
         converted: optional(converted, quantity_of, line)?,
         unit_price: priced(unit_price, unit_price_of, line)?,
         cost: priced(cost, amount_of, line)?,
+        on_demand,
     })
 }
 

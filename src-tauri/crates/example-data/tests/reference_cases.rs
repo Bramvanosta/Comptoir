@@ -76,6 +76,7 @@ fn reads_a_case_its_recipe_its_yield_its_lines_its_total_and_its_cost_per_unit()
                     converted: Some(Quantity::of(200, Unit::Gram)),
                     unit_price: None,
                     cost: None,
+                    on_demand: false,
                 },
                 ReferenceLine {
                     component: "Sucre semoule".to_string(),
@@ -88,6 +89,7 @@ fn reads_a_case_its_recipe_its_yield_its_lines_its_total_and_its_cost_per_unit()
                             .expect("a unit price"),
                     ),
                     cost: Some(Amount::of_cents(675).times(&Ratio::of(1, 10))),
+                    on_demand: false,
                 },
             ],
             total: Amount::of_cents(675).times(&Ratio::of(1, 10)),
@@ -97,6 +99,24 @@ fn reads_a_case_its_recipe_its_yield_its_lines_its_total_and_its_cost_per_unit()
             },
         }]
     );
+}
+
+#[test]
+fn cpt_14_14_reads_a_line_on_demand_its_cost_written_after_it() {
+    let text = with_line(
+        SECOND_ROW,
+        Some("| Sucre semoule | 500 g |  | 500 g |  | 1,35 € / kg | 0,675 €, on demand |"),
+    );
+
+    let cases = parse_reference_cases(&text).expect("a case");
+
+    let sugar = &cases[0].lines[1];
+    assert!(sugar.on_demand);
+    assert_eq!(
+        sugar.cost,
+        Some(Amount::of_cents(675).times(&Ratio::of(1, 10)))
+    );
+    assert!(!cases[0].lines[0].on_demand);
 }
 
 #[test]
@@ -296,9 +316,76 @@ fn cpt_14_9_ac3_the_tart_reads_3_74_euros_a_piece_44_93_euros_the_batch_and_on_s
         [
             "Tartelette citron meringuée",
             "Entremets framboise pistache",
-            "Limonade 33 cl"
+            "Limonade 33 cl",
+            "Thé vert sencha"
         ]
     );
+}
+
+/// The part of a case of the full cost, with its figure per unit.
+fn part_of(case: &FullCostCase, part: CostPart) -> Amount {
+    case.parts
+        .iter()
+        .find(|line| line.part == part)
+        .unwrap_or_else(|| panic!("no part {part:?} in the case of {}", case.product))
+        .per_unit
+        .value
+        .clone()
+}
+
+#[test]
+fn cpt_14_14_ac1_boissons_holds_four_recipes_of_one_cup_and_the_tea_reads_0_16_0_33_0_02_and_0_15_euros_0_66_euros_a_cup_and_83_9_percent_on_salon_de_the_at_4_50_euros()
+ {
+    let data = example_data();
+    let boissons = data
+        .categories
+        .iter()
+        .find(|category| category.name == "Boissons")
+        .expect("the category Boissons");
+    let drinks: Vec<(&str, &Quantity, Option<&str>)> = data
+        .recipes
+        .iter()
+        .filter(|recipe| recipe.category_id == boissons.id)
+        .map(|recipe| (recipe.name, &recipe.r#yield.quantity, recipe.r#yield.noun))
+        .collect();
+    let cases = full_cost_cases();
+    let tea = full_case(&cases, "Thé vert sencha");
+    let salon = on_channel(tea, "Salon de thé");
+
+    assert_eq!(
+        (boissons.colour.key(), boissons.icon.key()),
+        ("green", "tasse-the")
+    );
+    let one_cup = Quantity::of(1, Unit::Piece);
+    assert_eq!(
+        drinks,
+        [
+            ("Thé vert sencha", &one_cup, Some("tasse")),
+            ("Café crème", &one_cup, Some("tasse")),
+            ("Chocolat chaud", &one_cup, Some("tasse")),
+            ("Matcha latte", &one_cup, Some("tasse")),
+        ]
+    );
+    assert_eq!(
+        [
+            CostPart::Material,
+            CostPart::Labour,
+            CostPart::Energy,
+            CostPart::Workshop
+        ]
+        .map(|part| part_of(tea, part)),
+        [16, 33, 2, 15].map(Amount::of_cents)
+    );
+    assert_eq!(
+        tea.per_unit,
+        equal(PerUnit {
+            amount: Amount::of_cents(66),
+            unit: Unit::Piece
+        })
+    );
+    assert_eq!(salon.price_including_tax, Amount::of_cents(450));
+    assert_eq!(salon.margin_rate, equal(Ratio::of(839, 10)));
+    assert_eq!(salon.state, TargetState::Reached);
 }
 
 // How the tests read the set: by name, as a person reads it on a screen.
@@ -594,7 +681,7 @@ fn cpt_14_9_ac3_each_case_names_its_product_its_channels_and_its_lines_from_the_
             );
             assert_eq!(
                 Some(&on.vat_rate),
-                channel.default_vat_rate.as_ref(),
+                sale.vat_rate.as_ref().or(channel.default_vat_rate.as_ref()),
                 "{product} on {}",
                 on.channel
             );

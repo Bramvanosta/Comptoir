@@ -28,10 +28,11 @@ use uuid::Uuid;
 use super::channels::{shown_rate, unknown_channel};
 use super::costs::{missing_on_its_page, reason_said};
 use super::recipe_draft::with_its_first_letter;
+use super::steps::of_in_french;
 use crate::contract::{
     CauseAction, DrawnShare, ErrorDto, FullCostPartKind, Labour, MarginStateShown, ProductKind,
-    ShownCause, ShownChannelOfAProduct, ShownFullCost, ShownFullCostPart, ShownMargin,
-    ShownMissing, ShownRateOfATile, ShownRecipeTile, SoldProduct, TileOnAChannel,
+    ShownCause, ShownChannelOfAProduct, ShownCup, ShownFullCost, ShownFullCostPart, ShownMargin,
+    ShownMissing, ShownRateOfATile, ShownRecipeTile, SoldProduct, TileOfARecipe, TileOnAChannel,
     VenueSettingShown, sentence_of,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings};
@@ -47,6 +48,9 @@ const ON_NO_CHANNEL: &str = "Sur aucun canal";
 
 /// The foot of the tile of a recipe sold without a VAT rate, whose margin is not known.
 const NO_VAT_RATE: &str = "La TVA manque";
+
+/// What the table of the cups says of a recipe without a working time.
+const NO_WORKING_TIME: &str = "aucun";
 
 /// What a tile whose cost misses something says where its rate is.
 const INCOMPLETE: &str = "incomplet";
@@ -1108,14 +1112,122 @@ fn tile_of(
     }
 }
 
-/// The tiles of every recipe at a station without a channel, today at the venue, with labour or
-/// without it: each its own full cost, `Sur aucun canal` or what it misses at its foot, a base its
-/// cost per kilogram or litre; those whose cost is incomplete first, then the others, each in the
-/// order Recipes gives them.
-async fn tiles_on_no_channel<P, R, I, A, V, E>(
-    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+/// The tiles to look at first, then the others, each in the order they were given.
+fn to_look_at_first(tiles: Vec<ShownRecipeTile>) -> Vec<ShownRecipeTile> {
+    let (mut to_look_at, others): (Vec<_>, Vec<_>) =
+        tiles.into_iter().partition(|tile| tile.is_to_look_at);
+    to_look_at.extend(others);
+    to_look_at
+}
+
+/// The full cost of every recipe today at the venue, and their margins on the channel shown, none
+/// at a station without a channel, with labour or without it: what the list of recipes shows, its
+/// tiles and the table of the cups of a category (CPT-14.14), read once.
+pub(super) struct CostsOfTheList {
+    costs: Vec<FullCost>,
+    margins: Vec<Margin>,
+    channel: ChannelOfTheTiles,
     labour: Labour,
-) -> Result<Vec<ShownRecipeTile>, ErrorDto>
+}
+
+impl CostsOfTheList {
+    /// The margin of a recipe on the channel shown, none where it is not sold.
+    fn margin_of(&self, recipe_id: RecipeId) -> Option<&Margin> {
+        self.margins
+            .iter()
+            .find(|margin| margin.product() == Product::Recipe(recipe_id))
+    }
+
+    fn tile_of(&self, cost: &FullCost) -> ShownRecipeTile {
+        tile_of(
+            cost,
+            self.margin_of(cost.recipe_id),
+            self.labour,
+            self.channel,
+        )
+    }
+
+    /// The tiles of every recipe: those to look at first (sold under the target, or incomplete,
+    /// or without a VAT rate), then the others, each in the order Recipes gives them.
+    pub(super) fn tiles(&self) -> Vec<ShownRecipeTile> {
+        to_look_at_first(self.costs.iter().map(|cost| self.tile_of(cost)).collect())
+    }
+
+    /// The table "Ce qu'il y a dans une tasse" of the recipes given, in their order, one the costs
+    /// do not hold left out: each with what is in it, its material per cup, its working time, its
+    /// full cost and its rate as its tile writes them, and its price including tax on the channel
+    /// shown, or why it has none there.
+    pub(super) fn cups(&self, recipes: &[&TileOfARecipe]) -> Vec<ShownCup> {
+        recipes
+            .iter()
+            .filter_map(|recipe| {
+                let cost = self
+                    .costs
+                    .iter()
+                    .find(|cost| cost.recipe_id.to_string() == recipe.id)?;
+                let tile = self.tile_of(cost);
+                let material = &cost.material;
+                let working_time = &cost.labour.working_time;
+                let price_shown = match (self.margin_of(cost.recipe_id), tile.on_the_channel) {
+                    (Some(margin), _) => shown_amount(&margin.price_including_tax),
+                    (None, TileOnAChannel::NoChannel) => ON_NO_CHANNEL.to_string(),
+                    (None, _) => NOT_SOLD_HERE.to_string(),
+                };
+                Some(ShownCup {
+                    recipe_id: recipe.id.clone(),
+                    name: recipe.name.clone(),
+                    icon: recipe.icon.clone(),
+                    in_it_shown: in_the_cup(material),
+                    material_shown: at_least(
+                        shown_amount(cost.per_unit_of(&material.total).amount()),
+                        !material.missing.is_empty(),
+                    ),
+                    working_time_shown: if working_time.is_none() {
+                        NO_WORKING_TIME.to_string()
+                    } else {
+                        shown_duration(&whole_minutes(&working_time.minutes))
+                    },
+                    full_cost_shown: at_least(tile.amount_shown, tile.is_incomplete),
+                    price_shown,
+                    rate: tile.rate,
+                })
+            })
+            .collect()
+    }
+}
+
+/// What a cup holds, as its line of the table says it: each component counted in its cost, in
+/// their order, its quantity then its name with a small first letter (`4 g de thé vert en vrac,
+/// 5 g de sucre semoule`), a component on demand left out as the cost leaves it out.
+fn in_the_cup(material: &MaterialCost) -> String {
+    material
+        .lines
+        .iter()
+        .filter(|line| !line.is_on_demand())
+        .map(|line| {
+            let (quantity, name) = match line {
+                CostLine::Ingredient(line) => (&line.component.quantity_bought, &line.name),
+                CostLine::NestedRecipe(line) => (&line.component.quantity, &line.name),
+            };
+            format!(
+                "{} {}",
+                shown_quantity(quantity),
+                of_in_french(&with_its_first_letter(name, char::to_lowercase))
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The full cost of every recipe today at the venue and their margins on the channel given, or
+/// none at a station without a channel, with labour or without it. Every recipe and the products
+/// of the channel are read once each, whatever their number. A channel none has is refused, and a
+/// station without a venue yet when something is sold on it.
+pub(super) async fn costs_of_the_list<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    channel_id: Option<Uuid>,
+    labour: Labour,
+) -> Result<CostsOfTheList, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E>,
@@ -1128,23 +1240,32 @@ where
         ports.costs.recipes_to_cost(),
         ports.costs.articles_to_cost(),
     );
+    let (margins, channel) = match channel_id {
+        Some(channel_id) => {
+            let products = ports.products_to_sell();
+            let read = read_margins_on_channel(
+                margin_ports!(ports, &recipes, &articles, &products),
+                channel_id.into(),
+                labour_of(labour),
+            )
+            .await
+            .map_err(failure)?;
+            (
+                read.map_err(|refusal| refused(&refusal))?,
+                ChannelOfTheTiles::One,
+            )
+        }
+        None => (Vec::new(), ChannelOfTheTiles::None),
+    };
     let costs = list_full_costs(full_cost_ports!(ports, &recipes, &articles))
         .await
         .map_err(failure)?;
-    Ok(to_look_at_first(
-        costs
-            .iter()
-            .map(|cost| tile_of(cost, None, labour, ChannelOfTheTiles::None))
-            .collect(),
-    ))
-}
-
-/// The tiles to look at first, then the others, each in the order they were given.
-fn to_look_at_first(tiles: Vec<ShownRecipeTile>) -> Vec<ShownRecipeTile> {
-    let (mut to_look_at, others): (Vec<_>, Vec<_>) =
-        tiles.into_iter().partition(|tile| tile.is_to_look_at);
-    to_look_at.extend(others);
-    to_look_at
+    Ok(CostsOfTheList {
+        costs,
+        margins,
+        channel,
+        labour,
+    })
 }
 
 /// The tiles of every recipe on the channel given, or at a station without a channel when none is
@@ -1162,10 +1283,7 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    match channel_id {
-        Some(channel_id) => list_recipe_tiles_on_channel_inner(ports, channel_id, labour).await,
-        None => tiles_on_no_channel(ports, labour).await,
-    }
+    Ok(costs_of_the_list(ports, channel_id, labour).await?.tiles())
 }
 
 /// The tiles of every recipe on a channel, today at the venue, with labour or without it: those to
@@ -1186,32 +1304,9 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
-    let (recipes, articles) = (
-        ports.costs.recipes_to_cost(),
-        ports.costs.articles_to_cost(),
-    );
-    let products = ports.products_to_sell();
-    let read = read_margins_on_channel(
-        margin_ports!(ports, &recipes, &articles, &products),
-        channel_id.into(),
-        labour_of(labour),
-    )
-    .await
-    .map_err(failure)?;
-    let margins = read.map_err(|refusal| refused(&refusal))?;
-    let costs = list_full_costs(full_cost_ports!(ports, &recipes, &articles))
-        .await
-        .map_err(failure)?;
-    let tiles: Vec<ShownRecipeTile> = costs
-        .iter()
-        .map(|cost| {
-            let margin = margins
-                .iter()
-                .find(|margin| margin.product() == Product::Recipe(cost.recipe_id));
-            tile_of(cost, margin, labour, ChannelOfTheTiles::One)
-        })
-        .collect();
-    Ok(to_look_at_first(tiles))
+    Ok(costs_of_the_list(ports, Some(channel_id), labour)
+        .await?
+        .tiles())
 }
 
 /// The Tauri commands of the full costs and the margins, each its operation on the Purchasing, the

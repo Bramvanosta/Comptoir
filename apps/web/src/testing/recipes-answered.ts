@@ -30,9 +30,11 @@ export const TEA_ROOM_OF_THE_LIST: ChannelOfTheList = {
  */
 export type ListedRecipes = Omit<
   RecipeTiles,
-  "summaryShown" | "toLookAtKeptShown" | "channel" | "channels"
+  "summaryShown" | "toLookAtKeptShown" | "channel" | "channels" | "cups"
 > &
-  Partial<Pick<RecipeTiles, "summaryShown" | "toLookAtKeptShown" | "channel" | "channels">> & {
+  Partial<
+    Pick<RecipeTiles, "summaryShown" | "toLookAtKeptShown" | "channel" | "channels" | "cups">
+  > & {
     readonly sidebar?: RecipesInTheSidebar;
   };
 
@@ -40,8 +42,8 @@ const recipesSaid = (count: number): string => `${count} recette${count > 1 ? "s
 
 /**
  * The list of a test as the core writes it: on Salon de thé unless it names its channel, what the
- * toolbar says from its count and the number to look at, and the count of "À regarder" from the
- * recipes its lines keep to look at.
+ * toolbar says from its count and the number to look at, the count of "À regarder" from the
+ * recipes its lines keep to look at, and no table of cups unless it gives one.
  */
 export function asTheCoreWritesIt({ sidebar: _counted, ...listed }: ListedRecipes): RecipeTiles {
   const channel = listed.channel === undefined ? TEA_ROOM_OF_THE_LIST : listed.channel;
@@ -63,6 +65,7 @@ export function asTheCoreWritesIt({ sidebar: _counted, ...listed }: ListedRecipe
         : listed.toLookAtKeptShown,
     channel,
     channels: listed.channels ?? (channel === null ? [] : [channel]),
+    cups: listed.cups ?? null,
   };
 }
 

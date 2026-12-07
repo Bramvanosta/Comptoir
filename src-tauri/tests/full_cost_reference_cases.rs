@@ -48,7 +48,11 @@ fn cpt_14_12_ac1_reads_each_reference_case_of_m2_through_the_operations_its_part
     let station = the_example_of_m2();
 
     let cases = full_cost_cases();
-    assert_eq!(cases.len(), 3, "the tart, the entremets and the lemonade");
+    assert_eq!(
+        cases.len(),
+        4,
+        "the tart, the entremets, the lemonade and the tea"
+    );
     for case in &cases {
         let differences = differences_from(case, &answered(&station, case));
         assert!(

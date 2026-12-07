@@ -32,6 +32,7 @@ pub enum ExampleCategoryColour {
     Copper,
     Rose,
     Lavender,
+    Green,
 }
 
 impl ExampleCategoryColour {
@@ -42,6 +43,7 @@ impl ExampleCategoryColour {
             Self::Copper => "copper",
             Self::Rose => "rose",
             Self::Lavender => "lavender",
+            Self::Green => "green",
         }
     }
 }
@@ -54,6 +56,7 @@ pub enum ExampleCategoryIcon {
     Citrus,
     Croissant,
     Layers,
+    TasseThe,
 }
 
 impl ExampleCategoryIcon {
@@ -64,6 +67,7 @@ impl ExampleCategoryIcon {
             Self::Citrus => "citrus",
             Self::Croissant => "croissant",
             Self::Layers => "layers",
+            Self::TasseThe => "tasse-the",
         }
     }
 }
@@ -129,6 +133,8 @@ pub struct ExampleIngredient {
     pub note: Option<&'static str>,
     /// The loss, a percentage of what is bought: 60 for 60 %.
     pub loss: Option<Ratio>,
+    /// Whether it is offered on demand, out of the cost (the milk of a tea).
+    pub on_demand: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -194,6 +200,8 @@ pub struct ExampleRecipe {
     pub name: &'static str,
     pub category_id: Uuid,
     pub r#yield: ExampleYield,
+    /// The key of its icon in the catalogue of the icons; none for the one its name suggests.
+    pub icon: Option<&'static str>,
     /// In the order of the recipe.
     pub components: Vec<ExampleComponent>,
     /// In the order of the recipe.
@@ -315,14 +323,16 @@ pub struct ExamplePackaging {
     pub quantity_per_piece: Ratio,
 }
 
-/// A product sold on a channel at a price including tax, at the VAT rate of the channel, with its
-/// packaging there in its order.
+/// A product sold on a channel at a price including tax, at its own VAT rate or else the channel's,
+/// with its packaging there in its order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExampleSale {
     pub id: Uuid,
     pub channel_id: Uuid,
     pub product: ExampleProduct,
     pub price: Amount,
+    /// In percent, 10 for 10 %; none for the default rate of the channel.
+    pub vat_rate: Option<Ratio>,
     pub packaging: Vec<ExamplePackaging>,
 }
 
