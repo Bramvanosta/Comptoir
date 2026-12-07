@@ -1469,6 +1469,16 @@ The appliances of the venue in the reading of a photo. Bram can reverse each. Wh
 - "Créer l'appareil « nom »…" opens its popover once the menu is gone (a task later): the sheet of the draft holds the focus and takes it back as the menu leaves, which closed a popover opened in the same turn. The popover's form stops its submission, since React carries it through the portal to the form of the draft, which would create the recipe.
 - The energy said in that popover is the core's, `check_appliance_energy` with the step's minutes, as on Appareils.
 
+### Claude's calls, 2026-12-07, for CPT-14.10
+
+The journeys of the full cost. Bram can reverse each. Where the screens differ from their mockups, the gaps are in the registry (`tickets/14-full-cost-margins/gaps.md`, G-14.10-1 to G-14.10-5), not decided here.
+
+- The journey of CPT-08.3 goes on in the same test rather than in a second one: the sablé's material cost is read on its page and in the list as before, then the journey goes back to its page, adds the step of 30 minutes of work and its price on Salon de thé through "Lui donner un prix", and reads the full cost, the card and the tile. A second test would build the same recipe again.
+- The figures of the sablé are computed by hand in the head of `recipe-cost.e2e.test.ts` from the settings of the set (20,00 € and 9,00 € an hour): 16,38 € the batch, 1,64 € a piece, 48,5 % at 3,50 € on Salon de thé. With a full cost complete and a rate above its target, the sablé leaves "À regarder", where its material cost alone had put it.
+- The rate is changed from the day the sheet opens on, the set's today, without typing the date: the date the sheet proposes is the journey's day.
+- Before a screenshot, the content of the sablé's page is scrolled back to its top, as the mockup draws it: after the sheet of the sale the page stays where its card stood, the row of the butter under the toolbar, and the check of the size of the targets counts the link of its name and the field of its note as covered. The pointer is moved off the tart's components before its screenshot, the click on its tile having left it over a line that then offers its note.
+- The screenshots the evidence names are kept under the states `full-cost-journey`, `margins-journey` and `journey`; the sheet of the rate, the tart's page and the list after the change are kept too (`journey-rate-today`, `journey-rate-changed`), so that every screen the journeys cross is checked.
+
 ### Claude's calls, 2026-12-07, for CPT-14.5
 
 The reading tools of M2 of the local MCP server. Bram can reverse each. Nothing of it shows on a screen.

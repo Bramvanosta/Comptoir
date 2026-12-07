@@ -1,6 +1,7 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./testing/example-data.ts";
 import { checkAndKeepScreen } from "./testing/screen.ts";
+import { tokenColour } from "./testing/tokens.ts";
 
 // The journeys of Établissement on the example data. The target hourly rate changed from a date
 // (CPT-12.4 AC3): the venue's rate is 20,00 € since 1 November 2026, 18,00 € from 1 September to
@@ -9,6 +10,11 @@ import { checkAndKeepScreen } from "./testing/screen.ts";
 // core's.
 
 const VENUE_PATH = "/rentabilite/etablissement";
+const TART = "Tartelette citron meringuée";
+
+/** A figure or a sentence of the core, its spaces before a unit or a sign written as it writes them. */
+const written = (text: string): RegExp =>
+  new RegExp(`^${text.replaceAll(" ", "\\s").replaceAll("(", "\\(").replaceAll(")", "\\)")}$`, "u");
 
 const workOf = (page: Page) =>
   page
@@ -51,6 +57,82 @@ test("CPT-12.4 AC3: 21,00 € saved from 1er janv. 2027 on the rate of the examp
   await page.reload();
   await expect(work.locator(".ui-figure")).toHaveText(/^20,00\s€ de l'heure$/u);
   await expect(work.locator(".ui-line")).toHaveText(lines);
+});
+
+// The journey of the full cost moved by the rate (CPT-14.10 AC2): 21,00 € from the set's today,
+// 30 November 2026, counts at once. The tart's 72 minutes of work, its own and those of its bases,
+// cost 25,20 € the batch instead of 24,00 €, 2,10 € a piece instead of 2,00 €: 3,84 € a piece. At
+// 6,90 € on Salon de thé, 6,27 € before tax, it leaves 2,43 €, 38,7 %, under the channel's 40 %:
+// the list puts it in "À regarder".
+const cardOn = (page: Page, channel: string): Locator =>
+  page
+    .getByRole("list", { name: "Canaux de la recette" })
+    .getByRole("listitem")
+    .filter({ hasText: channel });
+
+test("CPT-14.10 AC2 and AC3: 21,00 € from the set's today on Établissement makes the tart 3,84 € a piece, 38,7 % in red on its card of Salon de thé, and puts it in À regarder, every screen accessible and kept", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address());
+  await expect(
+    page.getByText("14 recettes, 2 à regarder sur Salon de thé", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Tartes et flans", exact: true }).getByRole("link", {
+      name: /^Tartelette/u,
+    }),
+  ).toHaveText(written(`${TART}12 pièces40,3 %3,74 €/ pièce`));
+
+  await page.goto(exampleStation.address(VENUE_PATH));
+  const work = workOf(page);
+  await expect(work.locator(".ui-figure")).toHaveText(/^20,00\s€ de l'heure$/u);
+  await work.getByRole("button", { name: "Changer à partir d'une date" }).click();
+  const sheet = page.getByRole("dialog", { name: "Changer le taux horaire cible" });
+  await expect(sheet.getByRole("textbox", { name: "À partir du" })).toHaveValue("30 nov. 2026");
+  await sheet.getByRole("textbox", { name: "Taux horaire" }).fill("21,00 €");
+  await checkAndKeepScreen(page, { screen: "profitability-venue", state: "journey-rate-today" });
+  await sheet.getByRole("button", { name: "Enregistrer" }).click();
+
+  await expect(sheet).toHaveCount(0);
+  await expect(work.locator(".ui-figure")).toHaveText(/^21,00\s€ de l'heure$/u);
+  await expect(work.locator(".ui-line")).toHaveText([
+    /^21,00\s€ de l'heure\s*depuis le 30 nov\. 2026$/u,
+    /^20,00\s€ de l'heure\s*du 1er nov\. au 29 nov\.$/u,
+    /^18,00\s€ de l'heure\s*du 1er sept\. au 31 oct\.$/u,
+  ]);
+  await checkAndKeepScreen(page, { screen: "profitability-venue", state: "journey" });
+
+  await page.getByRole("navigation").getByRole("link", { name: "Recettes" }).click();
+  await expect(
+    page.getByText("14 recettes, 3 à regarder sur Salon de thé", { exact: true }),
+  ).toBeVisible();
+  const toLookAt = page.getByRole("list", { name: "À regarder", exact: true });
+  const tart = toLookAt.getByRole("link", { name: /^Tartelette/u });
+  await expect(tart).toHaveText(written(`${TART}12 pièces38,7 %3,84 €/ pièce`));
+  await checkAndKeepScreen(page, { screen: "recipes-list", state: "journey-rate-changed" });
+
+  await tart.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(TART);
+  const cost = page.getByRole("region", { name: "Coût de revient complet" });
+  await expect(cost.locator(".ui-figure")).toHaveText(written("3,84 € par pièce"));
+  await expect(cost.locator(".ui-line").filter({ hasText: /^Main d'oeuvre/u })).toHaveText(
+    written("Main d'oeuvre1 h 12 de travail à 21,00 € de l'heure2,10 €"),
+  );
+  const teaRoom = cardOn(page, "Salon de thé");
+  await expect(teaRoom.locator(".ui-line").filter({ hasText: "Coût complet" })).toHaveText(
+    written("Coût complet3,84 €"),
+  );
+  const margin = teaRoom.locator(".ui-channel-margin");
+  await expect(margin).toHaveAttribute("data-tone", "bad");
+  await expect(margin.locator(".ui-channel-rate-value")).toHaveText(written("38,7 %"));
+  await expect(margin.locator(".ui-channel-rate-value")).toHaveCSS(
+    "color",
+    await tokenColour("--bad"),
+  );
+  // The pointer off the components, which the click on the tile left over one, its note offered.
+  await page.mouse.move(0, 0);
+  await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-rate-changed" });
 });
 
 // The journey of a fixed charge added (CPT-12.9 AC2), on the example data read on 1 December 2026,
