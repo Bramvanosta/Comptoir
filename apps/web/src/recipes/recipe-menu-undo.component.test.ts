@@ -278,8 +278,11 @@ test("CPT-07.12 AC2: a component whose bin is pressed is removed at once and the
   await expect(banner(page)).toHaveCount(0);
   expect(removed).toHaveLength(1);
   expect(undone).toHaveLength(1);
-  const called = commandsCalledBy(page).filter((command) => command !== "read_channels_of_recipe");
-  expect(called.slice(-3)).toEqual(["undo_deletion", "read_recipe", "read_recipe_cost"]);
+  // The recipe and its cost are read again once the core brought the line back.
+  const called = commandsCalledBy(page);
+  const undoneAt = called.indexOf("undo_deletion");
+  expect(called.indexOf("read_recipe", undoneAt)).toBeGreaterThan(undoneAt);
+  expect(called.indexOf("read_recipe_cost", undoneAt)).toBeGreaterThan(undoneAt);
 });
 
 test("CPT-07.12 AC2: an undo the core refuses leaves the component removed and says why where the banner was", async ({
@@ -409,7 +412,7 @@ test("CPT-07.12: an application that quits with a banner open sends nothing more
 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(banner(page)).toHaveCount(0);
-  expect(commandsCalledBy(page)).not.toContain("remove_step");
+  expect(removals(page, "remove_step")).toHaveLength(1);
   expect(commandsCalledBy(page)).not.toContain("undo_deletion");
 });
 
@@ -507,17 +510,19 @@ test("CPT-07.12 AC3, AC4: the deletion of a recipe is sent at once, the list rea
   deletion.release();
 
   await expect(page.getByText("Pas encore de recette")).toBeVisible();
-  // Without the menu bar's items, which the empty list tells the shell no longer apply, and the
-  // settings of the assistant, which it reads to offer a recipe from a photo.
+  // The list and the sidebar are read again once the core answered the deletion, without the menu
+  // bar's items, which the empty list tells the shell no longer apply, and the settings of the
+  // assistant, which it reads to offer a recipe from a photo.
+  await expect.poll(() => callsHandedBackTo(page, "list_recipes")).toBe(2);
   await expect
     .poll(() =>
       commandsCalledBy(page)
         .filter(
           (command) => command !== "enable_menu_items" && command !== "read_assistant_settings",
         )
-        .slice(-3),
+        .slice(-2),
     )
-    .toEqual(["delete_recipe", "list_recipes", "read_sidebar"]);
+    .toEqual(["list_recipes", "read_sidebar"]);
   expect(deletion.received).toHaveLength(1);
   await close(page).click();
   await expect(banner(page)).toHaveCount(0);

@@ -155,6 +155,9 @@ function focusOnceDrawn(focus: () => void, focusElse: () => void): void {
 /** The removal whose banner shows, keyed so that the next removal draws a banner of its own. */
 type Shown = { readonly removal: Removal; readonly key: number };
 
+/** What is said of a removal or an undo that failed, and the page of that removal. */
+type Failure = { readonly said: string; readonly page: string };
+
 /** A set with one more identifier, or one fewer. */
 const withId = (ids: ReadonlySet<string>, id: string) => new Set([...ids, id]);
 const withoutId = (ids: ReadonlySet<string>, id: string) =>
@@ -184,7 +187,8 @@ export function PendingRemovalsProvider({
   const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
   // What the core removed and did not bring back.
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
-  const [failure, setFailure] = useState<string | undefined>(undefined);
+  // What is said of the last removal or undo that failed, and the page of that removal.
+  const [failure, setFailure] = useState<Failure | undefined>(undefined);
   const [sentCount, setSentCount] = useState(0);
   const keys = useRef(0);
   // The answer of the core to each removal sent, whether it removed the thing, which its undo waits
@@ -217,7 +221,7 @@ export function PendingRemovalsProvider({
       if (said === undefined) {
         setGone((ids) => withId(ids, removal.id));
       } else {
-        setFailure(said);
+        setFailure({ said, page: removal.page });
         // A removal refused has nothing to undo: its banner goes.
         if (latest.current?.removal === removal) {
           show(undefined);
@@ -253,7 +257,7 @@ export function PendingRemovalsProvider({
               : () => focusOnceDrawn(focusWhenBack, focusElse);
         }
       } else {
-        setFailure(said);
+        setFailure({ said, page: removal.page });
         if (focusElse !== undefined) {
           focusNext.current = removal.focusWhenSent ?? focusElse;
         }
@@ -284,8 +288,10 @@ export function PendingRemovalsProvider({
 
   // A page left inside the application closes the banner of another page, and what is said; the
   // page a removal opens with its banner, the list after a recipe deleted, keeps it.
+  // A failure said of a removal of the page opened stays: a removal the core refused before the
+  // page it opens was drawn, the list after a recipe deleted, says why there.
   const leave = useEffectEvent((page: string) => {
-    setFailure(undefined);
+    setFailure((said) => (said?.page === page ? said : undefined));
     const before = latest.current;
     if (before !== undefined && before.removal.page !== page) {
       show(undefined);
@@ -329,7 +335,7 @@ export function PendingRemovalsProvider({
     [waiting, gone, removeLater, flush, sentCount],
   );
   const bannerState = useMemo<BannerState>(
-    () => ({ shown, failure, close }),
+    () => ({ shown, failure: failure?.said, close }),
     [shown, failure, close],
   );
 

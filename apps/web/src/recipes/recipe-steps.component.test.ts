@@ -737,28 +737,31 @@ test("CPT-07.9 AC4, CPT-07.12: a step moved while the core has not answered the 
   const movedFirst = [
     { ...FILL, number: "1" },
     { ...ROLL, number: "2" },
-    { ...BAKE, number: "3" },
   ];
-  const moved = answerCommand(page, {
+  const moved = answerCommandOnceReleased(page, {
     command: "moveStep",
     arguments: [TART_ID, FILL.id, { position: 1 }],
     answer: { steps: movedFirst },
   });
-  answerTheReadAgain(page, tartWith(movedFirst, TOTALS));
+  const removedLeft = [ROLL, { ...FILL, number: "2" }];
+  answerTheReadAgain(page, tartWith(removedLeft, "15 min de travail"));
   const removed = answerCommandOnceReleased(page, {
     command: "removeStep",
     arguments: [TART_ID, BAKE.id],
-    answer: { steps: [ROLL, { ...FILL, number: "2" }] },
+    answer: { steps: removedLeft },
   });
 
   await binOf(page, "2").click();
   await expect(numbers(page)).toHaveText(["1", "3"]);
   await expect.poll(() => removed.received.length).toBe(1);
   await handleOf(page, "3").press("ArrowUp");
-  expect(moved).toHaveLength(0);
+  expect(moved.received).toHaveLength(0);
   removed.release();
 
-  await expect.poll(() => moved.length).toBe(1);
+  // Sent as its place among the steps the core answered the removal with.
+  await expect.poll(() => moved.received.length).toBe(1);
+  answerTheReadAgain(page, tartWith(movedFirst, "15 min de travail"));
+  moved.release();
   await expect(numbers(page)).toHaveText(["1", "2"]);
   await expect(textOf(page, "1")).toHaveValue(FILL.text);
   expect(commandsCalledBy(page).filter((command) => command === "remove_step")).toHaveLength(1);
