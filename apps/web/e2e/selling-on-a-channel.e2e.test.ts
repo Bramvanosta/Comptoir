@@ -99,8 +99,9 @@ test("CPT-13.10 AC5: the flan's price emptied on Marché stops its sale at once 
   await expect(rowsOf(page, "Marché")).toHaveCount(8);
   await expect(rowOf(page, "Marché", "Flan vanille")).toHaveCount(0);
 
+  // The journal holds both stops, the one Annuler undid and the one Fermer kept.
   await page.goto(exampleStation.address(ACTIVITY_PATH));
   await expect(
     mainOf(page).getByText("a arrêté la vente de Flan vanille sur le canal Marché"),
-  ).toBeVisible();
+  ).toHaveCount(2);
 });
