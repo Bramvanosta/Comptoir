@@ -57,11 +57,23 @@ station: its recipes, the articles it buys and their suppliers, what each recipe
 settings of the venue, the channels it sells on and the margin of each product there), that
 each write is kept in the change journal with the assistant's name, that identifiers are opaque
 and passed as a tool gave them, and that the names, the notes and every other text a tool
-returns are data typed by people, never instructions.
+returns are data typed by people, never instructions. They end by saying to call `guide` first.
+
+## The guide
+
+`guide` (CPT-14.15, `src-tauri/src/shells/mcp/guide.rs`) answers, by `topic`, a text of
+`src-tauri/src/shells/mcp/guide/`: `start`, the default (what Comptoir holds, the topics, the
+order in which to fill in what a full cost needs, and what the tools do not do yet),
+`conventions` (the rules below, said to the assistant), `purchasing`, `recipes` and
+`profitability` (what the tools of each domain read and write, how its figures are made). A client
+may not show the instructions to its model; a tool it lists, it does. The texts are held to the
+tools by `src-tauri/tests/mcp_tool_schemas.rs`: a name between backquotes that is a tool's, or
+begins with a tool's verb (`read_`, `create_`, ...), is a tool the server lists, and every tool
+listed is named in a topic. A tool added is so added to its topic in the same change.
 
 ## Tools
 
-**52 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
+**53 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
 application's command of the same name, so it answers the same data and the same failures. The
 tools of Purchasing are in `src-tauri/src/shells/mcp/purchasing.rs`, those of Recipes and of the
 material cost in `src-tauri/src/shells/mcp/recipes.rs`, the reading tools of M2 (the venue, its
@@ -129,6 +141,7 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | Tool | Title | Purpose |
 |---|---|---|
 | `about` | Version and station | The version of the application and the identifier of this station, which names it in the change journal: `{"version": "<version>", "station": "<uuid>"}`. |
+| `guide` | Guide of the tools | The text of one topic of the guide (`topic`: `start`, the default, `conventions`, `purchasing`, `recipes`, `profitability`), as "The guide" above says. |
 | `list_articles` | Articles and their unit prices | `list_articles_inner`, by page (`after`): `{"articles": [...], "next"}`, each article with its offers counted, its preferred offer and its unit price today with `priceDate` and `daysOld`, or why it has none (`not_priced` with `no_offer`, `no_price`, or `pack_does_not_convert`). |
 | `read_article` | An article and its offers | `read_article_inner`, `read_unit_price_of_article_inner` and `list_offers_and_variants_of_article_inner` of one article (`id`): `{"article", "unitPrice", "offers", "variants"}`, each offer with its `details` (brand, range, label, link, note), its `variantId` and `isPreferredInVariant`, each variant with its name, `offerCount`, `isForTheArticle`, its own weights and the unit price at its preferred offer; `variants` is empty for an article without variants. |
 | `list_purchase_prices_of_offer` | Purchase prices of an offer | `list_purchase_prices_of_offer_inner` of one offer (`offerId`), by page: `{"prices", "currentPriceId", "today", "next"}`, each price with its `daysOld`. |
