@@ -1530,8 +1530,8 @@ read the channels in the order they were created (`ChannelReading`, which promis
 store keeping it). No channel is deleted in M2 (Q-1105). Each refusal is a `ChannelOutcome` with
 its field. Journaled: object kind `channel`, fields `name`, `defaultVatRate`,
 `flatAmountPerPiece` and `targetMarginRate`, the three numbers in the exact wire form of a ratio
-or `null`. Their contract suite (`channels_contract!`) runs in memory; their SQLite adapter is
-CPT-13.7, their operations and commands CPT-13.8.
+or `null`. Their contract suite (`channels_contract!`) runs in memory and on SQLite (CPT-13.7),
+their operations and commands are CPT-13.8.
 
 Since CPT-13.2 a product is sold on a channel by a sale of `comptoir-profitability`
 (`domain/sale.rs`): a `Sale` holds its channel, its product (`Product`, a recipe or an article by
@@ -1580,6 +1580,25 @@ channel, each a `ChannelCostPart`, exact; a packaging without a unit price is le
 `ArticleSales::channels_using_article_as_packaging`, and refuses its deletion, a change of its type
 or of its unit while it is (`article_used_as_packaging`, `said_packaging_on`); the app crate
 answers none until CPT-13.9.
+
+Since CPT-13.7 the channels and the sales are kept on SQLite (`src/channels.rs`, `src/sales.rs` of
+`comptoir-sqlite`). A channel is a row of `channel` (migration `0026_create_channel.sql`), its name
+and its `folded_name`, unique (`channel_folded_name_unique`), its `position`, unique, which keeps
+the order of creation the read promises, and its three settings as two `TEXT` columns each, null
+together when not typed, a rate checked 0 or more and below 100 on its digits. A sale is a row of
+`sale` (migration `0027_create_sale.sql`), its channel and its product by foreign keys, `recipe_id`
+or `article_id`, exactly one of them (`sale_a_recipe_or_an_article`), one per product and channel
+(`sale_one_per_channel_and_recipe`, `sale_one_per_channel_and_article`), its price above zero and
+its rate of its own as two nullable columns; its packaging, rows of `sale_packaging` (migration
+`0028_create_sale_packaging.sql`), each with its article, its quantity per piece and its position in
+its sale, one per article and sale. No foreign key cascades: `remove_sale` deletes the packaging,
+then the sale. A sale is read with its packaging in one statement, through the domain, so a row it
+refuses fails the read naming the sale. Their contract suites (`channels_contract!`,
+`sales_contract!`, the latter written once against the whole port of the sales) run on both
+adapters (`tests/channels.rs` and `tests/sales.rs` of `comptoir-sqlite`,
+`tests/channels_in_memory.rs` of `comptoir-profitability`); the reads are implemented on
+`SqliteWriteUnit` and on `SqliteReadUnit`. The three tables travel in an export and an import as
+every table does.
 
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the

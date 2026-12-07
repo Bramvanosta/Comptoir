@@ -3,8 +3,8 @@
 //! belongs to; the write unit of a change with its entries of the change journal, and the read
 //! unit of reads that span several stores, which reads the change journal too; the stores of
 //! Purchasing, Recipes and Profitability (the venue, the fixed charges, the settings of the work,
-//! the appliances and the price of the kWh); the ledger of the readings by AI; the export of the
-//! data to a file, and its import.
+//! the appliances, the price of the kWh, the channels and the sales on them with their packaging);
+//! the ledger of the readings by AI; the export of the data to a file, and its import.
 //!
 //! The database runs in WAL mode with foreign keys on and `synchronous` at `FULL`: in WAL mode the
 //! default `NORMAL` may lose the last commits on a power cut, and a change the person saw saved
@@ -20,6 +20,7 @@
 //! accounts of the machine have no business reading the tea room's data.
 
 mod appliances;
+mod channels;
 mod data_watch;
 mod export;
 mod fixed_charges;
@@ -32,6 +33,7 @@ mod read_unit;
 mod readings;
 mod recipes;
 mod rows;
+mod sales;
 mod station;
 #[cfg(feature = "test-support")]
 pub mod test_database;
