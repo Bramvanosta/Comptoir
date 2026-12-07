@@ -4,7 +4,8 @@
 # read and change it through its ports; the fixed charges, their dated amounts and their total per
 # month on a day, and the use cases that write and read them through their ports; the target
 # hourly rate and the production hours, dated, and the use cases that write and read them through
-# their port. Pure: no shell, no wire format, no I/O, no store and no other context (see
+# their port; the hourly cost of the workshop on a day, and the use case that reads it through the
+# ports of the charges and the settings. Pure: no shell, no wire format, no I/O, no store and no other context (see
 # tests/dependency_rules.rs); a recipe and an article are given to it in its own words, through
 # the ports of the recipes and the articles to cost, which the app crate composes from Recipes and
 # Purchasing.
