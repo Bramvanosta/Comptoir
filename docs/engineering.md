@@ -1326,6 +1326,24 @@ a read that fails keeps the zone read last, and a database without a venue is re
 system's zone. `StationTime::read_again` is a provided method that does nothing, so the stand-ins
 of the tests need no change. The use cases of the venue have no command until CPT-12.8.
 
+Since CPT-12.1 the fixed charges are objects of `comptoir-profitability`: a charge (`FixedCharge`)
+holds a name, of one line, which belongs to one charge whatever its accents and the case of its
+letters (`folded_name`, folded as a search folds it), and its dated amounts, one per day and one at
+least, each an amount excluding tax of zero or more per month or per year (`ChargePeriod`), listed
+from the latest. A charge counts on a day for its amount of that day or before, a yearly amount
+for a twelfth of it, exact (`per_month_on`); `total_per_month_on` sums the charges on a day, a
+charge whose first amount comes later counting for nothing. A charge that stops is given an amount
+of zero from the day it stops; removing an amount, or deleting a charge with its amounts, is for
+what was typed by mistake, and the only amount of a charge is never removed (`without_amount`).
+Correcting an amount changes its amount and its period, its date kept. The use cases
+(`application/fixed_charges.rs`) create a charge with its first amount, rename it, add, correct and
+remove an amount, delete a charge, each in one unit that reads the charge for a change first
+(`FixedChargeRepository`), and read the charges (`FixedChargeReading`) with their total on the day
+asked or today at the venue. Each refusal is a `FixedChargeOutcome` with its field. Journaled:
+object kind `fixed-charge`, field `name`; `fixed-charge-amount`, fields `chargeId`, `date`,
+`amount` (the exact wire form of a ratio) and `period` (`month`, `year`). Their contract suite
+(`fixed_charges_contract!`) runs in memory; its SQLite adapter is CPT-12.7, its commands CPT-12.8.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;
