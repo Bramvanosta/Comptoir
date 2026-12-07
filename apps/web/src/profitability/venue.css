@@ -94,3 +94,98 @@
   font-size: var(--caption-size);
   line-height: var(--caption-leading);
 }
+
+/* The inspector of Établissement (CPT-12.9): "Coût horaire de l'atelier", then "Charges fixes", as
+   Prune A's `InspectorSection`s, 24 points apart, a hairline between them. A column is a grid of
+   one column, whose gap Safari 13.1 has. */
+.venue-inspector {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-24);
+  min-width: 0;
+}
+
+.venue-inspector-section {
+  min-width: 0;
+}
+
+.venue-inspector-section + .venue-inspector-section {
+  padding-top: var(--space-24);
+  border-top: 1px solid var(--line);
+}
+
+/* Prune A's `.pa-isec-text`. */
+.venue-inspector-text {
+  margin: var(--space-8) 0 0;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 19px;
+}
+
+/* A form of a charge in its row: one part under the other, 12 points apart. */
+.charge-form,
+.charge-part,
+.charge-correction {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-12);
+  min-width: 0;
+}
+
+.charge-form > .ui-label,
+.charge-part > .ui-label {
+  margin: 0;
+}
+
+/* An amount typed at the end of its field, as Prune A aligns a figure. */
+.charge-amount .ui-input {
+  text-align: right;
+}
+
+/* Prune A's `Actions`: the buttons at the end, 8 points apart; the deletion of a charge at the
+   start, its closing at the end. */
+.charge-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-12);
+}
+
+.charge-actions > :not(:first-child) {
+  margin-left: var(--space-8);
+}
+
+.charge-actions[data-apart] {
+  justify-content: space-between;
+}
+
+.charge-correction > .charge-actions {
+  margin-top: 0;
+}
+
+/* The buttons of a line of the amounts, at its end, 4 points apart. */
+.charge-line-actions {
+  display: flex;
+  flex: none;
+}
+
+.charge-line-actions > * + * {
+  margin-left: var(--space-4);
+}
+
+/* What the core refused for the whole form, or did not answer. */
+.charge-refusal {
+  margin: 0;
+  color: var(--bad);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+}
+
+/* A group of a charge opened, drawn as what it holds. */
+.charge-set {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

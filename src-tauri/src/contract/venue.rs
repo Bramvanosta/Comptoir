@@ -187,9 +187,9 @@ pub enum ChargePeriod {
 }
 
 /// A dated amount of a fixed charge as its charge shows it: its day said (`1er sept. 2026`), its
-/// amount as typed written (`576,00 €`) and as its field holds it (`576,00`), its period, its
-/// amount per month (`48,00 €`), and the days it holds (`depuis le 1er nov. 2026`, `du 1er sept.
-/// au 31 oct.`).
+/// amount as typed written (`576,00 €`) and as its field holds it (`576,00`), its period, its line
+/// with its period said (`576,00 € par an`), its amount per month (`48,00 €`), and the days it
+/// holds (`depuis le 1er nov. 2026`, `du 1er sept. au 31 oct.`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownFixedChargeAmount {
@@ -199,6 +199,7 @@ pub struct ShownFixedChargeAmount {
     pub amount: String,
     pub value: String,
     pub period: ChargePeriod,
+    pub label: String,
     pub per_month: String,
     pub held: String,
     pub standing: HeldStanding,
