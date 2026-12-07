@@ -80,10 +80,15 @@ export function InlineField({
     undefined,
   );
   const isTextArea = size !== InlineFieldSize.Body || isMultiline;
-  // A new value kept, once sent and read again, replaces what was typed.
+  // A new value kept, once sent and read again, replaces what was typed; not what the person typed
+  // since, when it arrives as they type again: it would be lost, and leaving the field would send
+  // nothing.
   if (kept !== value) {
     setKept(value);
-    setTyped(value);
+    const isTypedSince = committed.current === undefined && typed !== kept;
+    if (!isTypedSince) {
+      setTyped(value);
+    }
   }
 
   async function commit(isAskedAgain: boolean): Promise<void> {

@@ -31,6 +31,15 @@ fn version_with(versions: &[i64]) -> Migrator {
 }
 
 /// The files of a folder, sorted.
+/// The files of the folder but the journal of the database, `-wal` and `-shm`, which SQLite
+/// removes as its last connection ends, on a thread of the pool that may end after the close.
+fn files_but_the_journal(folder: &Path) -> Vec<String> {
+    files_of(folder)
+        .into_iter()
+        .filter(|name| !name.ends_with("-wal") && !name.ends_with("-shm"))
+        .collect()
+}
+
 fn files_of(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(folder)
         .expect("the folder of the test")
@@ -106,7 +115,7 @@ async fn ac1_opened_again_nothing_changes() {
     add_note(&database, "An example note").await;
     let migrated = migration_rows(&database).await;
     database.close().await;
-    let files = files_of(folder.path());
+    let files = files_but_the_journal(folder.path());
 
     let database = Database::open_with(folder.path(), &migrations)
         .await
@@ -115,7 +124,7 @@ async fn ac1_opened_again_nothing_changes() {
     assert_eq!(migration_rows(&database).await, migrated);
     assert_eq!(notes(&database).await, ["An example note"]);
     database.close().await;
-    assert_eq!(files_of(folder.path()), files);
+    assert_eq!(files_but_the_journal(folder.path()), files);
 }
 
 #[tokio::test]
@@ -355,7 +364,7 @@ async fn ac3_a_database_a_newer_version_wrote_is_refused_and_left_as_it_was() {
     database.close().await;
     let path = folder.path().join(DATABASE_FILE);
     let bytes = std::fs::read(&path).expect("the database file");
-    let files = files_of(folder.path());
+    let files = files_but_the_journal(folder.path());
 
     let refused = Database::open_with(folder.path(), &version_knowing(2)).await;
 
@@ -373,7 +382,7 @@ async fn ac3_a_database_a_newer_version_wrote_is_refused_and_left_as_it_was() {
         "{error}"
     );
     assert_eq!(std::fs::read(&path).expect("the database file"), bytes);
-    assert_eq!(files_of(folder.path()), files);
+    assert_eq!(files_but_the_journal(folder.path()), files);
 }
 
 async fn add_note(database: &Database, text: &'static str) {
