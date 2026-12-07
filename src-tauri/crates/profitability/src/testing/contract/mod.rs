@@ -5,11 +5,12 @@
 //! them. Each case takes a harness of its own, so an adapter of a database gives each its own
 //! database. The names of the cases are written once, in the macro of each suite
 //! (`venue_contract!`, `fixed_charges_contract!`, `work_settings_contract!`,
-//! `appliances_contract!`, `kwh_prices_contract!`), which an adapter's
+//! `appliances_contract!`, `kwh_prices_contract!`, `channels_contract!`), which an adapter's
 //! test file calls with its harness and the form of its tests: a case added to a suite runs on
 //! every adapter.
 
 pub mod appliances;
+pub mod channels;
 pub mod fixed_charges;
 pub mod kwh_prices;
 pub mod venue;
@@ -22,13 +23,13 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryFailure, InMemor
 use comptoir_journal::{ChangeRecorder, RecordedEntry, WriteUnit};
 
 use crate::testing::{
-    InMemoryAppliances, InMemoryFixedCharges, InMemoryKwhPrices, InMemoryVenue,
+    InMemoryAppliances, InMemoryChannels, InMemoryFixedCharges, InMemoryKwhPrices, InMemoryVenue,
     InMemoryWorkSettings,
 };
 use crate::{
-    ApplianceReading, ApplianceRepository, FixedChargeReading, FixedChargeRepository,
-    KwhPriceReading, KwhPriceRepository, VenueReading, VenueRepository, WorkSettingReading,
-    WorkSettingRepository,
+    ApplianceReading, ApplianceRepository, ChannelReading, ChannelRepository, FixedChargeReading,
+    FixedChargeRepository, KwhPriceReading, KwhPriceRepository, VenueReading, VenueRepository,
+    WorkSettingReading, WorkSettingRepository,
 };
 
 /// What the contract needs of an adapter of the ports of the venue.
@@ -264,6 +265,56 @@ impl KwhPricesHarness for InMemoryKwhPricesHarness {
     async fn new(recorder: ChangeRecorder) -> Self {
         Self {
             unit: InMemoryWriteUnit::new(InMemoryKwhPrices::default(), recorder),
+        }
+    }
+
+    fn unit(&self) -> &Self::Unit {
+        &self.unit
+    }
+
+    fn a_failure(&self) -> InMemoryFailure {
+        InMemoryFailure("an example of a failure after the two writes".to_string())
+    }
+
+    async fn recorded(&self) -> Vec<RecordedEntry> {
+        self.unit.recorded()
+    }
+}
+
+/// What the contract needs of an adapter of the ports of the channels.
+// Test support only, awaited where it is called: no bound on its futures is needed.
+#[allow(async_fn_in_trait)]
+pub trait ChannelsHarness: Sized {
+    type Error: std::error::Error + Send + Sync + 'static;
+    /// The stores of a unit.
+    type Stores: ChannelRepository<Error = Self::Error>;
+    /// The write unit, which also reads outside any unit.
+    type Unit: WriteUnit<Stores = Self::Stores, Error = Self::Error>
+        + ChannelReading<Error = Self::Error>;
+
+    /// An empty store, and the unit that writes into it, which makes its entries with `recorder`.
+    async fn new(recorder: ChangeRecorder) -> Self;
+    fn unit(&self) -> &Self::Unit;
+    /// A failure of the adapter, which a work returns to fail its unit.
+    fn a_failure(&self) -> Self::Error;
+    /// The entries kept, in the order of their recording numbers, read back from the store.
+    async fn recorded(&self) -> Vec<RecordedEntry>;
+}
+
+/// The harness of the channels in memory, written through the in-memory write unit of the
+/// journal.
+pub struct InMemoryChannelsHarness {
+    unit: InMemoryWriteUnit<InMemoryChannels>,
+}
+
+impl ChannelsHarness for InMemoryChannelsHarness {
+    type Error = InMemoryFailure;
+    type Stores = InMemoryChannels;
+    type Unit = InMemoryWriteUnit<InMemoryChannels>;
+
+    async fn new(recorder: ChangeRecorder) -> Self {
+        Self {
+            unit: InMemoryWriteUnit::new(InMemoryChannels::default(), recorder),
         }
     }
 
