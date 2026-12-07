@@ -121,8 +121,8 @@ fn shown_charge(charge: &profitability::FixedCharge, today: &CalendarDay) -> Sho
 
 /// Every fixed charge with its amounts, in the order of their names, their total per month today
 /// at the venue and the hourly cost of the workshop, as Établissement shows them.
-pub async fn list_fixed_charges_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn list_fixed_charges_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
 ) -> Result<ShownFixedCharges, ErrorDto>
 where
     U: VenueSettingsUnit<E>,
@@ -152,8 +152,8 @@ where
 }
 
 /// An amount as a person typed it, read: its amount, its period and its day.
-fn typed_charge_amount<U>(
-    ports: &VenueSettingsPorts<'_, U>,
+fn typed_charge_amount<U, L>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     amount: &str,
     period: ChargePeriod,
     date: &str,
@@ -166,8 +166,8 @@ fn typed_charge_amount<U>(
 }
 
 /// Creates a fixed charge with its first amount, each journaled with the actor of the ports.
-pub async fn create_fixed_charge_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn create_fixed_charge_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     creation: FixedChargeCreation,
 ) -> Result<ShownFixedCharges, ErrorDto>
 where
@@ -189,8 +189,8 @@ where
 }
 
 /// Renames a fixed charge, journaled with the actor of the ports.
-pub async fn rename_fixed_charge_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn rename_fixed_charge_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     id: Uuid,
     renaming: FixedChargeRenaming,
 ) -> Result<ShownFixedCharges, ErrorDto>
@@ -212,8 +212,8 @@ where
 
 /// Deletes a fixed charge typed by mistake with its amounts, journaled with the actor of the
 /// ports.
-pub async fn delete_fixed_charge_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn delete_fixed_charge_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     id: Uuid,
 ) -> Result<ShownFixedCharges, ErrorDto>
 where
@@ -229,8 +229,8 @@ where
 }
 
 /// Adds a dated amount to a fixed charge, journaled with the actor of the ports.
-pub async fn add_fixed_charge_amount_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn add_fixed_charge_amount_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     charge_id: Uuid,
     addition: FixedChargeAmountAddition,
 ) -> Result<ShownFixedCharges, ErrorDto>
@@ -250,8 +250,8 @@ where
 
 /// Corrects the amount and the period of an amount of a fixed charge, its date kept, journaled
 /// with the actor of the ports.
-pub async fn correct_fixed_charge_amount_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn correct_fixed_charge_amount_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     charge_id: Uuid,
     id: Uuid,
     correction: TypedChargeAmount,
@@ -275,8 +275,8 @@ where
 }
 
 /// Removes an amount of a fixed charge typed by mistake, journaled with the actor of the ports.
-pub async fn remove_fixed_charge_amount_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn remove_fixed_charge_amount_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     charge_id: Uuid,
     id: Uuid,
 ) -> Result<ShownFixedCharges, ErrorDto>
@@ -320,14 +320,14 @@ pub fn check_fixed_charge_amount_inner(
     })
 }
 
-fn with_ids<'a, U>(ports: &VenueSettingsPorts<'a, U>) -> FixedChargeWithIdsPorts<'a, U> {
+fn with_ids<'a, U, L>(ports: &VenueSettingsPorts<'a, U, L>) -> FixedChargeWithIdsPorts<'a, U> {
     FixedChargeWithIdsPorts {
         writes: ports.unit,
         ids: ports.ids,
     }
 }
 
-fn writes<'a, U>(ports: &VenueSettingsPorts<'a, U>) -> FixedChargePorts<'a, U> {
+fn writes<'a, U, L>(ports: &VenueSettingsPorts<'a, U, L>) -> FixedChargePorts<'a, U> {
     FixedChargePorts { writes: ports.unit }
 }
 

@@ -14,7 +14,7 @@ use comptoir_lib::commands::{
     read_kwh_price_inner, remove_kwh_price_inner, rename_appliance_inner, set_kwh_price_inner,
 };
 use comptoir_lib::contract::ErrorDto;
-use comptoir_lib::venue::{VenueSettingsPorts, VenueSettingsUnit};
+use comptoir_lib::venue::{StepsNamingAnAppliance, VenueSettingsPorts, VenueSettingsUnit};
 use serde_json::{Value, json};
 use support::{
     EURO, FIRST_OF_DECEMBER, VenueInMemory, VenueOnSqlite, arguments, id_of, json_of, unreadable,
@@ -42,9 +42,10 @@ fn the_four_ventile(power: &str, utilisation: &str) -> Value {
 /// The flow of AC2 on the ports given: "Four ventilé" created with "6 kW" and "60 %", its power
 /// changed to "7,5 kW", renamed, and a price of the kWh of "0,25 €" set from "1er août 2026". Gives
 /// each answer, in that order, and the list of the appliances read after them.
-async fn the_flow_of_ac2<U, E>(ports: &VenueSettingsPorts<'_, U>) -> (Vec<Value>, Value)
+async fn the_flow_of_ac2<U, L, E>(ports: &VenueSettingsPorts<'_, U, L>) -> (Vec<Value>, Value)
 where
     U: VenueSettingsUnit<E>,
+    L: StepsNamingAnAppliance<U::Stores, Error = E>,
     E: std::fmt::Display,
 {
     let created = as_json(
@@ -189,9 +190,10 @@ fn typed(field: &str, reason: &str) -> (Value, Value) {
 /// The refusals of AC3 on the ports given, each sent once an appliance "Four ventilé" and a price
 /// from 1 August 2026 exist: a power "six", a utilisation of "120 %" or "0 %", a power of "0 kW",
 /// a name taken whatever its case, a day "31 février", a price "zéro" and one of zero.
-async fn the_refusals_of_ac3<U, E>(ports: &VenueSettingsPorts<'_, U>) -> Vec<(Value, Value)>
+async fn the_refusals_of_ac3<U, L, E>(ports: &VenueSettingsPorts<'_, U, L>) -> Vec<(Value, Value)>
 where
     U: VenueSettingsUnit<E>,
+    L: StepsNamingAnAppliance<U::Stores, Error = E>,
     E: std::fmt::Display,
 {
     let creation = |name: &str, power: &str, utilisation: &str| {
@@ -249,9 +251,10 @@ fn the_refusals_said() -> Vec<(Value, Value)> {
     ]
 }
 
-async fn an_appliance_and_a_price<U, E>(ports: &VenueSettingsPorts<'_, U>)
+async fn an_appliance_and_a_price<U, L, E>(ports: &VenueSettingsPorts<'_, U, L>)
 where
     U: VenueSettingsUnit<E>,
+    L: StepsNamingAnAppliance<U::Stores, Error = E>,
     E: std::fmt::Display,
 {
     let creation =

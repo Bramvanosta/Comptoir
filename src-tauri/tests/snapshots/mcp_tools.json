@@ -252,13 +252,18 @@
         "readOnlyHint": false,
         "title": "Add a step to a recipe"
       },
-      "description": "Adds a step after those of a recipe: its text and, if any, its working time, its appliance with its time in the appliance, and its resting time, each in whole minutes. Answers the step. Kept in the change journal with your name.",
+      "description": "Adds a step after those of a recipe: its text and, if any, its working time, its appliance with its time in the appliance, and its resting time, each in whole minutes. The appliance is given by its name or by the identifier of an appliance of the venue (`applianceId`), never both; a name that matches no appliance stays on the step as a name without an appliance. Answers the step, its appliance by its name. Kept in the change journal with your name.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "appliance": {
-            "description": "The appliance the step uses, such as `four`, given with its time.",
+            "description": "The appliance the step uses by its name, such as `four`, given with its time: the appliance of the venue of that name, whatever its accents and case, or else a name without an appliance. Left out when `applianceId` is given.",
+            "type": "string"
+          },
+          "applianceId": {
+            "description": "The identifier of the appliance of the venue the step uses, as a tool gave it, given with its time in the place of `appliance`.",
+            "format": "uuid",
             "type": "string"
           },
           "applianceTime": {
@@ -818,17 +823,22 @@
         "readOnlyHint": false,
         "title": "Change a step of a recipe"
       },
-      "description": "Changes the fields given of a step of a recipe, where it is: its text, its times in whole minutes and its appliance (null removes one; an appliance is removed with its time). Answers the step. Kept in the change journal with your name.",
+      "description": "Changes the fields given of a step of a recipe, where it is: its text, its times in whole minutes and its appliance, by its name or by the identifier of an appliance of the venue (`applianceId`), never both (null removes one; an appliance is removed with its time). Answers the step, its appliance by its name. Kept in the change journal with your name.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "appliance": {
-            "description": "The appliance; `null` removes it, with its time given `null` too.",
+            "description": "The appliance by its name: the appliance of the venue of that name, whatever its accents and case, or else a name without an appliance; `null` removes it, with its time given `null` too. Left out when `applianceId` is given.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "applianceId": {
+            "description": "The identifier of the appliance of the venue the step uses from now on, as a tool gave it, in the place of `appliance`.",
+            "format": "uuid",
+            "type": "string"
           },
           "applianceTime": {
             "description": "Whole minutes in the appliance; `null` removes them, with the appliance.",

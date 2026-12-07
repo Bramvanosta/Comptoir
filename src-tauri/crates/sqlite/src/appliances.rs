@@ -96,6 +96,10 @@ impl ApplianceRepository for SqliteStores {
         row.map(appliance_of).transpose()
     }
 
+    async fn every_appliance_for_change(&mut self) -> Result<Vec<Appliance>, sqlx::Error> {
+        every_appliance(self.connection()).await
+    }
+
     /// A name already used, whatever its accents and case, is answered by the unique constraint
     /// on the folded name as a value, the statement doing nothing (`ON CONFLICT (folded_name) DO
     /// NOTHING`), so the unit goes on. An identifier another appliance has is a failure.

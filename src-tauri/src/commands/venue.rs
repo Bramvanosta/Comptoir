@@ -42,8 +42,8 @@ fn shown_venue(venue: &profitability::Venue) -> ShownVenue {
 }
 
 /// The venue of the station, as Établissement shows it.
-pub async fn read_venue_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn read_venue_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
 ) -> Result<ShownVenue, ErrorDto>
 where
     U: VenueSettingsUnit<E>,
@@ -57,8 +57,8 @@ where
 
 /// Changes the fields of the venue a change gives, the fields that differ journaled with the actor
 /// of the ports, and answers the venue as it is then.
-pub async fn change_venue_inner<U, E>(
-    ports: &VenueSettingsPorts<'_, U>,
+pub async fn change_venue_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
     change: VenueChange,
 ) -> Result<ShownVenue, ErrorDto>
 where

@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use uuid::Uuid;
 
 use super::reading::present;
 
@@ -50,7 +51,8 @@ pub struct TypedStepAddition {
 
 /// What changes a step, each field as it was typed: only the fields given change. A time left
 /// blank removes it; an appliance is removed with its time, both left blank, and one of the two
-/// left blank alone is refused as missing.
+/// left blank alone is refused as missing. An appliance of the venue chosen is given by its
+/// identifier (`applianceId`) in the place of a name typed, never both.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TypedStepChange {
@@ -64,9 +66,41 @@ pub struct TypedStepChange {
     #[specta(type = String, optional)]
     pub appliance: Option<String>,
     #[serde(default, deserialize_with = "present")]
+    #[specta(type = Uuid, optional)]
+    pub appliance_id: Option<Uuid>,
+    #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub appliance_time: Option<String>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub resting_time: Option<String>,
+}
+
+/// What links a name without an appliance to an appliance of the venue: the name as the steps hold
+/// it, whatever its accents and case, and the identifier of the appliance.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NameLinking {
+    pub name: String,
+    pub appliance_id: Uuid,
+}
+
+/// A step linked to an appliance: its recipe, by its identifier and its name, and the step, by its
+/// identifier and its number among the steps of its recipe (`3`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkedStep {
+    pub recipe_id: String,
+    pub recipe: String,
+    pub id: String,
+    pub number: String,
+}
+
+/// What linking a name to an appliance answers: the appliance by its name, and the steps linked to
+/// it, in the order of the names of their recipes, then of their numbers, none when no step held
+/// the name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+pub struct StepsLinked {
+    pub appliance: String,
+    pub steps: Vec<LinkedStep>,
 }
