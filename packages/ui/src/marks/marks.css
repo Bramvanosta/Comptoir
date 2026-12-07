@@ -60,6 +60,27 @@
   color: var(--hue-signal);
 }
 
+/* The mark of a target: 2 points wide, 4 points above and below the bar, in the colour of the
+   text, as Prune A draws it across the track. */
+.ui-margin-bar-holder {
+  position: relative;
+  display: block;
+}
+
+.ui-margin-bar-target {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  width: 100%;
+  height: 14px;
+  overflow: visible;
+}
+
+.ui-margin-bar-target > line {
+  stroke: var(--fg);
+  stroke-width: 2;
+}
+
 /* Prune A's `CostStack`: 10 points high, its ends round, each part in its colour. */
 .ui-cost-stack {
   display: block;

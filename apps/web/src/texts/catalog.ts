@@ -465,6 +465,38 @@ export const catalog = {
         title: "Conversions de {{name}}",
         usualLitre: "1000 pour l'eau, à vérifier",
       },
+      // "Par canal" (CPT-14.7): every figure and sentence of a margin is the core's; these are
+      // the names of its lines, its buttons and the sheet that sells the recipe on a channel.
+      channels: {
+        title: "Par canal",
+        grid: "Canaux de la recette",
+        sellingPrice: "Prix de vente TTC",
+        sellingPriceWithoutVat: "Prix de vente",
+        vat: "TVA",
+        vatMissing: "manquante",
+        priceExcludingTax: "Prix hors taxes",
+        recipeCost: "Coût de la recette",
+        packaging: "Emballage",
+        flatAmount: "Forfait du canal",
+        fullCost: "Coût complet",
+        margin: "Marge",
+        rate: "Taux de marque",
+        // What the bar says to assistive technology: `Taux de marque 40,3 %, objectif 40 %`.
+        bar: "Taux de marque {{rate}}",
+        barWithTarget: "Taux de marque {{rate}}, {{target}}",
+        notSold: "Pas vendue sur ce canal.",
+        givePrice: "Lui donner un prix",
+        change: "Changer la vente sur {{name}}",
+        sheetTitle: "Vendre sur {{name}}",
+        // Under the title of the sheet: `Tartelette exemple, objectif 40 %`.
+        sheetText: "{{name}}, {{target}}",
+        perPiece: "Par pièce",
+        quantityRefused: "Écris un nombre plus grand que zéro, comme 1 ou 2.",
+        cancel: "Annuler",
+        sell: "Vendre sur {{name}}",
+        save: "Enregistrer",
+        sending: "Enregistrement",
+      },
       // The full cost beside the components (CPT-14.3): its figures and its sentences are the
       // core's; these are its headings and its buttons.
       cost: {

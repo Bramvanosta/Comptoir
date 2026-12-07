@@ -3,6 +3,7 @@ import type {
   Category,
   RecipeCostOnItsPage,
   RecipeOnItsPage,
+  ShownChannelsOfARecipe,
   ShownFullCost,
   StepCostsOnItsPage,
 } from "../api/bindings.ts";
@@ -12,6 +13,14 @@ import {
   fullCostOfTheTartWithoutLabour,
   stepCostsOfTheTart,
 } from "./full-costs-of-the-mockup.ts";
+
+/** The channels of a recipe at a venue that has none, as the core answers them. */
+const NO_CHANNELS: ShownChannelsOfARecipe = {
+  subjectToVat: true,
+  subtitleShown: null,
+  metaShown: "prix saisis TTC, marge et taux de marque hors taxes",
+  channels: [],
+};
 
 /**
  * What the core holds for the page of a recipe, for a test: the recipe and its material cost, the
@@ -32,7 +41,7 @@ export type RecipePageHeld = {
  * Answers the three commands the page of a recipe starts with, from now on: the recipe and its
  * cost, read by the identifier of the recipe, and the categories; the full cost of its inspector
  * with labour and without it, and the costs of its steps; the offers of the article of each
- * line, none unless the test answers them; and the sidebar, which the page
+ * line and the channels, none unless the test answers them; and the sidebar, which the page
  * reads once it shows, as the core counts the recipe alone: in its category, to complete when its
  * cost is incomplete. A test that wants other counts answers the sidebar after.
  */
@@ -52,6 +61,8 @@ export function answerTheRecipePage(
   // The offers and the variants of the article of each line, read once the line shows: none,
   // unless the test answers them.
   answerEveryCallUnlessAnswered(page, "list_offers_of_article", { offers: [], variants: [] });
+  // Its channels, under its components (CPT-14.7): none, unless the test answers them.
+  answerEveryCallUnlessAnswered(page, "read_channels_of_recipe", NO_CHANNELS);
   answerCommand(page, { command: "readRecipeCost", arguments: [recipe.id], answer: cost });
   answerCommand(page, {
     command: "listCategories",

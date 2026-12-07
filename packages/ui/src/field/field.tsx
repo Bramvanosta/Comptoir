@@ -36,6 +36,8 @@ export type FieldProps = Requirement & {
    * aligned on: "€" after an amount. Not part of the value.
    */
   readonly after?: string;
+  /** A figure, an amount or a quantity: written on the end of the field, its digits aligned. */
+  readonly isFigure?: boolean;
   readonly autoComplete?: string;
   readonly disabled?: boolean;
   /** A value that is shown and sent, and that the person cannot change. */
@@ -60,6 +62,7 @@ export function Field({
   disabled = false,
   optional,
   after,
+  isFigure = false,
   onValueChange,
   ref,
   ...input
@@ -85,6 +88,7 @@ export function Field({
       data-invalid={isInvalid ? "" : undefined}
       data-disabled={disabled ? "" : undefined}
       data-after={after === undefined ? undefined : ""}
+      data-figure={isFigure ? "" : undefined}
     />
   );
   return (

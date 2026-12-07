@@ -131,8 +131,8 @@ function refusalOfAnIcon(t: TFunction, failed: Exclude<Sent<Recipe, ErrorDto>, {
 /**
  * The toolbar of the page (P-15): back and forward, the recipe's own icon in the hue of its
  * category, grey in none, which opens the grid of the catalogue to choose another, its name edited
- * in place, and under it its batch, which opens the form of its yield, then how many of its prices
- * grew old (mockup Prix-ancien-recette); on the right, the chip of its category, which opens the
+ * in place, and under it its batch, which opens the form of its yield, then what the core says of
+ * its channels (CPT-14.7), then how many of its prices grew old (mockup Prix-ancien-recette); on the right, the chip of its category, which opens the
  * choice of another, the mode switch, the labour switch "Main d'oeuvre" and the menu of the
  * recipe, which says why what it was asked did not go through.
  */
@@ -143,8 +143,11 @@ export function RecipeHeader({
   onCategoriesChanged,
   onSaid,
   oldPrices = 0,
+  channelsSaid,
 }: {
   readonly recipe: Recipe;
+  /** What the core says of its channels after its batch: `vendue sur 3 canaux`, `coût incomplet`. */
+  readonly channelsSaid?: string | undefined;
   /** How many prices its cost is costed at grew old: said after its batch. */
   readonly oldPrices?: number;
   /** Every category, in its order. */
@@ -161,7 +164,9 @@ export function RecipeHeader({
   };
   useHeadKept(recipe.id, {
     name: recipe.name,
-    subtitle: t("recipes.page.batch", { batch: recipe.batchShown }),
+    subtitle: `${t("recipes.page.batch", { batch: recipe.batchShown })}${
+      channelsSaid === undefined ? "" : t("recipes.page.afterTheBatch", { said: channelsSaid })
+    }`,
     badge,
   });
 
@@ -180,6 +185,9 @@ export function RecipeHeader({
       subtitle={
         <>
           <YieldOfTheRecipe recipe={recipe} onChanged={onChanged} />
+          {channelsSaid === undefined ? null : (
+            <span>{t("recipes.page.afterTheBatch", { said: channelsSaid })}</span>
+          )}
           {oldPrices === 0 ? null : (
             <span className="recipe-header-old">
               {t("recipes.page.afterTheBatch", {

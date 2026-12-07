@@ -29,35 +29,68 @@ export const MarginBarTone = {
 } as const;
 export type MarginBarTone = (typeof MarginBarTone)[keyof typeof MarginBarTone];
 
+/**
+ * What a bar is drawn on: a hundred, a share of use; or sixty, a margin rate on the card of a
+ * channel, where a rate of 60 % fills it, as Prune A's `ChannelCard` draws it.
+ */
+export const MarginBarScale = { Hundred: "100", Sixty: "60" } as const;
+export type MarginBarScale = (typeof MarginBarScale)[keyof typeof MarginBarScale];
+
+/** How far the mark of a target reaches above and below the bar, in points. */
+const TARGET_OVERHANG = 4;
+const BAR_HEIGHT = 6;
+
 export type MarginBarProps = {
   /** Where the bar is filled to on a bar of 100, as the core draws it, a number of SVG: "62.5". */
   readonly drawn: string;
   readonly tone?: MarginBarTone;
   /** What the bar says to assistive technology, as the core writes its figure: "Utilisation 60 %". */
   readonly label: string;
+  /** Where the target is marked on a bar of 100, as the core draws it: "40". */
+  readonly target?: string;
+  readonly scale?: MarginBarScale;
 };
 
 /**
  * Prune A's `MarginBar`: a thin bar filled in its tone to where the core draws it, on a track as
- * wide as what holds it. Drawn as SVG, whose widths are attributes: the policy of the page refuses
- * a style.
+ * wide as what holds it, and the target marked across it when there is one. Drawn as SVG, whose
+ * widths are attributes: the policy of the page refuses a style.
  */
 export function MarginBar({
   drawn,
   tone = MarginBarTone.Plain,
   label,
+  target,
+  scale = MarginBarScale.Hundred,
 }: MarginBarProps): ReactElement {
-  return (
+  const bar = (
     <svg
       className="ui-margin-bar"
       data-tone={tone}
       role="img"
       aria-label={label}
-      viewBox="0 0 100 6"
+      viewBox={`0 0 ${scale} ${BAR_HEIGHT}`}
       preserveAspectRatio="none"
     >
-      <rect x={0} y={0} width={drawn} height={6} rx={3} ry={3} />
+      <rect x={0} y={0} width={drawn} height={BAR_HEIGHT} rx={3} ry={3} />
     </svg>
+  );
+  if (target === undefined) {
+    return bar;
+  }
+  const height = BAR_HEIGHT + 2 * TARGET_OVERHANG;
+  return (
+    <span className="ui-margin-bar-holder">
+      {bar}
+      <svg
+        className="ui-margin-bar-target"
+        aria-hidden="true"
+        viewBox={`0 0 ${scale} ${height}`}
+        preserveAspectRatio="none"
+      >
+        <line x1={target} x2={target} y1={0} y2={height} vectorEffect="non-scaling-stroke" />
+      </svg>
+    </span>
   );
 }
 

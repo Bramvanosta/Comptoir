@@ -858,3 +858,21 @@
 .ui-keys-focus .recipe-page-created .ui-banner-close:focus {
   outline: var(--focus-ring);
 }
+
+/* "Par canal" (CPT-14.7): its heading, then its cards, a margin between them. */
+.recipe-channels {
+  display: grid;
+  grid-row-gap: var(--space-12);
+  min-width: 0;
+}
+
+.recipe-channels-refusal {
+  margin: 0;
+  color: var(--bad);
+  font-size: var(--caption-size);
+}
+
+/* The form of the sheet "Vendre sur …", its lines 25 points apart as the mockup draws them. */
+.recipe-channels-sale {
+  line-height: var(--body-leading);
+}

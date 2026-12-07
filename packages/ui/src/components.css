@@ -20,6 +20,7 @@
 @import "./step-row/step-row.css";
 @import "./price-chart/price-chart.css";
 @import "./cards/cards.css";
+@import "./channel-card/channel-card.css";
 @import "./icon-grid/icon-grid.css";
 @import "./tag/tag.css";
 @import "./badge/badge.css";

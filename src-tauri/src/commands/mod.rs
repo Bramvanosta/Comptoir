@@ -27,6 +27,7 @@ mod old_prices;
 mod photo_reading;
 mod products_to_sell;
 mod purchase_prices;
+mod recipe_channels;
 mod recipe_draft;
 mod recipe_list;
 mod recipes;
@@ -116,6 +117,7 @@ pub use purchase_prices::{
     add_purchase_price_inner, correct_purchase_price_inner, list_purchase_prices_of_offer_inner,
     list_shown_purchase_prices_of_offer_inner, remove_purchase_price_inner,
 };
+pub use recipe_channels::{read_channels_of_recipe_inner, read_margin_of_a_sale_inner};
 pub use recipe_draft::{
     DraftCreationPorts, KnownToADraft, create_recipe_from_draft_inner, draft_of_a_sheet_inner,
     draft_shown, known_to_a_draft,
@@ -323,6 +325,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             products_to_sell::tauri_commands::list_vat_rate_choices,
             products_to_sell::tauri_commands::list_packaging_choices,
             products_to_sell::tauri_commands::read_products_sold_on_channel,
+            recipe_channels::tauri_commands::read_channels_of_recipe,
+            recipe_channels::tauri_commands::read_margin_of_a_sale,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

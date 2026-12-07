@@ -87,6 +87,12 @@ input.ui-input[data-after] {
   pointer-events: none;
 }
 
+/* A figure: on the end of the field, its digits aligned, as Prune A writes an amount typed. */
+input.ui-input[data-figure] {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 /* A form whose labels stand on the left of their fields, right-aligned in one column, as macOS
    lays out a form in a popover: a hint and an error under the field. A select reads it too. */
 .ui-fields-beside .ui-field {

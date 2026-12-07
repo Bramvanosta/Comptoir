@@ -369,3 +369,25 @@ fn cpt_13_10_the_bindings_carry_the_choice_of_a_packaging() {
         );
     }
 }
+
+/// CPT-14.7: the bindings carry the channels of a recipe as its page reads them, and the margin of
+/// a sale as typed in the sheet that sells it.
+#[test]
+fn cpt_14_7_the_bindings_carry_the_channels_of_a_recipe_and_the_margin_of_a_sale() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "typedError<ShownChannelsOfARecipe, ErrorDto>(__TAURI_INVOKE(\"read_channels_of_recipe\", { recipeId, stoppingOn, labour }, options))",
+        "typedError<ShownMargin, ErrorDto>(__TAURI_INVOKE(\"read_margin_of_a_sale\", { channelId, sale, labour }, options))",
+        "export type ShownChannelsOfARecipe = {\n\tsubjectToVat: boolean,\n\tsubtitleShown: string | null,\n\tmetaShown: string,\n\tchannels: ShownChannelOfARecipe[],\n};",
+        "export type ShownChannelOfARecipe = {\n\tchannelId: string,\n\tname: string,\n\ttargetShown: string | null,\n\ttargetSaid: string | null,\n\tmargin: ShownMargin | null,\n\tsale: ShownSale | null,\n};",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}

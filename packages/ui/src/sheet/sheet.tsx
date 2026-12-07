@@ -15,12 +15,13 @@ import { attributesOf, type Trigger, TriggerContent } from "../trigger/trigger.t
 
 /**
  * How wide a sheet is: a question asked, a short form, a setting changed from a date with its
- * history, a form of several parts, or what is read beside what it was read from, as a recipe
- * beside the photo of its sheet.
+ * history, a sale with the margin it makes, a form of several parts, or what is read beside what
+ * it was read from, as a recipe beside the photo of its sheet.
  */
 export const SheetWidth = {
   Confirmation: "460",
   Short: "480",
+  Sale: "560",
   Setting: "580",
   Form: "640",
   Wide: "980",

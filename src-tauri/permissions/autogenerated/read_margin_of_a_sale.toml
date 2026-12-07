@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-margin-of-a-sale"
+description = "Enables the read_margin_of_a_sale command without any pre-configured scope."
+commands.allow = ["read_margin_of_a_sale"]
+
+[[permission]]
+identifier = "deny-read-margin-of-a-sale"
+description = "Denies the read_margin_of_a_sale command without any pre-configured scope."
+commands.deny = ["read_margin_of_a_sale"]

@@ -9,6 +9,8 @@ import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { ComponentLines } from "./component-lines.tsx";
 import { createdFromAPhotoIn } from "./created-from-a-photo.ts";
 import type { Category } from "./listed-recipes.ts";
+import { useRecipeChannels } from "./recipe-channels.ts";
+import { RecipeChannels } from "./recipe-channels.tsx";
 import { RecipeHeader } from "./recipe-header.tsx";
 import { useFullCost } from "./full-cost.ts";
 import { headOf } from "./recipe-heads.ts";
@@ -34,7 +36,7 @@ function useRecipeInTheSidebar({ recipe, cost, categories }: RecipeShown): void 
 
 /**
  * The page of a recipe once shown, Prune A's `Split`: its toolbar; in its content, what the menu
- * says, its components and the field that adds one, then its steps; in its inspector, its full
+ * says, its components and the field that adds one, then its channels, then its steps; in its inspector, its full
  * cost and the totals of the times of its steps, read again each time the core answers another
  * material cost or other totals of the steps.
  */
@@ -63,7 +65,9 @@ function ShownRecipe({
   const { recipe, categories } = shown;
   const [said, setSaid] = useState<string | undefined>(undefined);
   const steps = useRecipeSteps(recipe);
-  const fullCost = useFullCost(recipe.id, JSON.stringify([shown.cost, steps.totals, steps.linked]));
+  const revision = JSON.stringify([shown.cost, steps.totals, steps.linked]);
+  const fullCost = useFullCost(recipe.id, revision);
+  const channels = useRecipeChannels(recipe.id, revision);
   useRecipeInTheSidebar(shown);
   const oldAfter = useOldPriceDays();
   // The prices the cost is costed at that grew old, said on their lines, in the subtitle of the
@@ -78,6 +82,7 @@ function ShownRecipe({
         onCategoriesChanged={onCategoriesChanged}
         onSaid={setSaid}
         oldPrices={oldPrices.length}
+        channelsSaid={channels.shown?.subtitleShown ?? undefined}
       />
       <Content>
         <div className="recipe-page">
@@ -96,6 +101,7 @@ function ShownRecipe({
             onAdded={onComponentAdded}
             onRemoved={onComponentRemoved}
           />
+          <RecipeChannels recipeId={recipe.id} recipeName={recipe.name} channels={channels} />
           <RecipeSteps steps={steps} costs={fullCost.shown?.steps} />
         </div>
       </Content>

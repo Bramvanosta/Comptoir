@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-channels-of-recipe"
+description = "Enables the read_channels_of_recipe command without any pre-configured scope."
+commands.allow = ["read_channels_of_recipe"]
+
+[[permission]]
+identifier = "deny-read-channels-of-recipe"
+description = "Denies the read_channels_of_recipe command without any pre-configured scope."
+commands.deny = ["read_channels_of_recipe"]
