@@ -2,7 +2,7 @@
    components and the cost. Every gap is a grid's, which Safari 13.1 has. */
 .recipe-steps {
   display: grid;
-  row-gap: var(--space-12);
+  grid-row-gap: var(--space-12);
   min-width: 0;
 }
 
@@ -39,7 +39,7 @@
   display: grid;
   grid-auto-flow: column;
   align-items: center;
-  column-gap: var(--space-4);
+  grid-column-gap: var(--space-4);
   padding: var(--space-2) var(--space-8);
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
@@ -56,14 +56,14 @@
 
 .recipe-step-times-form {
   display: grid;
-  row-gap: var(--space-8);
+  grid-row-gap: var(--space-8);
   padding: var(--space-10) 0 var(--space-4);
 }
 
 .recipe-step-times-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--space-10);
+  grid-gap: var(--space-10);
 }
 
 .recipe-step-times-hint {
@@ -76,7 +76,7 @@
   display: grid;
   grid-auto-flow: column;
   justify-content: flex-start;
-  column-gap: var(--space-8);
+  grid-column-gap: var(--space-8);
 }
 
 /* Prune A's `ListAddRow` of the steps: a plus, the text of the next step typed in place, and its

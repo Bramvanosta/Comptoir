@@ -3,7 +3,7 @@
 .purchasing {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-16);
+  grid-row-gap: var(--space-16);
   min-width: 0;
 }
 
@@ -11,7 +11,7 @@
 .purchasing-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-16);
+  grid-row-gap: var(--space-16);
   min-width: 0;
 }
 

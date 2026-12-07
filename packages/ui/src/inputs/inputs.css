@@ -62,7 +62,7 @@
 .ui-field-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-12);
+  grid-gap: var(--space-12);
 }
 
 .ui-field-grid[data-columns="two"] {

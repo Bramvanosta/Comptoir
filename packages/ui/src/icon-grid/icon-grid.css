@@ -2,7 +2,7 @@
 .ui-icon-grid {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: var(--space-8);
+  grid-gap: var(--space-8);
 }
 
 .ui-icon-grid[data-columns="6"] {
@@ -73,7 +73,7 @@
 .ui-icon-grid[data-columns="9"] {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: var(--space-2) 0;
+  grid-gap: var(--space-2) 0;
 }
 
 /* The field as wide as the grid, as the emoji picker has it. */
@@ -100,7 +100,7 @@
 .ui-icon-group {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: var(--space-2) 0;
+  grid-gap: var(--space-2) 0;
 }
 
 /* The name of a group, pinned at the top of the grid while the group is in view, on the material

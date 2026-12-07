@@ -20,7 +20,7 @@
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-12);
+  grid-row-gap: var(--space-12);
   width: 420px;
   max-width: 100%;
   padding: var(--space-16);
@@ -35,7 +35,7 @@
 .ui-proposal-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-2);
+  grid-row-gap: var(--space-2);
   margin: 0 calc(0px - var(--space-6));
   /* About six proposals, past which the list scrolls. */
   max-height: 300px;

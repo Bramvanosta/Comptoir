@@ -1,4 +1,5 @@
 import "./quiet-browserslist.ts";
+import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -16,6 +17,17 @@ const SOURCE_ATTRIBUTE = /\ssrc\s*=/i;
 // A script of type module, which the WebKit of macOS High Sierra does not load from the `tauri://`
 // scheme of the desktop application.
 const MODULE_TYPE = /\stype\s*=\s*["']?module\b/i;
+
+/**
+ * The installations at the top of a script that `es-check` does not credit, by the feature each
+ * gives: it refuses an installation on `Array.prototype` whenever a call of it is on a value it
+ * cannot tell is an array, which is most of them. A script that holds the installation has the
+ * feature (apps/web/polyfills.js).
+ */
+const INSTALLED_UNREAD: ReadonlyMap<string, string> = new Map([
+  ["ArrayFlat", 'Object.defineProperty(Array.prototype, "flat",'],
+  ["ArrayFlatMap", 'Object.defineProperty(Array.prototype, "flatMap",'],
+]);
 
 /** What `es-check` says of one file, as its programmatic API gives it. */
 type EsCheckError = {
@@ -79,6 +91,20 @@ function linesOf(error: EsCheckError, named: string): readonly string[] {
   });
 }
 
+/** What `es-check` says of a file, without the features the file installs itself (`INSTALLED_UNREAD`). */
+function withoutInstalled(error: EsCheckError): EsCheckError {
+  const { features } = error.err;
+  if (features === undefined || features.length === 0) {
+    return error;
+  }
+  const text = readFileSync(error.file, "utf8");
+  const kept = features.filter((feature) => {
+    const installation = INSTALLED_UNREAD.get(feature);
+    return installation === undefined || !text.includes(installation);
+  });
+  return { ...error, err: { ...error.err, features: kept } };
+}
+
 /** What `es-check` refuses in the JavaScript of the bundle, against the browserslist `query`. */
 function checkScripts(root: string, folder: string, files: readonly string[], query: string) {
   if (files.length === 0) {
@@ -89,6 +115,9 @@ function checkScripts(root: string, folder: string, files: readonly string[], qu
       checkBrowser: true,
       browserslistQuery: query,
       checkFeatures: true,
+      // What the build writes at the top of the script where the target lacks it
+      // (apps/web/polyfills.js) is not a lack.
+      checkForPolyfills: true,
       module: true,
       cache: false,
       // es-check reads each path as a pattern of fast-glob: escaped, a folder named with `(` or
@@ -99,7 +128,9 @@ function checkScripts(root: string, folder: string, files: readonly string[], qu
   const prefix = join(root, folder);
   return errors.flatMap((error) => {
     const file = error.file.startsWith(prefix) ? error.file.slice(prefix.length + 1) : error.file;
-    return linesOf(error, `${folder}/${file}`);
+    const left = withoutInstalled(error);
+    const isAllInstalled = left.err.features?.length === 0 && error.err.features?.length !== 0;
+    return isAllInstalled ? [] : linesOf(left, `${folder}/${file}`);
   });
 }
 

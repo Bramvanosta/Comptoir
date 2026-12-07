@@ -63,12 +63,61 @@ const PARTIAL_TAKEN: readonly { readonly path: string; readonly reason: string }
   },
 ];
 
-function isPartialTaken(path: string): boolean {
-  return PARTIAL_TAKEN.some((taken) =>
+/**
+ * The features the target lacks that a stylesheet may still use, each with its reason: the build
+ * writes what the target has before them, or a WebKit without them leaves the interface as it
+ * should be on that Mac. A path ending in `*` takes every path it starts.
+ */
+const LACKS_TAKEN: readonly { readonly path: string; readonly reason: string }[] = [
+  {
+    path: "css.properties.position.sticky",
+    reason:
+      "the build writes `position: -webkit-sticky` before it (Lightning CSS, from the target), which every Safari of the target has",
+  },
+  {
+    path: "css.properties.text-decoration-color",
+    reason:
+      "the build writes `-webkit-text-decoration-color` before it (Lightning CSS, from the target), which every Safari of the target has",
+  },
+  {
+    path: "css.properties.color-scheme*",
+    reason:
+      "the Mac has a dark appearance from macOS 10.14: the WebKit of High Sierra shows the light theme, the only one of its Mac",
+  },
+  {
+    path: "css.at-rules.media.prefers-color-scheme",
+    reason:
+      "the Mac has a dark appearance from macOS 10.14: the WebKit of High Sierra skips the dark theme, the only one of its Mac being light",
+  },
+  {
+    path: "css.properties.touch-action*",
+    reason: "it acts on a touch screen alone, which no Mac has",
+  },
+  {
+    path: "css.properties.display.flow-root",
+    reason:
+      "on the WebKit of High Sierra the box is a block, whose first and last children may share their margins with it: a few pixels around a heading, which change no meaning",
+  },
+];
+
+function isTakenIn(
+  list: readonly { readonly path: string; readonly reason: string }[],
+  path: string,
+): boolean {
+  return list.some((taken) =>
     taken.path.endsWith(ANY_ENDING)
       ? path.startsWith(taken.path.slice(0, -ANY_ENDING.length))
       : path === taken.path,
   );
+}
+
+function isPartialTaken(path: string): boolean {
+  return isTakenIn(PARTIAL_TAKEN, path);
+}
+
+/** Whether a feature the target lacks is one a stylesheet may still use (`LACKS_TAKEN`). */
+export function isLackTaken(path: string): boolean {
+  return isTakenIn(LACKS_TAKEN, path);
 }
 
 /** The root of the CSS in the data, as a feature. */

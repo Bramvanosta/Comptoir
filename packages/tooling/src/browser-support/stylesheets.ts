@@ -20,6 +20,7 @@ import {
   asValueOfPrefixed,
   CSS,
   type Feature,
+  isLackTaken,
   lackOf,
   namesOf,
   subfeature,
@@ -295,7 +296,7 @@ function findingOf(
   browsers: readonly TargetBrowser[],
 ): Finding | undefined {
   const lack = lackOf(use.feature, browsers);
-  if (lack === undefined) {
+  if (lack === undefined || isLackTaken(use.feature.path)) {
     return undefined;
   }
   const { browser, added } = lack;

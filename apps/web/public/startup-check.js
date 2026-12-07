@@ -1,7 +1,7 @@
 /*
  * The check of the start of the interface, a classic script run before the script of the
  * application, in JavaScript the WebKit of Safari 11.1 runs: on a WebKit that cannot run the
- * interface (High Sierra without the update of Safari 13.1.2, or a feature the bundle misses), the
+ * interface (a feature the bundle misses or the polyfills do not install), the
  * window would stay blank. It keeps the errors of the page and, when the interface has drawn
  * nothing after a few seconds, writes them in the window with what the WebKit offers, so that the
  * cause can be read and sent.

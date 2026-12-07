@@ -45,7 +45,7 @@ h1 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
-  row-gap: var(--space-16);
+  grid-row-gap: var(--space-16);
   width: 320px;
   max-width: 100%;
 }
@@ -68,7 +68,7 @@ h1 {
 .as-wide-as-a-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-8);
+  grid-row-gap: var(--space-8);
   width: 320px;
   max-width: 100%;
 }
@@ -89,7 +89,7 @@ h1 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
-  row-gap: var(--space-16);
+  grid-row-gap: var(--space-16);
   width: 290px;
   max-width: 100%;
   padding-bottom: 190px;
@@ -178,7 +178,7 @@ h1 {
 /* The catalogue of the icons, group by group, each under its name. */
 .catalogue {
   display: grid;
-  row-gap: var(--space-16);
+  grid-row-gap: var(--space-16);
   width: 1160px;
   max-width: 100%;
 }
