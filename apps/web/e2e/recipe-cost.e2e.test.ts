@@ -90,3 +90,36 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1: a recipe created with 200 g of butter
     }
   }
 });
+
+test("CPT-11.7 AC1: the tart of the example data shows in editing the labour and the energy of its steps, the heading what they cost, and step 2 opened the line of the computation of its energy, as the core writes them", async ({
+  page,
+  exampleStation,
+}) => {
+  await page.goto(exampleStation.address());
+  await tileOf(page, "Tartelette citron meringuée").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Tartelette citron meringuée",
+  );
+
+  await expect(page.getByRole("heading", { name: /^Étapes/u })).toHaveText(
+    /^Étapes 6, avec 40 min de travail à 13,33\s€, 25 min de Four ventilé à 0,38\s€ et 2 h de repos$/u,
+  );
+  const steps = page.getByRole("list", { name: "Étapes de la recette" }).locator("li.ui-step");
+  await expect(steps.nth(0).locator(".ui-tag")).toHaveText([
+    "Travail 15 min",
+    /^Main d'oeuvre 5,00\s€$/u,
+  ]);
+  await expect(steps.nth(1).locator(".ui-tag")).toHaveText([
+    "Four ventilé 25 min",
+    /^Énergie 0,38\s€$/u,
+  ]);
+
+  await page.getByRole("button", { name: /^Temps de l'étape 2\s:/u }).click();
+  await expect(steps.nth(1).locator(".recipe-step-energy")).toHaveText(
+    /^Énergie 0,38\s€ : 6\skW × 25 min × 60\s% × 0,25\s€ le kWh$/u,
+  );
+  await expect(steps.nth(1).getByRole("button", { name: /^Appareil de l'étape 2\s:/u })).toHaveText(
+    "Four ventilé",
+  );
+  await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-steps" });
+});

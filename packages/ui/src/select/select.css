@@ -20,6 +20,12 @@
   max-width: 100%;
 }
 
+/* A choice that misses something, as the mockup draws the name of a step that is no appliance of
+   the venue: its border in the warning. */
+.ui-select[data-warned] {
+  border-color: var(--warn);
+}
+
 /* The icon before the value, the globe of a time zone, 6 points from it. */
 .ui-select-value {
   display: flex;

@@ -7,9 +7,11 @@ import {
   ButtonVariant,
   Field,
   FieldType,
+  FlameIcon,
   iconOf,
   PointTone,
   Popover,
+  TriangleAlertIcon,
   TriggerLook,
 } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
@@ -107,6 +109,40 @@ function IconOfARecipe(): ReactElement {
   );
 }
 
+/**
+ * The appliance of two steps, each a pop-up that opens the choice of another: one of the venue,
+ * with its flame, and a name the venue does not have, in the warning with its triangle. An example.
+ */
+function AppliancesOfSteps(): ReactElement {
+  return (
+    <div className="row">
+      <Popover
+        trigger={{
+          look: TriggerLook.PopUp,
+          label: "Four ventilé",
+          name: "Appareil de l'étape 2 : Four ventilé",
+          icon: FlameIcon,
+        }}
+        label="Appareil de l'étape 2"
+      >
+        <Field label="Chercher ou créer un appareil" />
+      </Popover>
+      <Popover
+        trigger={{
+          look: TriggerLook.PopUp,
+          label: "Four à sole",
+          name: "Appareil de l'étape 3 : Four à sole",
+          icon: TriangleAlertIcon,
+          isWarned: true,
+        }}
+        label="Appareil de l'étape 3"
+      >
+        <Field label="Chercher ou créer un appareil" />
+      </Popover>
+    </div>
+  );
+}
+
 export const POPOVER_VIEWS: readonly View[] = [
   { ...POPOVER, state: "rest", render: () => <CategoryOfARecipe /> },
   {
@@ -141,6 +177,8 @@ export const POPOVER_VIEWS: readonly View[] = [
     interaction: Interaction.Hover,
     render: () => <IconOfARecipe />,
   },
+  // Pop-ups with their icon, one in the warning, at rest.
+  { ...POPOVER, state: "pop-up", render: () => <AppliancesOfSteps /> },
   // The points of a curve: the current one in the accent, one that waits open.
   { ...POPOVER, state: "points", render: () => <PointsOfACurve /> },
 ];

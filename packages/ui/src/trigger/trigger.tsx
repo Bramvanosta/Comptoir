@@ -100,14 +100,19 @@ export type BadgeTrigger = {
 };
 
 /**
- * A trigger drawn as Prune A's `PopUpButton`, the look of a select: the entry chosen and the
- * chevrons after it. Its name says what it chooses ("Variante : 70 %").
+ * A trigger drawn as Prune A's `PopUpButton`, the look of a select: the entry chosen, an icon
+ * before it when it has one, and the chevrons after it. Its name says what it chooses ("Variante :
+ * 70 %"). A choice that is missing something is drawn in the warning: its border in `--warn`, as
+ * the mockup draws the name of a step that is no appliance of the venue.
  */
 export type PopUpTrigger = {
   readonly look: typeof TriggerLook.PopUp;
   /** The entry chosen, which it shows. */
   readonly label: string;
   readonly name: string;
+  /** An icon before the entry: the flame of an appliance, the triangle of a warning. */
+  readonly icon?: Icon;
+  readonly isWarned?: boolean;
 };
 
 /** What a menu, a popover or a dialog is opened by, as its owner describes it. */
@@ -131,6 +136,7 @@ export type TriggerAttributes = {
   readonly "data-square"?: "";
   readonly "data-badged"?: "";
   readonly "data-tone"?: PointTone;
+  readonly "data-warned"?: "";
 };
 
 /**
@@ -163,7 +169,11 @@ export function attributesOf(trigger: Trigger): TriggerAttributes {
     };
   }
   if (trigger.look === TriggerLook.PopUp) {
-    return { className: "ui-input ui-select ui-trigger", "aria-label": trigger.name };
+    return {
+      className: "ui-input ui-select ui-trigger",
+      "aria-label": trigger.name,
+      ...(trigger.isWarned === true ? { "data-warned": "" } : {}),
+    };
   }
   if (trigger.look === TriggerLook.Text) {
     return {
@@ -209,9 +219,13 @@ export function TriggerContent({ trigger }: { readonly trigger: Trigger }): Reac
     return <>{trigger.label}</>;
   }
   if (trigger.look === TriggerLook.PopUp) {
+    const { icon: PopUpIcon } = trigger;
     return (
       <>
-        <span className="ui-select-value">{trigger.label}</span>
+        <span className="ui-select-value">
+          {PopUpIcon === undefined ? null : <PopUpIcon aria-hidden />}
+          {trigger.label}
+        </span>
         <span className="ui-select-icon" aria-hidden="true">
           <ChevronsUpDownIcon />
         </span>

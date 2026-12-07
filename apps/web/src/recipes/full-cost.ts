@@ -5,13 +5,14 @@ import { useDataChanged } from "../data/data-changed.ts";
 import { useStationPreferences } from "../profitability/station-preferences.tsx";
 
 /**
- * The full cost of a recipe as its inspector shows it (CPT-14.3), every figure and sentence
- * written by the core: the cost with its parts and what it misses, and the totals of the times of
- * its steps with what they cost.
+ * The full cost of a recipe as its page shows it (CPT-14.3, CPT-11.7), every figure and sentence
+ * written by the core: the cost with its parts and what it misses, in the inspector; what its
+ * steps cost, each step and the heading of the steps, with the totals of their times that the
+ * inspector shows.
  */
 export type FullCostShown = {
   readonly cost: Bindings.ShownFullCost;
-  readonly times: readonly Bindings.ShownTimeOfTheSteps[];
+  readonly steps: Bindings.StepCostsOnItsPage;
 };
 
 /**
@@ -41,7 +42,7 @@ export function useFullCost(id: string, revision: string) {
     Promise.all([desktopApi.readFullCost(id, labour), desktopApi.readStepCosts(id, labour)]).then(
       ([cost, steps]) => {
         if (read === reads.current) {
-          setShown({ cost, times: steps.times });
+          setShown({ cost, steps });
           setIsStale(false);
         }
       },

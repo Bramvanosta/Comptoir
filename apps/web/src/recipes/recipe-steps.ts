@@ -12,13 +12,15 @@ import type { Recipe } from "./recipe-page.ts";
 export type Step = Bindings.StepOnItsPage;
 
 /**
- * The times of a step as they were typed in its form, each sent as it is; the appliance by the
- * name typed, its choice among the venue's appliances being the screen of CPT-11.7.
+ * The times of a step as they were typed in its form, each sent as it is; its appliance is chosen
+ * among the venue's in its pop-up (CPT-11.7), sent as it is chosen.
  */
-export type TypedTimes = Required<Omit<Bindings.TypedStepChange, "text" | "applianceId">>;
+export type TypedTimes = Required<
+  Pick<Bindings.TypedStepChange, "workingTime" | "applianceTime" | "restingTime">
+>;
 
-/** A field of the form of the times of a step. */
-export type TimeField = keyof TypedTimes;
+/** A field of the form of the times of a step, the pop-up of its appliance included. */
+export type TimeField = keyof TypedTimes | "appliance";
 
 /** What is said of a write of a step that did not go through: on a field of it, or on none. */
 export type StepRefusal = { readonly field?: TimeField | "text"; readonly said: string };
@@ -87,6 +89,10 @@ export function useRecipeSteps(recipe: Recipe) {
   const [steps, setSteps] = useState<readonly Step[]>(recipe.steps);
   const [totals, setTotals] = useState(recipe.stepTotals);
   const [isStale, setIsStale] = useState(false);
+  // How many appliances of the venue were given to a step: what the costs of the steps are read
+  // again after, an appliance created for a name and linked to it changing nothing the recipe
+  // says.
+  const [linked, setLinked] = useState(0);
   // What the live region says, and whether it is said again: a text said twice in a row ends on a
   // no-break space the second time, so that the region changes and a screen reader says it again.
   const [said, setSaid] = useState({ text: "", isAgain: false });
@@ -149,6 +155,9 @@ export function useRecipeSteps(recipe: Recipe) {
       }
       keepTheStep(changed.data);
       await readAgain();
+      if (typed.applianceId !== undefined) {
+        setLinked((count) => count + 1);
+      }
       return undefined;
     });
   }
@@ -221,6 +230,7 @@ export function useRecipeSteps(recipe: Recipe) {
   return {
     steps: steps.filter(({ id }) => !isHidden(id)),
     totals,
+    linked,
     isStale,
     said: said.isAgain ? `${said.text}\u00a0` : said.text,
     refusal,

@@ -3,6 +3,7 @@ import {
   ButtonSize,
   ButtonType,
   ButtonVariant,
+  Callout,
   Field,
   FieldType,
   InlineField,
@@ -19,7 +20,8 @@ import { type FormEvent, type ReactElement, useId, useLayoutEffect, useRef, useS
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 import { usePendingRemovals } from "../removal/pending-removal.tsx";
-import { LONGEST_NAME, LONGEST_STEP_TEXT } from "../typed-lengths.ts";
+import type { StepCostOnItsPage, StepCostsOnItsPage, TypedStepChange } from "../api/bindings.ts";
+import { LONGEST_STEP_TEXT } from "../typed-lengths.ts";
 import { placeAtHeight } from "./place-at-height.ts";
 import {
   Shift,
@@ -32,7 +34,11 @@ import {
 import "./recipe-steps.css";
 import { useMenuItem } from "../shell/menu-events.tsx";
 import { MenuItem } from "../shell/menu-items.ts";
+import { type ApplianceChoice, CHOOSING, CLOSED, StepAppliance } from "./step-appliance.tsx";
 import { hasATime, StepTimeTags } from "./step-time-pills.tsx";
+
+/** An appliance of the venue chosen for a step, by its identifier and its name. */
+type ShownApplianceChosen = { readonly id: string; readonly name: string };
 
 /** The steps of the recipe as the page keeps them, and what changes them. */
 export type Steps = ReturnType<typeof useRecipeSteps>;
@@ -56,48 +62,110 @@ function keep(kept: Map<string, HTMLElement>, id: string, element: HTMLElement |
   }
 }
 
-/** The tags of the times of a step, or the invitation to add one when it has none. */
-function Pills({ step }: { readonly step: Step }): ReactElement {
+/** The tags of the times of a step and their costs, or the invitation to add one when it has none. */
+function Pills({
+  step,
+  cost,
+}: {
+  readonly step: Step;
+  readonly cost: StepCostOnItsPage | undefined;
+}): ReactElement {
   const { t } = useTranslation();
   if (!hasATime(step)) {
     return <Tag tone={TagTone.Outline}>{t("recipes.steps.addTime")}</Tag>;
   }
-  return <StepTimeTags step={step} />;
+  return <StepTimeTags step={step} cost={cost} />;
 }
 
-/** The times of a step as its form starts: the minutes and the appliance the core answered. */
+/** The times of a step as its form starts: the minutes the core answered. */
 function timesOf(step: Step): TypedTimes {
   return {
     workingTime: step.workingTime?.value ?? "",
-    appliance: step.appliance?.name ?? "",
     applianceTime: step.appliance?.time.value ?? "",
     restingTime: step.restingTime?.value ?? "",
   };
 }
 
+/** Whether a time was left blank, which removes it. */
+const isBlank = (typed: string): boolean => typed.trim() === "";
+
 /**
- * The form of the times of a step, under its text: each time in minutes as typed, the appliance
- * by its name, sent whole; a time left blank is removed. A refusal is said beside its field, the
- * focus brought to it; the form closes once the core has kept the times.
+ * A field of minutes of the form of a step: its value as typed, "min" after it, its refusal under
+ * it, and its input kept for the focus a refusal brings.
+ */
+function MinutesField({
+  label,
+  isLabelHidden = false,
+  value,
+  onValueChange,
+  error,
+  fieldRef,
+}: {
+  readonly label: string;
+  readonly isLabelHidden?: boolean;
+  readonly value: string;
+  readonly onValueChange: (value: string) => void;
+  readonly error: string | undefined;
+  readonly fieldRef: (element: HTMLElement | null) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <Field
+      label={label}
+      isLabelHidden={isLabelHidden}
+      type={FieldType.Decimal}
+      value={value}
+      after={t("recipes.steps.minutes")}
+      onValueChange={onValueChange}
+      {...(error === undefined ? {} : { error })}
+      ref={fieldRef}
+    />
+  );
+}
+
+/**
+ * The form of the times of a step, in the place of its tags (`Recette-edition`): the working time,
+ * the appliance and its duration, the resting time, each time in minutes as typed. The appliance
+ * is chosen in its pop-up (CPT-11.7) and sent as it is chosen, with the duration typed when the
+ * step had none, or kept until the times are sent when no duration is typed yet. The times are
+ * sent whole; a time left blank is removed, the appliance with its duration. Under the fields, the
+ * line of the computation of its energy, or the callout of an appliance the venue does not have,
+ * both the core's. A refusal is said beside its field, the focus brought to it; the form closes
+ * once the core has kept the times.
  */
 function TimesForm({
   step,
+  cost,
   onSent,
   onClosed,
 }: {
   readonly step: Step;
-  readonly onSent: (typed: TypedTimes) => Promise<StepRefusal | undefined>;
+  readonly cost: StepCostOnItsPage | undefined;
+  readonly onSent: (typed: TypedStepChange) => Promise<StepRefusal | undefined>;
   readonly onClosed: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const [typed, setTyped] = useState(() => timesOf(step));
+  // An appliance chosen while no duration is typed, sent with the times.
+  const [pending, setPending] = useState<ShownApplianceChosen | undefined>(undefined);
+  const [choice, setChoice] = useState<ApplianceChoice>(CLOSED);
   const [refusal, setRefusal] = useState<StepRefusal | undefined>(undefined);
   const [isSending, setIsSending] = useState(false);
   const fields = useRef<Partial<Record<TimeField, HTMLElement | null>>>({});
-  const first = useRef<HTMLElement | null>(null);
+  const applianceGroup = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    first.current?.focus();
+    fields.current.workingTime?.focus();
   }, []);
+  const unknown = cost?.unknownAppliance ?? null;
+
+  function sayRefusal(refused: StepRefusal | undefined): void {
+    setRefusal(refused);
+    if (refused?.field === "appliance") {
+      applianceGroup.current?.querySelector<HTMLElement>(".ui-select")?.focus();
+    } else if (refused?.field !== undefined && refused.field !== "text") {
+      fields.current[refused.field]?.focus();
+    }
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -105,38 +173,40 @@ function TimesForm({
       return;
     }
     setIsSending(true);
-    const refused = await onSent(typed);
+    const isApplianceRemoved =
+      pending === undefined && step.appliance !== null && isBlank(typed.applianceTime);
+    const refused = await onSent({
+      ...typed,
+      ...(pending === undefined ? {} : { applianceId: pending.id }),
+      ...(isApplianceRemoved ? { appliance: "" } : {}),
+    });
     setIsSending(false);
-    setRefusal(refused);
+    sayRefusal(refused);
     if (refused === undefined) {
       onClosed();
-    } else if (refused.field !== undefined && refused.field !== "text") {
-      fields.current[refused.field]?.focus();
     }
   }
 
-  const fieldOf = (
-    field: TimeField,
-    label: string,
-    type: FieldType,
-    { placeholder, maxLength }: { readonly placeholder?: string; readonly maxLength?: number } = {},
-  ) => (
-    <Field
-      label={label}
-      type={type}
-      value={typed[field]}
-      {...(maxLength === undefined ? {} : { maxLength })}
-      onValueChange={(value) => setTyped((kept) => ({ ...kept, [field]: value }))}
-      {...(placeholder === undefined ? {} : { placeholder })}
-      {...(refusal?.field === field ? { error: refusal.said } : {})}
-      ref={(element) => {
-        fields.current[field] = element;
-        if (field === "workingTime") {
-          first.current = element;
-        }
-      }}
-    />
-  );
+  async function choose(applianceId: string, name: string): Promise<void> {
+    if (step.appliance === null && isBlank(typed.applianceTime)) {
+      setPending({ id: applianceId, name });
+      fields.current.applianceTime?.focus();
+      return;
+    }
+    setPending(undefined);
+    const refused = await onSent({
+      applianceId,
+      ...(isBlank(typed.applianceTime) ? {} : { applianceTime: typed.applianceTime }),
+    });
+    sayRefusal(refused);
+  }
+
+  const errorOf = (field: TimeField) => (refusal?.field === field ? refusal.said : undefined);
+  const keep = (field: TimeField) => (element: HTMLElement | null) => {
+    fields.current[field] = element;
+  };
+  const change = (field: keyof TypedTimes) => (value: string) =>
+    setTyped((kept) => ({ ...kept, [field]: value }));
 
   return (
     <form
@@ -144,21 +214,85 @@ function TimesForm({
       aria-label={t("recipes.steps.timesTitle", { number: step.number })}
       onSubmit={onSubmit}
       onKeyDown={(event) => {
-        if (event.key === "Escape") {
+        // The popover of the appliance is drawn in a portal, under this form for React: its own
+        // Escape closes it alone.
+        if (
+          event.key === "Escape" &&
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target)
+        ) {
           event.preventDefault();
           onClosed();
         }
       }}
     >
       <div className="recipe-step-times-fields">
-        {fieldOf("workingTime", t("recipes.steps.workingTime"), FieldType.Decimal)}
-        {fieldOf("appliance", t("recipes.steps.applianceName"), FieldType.Text, {
-          placeholder: t("recipes.steps.applianceNamePlaceholder"),
-          maxLength: LONGEST_NAME,
-        })}
-        {fieldOf("applianceTime", t("recipes.steps.applianceTime"), FieldType.Decimal)}
-        {fieldOf("restingTime", t("recipes.steps.restingTime"), FieldType.Decimal)}
+        <MinutesField
+          label={t("recipes.steps.workingTime")}
+          value={typed.workingTime}
+          onValueChange={change("workingTime")}
+          error={errorOf("workingTime")}
+          fieldRef={keep("workingTime")}
+        />
+        <fieldset className="ui-field recipe-step-appliance-field">
+          <legend className="ui-label">{t("recipes.steps.applianceAndTime")}</legend>
+          <div ref={applianceGroup} className="recipe-step-appliance">
+            <div className="recipe-step-appliance-choice">
+              <StepAppliance
+                number={step.number}
+                name={pending?.name ?? step.appliance?.name ?? null}
+                isUnknown={pending === undefined && unknown !== null}
+                minutes={isBlank(typed.applianceTime) ? "" : typed.applianceTime}
+                choice={choice}
+                onChoiceChange={setChoice}
+                onChosen={(id, name) => void choose(id, name)}
+              />
+            </div>
+            <div className="recipe-step-appliance-time">
+              <MinutesField
+                label={t("recipes.steps.applianceTime")}
+                isLabelHidden
+                value={typed.applianceTime}
+                onValueChange={change("applianceTime")}
+                error={errorOf("applianceTime")}
+                fieldRef={keep("applianceTime")}
+              />
+            </div>
+          </div>
+          {refusal?.field === "appliance" ? (
+            <p className="recipe-step-appliance-refusal" role="alert">
+              {refusal.said}
+            </p>
+          ) : null}
+        </fieldset>
+        <MinutesField
+          label={t("recipes.steps.restingTime")}
+          value={typed.restingTime}
+          onValueChange={change("restingTime")}
+          error={errorOf("restingTime")}
+          fieldRef={keep("restingTime")}
+        />
       </div>
+      {cost?.energyLine == null || pending !== undefined ? null : (
+        <p className="recipe-step-energy">{cost.energyLine}</p>
+      )}
+      {unknown === null || pending !== undefined ? null : (
+        <Callout isCompact>
+          <p>{unknown.said}</p>
+          <div className="recipe-step-unknown-actions">
+            <Button size={ButtonSize.Small} onClick={() => setChoice(CHOOSING)}>
+              {t("recipes.steps.chooseAppliance")}
+            </Button>
+            <Button
+              size={ButtonSize.Small}
+              variant={ButtonVariant.Primary}
+              onClick={() => setChoice({ kind: "creating", name: unknown.name })}
+            >
+              {unknown.createShown}
+            </Button>
+          </div>
+        </Callout>
+      )}
       <p className="recipe-step-times-hint">{t("recipes.steps.timesHint")}</p>
       <p className="recipe-steps-refusal" aria-live="polite">
         {refusal !== undefined && refusal.field === undefined ? refusal.said : ""}
@@ -181,11 +315,13 @@ function TimesForm({
 }
 
 /**
- * A step, Prune A's `StepRow`: its grip, its number, its text edited in place, its times as tags,
- * which open the form that changes them, and its bin.
+ * A step, Prune A's `StepRow`: its grip, its number, its text edited in place, its times and their
+ * costs as tags, which open the form that changes them in their place, the step selected, and its
+ * bin.
  */
 function StepOfTheRecipe({
   step,
+  cost,
   hintId,
   steps,
   onShifted,
@@ -194,6 +330,7 @@ function StepOfTheRecipe({
   refs,
 }: {
   readonly step: Step;
+  readonly cost: StepCostOnItsPage | undefined;
   readonly hintId: string;
   readonly steps: Steps;
   readonly onShifted: (step: Step, placeOf: PlaceOf, atTheEdge: string) => void;
@@ -204,8 +341,15 @@ function StepOfTheRecipe({
   const { t } = useTranslation();
   const [textError, setTextError] = useState<string | undefined>(undefined);
   const [isTimed, setIsTimed] = useState(false);
+  const [isFocusBack, setIsFocusBack] = useState(false);
   const timesButton = useRef<HTMLButtonElement>(null);
-  const formId = useId();
+  // The tags are drawn again once the form closes: the focus goes back to them then.
+  useLayoutEffect(() => {
+    if (isFocusBack) {
+      setIsFocusBack(false);
+      timesButton.current?.focus();
+    }
+  }, [isFocusBack]);
 
   async function changeText(typed: string): Promise<boolean> {
     const refused = await steps.change(step, { text: typed });
@@ -215,12 +359,13 @@ function StepOfTheRecipe({
 
   function closeTheTimes(): void {
     setIsTimed(false);
-    timesButton.current?.focus();
+    setIsFocusBack(true);
   }
 
   return (
     <StepRow
       number={step.number}
+      isSelected={isTimed}
       text={
         <InlineField
           label={t("recipes.steps.text", { number: step.number })}
@@ -252,32 +397,31 @@ function StepOfTheRecipe({
       onDelete={() => onRemoved(step)}
       addTimeLabel={t("recipes.steps.addTime")}
     >
-      <div className="recipe-step-times-place">
-        <button
-          ref={timesButton}
-          type="button"
-          className="recipe-step-times"
-          aria-expanded={isTimed}
-          aria-controls={isTimed ? formId : undefined}
-          onClick={() => setIsTimed((open) => !open)}
-        >
-          <span className="visually-hidden">
-            {t("recipes.steps.timesOf", { number: step.number })}{" "}
-          </span>
-          <span className="ui-tags">
-            <Pills step={step} />
-          </span>
-        </button>
-        {isTimed ? (
-          <div id={formId}>
-            <TimesForm
-              step={step}
-              onSent={(typed) => steps.change(step, typed)}
-              onClosed={closeTheTimes}
-            />
-          </div>
-        ) : null}
-      </div>
+      {isTimed ? (
+        <TimesForm
+          step={step}
+          cost={cost}
+          onSent={(typed) => steps.change(step, typed)}
+          onClosed={closeTheTimes}
+        />
+      ) : (
+        <div className="recipe-step-times-place">
+          <button
+            ref={timesButton}
+            type="button"
+            className="recipe-step-times"
+            aria-expanded={false}
+            onClick={() => setIsTimed(true)}
+          >
+            <span className="visually-hidden">
+              {t("recipes.steps.timesOf", { number: step.number })}{" "}
+            </span>
+            <span className="ui-tags">
+              <Pills step={step} cost={cost} />
+            </span>
+          </button>
+        </div>
+      )}
     </StepRow>
   );
 }
@@ -351,9 +495,18 @@ function isFocusLost(): boolean {
  * the focus on the bin of the step that took its place, else on that of the step before it, else
  * on the line that adds one, where it goes again when the banner that had it closes; "Annuler"
  * brings the step back, the focus on its bin when the banner had it. The totals of their times
- * are in the inspector.
+ * are in the inspector. What the steps cost is the core's (CPT-11.7): the heading says their count
+ * and each total with its cost, and each step its labour and its energy, once read; until then,
+ * the heading says the number of the last step.
  */
-export function RecipeSteps({ steps }: { readonly steps: Steps }): ReactElement {
+export function RecipeSteps({
+  steps,
+  costs,
+}: {
+  readonly steps: Steps;
+  /** What the steps cost as the core last answered it, none until it is read. */
+  readonly costs: StepCostsOnItsPage | undefined;
+}): ReactElement {
   const { t } = useTranslation();
   const { removeLater } = usePendingRemovals();
   const { pathname } = useLocation();
@@ -391,6 +544,8 @@ export function RecipeSteps({ steps }: { readonly steps: Steps }): ReactElement 
     }
   }, [removedAt, steps.steps]);
   const last = steps.steps[steps.steps.length - 1];
+  const costOf = new Map((costs?.steps ?? []).map((cost) => [cost.id, cost]));
+  const meta = last === undefined ? undefined : costs === undefined ? last.number : costs.heading;
 
   return (
     <section ref={section} className="recipe-steps" aria-labelledby="steps-heading">
@@ -398,9 +553,9 @@ export function RecipeSteps({ steps }: { readonly steps: Steps }): ReactElement 
         <span className="recipe-page-heading-line">
           <span>
             {t("recipes.steps.title")}
-            {last === undefined ? null : " "}
+            {meta === undefined ? null : " "}
           </span>
-          {last === undefined ? null : <small>{last.number}</small>}
+          {meta === undefined ? null : <small>{meta}</small>}
         </span>
       </h2>
       {steps.steps.length === 0 ? (
@@ -412,6 +567,7 @@ export function RecipeSteps({ steps }: { readonly steps: Steps }): ReactElement 
             <StepOfTheRecipe
               key={step.id}
               step={step}
+              cost={costOf.get(step.id)}
               hintId={hintId}
               steps={steps}
               refs={controls.current}

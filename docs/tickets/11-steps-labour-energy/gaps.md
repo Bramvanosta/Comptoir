@@ -89,3 +89,61 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Followed: The frame of the stage behind the sheet, as G-11.6-5 follows; none of it belongs to this ticket.
 - Mockup: assets/11.11/mockup-photo-appliances-light-1280.png
 - Built: evidence/11.11/recipe-photo-appliances-light-1280.png
+
+## CPT-11.7, the costs of the steps on the page of a recipe
+
+### G-11.7-1
+- Ticket: CPT-11.7
+- Gap: The open step keeps its hint ("Laisse un temps vide pour le retirer…"), "Enregistrer" and "Annuler" under its fields, which the mockups leave out, the step being drawn as if each field were kept as it is typed.
+- Followed: Keep the form of a step as CPT-25.17 built it, saved at once and cancelled as a whole, since a time kept field by field would send a step the core refuses (an appliance without its time) between two fields typed.
+- Mockup: assets/11.7/mockup-recipe-editing-step-appliance-light-1280.png
+- Built: evidence/11.7/recipe-editing-step-appliance-light-1280.png
+
+### G-11.7-2
+- Ticket: CPT-11.7
+- Gap: The popover "Chercher ou créer un appareil" is drawn on the material of the menu, where the mockups draw a white popover.
+- Followed: The material of the menu, as every popover of the application is drawn since Bram's decision "Popovers on the material of the menu".
+- Mockup: assets/11.7/mockup-recipe-editing-step-appliance-light-1280.png
+- Built: evidence/11.7/recipe-editing-step-appliance-light-1280.png
+
+### G-11.7-3
+- Ticket: CPT-11.7
+- Gap: The mockup lists the appliances in an order of its own with an icon each; the popover lists them in the order of their names, each with the flame on the signal hue.
+- Followed: The order of the names and the flame, as G-11.6-1 and G-11.6-2 follow on Appareils, so that both lists read the same.
+- Mockup: assets/11.7/mockup-recipe-editing-step-appliance-light-1280.png
+- Built: evidence/11.7/recipe-editing-step-appliance-light-1280.png
+
+### G-11.7-4
+- Ticket: CPT-11.7
+- Gap: In the creation of "Four à sole", the mockup turns the pop-up of the step into a field holding the name and drops the callout; the step keeps its pop-up in warn and its callout, and the creation is drawn in the popover where the name was searched.
+- Followed: One popover that searches then creates, as the scope names it ("Créer l'appareil « … »" in the popover, then "Annuler" or "Créer"), the callout leaving only once the appliance is created and used, as AC4 asks.
+- Mockup: assets/11.7/mockup-recipe-editing-step-create-appliance-light-1280.png
+- Built: evidence/11.7/recipe-editing-step-create-appliance-light-1280.png
+
+### G-11.7-5
+- Ticket: CPT-11.7
+- Gap: In the creation, the power and the utilisation are written from the start of their fields, where the mockup writes them at the end; the popover drops under the pop-up, where the mockup draws it further left.
+- Followed: The form of the creation of an appliance shared with the reading of a photo (CPT-11.11), and the popover placed against its trigger as every popover of `packages/ui`.
+- Mockup: assets/11.7/mockup-recipe-editing-step-create-appliance-light-1280.png
+- Built: evidence/11.7/recipe-editing-step-create-appliance-light-1280.png
+
+### G-11.7-6
+- Ticket: CPT-11.7
+- Gap: The heading of "Étapes" says "25 min de Four ventilé à 0,38 €" where the mockup says "25 min de four".
+- Followed: The core's heading, which names the appliance as the venue names it (CPT-11.10).
+- Mockup: assets/11.7/mockup-recipe-editing-steps-light-1280.png
+- Built: evidence/11.7/recipe-editing-steps-light-1280.png
+
+### G-11.7-7
+- Ticket: CPT-11.7
+- Gap: The mockup of the steps shows the top of the page, the steps below its fold; the screenshot is scrolled to the steps. The recipe of the tests has no component, the rows of the steps are a little more compact than the mockup's, and the frame (the sidebar without the name of the venue nor the status card, the subtitle and the toolbar) is the stage's.
+- Followed: Show the state the ticket is about; the rows are the `StepRow` of CPT-25.17 and the frame the stage's, as G-11.6-5 follows, none of it belonging to this ticket.
+- Mockup: assets/11.7/mockup-recipe-editing-steps-light-1280.png
+- Built: evidence/11.7/recipe-editing-steps-light-1280.png
+
+### G-11.7-8
+- Ticket: CPT-11.7
+- Gap: The ring of the focus is the outline of Prune A's components, where the mockups draw a halo of the accent.
+- Followed: The ring of `packages/ui`, as CPT-25.20 and CPT-25.21 follow.
+- Mockup: assets/11.7/mockup-recipe-editing-step-unknown-light-1280.png
+- Built: evidence/11.7/recipe-editing-step-unknown-light-1280.png

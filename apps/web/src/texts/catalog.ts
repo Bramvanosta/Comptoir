@@ -169,14 +169,6 @@ export const catalog = {
         keepName: "Garder «\u202f{{name}}\u202f» sans appareil",
         appliancesSaid:
           "Les appareils lus sont ceux de l'établissement. Un nom qu'il n'a pas reste sur l'étape\u202f: son énergie ne sera pas comptée tant qu'il n'est relié à aucun appareil.",
-        // The popover that creates the appliance of a name read, its power and its utilisation.
-        applianceCreation: {
-          title: "Créer l'appareil «\u202f{{name}}\u202f»",
-          none: "Aucun appareil de ce nom",
-          cancel: "Annuler",
-          create: "Créer",
-          creating: "Création en cours…",
-        },
         // The unit after the quantity of a line, as the mockup writes it.
         unit: {
           gram: "g",
@@ -251,19 +243,39 @@ export const catalog = {
       appliance: "{{name}} {{time}}",
       resting: "Repos {{time}}",
       timesTitle: "Temps de l'étape {{number}}",
-      workingTime: "Travail, en minutes",
-      applianceName: "Appareil",
-      applianceNamePlaceholder: "four",
-      applianceTime: "Appareil, en minutes",
-      restingTime: "Repos, en minutes",
-      timesHint: "Laisse un temps vide pour le retirer.",
+      workingTime: "Travail",
+      applianceAndTime: "Appareil et durée",
+      applianceTime: "Durée de l'appareil",
+      restingTime: "Repos",
+      // What a time is counted in, after its minutes, as the mockup writes it.
+      minutes: "min",
+      timesHint: "Laisse un temps vide pour le retirer, la durée de l'appareil avec lui.",
+      // The pop-up of the appliance of a step (CPT-11.7), and the popover it opens.
+      applianceOf: "Appareil de l'étape {{number}}\u202f: {{name}}",
+      noAppliance: "Aucun appareil",
+      chooser: "Appareil de l'étape {{number}}",
+      search: "Chercher ou créer un appareil",
+      appliances: "Appareils de l'établissement",
+      // An appliance of the venue in the list, its power and its utilisation as the core writes them.
+      applianceDetail: "{{power}}, {{utilisation}} d'utilisation",
+      chosen: "choisi",
+      create: "Créer l'appareil «\u202f{{name}}\u202f»",
+      createDetail: "Aucun appareil de ce nom",
+      chooseHint: "↑ ↓ pour choisir",
+      keepHint: "⏎ pour retenir",
+      // How many appliances the list holds, said as it changes.
+      found_zero: "Aucun appareil de ce nom.",
+      found_one: "1 appareil.",
+      found_other: "{{count}} appareils.",
+      // The callout of a step whose appliance is a name the venue does not have.
+      chooseAppliance: "Choisir l'appareil",
       save: "Enregistrer",
       saving: "Enregistrement en cours…",
       cancel: "Annuler",
       textMissing: "Écris le texte de l'étape.",
       textRefused: "Écris un texte de 2\u202f000 caractères au plus, sans tabulation.",
       timeRefused: "Écris un nombre entier de minutes, de 1 à 43\u202f200, comme 15 ou 120.",
-      applianceMissing: "Écris l'appareil de ce temps, comme four.",
+      applianceMissing: "Choisis l'appareil de cette durée.",
       applianceTimeMissing: "Écris le temps de l'appareil, en minutes.",
       applianceRefused: "Écris un nom d'une ligne, de 120 caractères au plus.",
       unknown: "Cette étape n'existe plus. Recharge la page pour la voir à jour.",
@@ -733,6 +745,15 @@ export const catalog = {
       formula: "Puissance × durée de l'étape × utilisation × prix du kWh.",
       utilisationSaid:
         "L'utilisation dit quelle part du temps l'appareil tire sa pleine puissance : un four chaud ne chauffe pas en continu. Seuls les appareils principaux sont ici ; le reste de l'électricité est dans les charges fixes.",
+    },
+    // The popover that creates the appliance of a name a step holds, its power and its
+    // utilisation: from the reading of a photo (CPT-11.11) and from a step (CPT-11.7).
+    applianceCreation: {
+      title: "Créer l'appareil «\u202f{{name}}\u202f»",
+      none: "Aucun appareil de ce nom",
+      cancel: "Annuler",
+      create: "Créer",
+      creating: "Création en cours…",
     },
   },
   purchasing: {

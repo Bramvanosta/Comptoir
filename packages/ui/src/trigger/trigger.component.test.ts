@@ -32,3 +32,35 @@ test("CPT-25.24: the badge of an object that opens a popover is named by its own
   await expect(popover).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+
+test("CPT-11.7: a pop-up that opens a popover shows its icon before the entry chosen, its border in the warning when the choice misses something, and opens what changes it, the focus in it", async ({
+  page,
+}) => {
+  const shown = await openView(page, { component: "popover", state: "pop-up" });
+  const oven = shown.getByRole("button", { name: "Appareil de l'étape 2 : Four ventilé" });
+  const unknown = shown.getByRole("button", { name: "Appareil de l'étape 3 : Four à sole" });
+  const popover = page.getByRole("dialog", { name: "Appareil de l'étape 3" });
+
+  await expect(oven).toHaveText("Four ventilé");
+  await expect(oven.locator(".ui-select-value svg")).toHaveCount(1);
+  await expect(oven).not.toHaveAttribute("data-warned");
+  await expect(unknown).toHaveAttribute("data-warned", "");
+  const border = await unknown.evaluate((element) => getComputedStyle(element).borderTopColor);
+  const warn = await unknown.evaluate((element) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--warn)";
+    element.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  expect(border).toBe(warn);
+  await unknown.click();
+  await expect(popover).toBeVisible();
+  await expect(
+    popover.getByRole("textbox", { name: "Chercher ou créer un appareil" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(popover).toBeHidden();
+  await expect(unknown).toBeFocused();
+});
