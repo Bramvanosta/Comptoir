@@ -1007,8 +1007,10 @@ pub fn the_workshop_hourly_cost_of_the_mockup() -> Value {
 pub fn the_work_settings_of_the_mockup() -> Value {
     json!({
         "day": "2026-12-01",
+        "dayShown": "1er d\u{E9}c. 2026",
         "targetHourlyRate": {
             "amount": format!("20,00{EURO}"),
+            "missing": null,
             "values": [
                 {
                     "date": "2026-11-01",
@@ -1030,6 +1032,10 @@ pub fn the_work_settings_of_the_mockup() -> Value {
         },
         "productionHours": {
             "perMonth": "115 h",
+            "explanation": "30 h par semaine \u{D7} 46 semaines travaill\u{E9}es \u{F7} 12 mois. \
+                Les semaines de fermeture ne produisent rien, mais le loyer court quand m\u{EA}me : \
+                elles comptent dans le co\u{FB}t de l'atelier.",
+            "missing": null,
             "values": [{
                 "date": "2026-09-01",
                 "hoursPerWeek": "30",

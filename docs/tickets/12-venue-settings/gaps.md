@@ -31,3 +31,33 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Followed: Keep the empty state until CPT-12.4 (the venue and the work) and CPT-12.9 (its inspector) build the screen; the ticket compares the sidebar alone.
 - Mockup: assets/12.6/mockup-profitability-venue-default-light-1280.png
 - Built: evidence/12.6/profitability-venue-sidebar-light-1280.png
+
+## CPT-12.4, Établissement: the venue and the work
+
+### G-12.4-1
+- Ticket: CPT-12.4
+- Gap: The mockup draws the inspector beside the content, "Coût horaire de l'atelier" and "Charges fixes", the content 648 wide; the screen has no inspector yet, so its panels take the width of the window and "Changer à partir d'une date" stands at its right edge, the sheet then leaving the button of "Le travail" uncovered.
+- Followed: CPT-12.9 adds the inspector beside the content, the screen being split already, and the content takes the width the mockup draws.
+- Mockup: assets/12.4/mockup-profitability-venue-default-light-1280.png
+- Built: evidence/12.4/profitability-venue-default-light-1280.png
+
+### G-12.4-2
+- Ticket: CPT-12.4
+- Gap: The mockup of the sheet (`Rentabilite-taux-date`) draws the venue without the hint of the time zone and "Le travail" without its sentence, which the mockup of the screen (`Etablissement`) draws and the ticket asks for; the screen shows both under the sheet too.
+- Followed: Keep the hint and the sentence in every state, as the ticket's scope and the mockup of the screen give them.
+- Mockup: assets/12.4/mockup-profitability-venue-rate-from-a-date-light-1280.png
+- Built: evidence/12.4/profitability-venue-rate-from-a-date-light-1280.png
+
+### G-12.4-3
+- Ticket: CPT-12.4
+- Gap: The focused rate in the sheet shows the components' dark outline, where the mockup draws a halo of the accent, as G-25.21-10 says of every field.
+- Followed: Align the ring in packages/ui later, as G-25.21-10 follows.
+- Mockup: assets/12.4/mockup-profitability-venue-rate-from-a-date-light-1280.png
+- Built: evidence/12.4/profitability-venue-rate-from-a-date-light-1280.png
+
+### G-12.4-4
+- Ticket: CPT-12.4
+- Gap: The sidebar shows no "4" beside Canaux and Appareils, no status card and no pill on Activité, and its entries stand 32 points apart where the PNG of the mockup puts them 34 apart, as on the screenshot of CPT-12.6.
+- Followed: As G-12.6-1 and G-12.6-2 follow; the spacing is Prune A's tokens, as the evidence of CPT-12.6 says.
+- Mockup: assets/12.4/mockup-profitability-venue-default-light-1280.png
+- Built: evidence/12.4/profitability-venue-default-light-1280.png
