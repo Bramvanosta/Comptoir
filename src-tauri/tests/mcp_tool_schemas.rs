@@ -215,10 +215,22 @@ fn cpt_14_15_ac1_the_guide_is_read_only_and_takes_one_of_its_topics_or_nothing()
         let schema = &tool["inputSchema"];
         assert_eq!(schema["required"], serde_json::Value::Null, "{schema}");
         let topics: Vec<String> = Topic::ALL.iter().map(|t| t.name().to_string()).collect();
-        assert_eq!(topics, ["start", "conventions", "purchasing", "recipes", "profitability"]);
+        assert_eq!(
+            topics,
+            [
+                "start",
+                "conventions",
+                "purchasing",
+                "recipes",
+                "profitability"
+            ]
+        );
         let schema_text = schema.to_string();
         for topic in &topics {
-            assert!(schema_text.contains(&format!("\"{topic}\"")), "{topic}: {schema}");
+            assert!(
+                schema_text.contains(&format!("\"{topic}\"")),
+                "{topic}: {schema}"
+            );
         }
     }
 }
@@ -252,12 +264,18 @@ fn cpt_14_15_ac4_the_guide_names_every_tool_listed_and_no_other() {
             !tools.contains(**name) && verbs.iter().any(|verb| name.starts_with(verb.as_str()))
         })
         .collect();
-    assert!(unknown.is_empty(), "the guide names tools the server does not list: {unknown:?}");
+    assert!(
+        unknown.is_empty(),
+        "the guide names tools the server does not list: {unknown:?}"
+    );
     let unnamed: Vec<&String> = tools
         .iter()
         .filter(|tool| !named.contains(tool.as_str()))
         .collect();
-    assert!(unnamed.is_empty(), "the guide does not name these tools: {unnamed:?}");
+    assert!(
+        unnamed.is_empty(),
+        "the guide does not name these tools: {unnamed:?}"
+    );
 }
 
 /// CPT-14.15 AC2: the text of `start` names every other topic.

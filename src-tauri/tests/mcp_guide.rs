@@ -29,13 +29,20 @@ async fn cpt_14_15_ac2_the_guide_answers_start_without_a_topic_and_each_topic_as
     let without = text_of(&client, json!({})).await;
     let mut asked = Vec::new();
     for topic in Topic::ALL {
-        asked.push((topic, text_of(&client, json!({"topic": topic.name()})).await));
+        asked.push((
+            topic,
+            text_of(&client, json!({"topic": topic.name()})).await,
+        ));
     }
     closed(client).await;
 
     assert_eq!(without, Topic::Start.text());
     for topic in Topic::ALL.iter().filter(|topic| **topic != Topic::Start) {
-        assert!(without.contains(&format!("`{}`", topic.name())), "{}", topic.name());
+        assert!(
+            without.contains(&format!("`{}`", topic.name())),
+            "{}",
+            topic.name()
+        );
     }
     for (topic, text) in asked {
         assert_eq!(text, topic.text(), "{}", topic.name());
