@@ -261,3 +261,6 @@ export const SCREENS_M3 = [
   ["Activite-annule", "Activité", "Changement annulé", scrUndone, "M3"],
   ["Activite-plus-annulable", "Activité", "Changement qui ne s'annule plus", scrUndoBlocked, "M3"],
 ];
+
+// the frame and the pieces of M3, for the screens drawn with Bram in in-progress.mjs
+export { scr, truck, actTb, today, decide };
