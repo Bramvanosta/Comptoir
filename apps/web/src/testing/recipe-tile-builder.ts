@@ -8,6 +8,8 @@ const PLAIN_TILE: Omit<ShownRecipeTile, "recipeId"> = {
   perShown: "/ pièce",
   unitShown: "pièce",
   isIncomplete: false,
+  soldAtShown: null,
+  marginSaid: null,
   rate: null,
   footShown: null,
   isFootAWarning: false,

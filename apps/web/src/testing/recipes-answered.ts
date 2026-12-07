@@ -16,11 +16,10 @@ export const NEVER_CHOSEN: ShownOn = { channelId: null, labour: "included" };
 /** The filter the list sends with no search and no group chosen. */
 export const NO_FILTER: RecipeTilesFilter = { search: "", toLookAt: false, categoryId: null };
 
-/** Salon de thé of the example data, at its target of 40 %, as the list of recipes names it. */
+/** Salon de thé of the example data, as the list of recipes names it. */
 export const TEA_ROOM_OF_THE_LIST: ChannelOfTheList = {
   id: "97000000-0000-4000-8000-000000000001",
   name: "Salon de thé",
-  targetSaid: "objectif 40 %",
 };
 
 /**

@@ -323,3 +323,12 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Followed: The name of the category and of the article of the example data, the line of the component as CPT-25.17 draws it, and the rate of 21,00 € AC2 sets.
 - Mockup: assets/14.10/mockup-recipe-editing-default-light-1280.png
 - Built: evidence/14.10/recipe-editing-journey-rate-changed-light-1280.png
+
+## Acceptance of 0.2.0-rc.1
+
+### G-rc1-1
+- Ticket: Recette M2 2, the selling price on the tile, the bar told on hover
+- Gap: The tile of a recipe sold says "Vendue 6,90 € TTC" under its cost, and its bar, hovered, says the price, the channel, the full cost, the margin, the rate, the target and where the rate stands; the tiles of the mockups have neither.
+- Followed: A deliberate change decided by Bram at the acceptance of 0.2.0-rc.1 (decisions.md, "The selling price on the tile, the bar told on hover"): the rate alone did not say the price it comes from.
+- Mockup: assets/14.4/mockup-recipes-list-tea-room-light-1280.png
+- Built: evidence/rc1/recipes-list-selling-price-light-1280.png

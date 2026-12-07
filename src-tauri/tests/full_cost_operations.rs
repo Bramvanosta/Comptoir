@@ -1,7 +1,9 @@
 //! The operations of the full costs and the margins on Purchasing, Recipes and the venue's stores
 //! of Profitability in memory, composed as the application composes them (CPT-14.12): every full
 //! cost, and the tiles of the recipes on a channel, are read in as many reads of the stores
-//! whatever the number of recipes, articles and sales.
+//! whatever the number of recipes, articles and sales; and what the bar of a tile says where the
+//! example data has no case of it (a channel without a target or without a VAT rate, a venue not
+//! subject to VAT).
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod costs_support;
@@ -10,22 +12,27 @@ mod full_costs_support;
 
 use std::cell::Cell;
 
+use comptoir_example_data::example_data;
+use comptoir_journal::Actor;
 use comptoir_journal::testing::InMemoryFailure;
 use comptoir_journal::testing::at_once;
 use comptoir_kernel::{Amount, Quantity, Ratio, Unit};
 use comptoir_lib::commands::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
 };
-use comptoir_lib::contract::{CauseAction, Labour, ShownFullCost, TileOnAChannel};
+use comptoir_lib::contract::{CauseAction, Labour, ShownFullCost, ShownRecipeTile, TileOnAChannel};
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_profitability::testing::{
-    InMemoryAppliances, InMemoryChannels, InMemoryVenueSettings, a_channel, a_sale, an_appliance,
+    InMemoryAppliances, InMemoryChannels, InMemoryVenue, InMemoryVenueSettings, a_channel, a_sale,
+    a_venue, an_appliance,
 };
-use comptoir_profitability::{Appliance, Product};
+use comptoir_profitability::{
+    Appliance, ChangeChannelRequest, ChannelChange, ChannelPorts, Product, change_channel,
+};
 use comptoir_purchasing::testing::{a_purchase_price, a_supplier, a_variant, an_article, an_offer};
 use comptoir_recipes::testing::{a_component, a_recipe, a_step};
-use costs_support::{Counted, Kept};
-use full_costs_support::{StationOfM2, venue_of_the_set};
+use costs_support::{Counted, Kept, the_example_set_with_its_steps};
+use full_costs_support::{StationOfM2, id_of_example, venue_of_the_set, written};
 use uuid::Uuid;
 
 /// The day the full costs are read on, at the example venue, the today of the example data set.
@@ -222,9 +229,9 @@ fn cpt_14_12_ac5_reads_every_full_cost_and_the_tiles_of_a_channel_in_as_many_rea
     // Reads of Purchasing, Recipes and the venue. Every full cost: the articles with their unit
     // prices, their offers and their variants, as the material cost of main reads them (six);
     // every recipe and their ingredients; the venue's settings, its appliances and its kWh price.
-    // The tiles: the margins on the channel (the channel, its sales, the recipes sold and their
-    // full costs) and every full cost beside them.
-    assert_eq!(ten.map(|(reads, _)| reads), [[6, 2, 5], [12, 5, 13]]);
+    // The tiles: the channels, for the name their bars say, the margins on the channel (the
+    // channel, its sales, the recipes sold and their full costs) and every full cost beside them.
+    assert_eq!(ten.map(|(reads, _)| reads), [[6, 2, 5], [12, 5, 14]]);
     assert_eq!(
         ten.map(|(reads, _)| reads),
         a_hundred.map(|(reads, _)| reads)
@@ -449,4 +456,127 @@ fn cpt_14_3_an_offer_chosen_without_a_price_and_a_variant_asked_without_an_offer
 
 fn article_id_of(number: u128) -> String {
     article_id(number).to_string()
+}
+
+const TART: &str = "Tartelette citron meringu\u{E9}e";
+const TEA_ROOM: &str = "Salon de th\u{E9}";
+
+/// The tile of the tart on Salon de thé, labour included, on the station given.
+fn the_tart_on_the_tea_room(station: &StationOfM2) -> ShownRecipeTile {
+    let tiles = at_once(list_recipe_tiles_on_channel_inner(
+        &station.ports(),
+        id_of_example(TEA_ROOM),
+        Labour::Included,
+    ))
+    .expect("the tiles");
+    let tart = id_of_example(TART).to_string();
+    tiles
+        .into_iter()
+        .find(|tile| tile.recipe_id == tart)
+        .expect("the tile of the tart")
+}
+
+/// Salon de thé changed as `change` says.
+fn change_the_tea_room(station: &StationOfM2, change: ChannelChange) {
+    let changed = at_once(change_channel(
+        ChannelPorts {
+            writes: &station.venue,
+        },
+        ChangeChannelRequest {
+            id: id_of_example(TEA_ROOM).into(),
+            change,
+            actor: Actor::Person,
+        },
+    ));
+    changed.expect("the unit").expect("the channel changed");
+}
+
+/// Recette M2 2: on a channel without a target, the bar of the tart says its price, its cost and
+/// its margin, and that the channel has no target; without a VAT rate besides, it says no margin
+/// and that the VAT is missing, the price still typed including tax.
+#[test]
+fn recette_m2_2_the_bar_of_a_tile_on_a_channel_without_a_target_then_without_a_vat_rate() {
+    let today = example_data().today.to_string();
+    let station = StationOfM2::of(
+        the_example_set_with_its_steps().on(&today),
+        venue_of_the_set(),
+        &today,
+    );
+
+    change_the_tea_room(
+        &station,
+        ChannelChange {
+            target_margin_rate: Some(None),
+            ..ChannelChange::default()
+        },
+    );
+    let without_a_target = the_tart_on_the_tea_room(&station);
+    change_the_tea_room(
+        &station,
+        ChannelChange {
+            default_vat_rate: Some(None),
+            ..ChannelChange::default()
+        },
+    );
+    let without_a_vat_rate = the_tart_on_the_tea_room(&station);
+
+    assert_eq!(
+        without_a_target.sold_at_shown.as_deref(),
+        Some(written("Vendue 6,90 € TTC").as_str())
+    );
+    assert_eq!(
+        without_a_target.margin_said.as_deref(),
+        Some(
+            written(
+                "Vendue 6,90 € TTC sur Salon de th\u{E9}, co\u{FB}t complet 3,74 €, marge 2,53 €\n\
+                 Taux de marque 40,3 %\u{202F}: pas d'objectif sur ce canal"
+            )
+            .as_str()
+        )
+    );
+    assert_eq!(
+        without_a_vat_rate.sold_at_shown.as_deref(),
+        Some(written("Vendue 6,90 € TTC").as_str())
+    );
+    assert_eq!(
+        without_a_vat_rate.margin_said.as_deref(),
+        Some(
+            written(
+                "Vendue 6,90 € TTC sur Salon de th\u{E9}, co\u{FB}t complet 3,74 €\n\
+                 Taux de marque inconnu\u{202F}: la TVA manque"
+            )
+            .as_str()
+        )
+    );
+}
+
+/// Recette M2 2: at a venue not subject to VAT, the tile of the tart says its price as typed,
+/// without "TTC", and its margin on that price.
+#[test]
+fn recette_m2_2_the_price_on_a_tile_at_a_venue_not_subject_to_vat_is_said_without_ttc() {
+    let today = example_data().today.to_string();
+    let mut without_vat = venue_of_the_set();
+    without_vat.venue = InMemoryVenue::holding(a_venue().without_vat().build());
+    let station = StationOfM2::of(
+        the_example_set_with_its_steps().on(&today),
+        without_vat,
+        &today,
+    );
+
+    let tart = the_tart_on_the_tea_room(&station);
+
+    assert_eq!(
+        tart.sold_at_shown.as_deref(),
+        Some(written("Vendue 6,90 €").as_str())
+    );
+    assert_eq!(
+        tart.margin_said.as_deref(),
+        Some(
+            written(
+                "Vendue 6,90 € sur Salon de th\u{E9}, co\u{FB}t complet 3,74 €, marge 3,16 €\n\
+                 Taux de marque 45,7 %, objectif 40 %\u{202F}: objectif atteint"
+            )
+            .as_str()
+        )
+    );
 }

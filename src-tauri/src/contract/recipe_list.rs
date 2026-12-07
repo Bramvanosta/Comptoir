@@ -136,14 +136,12 @@ pub struct LineOfTiles {
     pub recipes: Vec<TileOfARecipe>,
 }
 
-/// A channel the list of recipes can be shown on: its name and its target as the bar of a tile
-/// says it (`objectif 40 %`), `null` until typed.
+/// A channel the list of recipes can be shown on, by its name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ChannelOfTheList {
     pub id: String,
     pub name: String,
-    pub target_said: Option<String>,
 }
 
 /// A line of the table "Ce qu'il y a dans une tasse" (CPT-14.14), a drink of the category shown in

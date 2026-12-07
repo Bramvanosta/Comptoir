@@ -23,7 +23,6 @@ use comptoir_recipes::{
 use uuid::Uuid;
 
 use super::categories::category_of;
-use super::channels::shown_rate;
 use super::full_costs::{costs_of_the_list, tiles_of_every_recipe};
 use super::recipes::batch_shown;
 use crate::contract::{
@@ -95,7 +94,7 @@ where
     .map_err(ErrorDto::database)?;
     let channels = channels_of_the_list(ports).await?;
     let shown = channel_shown(&channels, channel_id);
-    let tiles = tiles_of_every_recipe(ports, shown.map(|channel| channel.id), labour).await?;
+    let tiles = tiles_of_every_recipe(ports, shown.map(ChannelListed::asked), labour).await?;
     let to_look_at = tiles.iter().filter(|tile| tile.is_to_look_at).count();
     let categories = by_category
         .categories
@@ -117,7 +116,14 @@ struct ChannelListed {
     shown: ChannelOfTheList,
 }
 
-/// Every channel, in the order they were created, with its target as the bar of a tile says it.
+impl ChannelListed {
+    /// The channel as the tiles are asked on it: its identifier and the name their bars say.
+    fn asked(&self) -> (Uuid, &str) {
+        (self.id, self.shown.name.as_str())
+    }
+}
+
+/// Every channel, in the order they were created, by its name.
 async fn channels_of_the_list<P, R, I, A, V, E>(
     ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
 ) -> Result<Vec<ChannelListed>, ErrorDto>
@@ -137,9 +143,6 @@ where
                 shown: ChannelOfTheList {
                     id: id.to_string(),
                     name: channel.name().value().to_string(),
-                    target_said: channel
-                        .target_margin_rate()
-                        .map(|target| format!("objectif {}", shown_rate(target).0)),
                 },
             }
         })
@@ -189,7 +192,7 @@ where
     .await?;
     let channels = channels_of_the_list(ports).await?;
     let shown = channel_shown(&channels, channel_id);
-    let costs = costs_of_the_list(ports, shown.map(|channel| channel.id), labour).await?;
+    let costs = costs_of_the_list(ports, shown.map(ChannelListed::asked), labour).await?;
     let tiles = costs.tiles();
     let to_look_at_count = tiles.iter().filter(|tile| tile.is_to_look_at).count();
     let in_the_category = match category_id {

@@ -9,9 +9,8 @@ import {
   RecipeCard,
 } from "@comptoir/ui";
 import type { MouseEvent, ReactElement } from "react";
-import { useTranslation } from "react-i18next";
 import { generatePath, Link } from "react-router";
-import type { MarginStateShown, ShownRateOfATile } from "../api/bindings.ts";
+import type { MarginStateShown, ShownRecipeTile } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import type { ShownCard } from "./recipes-groups.ts";
 
@@ -34,26 +33,28 @@ const BAR_TONE: Readonly<Record<MarginStateShown, MarginBarTone>> = {
 
 /**
  * The bar of a rate the core drew, with the tick of the target when the channel has one, on the
- * scale of Prune A's tile; none for a rate it did not draw.
+ * scale of Prune A's tile, saying on hover and to assistive technology what the core says of the
+ * margin; none for a rate it did not draw.
  */
-function useBarOf(
-  rate: ShownRateOfATile | null | undefined,
-  targetSaid: string | null,
-): ReactElement | undefined {
-  const { t } = useTranslation();
-  if (rate === null || rate === undefined || rate.rateDrawn === null) {
+function barOf(tile: ShownRecipeTile | null): ReactElement | undefined {
+  const rate = tile?.rate;
+  const said = tile?.marginSaid;
+  if (
+    rate === null ||
+    rate === undefined ||
+    rate.rateDrawn === null ||
+    said === null ||
+    said === undefined
+  ) {
     return undefined;
   }
-  const label =
-    targetSaid === null
-      ? t("recipes.list.bar", { rate: rate.rateShown })
-      : t("recipes.list.barWithTarget", { rate: rate.rateShown, target: targetSaid });
   return (
     <MarginBar
       drawn={rate.rateDrawn}
       tone={BAR_TONE[rate.state]}
-      label={label}
+      label={said}
       scale={MarginBarScale.Seventy}
+      isToldOnHover
       {...(rate.targetDrawn === null ? {} : { target: rate.targetDrawn })}
     />
   );
@@ -62,23 +63,21 @@ function useBarOf(
 /**
  * The card of a recipe, which opens its page: its own icon in the hue of its category, its name,
  * its batch and its tile on the channel shown, as the core writes it (CPT-14.4): its cost per unit,
- * its rate in the tone of its state and its bar against the target, or "incomplet" and what the
- * cost misses, "Pas vendue ici", "Sur aucun canal", a base its cost per kilogram or litre alone.
- * A right click opens its menu (`onContextMenu`).
+ * its selling price when it is sold there, its rate in the tone of its state and its bar against
+ * the target, told on hover, or "incomplet" and what the cost misses, "Pas vendue ici", "Sur aucun
+ * canal", a base its cost per kilogram or litre alone. A right click opens its menu
+ * (`onContextMenu`).
  */
 export function RecipeCardLink({
   onContextMenu,
-  targetSaid,
   ...card
 }: ShownCard & {
   readonly onContextMenu: (event: MouseEvent) => void;
-  /** The target of the channel shown, as the bar says it: "objectif 40 %". */
-  readonly targetSaid: string | null;
 }): ReactElement {
   const { recipe, colour } = card;
   const { tile } = recipe;
   const rate = tile?.rate;
-  const bar = useBarOf(rate, targetSaid);
+  const bar = barOf(tile);
   return (
     <RecipeCard
       colour={colour}
@@ -87,6 +86,9 @@ export function RecipeCardLink({
       batch={recipe.batchShown}
       cost={tile?.amountShown ?? ""}
       per={tile?.perShown ?? ""}
+      {...(tile?.soldAtShown === null || tile?.soldAtShown === undefined
+        ? {}
+        : { sold: tile.soldAtShown })}
       {...(rate === null || rate === undefined
         ? {}
         : { rate: rate.rateShown, rateTone: RATE_TONE[rate.state] })}

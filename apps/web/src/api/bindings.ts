@@ -154,7 +154,7 @@ export const commands = {
 	openComponentMenu: (menu: ComponentMenu, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_component_menu", { menu }, options)),
 	/**  Whether the figures count labour, and the channel last chosen. */
 	readStationPreferences: (options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("read_station_preferences", undefined, options)),
-	/**  Keeps whether the figures count labour. */
+	/**  Keeps whether the figures count labour, chosen in Réglages, and tells the main window. */
 	chooseLabour: (labour: Labour, options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("choose_labour", { labour }, options)),
 	/**  Keeps the channel chosen. */
 	chooseChannel: (channelId: string, options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("choose_channel", { channelId }, options)),
@@ -724,14 +724,10 @@ export type ChannelCreation = {
 	name: string,
 };
 
-/**
- *  A channel the list of recipes can be shown on: its name and its target as the bar of a tile
- *  says it (`objectif 40 %`), `null` until typed.
- */
+/**  A channel the list of recipes can be shown on, by its name. */
 export type ChannelOfTheList = {
 	id: string,
 	name: string,
-	targetSaid: string | null,
 };
 
 /**
@@ -3045,7 +3041,12 @@ export type ShownRecipeSheet = {
  *  sold, `incomplet` for an incomplete cost wherever it is, none otherwise, its foot (`Pas vendue
  *  ici`, `Sur aucun canal` on a station without a channel, `La TVA manque`, `Au moins : Purée de
  *  framboise, aucune offre`) and whether it warns, and whether it is among those to look at (under
- *  the target, incomplete, or without a VAT rate), which come first.
+ *  the target, incomplete, or without a VAT rate), which come first. A recipe sold also has its
+ *  selling price as typed on the channel (`Vendue 6,90 € TTC`, `Vendue 6,90 €` at a venue not
+ *  subject to VAT), and what its bar says, on two lines: the price, the channel, the full cost and
+ *  the margin (`Vendue 6,90 € TTC sur Salon de thé, coût complet 3,74 €, marge 2,53 €`), then the
+ *  rate, the target and where it stands (`Taux de marque 40,3 %, objectif 40 % : objectif
+ *  atteint`); both are `null` for a recipe not sold there.
  */
 export type ShownRecipeTile = {
 	recipeId: string,
@@ -3055,6 +3056,8 @@ export type ShownRecipeTile = {
 	perShown: string,
 	unitShown: string,
 	isIncomplete: boolean,
+	soldAtShown: string | null,
+	marginSaid: string | null,
 	rate: ShownRateOfATile | null,
 	footShown: string | null,
 	isFootAWarning: boolean,

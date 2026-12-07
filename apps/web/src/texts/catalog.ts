@@ -84,9 +84,6 @@ export const catalog = {
       // The pop-up of the channel the margins are on, and its name for assistive technology.
       marginOn: "Marge sur",
       marginOnChannel: "Marge sur {{name}}",
-      // The bar of a rate on a tile, the target of the channel as the core says it.
-      bar: "Taux de marque {{rate}}",
-      barWithTarget: "Taux de marque {{rate}}, {{target}}",
       // The table under the cards of a category whose recipes all yield one cup (CPT-14.14).
       cups: {
         title: "Ce qu'il y a dans une tasse",

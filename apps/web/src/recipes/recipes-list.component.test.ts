@@ -457,12 +457,28 @@ function answerTheTiles(
   });
 }
 
+/** What the bar of the tart says on Salon de thé, as the core writes it, line by line. */
+const TART_TOLD_ON_THE_TEA_ROOM = [
+  "Vendue 6,90\u00a0€ TTC sur Salon de thé, coût complet 3,74\u00a0€, marge 2,53\u00a0€",
+  "Taux de marque 40,3\u00a0%, objectif 40\u00a0%\u202f: objectif atteint",
+] as const;
+
+/**
+ * The accessible name of a text, matched whole: assistive technology reads a line break and the
+ * spaces that never break as plain spaces.
+ */
+const nameOf = (text: string): RegExp =>
+  new RegExp(
+    `^${text.replaceAll(/[.*+?^${}()|[\]\\/]/gu, "\\$&").replaceAll(/\s/gu, "\\s")}$`,
+    "u",
+  );
+
 /** The card of a recipe, wherever it shows, by its name. */
 const cardOf = (page: Page, title: string, name: string) =>
   cardsOf(page, title).filter({ hasText: name });
 const channelPopUp = (page: Page) => page.getByRole("button", { name: /^Marge sur /u });
 
-test("CPT-14.4 AC1: on Salon de thé, À regarder comes first with the paris-brest and the entremets, also in their categories, the tart reads 3,74 € and 40,3 % in green with its bar past the tick, and the sidebar counts 2", async ({
+test("CPT-14.4 AC1: on Salon de thé, À regarder comes first with the paris-brest and the entremets, also in their categories, the tart reads 3,74 €, Vendue 6,90 € TTC and 40,3 % in green with its bar past the tick, told on hover, and the sidebar counts 2", async ({
   page,
 }) => {
   answerTheTiles(page, TILES_ON_THE_TEA_ROOM, SIDEBAR_ON_THE_TEA_ROOM);
@@ -481,7 +497,7 @@ test("CPT-14.4 AC1: on Salon de thé, À regarder comes first with the paris-bre
   ]);
   await expect(headerOf(page, "À regarder")).toHaveText("À regarder2 recettes");
   await expect(cardsOf(page, "À regarder")).toHaveText([
-    /^Paris-brest individuel10 pièces31,2\u00a0%2,88\u00a0€\/ pièce$/u,
+    /^Paris-brest individuel10 pièces31,2\u00a0%2,88\u00a0€\/ pièceVendue 4,60\u00a0€ TTC$/u,
     /^Entremets framboise pistache2 entremetsincomplet16,65\u00a0€\/ pièceAu moins : Purée de framboise, aucune offre$/u,
   ]);
   await expect(cardOf(page, "Choux", "Paris-brest")).toHaveCount(1);
@@ -489,11 +505,16 @@ test("CPT-14.4 AC1: on Salon de thé, À regarder comes first with the paris-bre
 
   const tart = cardOf(page, "Tartes et flans", "Tartelette");
   await expect(tart).toHaveText(
-    /^Tartelette citron meringuée12 pièces40,3\u00a0%3,74\u00a0€\/ pièce$/u,
+    /^Tartelette citron meringuée12 pièces40,3\u00a0%3,74\u00a0€\/ pièceVendue 6,90\u00a0€ TTC$/u,
   );
   await expect(tart.getByText("40,3\u00a0%")).toHaveAttribute("data-tone", "good");
-  const bar = tart.getByRole("img", { name: "Taux de marque 40,3\u00a0%, objectif 40\u00a0%" });
+  // The bar says what the core writes of the margin, on two lines, to assistive technology and
+  // in the tooltip of the system on hover.
+  const told = TART_TOLD_ON_THE_TEA_ROOM.join("\n");
+  const bar = tart.getByRole("img", { name: nameOf(told) });
   await expect(bar).toHaveAttribute("data-tone", "good");
+  await expect(bar).toHaveAttribute("aria-label", told);
+  await expect(tart.locator(".ui-margin-bar-holder")).toHaveAttribute("title", told);
   // The rate the core draws, 40.31, past the tick of the target it draws, 40.
   const filled = await bar.locator("rect").boundingBox();
   const tick = await tart.locator(".ui-margin-bar-target line").boundingBox();
@@ -544,11 +565,16 @@ test("CPT-14.4 AC2: Marge sur set to Marché, the tiles, the group, its count an
   ]);
   const tart = cardOf(page, "Tartes et flans", "Tartelette");
   await expect(tart).toHaveText(
-    /^Tartelette citron meringuée12 pièces11,9\u00a0%4,17\u00a0€\/ pièce$/u,
+    /^Tartelette citron meringuée12 pièces11,9\u00a0%4,17\u00a0€\/ pièceVendue 5,00\u00a0€ TTC$/u,
   );
   await expect(tart.getByText("11,9\u00a0%")).toHaveAttribute("data-tone", "bad");
   await expect(
-    tart.getByRole("img", { name: "Taux de marque 11,9\u00a0%, objectif 35\u00a0%" }),
+    tart.getByRole("img", {
+      name: nameOf(
+        "Vendue 5,00\u00a0€ TTC sur Marché, coût complet 4,17\u00a0€, marge 0,57\u00a0€\n" +
+          "Taux de marque 11,9\u00a0%, objectif 35\u00a0%\u202f: sous l'objectif",
+      ),
+    }),
   ).toHaveAttribute("data-tone", "bad");
   const parisBrest = cardOf(page, "Choux", "Paris-brest");
   await expect(parisBrest).toHaveText(
@@ -582,7 +608,7 @@ test("CPT-14.4 AC3: labour left out in Réglages on Salon de thé, the costs, th
 
   await expect(page.getByText("10 recettes, 1 à regarder sur Salon de thé")).toBeVisible();
   await expect(cardOf(page, "Tartes et flans", "Tartelette")).toHaveText(
-    /^Tartelette citron meringuée12 pièces72,2\u00a0%1,74\u00a0€\/ pièce$/u,
+    /^Tartelette citron meringuée12 pièces72,2\u00a0%1,74\u00a0€\/ pièceVendue 6,90\u00a0€ TTC$/u,
   );
   await expect(cardsOf(page, "À regarder")).toHaveText([/^Entremets framboise pistache/u]);
   await expect(entry(page, "À regarder")).toHaveText("À regarder1");
@@ -693,10 +719,10 @@ test("CPT-14.14 AC2: Boissons chosen, the toolbar names it with its four cups, e
   const cards = cardsOf(page, "Boissons");
   await expect(cards).toHaveText(
     [
-      /^Café crème1 tasse73,4 %0,85 €\/ pièce$/u,
-      /^Chocolat chaud1 tasse57,3 %1,63 €\/ pièce$/u,
-      /^Matcha latte1 tasse64,8 %1,60 €\/ pièce$/u,
-      /^Thé vert sencha1 tasse83,9 %0,66 €\/ pièce$/u,
+      /^Café crème1 tasse73,4 %0,85 €\/ pièceVendue 3,50 € TTC$/u,
+      /^Chocolat chaud1 tasse57,3 %1,63 €\/ pièceVendue 4,20 € TTC$/u,
+      /^Matcha latte1 tasse64,8 %1,60 €\/ pièceVendue 5,00 € TTC$/u,
+      /^Thé vert sencha1 tasse83,9 %0,66 €\/ pièceVendue 4,50 € TTC$/u,
     ].map((pattern) => new RegExp(written(pattern.source), "u")),
   );
   await expect(cupsTable(page).locator("thead th")).toHaveText([

@@ -1657,3 +1657,12 @@ Decided by Bram on 2026-12-07, in the acceptance of 0.2.0-rc.1: whether the cost
 - Kept: what says a figure is without labour, "sans main d'oeuvre" in the subtitles and "hors du coût" on the line of labour of the breakdown.
 - The switch applies at once: the shell tells the main window, which reads the preferences again and its costs with them.
 - No mockup of its own: the row follows the switches of Réglages ("Vérifier automatiquement", "Lecture par IA").
+
+### The selling price on the tile, the bar told on hover
+
+Decided by Bram on 2026-12-07, in the acceptance of 0.2.0-rc.1 ("on voit X % mais on a que le coût pièce et pas le prix de vente"): the tile of a recipe sold on the channel shown gave its full cost per piece and its margin rate, and a bar that said nothing of what it showed, but not the price the rate comes from.
+
+- The tile of a recipe sold says its selling price as typed on the channel, under its cost: "Vendue 6,90 € TTC", "Vendue 6,90 €" at a venue not subject to VAT. A recipe not sold there, at a station without a channel, or a base, has none.
+- The bar stays. Hovering it shows, in the tooltip of the system, what it says to assistive technology, on two lines: the price, the channel, the full cost and the margin ("Vendue 6,90 € TTC sur Salon de thé, coût complet 3,74 €, marge 2,53 €"), then the rate, the target and where the rate stands ("Taux de marque 40,3 %, objectif 40 % : objectif atteint"; "sous l'objectif", "coût incomplet", "pas d'objectif sur ce canal"; without a VAT rate, "Taux de marque inconnu : la TVA manque").
+- The core writes both on the tile (`soldAtShown`, `marginSaid`), as every word and figure of the tile. The target of the channel the list sent for the bar (`targetSaid` of `ChannelOfTheList`) goes, and the two texts of the bar leave the catalog.
+- No mockup of M2 draws them: the gap is G-rc1-1 of the gaps of M2.

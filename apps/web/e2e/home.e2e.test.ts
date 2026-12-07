@@ -101,14 +101,14 @@ onTheExampleData(
     ]);
     const toLookAt = page.getByRole("list", { name: "À regarder", exact: true });
     await expect(toLookAt.getByRole("link")).toHaveText([
-      /^Paris-brest individuel10 pièces31,2\s%2,88\s€\/ pièce$/u,
+      /^Paris-brest individuel10 pièces31,2\s%2,88\s€\/ pièceVendue 4,60\s€ TTC$/u,
       /^Entremets framboise pistache2 entremetsincomplet16,65\s€\/ pièceAu moins : Purée de framboise, aucune offre$/u,
     ]);
     await expect(
       page
         .getByRole("list", { name: "Tartes et flans", exact: true })
         .getByRole("link", { name: /^Tartelette/u }),
-    ).toHaveText(/^Tartelette citron meringuée12 pièces40,3\s%3,74\s€\/ pièce$/u);
+    ).toHaveText(/^Tartelette citron meringuée12 pièces40,3\s%3,74\s€\/ pièceVendue 6,90\s€ TTC$/u);
     await expect(
       page.getByRole("list", { name: "Bases", exact: true }).getByRole("link"),
     ).toHaveCount(4);

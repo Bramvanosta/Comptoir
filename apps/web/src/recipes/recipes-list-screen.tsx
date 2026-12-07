@@ -129,12 +129,9 @@ function NewRecipeButton({ creation }: { readonly creation: Creation }): ReactEl
  */
 function RecipesGroup({
   section,
-  targetSaid,
   menuOf,
 }: {
   readonly section: RecipesSection;
-  /** The target of the channel shown, as the bar of a tile says it. */
-  readonly targetSaid: string | null;
   readonly menuOf: (card: CardClicked) => (event: MouseEvent) => void;
 }): ReactElement {
   return (
@@ -149,7 +146,6 @@ function RecipesGroup({
           <RecipeCardLink
             key={card.recipe.id}
             {...card}
-            targetSaid={targetSaid}
             onContextMenu={menuOf({
               id: card.recipe.id,
               name: card.recipe.name,
@@ -377,12 +373,7 @@ function ListedRecipes({
           )}
           {listed.channel === null ? <NoChannelYet /> : null}
           {sections.map((section) => (
-            <RecipesGroup
-              key={section.key}
-              section={section}
-              targetSaid={listed.channel?.targetSaid ?? null}
-              menuOf={menuOf}
-            />
+            <RecipesGroup key={section.key} section={section} menuOf={menuOf} />
           ))}
           <CupsOfTheCategory listed={listed} />
         </>

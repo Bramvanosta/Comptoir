@@ -144,6 +144,17 @@
   color: var(--muted);
 }
 
+/* The selling price of a recipe sold, a caption under its cost. */
+.ui-card-sold {
+  margin-top: var(--space-4);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .ui-card-foot {
   min-height: 16px;
   margin-top: var(--space-12);
