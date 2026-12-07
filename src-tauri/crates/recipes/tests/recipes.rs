@@ -11,8 +11,8 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, These
 use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, FieldChange, ObjectChange};
 use comptoir_kernel::{Quantity, Refusal, Unit};
 use comptoir_recipes::testing::{
-    InMemoryIngredients, InMemoryRecipes, RecipeBuilder, a_component, a_recipe, a_step,
-    an_ingredient_article,
+    InMemoryAppliances, InMemoryIngredients, InMemoryRecipes, RecipeBuilder, a_component, a_recipe,
+    a_step, an_ingredient_article,
 };
 use comptoir_recipes::{
     AddComponentOutcome, AddComponentPorts, AddComponentRequest, Article, ArticleId, ArticleType,
@@ -290,6 +290,7 @@ impl Given {
         let ports = ReadRecipePorts {
             recipes: &self.unit,
             ingredients: &self.ingredients,
+            appliances: &InMemoryAppliances::default(),
         };
         at_once(read_recipe(ports, id)).unwrap_or_else(|e| panic!("the read: {e}"))
     }
@@ -452,6 +453,7 @@ fn cpt_07_1_ac1_creates_a_recipe_with_a_name_and_a_yield_of_8_parts_which_exists
             r#yield: created.r#yield().clone(),
             components: vec![],
             steps: vec![],
+            appliances: vec![],
             category_id: None,
             icon: created.icon(),
         })
@@ -886,6 +888,7 @@ fn reads_a_recipe_with_its_components_in_their_order_each_with_the_identifier_th
                 ),
             ],
             steps: vec![],
+            appliances: vec![],
             category_id: None,
         })
     );

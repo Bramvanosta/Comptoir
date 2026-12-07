@@ -1,8 +1,12 @@
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
 use comptoir_kernel::Refusal;
 
+use super::appliance_ports::Appliances;
 use super::recipe_ports::RecipeRepository;
-use super::recipe_writes::{step_changed, unknown_recipe_message, unknown_step_message};
+use super::recipe_writes::{
+    step_changed, unknown_appliance_message, unknown_recipe_message, unknown_step_message,
+};
+use super::step_appliances::with_its_appliance_found;
 use crate::domain::recipe::{RecipeId, StepChanged, StepChangedOutcome};
 use crate::domain::step::{
     ApplianceField, StepChange, StepChanging, StepField, StepId, StepOutcome, TimeField,
@@ -20,6 +24,8 @@ pub enum ChangeStepOutcome {
     /// `incomplete_appliance`: an appliance without its time or a time without its appliance,
     /// about the one that is missing.
     IncompleteAppliance { field: ApplianceField },
+    /// `unknown_appliance`, about the appliance: no appliance of the venue has the identifier.
+    UnknownAppliance,
     /// `unknown_recipe`: no recipe has the identifier.
     UnknownRecipe,
     /// `unknown_step`: the recipe has no step with the identifier, one of another recipe
@@ -35,6 +41,7 @@ impl ChangeStepOutcome {
             Self::InvalidTime { field } => Some(field.into()),
             Self::InvalidAppliance => Some(StepField::Appliance),
             Self::IncompleteAppliance { field } => Some(field.into()),
+            Self::UnknownAppliance => Some(StepField::Appliance),
             Self::UnknownRecipe | Self::UnknownStep => None,
         }
     }
@@ -51,9 +58,11 @@ impl From<StepOutcome> for ChangeStepOutcome {
     }
 }
 
-/// What changing a step goes through: the write unit.
-pub struct ChangeStepPorts<'a, U> {
+/// What changing a step goes through: the write unit, and the appliances of the venue read inside
+/// it.
+pub struct ChangeStepPorts<'a, U, A> {
     pub writes: &'a U,
+    pub appliances: &'a A,
 }
 
 /// The step a person changes, what changes of it, and who changes it, as the change journal names
@@ -74,29 +83,39 @@ type Changing = Result<StepChanging, Refusal<ChangeStepOutcome>>;
 /// The unit reads the recipe for a change first, so that two changes of one step follow each other
 /// and each journals the true value before. A step of another recipe is unknown under this one. A
 /// change that gives every field the value it had keeps nothing and records nothing. It answers
-/// the step as it is kept now, with the fields whose value differs.
-pub async fn change_step<U>(
-    ports: ChangeStepPorts<'_, U>,
+/// the step as it is kept now, with the fields whose value differs. A change that gives the
+/// appliance looks it up as an addition does: a name that matches an appliance of the venue is
+/// that appliance, an identifier the port does not know is refused; a change that does not give
+/// it leaves the appliance as it is held.
+pub async fn change_step<U, A>(
+    ports: ChangeStepPorts<'_, U, A>,
     request: ChangeStepRequest,
 ) -> Result<Changing, WriteFailure<U::Error>>
 where
     U: WriteUnit,
     U::Stores: RecipeRepository<Error = U::Error>,
+    A: Appliances<U::Stores, Error = U::Error>,
 {
     let actor = request.actor.clone();
+    let appliances = ports.appliances;
     let work = async |stores: &mut U::Stores, entries: &mut Entries| {
-        change_with_its_entry(stores, entries, &request).await
+        change_with_its_entry(stores, entries, appliances, &request).await
     };
     ports.writes.run(&actor, work).await
 }
 
 /// The work of the unit: reads the recipe for a change, changes the step unless it is refused, and
 /// records the fields that differ.
-async fn change_with_its_entry<S: RecipeRepository>(
+async fn change_with_its_entry<S, A>(
     stores: &mut S,
     entries: &mut Entries,
+    appliances: &A,
     request: &ChangeStepRequest,
-) -> Result<Outcome<Changing>, S::Error> {
+) -> Result<Outcome<Changing>, S::Error>
+where
+    S: RecipeRepository,
+    A: Appliances<S, Error = S::Error>,
+{
     let ChangeStepRequest {
         recipe_id,
         step_id,
@@ -110,12 +129,22 @@ async fn change_with_its_entry<S: RecipeRepository>(
     };
     let StepChanged {
         before,
-        after,
-        changed_fields,
+        mut after,
+        mut changed_fields,
     } = match recipe.change_step(step_id, change) {
         Ok(changed) => changed,
         Err(refusal) => return Ok(refusal_of(refusal, step_id)),
     };
+    if change.appliance.is_some() || change.appliance_id.is_some() {
+        after = match with_its_appliance_found(stores, appliances, after).await? {
+            Ok(found) => found,
+            Err(id) => {
+                let message = unknown_appliance_message(id);
+                return Ok(refused(ChangeStepOutcome::UnknownAppliance, message));
+            }
+        };
+        changed_fields = before.fields_that_differ_in(&after);
+    }
     if !changed_fields.is_empty() {
         stores.replace_step(recipe_id, &after).await?;
         entries.record(step_changed(recipe_id, &before, &after, &changed_fields));

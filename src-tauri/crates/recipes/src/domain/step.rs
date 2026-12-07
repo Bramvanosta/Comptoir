@@ -2,6 +2,8 @@ use comptoir_kernel::{
     Duration, MAXIMUM_NAME_LENGTH, Name, Refusal, optional_line_of, optional_text_of,
 };
 
+use super::appliance::{Appliance, ApplianceId};
+
 identifier!(
     /// The identifier of a step, made by the core (UUID v7).
     StepId
@@ -74,7 +76,8 @@ pub enum StepOutcome {
     InvalidText,
     /// `invalid_time`: a time that is not a whole number of minutes from 1 to 30 days.
     InvalidTime { field: TimeField },
-    /// `invalid_appliance`, about the name of the appliance.
+    /// `invalid_appliance`, about the appliance: a name that is not one line as a name is, or a
+    /// name given with an appliance of the venue.
     InvalidAppliance,
     /// `incomplete_appliance`: an appliance without its time or a time without its appliance,
     /// about the one that is missing.
@@ -100,8 +103,13 @@ pub struct StepContent {
     pub text: String,
     /// The time of hands on the product, in minutes.
     pub working_time: Option<i64>,
-    /// The name of the appliance the step uses, such as "Four ventilé", given with its time.
+    /// The name of the appliance the step uses, such as "Four ventilé", given with its time: the
+    /// use case links it to the appliance of the venue it matches, or it stays a name without an
+    /// appliance.
     pub appliance: Option<String>,
+    /// The appliance of the venue the step uses, by its identifier, given with its time, in the
+    /// place of a name: never both.
+    pub appliance_id: Option<ApplianceId>,
     /// The time of the appliance, in minutes, given with the appliance.
     pub appliance_time: Option<i64>,
     /// The time without work nor appliance, in minutes.
@@ -119,31 +127,77 @@ pub struct StepDescription {
 
 /// What a person changes of a step: only the fields given (`Some`) change. A time or an appliance
 /// given as `Some(None)` is removed; an appliance is removed by giving it and its time both as
-/// `Some(None)`, and one of the two given as `Some(None)` alone is refused.
+/// `Some(None)`, and one of the two given as `Some(None)` alone is refused. The appliance is given
+/// by its name (`appliance`) or by its identifier (`appliance_id`): either given replaces the
+/// appliance the step had, whichever way it was held.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StepChange {
     pub text: Option<String>,
     pub working_time: Option<Option<i64>>,
     pub appliance: Option<Option<String>>,
+    pub appliance_id: Option<Option<ApplianceId>>,
     pub appliance_time: Option<Option<i64>>,
     pub resting_time: Option<Option<i64>>,
 }
 
-/// The appliance a step uses, by its name as it is written, with the time it is used for.
-/// Equal to another when its name is, as written, and its time.
+/// What the appliance of a step is: an appliance of the venue, held by its identifier and read by
+/// its name of today through the port of the appliances, or a name that matches none, kept as it
+/// is written (a name without an appliance), which makes its recipe incomplete. Equal to another
+/// when it is the same appliance, or the same name as written.
 #[derive(Debug, Clone)]
-pub struct StepAppliance {
-    pub name: Name,
-    pub time: Duration,
+pub enum ApplianceOfAStep {
+    Appliance(ApplianceId),
+    NameWithoutAnAppliance(Name),
 }
 
-impl PartialEq for StepAppliance {
+impl PartialEq for ApplianceOfAStep {
     fn eq(&self, other: &Self) -> bool {
-        self.name.value() == other.name.value() && self.time == other.time
+        match (self, other) {
+            (Self::Appliance(first), Self::Appliance(second)) => first == second,
+            (Self::NameWithoutAnAppliance(first), Self::NameWithoutAnAppliance(second)) => {
+                first.value() == second.value()
+            }
+            _ => false,
+        }
     }
 }
 
-impl Eq for StepAppliance {}
+impl Eq for ApplianceOfAStep {}
+
+impl ApplianceOfAStep {
+    /// The appliance of the venue, by its identifier; none for a name without an appliance.
+    pub fn appliance_id(&self) -> Option<ApplianceId> {
+        match self {
+            Self::Appliance(id) => Some(*id),
+            Self::NameWithoutAnAppliance(_) => None,
+        }
+    }
+
+    /// The name a step shows: the name the appliance has now, among the appliances read with the
+    /// step, or the name without an appliance as it is written.
+    ///
+    /// # Panics
+    ///
+    /// When the appliance is not among those read: the port of the appliances answers every
+    /// identifier asked or fails, so only a fault of an adapter meets it.
+    pub fn name_among<'a>(&'a self, appliances: &'a [Appliance]) -> &'a Name {
+        match self {
+            Self::Appliance(id) => appliances
+                .iter()
+                .find(|appliance| appliance.id == *id)
+                .map(|appliance| &appliance.name)
+                .unwrap_or_else(|| panic!("the port of the appliances answered no appliance {id}")),
+            Self::NameWithoutAnAppliance(name) => name,
+        }
+    }
+}
+
+/// The appliance a step uses, with the time it is used for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepAppliance {
+    pub appliance: ApplianceOfAStep,
+    pub time: Duration,
+}
 
 /// A step once changed, with the fields whose value differs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -218,13 +272,27 @@ fn appliance_name_of(text: Option<&str>) -> Result<Option<Name>, Refusal<StepOut
     }))
 }
 
-/// The appliance of a step with its time, none without either, or the refusal of the name, of
-/// the time, then of one given without the other, which names the one missing.
+/// The appliance of a step with its time, none without either, or the refusal of the name, of a
+/// name given with an appliance of the venue, of the time, then of one given without the other,
+/// which names the one missing.
 fn appliance_of(content: &StepContent) -> Result<Option<StepAppliance>, Refusal<StepOutcome>> {
     let name = appliance_name_of(content.appliance.as_deref())?;
+    let appliance = match (name, content.appliance_id) {
+        (Some(_), Some(_)) => {
+            return Err(refused(
+                StepOutcome::InvalidAppliance,
+                format!(
+                    "{SAID_OF_THE_APPLIANCE} is an appliance of the venue or a name, never both"
+                ),
+            ));
+        }
+        (Some(name), None) => Some(ApplianceOfAStep::NameWithoutAnAppliance(name)),
+        (None, Some(id)) => Some(ApplianceOfAStep::Appliance(id)),
+        (None, None) => None,
+    };
     let time = time_of(content.appliance_time, TimeField::ApplianceTime)?;
-    match (name, time) {
-        (Some(name), Some(time)) => Ok(Some(StepAppliance { name, time })),
+    match (appliance, time) {
+        (Some(appliance), Some(time)) => Ok(Some(StepAppliance { appliance, time })),
         (None, None) => Ok(None),
         (Some(_), None) => Err(refused(
             StepOutcome::IncompleteAppliance {
@@ -249,10 +317,10 @@ fn minutes_of(time: Duration) -> i64 {
 /// One step of the method of a recipe: a text, which may hold several lines, and three times, each
 /// optional (Q-304): the working time, the time of an appliance with the name of that appliance,
 /// the one never without the other, and the resting time. A time is a whole number of minutes,
-/// from 1 to 30 days. The appliance is a free name here, one line as a name is. Its position among
-/// the steps of its recipe is given by the recipe, which alone holds their order. Never changed: a
-/// change gives another step. Equal to another when every field is, the name of its appliance
-/// compared as written.
+/// from 1 to 30 days. The appliance is an appliance of the venue, by its identifier, or a name
+/// without an appliance, one line as a name is. Its position among the steps of its recipe is
+/// given by the recipe, which alone holds their order. Never changed: a change gives another step.
+/// Equal to another when every field is, a name without an appliance compared as written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Step {
     id: StepId,
@@ -322,15 +390,46 @@ impl Step {
         }
     }
 
-    /// What a person wrote of this step, each time in minutes.
+    /// This step using the appliance of the venue in the place of the appliance it had, its time
+    /// kept; the same step when it has no appliance.
+    pub(crate) fn using(&self, id: ApplianceId) -> Self {
+        let appliance = self.appliance.as_ref().map(|appliance| StepAppliance {
+            appliance: ApplianceOfAStep::Appliance(id),
+            time: appliance.time,
+        });
+        Self {
+            appliance,
+            ..self.clone()
+        }
+    }
+
+    /// The name without an appliance this step holds; none when it uses an appliance of the
+    /// venue or none.
+    pub fn name_without_an_appliance(&self) -> Option<&Name> {
+        match self
+            .appliance
+            .as_ref()
+            .map(|appliance| &appliance.appliance)
+        {
+            Some(ApplianceOfAStep::NameWithoutAnAppliance(name)) => Some(name),
+            _ => None,
+        }
+    }
+
+    /// What a person wrote of this step, each time in minutes, its appliance by its identifier or
+    /// by its name without an appliance.
     pub fn content(&self) -> StepContent {
+        let appliance = self
+            .appliance
+            .as_ref()
+            .map(|appliance| &appliance.appliance);
         StepContent {
             text: self.text.clone(),
             working_time: self.working_time.map(minutes_of),
             appliance: self
-                .appliance
-                .as_ref()
-                .map(|appliance| appliance.name.value().to_string()),
+                .name_without_an_appliance()
+                .map(|name| name.value().to_string()),
+            appliance_id: appliance.and_then(ApplianceOfAStep::appliance_id),
             appliance_time: self
                 .appliance
                 .as_ref()
@@ -343,37 +442,53 @@ impl Step {
     /// given has the value it had, and the step is then equal to this one. Its position stays.
     pub fn changed_by(&self, change: &StepChange) -> Result<StepChanging, Refusal<StepOutcome>> {
         let content = self.content();
+        let (appliance, appliance_id) =
+            if change.appliance.is_some() || change.appliance_id.is_some() {
+                (
+                    change.appliance.clone().flatten(),
+                    change.appliance_id.flatten(),
+                )
+            } else {
+                (content.appliance, content.appliance_id)
+            };
         let step = Self::define(&StepDescription {
             id: self.id,
             content: StepContent {
                 text: change.text.clone().unwrap_or(content.text),
                 working_time: change.working_time.unwrap_or(content.working_time),
-                appliance: change.appliance.clone().unwrap_or(content.appliance),
+                appliance,
+                appliance_id,
                 appliance_time: change.appliance_time.unwrap_or(content.appliance_time),
                 resting_time: change.resting_time.unwrap_or(content.resting_time),
             },
             position: self.position,
         })?;
-        let changed_fields: Vec<StepField> = [
-            (self.text != step.text).then_some(StepField::Text),
-            (self.working_time != step.working_time).then_some(StepField::WorkingTime),
-            (self.appliance_name() != step.appliance_name()).then_some(StepField::Appliance),
-            (self.appliance_time() != step.appliance_time()).then_some(StepField::ApplianceTime),
-            (self.resting_time != step.resting_time).then_some(StepField::RestingTime),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
+        let changed_fields = self.fields_that_differ_in(&step);
         Ok(StepChanging {
             step,
             changed_fields,
         })
     }
 
-    fn appliance_name(&self) -> Option<&str> {
+    /// The fields a person sets whose value differs in another step, in the order a change judges
+    /// them: the appliance differs when it is another appliance, or another name as written.
+    pub(crate) fn fields_that_differ_in(&self, step: &Self) -> Vec<StepField> {
+        [
+            (self.text != step.text).then_some(StepField::Text),
+            (self.working_time != step.working_time).then_some(StepField::WorkingTime),
+            (self.appliance_held() != step.appliance_held()).then_some(StepField::Appliance),
+            (self.appliance_time() != step.appliance_time()).then_some(StepField::ApplianceTime),
+            (self.resting_time != step.resting_time).then_some(StepField::RestingTime),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
+    fn appliance_held(&self) -> Option<&ApplianceOfAStep> {
         self.appliance
             .as_ref()
-            .map(|appliance| appliance.name.value())
+            .map(|appliance| &appliance.appliance)
     }
 
     fn appliance_time(&self) -> Option<Duration> {

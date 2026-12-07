@@ -1,6 +1,7 @@
 use comptoir_kernel::Name;
 
 use super::ingredient_ports::Ingredient;
+use crate::domain::appliance::Appliance;
 use crate::domain::category::{CategoryIcon, CategoryId};
 use crate::domain::component::Component;
 use crate::domain::recipe::{NestedRecipe, RecipeId};
@@ -40,7 +41,8 @@ impl ComponentRead {
 
 /// A recipe as it is read alone: its name, its yield, its category, its components in their
 /// order, each with its ingredient or with the recipe it nests, which is not read further, and its
-/// steps in their order. Equal to another when every field is, its name compared as written.
+/// steps in their order, with the appliances of the venue they use. Equal to another when every
+/// field is, its name compared as written, its appliances in any order.
 #[derive(Debug, Clone)]
 pub struct RecipeWithComponents {
     pub id: RecipeId,
@@ -52,6 +54,9 @@ pub struct RecipeWithComponents {
     pub icon: CategoryIcon,
     pub components: Vec<ComponentRead>,
     pub steps: Vec<Step>,
+    /// The appliances of the venue its steps use, each once with its name now, in no order that
+    /// is promised: what names them (`ApplianceOfAStep::name_among`, `step_totals_of`).
+    pub appliances: Vec<Appliance>,
 }
 
 impl PartialEq for RecipeWithComponents {
@@ -63,6 +68,11 @@ impl PartialEq for RecipeWithComponents {
             && self.icon == other.icon
             && self.components == other.components
             && self.steps == other.steps
+            && self.appliances.len() == other.appliances.len()
+            && self
+                .appliances
+                .iter()
+                .all(|appliance| other.appliances.contains(appliance))
     }
 }
 

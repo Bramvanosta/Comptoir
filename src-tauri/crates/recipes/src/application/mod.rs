@@ -1,6 +1,7 @@
 pub mod add_component;
 pub mod add_nested_recipe;
 pub mod add_step;
+pub mod appliance_ports;
 pub mod category_ports;
 pub mod category_writes;
 pub mod change_category;
@@ -24,3 +25,4 @@ pub mod recipe_writes;
 pub mod remove_component;
 pub mod remove_step;
 pub mod sheet_reading;
+pub mod step_appliances;

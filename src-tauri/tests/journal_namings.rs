@@ -41,7 +41,7 @@ use comptoir_purchasing::{
     SupplierChange, add_offer, add_purchase_price, change_article, change_supplier, create_article,
     create_supplier, create_variants,
 };
-use comptoir_recipes::testing::{InMemoryIngredients, InMemoryRecipes};
+use comptoir_recipes::testing::{InMemoryAppliances, InMemoryIngredients, InMemoryRecipes};
 use comptoir_recipes::{
     AddComponentPorts, AddComponentRequest, AddNestedRecipePorts, AddNestedRecipeRequest,
     AddStepPorts, AddStepRequest, CategoryChange, ChangeCategoryPorts, ChangeCategoryRequest,
@@ -202,6 +202,7 @@ fn ac3_names_a_category_by_its_name_then_a_component_made_of_a_nested_recipe_by_
         AddStepPorts {
             writes: &c.recipes,
             ids: c.ids(),
+            appliances: &InMemoryAppliances::default(),
         },
         AddStepRequest {
             recipe_id: flan.id(),
@@ -209,6 +210,7 @@ fn ac3_names_a_category_by_its_name_then_a_component_made_of_a_nested_recipe_by_
                 text: "Cuire.".to_string(),
                 working_time: None,
                 appliance: None,
+                appliance_id: None,
                 appliance_time: None,
                 resting_time: None,
             },

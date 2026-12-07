@@ -2,11 +2,14 @@
 //! nested recipe, with the loss of an ingredient and the quantity bought, the name of the copy of
 //! a recipe, whether a recipe may hold another without containing itself, the steps of a recipe
 //! and their totals, and the categories in their order. The domain is pure: an article is known
-//! by its identifier and by what Purchasing answers of it. Its application: the use cases that
+//! by its identifier and by what Purchasing answers of it, an appliance of the venue by its
+//! identifier and by the name Profitability answers of it. Its application: the use cases that
 //! create, change, duplicate, delete and read a recipe, alone or expanded with every recipe it
 //! contains, add, change and remove an ingredient with its loss or a nested recipe, tell the
 //! recipes a recipe may nest, those that hold a recipe and those that use an article, add, change,
-//! move and remove a step, create, change and move a category, list the categories and the recipes
+//! move and remove a step, link the steps of a name to an appliance of the venue, list the names
+//! without an appliance and count the recipes that use each appliance, create, change and move a
+//! category, list the categories and the recipes
 //! by category, each write with its entries in the change journal, and the ports they read and
 //! write through. And the port a photo of a sheet is read through, its answer a sheet as written,
 //! and the draft of a recipe the core makes of it.
@@ -23,6 +26,7 @@ pub use application::add_nested_recipe::{
     AddNestedRecipeOutcome, AddNestedRecipePorts, AddNestedRecipeRequest, add_nested_recipe,
 };
 pub use application::add_step::{AddStepOutcome, AddStepPorts, AddStepRequest, add_step};
+pub use application::appliance_ports::{ApplianceReading, Appliances};
 pub use application::category_ports::{
     CategoryAddition, CategoryReading, CategoryReplacement, CategoryRepository,
 };
@@ -72,11 +76,11 @@ pub use application::read_categories::{
 };
 pub use application::read_recipes::{
     ReadRecipeOutcome, ReadRecipePorts, RecipeAndWhatItHolds, RecipeAndWhatItHoldsReading,
-    article_ids_of, list_expanded_recipes, list_recipes, nested_recipe_ids_of,
+    appliance_ids_of, article_ids_of, list_expanded_recipes, list_recipes, nested_recipe_ids_of,
     read_expanded_recipe, read_recipe, read_recipe_uses,
 };
 pub use application::recipe_ports::{
-    ListedRecipe, RecipeAddition, RecipeReading, RecipeReplacement, RecipeRepository,
+    ListedRecipe, RecipeAddition, RecipeReading, RecipeReplacement, RecipeRepository, StepOfARecipe,
 };
 pub use application::recipe_writes::{
     COMPONENT_OBJECT_KIND, RECIPE_OBJECT_KIND, STEP_OBJECT_KIND, unknown_recipe_message,
@@ -90,6 +94,11 @@ pub use application::remove_step::{
 pub use application::sheet_reading::{
     NamesKnown, ReadingFailure, RecipeSheetReading, read_recipe_sheet,
 };
+pub use application::step_appliances::{
+    LinkStepsOutcome, LinkStepsPorts, LinkStepsRequest, NameWithoutAnAppliance, StepHoldingAName,
+    count_recipes_using_appliances, link_steps_to_appliance, list_names_without_an_appliance,
+};
+pub use domain::appliance::{Appliance, ApplianceId};
 pub use domain::category::{
     Category, CategoryChange, CategoryChanging, CategoryColour, CategoryDescription, CategoryField,
     CategoryIcon, CategoryId, CategoryOutcome, look_of_a_new_category,
@@ -124,7 +133,7 @@ pub use domain::sheet_as_read::{
     ApplianceAsRead, LineAsRead, PhotoShows, ReadAndProposed, SheetAsRead, StepAsRead, TimeAsRead,
 };
 pub use domain::step::{
-    ApplianceField, MAXIMUM_STEP_TEXT_LENGTH, Step, StepAppliance, StepChange, StepChanging,
-    StepContent, StepDescription, StepField, StepId, StepOutcome, TimeField,
+    ApplianceField, ApplianceOfAStep, MAXIMUM_STEP_TEXT_LENGTH, Step, StepAppliance, StepChange,
+    StepChanging, StepContent, StepDescription, StepField, StepId, StepOutcome, TimeField,
 };
 pub use domain::step_totals::{ApplianceTotal, StepTotals, step_totals_of};

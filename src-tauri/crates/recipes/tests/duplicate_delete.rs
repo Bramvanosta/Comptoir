@@ -10,8 +10,8 @@ use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit, These
 use comptoir_journal::{Actor, ChangeAction, ChangeRecorder, FieldChange, ObjectChange};
 use comptoir_kernel::{Quantity, Ratio, Refusal, Unit, compare_texts};
 use comptoir_recipes::testing::{
-    InMemoryIngredients, InMemoryRecipes, RecipeBuilder, a_category, a_component, a_recipe, a_step,
-    an_ingredient_article,
+    InMemoryAppliances, InMemoryIngredients, InMemoryRecipes, RecipeBuilder, a_category,
+    a_component, a_recipe, a_step, an_ingredient_article,
 };
 use comptoir_recipes::{
     Article, ArticleId, CategoryId, ComponentId, DeleteRecipeOutcome, DeleteRecipePorts,
@@ -292,20 +292,21 @@ const COMPONENT_FIELDS: [&str; 7] = [
     "position",
 ];
 
-const STEP_FIELDS: [&str; 7] = [
+const STEP_FIELDS: [&str; 8] = [
     "recipeId",
     "text",
     "workingTime",
     "appliance",
+    "applianceId",
     "applianceTime",
     "restingTime",
     "position",
 ];
 
 /// The fields of an entry, each named in its order with its value, by what tells one field.
-fn fields(
+fn fields<const N: usize>(
     names: &[&str],
-    values: [Value; 7],
+    values: [Value; N],
     field: fn(&str, Value) -> FieldChange,
 ) -> Vec<FieldChange> {
     names
@@ -459,6 +460,7 @@ fn cpt_07_10_ac1_makes_a_copy_named_after_the_recipe_with_copie_in_its_category_
                     null.clone(),
                     null.clone(),
                     null.clone(),
+                    null.clone(),
                     json!(1),
                 ],
             ),
@@ -469,6 +471,7 @@ fn cpt_07_10_ac1_makes_a_copy_named_after_the_recipe_with_copie_in_its_category_
                     json!("Cuire."),
                     null.clone(),
                     json!("Four exemple"),
+                    null.clone(),
                     json!(25),
                     json!(120),
                     json!(2),
@@ -588,6 +591,7 @@ fn cpt_07_10_ac3_deletes_a_recipe_no_recipe_holds_with_its_components_and_its_st
     let ports = ReadRecipePorts {
         recipes: &given.unit,
         ingredients: &given.ingredients,
+        appliances: &InMemoryAppliances::default(),
     };
     let read = at_once(read_recipe(ports, tart_id())).unwrap_or_else(|e| panic!("the read: {e}"));
     assert_eq!(
@@ -655,6 +659,7 @@ fn cpt_07_10_ac3_deletes_a_recipe_no_recipe_holds_with_its_components_and_its_st
                     null.clone(),
                     null.clone(),
                     null.clone(),
+                    null.clone(),
                     json!(60),
                     json!(3),
                 ],
@@ -666,6 +671,7 @@ fn cpt_07_10_ac3_deletes_a_recipe_no_recipe_holds_with_its_components_and_its_st
                     json!("Cuire."),
                     null.clone(),
                     json!("Four exemple"),
+                    null.clone(),
                     json!(25),
                     json!(120),
                     json!(2),
@@ -677,6 +683,7 @@ fn cpt_07_10_ac3_deletes_a_recipe_no_recipe_holds_with_its_components_and_its_st
                     the_id(tart_id()),
                     json!("Foncer."),
                     json!(15),
+                    null.clone(),
                     null.clone(),
                     null.clone(),
                     null.clone(),
