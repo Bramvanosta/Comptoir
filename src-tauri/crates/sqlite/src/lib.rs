@@ -291,8 +291,15 @@ impl Database {
         &self.path
     }
 
-    /// Closes every connection, the journal written back into the file.
+    /// Closes every connection, the journal written back into the file first: SQLite writes it
+    /// back as its last connection closes, and a connection of the pool may close on its thread
+    /// after [`SqlitePool::close`] has returned, so the file would change after the close. Its
+    /// files `-wal` and `-shm` are removed by SQLite on that thread, whenever it ends.
     pub async fn close(self) {
+        // A checkpoint that fails leaves the journal to the last connection, as before.
+        let _ = sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+            .execute(&self.pool)
+            .await;
         self.pool.close().await;
     }
 }

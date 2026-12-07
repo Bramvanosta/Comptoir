@@ -127,6 +127,11 @@ pub async fn migrate_as_a_newer_version(folder: &Path) {
     .execute(&pool)
     .await
     .expect("the newer migration is recorded");
+    // The journal written back before the close, as `Database::close` does.
+    sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+        .execute(&pool)
+        .await
+        .expect("the journal written back");
     pool.close().await;
 }
 

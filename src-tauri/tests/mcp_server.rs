@@ -39,6 +39,15 @@ fn contents_of(folder: &Path) -> Vec<(String, Vec<u8>)> {
     files
 }
 
+/// The contents of the folder but the journal of the database, `-wal` and `-shm`, which SQLite
+/// removes as its last connection ends, on a thread of the pool that may end after the close.
+fn contents_but_the_journal(folder: &Path) -> Vec<(String, Vec<u8>)> {
+    contents_of(folder)
+        .into_iter()
+        .filter(|(name, _)| !name.ends_with("-wal") && !name.ends_with("-shm"))
+        .collect()
+}
+
 /// The tools ordered by name.
 fn by_name(mut tools: Vec<Tool>) -> Vec<Tool> {
     tools.sort_by(|a, b| a.name.cmp(&b.name));
@@ -193,7 +202,7 @@ async fn ac2_on_a_database_without_its_station_it_writes_nothing_and_says_to_ope
         .expect("the database opens")
         .close()
         .await;
-    let before = contents_of(folder.path());
+    let before = contents_but_the_journal(folder.path());
 
     let (succeeded, stdout, stderr) = stopped_on(folder.path()).await;
 
@@ -203,7 +212,7 @@ async fn ac2_on_a_database_without_its_station_it_writes_nothing_and_says_to_ope
         stderr.contains(&format!("ouvre {PRODUCT_NAME} une première fois")),
         "{stderr}"
     );
-    assert_eq!(contents_of(folder.path()), before);
+    assert_eq!(contents_but_the_journal(folder.path()), before);
 }
 
 #[tokio::test]
@@ -211,7 +220,7 @@ async fn ac2_on_a_database_of_an_older_schema_it_migrates_nothing_and_says_to_op
 {
     let folder = TempDir::new().expect("a temporary folder");
     data_at_an_older_schema(folder.path()).await;
-    let before = contents_of(folder.path());
+    let before = contents_but_the_journal(folder.path());
 
     let (succeeded, stdout, stderr) = stopped_on(folder.path()).await;
 
@@ -225,7 +234,7 @@ async fn ac2_on_a_database_of_an_older_schema_it_migrates_nothing_and_says_to_op
         stderr.contains("redémarre le client de ton assistant"),
         "{stderr}"
     );
-    assert_eq!(contents_of(folder.path()), before);
+    assert_eq!(contents_but_the_journal(folder.path()), before);
 }
 
 #[tokio::test]
@@ -233,7 +242,7 @@ async fn ac2_on_a_database_of_a_newer_schema_it_migrates_nothing_and_says_to_res
     let folder = TempDir::new().expect("a temporary folder");
     data_at_the_current_schema(folder.path()).await;
     migrate_as_a_newer_version(folder.path()).await;
-    let before = contents_of(folder.path());
+    let before = contents_but_the_journal(folder.path());
 
     let (succeeded, stdout, stderr) = stopped_on(folder.path()).await;
 
@@ -244,7 +253,7 @@ async fn ac2_on_a_database_of_a_newer_schema_it_migrates_nothing_and_says_to_res
         stderr.contains("redémarre le client de ton assistant"),
         "{stderr}"
     );
-    assert_eq!(contents_of(folder.path()), before);
+    assert_eq!(contents_but_the_journal(folder.path()), before);
 }
 
 #[tokio::test]

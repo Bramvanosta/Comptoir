@@ -170,6 +170,37 @@ test("CPT-07.6 AC1: leaving the name field sends what was typed, once", async ({
   expect(sent).toHaveLength(1);
 });
 
+test("CPT-07.6 AC1: a name typed again while the one sent is kept stays, and leaving the field sends it", async ({
+  page,
+}) => {
+  await openTheTart(page, "renamed-again-while-kept");
+  const first = answerCommandOnceReleased(page, {
+    command: "changeRecipe",
+    arguments: [TART_ID, { name: "Tartelette exemple" }],
+    answer: { ...TART, name: "Tartelette exemple" },
+  });
+  answerTheCost(page, COST);
+
+  await nameField(page).fill("Tartelette exemple");
+  await nameField(page).press("Enter");
+  await expect.poll(() => first.received.length).toBe(1);
+  await nameField(page).fill("Tartelette exemple bis");
+  first.release();
+  await first.handedBack();
+
+  await expect(nameField(page)).toHaveValue("Tartelette exemple bis");
+  const second = answerTheChange(
+    page,
+    { name: "Tartelette exemple bis" },
+    { ...TART, name: "Tartelette exemple bis" },
+  );
+  await nameField(page).blur();
+  await expect.poll(() => second.length).toBe(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Tartelette exemple bis",
+  );
+});
+
 test("CPT-07.6 AC1: Escape puts the name back and sends nothing", async ({ page }) => {
   await openTheTart(page, "rename-cancelled");
   const sent = answerTheChange(page, { name: "Tartelette exemple" }, TART);
