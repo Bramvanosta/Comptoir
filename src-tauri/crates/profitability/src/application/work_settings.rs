@@ -23,11 +23,11 @@ pub const TARGET_HOURLY_RATE_OBJECT_KIND: &str = "target-hourly-rate";
 /// The kind of object a dated value of the production hours is in the change journal.
 pub const PRODUCTION_HOURS_OBJECT_KIND: &str = "production-hours";
 
-type Written<T> = Result<T, Refusal<WorkSettingOutcome>>;
+pub(super) type Written<T> = Result<T, Refusal<WorkSettingOutcome>>;
 
 /// A setting as the change journal keeps its dated values: its kind of object, its fields in the
 /// order the journal lists them, and the value of each field of the value itself.
-trait JournaledSetting: WorkSettingValue {
+pub(super) trait JournaledSetting: WorkSettingValue {
     const OBJECT_KIND: &'static str;
     const FIELDS: &'static [WorkSettingField];
 
@@ -94,7 +94,7 @@ fn journaled<V: JournaledSetting>() -> Journaled<Dated<V>, WorkSettingField> {
 }
 
 /// The stores of a unit for one setting, which the use cases of both write through.
-trait SettingStores<V: WorkSettingValue> {
+pub(super) trait SettingStores<V: WorkSettingValue> {
     type Error;
 
     async fn history_for_change(&mut self) -> Result<History<V>, Self::Error>;
@@ -319,7 +319,7 @@ where
     remove::<U, ProductionHours>(ports, request.id, request.actor).await
 }
 
-async fn set<U, V>(
+pub(super) async fn set<U, V>(
     ports: WorkSettingWithIdsPorts<'_, U>,
     date: CalendarDay,
     value: Written<V>,
@@ -355,7 +355,7 @@ where
     ports.writes.run(&actor, work).await
 }
 
-async fn correct<U, V>(
+pub(super) async fn correct<U, V>(
     ports: WorkSettingPorts<'_, U>,
     id: V::Id,
     value: Written<V>,
@@ -390,7 +390,7 @@ where
     ports.writes.run(&actor, work).await
 }
 
-async fn remove<U, V>(
+pub(super) async fn remove<U, V>(
     ports: WorkSettingPorts<'_, U>,
     id: V::Id,
     actor: Actor,
@@ -462,7 +462,7 @@ pub async fn read_production_hours<R: WorkSettingReading>(
     Ok(on_a_day(history, day, ports.station_time))
 }
 
-fn on_a_day<V: WorkSettingValue>(
+pub(super) fn on_a_day<V: WorkSettingValue>(
     history: History<V>,
     day: Option<CalendarDay>,
     station_time: &dyn StationTime,
