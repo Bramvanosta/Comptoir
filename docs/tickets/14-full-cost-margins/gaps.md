@@ -286,3 +286,40 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Followed: Fictional prices of the example data, below those of Salon de thé as the tea's are, each with the gobelet and at 10 %.
 - Mockup: assets/14.14/mockup-drinks-list-light-1280.png
 - Built: evidence/14.14/drinks-list-light-1280.png
+
+## CPT-14.10, the journeys of the full cost
+
+### G-14.10-1
+- Ticket: CPT-14.10
+- Gap: On the example data the venue has no name: the sidebar shows no "Pâtisserie exemple" under "Comptoir" on every screen the journeys cross, and the field "Nom" of Établissement shows its placeholder "Le nom de ton établissement", where the mockups write "Pâtisserie exemple" in both.
+- Followed: The venue as the journeys' shell makes it: the loader of the example data writes the settings of the venue but not the set's name, which a ticket of the example data would add (the question of the report of CPT-14.10).
+- Mockup: assets/14.10/mockup-profitability-venue-light-1280.png
+- Built: evidence/14.10/profitability-venue-journey-light-1280.png
+
+### G-14.10-2
+- Ticket: CPT-14.10
+- Gap: In the journeys' screenshots the narrow space that groups the thousands is drawn almost without width: "1035 € de charges fixes par mois", "1035 € par mois", "1140,00 € par an", where the mockup writes "1 035 €" and "1 140,00 €"; the screenshots of the container draw it.
+- Followed: The core's narrow no-break space, as French writes the thousands; the journeys run in Chromium on macOS, whose system font draws that space narrower than the container's font. The app, in WebKit, is looked at when the milestone is accepted.
+- Mockup: assets/14.10/mockup-profitability-venue-light-1280.png
+- Built: evidence/14.10/profitability-venue-journey-light-1280.png
+
+### G-14.10-3
+- Ticket: CPT-14.10
+- Gap: On the example data Établissement says "au 30 nov. 2026" beside "Coût horaire de l'atelier", 21,00 € and three lines in the history once the rate is changed, and "5" beside Appareils, where the mockup, on 1 December, writes "au 1er déc. 2026", 20,00 € with two lines, and "4".
+- Followed: The set's today, the rate the journey sets as AC2 asks, and the kettle the drinks added to the appliances (CPT-14.14).
+- Mockup: assets/14.10/mockup-profitability-venue-light-1280.png
+- Built: evidence/14.10/profitability-venue-journey-light-1280.png
+
+### G-14.10-4
+- Ticket: CPT-14.10
+- Gap: In the journeys' screenshots the subtitle of Recettes is cut with an ellipsis, "15 recettes, 2 à regarder sur Salon de …", where the mockup writes "17 recettes, 2 à regarder" in full; the screenshots of the container, in a narrower font, show it whole.
+- Followed: The ellipsis of Prune A's toolbar on a title too long for its place; the subtitle ending on the channel is G-14.4-2, and the mockup's shorter subtitle, if Bram takes it there, fits.
+- Mockup: assets/14.4/mockup-recipes-list-tea-room-light-1280.png
+- Built: evidence/14.10/recipes-list-margins-journey-light-1280.png
+
+### G-14.10-5
+- Ticket: CPT-14.10
+- Gap: The components of the tart of the example data read "Recette, Bases" under the bases, "Beurre doux 82 %, pour les moules" and "Ingrédient,   60 % de perte" with a wide space after the comma, where the mockup writes "Recette, base", "Beurre doux, pour les moules" and "Ingrédient, 60 % de perte"; its labour reads 2,10 €, its cost 3,84 € and "14,00 € la fournée" under Travail, where the mockup, before the change of the rate, writes 2,00 €, 3,74 € and 13,33 €.
+- Followed: The name of the category and of the article of the example data, the line of the component as CPT-25.17 draws it, and the rate of 21,00 € AC2 sets.
+- Mockup: assets/14.10/mockup-recipe-editing-default-light-1280.png
+- Built: evidence/14.10/recipe-editing-journey-rate-changed-light-1280.png
