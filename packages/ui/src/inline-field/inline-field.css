@@ -44,6 +44,13 @@
   letter-spacing: inherit;
 }
 
+/* An input centres its line in its content box, which the room of the underline raises: a
+   border as wide on top keeps its text in the middle of its 24 points, as the pill of a stepper
+   centres it. A text area, which does not centre its line, keeps its top. */
+input.ui-inline-input {
+  border-top: 2px solid transparent;
+}
+
 /* The copy has the padding and the border of the control, and its least width: a target a pointer
    finds, whatever the field holds (WCAG 2.5.8). The copy of an input is on one line, of no height. */
 .ui-inline-copy {

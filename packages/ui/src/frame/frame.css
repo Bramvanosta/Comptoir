@@ -297,10 +297,18 @@
    holds a control of its line as high as a target a pointer finds (WCAG 2.5.8), clear of the
    title: the text that opens the yield of a recipe. */
 /* A title edited in place starts where a title that is not does: its field reaches 2 points past
-   the text on the left and right. Its underline keeps its room under the text, a point lower. */
+   the text on the left and right, beyond the title, which is as wide as the text. So it is not
+   held to the width of the title, or its input would cut the last 4 points of the name. Its
+   underline keeps its room under the text, a point lower, and the room above the text that
+   centres it is taken back. A name longer than the toolbar ends with an ellipsis. */
 .ui-toolbar-title > h1 > .ui-inline-field {
   display: flex;
-  margin: 0 calc(-1 * var(--space-2)) -2px;
+  max-width: none;
+  margin: -2px calc(-1 * var(--space-2)) -2px;
+}
+
+.ui-toolbar-title > h1 .ui-inline-input {
+  text-overflow: ellipsis;
 }
 
 .ui-toolbar-title > p {
