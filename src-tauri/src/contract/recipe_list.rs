@@ -6,7 +6,7 @@ use specta::Type;
 use uuid::Uuid;
 
 use super::categories::Category;
-use super::full_costs::ShownRecipeTile;
+use super::full_costs::{ShownRateOfATile, ShownRecipeTile};
 
 /// What the list of the recipes keeps: the recipes whose name holds `search`, whatever its
 /// accents, its ligatures and the case of its letters, empty for every name; with `toComplete`,
@@ -146,14 +146,39 @@ pub struct ChannelOfTheList {
     pub target_said: Option<String>,
 }
 
+/// A line of the table "Ce qu'il y a dans une tasse" (CPT-14.14), a drink of the category shown in
+/// the order of its card: its name and its icon, what is in it (`4 g de thé vert en vrac, 5 g de
+/// sucre semoule`, a component on demand left out), its material per cup (`0,16 €`), its working
+/// time (`1 min`), its full cost as its tile writes it (`0,66 €`), its price including tax on the
+/// channel shown (`4,50 €`, else `Pas vendue ici` or `Sur aucun canal`), and its margin rate there
+/// as its tile writes it, `null` where its tile has none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownCup {
+    pub recipe_id: String,
+    pub name: String,
+    /// The key of its icon, `layers` or one of the catalogue of the icons.
+    pub icon: String,
+    pub in_it_shown: String,
+    pub material_shown: String,
+    pub working_time_shown: String,
+    pub full_cost_shown: String,
+    pub price_shown: String,
+    pub rate: Option<ShownRateOfATile>,
+}
+
 /// The list of recipes on a channel, the home of the application (CPT-14.4): the lines its filter
 /// keeps, as `ShownRecipes` keeps them, each recipe with its tile on the channel shown; `count` the
 /// number of every recipe, and written (`10 recettes`); what the toolbar says (`10 recettes, 2 à
-/// regarder sur Marché`); the number of the recipes to look at written (`2`), `null` when none is;
+/// regarder sur Marché`, or of the category chosen alone, `4 recettes d'une tasse` for a category
+/// whose recipes all yield one cup); the number of the recipes to look at written (`2`), `null`
+/// when none is;
 /// the count of the group "À regarder" as the filter keeps it (`2 recettes`), `null` when it keeps
 /// none; `keptShown` the number of the recipes kept written, `null` when no filter is used; the
 /// channel the tiles are on, the one asked when the core lists it, else the first created, `null`
-/// at a station without a channel; and every channel in the order they were created.
+/// at a station without a channel; every channel in the order they were created; and, for a
+/// category chosen whose recipes all yield one cup, the table of what is in each cup it keeps, in
+/// the order of the cards, `null` otherwise (CPT-14.14).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RecipeTiles {
@@ -166,4 +191,5 @@ pub struct RecipeTiles {
     pub kept_shown: Option<String>,
     pub channel: Option<ChannelOfTheList>,
     pub channels: Vec<ChannelOfTheList>,
+    pub cups: Option<Vec<ShownCup>>,
 }

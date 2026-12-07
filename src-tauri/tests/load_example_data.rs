@@ -12,12 +12,19 @@ use comptoir_example_data::{ExampleComponent, ExampleData, ExampleProduct, examp
 use comptoir_journal::{Actor, StationId};
 use comptoir_kernel::{StationTime, Unit};
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator, VenueTime};
+use comptoir_lib::commands::{
+    list_recipe_tiles_inner, read_full_cost_inner, read_margins_of_product_inner,
+};
+use comptoir_lib::contract::Labour;
 use comptoir_lib::example_data::{
     LOADER, LoadFailure, Loaded, identifiers_of, load_example_data, load_example_data_into,
 };
+use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_lib::recipes::Recipes;
-use comptoir_lib::venue::VenueSettings;
+use comptoir_lib::venue::{
+    MADE_AT_THE_OPENING, VenueMakingPorts, VenueSettings, venue_made_when_none,
+};
 use comptoir_profitability::{
     ReadFixedChargesPorts, ReadWorkSettingPorts, SaleReading, read_appliances, read_channels,
     read_fixed_charges, read_kwh_price, read_production_hours, read_target_hourly_rate,
@@ -121,13 +128,14 @@ fn lines_of_the_set(set: &ExampleData) -> Vec<String> {
         for (component, at) in recipe.components.iter().zip(1..) {
             lines.push(match component {
                 ExampleComponent::Ingredient(ingredient) => format!(
-                    "  {at} {} {} of {} {:?} {:?} loss {:?}",
+                    "  {at} {} {} of {} {:?} {:?} loss {:?} on demand {}",
                     component.kind(),
                     ingredient.id,
                     ingredient.article_id,
                     ingredient.quantity,
                     ingredient.note,
-                    ingredient.loss
+                    ingredient.loss,
+                    ingredient.on_demand
                 ),
                 ExampleComponent::Recipe(nested) => format!(
                     "  {at} {} {} of {} {:?}",
@@ -264,12 +272,13 @@ async fn lines_read_back(
             let component = read.component();
             lines.push(match read {
                 ComponentRead::WithIngredient(_) => format!(
-                    "  {at} ingredient {} of {} {:?} {:?} loss {:?}",
+                    "  {at} ingredient {} of {} {:?} {:?} loss {:?} on demand {}",
                     component.id(),
                     component.article_id().expect("an article"),
                     component.quantity(),
                     component.note(),
-                    component.loss().map(|loss| loss.percentage())
+                    component.loss().map(|loss| loss.percentage()),
+                    component.is_on_demand()
                 ),
                 ComponentRead::WithNestedRecipe(_) => format!(
                     "  {at} recipe {} of {} {:?}",
@@ -336,13 +345,14 @@ fn lines_of_m2_of_the_set(set: &ExampleData) -> Vec<String> {
     }
     for sale in &set.sales {
         lines.push(format!(
-            // Every product of the set takes the VAT rate of its channel.
-            "sale {} on {} of {} {} at {:?} vat None",
+            // A product of the set takes the VAT rate of its channel, but the drinks.
+            "sale {} on {} of {} {} at {:?} vat {:?}",
             sale.id,
             sale.channel_id,
             sale.product.kind(),
             sale.product.id(),
-            sale.price
+            sale.price,
+            sale.vat_rate
         ));
         for packaging in &sale.packaging {
             lines.push(format!(
@@ -522,7 +532,7 @@ async fn cpt_14_9_ac2_an_empty_database_takes_the_data_of_m2_each_entry_naming_e
         .collect();
     assert_eq!(
         tables_of_m2.map(|table| rows_of_m2.iter().filter(|row| row.table == table).count()),
-        [7, 8, 2, 1, 4, 1, 4, 12, 4],
+        [7, 8, 2, 1, 5, 1, 4, 20, 8],
         "the rows of M2"
     );
     for row in rows_of_m2 {
@@ -539,6 +549,106 @@ async fn cpt_14_9_ac2_an_empty_database_takes_the_data_of_m2_each_entry_naming_e
     assert!(matches!(again, Ok(Loaded::AlreadyThere)), "{again:?}");
     assert_eq!(database.recorded().await.len(), entries.len());
     assert_eq!(database.database().held_data().await.expect("after"), held);
+}
+
+/// A figure as the core writes it: a space that never breaks before `€` and `%`.
+fn written(figure: &str) -> String {
+    figure
+        .replace(" €", "\u{A0}\u{20AC}")
+        .replace(" %", "\u{A0}%")
+}
+
+#[tokio::test]
+async fn cpt_14_14_ac1_once_loaded_boissons_holds_four_recipes_of_one_cup_and_the_tea_reads_its_reference_case()
+ {
+    let (database, station) = a_fresh_station().await;
+    let set = example_data();
+    load_example_data(database.database(), station, &set)
+        .await
+        .expect("the set loaded");
+    let paris = comptoir_kernel::TimeZone::parse("Europe/Paris").expect("an example zone");
+    venue_made_when_none(
+        database.database(),
+        station,
+        MADE_AT_THE_OPENING,
+        VenueMakingPorts {
+            clock: Arc::new(SystemClock),
+            ids: Arc::new(UuidV7Generator),
+            time_zone: &paris,
+        },
+    )
+    .await
+    .expect("the venue made");
+    let (purchasing, recipes) = the_contexts(database.database(), station).await;
+    let ShellTime {
+        clock,
+        station_time,
+    } = ShellTime::starting(Some(set.today), SystemClock, database.database())
+        .await
+        .expect("a noon");
+    let venue = VenueSettings::of_the_person_at_the_station(
+        database.database(),
+        station,
+        clock,
+        Arc::new(UuidV7Generator),
+        station_time,
+    );
+    let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
+    let venue = venue.ports().await;
+    let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    let boissons = serde_json::from_value(serde_json::json!({
+        "search": "",
+        "toLookAt": false,
+        "categoryId": comptoir_example_data::category_id::BOISSONS,
+    }))
+    .expect("a filter");
+    let tea = comptoir_example_data::recipe_id::THE_VERT_SENCHA;
+
+    let list = list_recipe_tiles_inner(&ports, boissons, None, Labour::Included)
+        .await
+        .expect("the drinks");
+    let cost = read_full_cost_inner(&ports, tea, Labour::Included)
+        .await
+        .expect("the cost of the tea");
+    let channels = read_margins_of_product_inner(
+        &ports,
+        serde_json::from_value(serde_json::json!({ "kind": "recipe", "id": tea }))
+            .expect("a product"),
+        Labour::Included,
+    )
+    .await
+    .expect("the margins of the tea");
+
+    let drinks: Vec<(&str, &str)> = list
+        .lines
+        .iter()
+        .flat_map(|line| &line.recipes)
+        .map(|recipe| (recipe.name.as_str(), recipe.batch_shown.as_str()))
+        .collect();
+    assert_eq!(
+        drinks,
+        [
+            ("Café crème", "1 tasse"),
+            ("Chocolat chaud", "1 tasse"),
+            ("Matcha latte", "1 tasse"),
+            ("Thé vert sencha", "1 tasse"),
+        ]
+    );
+    assert_eq!(
+        cost.parts
+            .iter()
+            .map(|part| part.value_shown.clone())
+            .collect::<Vec<_>>(),
+        ["0,16 €", "0,33 €", "0,02 €", "0,15 €"].map(written)
+    );
+    assert_eq!(cost.amount_shown, written("0,66 €"));
+    let salon = channels
+        .iter()
+        .find(|channel| channel.name == "Salon de th\u{E9}")
+        .and_then(|channel| channel.margin.as_ref())
+        .expect("the tea sold at the tea room");
+    assert_eq!(salon.price_shown, written("4,50 €"));
+    assert_eq!(salon.rate_shown, Some(written("83,9 %")));
 }
 
 #[tokio::test]
@@ -566,10 +676,10 @@ async fn ac1_an_empty_database_takes_the_set_its_objects_under_the_sets_identifi
         "the identifiers held are not the set's"
     );
     assert_eq!(ids.len(), held.rows.len(), "an identifier in two tables");
-    assert_eq!(rows_by_table("recipe_step"), 31, "the steps of the set");
+    assert_eq!(rows_by_table("recipe_step"), 39, "the steps of the set");
     assert_eq!(
         rows_by_table("recipe_component"),
-        40,
+        49,
         "the components of the set"
     );
     assert!(

@@ -306,6 +306,7 @@ export const TILES_ON_THE_TEA_ROOM: RecipeTiles = {
   summaryShown: "10 recettes, 2 à regarder sur Salon de thé",
   toLookAtKeptShown: "2 recettes",
   toLookAtShown: "2",
+  cups: null,
 };
 
 /**
@@ -618,6 +619,7 @@ export const TILES_ON_THE_MARKET: RecipeTiles = {
   summaryShown: "10 recettes, 2 à regarder sur Marché",
   toLookAtKeptShown: "2 recettes",
   toLookAtShown: "2",
+  cups: null,
 };
 
 /** The list on Salon de thé, labour left out: the tart at 1,74 € and 72,2 %. */
@@ -917,6 +919,7 @@ export const TILES_WITHOUT_LABOUR: RecipeTiles = {
   summaryShown: "10 recettes, 1 à regarder sur Salon de thé",
   toLookAtKeptShown: "1 recette",
   toLookAtShown: "1",
+  cups: null,
 };
 
 /**
@@ -1185,6 +1188,7 @@ export const TILES_ON_NO_CHANNEL: RecipeTiles = {
   summaryShown: "10 recettes, 1 à regarder",
   toLookAtKeptShown: "1 recette",
   toLookAtShown: "1",
+  cups: null,
 };
 
 /** What the sidebar counts under Recettes on Salon de thé, labour included. */

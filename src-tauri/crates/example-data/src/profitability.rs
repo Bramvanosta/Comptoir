@@ -124,7 +124,8 @@ pub(crate) fn production_hours() -> Vec<ExampleProductionHours> {
 
 const WHOLE_POWER: u32 = 100;
 
-/// The four appliances, their power in tenths of a kW and their utilisation in percent.
+/// The five appliances, their power in tenths of a kW and their utilisation in percent: the kettle
+/// of the drinks last (CPT-14.14).
 pub(crate) fn appliances() -> Vec<ExampleAppliance> {
     [
         (appliance_id::FOUR_VENTILE, "Four ventilé", 60, 60),
@@ -146,6 +147,7 @@ pub(crate) fn appliances() -> Vec<ExampleAppliance> {
             12,
             WHOLE_POWER,
         ),
+        (appliance_id::BOUILLOIRE, "Bouilloire", 20, WHOLE_POWER),
     ]
     .into_iter()
     .map(|(id, name, power, utilisation)| ExampleAppliance {
@@ -189,13 +191,25 @@ pub(crate) fn channels() -> Vec<ExampleChannel> {
 /// A box or a bag a piece takes.
 const ONE: u32 = 1;
 
+/// A product sold at the default VAT rate of its channel.
+const RATE_OF_THE_CHANNEL: Option<u32> = None;
+
+/// A drink served to take away at the market: 10 %, as at the tea room.
+const DRINK_RATE: Option<u32> = Some(100);
+
+/// A sale of the set: the channel, the product, the price including tax in cents, its own VAT rate
+/// in tenths of a percent, none for the channel's, and the packaging a piece takes there.
+type SaleOfTheSet = (Uuid, ExampleProduct, u32, Option<u32>, &'static [Uuid]);
+
 /// The products on each channel, none on Événement yet: the channel, the product, the price
-/// including tax in cents, and the packaging a piece takes there, one of each article named.
-const SALES: [(Uuid, ExampleProduct, u32, &[Uuid]); 12] = [
+/// including tax in cents, its own VAT rate in tenths of a percent, none for the channel's, and
+/// the packaging a piece takes there, one of each article named. The drinks (CPT-14.14) come last.
+const SALES: [SaleOfTheSet; 20] = [
     (
         channel_id::SALON_DE_THE,
         ExampleProduct::Recipe(recipe_id::TARTELETTE),
         690,
+        RATE_OF_THE_CHANNEL,
         &[],
     ),
     // Under the target of 40 %.
@@ -203,18 +217,21 @@ const SALES: [(Uuid, ExampleProduct, u32, &[Uuid]); 12] = [
         channel_id::SALON_DE_THE,
         ExampleProduct::Recipe(recipe_id::PARIS_BREST),
         460,
+        RATE_OF_THE_CHANNEL,
         &[],
     ),
     (
         channel_id::COMMANDE,
         ExampleProduct::Recipe(recipe_id::TARTELETTE),
         550,
+        RATE_OF_THE_CHANNEL,
         &[article_id::BOITE_A_TARTELETTE],
     ),
     (
         channel_id::COMMANDE,
         ExampleProduct::Recipe(recipe_id::PARIS_BREST),
         480,
+        RATE_OF_THE_CHANNEL,
         &[article_id::BOITE_A_TARTELETTE],
     ),
     // Its cost incomplete.
@@ -222,49 +239,113 @@ const SALES: [(Uuid, ExampleProduct, u32, &[Uuid]); 12] = [
         channel_id::COMMANDE,
         ExampleProduct::Recipe(recipe_id::ENTREMETS),
         4_800,
+        RATE_OF_THE_CHANNEL,
         &[],
     ),
     (
         channel_id::COMMANDE,
         ExampleProduct::Recipe(recipe_id::FLAN),
         380,
+        RATE_OF_THE_CHANNEL,
         &[],
     ),
     (
         channel_id::COMMANDE,
         ExampleProduct::Article(article_id::LIMONADE),
         350,
+        RATE_OF_THE_CHANNEL,
         &[],
     ),
     (
         channel_id::MARCHE,
         ExampleProduct::Recipe(recipe_id::TARTELETTE),
         500,
+        RATE_OF_THE_CHANNEL,
         &[article_id::BOITE_A_TARTELETTE],
     ),
     (
         channel_id::MARCHE,
         ExampleProduct::Recipe(recipe_id::FLAN),
         380,
+        RATE_OF_THE_CHANNEL,
         &[],
     ),
     (
         channel_id::MARCHE,
         ExampleProduct::Recipe(recipe_id::COOKIE),
         220,
+        RATE_OF_THE_CHANNEL,
         &[article_id::SACHET_KRAFT],
     ),
     (
         channel_id::MARCHE,
         ExampleProduct::Recipe(recipe_id::FINANCIER),
         160,
+        RATE_OF_THE_CHANNEL,
         &[],
     ),
     (
         channel_id::MARCHE,
         ExampleProduct::Article(article_id::LIMONADE),
         300,
+        RATE_OF_THE_CHANNEL,
         &[],
+    ),
+    (
+        channel_id::SALON_DE_THE,
+        ExampleProduct::Recipe(recipe_id::THE_VERT_SENCHA),
+        450,
+        DRINK_RATE,
+        &[],
+    ),
+    (
+        channel_id::SALON_DE_THE,
+        ExampleProduct::Recipe(recipe_id::CAFE_CREME),
+        350,
+        DRINK_RATE,
+        &[],
+    ),
+    (
+        channel_id::SALON_DE_THE,
+        ExampleProduct::Recipe(recipe_id::CHOCOLAT_CHAUD),
+        420,
+        DRINK_RATE,
+        &[],
+    ),
+    (
+        channel_id::SALON_DE_THE,
+        ExampleProduct::Recipe(recipe_id::MATCHA_LATTE),
+        500,
+        DRINK_RATE,
+        &[],
+    ),
+    (
+        channel_id::MARCHE,
+        ExampleProduct::Recipe(recipe_id::THE_VERT_SENCHA),
+        350,
+        DRINK_RATE,
+        &[article_id::GOBELET],
+    ),
+    (
+        channel_id::MARCHE,
+        ExampleProduct::Recipe(recipe_id::CAFE_CREME),
+        300,
+        DRINK_RATE,
+        &[article_id::GOBELET],
+    ),
+    (
+        channel_id::MARCHE,
+        ExampleProduct::Recipe(recipe_id::CHOCOLAT_CHAUD),
+        380,
+        DRINK_RATE,
+        &[article_id::GOBELET],
+    ),
+    (
+        channel_id::MARCHE,
+        ExampleProduct::Recipe(recipe_id::MATCHA_LATTE),
+        450,
+        DRINK_RATE,
+        &[article_id::GOBELET],
     ),
 ];
 
@@ -273,11 +354,12 @@ pub(crate) fn sales() -> Vec<ExampleSale> {
     (1..)
         .zip(SALES)
         .map(
-            |(count, (channel_id, product, cents, packaging))| ExampleSale {
+            |(count, (channel_id, product, cents, vat, packaging))| ExampleSale {
                 id: sale_id(count),
                 channel_id,
                 product,
                 price: Amount::of_cents(cents),
+                vat_rate: vat.map(tenths),
                 packaging: packaging
                     .iter()
                     .map(|&article_id| {

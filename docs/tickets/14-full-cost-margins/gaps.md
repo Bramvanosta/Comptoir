@@ -221,3 +221,68 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Followed: The frame and the rows of every screen (CPT-25.17, G-14.7-4); the footer of the assistant and the count of Activité are not those of this ticket.
 - Mockup: assets/14.13/mockup-cup-editing-default-light-1280.png
 - Built: evidence/14.13/cup-editing-on-demand-light-1280.png
+
+## CPT-14.14, the drinks
+
+### G-14.14-1
+- Ticket: CPT-14.14
+- Gap: The cards and the lines of the table come as Café crème, Chocolat chaud, Matcha latte, Thé vert sencha, where the mockup draws the tea first, then the coffee, the chocolate and the matcha.
+- Followed: The order of the names of every section of the list (CPT-25.16, G-14.4-1), the table in the order of the cards, as AC2 asks.
+- Mockup: assets/14.14/mockup-drinks-list-light-1280.png
+- Built: evidence/14.14/drinks-list-light-1280.png
+
+### G-14.14-2
+- Ticket: CPT-14.14
+- Gap: Each card reads its cost "/ pièce", where the mockup writes "/ tasse".
+- Followed: The unit of the cost as the core writes it for every yield in pieces; the noun of a piece in a cost is the open question of G-14.4-3 and G-14.13-5.
+- Mockup: assets/14.14/mockup-drinks-list-light-1280.png
+- Built: evidence/14.14/drinks-list-light-1280.png
+
+### G-14.14-3
+- Ticket: CPT-14.14
+- Gap: What is in a cup says the components by the names of their articles and in the unit typed ("4 g de thé vert en vrac, 5 g de sucre semoule", "120 ml de lait entier"), where the mockup writes "4 g de feuilles, 1 sucre", "12 cl de lait".
+- Followed: The core writes the line from the components of the recipe, as they are named and typed, so that it follows any change; the core has no centilitre (G-14.13-2) and the note "1 morceau" stays a note of the line.
+- Mockup: assets/14.14/mockup-drinks-list-light-1280.png
+- Built: evidence/14.14/drinks-list-light-1280.png
+
+### G-14.14-4
+- Ticket: CPT-14.14
+- Gap: The coffee reads "1 min" of work, 0,85 € and 73,4 %, where the mockup writes "1 min 30", 1,09 € and 65,7 %.
+- Followed: A step takes whole minutes; with one minute the core computes 0,85 € and 73,4 % on the coffee of the example data, its material 0,32 € as drawn. A time in seconds or the coffee given two minutes is for Bram.
+- Mockup: assets/14.14/mockup-drinks-list-light-1280.png
+- Built: evidence/14.14/drinks-list-light-1280.png
+
+### G-14.14-5
+- Ticket: CPT-14.14
+- Gap: The toolbar has "Main d'oeuvre" and its separator after the pop-up, where the mockup draws neither.
+- Followed: The toolbar of the list on every channel and every category (G-14.4-2).
+- Mockup: assets/14.14/mockup-drinks-list-light-1280.png
+- Built: evidence/14.14/drinks-list-light-1280.png
+
+### G-14.14-6
+- Ticket: CPT-14.14
+- Gap: The sidebar counts 2, 2, 1, 1, 4 and 4 recipes and has no footer "Assistant exemple connecté" and no count on Activité, where the mockup counts 4, 4, 3, 2, 4 and 4 with the footer and a count of 1.
+- Followed: The counts of the core on the example data (G-14.4-1) and the frame of every screen (G-14.13-9).
+- Mockup: assets/14.14/mockup-drinks-list-light-1280.png
+- Built: evidence/14.14/drinks-list-light-1280.png
+
+### G-14.14-7
+- Ticket: CPT-14.14
+- Gap: On the tea's page the card of Marché says the gobelet as "Emballage 0,12 €", where the mockup writes "Gobelet à emporter 0,12 €".
+- Followed: The lines of every channel card of CPT-14.7, whose mockup writes "Emballage"; the name of the packaging is in the sheet of the sale.
+- Mockup: assets/14.14/mockup-cup-editing-default-light-1280.png
+- Built: evidence/14.14/cup-editing-light-1280.png
+
+### G-14.14-8
+- Ticket: CPT-14.14
+- Gap: The rest of the tea's page differs as in CPT-14.13: the chip and "Main d'oeuvre" in the toolbar, "20 ml", the note after the name, "Revendu tel quel", "par pièce", "Repos", Commande beside Salon de thé, Marché under them, and the notes "dès 1,21 € TTC" and "dès 1,58 € TTC".
+- Followed: The page of every recipe, as G-14.13-1 to G-14.13-9 follow it; the cup of the example data is the cup of CPT-14.13.
+- Mockup: assets/14.14/mockup-cup-editing-default-light-1280.png
+- Built: evidence/14.14/cup-editing-light-1280.png
+
+### G-14.14-9
+- Ticket: CPT-14.14
+- Gap: The prices of the coffee, the chocolate and the matcha on Marché (3,00 €, 3,80 € and 4,50 €) are not drawn by any mockup.
+- Followed: Fictional prices of the example data, below those of Salon de thé as the tea's are, each with the gobelet and at 10 %.
+- Mockup: assets/14.14/mockup-drinks-list-light-1280.png
+- Built: evidence/14.14/drinks-list-light-1280.png

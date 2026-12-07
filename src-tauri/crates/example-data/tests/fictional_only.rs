@@ -121,7 +121,7 @@ fn cpt_14_9_ac5_names_no_supplier_venue_channel_appliance_or_charge_other_than_a
             data.appliances.len(),
             data.fixed_charges.len()
         ),
-        (4, 4, 7)
+        (4, 5, 7)
     );
 }
 

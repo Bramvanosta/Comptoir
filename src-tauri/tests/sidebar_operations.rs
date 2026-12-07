@@ -210,6 +210,7 @@ async fn cpt_25_10_ac1_the_sidebar_of_the_example_data_counts_each_category_the_
             ("Biscuits", "amber", "cookie", "2"),
             ("Choux", "copper", "croissant", "1"),
             ("Entremets", "rose", "cake-slice", "1"),
+            ("Boissons", "green", "tasse-the", "4"),
             ("Bases", "lavender", "layers", "4"),
         ])
     );
@@ -306,8 +307,8 @@ async fn cpt_12_6_ac4_a_database_whose_venue_is_not_made_yet_gives_no_name() {
     assert_eq!(sidebar["venueName"], Value::Null);
 }
 
-/// CPT-11.10 AC4: under Rentabilité, the sidebar counts the four appliances of the example data,
-/// and none on a database that has none.
+/// CPT-11.10 AC4: under Rentabilité, the sidebar counts the appliances of the example data, five
+/// since the kettle (CPT-14.14), and none on a database that has none.
 #[tokio::test]
 async fn cpt_11_10_ac4_the_sidebar_counts_the_four_appliances_of_the_example_data() {
     let (_database, contexts) = the_example_data().await;
@@ -322,7 +323,7 @@ async fn cpt_11_10_ac4_the_sidebar_counts_the_four_appliances_of_the_example_dat
     let sidebar = the_sidebar(&contexts).await;
     let without_any = the_sidebar(&nothing).await;
 
-    assert_eq!(sidebar["profitability"]["appliancesShown"], json!("4"));
+    assert_eq!(sidebar["profitability"]["appliancesShown"], json!("5"));
     assert_eq!(without_any["profitability"]["appliancesShown"], json!("0"));
 }
 
@@ -350,7 +351,7 @@ async fn cpt_13_11_ac1_the_sidebar_counts_the_four_channels_of_the_example_data_
 
     assert_eq!(
         four["profitability"],
-        json!({ "channelsShown": "4", "appliancesShown": "4" })
+        json!({ "channelsShown": "4", "appliancesShown": "5" })
     );
     assert_eq!(five["profitability"]["channelsShown"], json!("5"));
     assert_eq!(none["profitability"]["channelsShown"], json!("0"));

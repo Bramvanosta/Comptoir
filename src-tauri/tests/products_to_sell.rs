@@ -165,8 +165,10 @@ fn ac2_a_product_sold_a_base_an_article_dosed_in_grams_and_a_packaging_are_never
     assert!(sold.expect("the proposals").proposals.is_empty());
     assert!(found("tartelette").is_empty(), "the tart sold, the box");
     assert!(found("flan").is_empty(), "the flan sold");
-    assert!(found("cr\u{E8}me").is_empty(), "the creams by the kilogram");
-    assert!(found("the").is_empty(), "the green tea by the gram");
+    // The drinks, in cups not sold on Commande, are proposed (CPT-14.14); the creams by the
+    // kilogram and the green tea by the gram are not.
+    assert_eq!(found("cr\u{E8}me"), ["Caf\u{E9} cr\u{E8}me"]);
+    assert_eq!(found("the"), ["Th\u{E9} vert sencha"]);
     assert!(
         found("sucre").is_empty(),
         "the sugar, an ingredient by the gram"
@@ -417,6 +419,12 @@ fn ac4_the_tart_on_marche_offers_the_box_at_0_28_euro_a_piece_among_the_packagin
                 written("0,28 € la pièce"),
                 box_chosen
             ]),
+            json!([
+                id_of_example("Gobelet \u{E0} emporter").to_string(),
+                "Gobelet \u{E0} emporter",
+                written("0,12 € la pièce"),
+                false
+            ]),
             json!([the_bag, "Sachet kraft", written("0,05 € la pièce"), false]),
             json!([null, "aucun", null, !box_chosen]),
         ]
@@ -424,7 +432,7 @@ fn ac4_the_tart_on_marche_offers_the_box_at_0_28_euro_a_piece_among_the_packagin
     assert_eq!(said(&tart), choices(true));
     assert_eq!(said(&flan), choices(false));
     assert_eq!(said(&not_sold), choices(false));
-    assert!(tart[2].icon.is_none() && tart[0].icon.is_some());
+    assert!(tart[3].icon.is_none() && tart[0].icon.is_some());
 }
 
 fn sold_on(station: &StationOfM2, channel: &str, labour: Labour) -> ProductsSoldOnChannel {
@@ -461,9 +469,9 @@ fn a_row(cells: [&str; 9]) -> [String; 9] {
     cells.map(written)
 }
 
-/// CPT-13.5 AC1: Marché sells five products, the tart first and to look at, under the target of
-/// 35 % at 11,9 %, then the others in the order the products of a channel are listed, each named,
-/// a recipe by its category (in memory the set has none: `Recette`; on SQLite,
+/// CPT-13.5 AC1: Marché sells nine products since the drinks (CPT-14.14), the tart first and to
+/// look at, under the target of 35 % at 11,9 %, then the others in the order the products of a
+/// channel are listed, each named, a recipe by its category (in memory the set has none: `Recette`; on SQLite,
 /// `channels_on_sqlite.rs`) and an article resold as it is, with its packaging and the figures of
 /// the reference cases of CPT-14.9.
 #[test]
@@ -473,7 +481,7 @@ fn cpt_13_5_ac1_marche_sells_five_products_the_tart_first_under_its_target() {
     let sold = sold_on(&station, "March\u{E9}", Labour::Included);
 
     assert!(sold.subject_to_vat);
-    assert_eq!(sold.products_shown, "5, dont 1 sous l'objectif");
+    assert_eq!(sold.products_shown, "9, dont 1 sous l'objectif");
     assert_eq!(
         rows_of(&sold),
         [
@@ -487,6 +495,28 @@ fn cpt_13_5_ac1_marche_sells_five_products_the_tart_first_under_its_target() {
                 "0,57 €",
                 "11,9 %",
                 "true",
+            ]),
+            a_row([
+                "Caf\u{E9} cr\u{E8}me",
+                "Recette",
+                "Gobelet \u{E0} emporter",
+                "3,00 €",
+                "10 %",
+                "1,12 €",
+                "1,61 €",
+                "59,0 %",
+                "false",
+            ]),
+            a_row([
+                "Chocolat chaud",
+                "Recette",
+                "Gobelet \u{E0} emporter",
+                "3,80 €",
+                "10 %",
+                "1,90 €",
+                "1,55 €",
+                "45,0 %",
+                "false",
             ]),
             a_row([
                 "Cookie chocolat noisette",
@@ -532,6 +562,28 @@ fn cpt_13_5_ac1_marche_sells_five_products_the_tart_first_under_its_target() {
                 "56,0 %",
                 "false",
             ]),
+            a_row([
+                "Matcha latte",
+                "Recette",
+                "Gobelet \u{E0} emporter",
+                "4,50 €",
+                "10 %",
+                "1,87 €",
+                "2,22 €",
+                "54,3 %",
+                "false",
+            ]),
+            a_row([
+                "Th\u{E9} vert sencha",
+                "Recette",
+                "Gobelet \u{E0} emporter",
+                "3,50 €",
+                "10 %",
+                "0,93 €",
+                "2,25 €",
+                "70,8 %",
+                "false",
+            ]),
         ]
     );
     assert_eq!(sold.products[0].margin.packaging_shown, written("0,28 €"));
@@ -539,8 +591,8 @@ fn cpt_13_5_ac1_marche_sells_five_products_the_tart_first_under_its_target() {
 }
 
 /// CPT-13.5 AC2: given a target of 45 % on Marché, the products under it come first, in the
-/// order the products of the channel are listed (the tart after the cookie, the financier and the
-/// flan), each to look at; the lemonade, above it, last.
+/// order the products of the channel are listed (the tart after the chocolate, the cookie, the
+/// financier and the flan), each to look at; the others, above it, after them.
 #[test]
 fn cpt_13_5_ac2_a_target_of_45_percent_brings_the_products_under_it_first() {
     let station = the_example_of_m2_with(venue_of_the_set());
@@ -572,10 +624,11 @@ fn cpt_13_5_ac2_a_target_of_45_percent_brings_the_products_under_it_first() {
             )
         })
         .collect();
-    assert_eq!(sold.products_shown, "5, dont 4 sous l'objectif");
+    assert_eq!(sold.products_shown, "9, dont 5 sous l'objectif");
     assert_eq!(
         rows,
         [
+            ("Chocolat chaud", written("45,0 %").as_str(), true),
             ("Cookie chocolat noisette", written("44,3 %").as_str(), true),
             ("Financier noisette", written("43,5 %").as_str(), true),
             ("Flan vanille", written("42,4 %").as_str(), true),
@@ -584,7 +637,10 @@ fn cpt_13_5_ac2_a_target_of_45_percent_brings_the_products_under_it_first() {
                 written("11,9 %").as_str(),
                 true
             ),
+            ("Caf\u{E9} cr\u{E8}me", written("59,0 %").as_str(), false),
             ("Limonade 33 cl", written("56,0 %").as_str(), false),
+            ("Matcha latte", written("54,3 %").as_str(), false),
+            ("Th\u{E9} vert sencha", written("70,8 %").as_str(), false),
         ]
     );
 }
@@ -622,7 +678,7 @@ fn cpt_13_5_the_products_sold_without_labour_and_at_a_venue_not_subject_to_vat()
         )),
     );
     assert!(!exempt.subject_to_vat);
-    assert_eq!(exempt.products_shown, "5, dont 1 sous l'objectif");
+    assert_eq!(exempt.products_shown, "9, dont 1 sous l'objectif");
     let rates: Vec<(&str, Option<&str>, &str, &str)> = exempt
         .products
         .iter()
@@ -643,6 +699,18 @@ fn cpt_13_5_the_products_sold_without_labour_and_at_a_venue_not_subject_to_vat()
                 None,
                 written("0,83 €").as_str(),
                 written("16,5 %").as_str()
+            ),
+            (
+                "Caf\u{E9} cr\u{E8}me",
+                None,
+                written("1,88 €").as_str(),
+                written("62,8 %").as_str()
+            ),
+            (
+                "Chocolat chaud",
+                None,
+                written("1,90 €").as_str(),
+                written("50,0 %").as_str()
             ),
             (
                 "Cookie chocolat noisette",
@@ -667,6 +735,18 @@ fn cpt_13_5_the_products_sold_without_labour_and_at_a_venue_not_subject_to_vat()
                 None,
                 written("1,75 €").as_str(),
                 written("58,3 %").as_str()
+            ),
+            (
+                "Matcha latte",
+                None,
+                written("2,63 €").as_str(),
+                written("58,4 %").as_str()
+            ),
+            (
+                "Th\u{E9} vert sencha",
+                None,
+                written("2,57 €").as_str(),
+                written("73,5 %").as_str()
             ),
         ]
     );

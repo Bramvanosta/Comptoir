@@ -103,7 +103,7 @@ fn component_of(component: &ExampleComponent) -> ComponentToCost {
             quantity_bought: bought(&ingredient.quantity, ingredient.loss.as_ref()),
             offer_id: None,
             variant_id: None,
-            on_demand: false,
+            on_demand: ingredient.on_demand,
         }),
     }
 }

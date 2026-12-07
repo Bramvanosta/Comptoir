@@ -608,15 +608,19 @@ mod full_cost_on_a_channel {
         assert_eq!(
             named,
             [
+                Product::Recipe(RecipeId::from(recipe_id::CAFE_CREME)),
+                Product::Recipe(RecipeId::from(recipe_id::CHOCOLAT_CHAUD)),
                 Product::Recipe(RecipeId::from(recipe_id::COOKIE)),
                 Product::Recipe(RecipeId::from(recipe_id::FINANCIER)),
                 Product::Recipe(RecipeId::from(recipe_id::FLAN)),
                 the_lemonade(),
+                Product::Recipe(RecipeId::from(recipe_id::MATCHA_LATTE)),
                 the_tart(),
+                Product::Recipe(RecipeId::from(recipe_id::THE_VERT_SENCHA)),
             ]
         );
-        assert_eq!(shown(&costs[4].with_labour.per_piece), "4,17 €");
-        assert_eq!(shown(&costs[3].with_labour.per_piece), "1,25 €");
+        assert_eq!(shown(&costs[7].with_labour.per_piece), "4,17 €");
+        assert_eq!(shown(&costs[5].with_labour.per_piece), "1,25 €");
         assert!(costs.iter().all(|cost| cost.with_labour.is_complete()));
     }
 

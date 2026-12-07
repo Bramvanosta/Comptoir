@@ -27,7 +27,7 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1: a recipe created with 200 g of butter
   await page.goto(exampleStation.address());
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
   await expect(
-    page.getByText("10 recettes, 2 à regarder sur Salon de thé", { exact: true }),
+    page.getByText("14 recettes, 2 à regarder sur Salon de thé", { exact: true }),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Nouvelle recette" }).click();
@@ -77,7 +77,7 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1: a recipe created with 200 g of butter
   // The sablé, without a step, has no working time: its full cost is incomplete, so it is to look
   // at too (CPT-14.4).
   await expect(
-    page.getByText("11 recettes, 3 à regarder sur Salon de thé", { exact: true }),
+    page.getByText("15 recettes, 3 à regarder sur Salon de thé", { exact: true }),
   ).toBeVisible();
   const tile = tileOf(page, "Sablé exemple");
   await expect(tile.getByText("10 pièces", { exact: true })).toBeVisible();

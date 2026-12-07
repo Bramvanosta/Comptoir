@@ -16,7 +16,7 @@ import { Path } from "../routes/paths.ts";
 import type { ShownCard } from "./recipes-groups.ts";
 
 /** The tone of a rate by where it stands against the target (Q-1009). */
-const RATE_TONE: Readonly<Record<MarginStateShown, RateTone>> = {
+export const RATE_TONE: Readonly<Record<MarginStateShown, RateTone>> = {
   reached: RateTone.Good,
   under: RateTone.Bad,
   incomplete: RateTone.Warn,

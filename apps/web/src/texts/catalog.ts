@@ -87,6 +87,16 @@ export const catalog = {
       // The bar of a rate on a tile, the target of the channel as the core says it.
       bar: "Taux de marque {{rate}}",
       barWithTarget: "Taux de marque {{rate}}, {{target}}",
+      // The table under the cards of a category whose recipes all yield one cup (CPT-14.14).
+      cups: {
+        title: "Ce qu'il y a dans une tasse",
+        drink: "Boisson",
+        material: "Matière",
+        work: "Travail",
+        fullCost: "Coût complet",
+        price: "Prix TTC",
+        rate: "Taux de marque",
+      },
       // A station without a channel (Q-1104).
       noChannel:
         "Pas encore de canal de vente\u202f: les marges s'affichent dès qu'une recette a un prix sur un canal.",

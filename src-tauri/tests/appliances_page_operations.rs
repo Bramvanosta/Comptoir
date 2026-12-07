@@ -68,7 +68,7 @@ async fn cpt_11_10_ac4_the_screen_appareils_of_the_example_data_is_written_by_th
 
     assert_eq!(
         page["subtitle"],
-        json!("4 appareils dont l'\u{E9}nergie se compte \u{E0} l'\u{E9}tape")
+        json!("5 appareils dont l'\u{E9}nergie se compte \u{E0} l'\u{E9}tape")
     );
     assert_eq!(page["dayShown"], json!("30 nov. 2026"));
     assert_eq!(page["namesCountShown"], json!("1"));
@@ -98,6 +98,7 @@ async fn cpt_11_10_ac4_the_screen_appareils_of_the_example_data_is_written_by_th
                 "100",
                 "Sert dans 1 recette"
             ),
+            appliance("Bouilloire", "2", "100", "Sert dans 1 recette"),
             appliance(
                 "Cellule de refroidissement",
                 "1,2",
@@ -109,7 +110,7 @@ async fn cpt_11_10_ac4_the_screen_appareils_of_the_example_data_is_written_by_th
                 "Plaque \u{E0} induction",
                 "3,5",
                 "100",
-                "Sert dans 2 recettes"
+                "Sert dans 5 recettes"
             ),
         ]
     );

@@ -50,8 +50,9 @@ use comptoir_purchasing::{
 };
 use comptoir_recipes::{
     AddComponentPorts, AddComponentRequest, AddNestedRecipePorts, AddNestedRecipeRequest,
-    AddStepPorts, AddStepRequest, CreateCategoryPorts, CreateCategoryRequest, CreateRecipePorts,
-    CreateRecipeRequest, StepContent, YieldDescription, add_component, add_nested_recipe, add_step,
+    AddStepPorts, AddStepRequest, ChangeComponentPorts, ChangeComponentRequest, ComponentChange,
+    CreateCategoryPorts, CreateCategoryRequest, CreateRecipePorts, CreateRecipeRequest,
+    StepContent, YieldDescription, add_component, add_nested_recipe, add_step, change_component,
     create_category, create_recipe,
 };
 use comptoir_sqlite::{Database, HeldAt, HeldData, HeldRow, MIGRATIONS, Schema};
@@ -590,8 +591,8 @@ impl Loader {
         written(channel.id, "the settings of the channel", changed)
     }
 
-    /// The product sold on its channel at its price, with its packaging in its order, the VAT rate
-    /// of the channel its own.
+    /// The product sold on its channel at its price, at its own VAT rate or else the channel's,
+    /// with its packaging in its order.
     async fn sell(&self, sale: &ExampleSale) -> Result<(), LoadFailure> {
         let ports = self.venue.ports().await;
         let request = SellProductWithItsPackagingRequest {
@@ -601,7 +602,7 @@ impl Loader {
                 ExampleProduct::Article(id) => Product::Article(id.into()),
             },
             price: sale.price.clone(),
-            vat_rate: None,
+            vat_rate: sale.vat_rate.clone(),
             packaging: sale
                 .packaging
                 .iter()
@@ -686,7 +687,7 @@ impl Loader {
                 noun: recipe.r#yield.noun.map(str::to_string),
             },
             category_id: Some(recipe.category_id.into()),
-            icon: None,
+            icon: recipe.icon.map(str::to_string),
             actor: self.actor(),
         };
         let create = CreateRecipePorts {
@@ -716,6 +717,9 @@ impl Loader {
                     };
                     self.with_id(ingredient.id, "the component", add_component(add, request))
                         .await?;
+                    if ingredient.on_demand {
+                        self.set_on_demand(recipe.id, ingredient.id).await?;
+                    }
                 }
                 ExampleComponent::Recipe(nested) => {
                     let request = AddNestedRecipeRequest {
@@ -756,6 +760,30 @@ impl Loader {
                 .await?;
         }
         Ok(())
+    }
+
+    /// Sets the component on demand, out of the cost, as a person does from its row: a change
+    /// that draws no identifier.
+    async fn set_on_demand(&self, recipe_id: Uuid, component_id: Uuid) -> Result<(), LoadFailure> {
+        let ports = self.recipes.ports();
+        let request = ChangeComponentRequest {
+            recipe_id: recipe_id.into(),
+            component_id: component_id.into(),
+            change: ComponentChange {
+                on_demand: Some(true),
+                ..ComponentChange::default()
+            },
+            actor: self.actor(),
+        };
+        let change = ChangeComponentPorts {
+            writes: ports.unit,
+            ingredients: ports.ingredients,
+        };
+        written(
+            component_id,
+            "the component on demand",
+            change_component(change, request).await,
+        )
     }
 
     /// Writes the object `id` of the set through `write`, a use case that draws `id` as the

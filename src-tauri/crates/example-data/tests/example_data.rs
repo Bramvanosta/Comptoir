@@ -15,7 +15,8 @@ use uuid::Uuid;
 
 /// The TypeScript set as it was when it was removed (CPT-08.6), with what M2 changed of it
 /// (CPT-14.9): the offer of the citron vert, three articles, the appliances of the steps of the
-/// bases and the steps of every recipe sold. Written one object a line in the order of the set:
+/// bases and the steps of every recipe sold; and the drinks (CPT-14.14), their five articles, their
+/// category and their four recipes of one cup, an ingredient on demand said so. Written one object a line in the order of the set:
 /// every identifier, name and figure, a ratio as `numerator/denominator`, `-` for none.
 const THE_TYPESCRIPT_SET: &str = r#"
 venue | Pâtisserie exemple | Europe/Paris
@@ -38,6 +39,11 @@ article | 20000000-0000-4000-8000-000000000009 | Thé vert en vrac | resold_as_i
 article | 20000000-0000-4000-8000-000000000010 | Purée de framboise | ingredient | gram | -
 article | 20000000-0000-4000-8000-000000000011 | Sachet kraft | packaging | piece | -
 article | 20000000-0000-4000-8000-000000000012 | Limonade 33 cl | resold_as_it_is | piece | -
+article | 20000000-0000-4000-8000-000000000013 | Lait entier | ingredient | millilitre | -
+article | 20000000-0000-4000-8000-000000000014 | Gobelet à emporter | packaging | piece | -
+article | 20000000-0000-4000-8000-000000000015 | Café en grains | ingredient | gram | -
+article | 20000000-0000-4000-8000-000000000016 | Chocolat en poudre | ingredient | gram | -
+article | 20000000-0000-4000-8000-000000000017 | Thé matcha | ingredient | gram | -
 offer | 30000000-0000-4000-8000-000000000001 | 20000000-0000-4000-8000-000000000002 | 10000000-0000-4000-8000-000000000002 | 1 kilogram | plaque | preferred
 offer | 30000000-0000-4000-8000-000000000002 | 20000000-0000-4000-8000-000000000002 | 10000000-0000-4000-8000-000000000001 | 10 kilogram | carton | not preferred
 offer | 30000000-0000-4000-8000-000000000003 | 20000000-0000-4000-8000-000000000003 | 10000000-0000-4000-8000-000000000003 | 25 kilogram | sac | preferred
@@ -50,6 +56,11 @@ offer | 30000000-0000-4000-8000-000000000009 | 20000000-0000-4000-8000-000000000
 offer | 30000000-0000-4000-8000-000000000010 | 20000000-0000-4000-8000-000000000001 | 10000000-0000-4000-8000-000000000004 | 1 kilogram | filet | preferred
 offer | 30000000-0000-4000-8000-000000000011 | 20000000-0000-4000-8000-000000000011 | 10000000-0000-4000-8000-000000000006 | 500 piece | lot | preferred
 offer | 30000000-0000-4000-8000-000000000012 | 20000000-0000-4000-8000-000000000012 | 10000000-0000-4000-8000-000000000001 | 24 piece | pack | preferred
+offer | 30000000-0000-4000-8000-000000000013 | 20000000-0000-4000-8000-000000000013 | 10000000-0000-4000-8000-000000000002 | 1 litre | brique | preferred
+offer | 30000000-0000-4000-8000-000000000014 | 20000000-0000-4000-8000-000000000014 | 10000000-0000-4000-8000-000000000006 | 100 piece | lot | preferred
+offer | 30000000-0000-4000-8000-000000000015 | 20000000-0000-4000-8000-000000000015 | 10000000-0000-4000-8000-000000000001 | 1 kilogram | sachet | preferred
+offer | 30000000-0000-4000-8000-000000000016 | 20000000-0000-4000-8000-000000000016 | 10000000-0000-4000-8000-000000000005 | 1 kilogram | sac | preferred
+offer | 30000000-0000-4000-8000-000000000017 | 20000000-0000-4000-8000-000000000017 | 10000000-0000-4000-8000-000000000001 | 100 gram | boîte | preferred
 purchase price | 40000000-0000-4000-8000-000000000001 | 30000000-0000-4000-8000-000000000001 | 2026-09-04 | 179/20 €
 purchase price | 40000000-0000-4000-8000-000000000002 | 30000000-0000-4000-8000-000000000001 | 2026-10-02 | 91/10 €
 purchase price | 40000000-0000-4000-8000-000000000003 | 30000000-0000-4000-8000-000000000001 | 2026-11-12 | 47/5 €
@@ -65,10 +76,16 @@ purchase price | 40000000-0000-4000-8000-000000000012 | 30000000-0000-4000-8000-
 purchase price | 40000000-0000-4000-8000-000000000013 | 30000000-0000-4000-8000-000000000010 | 2026-11-17 | 2 €
 purchase price | 40000000-0000-4000-8000-000000000014 | 30000000-0000-4000-8000-000000000011 | 2026-09-08 | 25 €
 purchase price | 40000000-0000-4000-8000-000000000015 | 30000000-0000-4000-8000-000000000012 | 2026-11-03 | 132/5 €
+purchase price | 40000000-0000-4000-8000-000000000016 | 30000000-0000-4000-8000-000000000013 | 2026-11-17 | 1 €
+purchase price | 40000000-0000-4000-8000-000000000017 | 30000000-0000-4000-8000-000000000014 | 2026-11-03 | 12 €
+purchase price | 40000000-0000-4000-8000-000000000018 | 30000000-0000-4000-8000-000000000015 | 2026-11-03 | 25 €
+purchase price | 40000000-0000-4000-8000-000000000019 | 30000000-0000-4000-8000-000000000016 | 2026-11-03 | 406/25 €
+purchase price | 40000000-0000-4000-8000-000000000020 | 30000000-0000-4000-8000-000000000017 | 2026-11-03 | 13 €
 category | 50000000-0000-4000-8000-000000000001 | Tartes et flans | gold | citrus
 category | 50000000-0000-4000-8000-000000000002 | Biscuits | amber | cookie
 category | 50000000-0000-4000-8000-000000000003 | Choux | copper | croissant
 category | 50000000-0000-4000-8000-000000000004 | Entremets | rose | cake-slice
+category | 50000000-0000-4000-8000-000000000006 | Boissons | green | tasse-the
 category | 50000000-0000-4000-8000-000000000005 | Bases | lavender | layers
 recipe | 60000000-0000-4000-8000-000000000001 | Crème pâtissière vanille | 50000000-0000-4000-8000-000000000005 | 9/5 kilogram | -
 ingredient | 70000000-0000-4000-8000-000000000101 | 20000000-0000-4000-8000-000000000005 | 1400 gram | - | -
@@ -151,6 +168,27 @@ ingredient | 70000000-0000-4000-8000-000000001005 | 20000000-0000-4000-8000-0000
 step | 80000000-0000-4000-8000-000000001001 | Mixer la purée de framboise avec le sucre, chauffer à 40 °C et incorporer la gélatine. | 15 | - | - | -
 step | 80000000-0000-4000-8000-000000001002 | Monter les oeufs avec le sucre, puis incorporer la farine et le chocolat fondu. | 15 | - | - | -
 step | 80000000-0000-4000-8000-000000001003 | Cuire le biscuit au four à sole, 35 min à 170 °C. | - | Four à sole | 35 | -
+recipe | 60000000-0000-4000-8000-000000000011 | Thé vert sencha | 50000000-0000-4000-8000-000000000006 | 1 piece | tasse
+ingredient | 70000000-0000-4000-8000-000000001101 | 20000000-0000-4000-8000-000000000009 | 4 gram | - | -
+ingredient | 70000000-0000-4000-8000-000000001102 | 20000000-0000-4000-8000-000000000004 | 5 gram | 1 morceau | -
+ingredient | 70000000-0000-4000-8000-000000001103 | 20000000-0000-4000-8000-000000000013 | 20 millilitre | - | - | on demand
+step | 80000000-0000-4000-8000-000000001101 | Chauffer l'eau à 80 °C, pas plus, pour ne pas brûler les feuilles. | - | Bouilloire | 2 | -
+step | 80000000-0000-4000-8000-000000001102 | Infuser 3 minutes dans la théière, retirer les feuilles et servir avec le sucre à part. | 1 | - | - | 3
+recipe | 60000000-0000-4000-8000-000000000012 | Café crème | 50000000-0000-4000-8000-000000000006 | 1 piece | tasse
+ingredient | 70000000-0000-4000-8000-000000001201 | 20000000-0000-4000-8000-000000000015 | 8 gram | - | -
+ingredient | 70000000-0000-4000-8000-000000001202 | 20000000-0000-4000-8000-000000000013 | 120 millilitre | - | -
+step | 80000000-0000-4000-8000-000000001201 | Chauffer le lait sans le faire bouillir. | - | Plaque à induction | 3 | -
+step | 80000000-0000-4000-8000-000000001202 | Moudre et passer le café, puis verser le lait chaud dessus. | 1 | - | - | -
+recipe | 60000000-0000-4000-8000-000000000013 | Chocolat chaud | 50000000-0000-4000-8000-000000000006 | 1 piece | tasse
+ingredient | 70000000-0000-4000-8000-000000001301 | 20000000-0000-4000-8000-000000000016 | 25 gram | - | -
+ingredient | 70000000-0000-4000-8000-000000001302 | 20000000-0000-4000-8000-000000000013 | 200 millilitre | - | -
+step | 80000000-0000-4000-8000-000000001301 | Chauffer le lait avec le chocolat en fouettant, sans le faire bouillir. | 1 | Plaque à induction | 4 | -
+step | 80000000-0000-4000-8000-000000001302 | Faire mousser au fouet et servir aussitôt. | 1 | - | - | -
+recipe | 60000000-0000-4000-8000-000000000014 | Matcha latte | 50000000-0000-4000-8000-000000000006 | 1 piece | tasse
+ingredient | 70000000-0000-4000-8000-000000001401 | 20000000-0000-4000-8000-000000000017 | 3 gram | - | -
+ingredient | 70000000-0000-4000-8000-000000001402 | 20000000-0000-4000-8000-000000000013 | 200 millilitre | - | -
+step | 80000000-0000-4000-8000-000000001401 | Chauffer le lait à 70 °C. | - | Plaque à induction | 3 | -
+step | 80000000-0000-4000-8000-000000001402 | Fouetter le matcha avec un peu d'eau chaude, puis verser le lait et faire mousser. | 2 | - | - | -
 "#;
 
 /// The set written as `THE_TYPESCRIPT_SET` writes it.
@@ -226,12 +264,17 @@ fn written(data: &ExampleData) -> Vec<String> {
         for component in &recipe.components {
             lines.push(match component {
                 ExampleComponent::Ingredient(ingredient) => format!(
-                    "ingredient | {} | {} | {} | {} | {}",
+                    "ingredient | {} | {} | {} | {} | {}{}",
                     ingredient.id,
                     ingredient.article_id,
                     quantity(&ingredient.quantity),
                     or_none(ingredient.note),
-                    or_none(ingredient.loss.as_ref())
+                    or_none(ingredient.loss.as_ref()),
+                    if ingredient.on_demand {
+                        " | on demand"
+                    } else {
+                        ""
+                    }
                 ),
                 ExampleComponent::Recipe(nested) => format!(
                     "nested recipe | {} | {} | {}",
@@ -364,17 +407,19 @@ fn unit_price_of(data: &ExampleData, offer: &ExampleOffer) -> Option<UnitPrice> 
     )
 }
 
-fn is_mass(unit: Unit) -> bool {
-    matches!(unit, Unit::Gram | Unit::Kilogram)
+/// The unit a screen writes a unit price per: the kilogram for a mass, the litre for a volume.
+fn reference_unit_of(unit: Unit) -> Unit {
+    match unit {
+        Unit::Gram | Unit::Kilogram => Unit::Kilogram,
+        Unit::Millilitre | Unit::Litre => Unit::Litre,
+        Unit::Piece => Unit::Piece,
+    }
 }
 
-/// The amount of one of a unit price's unit as a screen gives it: per kilogram for a mass.
+/// The amount of one of a unit price's unit as a screen gives it: per kilogram for a mass, per
+/// litre for a volume.
 fn per_unit_shown(unit_price: &UnitPrice) -> Amount {
-    let unit = if is_mass(unit_price.unit()) {
-        Unit::Kilogram
-    } else {
-        unit_price.unit()
-    };
+    let unit = reference_unit_of(unit_price.unit());
     unit_price
         .amount_for(&Quantity::of(1, unit), None)
         .unwrap_or_else(|refusal| panic!("{}", refusal.message))
@@ -382,10 +427,10 @@ fn per_unit_shown(unit_price: &UnitPrice) -> Amount {
 
 /// A unit price, per kilogram for a mass, as a screen of Achats shows it: `9,40 € / kg`.
 fn shown_per_unit(unit_price: &UnitPrice) -> String {
-    let unit = if is_mass(unit_price.unit()) {
-        "kg"
-    } else {
-        "pièce"
+    let unit = match reference_unit_of(unit_price.unit()) {
+        Unit::Kilogram => "kg",
+        Unit::Litre => "l",
+        _ => "pièce",
     };
     format!("{} / {unit}", shown(&per_unit_shown(unit_price)))
 }
@@ -410,7 +455,7 @@ type ArticleOfTheMockup = (
     &'static str,
     Option<(&'static str, &'static str, &'static str, &'static str)>,
 );
-const ARTICLES_OF_THE_MOCKUP: [ArticleOfTheMockup; 12] = [
+const ARTICLES_OF_THE_MOCKUP: [ArticleOfTheMockup; 17] = [
     (
         "Citron vert",
         "ingredient",
@@ -467,6 +512,31 @@ const ARTICLES_OF_THE_MOCKUP: [ArticleOfTheMockup; 12] = [
         "resold_as_it_is",
         Some(("Grossiste exemple", "pack", "1,10 € / pièce", "2026-11-03")),
     ),
+    (
+        "Lait entier",
+        "ingredient",
+        Some(("Laiterie exemple", "brique", "1,00 € / l", "2026-11-17")),
+    ),
+    (
+        "Gobelet à emporter",
+        "packaging",
+        Some(("Emballages exemple", "lot", "0,12 € / pièce", "2026-11-03")),
+    ),
+    (
+        "Café en grains",
+        "ingredient",
+        Some(("Grossiste exemple", "sachet", "25,00 € / kg", "2026-11-03")),
+    ),
+    (
+        "Chocolat en poudre",
+        "ingredient",
+        Some(("Chocolatier exemple", "sac", "16,24 € / kg", "2026-11-03")),
+    ),
+    (
+        "Thé matcha",
+        "ingredient",
+        Some(("Grossiste exemple", "boîte", "130,00 € / kg", "2026-11-03")),
+    ),
 ];
 
 /// Achats, Fournisseurs: name, note and number of offers.
@@ -474,21 +544,22 @@ const SUPPLIERS_OF_THE_MOCKUP: [(&str, Option<&str>, usize); 6] = [
     (
         "Grossiste exemple",
         Some("Livraison le mardi et le vendredi"),
-        5,
+        7,
     ),
-    ("Laiterie exemple", Some("Minimum de commande : 60 €"), 1),
+    ("Laiterie exemple", Some("Minimum de commande : 60 €"), 2),
     ("Minoterie exemple", None, 1),
     ("Primeur exemple", Some("Au marché, le jeudi"), 2),
-    ("Chocolatier exemple", None, 1),
-    ("Emballages exemple", None, 2),
+    ("Chocolatier exemple", None, 2),
+    ("Emballages exemple", None, 3),
 ];
 
 /// Recettes: the categories in their order, with their colour and their icon.
-const CATEGORIES_OF_THE_MOCKUP: [(&str, &str, &str); 5] = [
+const CATEGORIES_OF_THE_MOCKUP: [(&str, &str, &str); 6] = [
     ("Tartes et flans", "gold", "citrus"),
     ("Biscuits", "amber", "cookie"),
     ("Choux", "copper", "croissant"),
     ("Entremets", "rose", "cake-slice"),
+    ("Boissons", "green", "tasse-the"),
     ("Bases", "lavender", "layers"),
 ];
 
@@ -502,7 +573,7 @@ type RecipeOfTheMockup = (
     Option<&'static str>,
     &'static str,
 );
-const RECIPES_OF_THE_MOCKUP: [RecipeOfTheMockup; 10] = [
+const RECIPES_OF_THE_MOCKUP: [RecipeOfTheMockup; 14] = [
     (
         "Tartelette citron meringuée",
         "Tartes et flans",
@@ -583,6 +654,38 @@ const RECIPES_OF_THE_MOCKUP: [RecipeOfTheMockup; 10] = [
         None,
         "4,10 €",
     ),
+    (
+        "Thé vert sencha",
+        "Boissons",
+        "1",
+        Unit::Piece,
+        Some("tasse"),
+        "0,16 €",
+    ),
+    (
+        "Café crème",
+        "Boissons",
+        "1",
+        Unit::Piece,
+        Some("tasse"),
+        "0,32 €",
+    ),
+    (
+        "Chocolat chaud",
+        "Boissons",
+        "1",
+        Unit::Piece,
+        Some("tasse"),
+        "0,61 €",
+    ),
+    (
+        "Matcha latte",
+        "Boissons",
+        "1",
+        Unit::Piece,
+        Some("tasse"),
+        "0,59 €",
+    ),
 ];
 
 /// The tart in editing and on its technical sheet: its components (name, quantity and unit, note,
@@ -614,7 +717,7 @@ const TIMES_OF_THE_TART_STEPS: [TimesOfAStep; 6] = [
 // CPT-05.5 AC1: the set holds the recipes, articles and suppliers of the mockups.
 
 #[test]
-fn holds_the_twelve_articles_each_with_its_preferred_offer_and_its_current_price() {
+fn holds_the_seventeen_articles_each_with_its_preferred_offer_and_its_current_price() {
     let data = example_data();
     let read: Vec<Vec<String>> = data
         .articles
@@ -735,7 +838,7 @@ fn holds_a_price_that_waits_dated_after_the_sets_today_which_no_current_price_ta
 }
 
 #[test]
-fn holds_the_five_categories_in_the_order_of_the_list_of_recipes() {
+fn holds_the_six_categories_in_the_order_of_the_list_of_recipes() {
     let read: Vec<(&str, &str, &str)> = example_data()
         .categories
         .iter()
@@ -768,7 +871,7 @@ fn holds_each_recipe_of_the_mockup_in_its_category_of_the_yield_and_the_material
 }
 
 #[test]
-fn holds_ten_recipes_and_no_other() {
+fn holds_fourteen_recipes_and_no_other() {
     let mut names: Vec<&str> = example_data().recipes.iter().map(|r| r.name).collect();
     let mut expected: Vec<&str> = RECIPES_OF_THE_MOCKUP.iter().map(|r| r.0).collect();
     names.sort_unstable();
@@ -828,16 +931,10 @@ fn holds_the_tart_as_its_page_shows_it_9_60_euros_the_batch() {
 
 // CPT-05.5 AC2: the reference cases give their recipe, lines and total, from the set.
 
-/// A unit price as the file writes it: per kilogram for a mass, per piece for pieces.
+/// A unit price as the file writes it: per kilogram for a mass, per litre for a volume, per piece
+/// for pieces.
 fn as_written(unit_price: &UnitPrice) -> UnitPrice {
-    let one = Quantity::of(
-        1,
-        if is_mass(unit_price.unit()) {
-            Unit::Kilogram
-        } else {
-            unit_price.unit()
-        },
-    );
+    let one = Quantity::of(1, reference_unit_of(unit_price.unit()));
     UnitPrice::of(&per_unit_shown(unit_price), &one)
         .unwrap_or_else(|refusal| panic!("{}", refusal.message))
 }
@@ -872,9 +969,9 @@ fn line_of_the_set(
     cases: &[ReferenceCase],
     component: &ExampleComponent,
 ) -> ReferenceLine {
-    let loss = match component {
-        ExampleComponent::Ingredient(ingredient) => ingredient.loss.clone(),
-        ExampleComponent::Recipe(_) => None,
+    let (loss, on_demand) = match component {
+        ExampleComponent::Ingredient(ingredient) => (ingredient.loss.clone(), ingredient.on_demand),
+        ExampleComponent::Recipe(_) => (None, false),
     };
     let hundred = Ratio::from(HUNDRED);
     let kept = hundred.minus(loss.as_ref().unwrap_or(&Ratio::zero()));
@@ -900,6 +997,7 @@ fn line_of_the_set(
         converted,
         unit_price: unit_price_in_the_set(data, cases, component),
         cost: None,
+        on_demand,
     }
 }
 
@@ -968,6 +1066,7 @@ fn adds_the_lines_of_each_recipe_into_its_total_and_its_cost_per_unit() {
         let total = reference
             .lines
             .iter()
+            .filter(|line| !line.on_demand)
             .filter_map(|line| line.cost.as_ref())
             .fold(Amount::zero(), |sum, cost| sum.plus(cost));
         let units = reference
@@ -1296,11 +1395,13 @@ const CHARGES_OF_THE_MOCKUP: [(&str, &str); 7] = [
     ("Banque et terminal", "100,00 €"),
 ];
 /// Appareils: the name, the power in kW and the utilisation in percent.
-const APPLIANCES_OF_THE_MOCKUP: [(&str, &str, &str); 4] = [
+const APPLIANCES_OF_THE_MOCKUP: [(&str, &str, &str); 5] = [
     ("Four ventilé", "6", "60"),
     ("Plaque à induction", "3,5", "100"),
     ("Batteur mélangeur", "0,8", "100"),
     ("Cellule de refroidissement", "1,2", "100"),
+    // The kettle of the drinks (CPT-14.14).
+    ("Bouilloire", "2", "100"),
 ];
 /// Canaux: the name, the default VAT rate, the flat amount per piece, the target margin rate.
 const CHANNELS_OF_THE_MOCKUP: [(&str, &str, Option<&str>, &str); 4] = [
@@ -1360,7 +1461,8 @@ fn cpt_14_9_ac1_holds_the_settings_of_the_venue_of_the_mockup_20_euros_an_hour_1
 type ChannelSettings<'set> = (&'set str, Option<Ratio>, Option<Amount>, Option<Ratio>);
 
 #[test]
-fn cpt_14_9_ac1_holds_the_four_appliances_and_the_four_channels_of_the_mockup() {
+fn cpt_14_9_ac1_holds_the_appliances_and_the_four_channels_of_the_mockup_and_the_kettle_of_the_drinks()
+ {
     let data = example_data();
 
     let appliances: Vec<(&str, Ratio, Ratio)> = data
@@ -1409,8 +1511,9 @@ fn cpt_14_9_ac1_holds_the_four_appliances_and_the_four_channels_of_the_mockup() 
 /// The products sold: the channel, the product, the price including tax, the packaging a piece
 /// takes there. The tart and the products of Marché as Canaux and the channel cards of the tart
 /// sell them, the paris-brest, the entremets, the flan and the lemonade as Commande sells them, and
-/// the paris-brest under the target of Salon de thé.
-const SALES_OF_THE_MOCKUP: [(&str, &str, &str, &[&str]); 12] = [
+/// the paris-brest under the target of Salon de thé; the drinks (CPT-14.14) at the tea room and in
+/// a cup to take away at the market.
+const SALES_OF_THE_MOCKUP: [(&str, &str, &str, &[&str]); 20] = [
     ("Salon de thé", "Tartelette citron meringuée", "6,90 €", &[]),
     ("Salon de thé", "Paris-brest individuel", "4,60 €", &[]),
     (
@@ -1443,6 +1546,24 @@ const SALES_OF_THE_MOCKUP: [(&str, &str, &str, &[&str]); 12] = [
     ),
     ("Marché", "Financier noisette", "1,60 €", &[]),
     ("Marché", "Limonade 33 cl", "3,00 €", &[]),
+    ("Salon de thé", "Thé vert sencha", "4,50 €", &[]),
+    ("Salon de thé", "Café crème", "3,50 €", &[]),
+    ("Salon de thé", "Chocolat chaud", "4,20 €", &[]),
+    ("Salon de thé", "Matcha latte", "5,00 €", &[]),
+    (
+        "Marché",
+        "Thé vert sencha",
+        "3,50 €",
+        &["Gobelet à emporter"],
+    ),
+    ("Marché", "Café crème", "3,00 €", &["Gobelet à emporter"]),
+    (
+        "Marché",
+        "Chocolat chaud",
+        "3,80 €",
+        &["Gobelet à emporter"],
+    ),
+    ("Marché", "Matcha latte", "4,50 €", &["Gobelet à emporter"]),
 ];
 
 fn channel_name(data: &ExampleData, id: Uuid) -> &'static str {

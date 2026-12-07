@@ -22,7 +22,7 @@ const productsMetaOf = (page: Page) =>
     .filter({ has: page.locator(".ui-section-title", { hasText: "Produits vendus sur ce canal" }) })
     .locator(".ui-section-meta");
 
-test("CPT-13.5 AC1: Canaux on Marché shows the four channels, its settings and its five products, the tart first, marked, at 11,9 %, as the core reads the example data", async ({
+test("CPT-13.5 AC1: Canaux on Marché shows the four channels, its settings and its nine products, the tart first, marked, at 11,9 %, as the core reads the example data", async ({
   page,
   exampleStation,
 }) => {
@@ -45,9 +45,9 @@ test("CPT-13.5 AC1: Canaux on Marché shows the four channels, its settings and 
   await expect(field(page, "TVA par défaut")).toHaveValue(/^5,5\s%$/u);
   await expect(field(page, "Forfait par pièce")).toHaveValue(/^0,15\s€$/u);
   await expect(field(page, "Objectif de taux de marque")).toHaveValue(/^35\s%$/u);
-  await expect(productsMetaOf(page)).toHaveText("5, dont 1 sous l'objectif");
+  await expect(productsMetaOf(page)).toHaveText("9, dont 1 sous l'objectif");
   const rows = rowsOf(page, "Marché");
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(9);
   await expect(rows.first()).toContainText("Tartelette citron meringuée");
   await expect(rows.first()).toHaveAttribute("data-flagged", "");
   await expect(rows.first().locator(".ui-cell-figure")).toHaveText(/^11,9\s%$/u);
@@ -60,7 +60,7 @@ test("CPT-13.5 AC1: Canaux on Marché shows the four channels, its settings and 
     "aria-checked",
     "true",
   );
-  await expect(rowsOf(page, "Marché")).toHaveCount(5);
+  await expect(rowsOf(page, "Marché")).toHaveCount(9);
 });
 
 test("CPT-13.5 AC4: « Traiteur » created from Nouveau canal joins the channels, chosen, its settings empty and its products « aucun », which the screen opened again holds", async ({

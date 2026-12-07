@@ -32,6 +32,8 @@ import { useSubEntriesInTheSidebar } from "../shell/sidebar-sub-entries.tsx";
 import { asksTheCreation } from "./creates-a-recipe.ts";
 import { keyOfShownOn, useListedRecipes, useShownOn } from "./listed-recipes.ts";
 import { NewRecipeMenu, useReadingIsOn } from "./new-recipe-menu.tsx";
+import { CATEGORY_COLOUR } from "./category-shown.ts";
+import { CupsTable } from "./cups-table.tsx";
 import { RecipeCardLink } from "./recipe-card.tsx";
 import { RecipeCreationSheet } from "./recipe-creation-sheet.tsx";
 import { RecipesEmpty } from "./recipes-empty.tsx";
@@ -57,6 +59,39 @@ import { type CardClicked, useRecipeCardMenu } from "./recipe-card-menu.ts";
 function useSummaryOf({ count, summaryShown }: RecipeTiles): string {
   const { t } = useTranslation();
   return count === 0 ? t("recipes.list.none") : summaryShown;
+}
+
+/**
+ * The title of the toolbar: the name of the category chosen, as the core lists it, else
+ * "Recettes".
+ */
+function useTitleOf(
+  listed: RecipeTiles,
+  sidebar: RecipesInTheSidebar | undefined,
+  group: ChosenGroup,
+): string {
+  const { t } = useTranslation();
+  if (group.kind !== GroupKind.Category) {
+    return t("recipes.title");
+  }
+  const category =
+    listed.lines.find((line) => line.category?.id === group.id)?.category ??
+    sidebar?.categories.find(({ category: chosen }) => chosen.id === group.id)?.category;
+  return category?.name ?? t("recipes.title");
+}
+
+/**
+ * The table of the cups of the category chosen, under its cards, when the core gives one, without
+ * the drinks whose deletion waits for its banner.
+ */
+function CupsOfTheCategory({ listed }: { readonly listed: RecipeTiles }): ReactElement | null {
+  const { isHidden } = usePendingRemovals();
+  const category = listed.lines.find((line) => line.category !== null)?.category;
+  const cups = listed.cups?.filter((cup) => !isHidden(cup.recipeId)) ?? [];
+  if (category === null || category === undefined || cups.length === 0) {
+    return null;
+  }
+  return <CupsTable cups={cups} colour={CATEGORY_COLOUR[category.colour]} />;
 }
 
 /** Whether the sheet of a new recipe is open, and what opens and closes it. */
@@ -263,11 +298,11 @@ function NoChannelYet(): ReactElement {
 }
 
 /**
- * The recipes the core kept, under the toolbar with how many there are and how many to look at,
- * the pop-up "Marge sur" and the labour switch "Main d'oeuvre" while there is a channel, the
- * search and "Nouvelle recette": "À regarder" first, then a section per category; without a
- * channel, the note that invites to create one above them; with no recipe at all, the empty state
- * in their place.
+ * The recipes the core kept, under the toolbar with the category chosen, how many there are and
+ * how many to look at, the pop-up "Marge sur" and the labour switch "Main d'oeuvre" while there is
+ * a channel, the search and "Nouvelle recette": "À regarder" first, then a section per category,
+ * and the table of the cups of a category of drinks (CPT-14.14); without a channel, the note that
+ * invites to create one above them; with no recipe at all, the empty state in their place.
  */
 function ListedRecipes({
   listed,
@@ -294,6 +329,7 @@ function ListedRecipes({
   readonly creation: Creation;
 }): ReactElement {
   const { t } = useTranslation();
+  const title = useTitleOf(listed, sidebar, group);
   const summary = useSummaryOf(listed);
   const sections = useSections(listed, group);
   const isEmpty = listed.count === 0;
@@ -307,7 +343,7 @@ function ListedRecipes({
   });
   return (
     <>
-      <ScreenToolbar title={t("recipes.title")} subtitle={summary}>
+      <ScreenToolbar title={title} subtitle={summary}>
         {isEmpty || listed.channel === null ? null : (
           <>
             <ChannelPopUp channel={listed.channel} channels={listed.channels} />
@@ -351,6 +387,7 @@ function ListedRecipes({
               menuOf={menuOf}
             />
           ))}
+          <CupsOfTheCategory listed={listed} />
         </>
       )}
     </>

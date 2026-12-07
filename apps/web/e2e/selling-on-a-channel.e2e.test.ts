@@ -77,22 +77,22 @@ test("CPT-13.10 AC5: the flan's price emptied on Marché is hidden behind its ba
   exampleStation,
 }) => {
   await openChannel(page, exampleStation.address(CHANNELS_PATH), "Marché");
-  await expect(rowsOf(page, "Marché")).toHaveCount(5);
+  await expect(rowsOf(page, "Marché")).toHaveCount(9);
   const flan = priceOf(page, "Flan vanille");
   const price = await flan.inputValue();
 
   await flan.fill("");
   await flan.press("Enter");
-  await expect(rowsOf(page, "Marché")).toHaveCount(4);
+  await expect(rowsOf(page, "Marché")).toHaveCount(8);
   await expect(banner(page)).toContainText("Retiré de Marché : Flan vanille.");
   await banner(page).getByRole("button", { name: "Annuler" }).click();
-  await expect(rowsOf(page, "Marché")).toHaveCount(5);
+  await expect(rowsOf(page, "Marché")).toHaveCount(9);
   await expect(priceOf(page, "Flan vanille")).toHaveValue(price);
 
   await takeOff(page, "Marché", "Flan vanille");
-  await expect(rowsOf(page, "Marché")).toHaveCount(4);
+  await expect(rowsOf(page, "Marché")).toHaveCount(8);
   await page.reload();
-  await expect(rowsOf(page, "Marché")).toHaveCount(4);
+  await expect(rowsOf(page, "Marché")).toHaveCount(8);
   await expect(rowOf(page, "Marché", "Flan vanille")).toHaveCount(0);
 
   await page.goto(exampleStation.address(ACTIVITY_PATH));
