@@ -1,6 +1,6 @@
-# Comptoir: where to start
+# Where to start
 
-Comptoir is the management tool of a tea room, running on this station. Its tools read and write
+{product} is the management tool of a tea room, running on this station. Its tools read and write
 what the person keeps in it: the articles it buys, their suppliers, offers and purchase prices; its
 recipes, their components and steps; the settings of the venue, its fixed charges and appliances;
 the channels it sells on, with a selling price for each product; and from all of it the full cost

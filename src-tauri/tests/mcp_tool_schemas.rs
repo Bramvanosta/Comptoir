@@ -236,8 +236,12 @@ fn cpt_14_15_ac1_the_guide_is_read_only_and_takes_one_of_its_topics_or_nothing()
 }
 
 /// The names written between backquotes in a text.
-fn quoted_in(text: &str) -> BTreeSet<&str> {
-    text.split('`').skip(1).step_by(2).collect()
+fn quoted_in(text: &str) -> BTreeSet<String> {
+    text.split('`')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_string)
+        .collect()
 }
 
 /// CPT-14.15 AC4: every tool the guide names is listed by the server, and every tool listed is
@@ -253,25 +257,22 @@ fn cpt_14_15_ac4_the_guide_names_every_tool_listed_and_no_other() {
         .iter()
         .filter_map(|name| name.split_once('_').map(|(verb, _)| format!("{verb}_")))
         .collect();
-    let named: BTreeSet<&str> = Topic::ALL
+    let named: BTreeSet<String> = Topic::ALL
         .iter()
-        .flat_map(|topic| quoted_in(topic.text()))
+        .flat_map(|topic| quoted_in(&topic.text()))
         .collect();
 
-    let unknown: Vec<&&str> = named
+    let unknown: Vec<&String> = named
         .iter()
         .filter(|name| {
-            !tools.contains(**name) && verbs.iter().any(|verb| name.starts_with(verb.as_str()))
+            !tools.contains(*name) && verbs.iter().any(|verb| name.starts_with(verb.as_str()))
         })
         .collect();
     assert!(
         unknown.is_empty(),
         "the guide names tools the server does not list: {unknown:?}"
     );
-    let unnamed: Vec<&String> = tools
-        .iter()
-        .filter(|tool| !named.contains(tool.as_str()))
-        .collect();
+    let unnamed: Vec<&String> = tools.iter().filter(|tool| !named.contains(*tool)).collect();
     assert!(
         unnamed.is_empty(),
         "the guide does not name these tools: {unnamed:?}"
@@ -281,7 +282,7 @@ fn cpt_14_15_ac4_the_guide_names_every_tool_listed_and_no_other() {
 /// CPT-14.15 AC2: the text of `start` names every other topic.
 #[test]
 fn cpt_14_15_ac2_start_names_every_other_topic() {
-    let named = quoted_in(Topic::Start.text());
+    let named = quoted_in(&Topic::Start.text());
     for topic in Topic::ALL.iter().filter(|topic| **topic != Topic::Start) {
         assert!(named.contains(topic.name()), "{}", topic.name());
     }

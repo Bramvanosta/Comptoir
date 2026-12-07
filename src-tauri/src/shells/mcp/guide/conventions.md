@@ -34,7 +34,7 @@ and nothing is written.
 
 A refusal is a result marked as an error: its first text is a sentence for the person, then
 `{"kind", "message", "data"}`. Read the kind, correct what it names, and tell the person when only
-they can decide. `server_stopping` means Comptoir updated its data: ask the person to restart their
+they can decide. `server_stopping` means {product} updated its data: ask the person to restart their
 assistant's client.
 
 ## Writes and the journal

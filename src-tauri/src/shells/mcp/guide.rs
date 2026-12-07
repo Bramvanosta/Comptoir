@@ -12,6 +12,7 @@ use serde::Deserialize;
 
 use super::answers::{input_of, input_schema_of, refused};
 use super::server::ComptoirMcp;
+use crate::PRODUCT_NAME;
 use crate::contract::present;
 
 /// A topic of the guide.
@@ -47,15 +48,16 @@ impl Topic {
         }
     }
 
-    /// Its text.
-    pub fn text(self) -> &'static str {
-        match self {
+    /// Its text, the name of the product written in it.
+    pub fn text(self) -> String {
+        let text = match self {
             Self::Start => include_str!("guide/start.md"),
             Self::Conventions => include_str!("guide/conventions.md"),
             Self::Purchasing => include_str!("guide/purchasing.md"),
             Self::Recipes => include_str!("guide/recipes.md"),
             Self::Profitability => include_str!("guide/profitability.md"),
-        }
+        };
+        text.replace("{product}", PRODUCT_NAME)
     }
 }
 
@@ -86,7 +88,7 @@ impl ComptoirMcp {
         name = "guide",
         input_schema = input_schema_of::<GuideInput>(),
         title = "Guide of the tools",
-        description = "How to work with these tools, by topic (`topic`): `start`, the default, says what Comptoir holds, lists the other topics and the order in which to fill in what a full cost needs; `conventions` the rules every tool follows (numbers, dates and ages, pages, identifiers, refusals, the change journal); `purchasing`, `recipes` and `profitability` what the tools of each domain read and write, how its figures are made, and what they do not do yet. Call it first. Read only.",
+        description = "How to work with these tools, by topic (`topic`): `start`, the default, says what the application holds, lists the other topics and the order in which to fill in what a full cost needs; `conventions` the rules every tool follows (numbers, dates and ages, pages, identifiers, refusals, the change journal); `purchasing`, `recipes` and `profitability` what the tools of each domain read and write, how its figures are made, and what they do not do yet. Call it first. Read only.",
         annotations(
             title = "Guide of the tools",
             read_only_hint = true,
