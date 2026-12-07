@@ -3,7 +3,8 @@
 //! channel may still sell, searched by the core, each with the full cost it would have there; the
 //! choices of VAT of a product on a channel; and its choices of packaging. The lemonade is taken
 //! off Commande first, as the mockup `Rentabilite-canal-article` draws Commande without it. On
-//! SQLite: `channels_on_sqlite.rs`. Every figure is an example.
+//! SQLite: `channels_on_sqlite.rs`. Then the products a channel sells as the table of Canaux shows
+//! them (CPT-13.5). Every figure is an example.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod costs_support;
@@ -12,19 +13,21 @@ mod full_costs_support;
 
 use comptoir_example_data::example_data;
 use comptoir_journal::Actor;
-use comptoir_journal::testing::at_once;
+use comptoir_journal::testing::{TheseIds, at_once};
 use comptoir_kernel::Ratio;
 use comptoir_lib::commands::{
     list_packaging_choices_inner, list_products_to_sell_inner, list_vat_rate_choices_inner,
-    read_margins_of_product_inner,
+    read_margins_of_product_inner, read_products_sold_on_channel_inner,
 };
 use comptoir_lib::contract::{
-    ErrorDto, Labour, PackagingChoice, ProductKind, ProductProposals, SoldProduct, VatRateChoice,
+    ErrorDto, Labour, MarginStateShown, PackagingChoice, ProductKind, ProductProposals,
+    ProductsSoldOnChannel, SoldProduct, VatRateChoice,
 };
 use comptoir_profitability::testing::{InMemoryVenue, a_venue};
 use comptoir_profitability::{
-    Product, SalePorts, SetProductVatRateRequest, StopSellingRequest, set_product_vat_rate,
-    stop_selling,
+    ChangeChannelRequest, ChannelChange, ChannelPorts, ChannelWithIdsPorts, CreateChannelRequest,
+    Product, SalePorts, SetProductVatRateRequest, StopSellingRequest, change_channel,
+    create_channel, set_product_vat_rate, stop_selling,
 };
 use costs_support::the_example_set_with_its_steps;
 use full_costs_support::{StationOfM2, id_of_example, venue_of_the_set, written};
@@ -422,4 +425,305 @@ fn ac4_the_tart_on_marche_offers_the_box_at_0_28_euro_a_piece_among_the_packagin
     assert_eq!(said(&flan), choices(false));
     assert_eq!(said(&not_sold), choices(false));
     assert!(tart[2].icon.is_none() && tart[0].icon.is_some());
+}
+
+fn sold_on(station: &StationOfM2, channel: &str, labour: Labour) -> ProductsSoldOnChannel {
+    at_once(read_products_sold_on_channel_inner(
+        &station.ports(),
+        id_of_example(channel),
+        labour,
+    ))
+    .expect("the products sold")
+}
+
+/// A row of the table as the screen reads it: its name, its subtitle, its packaging, its price,
+/// its VAT, its full cost, its margin, its rate, and whether it is marked.
+fn rows_of(sold: &ProductsSoldOnChannel) -> Vec<[String; 9]> {
+    sold.products
+        .iter()
+        .map(|product| {
+            [
+                product.name.clone(),
+                product.subtitle_shown.clone(),
+                product.packaging_named.clone().unwrap_or_default(),
+                product.margin.price_shown.clone(),
+                product.margin.vat_rate_shown.clone().unwrap_or_default(),
+                product.margin.full_cost_shown.clone(),
+                product.margin_cell_shown.clone().unwrap_or_default(),
+                product.rate_cell_shown.clone(),
+                product.is_to_look_at.to_string(),
+            ]
+        })
+        .collect()
+}
+
+fn a_row(cells: [&str; 9]) -> [String; 9] {
+    cells.map(written)
+}
+
+/// CPT-13.5 AC1: Marché sells five products, the tart first and to look at, under the target of
+/// 35 % at 11,9 %, then the others in the order the products of a channel are listed, each named,
+/// a recipe by its category (in memory the set has none: `Recette`; on SQLite,
+/// `channels_on_sqlite.rs`) and an article resold as it is, with its packaging and the figures of
+/// the reference cases of CPT-14.9.
+#[test]
+fn cpt_13_5_ac1_marche_sells_five_products_the_tart_first_under_its_target() {
+    let station = the_example_of_m2_with(venue_of_the_set());
+
+    let sold = sold_on(&station, "March\u{E9}", Labour::Included);
+
+    assert!(sold.subject_to_vat);
+    assert_eq!(sold.products_shown, "5, dont 1 sous l'objectif");
+    assert_eq!(
+        rows_of(&sold),
+        [
+            a_row([
+                "Tartelette citron meringu\u{E9}e",
+                "Recette",
+                "Bo\u{EE}te \u{E0} tartelette",
+                "5,00 €",
+                "5,5 %",
+                "4,17 €",
+                "0,57 €",
+                "11,9 %",
+                "true",
+            ]),
+            a_row([
+                "Cookie chocolat noisette",
+                "Recette",
+                "Sachet kraft",
+                "2,20 €",
+                "5,5 %",
+                "1,16 €",
+                "0,92 €",
+                "44,3 %",
+                "false",
+            ]),
+            a_row([
+                "Financier noisette",
+                "Recette",
+                "",
+                "1,60 €",
+                "5,5 %",
+                "0,86 €",
+                "0,66 €",
+                "43,5 %",
+                "false",
+            ]),
+            a_row([
+                "Flan vanille",
+                "Recette",
+                "",
+                "3,80 €",
+                "5,5 %",
+                "2,07 €",
+                "1,53 €",
+                "42,4 %",
+                "false",
+            ]),
+            a_row([
+                "Limonade 33 cl",
+                "Revendu tel quel",
+                "",
+                "3,00 €",
+                "5,5 %",
+                "1,25 €",
+                "1,59 €",
+                "56,0 %",
+                "false",
+            ]),
+        ]
+    );
+    assert_eq!(sold.products[0].margin.packaging_shown, written("0,28 €"));
+    assert_eq!(sold.products[0].margin.state, MarginStateShown::Under);
+}
+
+/// CPT-13.5 AC2: given a target of 45 % on Marché, the products under it come first, in the
+/// order the products of the channel are listed (the tart after the cookie, the financier and the
+/// flan), each to look at; the lemonade, above it, last.
+#[test]
+fn cpt_13_5_ac2_a_target_of_45_percent_brings_the_products_under_it_first() {
+    let station = the_example_of_m2_with(venue_of_the_set());
+    let changed = at_once(change_channel(
+        ChannelPorts {
+            writes: &station.venue,
+        },
+        ChangeChannelRequest {
+            id: id_of_example("March\u{E9}").into(),
+            change: ChannelChange {
+                target_margin_rate: Some(Some(Ratio::of(45, 1))),
+                ..ChannelChange::default()
+            },
+            actor: Actor::Person,
+        },
+    ));
+    changed.expect("the unit").expect("the target changed");
+
+    let sold = sold_on(&station, "March\u{E9}", Labour::Included);
+
+    let rows: Vec<(&str, &str, bool)> = sold
+        .products
+        .iter()
+        .map(|product| {
+            (
+                product.name.as_str(),
+                product.rate_cell_shown.as_str(),
+                product.is_to_look_at,
+            )
+        })
+        .collect();
+    assert_eq!(sold.products_shown, "5, dont 4 sous l'objectif");
+    assert_eq!(
+        rows,
+        [
+            ("Cookie chocolat noisette", written("44,3 %").as_str(), true),
+            ("Financier noisette", written("43,5 %").as_str(), true),
+            ("Flan vanille", written("42,4 %").as_str(), true),
+            (
+                "Tartelette citron meringu\u{E9}e",
+                written("11,9 %").as_str(),
+                true
+            ),
+            ("Limonade 33 cl", written("56,0 %").as_str(), false),
+        ]
+    );
+}
+
+/// CPT-13.5 AC3 and AC5: without labour, the figures are those the core counts without it; at a
+/// venue not subject to VAT, no VAT is said and the margins are computed on the price typed.
+#[test]
+fn cpt_13_5_the_products_sold_without_labour_and_at_a_venue_not_subject_to_vat() {
+    let station = the_example_of_m2_with(venue_of_the_set());
+    let mut without_vat = venue_of_the_set();
+    without_vat.venue = InMemoryVenue::holding(a_venue().without_vat().build());
+    let not_subject = the_example_of_m2_with(without_vat);
+
+    let without_labour = sold_on(&station, "March\u{E9}", Labour::LeftOut);
+    let exempt = sold_on(&not_subject, "March\u{E9}", Labour::Included);
+
+    assert!(
+        without_labour
+            .products
+            .iter()
+            .all(|product| product.margin.labour == Labour::LeftOut)
+    );
+    let tart = a_recipe("Tartelette citron meringu\u{E9}e");
+    assert_eq!(
+        without_labour
+            .products
+            .iter()
+            .find(|product| product.margin.product == tart)
+            .map(|product| product.margin.full_cost_shown.clone()),
+        Some(full_cost_on_channel(
+            &station,
+            tart,
+            "March\u{E9}",
+            Labour::LeftOut
+        )),
+    );
+    assert!(!exempt.subject_to_vat);
+    assert_eq!(exempt.products_shown, "5, dont 1 sous l'objectif");
+    let rates: Vec<(&str, Option<&str>, &str, &str)> = exempt
+        .products
+        .iter()
+        .map(|product| {
+            (
+                product.name.as_str(),
+                product.margin.vat_rate_shown.as_deref(),
+                product.margin_cell_shown.as_deref().unwrap_or_default(),
+                product.rate_cell_shown.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rates,
+        [
+            (
+                "Tartelette citron meringu\u{E9}e",
+                None,
+                written("0,83 €").as_str(),
+                written("16,5 %").as_str()
+            ),
+            (
+                "Cookie chocolat noisette",
+                None,
+                written("1,04 €").as_str(),
+                written("47,2 %").as_str()
+            ),
+            (
+                "Financier noisette",
+                None,
+                written("0,74 €").as_str(),
+                written("46,5 %").as_str()
+            ),
+            (
+                "Flan vanille",
+                None,
+                written("1,73 €").as_str(),
+                written("45,4 %").as_str()
+            ),
+            (
+                "Limonade 33 cl",
+                None,
+                written("1,75 €").as_str(),
+                written("58,3 %").as_str()
+            ),
+        ]
+    );
+}
+
+/// CPT-13.5 AC4: a channel that sells nothing says "aucun"; a channel none has is refused.
+#[test]
+fn cpt_13_5_ac4_a_channel_that_sells_nothing_says_aucun() {
+    let station = the_example_without_the_lemonade_on_commande();
+    let traiteur = Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0f98);
+    let ids = TheseIds::new([traiteur]);
+    let created = at_once(create_channel(
+        ChannelWithIdsPorts {
+            writes: &station.venue,
+            ids: &ids,
+        },
+        CreateChannelRequest {
+            name: "Traiteur".to_string(),
+            actor: Actor::Person,
+        },
+    ));
+    created.expect("the unit").expect("Traiteur created");
+
+    let sold = at_once(read_products_sold_on_channel_inner(
+        &station.ports(),
+        traiteur,
+        Labour::Included,
+    ))
+    .expect("the products sold");
+    let unknown = at_once(read_products_sold_on_channel_inner(
+        &station.ports(),
+        Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0f99),
+        Labour::Included,
+    ));
+
+    assert_eq!(sold.products_shown, "aucun");
+    assert!(sold.products.is_empty());
+    assert!(matches!(unknown, Err(ErrorDto::UnknownChannel { .. })));
+}
+
+/// The full cost on a channel the margins of a product answer, with labour or without it.
+fn full_cost_on_channel(
+    station: &StationOfM2,
+    product: SoldProduct,
+    channel: &str,
+    labour: Labour,
+) -> String {
+    let channels = at_once(read_margins_of_product_inner(
+        &station.ports(),
+        product,
+        labour,
+    ))
+    .expect("the margins");
+    channels
+        .iter()
+        .find(|on| on.name == channel)
+        .and_then(|on| on.margin.as_ref())
+        .map(|margin| margin.full_cost_shown.clone())
+        .unwrap_or_else(|| panic!("the product is not sold on {channel}"))
 }

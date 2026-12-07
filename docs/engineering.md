@@ -1738,6 +1738,13 @@ SQLite and a case of `sales_contract!`) and `list_packaging_choices` (the packag
 their unit price, then `aucun`). They are tested in memory on the example data set
 (`tests/products_to_sell.rs`) and on SQLite (`tests/channels_on_sqlite.rs`).
 
+Since CPT-13.5 the screen Canaux reads the products of a channel in one call,
+`read_products_sold_on_channel` (`commands/products_to_sell.rs`, `ProductsSoldOnChannel`): the
+margins of `read_margins_on_channel` in their order, each with what its row says, written by the
+core (its name, icon and subtitle, the names of its packaging, the cells of its margin and of its
+rate, whether it is to look at), the count said in the header and whether the venue is subject to
+VAT. It is tested in the same two files.
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;

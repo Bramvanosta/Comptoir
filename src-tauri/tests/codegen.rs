@@ -339,6 +339,9 @@ fn cpt_13_11_the_bindings_carry_the_count_of_the_channels_and_the_reads_of_the_s
         "export type ProductProposal = {\n\tproduct: SoldProduct,\n\tname: string,\n\ticon: string,\n\tcategoryId: string | null,\n\tsubtitleShown: string,\n\tlabour: Labour,\n\tfullCostShown: string,\n\tfullCostDetailShown: string,\n\tisIncomplete: boolean,\n\tmissing: ShownMissing[],\n};",
         "export type VatRateChoice = {\n\tlabelShown: string,\n\tvatRate: string,\n\tisTheChannels: boolean,\n\tisChosen: boolean,\n};",
         "export type PackagingChoice = {\n\tarticleId: string | null,\n\tname: string,\n\ticon: string | null,\n\tunitPriceShown: string | null,\n\tisChosen: boolean,\n};",
+        "typedError<ProductsSoldOnChannel, ErrorDto>(__TAURI_INVOKE(\"read_products_sold_on_channel\", { channelId, labour }, options))",
+        "export type ProductsSoldOnChannel = {\n\tsubjectToVat: boolean,\n\tproductsShown: string,\n\tproducts: ProductSoldOnChannel[],\n};",
+        "export type ProductSoldOnChannel = {\n\tname: string,\n\ticon: string,\n\tsubtitleShown: string,\n\tpackagingNamed: string | null,\n\tmarginCellShown: string | null,\n\trateCellShown: string,\n\tisToLookAt: boolean,\n\tmargin: ShownMargin,\n};",
     ] {
         assert!(
             bindings.contains(carried),

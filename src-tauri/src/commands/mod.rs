@@ -110,6 +110,7 @@ pub use photo_reading::{
 };
 pub use products_to_sell::{
     list_packaging_choices_inner, list_products_to_sell_inner, list_vat_rate_choices_inner,
+    read_products_sold_on_channel_inner,
 };
 pub use purchase_prices::{
     add_purchase_price_inner, correct_purchase_price_inner, list_purchase_prices_of_offer_inner,
@@ -319,6 +320,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             products_to_sell::tauri_commands::list_products_to_sell,
             products_to_sell::tauri_commands::list_vat_rate_choices,
             products_to_sell::tauri_commands::list_packaging_choices,
+            products_to_sell::tauri_commands::read_products_sold_on_channel,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

@@ -232,12 +232,14 @@ export {
 export { StepMove, StepRow, type StepRowProps, type StepTime } from "./step-row/step-row.tsx";
 export {
   ColumnAlign,
+  FigureCell,
   NameCell,
   PriceCell,
   Table,
   type TableColumn,
   type TableProps,
   type TableRow,
+  TextCell,
 } from "./table/table.tsx";
 export {
   type Tab,

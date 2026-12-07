@@ -4,6 +4,7 @@ import { THE_APPLIANCES } from "../testing/appliances-of-the-example.ts";
 import { answerCommand, failToReachCommand } from "../testing/command-answers.ts";
 import { AreaFixturePath } from "../testing/stage/fixture-paths.ts";
 import { checkScreen, expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
+import { answerTheChannelsScreen } from "../testing/channels-of-the-mockup.ts";
 import { answerTheVenueScreen } from "../testing/venue-of-the-mockup.ts";
 
 // The stage adds a fixture screen of each area to the screens of the application, so the
@@ -319,6 +320,8 @@ test("CPT-12.6 AC1: on a screen of another area, Rentabilité shows without its 
 test("CPT-12.6 AC2: an entry of Rentabilité chosen changes the address, is marked current to the eye and to a screen reader, and the address opened again shows it", async ({
   page,
 }) => {
+  // Canaux first: the sidebar is the venue's, which counts nothing, so each entry is its name.
+  answerTheChannelsScreen(page);
   answerTheVenueScreen(page);
   answerCommand(page, { command: "readAppliancesPage", arguments: [], answer: THE_APPLIANCES });
   await openScreen(page, { screen: Screen.Shell, state: "profitability-entries" });
@@ -327,7 +330,9 @@ test("CPT-12.6 AC2: an entry of Rentabilité chosen changes the address, is mark
   await entryOf(page, "Rentabilité").click();
   await expect(page).toHaveURL(/\/rentabilite\/canaux$/u);
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Canaux");
-  await expect(main.getByRole("heading", { level: 2 })).toHaveText("Les canaux de vente");
+  await expect(main.getByRole("heading", { level: 2 }).first()).toHaveText(
+    "Réglages du canal Marché",
+  );
   await expect(entryOf(page, "Canaux")).toHaveAttribute("aria-current", "page");
   await checkScreen(page);
 
@@ -356,18 +361,6 @@ test("CPT-12.6 AC2: an entry of Rentabilité chosen changes the address, is mark
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Appareils");
   await expect(entryOf(page, "Appareils")).toHaveAttribute("aria-current", "page");
   await expect(entryOf(page, "Rentabilité")).not.toHaveAttribute("aria-current");
-});
-
-test("CPT-12.6 AC2: Canaux says what it will hold until its screen", async ({ page }) => {
-  await openScreen(page, { screen: Screen.ProfitabilityChannels, state: "to-come" });
-
-  const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Canaux");
-  await expect(main.getByRole("heading", { level: 2 })).toHaveText("Les canaux de vente");
-  await expect(main).toContainText(
-    "Chaque canal où tu vends sera ici, avec ses prix, sa TVA, son forfait par pièce et son objectif de taux de marque.",
-  );
-  await keepScreen(page);
 });
 
 test("CPT-12.6 AC4: the name of the venue sits under Comptoir, and none shows while the venue has no name", async ({

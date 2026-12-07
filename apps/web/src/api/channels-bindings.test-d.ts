@@ -2,16 +2,18 @@ import { describe, expectTypeOf, it } from "vitest";
 import type {
   ChannelChange,
   ChannelsNamed,
+  commands,
   ErrorDto,
   PackagingChoice,
   ProductProposals,
+  ProductsSoldOnChannel,
   SaleCreation,
   ShownChannel,
   ShownChannels,
+  ShownMargin,
   ShownSale,
   Sidebar,
   VatRateChoice,
-  commands,
 } from "./bindings.ts";
 
 // CPT-13.8 AC4: the commands of the channels and of the sales, generated from the core. A screen
@@ -123,5 +125,22 @@ describe("the commands of the channels and of the sales", () => {
     expectTypeOf<Answer<typeof commands.listPackagingChoices>>().toEqualTypeOf<PackagingChoice[]>();
     expectTypeOf<PackagingChoice["articleId"]>().toEqualTypeOf<string | null>();
     expectTypeOf<PackagingChoice["unitPriceShown"]>().toEqualTypeOf<string | null>();
+  });
+
+  it("CPT-13.5: the products sold on a channel come as its table shows them, with the labour switch", () => {
+    type Sent = Parameters<typeof commands.readProductsSoldOnChannel>;
+    expectTypeOf<Sent[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Sent[1]>().toEqualTypeOf<"included" | "left_out">();
+    expectTypeOf<
+      Answer<typeof commands.readProductsSoldOnChannel>
+    >().toEqualTypeOf<ProductsSoldOnChannel>();
+    type Sold = ProductsSoldOnChannel["products"][number];
+    expectTypeOf<ProductsSoldOnChannel["subjectToVat"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<ProductsSoldOnChannel["productsShown"]>().toEqualTypeOf<string>();
+    expectTypeOf<Sold["packagingNamed"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<Sold["marginCellShown"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<Sold["rateCellShown"]>().toEqualTypeOf<string>();
+    expectTypeOf<Sold["isToLookAt"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<Sold["margin"]>().toEqualTypeOf<ShownMargin>();
   });
 });

@@ -785,7 +785,7 @@ fn note_of(total: &MarginTotal, margin: &Margin) -> Option<String> {
 }
 
 /// A margin as its card and its row show it, with labour or without it.
-fn shown_margin(margin: &Margin, labour: Labour) -> ShownMargin {
+pub(super) fn shown_margin(margin: &Margin, labour: Labour) -> ShownMargin {
     let switch = labour_of(labour);
     let cost = &margin.full_cost;
     let total = cost.total(switch);
@@ -936,6 +936,28 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
+    let margins = margins_on_channel(ports, channel_id, labour).await?;
+    Ok(margins
+        .iter()
+        .map(|margin| shown_margin(margin, labour))
+        .collect())
+}
+
+/// The margins of every product sold on a channel as the domain gives them, those to look at
+/// first, with labour or without it for that order alone.
+pub(super) async fn margins_on_channel<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    channel_id: Uuid,
+    labour: Labour,
+) -> Result<Vec<Margin>, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
     let (recipes, articles) = (
         ports.costs.recipes_to_cost(),
         ports.costs.articles_to_cost(),
@@ -948,11 +970,7 @@ where
     )
     .await
     .map_err(failure)?;
-    let margins = read.map_err(|refusal| refused(&refusal))?;
-    Ok(margins
-        .iter()
-        .map(|margin| shown_margin(margin, labour))
-        .collect())
+    read.map_err(|refusal| refused(&refusal))
 }
 
 /// The tile of a recipe on a channel: sold there, its full cost on the channel and its rate; not

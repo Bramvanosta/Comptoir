@@ -353,6 +353,8 @@ export const commands = {
 	listVatRateChoices: (channelId: string, product: SoldProduct, options?: InvokeOptions) => typedError<VatRateChoice[], ErrorDto>(__TAURI_INVOKE("list_vat_rate_choices", { channelId, product }, options)),
 	/**  The choices of packaging of a product on a channel. */
 	listPackagingChoices: (channelId: string, product: SoldProduct, options?: InvokeOptions) => typedError<PackagingChoice[], ErrorDto>(__TAURI_INVOKE("list_packaging_choices", { channelId, product }, options)),
+	/**  The products sold on a channel as its table shows them, with labour or without it. */
+	readProductsSoldOnChannel: (channelId: string, labour: Labour, options?: InvokeOptions) => typedError<ProductsSoldOnChannel, ErrorDto>(__TAURI_INVOKE("read_products_sold_on_channel", { channelId, labour }, options)),
 };
 
 /* Types */
@@ -1870,11 +1872,44 @@ export type ProductProposals = {
 };
 
 /**
+ *  A product sold on a channel as a row of the table of Canaux shows it: its name, the key of its
+ *  icon, its subtitle (`Tartes et flans`, the category of a recipe, `Recette` for one in none,
+ *  `Revendu tel quel` for an article, then `, coût incomplet` when its full cost misses
+ *  something), the names of the articles that pack it there (`Boîte à tartelette`), `null`
+ *  without packaging, its margin and its rate as their cells write them (`0,57 €`,
+ *  `au plus 22,90 €`; `11,9 %`, `au plus 50,3 %`, `TVA manquante`), the margin `null` without a VAT
+ *  rate, whether it is to look at (under the target, incomplete or without a VAT rate), which the
+ *  table marks, and its margin with every figure of its row.
+ */
+export type ProductSoldOnChannel = {
+	name: string,
+	icon: string,
+	subtitleShown: string,
+	packagingNamed: string | null,
+	marginCellShown: string | null,
+	rateCellShown: string,
+	isToLookAt: boolean,
+	margin: ShownMargin,
+};
+
+/**
  *  What changes the VAT rate of its own of a product on a channel: the rate as typed, blank to
  *  take the default of the channel again.
  */
 export type ProductVatRateChange = {
 	vatRate: string,
+};
+
+/**
+ *  The products sold on a channel as the section of Canaux shows them: whether the venue is
+ *  subject to VAT, which hides the VAT when it is not (Q-1103), how many there are and how many
+ *  to look at (`5, dont 1 sous l'objectif`, `4, dont 3 à regarder`, `aucun`), and the products,
+ *  those to look at first.
+ */
+export type ProductsSoldOnChannel = {
+	subjectToVat: boolean,
+	productsShown: string,
+	products: ProductSoldOnChannel[],
 };
 
 /**

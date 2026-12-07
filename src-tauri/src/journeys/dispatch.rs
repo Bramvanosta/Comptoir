@@ -75,6 +75,7 @@ use crate::commands::{
 };
 use crate::commands::{
     list_packaging_choices_inner, list_products_to_sell_inner, list_vat_rate_choices_inner,
+    read_products_sold_on_channel_inner,
 };
 use crate::contract::ErrorDto;
 use crate::profitability::{CostsPorts, FullCostsPorts};
@@ -583,6 +584,12 @@ routes! { shell;
         let venue = shell.venue.ports().await;
         let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
         answer(list_packaging_choices_inner(&ports, channel_id, product).await)
+    };
+    "read_products_sold_on_channel" (channel_id, labour) => {
+        let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        answer(read_products_sold_on_channel_inner(&ports, channel_id, labour).await)
     };
 }
 

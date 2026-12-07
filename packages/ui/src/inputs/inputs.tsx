@@ -69,6 +69,10 @@ export const FieldGridColumns = {
   One: "one",
   Two: "two",
   Three: "three",
+  /** A name, wider, then three settings: the settings of a channel. */
+  NameAndThree: "name-and-three",
+  /** A name, wider, then two settings. */
+  NameAndTwo: "name-and-two",
   WithAction: "action",
 } as const;
 export type FieldGridColumns = (typeof FieldGridColumns)[keyof typeof FieldGridColumns];

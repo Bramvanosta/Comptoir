@@ -73,6 +73,15 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
 }
 
+/* A name a third wider than each setting after it, as Prune A lays out the settings of a channel. */
+.ui-field-grid[data-columns="name-and-three"] {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.ui-field-grid[data-columns="name-and-two"] {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+
 /* A field and its action: the button at the foot of the field, beside its control. */
 .ui-field-grid[data-columns="action"] {
   grid-template-columns: minmax(0, 1fr) auto;
