@@ -289,6 +289,7 @@ async fn reads_a_recipe_with_its_components_in_their_order_each_with_its_ingredi
             "loss": null,
             "offerId": null,
             "variantId": null,
+            "onDemand": false,
         })
     };
     assert_eq!(
@@ -448,6 +449,7 @@ async fn cpt_07_1_ac5_changes_and_removes_a_component_which_the_recipe_shows_and
             "loss": null,
             "offerId": null,
             "variantId": null,
+            "onDemand": false,
             "quantity": quantity("30", "gram"),
             "note": null,
         }))
@@ -749,7 +751,7 @@ async fn cpt_07_2_ac3_reads_expanded_the_first_of_five_recipes_nested_one_in_the
         ))
         .await;
 
-    let ingredient_line = |id: &str, quantity: Value, note: Value| json!({ "id": id, "kind": "ingredient", "ingredient": the_ingredient(&flour), "quantity": quantity, "note": note, "loss": null, "offerId": null, "variantId": null });
+    let ingredient_line = |id: &str, quantity: Value, note: Value| json!({ "id": id, "kind": "ingredient", "ingredient": the_ingredient(&flour), "quantity": quantity, "note": note, "loss": null, "offerId": null, "variantId": null, "onDemand": false });
     let once = |depth: usize| {
         let mut components = Vec::new();
         if depth == 1 {
@@ -768,6 +770,7 @@ async fn cpt_07_2_ac3_reads_expanded_the_first_of_five_recipes_nested_one_in_the
                 "recipe": { "id": levels[depth] },
                 "quantity": quantity(&format!("{depth}00"), "gram"),
                 "note": null,
+                "onDemand": false,
             })
         });
         json!({
@@ -960,6 +963,126 @@ async fn cpt_07_3_ac2_ac3_ac4_sets_a_loss_on_one_component_read_alone_and_expand
         by_the_person(&["created", "changed", "changed"])
     );
     assert_eq!(on.entries_of(&nested).await, by_the_person(&["created"]));
+}
+
+/// The fields of the entries of an object, in their order, as the change journal keeps them.
+async fn fields_of(on: &Composed, object: &str) -> Vec<Value> {
+    let rows: Vec<String> = sqlx::query_scalar(
+        "SELECT fields FROM change_entry WHERE object_id = ? ORDER BY recording_number",
+    )
+    .bind(object)
+    .fetch_all(on.purchasing.database.pool())
+    .await
+    .expect("the entries");
+    rows.iter()
+        .map(|fields| serde_json::from_str(fields).expect("the fields"))
+        .collect()
+}
+
+/// CPT-14.13 AC2: the sugar of the tart set on demand is read so, on its page with "sur demande,
+/// hors coût", out of the cost of the tart, then cleared, counted again; the journal holds both
+/// changes, each with its value before and after. A nested recipe is set on demand as well.
+#[tokio::test]
+async fn cpt_14_13_ac2_a_component_set_on_demand_then_cleared_is_kept_journaled_and_counted_again()
+{
+    use comptoir_lib::commands::read_recipe_cost_inner;
+    let on = Composed::new().await;
+    let Tart { tart, .. } = on.tart().await;
+    let supplier = create_supplier_inner(
+        &on.purchasing.ports().await,
+        arguments(json!({ "name": "Moulin exemple" })),
+    )
+    .await
+    .expect("the supplier")
+    .id;
+    let creation = json!({
+        "name": "Sucre exemple",
+        "type": "ingredient",
+        "unit": "gram",
+        "firstOffer": { "supplierId": supplier, "packSize": typed("1", "kilogram"), "amount": "2,00" },
+    });
+    let sugar = create_article_inner(&on.purchasing.ports().await, arguments(creation))
+        .await
+        .expect("the sugar")
+        .id;
+    let first = on.component(&tart, grams_of(&sugar, "250")).await;
+    let decoration = on.component(&tart, grams_of(&sugar, "50")).await;
+    let pastry = on
+        .recipe(json!({ "name": "Pâte sucrée exemple", "yield": typed("1", "kilogram") }))
+        .await;
+    let nested = on
+        .component(
+            &tart,
+            json!({ "recipeId": pastry, "quantity": typed("300", "gram") }),
+        )
+        .await;
+    let total = async || {
+        let (purchasing, recipes) = (on.purchasing.ports().await, on.recipes.ports());
+        let cost = read_recipe_cost_inner(&CostsPorts::of(&purchasing, &recipes), id_of(&tart))
+            .await
+            .expect("the cost of the tart");
+        serde_json::to_value(cost).expect("JSON")["total"].clone()
+    };
+    let on_demand_of = |recipe: &Value| -> Vec<(Value, Value)> {
+        recipe["components"]
+            .as_array()
+            .expect("the components")
+            .iter()
+            .map(|line| (line["id"].clone(), line["onDemand"].clone()))
+            .collect()
+    };
+    let counted = total().await;
+
+    let set = on
+        .answer(change_component_on_its_page_inner(
+            &on.recipes.ports(),
+            id_of(&tart),
+            id_of(&decoration),
+            arguments(json!({ "onDemand": true })),
+        ))
+        .await
+        .expect("the decoration on demand");
+    let nested_set = on
+        .change_component(&tart, &nested, json!({ "onDemand": true }))
+        .await
+        .expect("the pastry on demand");
+    let read = on.read(&tart).await.expect("the tart");
+    let out = total().await;
+    let cleared = on
+        .change_component(&tart, &decoration, json!({ "onDemand": false }))
+        .await
+        .expect("the decoration counted again");
+    let again = total().await;
+
+    assert_eq!(set["onDemandShown"], json!("sur demande, hors coût"));
+    assert_eq!(nested_set["onDemand"], json!(true));
+    assert_eq!(
+        on_demand_of(&read),
+        [
+            (json!(first), json!(false)),
+            (json!(decoration), json!(true)),
+            (json!(nested), json!(true)),
+        ]
+    );
+    assert_eq!(cleared["onDemand"], json!(false));
+    // 250 g and 50 g of sugar at 2,00 € the kg, the pastry costing nothing: 0,60 € with the
+    // decoration, 0,50 € without it.
+    assert_eq!(
+        (counted, out, again.clone()),
+        (ratio("3", "5"), ratio("1", "2"), ratio("3", "5"))
+    );
+    assert_eq!(
+        on.entries_of(&decoration).await,
+        by_the_person(&["created", "changed", "changed"])
+    );
+    let fields = fields_of(&on, &decoration).await;
+    assert_eq!(
+        fields[1..],
+        [
+            json!([{ "name": "onDemand", "before": false, "after": true }]),
+            json!([{ "name": "onDemand", "before": true, "after": false }]),
+        ]
+    );
 }
 
 /// The example tart with all a copy takes: in a category, the flour with the note "pour les

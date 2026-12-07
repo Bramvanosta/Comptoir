@@ -668,6 +668,7 @@ impl Recipe {
             loss: loss.clone(),
             offer_id: *offer_id,
             variant_id: *variant_id,
+            on_demand: false,
             position: self.position_after_the_last(),
         })
         .map_err(|refusal| refusal_of(refusal, ComponentAddingOutcome::Component))
@@ -699,6 +700,7 @@ impl Recipe {
             loss: None,
             offer_id: None,
             variant_id: None,
+            on_demand: false,
             position: self.position_after_the_last(),
         })
         .map_err(|refusal| {

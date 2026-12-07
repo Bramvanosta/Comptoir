@@ -43,6 +43,8 @@ export function ComponentLines({
   const isDrawn = useIsDrawn();
   const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  // The component the last right click was on, whose line takes the item chosen in its menu.
+  const menuOf = useRef<string | undefined>(undefined);
   const { recipe, cost } = shown;
   const components = recipe.components.filter(({ id }) => !isHidden(id));
 
@@ -147,6 +149,7 @@ export function ComponentLines({
               costLine={lineOf.get(component.id)}
               {...kindOf(component)}
               {...agedOf(component)}
+              menuOf={menuOf}
               onChanged={onChanged}
               onRemove={remove}
             />

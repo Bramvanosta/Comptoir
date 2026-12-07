@@ -25,6 +25,7 @@ import {
   type CheckedChargeAmount,
   type ComponentAddition,
   type ComponentChange,
+  type ComponentMenu,
   type ComponentOnItsPage,
   type ComponentProposals,
   commands,
@@ -314,6 +315,12 @@ export const desktopApi = {
    */
   openRecipeCardMenu: (menu: RecipeCardMenu): Promise<null> =>
     answered(() => commands.openRecipeCardMenu(menu)),
+  /**
+   * Shows the native menu of a right click on a component of a recipe, its item "Sur demande, hors
+   * coût" checked while the component is; the item chosen comes back as the event of the menus.
+   */
+  openComponentMenu: (menu: ComponentMenu): Promise<null> =>
+    answered(() => commands.openComponentMenu(menu)),
   /**
    * The preferences of the station the costs and the margins read: whether the figures count
    * labour, and the channel last chosen, `null` for none. Présentation says them too.

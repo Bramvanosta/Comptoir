@@ -289,12 +289,14 @@ struct PartToDraw {
 }
 
 /// The parts of the bar of a cost, the costliest line first, the lines of one cost in their order:
-/// every line that has a cost when they are six at most, else the five costliest and the others
-/// together, named by their number. None when the total is nothing, which no share is of.
+/// every line that has a cost and is not on demand when they are six at most, else the five
+/// costliest and the others together, named by their number. None when the total is nothing,
+/// which no share is of.
 fn parts_of(cost: &MaterialCost) -> Vec<CostPart> {
     let mut lines: Vec<PartToDraw> = cost
         .lines
         .iter()
+        .filter(|line| !line.is_on_demand())
         .filter_map(|line| {
             named_cost_of_a_line(line).map(|(name, line_cost)| PartToDraw {
                 component_id: Some(component_id_of(line)),

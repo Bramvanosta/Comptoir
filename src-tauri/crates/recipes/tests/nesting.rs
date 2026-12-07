@@ -472,6 +472,7 @@ fn changing(quantity: Option<Quantity>, note: Option<&str>) -> ComponentChange {
         loss: None,
         offer: None,
         variant: None,
+        on_demand: None,
     }
 }
 

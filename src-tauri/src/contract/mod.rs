@@ -88,7 +88,7 @@ pub use journal::{
     JournalField, JournalNamesShown, JournalObject, JournalObjectName, JournalPage, JournalQuery,
     JournalSaid, JournalSource, ShownJournalChange, ShownJournalDay, ShownJournalPage,
 };
-pub use menus::{CategoryOffered, RecipeCardMenu, ScreenAction};
+pub use menus::{CategoryOffered, ComponentMenu, RecipeCardMenu, ScreenAction};
 pub use offers::{
     CurrentPrice, DifferenceWay, Offer, OfferAddition, OfferChange, OfferDetails, OfferDifference,
     OfferWithItsUnitPrice, OffersAndVariantsOfArticle, OffersWithTheirUnitPrices,

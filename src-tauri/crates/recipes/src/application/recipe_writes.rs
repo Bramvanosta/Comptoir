@@ -79,6 +79,7 @@ enum ComponentEntryField {
     Loss,
     Offer,
     Variant,
+    OnDemand,
     Position,
 }
 
@@ -90,6 +91,7 @@ impl From<ComponentField> for ComponentEntryField {
             ComponentField::Loss => Self::Loss,
             ComponentField::Offer => Self::Offer,
             ComponentField::Variant => Self::Variant,
+            ComponentField::OnDemand => Self::OnDemand,
         }
     }
 }
@@ -121,6 +123,7 @@ fn name_of_component_field(field: ComponentEntryField) -> &'static str {
         ComponentEntryField::Loss => "loss",
         ComponentEntryField::Offer => "offerId",
         ComponentEntryField::Variant => "variantId",
+        ComponentEntryField::OnDemand => "onDemand",
         ComponentEntryField::Position => "position",
     }
 }
@@ -143,6 +146,7 @@ fn value_of_component(of_recipe: &ComponentOfRecipe, field: ComponentEntryField)
         ComponentEntryField::Loss => journaled_ratio(component.loss().map(Loss::percentage)),
         ComponentEntryField::Offer => json!(component.offer_id().map(|id| id.to_string())),
         ComponentEntryField::Variant => json!(component.variant_id().map(|id| id.to_string())),
+        ComponentEntryField::OnDemand => json!(component.is_on_demand()),
         ComponentEntryField::Position => json!(component.position()),
     }
 }
@@ -162,7 +166,8 @@ fn of_recipe(recipe_id: RecipeId, component: &Component) -> ComponentOfRecipe {
 }
 
 /// The entry of the creation of a component: the value of every field, its offer only when it is
-/// pinned on one and its variant only when it asks for one (an entry without them had none).
+/// pinned on one, its variant only when it asks for one and `onDemand` only when it is on demand
+/// (an entry without them had none).
 pub fn component_created(recipe_id: RecipeId, added: &Component) -> comptoir_journal::ObjectChange {
     let object = of_recipe(recipe_id, added);
     JOURNALED_COMPONENT.created(added.id().to_string(), &fields_of_component(added), &object)
@@ -182,7 +187,8 @@ pub fn component_changed(
 }
 
 /// The entry of the removal of a component: the value every field had, its offer only when it is
-/// pinned on one and its variant only when it asks for one (an entry without them had none).
+/// pinned on one, its variant only when it asks for one and `onDemand` only when it is on demand
+/// (an entry without them had none).
 pub fn component_deleted(
     recipe_id: RecipeId,
     removed: &Component,
@@ -196,7 +202,8 @@ pub fn component_deleted(
 }
 
 /// The fields of a component its creation and its removal list: every field, with its offer only
-/// when it is pinned on one and its variant only when it asks for one, both before its position.
+/// when it is pinned on one, its variant only when it asks for one and whether it is on demand only
+/// when it is, each before its position.
 fn fields_of_component(component: &Component) -> Vec<ComponentEntryField> {
     let mut fields = COMPONENT_FIELDS.to_vec();
     if component.offer_id().is_some() {
@@ -204,6 +211,9 @@ fn fields_of_component(component: &Component) -> Vec<ComponentEntryField> {
     }
     if component.variant_id().is_some() {
         fields.insert(fields.len() - 1, ComponentEntryField::Variant);
+    }
+    if component.is_on_demand() {
+        fields.insert(fields.len() - 1, ComponentEntryField::OnDemand);
     }
     fields
 }

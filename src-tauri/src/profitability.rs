@@ -51,6 +51,7 @@ fn component_to_cost(read: &ExpandedComponent) -> ComponentToCost {
                 id: Uuid::from(read.component.id()).into(),
                 recipe_id: Uuid::from(read.nested_recipe_id).into(),
                 quantity: read.component.quantity().clone(),
+                on_demand: read.component.is_on_demand(),
             })
         }
         ExpandedComponent::WithIngredient(read) => {
@@ -68,6 +69,7 @@ fn component_to_cost(read: &ExpandedComponent) -> ComponentToCost {
                 quantity_bought,
                 offer_id: component.offer_id().map(|id| Uuid::from(id).into()),
                 variant_id: component.variant_id().map(|id| Uuid::from(id).into()),
+                on_demand: component.is_on_demand(),
             })
         }
     }

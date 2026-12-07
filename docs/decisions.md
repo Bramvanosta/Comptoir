@@ -1469,6 +1469,18 @@ The appliances of the venue in the reading of a photo. Bram can reverse each. Wh
 - "Créer l'appareil « nom »…" opens its popover once the menu is gone (a task later): the sheet of the draft holds the focus and takes it back as the menu leaves, which closed a popover opened in the same turn. The popover's form stops its submission, since React carries it through the portal to the form of the draft, which would create the recipe.
 - The energy said in that popover is the core's, `check_appliance_energy` with the step's minutes, as on Appareils.
 
+### Claude's calls, 2026-12-06, for CPT-14.13
+
+A component on demand, out of the cost. Bram can reverse each. Where the screen differs from its mockup, the gaps are in the registry (`tickets/14-full-cost-margins/gaps.md`, G-14.13-1 to G-14.13-9), not decided here.
+
+- Any component can be on demand, an ingredient or a nested recipe: the flag is on the component (`Component::is_on_demand`), not on its article. It is a column of `recipe_component` (migration 0029, `on_demand`, 0 or 1, 0 by default), kept by the export and the import as every column, and set or cleared through `change_component` (`onDemand`) in the commands and the MCP tool, where an absent field keeps it.
+- The journal names the field `onDemand`, a yes or no ("Sur demande, hors coût" in Activité); the addition of a component journals it only when it is true, as the variant and the offer.
+- In `comptoir-profitability` a line on demand keeps its cost (`CostLine::is_on_demand`) and is left out of the total and of what the cost misses: a line on demand without a price leaves the cost complete. A base's line on demand is out of the base's cost per unit, hence of every recipe that uses the base. The parts of the material in the stack of the page (`parts`) leave it out too.
+- The core writes "sur demande, hors coût" on the line (`onDemandShown`, none for a component counted); the row says it after what the component is, its cost on its line as the core writes it.
+- The right click on a row asks the shell for a native menu of one item, "Sur demande, hors coût", checked while the component is on demand (`open_component_menu`, `ComponentMenu`, the id `component:on-demand`); the item chosen sends the change, and the page reads its costs and its channels again. `ListRow` of `packages/ui` takes a right click (`onContextMenu`).
+- The in-memory `replace_component` of the tests of Recipes keeps the offer, the variant and the flag of the component it replaces, as SQLite does.
+- The tests of the screen answer what the core answers for the cup of the mockup on SQLite (`apps/web/src/testing/cup-of-the-mockup.ts`), drawn from `cpt_14_13_the_tea_of_the_mockup_costs_0_66_a_cup_its_milk_on_demand_said_with_its_0_02`; the drinks of the example data are those of CPT-14.14.
+
 ### Claude's calls, 2026-12-06, for CPT-14.4
 
 The signals on the home screen. Bram can reverse each. Where the screen differs from its mockups, the gaps are in the registry (`tickets/14-full-cost-margins/gaps.md`, G-14.4-1 to G-14.4-5), not decided here.

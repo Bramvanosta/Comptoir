@@ -446,6 +446,7 @@ async fn renames_a_recipe_and_sets_its_yield_answers_it_with_its_components_and_
                 "loss": null,
                 "offerId": null,
                 "variantId": null,
+                "onDemand": false,
                 "quantity": quantity("250", "gram"),
                 "note": "pour les moules",
             }],
@@ -662,6 +663,7 @@ async fn cpt_07_2_ac3_reads_the_first_of_five_recipes_nested_one_in_the_next_exp
                 "loss": null,
                 "offerId": null,
                 "variantId": null,
+                "onDemand": false,
                 "quantity": quantity("2", "piece"),
                 "note": "à part",
             })
@@ -672,6 +674,7 @@ async fn cpt_07_2_ac3_reads_the_first_of_five_recipes_nested_one_in_the_next_exp
                 "recipe": { "id": ids[depth + 1] },
                 "quantity": quantity(&format!("{}00", depth + 1), "gram"),
                 "note": null,
+                "onDemand": false,
             })
         };
         json!({
@@ -687,6 +690,7 @@ async fn cpt_07_2_ac3_reads_the_first_of_five_recipes_nested_one_in_the_next_exp
                     "loss": null,
                     "offerId": null,
                     "variantId": null,
+                    "onDemand": false,
                     "quantity": quantity("250", "gram"),
                     "note": null,
                 },
@@ -875,6 +879,7 @@ async fn reads_a_recipe_with_its_ingredients_from_purchasing_and_its_nested_reci
                             "loss": null,
                             "offerId": null,
                             "variantId": null,
+                            "onDemand": false,
                             "quantity": quantity("250", "gram"),
                             "note": null,
                         },
@@ -890,6 +895,7 @@ async fn reads_a_recipe_with_its_ingredients_from_purchasing_and_its_nested_reci
                             },
                             "quantity": quantity("300", "gram"),
                             "note": null,
+                            "onDemand": false,
                         },
                     ],
                 }),
@@ -1486,6 +1492,7 @@ async fn cpt_23_8_ac1_reads_the_recipe_as_its_page_shows_it_its_yield_and_batch_
                     "lossValue": "12,5",
                     "offerId": null,
                     "variant": null,
+                    "onDemandShown": null,
                     "type": "ingredient",
                 },
                 {
@@ -1502,6 +1509,7 @@ async fn cpt_23_8_ac1_reads_the_recipe_as_its_page_shows_it_its_yield_and_batch_
                     "canNudgeDown": true,
                     "note": null,
                     "categoryId": null,
+                    "onDemandShown": null,
                 },
             ],
             "steps": [],

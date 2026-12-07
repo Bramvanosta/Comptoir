@@ -20,8 +20,9 @@ use comptoir_lib::commands::{
     remove_kwh_price_inner, remove_target_hourly_rate_inner,
 };
 use comptoir_lib::contract::{
-    CauseAction, ErrorDto, Labour, MarginStateShown, ShownCause, ShownChannelOfAProduct,
-    ShownFullCost, ShownMissing, ShownRecipeTile, TileOnAChannel, VenueSettingShown,
+    CauseAction, ComponentOnItsPage, ErrorDto, Labour, MarginStateShown, ShownCause,
+    ShownChannelOfAProduct, ShownFullCost, ShownMissing, ShownRecipeTile, TileOnAChannel,
+    VenueSettingShown,
 };
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -722,4 +723,242 @@ async fn cpt_14_3_a_recipe_just_created_without_a_component_nor_a_step_has_its_p
         shown.parts[0].detail_shown,
         written("0,00 € la fournée, au prix des offres retenues")
     );
+}
+
+/// The value of an argument of a command, from its JSON.
+fn typed<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> T {
+    serde_json::from_value(value).unwrap_or_else(|error| panic!("an argument: {error}"))
+}
+
+/// The tea of the mockup `Boisson-tasse` (CPT-14.13), made through the commands on the example
+/// data set: its category, its milk and the cup of Marché, the kettle, the recipe of one cup with
+/// its tea, its sugar and its milk, its two steps, and its sales on Salon de thé and Marché.
+struct TeaOfTheMockup {
+    recipe: Uuid,
+    category: comptoir_lib::contract::Category,
+    milk: Uuid,
+}
+
+impl LoadedSet {
+    async fn the_tea_of_the_mockup(&self) -> TeaOfTheMockup {
+        use comptoir_example_data::{article_id, channel_id, offer_id, supplier_id};
+        use comptoir_lib::commands::{
+            add_component_on_its_page_inner, add_purchase_price_inner, add_step_inner,
+            create_appliance_inner, create_article_inner, create_category_inner,
+            sell_product_inner,
+        };
+        use serde_json::json;
+        let purchasing = self.purchasing.ports().await;
+        let recipes = self.recipes.ports();
+        let venue = self.venue.ports().await;
+        let category = create_category_inner(
+            &recipes,
+            typed(json!({ "name": "Boissons", "colour": "green", "icon": "tasse-the" })),
+        )
+        .await
+        .expect("the category");
+        let article = |name: &str, r#type: &str, unit: &str, pack: (&str, &str), amount: &str| {
+            json!({
+                "name": name,
+                "type": r#type,
+                "unit": unit,
+                "firstOffer": {
+                    "supplierId": supplier_id::LAITERIE.to_string(),
+                    "packSize": { "value": pack.0, "unit": pack.1 },
+                    "amount": amount,
+                },
+            })
+        };
+        let milk = create_article_inner(
+            &purchasing,
+            typed(article(
+                "Lait entier",
+                "ingredient",
+                "millilitre",
+                ("1", "litre"),
+                "1,00",
+            )),
+        )
+        .await
+        .expect("the milk")
+        .id;
+        let cup = create_article_inner(
+            &purchasing,
+            typed(article(
+                "Gobelet à emporter",
+                "packaging",
+                "piece",
+                ("100", "piece"),
+                "12,00",
+            )),
+        )
+        .await
+        .expect("the cup")
+        .id;
+        // The tea and the sugar priced again today at the same price, so that no price of the cup
+        // has grown old, as the mockup draws none.
+        let today = example_data().today.to_string();
+        for (offer, amount) in [(offer_id::THE_VERT, "38,00"), (offer_id::SUCRE, "13,50")] {
+            add_purchase_price_inner(
+                &purchasing,
+                offer,
+                typed(json!({ "date": today, "amount": amount })),
+            )
+            .await
+            .expect("a price of today");
+        }
+        let kettle = create_appliance_inner(
+            &venue,
+            typed(json!({ "name": "Bouilloire", "power": "2 kW", "utilisation": "100 %" })),
+        )
+        .await
+        .expect("the kettle")
+        .id;
+        let recipe = create_recipe_inner(
+            &recipes,
+            typed(json!({
+                "name": "Thé vert sencha",
+                "yield": { "value": "1", "unit": "piece" },
+                "yieldNoun": "tasse",
+                "categoryId": category.id,
+                "icon": "tasse-the",
+            })),
+        )
+        .await
+        .expect("the tea")
+        .id;
+        let recipe = Uuid::parse_str(&recipe).expect("an identifier");
+        let lines = [
+            json!({ "articleId": article_id::THE_VERT.to_string(), "quantity": { "value": "4", "unit": "gram" } }),
+            json!({ "articleId": article_id::SUCRE.to_string(), "quantity": { "value": "5", "unit": "gram" }, "note": "1 morceau" }),
+            json!({ "articleId": milk, "quantity": { "value": "20", "unit": "millilitre" } }),
+        ];
+        let mut milk_line = String::new();
+        for line in lines {
+            milk_line = match add_component_on_its_page_inner(&recipes, recipe, typed(line))
+                .await
+                .expect("a component")
+            {
+                ComponentOnItsPage::Ingredient(line) => line.id,
+                ComponentOnItsPage::Recipe(line) => line.id,
+            };
+        }
+        for step in [
+            json!({
+                "text": "Chauffer l'eau à 80 °C, pas plus, pour ne pas brûler les feuilles.",
+                "applianceId": kettle,
+                "applianceTime": 2,
+            }),
+            json!({
+                "text": "Infuser 3 minutes dans la théière, retirer les feuilles et servir avec le sucre à part.",
+                "workingTime": 1,
+                "restingTime": 3,
+            }),
+        ] {
+            add_step_inner(&recipes, recipe, typed(step))
+                .await
+                .expect("a step");
+        }
+        let tea = json!({ "kind": "recipe", "id": recipe.to_string() });
+        sell_product_inner(
+            &venue,
+            channel_id::SALON_DE_THE,
+            typed(json!({ "product": tea, "price": "4,50", "vatRate": "10", "packaging": [] })),
+        )
+        .await
+        .expect("sold at the tea room");
+        sell_product_inner(
+            &venue,
+            channel_id::MARCHE,
+            typed(json!({
+                "product": tea,
+                "price": "3,50",
+                "vatRate": "10",
+                "packaging": [{ "articleId": cup, "quantityPerPiece": "1" }],
+            })),
+        )
+        .await
+        .expect("sold at the market");
+        TeaOfTheMockup {
+            recipe,
+            category,
+            milk: Uuid::parse_str(&milk_line).expect("an identifier"),
+        }
+    }
+}
+
+/// CPT-14.13 AC1, AC5: the tea of the mockup `Boisson-tasse` costs 0,68 € a cup with its milk,
+/// and 0,66 € once the milk is on demand, which its line then says with its cost of 0,02 €; the
+/// tea room's card reads 83,9 % as the mockup draws it.
+#[tokio::test]
+async fn cpt_14_13_the_tea_of_the_mockup_costs_0_66_a_cup_its_milk_on_demand_said_with_its_0_02() {
+    use comptoir_lib::commands::{
+        change_component_on_its_page_inner, read_channels_of_recipe_inner,
+        read_recipe_cost_on_its_page_inner, read_recipe_on_its_page_inner, read_step_costs_inner,
+    };
+    let set = LoadedSet::new().await;
+    let tea = set.the_tea_of_the_mockup().await;
+    let (purchasing, recipes) = (set.purchasing.ports().await, set.recipes.ports());
+    let venue = set.venue.ports().await;
+    let costs = CostsPorts::of(&purchasing, &recipes);
+    let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+    let read = async || {
+        serde_json::json!({
+            "recipe": read_recipe_on_its_page_inner(&recipes, tea.recipe).await.expect("the tea"),
+            "cost": read_recipe_cost_on_its_page_inner(&costs, tea.recipe).await.expect("its cost"),
+            "fullCost": read_full_cost_inner(&ports, tea.recipe, Labour::Included).await.expect("its full cost"),
+            "fullCostWithoutLabour": read_full_cost_inner(&ports, tea.recipe, Labour::LeftOut).await.expect("its full cost"),
+            "stepCosts": read_step_costs_inner(&ports, tea.recipe, Labour::Included).await.expect("its steps"),
+            "stepCostsWithoutLabour": read_step_costs_inner(&ports, tea.recipe, Labour::LeftOut).await.expect("its steps"),
+            "channels": read_channels_of_recipe_inner(&ports, tea.recipe, Vec::new(), Labour::Included).await.expect("its channels"),
+        })
+    };
+    let counted = read().await;
+    assert_eq!(counted["fullCost"]["amountShown"], written("0,68 €"));
+
+    let changed = change_component_on_its_page_inner(
+        &recipes,
+        tea.recipe,
+        tea.milk,
+        typed(serde_json::json!({ "onDemand": true })),
+    )
+    .await
+    .expect("the milk on demand");
+
+    let on_demand = read().await;
+    let ComponentOnItsPage::Ingredient(milk) = &changed else {
+        panic!("the milk is an ingredient");
+    };
+    assert_eq!(
+        milk.on_demand_shown.as_deref(),
+        Some("sur demande, hors coût")
+    );
+    assert_eq!(
+        on_demand["cost"]["lines"][2]["costShown"],
+        written("0,02 €")
+    );
+    assert_eq!(on_demand["fullCost"]["amountShown"], written("0,66 €"));
+    let parts: Vec<&str> = on_demand["fullCost"]["parts"]
+        .as_array()
+        .expect("the parts")
+        .iter()
+        .map(|part| part["valueShown"].as_str().expect("a value"))
+        .collect();
+    assert_eq!(parts, ["0,16 €", "0,33 €", "0,02 €", "0,15 €"].map(written));
+    assert_eq!(
+        on_demand["channels"]["channels"][0]["margin"]["rateShown"],
+        written("83,9 %")
+    );
+    // The answers the stage shows (apps/web/src/testing/cup-of-the-mockup.ts), written to the file
+    // `COMPTOIR_DUMP_THE_TEA` names when it is set, to draw that file again.
+    if let Ok(path) = std::env::var("COMPTOIR_DUMP_THE_TEA") {
+        let dumped = serde_json::json!({
+            "category": tea.category,
+            "counted": counted,
+            "onDemand": on_demand,
+            "changed": changed,
+        });
+        std::fs::write(path, serde_json::to_string_pretty(&dumped).expect("JSON"))
+            .expect("written");
+    }
 }

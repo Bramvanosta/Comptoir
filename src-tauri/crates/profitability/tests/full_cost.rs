@@ -293,3 +293,216 @@ fn a_step_left_out_in_a_base_is_named_with_its_path_through_the_recipe_that_hold
     assert_eq!(names, [["Tarte exemple", "Base exemple"]]);
     assert_eq!(costs[0].labour.working_time.minutes, Ratio::from(35));
 }
+
+/// The tea of the mockup `Boisson-tasse` (CPT-14.13), a cup with 4 g of tea at 38,00 € the kg, 5 g
+/// of sugar at 1,35 € the kg and 20 ml of milk at 1,00 € the litre, heated 2 minutes in a kettle of
+/// 2 kW and worked 1 minute, its milk on demand or not.
+fn the_tea(milk_on_demand: bool) -> (RecipeToCost, Vec<comptoir_profitability::ArticleToCost>) {
+    use comptoir_kernel::Quantity;
+    use support::{an_article_to_cost, an_ingredient, euros, line_of, per_kilogram, unit_price};
+    let (tea, sugar, milk) = (id(0xc1), id(0xc2), id(0xc3));
+    let kettle = comptoir_profitability::testing::an_appliance()
+        .named("Bouilloire")
+        .of_power(Ratio::from(2))
+        .used_at(Ratio::from(100))
+        .build();
+    let milk_line = an_ingredient()
+        .with_id(line_of(milk))
+        .of(milk)
+        .bought(Quantity::of(20, Unit::Millilitre));
+    let recipe = a_recipe_to_cost()
+        .with_id(id(0xe1))
+        .named("Thé vert sencha")
+        .yielding(Quantity::of(1, Unit::Piece))
+        .with(
+            an_ingredient()
+                .with_id(line_of(tea))
+                .of(tea)
+                .bought(Quantity::of(4, Unit::Gram)),
+        )
+        .with(
+            an_ingredient()
+                .with_id(line_of(sugar))
+                .of(sugar)
+                .bought(Quantity::of(5, Unit::Gram)),
+        )
+        .with(if milk_on_demand {
+            milk_line.on_demand()
+        } else {
+            milk_line
+        })
+        .using(&kettle, 2)
+        .working(Some(1))
+        .build();
+    let articles = vec![
+        an_article_to_cost()
+            .with_id(tea)
+            .named("Thé vert en vrac")
+            .priced_at(unit_price(euros(38, 1), &per_kilogram()))
+            .build(),
+        an_article_to_cost()
+            .with_id(sugar)
+            .named("Sucre semoule")
+            .priced_at(unit_price(euros(135, 100), &per_kilogram()))
+            .build(),
+        an_article_to_cost()
+            .with_id(milk)
+            .named("Lait entier")
+            .priced_at(unit_price(euros(1, 1), &Quantity::of(1, Unit::Litre)))
+            .build(),
+    ];
+    (recipe, articles)
+}
+
+/// The cost of the line of the component given, which has one.
+fn cost_of_the_line(cost: &FullCost, line: comptoir_profitability::ComponentId) -> Amount {
+    cost.material
+        .lines
+        .iter()
+        .find(|found| match found {
+            comptoir_profitability::CostLine::Ingredient(ingredient) => {
+                ingredient.component.id == line
+            }
+            comptoir_profitability::CostLine::NestedRecipe(nested) => nested.component.id == line,
+        })
+        .and_then(|found| found.line_cost().ok())
+        .map(|priced| priced.cost.clone())
+        .unwrap_or_else(|| panic!("the cost of the line {line}"))
+}
+
+#[test]
+fn cpt_14_13_ac1_the_milk_on_demand_gives_its_0_02_on_its_line_and_the_cup_costs_0_66_without_it() {
+    let counted = {
+        let (recipe, articles) = the_tea(false);
+        full_costs_of(&[recipe], &articles, &settings_of_the_set(), &today())
+            .unwrap_or_else(|fault| panic!("{fault}"))
+            .remove(0)
+    };
+    let (recipe, articles) = the_tea(true);
+
+    let costs = full_costs_of(&[recipe], &articles, &settings_of_the_set(), &today())
+        .unwrap_or_else(|fault| panic!("{fault}"));
+
+    let cup = &costs[0];
+    let milk = support::line_of(id(0xc3));
+    assert_eq!(cost_of_the_line(cup, milk), Amount::of_cents(2));
+    assert!(cup.material.lines[2].is_on_demand());
+    assert_eq!(
+        parts_per_unit_shown(cup),
+        ["0,16 €", "0,33 €", "0,02 €", "0,15 €"].map(str::to_string)
+    );
+    assert_eq!(shown(cup.with_labour.per_unit.amount()), "0,66 €");
+    assert!(cup.with_labour.is_complete());
+    // The milk counted, the cup costs its 0,02 € more.
+    assert_eq!(shown(counted.with_labour.per_unit.amount()), "0,68 €");
+    assert_eq!(
+        counted.material.total.minus(&cup.material.total),
+        Amount::of_cents(2)
+    );
+}
+
+#[test]
+fn cpt_14_13_ac1_a_line_on_demand_without_a_price_leaves_the_cost_complete() {
+    use comptoir_profitability::{ArticleToCost, NoUnitPriceReason};
+    let (recipe, articles) = the_tea(true);
+    let articles: Vec<ArticleToCost> = articles
+        .into_iter()
+        .map(|article| {
+            if article.id == ArticleId::from(id(0xc3)) {
+                support::an_article_to_cost()
+                    .with_id(id(0xc3))
+                    .named("Lait entier")
+                    .not_priced(NoUnitPriceReason::NoOffer)
+                    .build()
+            } else {
+                article
+            }
+        })
+        .collect();
+
+    let costs = full_costs_of(&[recipe], &articles, &settings_of_the_set(), &today())
+        .unwrap_or_else(|fault| panic!("{fault}"));
+
+    assert!(costs[0].material.lines[2].line_cost().is_err());
+    assert!(
+        costs[0].with_labour.is_complete(),
+        "{:?}",
+        costs[0].with_labour.missing
+    );
+    assert_eq!(shown(costs[0].with_labour.per_unit.amount()), "0,66 €");
+}
+
+#[test]
+fn cpt_14_13_ac3_a_component_on_demand_of_a_base_stays_out_of_the_cost_of_the_recipe_that_uses_it()
+{
+    use comptoir_kernel::Quantity;
+    use support::{
+        a_nested_recipe, an_article_to_cost, an_ingredient, euros, per_kilogram, unit_price,
+    };
+    let (flour, decoration) = (id(0xc1), id(0xc2));
+    let base = |on_demand: bool| {
+        let decorated = an_ingredient()
+            .with_id(support::line_of(decoration))
+            .of(decoration)
+            .bought(Quantity::of(100, Unit::Gram));
+        a_recipe_to_cost()
+            .with_id(id(0xe2))
+            .named("Base exemple")
+            .yielding(Quantity::of(1, Unit::Kilogram))
+            .with(
+                an_ingredient()
+                    .with_id(support::line_of(flour))
+                    .of(flour)
+                    .bought(Quantity::of(1, Unit::Kilogram)),
+            )
+            .with(if on_demand {
+                decorated.on_demand()
+            } else {
+                decorated
+            })
+            .working(Some(10))
+            .build()
+    };
+    let recipe = a_recipe_to_cost()
+        .with_id(id(0xe1))
+        .named("Recette exemple")
+        .with(
+            a_nested_recipe()
+                .of(id(0xe2))
+                .using(Quantity::of(500, Unit::Gram)),
+        )
+        .working(Some(20))
+        .build();
+    let articles = vec![
+        an_article_to_cost()
+            .with_id(flour)
+            .priced_at(unit_price(euros(2, 1), &per_kilogram()))
+            .build(),
+        an_article_to_cost()
+            .with_id(decoration)
+            .priced_at(unit_price(euros(30, 1), &per_kilogram()))
+            .build(),
+    ];
+    let material_of = |on_demand: bool| {
+        let costs = full_costs_of(
+            &[recipe.clone(), base(on_demand)],
+            &articles,
+            &settings_of_the_set(),
+            &today(),
+        )
+        .unwrap_or_else(|fault| panic!("{fault}"));
+        (
+            costs[0].material.total.clone(),
+            costs[1].material.total.clone(),
+        )
+    };
+
+    let (recipe_counted, base_counted) = material_of(false);
+    let (recipe_on_demand, base_on_demand) = material_of(true);
+
+    assert_eq!(base_counted, Amount::of_cents(500));
+    assert_eq!(base_on_demand, Amount::of_cents(200));
+    // Half the batch of the base: 2,50 € with the decoration, 1,00 € without it.
+    assert_eq!(recipe_counted, Amount::of_cents(250));
+    assert_eq!(recipe_on_demand, Amount::of_cents(100));
+}

@@ -95,6 +95,9 @@ pub struct IngredientToCost {
     /// The variant of the article the ingredient asks for, costed at the preferred offer of that
     /// variant and never at another variant's; none for any variant, or when it is pinned.
     pub variant_id: Option<VariantId>,
+    /// Whether the ingredient is offered on demand: its line has its cost, which counts in no
+    /// total, and what it misses counts in no cost.
+    pub on_demand: bool,
 }
 
 /// A nested recipe of a recipe to cost, with the quantity used, of the dimension of its yield.
@@ -104,6 +107,9 @@ pub struct NestedRecipeToCost {
     pub id: ComponentId,
     pub recipe_id: RecipeId,
     pub quantity: Quantity,
+    /// Whether the nested recipe is offered on demand: its line has its cost, which counts in no
+    /// total, and what it misses counts in no cost.
+    pub on_demand: bool,
 }
 
 /// A component of a recipe to cost: an ingredient or a nested recipe.
@@ -187,6 +193,15 @@ impl CostLine {
             Self::NestedRecipe(line) => Ok(&line.line_cost),
         }
     }
+
+    /// Whether the component of the line is offered on demand, out of the cost: its cost is
+    /// known and counts in no total, the part of its recipe included.
+    pub fn is_on_demand(&self) -> bool {
+        match self {
+            Self::Ingredient(line) => line.component.on_demand,
+            Self::NestedRecipe(line) => line.component.on_demand,
+        }
+    }
 }
 
 /// The material cost of a recipe, exact: a screen rounds it.
@@ -194,11 +209,12 @@ impl CostLine {
 pub struct MaterialCost {
     pub recipe_id: RecipeId,
     pub lines: Vec<CostLine>,
-    /// The cost of the batch: the sum of the lines that have a cost.
+    /// The cost of the batch: the sum of the lines that have a cost, but those on demand.
     pub total: Amount,
     /// The total for the reference quantity of the yield: per kilogram, per litre or per piece.
     pub per_unit: UnitPrice,
     /// What the cost misses, at any depth: empty when it is complete, otherwise it is incomplete.
+    /// A line on demand misses nothing of it, as it counts in no cost.
     pub missing: Vec<MissingItem>,
 }
 
@@ -497,6 +513,7 @@ impl<'a> MaterialCosts<'a> {
             .collect::<Result<Vec<_>, _>>()?;
         let total = lines
             .iter()
+            .filter(|line| !line.is_on_demand())
             .filter_map(|line| line.line_cost().ok())
             .fold(Amount::zero(), |sum, priced| sum.plus(&priced.cost));
         let per_unit = per_unit_of(recipe, &total)?;
@@ -507,6 +524,7 @@ impl<'a> MaterialCosts<'a> {
         let missing = joined_items(
             lines
                 .iter()
+                .filter(|line| !line.is_on_demand())
                 .flat_map(|line| self.missing_of(&named, line))
                 .collect::<Vec<_>>(),
         );
@@ -637,7 +655,9 @@ impl<'a> MaterialCosts<'a> {
 }
 
 /// The material cost of each recipe given, in their order: a line per component, the total of the
-/// batch and the cost per unit of the yield, exact. An ingredient costs its quantity bought,
+/// batch and the cost per unit of the yield, exact. A line on demand has its cost, as any line, and
+/// counts neither in the total nor in what the cost misses: a recipe that holds a recipe with one
+/// counts it out too, through the cost per unit of that recipe. An ingredient costs its quantity bought,
 /// converted to the unit of the price with the conversion its article holds, times the unit price
 /// of the article, at the offer it is pinned on when it is, whose price alone counts: without one,
 /// the line misses its price. A nested recipe costs the quantity used, in the unit of its own cost per unit,

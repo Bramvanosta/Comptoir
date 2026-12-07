@@ -81,6 +81,7 @@ fn description_of_component(component: &Component) -> ComponentDescription {
         loss,
         offer_id: component.offer_id(),
         variant_id: component.variant_id(),
+        on_demand: component.is_on_demand(),
         position: component.position(),
     }
 }
@@ -604,7 +605,8 @@ impl RecipeRepository for InMemoryRecipes {
         Ok(())
     }
 
-    /// Writes the quantity, the note and the loss alone, as the table does.
+    /// Writes the quantity, the note, the loss, the offer, the variant and whether it is on demand
+    /// alone, as the table does.
     async fn replace_component(
         &mut self,
         recipe_id: RecipeId,
@@ -616,6 +618,9 @@ impl RecipeRepository for InMemoryRecipes {
         kept.quantity = replacement.quantity;
         kept.note = replacement.note;
         kept.loss = replacement.loss;
+        kept.offer_id = replacement.offer_id;
+        kept.variant_id = replacement.variant_id;
+        kept.on_demand = replacement.on_demand;
         Ok(())
     }
 

@@ -146,6 +146,12 @@ export const commands = {
 	 *  logged.
 	 */
 	openRecipeCardMenu: (menu: RecipeCardMenu, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_recipe_card_menu", { menu }, options)),
+	/**
+	 *  Shows the menu of a component of a recipe under the pointer. Answers once it is shown; the
+	 *  item chosen, if any, comes back as the event of the menus. A menu Tauri could not show is
+	 *  only logged.
+	 */
+	openComponentMenu: (menu: ComponentMenu, options?: InvokeOptions) => typedError<null, ErrorDto>(__TAURI_INVOKE("open_component_menu", { menu }, options)),
 	/**  Whether the figures count labour, and the channel last chosen. */
 	readStationPreferences: (options?: InvokeOptions) => typedError<StationPreferences, ErrorDto>(__TAURI_INVOKE("read_station_preferences", undefined, options)),
 	/**  Keeps whether the figures count labour. */
@@ -774,7 +780,8 @@ export type ComponentAddition = {
 /**
  *  What changes a component, as a person typed it: only the fields given change, its quantity a
  *  decimal text in a unit; a note or a loss given as `null`, or blank, is removed. `offerId` pins
- *  an ingredient on an offer of its article, `null` on the preferred one.
+ *  an ingredient on an offer of its article, `null` on the preferred one. `onDemand` sets the
+ *  component on demand, out of the cost, or clears it, for an ingredient as for a nested recipe.
  */
 export type ComponentChange = {
 	quantity?: TypedQuantity,
@@ -782,6 +789,15 @@ export type ComponentChange = {
 	loss?: string | null,
 	offerId?: string | null,
 	variantId?: string | null,
+	onDemand?: boolean,
+};
+
+/**
+ *  The right click on a component of a recipe: whether it is on demand, out of the cost, which
+ *  checks "Sur demande, hors coût".
+ */
+export type ComponentMenu = {
+	isOnDemand: boolean,
 };
 
 /**
@@ -1198,13 +1214,17 @@ export type ExpandedRecipe = {
 	recipes: RecipeAmongExpanded[],
 };
 
-/**  A component of a recipe read expanded that is a nested recipe, named by its identifier. */
+/**
+ *  A component of a recipe read expanded that is a nested recipe, named by its identifier, and
+ *  whether it is offered on demand, out of the cost.
+ */
 export type ExpandedRecipeComponent = {
 	id: string,
 	quantity: Quantity,
 	note: string | null,
 	kind: RecipeKind,
 	recipe: RecipeById,
+	onDemand: boolean,
 };
 
 /**
@@ -1340,7 +1360,7 @@ export type Ingredient = {
  *  A component that is an ingredient: `note` is `null` when it has none, and so is `loss`, the
  *  percentage of the ingredient lost in its preparation, and `offerId`, the offer of its article
  *  it is pinned on, `null` for the preferred one, and `variantId`, the variant of its article it
- *  asks for, `null` for any.
+ *  asks for, `null` for any. `onDemand` is `true` when it is offered on demand, out of the cost.
  */
 export type IngredientComponent = {
 	id: string,
@@ -1351,6 +1371,7 @@ export type IngredientComponent = {
 	loss: Ratio | null,
 	offerId: string | null,
 	variantId: string | null,
+	onDemand: boolean,
 };
 
 /**  The word of a component that is an ingredient. */
@@ -1400,6 +1421,11 @@ export type IngredientOnItsPage = {
 	offerId: string | null,
 	/**  The variant of its article the ingredient asks for, by its name, `null` for any. */
 	variant: Named | null,
+	/**
+	 *  What its line says of it when it is offered on demand (`sur demande, hors coût`), `null`
+	 *  when it counts in the cost.
+	 */
+	onDemandShown: string | null,
 };
 
 /**
@@ -1646,6 +1672,11 @@ export type NestedRecipeOnItsPage = {
 	quantity: QuantityOfALine,
 	canNudgeDown: boolean,
 	note: string | null,
+	/**
+	 *  What its line says of it when it is offered on demand (`sur demande, hors coût`), `null`
+	 *  when it counts in the cost.
+	 */
+	onDemandShown: string | null,
 };
 
 /**
@@ -2133,7 +2164,7 @@ export type RecipeChange = {
 
 /**
  *  A component that is a nested recipe, answered with its name and its yield, without its own
- *  components.
+ *  components. `onDemand` is `true` when it is offered on demand, out of the cost.
  */
 export type RecipeComponent = {
 	id: string,
@@ -2141,6 +2172,7 @@ export type RecipeComponent = {
 	note: string | null,
 	kind: RecipeKind,
 	recipe: NestedRecipe,
+	onDemand: boolean,
 };
 
 /**

@@ -1526,6 +1526,7 @@ fn keeps_and_journals_nothing_when_a_change_gives_a_component_the_quantity_and_t
             loss: None,
             offer: None,
             variant: None,
+            on_demand: None,
         },
     );
 
@@ -1546,6 +1547,7 @@ fn refuses_a_quantity_of_zero_and_keeps_and_journals_nothing() {
             loss: None,
             offer: None,
             variant: None,
+            on_demand: None,
         },
     );
 

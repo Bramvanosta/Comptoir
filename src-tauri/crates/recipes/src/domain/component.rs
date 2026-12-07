@@ -47,6 +47,8 @@ pub enum ComponentField {
     Offer,
     /// The variant an ingredient asks for.
     Variant,
+    /// Whether the component is on demand, out of the cost.
+    OnDemand,
 }
 
 /// Why a component is refused, each about one field.
@@ -123,6 +125,9 @@ pub struct ComponentDescription {
     /// For an ingredient, the variant of its article it asks for; none for any variant. Refused
     /// for a nested recipe, and beside an offer, whose variant is the offer's.
     pub variant_id: Option<VariantId>,
+    /// Whether the component is offered on demand, the milk with a tea: it stays on the recipe
+    /// with its cost, and counts in no cost of the recipe nor of a recipe that holds it.
+    pub on_demand: bool,
     /// Where the component comes among those of its recipe, which alone gives it.
     pub position: i64,
 }
@@ -143,6 +148,9 @@ pub struct ComponentChange {
     /// A variant given unpins the offer, and an offer given drops the variant, unless both are
     /// given. Whether the variant is one of its article is asked of Purchasing.
     pub variant: Option<Option<VariantId>>,
+    /// Whether the component is on demand, out of the cost: `Some(true)` sets it, `Some(false)`
+    /// clears it, for an ingredient as for a nested recipe.
+    pub on_demand: Option<bool>,
 }
 
 /// A component once changed, with the fields whose value differs.
@@ -262,6 +270,7 @@ pub struct Component {
     content: ComponentHeldContent,
     quantity: Quantity,
     note: Option<String>,
+    on_demand: bool,
     position: i64,
 }
 
@@ -282,6 +291,7 @@ impl Component {
             content,
             quantity: description.quantity.clone(),
             note,
+            on_demand: description.on_demand,
             position: description.position,
         })
     }
@@ -328,6 +338,12 @@ impl Component {
 
     pub fn position(&self) -> i64 {
         self.position
+    }
+
+    /// Whether the component is offered on demand, out of the cost: its own cost is known, and it
+    /// counts neither in the material cost nor in the full cost of its recipe, at any depth.
+    pub fn is_on_demand(&self) -> bool {
+        self.on_demand
     }
 
     /// The article that is the ingredient, or nothing for a component that is a nested recipe.
@@ -426,6 +442,7 @@ impl Component {
                 (None, Some(Some(_))) => None,
                 (None, _) => self.variant_id(),
             },
+            on_demand: change.on_demand.unwrap_or(self.on_demand),
             position: self.position,
         })?;
         let changed_fields: Vec<ComponentField> = [
@@ -434,6 +451,7 @@ impl Component {
             (self.loss() != component.loss()).then_some(ComponentField::Loss),
             (self.offer_id() != component.offer_id()).then_some(ComponentField::Offer),
             (self.variant_id() != component.variant_id()).then_some(ComponentField::Variant),
+            (self.on_demand != component.on_demand).then_some(ComponentField::OnDemand),
         ]
         .into_iter()
         .flatten()

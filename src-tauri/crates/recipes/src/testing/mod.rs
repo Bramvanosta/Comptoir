@@ -71,6 +71,7 @@ pub fn a_component() -> ComponentBuilder {
         position: 1,
         offer_id: None,
         variant_id: None,
+        on_demand: false,
     })
 }
 
@@ -139,6 +140,12 @@ impl ComponentBuilder {
     /// Pinned on the offer of its article.
     pub fn pinned_on(mut self, offer_id: OfferId) -> Self {
         self.0.offer_id = Some(offer_id);
+        self
+    }
+
+    /// Offered on demand, out of the cost.
+    pub fn on_demand(mut self) -> Self {
+        self.0.on_demand = true;
         self
     }
 

@@ -40,6 +40,8 @@ type Extras = {
   readonly type?: ArticleType;
   readonly category?: { readonly id: string };
   readonly canNudgeDown?: boolean;
+  /** Said when the component is on demand, out of the cost: `sur demande, hors coût`. */
+  readonly onDemandShown?: string;
 };
 
 /**
@@ -115,6 +117,7 @@ class RecipeBuilder {
       lossValue: extras.lossValue ?? null,
       offerId: extras.offerId ?? null,
       variant: extras.variant ?? null,
+      onDemandShown: extras.onDemandShown ?? null,
     });
   }
 
@@ -134,6 +137,7 @@ class RecipeBuilder {
       quantity: lineQuantity(quantity),
       canNudgeDown: extras.canNudgeDown ?? true,
       note: extras.note ?? null,
+      onDemandShown: extras.onDemandShown ?? null,
     });
   }
 

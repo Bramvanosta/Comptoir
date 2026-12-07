@@ -1,5 +1,5 @@
-//! The components of the recipes on SQLite, in the table `recipe_component` (migrations 0008 and
-//! 0016).
+//! The components of the recipes on SQLite, in the table `recipe_component` (migrations 0008,
+//! 0016 and 0029).
 
 use comptoir_kernel::{QuantityWireForm, RatioWireForm};
 use comptoir_recipes::{
@@ -11,8 +11,8 @@ use super::{missing, quantity_columns};
 use crate::rows::{corrupted, id_of};
 
 /// The columns of a component: its identifier, its article, its nested recipe, its position, its
-/// quantity, its note, its loss, its offer and its variant; null together when a recipe read with
-/// its components has none.
+/// quantity, its note, its loss, its offer, its variant and whether it is on demand; null together
+/// when a recipe read with its components has none.
 pub(super) type ComponentColumns = (
     Option<String>,
     Option<String>,
@@ -26,6 +26,7 @@ pub(super) type ComponentColumns = (
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<i64>,
 );
 
 /// What the columns of a component of the recipe describe, its identifiers read first; none when
@@ -47,6 +48,7 @@ pub(super) fn component_of(
         ld,
         offer_id,
         variant_id,
+        on_demand,
     ) = columns;
     let Some(id) = id else {
         return Ok(None);
@@ -98,6 +100,11 @@ pub(super) fn component_of(
     let variant_id = variant_id
         .map(|variant_id| id_of("recipe_component", &variant_id).map(Into::into))
         .transpose()?;
+    let on_demand = match on_demand {
+        Some(0) => false,
+        Some(1) => true,
+        _ => return Err(said("whether a component is on demand is not a flag")),
+    };
     Ok(Some(ComponentDescription {
         id,
         content,
@@ -107,6 +114,7 @@ pub(super) fn component_of(
         position,
         offer_id,
         variant_id,
+        on_demand,
     }))
 }
 
@@ -142,7 +150,8 @@ pub(super) async fn add(
     sqlx::query(
         "INSERT INTO recipe_component (id, recipe_id, article_id, nested_recipe_id, position, \
          quantity_numerator, quantity_denominator, quantity_unit, note, loss_numerator, \
-         loss_denominator, offer_id, variant_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         loss_denominator, offer_id, variant_id, on_demand) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(component.id().to_string())
     .bind(recipe_id.to_string())
@@ -157,13 +166,14 @@ pub(super) async fn add(
     .bind(loss_denominator)
     .bind(component.offer_id().map(|id| id.to_string()))
     .bind(component.variant_id().map(|id| id.to_string()))
+    .bind(component.is_on_demand())
     .execute(connection)
     .await
     .map(|_| ())
 }
 
-/// Writes the quantity, the note, the loss, the offer and the variant alone: what the component is a quantity
-/// of and its position stay.
+/// Writes the quantity, the note, the loss, the offer, the variant and whether it is on demand
+/// alone: what the component is a quantity of and its position stay.
 pub(super) async fn replace(
     connection: &mut SqliteConnection,
     recipe_id: RecipeId,
@@ -174,7 +184,7 @@ pub(super) async fn replace(
     let done = sqlx::query(
         "UPDATE recipe_component SET quantity_numerator = ?, quantity_denominator = ?, \
          quantity_unit = ?, note = ?, loss_numerator = ?, loss_denominator = ?, offer_id = ?, \
-         variant_id = ? \
+         variant_id = ?, on_demand = ? \
          WHERE id = ? AND recipe_id = ?",
     )
     .bind(numerator)
@@ -185,6 +195,7 @@ pub(super) async fn replace(
     .bind(loss_denominator)
     .bind(component.offer_id().map(|id| id.to_string()))
     .bind(component.variant_id().map(|id| id.to_string()))
+    .bind(component.is_on_demand())
     .bind(component.id().to_string())
     .bind(recipe_id.to_string())
     .execute(connection)

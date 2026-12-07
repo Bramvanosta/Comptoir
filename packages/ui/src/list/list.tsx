@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode, Ref } from "react";
+import type { MouseEvent, ReactElement, ReactNode, Ref } from "react";
 import { Badge, type BadgeColour, BadgeSize } from "../badge/badge.tsx";
 import { ArrowRightIcon, type Icon, PlusIcon, TriangleAlertIcon } from "../icons.tsx";
 import { Kbd, type Swatch } from "../marks/marks.tsx";
@@ -98,6 +98,8 @@ export type ListRowProps = {
    * target of the focus that the keyboard does not stop on.
    */
   readonly ref?: Ref<HTMLLIElement>;
+  /** A right click on the row, which opens its menu: the menu of the system shows otherwise. */
+  readonly onContextMenu?: (event: MouseEvent) => void;
 };
 
 /**
@@ -122,6 +124,7 @@ export function ListRow({
   selectRef,
   children,
   ref,
+  onContextMenu,
 }: ListRowProps): ReactElement {
   const end = children === undefined ? null : <span className="ui-row-end">{children}</span>;
   const parts = (
@@ -152,6 +155,7 @@ export function ListRow({
       data-flagged={isFlagged ? "" : undefined}
       data-top={isTop ? "" : undefined}
       data-selects={onSelect === undefined ? undefined : ""}
+      onContextMenu={onContextMenu}
     >
       {onSelect === undefined ? (
         parts

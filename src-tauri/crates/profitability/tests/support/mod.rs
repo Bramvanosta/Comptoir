@@ -190,6 +190,7 @@ pub fn an_ingredient() -> IngredientBuilder {
         quantity_bought: Quantity::of(250, Unit::Gram),
         offer_id: None,
         variant_id: None,
+        on_demand: false,
     })
 }
 
@@ -223,6 +224,12 @@ impl IngredientBuilder {
         self.0.quantity_bought = quantity;
         self
     }
+
+    /// Offered on demand, out of the cost.
+    pub fn on_demand(mut self) -> Self {
+        self.0.on_demand = true;
+        self
+    }
 }
 
 /// An example nested recipe to cost, valid as it is: 500 g of the example recipe.
@@ -231,6 +238,7 @@ pub fn a_nested_recipe() -> NestedRecipeBuilder {
         id: ComponentId::from(Uuid::from_u128(EXAMPLE_NESTED_ID)),
         recipe_id: RecipeId::from(Uuid::from_u128(EXAMPLE_RECIPE_ID)),
         quantity: Quantity::of(500, Unit::Gram),
+        on_demand: false,
     })
 }
 
@@ -250,6 +258,12 @@ impl NestedRecipeBuilder {
     /// The quantity used, in a unit of the dimension of the yield of the recipe.
     pub fn using(mut self, quantity: Quantity) -> Self {
         self.0.quantity = quantity;
+        self
+    }
+
+    /// Offered on demand, out of the cost.
+    pub fn on_demand(mut self) -> Self {
+        self.0.on_demand = true;
         self
     }
 }
