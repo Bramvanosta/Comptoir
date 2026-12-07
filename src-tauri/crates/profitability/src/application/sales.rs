@@ -6,7 +6,7 @@
 //! `article`), `productId`, `price`, in euros including tax, and `vatRate`, in percent, the two
 //! numbers in the exact wire form of a ratio, `null` when the product has no rate of its own; a
 //! packaging taken off with its sale is journaled as `sale-packaging` with `saleId`, `articleId`
-//! and `quantityPerPiece`.
+//! and `quantityPerPiece`, as its own use cases journal it (`packaging.rs`).
 
 use std::cmp::Ordering;
 
@@ -63,13 +63,13 @@ pub(super) const JOURNALED_SALE: Journaled<Sale, SaleField> = Journaled {
 
 /// The fields of a packaging of a product on a channel, as the change journal keeps them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum PackagingField {
+pub(super) enum PackagingField {
     SaleId,
     ArticleId,
     QuantityPerPiece,
 }
 
-const PACKAGING_FIELDS: [PackagingField; 3] = [
+pub(super) const PACKAGING_FIELDS: [PackagingField; 3] = [
     PackagingField::SaleId,
     PackagingField::ArticleId,
     PackagingField::QuantityPerPiece,
@@ -94,7 +94,7 @@ fn packaging_field_value(
     }
 }
 
-const JOURNALED_PACKAGING: Journaled<(SaleId, Packaging), PackagingField> = Journaled {
+pub(super) const JOURNALED_PACKAGING: Journaled<(SaleId, Packaging), PackagingField> = Journaled {
     object_kind: SALE_PACKAGING_OBJECT_KIND,
     name_of: packaging_field_name,
     value_of: packaging_field_value,

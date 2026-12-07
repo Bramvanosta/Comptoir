@@ -1,7 +1,9 @@
 //! The cases of `said-identifier.test.ts`, and those of the uses a refusal names
 //! (`said-in-use.ts`), of the TypeScript kernel (removed in CPT-05.9).
 
-use comptoir_kernel::{said_identifier, said_in_use, said_sold_on, said_used_by};
+use comptoir_kernel::{
+    said_identifier, said_in_use, said_packaging_on, said_sold_on, said_used_by,
+};
 
 #[test]
 fn an_identifier_is_repeated_whole_and_no_more_of_a_longer_text_than_an_identifier_has() {
@@ -81,5 +83,24 @@ fn the_refusal_that_names_the_channels_an_object_is_sold_on_names_three_then_cou
             &["a", "b", "c", "d"]
         ),
         "the article \"Limonade exemple\" cannot become packaging: it is sold on a, b, c and 1 more"
+    );
+}
+
+#[test]
+fn the_refusal_that_names_the_channels_an_article_is_packaging_on_names_three_then_counts_the_others()
+ {
+    assert_eq!(
+        said_packaging_on(
+            "the article \"Boîte exemple\" cannot be deleted",
+            &["the channel \"Commande\"", "the channel \"Marché\""]
+        ),
+        "the article \"Boîte exemple\" cannot be deleted: it is packaging on the channel \"Commande\", the channel \"Marché\""
+    );
+    assert_eq!(
+        said_packaging_on(
+            "the article \"Boîte exemple\" cannot stop being packaging",
+            &["a", "b", "c", "d"]
+        ),
+        "the article \"Boîte exemple\" cannot stop being packaging: it is packaging on a, b, c and 1 more"
     );
 }

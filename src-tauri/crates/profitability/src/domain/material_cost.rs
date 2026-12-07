@@ -11,6 +11,7 @@ use super::incomplete_cost::{
     MissingItem, MissingItemReason, NamedToCost, joined_items, missing_through,
 };
 use super::labour_cost::StepToCost;
+use super::sale::SaleId;
 use super::{ArticleId, ComponentId, OfferId, RecipeId, VariantId};
 
 /// Why an article has no unit price, as Purchasing says it.
@@ -262,7 +263,8 @@ fn dated_prices_of(
 }
 
 /// A fault of the inputs, which Recipes and Purchasing never read: what a recipe holds was not
-/// read with it. Its message names the recipe.
+/// read with it, its message naming the recipe; or the article of a packaging was not read with
+/// its sale, its message naming the sale.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CostFault {
     /// An article an ingredient is of was not given.
@@ -286,6 +288,8 @@ pub enum CostFault {
     NestedQuantityOfAnotherDimension { recipe: RecipeId, nested: RecipeId },
     /// The yield of the recipe is not above zero.
     YieldNotAboveZero { recipe: RecipeId },
+    /// The article of a packaging of a sale was not given.
+    PackagingArticleNotGiven { sale: SaleId, article: ArticleId },
 }
 
 impl fmt::Display for CostFault {
@@ -306,6 +310,12 @@ impl fmt::Display for CostFault {
                 format!("a quantity of the dimension of the yield of {nested}"),
             ),
             Self::YieldNotAboveZero { recipe } => (recipe, "a yield above zero".to_string()),
+            Self::PackagingArticleNotGiven { sale, article } => {
+                return write!(
+                    formatter,
+                    "The costs of the channel of the sale {sale} are computed without the article {article}."
+                );
+            }
         };
         write!(
             formatter,
@@ -318,7 +328,11 @@ impl std::error::Error for CostFault {}
 
 /// The cost of a quantity at a unit price, converted to its unit with the first of the conversions
 /// given that links the two dimensions.
-fn cost_at(quantity: &Quantity, unit_price: &UnitPrice, conversions: &[Conversion]) -> LineCost {
+pub(crate) fn cost_at(
+    quantity: &Quantity,
+    unit_price: &UnitPrice,
+    conversions: &[Conversion],
+) -> LineCost {
     let (from, to) = (quantity.dimension(), unit_price.unit().dimension());
     let converted = if from == to {
         quantity.in_unit(unit_price.unit(), None).ok()
@@ -363,7 +377,12 @@ fn ingredient_line(component: &IngredientToCost, at: PricedAt<'_>) -> Ingredient
 /// Why the line of an ingredient misses its cost, or nothing when it has one.
 fn why_missing(line: &IngredientLine) -> Option<MissingItemReason> {
     let missing = line.line_cost.as_ref().err()?;
-    Some(match *missing {
+    Some(reason_of(*missing))
+}
+
+/// The reason an article counts for nothing, as what is missing names it, of what a cost misses.
+pub(crate) fn reason_of(missing: MissingCost) -> MissingItemReason {
+    match missing {
         MissingCost::QuantityDoesNotConvert { from, to } => {
             MissingItemReason::QuantityDoesNotConvert { from, to }
         }
@@ -372,7 +391,7 @@ fn why_missing(line: &IngredientLine) -> Option<MissingItemReason> {
         MissingCost::NoUnitPrice(NoUnitPriceReason::PackDoesNotConvert { from, to }) => {
             MissingItemReason::PackDoesNotConvert { from, to }
         }
-    })
+    }
 }
 
 /// The cost of one of the reference quantity of a yield, for a total.

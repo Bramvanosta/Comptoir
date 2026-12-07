@@ -1,5 +1,5 @@
 use comptoir_journal::{Actor, Entries, Outcome, WriteFailure, WriteUnit};
-use comptoir_kernel::{Dimension, Name, Refusal, said_sold_on, said_used_by};
+use comptoir_kernel::{Dimension, Name, Refusal, said_packaging_on, said_sold_on, said_used_by};
 
 use super::article_ports::{
     ArticleReading, ArticleReplacement, ArticleRepository, ArticleUse, ArticleUses,
@@ -34,6 +34,10 @@ pub enum ChangeArticleOutcome {
     /// while it has a price on these channels, where only what counts in pieces and is not
     /// packaging is sold (Q-1102); they are named each once, in the order of their names in French.
     ArticleSold { channels: Vec<NamedChannel> },
+    /// `article_used_as_packaging`: the article would stop being packaging, or be dosed in another
+    /// unit, which its quantity per piece is counted in, while it packs a product on these
+    /// channels; they are named each once, in the order of their names in French.
+    ArticleUsedAsPackaging { channels: Vec<NamedChannel> },
     /// `unknown_article`: no article has the identifier.
     UnknownArticle,
 }
@@ -48,6 +52,7 @@ impl ChangeArticleOutcome {
             Self::NameAlreadyUsed { .. }
             | Self::ArticleUsedAsAnIngredient { .. }
             | Self::ArticleSold { .. }
+            | Self::ArticleUsedAsPackaging { .. }
             | Self::UnknownArticle => None,
         }
     }
@@ -97,7 +102,8 @@ enum Changing {
 /// that gives every field the value it had keeps nothing and records nothing. An article does not
 /// become packaging while something uses it as an ingredient: the refusal names what uses it. Its
 /// offers do not prevent it. An article sold on a channel becomes neither packaging nor dosed in a
-/// mass or a volume: the refusal names the channels (Q-1102).
+/// mass or a volume: the refusal names the channels (Q-1102). An article that packs a product on a
+/// channel neither stops being packaging nor changes its unit: the refusal names the channels.
 pub async fn change_article<R, U, A, C>(
     ports: ChangeArticlePorts<'_, R, U, A, C>,
     request: ChangeArticleRequest,
@@ -151,6 +157,9 @@ where
         return Ok(undone(refusal));
     }
     if let Some(refusal) = refusal_of_what_is_not_sold(sales, stores, &before, after).await? {
+        return Ok(undone(refusal));
+    }
+    if let Some(refusal) = refusal_of_what_packs(sales, stores, &before, after).await? {
         return Ok(undone(refusal));
     }
     if changing.changed_fields.is_empty() {
@@ -264,5 +273,42 @@ async fn refusal_of_what_is_not_sold<S, C: ArticleSales<S>>(
     Ok(Some(Refusal {
         message: said_sold_on(&refused, &said),
         outcome: ChangeArticleOutcome::ArticleSold { channels },
+    }))
+}
+
+/// The refusal of an article that packs a product on a channel and would stop being packaging, or
+/// be dosed in another unit, which would count its quantity per piece in that unit; or nothing.
+/// Asked under the lock the unit holds on the article, which a packaging of the article waits for,
+/// then meets the article as it is kept.
+async fn refusal_of_what_packs<S, C: ArticleSales<S>>(
+    sales: &C,
+    stores: &mut S,
+    before: &Article,
+    after: &Article,
+) -> Result<Option<Refusal<ChangeArticleOutcome>>, C::Error> {
+    let stops_being_packaging = before.article_type() == ArticleType::Packaging
+        && after.article_type() != ArticleType::Packaging;
+    let changes_unit = after.unit() != before.unit();
+    if !stops_being_packaging && !changes_unit {
+        return Ok(None);
+    }
+    let channels = sales
+        .channels_using_article_as_packaging(stores, before.id())
+        .await?;
+    if channels.is_empty() {
+        return Ok(None);
+    }
+    let channels = channels_in_the_order_of_their_names(channels);
+    let becomes = if stops_being_packaging {
+        "stop being packaging".to_string()
+    } else {
+        format!("be dosed in {}s", after.unit().name())
+    };
+    let refused = format!("the article \"{}\" cannot {becomes}", before.name().value());
+    let said = said_channels(&channels);
+    let said: Vec<&str> = said.iter().map(String::as_str).collect();
+    Ok(Some(Refusal {
+        message: said_packaging_on(&refused, &said),
+        outcome: ChangeArticleOutcome::ArticleUsedAsPackaging { channels },
     }))
 }
