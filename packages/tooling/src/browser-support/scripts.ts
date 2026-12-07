@@ -9,7 +9,9 @@ import { INTERFACE_FOLDERS } from "./showing-interface.ts";
 
 /**
  * The TypeScript project of the production code of the interface, `apps/web` and `packages/ui`,
- * whose `lib`, `target` and `module` declare only what Safari 13.1 has.
+ * whose `lib`, `target` and `module` declare only what Safari 13.1 has: below it, down to the
+ * target (Safari 11.1), the bundle is read by es-check, and apps/web/polyfills.js installs what is
+ * called.
  */
 export const SAFARI_PROJECT = "apps/web/tsconfig.safari.json";
 

@@ -14,7 +14,7 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  row-gap: var(--space-16);
+  grid-row-gap: var(--space-16);
   min-height: 320px;
   padding: var(--space-28);
   border: 2px dashed var(--line-strong);
@@ -50,7 +50,7 @@
 .photo-reading {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
-  column-gap: var(--space-28);
+  grid-column-gap: var(--space-28);
   align-items: start;
 }
 
@@ -99,7 +99,7 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  row-gap: var(--space-12);
+  grid-row-gap: var(--space-12);
   min-height: 320px;
   text-align: center;
 }

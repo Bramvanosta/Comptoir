@@ -9,7 +9,7 @@
     "node": ">=26.13.1 <27",
     "pnpm": "12.21.0"
   },
-  "browserslist": "safari >= 13.1",
+  "browserslist": "safari >= 11.1",
   "scripts": {
     "check": "pnpm --silent check:format && pnpm --silent check:lint && pnpm --silent check:types && pnpm --silent check:test && pnpm --silent check:architecture && pnpm --silent check:tokens && pnpm --silent check:icons && pnpm --silent check:stylesheets && pnpm --silent check:scripts && pnpm --silent check:release && pnpm --silent check:bundle && pnpm --silent check:rust",
     "check:format": "sh scripts/quiet.sh biome format --reporter=concise .",

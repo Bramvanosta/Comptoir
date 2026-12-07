@@ -61,7 +61,13 @@ const ARIA_OR_DATA = /^(aria|data)-/u;
 
 /** Of the properties a caller gave beside the named ones, those that are attributes of ARIA or `data-*`. */
 function ariaAndDataOf(given: AriaAndDataAttributes): AriaAndDataAttributes {
-  return Object.fromEntries(Object.entries(given).filter(([name]) => ARIA_OR_DATA.test(name)));
+  const kept = { ...given };
+  for (const name of Object.keys(kept)) {
+    if (!ARIA_OR_DATA.test(name)) {
+      Reflect.deleteProperty(kept, name);
+    }
+  }
+  return kept;
 }
 
 /**

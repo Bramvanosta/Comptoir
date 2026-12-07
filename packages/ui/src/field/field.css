@@ -92,7 +92,7 @@ input.ui-input[data-after] {
 .ui-fields-beside .ui-field {
   display: grid;
   grid-template-columns: var(--fields-label-width, 112px) minmax(0, 1fr);
-  column-gap: var(--space-8);
+  grid-column-gap: var(--space-8);
   align-items: start;
 }
 

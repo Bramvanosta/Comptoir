@@ -4,7 +4,7 @@
 .activity {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-32);
+  grid-row-gap: var(--space-32);
   min-width: 0;
 }
 
@@ -13,7 +13,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  row-gap: var(--space-8);
+  grid-row-gap: var(--space-8);
   margin-top: var(--space-8);
 }
 

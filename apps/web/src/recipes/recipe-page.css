@@ -4,7 +4,7 @@
 .recipe-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-32);
+  grid-row-gap: var(--space-32);
   min-width: 0;
 }
 
@@ -184,7 +184,7 @@
   --fields-label-width: 50px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-8);
+  grid-row-gap: var(--space-8);
 }
 
 .category-creation-fields .ui-input {
@@ -367,7 +367,7 @@
 .recipe-yield-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-8);
+  grid-row-gap: var(--space-8);
   width: 300px;
   max-width: 100%;
 }
@@ -553,7 +553,7 @@
 .variant-choice {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-8);
+  grid-row-gap: var(--space-8);
   width: 412px;
   max-width: 100%;
 }
@@ -566,7 +566,7 @@
 .variant-choice-row {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr) 76px;
-  column-gap: var(--space-8);
+  grid-column-gap: var(--space-8);
   align-items: center;
 }
 
@@ -666,7 +666,7 @@
 .recipe-inspector-part {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-12);
+  grid-row-gap: var(--space-12);
   min-width: 0;
 }
 
@@ -739,7 +739,7 @@
 .recipe-cost-legend {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-6);
+  grid-row-gap: var(--space-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -749,7 +749,7 @@
   display: grid;
   grid-template-columns: 12px minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-8);
+  grid-gap: var(--space-8);
 }
 
 .recipe-cost-legend b {

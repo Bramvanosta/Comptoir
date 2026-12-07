@@ -3,7 +3,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   align-items: start;
-  gap: var(--space-16);
+  grid-gap: var(--space-16);
 }
 
 .creation-form-refusal {

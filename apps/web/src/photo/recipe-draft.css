@@ -4,14 +4,14 @@
 .draft-columns {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
-  column-gap: var(--space-28);
+  grid-column-gap: var(--space-28);
   align-items: start;
 }
 
 .draft-read {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-16);
+  grid-row-gap: var(--space-16);
   min-width: 0;
 }
 
@@ -19,7 +19,7 @@
 .draft-fields {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  column-gap: var(--space-12);
+  grid-column-gap: var(--space-12);
   align-items: start;
 }
 

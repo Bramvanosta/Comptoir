@@ -23,7 +23,7 @@ export function useMessages({ hint, error }: MessagesProps): Messages {
   const prefix = useId();
   const hintId = `${prefix}hint`;
   const errorId = `${prefix}error`;
-  const ids = [hint === undefined ? [] : [hintId], error === undefined ? [] : [errorId]].flat();
+  const ids = [...(hint === undefined ? [] : [hintId]), ...(error === undefined ? [] : [errorId])];
   return {
     describedBy: ids.length === 0 ? undefined : ids.join(" "),
     messages: (

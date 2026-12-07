@@ -30,7 +30,7 @@
 .ui-panel-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-16);
+  grid-row-gap: var(--space-16);
   padding: var(--space-20);
 }
 
