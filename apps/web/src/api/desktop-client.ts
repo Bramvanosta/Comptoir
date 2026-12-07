@@ -50,6 +50,7 @@ import {
   type OldPriceSetting,
   type PackagingChoice,
   type PackagingChosen,
+  type PackagingQuantityChange,
   type PhotoGiven,
   type PhotoReading,
   type PreferredOfferChoice,
@@ -83,10 +84,12 @@ import {
   type ShownArticles,
   type ShownChannel,
   type ShownChannels,
+  type ShownChannelsOfARecipe,
   type ShownFixedCharges,
   type ShownFullCost,
   type ShownJournalPage,
   type ShownKwhPrice,
+  type ShownMargin,
   type ShownOffers,
   type ShownPurchasePrices,
   type ShownRecipeSheet,
@@ -752,4 +755,28 @@ export const desktopApi = {
   /** Takes a product off a channel, with its rate of its own and its packaging there. */
   stopSelling: (channelId: string, product: SoldProduct): Promise<ShownSale> =>
     answered(() => commands.stopSelling(channelId, product)),
+  /** Changes how much of the article packing a product on a channel each piece takes, as typed. */
+  changePackagingQuantity: (
+    channelId: string,
+    product: SoldProduct,
+    articleId: string,
+    change: PackagingQuantityChange,
+  ): Promise<ShownSale> =>
+    answered(() => commands.changePackagingQuantity(channelId, product, articleId, change)),
+  /**
+   * Every channel as the page of a recipe shows it, with the margin of the recipe where it is sold;
+   * those whose sale waits for its banner read as not sold.
+   */
+  readChannelsOfRecipe: (
+    recipeId: string,
+    stoppingOn: readonly string[],
+    labour: Labour,
+  ): Promise<ShownChannelsOfARecipe> =>
+    answered(() => commands.readChannelsOfRecipe(recipeId, [...stoppingOn], labour)),
+  /** The margin a product would have on a channel sold as typed, kept nowhere. */
+  readMarginOfASale: (
+    channelId: string,
+    sale: SaleCreation,
+    labour: Labour,
+  ): Promise<ShownMargin> => answered(() => commands.readMarginOfASale(channelId, sale, labour)),
 };

@@ -214,6 +214,10 @@ function criterionOf(view: View): string {
   ) {
     return "CPT-14.3 AC1";
   }
+  // The cards of the channels of a recipe, the bar marking its target (CPT-14.7).
+  if (view.component === "channel-card") {
+    return "CPT-14.7 AC1";
+  }
   // The bar of the utilisation of an appliance (CPT-11.6).
   if (view.component === "margin-bar") {
     return "CPT-11.6 AC1";

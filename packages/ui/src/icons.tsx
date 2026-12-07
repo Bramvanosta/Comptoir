@@ -53,6 +53,8 @@ export const BookOpenIcon = iconOf("book-open");
 /** The assistant, as the actor of a change. */
 export const BotIcon = iconOf("bot");
 export const CakeSliceIcon = iconOf("cake-slice");
+/** A channel: the event. */
+export const CalendarIcon = iconOf("calendar");
 /** A photo to take or to read: a recipe from the photo of its sheet. */
 export const CameraIcon = iconOf("camera");
 export const CandyIcon = iconOf("candy");

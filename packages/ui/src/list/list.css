@@ -314,6 +314,11 @@
   color: var(--warn);
 }
 
+/* A margin under its target, in the sheet that gives a price on a channel. */
+.ui-line-value[data-tone="bad"] {
+  color: var(--bad);
+}
+
 /* A value of the past, as the days a rate held before the one of today. */
 .ui-row-value[data-tone="muted"],
 .ui-line-value[data-tone="muted"] {

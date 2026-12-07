@@ -1,0 +1,206 @@
+/* Prune A's `ChannelGrid` and `ChannelCard`. */
+.ui-channels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-gap: var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A card sets its leading, so that its tight lines stand 25 points apart as Prune A draws them. */
+.ui-channel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: var(--body-leading);
+  padding: var(--space-16);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--surface);
+}
+
+/* A channel the product is not sold on: dashed, on the background of the page. */
+.ui-channel[data-empty] {
+  border: 1.5px dashed var(--line-strong);
+  background: transparent;
+}
+
+.ui-channel-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: var(--space-16);
+}
+
+.ui-channel-head > .ui-badge {
+  margin-right: var(--space-12);
+}
+
+.ui-channel-title {
+  min-width: 0;
+}
+
+.ui-channel-title > b,
+.ui-channel-open {
+  display: block;
+  font-family: var(--title-section-family);
+  font-size: var(--title-section-size);
+  font-weight: var(--title-section-weight);
+  line-height: var(--title-section-leading);
+  letter-spacing: var(--title-section-tracking);
+}
+
+.ui-channel-title > small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 16px;
+}
+
+/* The name of a card sold: a button that covers the card, which opens the change of the sale. */
+.ui-channel-open {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-channel-open::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--radius-10);
+  content: "";
+}
+
+.ui-keys-focus .ui-channel-open:focus {
+  outline: none;
+}
+
+.ui-keys-focus .ui-channel-open:focus::after {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.ui-channel-price {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-12);
+  border-bottom: 1px solid var(--line);
+}
+
+.ui-channel-price > span {
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+
+.ui-channel-price > b {
+  font-family: var(--figure-l-family);
+  font-size: var(--figure-l-size);
+  font-weight: var(--figure-l-weight);
+  line-height: var(--figure-l-leading);
+  letter-spacing: var(--figure-l-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-channel-empty {
+  margin-bottom: var(--space-16);
+  color: var(--muted);
+  font-size: var(--caption-size);
+}
+
+.ui-channel-action {
+  display: flex;
+}
+
+/* The margin, on the soft colour of its tone: its figure and its rate, the bar, the sentence. */
+.ui-channel-margin {
+  display: block;
+  margin-top: var(--space-12);
+  padding: var(--space-12);
+  border-radius: var(--radius-8);
+}
+
+.ui-channel-margin[data-tone="good"] {
+  background: var(--good-soft);
+}
+
+.ui-channel-margin[data-tone="warn"] {
+  background: var(--warn-soft);
+}
+
+.ui-channel-margin[data-tone="bad"] {
+  background: var(--bad-soft);
+}
+
+.ui-channel-margin-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.ui-channel-margin-top small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 16px;
+}
+
+.ui-channel-margin-top b {
+  display: block;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-channel-rate {
+  text-align: right;
+}
+
+.ui-channel-rate-value {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: var(--font-display-weight);
+  line-height: 28px;
+  letter-spacing: var(--font-display-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-channel-margin .ui-margin-bar-holder,
+.ui-channel-margin > .ui-margin-bar {
+  margin: var(--space-12) 0 var(--space-10);
+}
+
+.ui-channel-margin .ui-margin-bar {
+  background: var(--track-on-soft);
+}
+
+.ui-channel-note {
+  display: block;
+  font-size: var(--caption-size);
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.ui-channel-margin[data-tone="good"] .ui-channel-rate-value,
+.ui-channel-margin[data-tone="good"] .ui-channel-note {
+  color: var(--good);
+}
+
+.ui-channel-margin[data-tone="warn"] .ui-channel-rate-value,
+.ui-channel-margin[data-tone="warn"] .ui-channel-note {
+  color: var(--warn);
+}
+
+.ui-channel-margin[data-tone="bad"] .ui-channel-rate-value,
+.ui-channel-margin[data-tone="bad"] .ui-channel-note {
+  color: var(--bad);
+}

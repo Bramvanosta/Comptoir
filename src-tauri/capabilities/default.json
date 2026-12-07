@@ -132,6 +132,8 @@
     "allow-list-vat-rate-choices",
     "allow-list-packaging-choices",
     "allow-read-products-sold-on-channel",
+    "allow-read-channels-of-recipe",
+    "allow-read-margin-of-a-sale",
     "core:webview:allow-print",
     "core:window:allow-start-dragging"
   ]

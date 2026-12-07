@@ -307,11 +307,9 @@ test("CPT-07.12 AC3: a removal whose banner was closed is sent once, and the rec
   await expect(page.getByRole("heading", { level: 2, name: "Composants 1" })).toBeVisible();
   await expect(banner(page)).toHaveCount(0);
   expect(removals(page, "remove_component")).toHaveLength(1);
-  expect(commandsCalledBy(page).slice(-3)).toEqual([
-    "remove_component",
-    "read_recipe",
-    "read_recipe_cost",
-  ]);
+  // The channels of the recipe are read again too (CPT-14.7), beside the recipe and its cost.
+  const called = commandsCalledBy(page).filter((command) => command !== "read_channels_of_recipe");
+  expect(called.slice(-3)).toEqual(["remove_component", "read_recipe", "read_recipe_cost"]);
 });
 
 test("CPT-07.12 AC3: a page left inside the application with a banner open sends its removal once", async ({

@@ -4,12 +4,18 @@ import {
   BadgeColour,
   BotIcon,
   Button,
+  CalendarIcon,
   ButtonSize,
   ButtonVariant,
   Callout,
   CalloutTone,
   CardFootTone,
   CardGrid,
+  ChannelCard,
+  ChannelGrid,
+  type ChannelSold,
+  ChannelTone,
+  CoffeeIcon,
   ColumnAlign,
   CroissantIcon,
   EggIcon,
@@ -44,9 +50,11 @@ import {
   RecipeCard,
   RowTone,
   SearchIcon,
+  ShoppingBagIcon,
   Section,
   SectionHeader,
   SnowflakeIcon,
+  StoreIcon,
   StepRow,
   Swatch,
   Table,
@@ -63,6 +71,67 @@ import type { View } from "../views.tsx";
 
 const SHOWN = { isFixture: false, interaction: Interaction.None } as const;
 const MARKS = { ...SHOWN, holdsNoControl: true } as const;
+
+// Examples: the fictional tart on three channels, as the core writes its figures.
+const TEA_ROOM: ChannelSold = {
+  priceLabel: "Prix de vente TTC",
+  price: "6,90 €",
+  lines: [
+    { label: "TVA", value: "10 %" },
+    { label: "Prix hors taxes", value: "6,27 €" },
+    { label: "Coût de la recette", value: "3,74 €" },
+    { label: "Emballage", value: "aucun" },
+    { label: "Forfait du canal", value: "aucun" },
+  ],
+  total: { label: "Coût complet", value: "3,74 €" },
+  margin: { label: "Marge", value: "2,53 €" },
+  rate: { label: "Taux de marque", value: "40,3 %" },
+  rateDrawn: "40.31",
+  targetDrawn: "40",
+  barLabel: "Taux de marque 40,3 %, objectif 40 %",
+  tone: ChannelTone.Good,
+  note: "À l'objectif de 40 % dès 6,87 € TTC.",
+};
+
+const ORDER: ChannelSold = {
+  ...TEA_ROOM,
+  price: "5,50 €",
+  lines: [
+    { label: "TVA", value: "5,5 %" },
+    { label: "Prix hors taxes", value: "5,21 €" },
+    { label: "Coût de la recette", value: "3,74 €" },
+    { label: "Emballage", value: "0,28 €" },
+    { label: "Forfait du canal", value: "aucun" },
+  ],
+  total: { label: "Coût complet", value: "4,02 €" },
+  margin: { label: "Marge", value: "1,19 €" },
+  rate: { label: "Taux de marque", value: "22,8 %" },
+  rateDrawn: "22.81",
+  targetDrawn: "35",
+  barLabel: "Taux de marque 22,8 %, objectif 35 %",
+  tone: ChannelTone.Bad,
+  note: "Il faudrait 6,54 € TTC pour atteindre 35 %.",
+};
+
+const MARKET_AT_MOST: ChannelSold = {
+  ...TEA_ROOM,
+  price: "5,00 €",
+  lines: [
+    { label: "TVA", value: "5,5 %" },
+    { label: "Prix hors taxes", value: "4,74 €" },
+    { label: "Coût de la recette", value: "au moins 3,70 €" },
+    { label: "Emballage", value: "0,28 €" },
+    { label: "Forfait du canal", value: "0,15 €" },
+  ],
+  total: { label: "Coût complet", value: "au moins 4,13 €" },
+  margin: { label: "Marge", value: "0,61 €" },
+  rate: { label: "Taux de marque", value: "12,9 %" },
+  rateDrawn: "12.86",
+  targetDrawn: "35",
+  barLabel: "Taux de marque au plus 12,9 %, objectif 35 %",
+  tone: ChannelTone.Warn,
+  note: "Marge au plus : le coût est incomplet.",
+};
 
 /**
  * A history of five prices whose points each open their price, the first under the pointer once
@@ -870,6 +939,66 @@ export const CONTENT_VIEWS: readonly View[] = [
             footTone={CardFootTone.Warn}
           />
         </CardGrid>
+      </div>
+    ),
+  },
+  {
+    // The fictional tart on the tea room, its target reached, and on the event, not sold there.
+    ...SHOWN,
+    component: "channel-card",
+    state: "sold-and-not",
+    render: () => (
+      <div className="content">
+        <ChannelGrid label="Canaux">
+          <ChannelCard
+            colour={BadgeColour.Copper}
+            icon={CoffeeIcon}
+            name="Salon de thé"
+            target="Objectif 40 %"
+            sold={TEA_ROOM}
+            label="Changer la vente sur Salon de thé"
+            onOpen={nothing}
+          />
+          <ChannelCard
+            colour={BadgeColour.Lavender}
+            icon={CalendarIcon}
+            name="Événement"
+            target="Objectif 40 %"
+            empty={{ said: "Pas vendue sur ce canal.", action: "Lui donner un prix" }}
+            label="Lui donner un prix sur Événement"
+            onOpen={nothing}
+          />
+        </ChannelGrid>
+      </div>
+    ),
+  },
+  {
+    // Under the target on the order, and a ceiling on the market, its cost incomplete.
+    ...SHOWN,
+    component: "channel-card",
+    state: "under-and-at-most",
+    render: () => (
+      <div className="content">
+        <ChannelGrid label="Canaux">
+          <ChannelCard
+            colour={BadgeColour.Blue}
+            icon={ShoppingBagIcon}
+            name="Commande"
+            target="Objectif 35 %"
+            sold={ORDER}
+            label="Changer la vente sur Commande"
+            onOpen={nothing}
+          />
+          <ChannelCard
+            colour={BadgeColour.Green}
+            icon={StoreIcon}
+            name="Marché"
+            target="Objectif 35 %"
+            sold={MARKET_AT_MOST}
+            label="Changer la vente sur Marché"
+            onOpen={nothing}
+          />
+        </ChannelGrid>
       </div>
     ),
   },

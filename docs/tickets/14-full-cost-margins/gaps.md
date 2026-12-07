@@ -30,7 +30,7 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 ### G-14.3-1
 - Ticket: CPT-14.3
 - Gap: The toolbar's subtitle ends on the batch ("12 pièces par fournée"), where the mockups add "vendue sur 3 canaux" or "coût incomplet", and there is no "Par canal" under the components, so the screenshots without labour and with a setting missing show the components where the mockups are scrolled to the channel cards.
-- Followed: Draw the subtitle and the channel cards in CPT-14.7, which owns them.
+- Followed: Draw the subtitle and the channel cards in CPT-14.7, which owns them. Closed by CPT-14.7: the toolbar says "vendue sur 3 canaux" or "coût incomplet" after the batch, and "Par canal" stands between the components and the steps (evidence/14.7/recipe-channels-default-light-1280.png, recipe-channels-without-labour-light-1280.png, recipe-channels-incomplete-light-1280.png).
 - Mockup: assets/14.3/mockup-recipe-editing-without-labour-light-1280.png
 - Built: evidence/14.3/recipe-editing-without-labour-light-1280.png
 
@@ -82,3 +82,40 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Followed: The incomplete cost of M2, as G-14.3-7; the words of the material count what the recipe asks, as Bram asked on 2026-12-05.
 - Mockup: assets/14.3/mockup-recipe-editing-variant-without-offer-light-1280.png
 - Built: evidence/14.3/recipe-editing-variant-without-offer-light-1280.png
+
+## CPT-14.7, the channels on the page of a recipe
+
+### G-14.7-1
+- Ticket: CPT-14.7
+- Gap: Each channel has the badge of the mockup (Salon de thé a copper cup, Commande a blue bag, Marché a green stall, Événement a lavender calendar), but a channel has no icon of its own in this version: the badge is that of its place in the order the channels were created, the four of the mockup in turn.
+- Followed: The badges by the order of creation, which never changes since a channel is never deleted (Q-1105); an icon chosen for each channel, as for a recipe, is a question for Bram.
+- Mockup: assets/14.7/mockup-recipe-editing-channels-light-1280.png
+- Built: evidence/14.7/recipe-channels-default-light-1280.png
+
+### G-14.7-2
+- Ticket: CPT-14.7
+- Gap: In the sheet, the line "Emballage" says "0,28 € la pièce" under it, where the mockup writes "0,28 € la boîte".
+- Followed: The unit price of the article as the core writes it for every packaging (`list_packaging_choices`, CPT-13.11), in the unit the article is bought in; the core never names the packaging by its kind.
+- Mockup: assets/14.7/mockup-recipe-editing-give-a-price-light-1280.png
+- Built: evidence/14.7/recipe-channels-give-a-price-light-1280.png
+
+### G-14.7-3
+- Ticket: CPT-14.7
+- Gap: The toolbar keeps the chip of the category and says the batch without the category ("12 pièces par fournée, vendue sur 3 canaux"), where the mockups write "Tartes et flans, 12 pièces par fournée, vendue sur 3 canaux" and draw no chip.
+- Followed: The chip of CPT-25.18, as G-14.8-2; what the core says of the channels follows the batch.
+- Mockup: assets/14.7/mockup-recipe-editing-channels-light-1280.png
+- Built: evidence/14.7/recipe-channels-default-light-1280.png
+
+### G-14.7-4
+- Ticket: CPT-14.7
+- Gap: In the screenshots of the sheet and of the incomplete cost, "Par canal" stands 14 points higher than in the mockups, and the components above it are a little taller than drawn.
+- Followed: The content scrolled so that no field of the components is cut under the toolbar, which the accessibility rules of the stage refuse (a target smaller than 24 points); the rows of the components are those of CPT-25.17.
+- Mockup: assets/14.7/mockup-recipe-editing-incomplete-channels-light-1280.png
+- Built: evidence/14.7/recipe-channels-incomplete-light-1280.png
+
+### G-14.7-5
+- Ticket: CPT-14.7
+- Gap: With labour left out, the card of Salon de thé says 72,2 % and "À l'objectif de 40 % dès 3,20 € TTC.", and that of Commande 61,2 % and 3,29 €, where the mockup writes 72,3 % and 3,19 €, 61,3 % and 3,28 €.
+- Followed: The figures of the core, computed on exact amounts, where the mockup computes on rounded ones (as the margin of 2,79 € the ticket names).
+- Mockup: assets/14.7/mockup-recipe-editing-without-labour-light-1280.png
+- Built: evidence/14.7/recipe-channels-without-labour-light-1280.png

@@ -25,6 +25,15 @@ export {
   type RecipeCardProps,
 } from "./cards/cards.tsx";
 export {
+  ChannelCard,
+  type ChannelCardProps,
+  ChannelGrid,
+  type ChannelGridProps,
+  type ChannelLine,
+  type ChannelSold,
+  ChannelTone,
+} from "./channel-card/channel-card.tsx";
+export {
   CommandPalette,
   type CommandPaletteProps,
   type PaletteGroup,
@@ -80,6 +89,7 @@ export {
   BookOpenIcon,
   BotIcon,
   CakeSliceIcon,
+  CalendarIcon,
   CameraIcon,
   CandyIcon,
   CheckIcon,
@@ -188,6 +198,7 @@ export {
   type KbdProps,
   MarginBar,
   type MarginBarProps,
+  MarginBarScale,
   MarginBarTone,
   Rate,
   type RateProps,

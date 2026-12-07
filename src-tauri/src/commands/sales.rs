@@ -28,10 +28,10 @@ use crate::contract::{
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
 
 /// The field of the quantity per piece of a packaging given alone.
-const QUANTITY_PER_PIECE: &str = "quantityPerPiece";
+pub(super) const QUANTITY_PER_PIECE: &str = "quantityPerPiece";
 
 /// A product of the wire in the words of Profitability.
-fn product_of(sold: SoldProduct) -> Product {
+pub(super) fn product_of(sold: SoldProduct) -> Product {
     match sold.kind {
         ProductKind::Recipe => Product::Recipe(sold.id.into()),
         ProductKind::Article => Product::Article(sold.id.into()),
@@ -51,7 +51,7 @@ fn sold_product(product: Product) -> SoldProduct {
     }
 }
 
-fn shown_sale(sale: &Sale) -> ShownSale {
+pub(super) fn shown_sale(sale: &Sale) -> ShownSale {
     let (price, price_value) = shown_euros(sale.price());
     let (vat_rate, vat_rate_value) = split(sale.vat_rate().map(shown_rate));
     ShownSale {
@@ -75,7 +75,7 @@ fn shown_sale(sale: &Sale) -> ShownSale {
 }
 
 /// A rate of its own typed, none when it is blank: the default of the channel.
-fn typed_rate(text: &str) -> Result<Option<Ratio>, ErrorDto> {
+pub(super) fn typed_rate(text: &str) -> Result<Option<Ratio>, ErrorDto> {
     if text.trim().is_empty() {
         return Ok(None);
     }
@@ -83,7 +83,7 @@ fn typed_rate(text: &str) -> Result<Option<Ratio>, ErrorDto> {
 }
 
 /// A quantity per piece typed in `field`, above zero, or its refusal on that field.
-fn typed_quantity_per_piece(field: &str, text: &str) -> Result<Ratio, ErrorDto> {
+pub(super) fn typed_quantity_per_piece(field: &str, text: &str) -> Result<Ratio, ErrorDto> {
     let quantity = typed_number(field, text)?;
     if quantity.sign() != Sign::Positive {
         return Err(ErrorDto::refused_as_typed(
@@ -345,7 +345,11 @@ fn written<E: Display>(
 
 /// A refusal of a sale as the typed error: on its field when it is about one, else of its own
 /// kind; a product none has as a recipe or an article none has, by the kind of the product asked.
-fn refused(refusal: &Refusal<SaleOutcome>, product: Product, vat_rate: Option<&Ratio>) -> ErrorDto {
+pub(super) fn refused(
+    refusal: &Refusal<SaleOutcome>,
+    product: Product,
+    vat_rate: Option<&Ratio>,
+) -> ErrorDto {
     let message = sentence_of(&refusal.message);
     match refusal.outcome {
         SaleOutcome::InvalidPrice => {

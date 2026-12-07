@@ -6,7 +6,8 @@
 use comptoir_kernel::Refusal;
 
 use super::channel_full_costs::{
-    ChannelFullCostPorts, FullCostsWithTheirSales, full_costs_of_product_with_their_sales,
+    ChannelFullCostPorts, FullCostsWithTheirSales, RecipesToRead,
+    full_costs_of_product_with_their_sales, full_costs_of_the_sales,
     full_costs_on_channel_with_their_sales,
 };
 use super::channel_ports::ChannelReading;
@@ -17,10 +18,11 @@ use super::sale_ports::{ProductToSellReading, SaleReading};
 use super::venue::NO_VENUE_MESSAGE;
 use super::venue_ports::VenueReading;
 use super::work_setting_ports::WorkSettingReading;
-use crate::domain::channel::ChannelId;
+use crate::domain::channel::{ChannelId, unknown_channel_message};
 use crate::domain::labour_cost::Labour;
 use crate::domain::margin::{Margin, margins_of};
-use crate::domain::sale::{Product, SaleOutcome};
+use crate::domain::material_cost::CostFault;
+use crate::domain::sale::{Product, ProductToSell, Sale, SaleOutcome};
 
 /// What the margins are read through: the ports of the full costs on the channels, and the venue.
 pub struct MarginPorts<'a, R, A, C, S, K, H, L, P, V> {
@@ -106,4 +108,87 @@ where
         .partition(|margin| margin.is_to_look_at(labour));
     to_look_at.extend(others);
     Ok(Ok(to_look_at))
+}
+
+/// The margin one piece of a product would have on a channel sold as the sale given says, today at
+/// the venue, each with and without labour, the sale kept nowhere: what a person types before
+/// selling or changing a sale (CPT-14.7). Its price, its VAT rate of its own and its packaging are
+/// those of the sale, whatever the product is sold at there now. A channel none has is refused,
+/// then a product that may not be sold, then an article of its packaging that may not pack it, in
+/// its order, then a station without a venue yet.
+pub async fn read_margin_of_a_sale<R, A, C, S, K, H, L, P, V>(
+    ports: MarginPorts<'_, R, A, C, S, K, H, L, P, V>,
+    sale: Sale,
+) -> Result<Result<Margin, Refusal<SaleOutcome>>, CostReadFailure<R::Error>>
+where
+    R: RecipesToCost,
+    A: ArticlesToCost<Error = R::Error>,
+    C: FixedChargeReading<Error = R::Error>,
+    S: WorkSettingReading<Error = R::Error>,
+    K: KwhPriceReading<Error = R::Error>,
+    H: ChannelReading<Error = R::Error>,
+    L: SaleReading<Error = R::Error>,
+    P: ProductToSellReading<Error = R::Error>,
+    V: VenueReading<Error = R::Error>,
+{
+    let channels = ports.full_costs.channels.list_channels();
+    let channels = channels.await.map_err(CostReadFailure::Reading)?;
+    if !channels
+        .iter()
+        .any(|channel| channel.id() == sale.channel_id())
+    {
+        return Ok(Err(Refusal {
+            outcome: SaleOutcome::UnknownChannel,
+            message: unknown_channel_message(sale.channel_id()),
+        }));
+    }
+    if let Err(refusal) = may_be_sold_as(&ports.full_costs, &sale).await? {
+        return Ok(Err(refusal));
+    }
+    let recipes = match sale.product() {
+        Product::Recipe(id) => RecipesToRead::Below(id),
+        Product::Article(_) => RecipesToRead::Every,
+    };
+    let sale_id = sale.id();
+    let sales = vec![sale];
+    let (costs, _) = full_costs_of_the_sales(&ports.full_costs, &sales, &channels, recipes).await?;
+    let margins = match margins_with(ports.venue, (costs, sales, channels)).await? {
+        Ok(margins) => margins,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let margin = margins.into_iter().next().ok_or(CostReadFailure::Fault(
+        CostFault::MarginSaleNotGiven { sale: sale_id },
+    ))?;
+    Ok(Ok(margin))
+}
+
+/// Whether the product of the sale may be sold, then whether each article of its packaging may
+/// pack it, in its order, as a sale kept would be judged.
+async fn may_be_sold_as<R, A, C, S, K, H, L, P>(
+    ports: &ChannelFullCostPorts<'_, R, A, C, S, K, H, L, P>,
+    sale: &Sale,
+) -> Result<Result<(), Refusal<SaleOutcome>>, CostReadFailure<R::Error>>
+where
+    R: RecipesToCost,
+    P: ProductToSellReading<Error = R::Error>,
+{
+    let packing = sale
+        .packaging()
+        .iter()
+        .map(|packaging| Product::Article(packaging.article_id));
+    let named: Vec<Product> = std::iter::once(sale.product()).chain(packing).collect();
+    let products = ports.products.products_to_sell(&named);
+    let products = products.await.map_err(CostReadFailure::Reading)?;
+    let find = |product: Product| products.iter().find(|found| found.product() == product);
+    if let Some(Err(refusal)) = find(sale.product()).map(ProductToSell::may_be_sold) {
+        return Ok(Err(refusal));
+    }
+    for packaging in sale.packaging() {
+        if let Some(ProductToSell::Article(article)) = find(Product::Article(packaging.article_id))
+            && let Err(refusal) = article.may_pack()
+        {
+            return Ok(Err(refusal));
+        }
+    }
+    Ok(Ok(()))
 }

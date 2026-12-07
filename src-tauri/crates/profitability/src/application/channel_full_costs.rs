@@ -36,14 +36,14 @@ pub struct ChannelFullCostPorts<'a, R, A, C, S, K, H, L, P> {
 
 /// Which recipes are read to cost the recipes sold: every recipe, for the products of a channel,
 /// so that the reads do not grow with them; or one recipe with every recipe it holds.
-enum RecipesToRead {
+pub(super) enum RecipesToRead {
     Every,
     Below(RecipeId),
 }
 
 /// The full cost of each sale given, today at the venue, in their order. Nothing more is read for
 /// no sale; neither the recipes nor the settings of the venue when no recipe is sold.
-async fn full_costs_of_the_sales<R, A, C, S, K, H, L, P>(
+pub(super) async fn full_costs_of_the_sales<R, A, C, S, K, H, L, P>(
     ports: &ChannelFullCostPorts<'_, R, A, C, S, K, H, L, P>,
     sales: &[Sale],
     channels: &[Channel],

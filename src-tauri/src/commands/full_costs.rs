@@ -16,9 +16,9 @@ use comptoir_profitability::{
     self as profitability, ApplianceReading, ChannelCostPart, ChannelFullCost,
     ChannelFullCostCause, ChannelFullCostPorts, CostBeforeTheChannel, CostLine, CostReadFailure,
     Energy, FullCost, FullCostCause, FullCostPorts, Margin, MarginPorts, MarginState, MarginTotal,
-    MaterialCost, MissingItem, MissingItemReason, Product, ReadRecipeCostOutcome, RecipeId,
+    MaterialCost, MissingItem, MissingItemReason, Product, ReadRecipeCostOutcome, RecipeId, Sale,
     SaleOutcome, VatRateOnAChannel, WorkSetting, list_full_costs, read_channels, read_full_cost,
-    read_margins_of_product, read_margins_on_channel,
+    read_margin_of_a_sale, read_margins_of_product, read_margins_on_channel,
 };
 use comptoir_purchasing::{ArticleReading, OfferReading};
 use comptoir_recipes::{IngredientReading, RecipeReading};
@@ -971,6 +971,33 @@ where
     .await
     .map_err(failure)?;
     read.map_err(|refusal| refused(&refusal))
+}
+
+/// The margin of the sale given, kept nowhere, as the domain gives it (CPT-14.7): a product sold
+/// on a channel at a price typed, with the VAT rate and the packaging typed. The refusals of a sale
+/// are told by `refusal_of`.
+pub(super) async fn margin_of_a_sale<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    sale: Sale,
+    refusal_of: impl FnOnce(&Refusal<SaleOutcome>) -> ErrorDto,
+) -> Result<Margin, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let (recipes, articles) = (
+        ports.costs.recipes_to_cost(),
+        ports.costs.articles_to_cost(),
+    );
+    let products = ports.products_to_sell();
+    let read = read_margin_of_a_sale(margin_ports!(ports, &recipes, &articles, &products), sale)
+        .await
+        .map_err(failure)?;
+    read.map_err(|refusal| refusal_of(&refusal))
 }
 
 /// The tile of a recipe on a channel: sold there, its full cost on the channel and its rate; not

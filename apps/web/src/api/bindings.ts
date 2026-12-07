@@ -357,6 +357,10 @@ export const commands = {
 	listPackagingChoices: (channelId: string, product: SoldProduct, options?: InvokeOptions) => typedError<PackagingChoice[], ErrorDto>(__TAURI_INVOKE("list_packaging_choices", { channelId, product }, options)),
 	/**  The products sold on a channel as its table shows them, with labour or without it. */
 	readProductsSoldOnChannel: (channelId: string, labour: Labour, options?: InvokeOptions) => typedError<ProductsSoldOnChannel, ErrorDto>(__TAURI_INVOKE("read_products_sold_on_channel", { channelId, labour }, options)),
+	/**  The channels of a recipe as its page shows them, with labour or without it. */
+	readChannelsOfRecipe: (recipeId: string, stoppingOn: string[], labour: Labour, options?: InvokeOptions) => typedError<ShownChannelsOfARecipe, ErrorDto>(__TAURI_INVOKE("read_channels_of_recipe", { recipeId, stoppingOn, labour }, options)),
+	/**  The margin a product would have on a channel sold as typed, with labour or without it. */
+	readMarginOfASale: (channelId: string, sale: SaleCreation, labour: Labour, options?: InvokeOptions) => typedError<ShownMargin, ErrorDto>(__TAURI_INVOKE("read_margin_of_a_sale", { channelId, sale, labour }, options)),
 };
 
 /* Types */
@@ -2500,12 +2504,42 @@ export type ShownChannelOfAProduct = {
 };
 
 /**
+ *  A channel as the card of the page of a recipe shows it: its name, its target as the card
+ *  writes it (`Objectif 40 %`) and as the sheet says it after the name of the recipe
+ *  (`objectif 40 %`), both `null` until typed, and, where the recipe is sold, its margin with every
+ *  figure of the card and its sale as it is kept, which the sheet starts from; both `null` where it
+ *  is not sold, or its sale is waiting to be stopped.
+ */
+export type ShownChannelOfARecipe = {
+	channelId: string,
+	name: string,
+	targetShown: string | null,
+	targetSaid: string | null,
+	margin: ShownMargin | null,
+	sale: ShownSale | null,
+};
+
+/**
  *  Every channel, in the order they were created, and how many there are as the toolbar of Canaux
  *  says it (`4 canaux de vente`, `1 canal de vente`).
  */
 export type ShownChannels = {
 	channels: ShownChannel[],
 	countShown: string,
+};
+
+/**
+ *  The channels of a recipe as its page shows them: whether the venue is subject to VAT, which
+ *  hides the VAT when it is not (Q-1103); what the toolbar says after the batch (`vendue sur 3
+ *  canaux`, `coût incomplet`), `null` for a recipe sold nowhere whose cost is complete; what the
+ *  section "Par canal" says after its title (`prix saisis TTC, marge et taux de marque hors
+ *  taxes`); and every channel, in the order they were created.
+ */
+export type ShownChannelsOfARecipe = {
+	subjectToVat: boolean,
+	subtitleShown: string | null,
+	metaShown: string,
+	channels: ShownChannelOfARecipe[],
 };
 
 /**

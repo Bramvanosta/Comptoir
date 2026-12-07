@@ -25,6 +25,7 @@ mod products_to_sell;
 mod purchase_prices;
 mod quantity;
 mod reading;
+mod recipe_channels;
 mod recipe_draft;
 mod recipe_list;
 mod recipes;
@@ -107,6 +108,7 @@ pub use purchase_prices::{
 pub use quantity::{Dimension, Quantity, Ratio, TypedQuantity, Unit};
 pub use reading::{InvalidInput, TypedRefusal};
 pub(crate) use reading::{given, present};
+pub use recipe_channels::{ShownChannelOfARecipe, ShownChannelsOfARecipe};
 pub use recipe_draft::{
     ArticleCreatedFromDraft, DraftAppliance, DraftCategory, DraftContent, DraftCreation, DraftLine,
     DraftLineCreation, DraftLineKept, DraftStep, DraftStepCreation, DraftYield,

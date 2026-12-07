@@ -4,10 +4,16 @@ import { ArrowRightIcon, type Icon, PlusIcon, TriangleAlertIcon } from "../icons
 import { Kbd, type Swatch } from "../marks/marks.tsx";
 
 /**
- * The tone of a text of a row or a line: as the rest, missing (`warn`), met (`good`), or of the
- * past (`muted`), as the days a rate held before the one of today.
+ * The tone of a text of a row or a line: as the rest, missing (`warn`), missed (`bad`), met
+ * (`good`), or of the past (`muted`), as the days a rate held before the one of today.
  */
-export const RowTone = { Plain: "plain", Warn: "warn", Good: "good", Muted: "muted" } as const;
+export const RowTone = {
+  Plain: "plain",
+  Warn: "warn",
+  Bad: "bad",
+  Good: "good",
+  Muted: "muted",
+} as const;
 export type RowTone = (typeof RowTone)[keyof typeof RowTone];
 
 /** The badge of a row: the hue and the icon of what it shows. */
