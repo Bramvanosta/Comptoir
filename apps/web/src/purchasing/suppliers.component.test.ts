@@ -68,7 +68,7 @@ function answerTheSidebar(page: Page, suppliersShown: string): void {
     arguments: [],
     answer: {
       venueName: null,
-      recipes: { toCompleteShown: "0", categories: [] },
+      recipes: { toLookAtShown: "0", categories: [] },
       purchasing: { articlesShown: "15", suppliersShown },
       profitability: { channelsShown: "0", appliancesShown: "0" },
     },

@@ -82,31 +82,39 @@ test("CPT-03.2 AC1: the background, the text and the title of the page are those
 });
 
 onTheExampleData(
-  "CPT-25.16 AC1: on the example data, the list shows À compléter then a section per category, each recipe a card, and the categories with their counts in the sidebar, as in the mockup in its version of M1",
+  "CPT-25.16 AC1, CPT-14.4 AC1: on the example data, the list shows À regarder on Salon de thé then a section per category, each recipe a card with its tile, and the categories with their counts in the sidebar",
   async ({ page, exampleStation }) => {
     await page.goto(exampleStation.address());
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
-    await expect(page.getByText("10 recettes, 1 à compléter", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("10 recettes, 2 à regarder sur Salon de thé", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByRole("heading", { level: 2 })).toHaveText([
-      "À compléter",
+      "À regarder",
       "Tartes et flans",
       "Biscuits",
       "Choux",
       "Entremets",
       "Bases",
     ]);
-    const toComplete = page.getByRole("list", { name: "À compléter", exact: true });
-    await expect(toComplete.getByRole("link")).toHaveText([
-      /^Entremets framboise pistache2 entremetsincomplet9,40\s€\/ pièceau moins/u,
+    const toLookAt = page.getByRole("list", { name: "À regarder", exact: true });
+    await expect(toLookAt.getByRole("link")).toHaveText([
+      /^Paris-brest individuel10 pièces31,2\s%2,88\s€\/ pièce$/u,
+      /^Entremets framboise pistache2 entremetsincomplet16,65\s€\/ pièceAu moins : Purée de framboise, aucune offre$/u,
     ]);
+    await expect(
+      page
+        .getByRole("list", { name: "Tartes et flans", exact: true })
+        .getByRole("link", { name: /^Tartelette/u }),
+    ).toHaveText(/^Tartelette citron meringuée12 pièces40,3\s%3,74\s€\/ pièce$/u);
     await expect(
       page.getByRole("list", { name: "Bases", exact: true }).getByRole("link"),
     ).toHaveCount(4);
     const navigation = page.getByRole("navigation", { name: "Navigation" });
     await expect(navigation.getByRole("link")).toHaveText([
       "Recettes",
-      "À compléter1",
+      "À regarder2",
       "Tartes et flans2",
       "Biscuits2",
       "Choux1",

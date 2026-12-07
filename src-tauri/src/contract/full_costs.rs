@@ -192,13 +192,15 @@ pub struct ShownChannelOfAProduct {
     pub margin: Option<ShownMargin>,
 }
 
-/// What a tile of a recipe shows on a channel: the recipe sold there, not sold there, or a base,
-/// whose yield is a mass or a volume and which no channel sells.
+/// What a tile of a recipe shows on a channel: the recipe sold there, not sold there, on no channel
+/// at a station that has none yet, or a base, whose yield is a mass or a volume and which no channel
+/// sells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum TileOnAChannel {
     Sold,
     NotSold,
+    NoChannel,
     Base,
 }
 
@@ -215,19 +217,24 @@ pub struct ShownRateOfATile {
 
 /// The tile of a recipe in the list of recipes on a channel: what it is there, its cost (the full
 /// cost on the channel of a recipe sold, its own full cost otherwise, a base's per kilogram or
-/// litre), with `au moins` when incomplete, the word of its unit (`pièce`, `kg`), its rate when it
-/// is sold, none for a recipe not sold or a base, its foot (`Pas vendue ici`, `Au moins : Purée de
-/// framboise, aucune offre`), and whether it is among those to look at (under the target, or
-/// incomplete), which come first.
+/// litre), with `au moins` when incomplete, the figure alone (`3,74 €`) and the unit after it as
+/// the tile writes it (`/ pièce`, `/ kg`), the word of its unit (`pièce`, `kg`), its rate when it is
+/// sold, `incomplet` for an incomplete cost wherever it is, none otherwise, its foot (`Pas vendue
+/// ici`, `Sur aucun canal` on a station without a channel, `La TVA manque`, `Au moins : Purée de
+/// framboise, aucune offre`) and whether it warns, and whether it is among those to look at (under
+/// the target, incomplete, or without a VAT rate), which come first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ShownRecipeTile {
     pub recipe_id: String,
     pub on_the_channel: TileOnAChannel,
     pub cost_shown: String,
+    pub amount_shown: String,
+    pub per_shown: String,
     pub unit_shown: String,
     pub is_incomplete: bool,
     pub rate: Option<ShownRateOfATile>,
     pub foot_shown: Option<String>,
+    pub is_foot_a_warning: bool,
     pub is_to_look_at: bool,
 }

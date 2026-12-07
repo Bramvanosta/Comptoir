@@ -8,15 +8,16 @@ import { checkAndKeepScreen, SCREENSHOTS_FOLDER } from "./testing/screen.ts";
 // individuel holds 450 g of the butter, whose preferred offer, a plaque of 1 kg, costs 9,40 € since
 // 12 November 2026. A price of 11,40 € saved on that offer on the set's today moves the butter's
 // line from 4,23 € to 5,13 €, the batch from 9,80 € to 10,70 € and a piece from 0,98 € to 1,07 €:
-// 0,45 kg × (11,40 € - 9,40 €) = 0,90 € more, computed by hand in evidence/08.3.md. Every figure
-// the journey reads is the one the core writes.
+// 0,45 kg × (11,40 € - 9,40 €) = 0,90 € more, computed by hand in evidence/08.3.md. Its tile in the
+// list shows its full cost on Salon de thé since CPT-14.4, which moves as much: from 2,88 € to
+// 2,97 € a piece. Every figure the journey reads is the one the core writes.
 
 const RECIPE = "Paris-brest individuel";
 const BUTTER = "Beurre doux 82 %";
 
-/** The tile of a recipe in the list, by its name. */
+/** The tile of a recipe in the list, by its name, in its category, the last section it shows in. */
 const tileOf = (page: Page, name: string) =>
-  page.getByRole("link", { name: new RegExp(`^${name} `, "u") });
+  page.getByRole("link", { name: new RegExp(`^${name} `, "u") }).last();
 /** The line of the material in the full cost of the inspector, complete or not (CPT-14.3). */
 const material = (page: Page) =>
   page
@@ -41,7 +42,7 @@ test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred 
   exampleStation,
 }) => {
   await page.goto(exampleStation.address());
-  await expect(tileOf(page, RECIPE).getByText("0,98 €", { exact: true })).toBeVisible();
+  await expect(tileOf(page, RECIPE).getByText("2,88 €", { exact: true })).toBeVisible();
   await checkAndKeepScreen(page, { screen: "recipes-list", state: "journey-before-price" });
 
   await tileOf(page, RECIPE).click();
@@ -81,7 +82,7 @@ test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred 
   await checkAndKeepScreen(page, { screen: "articles-list", state: "journey" });
 
   await page.getByRole("navigation").getByRole("link", { name: "Recettes" }).click();
-  await expect(tileOf(page, RECIPE).getByText("1,07 €", { exact: true })).toBeVisible();
+  await expect(tileOf(page, RECIPE).getByText("2,97 €", { exact: true })).toBeVisible();
   await checkAndKeepScreen(page, { screen: "recipes-list", state: "journey-price-changed" });
 
   await tileOf(page, RECIPE).click();

@@ -8,6 +8,7 @@ import {
   MenuItemTone,
   PrinterIcon,
   Trash2Icon,
+  TriggerLook,
 } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
@@ -86,6 +87,13 @@ const inItsRoom = () => (
   </div>
 );
 
+/** The channels a list of recipes shows its margins on, the tea room chosen: an example. */
+const CHANNELS: readonly MenuItem[] = [
+  { value: "salon", label: "Salon de thé", isChecked: true },
+  { value: "commande", label: "Commande" },
+  { value: "marche", label: "Marché" },
+];
+
 export const MENU_VIEWS: readonly View[] = [
   { ...MENU, state: "rest", render: () => <MenuOfARecipe /> },
   // Opened with the keyboard: its first entry holds the focus.
@@ -99,6 +107,24 @@ export const MENU_VIEWS: readonly View[] = [
       <div className="room-for-a-popup at-the-end">
         <KeyedMenuOfARecipe />
       </div>
+    ),
+  },
+  // A pop-up that says what it chooses before the entry chosen (CPT-14.4): "Marge sur".
+  {
+    ...MENU,
+    state: "pop-up-prefixed",
+    render: () => (
+      <Menu
+        trigger={{
+          look: TriggerLook.PopUp,
+          prefix: "Marge sur",
+          label: "Salon de thé",
+          name: "Marge sur Salon de thé",
+        }}
+        isAlignedOnTheStart
+        items={CHANNELS}
+        onChoose={() => {}}
+      />
     ),
   },
   // The entry that removes, reached with the keyboard.

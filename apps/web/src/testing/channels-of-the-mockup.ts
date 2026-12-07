@@ -594,7 +594,7 @@ export const NOTHING_SOLD: ProductsSoldOnChannel = {
 export function sidebarCountingChannels(channelsShown: string): Sidebar {
   return {
     venueName: VENUE_NAME,
-    recipes: { toCompleteShown: "0", categories: [] },
+    recipes: { toLookAtShown: "0", categories: [] },
     purchasing: { articlesShown: "0", suppliersShown: "0" },
     profitability: { channelsShown, appliancesShown: "4" },
   };

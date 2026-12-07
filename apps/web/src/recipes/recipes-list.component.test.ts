@@ -1,11 +1,12 @@
 import type { Page } from "@playwright/test";
 import type {
-  LineOfRecipes,
+  LineOfTiles,
   Quantity,
   RecipeCreation,
-  RecipeFilter,
   RecipeOnItsPage,
-  ShownRecipes,
+  RecipesInTheSidebar,
+  RecipeTiles,
+  RecipeTilesFilter,
   Sidebar,
   Unit,
 } from "../api/bindings.ts";
@@ -27,7 +28,10 @@ import {
   answerTheReadingOff,
   answerTheRecipes,
   keptOf,
+  type ListedRecipes,
+  NEVER_CHOSEN,
   NO_FILTER,
+  type ShownOn,
 } from "../testing/recipes-answered.ts";
 import {
   BASES,
@@ -49,21 +53,34 @@ import {
   TARTS,
 } from "../testing/recipes-of-the-mockup.ts";
 import { roomAcross } from "../testing/geometry.ts";
+import {
+  SIDEBAR_ON_NO_CHANNEL,
+  SIDEBAR_ON_THE_MARKET,
+  SIDEBAR_ON_THE_TEA_ROOM,
+  SIDEBAR_WITHOUT_LABOUR,
+  TILES_ON_NO_CHANNEL,
+  TILES_ON_THE_MARKET,
+  TILES_ON_THE_TEA_ROOM,
+  TILES_WITHOUT_LABOUR,
+} from "../testing/recipe-tiles-of-the-example.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional recipes of the mockup (m1.html, view 2, and Prune A's Recettes): the
 // core is the test's, in the stage, and answers the list as it writes it.
 const MESSAGE = "An example of a message.";
 
-// The line of the tartlet alone, the one recipe to complete.
-const TART_TO_COMPLETE: LineOfRecipes = {
+// The line of the tartlet alone, the one recipe to look at.
+const TART_TO_LOOK_AT: LineOfTiles = {
   category: TARTS,
   countShown: "1 recette",
   recipes: [TART],
 };
 
-/** A filter the list sends: a search, a category, or the recipes to complete. */
-const filterOf = (filter: Partial<RecipeFilter>): RecipeFilter => ({ ...NO_FILTER, ...filter });
+/** A filter the list sends: a search, a category, or the recipes to look at. */
+const filterOf = (filter: Partial<RecipeTilesFilter>): RecipeTilesFilter => ({
+  ...NO_FILTER,
+  ...filter,
+});
 
 /** Answers the sidebar as the core counts it, from now on. */
 function answerTheSidebar(page: Page, recipes: Sidebar["recipes"]): void {
@@ -97,28 +114,28 @@ const navigation = (page: Page) => page.getByRole("navigation", { name: "Navigat
 const entry = (page: Page, label: string) =>
   navigation(page).getByRole("link", { name: new RegExp(`^${label}( ?\\d+)?$`, "u") });
 
-test("CPT-25.16 AC1: the recipes show as in the mockup in its version of M1, À compléter first, then a section per category with its badge and its count, each recipe a card with its icon, its batch and its material cost per unit", async ({
+test("CPT-25.16 AC1: the recipes show as in the mockup in its version of M1, À regarder first since CPT-14.4, then a section per category with its badge and its count, each recipe a card with its icon, its batch and its material cost per unit", async ({
   page,
 }) => {
   answerTheRecipes(page, OF_THE_MOCKUP);
   await openTheRecipes(page, "default");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
-  await expect(page.getByText("10 recettes, 1 à compléter")).toBeVisible();
+  await expect(page.getByText("10 recettes, 1 à regarder sur Salon de thé")).toBeVisible();
   await expect(sectionHeadings(page)).toHaveText([
-    "À compléter",
+    "À regarder",
     "Tartes et flans",
     "Biscuits",
     "Choux",
     "Entremets",
     "Bases",
   ]);
-  await expect(headerOf(page, "À compléter")).toHaveText("À compléter1 recette");
+  await expect(headerOf(page, "À regarder")).toHaveText("À regarder1 recette");
   await expect(headerOf(page, "Bases")).toHaveText("Bases4 recettes");
-  // The recipe to complete is in its category too, each section in the order of the names in
+  // The recipe to look at is in its category too, each section in the order of the names in
   // French, where the mockup set its cards by hand.
-  await expect(cardsOf(page, "À compléter")).toHaveText([
-    "Tartelette citron meringuée12 piècesincomplet0,77 €/ pièceau moins : 1 ingrédient sans prix",
+  await expect(cardsOf(page, "À regarder")).toHaveText([
+    "Tartelette citron meringuée12 piècesincomplet0,77 €/ pièceAu moins : Citron vert exemple, aucune offre",
   ]);
   await expect(cardsOf(page, "Tartes et flans")).toHaveText([
     "Flan vanille8 parts0,62 €/ pièce",
@@ -143,7 +160,7 @@ test("CPT-25.16 AC1: the recipes show as in the mockup in its version of M1, À 
   await keepScreen(page);
 });
 
-test("CPT-25.16 AC1: the sidebar shows under Recettes À compléter, then every category in its order, each with its count as the core writes it", async ({
+test("CPT-25.16 AC1: the sidebar shows under Recettes À regarder, then every category in its order, each with its count as the core writes it", async ({
   page,
 }) => {
   answerTheRecipes(page, OF_THE_MOCKUP);
@@ -151,7 +168,7 @@ test("CPT-25.16 AC1: the sidebar shows under Recettes À compléter, then every 
 
   await expect(navigation(page).getByRole("link")).toHaveText([
     "Recettes",
-    "À compléter1",
+    "À regarder1",
     "Tartes et flans2",
     "Biscuits2",
     "Choux1",
@@ -168,24 +185,23 @@ test("CPT-25.16 AC1: the sidebar shows under Recettes À compléter, then every 
   );
 });
 
-test("CPT-25.16 AC1: with no recipe to complete, neither the sidebar nor the list shows À compléter, and a category without a recipe has its entry", async ({
+test("CPT-25.16 AC1, CPT-14.4 AC5: with no recipe under its target nor incomplete, neither the sidebar nor the list shows À regarder, and a category without a recipe has its entry", async ({
   page,
 }) => {
-  const complete: ShownRecipes = {
+  const complete: ListedRecipes = {
     ...OF_THE_MOCKUP,
     lines: [{ category: TARTS, countShown: "1 recette", recipes: [FLAN] }],
     count: 1,
     countShown: "1 recette",
-    toCompleteShown: null,
-    chips: {
-      everyShown: "1",
-      toCompleteShown: "0",
+    toLookAtShown: null,
+    sidebar: {
+      toLookAtShown: "0",
       categories: [{ category: TARTS, countShown: "1" }],
     },
   };
   answerTheRecipes(page, complete);
   answerTheSidebar(page, {
-    toCompleteShown: "0",
+    toLookAtShown: "0",
     categories: [
       { category: TARTS, countShown: "1" },
       { category: BISCUITS, countShown: "0" },
@@ -196,7 +212,7 @@ test("CPT-25.16 AC1: with no recipe to complete, neither the sidebar nor the lis
   await expect(sectionHeadings(page)).toHaveText(["Tartes et flans"]);
   await expect(page.getByText("1 recette", { exact: true })).toHaveCount(2);
   await expect(entry(page, "Biscuits")).toHaveText("Biscuits0");
-  await expect(entry(page, "À compléter")).toHaveCount(0);
+  await expect(entry(page, "À regarder")).toHaveCount(0);
   await expect(cardsOf(page, "Tartes et flans")).toHaveText(["Flan vanille8 parts0,62 €/ pièce"]);
 });
 
@@ -224,11 +240,10 @@ test("CPT-07.5 AC1: the recipes in no category show last under a heading of thei
     ],
     count: 3,
     countShown: "3 recettes",
-    toCompleteShown: null,
+    toLookAtShown: null,
     keptShown: null,
-    chips: {
-      everyShown: "3",
-      toCompleteShown: "0",
+    sidebar: {
+      toLookAtShown: "0",
       categories: [{ category: BASES, countShown: "2" }],
     },
   });
@@ -264,9 +279,9 @@ test("CPT-07.5 AC1: a cost per litre, and one under a cent, show with their unit
     ],
     count: 2,
     countShown: "2 recettes",
-    toCompleteShown: null,
+    toLookAtShown: null,
     keptShown: null,
-    chips: { everyShown: "2", toCompleteShown: "0", categories: [] },
+    sidebar: { toLookAtShown: "0", categories: [] },
   });
   await openTheRecipes(page, "per-litre");
 
@@ -298,7 +313,7 @@ test("Recette rc.5, entry 33: once the database changed, an assistant's write, t
   const firstRead = answerTheRecipes(page, OF_THE_MOCKUP);
   await openTheRecipes(page, "data-changed");
   await expect(cardsOf(page, "Choux")).toHaveCount(1);
-  const renamed: ShownRecipes = JSON.parse(
+  const renamed: ListedRecipes = JSON.parse(
     JSON.stringify(OF_THE_MOCKUP).replaceAll(PARIS_BREST.name, "Paris-brest praliné"),
   );
   const readAgain = answerTheRecipes(page, renamed);
@@ -321,32 +336,32 @@ test("CPT-07.5 AC3, CPT-25.16: the card of a recipe whose cost is incomplete say
         category: null,
         countShown: "3 recettes",
         recipes: [
-          incomplete(3, "Cake exemple", "2 conversions manquantes"),
-          incomplete(2, "Gâteau exemple", "2 ingrédients sans prix, 1 conversion manquante"),
-          incomplete(1, "Tarte exemple", "1 ingrédient sans prix"),
+          incomplete(3, "Cake exemple", "Au moins : Beurre exemple, aucune offre"),
+          incomplete(2, "Gâteau exemple", "Au moins : Lait exemple, pas de conversion en kg"),
+          incomplete(1, "Tarte exemple", "Au moins : Citron exemple, aucune offre"),
         ],
       },
     ],
     count: 3,
     countShown: "3 recettes",
-    toCompleteShown: "3",
+    toLookAtShown: "3",
     keptShown: null,
-    chips: { everyShown: "3", toCompleteShown: "3", categories: [] },
+    sidebar: { toLookAtShown: "3", categories: [] },
   });
   await openTheRecipes(page, "incomplete");
 
-  await expect(page.getByText("3 recettes, 3 à compléter")).toBeVisible();
-  await expect(headerOf(page, "À compléter")).toHaveText("À compléter3 recettes");
-  const cards = cardsOf(page, "À compléter");
+  await expect(page.getByText("3 recettes, 3 à regarder sur Salon de thé")).toBeVisible();
+  await expect(headerOf(page, "À regarder")).toHaveText("À regarder3 recettes");
+  const cards = cardsOf(page, "À regarder");
   await expect(cards).toHaveText([
-    "Cake exemple12 piècesincomplet0,77 €/ pièceau moins : 2 conversions manquantes",
-    "Gâteau exemple12 piècesincomplet0,77 €/ pièceau moins : 2 ingrédients sans prix, 1 conversion manquante",
-    "Tarte exemple12 piècesincomplet0,77 €/ pièceau moins : 1 ingrédient sans prix",
+    "Cake exemple12 piècesincomplet0,77 €/ pièceAu moins : Beurre exemple, aucune offre",
+    "Gâteau exemple12 piècesincomplet0,77 €/ pièceAu moins : Lait exemple, pas de conversion en kg",
+    "Tarte exemple12 piècesincomplet0,77 €/ pièceAu moins : Citron exemple, aucune offre",
   ]);
-  // The foot starts as a sentence to the eye.
-  await expect(cards.nth(2).getByText(/sans prix$/u)).toHaveCSS("display", "block");
+  // The foot, the core's sentence, is a line of its own.
+  await expect(cards.nth(2).getByText(/aucune offre$/u)).toHaveCSS("display", "block");
   await expect(cards.nth(2)).toHaveAccessibleName(
-    /^Tarte exemple.*incomplet.*0,77.*au moins\s: 1 ingrédient sans prix$/u,
+    /^Tarte exemple.*incomplet.*0,77.*Au moins : Citron exemple, aucune offre$/u,
   );
   await keepScreen(page);
 });
@@ -364,9 +379,9 @@ test("CPT-07.5 AC3: the card of a recipe whose cost is complete says nothing mor
     ],
     count: 1,
     countShown: "1 recette",
-    toCompleteShown: null,
+    toLookAtShown: null,
     keptShown: null,
-    chips: { everyShown: "1", toCompleteShown: "0", categories: [] },
+    sidebar: { toLookAtShown: "0", categories: [] },
   });
   await openTheRecipes(page, "complete-card");
 
@@ -381,7 +396,7 @@ test("CPT-25.16: when the core fails to give the recipes or their costs, the scr
   answerTheReadingOff(page);
   failCommand(page, {
     command: "listRecipes",
-    arguments: [NO_FILTER],
+    arguments: [NO_FILTER, null, "included"],
     refusal: { kind: "database", message: MESSAGE },
   });
   await openTheRecipes(page, "not-loaded");
@@ -408,7 +423,7 @@ test("CPT-25.16: when the core fails to give the recipes or their costs, the scr
 
 test("when the core is not reached for the recipes, the screen says so", async ({ page }) => {
   answerTheReadingOff(page);
-  failToReachCommand(page, { command: "listRecipes", arguments: [NO_FILTER] });
+  failToReachCommand(page, { command: "listRecipes", arguments: [NO_FILTER, null, "included"] });
   await openTheRecipes(page, "unreachable");
 
   await expect(page.getByRole("alert").getByRole("heading")).toHaveText(
@@ -416,9 +431,223 @@ test("when the core is not reached for the recipes, the screen says so", async (
   );
 });
 
+// CPT-14.4: the tiles on a channel, as the core writes them on the example data
+// (recipe-tiles-of-the-example.ts), the station never having chosen its channel unless a test says
+// otherwise: the core then shows the first channel created, Salon de thé.
+const MARKET_ID = "97000000-0000-4000-8000-000000000003";
+
+/**
+ * Answers from now on the list of every recipe on a channel and a labour with what the core writes,
+ * and the sidebar with its counts on them; returns the calls of the list answered.
+ */
+function answerTheTiles(
+  page: Page,
+  tiles: RecipeTiles,
+  counted: RecipesInTheSidebar,
+  { channelId, labour }: ShownOn = NEVER_CHOSEN,
+): readonly unknown[] {
+  answerTheReadingOff(page);
+  answerTheSidebar(page, counted);
+  return answerCommand(page, {
+    command: "listRecipes",
+    arguments: [NO_FILTER, channelId, labour],
+    answer: tiles,
+  });
+}
+
+/** The card of a recipe, wherever it shows, by its name. */
+const cardOf = (page: Page, title: string, name: string) =>
+  cardsOf(page, title).filter({ hasText: name });
+const channelPopUp = (page: Page) => page.getByRole("button", { name: /^Marge sur /u });
+const labourButton = (page: Page) => page.getByRole("button", { name: "Main d'oeuvre" });
+
+test("CPT-14.4 AC1: on Salon de thé, À regarder comes first with the paris-brest and the entremets, also in their categories, the tart reads 3,74 € and 40,3 % in green with its bar past the tick, and the sidebar counts 2", async ({
+  page,
+}) => {
+  answerTheTiles(page, TILES_ON_THE_TEA_ROOM, SIDEBAR_ON_THE_TEA_ROOM);
+  await openTheRecipes(page, "margins");
+
+  await expect(page.getByText("10 recettes, 2 à regarder sur Salon de thé")).toBeVisible();
+  await expect(channelPopUp(page)).toHaveText("Marge sur Salon de thé");
+  await expect(labourButton(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(sectionHeadings(page)).toHaveText([
+    "À regarder",
+    "Tartes et flans",
+    "Biscuits",
+    "Choux",
+    "Entremets",
+    "Bases",
+  ]);
+  await expect(headerOf(page, "À regarder")).toHaveText("À regarder2 recettes");
+  await expect(cardsOf(page, "À regarder")).toHaveText([
+    /^Paris-brest individuel10 pièces31,2\u00a0%2,88\u00a0€\/ pièce$/u,
+    /^Entremets framboise pistache2 entremetsincomplet16,65\u00a0€\/ pièceAu moins : Purée de framboise, aucune offre$/u,
+  ]);
+  await expect(cardOf(page, "Choux", "Paris-brest")).toHaveCount(1);
+  await expect(cardOf(page, "Entremets", "Entremets framboise")).toHaveCount(1);
+
+  const tart = cardOf(page, "Tartes et flans", "Tartelette");
+  await expect(tart).toHaveText(
+    /^Tartelette citron meringuée12 pièces40,3\u00a0%3,74\u00a0€\/ pièce$/u,
+  );
+  await expect(tart.getByText("40,3\u00a0%")).toHaveAttribute("data-tone", "good");
+  const bar = tart.getByRole("img", { name: "Taux de marque 40,3\u00a0%, objectif 40\u00a0%" });
+  await expect(bar).toHaveAttribute("data-tone", "good");
+  // The rate the core draws, 40.31, past the tick of the target it draws, 40.
+  const filled = await bar.locator("rect").boundingBox();
+  const tick = await tart.locator(".ui-margin-bar-target line").boundingBox();
+  expect(filled !== null && tick !== null && filled.x + filled.width > tick.x).toBe(true);
+  // The entremets, incomplete, says so in amber without a bar.
+  const entremets = cardOf(page, "Entremets", "Entremets framboise");
+  await expect(entremets.getByText("incomplet")).toHaveAttribute("data-tone", "warn");
+  await expect(entremets.getByRole("img")).toHaveCount(0);
+  await expect(entry(page, "À regarder")).toHaveText("À regarder2");
+  await keepScreen(page);
+});
+
+test("CPT-14.4 AC2: Marge sur set to Marché, the tiles, the group, its count and the subtitle follow the prices and the target of Marché, the tart 4,17 € and 11,9 % in red, a recipe not sold there Pas vendue ici without a rate", async ({
+  page,
+}) => {
+  answerTheTiles(page, TILES_ON_THE_TEA_ROOM, SIDEBAR_ON_THE_TEA_ROOM);
+  await openTheRecipes(page, "market");
+  const chosen = answerCommand(page, {
+    command: "chooseChannel",
+    arguments: [MARKET_ID],
+    answer: { labour: "included", channelId: MARKET_ID },
+  });
+  answerTheTiles(page, TILES_ON_THE_MARKET, SIDEBAR_ON_THE_MARKET, {
+    channelId: MARKET_ID,
+    labour: "included",
+  });
+
+  await channelPopUp(page).click();
+  // The channels in the order the core gives them, the one shown checked.
+  await expect(page.getByRole("menuitemradio")).toHaveText([
+    /Salon de thé$/u,
+    "Commande",
+    "Marché",
+    "Événement",
+  ]);
+  await expect(page.getByRole("menuitemradio", { name: "Salon de thé" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByRole("menuitemradio", { name: "Marché" }).click();
+
+  await expect(page.getByText("10 recettes, 2 à regarder sur Marché")).toBeVisible();
+  await expect(channelPopUp(page)).toHaveText("Marge sur Marché");
+  expect(chosen).toHaveLength(1);
+  await expect(cardsOf(page, "À regarder")).toHaveText([
+    /^Tartelette citron meringuée/u,
+    /^Entremets framboise pistache/u,
+  ]);
+  const tart = cardOf(page, "Tartes et flans", "Tartelette");
+  await expect(tart).toHaveText(
+    /^Tartelette citron meringuée12 pièces11,9\u00a0%4,17\u00a0€\/ pièce$/u,
+  );
+  await expect(tart.getByText("11,9\u00a0%")).toHaveAttribute("data-tone", "bad");
+  await expect(
+    tart.getByRole("img", { name: "Taux de marque 11,9\u00a0%, objectif 35\u00a0%" }),
+  ).toHaveAttribute("data-tone", "bad");
+  const parisBrest = cardOf(page, "Choux", "Paris-brest");
+  await expect(parisBrest).toHaveText(
+    /^Paris-brest individuel10 pièces2,88\u00a0€\/ piècePas vendue ici$/u,
+  );
+  await expect(parisBrest.getByRole("img")).toHaveCount(0);
+  await expect(entry(page, "À regarder")).toHaveText("À regarder2");
+  await keepScreen(page);
+});
+
+test("CPT-14.4 AC3: Main d'oeuvre turned off on Salon de thé, the costs, the rates and the group are those the core answers, the tart 1,74 € and 72,2 %", async ({
+  page,
+}) => {
+  answerTheTiles(page, TILES_ON_THE_TEA_ROOM, SIDEBAR_ON_THE_TEA_ROOM);
+  await openTheRecipes(page, "without-labour");
+  answerCommand(page, {
+    command: "chooseLabour",
+    arguments: ["left_out"],
+    answer: { labour: "left_out", channelId: null },
+  });
+  answerTheTiles(page, TILES_WITHOUT_LABOUR, SIDEBAR_WITHOUT_LABOUR, {
+    channelId: null,
+    labour: "left_out",
+  });
+
+  await labourButton(page).click();
+
+  await expect(labourButton(page)).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("10 recettes, 1 à regarder sur Salon de thé")).toBeVisible();
+  await expect(cardOf(page, "Tartes et flans", "Tartelette")).toHaveText(
+    /^Tartelette citron meringuée12 pièces72,2\u00a0%1,74\u00a0€\/ pièce$/u,
+  );
+  await expect(cardsOf(page, "À regarder")).toHaveText([/^Entremets framboise pistache/u]);
+  await expect(entry(page, "À regarder")).toHaveText("À regarder1");
+});
+
+test("CPT-14.4 AC4: a base reads its cost per kilogram and no bar", async ({ page }) => {
+  answerTheTiles(page, TILES_ON_THE_TEA_ROOM, SIDEBAR_ON_THE_TEA_ROOM);
+  await openTheRecipes(page, "base");
+
+  const pastry = cardOf(page, "Bases", "Pâte sucrée");
+  await expect(pastry).toHaveText(/^Pâte sucrée1,2 kg12,67\u00a0€\/ kg$/u);
+  await expect(pastry.getByRole("img")).toHaveCount(0);
+});
+
+test("CPT-14.4 AC4: with no channel, the callout and Créer un canal show, which opens Canaux, each tile says Sur aucun canal, without the pop-up nor the button, as in Recettes-sans-canal", async ({
+  page,
+}) => {
+  answerTheTiles(page, TILES_ON_NO_CHANNEL, SIDEBAR_ON_NO_CHANNEL);
+  await openTheRecipes(page, "no-channel");
+
+  await expect(page.getByText("10 recettes, 1 à regarder", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(
+      "Pas encore de canal de vente\u202f: les marges s'affichent dès qu'une recette a un prix sur un canal.",
+    ),
+  ).toBeVisible();
+  await expect(channelPopUp(page)).toHaveCount(0);
+  await expect(labourButton(page)).toHaveCount(0);
+  await expect(cardOf(page, "Tartes et flans", "Tartelette")).toHaveText(
+    /^Tartelette citron meringuée12 pièces3,74\u00a0€\/ pièceSur aucun canal$/u,
+  );
+  await expect(cardsOf(page, "Biscuits")).toHaveText([/Sur aucun canal$/u, /Sur aucun canal$/u]);
+  await expect(cardOf(page, "Bases", "Pâte sucrée")).toHaveText(
+    /^Pâte sucrée1,2 kg12,67\u00a0€\/ kg$/u,
+  );
+  await expect(cardsOf(page, "À regarder")).toHaveText([/^Entremets framboise pistache/u]);
+  await keepScreen(page);
+
+  answerCommand(page, {
+    command: "listChannels",
+    arguments: [],
+    answer: { channels: [], countShown: "0 canal de vente" },
+  });
+  await page.getByRole("button", { name: "Créer un canal" }).click();
+  await expect(page).toHaveURL(/\/rentabilite\/canaux$/u);
+});
+
+test("CPT-14.4 AC5: Marché chosen and the application started again, the list opens on Marché", async ({
+  page,
+}) => {
+  answerCommand(page, {
+    command: "readStationPreferences",
+    arguments: [],
+    answer: { labour: "included", channelId: MARKET_ID },
+  });
+  answerTheTiles(page, TILES_ON_THE_MARKET, SIDEBAR_ON_THE_MARKET, {
+    channelId: MARKET_ID,
+    labour: "included",
+  });
+  await openTheRecipes(page, "market-kept");
+
+  await expect(channelPopUp(page)).toHaveText("Marge sur Marché");
+  await expect(page.getByText("10 recettes, 2 à regarder sur Marché")).toBeVisible();
+  await expect(cardOf(page, "Tartes et flans", "Tartelette")).toContainText("11,9\u00a0%");
+});
+
 const search = (page: Page) => page.getByRole("searchbox", { name: "Chercher une recette" });
 
-test("CPT-25.16 AC2: a category chosen in the sidebar keeps its recipes alone and its entry is the current one; À compléter keeps the recipes whose cost is incomplete; Recettes shows every recipe again", async ({
+test("CPT-25.16 AC2: a category chosen in the sidebar keeps its recipes alone and its entry is the current one; À regarder keeps the recipes to look at (CPT-14.4); Recettes shows every recipe again", async ({
   page,
 }) => {
   answerTheRecipes(page, OF_THE_MOCKUP);
@@ -428,8 +657,8 @@ test("CPT-25.16 AC2: a category chosen in the sidebar keeps its recipes alone an
     keptShown: "4 recettes",
   });
   answerTheRecipes(page, OF_THE_MOCKUP, {
-    filter: filterOf({ toComplete: true }),
-    lines: [TART_TO_COMPLETE],
+    filter: filterOf({ toLookAt: true }),
+    lines: [TART_TO_LOOK_AT],
     keptShown: "1 recette",
   });
   await openTheRecipes(page, "filtered");
@@ -445,10 +674,10 @@ test("CPT-25.16 AC2: a category chosen in the sidebar keeps its recipes alone an
   await expect(entry(page, "Recettes")).not.toHaveAttribute("aria-current");
   await keepScreen(page);
 
-  await entry(page, "À compléter").click();
+  await entry(page, "À regarder").click();
   await expect(entry(page, "Bases")).not.toHaveAttribute("aria-current");
-  await expect(entry(page, "À compléter")).toHaveAttribute("aria-current", "page");
-  await expect(sectionHeadings(page)).toHaveText(["À compléter"]);
+  await expect(entry(page, "À regarder")).toHaveAttribute("aria-current", "page");
+  await expect(sectionHeadings(page)).toHaveText(["À regarder"]);
   await expect(allCards(page)).toHaveText([/^Tartelette citron meringuée/u]);
   // The counts of the sidebar stay those of every recipe.
   await expect(entry(page, "Tartes et flans")).toHaveText("Tartes et flans2");
@@ -481,8 +710,8 @@ test("CPT-07.5 AC4: a name typed in the search keeps the recipes whose name hold
   page,
 }) => {
   const keeping = (
-    filter: Partial<RecipeFilter>,
-    lines: readonly LineOfRecipes[],
+    filter: Partial<RecipeTilesFilter>,
+    lines: readonly LineOfTiles[],
     keptShown: string,
   ) => answerTheRecipes(page, OF_THE_MOCKUP, { filter: filterOf(filter), lines, keptShown });
   answerTheRecipes(page, OF_THE_MOCKUP);
@@ -531,20 +760,20 @@ test("CPT-07.5 AC4: the search reads œ as oe and æ as ae, in what is typed and
   const eggsInSnow = recipe(1).named("Œufs en neige exemple").build();
   const scrambled = recipe(2).named("Oeufs brouillés exemple").build();
   const exAequo = recipe(3).named("Ex æquo exemple").build();
-  const ligatures: ShownRecipes = {
+  const ligatures: ListedRecipes = {
     lines: [
       { category: null, countShown: "3 recettes", recipes: [exAequo, scrambled, eggsInSnow] },
     ],
     count: 3,
     countShown: "3 recettes",
-    toCompleteShown: null,
+    toLookAtShown: null,
     keptShown: null,
-    chips: { everyShown: "3", toCompleteShown: "0", categories: [] },
+    sidebar: { toLookAtShown: "0", categories: [] },
   };
-  const eggs: readonly LineOfRecipes[] = [
+  const eggs: readonly LineOfTiles[] = [
     { category: null, countShown: "2 recettes", recipes: [scrambled, eggsInSnow] },
   ];
-  const keeping = (search: string, lines: readonly LineOfRecipes[], keptShown: string) =>
+  const keeping = (search: string, lines: readonly LineOfTiles[], keptShown: string) =>
     answerTheRecipes(page, ligatures, { filter: filterOf({ search }), lines, keptShown });
   answerTheRecipes(page, ligatures);
   keeping("oeufs", eggs, "2 recettes");
@@ -566,7 +795,7 @@ test("CPT-23.7: the search is sent once the typing rests, a category at once, an
   answerTheRecipes(page, OF_THE_MOCKUP);
   const held = answerCommandOnceReleased(page, {
     command: "listRecipes",
-    arguments: [filterOf({ search: "crème" })],
+    arguments: [filterOf({ search: "crème" }), null, "included"],
     answer: keptOf(OF_THE_MOCKUP, {
       filter: filterOf({ search: "crème" }),
       lines: [{ category: BASES, countShown: "2 recettes", recipes: [LEMON_CURD, CUSTARD] }],
@@ -626,7 +855,7 @@ test("CPT-23.7: a list the core fails to give after the first keeps the recipes 
 }) => {
   answerTheRecipes(page, OF_THE_MOCKUP);
   const choux = filterOf({ categoryId: CHOUX.id });
-  failToReachCommand(page, { command: "listRecipes", arguments: [choux] });
+  failToReachCommand(page, { command: "listRecipes", arguments: [choux, null, "included"] });
   await openTheRecipes(page, "failed-after");
 
   await entry(page, "Choux").click();
@@ -707,7 +936,7 @@ test("CPT-25.16 AC3: with no recipe, the empty state shows the badges of the cat
 }) => {
   answerNoRecipe(page);
   answerTheSidebar(page, {
-    toCompleteShown: "0",
+    toLookAtShown: "0",
     categories: CATEGORIES.map((category) => ({ category, countShown: "0" })),
   });
   const started = answerCommand(page, { command: "startImport", arguments: [], answer: null });
@@ -717,7 +946,7 @@ test("CPT-25.16 AC3: with no recipe, the empty state shows the badges of the cat
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Pas encore de recette");
   await expect(search(page)).toHaveCount(0);
   await expect(page.locator(".ui-empty-marks .ui-badge")).toHaveCount(5);
-  await expect(entry(page, "À compléter")).toHaveCount(0);
+  await expect(entry(page, "À regarder")).toHaveCount(0);
   await expect(entry(page, "Bases")).toHaveText("Bases0");
   await expect(page.getByRole("list", { name: "Par où commencer" })).toHaveText(
     "1Les articles et leurs prixAchats, ArticlesCommencer",

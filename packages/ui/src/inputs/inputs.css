@@ -9,6 +9,10 @@
   color: var(--muted);
 }
 
+.ui-search[data-wide] {
+  width: 232px;
+}
+
 .ui-search-input {
   box-sizing: border-box;
   width: 100%;

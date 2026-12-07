@@ -26,6 +26,9 @@ const StationPreferencesOfTheFrame = createContext<StationPreferencesOfTheWindow
   undefined,
 );
 
+/** The preferences of a station that never chose them: labour counted, no channel kept. */
+const NEVER_CHOSEN: StationPreferences = { labour: "included", channelId: null };
+
 /** The other position of the labour switch. */
 export function otherLabour(labour: Labour): Labour {
   return labour === "included" ? "left_out" : "included";
@@ -58,7 +61,11 @@ export function StationPreferencesProvider({
         }
       },
       // Not read, the screens count labour and show the first channel, as on a new station.
-      () => undefined,
+      () => {
+        if (isShown) {
+          setPreferences(NEVER_CHOSEN);
+        }
+      },
     );
     return () => {
       isShown = false;

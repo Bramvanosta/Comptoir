@@ -9,8 +9,9 @@ use std::fmt::Display;
 use comptoir_kernel::Refusal;
 use comptoir_kernel::{
     AT_LEAST, Amount, BigInt, Duration, Ratio, Unit, drawn_bar, joined_in_french, listed_in_french,
-    share_for_drawing, shown_amount, shown_by_reference_unit, shown_duration, shown_percentage,
-    shown_quantity, shown_reference_unit, shown_share, shown_unit_price_amount,
+    share_for_drawing, shown_amount, shown_by_reference_unit, shown_duration,
+    shown_per_reference_unit, shown_percentage, shown_quantity, shown_reference_unit, shown_share,
+    shown_unit_price_amount,
 };
 use comptoir_profitability::{
     self as profitability, ApplianceReading, ChannelCostPart, ChannelFullCost,
@@ -40,6 +41,15 @@ const AT_MOST: &str = "au plus";
 
 /// The foot of the tile of a recipe a channel does not sell.
 const NOT_SOLD_HERE: &str = "Pas vendue ici";
+
+/// The foot of the tile of a recipe at a station that has no channel yet.
+const ON_NO_CHANNEL: &str = "Sur aucun canal";
+
+/// The foot of the tile of a recipe sold without a VAT rate, whose margin is not known.
+const NO_VAT_RATE: &str = "La TVA manque";
+
+/// What a tile whose cost misses something says where its rate is.
+const INCOMPLETE: &str = "incomplet";
 
 /// What a setting of the venue missing is said with, after its name.
 const SETTING_NOT_TYPED: &str = "r\u{E9}glage de l'\u{E9}tablissement, non saisi";
@@ -1000,13 +1010,40 @@ where
     read.map_err(|refusal| refusal_of(&refusal))
 }
 
+/// The rate of a tile whose cost misses something, wherever it is: `incomplet`, in the state of an
+/// incomplete margin, drawn on no bar.
+fn incomplete_rate() -> ShownRateOfATile {
+    ShownRateOfATile {
+        rate_shown: INCOMPLETE.to_string(),
+        state: MarginStateShown::Incomplete,
+        rate_drawn: None,
+        target_drawn: None,
+    }
+}
+
+/// Where a tile is when its recipe is not sold on the channel shown: not sold there, on no channel
+/// at a station without one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ChannelOfTheTiles {
+    One,
+    None,
+}
+
 /// The tile of a recipe on a channel: sold there, its full cost on the channel and its rate; not
-/// sold there, its own full cost; a base, its full cost per kilogram or litre, no rate.
-fn tile_of(cost: &FullCost, margin: Option<&Margin>, labour: Labour) -> ShownRecipeTile {
+/// sold there, or at a station without a channel, its own full cost; a base, its full cost per
+/// kilogram or litre, no rate. An incomplete cost reads `incomplet` where the rate is, and its
+/// foot what it misses first.
+fn tile_of(
+    cost: &FullCost,
+    margin: Option<&Margin>,
+    labour: Labour,
+    channel: ChannelOfTheTiles,
+) -> ShownRecipeTile {
     let switch = labour_of(labour);
     let own = cost.total(switch);
     let unit = own.per_unit.unit();
     let unit_shown = shown_reference_unit(unit).to_string();
+    let per_shown = shown_per_reference_unit(unit);
     let recipe_id = cost.recipe_id.to_string();
     let (Some(margin), Unit::Piece) = (margin, unit) else {
         let missing: Vec<ShownMissing> = own
@@ -1015,49 +1052,119 @@ fn tile_of(cost: &FullCost, margin: Option<&Margin>, labour: Labour) -> ShownRec
             .map(|cause| missing_of_a_recipe(cause, Some(cost.recipe_id)))
             .collect();
         let is_incomplete = !own.is_complete();
-        let on_the_channel = if unit == Unit::Piece {
-            TileOnAChannel::NotSold
-        } else {
-            TileOnAChannel::Base
+        let on_the_channel = match (unit, channel) {
+            (Unit::Piece, ChannelOfTheTiles::One) => TileOnAChannel::NotSold,
+            (Unit::Piece, ChannelOfTheTiles::None) => TileOnAChannel::NoChannel,
+            _ => TileOnAChannel::Base,
         };
-        let foot_shown = foot_of_the_missing(&missing).or_else(|| {
-            (on_the_channel == TileOnAChannel::NotSold).then(|| NOT_SOLD_HERE.to_string())
+        let foot_shown = foot_of_the_missing(&missing).or_else(|| match on_the_channel {
+            TileOnAChannel::NotSold => Some(NOT_SOLD_HERE.to_string()),
+            TileOnAChannel::NoChannel => Some(ON_NO_CHANNEL.to_string()),
+            TileOnAChannel::Sold | TileOnAChannel::Base => None,
         });
+        let amount_shown = shown_unit_price_amount(own.per_unit.amount());
         return ShownRecipeTile {
             recipe_id,
             on_the_channel,
-            cost_shown: at_least(
-                shown_unit_price_amount(own.per_unit.amount()),
-                is_incomplete,
-            ),
+            cost_shown: at_least(amount_shown.clone(), is_incomplete),
+            amount_shown,
+            per_shown,
             unit_shown,
             is_incomplete,
-            rate: None,
+            rate: is_incomplete.then(incomplete_rate),
             foot_shown,
+            is_foot_a_warning: is_incomplete,
             is_to_look_at: is_incomplete,
         };
     };
     let shown = shown_margin(margin, labour);
-    let is_incomplete = !margin.full_cost.total(switch).is_complete();
-    let rate_shown = if is_incomplete {
-        "incomplet".to_string()
+    let total = margin.full_cost.total(switch);
+    let is_incomplete = !total.is_complete();
+    let rate = if is_incomplete {
+        Some(incomplete_rate())
     } else {
-        shown.rate_shown.clone().unwrap_or_default()
+        shown.rate_shown.clone().map(|rate_shown| ShownRateOfATile {
+            rate_shown,
+            state: shown.state,
+            rate_drawn: shown.rate_drawn.clone(),
+            target_drawn: shown.target_drawn.clone(),
+        })
     };
+    // A sale without a VAT rate has no margin to show: its foot says what it misses.
+    let foot_shown = foot_of_the_missing(&shown.missing)
+        .or_else(|| (shown.state == MarginStateShown::NoVatRate).then(|| NO_VAT_RATE.to_string()));
     ShownRecipeTile {
         recipe_id,
         on_the_channel: TileOnAChannel::Sold,
         cost_shown: shown.full_cost_shown,
+        amount_shown: shown_amount(&total.per_piece),
+        per_shown,
         unit_shown,
         is_incomplete,
-        rate: Some(ShownRateOfATile {
-            rate_shown,
-            state: shown.state,
-            rate_drawn: shown.rate_drawn,
-            target_drawn: shown.target_drawn,
-        }),
-        foot_shown: foot_of_the_missing(&shown.missing),
+        is_foot_a_warning: foot_shown.is_some(),
+        rate,
+        foot_shown,
         is_to_look_at: margin.is_to_look_at(switch),
+    }
+}
+
+/// The tiles of every recipe at a station without a channel, today at the venue, with labour or
+/// without it: each its own full cost, `Sur aucun canal` or what it misses at its foot, a base its
+/// cost per kilogram or litre; those whose cost is incomplete first, then the others, each in the
+/// order Recipes gives them.
+async fn tiles_on_no_channel<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    labour: Labour,
+) -> Result<Vec<ShownRecipeTile>, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let (recipes, articles) = (
+        ports.costs.recipes_to_cost(),
+        ports.costs.articles_to_cost(),
+    );
+    let costs = list_full_costs(full_cost_ports!(ports, &recipes, &articles))
+        .await
+        .map_err(failure)?;
+    Ok(to_look_at_first(
+        costs
+            .iter()
+            .map(|cost| tile_of(cost, None, labour, ChannelOfTheTiles::None))
+            .collect(),
+    ))
+}
+
+/// The tiles to look at first, then the others, each in the order they were given.
+fn to_look_at_first(tiles: Vec<ShownRecipeTile>) -> Vec<ShownRecipeTile> {
+    let (mut to_look_at, others): (Vec<_>, Vec<_>) =
+        tiles.into_iter().partition(|tile| tile.is_to_look_at);
+    to_look_at.extend(others);
+    to_look_at
+}
+
+/// The tiles of every recipe on the channel given, or at a station without a channel when none is
+/// given, today at the venue, with labour or without it: what the list of recipes shows.
+pub(super) async fn tiles_of_every_recipe<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    channel_id: Option<Uuid>,
+    labour: Labour,
+) -> Result<Vec<ShownRecipeTile>, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    match channel_id {
+        Some(channel_id) => list_recipe_tiles_on_channel_inner(ports, channel_id, labour).await,
+        None => tiles_on_no_channel(ports, labour).await,
     }
 }
 
@@ -1101,13 +1208,10 @@ where
             let margin = margins
                 .iter()
                 .find(|margin| margin.product() == Product::Recipe(cost.recipe_id));
-            tile_of(cost, margin, labour)
+            tile_of(cost, margin, labour, ChannelOfTheTiles::One)
         })
         .collect();
-    let (mut to_look_at, others): (Vec<_>, Vec<_>) =
-        tiles.into_iter().partition(|tile| tile.is_to_look_at);
-    to_look_at.extend(others);
-    Ok(to_look_at)
+    Ok(to_look_at_first(tiles))
 }
 
 /// The Tauri commands of the full costs and the margins, each its operation on the Purchasing, the

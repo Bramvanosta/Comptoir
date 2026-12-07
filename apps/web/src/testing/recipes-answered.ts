@@ -1,40 +1,103 @@
 import type { Page } from "@playwright/test";
-import type { LineOfRecipes, RecipeFilter, ShownRecipes } from "../api/bindings.ts";
+import type {
+  ChannelOfTheList,
+  Labour,
+  LineOfTiles,
+  RecipesInTheSidebar,
+  RecipeTiles,
+  RecipeTilesFilter,
+} from "../api/bindings.ts";
 import { answerCommand } from "./command-answers.ts";
 
-/** The filter the list sends with no search and no chip chosen. */
-export const NO_FILTER: RecipeFilter = { search: "", toComplete: false, categoryId: null };
+/** The channel and the labour the list is asked on: none chosen, the core shows the first channel. */
+export type ShownOn = { readonly channelId: string | null; readonly labour: Labour };
+export const NEVER_CHOSEN: ShownOn = { channelId: null, labour: "included" };
+
+/** The filter the list sends with no search and no group chosen. */
+export const NO_FILTER: RecipeTilesFilter = { search: "", toLookAt: false, categoryId: null };
+
+/** Salon de thé of the example data, at its target of 40 %, as the list of recipes names it. */
+export const TEA_ROOM_OF_THE_LIST: ChannelOfTheList = {
+  id: "97000000-0000-4000-8000-000000000001",
+  name: "Salon de thé",
+  targetSaid: "objectif 40 %",
+};
+
+/**
+ * The list of recipes as a test writes it: its lines and its counts; what it leaves out is written
+ * as the core writes it on Salon de thé, its only channel (`asTheCoreWritesIt`). Its `sidebar`, when
+ * given, is what the sidebar counts under Recettes, a category without a recipe included.
+ */
+export type ListedRecipes = Omit<
+  RecipeTiles,
+  "summaryShown" | "toLookAtKeptShown" | "channel" | "channels"
+> &
+  Partial<Pick<RecipeTiles, "summaryShown" | "toLookAtKeptShown" | "channel" | "channels">> & {
+    readonly sidebar?: RecipesInTheSidebar;
+  };
+
+const recipesSaid = (count: number): string => `${count} recette${count > 1 ? "s" : ""}`;
+
+/**
+ * The list of a test as the core writes it: on Salon de thé unless it names its channel, what the
+ * toolbar says from its count and the number to look at, and the count of "À regarder" from the
+ * recipes its lines keep to look at.
+ */
+export function asTheCoreWritesIt({ sidebar: _counted, ...listed }: ListedRecipes): RecipeTiles {
+  const channel = listed.channel === undefined ? TEA_ROOM_OF_THE_LIST : listed.channel;
+  const kept = listed.lines
+    .flatMap(({ recipes }) => recipes)
+    .filter(({ tile }) => tile?.isToLookAt === true).length;
+  const toLookAt =
+    listed.toLookAtShown === null
+      ? ""
+      : `, ${listed.toLookAtShown} à regarder${channel === null ? "" : ` sur ${channel.name}`}`;
+  return {
+    ...listed,
+    summaryShown: listed.summaryShown ?? `${listed.countShown}${toLookAt}`,
+    toLookAtKeptShown:
+      listed.toLookAtKeptShown === undefined
+        ? kept === 0
+          ? null
+          : recipesSaid(kept)
+        : listed.toLookAtKeptShown,
+    channel,
+    channels: listed.channels ?? (channel === null ? [] : [channel]),
+  };
+}
 
 /** What the core answers for a filter other than none: the lines it keeps and their number, written. */
 export type KeptBy = {
-  readonly filter: RecipeFilter;
-  readonly lines: readonly LineOfRecipes[];
+  readonly filter: RecipeTilesFilter;
+  readonly lines: readonly LineOfTiles[];
   readonly keptShown: string | null;
 };
 
 /**
  * The list the core answers for a filter: the lines and the number it keeps, written in full by the
- * test, with the counts and the chips of every recipe as `every`, the list with no filter, writes
- * them.
+ * test, with the counts of every recipe as `every`, the list with no filter, writes them.
  */
-export function keptOf(every: ShownRecipes, { lines, keptShown }: KeptBy): ShownRecipes {
-  return { ...every, lines: [...lines], keptShown };
+export function keptOf(every: ListedRecipes, { lines, keptShown }: KeptBy): RecipeTiles {
+  const { toLookAtKeptShown: _ofEvery, ...counts } = every;
+  return asTheCoreWritesIt({ ...counts, lines: [...lines], keptShown });
 }
 
 /**
  * Answers `readSidebar` from now on with the counts of `every`, the list with no filter, as the
- * core counts them under Recettes, and none under Achats; a test that wants a category without a
- * recipe answers the sidebar after.
+ * core counts them under Recettes (its `sidebar`, or each category of its lines), and none under
+ * Achats.
  */
-export function answerTheSidebarOf(page: Page, every: ShownRecipes): void {
+export function answerTheSidebarOf(page: Page, every: ListedRecipes): void {
   answerCommand(page, {
     command: "readSidebar",
     arguments: [],
     answer: {
       venueName: null,
-      recipes: {
-        toCompleteShown: every.chips.toCompleteShown,
-        categories: every.chips.categories,
+      recipes: every.sidebar ?? {
+        toLookAtShown: every.toLookAtShown ?? "0",
+        categories: every.lines.flatMap(({ category, recipes }) =>
+          category === null ? [] : [{ category, countShown: String(recipes.length) }],
+        ),
       },
       purchasing: { articlesShown: "0", suppliersShown: "0" },
       profitability: { channelsShown: "0", appliancesShown: "0" },
@@ -43,21 +106,24 @@ export function answerTheSidebarOf(page: Page, every: ShownRecipes): void {
 }
 
 /**
- * Answers `listRecipes` from now on: `every`, the list with no filter written in full, or for the
- * filter of `kept` what it keeps; returns the arguments of each call answered. The sidebar, which
- * the list reads once it answered, is answered with the counts of `every`.
+ * Answers `listRecipes` from now on, on the channel and the labour of the station, those of a
+ * station that never chose them unless `shownOn` says others: `every`, the list with no filter
+ * written in full, or for the filter of `kept` what it keeps; returns the arguments of each call
+ * answered. The sidebar, which the list reads once it answered, is answered with the counts of
+ * `every`.
  */
 export function answerTheRecipes(
   page: Page,
-  every: ShownRecipes,
+  every: ListedRecipes,
   kept?: KeptBy,
+  { channelId, labour }: ShownOn = NEVER_CHOSEN,
 ): readonly unknown[] {
   answerTheReadingOff(page);
   answerTheSidebarOf(page, every);
   return answerCommand(page, {
     command: "listRecipes",
-    arguments: [kept?.filter ?? NO_FILTER],
-    answer: kept === undefined ? every : keptOf(every, kept),
+    arguments: [kept?.filter ?? NO_FILTER, channelId, labour],
+    answer: kept === undefined ? asTheCoreWritesIt(every) : keptOf(every, kept),
   });
 }
 
@@ -75,13 +141,12 @@ export function answerTheReadingOff(page: Page): void {
 }
 
 /** The list with no recipe at all, as the core writes it. */
-export const NO_RECIPE: ShownRecipes = {
+export const NO_RECIPE: ListedRecipes = {
   lines: [],
   count: 0,
   countShown: "0 recette",
-  toCompleteShown: null,
+  toLookAtShown: null,
   keptShown: null,
-  chips: { everyShown: "0", toCompleteShown: "0", categories: [] },
 };
 
 /** Answers the list of recipes, the home page, with no recipe at all, from now on. */

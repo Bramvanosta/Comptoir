@@ -14,7 +14,7 @@ function recipesNotReached(page: Page): void {
   answerTheReadingOff(page);
   failToReachCommand(page, {
     command: "listRecipes",
-    arguments: [{ search: "", toComplete: false, categoryId: null }],
+    arguments: [{ search: "", toLookAt: false, categoryId: null }, null, "included"],
   });
 }
 

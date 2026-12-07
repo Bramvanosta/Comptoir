@@ -156,6 +156,13 @@
   color: var(--warn);
 }
 
+/* The bar of the rate, in place of the foot: 16 points under the cost and 4 above the edge. */
+.ui-card-bar {
+  display: block;
+  margin-top: var(--space-16);
+  margin-bottom: var(--space-4);
+}
+
 .ui-empty {
   max-width: 640px;
   margin: var(--space-40) auto 0;

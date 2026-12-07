@@ -122,7 +122,7 @@ pub use recipe_draft::{
     DraftCreationPorts, KnownToADraft, create_recipe_from_draft_inner, draft_of_a_sheet_inner,
     draft_shown, known_to_a_draft,
 };
-pub use recipe_list::{list_shown_recipes_inner, recipes_counted_inner};
+pub use recipe_list::{list_recipe_tiles_inner, list_shown_recipes_inner, recipes_counted_inner};
 pub use recipes::{
     change_recipe_inner, change_recipe_on_its_page_inner, create_recipe_inner, delete_recipe_inner,
     duplicate_recipe_inner, list_recipes_inner, read_expanded_recipe_inner, read_recipe_inner,
@@ -139,7 +139,7 @@ pub use settings_window::{
     read_assistant_entry_inner, read_data_folder_inner, show_in_the_finder,
 };
 pub use sheet::{Printing, read_shown_recipe_sheet_inner};
-pub use sidebar::read_sidebar_inner;
+pub use sidebar::{ShownOn, read_sidebar_inner};
 pub use station_preferences::{
     PreferencesRead, choose_channel_inner, choose_channel_read, choose_labour_inner,
     choose_labour_read, read_station_preferences_inner, station_preferences_read,

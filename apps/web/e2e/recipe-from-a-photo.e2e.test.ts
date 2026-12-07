@@ -38,6 +38,8 @@ test("CPT-24.9 AC5: a photo dropped is read into a draft, corrected and created,
   await expect(page.getByText("se termine par", { exact: false })).toBeVisible();
 
   await page.goto(exampleStation.address("/"));
+  // The list read first, so that its toolbar, drawn again once it is read, keeps the menu open.
+  await expect(page.getByRole("list", { name: "Bases", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Nouvelle recette" }).click();
   await page.getByRole("menuitem", { name: /Depuis une photo/u }).click();
   await expect(page.getByRole("heading", { name: "Dépose la photo de la fiche" })).toBeVisible();

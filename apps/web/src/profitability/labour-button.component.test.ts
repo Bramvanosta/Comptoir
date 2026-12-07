@@ -71,6 +71,8 @@ test("CPT-14.8 AC3: on the list of recipes, Main d'oeuvre is pressed while labou
   await keepScreen(page);
 
   const chosen = answerTheChoice(page, "left_out");
+  // The list is read again without labour, as the core writes it then.
+  answerTheRecipes(page, OF_THE_MOCKUP, undefined, { channelId: null, labour: "left_out" });
   await labourButton(page).click();
 
   await expect(labourButton(page)).toHaveAttribute("aria-pressed", "false");

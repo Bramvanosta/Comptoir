@@ -6,6 +6,7 @@ use specta::Type;
 use uuid::Uuid;
 
 use super::categories::Category;
+use super::full_costs::ShownRecipeTile;
 
 /// What the list of the recipes keeps: the recipes whose name holds `search`, whatever its
 /// accents, its ligatures and the case of its letters, empty for every name; with `toComplete`,
@@ -94,4 +95,75 @@ pub struct ShownRecipes {
     pub to_complete_shown: Option<String>,
     pub kept_shown: Option<String>,
     pub chips: RecipeChips,
+}
+
+/// What the list of recipes on a channel keeps (CPT-14.4): the recipes whose name holds `search`,
+/// as `RecipeFilter` keeps them; with `toLookAt`, only those to look at on the channel shown (under
+/// its target, incomplete, or without a VAT rate); and those of the category `categoryId`, `null`
+/// for every category and none. Each is always sent.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RecipeTilesFilter {
+    pub search: String,
+    pub to_look_at: bool,
+    // Given, `null` or a category: never left out.
+    #[serde(deserialize_with = "Option::deserialize")]
+    #[specta(type = Option<Uuid>)]
+    pub category_id: Option<Uuid>,
+}
+
+/// A recipe of the list on a channel: its name, its icon, its batch written, and its tile on the
+/// channel shown, `null` for a recipe created between the read of the recipes and that of their
+/// costs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TileOfARecipe {
+    pub id: String,
+    pub name: String,
+    /// The key of its icon, `layers` or one of the catalogue of the icons.
+    pub icon: String,
+    pub batch_shown: String,
+    pub tile: Option<ShownRecipeTile>,
+}
+
+/// A line of the list on a channel: a category, `null` for the recipes in no category, the number
+/// of the recipes it keeps written (`4 recettes`), and their tiles in the order of French.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LineOfTiles {
+    pub category: Option<Category>,
+    pub count_shown: String,
+    pub recipes: Vec<TileOfARecipe>,
+}
+
+/// A channel the list of recipes can be shown on: its name and its target as the bar of a tile
+/// says it (`objectif 40 %`), `null` until typed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelOfTheList {
+    pub id: String,
+    pub name: String,
+    pub target_said: Option<String>,
+}
+
+/// The list of recipes on a channel, the home of the application (CPT-14.4): the lines its filter
+/// keeps, as `ShownRecipes` keeps them, each recipe with its tile on the channel shown; `count` the
+/// number of every recipe, and written (`10 recettes`); what the toolbar says (`10 recettes, 2 à
+/// regarder sur Marché`); the number of the recipes to look at written (`2`), `null` when none is;
+/// the count of the group "À regarder" as the filter keeps it (`2 recettes`), `null` when it keeps
+/// none; `keptShown` the number of the recipes kept written, `null` when no filter is used; the
+/// channel the tiles are on, the one asked when the core lists it, else the first created, `null`
+/// at a station without a channel; and every channel in the order they were created.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RecipeTiles {
+    pub lines: Vec<LineOfTiles>,
+    pub count: u32,
+    pub count_shown: String,
+    pub summary_shown: String,
+    pub to_look_at_shown: Option<String>,
+    pub to_look_at_kept_shown: Option<String>,
+    pub kept_shown: Option<String>,
+    pub channel: Option<ChannelOfTheList>,
+    pub channels: Vec<ChannelOfTheList>,
 }

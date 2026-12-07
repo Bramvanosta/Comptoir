@@ -101,7 +101,7 @@ export const THE_APPLIANCES: AppliancesOnTheirPage = {
 export function sidebarCounting(appliancesShown: string): Sidebar {
   return {
     venueName: VENUE_NAME,
-    recipes: { toCompleteShown: "0", categories: [] },
+    recipes: { toLookAtShown: "0", categories: [] },
     purchasing: { articlesShown: "0", suppliersShown: "0" },
     profitability: { channelsShown: "0", appliancesShown },
   };

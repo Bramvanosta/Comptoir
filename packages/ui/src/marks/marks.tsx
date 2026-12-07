@@ -30,10 +30,11 @@ export const MarginBarTone = {
 export type MarginBarTone = (typeof MarginBarTone)[keyof typeof MarginBarTone];
 
 /**
- * What a bar is drawn on: a hundred, a share of use; or sixty, a margin rate on the card of a
- * channel, where a rate of 60 % fills it, as Prune A's `ChannelCard` draws it.
+ * What a bar is drawn on: a hundred, a share of use; sixty, a margin rate on the card of a
+ * channel, where a rate of 60 % fills it, as Prune A's `ChannelCard` draws it; or seventy, a margin
+ * rate on the tile of a recipe, where a rate of 70 % fills it, as Prune A's `RecipeCard` draws it.
  */
-export const MarginBarScale = { Hundred: "100", Sixty: "60" } as const;
+export const MarginBarScale = { Hundred: "100", Seventy: "70", Sixty: "60" } as const;
 export type MarginBarScale = (typeof MarginBarScale)[keyof typeof MarginBarScale];
 
 /** How far the mark of a target reaches above and below the bar, in points. */

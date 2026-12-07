@@ -11,25 +11,24 @@ use serde_json::Value;
 
 use super::Shell;
 use crate::commands::{
-    DraftCreationPorts, Printing, about_inner, add_component_on_its_page_inner, add_offer_inner,
-    add_purchase_price_inner, add_step_on_its_page_inner, cancel_photo_reading_inner,
-    change_article_on_its_page_inner, change_category_inner, change_component_on_its_page_inner,
-    change_offer_inner, change_recipe_on_its_page_inner, change_step_on_its_page_inner,
-    change_supplier_inner, check_component_quantity_inner, choose_appearance_inner,
-    choose_preferred_offer_inner, correct_purchase_price_inner, create_article_inner,
-    create_category_inner, create_recipe_from_draft_inner, create_recipe_inner,
-    create_supplier_inner, delete_article_inner, delete_offer_inner, delete_recipe_inner,
-    delete_supplier_inner, duplicate_recipe_inner, forgotten_once_created,
+    DraftCreationPorts, Printing, ShownOn, about_inner, add_component_on_its_page_inner,
+    add_offer_inner, add_purchase_price_inner, add_step_on_its_page_inner,
+    cancel_photo_reading_inner, change_article_on_its_page_inner, change_category_inner,
+    change_component_on_its_page_inner, change_offer_inner, change_recipe_on_its_page_inner,
+    change_step_on_its_page_inner, change_supplier_inner, check_component_quantity_inner,
+    choose_appearance_inner, choose_preferred_offer_inner, correct_purchase_price_inner,
+    create_article_inner, create_category_inner, create_recipe_from_draft_inner,
+    create_recipe_inner, create_supplier_inner, delete_article_inner, delete_offer_inner,
+    delete_recipe_inner, delete_supplier_inner, duplicate_recipe_inner, forgotten_once_created,
     link_name_to_appliance_inner, list_actors_inner, list_categories_inner,
-    list_component_proposals_inner, list_draft_proposals_inner, list_shown_articles_inner,
-    list_shown_changes_inner, list_shown_offers_of_article_inner,
-    list_shown_purchase_prices_of_offer_inner, list_shown_recipes_inner,
-    list_shown_suppliers_inner, move_category_inner, move_step_on_its_page_inner,
-    name_assistant_inner, nudge_component_quantity_inner, product_page_of_offer_inner,
-    read_appearance_inner, read_article_on_its_page_inner, read_article_uses_inner,
-    read_assistant_settings_inner, read_expanded_recipe_inner, read_last_export_inner,
-    read_old_price_setting_inner, read_photo_reading_inner, read_reading_photo_inner,
-    read_readings_of_the_month_inner, read_recipe_cost_on_its_page_inner,
+    list_component_proposals_inner, list_draft_proposals_inner, list_recipe_tiles_inner,
+    list_shown_articles_inner, list_shown_changes_inner, list_shown_offers_of_article_inner,
+    list_shown_purchase_prices_of_offer_inner, list_shown_suppliers_inner, move_category_inner,
+    move_step_on_its_page_inner, name_assistant_inner, nudge_component_quantity_inner,
+    product_page_of_offer_inner, read_appearance_inner, read_article_on_its_page_inner,
+    read_article_uses_inner, read_assistant_settings_inner, read_expanded_recipe_inner,
+    read_last_export_inner, read_old_price_setting_inner, read_photo_reading_inner,
+    read_reading_photo_inner, read_readings_of_the_month_inner, read_recipe_cost_on_its_page_inner,
     read_recipe_on_its_page_inner, read_recipe_uses_inner, read_shown_recipe_sheet_inner,
     read_sidebar_inner, read_supplier_inner, read_unit_price_of_article_inner,
     remove_assistant_key_inner, remove_component_inner, remove_purchase_price_inner,
@@ -223,13 +222,18 @@ routes! { shell;
     "read_unit_price_of_article" (article_id) => {
         answer(read_unit_price_of_article_inner(&shell.purchasing.ports().await, article_id).await)
     };
-    "list_recipes" (filter) => {
+    "list_recipes" (filter, channel_id, labour) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
-        answer(list_shown_recipes_inner(&CostsPorts::of(&purchasing, &recipes), filter).await)
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        answer(list_recipe_tiles_inner(&ports, filter, channel_id, labour).await)
     };
     "read_sidebar" () => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());
-        answer(read_sidebar_inner(&purchasing, &recipes, purchasing.unit).await)
+        let venue = shell.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let shown_on = ShownOn::kept_in(crate::export::folder_of_the_data(&shell.database));
+        answer(read_sidebar_inner(&purchasing, &ports, shown_on).await)
     };
     "start_export" () => answer(Ok::<(), ErrorDto>(()));
     "start_import" () => answer(Ok::<(), ErrorDto>(()));

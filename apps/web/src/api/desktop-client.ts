@@ -72,7 +72,8 @@ import {
   type RecipeCostOnItsPage,
   type RecipeCreatedFromDraft,
   type RecipeCreation,
-  type RecipeFilter,
+  type RecipeTiles,
+  type RecipeTilesFilter,
   type RecipeOnItsPage,
   type RecipeUses,
   type SaleCreation,
@@ -93,7 +94,6 @@ import {
   type ShownOffers,
   type ShownPurchasePrices,
   type ShownRecipeSheet,
-  type ShownRecipes,
   type ShownSale,
   type ShownSuppliers,
   type ShownTimeZone,
@@ -449,8 +449,11 @@ export const desktopApi = {
    * The recipes the filter keeps under their categories, each with its batch and its material
    * cost per unit written, and the counts and the chips of the list, as the core writes them.
    */
-  listRecipes: (filter: RecipeFilter): Promise<ShownRecipes> =>
-    answered(() => commands.listRecipes(filter)),
+  listRecipes: (
+    filter: RecipeTilesFilter,
+    channelId: string | null,
+    labour: Labour,
+  ): Promise<RecipeTiles> => answered(() => commands.listRecipes(filter, channelId, labour)),
   /**
    * The sub-entries of Recettes and of Achats with their counts written: "À compléter", then each
    * category with its hue and its icon.

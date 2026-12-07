@@ -214,6 +214,14 @@ function criterionOf(view: View): string {
   ) {
     return "CPT-14.3 AC1";
   }
+  // The tiles of the list of recipes on a channel, their bar marking the target, and the pop-up
+  // of the channel (CPT-14.4).
+  if (
+    (view.component === "recipe-card" && view.state === "margins") ||
+    (view.component === "menu" && view.state === "pop-up-prefixed")
+  ) {
+    return "CPT-14.4 AC1";
+  }
   // The cards of the channels of a recipe, the bar marking its target (CPT-14.7).
   if (view.component === "channel-card") {
     return "CPT-14.7 AC1";

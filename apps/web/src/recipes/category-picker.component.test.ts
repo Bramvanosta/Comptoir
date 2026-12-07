@@ -7,7 +7,7 @@ import type {
   FoundIcon,
   RecipeChange,
   RecipeOnItsPage,
-  ShownRecipe,
+  TileOfARecipe,
 } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { aCategory } from "../testing/category-builder.ts";
@@ -24,7 +24,7 @@ import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
 import { answerTheRecipes } from "../testing/recipes-answered.ts";
-import { aShownRecipe } from "../testing/shown-recipe-builder.ts";
+import { aRecipeTile } from "../testing/recipe-tile-builder.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tart and categories of the mockup (m1.html, view 3, the popover of
@@ -178,16 +178,15 @@ test("CPT-07.13 AC1: another category chosen is the recipe's: the header, its ba
       {
         category: CHOUX,
         countShown: "1 recette",
-        recipes: [aShownRecipe().withId(TART_ID).build()],
+        recipes: [aRecipeTile().withId(TART_ID).build()],
       },
     ],
     count: 1,
     countShown: "1 recette",
-    toCompleteShown: null,
+    toLookAtShown: null,
     keptShown: null,
-    chips: {
-      everyShown: "1",
-      toCompleteShown: "0",
+    sidebar: {
+      toLookAtShown: "0",
       categories: [{ category: CHOUX, countShown: "1" }],
     },
   });
@@ -347,19 +346,19 @@ const answerTheMove = (
 /** Opens the list of recipes from the navigation, the core holding the categories given. */
 // The recipe of each category of the list, by the id of its category.
 const RECIPE_OF = new Map([
-  [TARTS.id, aShownRecipe().withId(TART_ID).build()],
+  [TARTS.id, aRecipeTile().withId(TART_ID).build()],
   [
     BISCUITS.id,
-    aShownRecipe().withId("00000000-0000-4000-8000-0000000007a2").named("Sablé breton").build(),
+    aRecipeTile().withId("00000000-0000-4000-8000-0000000007a2").named("Sablé breton").build(),
   ],
   [
     CHOUX.id,
-    aShownRecipe().withId("00000000-0000-4000-8000-0000000007a3").named("Paris-brest").build(),
+    aRecipeTile().withId("00000000-0000-4000-8000-0000000007a3").named("Paris-brest").build(),
   ],
 ]);
 
 /** The recipe of the list in a category, each its own. */
-function recipeIn(category: Category): ShownRecipe {
+function recipeIn(category: Category): TileOfARecipe {
   const shown = RECIPE_OF.get(category.id);
   if (shown === undefined) {
     throw new Error(`The list holds no recipe in the category ${category.name}.`);
@@ -380,11 +379,10 @@ async function openTheList(
     })),
     count: 3,
     countShown: "3 recettes",
-    toCompleteShown: null,
+    toLookAtShown: null,
     keptShown: null,
-    chips: {
-      everyShown: "3",
-      toCompleteShown: "0",
+    sidebar: {
+      toLookAtShown: "0",
       categories: categories.map((category) => ({ category, countShown: "1" })),
     },
   });
@@ -954,7 +952,7 @@ function answerTheSidebar(page: Page, categories: readonly Category[], tartIn: C
     answer: {
       venueName: null,
       recipes: {
-        toCompleteShown: "0",
+        toLookAtShown: "0",
         categories: categories.map((category) => ({
           category,
           countShown: category.id === tartIn.id ? "1" : "0",

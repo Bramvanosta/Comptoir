@@ -27,8 +27,9 @@ use comptoir_lib::commands::{
     read_unit_price_of_article_inner, read_venue_inner, read_work_settings_inner,
 };
 use comptoir_lib::commands::{list_channels_inner, read_channel_inner};
+use comptoir_lib::contract::Labour;
 use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
-use comptoir_lib::profitability::CostsPorts;
+use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_lib::startup::{self, OpenedData};
 use comptoir_sqlite::Database;
 use serde_json::{Value, json};
@@ -1153,16 +1154,25 @@ async fn cpt_07_21_ac4_each_command_of_the_recipes_and_the_components_asked_over
             invoke(
                 address,
                 "list_recipes",
-                &json!({ "filter": { "search": "tarte", "toComplete": false, "categoryId": null } }),
+                &json!({
+                    "filter": { "search": "tarte", "toLookAt": false, "categoryId": null },
+                    "channelId": null,
+                    "labour": "included",
+                }),
             )
             .await,
             Some(as_json(
-                comptoir_lib::commands::list_shown_recipes_inner(
-                    &CostsPorts::of(&shell.purchasing.ports().await, &ports),
+                comptoir_lib::commands::list_recipe_tiles_inner(
+                    &FullCostsPorts::of(
+                        CostsPorts::of(&shell.purchasing.ports().await, &ports),
+                        &shell.venue.ports().await,
+                    ),
                     serde_json::from_value(
-                        json!({ "search": "tarte", "toComplete": false, "categoryId": null }),
+                        json!({ "search": "tarte", "toLookAt": false, "categoryId": null }),
                     )
                     .expect("a filter"),
+                    None,
+                    Labour::Included,
                 )
                 .await,
             )),

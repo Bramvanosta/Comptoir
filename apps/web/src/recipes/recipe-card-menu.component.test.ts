@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
-import type { ShownRecipeSheet, ShownRecipes } from "../api/bindings.ts";
+import type { ShownRecipeSheet } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { aCategory } from "../testing/category-builder.ts";
 import { answerCommand, callsHandedBackTo, failCommand } from "../testing/command-answers.ts";
@@ -8,8 +8,8 @@ import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
-import { answerTheRecipes } from "../testing/recipes-answered.ts";
-import { aShownRecipe } from "../testing/shown-recipe-builder.ts";
+import { answerTheRecipes, type ListedRecipes } from "../testing/recipes-answered.ts";
+import { aRecipeTile } from "../testing/recipe-tile-builder.ts";
 import { checkScreen, expect, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tea room of the mockup (Prune A's right click on a recipe card): the
@@ -32,22 +32,21 @@ const BISCUITS = aCategory()
   .build();
 const TART_ID = "00000000-0000-4000-8000-000000000701";
 const TART_NAME = "Tartelette citron meringuée";
-const TART_TILE = aShownRecipe()
+const TART_TILE = aRecipeTile()
   .withId(TART_ID)
   .named(TART_NAME)
   .withIcon("tartelette")
   .ofBatch("12 pièces")
   .costing("3,74 €", "/ pièce")
   .build();
-const RECIPES: ShownRecipes = {
+const RECIPES: ListedRecipes = {
   lines: [{ category: TARTS, countShown: "1 recette", recipes: [TART_TILE] }],
   count: 1,
   countShown: "1 recette",
-  toCompleteShown: null,
+  toLookAtShown: null,
   keptShown: null,
-  chips: {
-    everyShown: "1",
-    toCompleteShown: "0",
+  sidebar: {
+    toLookAtShown: "0",
     categories: [
       { category: TARTS, countShown: "1" },
       { category: BISCUITS, countShown: "0" },

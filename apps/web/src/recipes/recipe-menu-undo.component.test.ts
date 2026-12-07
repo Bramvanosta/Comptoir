@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
-import type { ComponentOnItsPage, Recipe, ShownRecipes } from "../api/bindings.ts";
+import type { ComponentOnItsPage, Recipe } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { aCategory } from "../testing/category-builder.ts";
 import {
@@ -13,8 +13,8 @@ import {
 import { aRecipe, aStep } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
-import { answerTheRecipes } from "../testing/recipes-answered.ts";
-import { aShownRecipe } from "../testing/shown-recipe-builder.ts";
+import { answerTheRecipes, type ListedRecipes } from "../testing/recipes-answered.ts";
+import { aRecipeTile } from "../testing/recipe-tile-builder.ts";
 import { BARE_FIXTURE_PATH } from "../testing/stage/fixture-paths.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
@@ -68,33 +68,31 @@ const LIME_LINE = lineAt(1);
 const PATH_OF_THE_TART = generatePath(Path.Recipe, { id: TART_ID });
 
 // The tart as the list of the recipes shows it, alone in its category, then without it.
-const TART_TILE = aShownRecipe()
+const TART_TILE = aRecipeTile()
   .withId(TART_ID)
   .named("Tartelette citron meringuée")
   .ofBatch("12 pièces")
   .costing("0,77 €", "/ pièce")
   .build();
-const WITH_THE_TART: ShownRecipes = {
+const WITH_THE_TART: ListedRecipes = {
   lines: [{ category: TARTS, countShown: "1 recette", recipes: [TART_TILE] }],
   count: 1,
   countShown: "1 recette",
-  toCompleteShown: null,
+  toLookAtShown: null,
   keptShown: null,
-  chips: {
-    everyShown: "1",
-    toCompleteShown: "0",
+  sidebar: {
+    toLookAtShown: "0",
     categories: [{ category: TARTS, countShown: "1" }],
   },
 };
-const WITHOUT_THE_TART: ShownRecipes = {
+const WITHOUT_THE_TART: ListedRecipes = {
   lines: [],
   count: 0,
   countShown: "0 recette",
-  toCompleteShown: null,
+  toLookAtShown: null,
   keptShown: null,
-  chips: {
-    everyShown: "0",
-    toCompleteShown: "0",
+  sidebar: {
+    toLookAtShown: "0",
     categories: [{ category: TARTS, countShown: "0" }],
   },
 };
