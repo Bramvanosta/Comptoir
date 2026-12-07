@@ -1648,3 +1648,7 @@ Decided on 2026-12-07, from the reports of 0.1.0-rc.9 and 0.1.0-rc.10 on the Int
 - The TypeScript project of the interface (`tsconfig.safari.json`) keeps the `lib` of Safari 13.1: the bundle is what es-check reads against Safari 11.1.
 
 No runner of CI has High Sierra: the fix is checked on the Mac, by Bram.
+
+### The guide of the connector in milestone M2
+
+Decided by Bram on 2026-12-07, after the 0.2.0-rc.1 was published. Asked whether a tool that describes the connector and all it can do was a good idea, Claude recommended it and Bram placed it: "ok maintenant faisant partie de m2". The local MCP server gains a reading tool, `guide`, by topic: where to start and in which order to fill in what a full cost needs, the rules every tool follows, and each domain (purchasing, recipes, profitability) with what its tools do and what they do not do yet. The instructions of the server say to call it first, since a client may not show the instructions to its model. Its text is held to the tools: a tool it names is a tool the server lists, and every tool the server lists is named in it (CPT-14.15).
