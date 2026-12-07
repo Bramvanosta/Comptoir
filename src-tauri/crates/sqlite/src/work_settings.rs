@@ -29,7 +29,7 @@ const EVERY_HOURS: &str = "SELECT id, date, hours_per_week_numerator, \
 
 /// The identifier and the date of a dated value a row holds, and the failure of a read of it,
 /// naming the value by its identifier alone.
-fn dated_parts<Id: From<uuid::Uuid> + std::fmt::Display>(
+pub(crate) fn dated_parts<Id: From<uuid::Uuid> + std::fmt::Display>(
     table: &str,
     said_of_the_value: &'static str,
     id: &str,
@@ -42,7 +42,7 @@ fn dated_parts<Id: From<uuid::Uuid> + std::fmt::Display>(
     Ok((id, date, said))
 }
 
-fn ratio_of(
+pub(crate) fn ratio_of(
     numerator: String,
     denominator: String,
     said: impl Fn(&str) -> sqlx::Error,
@@ -82,7 +82,7 @@ fn hours_of(row: HoursRow) -> Result<Dated<ProductionHours>, sqlx::Error> {
 
 /// The history of the values read, or the failure of two on one day, which the unique constraint
 /// of the table never lets through.
-fn history_of<V: WorkSettingValue>(
+pub(crate) fn history_of<V: WorkSettingValue>(
     values: Result<Vec<Dated<V>>, sqlx::Error>,
     said_of_the_setting: &str,
 ) -> Result<History<V>, sqlx::Error> {
@@ -142,7 +142,7 @@ impl WorkSettingReading for SqliteReadUnit {
 /// What the insertion of a dated value gives: a date the setting has a value from is answered by
 /// the unique constraint as a value, the statement doing nothing (`ON CONFLICT (date) DO
 /// NOTHING`), so the unit goes on. An identifier another value has is a failure.
-fn addition(rows_affected: u64) -> DatedValueAddition {
+pub(crate) fn addition(rows_affected: u64) -> DatedValueAddition {
     if rows_affected == 1 {
         DatedValueAddition::Added
     } else {

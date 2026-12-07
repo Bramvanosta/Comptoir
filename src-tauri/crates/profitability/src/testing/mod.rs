@@ -1,8 +1,9 @@
 //! For tests only (feature `test-support`): the recipes and the articles to cost kept in memory, as
 //! Recipes and Purchasing would read them; the builders of the venue, of a fixed charge, of the
 //! dated settings of the work, of an appliance and of a dated price of the kWh, their stores in
-//! memory and the contract suites every adapter of their ports passes; the venue, the fixed charges
-//! and the settings of the work kept behind one unit, as one database keeps them.
+//! memory and the contract suites every adapter of their ports passes; the venue, the fixed charges,
+//! the settings of the work, the appliances and the price of the kWh kept behind one unit, as one
+//! database keeps them.
 
 mod appliances;
 pub mod contract;

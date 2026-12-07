@@ -27,6 +27,10 @@ use comptoir_profitability::{
     make_the_venue, remove_production_hours, rename_fixed_charge, set_production_hours,
     set_target_hourly_rate,
 };
+use comptoir_profitability::{
+    AppliancePorts, ApplianceWithIdsPorts, CreateApplianceRequest, RenameApplianceRequest,
+    SetKwhPriceRequest, create_appliance, rename_appliance, set_kwh_price,
+};
 use comptoir_purchasing::testing::InMemoryArticleUses;
 use comptoir_purchasing::testing::InMemoryPurchasing;
 use comptoir_purchasing::{
@@ -659,5 +663,59 @@ fn cpt_12_8_ac4_names_a_charge_by_its_name_an_amount_by_its_charge_and_a_dated_v
             vec![named("production-hours", hours.id(), "2026-09-01")],
             vec![named("production-hours", hours.id(), "2026-09-01")],
         ]
+    );
+}
+
+/// CPT-11.8: an appliance is named by its name as it was then, and a dated price of the kWh by its
+/// day.
+#[test]
+fn cpt_11_8_names_an_appliance_by_its_name_and_a_price_of_the_kwh_by_its_day() {
+    let c = contexts();
+    let appliance = done(at_once(create_appliance(
+        ApplianceWithIdsPorts {
+            writes: &c.settings,
+            ids: c.ids(),
+        },
+        CreateApplianceRequest {
+            name: "Four ventil\u{E9}".to_string(),
+            power: Ratio::of(6, 1),
+            utilisation: Some(Ratio::of(60, 1)),
+            actor: person(),
+        },
+    )));
+    done(at_once(rename_appliance(
+        AppliancePorts {
+            writes: &c.settings,
+        },
+        RenameApplianceRequest {
+            id: appliance.id(),
+            name: "Four mixte".to_string(),
+            actor: person(),
+        },
+    )));
+    let price = done(at_once(set_kwh_price(
+        WorkSettingWithIdsPorts {
+            writes: &c.settings,
+            ids: c.ids(),
+        },
+        SetKwhPriceRequest {
+            date: day("2026-08-01"),
+            amount: Amount::of_cents(25),
+            actor: person(),
+        },
+    )));
+
+    let page = c.listed();
+
+    assert_eq!(
+        names_of(&page, appliance.id()),
+        [
+            vec![named("appliance", appliance.id(), "Four mixte")],
+            vec![named("appliance", appliance.id(), "Four ventil\u{E9}")],
+        ]
+    );
+    assert_eq!(
+        names_of(&page, price.id()),
+        [vec![named("kwh-price", price.id(), "2026-08-01")]]
     );
 }

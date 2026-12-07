@@ -34,6 +34,8 @@ const OBJECT_OF: Readonly<Record<JournalSaid, keyof JournalNamesShown | undefine
   fixedChargeAmount: "charge",
   targetHourlyRate: "name",
   productionHours: "name",
+  appliance: "name",
+  kwhPrice: "name",
   other: undefined,
 };
 

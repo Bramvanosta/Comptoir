@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-kwh-price"
+description = "Enables the read_kwh_price command without any pre-configured scope."
+commands.allow = ["read_kwh_price"]
+
+[[permission]]
+identifier = "deny-read-kwh-price"
+description = "Denies the read_kwh_price command without any pre-configured scope."
+commands.deny = ["read_kwh_price"]

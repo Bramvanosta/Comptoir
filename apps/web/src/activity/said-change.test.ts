@@ -42,6 +42,24 @@ describe("a change of the venue and its settings", () => {
     ]);
   });
 
+  it("CPT-11.8: an appliance and a price of the kWh are said by the sentences of their kinds", () => {
+    const sentences = [
+      aShownChange().saying("appliance", "created", { name: "Four ventilé" }),
+      aShownChange().saying("appliance", "changed", { name: "Four ventilé" }),
+      aShownChange().saying("kwhPrice", "created", { name: "1er août 2026" }),
+      aShownChange().saying("kwhPrice", "changed", { name: "1er août 2026" }),
+      aShownChange().saying("kwhPrice", "deleted", { name: "1er août 2026" }),
+    ].map((change) => said(change.build()));
+
+    expect(sentences).toEqual([
+      "a créé l'appareil Four ventilé",
+      "a modifié l'appareil Four ventilé",
+      "a fixé le prix du kWh à partir du 1er août 2026",
+      "a corrigé le prix du kWh du 1er août 2026",
+      "a retiré le prix du kWh du 1er août 2026",
+    ]);
+  });
+
   it("CPT-12.8 AC4: made at the opening, says the system by its French name", () => {
     expect(saidActor(aSystemActor("opening", "Ouverture"))).toBe("Ouverture");
   });
