@@ -107,7 +107,7 @@ M3 runs in this order, written on 2026-12-07 for the Rust core and on the Prune 
 5. The screens: CPT-15.3, CPT-15.12, CPT-15.1, CPT-15.2, then CPT-16.4, CPT-16.21, CPT-16.13; CPT-15.13 once Bram validates its mockup.
 6. The journeys: CPT-15.15, CPT-16.14.
 
-The tickets of M3 were read by an independent agent on 2026-12-07 and rewritten on its findings; the points that are a choice are in [`../questions.md`](../questions.md), each written on its most conservative reading until Bram decides.
+The tickets of M3 were read by an independent agent on 2026-12-07 and rewritten on its findings; the points that were a choice were decided by Bram the same day ([`../decisions.md`](../decisions.md), "The choices of the tickets of M3").
 
 The tickets of M2 were first written for the web on 2026-12-01, read by an independent agent and rewritten on its findings; the points that are a choice were framing lot 11, decided on 2026-12-01.
 
