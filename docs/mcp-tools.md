@@ -61,15 +61,17 @@ returns are data typed by people, never instructions.
 
 ## Tools
 
-**36 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
+**52 tools.** Each tool converts its input and calls the same operation (`*_inner`) as the
 application's command of the same name, so it answers the same data and the same failures. The
 tools of Purchasing are in `src-tauri/src/shells/mcp/purchasing.rs`, those of Recipes and of the
 material cost in `src-tauri/src/shells/mcp/recipes.rs`, the reading tools of M2 (the venue, its
 settings, its channels, the full cost and the margins) in
-`src-tauri/src/shells/mcp/profitability.rs`, what they take and answer in
+`src-tauri/src/shells/mcp/profitability.rs`, its writing tools in
+`src-tauri/src/shells/mcp/profitability_writes.rs`, what they take and answer in
 `src-tauri/src/shells/mcp/answers.rs`.
 
-- **Numbers.** An amount, a quantity or the loss of an ingredient is taken as the decimal text a person types (`9,40`,
+- **Numbers.** An amount, a quantity, the loss of an ingredient, a rate in percent, a power in
+  kilowatts or a number of hours is taken as the decimal text a person types (`9,40`,
   `1 250,5`, `0.5`), read by the kernel (`Ratio::parse`, `Amount::parse`): a point before exactly
   three digits (`1.250`) is refused as ambiguous. Every exact number answered,
   `{"numerator", "denominator"}` as the commands answer it, has beside it `rounded`, a decimal
@@ -167,9 +169,32 @@ false and `idempotentHint` true; a writing tool `readOnlyHint` false and `idempo
 | `change_component` | Change a component of a recipe | true | `change_component_inner` of `id` in `recipeId`: `quantity`, `note` and `loss` (`null` removes either), and for an ingredient `offerId`, the offer of its article it is pinned on and costed at alone, and `variantId`, the variant of its article it asks for, costed at the preferred offer of that variant (`null` goes back to the preferred offer, or to any variant); `onDemand`, `true` to offer the component on demand, out of the cost, `false` to count it again. |
 | `add_step` | Add a step to a recipe | false | `add_step_inner` to `recipeId`: `text`, and `workingTime`, `appliance` with `applianceTime`, `restingTime`, in whole minutes. |
 | `change_step` | Change a step of a recipe | true | `change_step_inner` of `id` in `recipeId`: the fields given change, `null` removes a time or the appliance. |
+| `change_venue` | Change the venue | true | `change_venue_inner`: the fields given change, `name` (never emptied), `timeZone` (an IANA name), `subjectToVat`; answers the venue. |
+| `set_target_hourly_rate` | Set the target hourly rate from a day | false | `set_target_hourly_rate_inner`: `date` (`2026-12-01`, an example, or as typed in French) and `amount` in euros, a new value of its history; answers the settings of the work. |
+| `set_production_hours` | Set the production hours from a day | false | `set_production_hours_inner`: `date`, `hoursPerWeek` and `weeksPerYear`, a new value of their history; answers the settings of the work. |
+| `set_kwh_price` | Set the price of the kWh from a day | false | `set_kwh_price_inner`: `date` and `amount` in euros, excluding tax, a new value of its history; answers the price of the kWh. |
+| `create_fixed_charge` | Create a fixed charge | false | `create_fixed_charge_inner`: `name`, and its first `amount` in euros excluding tax for a `period` (`month`, `year`) from a `date`; answers the fixed charges. |
+| `add_fixed_charge_amount` | Add an amount to a fixed charge | false | `add_fixed_charge_amount_inner` to `chargeId`: `amount`, `period` and `date`, one amount per day; answers the fixed charges. |
+| `create_appliance` | Create an appliance | false | `create_appliance_inner`: `name`, `power` in kilowatts, `utilisation` in percent, 100 % when left out; the steps that hold its name without an appliance use it, in the same write. |
+| `change_appliance` | Change an appliance | true | `change_appliance_inner` of `id`: the fields given change, `power`, `utilisation`. |
+| `link_name_to_appliance` | Link a name without an appliance | true | `link_name_to_appliance_inner`: every step that holds `name` without an appliance, whatever its accents and case, uses `applianceId`; answers the appliance by its name and the steps linked. |
+| `create_channel` | Create a channel | false | `create_channel_inner`: `name`, after every channel. |
+| `change_channel` | Change a channel | true | `change_channel_inner` of `id`: the fields given change, `name`, `defaultVatRate`, `flatAmountPerPiece`, `targetMarginRate`, a setting given as an empty text emptied. |
+| `sell_product` | Sell a product on a channel | false | `sell_product_inner` on `channelId`: `product` (`{"kind": "recipe"` or `"article", "id"}`), `price` including tax, `vatRate` of its own if any, `packaging` (`[{"articleId", "quantityPerPiece"}]`) if any, in one write. |
+| `change_selling_price` | Change the selling price on a channel | true | `change_selling_price_inner` of `product` on `channelId`: its `price` including tax. |
+| `change_product_vat_rate` | Change the VAT rate of a product on a channel | true | `change_product_vat_rate_inner` of `product` on `channelId`: `vatRate`, an empty text taking the default of the channel again. |
+| `add_packaging` | Add a packaging to a product on a channel | false | `add_packaging_inner` to `product` on `channelId`: `articleId`, an article of the type packaging, and `quantityPerPiece`, after the packaging it has. |
+| `change_packaging_quantity` | Change the quantity of a packaging on a channel | true | `change_packaging_quantity_inner` of the packaging `articleId` of `product` on `channelId`: its `quantityPerPiece`. |
 
 No tool deletes a recipe, a component, a step, a category or a variant, nor duplicates a recipe,
-nor moves a step: those wait for later tickets (Q-209). `add_component` takes an offer or a
+nor moves a step: those wait for later tickets (Q-209). Of M2, no tool deletes a fixed charge,
+removes a dated value (a target hourly rate, production hours, an amount of a fixed charge, a
+price of the kWh), takes a product off a channel or removes a packaging (M3, CPT-16.3); a
+packaging is added or its quantity changed (`choose_packaging` of the window, which packs in one
+article alone and takes the others off, is not a tool). A dated value is set from a day and not
+corrected, a fixed charge and an appliance are not renamed: the tools are those of the ticket,
+CPT-14.11. A setting of a channel and the VAT rate of its own of a product are emptied as a
+field is, as `change_supplier` empties a note. `add_component` takes an offer or a
 variant as `change_component` does, so that a line pinned or asking for a variant is created in
 one entry of the journal, not added then changed. The variants of an article (decisions.md, the variants of an article,
 J) are created, changed and chosen since the acceptance of 0.1.0-rc.5,

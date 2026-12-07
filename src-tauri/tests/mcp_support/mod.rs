@@ -57,6 +57,26 @@ pub const PROFITABILITY_READING_TOOLS: [&str; 6] = [
     "read_venue",
 ];
 
+/// The writing tools of M2, by name, with whether each changes an existing object (CPT-14.11).
+pub const PROFITABILITY_WRITING_TOOLS: [(&str, bool); 16] = [
+    ("add_fixed_charge_amount", false),
+    ("add_packaging", false),
+    ("change_appliance", true),
+    ("change_channel", true),
+    ("change_packaging_quantity", true),
+    ("change_product_vat_rate", true),
+    ("change_selling_price", true),
+    ("change_venue", true),
+    ("create_appliance", false),
+    ("create_channel", false),
+    ("create_fixed_charge", false),
+    ("link_name_to_appliance", true),
+    ("sell_product", false),
+    ("set_kwh_price", false),
+    ("set_production_hours", false),
+    ("set_target_hourly_rate", false),
+];
+
 /// How long a server or a binary may take to answer, to see a migration or to stop, far above
 /// what it takes.
 pub const AT_MOST: Duration = Duration::from_secs(30);

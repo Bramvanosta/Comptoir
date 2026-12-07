@@ -5,6 +5,7 @@
 //! types is sent as typed, and read by the operation. A date is also sent as the wire writes a day
 //! (`2026-11-01`), the identifier of what is shown.
 
+use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -179,8 +180,9 @@ pub struct HoursCorrection {
 }
 
 /// What an amount of a fixed charge is typed for: a month or a year.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum ChargePeriod {
     Month,
     Year,

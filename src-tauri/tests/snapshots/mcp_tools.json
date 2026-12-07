@@ -115,6 +115,57 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Add an amount to a fixed charge"
+      },
+      "description": "Adds an amount to a fixed charge (`chargeId`), in euros excluding tax for a month or a year (`period`) from a day, the days before keeping theirs: one amount per day. Answers the fixed charges as `read_fixed_charges` gives them, without `exact`. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "ChargePeriod": {
+            "description": "What an amount of a fixed charge is typed for: a month or a year.",
+            "enum": [
+              "month",
+              "year"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "The amount in euros, excluding tax, zero or more, as a decimal text such as `100,00`.",
+            "type": "string"
+          },
+          "chargeId": {
+            "description": "The identifier of the fixed charge, as `read_fixed_charges` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "date": {
+            "description": "The day the amount counts from, `2026-12-01` for example, or as typed in French; one amount per day.",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/$defs/ChargePeriod"
+          }
+        },
+        "required": [
+          "chargeId",
+          "amount",
+          "period",
+          "date"
+        ],
+        "type": "object"
+      },
+      "name": "add_fixed_charge_amount",
+      "title": "Add an amount to a fixed charge"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Add an offer"
       },
       "description": "Adds an offer to an article: a supplier, which does not change afterwards, the quantity the pack is sold in, its value a decimal text above zero, the name of the pack if any, and its brand, range, label, link to the page of the product and note if any. An article with variants takes it in one of them (`variantId`, required then, refused for an article without variants). The first offer of an article becomes its preferred one, the first of a variant the preferred one of its variant. Answers the offer. Kept in the change journal with your name.",
@@ -206,6 +257,78 @@
       },
       "name": "add_offer",
       "title": "Add an offer"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Add a packaging to a product on a channel"
+      },
+      "description": "Adds an article of the type `packaging` as packaging of a product on a channel it is sold on, after the packaging it has, with the quantity of it a piece takes. Its cost on the channel counts it at the unit price of the article. Answers the sale. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "ProductInput": {
+            "additionalProperties": false,
+            "description": "A product: a recipe, or an article resold as it is.",
+            "properties": {
+              "id": {
+                "description": "The identifier of the recipe or of the article, as a tool gave it.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/ProductKind"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "ProductKind": {
+            "description": "What a product is: a recipe, or an article resold as it is.",
+            "enum": [
+              "recipe",
+              "article"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "articleId": {
+            "description": "The identifier of an article of the type `packaging`, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "channelId": {
+            "description": "The identifier of the channel, as `list_channels` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/$defs/ProductInput",
+            "description": "The product sold on the channel."
+          },
+          "quantityPerPiece": {
+            "description": "The quantity of it a piece takes, in the unit the article is counted in, above zero, as a decimal text such as `1`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelId",
+          "product",
+          "articleId",
+          "quantityPerPiece"
+        ],
+        "type": "object"
+      },
+      "name": "add_packaging",
+      "title": "Add a packaging to a product on a channel"
     },
     {
       "annotations": {
@@ -382,6 +505,41 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Change an appliance"
+      },
+      "description": "Changes the fields given of an appliance: its rated power in kilowatts, its utilisation in percent. Answers the appliance. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The identifier of the appliance, as `read_appliances` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "power": {
+            "description": "Its rated power in kilowatts, above zero, as a decimal text such as `6`.",
+            "type": "string"
+          },
+          "utilisation": {
+            "description": "Its utilisation in percent, above zero and 100 at most, as a decimal text such as `60`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "change_appliance",
+      "title": "Change an appliance"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Change an article"
       },
       "description": "Changes the fields given of an article: its name, its type, its unit, its weights, what a piece and what a litre of it weigh, each a mass above zero whose value is a decimal text (null removes one), its icon. An article that recipes use as an ingredient cannot become packaging. Answers the article. Kept in the change journal with your name.",
@@ -530,6 +688,49 @@
       },
       "name": "change_category",
       "title": "Change a category of recipes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change a channel"
+      },
+      "description": "Changes the fields given of a channel: its name, its default VAT rate in percent, its flat amount per piece in euros excluding tax, its target margin rate in percent, each as a decimal text, a setting given as an empty text emptied. Answers the channel. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "defaultVatRate": {
+            "description": "The VAT rate of its products in percent, 0 or more and below 100, as a decimal text such as `5,5`; an empty text empties it.",
+            "type": "string"
+          },
+          "flatAmountPerPiece": {
+            "description": "What the channel costs for each piece sold on it, in euros excluding tax, zero or more, as a decimal text such as `0,15`; an empty text empties it.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The identifier of the channel, as `list_channels` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name, never emptied.",
+            "type": "string"
+          },
+          "targetMarginRate": {
+            "description": "The margin rate aimed at on the channel in percent, 0 or more and below 100, as a decimal text such as `35`; an empty text empties it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "change_channel",
+      "title": "Change a channel"
     },
     {
       "annotations": {
@@ -741,6 +942,144 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Change the quantity of a packaging on a channel"
+      },
+      "description": "Changes the quantity a piece takes of a packaging (`articleId`) of a product on a channel. Answers the sale. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "ProductInput": {
+            "additionalProperties": false,
+            "description": "A product: a recipe, or an article resold as it is.",
+            "properties": {
+              "id": {
+                "description": "The identifier of the recipe or of the article, as a tool gave it.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/ProductKind"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "ProductKind": {
+            "description": "What a product is: a recipe, or an article resold as it is.",
+            "enum": [
+              "recipe",
+              "article"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "articleId": {
+            "description": "The identifier of an article of the type `packaging`, as a tool gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "channelId": {
+            "description": "The identifier of the channel, as `list_channels` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/$defs/ProductInput",
+            "description": "The product sold on the channel."
+          },
+          "quantityPerPiece": {
+            "description": "The quantity of it a piece takes, in the unit the article is counted in, above zero, as a decimal text such as `1`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelId",
+          "product",
+          "articleId",
+          "quantityPerPiece"
+        ],
+        "type": "object"
+      },
+      "name": "change_packaging_quantity",
+      "title": "Change the quantity of a packaging on a channel"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change the VAT rate of a product on a channel"
+      },
+      "description": "Gives a product sold on a channel a VAT rate of its own, in percent as a decimal text, or, given as an empty text, makes it take the default VAT rate of the channel again. Answers the sale. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "ProductInput": {
+            "additionalProperties": false,
+            "description": "A product: a recipe, or an article resold as it is.",
+            "properties": {
+              "id": {
+                "description": "The identifier of the recipe or of the article, as a tool gave it.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/ProductKind"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "ProductKind": {
+            "description": "What a product is: a recipe, or an article resold as it is.",
+            "enum": [
+              "recipe",
+              "article"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelId": {
+            "description": "The identifier of the channel, as `list_channels` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/$defs/ProductInput",
+            "description": "The product sold on the channel."
+          },
+          "vatRate": {
+            "description": "Its VAT rate of its own in percent, 0 or more and below 100, as a decimal text such as `10`; an empty text makes it take the default VAT rate of the channel again.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelId",
+          "product",
+          "vatRate"
+        ],
+        "type": "object"
+      },
+      "name": "change_product_vat_rate",
+      "title": "Change the VAT rate of a product on a channel"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Change a recipe"
       },
       "description": "Changes the fields given of a recipe: its name, its yield given whole with `yieldNoun` (a recipe nested in others keeps the dimension of its yield), its category (`categoryId`, null takes it out of its category), its icon. Answers the recipe as `read_recipe` reads it, without its cost. Kept in the change journal with your name.",
@@ -818,6 +1157,72 @@
       },
       "name": "change_recipe",
       "title": "Change a recipe"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change the selling price on a channel"
+      },
+      "description": "Changes the selling price including tax of a product on a channel it is sold on. Its margin there follows: `read_full_cost` or `read_products_of_channel` reads it. Answers the sale. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "ProductInput": {
+            "additionalProperties": false,
+            "description": "A product: a recipe, or an article resold as it is.",
+            "properties": {
+              "id": {
+                "description": "The identifier of the recipe or of the article, as a tool gave it.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/ProductKind"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "ProductKind": {
+            "description": "What a product is: a recipe, or an article resold as it is.",
+            "enum": [
+              "recipe",
+              "article"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelId": {
+            "description": "The identifier of the channel, as `list_channels` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "price": {
+            "description": "Its selling price in euros including tax, above zero, as a decimal text such as `6,60`.",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/$defs/ProductInput",
+            "description": "The product sold on the channel."
+          }
+        },
+        "required": [
+          "channelId",
+          "product",
+          "price"
+        ],
+        "type": "object"
+      },
+      "name": "change_selling_price",
+      "title": "Change the selling price on a channel"
     },
     {
       "annotations": {
@@ -1023,6 +1428,37 @@
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Change the venue"
+      },
+      "description": "Changes the fields given of the venue: its name (never emptied), its time zone by its IANA name, whether it is subject to VAT. Answers the venue as `read_venue` gives it in `venue`. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Its name, such as `Pâtisserie exemple`, one line; a name once given is never emptied.",
+            "type": "string"
+          },
+          "subjectToVat": {
+            "description": "Whether it is subject to VAT.",
+            "type": "boolean"
+          },
+          "timeZone": {
+            "description": "The IANA name of its time zone, such as `Europe/Paris`.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "change_venue",
+      "title": "Change the venue"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Choose the preferred offer"
       },
       "description": "Makes one offer of an article its preferred one, which its unit price is read from. For an article with variants, the offer becomes the preferred one of its variant, and the preferred one of the article only when its variant is the variant for the article (`choose_variant_for_article` makes it so). Answers the offers of the article. Kept in the change journal with your name.",
@@ -1108,6 +1544,41 @@
       },
       "name": "correct_purchase_price",
       "title": "Correct a purchase price"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Create an appliance"
+      },
+      "description": "Creates an appliance of the venue with its rated power in kilowatts and its utilisation in percent, 100 % when left out; every step that holds its name without an appliance, whatever its accents and case, uses it from then on, in the same write. Answers the appliance. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Its name, such as `Four ventilé`, unique among the appliances whatever the case of its letters.",
+            "type": "string"
+          },
+          "power": {
+            "description": "Its rated power in kilowatts, above zero, as a decimal text such as `3,5`.",
+            "type": "string"
+          },
+          "utilisation": {
+            "description": "Its utilisation in percent, above zero and 100 at most, as a decimal text such as `60`; left out for 100 %.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "power"
+        ],
+        "type": "object"
+      },
+      "name": "create_appliance",
+      "title": "Create an appliance"
     },
     {
       "annotations": {
@@ -1245,6 +1716,82 @@
       },
       "name": "create_category",
       "title": "Create a category of recipes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Create a channel"
+      },
+      "description": "Creates a channel the venue sells on, by its name, after every channel there is; its settings are given afterwards with `change_channel`. Answers the channel. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Its name, such as `Commande`, unique among the channels whatever the case of its letters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "create_channel",
+      "title": "Create a channel"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Create a fixed charge"
+      },
+      "description": "Creates a fixed charge of the venue with its first amount, in euros excluding tax for a month or a year (`period`) from a day. Answers the fixed charges as `read_fixed_charges` gives them, without `exact`. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "ChargePeriod": {
+            "description": "What an amount of a fixed charge is typed for: a month or a year.",
+            "enum": [
+              "month",
+              "year"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Its first amount in euros, excluding tax, zero or more, as a decimal text such as `680,00`.",
+            "type": "string"
+          },
+          "date": {
+            "description": "The day the amount counts from, `2026-12-01` for example, or as typed in French.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name, such as `Loyer`, unique among the fixed charges whatever the case of its letters.",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/$defs/ChargePeriod"
+          }
+        },
+        "required": [
+          "name",
+          "amount",
+          "period",
+          "date"
+        ],
+        "type": "object"
+      },
+      "name": "create_fixed_charge",
+      "title": "Create a fixed charge"
     },
     {
       "annotations": {
@@ -1424,6 +1971,38 @@
       },
       "name": "create_variants",
       "title": "Create the variants of an article"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Link a name without an appliance"
+      },
+      "description": "Links a name that steps hold without an appliance, whatever its accents and case, to an appliance of the venue (`applianceId`): every step of that name uses the appliance from then on, its energy counted. Answers the appliance by its name and the steps linked, each with its recipe and its number. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "applianceId": {
+            "description": "The identifier of the appliance, as `read_appliances` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name as the steps hold it, as `read_appliances` gave it in `namesWithoutAnAppliance`, whatever its accents and case.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "applianceId"
+        ],
+        "type": "object"
+      },
+      "name": "link_name_to_appliance",
+      "title": "Link a name without an appliance"
     },
     {
       "annotations": {
@@ -1809,6 +2388,201 @@
       },
       "name": "read_venue",
       "title": "The venue and its settings"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Sell a product on a channel"
+      },
+      "description": "Sells a product, a recipe or an article resold as it is, counted in pieces, on a channel it is not sold on yet: its selling price including tax, its VAT rate of its own if it has one, else the default of the channel, and its packaging, all in one write. Answers the sale. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$defs": {
+          "PackagingInput": {
+            "additionalProperties": false,
+            "description": "An article given as packaging of a product, and the quantity of it a piece takes.",
+            "properties": {
+              "articleId": {
+                "description": "The identifier of an article of the type `packaging`, as a tool gave it.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "quantityPerPiece": {
+                "description": "The quantity of it a piece takes, in the unit the article is counted in, above zero, as a decimal text such as `1`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "articleId",
+              "quantityPerPiece"
+            ],
+            "type": "object"
+          },
+          "ProductInput": {
+            "additionalProperties": false,
+            "description": "A product: a recipe, or an article resold as it is.",
+            "properties": {
+              "id": {
+                "description": "The identifier of the recipe or of the article, as a tool gave it.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/$defs/ProductKind"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          "ProductKind": {
+            "description": "What a product is: a recipe, or an article resold as it is.",
+            "enum": [
+              "recipe",
+              "article"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelId": {
+            "description": "The identifier of the channel, as `list_channels` gave it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "packaging": {
+            "description": "Its packaging, in its order; left out when it has none.",
+            "items": {
+              "$ref": "#/$defs/PackagingInput"
+            },
+            "type": "array"
+          },
+          "price": {
+            "description": "Its selling price in euros including tax, above zero, as a decimal text such as `6,60`.",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/$defs/ProductInput",
+            "description": "The product, counted in pieces, not yet sold on the channel."
+          },
+          "vatRate": {
+            "description": "Its VAT rate of its own in percent, 0 or more and below 100, as a decimal text such as `10`; left out, it takes the default VAT rate of the channel.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelId",
+          "product",
+          "price"
+        ],
+        "type": "object"
+      },
+      "name": "sell_product",
+      "title": "Sell a product on a channel"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set the price of the kWh from a day"
+      },
+      "description": "Sets the price of the kWh in euros, excluding tax, from a day, the days before keeping theirs: a new value in its history, one per day. Answers the price of the kWh as `read_venue` gives it in `kwhPrice`, without `exact`. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "The amount in euros, excluding tax, above zero, as a decimal text such as `21,00`.",
+            "type": "string"
+          },
+          "date": {
+            "description": "The day it applies from, `2026-12-01` for example, or as typed in French (`1er déc. 2026`); one value per day.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "name": "set_kwh_price",
+      "title": "Set the price of the kWh from a day"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set the production hours from a day"
+      },
+      "description": "Sets the production hours of the workshop from a day, the days before keeping theirs: the hours a week and the weeks worked a year, a new value in their history, one per day. The hourly cost of the workshop is the fixed charges of a month over the production hours of a month. Answers the settings of the work as `read_venue` gives them in `workSettings`, without `exact`. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "description": "The day they apply from, `2026-12-01` for example, or as typed in French; one value per day.",
+            "type": "string"
+          },
+          "hoursPerWeek": {
+            "description": "The hours worked in the workshop a week, above zero and 168 at most, as a decimal text such as `37,5`.",
+            "type": "string"
+          },
+          "weeksPerYear": {
+            "description": "The weeks worked a year, a whole number from 1 to 52, as a text such as `46`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "hoursPerWeek",
+          "weeksPerYear"
+        ],
+        "type": "object"
+      },
+      "name": "set_production_hours",
+      "title": "Set the production hours from a day"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Set the target hourly rate from a day"
+      },
+      "description": "Sets the target hourly rate, what an hour of work is paid in euros, from a day, the days before keeping theirs: a new value in its history, one per day. Labour counts the working time of the steps at the rate of the day. Answers the settings of the work as `read_venue` gives them in `workSettings`, without `exact`. Kept in the change journal with your name.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "The amount in euros, excluding tax, above zero, as a decimal text such as `21,00`.",
+            "type": "string"
+          },
+          "date": {
+            "description": "The day it applies from, `2026-12-01` for example, or as typed in French (`1er déc. 2026`); one value per day.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "name": "set_target_hourly_rate",
+      "title": "Set the target hourly rate from a day"
     }
   ]
 }

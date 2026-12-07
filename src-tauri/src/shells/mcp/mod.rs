@@ -10,6 +10,7 @@ pub mod answers;
 pub mod calls;
 pub mod opening;
 mod profitability;
+mod profitability_writes;
 mod purchasing;
 mod recipes;
 pub mod server;

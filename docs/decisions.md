@@ -1480,6 +1480,18 @@ The reading tools of M2 of the local MCP server. Bram can reverse each. Nothing 
 - A development build of `comptoir-mcp` takes `COMPTOIR_MCP_DAY`, the day its clock starts at noon of at the venue, as the journeys' shell takes `--day`, so that the contract test drives the real binary on the example data's today; a release ignores it, as it ignores `COMPTOIR_MCP_SCHEMA_CHECK_MILLISECONDS`.
 - The instructions of the server name the settings of the venue, the channels and the margins among what Comptoir holds.
 
+### Claude's calls, 2026-12-07, for CPT-14.11
+
+The writing tools of M2 of the local MCP server. Bram can reverse each. Nothing of it shows on a screen.
+
+- Sixteen tools, those the scope names, each the operation of the command of the same name: `change_venue`, `set_target_hourly_rate`, `set_production_hours`, `set_kwh_price`, `create_fixed_charge`, `add_fixed_charge_amount`, `create_appliance`, `change_appliance`, `link_name_to_appliance`, `create_channel`, `change_channel`, `sell_product`, `change_selling_price`, `change_product_vat_rate`, `add_packaging` and `change_packaging_quantity` (`src-tauri/src/shells/mcp/profitability_writes.rs`). The corrections of a dated value and the renames of a fixed charge and of an appliance are not in the scope and are left to a later ticket.
+- `destructiveHint`: false for a tool that creates or adds (a dated value set from a day is a new value of its history, refused on a day that has one, never replacing it; an appliance created links the steps of its name, as its creation does in the window), true for one that changes an existing object, `link_name_to_appliance` among them since it changes steps.
+- The packaging of a product is added (`add_packaging`) and its quantity changed (`change_packaging_quantity`); `choose_packaging` of the window is not a tool, since it takes the other packaging off (Q-209, removals are M3). Emptying a setting of a channel or the VAT rate of its own of a product is a change of a field, as `change_supplier` empties a note, not a removal.
+- A write answers what the command answers, its figures written by the core without `exact`: the tool that reads them exactly (`read_venue`, `read_fixed_charges`, `read_full_cost`) is called after it, so that a write keeps one read.
+- `sell_product` takes the VAT rate of its own and the packaging as optional, left out for the default of the channel and for none, where the command takes them as an empty text and an empty list.
+- `ChargePeriod` and `ProductKind` of the contract derive `JsonSchema`, as `ArticleType` does, so that the input schema of a tool says their values; their TypeScript is unchanged.
+- The tests of the tools of M2 share their example folder, the station's contexts and the binary on the set's today (`tests/mcp_example_support`).
+
 ### Claude's calls, 2026-12-06, for CPT-14.14
 
 The drinks. Bram can reverse each. Where the screen differs from its mockups, the gaps are in the registry (`tickets/14-full-cost-margins/gaps.md`, G-14.14-1 to G-14.14-9), not decided here.
