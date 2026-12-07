@@ -127,7 +127,7 @@ async fn cpt_25_15_ac1_tarte_answers_the_recipe_the_category_and_the_article_gro
                 vec![
                     (
                         "Tartelette citron meringuée".to_string(),
-                        json!("au moins 0,77\u{a0}€ / pièce")
+                        json!("0,80\u{a0}€ / pièce")
                     ),
                     (
                         "Tartes et flans".to_string(),

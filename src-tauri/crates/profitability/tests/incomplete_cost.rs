@@ -316,20 +316,21 @@ fn cpt_08_2_ac4_misses_nothing_in_a_recipe_whose_every_component_has_a_price_at_
 }
 
 #[test]
-fn cpt_08_2_ac1_and_ac4_in_the_example_data_misses_the_citron_vert_without_an_offer_in_the_tart_alone_and_nothing_in_any_other_recipe()
+fn cpt_08_2_ac1_and_ac4_in_the_example_data_misses_the_puree_de_framboise_without_an_offer_in_the_entremets_alone_and_nothing_in_any_other_recipe()
  {
+    // Since CPT-14.9 the citron vert has an offer: the entremets has taken the role of the tart.
     let set = example_set_to_cost(None);
     let data = example_data();
-    let tart = data
+    let entremets = data
         .recipes
         .iter()
-        .find(|recipe| recipe.name == "Tartelette citron meringuée")
-        .unwrap_or_else(|| panic!("The example data set has no Tartelette citron meringuée."));
-    let lime = data
+        .find(|recipe| recipe.name == "Entremets framboise pistache")
+        .unwrap_or_else(|| panic!("The example data set has no Entremets framboise pistache."));
+    let puree = data
         .articles
         .iter()
-        .find(|article| article.name == "Citron vert")
-        .unwrap_or_else(|| panic!("The example data set has no Citron vert."));
+        .find(|article| article.name == "Purée de framboise")
+        .unwrap_or_else(|| panic!("The example data set has no Purée de framboise."));
 
     let costs =
         material_costs_of(&set.recipes, &set.articles).unwrap_or_else(|fault| panic!("{fault}"));
@@ -343,19 +344,19 @@ fn cpt_08_2_ac1_and_ac4_in_the_example_data_misses_the_citron_vert_without_an_of
             .iter()
             .map(|cost| cost.recipe_id)
             .collect::<Vec<_>>(),
-        [RecipeId::from(tart.id)]
+        [RecipeId::from(entremets.id)]
     );
     assert_eq!(
         incomplete[0].missing,
         [MissingItem {
             article: NamedToCost {
-                id: ArticleId::from(lime.id),
-                name: lime.name.to_string()
+                id: ArticleId::from(puree.id),
+                name: puree.name.to_string()
             },
             reason: MissingItemReason::NoOffer,
             paths: vec![vec![NamedToCost {
-                id: RecipeId::from(tart.id),
-                name: tart.name.to_string()
+                id: RecipeId::from(entremets.id),
+                name: entremets.name.to_string()
             }]],
         }]
     );

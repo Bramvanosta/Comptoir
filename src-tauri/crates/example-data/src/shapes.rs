@@ -200,6 +200,132 @@ pub struct ExampleRecipe {
     pub steps: Vec<ExampleStep>,
 }
 
+/// The period of an amount of a fixed charge: the keys of the charge periods of Profitability.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ExampleChargePeriod {
+    Month,
+    Year,
+}
+
+impl ExampleChargePeriod {
+    /// The key Profitability gives the period: `month` or `year`.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Month => "month",
+            Self::Year => "year",
+        }
+    }
+}
+
+/// An amount of a fixed charge, excluding tax, from the day it applies.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleFixedChargeAmount {
+    pub id: Uuid,
+    pub date: CalendarDay,
+    pub amount: Amount,
+    pub period: ExampleChargePeriod,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleFixedCharge {
+    pub id: Uuid,
+    pub name: &'static str,
+    /// In the order of their days: the first is the one the charge is created with.
+    pub amounts: Vec<ExampleFixedChargeAmount>,
+}
+
+/// The target hourly rate from a day, excluding tax.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleTargetHourlyRate {
+    pub id: Uuid,
+    pub date: CalendarDay,
+    pub amount: Amount,
+}
+
+/// The production hours from a day: the hours per week and the weeks worked per year.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleProductionHours {
+    pub id: Uuid,
+    pub date: CalendarDay,
+    pub hours_per_week: Ratio,
+    pub weeks_per_year: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleAppliance {
+    pub id: Uuid,
+    pub name: &'static str,
+    /// The rated power, in kW.
+    pub power: Ratio,
+    /// The utilisation, in percent: 60 for 60 %.
+    pub utilisation: Ratio,
+}
+
+/// The price of a kWh from a day, excluding tax.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleKwhPrice {
+    pub id: Uuid,
+    pub date: CalendarDay,
+    pub amount: Amount,
+}
+
+/// A channel and its settings, each none until it is typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleChannel {
+    pub id: Uuid,
+    pub name: &'static str,
+    /// In percent: 5,5 for 5,5 %.
+    pub default_vat_rate: Option<Ratio>,
+    /// Excluding tax.
+    pub flat_amount_per_piece: Option<Amount>,
+    /// In percent: 35 for 35 %.
+    pub target_margin_rate: Option<Ratio>,
+}
+
+/// What is sold on a channel: a recipe whose yield is in pieces, or an article resold as it is.
+/// Its kind is the key of the kinds of product of Profitability.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ExampleProduct {
+    Recipe(Uuid),
+    Article(Uuid),
+}
+
+impl ExampleProduct {
+    /// The key Profitability gives the kind of the product: `recipe` or `article`.
+    pub fn kind(self) -> &'static str {
+        match self {
+            Self::Recipe(_) => "recipe",
+            Self::Article(_) => "article",
+        }
+    }
+
+    /// The identifier of the recipe or of the article.
+    pub fn id(self) -> Uuid {
+        match self {
+            Self::Recipe(id) | Self::Article(id) => id,
+        }
+    }
+}
+
+/// An article of the type packaging and the quantity of it a piece sold takes, in its unit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExamplePackaging {
+    pub id: Uuid,
+    pub article_id: Uuid,
+    pub quantity_per_piece: Ratio,
+}
+
+/// A product sold on a channel at a price including tax, at the VAT rate of the channel, with its
+/// packaging there in its order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExampleSale {
+    pub id: Uuid,
+    pub channel_id: Uuid,
+    pub product: ExampleProduct,
+    pub price: Amount,
+    pub packaging: Vec<ExamplePackaging>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExampleData {
     pub venue: ExampleVenue,
@@ -213,4 +339,13 @@ pub struct ExampleData {
     pub categories: Vec<ExampleCategory>,
     /// A recipe comes after every recipe it holds.
     pub recipes: Vec<ExampleRecipe>,
+    pub fixed_charges: Vec<ExampleFixedCharge>,
+    pub target_hourly_rates: Vec<ExampleTargetHourlyRate>,
+    pub production_hours: Vec<ExampleProductionHours>,
+    /// Written before the recipes, whose steps name them.
+    pub appliances: Vec<ExampleAppliance>,
+    pub kwh_prices: Vec<ExampleKwhPrice>,
+    /// In the order they are created, which is the order they are read in.
+    pub channels: Vec<ExampleChannel>,
+    pub sales: Vec<ExampleSale>,
 }

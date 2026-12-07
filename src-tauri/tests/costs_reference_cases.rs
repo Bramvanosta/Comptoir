@@ -158,9 +158,12 @@ fn cpt_08_5_ac4_reads_each_reference_case_through_purchasing_and_recipes_its_lin
 }
 
 #[test]
-fn cpt_08_5_ac4_misses_the_citron_vert_without_an_offer_in_the_tart_that_holds_it_alone() {
+fn cpt_08_5_ac4_and_cpt_14_9_ac4_misses_the_puree_de_framboise_without_an_offer_in_the_entremets_that_holds_it_alone()
+ {
+    // Since CPT-14.9 the citron vert has an offer and the tart is complete: the entremets, with
+    // its purée de framboise without an offer, is the recipe whose cost is incomplete.
     let costs = costs_of_the_set();
-    let tart = "Tartelette citron meringuée";
+    let entremets = "Entremets framboise pistache";
 
     let incomplete: Vec<(RecipeId, Vec<MissingItem>)> = costs
         .iter()
@@ -168,20 +171,20 @@ fn cpt_08_5_ac4_misses_the_citron_vert_without_an_offer_in_the_tart_that_holds_i
         .map(|cost| (cost.recipe_id, cost.missing.clone()))
         .collect();
 
-    let tart_id = RecipeId::from(id_of_example(tart));
+    let entremets_id = RecipeId::from(id_of_example(entremets));
     assert_eq!(
         incomplete,
         vec![(
-            tart_id,
+            entremets_id,
             vec![MissingItem {
                 article: NamedToCost {
-                    id: id_of_example("Citron vert").into(),
-                    name: "Citron vert".to_string(),
+                    id: id_of_example("Purée de framboise").into(),
+                    name: "Purée de framboise".to_string(),
                 },
                 reason: MissingItemReason::NoOffer,
                 paths: vec![vec![NamedToCost {
-                    id: tart_id,
-                    name: tart.to_string(),
+                    id: entremets_id,
+                    name: entremets.to_string(),
                 }]],
             }]
         )]
