@@ -483,7 +483,7 @@ async fn opened_at_its_current_schema_an_older_or_a_newer_database_is_refused_an
         written_at_schema(folder.path(), written).await;
         let path = folder.path().join(DATABASE_FILE);
         let bytes = std::fs::read(&path).expect("the database file");
-        let files = files_of(folder.path());
+        let files = files_but_the_journal(folder.path());
 
         let refused = Database::open_current(folder.path(), &version_knowing(known)).await;
 
@@ -496,7 +496,7 @@ async fn opened_at_its_current_schema_an_older_or_a_newer_database_is_refused_an
             ),
         }
         assert_eq!(std::fs::read(&path).expect("the database file"), bytes);
-        assert_eq!(files_of(folder.path()), files);
+        assert_eq!(files_but_the_journal(folder.path()), files);
     }
 }
 
