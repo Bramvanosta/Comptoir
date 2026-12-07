@@ -134,15 +134,31 @@ pub(crate) fn channel_costs_with(
             }),
         }
     }
+    Ok(with_the_flat_amount(parts, missing, channel))
+}
+
+/// The costs of the channel for one piece of a product sold there without packaging: its flat
+/// amount alone, none until it is typed.
+pub(crate) fn channel_costs_without_packaging(channel: &Channel) -> ChannelCosts {
+    with_the_flat_amount(Vec::new(), Vec::new(), channel)
+}
+
+/// The costs of the packaging given, then the flat amount of the channel when one is typed, and
+/// their sum.
+fn with_the_flat_amount(
+    mut parts: Vec<ChannelCostPart>,
+    missing: Vec<MissingPackaging>,
+    channel: &Channel,
+) -> ChannelCosts {
     if let Some(amount) = channel.flat_amount_per_piece() {
         parts.push(ChannelCostPart::FlatAmount(amount.clone()));
     }
     let total = parts
         .iter()
         .fold(Amount::zero(), |sum, part| sum.plus(part.cost()));
-    Ok(ChannelCosts {
+    ChannelCosts {
         parts,
         total,
         missing,
-    })
+    }
 }

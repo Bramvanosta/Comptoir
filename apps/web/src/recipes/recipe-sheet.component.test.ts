@@ -184,7 +184,7 @@ function answerTheSheet(page: Page, sheet: ShownRecipeSheet): void {
         ],
       },
       purchasing: { articlesShown: "0", suppliersShown: "0" },
-      profitability: { appliancesShown: "0" },
+      profitability: { channelsShown: "0", appliancesShown: "0" },
     },
   });
 }

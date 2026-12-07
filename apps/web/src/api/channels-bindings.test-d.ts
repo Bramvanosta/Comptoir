@@ -3,9 +3,14 @@ import type {
   ChannelChange,
   ChannelsNamed,
   ErrorDto,
+  PackagingChoice,
+  ProductProposals,
   SaleCreation,
   ShownChannel,
+  ShownChannels,
   ShownSale,
+  Sidebar,
+  VatRateChoice,
   commands,
 } from "./bindings.ts";
 
@@ -27,7 +32,7 @@ type Failure<Command extends (...args: never[]) => Promise<unknown>> = Extract<
 
 describe("the commands of the channels and of the sales", () => {
   it("CPT-13.8 AC4: a channel answers its settings written and as typed, null until typed", () => {
-    expectTypeOf<Answer<typeof commands.listChannels>>().toEqualTypeOf<ShownChannel[]>();
+    expectTypeOf<Answer<typeof commands.listChannels>>().toEqualTypeOf<ShownChannels>();
     expectTypeOf<Answer<typeof commands.readChannel>>().toEqualTypeOf<ShownChannel>();
     expectTypeOf<Answer<typeof commands.createChannel>>().toEqualTypeOf<ShownChannel>();
     expectTypeOf<Answer<typeof commands.changeChannel>>().toEqualTypeOf<ShownChannel>();
@@ -88,5 +93,35 @@ describe("the commands of the channels and of the sales", () => {
     }
     expectTypeOf<ChannelsNamed["channels"][number]>().toEqualTypeOf<{ id: string; name: string }>();
     expectTypeOf<ChannelsNamed["channelsShown"]>().toEqualTypeOf<string>();
+  });
+
+  it("CPT-13.11 AC1: the channels come with their count written, and the sidebar counts them", () => {
+    expectTypeOf<ShownChannels["channels"]>().toEqualTypeOf<ShownChannel[]>();
+    expectTypeOf<ShownChannels["countShown"]>().toEqualTypeOf<string>();
+    expectTypeOf<Sidebar["profitability"]["channelsShown"]>().toEqualTypeOf<string>();
+  });
+
+  it("CPT-13.11 AC2: the products to sell are searched on a channel with the labour switch", () => {
+    type Sent = Parameters<typeof commands.listProductsToSell>;
+    expectTypeOf<Sent[0]>().toEqualTypeOf<string>();
+    expectTypeOf<Sent[1]>().toEqualTypeOf<string>();
+    expectTypeOf<Sent[2]>().toEqualTypeOf<"included" | "left_out">();
+    expectTypeOf<Answer<typeof commands.listProductsToSell>>().toEqualTypeOf<ProductProposals>();
+    type Proposal = ProductProposals["proposals"][number];
+    expectTypeOf<Proposal["product"]["kind"]>().toEqualTypeOf<"recipe" | "article">();
+    expectTypeOf<Proposal["subtitleShown"]>().toEqualTypeOf<string>();
+    expectTypeOf<Proposal["fullCostShown"]>().toEqualTypeOf<string>();
+    expectTypeOf<Proposal["fullCostDetailShown"]>().toEqualTypeOf<string>();
+    expectTypeOf<Proposal["categoryId"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<Failure<typeof commands.listProductsToSell>>().toEqualTypeOf<ErrorDto>();
+  });
+
+  it("CPT-13.11 AC3 and AC4: the choices of VAT and of packaging of a product on a channel", () => {
+    expectTypeOf<Answer<typeof commands.listVatRateChoices>>().toEqualTypeOf<VatRateChoice[]>();
+    expectTypeOf<VatRateChoice["vatRate"]>().toEqualTypeOf<string>();
+    expectTypeOf<VatRateChoice["isTheChannels"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<Answer<typeof commands.listPackagingChoices>>().toEqualTypeOf<PackagingChoice[]>();
+    expectTypeOf<PackagingChoice["articleId"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<PackagingChoice["unitPriceShown"]>().toEqualTypeOf<string | null>();
   });
 });

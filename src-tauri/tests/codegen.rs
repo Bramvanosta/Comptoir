@@ -248,7 +248,7 @@ fn cpt_11_10_the_bindings_carry_the_costs_of_the_steps_the_energy_of_an_applianc
         "__TAURI_INVOKE(\"read_appliances_page\", undefined, options)",
         "export type ApplianceEnergyCheck = {\n\tpower: string,\n\tutilisation: string,\n\ttime: string,\n};",
         "export type StepCostsOnItsPage = {\n\tsteps: StepCostOnItsPage[],\n\theading: string,\n\ttimes: ShownTimeOfTheSteps[],\n};",
-        "export type ProfitabilityInTheSidebar = {\n\tappliancesShown: string,\n};",
+        "export type ProfitabilityInTheSidebar = {\n\tchannelsShown: string,\n\tappliancesShown: string,\n};",
     ] {
         assert!(
             bindings.contains(carried),
@@ -310,6 +310,35 @@ fn cpt_13_8_ac4_the_bindings_carry_the_commands_of_the_channels_and_the_sales_wi
         "{ kind: \"article_is_packaging\"; message: string }",
         "\"channel\"",
         "\"salePackaging\"",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}
+
+/// CPT-13.11 AC1 to AC4: the bindings carry the channels with their count, the count of the
+/// channels in the sidebar, and the reads of the screen Canaux with the keys of their arguments and
+/// the shapes they answer.
+#[test]
+fn cpt_13_11_the_bindings_carry_the_count_of_the_channels_and_the_reads_of_the_screen_canaux() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "typedError<ShownChannels, ErrorDto>(__TAURI_INVOKE(\"list_channels\", undefined, options))",
+        "export type ShownChannels = {\n\tchannels: ShownChannel[],\n\tcountShown: string,\n};",
+        "\tchannelsShown: string,",
+        "typedError<ProductProposals, ErrorDto>(__TAURI_INVOKE(\"list_products_to_sell\", { channelId, search, labour }, options))",
+        "typedError<VatRateChoice[], ErrorDto>(__TAURI_INVOKE(\"list_vat_rate_choices\", { channelId, product }, options))",
+        "typedError<PackagingChoice[], ErrorDto>(__TAURI_INVOKE(\"list_packaging_choices\", { channelId, product }, options))",
+        "export type ProductProposals = {\n\tproposals: ProductProposal[],\n\tproposalsShown: string,\n};",
+        "export type ProductProposal = {\n\tproduct: SoldProduct,\n\tname: string,\n\ticon: string,\n\tcategoryId: string | null,\n\tsubtitleShown: string,\n\tlabour: Labour,\n\tfullCostShown: string,\n\tfullCostDetailShown: string,\n\tisIncomplete: boolean,\n\tmissing: ShownMissing[],\n};",
+        "export type VatRateChoice = {\n\tlabelShown: string,\n\tvatRate: string,\n\tisTheChannels: boolean,\n\tisChosen: boolean,\n};",
+        "export type PackagingChoice = {\n\tarticleId: string | null,\n\tname: string,\n\ticon: string | null,\n\tunitPriceShown: string | null,\n\tisChosen: boolean,\n};",
     ] {
         assert!(
             bindings.contains(carried),

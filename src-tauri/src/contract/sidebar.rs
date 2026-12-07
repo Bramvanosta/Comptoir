@@ -35,9 +35,11 @@ pub struct PurchasingInTheSidebar {
     pub suppliers_shown: String,
 }
 
-/// Under Rentabilité: the number of the appliances of the venue, written (`4`).
+/// Under Rentabilité: the number of the channels and of the appliances of the venue, each written
+/// (`4`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfitabilityInTheSidebar {
+    pub channels_shown: String,
     pub appliances_shown: String,
 }

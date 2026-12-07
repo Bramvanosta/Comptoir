@@ -21,6 +21,7 @@ mod menus;
 mod offers;
 mod old_prices;
 mod photo_reading;
+mod products_to_sell;
 mod purchase_prices;
 mod quantity;
 mod reading;
@@ -60,8 +61,8 @@ pub use categories::{
 };
 pub use channels::{
     ChannelChange, ChannelCreation, ChannelsNamed, PackagingQuantityChange, ProductKind,
-    ProductVatRateChange, SaleCreation, SellingPriceChange, ShownChannel, ShownPackaging,
-    ShownSale, SoldProduct, TypedPackaging,
+    ProductVatRateChange, SaleCreation, SellingPriceChange, ShownChannel, ShownChannels,
+    ShownPackaging, ShownSale, SoldProduct, TypedPackaging,
 };
 pub use component_proposals::{
     ComponentProposal, ComponentProposals, IngredientProposal, RecipeProposal,
@@ -94,6 +95,7 @@ pub use offers::{
 };
 pub use old_prices::OldPriceSetting;
 pub use photo_reading::{FailureShown, PhotoGiven, PhotoReading, ReadingFailureKind, ReadingPhoto};
+pub use products_to_sell::{PackagingChoice, ProductProposal, ProductProposals, VatRateChoice};
 pub use purchase_prices::{
     DateAlreadyPriced, MarkOfTheAxis, OfferPurchasePrices, PriceChange, PriceStanding,
     PurchasePrice, PurchasePriceAddition, PurchasePriceCorrection, ShownPurchasePrice,

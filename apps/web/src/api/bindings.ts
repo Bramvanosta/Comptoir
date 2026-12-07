@@ -322,8 +322,8 @@ export const commands = {
 	correctKwhPrice: (id: string, correction: KwhPriceCorrection, options?: InvokeOptions) => typedError<ShownKwhPrice, ErrorDto>(__TAURI_INVOKE("correct_kwh_price", { id, correction }, options)),
 	/**  Removes a dated price of the kWh. */
 	removeKwhPrice: (id: string, options?: InvokeOptions) => typedError<ShownKwhPrice, ErrorDto>(__TAURI_INVOKE("remove_kwh_price", { id }, options)),
-	/**  Every channel, in the order they were created. */
-	listChannels: (options?: InvokeOptions) => typedError<ShownChannel[], ErrorDto>(__TAURI_INVOKE("list_channels", undefined, options)),
+	/**  Every channel, in the order they were created, and their count written. */
+	listChannels: (options?: InvokeOptions) => typedError<ShownChannels, ErrorDto>(__TAURI_INVOKE("list_channels", undefined, options)),
 	/**  The channel that has the identifier. */
 	readChannel: (id: string, options?: InvokeOptions) => typedError<ShownChannel, ErrorDto>(__TAURI_INVOKE("read_channel", { id }, options)),
 	/**  Creates a channel by its name. */
@@ -344,6 +344,15 @@ export const commands = {
 	changePackagingQuantity: (channelId: string, product: SoldProduct, articleId: string, change: PackagingQuantityChange, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("change_packaging_quantity", { channelId, product, articleId, change }, options)),
 	/**  Removes the packaging of an article of a product on a channel. */
 	removePackaging: (channelId: string, product: SoldProduct, articleId: string, options?: InvokeOptions) => typedError<ShownSale, ErrorDto>(__TAURI_INVOKE("remove_packaging", { channelId, product, articleId }, options)),
+	/**
+	 *  The products a channel may still sell whose name holds the search, with labour or without
+	 *  it.
+	 */
+	listProductsToSell: (channelId: string, search: string, labour: Labour, options?: InvokeOptions) => typedError<ProductProposals, ErrorDto>(__TAURI_INVOKE("list_products_to_sell", { channelId, search, labour }, options)),
+	/**  The choices of VAT of a product on a channel. */
+	listVatRateChoices: (channelId: string, product: SoldProduct, options?: InvokeOptions) => typedError<VatRateChoice[], ErrorDto>(__TAURI_INVOKE("list_vat_rate_choices", { channelId, product }, options)),
+	/**  The choices of packaging of a product on a channel. */
+	listPackagingChoices: (channelId: string, product: SoldProduct, options?: InvokeOptions) => typedError<PackagingChoice[], ErrorDto>(__TAURI_INVOKE("list_packaging_choices", { channelId, product }, options)),
 };
 
 /* Types */
@@ -1762,6 +1771,20 @@ export type OldPriceSetting = {
 /**  The word of an article whose pack does not convert to its unit. */
 export type PackDoesNotConvert = "pack_does_not_convert";
 
+/**
+ *  A choice of the pop-up of packaging of a product on a channel: an article of the type packaging,
+ *  by its identifier, its name, the key of its icon and its unit price today at the venue written
+ *  (`0,28 € la pièce`, `sans prix`); or none, `aucun`, with no identifier, icon nor price. Whether
+ *  the product is packed in it there now, `aucun` for a product without packaging.
+ */
+export type PackagingChoice = {
+	articleId: string | null,
+	name: string,
+	icon: string | null,
+	unitPriceShown: string | null,
+	isChosen: boolean,
+};
+
 /**  What changes the quantity per piece of a packaging of a product on a channel, as typed. */
 export type PackagingQuantityChange = {
 	quantityPerPiece: string,
@@ -1816,6 +1839,37 @@ export type PricedLineOnItsPage = {
 export type ProductKind = "recipe" | "article";
 
 /**
+ *  A product a channel may sell and does not sell yet, as the search under its table proposes it:
+ *  the product, its name, the key of its icon, its category, `null` for an article or a recipe in
+ *  none, its subtitle (`Revendu tel quel, 1,10 € la pièce`, `Recette, Tartes et flans`), and the
+ *  full cost one piece would have on the channel, sold without packaging, with labour or without
+ *  it as asked: written (`1,10 €`, `au moins 3,70 €`), what it is made of
+ *  (`son prix d'achat, sans main d'oeuvre ni atelier`), whether it misses something, and what.
+ */
+export type ProductProposal = {
+	product: SoldProduct,
+	name: string,
+	icon: string,
+	categoryId: string | null,
+	subtitleShown: string,
+	labour: Labour,
+	fullCostShown: string,
+	fullCostDetailShown: string,
+	isIncomplete: boolean,
+	missing: ShownMissing[],
+};
+
+/**
+ *  The products a channel may still sell whose name holds the search: the recipes, then the
+ *  articles resold as they are, each kind in the order of French and twenty at most, and how many
+ *  there are as a polite status says them (`1 proposition`).
+ */
+export type ProductProposals = {
+	proposals: ProductProposal[],
+	proposalsShown: string,
+};
+
+/**
  *  What changes the VAT rate of its own of a product on a channel: the rate as typed, blank to
  *  take the default of the channel again.
  */
@@ -1823,8 +1877,12 @@ export type ProductVatRateChange = {
 	vatRate: string,
 };
 
-/**  Under Rentabilité: the number of the appliances of the venue, written (`4`). */
+/**
+ *  Under Rentabilité: the number of the channels and of the appliances of the venue, each written
+ *  (`4`).
+ */
 export type ProfitabilityInTheSidebar = {
+	channelsShown: string,
 	appliancesShown: string,
 };
 
@@ -2392,6 +2450,15 @@ export type ShownChannelOfAProduct = {
 	name: string,
 	targetShown: string | null,
 	margin: ShownMargin | null,
+};
+
+/**
+ *  Every channel, in the order they were created, and how many there are as the toolbar of Canaux
+ *  says it (`4 canaux de vente`, `1 canal de vente`).
+ */
+export type ShownChannels = {
+	channels: ShownChannel[],
+	countShown: string,
 };
 
 /**
@@ -3381,6 +3448,19 @@ export type VariantsCreation = {
 	name: string,
 	pieceWeight?: TypedQuantity,
 	litreWeight?: TypedQuantity,
+};
+
+/**
+ *  A choice of the pop-up of VAT of a product on a channel: as it is written
+ *  (`5,5 %, celle du canal`, `10 %`), the rate to send as typed to choose it (`10`, empty for the
+ *  rate of the channel, which removes the product's own), whether it is the channel's, and whether
+ *  the product has it now.
+ */
+export type VatRateChoice = {
+	labelShown: string,
+	vatRate: string,
+	isTheChannels: boolean,
+	isChosen: boolean,
 };
 
 /**

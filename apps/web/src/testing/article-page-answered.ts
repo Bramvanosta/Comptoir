@@ -35,7 +35,7 @@ export function answerTheSidebarOfPurchasing(
       venueName: null,
       recipes: { toCompleteShown: "0", categories: [] },
       purchasing,
-      profitability: { appliancesShown: "0" },
+      profitability: { channelsShown: "0", appliancesShown: "0" },
     },
   });
 }

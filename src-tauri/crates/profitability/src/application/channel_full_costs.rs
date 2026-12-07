@@ -2,7 +2,8 @@
 //! channel it is sold on, and of every product sold on one channel. The sales and the channels are
 //! read through their ports, the products sold and the articles of their packaging through the port
 //! of the products to sell, the recipes, the articles to cost and the settings of the venue through
-//! the ports of the full costs.
+//! the ports of the full costs. And the full cost the products not sold on a channel would have
+//! there, among those given (CPT-13.11).
 
 use comptoir_kernel::Refusal;
 
@@ -16,7 +17,9 @@ use super::sales::in_the_order_of_products;
 use super::work_setting_ports::WorkSettingReading;
 use crate::domain::RecipeId;
 use crate::domain::channel::{Channel, ChannelId, unknown_channel_message};
-use crate::domain::channel_full_cost::{ChannelFullCost, channel_full_costs_of};
+use crate::domain::channel_full_cost::{
+    ChannelFullCost, FullCostToSell, channel_full_costs_of, full_costs_to_sell_on,
+};
 use crate::domain::full_cost::full_costs_of;
 use crate::domain::material_cost::RecipeToCost;
 use crate::domain::sale::{ArticleToSell, Product, ProductToSell, Sale, SaleOutcome};
@@ -245,4 +248,70 @@ where
     });
     let costs = listed.into_iter().map(|(_, cost)| cost).collect();
     Ok(Ok((costs, sales, channels)))
+}
+
+/// What the full costs of the products to sell on a channel are read through: the ports of the
+/// full costs of the recipes, the channels, and the sales.
+pub struct FullCostsToSellPorts<'a, R, A, C, S, K, H, L> {
+    pub costs: FullCostPorts<'a, R, A, C, S, K>,
+    pub channels: &'a H,
+    pub sales: &'a L,
+}
+
+/// The products given that may be sold on the channel and are not sold there yet, each with the
+/// full cost one piece would have there today at the venue, sold without packaging, with and
+/// without labour and with what it misses, in the order given (CPT-13.11): a recipe whose yield is
+/// a number of pieces, or an article dosed in pieces that is not packaging (Q-1102). A channel none
+/// has is refused. Nothing more is read when none is left; neither the recipes nor the settings of
+/// the venue when no recipe is; otherwise every recipe and every article once, whatever their
+/// number.
+pub async fn read_full_costs_to_sell_on<R, A, C, S, K, H, L>(
+    ports: FullCostsToSellPorts<'_, R, A, C, S, K, H, L>,
+    channel_id: ChannelId,
+    products: &[ProductToSell],
+) -> Result<Result<Vec<FullCostToSell>, Refusal<SaleOutcome>>, CostReadFailure<R::Error>>
+where
+    R: RecipesToCost,
+    A: ArticlesToCost<Error = R::Error>,
+    C: FixedChargeReading<Error = R::Error>,
+    S: WorkSettingReading<Error = R::Error>,
+    K: KwhPriceReading<Error = R::Error>,
+    H: ChannelReading<Error = R::Error>,
+    L: SaleReading<Error = R::Error>,
+{
+    let channels = ports.channels.list_channels();
+    let channels = channels.await.map_err(CostReadFailure::Reading)?;
+    let Some(channel) = channels.iter().find(|channel| channel.id() == channel_id) else {
+        return Ok(Err(Refusal {
+            outcome: SaleOutcome::UnknownChannel,
+            message: unknown_channel_message(channel_id),
+        }));
+    };
+    let sales = ports.sales.sales_on_channel(channel_id);
+    let sales = sales.await.map_err(CostReadFailure::Reading)?;
+    let to_sell: Vec<ProductToSell> = products
+        .iter()
+        .filter(|product| product.may_be_sold().is_ok())
+        .filter(|product| !sales.iter().any(|sale| sale.product() == product.product()))
+        .cloned()
+        .collect();
+    if to_sell.is_empty() {
+        return Ok(Ok(Vec::new()));
+    }
+    let day = ports.costs.station_time.today();
+    let prices = ports.costs.articles.every_article_to_cost();
+    let prices = prices.await.map_err(CostReadFailure::Reading)?;
+    let full_costs = if to_sell
+        .iter()
+        .any(|product| matches!(product, ProductToSell::Recipe(_)))
+    {
+        let recipes = recipes_to_cost(&ports.costs, RecipesToRead::Every).await?;
+        let settings = settings_to_cost(&ports.costs).await?;
+        full_costs_of(&recipes, &prices, &settings, &day).map_err(CostReadFailure::Fault)?
+    } else {
+        Vec::new()
+    };
+    let costs = full_costs_to_sell_on(channel, &to_sell, &full_costs, &prices, &day)
+        .map_err(CostReadFailure::Fault)?;
+    Ok(Ok(costs))
 }

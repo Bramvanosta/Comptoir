@@ -4,6 +4,7 @@
 //! so that an operation that reads or writes more than one of them runs on one unit.
 
 use comptoir_journal::testing::{InMemoryFailure, InMemoryWriteUnit};
+use comptoir_kernel::Ratio;
 
 use super::appliances::InMemoryAppliances;
 use super::channels::InMemoryChannels;
@@ -384,5 +385,17 @@ impl SaleReading for InMemoryWriteUnit<InMemoryVenueSettings> {
             .stores()
             .channels
             .sales_where(|sale| sale.product() == product))
+    }
+
+    async fn vat_rates_of_their_own(&self) -> Result<Vec<Ratio>, InMemoryFailure> {
+        let mut rates: Vec<Ratio> = Vec::new();
+        for sale in self.stores().channels.sales_where(|_| true) {
+            if let Some(rate) = sale.vat_rate()
+                && !rates.contains(rate)
+            {
+                rates.push(rate.clone());
+            }
+        }
+        Ok(rates)
     }
 }

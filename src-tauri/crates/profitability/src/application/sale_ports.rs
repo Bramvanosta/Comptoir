@@ -1,5 +1,7 @@
 use std::future::Future;
 
+use comptoir_kernel::Ratio;
+
 use crate::domain::ArticleId;
 use crate::domain::channel::{Channel, ChannelId};
 use crate::domain::sale::{Packaging, PackagingId, Product, ProductToSell, Sale, SaleId};
@@ -53,6 +55,10 @@ pub trait SaleReading {
         &self,
         product: Product,
     ) -> impl Future<Output = Result<Vec<Sale>, Self::Error>>;
+
+    /// The VAT rates of their own the sales of the venue hold, each once, in no order that is
+    /// promised: none when no sale has one (CPT-13.11).
+    fn vat_rates_of_their_own(&self) -> impl Future<Output = Result<Vec<Ratio>, Self::Error>>;
 }
 
 /// The sales as a use case writes them, a port of the stores of a write unit, where a write is

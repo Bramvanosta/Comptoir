@@ -110,7 +110,7 @@ pub fn the_answers_of_ac1() -> Vec<Value> {
         the_traiteur(false),
         the_traiteur(true),
         the_traiteur(true),
-        json!([the_traiteur(true)]),
+        json!({ "channels": [the_traiteur(true)], "countShown": "1 canal de vente" }),
     ]
 }
 

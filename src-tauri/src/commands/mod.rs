@@ -25,6 +25,7 @@ mod menus;
 mod offers;
 mod old_prices;
 mod photo_reading;
+mod products_to_sell;
 mod purchase_prices;
 mod recipe_draft;
 mod recipe_list;
@@ -106,6 +107,9 @@ pub use photo_reading::tauri_commands as photo_reading_commands;
 pub use photo_reading::{
     PhotoReader, cancel_photo_reading_inner, forgotten_once_created, read_photo_reading_inner,
     read_reading_photo_inner, start_photo_reading_inner,
+};
+pub use products_to_sell::{
+    list_packaging_choices_inner, list_products_to_sell_inner, list_vat_rate_choices_inner,
 };
 pub use purchase_prices::{
     add_purchase_price_inner, correct_purchase_price_inner, list_purchase_prices_of_offer_inner,
@@ -312,6 +316,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             sales::tauri_commands::add_packaging,
             sales::tauri_commands::change_packaging_quantity,
             sales::tauri_commands::remove_packaging,
+            products_to_sell::tauri_commands::list_products_to_sell,
+            products_to_sell::tauri_commands::list_vat_rate_choices,
+            products_to_sell::tauri_commands::list_packaging_choices,
         ])
         // A command's failure resolves to `{ status: "error", error: ErrorDto }`, typed, rather
         // than rejecting with an untyped value.

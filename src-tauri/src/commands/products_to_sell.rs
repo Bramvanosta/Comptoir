@@ -1,0 +1,463 @@
+//! The reads of the screen Canaux beside the channels (CPT-13.11): the products a channel may still
+//! sell whose name holds a search, each with the full cost one piece would have there; the choices
+//! of VAT of a product on a channel; and its choices of packaging. Recipes, Purchasing and
+//! Profitability meet here; every word and figure is written by the core, the interface shows
+//! them. They write nothing.
+
+use std::collections::HashMap;
+use std::fmt::Display;
+
+use comptoir_kernel::{
+    Ratio, Unit, folded_for_a_search, in_french_order, shown_amount,
+    shown_amount_per_reference_unit, shown_count, shown_quantity_value, shown_unit_price_amount,
+};
+use comptoir_profitability::{
+    ApplianceReading, ArticleToSell, ChannelCostPart, CostBeforeTheChannel, FullCostPorts,
+    FullCostToSell, FullCostsToSellPorts, ProductToSell, RecipeToSell, VatRateChoices,
+    VatRatePorts, read_channels, read_full_costs_to_sell_on, read_vat_rate_choices,
+    unknown_channel_message,
+};
+use comptoir_purchasing::{
+    self as purchasing, ArticleReading, ArticleUnitPrice, OfferReading, ReadUnitPricePorts,
+    list_articles, list_articles_with_their_unit_prices,
+};
+use comptoir_recipes::{CategoryReading, IngredientReading, RecipeReading, list_categories};
+use uuid::Uuid;
+
+use super::channels::{shown_rate, unknown_channel};
+use super::component_proposals::{PROPOSALS_PER_KIND, holds, judged};
+use super::full_costs::{
+    at_least, failure, labour_of, missing_on_a_channel, product_of, refused, sold_product,
+};
+use crate::contract::{
+    ErrorDto, Labour, PackagingChoice, ProductProposal, ProductProposals, SoldProduct,
+    VatRateChoice,
+};
+use crate::profitability::{FullCostsPorts, VenueReadings};
+use crate::sales::type_to_sell;
+
+/// The subtitle of an article resold as it is, before its price.
+const RESOLD_AS_IT_IS: &str = "Revendu tel quel";
+
+/// The subtitle of a recipe, before its category.
+const RECIPE: &str = "Recette";
+
+/// What a unit price or a cost is said with when there is none.
+const WITHOUT_A_PRICE: &str = "sans prix";
+
+/// The choice of no packaging, after the articles.
+const NO_PACKAGING: &str = "aucun";
+
+/// An amount for one piece, as a proposal and a choice of packaging write it: `1,10 € la pièce`.
+fn per_piece(amount: &comptoir_kernel::Amount) -> String {
+    format!("{} la pi\u{E8}ce", shown_unit_price_amount(amount))
+}
+
+/// A unit price of Purchasing as a choice of packaging writes it: for a piece, `0,28 € la pièce`;
+/// for another unit, for its reference quantity, `2,50 € / kg`; `sans prix` without one.
+fn unit_price_said(unit_price: &ArticleUnitPrice) -> String {
+    match unit_price {
+        Ok(priced) if priced.per.unit() == Unit::Piece => per_piece(&priced.amount),
+        Ok(priced) => shown_amount_per_reference_unit(&priced.amount, priced.per.unit()),
+        Err(_) => WITHOUT_A_PRICE.to_string(),
+    }
+}
+
+/// What the full cost of a product to sell is made of, as the line of the popover says it: the
+/// purchase price of an article, which counts no labour nor workshop, or the full cost per piece of
+/// a recipe, without labour when it is left out; then the flat amount of the channel when it has
+/// one.
+fn detail_of(cost: &FullCostToSell, labour: Labour) -> String {
+    let flat_amount = cost
+        .channel_costs
+        .parts
+        .iter()
+        .find_map(|part| match part {
+            ChannelCostPart::FlatAmount(amount) => Some(amount),
+            ChannelCostPart::Packaging(_) => None,
+        })
+        .map(|amount| format!(" et le forfait de {} du canal", shown_amount(amount)))
+        .unwrap_or_default();
+    match (&cost.before_the_channel, labour) {
+        (CostBeforeTheChannel::Article(_), _) => {
+            format!("son prix d'achat{flat_amount}, sans main d'oeuvre ni atelier")
+        }
+        (CostBeforeTheChannel::Recipe(_), Labour::Included) => {
+            format!("son co\u{FB}t complet par pi\u{E8}ce{flat_amount}")
+        }
+        (CostBeforeTheChannel::Recipe(_), Labour::LeftOut) => {
+            format!("son co\u{FB}t complet par pi\u{E8}ce{flat_amount}, sans main d'oeuvre")
+        }
+    }
+}
+
+/// What the search keeps of a recipe or an article beside what Profitability reads of it: the key
+/// of its icon, and the identifier and the name of its category, none for an article or a recipe
+/// in none.
+struct Listed {
+    to_sell: ProductToSell,
+    icon: String,
+    category: Option<(String, String)>,
+}
+
+/// A product proposed with the full cost it would have on the channel, with labour or without it.
+fn proposal_of(listed: &Listed, cost: &FullCostToSell, labour: Labour) -> ProductProposal {
+    let total = cost.total(labour_of(labour));
+    let is_incomplete = !total.is_complete();
+    let subtitle_shown = match (&listed.to_sell, &cost.before_the_channel) {
+        (ProductToSell::Article(_), CostBeforeTheChannel::Article(part)) => {
+            let price = part.priced.as_ref().map_or_else(
+                |_| WITHOUT_A_PRICE.to_string(),
+                |priced| per_piece(&priced.cost),
+            );
+            format!("{RESOLD_AS_IT_IS}, {price}")
+        }
+        _ => match &listed.category {
+            Some((_, name)) => format!("{RECIPE}, {name}"),
+            None => RECIPE.to_string(),
+        },
+    };
+    ProductProposal {
+        product: sold_product(cost.product),
+        name: listed.to_sell.name().to_string(),
+        icon: listed.icon.clone(),
+        category_id: listed.category.as_ref().map(|(id, _)| id.clone()),
+        subtitle_shown,
+        labour,
+        full_cost_shown: at_least(shown_amount(&total.per_piece), is_incomplete),
+        full_cost_detail_shown: detail_of(cost, labour),
+        is_incomplete,
+        missing: total
+            .missing
+            .iter()
+            .map(|cause| missing_on_a_channel(cause, cost.product))
+            .collect(),
+    }
+}
+
+/// The recipes and the articles whose name holds the search, already folded, each kind in the
+/// order of French: every recipe with its category, then every article.
+async fn listed_with_the_search<P, R, E>(
+    articles: &P,
+    recipes: &R,
+    searched: &str,
+) -> Result<Vec<Listed>, ErrorDto>
+where
+    P: ArticleReading<Error = E>,
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
+    E: Display,
+{
+    let categories = list_categories(recipes).await.map_err(ErrorDto::database)?;
+    let category_of: HashMap<String, String> = categories
+        .iter()
+        .map(|category| {
+            let id = category.id().to_string();
+            (id, category.name().value().to_string())
+        })
+        .collect();
+    let mut found_recipes: Vec<Listed> = comptoir_recipes::list_recipes(recipes)
+        .await
+        .map_err(ErrorDto::database)?
+        .into_iter()
+        .filter(|recipe| holds(recipe.name.value(), searched))
+        .map(|recipe| {
+            let category = recipe.category_id.and_then(|id| {
+                let id = id.to_string();
+                category_of.get(&id).map(|name| (id, name.clone()))
+            });
+            Listed {
+                to_sell: ProductToSell::Recipe(RecipeToSell {
+                    id: Uuid::from(recipe.id).into(),
+                    name: recipe.name.value().to_string(),
+                    yield_unit: recipe.r#yield.quantity().unit(),
+                }),
+                icon: recipe.icon.name().to_string(),
+                category,
+            }
+        })
+        .collect();
+    let mut found_articles: Vec<Listed> = list_articles(articles)
+        .await
+        .map_err(ErrorDto::database)?
+        .into_iter()
+        .filter(|article| holds(article.name().value(), searched))
+        .map(|article| Listed {
+            to_sell: ProductToSell::Article(ArticleToSell {
+                id: Uuid::from(article.id()).into(),
+                name: article.name().value().to_string(),
+                article_type: type_to_sell(article.article_type()),
+                unit: article.unit(),
+            }),
+            icon: article.icon().as_str().to_string(),
+            category: None,
+        })
+        .collect();
+    for found in [&mut found_recipes, &mut found_articles] {
+        found.sort_by(|first, second| {
+            in_french_order(first.to_sell.name(), second.to_sell.name()).into()
+        });
+    }
+    found_recipes.extend(found_articles);
+    Ok(found_recipes)
+}
+
+/// The products the channel that has the identifier may sell and does not sell yet whose name
+/// holds the search, whatever its accents, its ligatures and its case, as a component is searched
+/// (CPT-07.23): the recipes whose yield is a number of pieces, then the articles resold as they are
+/// dosed in pieces, never a packaging, each kind in the order of French and bounded to
+/// `PROPOSALS_PER_KIND`; each with the full cost one piece would have on the channel today at the
+/// venue, sold without packaging, with labour or without it. The search is judged as that of a
+/// component. A channel none has is refused on `channelId`. The reads do not grow with the
+/// products: the recipes, the categories and the articles once each, then what the full costs
+/// read.
+pub async fn list_products_to_sell_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    channel_id: Uuid,
+    search: String,
+    labour: Labour,
+) -> Result<ProductProposals, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    judged(&search)?;
+    let searched = folded_for_a_search(&search);
+    let listed =
+        listed_with_the_search(ports.costs.purchasing, ports.costs.recipes, &searched).await?;
+    let products: Vec<ProductToSell> = listed.iter().map(|found| found.to_sell.clone()).collect();
+    let (recipes, articles) = (
+        ports.costs.recipes_to_cost(),
+        ports.costs.articles_to_cost(),
+    );
+    let to_sell_ports = FullCostsToSellPorts {
+        costs: FullCostPorts {
+            recipes: &recipes,
+            articles: &articles,
+            charges: ports.venue,
+            settings: ports.venue,
+            kwh_prices: ports.venue,
+            station_time: ports.costs.station_time,
+        },
+        channels: ports.venue,
+        sales: ports.venue,
+    };
+    let costs = read_full_costs_to_sell_on(to_sell_ports, channel_id.into(), &products)
+        .await
+        .map_err(failure)?
+        .map_err(|refusal| refused(&refusal))?;
+    let (mut recipes_kept, mut articles_kept) = (0, 0);
+    let mut proposals = Vec::new();
+    for cost in &costs {
+        let Some(found) = listed
+            .iter()
+            .find(|found| found.to_sell.product() == cost.product)
+        else {
+            continue;
+        };
+        let kept = match found.to_sell {
+            ProductToSell::Recipe(_) => &mut recipes_kept,
+            ProductToSell::Article(_) => &mut articles_kept,
+        };
+        if *kept < PROPOSALS_PER_KIND {
+            *kept += 1;
+            proposals.push(proposal_of(found, cost, labour));
+        }
+    }
+    let count = u64::try_from(proposals.len()).expect("a count of proposals fits a u64");
+    Ok(ProductProposals {
+        proposals,
+        proposals_shown: shown_count(count, "proposition", "propositions"),
+    })
+}
+
+/// A rate of VAT as its choice is sent, as typed: `5,5`.
+fn sent(rate: &Ratio) -> String {
+    shown_quantity_value(rate)
+}
+
+/// The choices of VAT a pop-up offers, the channel's first said as such.
+fn choices_of(choices: &VatRateChoices) -> Vec<VatRateChoice> {
+    let own = choices.of_its_own.as_ref();
+    let of_the_channel = choices.of_the_channel.as_ref().map(|rate| VatRateChoice {
+        label_shown: format!("{}, celle du canal", shown_rate(rate).0),
+        vat_rate: String::new(),
+        is_the_channels: true,
+        is_chosen: own.is_none_or(|own| own == rate),
+    });
+    let others = choices.others.iter().map(|rate| VatRateChoice {
+        label_shown: shown_rate(rate).0,
+        vat_rate: sent(rate),
+        is_the_channels: false,
+        is_chosen: own == Some(rate),
+    });
+    of_the_channel.into_iter().chain(others).collect()
+}
+
+/// The choices of VAT of a product on the channel that has the identifier (CPT-13.11): the default
+/// rate of the channel first (`5,5 %, celle du canal`), sent empty so that the product takes it
+/// again, then every other rate typed at the venue, on a channel or on a sale, each once, from the
+/// lowest; the rate the product has there chosen, the channel's for a product without one of its
+/// own or not sold there. None at a venue not subject to VAT (Q-1103). A channel none has is
+/// refused on `channelId`, and a station without a venue yet.
+pub async fn list_vat_rate_choices_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    channel_id: Uuid,
+    product: SoldProduct,
+) -> Result<Vec<VatRateChoice>, ErrorDto>
+where
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let vat_ports = VatRatePorts {
+        venue: ports.venue,
+        channels: ports.venue,
+        sales: ports.venue,
+    };
+    let read = read_vat_rate_choices(vat_ports, channel_id.into(), product_of(product))
+        .await
+        .map_err(ErrorDto::database)?;
+    let choices = read.map_err(|refusal| refused(&refusal))?;
+    Ok(choices.as_ref().map(choices_of).unwrap_or_default())
+}
+
+/// The choices of packaging of a product on the channel that has the identifier (CPT-13.11): every
+/// article of the type packaging, in the order of French, with its unit price today at the venue
+/// written (`0,28 € la pièce`), then `aucun`; each article that packs the product there chosen,
+/// `aucun` when none does or the product is not sold there. A channel none has is refused on
+/// `channelId`. Four reads, whatever the number of articles and channels.
+pub async fn list_packaging_choices_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    channel_id: Uuid,
+    product: SoldProduct,
+) -> Result<Vec<PackagingChoice>, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let channels = read_channels(ports.venue)
+        .await
+        .map_err(ErrorDto::database)?;
+    let channel_id = comptoir_profitability::ChannelId::from(channel_id);
+    if !channels.iter().any(|channel| channel.id() == channel_id) {
+        return Err(unknown_channel(
+            "channelId",
+            &unknown_channel_message(channel_id),
+        ));
+    }
+    let sales = ports
+        .venue
+        .sales_of_product(product_of(product))
+        .await
+        .map_err(ErrorDto::database)?;
+    let packing: Vec<Uuid> = sales
+        .iter()
+        .find(|sale| sale.channel_id() == channel_id)
+        .map(|sale| {
+            sale.packaging()
+                .iter()
+                .map(|packaging| Uuid::from(packaging.article_id))
+                .collect()
+        })
+        .unwrap_or_default();
+    let unit_price_ports = ReadUnitPricePorts {
+        articles: ports.costs.purchasing,
+        offers: ports.costs.purchasing,
+        station_time: ports.costs.station_time,
+    };
+    let mut articles = list_articles_with_their_unit_prices(unit_price_ports)
+        .await
+        .map_err(ErrorDto::database)?;
+    articles.retain(|read| read.article.article_type() == purchasing::ArticleType::Packaging);
+    articles.sort_by(|first, second| {
+        in_french_order(first.article.name().value(), second.article.name().value()).into()
+    });
+    let choices = articles.iter().map(|read| {
+        let id = Uuid::from(read.article.id());
+        PackagingChoice {
+            article_id: Some(id.to_string()),
+            name: read.article.name().value().to_string(),
+            icon: Some(read.article.icon().as_str().to_string()),
+            unit_price_shown: Some(unit_price_said(&read.unit_price)),
+            is_chosen: packing.contains(&id),
+        }
+    });
+    let none = PackagingChoice {
+        article_id: None,
+        name: NO_PACKAGING.to_string(),
+        icon: None,
+        unit_price_shown: None,
+        is_chosen: packing.is_empty(),
+    };
+    Ok(choices.chain(std::iter::once(none)).collect())
+}
+
+/// The Tauri commands of what the screen Canaux reads beside the channels, each its operation on
+/// the Purchasing, the Recipes and the venue settings of the application.
+#[cfg(feature = "desktop")]
+pub mod tauri_commands {
+    use tauri::State;
+    use uuid::Uuid;
+
+    use crate::contract::{
+        ErrorDto, Labour, PackagingChoice, ProductProposals, SoldProduct, VatRateChoice,
+    };
+    use crate::profitability::{CostsPorts, FullCostsPorts};
+    use crate::purchasing::Purchasing;
+    use crate::recipes::Recipes;
+    use crate::venue::VenueSettings;
+
+    /// The products a channel may still sell whose name holds the search, with labour or without
+    /// it.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn list_products_to_sell(
+        purchasing: State<'_, Purchasing>,
+        recipes: State<'_, Recipes>,
+        venue: State<'_, VenueSettings>,
+        channel_id: Uuid,
+        search: String,
+        labour: Labour,
+    ) -> Result<ProductProposals, ErrorDto> {
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
+        let venue = venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        super::list_products_to_sell_inner(&ports, channel_id, search, labour).await
+    }
+
+    /// The choices of VAT of a product on a channel.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn list_vat_rate_choices(
+        purchasing: State<'_, Purchasing>,
+        recipes: State<'_, Recipes>,
+        venue: State<'_, VenueSettings>,
+        channel_id: Uuid,
+        product: SoldProduct,
+    ) -> Result<Vec<VatRateChoice>, ErrorDto> {
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
+        let venue = venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        super::list_vat_rate_choices_inner(&ports, channel_id, product).await
+    }
+
+    /// The choices of packaging of a product on a channel.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn list_packaging_choices(
+        purchasing: State<'_, Purchasing>,
+        recipes: State<'_, Recipes>,
+        venue: State<'_, VenueSettings>,
+        channel_id: Uuid,
+        product: SoldProduct,
+    ) -> Result<Vec<PackagingChoice>, ErrorDto> {
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
+        let venue = venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        super::list_packaging_choices_inner(&ports, channel_id, product).await
+    }
+}

@@ -3,10 +3,17 @@
 //! actor: the flows of `channels_operations.rs` and `sales_operations.rs` answer the same here,
 //! the products read from Recipes and Purchasing in the unit that sells or packs them; the sale of
 //! the lemonade and its packaging kept in one unit; and Activité saying the sale with its product,
-//! its channel and its price. Examples of a fictional tea room in Paris.
+//! its channel and its price. Examples of a fictional tea room in Paris. And what the screen Canaux
+//! reads beside the channels (CPT-13.11 AC2 to AC4) on the example data set loaded through the use
+//! cases of the three contexts, answering what `products_to_sell.rs` answers in memory, a recipe
+//! said with its category, which the set in memory does not hold.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod channels_support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod costs_support;
+#[allow(dead_code, reason = "each test file uses a part of the support")]
+mod full_costs_support;
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod support;
 
@@ -17,10 +24,27 @@ use channels_support::{
     the_channel_refusals_of_ac2, the_channel_refusals_said, the_flow_of_ac1, the_flow_of_the_sales,
     the_lemonade_sold, the_sale, the_sale_refusals_of_ac2, the_sale_refusals_said,
 };
+use comptoir_example_data::example_data;
 use comptoir_journal::testing::contract::time;
+use comptoir_kernel::TimeZone;
 use comptoir_kernel::testing::FixedStationTime;
-use comptoir_lib::commands::{list_channels_inner, list_shown_changes_inner, sell_product_inner};
+use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
+use comptoir_lib::commands::{
+    change_product_vat_rate_inner, change_venue_inner, list_channels_inner,
+    list_packaging_choices_inner, list_products_to_sell_inner, list_shown_changes_inner,
+    list_vat_rate_choices_inner, sell_product_inner, stop_selling_inner,
+};
+use comptoir_lib::contract::{ErrorDto, Labour, PackagingChoice, ProductProposals, VatRateChoice};
+use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::journal::Journal;
+use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
+use comptoir_lib::purchasing::Purchasing;
+use comptoir_lib::recipes::Recipes;
+use comptoir_lib::venue::{
+    MADE_AT_THE_OPENING, VenueMakingPorts, VenueSettings, venue_made_when_none,
+};
+use comptoir_sqlite::test_database::TestDatabase;
+use full_costs_support::{id_of_example, written};
 use serde_json::{Value, json};
 use support::{FIRST_OF_DECEMBER, NOW, VenueOnSqlite, arguments, id_of, json_of, without_ids};
 
@@ -216,4 +240,289 @@ async fn on_sqlite_a_rate_a_price_and_packaging_changed_and_the_sale_stopped_ans
 
     let answers: Vec<Value> = answers.into_iter().map(without_ids).collect();
     assert_eq!(answers, the_answers_of_the_sales(channel, &products));
+}
+
+/// The example data set loaded into a database of the test helper through the use cases of the
+/// three contexts, the venue made by the core in Paris, and the contexts composed on it as the
+/// person at the station reads and writes them, on the set's today; the lemonade taken off
+/// Commande, as the mockup draws it.
+struct TheExampleSet {
+    _database: TestDatabase,
+    purchasing: Purchasing,
+    recipes: Recipes,
+    venue: VenueSettings,
+}
+
+impl TheExampleSet {
+    async fn without_the_lemonade_on_commande() -> Self {
+        let database = TestDatabase::new().await;
+        let station = database
+            .database()
+            .station(&UuidV7Generator)
+            .await
+            .expect("the station");
+        let set = example_data();
+        load_example_data(database.database(), station, &set)
+            .await
+            .expect("the set loaded");
+        let paris = TimeZone::parse("Europe/Paris").expect("an example zone");
+        let making = VenueMakingPorts {
+            clock: Arc::new(SystemClock),
+            ids: Arc::new(UuidV7Generator),
+            time_zone: &paris,
+        };
+        venue_made_when_none(database.database(), station, MADE_AT_THE_OPENING, making)
+            .await
+            .expect("the venue made");
+        let ShellTime {
+            clock,
+            station_time,
+        } = ShellTime::starting(Some(set.today), SystemClock, database.database())
+            .await
+            .expect("a noon");
+        let ids = || Arc::new(UuidV7Generator);
+        let purchasing = Purchasing::of_the_person_at_the_station(
+            database.database(),
+            station,
+            Arc::clone(&clock),
+            ids(),
+            Arc::clone(&station_time),
+        );
+        let recipes = Recipes::of_the_person_at_the_station(
+            database.database(),
+            station,
+            Arc::clone(&clock),
+            ids(),
+        );
+        let venue = VenueSettings::of_the_person_at_the_station(
+            database.database(),
+            station,
+            clock,
+            ids(),
+            station_time,
+        );
+        let loaded = Self {
+            _database: database,
+            purchasing,
+            recipes,
+            venue,
+        };
+        let lemonade =
+            arguments(json!({ "kind": "article", "id": id_of_example("Limonade 33 cl") }));
+        stop_selling_inner(
+            &loaded.venue.ports().await,
+            id_of_example("Commande"),
+            lemonade,
+        )
+        .await
+        .expect("the lemonade taken off Commande");
+        loaded
+    }
+
+    async fn proposals(&self, channel: &str, search: &str) -> ProductProposals {
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
+        let venue = self.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let channel = id_of_example(channel);
+        list_products_to_sell_inner(&ports, channel, search.to_string(), Labour::Included)
+            .await
+            .expect("the proposals")
+    }
+
+    async fn vat_choices(&self, channel: &str, product: &str) -> Vec<VatRateChoice> {
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
+        let venue = self.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let product = arguments(json!({ "kind": "recipe", "id": id_of_example(product) }));
+        list_vat_rate_choices_inner(&ports, id_of_example(channel), product)
+            .await
+            .expect("the choices of VAT")
+    }
+
+    async fn packaging_choices(
+        &self,
+        channel: &str,
+        product: &str,
+    ) -> Result<Vec<PackagingChoice>, ErrorDto> {
+        let (purchasing, recipes) = (self.purchasing.ports().await, self.recipes.ports());
+        let venue = self.venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let product = arguments(json!({ "kind": "recipe", "id": id_of_example(product) }));
+        list_packaging_choices_inner(&ports, id_of_example(channel), product).await
+    }
+
+    /// Gives the recipe a rate of its own on the channel, typed as a person types it.
+    async fn given_a_rate(&self, channel: &str, recipe: &str, rate: &str) {
+        let product = arguments(json!({ "kind": "recipe", "id": id_of_example(recipe) }));
+        let change = arguments(json!({ "vatRate": rate }));
+        let ports = self.venue.ports().await;
+        change_product_vat_rate_inner(&ports, id_of_example(channel), product, change)
+            .await
+            .expect("the rate given");
+    }
+}
+
+fn names_of(proposals: &ProductProposals) -> Vec<String> {
+    proposals
+        .proposals
+        .iter()
+        .map(|proposal| proposal.name.clone())
+        .collect()
+}
+
+/// CPT-13.11 AC2 on SQLite: Commande and "lim" propose the lemonade alone at its purchase price of
+/// 1,10 €; a product sold there, a base, an article dosed in grams and a packaging are never
+/// proposed; a recipe is said with its category.
+#[tokio::test]
+async fn cpt_13_11_ac2_on_sqlite_commande_and_lim_propose_the_lemonade_alone_at_1_10_euro() {
+    let set = TheExampleSet::without_the_lemonade_on_commande().await;
+
+    let lim = set.proposals("Commande", "lim").await;
+    let paris_brest = set.proposals("Commande", "paris").await;
+
+    assert_eq!(
+        json_of(&lim),
+        json!({
+            "proposals": [{
+                "product": { "kind": "article", "id": id_of_example("Limonade 33 cl") },
+                "name": "Limonade 33 cl",
+                "icon": lim.proposals[0].icon,
+                "categoryId": null,
+                "subtitleShown": written("Revendu tel quel, 1,10 € la pièce"),
+                "labour": "included",
+                "fullCostShown": written("1,10 €"),
+                "fullCostDetailShown": "son prix d'achat, sans main d'oeuvre ni atelier",
+                "isIncomplete": false,
+                "missing": [],
+            }],
+            "proposalsShown": "1 proposition",
+        })
+    );
+    for search in ["tartelette", "flan", "cr\u{E8}me", "the", "sucre"] {
+        let found = set.proposals("Commande", search).await;
+        assert!(
+            found.proposals.is_empty(),
+            "{search}: {:?}",
+            names_of(&found)
+        );
+    }
+    assert_eq!(
+        names_of(&set.proposals("Commande", "noisette").await),
+        ["Cookie chocolat noisette", "Financier noisette"]
+    );
+    assert!(
+        names_of(&paris_brest).is_empty(),
+        "the Paris-brest is sold on Commande"
+    );
+    let on_marche = set.proposals("March\u{E9}", "paris").await;
+    assert_eq!(on_marche.proposals[0].subtitle_shown, "Recette, Choux");
+    assert_eq!(
+        on_marche.proposals[0].category_id,
+        Some(id_of_example_category("Choux"))
+    );
+}
+
+/// The identifier of a category of the example data set, by its name.
+fn id_of_example_category(name: &str) -> String {
+    example_data()
+        .categories
+        .iter()
+        .find(|category| category.name == name)
+        .map(|category| category.id.to_string())
+        .unwrap_or_else(|| panic!("The example data set has no category {name}."))
+}
+
+fn a_choice(label: &str, vat_rate: &str, is_the_channels: bool, is_chosen: bool) -> VatRateChoice {
+    VatRateChoice {
+        label_shown: written(label),
+        vat_rate: vat_rate.to_string(),
+        is_the_channels,
+        is_chosen,
+    }
+}
+
+/// CPT-13.11 AC3 on SQLite: the tart on Commande offers "5,5 %, celle du canal" first, then each
+/// other rate typed on a channel or a sale once, the rates of their own read from the sales; the
+/// rate it has of its own chosen; none for a venue not subject to VAT.
+#[tokio::test]
+async fn cpt_13_11_ac3_on_sqlite_the_tart_on_commande_offers_the_rate_of_the_channel_then_each_other_once()
+ {
+    let set = TheExampleSet::without_the_lemonade_on_commande().await;
+    let tart = "Tartelette citron meringu\u{E9}e";
+
+    let before = set.vat_choices("Commande", tart).await;
+    set.given_a_rate("Salon de th\u{E9}", "Paris-brest individuel", "20 %")
+        .await;
+    set.given_a_rate("March\u{E9}", "Flan vanille", "20").await;
+    set.given_a_rate("March\u{E9}", "Cookie chocolat noisette", "10 %")
+        .await;
+    let after = set.vat_choices("Commande", tart).await;
+    set.given_a_rate("Commande", tart, "20 %").await;
+    let its_own = set.vat_choices("Commande", tart).await;
+    let change = arguments(json!({ "subjectToVat": false }));
+    change_venue_inner(&set.venue.ports().await, change)
+        .await
+        .expect("the venue not subject to VAT");
+    let without_vat = set.vat_choices("Commande", tart).await;
+
+    let canal = |chosen| a_choice("5,5 %, celle du canal", "", true, chosen);
+    assert_eq!(before, [canal(true), a_choice("10 %", "10", false, false)]);
+    assert_eq!(
+        after,
+        [
+            canal(true),
+            a_choice("10 %", "10", false, false),
+            a_choice("20 %", "20", false, false),
+        ]
+    );
+    assert_eq!(
+        its_own,
+        [
+            canal(false),
+            a_choice("10 %", "10", false, false),
+            a_choice("20 %", "20", false, true),
+        ]
+    );
+    assert_eq!(without_vat, []);
+}
+
+/// CPT-13.11 AC4 on SQLite: the tart on Marché offers "Boîte à tartelette" at 0,28 € a piece,
+/// chosen, then "Sachet kraft", then "aucun"; the flan, without packaging, "aucun" chosen; a
+/// channel none has is refused.
+#[tokio::test]
+async fn cpt_13_11_ac4_on_sqlite_the_tart_on_marche_offers_the_box_at_0_28_euro_then_aucun() {
+    let set = TheExampleSet::without_the_lemonade_on_commande().await;
+
+    let tart = set
+        .packaging_choices("March\u{E9}", "Tartelette citron meringu\u{E9}e")
+        .await
+        .expect("the choices");
+    let flan = set
+        .packaging_choices("March\u{E9}", "Flan vanille")
+        .await
+        .expect("the choices");
+
+    let said = |choices: &[PackagingChoice]| -> Vec<Value> {
+        choices
+            .iter()
+            .map(|choice| json!([choice.name, choice.unit_price_shown, choice.is_chosen]))
+            .collect()
+    };
+    let choices = |box_chosen: bool| {
+        vec![
+            json!([
+                "Bo\u{EE}te \u{E0} tartelette",
+                written("0,28 € la pièce"),
+                box_chosen
+            ]),
+            json!(["Sachet kraft", written("0,05 € la pièce"), false]),
+            json!(["aucun", null, !box_chosen]),
+        ]
+    };
+    assert_eq!(said(&tart), choices(true));
+    assert_eq!(said(&flan), choices(false));
+    assert_eq!(
+        tart[0].article_id,
+        Some(id_of_example("Bo\u{EE}te \u{E0} tartelette").to_string())
+    );
 }

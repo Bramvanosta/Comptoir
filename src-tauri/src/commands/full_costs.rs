@@ -64,13 +64,13 @@ pub(super) fn labour_of(labour: Labour) -> profitability::Labour {
 
 /// A read that failed, or inputs that cannot be costed, which only a store kept corrupted gives:
 /// the database's failure, what it said written to the log.
-fn failure<E: Display>(failure: CostReadFailure<E>) -> ErrorDto {
+pub(super) fn failure<E: Display>(failure: CostReadFailure<E>) -> ErrorDto {
     ErrorDto::database(failure)
 }
 
 /// A refusal of the reads of the margins as the typed error: a channel none has, on the argument
 /// that names it, or a station without a venue yet.
-fn refused(refusal: &Refusal<SaleOutcome>) -> ErrorDto {
+pub(super) fn refused(refusal: &Refusal<SaleOutcome>) -> ErrorDto {
     match refusal.outcome {
         SaleOutcome::UnknownChannel => unknown_channel("channelId", &refusal.message),
         _ => ErrorDto::NoVenue {
@@ -80,7 +80,7 @@ fn refused(refusal: &Refusal<SaleOutcome>) -> ErrorDto {
 }
 
 /// A figure written, after `au moins` when the cost it is part of misses something.
-fn at_least(shown: String, is_incomplete: bool) -> String {
+pub(super) fn at_least(shown: String, is_incomplete: bool) -> String {
     if is_incomplete {
         format!("{AT_LEAST} {shown}")
     } else {
@@ -146,7 +146,7 @@ fn missing_of_a_recipe(cause: &FullCostCause, costed: Option<RecipeId>) -> Shown
 }
 
 /// A cause of the full cost of a product on a channel, said.
-fn missing_on_a_channel(cause: &ChannelFullCostCause, product: Product) -> ShownMissing {
+pub(super) fn missing_on_a_channel(cause: &ChannelFullCostCause, product: Product) -> ShownMissing {
     match cause {
         ChannelFullCostCause::Recipe(cause) => {
             let costed = match product {
@@ -702,7 +702,7 @@ where
 }
 
 /// A product of Profitability on the wire.
-fn sold_product(product: Product) -> SoldProduct {
+pub(super) fn sold_product(product: Product) -> SoldProduct {
     match product {
         Product::Recipe(id) => SoldProduct {
             kind: ProductKind::Recipe,
@@ -716,7 +716,7 @@ fn sold_product(product: Product) -> SoldProduct {
 }
 
 /// A product of the wire in the words of Profitability.
-fn product_of(sold: SoldProduct) -> Product {
+pub(super) fn product_of(sold: SoldProduct) -> Product {
     match sold.kind {
         ProductKind::Recipe => Product::Recipe(sold.id.into()),
         ProductKind::Article => Product::Article(sold.id.into()),

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-list-packaging-choices"
+description = "Enables the list_packaging_choices command without any pre-configured scope."
+commands.allow = ["list_packaging_choices"]
+
+[[permission]]
+identifier = "deny-list-packaging-choices"
+description = "Denies the list_packaging_choices command without any pre-configured scope."
+commands.deny = ["list_packaging_choices"]

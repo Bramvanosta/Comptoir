@@ -2,8 +2,8 @@
 //! its flat amount per piece and its target margin rate, and the sale of a product on a channel
 //! with its price, its rate of its own and its packaging. What a screen shows is written by the
 //! core in French (`10 %`, `0,15 €`, `3,50 €`, `0,5`); what a person types is sent as typed
-//! (`10 %`, `0,15 €`, `3,50`), and read by the operation. The reads of the screen Canaux, the names
-//! of the products and the costs, are CPT-13.11's.
+//! (`10 %`, `0,15 €`, `3,50`), and read by the operation. What the screen Canaux reads beside them,
+//! the products to sell and the choices of a product, is in `products_to_sell` (CPT-13.11).
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -25,6 +25,15 @@ pub struct ShownChannel {
     pub flat_amount_per_piece_value: Option<String>,
     pub target_margin_rate: Option<String>,
     pub target_margin_rate_value: Option<String>,
+}
+
+/// Every channel, in the order they were created, and how many there are as the toolbar of Canaux
+/// says it (`4 canaux de vente`, `1 canal de vente`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownChannels {
+    pub channels: Vec<ShownChannel>,
+    pub count_shown: String,
 }
 
 /// What creates a channel: its name as typed. Its settings are typed afterwards.
