@@ -461,7 +461,6 @@ function answerTheTiles(
 const cardOf = (page: Page, title: string, name: string) =>
   cardsOf(page, title).filter({ hasText: name });
 const channelPopUp = (page: Page) => page.getByRole("button", { name: /^Marge sur /u });
-const labourButton = (page: Page) => page.getByRole("button", { name: "Main d'oeuvre" });
 
 test("CPT-14.4 AC1: on Salon de thé, À regarder comes first with the paris-brest and the entremets, also in their categories, the tart reads 3,74 € and 40,3 % in green with its bar past the tick, and the sidebar counts 2", async ({
   page,
@@ -471,7 +470,7 @@ test("CPT-14.4 AC1: on Salon de thé, À regarder comes first with the paris-bre
 
   await expect(page.getByText("10 recettes, 2 à regarder sur Salon de thé")).toBeVisible();
   await expect(channelPopUp(page)).toHaveText("Marge sur Salon de thé");
-  await expect(labourButton(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Main d'oeuvre" })).toHaveCount(0);
   await expect(sectionHeadings(page)).toHaveText([
     "À regarder",
     "Tartes et flans",
@@ -560,14 +559,16 @@ test("CPT-14.4 AC2: Marge sur set to Marché, the tiles, the group, its count an
   await keepScreen(page);
 });
 
-test("CPT-14.4 AC3: Main d'oeuvre turned off on Salon de thé, the costs, the rates and the group are those the core answers, the tart 1,74 € and 72,2 %", async ({
+test("CPT-14.4 AC3: labour left out in Réglages on Salon de thé, the costs, the rates and the group are those the core answers, the tart 1,74 € and 72,2 %", async ({
   page,
 }) => {
   answerTheTiles(page, TILES_ON_THE_TEA_ROOM, SIDEBAR_ON_THE_TEA_ROOM);
   await openTheRecipes(page, "without-labour");
+  await expect(page.getByText("10 recettes, 2 à regarder sur Salon de thé")).toBeVisible();
+  // Réglages keeps labour left out, and the shell tells the main window.
   answerCommand(page, {
-    command: "chooseLabour",
-    arguments: ["left_out"],
+    command: "readStationPreferences",
+    arguments: [],
     answer: { labour: "left_out", channelId: null },
   });
   answerTheTiles(page, TILES_WITHOUT_LABOUR, SIDEBAR_WITHOUT_LABOUR, {
@@ -575,9 +576,10 @@ test("CPT-14.4 AC3: Main d'oeuvre turned off on Salon de thé, the costs, the ra
     labour: "left_out",
   });
 
-  await labourButton(page).click();
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("comptoir:station-preferences-changed")),
+  );
 
-  await expect(labourButton(page)).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByText("10 recettes, 1 à regarder sur Salon de thé")).toBeVisible();
   await expect(cardOf(page, "Tartes et flans", "Tartelette")).toHaveText(
     /^Tartelette citron meringuée12 pièces72,2\u00a0%1,74\u00a0€\/ pièce$/u,
@@ -595,7 +597,7 @@ test("CPT-14.4 AC4: a base reads its cost per kilogram and no bar", async ({ pag
   await expect(pastry.getByRole("img")).toHaveCount(0);
 });
 
-test("CPT-14.4 AC4: with no channel, the callout and Créer un canal show, which opens Canaux, each tile says Sur aucun canal, without the pop-up nor the button, as in Recettes-sans-canal", async ({
+test("CPT-14.4 AC4: with no channel, the callout and Créer un canal show, which opens Canaux, each tile says Sur aucun canal, without the pop-up, as in Recettes-sans-canal", async ({
   page,
 }) => {
   answerTheTiles(page, TILES_ON_NO_CHANNEL, SIDEBAR_ON_NO_CHANNEL);
@@ -608,7 +610,6 @@ test("CPT-14.4 AC4: with no channel, the callout and Créer un canal show, which
     ),
   ).toBeVisible();
   await expect(channelPopUp(page)).toHaveCount(0);
-  await expect(labourButton(page)).toHaveCount(0);
   await expect(cardOf(page, "Tartes et flans", "Tartelette")).toHaveText(
     /^Tartelette citron meringuée12 pièces3,74\u00a0€\/ pièceSur aucun canal$/u,
   );

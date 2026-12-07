@@ -136,6 +136,8 @@ fn cpt_25_28_ac4_the_capability_of_reglages_grants_only_the_commands_of_its_pane
             "allow-choose-appearance",
             "allow-read-old-price-setting",
             "allow-set-old-price-after",
+            "allow-read-station-preferences",
+            "allow-choose-labour",
             // Données
             "allow-read-data-folder",
             "allow-show-data-folder",

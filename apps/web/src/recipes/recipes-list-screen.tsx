@@ -25,7 +25,6 @@ import { RecipePhotoSheet } from "../photo/recipe-photo-sheet.tsx";
 import { usePendingRemovals, useReadAfterARemoval } from "../removal/pending-removal.tsx";
 import { Area } from "../routes/areas.ts";
 import { Path } from "../routes/paths.ts";
-import { LabourButton } from "../profitability/labour-button.tsx";
 import { useStationPreferences } from "../profitability/station-preferences.tsx";
 import { ScreenToolbar } from "../shell/screen-toolbar.tsx";
 import { useSubEntriesInTheSidebar } from "../shell/sidebar-sub-entries.tsx";
@@ -299,8 +298,7 @@ function NoChannelYet(): ReactElement {
 
 /**
  * The recipes the core kept, under the toolbar with the category chosen, how many there are and
- * how many to look at, the pop-up "Marge sur" and the labour switch "Main d'oeuvre" while there is
- * a channel, the search and "Nouvelle recette": "À regarder" first, then a section per category,
+ * how many to look at, the pop-up "Marge sur" while there is a channel, the search and "Nouvelle recette": "À regarder" first, then a section per category,
  * and the table of the cups of a category of drinks (CPT-14.14); without a channel, the note that
  * invites to create one above them; with no recipe at all, the empty state in their place.
  */
@@ -347,7 +345,6 @@ function ListedRecipes({
         {isEmpty || listed.channel === null ? null : (
           <>
             <ChannelPopUp channel={listed.channel} channels={listed.channels} />
-            <LabourButton />
             <ToolbarSeparator />
           </>
         )}

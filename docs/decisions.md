@@ -1648,3 +1648,12 @@ Decided on 2026-12-07, from the reports of 0.1.0-rc.9 and 0.1.0-rc.10 on the Int
 - The TypeScript project of the interface (`tsconfig.safari.json`) keeps the `lib` of Safari 13.1: the bundle is what es-check reads against Safari 11.1.
 
 No runner of CI has High Sierra: the fix is checked on the Mac, by Bram.
+
+### Labour counted or not, chosen in Réglages
+
+Decided by Bram on 2026-12-07, in the acceptance of 0.2.0-rc.1: whether the costs count labour is chosen rarely, so it leaves the toolbars for Réglages, pane Général, a switch "Compter la main d'oeuvre". It changes how Q-405 is shown: the full cost is still broken down, labour still the station's choice (Q-1006), but the switch is no longer on the screens.
+
+- Removed: the button "Main d'oeuvre" of the toolbars of the list of recipes and of a recipe, the segmented control of Canaux, and "Avec la main d'oeuvre" (⇧⌘L) of Présentation, the choice being in one place.
+- Kept: what says a figure is without labour, "sans main d'oeuvre" in the subtitles and "hors du coût" on the line of labour of the breakdown.
+- The switch applies at once: the shell tells the main window, which reads the preferences again and its costs with them.
+- No mockup of its own: the row follows the switches of Réglages ("Vérifier automatiquement", "Lecture par IA").

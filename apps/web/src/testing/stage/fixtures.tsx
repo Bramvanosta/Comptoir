@@ -2,7 +2,6 @@ import { Button } from "@comptoir/ui";
 import { type ReactElement, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CoreFailure, desktopApi } from "../../api/desktop-client.ts";
-import { LabourButton } from "../../profitability/labour-button.tsx";
 import { useStationPreferences } from "../../profitability/station-preferences.tsx";
 import { Area } from "../../routes/areas.ts";
 import type { ApplicationScreen } from "../../routes/screens.tsx";
@@ -129,8 +128,8 @@ export function fixtureAt(path: string): ReactElement | undefined {
 
 /**
  * The full cost of an example recipe with the labour the station prefers, asked again each time
- * the preference changes, under a toolbar with the button "Main d'oeuvre": what a screen that
- * shows a cost does with the labour switch. Nothing of the catalog: an example.
+ * Réglages changes it: what a screen that shows a cost does with the labour of the station.
+ * Nothing of the catalog: an example.
  */
 function CostWithTheLabourOfTheStation(): ReactElement {
   const labour = useStationPreferences()?.preferences?.labour;
@@ -158,9 +157,7 @@ function CostWithTheLabourOfTheStation(): ReactElement {
   }, [labour]);
   return (
     <>
-      <ScreenToolbar title="Exemple de coût">
-        <LabourButton />
-      </ScreenToolbar>
+      <ScreenToolbar title="Exemple de coût" />
       <p>{shown ?? ""}</p>
     </>
   );

@@ -158,6 +158,50 @@ test("Recette rc.5 E: a number of days the core refuses is said beside the field
   );
 });
 
+const labourSwitch = (page: Page) => page.getByRole("switch", { name: "Compter la main d'oeuvre" });
+
+test("Recette M2 1: Général says whether the costs count labour, counted on a station that never chose, and a switch turned off is kept at once", async ({
+  page,
+}) => {
+  const kept = answerCommand(page, {
+    command: "chooseLabour",
+    arguments: ["left_out"],
+    answer: { labour: "left_out", channelId: null },
+  });
+  await openOnGeneral(page, "labour");
+
+  await expect(labourSwitch(page)).toHaveAttribute("aria-checked", "true");
+  await expect(
+    page.getByText(
+      "Les coûts, les marges et les taux de marque comptent le temps de travail au taux horaire de l'établissement.",
+    ),
+  ).toBeVisible();
+  await checkScreen(page);
+  await labourSwitch(page).click();
+
+  await expect.poll(() => kept.length).toBe(1);
+  await expect(labourSwitch(page)).toHaveAttribute("aria-checked", "false");
+});
+
+test("Recette M2 1: a choice of the labour the shell could not keep puts the switch back and says why", async ({
+  page,
+}) => {
+  failCommand(page, {
+    command: "chooseLabour",
+    arguments: ["left_out"],
+    refusal: {
+      kind: "preference_not_kept",
+      message: "Le réglage n'a pas pu être gardé.",
+    },
+  });
+  await openOnGeneral(page, "labour-not-kept");
+
+  await labourSwitch(page).click();
+
+  await expect(page.getByRole("alert")).toHaveText("Le réglage n'a pas pu être gardé.");
+  await expect(labourSwitch(page)).toHaveAttribute("aria-checked", "true");
+});
+
 test("CPT-25.28 AC2: on a Mac whose macOS has no dark appearance, the setting is not offered and says why", async ({
   page,
 }) => {

@@ -1,7 +1,6 @@
 import {
   ColumnAlign,
   FigureCell,
-  HandIcon,
   List,
   ListAddRow,
   NameCell,
@@ -9,8 +8,6 @@ import {
   SearchIcon,
   Section,
   SectionHeader,
-  Segmented,
-  SegmentedSize,
   Table,
   type TableColumn,
   type TableRow,
@@ -47,13 +44,6 @@ const TONE_OF: Readonly<Record<MarginStateShown, RateTone>> = {
   no_target: RateTone.Plain,
   no_vat_rate: RateTone.Plain,
 };
-
-/** The two positions of the labour switch, as the core takes them. */
-const LABOUR_POSITIONS: readonly Labour[] = ["included", "left_out"];
-
-function labourOf(value: string): Labour {
-  return LABOUR_POSITIONS.find((position) => position === value) ?? "included";
-}
 
 /** The columns of the table: without VAT, the price is the price typed and no rate is said. */
 function columnsOf(t: TFunction, subjectToVat: boolean): readonly TableColumn[] {
@@ -191,7 +181,7 @@ function useTakingOff(
 
 /**
  * "Produits vendus sur ce canal" (`Canaux`, `Rentabilite-canal-vide`, `Rentabilite-canal-article`):
- * how many and how many to look at, the labour switch, and the table of the products, those the
+ * how many and how many to look at, and the table of the products, those the
  * core marks first, each changed in its row (CPT-13.10), or "aucun"; then the row that sells,
  * which searches what the channel may still sell and sells it from its popover. A product whose
  * price is emptied is hidden behind its banner. Without VAT, no column of VAT and the price as
@@ -202,13 +192,12 @@ export function ChannelProducts({
   channel,
   sold,
   labour,
-  onLabourChosen,
   onChanged,
 }: {
   readonly channel: ShownChannel;
   readonly sold: ProductsSoldOnChannel;
+  /** Whether the figures count labour, as Réglages chose it. */
   readonly labour: Labour;
-  readonly onLabourChosen: (labour: Labour) => void;
   /** Something sold on the channel changed: its products are read again. */
   readonly onChanged: () => void;
 }): ReactElement {
@@ -267,30 +256,7 @@ export function ChannelProducts({
   const isEmpty = sold.products.length === 0;
   return (
     <Section ref={section}>
-      <SectionHeader
-        title={t("profitability.channels.products")}
-        meta={sold.productsShown}
-        {...(isEmpty
-          ? {}
-          : {
-              actions: (
-                <Segmented
-                  label={t("profitability.labour.name")}
-                  size={SegmentedSize.Small}
-                  options={[
-                    {
-                      value: "included",
-                      label: t("profitability.channels.withLabour"),
-                      icon: HandIcon,
-                    },
-                    { value: "left_out", label: t("profitability.channels.withoutLabour") },
-                  ]}
-                  value={labour}
-                  onValueChange={(chosen) => onLabourChosen(labourOf(chosen))}
-                />
-              ),
-            })}
-      />
+      <SectionHeader title={t("profitability.channels.products")} meta={sold.productsShown} />
       {isEmpty ? (
         <List label={label}>
           <ListAddRow

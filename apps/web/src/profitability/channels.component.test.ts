@@ -21,8 +21,6 @@ const mainOf = (page: Page) => page.getByRole("main");
 const toolbarOf = (page: Page) => mainOf(page).locator(".ui-toolbar");
 const channelChoice = (page: Page, name: string) =>
   mainOf(page).getByRole("radiogroup", { name: "Canal" }).getByRole("radio", { name });
-const labourChoice = (page: Page, name: string) =>
-  mainOf(page).getByRole("radiogroup", { name: "Main d'oeuvre" }).getByRole("radio", { name });
 const field = (page: Page, name: string) => mainOf(page).getByRole("textbox", { name });
 const tableOf = (page: Page, channel: string) =>
   mainOf(page).getByRole("table", { name: `Produits vendus sur ${channel}` });
@@ -126,7 +124,6 @@ test("CPT-13.5 AC1: on the example data, Canaux opens on Marché with the four c
   await expect(tartRate).toHaveText("11,9 %");
   await expect(tartRate).toHaveCSS("color", BAD);
   await expect(rows.nth(1).locator(".ui-cell-figure")).toHaveCSS("color", GOOD);
-  await expect(labourChoice(page, "Avec main d'oeuvre")).toHaveAttribute("aria-checked", "true");
   await expect(
     productsSection(page).getByRole("button", {
       name: "Vendre une recette ou un article revendu sur ce canal",
@@ -221,36 +218,28 @@ test("CPT-13.5 AC2: a target of 45 % sent as typed brings the products the core 
   await keepScreen(page);
 });
 
-test("CPT-13.5 AC3: Sans shows every full cost, margin and rate the core answers without labour, and Canaux opened again finds Sans", async ({
+test("CPT-13.5 AC3: labour left out in Réglages, Canaux shows every full cost, margin and rate the core answers without labour, and finds it opened again", async ({
   page,
 }) => {
   answerTheChannelsScreen(page);
   await openScreen(page, { screen: Screen.ProfitabilityChannels, state: "without-labour" });
-  const chosen = answerCommand(page, {
-    command: "chooseLabour",
-    arguments: ["left_out"],
-    answer: { labour: "left_out", channelId: MARCHE.id },
-  });
-  answerCommand(page, {
-    command: "readProductsSoldOnChannel",
-    arguments: [MARCHE.id, "left_out"],
-    answer: ON_MARCHE_WITHOUT_LABOUR,
-  });
-
-  await labourChoice(page, "Sans").click();
-
-  expect(chosen).toHaveLength(1);
-  await expect(labourChoice(page, "Sans")).toHaveAttribute("aria-checked", "true");
   const rows = rowsOf(page, "Marché");
+  await expect(rows).toHaveCount(5);
+  // Réglages keeps labour left out, and the shell tells the main window.
+  answerTheChannelsScreen(page, { preferences: { labour: "left_out", channelId: MARCHE.id } });
+
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("comptoir:station-preferences-changed")),
+  );
+
   await expect(rows.first()).toContainText("Cookie chocolat noisette");
   expect(await cellsOf(rows)).toEqual(cellsAnswered(ON_MARCHE_WITHOUT_LABOUR));
   await expect(productsSection(page).locator(".ui-section-meta")).toHaveText("5");
   await expect(mainOf(page).locator("tbody tr[data-flagged]")).toHaveCount(0);
+  await expect(mainOf(page).getByRole("radiogroup", { name: "Main d'oeuvre" })).toHaveCount(0);
   await checkScreen(page);
 
-  answerTheChannelsScreen(page, { preferences: { labour: "left_out", channelId: MARCHE.id } });
   await page.reload();
-  await expect(labourChoice(page, "Sans")).toHaveAttribute("aria-checked", "true");
   await expect(rows.first()).toContainText("Cookie chocolat noisette");
   expect(await cellsOf(rows)).toEqual(cellsAnswered(ON_MARCHE_WITHOUT_LABOUR));
   await keepScreen(page);

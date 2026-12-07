@@ -653,8 +653,6 @@ export const catalog = {
       margin: "Marge",
       marginRate: "Taux de marque",
       sell: "Vendre une recette ou un article revendu sur ce canal",
-      withLabour: "Avec main d'oeuvre",
-      withoutLabour: "Sans",
       // A product changed in its row (CPT-13.10): its price in place, its VAT and its packaging in
       // their pop-ups; its price emptied takes it off the channel behind the banner.
       priceOf: "Prix de {{name}}",
@@ -680,11 +678,6 @@ export const catalog = {
         sell: "Vendre sur {{name}}",
         sending: "Mise en vente",
       },
-    },
-    labour: {
-      name: "Main d'oeuvre",
-      included: "Les coûts comptent la main d'oeuvre",
-      leftOut: "Les coûts sont sans la main d'oeuvre",
     },
     // Établissement: the venue and the work (CPT-12.4).
     venue: {
@@ -1323,6 +1316,11 @@ export const catalog = {
       oldPriceAfter: "jours",
       oldPriceRefused: "Écris un nombre entier de jours, de 1 à 3650.",
       oldPriceLoadFailed: "Le nombre de jours n'a pas pu être lu.",
+      // Whether the costs count labour, chosen for the station.
+      labour: "Compter la main d'oeuvre",
+      labourSaid:
+        "Les coûts, les marges et les taux de marque comptent le temps de travail au taux horaire de l'établissement.",
+      labourLoadFailed: "Le choix de la main d'oeuvre n'a pas pu être lu.",
     },
     data: {
       tab: "Données",

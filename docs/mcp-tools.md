@@ -87,7 +87,7 @@ settings, its channels, the full cost and the margins) in
   what it belongs to or in the order of what it stands beside. The written figure is what a person
   reads on the screen; the exact one is what the assistant computes with. The full cost and the
   margins are read with labour or without it (`labour`: `included`, left out of the call, or
-  `left_out`), as the labour switch of the application says it; the preference of the station is
+  `left_out`), as the switch of Réglages, Général, says it in the application; the preference of the station is
   not read.
 - **Ages.** Beside the date of each price a read answers stands `daysOld`, how many days before
   today at the venue it is, 0 for today or a day after: beside `priceDate` in a unit price, in a
