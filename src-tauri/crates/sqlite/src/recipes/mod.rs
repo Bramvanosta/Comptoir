@@ -11,7 +11,9 @@
 //! and the nestings below it are one recursive query each (`WITH RECURSIVE`), whose `UNION` reads
 //! each recipe once however many paths lead to it, so a read asks as many queries whatever the
 //! number of recipes it reaches. A recipe read expanded, or among every recipe with its
-//! components, is read without its steps, which no expanded read carries yet (CPT-11.3).
+//! components, is read with its steps, all of them in a second statement of the same read
+//! transaction, so that the costs read the times of every recipe in as many statements whatever
+//! their number (CPT-11.3).
 
 mod categories;
 mod components;
@@ -207,18 +209,28 @@ fn recipe_of(
         .map_err(|refusal| corrupted("recipe", &said_id, &refusal.message))
 }
 
-/// The recipes the rows hold with their components, without their steps, the rows of one recipe
-/// following each other, each through the domain.
-fn recipes_of(rows: Vec<RecipeWithComponentRow>) -> Result<Vec<Recipe>, sqlx::Error> {
+/// The recipes the rows hold with their components and the steps read with them, the rows of one
+/// recipe following each other, each through the domain.
+fn recipes_of(
+    rows: Vec<RecipeWithComponentRow>,
+    steps: &steps::StepsByRecipe,
+) -> Result<Vec<Recipe>, sqlx::Error> {
+    let with_its_steps = |of_one: Vec<RecipeWithComponentRow>| {
+        let its_steps = of_one
+            .first()
+            .and_then(|first| steps.get(&first.0.0))
+            .map_or(&[][..], Vec::as_slice);
+        recipe_of(of_one, its_steps)
+    };
     let mut recipes = Vec::new();
     let mut of_one: Vec<RecipeWithComponentRow> = Vec::new();
     for row in rows {
         if of_one.first().is_some_and(|first| first.0.0 != row.0.0) {
-            recipes.extend(recipe_of(std::mem::take(&mut of_one), &[])?);
+            recipes.extend(with_its_steps(std::mem::take(&mut of_one))?);
         }
         of_one.push(row);
     }
-    recipes.extend(recipe_of(of_one, &[])?);
+    recipes.extend(with_its_steps(of_one)?);
     Ok(recipes)
 }
 
@@ -425,31 +437,55 @@ impl RecipeReading for SqliteWriteUnit {
         nested_recipes_by_ids(self.pool(), ids).await
     }
 
-    /// One recursive statement, so one snapshot: the recipe and every recipe below it, each once
-    /// with its components and without its steps, whatever the number of recipes and of paths.
+    /// One read transaction, so one snapshot: one recursive statement for the recipe and every
+    /// recipe below it, each once with its components, then one for their steps, whatever the
+    /// number of recipes and of paths.
     async fn find_recipe_and_every_recipe_below(
         &self,
         id: RecipeId,
     ) -> Result<Vec<Recipe>, sqlx::Error> {
-        let rows = sqlx::query(below_a_recipe!(select_recipes_with_components!(
-            // The rows of a recipe follow each other; `Recipe::of` orders its components.
-            "WHERE r.id IN (SELECT id FROM below) ORDER BY r.id"
-        )))
-        .bind(id.to_string())
-        .try_map(with_component_row)
-        .fetch_all(self.pool())
-        .await?;
-        with_every_recipe_nested(recipes_of(rows)?)
+        SqliteReadUnit::new(self.pool().clone())
+            .read(async |stores| {
+                let rows = sqlx::query(below_a_recipe!(select_recipes_with_components!(
+                    // The rows of a recipe follow each other; `Recipe::of` orders its components.
+                    "WHERE r.id IN (SELECT id FROM below) ORDER BY r.id"
+                )))
+                .bind(id.to_string())
+                .try_map(with_component_row)
+                .fetch_all(stores.connection())
+                .await?;
+                let steps = steps::by_recipe(
+                    stores.connection(),
+                    below_a_recipe!(steps::select_steps_with_their_recipe!(
+                        "WHERE s.recipe_id IN (SELECT id FROM below)"
+                    )),
+                    Some(id),
+                )
+                .await?;
+                with_every_recipe_nested(recipes_of(rows, &steps)?)
+            })
+            .await
     }
 
-    /// One statement, so one snapshot: every recipe with its components, without its steps.
+    /// One read transaction, so one snapshot: one statement for every recipe with its
+    /// components, then one for every step.
     async fn list_recipes_with_components(&self) -> Result<Vec<Recipe>, sqlx::Error> {
-        // The rows of a recipe follow each other; `Recipe::of` orders its components.
-        let rows = sqlx::query(select_recipes_with_components!("ORDER BY r.id"))
-            .try_map(with_component_row)
-            .fetch_all(self.pool())
-            .await?;
-        with_every_recipe_nested(recipes_of(rows)?)
+        SqliteReadUnit::new(self.pool().clone())
+            .read(async |stores| {
+                // The rows of a recipe follow each other; `Recipe::of` orders its components.
+                let rows = sqlx::query(select_recipes_with_components!("ORDER BY r.id"))
+                    .try_map(with_component_row)
+                    .fetch_all(stores.connection())
+                    .await?;
+                let steps = steps::by_recipe(
+                    stores.connection(),
+                    steps::select_steps_with_their_recipe!(""),
+                    None,
+                )
+                .await?;
+                with_every_recipe_nested(recipes_of(rows, &steps)?)
+            })
+            .await
     }
 
     async fn recipes_holding(&self, id: RecipeId) -> Result<Vec<NamedRecipe>, sqlx::Error> {

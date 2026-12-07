@@ -6,7 +6,7 @@
 use super::recipes::{failed, find, for_change, harness, recipe, recipe_id, step, step_id};
 use super::{RecipesHarness, articles_of, in_a_unit, read, tried_in_a_unit};
 use crate::testing::a_step;
-use crate::{RecipeReading, RecipeRepository, Step, StepContent};
+use crate::{Recipe, RecipeReading, RecipeRepository, Step, StepContent};
 
 /// The steps of the recipe, read for a change through the unit.
 async fn steps_for_change<H: RecipesHarness>(harness: &H, recipe: u32, case: u32) -> Vec<Step> {
@@ -281,20 +281,26 @@ pub async fn replaces_the_text_and_the_times_of_a_step_alone_and_fails_for_one_n
     );
 }
 
-/// Reads a recipe with its steps alone, and without them where it is read expanded and where every
-/// recipe is listed with its components: the stores of the database read the steps of a recipe
-/// alone, and a use case that needs those of the recipes below reads each (CPT-11.3).
-pub async fn reads_the_steps_of_a_recipe_alone_and_none_expanded_nor_listed_with_the_components<
+/// CPT-11.3 AC5: reads every recipe expanded and every recipe listed with its components with its
+/// steps too, each with its times in their order, as the recipe read alone holds them: the costs
+/// read the times of the recipes below without a read per recipe.
+pub async fn reads_the_steps_of_each_recipe_expanded_and_listed_with_the_components_in_their_order<
     H: RecipesHarness,
 >() {
     let harness = harness::<H>().await;
     tart_and_flan(&harness, 83).await;
-    let first = step(83, 1).build();
+    let first = step(83, 1).saying("Foncer.").working(15).build();
+    let second = step(83, 2)
+        .saying("Cuire.")
+        .using("Four exemple", 25)
+        .build();
+    let third = step(83, 3).saying("Garnir.").working(10).build();
+    let of_the_flan = step(83, 4).saying("Cuire.").working(5).at(1).build();
     in_a_unit(&harness, async |stores: &mut H::Stores| {
         stores.add_step(recipe_id(83, 1), &first).await?;
-        stores
-            .add_step(recipe_id(83, 2), &step(83, 2).at(1).build())
-            .await
+        stores.add_step(recipe_id(83, 2), &of_the_flan).await?;
+        stores.add_step(recipe_id(83, 1), &second).await?;
+        stores.add_step(recipe_id(83, 1), &third).await
     })
     .await;
 
@@ -308,12 +314,20 @@ pub async fn reads_the_steps_of_a_recipe_alone_and_none_expanded_nor_listed_with
         "every recipe with its components",
     );
 
-    assert_eq!(steps_read(&harness, 1, 83).await, [first]);
+    let steps_of = |recipes: &[Recipe], number: u32| -> Vec<Step> {
+        let recipe = recipes
+            .iter()
+            .find(|recipe| recipe.id() == recipe_id(83, number))
+            .unwrap_or_else(|| panic!("the recipe {number} among {recipes:?}"));
+        recipe.steps().to_vec()
+    };
+    let of_the_tart = [first, second, third];
+    assert_eq!(steps_read(&harness, 1, 83).await, of_the_tart);
     assert_eq!(below.len(), 1, "the recipe expanded: {below:?}");
+    assert_eq!(steps_of(&below, 1), of_the_tart, "the tart expanded");
     assert_eq!(listed.len(), 2, "every recipe: {listed:?}");
-    for recipe in below.iter().chain(&listed) {
-        assert_eq!(recipe.steps(), [], "the steps of {:?}", recipe.id());
-    }
+    assert_eq!(steps_of(&listed, 1), of_the_tart, "the tart listed");
+    assert_eq!(steps_of(&listed, 2), [of_the_flan], "the flan listed");
 }
 
 /// The tests of every case of this suite for a harness: `steps_contract!(Harness, #[test] with
@@ -327,7 +341,7 @@ macro_rules! steps_contract {
             removes_a_step_of_a_recipe_alone_and_fails_for_one_of_another_recipe_or_not_kept,
             keeps_a_step_with_every_field_at_its_bounds_read_back_exactly,
             replaces_the_text_and_the_times_of_a_step_alone_and_fails_for_one_not_kept,
-            reads_the_steps_of_a_recipe_alone_and_none_expanded_nor_listed_with_the_components,
+            reads_the_steps_of_each_recipe_expanded_and_listed_with_the_components_in_their_order,
         );
     };
 }

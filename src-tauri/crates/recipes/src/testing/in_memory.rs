@@ -91,12 +91,6 @@ fn description_of_step(step: &Step) -> StepDescription {
 
 /// The recipes in an order a read promises none of: the first given last, so that it is neither
 /// the order they were reached or kept in nor its reverse, and what orders them is the use case.
-/// The recipes without their steps, as the port reads them expanded and listed with their
-/// components.
-fn without_their_steps(recipes: Vec<Recipe>) -> Vec<Recipe> {
-    recipes.into_iter().map(Recipe::without_steps).collect()
-}
-
 fn in_no_order_promised(mut recipes: Vec<Recipe>) -> Vec<Recipe> {
     if !recipes.is_empty() {
         recipes.rotate_left(1);
@@ -813,13 +807,12 @@ impl RecipeReading for InMemoryWriteUnit<InMemoryRecipes> {
     ) -> Result<Vec<Recipe>, InMemoryFailure> {
         self.stores()
             .every_recipe_from(id)
-            .map(without_their_steps)
             .map(in_no_order_promised)
     }
 
     async fn list_recipes_with_components(&self) -> Result<Vec<Recipe>, InMemoryFailure> {
         let all = self.stores().all_with_every_recipe_nested();
-        all.map(without_their_steps).map(in_no_order_promised)
+        all.map(in_no_order_promised)
     }
 
     async fn recipes_holding(&self, id: RecipeId) -> Result<Vec<NamedRecipe>, InMemoryFailure> {
