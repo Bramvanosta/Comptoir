@@ -321,6 +321,7 @@ where
             variant: change
                 .variant_id
                 .map(|variant_id| variant_id.map(Into::into)),
+            on_demand: change.on_demand,
         },
         actor: ports.actor.clone(),
     };
@@ -460,6 +461,8 @@ impl Typed {
             },
             ComponentField::Offer => ErrorDto::invalid_input("offerId", message),
             ComponentField::Variant => ErrorDto::invalid_input("variantId", message),
+            // No refusal is about it: a flag is never refused.
+            ComponentField::OnDemand => ErrorDto::invalid_input("onDemand", message),
         }
     }
 }

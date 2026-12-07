@@ -156,3 +156,68 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Followed: The typography of the other texts of the catalogue, a narrow no-break space before a colon.
 - Mockup: assets/14.4/mockup-recipes-list-no-channel-light-1280.png
 - Built: evidence/14.4/recipes-list-no-channel-light-1280.png
+
+## CPT-14.13, a component on demand, out of the cost
+
+### G-14.13-1
+- Ticket: CPT-14.13
+- Gap: The toolbar keeps the chip of the category and "Main d'oeuvre" after the mode switch, and its subtitle says "1 tasse par fournée, vendue sur 2 canaux", where the mockup draws neither and writes "Boissons, 1 tasse par fournée, vendue sur 2 canaux".
+- Followed: The toolbar of every recipe, as G-14.7-3 and G-14.8-2: the chip of CPT-25.18 and the button of CPT-14.8.
+- Mockup: assets/14.13/mockup-cup-editing-default-light-1280.png
+- Built: evidence/14.13/cup-editing-on-demand-light-1280.png
+
+### G-14.13-2
+- Ticket: CPT-14.13
+- Gap: The milk reads "20 ml" in its stepper, where the mockup writes "2 cl".
+- Followed: The quantity in the unit it was typed in, as the core writes it: the core has no centilitre (millilitre and litre for a volume), and adding one is a question for Bram.
+- Mockup: assets/14.13/mockup-cup-editing-default-light-1280.png
+- Built: evidence/14.13/cup-editing-on-demand-light-1280.png
+
+### G-14.13-3
+- Ticket: CPT-14.13
+- Gap: The sugar's note "1 morceau" follows its name ("Sucre semoule, 1 morceau"), where the mockup writes it after its type ("Ingrédient, 1 morceau").
+- Followed: The note in place after the name, as every row of the components (CPT-07.6, CPT-25.17), where it is edited.
+- Mockup: assets/14.13/mockup-cup-editing-default-light-1280.png
+- Built: evidence/14.13/cup-editing-on-demand-light-1280.png
+
+### G-14.13-4
+- Ticket: CPT-14.13
+- Gap: The tea says "Revendu tel quel" under its name, where the mockup writes "Article revendu tel quel".
+- Followed: The label of the type of an article, the same on every screen (Articles, the page of an article, the rows of a recipe).
+- Mockup: assets/14.13/mockup-cup-editing-default-light-1280.png
+- Built: evidence/14.13/cup-editing-on-demand-light-1280.png
+
+### G-14.13-5
+- Ticket: CPT-14.13
+- Gap: The cost reads "0,66 € par pièce", "Par pièce", "0,33 € la fournée" under Travail and "0,66 € la fournée de 1 pièce, avant les coûts de chaque canal.", where the mockup writes "par tasse", "Par tasse", "0,33 € la tasse" and "Avant les coûts de chaque canal.".
+- Followed: The cost per unit with "pièce" and the batch as the core writes them for every recipe in pieces; the noun of a piece in a cost is the open question of G-14.3-3 and G-14.4-3.
+- Mockup: assets/14.13/mockup-cup-editing-default-light-1280.png
+- Built: evidence/14.13/cup-editing-on-demand-light-1280.png
+
+### G-14.13-6
+- Ticket: CPT-14.13
+- Gap: The details of the parts are those of every recipe: Matière "0,16 € la fournée, au prix des offres retenues", Main d'oeuvre "1 min de travail à 20,00 € de l'heure", Énergie "Bouilloire" and Part de l'atelier "1 min à 9,00 € de l'heure, le coût de l'atelier", where the mockup writes "4 g de feuilles à 38,00 € le kg", "1 min à 20,00 € de l'heure", "bouilloire, 2 kW" and "1 min à 9,00 € de l'heure".
+- Followed: The sentences of the core of CPT-14.3, the same for a cup as for a tart, and the names of the appliances as typed (G-14.3-2).
+- Mockup: assets/14.13/mockup-cup-editing-default-light-1280.png
+- Built: evidence/14.13/cup-editing-on-demand-light-1280.png
+
+### G-14.13-7
+- Ticket: CPT-14.13
+- Gap: Les temps says "Repos" and "non compté" for the 3 minutes in the teapot, where the mockup writes "Infusion" and "non comptée".
+- Followed: The resting time of a step as the core names it for every recipe; a step has no kind of rest to name an infusion.
+- Mockup: assets/14.13/mockup-cup-editing-default-light-1280.png
+- Built: evidence/14.13/cup-editing-on-demand-light-1280.png
+
+### G-14.13-8
+- Ticket: CPT-14.13
+- Gap: Par canal shows Commande, not sold, beside Salon de thé, Marché after it (out of the screenshot), and the Salon de thé card ends on "À l'objectif de 40 % dès 1,21 € TTC." and Marché's on "dès 1,58 € TTC", where the mockup draws Salon de thé and Marché side by side, "La tasse est dans les charges fixes." and "dès 1,57 €".
+- Followed: The cards of CPT-14.7: every channel of the fictional venue in the order they were created, those where the cup is not sold included, and the notes the core writes on exact amounts, as G-14.7-5.
+- Mockup: assets/14.13/mockup-cup-editing-default-light-1280.png
+- Built: evidence/14.13/cup-editing-on-demand-light-1280.png
+
+### G-14.13-9
+- Ticket: CPT-14.13
+- Gap: The frame: the sidebar has no footer "Assistant exemple connecté" and no count on Activité, the names of the components are underlined as links, and the rows are a little taller than drawn.
+- Followed: The frame and the rows of every screen (CPT-25.17, G-14.7-4); the footer of the assistant and the count of Activité are not those of this ticket.
+- Mockup: assets/14.13/mockup-cup-editing-default-light-1280.png
+- Built: evidence/14.13/cup-editing-on-demand-light-1280.png

@@ -95,6 +95,7 @@ fn component_of(component: &ExampleComponent) -> ComponentToCost {
             id: ComponentId::from(nested.id),
             recipe_id: RecipeId::from(nested.nested_recipe_id),
             quantity: nested.quantity.clone(),
+            on_demand: false,
         }),
         ExampleComponent::Ingredient(ingredient) => ComponentToCost::Ingredient(IngredientToCost {
             id: ComponentId::from(ingredient.id),
@@ -102,6 +103,7 @@ fn component_of(component: &ExampleComponent) -> ComponentToCost {
             quantity_bought: bought(&ingredient.quantity, ingredient.loss.as_ref()),
             offer_id: None,
             variant_id: None,
+            on_demand: false,
         }),
     }
 }

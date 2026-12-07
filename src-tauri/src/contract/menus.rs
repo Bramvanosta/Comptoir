@@ -1,5 +1,5 @@
-//! The wire types of the menus: the items of the menu bar a screen says apply, and the right click
-//! on a recipe card with the categories it offers.
+//! The wire types of the menus: the items of the menu bar a screen says apply, the right click on
+//! a recipe card with the categories it offers, and the right click on a component of a recipe.
 
 use serde::Deserialize;
 use specta::Type;
@@ -43,4 +43,12 @@ pub struct CategoryOffered {
 pub struct RecipeCardMenu {
     pub categories: Vec<CategoryOffered>,
     pub category_id: Option<String>,
+}
+
+/// The right click on a component of a recipe: whether it is on demand, out of the cost, which
+/// checks "Sur demande, hors coût".
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ComponentMenu {
+    pub is_on_demand: bool,
 }

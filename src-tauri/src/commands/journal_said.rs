@@ -215,6 +215,7 @@ static KINDS: [Kind; 19] = [
             NOTE,
             labelled("offerId", Shape::Offer, "Offre"),
             labelled("variantId", Shape::Variant, "Variante"),
+            labelled("onDemand", Shape::YesOrNo, "Sur demande, hors co\u{FB}t"),
         ],
         named_by: None,
     },

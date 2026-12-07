@@ -12,13 +12,23 @@ import {
   Trash2Icon,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { generatePath, Link } from "react-router";
 import type { ErrorDto, QuantityNudge } from "../api/bindings.ts";
 import { answerOrError, desktopApi } from "../api/desktop-client.ts";
 import { sent } from "../api/sent.ts";
 import { Path } from "../routes/paths.ts";
+import { listenToTheMenus } from "../shell/menu-events.tsx";
 import { LONGEST_NOTE } from "../typed-lengths.ts";
 import { MissingWeight } from "./missing-weight.tsx";
 import { OfferChoice } from "./offer-choice.tsx";
@@ -30,7 +40,10 @@ type CostLine = RecipeCost["lines"][number];
 export type BadgeShown = { readonly colour: BadgeColour; readonly icon: Icon };
 
 /** The fields of a line a refusal is said on. */
-type LineField = "quantity" | "note" | "loss" | "offer";
+type LineField = "quantity" | "note" | "loss" | "offer" | "onDemand";
+
+/** The item of the menu of a component, by its id in `src-tauri/src/menu.rs`. */
+export const ComponentItem = { OnDemand: "component:on-demand" } as const;
 
 /** The name of a component as a person knows it: the article of an ingredient, or the recipe. */
 export function nameOfComponent(component: Component): string {
@@ -132,6 +145,11 @@ export type ComponentLineProps = {
    * grew old down a recipe; none when no price did.
    */
   readonly aged?: string;
+  /**
+   * The component the last right click was on, shared by the lines: the item chosen in its menu
+   * comes back to every line, and the one clicked takes it.
+   */
+  readonly menuOf: RefObject<string | undefined>;
   readonly onChanged: (component: Component) => Promise<void>;
   /** Its bin was pressed: the line is to be hidden, and its removal sent once its banner closes. */
   readonly onRemove: (component: Component) => void;
@@ -142,7 +160,9 @@ export type ComponentLineProps = {
  * or to its recipe, its note and, for an ingredient, its loss, each changed in place; its quantity
  * changed in place in its stepper or by minus and plus, each a nudge of its size the core takes
  * from the quantity it has; its bin, which hides it at once behind the banner that undoes it
- * (CPT-07.12); and what it costs, or what it misses in the tone of a warning.
+ * (CPT-07.12); and what it costs, or what it misses in the tone of a warning. A right click opens
+ * its native menu, whose item "Sur demande, hors coût" sets the component on demand or clears it
+ * (CPT-14.13): what it is then says so, as the core writes it, and its cost stays on its line.
  * Every value is the core's, written; what is typed is sent as typed, and the core's
  * refusal is said beside the field.
  */
@@ -153,6 +173,7 @@ export function ComponentLine({
   badge,
   kind,
   aged,
+  menuOf,
   onChanged,
   onRemove,
 }: ComponentLineProps): ReactElement {
@@ -226,6 +247,25 @@ export function ComponentLine({
     return change(field, () => desktopApi.changeComponent(recipeId, component.id, body));
   }
 
+  const isOnDemand = component.onDemandShown !== null;
+  const choose = useEffectEvent((id: string) => {
+    if (menuOf.current !== component.id) {
+      return;
+    }
+    menuOf.current = undefined;
+    if (id === ComponentItem.OnDemand) {
+      void commit("onDemand", { onDemand: !isOnDemand });
+    }
+  });
+  useEffect(() => listenToTheMenus((id) => choose(id)), []);
+
+  function openMenu(event: MouseEvent): void {
+    event.preventDefault();
+    menuOf.current = component.id;
+    // A menu the shell could not show leaves the line as it is.
+    desktopApi.openComponentMenu({ isOnDemand }).catch(() => undefined);
+  }
+
   const forgetRefusal = () => setRefusal({});
   const isMissing = amount.valueTone === RowTone.Warn;
   return (
@@ -251,6 +291,17 @@ export function ComponentLine({
       subtitle={
         <span className="component-line-kind">
           {kind}
+          {component.onDemandShown === null ? null : (
+            <span className="component-line-on-demand">
+              {t("recipes.page.lossBefore")}
+              {component.onDemandShown}
+            </span>
+          )}
+          {refusal.onDemand === undefined ? null : (
+            <span className="component-line-refusal" role="alert">
+              {refusal.onDemand}
+            </span>
+          )}
           {aged === undefined ? null : (
             <span className="component-line-aged">
               {t("recipes.page.lossBefore")}
@@ -297,6 +348,7 @@ export function ComponentLine({
       {...(isMissing || aged !== undefined ? { subtitleTone: RowTone.Warn } : {})}
       isTop={component.kind === "ingredient" && component.offerId !== null && isOfferDetailed}
       {...amount}
+      onContextMenu={openMenu}
     >
       <span ref={stepper} className="component-line-stepper">
         <Stepper

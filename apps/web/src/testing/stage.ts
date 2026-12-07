@@ -63,6 +63,8 @@ export const Screen = {
   RecipePhoto: { name: "recipe-photo", path: Path.RecipeFromAPhoto },
   // At the path of one recipe, which the test gives.
   RecipeEditing: { name: "recipe-editing", path: Path.Recipe },
+  // The page of the cup of tea of CPT-14.13, at the path the test gives.
+  CupEditing: { name: "cup-editing", path: Path.Recipe },
   // The channels on the page of one recipe (CPT-14.7), at the path the test gives.
   RecipeChannels: { name: "recipe-channels", path: Path.Recipe },
   // The technical sheet of one recipe (CPT-07.7), at the path the test gives.

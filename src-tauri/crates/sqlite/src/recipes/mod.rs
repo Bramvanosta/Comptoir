@@ -55,7 +55,7 @@ macro_rules! select_recipes_with_components {
             "SELECT r.id, r.name, r.yield_numerator, r.yield_denominator, r.yield_unit, ",
             "r.yield_noun, r.category_id, r.icon, c.id, c.article_id, c.nested_recipe_id, c.position, ",
             "c.quantity_numerator, c.quantity_denominator, c.quantity_unit, c.note, ",
-            "c.loss_numerator, c.loss_denominator, c.offer_id, c.variant_id ",
+            "c.loss_numerator, c.loss_denominator, c.offer_id, c.variant_id, c.on_demand ",
             "FROM recipe AS r LEFT JOIN recipe_component AS c ON c.recipe_id = r.id ",
             $rest
         )
@@ -121,6 +121,7 @@ fn with_component_row(row: SqliteRow) -> Result<RecipeWithComponentRow, sqlx::Er
         row.try_get(17)?,
         row.try_get(18)?,
         row.try_get(19)?,
+        row.try_get(20)?,
     );
     Ok((recipe, component))
 }

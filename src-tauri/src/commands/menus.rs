@@ -1,9 +1,9 @@
 //! The menus the window drives: the items of the menu bar the screen shown says apply, and the
-//! native menu of a right click on a recipe card. The choice of an item comes back to the window
-//! as the event `menu::MENU_ITEM_EVENT`.
+//! native menus of a right click on a recipe card and on a component of a recipe. The choice of an
+//! item comes back to the window as the event `menu::MENU_ITEM_EVENT`.
 
-use crate::contract::{ErrorDto, RecipeCardMenu, ScreenAction};
-use crate::menu::{Entry, menu_items_enabled, recipe_card_menu};
+use crate::contract::{ComponentMenu, ErrorDto, RecipeCardMenu, ScreenAction};
+use crate::menu::{Entry, component_menu, menu_items_enabled, recipe_card_menu};
 
 /// Each item of the bar that waits for a screen, by its id, enabled when it is among the actions
 /// the screen shown says apply, greyed otherwise.
@@ -18,11 +18,17 @@ pub fn open_recipe_card_menu_inner(menu: &RecipeCardMenu) -> Result<Vec<Entry>, 
     Ok(recipe_card_menu(menu))
 }
 
+/// The menu of a right click on a component of a recipe, "Sur demande, hors coût" checked while it
+/// is on demand.
+pub fn open_component_menu_inner(menu: &ComponentMenu) -> Result<Vec<Entry>, ErrorDto> {
+    Ok(component_menu(menu))
+}
+
 #[cfg(feature = "desktop")]
 pub mod tauri_commands {
     use tauri::{AppHandle, Manager, Window};
 
-    use crate::contract::{ErrorDto, RecipeCardMenu, ScreenAction};
+    use crate::contract::{ComponentMenu, ErrorDto, RecipeCardMenu, ScreenAction};
 
     /// Greys the items of the bar that do not apply to the screen shown and enables those that do.
     /// A menu Tauri could not change is only logged: the screen has nothing to say of it.
@@ -53,6 +59,21 @@ pub mod tauri_commands {
             .and_then(|native| window.popup_menu(&native));
         if let Err(error) = shown {
             eprintln!("comptoir: the menu of a recipe card was not shown: {error}");
+        }
+        Ok(())
+    }
+
+    /// Shows the menu of a component of a recipe under the pointer. Answers once it is shown; the
+    /// item chosen, if any, comes back as the event of the menus. A menu Tauri could not show is
+    /// only logged.
+    #[tauri::command]
+    #[specta::specta]
+    pub async fn open_component_menu(window: Window, menu: ComponentMenu) -> Result<(), ErrorDto> {
+        let entries = super::open_component_menu_inner(&menu)?;
+        let shown = crate::desktop::context_menu(window.app_handle(), &entries)
+            .and_then(|native| window.popup_menu(&native));
+        if let Err(error) = shown {
+            eprintln!("comptoir: the menu of a component was not shown: {error}");
         }
         Ok(())
     }

@@ -104,6 +104,7 @@ fn flour_line(component: u128, grams: &str, note: Value) -> Value {
         "note": note,
         "offerId": null,
         "variantId": null,
+        "onDemand": false,
     })
 }
 
@@ -775,6 +776,7 @@ async fn cpt_07_2_ac1_and_cpt_07_21_ac4_adds_a_recipe_whose_yield_is_a_mass_answ
         "recipe": the_pastry_listed(),
         "quantity": quantity("300", "gram"),
         "note": "abaisse",
+        "onDemand": false,
     });
     assert_eq!(added, Ok(of_the_pastry.clone()));
     assert_eq!(
@@ -948,6 +950,7 @@ async fn changes_the_quantity_of_a_nested_recipe_to_another_unit_of_the_dimensio
         "recipe": the_pastry_listed(),
         "quantity": in_kilograms,
         "note": "abaisse",
+        "onDemand": false,
     });
     assert_eq!(changed, Ok(kept.clone()));
     assert_eq!(
@@ -1196,6 +1199,7 @@ async fn cpt_23_8_ac1_answers_a_line_added_or_changed_as_the_page_shows_it_and_r
             "lossValue": "12,5",
             "offerId": null,
             "variant": null,
+            "onDemandShown": null,
             "type": "ingredient",
         })
     };

@@ -214,6 +214,12 @@ pub struct ComponentChangeInput {
     #[serde(default, deserialize_with = "given")]
     #[schemars(with = "Option<String>", extend("format" = "uuid"))]
     pub variant_id: Option<Option<Uuid>>,
+    /// `true` offers the component on demand, out of the cost, as the milk with a tea: it stays on
+    /// the recipe with its own cost, and counts in no cost of the recipe nor of a recipe that holds
+    /// it; `false` counts it again.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "bool")]
+    pub on_demand: Option<bool>,
 }
 
 /// A new step of the method of a recipe, after those it has.
@@ -605,7 +611,7 @@ impl ComptoirMcp {
         name = "change_component",
         input_schema = input_schema_of::<ComponentChangeInput>(),
         title = "Change a component of a recipe",
-        description = "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note, the loss of an ingredient (null or blank removes either), the offer of its article an ingredient is pinned on and costed at alone (`offerId`, null for the preferred offer), and the variant of its article it asks for, costed at the preferred offer of that variant (`variantId`, null for any variant). Answers the component. Kept in the change journal with your name.",
+        description = "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note, the loss of an ingredient (null or blank removes either), the offer of its article an ingredient is pinned on and costed at alone (`offerId`, null for the preferred offer), the variant of its article it asks for, costed at the preferred offer of that variant (`variantId`, null for any variant), and whether it is offered on demand, out of the cost (`onDemand`, as the milk with a tea: its own cost is given, and it counts in no cost of the recipe nor of a recipe that holds it). Answers the component. Kept in the change journal with your name.",
         annotations(
             title = "Change a component of a recipe",
             read_only_hint = false,
@@ -628,6 +634,7 @@ impl ComptoirMcp {
             note: input.note,
             offer_id: input.offer_id,
             variant_id: input.variant_id,
+            on_demand: input.on_demand,
         };
         answer_of(
             change_component_inner(&self.recipes().ports(), input.recipe_id, input.id, change)

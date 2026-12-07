@@ -539,7 +539,7 @@
         "readOnlyHint": false,
         "title": "Change a component of a recipe"
       },
-      "description": "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note, the loss of an ingredient (null or blank removes either), the offer of its article an ingredient is pinned on and costed at alone (`offerId`, null for the preferred offer), and the variant of its article it asks for, costed at the preferred offer of that variant (`variantId`, null for any variant). Answers the component. Kept in the change journal with your name.",
+      "description": "Changes the fields given of a component of a recipe: its quantity whose value is a decimal text, its note, the loss of an ingredient (null or blank removes either), the offer of its article an ingredient is pinned on and costed at alone (`offerId`, null for the preferred offer), the variant of its article it asks for, costed at the preferred offer of that variant (`variantId`, null for any variant), and whether it is offered on demand, out of the cost (`onDemand`, as the milk with a tea: its own cost is given, and it counts in no cost of the recipe nor of a recipe that holds it). Answers the component. Kept in the change journal with your name.",
       "inputSchema": {
         "$defs": {
           "QuantityInput": {
@@ -601,6 +601,10 @@
               "string",
               "null"
             ]
+          },
+          "onDemand": {
+            "description": "`true` offers the component on demand, out of the cost, as the milk with a tea: it stays on the recipe with its own cost, and counts in no cost of the recipe nor of a recipe that holds it; `false` counts it again.",
+            "type": "boolean"
           },
           "quantity": {
             "$ref": "#/$defs/QuantityInput"

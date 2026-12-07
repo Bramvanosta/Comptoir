@@ -96,7 +96,7 @@ pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inne
 pub use kwh_price::{
     correct_kwh_price_inner, read_kwh_price_inner, remove_kwh_price_inner, set_kwh_price_inner,
 };
-pub use menus::{enable_menu_items_inner, open_recipe_card_menu_inner};
+pub use menus::{enable_menu_items_inner, open_component_menu_inner, open_recipe_card_menu_inner};
 pub use offers::{
     add_offer_inner, change_offer_inner, choose_preferred_offer_inner, delete_offer_inner,
     list_offers_and_variants_of_article_inner, list_offers_of_article_inner,
@@ -234,6 +234,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             search::tauri_commands::search_everything,
             menus::tauri_commands::enable_menu_items,
             menus::tauri_commands::open_recipe_card_menu,
+            menus::tauri_commands::open_component_menu,
             station_preferences::tauri_commands::read_station_preferences,
             station_preferences::tauri_commands::choose_labour,
             station_preferences::tauri_commands::choose_channel,

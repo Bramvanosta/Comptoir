@@ -58,6 +58,7 @@ const COMMANDS: &[&str] = &[
     "search_everything",
     "enable_menu_items",
     "open_recipe_card_menu",
+    "open_component_menu",
     "read_station_preferences",
     "choose_labour",
     "choose_channel",

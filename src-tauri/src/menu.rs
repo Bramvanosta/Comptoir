@@ -6,7 +6,7 @@
 //! and Réglages by their ids, and sends the window the choice of every other item of its own.
 
 use crate::PRODUCT_NAME;
-use crate::contract::{Labour, RecipeCardMenu, ScreenAction};
+use crate::contract::{ComponentMenu, Labour, RecipeCardMenu, ScreenAction};
 use crate::export::{EXPORT_MENU_ITEM, EXPORT_MENU_LABEL};
 use crate::import::{IMPORT_MENU_ITEM, IMPORT_MENU_LABEL};
 
@@ -202,6 +202,11 @@ pub const RECIPE_CARD_DELETE: &str = "recipe-card:delete";
 pub const RECIPE_CARD_CATEGORY: &str = "recipe-card:category:";
 /// The id of the submenu "Changer de catégorie".
 pub const RECIPE_CARD_CATEGORIES_SUBMENU: &str = "recipe-card-categories";
+
+/// What the ids of the menu of a component of a recipe start with.
+pub const COMPONENT_ITEM: &str = "component:";
+/// The id of "Sur demande, hors coût" in the menu of a component.
+pub const COMPONENT_ON_DEMAND: &str = "component:on-demand";
 
 /// A channel offered under "Marge sur le canal", by its identifier and its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -491,11 +496,31 @@ pub fn recipe_card_menu(menu: &RecipeCardMenu) -> Vec<Entry> {
     ]
 }
 
+/// The menu of a right click on a component of a recipe: "Sur demande, hors coût", checked while
+/// the component is on demand, out of the cost (CPT-14.13).
+pub fn component_menu(menu: &ComponentMenu) -> Vec<Entry> {
+    vec![Entry::Item(Item {
+        id: COMPONENT_ON_DEMAND.to_string(),
+        title: "Sur demande, hors co\u{FB}t".to_string(),
+        behaviour: if menu.is_on_demand {
+            Behaviour::Checked
+        } else {
+            Behaviour::Unchecked
+        },
+        shortcut: None,
+        applies_on: None,
+    })]
+}
+
 /// Whether the choice of an item is sent to the window: an item of the application's own in the
 /// bar, but the export, the import, Réglages and the check of the updates, which the shell runs
-/// itself, a channel under "Marge sur le canal", or an item of the menu of a recipe card.
+/// itself, a channel under "Marge sur le canal", or an item of the menu of a recipe card or of a
+/// component.
 pub fn is_sent_to_the_window(id: &str) -> bool {
-    if id.starts_with(RECIPE_CARD_ITEM) || id.starts_with(CHANNEL_MENU_ITEM) {
+    if id.starts_with(RECIPE_CARD_ITEM)
+        || id.starts_with(COMPONENT_ITEM)
+        || id.starts_with(CHANNEL_MENU_ITEM)
+    {
         return true;
     }
     id != EXPORT_MENU_ITEM

@@ -18,6 +18,7 @@ Framed in lot 3 on 2026-11-30 (Q-301 to Q-316). A word marked "to confirm" is Cl
 | Yield | rendement | What the recipe really produces, above zero: a number of pieces, which then carries the noun of a piece ("parts", "entremets"), or a quantity, a mass or a volume, which carries none. It keeps its dimension while another recipe holds the recipe | The sum of its ingredients |
 | Reference batch | fournée de référence | The quantity of the yield. The times of the recipe are those of that batch (Q-305) | |
 | Loss | perte | An optional percentage of an ingredient lost in its preparation, at least 0 and below 100; 0 is no loss. A nested recipe has none: what a recipe loses is in its yield | Unsold pieces, which belong to the forecast |
+| On demand | sur demande, hors coût | A component offered with a recipe when the customer asks for it, the milk with a tea for example: its line gives its cost, which counts neither in the material cost nor in the full cost of the recipe, at any depth | An optional ingredient of a recipe, which counts |
 | Quantity bought | quantité achetée | The quantity of an ingredient to buy for a recipe: its quantity in the recipe divided by one minus its loss | The quantity in the recipe |
 | Reference case | cas de référence | A recipe of the example set whose cost is written by hand, line by line, to prove the computation | |
 | Category | catégorie | A group of recipes, with a name, a colour and an icon from fixed sets, and a place in one order of all categories. A recipe has one category or none | The family of an article |

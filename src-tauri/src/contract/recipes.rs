@@ -69,7 +69,7 @@ pub struct Ingredient {
 /// A component that is an ingredient: `note` is `null` when it has none, and so is `loss`, the
 /// percentage of the ingredient lost in its preparation, and `offerId`, the offer of its article
 /// it is pinned on, `null` for the preferred one, and `variantId`, the variant of its article it
-/// asks for, `null` for any.
+/// asks for, `null` for any. `onDemand` is `true` when it is offered on demand, out of the cost.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct IngredientComponent {
@@ -81,17 +81,20 @@ pub struct IngredientComponent {
     pub loss: Option<Ratio>,
     pub offer_id: Option<String>,
     pub variant_id: Option<String>,
+    pub on_demand: bool,
 }
 
 /// A component that is a nested recipe, answered with its name and its yield, without its own
-/// components.
+/// components. `onDemand` is `true` when it is offered on demand, out of the cost.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct RecipeComponent {
     pub id: String,
     pub quantity: Quantity,
     pub note: Option<String>,
     pub kind: RecipeKind,
     pub recipe: NestedRecipe,
+    pub on_demand: bool,
 }
 
 /// A component of a recipe: an ingredient or a nested recipe, told apart by `kind`.
@@ -181,6 +184,9 @@ pub struct IngredientOnItsPage {
     pub offer_id: Option<String>,
     /// The variant of its article the ingredient asks for, by its name, `null` for any.
     pub variant: Option<Named>,
+    /// What its line says of it when it is offered on demand (`sur demande, hors coût`), `null`
+    /// when it counts in the cost.
+    pub on_demand_shown: Option<String>,
 }
 
 /// A component that is a nested recipe as the page of its recipe shows it: the category of that
@@ -196,6 +202,9 @@ pub struct NestedRecipeOnItsPage {
     pub quantity: QuantityOfALine,
     pub can_nudge_down: bool,
     pub note: Option<String>,
+    /// What its line says of it when it is offered on demand (`sur demande, hors coût`), `null`
+    /// when it counts in the cost.
+    pub on_demand_shown: Option<String>,
 }
 
 /// A component as the page of its recipe shows it: an ingredient or a nested recipe, told apart by
@@ -249,14 +258,17 @@ pub struct RecipeById {
     pub id: String,
 }
 
-/// A component of a recipe read expanded that is a nested recipe, named by its identifier.
+/// A component of a recipe read expanded that is a nested recipe, named by its identifier, and
+/// whether it is offered on demand, out of the cost.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct ExpandedRecipeComponent {
     pub id: String,
     pub quantity: Quantity,
     pub note: Option<String>,
     pub kind: RecipeKind,
     pub recipe: RecipeById,
+    pub on_demand: bool,
 }
 
 /// A component of a recipe read expanded: an ingredient, or a nested recipe by its identifier.
@@ -387,7 +399,8 @@ pub struct ComponentAddition {
 
 /// What changes a component, as a person typed it: only the fields given change, its quantity a
 /// decimal text in a unit; a note or a loss given as `null`, or blank, is removed. `offerId` pins
-/// an ingredient on an offer of its article, `null` on the preferred one.
+/// an ingredient on an offer of its article, `null` on the preferred one. `onDemand` sets the
+/// component on demand, out of the cost, or clears it, for an ingredient as for a nested recipe.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ComponentChange {
@@ -406,6 +419,9 @@ pub struct ComponentChange {
     #[serde(default, deserialize_with = "given")]
     #[specta(type = Option<Uuid>, optional)]
     pub variant_id: Option<Option<Uuid>>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = bool, optional)]
+    pub on_demand: Option<bool>,
 }
 
 /// The recipe that has the name, as it is written; absent when it was deleted while the refusal

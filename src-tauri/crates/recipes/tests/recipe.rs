@@ -504,6 +504,7 @@ fn cpt_07_1_ac2_the_components_refuse_to_add_and_to_change_a_component_with_a_qu
                 loss: None,
                 offer: None,
                 variant: None,
+                on_demand: None,
             },
             None,
         );
@@ -534,6 +535,7 @@ fn the_components_refuse_to_add_and_to_change_a_component_for_its_quantity_first
             loss: None,
             offer: None,
             variant: None,
+            on_demand: None,
         },
         None,
     );
@@ -609,6 +611,7 @@ fn the_components_change_the_quantity_and_the_note_of_the_component_asked_for_wh
                 loss: None,
                 offer: None,
                 variant: None,
+                on_demand: None,
             },
             None,
         ),

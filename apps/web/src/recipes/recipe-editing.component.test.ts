@@ -74,6 +74,17 @@ import {
   THE_TART_PRICED,
 } from "../testing/tart-of-the-mockup.ts";
 import { boxOf, roomAcross } from "../testing/geometry.ts";
+import {
+  CUP_COUNTED,
+  CUP_ID,
+  CUP_ON_DEMAND,
+  type CupHeld,
+  DRINKS,
+  MILK_LINE,
+  MILK_ON_DEMAND,
+} from "../testing/cup-of-the-mockup.ts";
+import { chooseInTheMenu } from "../testing/menu-chosen.ts";
+import { CATEGORIES } from "../testing/recipes-of-the-mockup.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tart of the mockup (m1.html, view 3): the core is the test's, in the
@@ -2278,4 +2289,116 @@ test("Recette, the toolbar: a name longer than the toolbar ends with an ellipsis
   const chip = page.getByRole("button", { name: "Catégorie\u202f: Tartes et flans" });
   expect(await roomAcross(page.getByRole("heading", { level: 1 }), chip)).toBeGreaterThan(0);
   await keepScreen(page);
+});
+
+// The categories of the sidebar of the mockup of the cup, the drinks before the bases, and how many
+// recipes each counts.
+const CATEGORIES_OF_THE_CUP = [...CATEGORIES.slice(0, -1), DRINKS, ...CATEGORIES.slice(-1)];
+const COUNTS_OF_THE_CUP = ["4", "4", "3", "2", "4", "4"];
+
+/**
+ * Answers what the page of the cup reads, as the core holds it, from now on: the recipe, its
+ * costs, with labour and without it, its channels, and the sidebar of the mockup.
+ */
+function answerTheCup(page: Page, held: CupHeld): void {
+  answerTheRecipePage(page, { ...held, categories: CATEGORIES_OF_THE_CUP });
+  answerCommand(page, {
+    command: "readSidebar",
+    arguments: [],
+    answer: {
+      venueName: "Pâtisserie exemple",
+      recipes: {
+        toLookAtShown: "2",
+        categories: CATEGORIES_OF_THE_CUP.map((category, index) => ({
+          category,
+          countShown: COUNTS_OF_THE_CUP[index] ?? "0",
+        })),
+      },
+      purchasing: { articlesShown: "0", suppliersShown: "0" },
+      profitability: { channelsShown: "0", appliancesShown: "0" },
+    },
+  });
+  for (const [labour, stepCosts] of [
+    ["included", held.stepCosts],
+    ["left_out", held.stepCostsWithoutLabour],
+  ] as const) {
+    answerCommand(page, {
+      command: "readStepCosts",
+      arguments: [CUP_ID, labour],
+      answer: stepCosts,
+    });
+    answerCommand(page, {
+      command: "readChannelsOfRecipe",
+      arguments: [CUP_ID, [], labour],
+      answer: held.channels,
+    });
+  }
+}
+
+test("CPT-14.13 AC5: a right click on the milk offers Sur demande, hors coût; chosen, its line says so with its cost, and the inspector's figure leaves it out", async ({
+  page,
+}) => {
+  answerTheCup(page, CUP_COUNTED);
+  const menus = answerCommand(page, {
+    command: "openComponentMenu",
+    arguments: [{ isOnDemand: false }],
+    answer: null,
+  });
+  await openScreen(page, {
+    screen: Screen.CupEditing,
+    state: "on-demand",
+    path: generatePath(Path.Recipe, { id: CUP_ID }),
+  });
+  const milk = lineOf(page, "Lait entier");
+  await expect(costFigure(page)).toHaveText(written("0,68 € par pièce"));
+
+  await milk.click({ button: "right" });
+  await expect.poll(() => menus.length).toBe(1);
+  const changes = answerCommand(page, {
+    command: "changeComponent",
+    arguments: [CUP_ID, MILK_LINE, { onDemand: true }],
+    answer: MILK_ON_DEMAND,
+  });
+  answerTheCup(page, CUP_ON_DEMAND);
+  await chooseInTheMenu(page, "component:on-demand");
+
+  await expect.poll(() => changes.length).toBe(1);
+  await expect(milk).toContainText("Ingrédient, sur demande, hors coût");
+  await expect(milk).toContainText("0,02 €");
+  await expect(costFigure(page)).toHaveText(written("0,66 € par pièce"));
+  // The pointer off the line, which shows its empty fields while it is hovered.
+  await page.mouse.move(0, 0);
+  await keepScreen(page);
+});
+
+test("CPT-14.13 AC5: a right click on a line on demand offers its item checked, and chosen clears it", async ({
+  page,
+}) => {
+  answerTheCup(page, CUP_ON_DEMAND);
+  const menus = answerCommand(page, {
+    command: "openComponentMenu",
+    arguments: [{ isOnDemand: true }],
+    answer: null,
+  });
+  await openScreen(page, {
+    screen: Screen.CupEditing,
+    state: "cleared",
+    path: generatePath(Path.Recipe, { id: CUP_ID }),
+  });
+  const milk = lineOf(page, "Lait entier");
+  await expect(milk).toContainText("sur demande, hors coût");
+
+  await milk.click({ button: "right" });
+  await expect.poll(() => menus.length).toBe(1);
+  const counted = CUP_COUNTED.recipe.components.find(({ id }) => id === MILK_LINE);
+  const changes = answerCommand(page, {
+    command: "changeComponent",
+    arguments: [CUP_ID, MILK_LINE, { onDemand: false }],
+    answer: counted ?? MILK_ON_DEMAND,
+  });
+  answerTheCup(page, CUP_COUNTED);
+  await chooseInTheMenu(page, "component:on-demand");
+
+  await expect.poll(() => changes.length).toBe(1);
+  await expect(milk).not.toContainText("sur demande");
 });

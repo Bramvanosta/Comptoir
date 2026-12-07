@@ -537,6 +537,7 @@ fn cpt_07_3_ac4_a_change_refuses_a_quantity_of_zero_before_a_loss_of_100_percent
             loss: Some(Some(percent(100, 1))),
             offer: None,
             variant: None,
+            on_demand: None,
         })
         .map(|_| ()),
         Err((
@@ -551,6 +552,7 @@ fn cpt_07_3_ac4_a_change_refuses_a_quantity_of_zero_before_a_loss_of_100_percent
             loss: Some(Some(percent(100, 1))),
             offer: None,
             variant: None,
+            on_demand: None,
         })
         .map(|_| ()),
         Err((
@@ -603,6 +605,7 @@ fn cpt_07_3_ac3_a_change_refuses_a_loss_on_a_nested_recipe_after_a_quantity_of_a
                 loss: Some(Some(percent(0, 1))),
                 offer: None,
                 variant: None,
+                on_demand: None,
             },
             None,
         ),
@@ -618,6 +621,7 @@ fn cpt_07_3_ac3_a_change_refuses_a_loss_on_a_nested_recipe_after_a_quantity_of_a
                     loss: Some(Some(percent(20, 1))),
                     offer: None,
                     variant: None,
+                    on_demand: None,
                 },
                 Some(&nested),
             )

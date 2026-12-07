@@ -64,9 +64,9 @@ use crate::commands::{
 };
 use crate::commands::{choose_channel_inner, choose_labour_inner, read_station_preferences_inner};
 use crate::commands::{
-    enable_menu_items_inner, mcp_server_beside_this_binary, open_recipe_card_menu_inner,
-    read_assistant_entry_inner, read_data_folder_inner, search_everything_inner,
-    search_icons_inner,
+    enable_menu_items_inner, mcp_server_beside_this_binary, open_component_menu_inner,
+    open_recipe_card_menu_inner, read_assistant_entry_inner, read_data_folder_inner,
+    search_everything_inner, search_icons_inner,
 };
 use crate::commands::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
@@ -284,6 +284,7 @@ routes! { shell;
     // The journeys have no native menu: what the window asks is read, and nothing is shown.
     "enable_menu_items" (applying) => answer(enable_menu_items_inner(applying).map(|_| ()));
     "open_recipe_card_menu" (menu) => answer(open_recipe_card_menu_inner(&menu).map(|_| ()));
+    "open_component_menu" (menu) => answer(open_component_menu_inner(&menu).map(|_| ()));
     // The page of the journeys has no menu bar: the preferences are kept in the folder of the
     // journey's data, as the desktop keeps them.
     "read_station_preferences" () => {

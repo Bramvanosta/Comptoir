@@ -1,7 +1,7 @@
 //! The menus in French, described as data, without a window: the submenus and items of the bar,
 //! their titles, ids and shortcuts, the export and the import in Fichier found by their ids, the
-//! items a screen greys or enables, the menu of a right click on a recipe card, and what About
-//! shows. The native menus are checked once by a person (`evidence/18.10.md`, AC2;
+//! items a screen greys or enables, the menus of a right click on a recipe card and on a
+//! component, and what About shows. The native menus are checked once by a person (`evidence/18.10.md`, AC2;
 //! `evidence/25.27.md`).
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
@@ -12,10 +12,10 @@ use std::collections::HashSet;
 use comptoir_lib::PRODUCT_NAME;
 use comptoir_lib::commands::{
     choose_channel_read, choose_labour_read, create_channel_inner, enable_menu_items_inner,
-    open_recipe_card_menu_inner, station_preferences_read,
+    open_component_menu_inner, open_recipe_card_menu_inner, station_preferences_read,
 };
 use comptoir_lib::contract::{
-    CategoryOffered, ChannelCreation, Labour, RecipeCardMenu, ScreenAction,
+    CategoryOffered, ChannelCreation, ComponentMenu, Labour, RecipeCardMenu, ScreenAction,
 };
 use comptoir_lib::export::EXPORT_MENU_ITEM;
 use comptoir_lib::import::IMPORT_MENU_ITEM;
@@ -550,6 +550,22 @@ fn cpt_25_27_ac3_the_right_click_on_a_recipe_card_offers_its_actions_and_the_cat
         ])
     );
     assert!(ids.iter().all(|id| is_sent_to_the_window(id)), "{ids:?}");
+}
+
+#[test]
+fn cpt_14_13_ac5_the_right_click_on_a_component_offers_sur_demande_hors_cout_checked_while_it_is() {
+    for (is_on_demand, behaviour) in [(false, Behaviour::Unchecked), (true, Behaviour::Checked)] {
+        let entries = open_component_menu_inner(&ComponentMenu { is_on_demand }).expect("the menu");
+
+        let [Entry::Item(item)] = entries.as_slice() else {
+            panic!("one item: {entries:?}");
+        };
+        assert_eq!(
+            (item.id.as_str(), item.title.as_str(), &item.behaviour),
+            ("component:on-demand", "Sur demande, hors coût", &behaviour)
+        );
+        assert!(is_sent_to_the_window(&item.id));
+    }
 }
 
 /// Présentation as titles, from "Fiche technique ou édition" on, each checked item marked and a

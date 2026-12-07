@@ -104,6 +104,7 @@ fn ingredients(prefix: u128) -> impl Strategy<Value = Vec<ComponentToCost>> {
                         quantity_bought,
                         offer_id: None,
                         variant_id: None,
+                        on_demand: false,
                     })
                 })
                 .collect()
@@ -151,6 +152,7 @@ fn nested_in(bases: &[RecipeToCost], uses: Vec<Option<(Ratio, usize)>>) -> Vec<C
                 id: ComponentId::from(id(0x0d00 + index)),
                 recipe_id: base.id,
                 quantity: Quantity::of(value, units[place % units.len()]),
+                on_demand: false,
             }))
         })
         .collect()

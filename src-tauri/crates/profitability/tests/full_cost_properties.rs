@@ -109,6 +109,7 @@ fn ingredients(prefix: u128) -> impl Strategy<Value = Vec<ComponentToCost>> {
                     quantity_bought,
                     offer_id: None,
                     variant_id: None,
+                    on_demand: false,
                 })
             })
             .collect()
@@ -135,6 +136,7 @@ fn bases() -> impl Strategy<Value = Vec<RecipeToCost>> {
                             id: ComponentId::from(id(0x0e00 + index)),
                             recipe_id: base_id_of(0),
                             quantity,
+                            on_demand: false,
                         }));
                     }
                     RecipeToCost {
@@ -172,6 +174,7 @@ fn recipes() -> impl Strategy<Value = Given> {
                     id: ComponentId::from(id(0x0d00 + index)),
                     recipe_id: base_id_of(index),
                     quantity: used?,
+                    on_demand: false,
                 }))
             });
             let recipe = RecipeToCost {

@@ -406,6 +406,7 @@ export const catalog = {
       lossPlaceholder: "0",
       lossRefused: "Écris un pourcentage d'au moins 0 et de moins de 100, comme 20.",
       offerRefused: "Cette offre n'est plus une offre de l'article. Choisis-en une autre.",
+      onDemandRefused: "Ce choix n'a pas été gardé. Réessaie depuis le menu de la ligne.",
       // The offer a line is costed at, in the line of what it is: `Ingrédient, offre retenue`.
       offer: {
         before: ", ",

@@ -624,6 +624,7 @@ pub(super) fn component_on_its_page(read: &ComponentRead) -> ComponentOnItsPage 
                     .map(str::to_string)
                     .unwrap_or_default(),
             }),
+            on_demand_shown: on_demand_shown(component),
         }),
         ComponentRead::WithNestedRecipe(ComponentWithNestedRecipe {
             component,
@@ -642,8 +643,21 @@ pub(super) fn component_on_its_page(read: &ComponentRead) -> ComponentOnItsPage 
             quantity: quantity_of_a_line(component.quantity()),
             can_nudge_down: component.can_nudge_down(),
             note: component.note().map(str::to_string),
+            on_demand_shown: on_demand_shown(component),
         }),
     }
+}
+
+/// What the line of a component offered on demand says of it, after what it is: its own cost is
+/// shown, and it counts in no cost of the recipe.
+const ON_DEMAND_SHOWN: &str = "sur demande, hors co\u{FB}t";
+
+/// What the line of a component says of it when it is offered on demand, none when it counts in
+/// the cost.
+fn on_demand_shown(component: &recipes::Component) -> Option<String> {
+    component
+        .is_on_demand()
+        .then(|| ON_DEMAND_SHOWN.to_string())
 }
 
 /// The type of an article as a line of a recipe says it.
@@ -683,6 +697,7 @@ pub(super) fn ingredient_component_of(read: &ComponentWithIngredient) -> Ingredi
         loss: component.loss().map(|loss| Ratio::of(loss.percentage())),
         offer_id: component.offer_id().map(|id| id.to_string()),
         variant_id: component.variant_id().map(|id| id.to_string()),
+        on_demand: component.is_on_demand(),
     }
 }
 
@@ -704,6 +719,7 @@ pub(super) fn nested_component_of(read: &ComponentWithNestedRecipe) -> RecipeCom
             yield_noun: nested_recipe.r#yield.noun().map(str::to_string),
             icon: nested_recipe.icon.name().to_string(),
         },
+        on_demand: component.is_on_demand(),
     }
 }
 
@@ -722,6 +738,7 @@ fn expanded_component_of(read: &ExpandedRead) -> ExpandedComponent {
                 recipe: RecipeById {
                     id: read.nested_recipe_id.to_string(),
                 },
+                on_demand: component.is_on_demand(),
             })
         }
     }

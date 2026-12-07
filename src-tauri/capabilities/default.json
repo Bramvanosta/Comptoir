@@ -44,6 +44,7 @@
     "allow-search-everything",
     "allow-enable-menu-items",
     "allow-open-recipe-card-menu",
+    "allow-open-component-menu",
     "allow-read-station-preferences",
     "allow-choose-labour",
     "allow-choose-channel",
