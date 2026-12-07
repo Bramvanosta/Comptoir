@@ -40,7 +40,8 @@ pub struct InvalidInput {
 /// than it may be, or holding what a line never holds; a text that is no decimal number, one whose
 /// point could separate thousands as well as decimals (`1.250`), a number that is not above zero,
 /// one below zero, a percentage that is not below a hundred, a quantity that is not a mass, and a
-/// number that is no whole number of minutes up to 30 days, as the time of a step is.
+/// number that is no whole number of minutes up to 30 days, as the time of a step is; a number
+/// that is no whole number, and one beyond the bounds of its field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub enum TypedRefusal {
@@ -60,4 +61,8 @@ pub enum TypedRefusal {
     NotADay,
     /// A text that is not the address of a page on the web, `https://` or `http://` and a host.
     NotALink,
+    /// A number that is no whole number, as the weeks worked in a year are.
+    NotAWholeNumber,
+    /// A number beyond the bounds of its field: hours above those of a week, weeks outside 1 to 52.
+    OutOfRange,
 }

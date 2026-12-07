@@ -1,0 +1,48 @@
+import i18next from "i18next";
+import { beforeAll, describe, expect, it } from "vitest";
+import { aShownChange, aSystemActor } from "../testing/journal-change-builder.ts";
+import { catalog } from "../texts/catalog.ts";
+import { type ShownJournalChange, saidActor, saidObject, saidVerb } from "./said-change.ts";
+
+// CPT-12.8 AC4: the changes of the venue and its settings each said by the sentence of their kind,
+// their object named; the system that made the venue said in French. An example venue, unnamed.
+
+const texts = i18next.createInstance();
+
+beforeAll(async () => {
+  await texts.init({
+    lng: "fr",
+    resources: { fr: { translation: catalog } },
+    interpolation: { escapeValue: false },
+  });
+});
+
+function said(change: ShownJournalChange): string {
+  return `${saidVerb(texts.t, change)} ${saidObject(change)}`;
+}
+
+describe("a change of the venue and its settings", () => {
+  it("CPT-12.8 AC4: is said by the sentence of its kind, its object named", () => {
+    const sentences = [
+      aShownChange().saying("venue", "changed", { name: "Salon exemple" }),
+      aShownChange().saying("fixedCharge", "created", { name: "Entretien des machines" }),
+      aShownChange().saying("fixedChargeAmount", "created", { charge: "Entretien des machines" }),
+      aShownChange().saying("fixedChargeAmount", "deleted", { charge: "Entretien des machines" }),
+      aShownChange().saying("targetHourlyRate", "created", { name: "1er nov. 2026" }),
+      aShownChange().saying("productionHours", "changed", { name: "1er sept. 2026" }),
+    ].map((change) => said(change.build()));
+
+    expect(sentences).toEqual([
+      "a modifié l'établissement Salon exemple",
+      "a créé la charge fixe Entretien des machines",
+      "a ajouté un montant à la charge fixe Entretien des machines",
+      "a retiré un montant de la charge fixe Entretien des machines",
+      "a fixé le taux horaire cible à partir du 1er nov. 2026",
+      "a corrigé les heures de production du 1er sept. 2026",
+    ]);
+  });
+
+  it("CPT-12.8 AC4: made at the opening, says the system by its French name", () => {
+    expect(saidActor(aSystemActor("opening", "Ouverture"))).toBe("Ouverture");
+  });
+});

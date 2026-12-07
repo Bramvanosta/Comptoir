@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-correct-production-hours"
+description = "Enables the correct_production_hours command without any pre-configured scope."
+commands.allow = ["correct_production_hours"]
+
+[[permission]]
+identifier = "deny-correct-production-hours"
+description = "Denies the correct_production_hours command without any pre-configured scope."
+commands.deny = ["correct_production_hours"]

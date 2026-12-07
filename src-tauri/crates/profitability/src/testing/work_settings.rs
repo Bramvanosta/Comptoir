@@ -49,8 +49,8 @@ pub fn production_hours_from(
 /// setting in the order they were kept, as a database keeps rows, read as a history.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InMemoryWorkSettings {
-    rates: Vec<Dated<TargetHourlyRate>>,
-    hours: Vec<Dated<ProductionHours>>,
+    pub(super) rates: Vec<Dated<TargetHourlyRate>>,
+    pub(super) hours: Vec<Dated<ProductionHours>>,
 }
 
 impl InMemoryWorkSettings {
@@ -65,7 +65,9 @@ impl InMemoryWorkSettings {
 
 /// The dated values of a setting read as its history; two on one day fail the read, as a
 /// corrupted row does.
-fn history_of<V: WorkSettingValue>(values: &[Dated<V>]) -> Result<History<V>, InMemoryFailure> {
+pub(super) fn history_of<V: WorkSettingValue>(
+    values: &[Dated<V>],
+) -> Result<History<V>, InMemoryFailure> {
     History::of(values.to_vec()).map_err(|refusal| InMemoryFailure(refusal.message))
 }
 

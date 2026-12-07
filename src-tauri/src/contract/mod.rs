@@ -31,6 +31,7 @@ mod steps;
 mod suppliers;
 mod updates;
 mod variants;
+mod venue;
 
 pub use about::About;
 pub use appearance::{Appearance, AppearanceSetting};
@@ -112,3 +113,10 @@ pub use suppliers::{
 };
 pub use updates::{ReadyUpdate, UpdateStatusShown, UpdatesShown};
 pub use variants::{ShownVariant, Variant, VariantAddition, VariantChange, VariantsCreation};
+pub use venue::{
+    ChargePeriod, CheckedChargeAmount, DateTaken, FixedChargeAmountAddition, FixedChargeCreation,
+    FixedChargeRenaming, HeldStanding, HoursCorrection, HoursSetting, RateCorrection, RateSetting,
+    RefusedField, ShownFixedCharge, ShownFixedChargeAmount, ShownFixedCharges, ShownHours,
+    ShownProductionHours, ShownRate, ShownTargetHourlyRate, ShownTimeZone, ShownVenue,
+    ShownWorkSettings, ShownWorkshopHourlyCost, TypedChargeAmount, VenueChange,
+};
