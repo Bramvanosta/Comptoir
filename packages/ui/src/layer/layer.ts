@@ -213,7 +213,11 @@ export type FocusReturn = () => HTMLElement | false;
  * goes back where `focusReturn` says at that moment, unless the release is told not to give it
  * back, and every sibling is as it was, one hidden before still hidden. The focus goes first to
  * `initialFocus`, or to the first element of the popup that takes it, or to the popup itself,
- * which then needs `tabindex="-1"`.
+ * which then needs `tabindex="-1"`. It goes there at once, as the popup is held: focus-trap would
+ * otherwise wait a task, during which the keys pressed right after the opening went to what
+ * opened it and were lost (an arrow in the palette). A modal popup opens on a click or from the
+ * menu of the application: the key that clicked was pressed before, so what takes the focus at
+ * once gets at most its release, which nothing acts on.
  */
 export function holdFocus(
   popup: HTMLElement,
@@ -230,6 +234,7 @@ export function holdFocus(
   const trap = createFocusTrap(popup, {
     isolateSubtrees: "aria-hidden",
     initialFocus,
+    delayInitialFocus: false,
     fallbackFocus: popup,
     // Escape is reported by the layer, to the owner, who closes the popup.
     escapeDeactivates: false,
