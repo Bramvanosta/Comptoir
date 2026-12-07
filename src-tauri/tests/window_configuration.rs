@@ -328,6 +328,35 @@ fn cpt_11_9_the_link_of_a_name_to_an_appliance_is_granted_to_the_main_window_alo
     }
 }
 
+/// CPT-11.10: the costs of the steps, the energy of an appliance to create and the screen
+/// Appareils are granted to the main window alone.
+#[test]
+fn cpt_11_10_the_costs_of_the_steps_and_the_screen_appareils_are_granted_to_the_main_window_alone()
+{
+    let main = read("capabilities/default.json");
+    let others = [
+        read("capabilities/settings.json"),
+        read("capabilities/update.json"),
+    ];
+    for permission in [
+        "allow-read-step-costs",
+        "allow-check-appliance-energy",
+        "allow-read-appliances-page",
+    ] {
+        assert!(
+            permissions_of(&main).contains(&permission),
+            "the main window does not grant {permission}"
+        );
+        for other in &others {
+            assert!(
+                !permissions_of(other).contains(&permission),
+                "{} grants {permission}",
+                other["identifier"]
+            );
+        }
+    }
+}
+
 /// CPT-13.8: the commands of the channels and of the sales are granted to the main window, which
 /// Canaux is a page of, and to no other.
 #[test]

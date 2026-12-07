@@ -29,6 +29,12 @@ impl ValuesRead {
             .get(&asked_of(object, field))
             .and_then(Option::as_ref)
     }
+
+    fn value_before(&self, object: &ObjectAt, field: &str) -> Option<&Value> {
+        self.0
+            .get(&asked_before(object, field))
+            .and_then(Option::as_ref)
+    }
 }
 
 fn asked_of(object: &ObjectAt, field: &str) -> ValueAsked {
@@ -40,9 +46,17 @@ fn asked_of(object: &ObjectAt, field: &str) -> ValueAsked {
     }
 }
 
+/// The value of a field of an object just before its entry: in the entries recorded before it.
+fn asked_before(object: &ObjectAt, field: &str) -> ValueAsked {
+    ValueAsked {
+        at_or_before: object.at - 1,
+        ..asked_of(object, field)
+    }
+}
+
 /// The objects an object refers to through the fields of its naming, once their values are read.
 fn referred_by(object: &ObjectAt, naming: ObjectNaming, values: &ValuesRead) -> Vec<ObjectAt> {
-    let of_kind = |kind: &str, field: &str| match values.value_of(object, field) {
+    let at_the_entry = |kind: &str, value: Option<&Value>| match value {
         Some(Value::String(id)) => Some(ObjectAt {
             kind: kind.to_string(),
             id: id.clone(),
@@ -50,6 +64,7 @@ fn referred_by(object: &ObjectAt, naming: ObjectNaming, values: &ValuesRead) -> 
         }),
         _ => None,
     };
+    let of_kind = |kind: &str, field: &str| at_the_entry(kind, values.value_of(object, field));
     let referred = |references: &[Reference]| -> Vec<ObjectAt> {
         references
             .iter()
@@ -66,6 +81,14 @@ fn referred_by(object: &ObjectAt, naming: ObjectNaming, values: &ValuesRead) -> 
             };
             let mut objects = referred(references);
             objects.extend(kind.and_then(|kind| of_kind(kind, told.field)));
+            objects
+        }
+        ObjectNaming::TheObjectsItRefersToThenBeforeAndAfter(references, changing) => {
+            let mut objects = referred(references);
+            objects.extend(referred(changing));
+            objects.extend(changing.iter().filter_map(|reference| {
+                at_the_entry(reference.kind, values.value_before(object, reference.field))
+            }));
             objects
         }
     }
@@ -86,7 +109,8 @@ fn names_of(object: &ObjectAt, namings: ObjectNamings, values: &ValuesRead) -> V
             },
         }],
         ObjectNaming::TheObjectsItRefersTo(_)
-        | ObjectNaming::TheObjectsItRefersToThenOfAToldKind(..) => {
+        | ObjectNaming::TheObjectsItRefersToThenOfAToldKind(..)
+        | ObjectNaming::TheObjectsItRefersToThenBeforeAndAfter(..) => {
             referred_by(object, naming, values)
                 .iter()
                 .flat_map(|referred| names_of(referred, namings, values))
@@ -149,7 +173,8 @@ async fn read_level_by_level<J: ChangeJournalReading>(
 }
 
 /// Reads in one read the values that name these objects. No value is asked twice: one entry tells
-/// one object, and the objects it refers to, of other kinds or ids, share its recording number.
+/// one object, and the objects it refers to, of other kinds or ids, share its recording number;
+/// a value just before the entry is asked at the number before it.
 async fn read_values_naming<J: ChangeJournalReading>(
     journal: &J,
     namings: ObjectNamings,
@@ -159,11 +184,15 @@ async fn read_values_naming<J: ChangeJournalReading>(
     let asked: Vec<ValueAsked> = objects
         .iter()
         .flat_map(|object| {
-            let fields = namings
-                .of_kind(&object.kind)
-                .map(|naming| naming.fields())
+            let naming = namings.of_kind(&object.kind);
+            let fields = naming.map(|naming| naming.fields()).unwrap_or_default();
+            let before = naming
+                .map(|naming| naming.fields_before())
                 .unwrap_or_default();
-            fields.into_iter().map(|field| asked_of(object, field))
+            fields
+                .into_iter()
+                .map(|field| asked_of(object, field))
+                .chain(before.into_iter().map(|field| asked_before(object, field)))
         })
         .collect();
     if asked.is_empty() {

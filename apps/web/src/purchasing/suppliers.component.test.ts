@@ -70,6 +70,7 @@ function answerTheSidebar(page: Page, suppliersShown: string): void {
       venueName: null,
       recipes: { toCompleteShown: "0", categories: [] },
       purchasing: { articlesShown: "15", suppliersShown },
+      profitability: { appliancesShown: "0" },
     },
   });
 }

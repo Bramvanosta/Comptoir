@@ -240,3 +240,26 @@ async fn cpt_12_6_ac4_a_database_whose_venue_is_not_made_yet_gives_no_name() {
 
     assert_eq!(sidebar["venueName"], Value::Null);
 }
+
+/// CPT-11.10 AC4: under Rentabilité, the sidebar counts the four appliances of the example data,
+/// and none on a database that has none.
+#[tokio::test]
+async fn cpt_11_10_ac4_the_sidebar_counts_the_four_appliances_of_the_example_data() {
+    let (_database, purchasing, recipes) = the_example_data().await;
+    let empty = TestDatabase::new().await;
+    let station = empty
+        .database()
+        .station(&UuidV7Generator)
+        .await
+        .expect("the station");
+    let (no_purchasing, no_recipes) = the_contexts(empty.database(), station).await;
+
+    let sidebar = the_sidebar(&purchasing, &recipes).await;
+    let without_any = the_sidebar(&no_purchasing, &no_recipes).await;
+
+    assert_eq!(sidebar["profitability"], json!({ "appliancesShown": "4" }));
+    assert_eq!(
+        without_any["profitability"],
+        json!({ "appliancesShown": "0" })
+    );
+}

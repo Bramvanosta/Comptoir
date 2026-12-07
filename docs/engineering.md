@@ -1484,6 +1484,17 @@ identifier never both; every step of M1 keeps its name without an appliance, non
 migration. The contract suite `step_appliances_contract!` runs on both adapters. CPT-11.9 composes
 those ports with Profitability's appliances.
 
+Since CPT-11.10 `comptoir-profitability` computes what the steps of one recipe cost
+(`domain/step_costs.rs`): each step's labour at the target hourly rate and its energy at the price
+of the kWh, exact, the totals by appliance in the order the steps first use them, and the energy of
+a step for an appliance not yet created. The app crate words them in `src/commands/step_costs.rs`:
+`read_step_costs` beside `read_recipe`, `check_appliance_energy`, and `read_appliances_page`, which
+reads every step that uses an appliance at once through Recipes' `read_steps_with_an_appliance`, so
+that its number of statements does not grow with the recipes. The journal names a field holding an
+identifier by the referred object's name before and after the entry
+(`ObjectNaming::TheObjectsItRefersToThenBeforeAndAfter`), the value before read at the recording
+just before the entry.
+
 Since CPT-11.9 the app crate fulfils Recipes' ports of the appliances from Profitability
 (`AppliancesOfProfitability`, `src/recipes.rs`): inside a unit through Profitability's
 `ApplianceRepository`, outside any through its `ApplianceReading`, each appliance a recipe holds

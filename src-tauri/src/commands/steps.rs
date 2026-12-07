@@ -597,7 +597,7 @@ pub(super) fn step_totals_said(
 
 /// `de` before a noun, as French writes it: `d'` before a vowel (`d'étuve`), `de` otherwise, a
 /// `y` included (`de yaourtière`).
-fn of_in_french(noun: &str) -> String {
+pub(super) fn of_in_french(noun: &str) -> String {
     let starts_with_a_vowel = noun
         .chars()
         .next()

@@ -36,6 +36,7 @@ mod sheet;
 mod sidebar;
 mod station_preferences;
 mod step_appliances;
+mod step_costs;
 mod steps;
 mod suppliers;
 mod unit_prices;
@@ -136,6 +137,9 @@ pub use station_preferences::{
     choose_labour_read, read_station_preferences_inner, station_preferences_read,
 };
 pub use step_appliances::link_name_to_appliance_inner;
+pub use step_costs::{
+    check_appliance_energy_inner, read_appliances_page_inner, read_step_costs_inner,
+};
 pub use steps::{
     add_step_inner, add_step_on_its_page_inner, change_step_inner, change_step_on_its_page_inner,
     move_step_inner, move_step_on_its_page_inner, remove_step_inner, remove_step_on_its_page_inner,
@@ -252,6 +256,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             steps::tauri_commands::move_step,
             steps::tauri_commands::remove_step,
             step_appliances::tauri_commands::link_name_to_appliance,
+            step_costs::tauri_commands::read_step_costs,
             categories::tauri_commands::list_categories,
             categories::tauri_commands::create_category,
             categories::tauri_commands::change_category,
@@ -290,6 +295,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             appliances::tauri_commands::create_appliance,
             appliances::tauri_commands::rename_appliance,
             appliances::tauri_commands::change_appliance,
+            step_costs::tauri_commands::check_appliance_energy,
+            step_costs::tauri_commands::read_appliances_page,
             kwh_price::tauri_commands::read_kwh_price,
             kwh_price::tauri_commands::set_kwh_price,
             kwh_price::tauri_commands::correct_kwh_price,

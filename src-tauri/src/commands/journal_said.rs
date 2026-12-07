@@ -86,6 +86,9 @@ enum Shape {
     Number,
     /// A price of the kWh, as its bill gives it: `0,2516 €`.
     AmountOfABill,
+    /// The appliance of a step: its name without an appliance as it is written, or the appliance
+    /// of the venue its identifier names (`applianceId`), by its name at the entry.
+    ApplianceOfAStep,
 }
 
 /// A field a detail says: its shape, and its label unless its value says what it is.
@@ -119,6 +122,8 @@ const AMOUNT: &str = "amount";
 const PERIOD: &str = "period";
 const DATE: &str = "date";
 const POSITION: &str = "position";
+const APPLIANCE: &str = "appliance";
+const APPLIANCE_ID: &str = "applianceId";
 
 /// A kind of object the journal tells: the sentences that say it, the fields its detail says in
 /// their order (a field left out, an identifier, the place of a component, the colour of a
@@ -219,7 +224,7 @@ static KINDS: [Kind; 19] = [
         fields: &[
             unlabelled("text", Shape::Quoted),
             labelled("workingTime", Shape::Minutes, "Travail"),
-            labelled("appliance", Shape::Text, "Appareil"),
+            labelled(APPLIANCE, Shape::ApplianceOfAStep, "Appareil"),
             labelled("applianceTime", Shape::Minutes, "Temps d'appareil"),
             labelled("restingTime", Shape::Minutes, "Repos"),
         ],
@@ -523,6 +528,7 @@ fn value_said(shape: Shape, value: Option<&Value>, companion: Option<&Value>) ->
             .to_string(),
         ),
         Shape::Text
+        | Shape::ApplianceOfAStep
         | Shape::Quoted
         | Shape::ArticleType
         | Shape::DosedIn
@@ -582,6 +588,49 @@ fn values_said(
     }
 }
 
+/// The appliance of a step on one side of a change: its name without an appliance, or the name the
+/// appliance of the venue it uses had at the entry, `sans nom` for one no entry named; nothing
+/// for no appliance.
+fn appliance_of_a_step(
+    name: Option<&Value>,
+    id: Option<&Value>,
+    names: &[ObjectName],
+) -> Option<String> {
+    if let Some(Value::String(name)) = name {
+        return Some(name.clone());
+    }
+    let Some(Value::String(id)) = id else {
+        return None;
+    };
+    Some(said_name(names.iter().find(|named| {
+        named.kind == APPLIANCE_OBJECT_KIND && named.id.eq_ignore_ascii_case(id)
+    })))
+}
+
+/// The appliance of a step as its detail says it, from its two fields, its name without an
+/// appliance and the identifier of an appliance of the venue, one of the two or none on each side:
+/// `Appareil : four ventilé devient Four ventilé`.
+fn appliance_of_a_step_said(
+    field: &FieldChange,
+    fields: &[FieldChange],
+    action: ChangeAction,
+    names: &[ObjectName],
+) -> Option<String> {
+    let id = told(fields, APPLIANCE_ID);
+    let before = appliance_of_a_step(field.before(), id.and_then(FieldChange::before), names);
+    let after = appliance_of_a_step(field.after(), id.and_then(FieldChange::after), names);
+    match action {
+        ChangeAction::Created => after,
+        ChangeAction::Deleted => before,
+        ChangeAction::Changed if before.is_none() && after.is_none() => None,
+        ChangeAction::Changed => Some(format!(
+            "{} {BECOMES} {}",
+            before.as_deref().unwrap_or(NOTHING),
+            after.as_deref().unwrap_or(NOTHING)
+        )),
+    }
+}
+
 /// What comes before the fields: a step by its place, a price by its supplier, a line of a recipe
 /// changed by what it is.
 fn heading_of(
@@ -612,12 +661,14 @@ fn ends_itself(detail: &str) -> bool {
 }
 
 /// What changed, written whole: `Crème citron : 550 g devient 600 g.`; nothing when nothing is
-/// said of it, or of an object of a kind the journal does not tell.
+/// said of it, or of an object of a kind the journal does not tell. The objects the entry is
+/// named by (`object_names`) name the appliance of a step.
 pub fn detail_shown(
     kind: &str,
     action: ChangeAction,
     fields: &[FieldChange],
     names: &JournalNamesShown,
+    object_names: &[ObjectName],
 ) -> Option<String> {
     let kind = kind_of(kind)?;
     let in_the_sentence = (action != ChangeAction::Changed)
@@ -637,7 +688,12 @@ pub fn detail_shown(
             !told_elsewhere.contains(&Some(said.name))
         })
         .filter_map(|said| {
-            let value = values_said(said, told(fields, said.name)?, action, fields)?;
+            let field = told(fields, said.name)?;
+            let value = if said.shape == Shape::ApplianceOfAStep {
+                appliance_of_a_step_said(field, fields, action, object_names)?
+            } else {
+                values_said(said, field, action, fields)?
+            };
             Some(match said.label {
                 Some(label) => format!("{label}{BEFORE_A_COLON} {value}"),
                 None => value,

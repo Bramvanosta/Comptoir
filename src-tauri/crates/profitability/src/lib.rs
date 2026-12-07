@@ -27,7 +27,9 @@
 //! The energy of the reference batch of a recipe, each step using an appliance of the venue at its
 //! power, for its time, at its utilisation, and what each recipe it contains brings pro rata,
 //! exact; and its cost at the price of the kWh, or what makes it incomplete: a step whose appliance
-//! is a name without an appliance, left out, or the price of the kWh missing. The channels, each a
+//! is a name without an appliance, left out, or the price of the kWh missing. What the steps of one recipe
+//! cost on a day, each step's labour and energy and their totals by appliance, and the energy of a
+//! step for an appliance not yet created. The channels, each a
 //! way of selling: a name, and its default VAT rate, its flat amount per piece excluding tax and
 //! its target margin rate, each none until it is typed, the default rate not used at a venue not
 //! subject to VAT; created by their name, changed through their use cases, read in the order they
@@ -201,6 +203,10 @@ pub use domain::sale::{
     PRICE_MESSAGE, PRODUCT_VAT_RATE_MESSAGE, Packaging, PackagingId, Product, ProductToSell,
     RecipeToSell, Sale, SaleDescription, SaleField, SaleId, SaleOutcome, YIELD_IN_PIECES_MESSAGE,
     not_packing_message, not_sold_message, unknown_product_message,
+};
+pub use domain::step_costs::{
+    ApplianceUse, CostOfAStep, CostsOfTheSteps, EnergyOfAStep, EnergyOfAnApplianceToCreate, Valued,
+    costs_of_the_steps, energy_of_an_appliance_to_create,
 };
 pub use domain::vat_rate::{MissingVatRate, VatRateOnAChannel};
 pub use domain::venue::{

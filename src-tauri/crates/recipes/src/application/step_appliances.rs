@@ -1,7 +1,7 @@
 //! The appliance of a step (CPT-11.5): a name written on a step is linked to the appliance of the
 //! venue it matches, read through the port of the appliances; every step of a name is linked to an
 //! appliance at once; and the reads of the names without an appliance and of the number of recipes
-//! that use each appliance.
+//! that use each appliance, and of every step that uses one (CPT-11.10).
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -213,9 +213,15 @@ impl Eq for NameWithoutAnAppliance {}
 pub async fn list_names_without_an_appliance<R: RecipeReading>(
     recipes: &R,
 ) -> Result<Vec<NameWithoutAnAppliance>, R::Error> {
-    let mut holding: Vec<StepOfARecipe> = recipes
-        .steps_with_an_appliance()
-        .await?
+    Ok(names_without_an_appliance_among(
+        recipes.steps_with_an_appliance().await?,
+    ))
+}
+
+/// The names without an appliance among the steps given, as `list_names_without_an_appliance`
+/// answers them.
+fn names_without_an_appliance_among(steps: Vec<StepOfARecipe>) -> Vec<NameWithoutAnAppliance> {
+    let mut holding: Vec<StepOfARecipe> = steps
         .into_iter()
         .filter(|of_a_recipe| of_a_recipe.step.name_without_an_appliance().is_some())
         .collect();
@@ -247,7 +253,7 @@ pub async fn list_names_without_an_appliance<R: RecipeReading>(
     names.sort_by(|first, second| {
         Ordering::from(in_french_order(first.name.value(), second.name.value()))
     });
-    Ok(names)
+    names
 }
 
 /// The number of recipes that use each appliance of the venue in one of their steps, a recipe
@@ -256,8 +262,16 @@ pub async fn list_names_without_an_appliance<R: RecipeReading>(
 pub async fn count_recipes_using_appliances<R: RecipeReading>(
     recipes: &R,
 ) -> Result<HashMap<ApplianceId, usize>, R::Error> {
+    Ok(recipes_using_appliances_among(
+        &recipes.steps_with_an_appliance().await?,
+    ))
+}
+
+/// The number of recipes that use each appliance among the steps given, as
+/// `count_recipes_using_appliances` answers them.
+fn recipes_using_appliances_among(steps: &[StepOfARecipe]) -> HashMap<ApplianceId, usize> {
     let mut using: HashMap<ApplianceId, HashSet<RecipeId>> = HashMap::new();
-    for StepOfARecipe { recipe, step } in recipes.steps_with_an_appliance().await? {
+    for StepOfARecipe { recipe, step } in steps {
         if let Some(id) = step
             .appliance()
             .and_then(|used| used.appliance.appliance_id())
@@ -265,8 +279,57 @@ pub async fn count_recipes_using_appliances<R: RecipeReading>(
             using.entry(id).or_default().insert(recipe.id);
         }
     }
-    Ok(using
+    using
         .into_iter()
         .map(|(id, recipes)| (id, recipes.len()))
-        .collect())
+        .collect()
+}
+
+/// A step that uses an appliance of the venue: its recipe, its position among the steps of its
+/// recipe, the appliance by its identifier and its time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepUsingAnAppliance {
+    pub recipe: NamedRecipe,
+    pub position: i64,
+    pub appliance_id: ApplianceId,
+    pub time: Duration,
+}
+
+/// The steps of every recipe that use an appliance, read at once (CPT-11.10): the names without
+/// an appliance with their steps, as `list_names_without_an_appliance` answers them; the number of
+/// recipes using each appliance of the venue, as `count_recipes_using_appliances` answers it; and
+/// the steps that use an appliance of the venue, in the order of the names of their recipes, then
+/// of their positions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StepsWithAnAppliance {
+    pub names_without_an_appliance: Vec<NameWithoutAnAppliance>,
+    pub recipes_using: HashMap<ApplianceId, usize>,
+    pub using_an_appliance: Vec<StepUsingAnAppliance>,
+}
+
+/// The steps of every recipe that use an appliance, in one read of the recipes whatever their
+/// number.
+pub async fn read_steps_with_an_appliance<R: RecipeReading>(
+    recipes: &R,
+) -> Result<StepsWithAnAppliance, R::Error> {
+    let mut steps = recipes.steps_with_an_appliance().await?;
+    steps.sort_by(in_the_order_of_their_recipes);
+    let recipes_using = recipes_using_appliances_among(&steps);
+    let using_an_appliance = steps
+        .iter()
+        .filter_map(|StepOfARecipe { recipe, step }| {
+            let used = step.appliance()?;
+            Some(StepUsingAnAppliance {
+                recipe: recipe.clone(),
+                position: step.position(),
+                appliance_id: used.appliance.appliance_id()?,
+                time: used.time,
+            })
+        })
+        .collect();
+    Ok(StepsWithAnAppliance {
+        names_without_an_appliance: names_without_an_appliance_among(steps),
+        recipes_using,
+        using_an_appliance,
+    })
 }
