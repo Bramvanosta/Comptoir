@@ -2,7 +2,8 @@
 //! "Boîte à tartelette" per piece added to the tart on Marché, held when the tart is read again
 //! and journaled, its quantity changed and its removal journaled too; and an article that is not
 //! packaging, a quantity of zero or below, a product not sold on the channel and an article none
-//! has refused naming the rule, nothing written. Examples of a fictional tea room.
+//! has refused naming the rule, nothing written. Then the packaging chosen in the pop-up of a row
+//! (CPT-13.10): the article alone, or none. Examples of a fictional tea room.
 
 use std::sync::Arc;
 
@@ -19,10 +20,11 @@ use comptoir_profitability::testing::{
 use comptoir_profitability::{
     ALREADY_PACKING_MESSAGE, AddPackagingPorts, AddPackagingRequest, ArticleId, ArticleToSell,
     ArticleTypeToSell, ChangePackagingQuantityRequest, ChannelId, ChannelsOfProductPorts,
-    NOT_PACKAGING_MESSAGE, PACKAGING_QUANTITY_MESSAGE, Packaging, Product, ProductToSell, RecipeId,
-    RecipeToSell, RemovePackagingRequest, SALE_PACKAGING_OBJECT_KIND, Sale, SaleOutcome, SalePorts,
-    add_packaging, change_packaging_quantity, not_packing_message, not_sold_message,
-    read_channels_of_product, remove_packaging, unknown_product_message,
+    ChoosePackagingRequest, NOT_PACKAGING_MESSAGE, PACKAGING_QUANTITY_MESSAGE, Packaging, Product,
+    ProductToSell, RecipeId, RecipeToSell, RemovePackagingRequest, SALE_PACKAGING_OBJECT_KIND,
+    Sale, SaleOutcome, SalePorts, add_packaging, change_packaging_quantity, choose_packaging,
+    not_packing_message, not_sold_message, read_channels_of_product, remove_packaging,
+    unknown_product_message,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -446,4 +448,86 @@ fn a_packaging_whose_entry_is_refused_is_not_kept() {
     );
     assert!(packaging_on_the_market(&unit).is_empty());
     assert!(unit.recorded().is_empty());
+}
+
+fn choose(unit: &TheUnit, number: u16, article_id: Option<ArticleId>) -> Written<Sale> {
+    let ids = TheseIds::new([Uuid::from(a_packaging_id(number))]);
+    let articles = articles();
+    let ports = AddPackagingPorts {
+        writes: unit,
+        articles: &articles,
+        ids: &ids,
+    };
+    let request = ChoosePackagingRequest {
+        channel_id: market(),
+        product: the_tart(),
+        article_id,
+        actor: Actor::Person,
+    };
+    at_once(choose_packaging(ports, request)).unwrap_or_else(|e| panic!("the unit: {e}"))
+}
+
+/// What the entries say: the kind, the object and the action of each.
+fn actions(unit: &TheUnit) -> Vec<(String, ChangeAction)> {
+    entries(unit)
+        .into_iter()
+        .map(|(_, id, action, _)| (id, action))
+        .collect()
+}
+
+/// CPT-13.10 AC2: the bag chosen for the tart packed in a box at two a piece and a bag takes the
+/// box off and keeps the bag at its quantity; the box chosen then packs it alone at one a piece;
+/// chosen again it records nothing; none takes it off; the flour, which is not packaging, is
+/// refused naming the rule and nothing is written.
+#[test]
+fn cpt_13_10_the_packaging_chosen_packs_the_tart_alone_and_none_takes_every_packaging_off() {
+    let unit = a_unit();
+    accepted(add(&unit, 1, market(), box_id(), Ratio::of(2, 1)));
+    accepted(add(&unit, 2, market(), bag_id(), Ratio::of(3, 1)));
+
+    let bag_alone = accepted(choose(&unit, 3, Some(bag_id())));
+    let box_alone = accepted(choose(&unit, 4, Some(box_id())));
+    let recorded = entries(&unit).len();
+    let again = accepted(choose(&unit, 5, Some(box_id())));
+    let recorded_again = entries(&unit).len() - recorded;
+    let none = accepted(choose(&unit, 6, None));
+    let written = entries(&unit).len();
+    let flour = choose(&unit, 7, Some(flour_id()));
+
+    let packed = |number, article_id, quantity_per_piece| Packaging {
+        id: a_packaging_id(number),
+        article_id,
+        quantity_per_piece,
+    };
+    assert_eq!(
+        bag_alone.packaging(),
+        [packed(2, bag_id(), Ratio::of(3, 1))]
+    );
+    assert_eq!(box_alone.packaging(), [packed(4, box_id(), one())]);
+    assert_eq!(again, box_alone);
+    assert_eq!(recorded_again, 0);
+    assert_eq!(none.packaging(), []);
+    assert_eq!(packaging_on_the_market(&unit), []);
+    assert_eq!(
+        flour.map_err(|refusal| (refusal.outcome, refusal.message)),
+        Err((
+            SaleOutcome::NotPackaging,
+            format!(
+                "the article \"Farine T55\" cannot pack a product on a channel: {NOT_PACKAGING_MESSAGE}"
+            )
+        ))
+    );
+    assert_eq!(entries(&unit).len(), written);
+    let packaging = |number, action| (a_packaging_id(number).to_string(), action);
+    assert_eq!(
+        actions(&unit),
+        [
+            packaging(1, ChangeAction::Created),
+            packaging(2, ChangeAction::Created),
+            packaging(1, ChangeAction::Deleted),
+            packaging(2, ChangeAction::Deleted),
+            packaging(4, ChangeAction::Created),
+            packaging(4, ChangeAction::Deleted),
+        ]
+    );
 }

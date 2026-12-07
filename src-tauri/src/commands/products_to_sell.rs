@@ -464,6 +464,7 @@ fn sold_on_channel(listed: &Listed, margin: &Margin, labour: Labour) -> ProductS
     };
     let (margin_cell_shown, rate_cell_shown) = cells_of(&shown);
     ProductSoldOnChannel {
+        sale_id: margin.sale_id().to_string(),
         name: listed.to_sell.name().to_string(),
         icon: listed.icon.clone(),
         subtitle_shown,

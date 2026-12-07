@@ -128,7 +128,8 @@ pub use recipes::{
 };
 pub use sales::{
     add_packaging_inner, change_packaging_quantity_inner, change_product_vat_rate_inner,
-    change_selling_price_inner, remove_packaging_inner, sell_product_inner, stop_selling_inner,
+    change_selling_price_inner, choose_packaging_inner, remove_packaging_inner, sell_product_inner,
+    stop_selling_inner,
 };
 pub use search::search_everything_inner;
 pub use settings_window::{
@@ -317,6 +318,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             sales::tauri_commands::add_packaging,
             sales::tauri_commands::change_packaging_quantity,
             sales::tauri_commands::remove_packaging,
+            sales::tauri_commands::choose_packaging,
             products_to_sell::tauri_commands::list_products_to_sell,
             products_to_sell::tauri_commands::list_vat_rate_choices,
             products_to_sell::tauri_commands::list_packaging_choices,

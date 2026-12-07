@@ -49,9 +49,9 @@ use crate::commands::{
 };
 use crate::commands::{
     add_packaging_inner, change_channel_inner, change_packaging_quantity_inner,
-    change_product_vat_rate_inner, change_selling_price_inner, create_channel_inner,
-    list_channels_inner, read_channel_inner, remove_packaging_inner, sell_product_inner,
-    stop_selling_inner,
+    change_product_vat_rate_inner, change_selling_price_inner, choose_packaging_inner,
+    create_channel_inner, list_channels_inner, read_channel_inner, remove_packaging_inner,
+    sell_product_inner, stop_selling_inner,
 };
 use crate::commands::{
     change_appliance_inner, correct_kwh_price_inner, create_appliance_inner, list_appliances_inner,
@@ -566,6 +566,10 @@ routes! { shell;
     "remove_packaging" (channel_id, product, article_id) => {
         let ports = shell.venue.ports().await;
         answer(remove_packaging_inner(&ports, channel_id, product, article_id).await)
+    };
+    "choose_packaging" (channel_id, product, chosen) => {
+        let ports = shell.venue.ports().await;
+        answer(choose_packaging_inner(&ports, channel_id, product, chosen).await)
     };
     "list_products_to_sell" (channel_id, search, labour) => {
         let (purchasing, recipes) = (shell.purchasing.ports().await, shell.recipes.ports());

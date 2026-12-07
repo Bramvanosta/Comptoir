@@ -44,13 +44,18 @@ const BAD = "rgb(176, 58, 11)";
 /** The green of a rate at its target or above, `--good` of the light appearance. */
 const GOOD = "rgb(25, 112, 77)";
 
-/** The text of each cell of a row, in the order of the columns, as the table draws them. */
+/**
+ * The text of each cell of a row, in the order of the columns, as the table draws them: the price
+ * changed in place is the value of its field (CPT-13.10).
+ */
 async function cellsOf(rows: Locator): Promise<string[][]> {
   return await rows.evaluateAll((elements) =>
     elements.map((row) =>
-      [...row.querySelectorAll("td")].map((cell) =>
-        (cell.textContent ?? "").replaceAll(" ", " ").trim(),
-      ),
+      [...row.querySelectorAll("td")].map((cell) => {
+        const input = cell.querySelector("input");
+        const text = input === null ? (cell.textContent ?? "") : input.value;
+        return text.replaceAll(" ", " ").trim();
+      }),
     ),
   );
 }

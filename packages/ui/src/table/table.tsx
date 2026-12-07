@@ -33,8 +33,16 @@ export type TableProps = {
    * a stop of the keyboard, the selected one first.
    */
   readonly onSelect?: (id: string) => void;
-  /** The row under the table that adds to it. */
-  readonly add?: { readonly label: string; readonly icon?: Icon; readonly onAdd: () => void };
+  /**
+   * The row under the table that adds to it; while it searches what to add, the field of its search
+   * in place of its invitation (`search`), drawn as the invitation is, after its icon.
+   */
+  readonly add?: {
+    readonly label: string;
+    readonly icon?: Icon;
+    readonly onAdd: () => void;
+    readonly search?: ReactNode;
+  };
 };
 
 const STEP_OF_A_KEY: Readonly<Record<string, number>> = { ArrowUp: -1, ArrowDown: 1 };
@@ -70,7 +78,7 @@ export function Table({ label, columns, rows, selected, onSelect, add }: TablePr
   }
 
   return (
-    <div className="ui-table">
+    <div className="ui-table" data-searching={add?.search === undefined ? undefined : ""}>
       <table aria-label={label}>
         <thead>
           <tr>
@@ -114,11 +122,16 @@ export function Table({ label, columns, rows, selected, onSelect, add }: TablePr
           ))}
         </tbody>
       </table>
-      {add === undefined ? null : (
+      {add === undefined ? null : add.search === undefined ? (
         <button type="button" className="ui-row-add ui-table-add" onClick={add.onAdd}>
           <AddIcon />
           <span className="ui-row-add-text">{add.label}</span>
         </button>
+      ) : (
+        <div className="ui-row-add ui-table-add" data-search="">
+          <AddIcon aria-hidden />
+          <span className="ui-row-add-text">{add.search}</span>
+        </div>
       )}
     </div>
   );
@@ -180,14 +193,15 @@ export function FigureCell({
 
 /**
  * A text in a cell, muted when it says nothing is there ("aucun") or repeats a setting, and what
- * it is worth after it, smaller and muted: "Boîte à tartelette 0,28 €".
+ * it is worth after it, smaller and muted: "Boîte à tartelette 0,28 €". The text may be a control
+ * drawn as text, the pop-up that changes it.
  */
 export function TextCell({
   text,
   extra,
   isMuted = false,
 }: {
-  readonly text: string;
+  readonly text: ReactNode;
   readonly extra?: string;
   readonly isMuted?: boolean;
 }): ReactElement {

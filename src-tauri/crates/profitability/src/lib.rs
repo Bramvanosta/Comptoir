@@ -113,8 +113,8 @@ pub use application::kwh_price_ports::{KwhPriceReading, KwhPriceRepository};
 pub use application::margins::{MarginPorts, read_margins_of_product, read_margins_on_channel};
 pub use application::packaging::{
     AddPackagingPorts, AddPackagingRequest, ChangePackagingQuantityRequest, ChannelCostsPorts,
-    RemovePackagingRequest, add_packaging, change_packaging_quantity, read_channel_costs,
-    remove_packaging,
+    ChoosePackagingRequest, RemovePackagingRequest, add_packaging, change_packaging_quantity,
+    choose_packaging, read_channel_costs, remove_packaging,
 };
 pub use application::recipe_costs::{
     ArticlesToCost, CostReadFailure, ReadRecipeCostOutcome, RecipeCostPorts, RecipesToCost,

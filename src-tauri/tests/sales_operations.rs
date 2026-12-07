@@ -2,7 +2,8 @@
 //! application composes them, the products given as Recipes and Purchasing would give them: a
 //! product sold on a channel with its price and, in the same unit, its rate and its packaging; its
 //! price and its rate changed, its packaging added, changed and removed, the sale stopped, each
-//! answer compared as JSON; and what the core cannot read or refuses, refused, nothing written. On
+//! answer compared as JSON; the packaging chosen in the pop-up of its row (CPT-13.10); and what the
+//! core cannot read or refuses, refused, nothing written. On
 //! SQLite: `channels_on_sqlite.rs`. Examples of a fictional tea room in Paris.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
@@ -15,12 +16,16 @@ use channels_support::{
     the_lemonade_sold, the_sale, the_sale_refusals_of_ac2, the_sale_refusals_said,
 };
 use comptoir_journal::{Actor, ChangeAction};
-use comptoir_lib::commands::sell_product_inner;
+use comptoir_lib::commands::{
+    add_packaging_inner, change_packaging_quantity_inner, choose_packaging_inner,
+    sell_product_inner,
+};
 use comptoir_lib::contract::{SaleCreation, SoldProduct};
 use serde_json::{Value, json};
 use support::{
     FIRST_OF_DECEMBER, ProductsInMemory, VenueInMemory, arguments, id_of, unreadable, without_ids,
 };
+use uuid::Uuid;
 
 /// The kinds, the actions and the actors of the entries recorded after the `from` first.
 fn entries_after(venue: &VenueInMemory, from: usize) -> Vec<(String, ChangeAction, Actor)> {
@@ -170,4 +175,73 @@ fn a_sale_or_a_product_the_bindings_do_not_name_is_refused_before_any_operation(
     assert!(unreadable::<SaleCreation>(json!({
         "product": lemonade, "price": "3,50", "vatRate": "", "packaging": [], "note": "",
     })));
+}
+
+/// CPT-13.10 AC2: the packaging chosen in the pop-up of a row packs the product alone: the straw
+/// chosen takes the cup off and packs the lemonade at one a piece; chosen again it keeps
+/// everything and records nothing; the cup at two a piece, chosen while a straw packs the lemonade
+/// beside it, takes the straw off and keeps its quantity; none takes every packaging off; an article that is not packaging is refused and
+/// nothing is written. Each removal and each addition is journaled.
+#[tokio::test]
+async fn cpt_13_10_ac2_the_packaging_chosen_packs_the_product_alone_and_none_takes_it_off() {
+    let venue = VenueInMemory::at(FIRST_OF_DECEMBER);
+    let products = TheProducts::in_memory();
+    let contexts = ProductsInMemory(products.for_sale());
+    let ports = venue.ports_with(&contexts);
+    let channel = commande(&ports).await;
+    the_lemonade_sold(&ports, channel, &products)
+        .await
+        .expect("the lemonade sold");
+    let (cup, straw, flour) = (products.cup, products.straw, products.flour);
+    let lemonade = || arguments::<SoldProduct>(products.the_lemonade());
+    let choose = |article: Option<Uuid>| {
+        let chosen = arguments(json!({ "articleId": article }));
+        choose_packaging_inner(&ports, channel, lemonade(), chosen)
+    };
+    let before = venue.entries().len();
+
+    let straw_alone = as_json(choose(Some(straw)).await).map(without_ids);
+    let after_the_straw = venue.entries().len();
+    let again = as_json(choose(Some(straw)).await).map(without_ids);
+    let recorded_again = venue.entries().len() - after_the_straw;
+    as_json(choose(Some(cup)).await).expect("the cup chosen");
+    let two = arguments(json!({ "quantityPerPiece": "2" }));
+    as_json(change_packaging_quantity_inner(&ports, channel, lemonade(), cup, two).await)
+        .expect("two cups a piece");
+    let one_straw = arguments(json!({ "articleId": straw, "quantityPerPiece": "1" }));
+    as_json(add_packaging_inner(&ports, channel, lemonade(), one_straw).await)
+        .expect("a straw added beside the cup");
+    let cup_kept = as_json(choose(Some(cup)).await).map(without_ids);
+    let none = as_json(choose(None).await).map(without_ids);
+    let written = venue.entries().len();
+    let not_packaging = refused(as_json(choose(Some(flour)).await));
+
+    assert_eq!(
+        straw_alone,
+        Ok(the_sale(channel, "3,50", None, &[(straw, "1")]))
+    );
+    assert_eq!(again, straw_alone);
+    assert_eq!(recorded_again, 0);
+    assert_eq!(cup_kept, Ok(the_sale(channel, "3,50", None, &[(cup, "2")])));
+    assert_eq!(none, Ok(the_sale(channel, "3,50", None, &[])));
+    assert_eq!(not_packaging, (json!("article_not_packaging"), Value::Null));
+    assert_eq!(venue.entries().len(), written);
+    let kinds: Vec<(String, ChangeAction)> = entries_after(&venue, before)
+        .into_iter()
+        .map(|(kind, action, _)| (kind, action))
+        .collect();
+    let packaging = |action| ("sale-packaging".to_string(), action);
+    assert_eq!(
+        kinds,
+        [
+            packaging(ChangeAction::Deleted),
+            packaging(ChangeAction::Created),
+            packaging(ChangeAction::Deleted),
+            packaging(ChangeAction::Created),
+            packaging(ChangeAction::Changed),
+            packaging(ChangeAction::Created),
+            packaging(ChangeAction::Deleted),
+            packaging(ChangeAction::Deleted),
+        ]
+    );
 }

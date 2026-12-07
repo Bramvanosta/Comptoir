@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-choose-packaging"
+description = "Enables the choose_packaging command without any pre-configured scope."
+commands.allow = ["choose_packaging"]
+
+[[permission]]
+identifier = "deny-choose-packaging"
+description = "Denies the choose_packaging command without any pre-configured scope."
+commands.deny = ["choose_packaging"]

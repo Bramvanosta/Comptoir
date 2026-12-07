@@ -38,6 +38,7 @@ import {
   Popover,
   PriceCell,
   PriceChart,
+  ProposalField,
   Rate,
   RateTone,
   RecipeCard,
@@ -632,6 +633,37 @@ export const CONTENT_VIEWS: readonly View[] = [
           columns={OFFERS_COLUMNS}
           rows={offerRows.slice(0, 2)}
           add={{ label: "Ajouter une offre", onAdd: nothing }}
+        />
+      </div>
+    ),
+  },
+  {
+    ...SHOWN,
+    component: "table",
+    state: "search",
+    render: () => (
+      <div className="content">
+        <Table
+          label="Produits"
+          columns={OFFERS_COLUMNS}
+          rows={offerRows.slice(0, 2)}
+          add={{
+            label: "Vendre une recette ou un article",
+            icon: SearchIcon,
+            onAdd: nothing,
+            search: (
+              <ProposalField
+                label="Vendre une recette ou un article"
+                listLabel="Propositions"
+                value="lim"
+                onValueChange={nothing}
+                proposals={[]}
+                onChoose={nothing}
+                status=""
+                isBare
+              />
+            ),
+          }}
         />
       </div>
     ),

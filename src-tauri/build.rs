@@ -144,6 +144,7 @@ const COMMANDS: &[&str] = &[
     "add_packaging",
     "change_packaging_quantity",
     "remove_packaging",
+    "choose_packaging",
     "list_products_to_sell",
     "list_vat_rate_choices",
     "list_packaging_choices",

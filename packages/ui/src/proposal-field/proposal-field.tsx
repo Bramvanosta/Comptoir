@@ -58,6 +58,11 @@ export type ProposalFieldProps = {
   readonly hints?: readonly string[];
   /** The input, for a screen that gives it the focus back. */
   readonly ref?: Ref<HTMLInputElement>;
+  /**
+   * A field drawn as the text of the row it stands in, without a border nor a ground: the search
+   * of the row under a table that adds to it, typed in place of its invitation.
+   */
+  readonly isBare?: boolean;
 };
 
 /**
@@ -128,6 +133,7 @@ export function ProposalField({
   heading,
   hints,
   ref,
+  isBare = false,
 }: ProposalFieldProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const [active, setActive] = useState<Active>(FIRST);
@@ -240,7 +246,7 @@ export function ProposalField({
     <fieldset className="ui-proposal-field" aria-label={label} onKeyDown={backToTheField}>
       <input
         ref={keepInput}
-        className="ui-input"
+        className={isBare ? "ui-proposal-bare" : "ui-input"}
         role="combobox"
         aria-label={label}
         aria-autocomplete="list"

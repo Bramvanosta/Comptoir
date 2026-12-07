@@ -1,15 +1,10 @@
 import {
-  BadgeColour,
-  ChefHatIcon,
   ColumnAlign,
   FigureCell,
   HandIcon,
-  hueOfIcon,
-  iconOfKey,
   List,
   ListAddRow,
   NameCell,
-  PackageIcon,
   RateTone,
   SearchIcon,
   Section,
@@ -22,14 +17,27 @@ import {
   TextCell,
 } from "@comptoir/ui";
 import type { TFunction } from "i18next";
-import type { ReactElement } from "react";
+import { type ReactElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router";
 import type {
   Labour,
   MarginStateShown,
   ProductSoldOnChannel,
   ProductsSoldOnChannel,
+  ShownChannel,
 } from "../api/bindings.ts";
+import { answerOrError, desktopApi } from "../api/desktop-client.ts";
+import { sent } from "../api/sent.ts";
+import { usePendingRemovals } from "../removal/pending-removal.tsx";
+import {
+  PackagingChoiceOf,
+  PriceInPlace,
+  type ProductOnChannel,
+  VatChoice,
+} from "./channel-product-cells.tsx";
+import { badgeOfProduct, ProductSearch } from "./selling-on-a-channel.tsx";
+import "./channels.css";
 
 /** The tone of a margin rate, as its state against the target of the channel says it (Q-1009). */
 const TONE_OF: Readonly<Record<MarginStateShown, RateTone>> = {
@@ -39,12 +47,6 @@ const TONE_OF: Readonly<Record<MarginStateShown, RateTone>> = {
   no_target: RateTone.Plain,
   no_vat_rate: RateTone.Plain,
 };
-
-/** The badge of a product without an icon this version draws: a recipe's toque, an article's box. */
-const BADGE_OF_A_KIND = {
-  recipe: { colour: BadgeColour.Gold, icon: ChefHatIcon },
-  article: { colour: BadgeColour.Blue, icon: PackageIcon },
-} as const;
 
 /** The two positions of the labour switch, as the core takes them. */
 const LABOUR_POSITIONS: readonly Labour[] = ["included", "left_out"];
@@ -69,26 +71,71 @@ function columnsOf(t: TFunction, subjectToVat: boolean): readonly TableColumn[] 
   ];
 }
 
-/** A product as its row shows it, every word and figure the core's, marked when it is to look at. */
-function rowOf(sold: ProductSoldOnChannel, subjectToVat: boolean): TableRow {
+/** What a row does with what is changed in it. */
+type RowActions = {
+  readonly onChanged: () => void;
+  readonly onFailed: (said: string) => void;
+  readonly onEmptied: (sold: ProductSoldOnChannel) => void;
+};
+
+/**
+ * A product as its row shows it, every word and figure the core's, marked when it is to look at:
+ * its price edited in place, its VAT and its packaging the texts that open their pop-ups.
+ */
+function rowOf(
+  channelId: string,
+  sold: ProductSoldOnChannel,
+  subjectToVat: boolean,
+  actions: RowActions,
+): TableRow {
   const { margin } = sold;
-  const fallback = BADGE_OF_A_KIND[margin.product.kind];
-  const badge = {
-    colour: hueOfIcon(sold.icon, fallback.colour),
-    icon: iconOfKey(sold.icon, fallback.icon),
-  };
-  const vat = subjectToVat ? [<TextCell key="vat" text={margin.vatRateShown ?? ""} isMuted />] : [];
+  const on: ProductOnChannel = { channelId, product: margin.product, name: sold.name };
+  const vat = subjectToVat
+    ? [
+        <TextCell
+          key="vat"
+          text={
+            <VatChoice
+              on={on}
+              vatRateShown={margin.vatRateShown ?? ""}
+              onChanged={actions.onChanged}
+              onFailed={actions.onFailed}
+            />
+          }
+          isMuted
+        />,
+      ]
+    : [];
+  const packaging = (
+    <PackagingChoiceOf
+      on={on}
+      packagingNamed={sold.packagingNamed ?? margin.packagingShown}
+      onChanged={actions.onChanged}
+      onFailed={actions.onFailed}
+    />
+  );
   return {
-    id: `${margin.product.kind}-${margin.product.id}`,
+    id: sold.saleId,
     isFlagged: sold.isToLookAt,
     cells: [
-      <NameCell key="name" badge={badge} title={sold.name} subtitle={sold.subtitleShown} />,
-      margin.priceShown,
+      <NameCell
+        key="name"
+        badge={badgeOfProduct(sold.icon, margin.product.kind)}
+        title={sold.name}
+        subtitle={sold.subtitleShown}
+      />,
+      <PriceInPlace
+        key="price"
+        on={on}
+        priceShown={margin.priceShown}
+        onChanged={actions.onChanged}
+        onEmptied={() => actions.onEmptied(sold)}
+      />,
       ...vat,
       sold.packagingNamed === null ? (
-        <TextCell key="packaging" text={margin.packagingShown} isMuted />
+        <TextCell key="packaging" text={packaging} isMuted />
       ) : (
-        <TextCell key="packaging" text={sold.packagingNamed} extra={margin.packagingShown} />
+        <TextCell key="packaging" text={packaging} extra={margin.packagingShown} />
       ),
       margin.fullCostShown,
       sold.marginCellShown ?? "",
@@ -98,28 +145,128 @@ function rowOf(sold: ProductSoldOnChannel, subjectToVat: boolean): TableRow {
 }
 
 /**
- * "Produits vendus sur ce canal" (`Canaux`, `Rentabilite-canal-vide`): how many and how many to look
- * at, the labour switch, and the table of the products, those the core marks first, or "aucun" and
- * the row to sell alone; the row to sell searches from CPT-13.10. Without VAT, no column of VAT and
- * the price as typed (`Rentabilite-canaux-sans-tva`).
+ * The taking off of a product emptied of its price (Q-1105): its row hidden at once and the banner
+ * "Retiré de Marché : Flan vanille." (an example), which brings it back with "Annuler" and sends
+ * it once closed, as a removal waiting for its banner is (CPT-07.12, CPT-25.17).
+ */
+function useTakingOff(
+  channel: ShownChannel,
+  focusTheSearch: () => void,
+  focusThePrice: (label: string) => void,
+) {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const { removeLater } = usePendingRemovals();
+  return (sold: ProductSoldOnChannel): void => {
+    const { product } = sold.margin;
+    removeLater({
+      id: sold.saleId,
+      message: t("profitability.channels.removed", { channel: channel.name, name: sold.name }),
+      page: pathname,
+      send: async () => {
+        const stopped = await sent(() =>
+          answerOrError(desktopApi.stopSelling(channel.id, product)),
+        );
+        if ("data" in stopped) {
+          return undefined;
+        }
+        if ("failure" in stopped && stopped.failure.kind === "product_not_sold") {
+          return undefined;
+        }
+        return t("profitability.channels.notRemoved", {
+          name: sold.name,
+          channel: channel.name,
+          why: t(
+            "isUnreachable" in stopped
+              ? "profitability.channels.unreachable"
+              : "profitability.channels.changeFailed",
+          ),
+        });
+      },
+      focusWhenBack: () => focusThePrice(t("profitability.channels.priceOf", { name: sold.name })),
+      focusWhenSent: focusTheSearch,
+    });
+  };
+}
+
+/**
+ * "Produits vendus sur ce canal" (`Canaux`, `Rentabilite-canal-vide`, `Rentabilite-canal-article`):
+ * how many and how many to look at, the labour switch, and the table of the products, those the
+ * core marks first, each changed in its row (CPT-13.10), or "aucun"; then the row that sells,
+ * which searches what the channel may still sell and sells it from its popover. A product whose
+ * price is emptied is hidden behind its banner. Without VAT, no column of VAT and the price as
+ * typed (`Rentabilite-canaux-sans-tva`). Every change is the core's to answer: the products are
+ * read again after it.
  */
 export function ChannelProducts({
-  channelName,
+  channel,
   sold,
   labour,
   onLabourChosen,
+  onChanged,
 }: {
-  readonly channelName: string;
+  readonly channel: ShownChannel;
   readonly sold: ProductsSoldOnChannel;
   readonly labour: Labour;
   readonly onLabourChosen: (labour: Labour) => void;
+  /** Something sold on the channel changed: its products are read again. */
+  readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const { isHidden } = usePendingRemovals();
+  const [isSearching, setIsSearching] = useState(false);
+  const [failure, setFailure] = useState<string | undefined>(undefined);
+  const section = useRef<HTMLElement>(null);
+  // Whether the row at rest takes the focus once drawn again: after a sale, or the search left.
+  const isRowFocused = useRef(false);
+  const focusTheSearch = (): void => {
+    section.current?.querySelector<HTMLElement>(".ui-row-add")?.focus();
+  };
+  const focusThePrice = (label: string): void => {
+    section.current
+      ?.querySelector<HTMLElement>(`input[aria-label="${CSS.escape(label)}"]`)
+      ?.focus();
+  };
+  const takeOff = useTakingOff(channel, focusTheSearch, focusThePrice);
+
+  useEffect(() => {
+    if (isRowFocused.current && !isSearching) {
+      isRowFocused.current = false;
+      focusTheSearch();
+    }
+  });
+
+  const backAtRest = (): void => {
+    isRowFocused.current = true;
+    setIsSearching(false);
+  };
+  const actions: RowActions = {
+    onChanged: () => {
+      setFailure(undefined);
+      onChanged();
+    },
+    onFailed: setFailure,
+    onEmptied: takeOff,
+  };
   const sell = t("profitability.channels.sell");
-  const label = t("profitability.channels.productsOf", { name: channelName });
+  const label = t("profitability.channels.productsOf", { name: channel.name });
+  const shown = sold.products.filter(({ saleId }) => !isHidden(saleId));
+  const search = isSearching ? (
+    <ProductSearch
+      channelId={channel.id}
+      channelName={channel.name}
+      labour={labour}
+      subjectToVat={sold.subjectToVat}
+      onSold={() => {
+        backAtRest();
+        onChanged();
+      }}
+      onLeft={backAtRest}
+    />
+  ) : undefined;
   const isEmpty = sold.products.length === 0;
   return (
-    <Section>
+    <Section ref={section}>
       <SectionHeader
         title={t("profitability.channels.products")}
         meta={sold.productsShown}
@@ -146,7 +293,11 @@ export function ChannelProducts({
       />
       {isEmpty ? (
         <List label={label}>
-          <ListAddRow icon={SearchIcon} onAdd={() => undefined}>
+          <ListAddRow
+            icon={SearchIcon}
+            onAdd={() => setIsSearching(true)}
+            {...(search === undefined ? {} : { search })}
+          >
             {sell}
           </ListAddRow>
         </List>
@@ -154,9 +305,19 @@ export function ChannelProducts({
         <Table
           label={label}
           columns={columnsOf(t, sold.subjectToVat)}
-          rows={sold.products.map((product) => rowOf(product, sold.subjectToVat))}
-          add={{ label: sell, icon: SearchIcon, onAdd: () => undefined }}
+          rows={shown.map((product) => rowOf(channel.id, product, sold.subjectToVat, actions))}
+          add={{
+            label: sell,
+            icon: SearchIcon,
+            onAdd: () => setIsSearching(true),
+            ...(search === undefined ? {} : { search }),
+          }}
         />
+      )}
+      {failure === undefined ? null : (
+        <p className="channel-products-failure" role="alert">
+          {failure}
+        </p>
       )}
     </Section>
   );

@@ -1,0 +1,86 @@
+/* Selling on a channel from its page (CPT-13.10, `Rentabilite-canal-article`): the search typed in
+   the row under the table, the popover that sells what it found, and what a row says it failed. */
+
+/* The search takes the room of the row's invitation. */
+.channel-product-search {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The text of a pop-up of a row, as wide as what it says. */
+.channel-product-choice {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+/* The popover: 440 points wide with its padding, as the mockup draws it, never wider than the
+   room the layer measures. */
+.channel-selling {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-12);
+  width: 412px;
+  max-width: 100%;
+}
+
+.channel-selling-title {
+  margin: 0;
+  font-family: var(--title-section-family);
+  font-weight: var(--title-section-weight);
+  font-size: var(--title-section-size);
+  line-height: var(--title-section-leading);
+  letter-spacing: var(--title-section-tracking);
+}
+
+/* The product chosen, highlighted as the search proposed it. */
+.channel-selling-product {
+  display: flex;
+  align-items: center;
+  margin: 0 -6px;
+  padding: var(--space-8) var(--space-10);
+  border-radius: var(--radius-8);
+  background: var(--selected);
+}
+
+.channel-selling-product > * + * {
+  margin-left: var(--space-12);
+}
+
+/* What is typed and what it costs, under a line. */
+.channel-selling-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row-gap: var(--space-12);
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--line);
+}
+
+/* A price typed, at the end of its field, as Prune A aligns a figure. */
+.channel-selling-price .ui-input {
+  text-align: right;
+}
+
+.channel-selling-refusal,
+.channel-products-failure {
+  margin: 0;
+  color: var(--bad);
+  font-size: var(--caption-size);
+  line-height: 16px;
+}
+
+.channel-products-failure {
+  margin-top: var(--space-8);
+}
+
+/* "Annuler" and the button that sells, at the end, 12 points under the full cost, as Prune A's
+   `Actions` sets them. */
+.channel-selling-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-12);
+}
+
+/* 8 points between the buttons, without the gap of a flex container Safari 13.1 lacks. */
+.channel-selling-actions > * + * {
+  margin-left: var(--space-8);
+}

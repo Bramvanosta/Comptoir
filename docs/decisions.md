@@ -1508,6 +1508,19 @@ What the screen Canaux reads beside the channels. Bram can reverse each. No scre
 - The choices of packaging are every article of the type packaging in the order of French, each with its unit price today at the venue (`0,28 € la pièce`, for another unit `2,50 € / kg`, `sans prix` without one), then `aucun`; each article packing the product there is chosen, `aucun` when none is.
 - The tests take the lemonade off Commande first: the example data set sells it there, and the mockup `Rentabilite-canal-article` draws Commande without it. The set is unchanged, since its reference cases (CPT-14.9) count that sale.
 
+### Claude's calls, 2026-12-06, for CPT-13.10
+
+Selling on a channel from its page. Bram can reverse each. Where the screen differs from its mockup, the gaps are in the registry (`tickets/13-channels-prices/gaps.md`, G-13.10-1 to G-13.10-6), not decided here.
+
+- The pop-up of packaging sends one command, `choose_packaging` (`PackagingChosen`, an article or none): in one write the article chosen packs the product alone, at one per piece, or keeps its quantity when it packs it already, and none takes every packaging off; each packaging added or removed is journaled. The commands of CPT-13.8 add or remove one packaging at a time, which would have left a sale half changed between two calls.
+- Each product the core lists on a channel carries the identifier of its sale (`saleId` of `ProductSoldOnChannel`): it names the row and the removal waiting for its banner, so that a product sold again after it was taken off is never hidden by the old removal.
+- The VAT and the packaging of a row are the texts of their cells, as the mockup draws them, each the trigger of a menu of the choices the core answers (`list_vat_rate_choices`, `list_packaging_choices`, CPT-13.11), the one the product has checked. The choices are read when the pointer or the focus reaches the cell, and again when the menu opens. A choice the product has already sends nothing; a change the core refuses or does not answer is said under the table.
+- The price of a row is edited in place, sent as typed once Return is pressed or the field is left; a refusal is said on its field, which keeps what was typed: "Écris un prix au-dessus de 0,00 €." for a price at zero, "Écris un prix en euros, comme 3,50 €." for a text the core cannot read.
+- An emptied price takes the product off as a removal waiting for its banner (CPT-25.17): its row hidden at once, "Retiré de Marché : Flan vanille." (an example), the sale stopped once the banner closes, a sale the core no longer has taken for stopped. "Annuler" puts the focus back on its price, the sale stopped puts it on the row to sell, and the products are read again.
+- The row to sell becomes the search in place: a field without border in the row under the table (`add.search` of `Table`, `search` of `ListAddRow`, `isBare` of `ProposalField`), its proposals those of `list_products_to_sell`, dropping out of the table, which no longer clips while it searches. Escape or leaving the field empty puts the row back.
+- A proposal chosen opens the popover against the row, under it or above it when the window has no room under it (`isUnderTheAnchor` of `Popover`). It sells without packaging, the packaging chosen afterwards in the row, since the mockup has none in it. Its VAT is a pop-up of the core's choices, the channel's first and chosen. A refusal of the price or of the rate is said on its field, any other in the popover.
+- The answers of the tests of the screen are those of the core on the example data loaded on SQLite (`apps/web/src/testing/channel-sales-of-the-example.ts`), generated once from it, and those of CPT-13.5 for Marché.
+
 ### Claude's calls, 2026-12-06, for CPT-13.5
 
 The screen Canaux. Bram can reverse each. Where the screen differs from its mockups, the gaps are in the registry (`tickets/13-channels-prices/gaps.md`, G-13.5-1 to G-13.5-6), not decided here.

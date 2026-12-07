@@ -341,7 +341,27 @@ fn cpt_13_11_the_bindings_carry_the_count_of_the_channels_and_the_reads_of_the_s
         "export type PackagingChoice = {\n\tarticleId: string | null,\n\tname: string,\n\ticon: string | null,\n\tunitPriceShown: string | null,\n\tisChosen: boolean,\n};",
         "typedError<ProductsSoldOnChannel, ErrorDto>(__TAURI_INVOKE(\"read_products_sold_on_channel\", { channelId, labour }, options))",
         "export type ProductsSoldOnChannel = {\n\tsubjectToVat: boolean,\n\tproductsShown: string,\n\tproducts: ProductSoldOnChannel[],\n};",
-        "export type ProductSoldOnChannel = {\n\tname: string,\n\ticon: string,\n\tsubtitleShown: string,\n\tpackagingNamed: string | null,\n\tmarginCellShown: string | null,\n\trateCellShown: string,\n\tisToLookAt: boolean,\n\tmargin: ShownMargin,\n};",
+        "export type ProductSoldOnChannel = {\n\tsaleId: string,\n\tname: string,\n\ticon: string,\n\tsubtitleShown: string,\n\tpackagingNamed: string | null,\n\tmarginCellShown: string | null,\n\trateCellShown: string,\n\tisToLookAt: boolean,\n\tmargin: ShownMargin,\n};",
+    ] {
+        assert!(
+            bindings.contains(carried),
+            "the bindings do not carry {carried}"
+        );
+    }
+}
+
+/// CPT-13.10: the bindings carry the choice of the packaging of a product on a channel, its
+/// article or none, as the pop-up of its row sends it.
+#[test]
+fn cpt_13_10_the_bindings_carry_the_choice_of_a_packaging() {
+    let folder = tempfile::TempDir::new().expect("a temporary folder");
+    let generated = folder.path().join("bindings.ts");
+    comptoir_lib::commands::export_bindings(&generated).expect("the bindings are generated");
+    let bindings = std::fs::read_to_string(&generated).expect("the generated bindings");
+
+    for carried in [
+        "__TAURI_INVOKE(\"choose_packaging\", { channelId, product, chosen }, options)",
+        "export type PackagingChosen = {\n\tarticleId: string | null,\n};",
     ] {
         assert!(
             bindings.contains(carried),

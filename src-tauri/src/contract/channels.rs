@@ -88,6 +88,14 @@ pub struct TypedPackaging {
     pub quantity_per_piece: String,
 }
 
+/// The packaging chosen for a product on a channel in the pop-up of its row: an article of the
+/// type packaging, which then packs it alone, or none, `null`, which takes every packaging off.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct PackagingChosen {
+    pub article_id: Option<Uuid>,
+}
+
 /// What sells a product on a channel, all kept at once: the product, its price including tax as
 /// typed (`3,50`, `3,50 €`), its VAT rate of its own as typed (`10 %`), blank to take the default
 /// of the channel, and its packaging, in its order.

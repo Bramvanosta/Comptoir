@@ -48,10 +48,14 @@ import {
   type OfferChange,
   type OffersWithTheirUnitPrices,
   type OldPriceSetting,
+  type PackagingChoice,
+  type PackagingChosen,
   type PhotoGiven,
   type PhotoReading,
   type PreferredOfferChoice,
+  type ProductProposals,
   type ProductsSoldOnChannel,
+  type ProductVatRateChange,
   type PurchasePrice,
   type PurchasePriceAddition,
   type PurchasePriceCorrection,
@@ -70,8 +74,10 @@ import {
   type RecipeFilter,
   type RecipeOnItsPage,
   type RecipeUses,
+  type SaleCreation,
   type ScreenAction,
   type SearchResults,
+  type SellingPriceChange,
   type ShownAppliance,
   type ShownApplianceEnergy,
   type ShownArticles,
@@ -85,11 +91,13 @@ import {
   type ShownPurchasePrices,
   type ShownRecipeSheet,
   type ShownRecipes,
+  type ShownSale,
   type ShownSuppliers,
   type ShownTimeZone,
   type ShownVenue,
   type ShownWorkSettings,
   type Sidebar,
+  type SoldProduct,
   type StationPreferences,
   type StepCostsOnItsPage,
   type StepMove,
@@ -107,6 +115,7 @@ import {
   type VariantAddition,
   type VariantChange,
   type VariantsCreation,
+  type VatRateChoice,
   type VenueChange,
 } from "./bindings.ts";
 import type { Answer } from "./sent.ts";
@@ -702,4 +711,45 @@ export const desktopApi = {
    */
   readProductsSoldOnChannel: (channelId: string, labour: Labour): Promise<ProductsSoldOnChannel> =>
     answered(() => commands.readProductsSoldOnChannel(channelId, labour)),
+  /**
+   * The products a channel may still sell whose name holds the search, the recipes then the
+   * articles resold as they are, each with the full cost it would have there.
+   */
+  listProductsToSell: (
+    channelId: string,
+    search: string,
+    labour: Labour,
+  ): Promise<ProductProposals> =>
+    answered(() => commands.listProductsToSell(channelId, search, labour)),
+  /** The choices of VAT of a product on a channel, the channel's first, the one it has chosen. */
+  listVatRateChoices: (channelId: string, product: SoldProduct): Promise<VatRateChoice[]> =>
+    answered(() => commands.listVatRateChoices(channelId, product)),
+  /** The choices of packaging of a product on a channel, then none, those that pack it chosen. */
+  listPackagingChoices: (channelId: string, product: SoldProduct): Promise<PackagingChoice[]> =>
+    answered(() => commands.listPackagingChoices(channelId, product)),
+  /** Sells a product on a channel at its price as typed, with its rate of its own and its packaging. */
+  sellProduct: (channelId: string, sale: SaleCreation): Promise<ShownSale> =>
+    answered(() => commands.sellProduct(channelId, sale)),
+  /** Changes the price of a product on a channel, as typed. */
+  changeSellingPrice: (
+    channelId: string,
+    product: SoldProduct,
+    change: SellingPriceChange,
+  ): Promise<ShownSale> => answered(() => commands.changeSellingPrice(channelId, product, change)),
+  /** Gives a product a rate of its own on a channel, or the channel's again when it is empty. */
+  changeProductVatRate: (
+    channelId: string,
+    product: SoldProduct,
+    change: ProductVatRateChange,
+  ): Promise<ShownSale> =>
+    answered(() => commands.changeProductVatRate(channelId, product, change)),
+  /** Packs a product on a channel in the article chosen alone, or in none. */
+  choosePackaging: (
+    channelId: string,
+    product: SoldProduct,
+    chosen: PackagingChosen,
+  ): Promise<ShownSale> => answered(() => commands.choosePackaging(channelId, product, chosen)),
+  /** Takes a product off a channel, with its rate of its own and its packaging there. */
+  stopSelling: (channelId: string, product: SoldProduct): Promise<ShownSale> =>
+    answered(() => commands.stopSelling(channelId, product)),
 };
