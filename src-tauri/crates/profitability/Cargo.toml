@@ -10,7 +10,9 @@
 # and its cost at the price of the kWh; the channels, their name and their settings, and the use
 # cases that create, change and list them through their ports; the sales of the products on the
 # channels, and the use cases that sell a product, change its price, stop selling it and list the
-# products of a channel and the channels of a product through their ports. Pure: no shell, no wire format, no
+# products of a channel and the channels of a product through their ports; the VAT rate of a product
+# on a channel, of its own or the default of the channel, given and removed through their use
+# cases, and its price excluding tax. Pure: no shell, no wire format, no
 # I/O, no store and no other context (see tests/dependency_rules.rs); a recipe and an article are given to it in its own words, through
 # the ports of the recipes and the articles to cost, which the app crate composes from Recipes and
 # Purchasing.

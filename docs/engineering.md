@@ -1553,6 +1553,18 @@ volume, an article made packaging or dosed in a mass or a volume while it is sol
 channels in the order of their names (`said_sold_on`). The app crate answers that nothing is sold
 (`SoldOnNoChannel`) until CPT-13.9 composes the sales on SQLite.
 
+Since CPT-13.3 the VAT rate of a product on a channel is read from its sale, its channel and the
+venue (`domain/vat_rate.rs`): `VatRateOnAChannel::of` gives the rate of its own, else the default
+of the channel (`Channel::default_vat_rate_at`), else `Missing` with a `MissingVatRate` naming the
+channel, and `NotSubjectToVat` at a venue not subject to VAT (Q-1103);
+`VatRateOnAChannel::price_excluding_tax` divides a price including tax by one plus the rate, exact,
+gives the price typed when no rate applies, and the `MissingVatRate` otherwise. The use cases
+(`application/vat_rates.rs`) give a product a rate of its own (`set_product_vat_rate`) and remove
+it (`remove_product_vat_rate`), each journaled as a change of the `sale`, field `vatRate`, and read
+the rate with its sale and its channel (`read_product_vat_rate`, through `VenueReading`,
+`ChannelReading` and `SaleReading`), refusing a product not sold there (`not_sold`) and a station
+without a venue (`no_venue`).
+
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
 positions again on every read. A step added, changed or removed is journaled as `recipe-step`;
