@@ -32,6 +32,7 @@ use std::collections::HashMap;
 use comptoir_journal::testing::InMemoryFailure;
 use comptoir_kernel::StationTime;
 
+use crate::application::channel_full_costs::ChannelFullCostPorts;
 use crate::application::full_costs::FullCostPorts;
 use crate::application::recipe_costs::{ArticlesToCost, RecipeCostPorts, RecipesToCost};
 use crate::domain::RecipeId;
@@ -73,6 +74,23 @@ impl InMemoryCostsToRead {
             settings: venue,
             kwh_prices: venue,
             station_time,
+        }
+    }
+
+    /// The ports of the full costs on the channels on what is kept, on a venue that keeps the
+    /// settings, the channels and the sales, the stores in memory of the venue settings for
+    /// example, and on the products to sell given, today read from the time given.
+    pub fn channel_full_cost_ports<'a, V, P>(
+        &'a self,
+        venue: &'a V,
+        products: &'a P,
+        station_time: &'a dyn StationTime,
+    ) -> ChannelFullCostPorts<'a, Self, Self, V, V, V, V, V, P> {
+        ChannelFullCostPorts {
+            costs: self.full_cost_ports(venue, station_time),
+            channels: venue,
+            sales: venue,
+            products,
         }
     }
 
