@@ -5,6 +5,7 @@ pub mod channels;
 pub mod copy_sales;
 pub mod fixed_charge_ports;
 pub mod fixed_charges;
+pub mod full_costs;
 pub mod kwh_price;
 pub mod kwh_price_ports;
 pub mod packaging;
