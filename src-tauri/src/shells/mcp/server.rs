@@ -115,12 +115,13 @@ impl ComptoirMcp {
     }
 
     /// Every tool the server serves: `about`, the tools of Purchasing, those of Recipes and the
-    /// reading tools of M2.
+    /// reading and writing tools of M2.
     fn tool_router() -> ToolRouter<Self> {
         let mut router = Self::about_router();
         router.merge(Self::purchasing_tools());
         router.merge(Self::recipes_tools());
         router.merge(Self::profitability_tools());
+        router.merge(Self::profitability_writing_tools());
         router
     }
 

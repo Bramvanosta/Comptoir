@@ -23,8 +23,9 @@ use comptoir_lib::contract::{
 use comptoir_lib::purchasing::Purchasing;
 use comptoir_sqlite::Database;
 use mcp_support::{
-    CLIENT_NAME, PROFITABILITY_READING_TOOLS, RECIPES_TOOLS, actors_journaled, answered, called,
-    client_on, closed, entries_journaled, json_of, refusal_of, within, without_rounded,
+    CLIENT_NAME, PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS, RECIPES_TOOLS,
+    actors_journaled, answered, called, client_on, closed, entries_journaled, json_of, refusal_of,
+    within, without_rounded,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -204,10 +205,13 @@ async fn ac1_reading_tools_are_read_only_and_writing_tools_say_whether_they_chan
         })
         .collect();
     // The tools of Recipes are held by tests/mcp_recipes_tools.rs, the reading tools of M2 by
-    // tests/mcp_profitability_reading_tools.rs.
+    // tests/mcp_profitability_reading_tools.rs, its writing tools by tests/mcp_tool_schemas.rs.
     listed.retain(|(name, _, _)| {
         !RECIPES_TOOLS.contains(&name.as_str())
             && !PROFITABILITY_READING_TOOLS.contains(&name.as_str())
+            && !PROFITABILITY_WRITING_TOOLS
+                .iter()
+                .any(|(writing, _)| writing == name)
     });
     listed.sort();
     let expected: Vec<(String, bool, bool)> = expected

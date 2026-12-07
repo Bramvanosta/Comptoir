@@ -5,9 +5,12 @@
 //! again with `COMPTOIR_UPDATE_SNAPSHOTS=1 cargo test --no-default-features --test
 //! mcp_tool_schemas` (from `src-tauri/`), read its difference, and commit it.
 
+mod mcp_support;
+
 use std::path::Path;
 
 use comptoir_lib::shells::mcp::ComptoirMcp;
+use mcp_support::{PROFITABILITY_READING_TOOLS, PROFITABILITY_WRITING_TOOLS};
 
 const SNAPSHOT: &str = "tests/snapshots/mcp_tools.json";
 
@@ -107,16 +110,6 @@ fn cpt_11_9_ac4_the_tools_of_a_step_take_its_appliance_as_an_identifier_or_a_nam
     }
 }
 
-/// The reading tools of M2, by name (CPT-14.5).
-const PROFITABILITY_READING_TOOLS: [&str; 6] = [
-    "list_channels",
-    "read_appliances",
-    "read_fixed_charges",
-    "read_full_cost",
-    "read_products_of_channel",
-    "read_venue",
-];
-
 /// CPT-14.5 AC1: each reading tool of M2 has a title and `readOnlyHint` true, in the tools listed
 /// and in the committed snapshot.
 #[test]
@@ -142,6 +135,54 @@ fn cpt_14_5_ac1_the_reading_tools_of_m2_have_a_title_and_are_read_only_in_the_sn
             assert_eq!(annotations["destructiveHint"], false, "{name}");
             assert_eq!(annotations["idempotentHint"], true, "{name}");
             assert_eq!(annotations["openWorldHint"], false, "{name}");
+        }
+    }
+}
+
+/// The tools listed and those of the committed snapshot.
+fn listed_and_committed() -> [serde_json::Value; 2] {
+    let listed: serde_json::Value = serde_json::from_str(&listed()).expect("the tools in JSON");
+    let committed = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(SNAPSHOT))
+        .expect("the snapshot");
+    let committed: serde_json::Value = serde_json::from_str(&committed).expect("the snapshot");
+    [listed["tools"].clone(), committed["tools"].clone()]
+}
+
+/// CPT-14.11 AC1: each writing tool of M2 has a title, `readOnlyHint` false, `destructiveHint`
+/// true when it changes an existing object and false when it only creates, in the tools listed
+/// and in the committed snapshot; and no tool deletes nor removes.
+#[test]
+fn cpt_14_11_ac1_the_writing_tools_of_m2_have_a_title_say_whether_they_change_an_object_and_none_deletes()
+ {
+    for tools in listed_and_committed() {
+        let tools = tools.as_array().expect("the tools");
+        for (name, changes_an_object) in PROFITABILITY_WRITING_TOOLS {
+            let tool = tools
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap_or_else(|| panic!("the tool {name}"));
+            let title = tool["title"].as_str().unwrap_or_default();
+            assert!(!title.is_empty(), "{name} has a title");
+            let annotations = &tool["annotations"];
+            assert_eq!(annotations["title"], title, "{name}");
+            assert_eq!(annotations["readOnlyHint"], false, "{name}");
+            assert_eq!(annotations["destructiveHint"], changes_an_object, "{name}");
+            assert_eq!(annotations["idempotentHint"], false, "{name}");
+            assert_eq!(annotations["openWorldHint"], false, "{name}");
+        }
+        for tool in tools {
+            let name = tool["name"].as_str().expect("a name");
+            let description = tool["description"].as_str().unwrap_or_default();
+            assert!(
+                ["delete", "remove", "stop_"]
+                    .iter()
+                    .all(|word| !name.contains(word)),
+                "{name} deletes nothing"
+            );
+            assert!(
+                !description.starts_with("Deletes") && !description.starts_with("Removes"),
+                "{name}: {description}"
+            );
         }
     }
 }

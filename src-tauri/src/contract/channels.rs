@@ -5,6 +5,7 @@
 //! (`10 %`, `0,15 €`, `3,50`), and read by the operation. What the screen Canaux reads beside them,
 //! the products to sell and the choices of a product, is in `products_to_sell` (CPT-13.11).
 
+use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
@@ -64,8 +65,9 @@ pub struct ChannelChange {
 }
 
 /// What a product is: a recipe, or an article resold as it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(crate = "rmcp::schemars")]
 pub enum ProductKind {
     Recipe,
     Article,

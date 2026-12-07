@@ -6,7 +6,7 @@
 //! beside them (`*_with_exact_inner`): the figures as the core writes them for the screens, and
 //! under `exact` each amount, rate and number of hours as an exact ratio, which the server gives
 //! with its decimal text rounded to the hundredth. They write nothing; the writing tools of M2 are
-//! CPT-14.11.
+//! in `profitability_writes` (CPT-14.11).
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
