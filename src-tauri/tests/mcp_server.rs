@@ -325,7 +325,7 @@ async fn a_supplier_written_by(writes: &Purchasing) {
     within(
         "the supplier is created",
         create_supplier_inner(
-            &writes.ports(),
+            &writes.ports().await,
             SupplierCreation {
                 name: "Fournisseur exemple".to_string(),
                 note: None,

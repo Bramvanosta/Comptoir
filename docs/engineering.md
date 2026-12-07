@@ -1289,8 +1289,8 @@ day and the time at the venue, `today()` the day), tested with `FixedStationTime
 `testing` (feature `test-support`). A use case that needs today takes
 `station_time: &dyn StationTime` in its ports struct and reads `today()` once, before its unit,
 passing the day down; no use case takes a day from `Clock` or from the machine. Only the app
-crate turns chrono's `clock` on, in its own manifest, and its `SystemStationTime<C: Clock>` is the
-one code that reads `Local` (CPT-12.5 replaces it with the zone of the venue).
+crate turns chrono's `now` on, in its own manifest; since CPT-12.5 its adapter is `VenueTime`, in
+the zone of the venue (see "Since CPT-12.5").
 `src-tauri/tests/dependency_rules.rs` fails, naming the place, on a manifest under `crates/` or
 `[workspace.dependencies]` that turns chrono's `clock` or `now` on, and on a source under
 `crates/` whose code, comments and literals blanked, names `Local`, `Local::today`, `Utc::now`,
@@ -1299,6 +1299,32 @@ the time zone runs in a child process of the test binary with `TZ` set, and also
 second zone, so it never passes because of the machine's own zone. A purchase price is written
 under the lock of its article, as its offer is; the deletion of an offer removes its prices,
 the latest first, each with its entry, before the offer's.
+
+Since CPT-12.5 the venue is an object of `comptoir-profitability` (its name, optional, its time
+zone, subject to VAT or not), journaled as `venue`, kept on SQLite in a table of one row
+(`only_row = 1`), and its time zone gives today at the venue. The kernel's `TimeZone` is an IANA
+name the tz database knows, read case-insensitively and kept as the database writes it
+(`europe/paris` is `Europe/Paris`); an offset, an abbreviation or a POSIX rule is refused.
+`at(instant)` gives the day and the time there. The tz database is jiff's, bundled in the binary
+(`tzdb-bundle-always`) and without `std`, so the kernel names no clock and no file of the
+machine; `tests/dependency_rules.rs` holds jiff to the kernel alone, without its default features
+nor those that read the clock or the system's zone, `iana-time-zone` out of every member, and
+`Timestamp::now`, `Zoned::now` and `TimeZone::system` out of the sources under `crates/`. The
+station has no configuration, so the core makes the venue (`src/venue.rs`): at each opening of a
+database that has none (`startup::opened_with_its_station`, the application and the journeys'
+shell alike) and after an import that left none (an export of M1), in the zone of the system
+(`system_time_zone`: `TZ` when it names a zone the database knows, else the zone the system is
+set to, read by `iana-time-zone`, else UTC), subject to VAT and without a name, its entry's actor
+the system `opening` or `import`. A database that has a venue keeps it whatever the system's zone.
+The venue and the entries the system made of it are not data: a station that holds nothing else
+is empty to an import (`held_counts`), which replaces them with the file's, or makes them again
+when the file holds none. `VenueTime`, the one adapter of `StationTime`, reads the zone of the
+venue when it is made and again at each `read_again`, which `Purchasing::ports` and
+`Journal::ports` await before every operation, so that the application, the journeys' shell and
+the MCP server, each with its own connections, read the zone the venue has now without a restart;
+a read that fails keeps the zone read last, and a database without a venue is read in the
+system's zone. `StationTime::read_again` is a provided method that does nothing, so the stand-ins
+of the tests need no change. The use cases of the venue have no command until CPT-12.8.
 
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
@@ -1381,8 +1407,8 @@ closes. An operation gains a route in `routes!` of `src/journeys/dispatch.rs`, c
 bindings send; `journeys_shell.rs` fails, naming the command, on a command not routed or a route
 that is no command, and, since CPT-06.16, on arguments other than those the bindings send. An answer is a 200 with JSON, an operation's error a 422 with the `ErrorDto`,
 and a refusal before any operation runs bare text, as Tauri rejects, so `desktopApi` never tells
-the two apart. With `--day` the clock starts at noon of that day at the station, found through
-`StationTime`, and runs on. Code that depends on the time zone is tested with a stand-in
+the two apart. With `--day` the clock starts at noon of that day at the venue, in the zone the
+venue has as the shell starts, found through `StationTime`, and runs on. Code that depends on the time zone is tested with a stand-in
 `StationTime` at fixed offsets, or in a child process with `TZ` set in two zones. The web
 application reaches its journeys runtime only through `import.meta.env.MODE === "journeys"` and a
 dynamic import, and `pnpm check:rust` lints the binary built without `desktop`.

@@ -1,5 +1,11 @@
 //! For tests only (feature `test-support`): the recipes and the articles to cost kept in memory, as
-//! Recipes and Purchasing would read them.
+//! Recipes and Purchasing would read them; the builder of the venue, its store in memory and the
+//! contract suite every adapter of its ports passes.
+
+pub mod contract;
+mod venue;
+
+pub use venue::{InMemoryVenue, VenueBuilder, a_venue};
 
 use std::collections::HashMap;
 use std::convert::Infallible;

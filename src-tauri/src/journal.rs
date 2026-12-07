@@ -48,8 +48,10 @@ impl Journal {
         }
     }
 
-    /// The ports the operations take, with the station the database keeps now, read at each call.
+    /// The ports the operations take, with the station the database keeps now and the time zone of
+    /// the venue, both read at each call.
     pub async fn ports(&self) -> Result<JournalPorts<'_, SqliteReadUnit>, ErrorDto> {
+        self.station_time.read_again().await;
         let kept = self
             .reading
             .kept_station()

@@ -474,7 +474,7 @@ impl ComptoirMcp {
             Ok(input) => input,
             Err(refusal) => return refused(&refusal),
         };
-        let (purchasing, recipes) = (self.purchasing().ports(), self.recipes().ports());
+        let (purchasing, recipes) = (self.purchasing().ports().await, self.recipes().ports());
         let read = async {
             let recipe = read_recipe_inner(&recipes, input.id).await?;
             let costs = CostsPorts::of(&purchasing, &recipes);

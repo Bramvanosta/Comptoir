@@ -22,6 +22,11 @@
 //!   source under `crates/` names `Local`, `Utc::now` or `SystemTime::now`. Cargo unifies the
 //!   features of chrono across one build, so the compiler alone would let a crate name them once
 //!   the app crate turns on `clock`.
+//! - the tz database is allowed in the kernel alone, without the clock (CPT-12.5): jiff, which
+//!   carries it, is listed under `crates/` by the kernel only, without its default features and
+//!   without those that read the clock or the zone of the system (`JIFF_CLOCK_FEATURES`); no
+//!   member lists `iana-time-zone`, which reads the system's zone; no source under `crates/` names
+//!   `Timestamp::now`, `Zoned::now` or `TimeZone::system`.
 //! - the journeys' shell stays out of the release: the release turns on neither the feature
 //!   `journeys` nor a dependency that feature turns on. Tauri's bundler adds to the application
 //!   every binary the release builds and every file of `src/bin/`: a binary under `src/bin/` is one
@@ -549,7 +554,101 @@ const CLOCK_READS: &[&str] = &[
     "SystemTime::now",
     "UNIX_EPOCH.elapsed",
     "Instant::now",
+    "Timestamp::now",
+    "Zoned::now",
+    "TimeZone::system",
 ];
+
+/// The member that may list the tz database: the kernel, where an instant is read in a zone.
+const MEMBER_OF_THE_TZ_DATABASE: &str = "kernel";
+
+/// The crate that carries the tz database.
+const TZ_DATABASE: &str = "jiff";
+
+/// The features of jiff that read the clock or the zone of the system, or the zones of the
+/// machine's files: `std` (`Timestamp::now`, `Zoned::now`), `tz-system`, and the tz databases
+/// read from the system rather than bundled. Its default features turn them on.
+const JIFF_CLOCK_FEATURES: &[&str] = &[
+    "std",
+    "tz-system",
+    "tzdb-zoneinfo",
+    "tzdb-concatenated",
+    "tz-fat",
+    "logging",
+];
+
+/// The crate that reads the name of the zone the system is set to: the app crate's alone.
+const SYSTEM_ZONE: &str = "iana-time-zone";
+
+/// What a manifest, shown as `shown`, breaks of the rule that the tz database is the kernel's
+/// alone and reads no clock: one line per entry. `member` is the member under `crates/` the
+/// manifest is, or none for the table `[workspace.dependencies]` of the root manifest, read alone
+/// (`workspace_only`).
+fn tz_breaches(
+    shown: &str,
+    manifest: &str,
+    root: &str,
+    member: Option<&str>,
+    workspace_only: bool,
+) -> Vec<String> {
+    let listed: Vec<Dependency> = resolved(manifest, root)
+        .into_iter()
+        .filter(|dependency| !workspace_only || dependency.kind == Kind::Workspace)
+        .collect();
+    let mut found = Vec::new();
+    for dependency in &listed {
+        if dependency.krate == SYSTEM_ZONE {
+            found.push(format!(
+                "{shown}: `{}` lists {SYSTEM_ZONE}, which reads the zone of the system: only the app crate lists it",
+                dependency.entry
+            ));
+        }
+        if dependency.krate != TZ_DATABASE {
+            continue;
+        }
+        if member.is_some_and(|member| member != MEMBER_OF_THE_TZ_DATABASE) {
+            found.push(format!(
+                "{shown}: `{}` lists {TZ_DATABASE}, the tz database: only the kernel lists it",
+                dependency.entry
+            ));
+        }
+        for feature in features_named(&dependency.written) {
+            if JIFF_CLOCK_FEATURES.contains(&feature.as_str()) {
+                found.push(format!(
+                    "{shown}: `{}` names the feature `{feature}` of {TZ_DATABASE}, which reads the clock or the zones of the machine: the kernel reads the bundled tz database alone",
+                    dependency.entry
+                ));
+            }
+        }
+        if !dependency.inherited && !without_default_features(&dependency.written) {
+            found.push(format!(
+                "{shown}: `{}` lists {TZ_DATABASE} with its default features, which read the clock and the zone of the system",
+                dependency.entry
+            ));
+        }
+    }
+    if workspace_only {
+        return found;
+    }
+    let mut features: Vec<(String, Vec<String>)> = features(manifest).into_iter().collect();
+    features.sort();
+    for (feature, turned_on) in features {
+        for one in turned_on {
+            let Some((krate, jiff_feature)) = one.split_once('/') else {
+                continue;
+            };
+            let names_jiff = listed.iter().any(|dependency| {
+                dependency.krate == TZ_DATABASE && dependency.key == krate.trim_end_matches('?')
+            });
+            if names_jiff && JIFF_CLOCK_FEATURES.contains(&jiff_feature) {
+                found.push(format!(
+                    "{shown}: the feature `{feature}` turns on `{one}`, which reads the clock or the zones of the machine: the kernel reads the bundled tz database alone"
+                ));
+            }
+        }
+    }
+    found
+}
 
 /// The features a dependency's value names: `["alloc"]` in `{ workspace = true, features =
 /// ["alloc"] }`, on one line or several.
@@ -775,6 +874,13 @@ fn no_member_reads_the_clock_of_the_machine() {
         .unwrap_or_else(|e| panic!("{}: {e}", root_path.display()));
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates");
     let mut found = clock_breaches("src-tauri/Cargo.toml", &root, &root, true);
+    found.extend(tz_breaches(
+        "src-tauri/Cargo.toml",
+        &root,
+        &root,
+        None,
+        true,
+    ));
     let mut sources = 0;
     for path in sources_under(&crates) {
         let source =
@@ -798,6 +904,7 @@ fn no_member_reads_the_clock_of_the_machine() {
             .unwrap_or_else(|e| panic!("{}: {e}", manifest_path.display()));
         let shown = format!("src-tauri/crates/{member}/Cargo.toml");
         found.extend(clock_breaches(&shown, &manifest, &root, false));
+        found.extend(tz_breaches(&shown, &manifest, &root, Some(&member), false));
     }
     assert!(sources > 0, "the scan reads no source under crates/");
     assert!(
@@ -911,6 +1018,100 @@ fn kept<'a>(text: &'a str) -> &'a str { text }
             said(9, "Instant::now"),
             said(10, "SystemTime::now"),
             said(11, "Utc::now"),
+        ]
+    );
+}
+
+/// AC5 of CPT-12.5.
+#[test]
+fn the_tz_database_is_the_kernel_s_alone_and_a_member_that_reads_the_clock_through_it_fails_naming_it()
+ {
+    // Example manifests, written for the test: the workspace's jiff, as it is, a kernel that lists
+    // it so, and members that read the clock or the system's zone through it in each way they can.
+    let root = "[workspace.dependencies]\njiff = { version = \"=1.1.0\", default-features = false, features = [\"alloc\", \"tzdb-bundle-always\"] }\n";
+    let member =
+        |name: &str, rest: &str| format!("[package]\nname = \"comptoir-{name}\"\n\n{rest}\n");
+    let kernel = |rest: &str| {
+        tz_breaches(
+            "crates/kernel/Cargo.toml",
+            &member("kernel", rest),
+            root,
+            Some("kernel"),
+            false,
+        )
+    };
+
+    assert_eq!(
+        tz_breaches("Cargo.toml", root, root, None, true),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        kernel("[dependencies]\njiff = { workspace = true }"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        tz_breaches(
+            "crates/purchasing/Cargo.toml",
+            &member("purchasing", "[dependencies]\njiff = { workspace = true }"),
+            root,
+            Some("purchasing"),
+            false,
+        ),
+        [
+            "crates/purchasing/Cargo.toml: `[dependencies] jiff = { workspace = true }` lists jiff, the tz database: only the kernel lists it"
+        ]
+    );
+    assert_eq!(
+        kernel("[dependencies]\njiff = { workspace = true, features = [\"std\"] }"),
+        [
+            "crates/kernel/Cargo.toml: `[dependencies] jiff = { workspace = true, features = [\"std\"] }` names the feature `std` of jiff, which reads the clock or the zones of the machine: the kernel reads the bundled tz database alone"
+        ]
+    );
+    assert_eq!(
+        kernel("[dependencies]\ntz = { package = \"jiff\", version = \"1\" }"),
+        [
+            "crates/kernel/Cargo.toml: `[dependencies] tz = { package = \"jiff\", version = \"1\" }` lists jiff with its default features, which read the clock and the zone of the system"
+        ]
+    );
+    assert_eq!(
+        kernel(
+            "[features]\nsystem = [\"jiff/tz-system\"]\n\n[dependencies]\njiff = { workspace = true }"
+        ),
+        [
+            "crates/kernel/Cargo.toml: the feature `system` turns on `jiff/tz-system`, which reads the clock or the zones of the machine: the kernel reads the bundled tz database alone"
+        ]
+    );
+    assert_eq!(
+        kernel("[dependencies]\niana-time-zone = \"0.1\""),
+        [
+            "crates/kernel/Cargo.toml: `[dependencies] iana-time-zone = \"0.1\"` lists iana-time-zone, which reads the zone of the system: only the app crate lists it"
+        ]
+    );
+    let workspace_with_std = "[workspace.dependencies]\njiff = { version = \"=1.1.0\", default-features = false, features = [\"std\"] }\n";
+    assert_eq!(
+        tz_breaches(
+            "Cargo.toml",
+            workspace_with_std,
+            workspace_with_std,
+            None,
+            true
+        ),
+        [
+            "Cargo.toml: `[workspace.dependencies] jiff = { version = \"=1.1.0\", default-features = false, features = [\"std\"] }` names the feature `std` of jiff, which reads the clock or the zones of the machine: the kernel reads the bundled tz database alone"
+        ]
+    );
+    let source = "let now = jiff::Timestamp::now();\nlet here = jiff::Zoned::now();\nlet zone = TimeZone::system();\nlet paris = TimeZone::get(\"Europe/Paris\");\n";
+    let said = |line: usize, read: &str| {
+        format!(
+            "crates/kernel/src/time_zone.rs:{line}: names `{read}`, which reads the clock of the machine: only the app crate's adapters do"
+        )
+    };
+    assert_eq!(
+        clock_reads("crates/kernel/src/time_zone.rs", source),
+        [
+            said(1, "Timestamp::now"),
+            said(2, "Zoned::now"),
+            said(3, "TimeZone::system"),
         ]
     );
 }

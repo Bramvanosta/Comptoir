@@ -1,6 +1,7 @@
 # Profitability: the material cost of a recipe, its lines, its total, its cost per unit and what it
 # misses with its paths, and the use cases that read the cost of one recipe and of every recipe
-# through its ports. Pure: no shell, no wire format, no I/O, no store and no other context (see
+# through its ports; the venue, its name, its time zone and its VAT, and the use cases that make,
+# read and change it through its ports. Pure: no shell, no wire format, no I/O, no store and no other context (see
 # tests/dependency_rules.rs); a recipe and an article are given to it in its own words, through
 # the ports of the recipes and the articles to cost, which the app crate composes from Recipes and
 # Purchasing.
@@ -14,12 +15,18 @@ license.workspace = true
 
 [dependencies]
 comptoir-kernel = { workspace = true }
+# The write unit through which the venue is written, and the entries of the change journal it
+# records.
+comptoir-journal = { workspace = true }
 uuid = { workspace = true }
+# The values of the fields of an entry of the change journal.
+serde_json = { workspace = true }
 
 [features]
-# The recipes and the articles to cost kept in memory, as Recipes and Purchasing would read them:
-# for tests only.
-test-support = []
+# The recipes and the articles to cost kept in memory, as Recipes and Purchasing would read them,
+# the builder of the venue, its store in memory, written through the in-memory write unit of the
+# journal, and the contract suite every adapter of its ports passes: for tests only.
+test-support = ["comptoir-journal/test-support"]
 
 [dev-dependencies]
 # The crate itself with its test support, for its own tests.
