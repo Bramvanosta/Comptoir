@@ -5,6 +5,27 @@ pub struct Reference {
     pub kind: &'static str,
 }
 
+/// A field of an object that holds the identifier of another object whose kind another field of
+/// the object tells: the product of a sale, a recipe or an article as its `productKind` says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ToldReference {
+    pub field: &'static str,
+    /// The field that tells the kind of the object referred to.
+    pub kind_field: &'static str,
+    /// Each value of `kind_field`, with the kind of object it tells.
+    pub kinds: &'static [(&'static str, &'static str)],
+}
+
+impl ToldReference {
+    /// The kind of object a value of `kind_field` tells, if it tells one.
+    pub(crate) fn kind_told(&self, value: &str) -> Option<&'static str> {
+        self.kinds
+            .iter()
+            .find(|(told, _)| *told == value)
+            .map(|(_, kind)| *kind)
+    }
+}
+
 /// How the entries of one kind of object tell its name: by a field of its own, or by the names of
 /// the objects some of its fields refer to, in that order. The journal reads both from its
 /// entries, never from the tables of the objects, so an object renamed or deleted since keeps the
@@ -15,6 +36,9 @@ pub enum ObjectNaming {
     ItsField(&'static str),
     /// The object has none and is named by the objects its fields refer to: an offer, a step.
     TheObjectsItRefersTo(&'static [Reference]),
+    /// The object has none and is named by the objects its fields refer to, then by the one a
+    /// field refers to whose kind another field tells: a sale, by its channel, then by its product.
+    TheObjectsItRefersToThenOfAToldKind(&'static [Reference], ToldReference),
 }
 
 impl ObjectNaming {
@@ -25,6 +49,11 @@ impl ObjectNaming {
             Self::TheObjectsItRefersTo(references) => {
                 references.iter().map(|reference| reference.field).collect()
             }
+            Self::TheObjectsItRefersToThenOfAToldKind(references, told) => references
+                .iter()
+                .map(|reference| reference.field)
+                .chain([told.field, told.kind_field])
+                .collect(),
         }
     }
 }

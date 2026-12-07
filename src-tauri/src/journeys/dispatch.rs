@@ -48,6 +48,12 @@ use crate::commands::{
     set_target_hourly_rate_inner,
 };
 use crate::commands::{
+    add_packaging_inner, change_channel_inner, change_packaging_quantity_inner,
+    change_product_vat_rate_inner, change_selling_price_inner, create_channel_inner,
+    list_channels_inner, read_channel_inner, remove_packaging_inner, sell_product_inner,
+    stop_selling_inner,
+};
+use crate::commands::{
     change_appliance_inner, correct_kwh_price_inner, create_appliance_inner, list_appliances_inner,
     read_kwh_price_inner, remove_kwh_price_inner, rename_appliance_inner, set_kwh_price_inner,
 };
@@ -453,6 +459,42 @@ routes! { shell;
         answer(correct_kwh_price_inner(&shell.venue.ports().await, id, correction).await)
     };
     "remove_kwh_price" (id) => answer(remove_kwh_price_inner(&shell.venue.ports().await, id).await);
+    "list_channels" () => answer(list_channels_inner(&shell.venue.ports().await).await);
+    "read_channel" (id) => answer(read_channel_inner(&shell.venue.ports().await, id).await);
+    "create_channel" (creation) => {
+        answer(create_channel_inner(&shell.venue.ports().await, creation).await)
+    };
+    "change_channel" (id, change) => {
+        answer(change_channel_inner(&shell.venue.ports().await, id, change).await)
+    };
+    "sell_product" (channel_id, sale) => {
+        answer(sell_product_inner(&shell.venue.ports().await, channel_id, sale).await)
+    };
+    "change_selling_price" (channel_id, product, change) => {
+        let ports = shell.venue.ports().await;
+        answer(change_selling_price_inner(&ports, channel_id, product, change).await)
+    };
+    "change_product_vat_rate" (channel_id, product, change) => {
+        let ports = shell.venue.ports().await;
+        answer(change_product_vat_rate_inner(&ports, channel_id, product, change).await)
+    };
+    "stop_selling" (channel_id, product) => {
+        answer(stop_selling_inner(&shell.venue.ports().await, channel_id, product).await)
+    };
+    "add_packaging" (channel_id, product, packaging) => {
+        let ports = shell.venue.ports().await;
+        answer(add_packaging_inner(&ports, channel_id, product, packaging).await)
+    };
+    "change_packaging_quantity" (channel_id, product, article_id, change) => {
+        let ports = shell.venue.ports().await;
+        let changed =
+            change_packaging_quantity_inner(&ports, channel_id, product, article_id, change);
+        answer(changed.await)
+    };
+    "remove_packaging" (channel_id, product, article_id) => {
+        let ports = shell.venue.ports().await;
+        answer(remove_packaging_inner(&ports, channel_id, product, article_id).await)
+    };
 }
 
 /// The key the interface sends an argument under: its name in camel case, as Tauri renames the

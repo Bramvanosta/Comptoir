@@ -26,6 +26,7 @@ use comptoir_lib::commands::{
     read_recipe_inner, read_recipe_on_its_page_inner, read_recipe_uses_inner, read_supplier_inner,
     read_unit_price_of_article_inner, read_venue_inner, read_work_settings_inner,
 };
+use comptoir_lib::commands::{list_channels_inner, read_channel_inner};
 use comptoir_lib::journeys::{self, ARGUMENTS, SERVED, Shell, ShellTime, key_of};
 use comptoir_lib::profitability::CostsPorts;
 use comptoir_lib::startup::{self, OpenedData};
@@ -1886,6 +1887,215 @@ async fn cpt_11_9_the_link_of_a_name_to_an_appliance_asked_over_the_loopback_ans
         (
             json!("unknown_appliance"),
             json!({ "field": "applianceId" })
+        )
+    );
+}
+
+/// CPT-13.8 AC5: each command of the channels and of the sales asked over the loopback answers as
+/// its operation does, a write what the read after it answers or the sale as it is after it, and a
+/// refusal with the same kind, message and data.
+#[tokio::test]
+async fn cpt_13_8_ac5_each_command_of_the_channels_and_the_sales_asked_over_the_loopback_answers_as_its_operation_does()
+ {
+    let folder = TempDir::new().expect("a temporary folder");
+    let (shell, address) = shell_of_a_venue_on(folder.path()).await;
+    let article = async |creation: Value| {
+        let created = create_article_inner(
+            &shell.purchasing.ports().await,
+            serde_json::from_value(creation).expect("a creation"),
+        )
+        .await
+        .expect("the article");
+        created.id
+    };
+    let lemonade = article(json!({
+        "name": "Limonade exemple", "type": "resold_as_it_is", "unit": "piece"
+    }))
+    .await;
+    let cup =
+        article(json!({ "name": "Gobelet exemple", "type": "packaging", "unit": "piece" })).await;
+    let straw =
+        article(json!({ "name": "Paille exemple", "type": "packaging", "unit": "piece" })).await;
+
+    let created = invoke(
+        address,
+        "create_channel",
+        &json!({ "creation": { "name": "Commande" } }),
+    )
+    .await;
+    let taken = invoke(
+        address,
+        "create_channel",
+        &json!({ "creation": { "name": "commande" } }),
+    )
+    .await;
+    let id = created.json()["id"].clone();
+    let changed = invoke(
+        address,
+        "change_channel",
+        &json!({ "id": id, "change": { "defaultVatRate": "10 %", "flatAmountPerPiece": "0,15" } }),
+    )
+    .await;
+    let refused_rate = invoke(
+        address,
+        "change_channel",
+        &json!({ "id": id, "change": { "targetMarginRate": "100 %" } }),
+    )
+    .await;
+    let product = json!({ "kind": "article", "id": lemonade });
+    let sold = invoke(
+        address,
+        "sell_product",
+        &json!({
+            "channelId": id,
+            "sale": {
+                "product": product,
+                "price": "3,50 \u{20AC}",
+                "vatRate": "",
+                "packaging": [{ "articleId": cup, "quantityPerPiece": "1" }],
+            },
+        }),
+    )
+    .await;
+    let priced = invoke(
+        address,
+        "change_selling_price",
+        &json!({ "channelId": id, "product": product, "change": { "price": "3,80" } }),
+    )
+    .await;
+    let rated = invoke(
+        address,
+        "change_product_vat_rate",
+        &json!({ "channelId": id, "product": product, "change": { "vatRate": "5,5 %" } }),
+    )
+    .await;
+    let packed = invoke(
+        address,
+        "add_packaging",
+        &json!({
+            "channelId": id,
+            "product": product,
+            "packaging": { "articleId": straw, "quantityPerPiece": "0,5" },
+        }),
+    )
+    .await;
+    let quantity = invoke(
+        address,
+        "change_packaging_quantity",
+        &json!({
+            "channelId": id,
+            "product": product,
+            "articleId": cup,
+            "change": { "quantityPerPiece": "2" },
+        }),
+    )
+    .await;
+    let unpacked = invoke(
+        address,
+        "remove_packaging",
+        &json!({ "channelId": id, "product": product, "articleId": cup }),
+    )
+    .await;
+    let stopped = invoke(
+        address,
+        "stop_selling",
+        &json!({ "channelId": id, "product": product }),
+    )
+    .await;
+    let not_sold = invoke(
+        address,
+        "stop_selling",
+        &json!({ "channelId": id, "product": product }),
+    )
+    .await;
+    let ports = shell.venue.ports().await;
+    let channel_id = serde_json::from_value(id.clone()).expect("an identifier");
+    let read = as_json(read_channel_inner(&ports, channel_id).await);
+    let listed = as_json(list_channels_inner(&ports).await);
+
+    let answers = [
+        (
+            "list_channels",
+            invoke(address, "list_channels", &json!({})).await,
+            listed.clone(),
+        ),
+        (
+            "read_channel",
+            invoke(address, "read_channel", &json!({ "id": id })).await,
+            read.clone(),
+        ),
+        ("change_channel", changed, read.clone()),
+    ];
+    for (command, answer, operation) in &answers {
+        assert_eq!(
+            (answer.status, &answer.json()),
+            (200, operation),
+            "{command}"
+        );
+    }
+    let statuses = [
+        &created, &sold, &priced, &rated, &packed, &quantity, &unpacked, &stopped,
+    ]
+    .map(|answer| answer.status);
+    assert_eq!(statuses, [200; 8]);
+    assert_eq!(read["flatAmountPerPiece"], json!("0,15\u{A0}\u{20AC}"));
+    let packaging = |answer: &Answer| -> Vec<(Value, Value)> {
+        answer.json()["packaging"]
+            .as_array()
+            .expect("the packaging")
+            .iter()
+            .map(|used| (used["articleId"].clone(), used["quantityPerPiece"].clone()))
+            .collect()
+    };
+    assert_eq!(
+        (
+            sold.json()["price"].clone(),
+            sold.json()["vatRate"].clone(),
+            packaging(&sold)
+        ),
+        (
+            json!("3,50\u{A0}\u{20AC}"),
+            Value::Null,
+            vec![(json!(cup), json!("1"))]
+        )
+    );
+    assert_eq!(
+        (
+            rated.json()["price"].clone(),
+            rated.json()["vatRate"].clone()
+        ),
+        (json!("3,80\u{A0}\u{20AC}"), json!("5,5\u{A0}%"))
+    );
+    assert_eq!(packaging(&unpacked), vec![(json!(straw), json!("0,5"))]);
+    assert_eq!(stopped.json(), unpacked.json());
+    let refusals = [&taken, &refused_rate, &not_sold].map(|answer| {
+        (
+            answer.status,
+            answer.json()["kind"].clone(),
+            answer.json()["data"].clone(),
+        )
+    });
+    assert_eq!(
+        refusals,
+        [
+            (
+                422,
+                json!("channel_name_already_used"),
+                json!({ "field": "name" })
+            ),
+            (
+                422,
+                json!("invalid_input"),
+                json!({ "field": "targetMarginRate", "reason": "not_below_a_hundred" })
+            ),
+            (422, json!("product_not_sold"), Value::Null),
+        ]
+    );
+    assert_eq!(
+        taken.json()["message"],
+        json!(
+            "The name is already used by another channel, whatever its accents and the case of \
+             its letters."
         )
     );
 }

@@ -99,10 +99,11 @@ pub use application::sale_ports::{
     SaleRepository,
 };
 pub use application::sales::{
-    ChangeSellingPriceRequest, ChannelOfAProduct, ChannelsOfProductPorts, ProductOnAChannel,
-    ProductsOfChannelPorts, SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND, SalePorts,
-    SellProductPorts, SellProductRequest, StopSellingRequest, change_selling_price,
-    read_channels_of_product, read_products_of_channel, sell_product, stop_selling,
+    ChangeSellingPriceRequest, ChannelOfAProduct, ChannelsOfProductPorts, PackagingToAdd,
+    ProductOnAChannel, ProductsOfChannelPorts, SALE_OBJECT_KIND, SALE_PACKAGING_OBJECT_KIND,
+    SalePorts, SellProductPorts, SellProductRequest, SellProductWithItsPackagingRequest,
+    StopSellingRequest, change_selling_price, read_channels_of_product, read_products_of_channel,
+    sell_product, sell_product_with_its_packaging, stop_selling,
 };
 pub use application::vat_rates::{
     RemoveProductVatRateRequest, SetProductVatRateRequest, VatRateOfAProduct, VatRatePorts,

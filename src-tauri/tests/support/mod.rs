@@ -26,12 +26,14 @@ use comptoir_lib::contract::ShownFixedCharges;
 use comptoir_lib::purchasing::{
     Purchasing, PurchasingPorts, PurchasingUnit, WhatUsesAnArticle, WhereAnArticleIsUsed,
 };
-use comptoir_lib::recipes::{Recipes, StepsOfRecipes};
+use comptoir_lib::recipes::{Recipes, RecipesAndPurchasing};
 use comptoir_lib::venue::{
     MADE_AT_THE_OPENING, StepsNamingAnAppliance, VenueMakingPorts, VenueSettings,
     VenueSettingsPorts, VenueSettingsUnit, venue_made_when_none,
 };
-use comptoir_profitability::testing::{InMemoryVenue, InMemoryVenueSettings, a_venue};
+use comptoir_profitability::testing::{
+    InMemoryProductsToSell, InMemoryVenue, InMemoryVenueSettings, a_venue,
+};
 use comptoir_profitability::{
     AddFixedChargeAmountRequest, Appliance, ApplianceReading, ApplianceWithIdsPorts, ChargePeriod,
     CreateApplianceRequest, CreateFixedChargeRequest, FixedCharge, FixedChargeReading,
@@ -724,6 +726,35 @@ impl StepsNamingAnAppliance<InMemoryVenueSettings> for NoStepInMemory {
     }
 }
 
+/// Recipes and Purchasing in memory beside the venue, as the sales ask them: no step to link to an
+/// appliance, and the products to sell a test gives.
+pub struct ProductsInMemory(pub InMemoryProductsToSell);
+
+impl StepsNamingAnAppliance<InMemoryVenueSettings> for ProductsInMemory {
+    type Error = InMemoryFailure;
+
+    async fn link_steps_named_as(
+        &self,
+        _: &mut InMemoryVenueSettings,
+        _: &mut Entries,
+        _: &Appliance,
+    ) -> Result<(), InMemoryFailure> {
+        Ok(())
+    }
+}
+
+impl ProductsToSell<InMemoryVenueSettings> for ProductsInMemory {
+    type Error = InMemoryFailure;
+
+    async fn find_product_to_sell(
+        &self,
+        stores: &mut InMemoryVenueSettings,
+        product: Product,
+    ) -> Result<Option<ProductToSell>, InMemoryFailure> {
+        self.0.find_product_to_sell(stores, product).await
+    }
+}
+
 /// The venue and its settings in memory: their stores behind one write unit, the venue made in
 /// Paris without a name, its entries at the time given under identifiers of their own, the objects
 /// under `ExampleIds`, every write by the person at the station.
@@ -760,14 +791,15 @@ impl VenueInMemory {
         self.ports_with(&NoStepInMemory)
     }
 
-    /// The ports, the steps of the recipes that name an appliance those given.
+    /// The ports, Recipes and Purchasing as they are asked inside the unit those given: the steps
+    /// of the recipes that name an appliance, the products to sell.
     pub fn ports_with<'a, L>(
         &'a self,
-        steps: &'a L,
+        contexts: &'a L,
     ) -> VenueSettingsPorts<'a, InMemoryWriteUnit<InMemoryVenueSettings>, L> {
         VenueSettingsPorts {
             unit: &self.unit,
-            steps,
+            contexts,
             ids: &self.ids,
             station_time: &self.station_time,
             actor: &self.actor,
@@ -815,8 +847,48 @@ impl VenueOnSqlite {
         }
     }
 
-    pub async fn ports(&self) -> VenueSettingsPorts<'_, SqliteWriteUnit, StepsOfRecipes> {
+    pub async fn ports(&self) -> VenueSettingsPorts<'_, SqliteWriteUnit, RecipesAndPurchasing> {
         self.venue.ports().await
+    }
+
+    /// An article written on the database by the person at the station through the operation of
+    /// Purchasing, from what creates it: its identifier.
+    pub async fn an_article(&self, creation: Value) -> Uuid {
+        let station = self
+            .database
+            .kept_station()
+            .await
+            .expect("the station")
+            .expect("a station made");
+        let purchasing = Purchasing::of_the_person_at_the_station(
+            &self.database,
+            station,
+            Arc::new(FixedClock::at(time(NOW))),
+            Arc::new(UuidV7Generator),
+            Arc::new(FixedStationTime::at(time(NOW), 1)),
+        );
+        let created = create_article_inner(&purchasing.ports().await, arguments(creation)).await;
+        id_of(&created.unwrap_or_else(|e| panic!("the article: {e:?}")).id)
+    }
+
+    /// A recipe written on the database by the person at the station through the operation of
+    /// Recipes, from what creates it: its identifier.
+    pub async fn a_recipe(&self, creation: Value) -> Uuid {
+        let station = self
+            .database
+            .kept_station()
+            .await
+            .expect("the station")
+            .expect("a station made");
+        let clock = Arc::new(FixedClock::at(time(NOW)));
+        let recipes = Recipes::of_the_person_at_the_station(
+            &self.database,
+            station,
+            clock,
+            Arc::new(UuidV7Generator),
+        );
+        let created = create_recipe_inner(&recipes.ports(), arguments(creation)).await;
+        id_of(&created.unwrap_or_else(|e| panic!("the recipe: {e:?}")).id)
     }
 
     /// How many entries the change journal holds.
@@ -1036,7 +1108,7 @@ impl RecipesAndVenueOnSqlite {
         Self { on, recipes }
     }
 
-    pub async fn venue(&self) -> VenueSettingsPorts<'_, SqliteWriteUnit, StepsOfRecipes> {
+    pub async fn venue(&self) -> VenueSettingsPorts<'_, SqliteWriteUnit, RecipesAndPurchasing> {
         self.on.ports().await
     }
 
