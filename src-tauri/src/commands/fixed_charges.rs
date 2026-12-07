@@ -23,9 +23,11 @@ use uuid::Uuid;
 use super::input::{name_refused, typed_date, typed_euros};
 use super::work_settings::{held_said, standing_of, workshop_hourly_cost_shown};
 use crate::contract::{
-    ChargePeriod, CheckedChargeAmount, DateTaken, ErrorDto, FixedChargeAmountAddition,
-    FixedChargeCreation, FixedChargeRenaming, RefusedField, ShownFixedCharge,
-    ShownFixedChargeAmount, ShownFixedCharges, TypedChargeAmount, TypedRefusal, sentence_of,
+    ChargePeriod, CheckedChargeAmount, DateTaken, ErrorDto, ExactFixedCharge,
+    ExactFixedChargeAmount, ExactFixedCharges, FixedChargeAmountAddition, FixedChargeCreation,
+    FixedChargeRenaming, Ratio as ExactRatio, RefusedField, ShownFixedCharge,
+    ShownFixedChargeAmount, ShownFixedCharges, TypedChargeAmount, TypedRefusal, WithExact,
+    sentence_of,
 };
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
 
@@ -133,6 +135,18 @@ where
     U: VenueSettingsUnit<E>,
     E: Display,
 {
+    Ok(list_fixed_charges_with_exact_inner(ports).await?.shown)
+}
+
+/// The fixed charges as `list_fixed_charges_inner` reads them, with the exact values of their
+/// amounts beside them.
+pub async fn list_fixed_charges_with_exact_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
+) -> Result<WithExact<ShownFixedCharges, ExactFixedCharges>, ErrorDto>
+where
+    U: VenueSettingsUnit<E>,
+    E: Display,
+{
     let read = read_fixed_charges(
         ReadFixedChargesPorts {
             charges: ports.unit,
@@ -143,7 +157,17 @@ where
     .await
     .map_err(ErrorDto::database)?;
     let total = shown_amount_in_a_sentence(&read.total_per_month);
-    Ok(ShownFixedCharges {
+    let workshop = workshop_hourly_cost_shown(ports).await?;
+    let exact = ExactFixedCharges {
+        total_per_month: ExactRatio::of(read.total_per_month.euros()),
+        charges: read
+            .charges
+            .iter()
+            .map(|charge| exact_charge(charge, &read.day))
+            .collect(),
+        workshop_hourly_cost: workshop.exact,
+    };
+    let shown = ShownFixedCharges {
         day: read.day.to_string(),
         total_said: format!("{total} par mois"),
         total_per_month: total,
@@ -152,8 +176,31 @@ where
             .iter()
             .map(|charge| shown_charge(charge, &read.day))
             .collect(),
-        workshop_hourly_cost: workshop_hourly_cost_shown(ports).await?,
-    })
+        workshop_hourly_cost: workshop.shown,
+    };
+    Ok(WithExact { shown, exact })
+}
+
+/// The exact values of a charge on a day: what it counts for a month, and each of its amounts.
+fn exact_charge(charge: &profitability::FixedCharge, today: &CalendarDay) -> ExactFixedCharge {
+    ExactFixedCharge {
+        id: charge.id().to_string(),
+        per_month: ExactRatio::of(
+            charge
+                .per_month_on(today)
+                .unwrap_or_else(Amount::zero)
+                .euros(),
+        ),
+        amounts: charge
+            .amounts()
+            .iter()
+            .map(|amount| ExactFixedChargeAmount {
+                id: amount.id().to_string(),
+                amount: ExactRatio::of(amount.amount().euros()),
+                per_month: ExactRatio::of(amount.per_month().euros()),
+            })
+            .collect(),
+    }
 }
 
 /// An amount as a person typed it, read: its amount, its period and its day.

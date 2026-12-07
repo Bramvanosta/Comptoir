@@ -30,10 +30,11 @@ use super::costs::{missing_on_its_page, reason_said};
 use super::recipe_draft::with_its_first_letter;
 use super::steps::of_in_french;
 use crate::contract::{
-    CauseAction, DrawnShare, ErrorDto, FullCostPartKind, Labour, MarginStateShown, ProductKind,
+    CauseAction, DrawnShare, ErrorDto, ExactChannelOfAProduct, ExactFullCost, ExactFullCostPart,
+    ExactMargin, FullCostPartKind, Labour, MarginStateShown, ProductKind, Ratio as ExactRatio,
     ShownCause, ShownChannelOfAProduct, ShownCup, ShownFullCost, ShownFullCostPart, ShownMargin,
     ShownMissing, ShownRateOfATile, ShownRecipeTile, SoldProduct, TileOfARecipe, TileOnAChannel,
-    VenueSettingShown, sentence_of,
+    VenueSettingShown, WithExact, sentence_of,
 };
 use crate::profitability::{FullCostsPorts, VenueReadings};
 
@@ -673,6 +674,26 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
+    Ok(read_full_cost_with_exact_inner(ports, id, labour)
+        .await?
+        .shown)
+}
+
+/// The full cost as `read_full_cost_inner` reads it, with the exact values of its total and its
+/// parts beside it.
+pub async fn read_full_cost_with_exact_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    id: Uuid,
+    labour: Labour,
+) -> Result<WithExact<ShownFullCost, ExactFullCost>, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
     let (recipes, articles) = (
         ports.costs.recipes_to_cost(),
         ports.costs.articles_to_cost(),
@@ -685,7 +706,71 @@ where
             message: sentence_of(&refusal.message),
         },
     })?;
-    Ok(shown_full_cost(&cost, labour))
+    Ok(WithExact {
+        shown: shown_full_cost(&cost, labour),
+        exact: exact_full_cost(&cost, labour),
+    })
+}
+
+/// The exact values of a full cost with labour or without it: its batch, its reference quantity
+/// and its four parts, in euros.
+fn exact_full_cost(cost: &FullCost, labour: Labour) -> ExactFullCost {
+    let total = cost.total(labour_of(labour));
+    let part = |part: FullCostPartKind, amount: &Amount| ExactFullCostPart {
+        part,
+        batch: ExactRatio::of(amount.euros()),
+        per_unit: ExactRatio::of(cost.per_unit_of(amount).amount().euros()),
+    };
+    ExactFullCost {
+        batch: ExactRatio::of(total.batch.euros()),
+        per_unit: ExactRatio::of(total.per_unit.amount().euros()),
+        parts: vec![
+            part(FullCostPartKind::Material, &cost.material.total),
+            part(FullCostPartKind::Labour, &cost.labour.amount),
+            part(FullCostPartKind::Energy, &cost.energy.amount),
+            part(FullCostPartKind::Workshop, &cost.workshop.amount),
+        ],
+    }
+}
+
+/// The exact values of a margin with labour or without it.
+pub(super) fn exact_margin(margin: &Margin, labour: Labour) -> ExactMargin {
+    let switch = labour_of(labour);
+    let cost = &margin.full_cost;
+    let (before, _) = before_the_channel(cost, switch);
+    let packaging = cost
+        .channel_costs
+        .parts
+        .iter()
+        .filter_map(|part| match part {
+            ChannelCostPart::Packaging(part) => Some(&part.priced.cost),
+            ChannelCostPart::FlatAmount(_) => None,
+        })
+        .fold(Amount::zero(), |sum, part| sum.plus(part));
+    let flat_amount = cost.channel_costs.parts.iter().find_map(|part| match part {
+        ChannelCostPart::FlatAmount(amount) => Some(ExactRatio::of(amount.euros())),
+        ChannelCostPart::Packaging(_) => None,
+    });
+    let figures = margin.total(switch).ok();
+    ExactMargin {
+        price_including_tax: ExactRatio::of(margin.price_including_tax.euros()),
+        vat_rate: margin.vat_rate.rate().map(ExactRatio::of),
+        price_excluding_tax: margin
+            .figures
+            .as_ref()
+            .ok()
+            .map(|figures| ExactRatio::of(figures.price_excluding_tax.euros())),
+        cost_before_the_channel: ExactRatio::of(before.euros()),
+        packaging: ExactRatio::of(packaging.euros()),
+        flat_amount,
+        full_cost: ExactRatio::of(cost.total(switch).per_piece.euros()),
+        margin: figures.map(|figures| ExactRatio::of(figures.margin.euros())),
+        rate: figures.map(|figures| ExactRatio::of(&figures.rate)),
+        minimum_price: figures
+            .and_then(|figures| figures.minimum_price.as_ref())
+            .map(|price| ExactRatio::of(price.euros())),
+        target: margin.target.as_ref().map(ExactRatio::of),
+    }
 }
 
 /// The full cost of every recipe, today at the venue, each as its panel shows it with labour or
@@ -902,6 +987,25 @@ where
     V: VenueReadings<E>,
     E: Display,
 {
+    let channels = read_margins_of_product_with_exact_inner(ports, product, labour).await?;
+    Ok(channels.into_iter().map(|channel| channel.shown).collect())
+}
+
+/// The margins of a product as `read_margins_of_product_inner` reads them, each channel with the
+/// exact values of its target and of the margin of the product on it beside it.
+pub async fn read_margins_of_product_with_exact_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    product: SoldProduct,
+    labour: Labour,
+) -> Result<Vec<WithExact<ShownChannelOfAProduct, ExactChannelOfAProduct>>, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
     let (recipes, articles) = (
         ports.costs.recipes_to_cost(),
         ports.costs.articles_to_cost(),
@@ -919,16 +1023,24 @@ where
         .map_err(ErrorDto::database)?;
     Ok(channels
         .iter()
-        .map(|channel| ShownChannelOfAProduct {
-            channel_id: channel.id().to_string(),
-            name: channel.name().value().to_string(),
-            target_shown: channel
-                .target_margin_rate()
-                .map(|target| format!("Objectif {}", shown_rate(target).0)),
-            margin: margins
+        .map(|channel| {
+            let margin = margins
                 .iter()
-                .find(|margin| margin.channel_id() == channel.id())
-                .map(|margin| shown_margin(margin, labour)),
+                .find(|margin| margin.channel_id() == channel.id());
+            WithExact {
+                shown: ShownChannelOfAProduct {
+                    channel_id: channel.id().to_string(),
+                    name: channel.name().value().to_string(),
+                    target_shown: channel
+                        .target_margin_rate()
+                        .map(|target| format!("Objectif {}", shown_rate(target).0)),
+                    margin: margin.map(|margin| shown_margin(margin, labour)),
+                },
+                exact: ExactChannelOfAProduct {
+                    target: channel.target_margin_rate().map(ExactRatio::of),
+                    margin: margin.map(|margin| exact_margin(margin, labour)),
+                },
+            }
         })
         .collect())
 }

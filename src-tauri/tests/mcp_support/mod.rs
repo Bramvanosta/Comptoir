@@ -47,6 +47,16 @@ pub const RECIPES_TOOLS: [&str; 12] = [
     "read_recipe",
 ];
 
+/// The reading tools of M2, by name.
+pub const PROFITABILITY_READING_TOOLS: [&str; 6] = [
+    "list_channels",
+    "read_appliances",
+    "read_fixed_charges",
+    "read_full_cost",
+    "read_products_of_channel",
+    "read_venue",
+];
+
 /// How long a server or a binary may take to answer, to see a migration or to stop, far above
 /// what it takes.
 pub const AT_MOST: Duration = Duration::from_secs(30);
@@ -143,13 +153,35 @@ pub fn client_declaring(name: &str) -> ClientConfig {
     )
 }
 
+/// The variable that sets the day of a development build of the binary.
+pub const DAY_VARIABLE: &str = "COMPTOIR_MCP_DAY";
+
 /// rmcp's client, declaring `name`, started on the binary on `folder`, with the binary's standard
 /// error.
 pub async fn client_on(
     folder: &Path,
     name: &str,
 ) -> (RunningService<RoleClient, ClientConfig>, ChildStderr) {
-    let (transport, stderr) = TokioChildProcess::builder(binary_on(folder))
+    client_of(binary_on(folder), name).await
+}
+
+/// rmcp's client, declaring `name`, started on the binary on `folder` at noon of `day` at the
+/// venue (`2026-11-30`, an example), with the binary's standard error.
+pub async fn client_on_the_day(
+    folder: &Path,
+    name: &str,
+    day: &str,
+) -> (RunningService<RoleClient, ClientConfig>, ChildStderr) {
+    let mut binary = binary_on(folder);
+    binary.env(DAY_VARIABLE, day);
+    client_of(binary, name).await
+}
+
+async fn client_of(
+    binary: Command,
+    name: &str,
+) -> (RunningService<RoleClient, ClientConfig>, ChildStderr) {
+    let (transport, stderr) = TokioChildProcess::builder(binary)
         .stderr(Stdio::piped())
         .spawn()
         .expect("the binary starts");

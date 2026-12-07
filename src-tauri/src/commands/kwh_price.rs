@@ -14,7 +14,8 @@ use uuid::Uuid;
 use super::input::{typed_date, typed_euros};
 use super::work_settings::{held_said, standing_of, with_ids, writes, written};
 use crate::contract::{
-    ErrorDto, KwhPriceCorrection, KwhPriceSetting, ShownKwhPrice, ShownKwhPriceValue,
+    ErrorDto, ExactDatedAmount, ExactKwhPrice, KwhPriceCorrection, KwhPriceSetting,
+    Ratio as ExactRatio, ShownKwhPrice, ShownKwhPriceValue, WithExact,
 };
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
 
@@ -38,6 +39,18 @@ where
     U: VenueSettingsUnit<E>,
     E: Display,
 {
+    Ok(read_kwh_price_with_exact_inner(ports).await?.shown)
+}
+
+/// The price of the kWh as `read_kwh_price_inner` reads it, with the exact values of its amounts
+/// beside it.
+pub async fn read_kwh_price_with_exact_inner<U, L, E>(
+    ports: &VenueSettingsPorts<'_, U, L>,
+) -> Result<WithExact<ShownKwhPrice, ExactKwhPrice>, ErrorDto>
+where
+    U: VenueSettingsUnit<E>,
+    E: Display,
+{
     let reading = ReadWorkSettingPorts {
         settings: ports.unit,
         station_time: ports.station_time,
@@ -46,7 +59,22 @@ where
         .await
         .map_err(ErrorDto::database)?;
     let today = price.day;
-    Ok(ShownKwhPrice {
+    let exact = ExactKwhPrice {
+        amount: price
+            .value
+            .as_ref()
+            .ok()
+            .map(|dated| ExactRatio::of(dated.value().amount().euros())),
+        values: price
+            .history
+            .iter()
+            .map(|held| ExactDatedAmount {
+                id: held.value.id().to_string(),
+                amount: ExactRatio::of(held.value.value().amount().euros()),
+            })
+            .collect(),
+    };
+    let shown = ShownKwhPrice {
         day: today.to_string(),
         amount: price
             .value
@@ -58,7 +86,8 @@ where
             .iter()
             .map(|held| shown_value(held, &today))
             .collect(),
-    })
+    };
+    Ok(WithExact { shown, exact })
 }
 
 /// Sets the price of the kWh from a day, the days before keeping theirs, its creation journaled

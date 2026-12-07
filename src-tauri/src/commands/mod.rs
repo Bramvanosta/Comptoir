@@ -67,7 +67,8 @@ pub use categories::{
     list_recipes_by_category_inner, move_category_inner,
 };
 pub use channels::{
-    change_channel_inner, create_channel_inner, list_channels_inner, read_channel_inner,
+    change_channel_inner, create_channel_inner, list_channels_inner,
+    list_channels_with_exact_inner, read_channel_inner,
 };
 pub use component_proposals::{
     PROPOSALS_PER_KIND, list_component_proposals_inner, list_draft_proposals_inner,
@@ -85,16 +86,19 @@ pub use exports::read_last_export_inner;
 pub use fixed_charges::{
     add_fixed_charge_amount_inner, check_fixed_charge_amount_inner,
     correct_fixed_charge_amount_inner, create_fixed_charge_inner, delete_fixed_charge_inner,
-    list_fixed_charges_inner, remove_fixed_charge_amount_inner, rename_fixed_charge_inner,
+    list_fixed_charges_inner, list_fixed_charges_with_exact_inner,
+    remove_fixed_charge_amount_inner, rename_fixed_charge_inner,
 };
 pub use full_costs::{
     list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
-    read_margins_of_product_inner, read_margins_on_channel_inner,
+    read_full_cost_with_exact_inner, read_margins_of_product_inner,
+    read_margins_of_product_with_exact_inner, read_margins_on_channel_inner,
 };
 pub use icons::search_icons_inner;
 pub use journal::{list_actors_inner, list_changes_inner, list_shown_changes_inner};
 pub use kwh_price::{
-    correct_kwh_price_inner, read_kwh_price_inner, remove_kwh_price_inner, set_kwh_price_inner,
+    correct_kwh_price_inner, read_kwh_price_inner, read_kwh_price_with_exact_inner,
+    remove_kwh_price_inner, set_kwh_price_inner,
 };
 pub use menus::{enable_menu_items_inner, open_component_menu_inner, open_recipe_card_menu_inner};
 pub use offers::{
@@ -111,7 +115,7 @@ pub use photo_reading::{
 };
 pub use products_to_sell::{
     list_packaging_choices_inner, list_products_to_sell_inner, list_vat_rate_choices_inner,
-    read_products_sold_on_channel_inner,
+    read_products_sold_on_channel_inner, read_products_sold_on_channel_with_exact_inner,
 };
 pub use purchase_prices::{
     add_purchase_price_inner, correct_purchase_price_inner, list_purchase_prices_of_offer_inner,
@@ -146,7 +150,8 @@ pub use station_preferences::{
 };
 pub use step_appliances::link_name_to_appliance_inner;
 pub use step_costs::{
-    check_appliance_energy_inner, read_appliances_page_inner, read_step_costs_inner,
+    check_appliance_energy_inner, read_appliances_page_inner,
+    read_appliances_page_with_exact_inner, read_step_costs_inner,
 };
 pub use steps::{
     add_step_inner, add_step_on_its_page_inner, change_step_inner, change_step_on_its_page_inner,
@@ -168,8 +173,8 @@ pub use variants::{
 pub use venue::{change_venue_inner, list_time_zones_inner, read_venue_inner, time_zone_shown};
 pub use work_settings::{
     correct_production_hours_inner, correct_target_hourly_rate_inner, read_work_settings_inner,
-    remove_production_hours_inner, remove_target_hourly_rate_inner, set_production_hours_inner,
-    set_target_hourly_rate_inner,
+    read_work_settings_with_exact_inner, remove_production_hours_inner,
+    remove_target_hourly_rate_inner, set_production_hours_inner, set_target_hourly_rate_inner,
 };
 
 /// The commands of the interface, registered in the application (`desktop.rs`) and written as

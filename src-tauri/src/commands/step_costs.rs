@@ -32,10 +32,11 @@ use super::input::typed_number_in;
 use super::steps::of_in_french;
 use super::work_settings::held_said;
 use crate::contract::{
-    ApplianceEnergyCheck, ApplianceOnItsPage, AppliancesOnTheirPage, ErrorDto,
-    KwhPriceOnTheAppliances, Labour, ShownApplianceEnergy, ShownCostOfAStep,
-    ShownNameWithoutAnAppliance, ShownStepHoldingAName, ShownTimeOfTheSteps, StepCostOnItsPage,
-    StepCostsOnItsPage, TypedRefusal, UnknownApplianceOfAStep, sentence_of,
+    ApplianceEnergyCheck, ApplianceOnItsPage, AppliancesOnTheirPage, ErrorDto, ExactAppliance,
+    ExactAppliances, KwhPriceOnTheAppliances, Labour, Ratio as ExactRatio, ShownApplianceEnergy,
+    ShownCostOfAStep, ShownNameWithoutAnAppliance, ShownStepHoldingAName, ShownTimeOfTheSteps,
+    StepCostOnItsPage, StepCostsOnItsPage, TypedRefusal, UnknownApplianceOfAStep, WithExact,
+    sentence_of,
 };
 use crate::profitability::{AppliancesById, FullCostsPorts, appliances_of, step_to_cost};
 use crate::venue::{VenueSettingsPorts, VenueSettingsUnit};
@@ -464,6 +465,20 @@ where
     V: KwhPriceReading<Error = E>,
     E: Display,
 {
+    Ok(read_appliances_page_with_exact_inner(ports).await?.shown)
+}
+
+/// The screen Appareils as `read_appliances_page_inner` reads it, with the exact power and
+/// utilisation of each appliance and the price of the kWh of today beside it.
+pub async fn read_appliances_page_with_exact_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+) -> Result<WithExact<AppliancesOnTheirPage, ExactAppliances>, ErrorDto>
+where
+    R: RecipeReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: KwhPriceReading<Error = E>,
+    E: Display,
+{
     let steps = read_steps_with_an_appliance(ports.costs.recipes)
         .await
         .map_err(ErrorDto::database)?;
@@ -541,7 +556,20 @@ where
         )),
         _ => None,
     };
-    Ok(AppliancesOnTheirPage {
+    let exact = ExactAppliances {
+        appliances: appliances
+            .iter()
+            .map(|appliance| ExactAppliance {
+                id: appliance.id().to_string(),
+                power: ExactRatio::of(appliance.power()),
+                utilisation: ExactRatio::of(appliance.utilisation()),
+            })
+            .collect(),
+        kwh_price: value_of(&price)
+            .ok()
+            .map(|price| ExactRatio::of(price.amount().euros())),
+    };
+    let shown = AppliancesOnTheirPage {
         subtitle: subtitle_of(appliances.len()),
         day_shown: said_day(&price.day),
         names_count_shown: shown_number(
@@ -551,7 +579,8 @@ where
         appliances: on_their_page,
         kwh_price: kwh_price_on_the_appliances(&price),
         example_step,
-    })
+    };
+    Ok(WithExact { shown, exact })
 }
 
 /// The Tauri commands of what the steps cost, each its operation on the Purchasing, the Recipes

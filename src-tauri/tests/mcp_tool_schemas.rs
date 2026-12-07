@@ -106,3 +106,42 @@ fn cpt_11_9_ac4_the_tools_of_a_step_take_its_appliance_as_an_identifier_or_a_nam
         }
     }
 }
+
+/// The reading tools of M2, by name (CPT-14.5).
+const PROFITABILITY_READING_TOOLS: [&str; 6] = [
+    "list_channels",
+    "read_appliances",
+    "read_fixed_charges",
+    "read_full_cost",
+    "read_products_of_channel",
+    "read_venue",
+];
+
+/// CPT-14.5 AC1: each reading tool of M2 has a title and `readOnlyHint` true, in the tools listed
+/// and in the committed snapshot.
+#[test]
+fn cpt_14_5_ac1_the_reading_tools_of_m2_have_a_title_and_are_read_only_in_the_snapshot() {
+    let listed: serde_json::Value = serde_json::from_str(&listed()).expect("the tools in JSON");
+    let committed = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(SNAPSHOT))
+        .expect("the snapshot");
+    let committed: serde_json::Value = serde_json::from_str(&committed).expect("the snapshot");
+
+    for tools in [&listed["tools"], &committed["tools"]] {
+        for name in PROFITABILITY_READING_TOOLS {
+            let tool = tools
+                .as_array()
+                .expect("the tools")
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .unwrap_or_else(|| panic!("the tool {name}"));
+            let title = tool["title"].as_str().unwrap_or_default();
+            assert!(!title.is_empty(), "{name} has a title");
+            let annotations = &tool["annotations"];
+            assert_eq!(annotations["title"], title, "{name}");
+            assert_eq!(annotations["readOnlyHint"], true, "{name}");
+            assert_eq!(annotations["destructiveHint"], false, "{name}");
+            assert_eq!(annotations["idempotentHint"], true, "{name}");
+            assert_eq!(annotations["openWorldHint"], false, "{name}");
+        }
+    }
+}
