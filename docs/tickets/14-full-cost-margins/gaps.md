@@ -14,7 +14,7 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 ### G-14.8-1
 - Ticket: CPT-14.8
 - Gap: The list of recipes has "Main d'oeuvre" pressed, as drawn, but not the pop-up "Marge sur Marché" before it, the subtitle on the channel ("17 recettes, 2 à regarder sur Marché"), the group "À regarder", the margin rates, the bars and "Pas vendue ici": it is still the list of M1, its material costs and "À compléter".
-- Followed: Draw them in CPT-14.4, which owns the pop-up, the tiles and "À regarder" on the preferences of this ticket.
+- Followed: Draw them in CPT-14.4, which owns the pop-up, the tiles and "À regarder" on the preferences of this ticket; done in CPT-14.4: the list has the pop-up, the subtitle on the channel, "À regarder" and the tiles of the core on the channel and the labour of the station (evidence/14.4.md).
 - Mockup: assets/14.8/mockup-recipes-list-labour-on-light-1280.png
 - Built: evidence/14.8/recipes-list-labour-on-light-1280.png
 
@@ -119,3 +119,40 @@ the lines `- Ticket:`, `- Gap:`, `- Followed:`, `- Mockup:` and `- Built:`.
 - Followed: The figures of the core, computed on exact amounts, where the mockup computes on rounded ones (as the margin of 2,79 € the ticket names).
 - Mockup: assets/14.7/mockup-recipe-editing-without-labour-light-1280.png
 - Built: evidence/14.7/recipe-channels-without-labour-light-1280.png
+
+## CPT-14.4, the signals on the home screen
+
+### G-14.4-1
+- Ticket: CPT-14.4
+- Gap: The mockups draw seventeen recipes with their own figures; the example data has ten, so the counts differ ("10 recettes", "Tartes et flans 2"), the flan, the cookie and the financier say "Pas vendue ici" on Salon de thé where the mockup gives them a rate and a bar, the entremets costs 16,65 € where the mockup writes 21,40 €, and each category lists its cards in the order of their names (the flan before the tart), where the mockups set them by hand.
+- Followed: The example data and the figures the core computes on it, as the ticket says, and the order of the names of CPT-25.16; the tart, the entremets, a base and the frame are the ones compared.
+- Mockup: assets/14.4/mockup-recipes-list-tea-room-light-1280.png
+- Built: evidence/14.4/recipes-list-margins-light-1280.png
+
+### G-14.4-2
+- Ticket: CPT-14.4
+- Gap: On Salon de thé the toolbar has "Main d'oeuvre" and its separator after the pop-up, and the subtitle ends with "sur Salon de thé", where the mockup `Recettes` draws neither and writes "17 recettes, 2 à regarder".
+- Followed: The scope of the ticket and the mockup `Recettes-marge-marche`, which draw the button and the subtitle on the channel: the toolbar is the same on every channel.
+- Mockup: assets/14.4/mockup-recipes-list-tea-room-light-1280.png
+- Built: evidence/14.4/recipes-list-margins-light-1280.png
+
+### G-14.4-3
+- Ticket: CPT-14.4
+- Gap: The flan and the entremets read their cost "/ pièce", where the mockups write "/ part" and "/ entremets".
+- Followed: The unit of the cost as the core writes it for a yield in pieces, the question of the noun in the singular being open (questions.md, "/ part").
+- Mockup: assets/14.4/mockup-recipes-list-market-light-1280.png
+- Built: evidence/14.4/recipes-list-market-light-1280.png
+
+### G-14.4-4
+- Ticket: CPT-14.4
+- Gap: The foot of the incomplete entremets says "Au moins : Purée de framboise, aucune offre", where the mockups write "Au moins : la purée de framboise n'a pas de prix".
+- Followed: The sentence the core writes of what the cost misses first, its name and why, as the panel of the recipe says it (CPT-14.3, G-rc5-2, G-rc5-8).
+- Mockup: assets/14.4/mockup-recipes-list-market-light-1280.png
+- Built: evidence/14.4/recipes-list-market-light-1280.png
+
+### G-14.4-5
+- Ticket: CPT-14.4
+- Gap: The callout without a channel writes a narrow space before its colon ("vente : les marges"), where the mockup draws a word space.
+- Followed: The typography of the other texts of the catalogue, a narrow no-break space before a colon.
+- Mockup: assets/14.4/mockup-recipes-list-no-channel-light-1280.png
+- Built: evidence/14.4/recipes-list-no-channel-light-1280.png

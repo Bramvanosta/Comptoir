@@ -32,6 +32,9 @@ import {
   IconSearch,
   IconTile,
   LayersIcon,
+  MarginBar,
+  MarginBarScale,
+  MarginBarTone,
   Line,
   Lines,
   List,
@@ -937,6 +940,83 @@ export const CONTENT_VIEWS: readonly View[] = [
             per="/ pièce"
             foot="Il manque le prix des œufs"
             footTone={CardFootTone.Warn}
+          />
+        </CardGrid>
+      </div>
+    ),
+  },
+  {
+    // The tiles of the list of recipes on a channel (CPT-14.4): a rate at its target and its bar
+    // past the tick, one under it, a cost incomplete, a recipe not sold there, and a base. Examples.
+    ...MARKS,
+    component: "recipe-card",
+    state: "margins",
+    render: () => (
+      <div className="content is-wide">
+        <CardGrid label="Tartes">
+          <RecipeCard
+            colour={BadgeColour.Gold}
+            icon={CroissantIcon}
+            name="Tarte exemple aux pommes"
+            batch="12 pièces"
+            rate="40,3 %"
+            rateTone={RateTone.Good}
+            cost="3,74 €"
+            per="/ pièce"
+            bar={
+              <MarginBar
+                drawn="40.31"
+                target="40"
+                tone={MarginBarTone.Good}
+                scale={MarginBarScale.Seventy}
+                label="Taux de marque 40,3 %, objectif 40 %"
+              />
+            }
+          />
+          <RecipeCard
+            colour={BadgeColour.Copper}
+            name="Chou exemple"
+            batch="10 pièces"
+            rate="11,9 %"
+            rateTone={RateTone.Bad}
+            cost="4,17 €"
+            per="/ pièce"
+            bar={
+              <MarginBar
+                drawn="11.93"
+                target="35"
+                tone={MarginBarTone.Bad}
+                scale={MarginBarScale.Seventy}
+                label="Taux de marque 11,9 %, objectif 35 %"
+              />
+            }
+          />
+          <RecipeCard
+            colour={BadgeColour.Rose}
+            name="Entremets exemple"
+            batch="2 entremets"
+            rate="incomplet"
+            rateTone={RateTone.Warn}
+            cost="21,40 €"
+            per="/ pièce"
+            foot="Au moins : Purée exemple, aucune offre"
+            footTone={CardFootTone.Warn}
+          />
+          <RecipeCard
+            colour={BadgeColour.Gold}
+            name="Flan exemple"
+            batch="8 parts"
+            cost="1,92 €"
+            per="/ pièce"
+            foot="Pas vendue ici"
+          />
+          <RecipeCard
+            colour={BadgeColour.Lavender}
+            icon={LayersIcon}
+            name="Pâte sucrée"
+            batch="1,2 kg"
+            cost="12,67 €"
+            per="/ kg"
           />
         </CardGrid>
       </div>

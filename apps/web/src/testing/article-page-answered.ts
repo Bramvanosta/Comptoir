@@ -33,7 +33,7 @@ export function answerTheSidebarOfPurchasing(
     arguments: [],
     answer: {
       venueName: null,
-      recipes: { toCompleteShown: "0", categories: [] },
+      recipes: { toLookAtShown: "0", categories: [] },
       purchasing,
       profitability: { channelsShown: "0", appliancesShown: "0" },
     },

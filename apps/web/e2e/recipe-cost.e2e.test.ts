@@ -10,8 +10,9 @@ import { checkAndKeepScreen, SCREENSHOTS_FOLDER } from "./testing/screen.ts";
 // to 0,19 €. Every figure the journey reads is the one the core writes.
 
 /** The tile of a recipe in the list, by its name. */
+/** The tile of a recipe in its category, the last section it shows in. */
 const tileOf = (page: Page, name: string) =>
-  page.getByRole("link", { name: new RegExp(`^${name} `, "u") });
+  page.getByRole("link", { name: new RegExp(`^${name} `, "u") }).last();
 const inspector = (page: Page) => page.getByRole("region", { name: "Inspecteur de la recette" });
 /** The line of the material in the full cost of the inspector, complete or not (CPT-14.3). */
 const material = (page: Page) =>
@@ -25,7 +26,9 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1: a recipe created with 200 g of butter
 }) => {
   await page.goto(exampleStation.address());
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Recettes");
-  await expect(page.getByText("10 recettes, 1 à compléter", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("10 recettes, 2 à regarder sur Salon de thé", { exact: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Nouvelle recette" }).click();
   await page.getByRole("textbox", { name: "Nom", exact: true }).fill("Sablé exemple");
@@ -71,7 +74,11 @@ test("CPT-08.3 AC1 and AC3, CPT-25.17 AC1: a recipe created with 200 g of butter
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey" });
 
   await page.getByRole("navigation").getByRole("link", { name: "Recettes" }).click();
-  await expect(page.getByText("11 recettes, 1 à compléter", { exact: true })).toBeVisible();
+  // The sablé, without a step, has no working time: its full cost is incomplete, so it is to look
+  // at too (CPT-14.4).
+  await expect(
+    page.getByText("11 recettes, 3 à regarder sur Salon de thé", { exact: true }),
+  ).toBeVisible();
   const tile = tileOf(page, "Sablé exemple");
   await expect(tile.getByText("10 pièces", { exact: true })).toBeVisible();
   await expect(tile.getByText("0,19 €", { exact: true })).toBeVisible();

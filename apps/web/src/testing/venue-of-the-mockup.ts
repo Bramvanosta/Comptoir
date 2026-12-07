@@ -252,7 +252,7 @@ export function answerTheVenueScreen(
 ): void {
   const sidebar: Sidebar = {
     venueName: venue.name,
-    recipes: { toCompleteShown: "0", categories: [] },
+    recipes: { toLookAtShown: "0", categories: [] },
     purchasing: { articlesShown: "0", suppliersShown: "0" },
     profitability: { channelsShown: "0", appliancesShown: "0" },
   };

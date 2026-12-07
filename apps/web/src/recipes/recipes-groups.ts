@@ -1,25 +1,25 @@
 import { BadgeColour, type Icon, type SidebarSubEntry, TriangleAlertIcon } from "@comptoir/ui";
 import type {
-  LineOfRecipes,
-  RecipeFilter,
+  LineOfTiles,
   RecipesInTheSidebar,
-  ShownRecipe,
-  ShownRecipes,
+  RecipeTiles,
+  RecipeTilesFilter,
+  TileOfARecipe,
 } from "../api/bindings.ts";
 import { HomeParameter, Path } from "../routes/paths.ts";
 import { CATEGORY_COLOUR, categoryIcon } from "./category-shown.ts";
 
-/** What the list keeps, chosen in the sidebar: every recipe, those to complete, or one category. */
+/** What the list keeps, chosen in the sidebar: every recipe, those to look at, or one category. */
 export const GroupKind = {
   Every: "every",
-  ToComplete: "to-complete",
+  ToLookAt: "to-look-at",
   Category: "category",
 } as const;
 export type GroupKind = (typeof GroupKind)[keyof typeof GroupKind];
 
 export type ChosenGroup =
   | { readonly kind: typeof GroupKind.Every }
-  | { readonly kind: typeof GroupKind.ToComplete }
+  | { readonly kind: typeof GroupKind.ToLookAt }
   | { readonly kind: typeof GroupKind.Category; readonly id: string };
 
 /** The group the parameters of the home page keep: every recipe without one. */
@@ -28,16 +28,16 @@ export function groupOf(parameters: URLSearchParams): ChosenGroup {
   if (category !== null && category !== "") {
     return { kind: GroupKind.Category, id: category };
   }
-  return parameters.has(HomeParameter.ToComplete)
-    ? { kind: GroupKind.ToComplete }
+  return parameters.has(HomeParameter.ToLookAt)
+    ? { kind: GroupKind.ToLookAt }
     : { kind: GroupKind.Every };
 }
 
 /** The filter the core keeps the recipes by: the search typed, in the group chosen. */
-export function filterOf(search: string, group: ChosenGroup): RecipeFilter {
+export function filterOf(search: string, group: ChosenGroup): RecipeTilesFilter {
   return {
     search,
-    toComplete: group.kind === GroupKind.ToComplete,
+    toLookAt: group.kind === GroupKind.ToLookAt,
     categoryId: group.kind === GroupKind.Category ? group.id : null,
   };
 }
@@ -47,26 +47,26 @@ export function subEntryOf(group: ChosenGroup): string | undefined {
   if (group.kind === GroupKind.Every) {
     return undefined;
   }
-  return group.kind === GroupKind.ToComplete ? HomeParameter.ToComplete : group.id;
+  return group.kind === GroupKind.ToLookAt ? HomeParameter.ToLookAt : group.id;
 }
 
 const pathWith = (parameters: Record<string, string>): string =>
   `${Path.Home}?${new URLSearchParams(parameters).toString()}`;
 
-/** The badge of "À compléter", in the sidebar and above its group. */
-export const TO_COMPLETE_BADGE = {
-  colour: BadgeColour.Incomplete,
+/** The badge of "À regarder", in the sidebar and above its group: the signal and its triangle. */
+export const TO_LOOK_AT_BADGE = {
+  colour: BadgeColour.Signal,
   icon: TriangleAlertIcon,
 } as const satisfies { readonly colour: BadgeColour; readonly icon: Icon };
 
 /**
- * The sub-entries of Recettes as the core counts them: "À compléter" while a recipe is to
- * complete or while it is the one shown, then each category in its order, with its hue and its
- * count, one without a recipe included.
+ * The sub-entries of Recettes as the core counts them: "À regarder" while a recipe is to look at
+ * or while it is the one shown, then each category in its order, with its hue and its count, one
+ * without a recipe included.
  */
 export function subEntriesOf(
   sidebar: RecipesInTheSidebar,
-  { toCompleteLabel, isToCompleteShown }: { toCompleteLabel: string; isToCompleteShown: boolean },
+  { toLookAtLabel, isToLookAtShown }: { toLookAtLabel: string; isToLookAtShown: boolean },
 ): readonly SidebarSubEntry[] {
   const categories = sidebar.categories.map(({ category, countShown }) => ({
     id: category.id,
@@ -75,22 +75,22 @@ export function subEntriesOf(
     count: countShown,
     hue: CATEGORY_COLOUR[category.colour],
   }));
-  if (!isToCompleteShown) {
+  if (!isToLookAtShown) {
     return categories;
   }
-  const toComplete = {
-    id: HomeParameter.ToComplete,
-    label: toCompleteLabel,
-    href: pathWith({ [HomeParameter.ToComplete]: "" }),
-    count: sidebar.toCompleteShown,
-    hue: TO_COMPLETE_BADGE.colour,
+  const toLookAt = {
+    id: HomeParameter.ToLookAt,
+    label: toLookAtLabel,
+    href: pathWith({ [HomeParameter.ToLookAt]: "" }),
+    count: sidebar.toLookAtShown,
+    hue: TO_LOOK_AT_BADGE.colour,
   };
-  return [toComplete, ...categories];
+  return [toLookAt, ...categories];
 }
 
 /** A recipe on its card, in the hue of its category, grey in none, and that category's identifier. */
 export type ShownCard = {
-  readonly recipe: ShownRecipe;
+  readonly recipe: TileOfARecipe;
   readonly colour: BadgeColour;
   readonly categoryId: string | null;
 };
@@ -104,29 +104,27 @@ export type RecipesSection = {
   readonly cards: readonly ShownCard[];
 };
 
-/** The words of the sections the screen writes: those of the group to complete and of no category. */
+/** The words of the sections the screen writes: the titles of the group to look at and of none. */
 export type SectionWords = {
-  readonly toComplete: string;
-  readonly toCompleteCount: (count: number) => string;
+  readonly toLookAt: string;
   readonly withoutCategory: string;
 };
 
-const cardsOf = ({ category, recipes }: LineOfRecipes): readonly ShownCard[] => {
+const cardsOf = ({ category, recipes }: LineOfTiles): readonly ShownCard[] => {
   const colour = category === null ? BadgeColour.Grey : CATEGORY_COLOUR[category.colour];
   return recipes.map((recipe) => ({ recipe, colour, categoryId: category?.id ?? null }));
 };
 
-const isIncomplete = ({ recipe }: ShownCard): boolean =>
-  recipe.cost !== null && recipe.cost.missingShown !== null;
+const isToLookAt = ({ recipe }: ShownCard): boolean => recipe.tile?.isToLookAt === true;
 
 /**
- * The sections of the list for the group chosen: every recipe shows "À compléter" first, the
- * recipes whose cost is incomplete in the order of their categories, when there is one, then a
- * section per line the core answered; "À compléter" shows that section alone, and a category its
- * own line.
+ * The sections of the list for the group chosen: every recipe shows "À regarder" first, the
+ * recipes the core says to look at in the order of their categories, when there is one, its count
+ * as the core writes it, then a section per line the core answered; "À regarder" shows that
+ * section alone, and a category its own line.
  */
 export function sectionsOf(
-  listed: ShownRecipes,
+  listed: RecipeTiles,
   group: ChosenGroup,
   words: SectionWords,
 ): readonly RecipesSection[] {
@@ -143,16 +141,20 @@ export function sectionsOf(
   if (group.kind === GroupKind.Category) {
     return lines;
   }
-  const incomplete = listed.lines.flatMap(cardsOf).filter(isIncomplete);
-  const toComplete: RecipesSection = {
-    key: HomeParameter.ToComplete,
-    title: words.toComplete,
-    count: words.toCompleteCount(incomplete.length),
-    badge: TO_COMPLETE_BADGE,
-    cards: incomplete,
-  };
-  const first = incomplete.length === 0 ? [] : [toComplete];
-  return group.kind === GroupKind.ToComplete ? first : [...first, ...lines];
+  const toLookAt = listed.lines.flatMap(cardsOf).filter(isToLookAt);
+  const first =
+    toLookAt.length === 0 || listed.toLookAtKeptShown === null
+      ? []
+      : [
+          {
+            key: HomeParameter.ToLookAt,
+            title: words.toLookAt,
+            count: listed.toLookAtKeptShown,
+            badge: TO_LOOK_AT_BADGE,
+            cards: toLookAt,
+          },
+        ];
+  return group.kind === GroupKind.ToLookAt ? first : [...first, ...lines];
 }
 
 /**

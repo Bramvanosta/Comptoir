@@ -1,6 +1,7 @@
-import type { LineOfRecipes, ShownRecipes } from "../api/bindings.ts";
+import type { LineOfTiles } from "../api/bindings.ts";
 import { aCategory } from "./category-builder.ts";
-import { aShownRecipe } from "./shown-recipe-builder.ts";
+import { aRecipeTile } from "./recipe-tile-builder.ts";
+import type { ListedRecipes } from "./recipes-answered.ts";
 
 // Examples, the fictional recipes of the mockup (m1.html, view 2, and Prune A's Recettes), as the
 // core writes the list of them: the list the component tests of the recipes and of a recipe read
@@ -20,18 +21,18 @@ export const BASES = category(5).named("Bases").coloured("lavender").withIcon("l
 export const CATEGORIES = [TARTS, BISCUITS, CHOUX, ENTREMETS, BASES];
 
 export const recipe = (number: number) =>
-  aShownRecipe().withId(`00000000-0000-4000-8000-0000000007${String(number).padStart(2, "0")}`);
+  aRecipeTile().withId(`00000000-0000-4000-8000-0000000007${String(number).padStart(2, "0")}`);
 const PER_PIECE = "/ pièce";
 export const PER_KILOGRAM = "/ kg";
 
-// The recipes of the mockup, each with its icon, its batch and its material cost per unit as the
-// core writes them.
+// The recipes of the mockup, each with its icon, its batch and its tile as the core writes it, its
+// cost per unit, the tart's incomplete.
 export const TART = recipe(1)
   .named("Tartelette citron meringuée")
   .withIcon("tartelette")
   .ofBatch("12 pièces")
   .costing("0,77 €", PER_PIECE)
-  .missing("1 ingrédient sans prix")
+  .missing("Au moins : Citron vert exemple, aucune offre")
   .build();
 export const FLAN = recipe(2)
   .named("Flan vanille")
@@ -90,29 +91,29 @@ export const CUSTARD = recipe(10)
 
 // The lines of the mockup as the core orders and writes them: the categories in their order, each
 // line's recipes in the order of French.
-const TARTS_LINE: LineOfRecipes = {
+const TARTS_LINE: LineOfTiles = {
   category: TARTS,
   countShown: "2 recettes",
   recipes: [FLAN, TART],
 };
-export const BISCUITS_LINE: LineOfRecipes = {
+export const BISCUITS_LINE: LineOfTiles = {
   category: BISCUITS,
   countShown: "2 recettes",
   recipes: [COOKIE, FINANCIER],
 };
-export const CHOUX_LINE: LineOfRecipes = {
+export const CHOUX_LINE: LineOfTiles = {
   category: CHOUX,
   countShown: "1 recette",
   recipes: [PARIS_BREST],
 };
-export const BASES_LINE: LineOfRecipes = {
+export const BASES_LINE: LineOfTiles = {
   category: BASES,
   countShown: "4 recettes",
   recipes: [LEMON_CURD, CUSTARD, MERINGUE, PASTRY],
 };
 
-// The list of the mockup as the core writes it with no filter.
-export const OF_THE_MOCKUP: ShownRecipes = {
+// The list of the mockup as the core writes it with no filter, on Salon de thé.
+export const OF_THE_MOCKUP: ListedRecipes = {
   lines: [
     TARTS_LINE,
     BISCUITS_LINE,
@@ -122,17 +123,6 @@ export const OF_THE_MOCKUP: ShownRecipes = {
   ],
   count: 10,
   countShown: "10 recettes",
-  toCompleteShown: "1",
+  toLookAtShown: "1",
   keptShown: null,
-  chips: {
-    everyShown: "10",
-    toCompleteShown: "1",
-    categories: [
-      { category: TARTS, countShown: "2" },
-      { category: BISCUITS, countShown: "2" },
-      { category: CHOUX, countShown: "1" },
-      { category: ENTREMETS, countShown: "1" },
-      { category: BASES, countShown: "4" },
-    ],
-  },
 };

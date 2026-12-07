@@ -3,42 +3,45 @@
 //! Profitability and Purchasing meet here.
 
 use std::fmt::Display;
+use std::path::Path;
 
 use comptoir_kernel::shown_number;
-use comptoir_profitability::{
-    ApplianceReading, ChannelReading, VenueReading, read_appliances, read_channels,
-};
+use comptoir_profitability::{ApplianceReading, read_appliances, read_channels};
+use comptoir_purchasing::{ArticleReading, OfferReading};
 use comptoir_recipes::{CategoryReading, IngredientReading, RecipeReading};
+use uuid::Uuid;
 
 use super::articles::list_shown_articles_inner;
 use super::recipe_list::recipes_counted_inner;
 use super::suppliers::list_shown_suppliers_inner;
 use super::venue::venue_name_of;
 use crate::contract::{
-    ArticleFilter, ErrorDto, ProfitabilityInTheSidebar, PurchasingInTheSidebar, Sidebar,
+    ArticleFilter, ErrorDto, Labour, ProfitabilityInTheSidebar, PurchasingInTheSidebar, Sidebar,
 };
-use crate::profitability::CostsPorts;
+use crate::profitability::{FullCostsPorts, VenueReadings};
 use crate::purchasing::{PurchasingPorts, PurchasingUnit};
-use crate::recipes::{AppliancesOfProfitability, RecipesPorts};
+use crate::station_preferences::StationPreferencesFiles;
 
-/// The name of the venue under the name of the product, none while it has none; under Recettes, "À compléter"
-/// and each category with its count; under Achats, the number of the articles and of the
-/// suppliers; under Rentabilité, the number of the channels and of the appliances; each count
-/// written.
-pub async fn read_sidebar_inner<'a, U, A, Q, B, R, J, I, S, L, D, V, E>(
-    purchasing: &PurchasingPorts<'a, U, A, Q, B>,
-    recipes: &'a RecipesPorts<'a, R, J, I, S, AppliancesOfProfitability<'a, L>, D>,
-    venue: &V,
+/// The name of the venue under the name of the product, none while it has none; under Recettes,
+/// "À regarder" on the channel the station shows with the labour it keeps (CPT-14.4) and each
+/// category with its count; under Achats, the number of the articles and of the suppliers; under
+/// Rentabilité, the number of the channels and of the appliances; each count written.
+pub async fn read_sidebar_inner<U, A, Q, B, P, R, I, L, V, E>(
+    purchasing: &PurchasingPorts<'_, U, A, Q, B>,
+    full_costs: &FullCostsPorts<'_, P, R, I, L, V, E>,
+    shown_on: ShownOn,
 ) -> Result<Sidebar, ErrorDto>
 where
     U: PurchasingUnit<E>,
-    V: VenueReading<Error = E> + ChannelReading<Error = E>,
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
     L: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
     E: Display,
 {
-    let recipes_counted = recipes_counted_inner(&CostsPorts::of(purchasing, recipes)).await?;
+    let recipes_counted =
+        recipes_counted_inner(full_costs, shown_on.channel_id, shown_on.labour).await?;
     let every_article = ArticleFilter {
         search: String::new(),
         article_type: None,
@@ -47,11 +50,12 @@ where
     let suppliers = list_shown_suppliers_inner(purchasing).await?;
     let suppliers_count = u32::try_from(suppliers.suppliers.len())
         .expect("suppliers are created one by one: far fewer than 2^32");
-    let appliances = read_appliances(recipes.appliances.reading())
+    let appliances = read_appliances(full_costs.costs.appliances)
         .await
         .map_err(ErrorDto::database)?;
     let appliances_count = u32::try_from(appliances.len())
         .expect("appliances are created one by one: far fewer than 2^32");
+    let venue = full_costs.venue;
     let channels = read_channels(venue).await.map_err(ErrorDto::database)?;
     let channels_count = u32::try_from(channels.len())
         .expect("channels are created one by one: far fewer than 2^32");
@@ -69,22 +73,52 @@ where
     })
 }
 
+/// What the recipes to look at are counted on: the channel the station keeps, `None` before one is
+/// chosen, and whether the figures count labour, as the shell keeps them (CPT-14.8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShownOn {
+    pub channel_id: Option<Uuid>,
+    pub labour: Labour,
+}
+
+impl ShownOn {
+    /// The channel and the labour the station keeps in the folder of the data.
+    pub fn kept_in(folder: &Path) -> Self {
+        let files = StationPreferencesFiles::in_folder(folder);
+        Self {
+            channel_id: files.channel(),
+            labour: files.labour(),
+        }
+    }
+}
+
 #[cfg(feature = "desktop")]
 pub mod tauri_commands {
+    use comptoir_sqlite::Database;
     use tauri::State;
 
+    use super::ShownOn;
     use crate::contract::{ErrorDto, Sidebar};
+    use crate::export::folder_of_the_data;
+    use crate::profitability::{CostsPorts, FullCostsPorts};
     use crate::purchasing::Purchasing;
     use crate::recipes::Recipes as RecipesOfTheStation;
+    use crate::venue::VenueSettings;
 
-    /// The name of the venue and the counts of the sidebar, written: asked again after a write.
+    /// The name of the venue and the counts of the sidebar, written, "À regarder" on the channel
+    /// and the labour the station keeps: asked again after a write and after a choice of them.
     #[tauri::command]
     #[specta::specta]
     pub async fn read_sidebar(
+        database: State<'_, Database>,
         purchasing: State<'_, Purchasing>,
         recipes: State<'_, RecipesOfTheStation>,
+        venue: State<'_, VenueSettings>,
     ) -> Result<Sidebar, ErrorDto> {
-        let purchasing = purchasing.ports().await;
-        super::read_sidebar_inner(&purchasing, &recipes.ports(), purchasing.unit).await
+        let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
+        let venue = venue.ports().await;
+        let full_costs = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        let shown_on = ShownOn::kept_in(folder_of_the_data(database.inner()));
+        super::read_sidebar_inner(&purchasing, &full_costs, shown_on).await
     }
 }

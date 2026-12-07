@@ -177,7 +177,7 @@ function answerTheSheet(page: Page, sheet: ShownRecipeSheet): void {
     answer: {
       venueName: null,
       recipes: {
-        toCompleteShown: "0",
+        toLookAtShown: "0",
         categories: [
           { category: TARTS, countShown: "1" },
           { category: BASES, countShown: "3" },

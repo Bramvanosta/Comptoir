@@ -12,7 +12,8 @@ use comptoir_kernel::{
     shown_per_reference_unit, shown_unit_price_amount,
 };
 use comptoir_profitability::{
-    ApplianceReading, MaterialCost, MissingItemReason, RecipeCostPorts, RecipeId, list_recipe_costs,
+    ApplianceReading, MaterialCost, MissingItemReason, RecipeCostPorts, RecipeId,
+    list_recipe_costs, read_channels,
 };
 use comptoir_purchasing::{ArticleReading, OfferReading};
 use comptoir_recipes::{
@@ -22,12 +23,15 @@ use comptoir_recipes::{
 use uuid::Uuid;
 
 use super::categories::category_of;
+use super::channels::shown_rate;
+use super::full_costs::tiles_of_every_recipe;
 use super::recipes::batch_shown;
 use crate::contract::{
-    Category, CategoryChip, CategoryColour, ErrorDto, LineOfRecipes, RecipeChips, RecipeFilter,
-    RecipesInTheSidebar, ShownCostPerUnit, ShownRecipe, ShownRecipes,
+    Category, CategoryChip, CategoryColour, ChannelOfTheList, ErrorDto, Labour, LineOfRecipes,
+    LineOfTiles, RecipeChips, RecipeFilter, RecipeTiles, RecipeTilesFilter, RecipesInTheSidebar,
+    ShownCostPerUnit, ShownRecipe, ShownRecipeTile, ShownRecipes, TileOfARecipe,
 };
-use crate::profitability::CostsPorts;
+use crate::profitability::{CostsPorts, FullCostsPorts, VenueReadings};
 
 /// A recipe of the list with its material cost, none for a recipe created between the two reads.
 struct RecipeOfTheList<'a> {
@@ -67,37 +71,191 @@ where
 }
 
 /// Each category, in its order, with the number of its recipes written, none left out; and the
-/// number of the recipes whose cost is incomplete written, `0` for none: what the sidebar counts.
-pub async fn recipes_counted_inner<P, R, I, V, E>(
-    ports: &CostsPorts<'_, P, R, I, V>,
+/// number of the recipes to look at on the channel given, or whose full cost is incomplete when
+/// none is, written, `0` for none: what the sidebar counts (CPT-14.4). The channel is the one the
+/// station keeps when the core lists it, else the first created.
+pub async fn recipes_counted_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    channel_id: Option<Uuid>,
+    labour: Labour,
 ) -> Result<RecipesInTheSidebar, ErrorDto>
 where
     P: ArticleReading<Error = E> + OfferReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
-    V: ApplianceReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
     E: Display,
 {
-    let read = read_the_list(ports).await?;
-    let lines = read.lines();
-    let to_complete = lines
+    let by_category = list_recipes_by_category(ListRecipesByCategoryPorts {
+        recipes: ports.costs.recipes,
+        categories: ports.costs.recipes,
+    })
+    .await
+    .map_err(ErrorDto::database)?;
+    let channels = channels_of_the_list(ports).await?;
+    let shown = channel_shown(&channels, channel_id);
+    let tiles = tiles_of_every_recipe(ports, shown.map(|channel| channel.id), labour).await?;
+    let to_look_at = tiles.iter().filter(|tile| tile.is_to_look_at).count();
+    let categories = by_category
+        .categories
         .iter()
-        .flat_map(|line| &line.recipes)
-        .filter(|listed| listed.is_incomplete())
-        .count();
-    let categories = lines
-        .iter()
-        .filter_map(|line| {
-            line.category.map(|category| CategoryChip {
-                category: category_of(category),
-                count_shown: number_shown(line.recipes.len()),
-            })
+        .map(|listed| CategoryChip {
+            category: category_of(&listed.category),
+            count_shown: number_shown(listed.recipes.len()),
         })
         .collect();
     Ok(RecipesInTheSidebar {
         categories,
-        to_complete_shown: number_shown(to_complete),
+        to_look_at_shown: number_shown(to_look_at),
     })
+}
+
+/// A channel the list can be shown on, as the list says it.
+struct ChannelListed {
+    id: Uuid,
+    shown: ChannelOfTheList,
+}
+
+/// Every channel, in the order they were created, with its target as the bar of a tile says it.
+async fn channels_of_the_list<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+) -> Result<Vec<ChannelListed>, ErrorDto>
+where
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let channels = read_channels(ports.venue)
+        .await
+        .map_err(ErrorDto::database)?;
+    Ok(channels
+        .iter()
+        .map(|channel| {
+            let id = Uuid::from(channel.id());
+            ChannelListed {
+                id,
+                shown: ChannelOfTheList {
+                    id: id.to_string(),
+                    name: channel.name().value().to_string(),
+                    target_said: channel
+                        .target_margin_rate()
+                        .map(|target| format!("objectif {}", shown_rate(target).0)),
+                },
+            }
+        })
+        .collect())
+}
+
+/// The channel the list is shown on: the one asked when the core lists it, else the first created,
+/// none at a station without a channel.
+fn channel_shown(channels: &[ChannelListed], asked: Option<Uuid>) -> Option<&ChannelListed> {
+    asked
+        .and_then(|asked| channels.iter().find(|channel| channel.id == asked))
+        .or_else(|| channels.first())
+}
+
+/// The list of recipes on a channel (CPT-14.4): the lines of the list as `list_shown_recipes_inner`
+/// keeps them by the search and the category, each recipe with its tile on the channel asked, or on
+/// the first created when the core does not list it, or on none at a station without a channel,
+/// with labour or without it; with `toLookAt`, only the recipes to look at there; what the toolbar
+/// says, the counts of "À regarder", and the channels the list can be shown on.
+pub async fn list_recipe_tiles_inner<P, R, I, A, V, E>(
+    ports: &FullCostsPorts<'_, P, R, I, A, V, E>,
+    filter: RecipeTilesFilter,
+    channel_id: Option<Uuid>,
+    labour: Labour,
+) -> Result<RecipeTiles, ErrorDto>
+where
+    P: ArticleReading<Error = E> + OfferReading<Error = E>,
+    R: RecipeReading<Error = E> + CategoryReading<Error = E>,
+    I: IngredientReading<Error = E>,
+    A: ApplianceReading<Error = E>,
+    V: VenueReadings<E>,
+    E: Display,
+{
+    let RecipeTilesFilter {
+        search,
+        to_look_at,
+        category_id,
+    } = filter;
+    let listed = list_shown_recipes_inner(
+        &ports.costs,
+        RecipeFilter {
+            search,
+            to_complete: false,
+            category_id,
+        },
+    )
+    .await?;
+    let channels = channels_of_the_list(ports).await?;
+    let shown = channel_shown(&channels, channel_id);
+    let tiles = tiles_of_every_recipe(ports, shown.map(|channel| channel.id), labour).await?;
+    let to_look_at_count = tiles.iter().filter(|tile| tile.is_to_look_at).count();
+    let mut tile_of: HashMap<String, ShownRecipeTile> = tiles
+        .into_iter()
+        .map(|tile| (tile.recipe_id.clone(), tile))
+        .collect();
+    let lines: Vec<LineOfTiles> = listed
+        .lines
+        .into_iter()
+        .filter_map(|line| {
+            let recipes: Vec<TileOfARecipe> = line
+                .recipes
+                .into_iter()
+                .map(|recipe| TileOfARecipe {
+                    tile: tile_of.remove(&recipe.id),
+                    id: recipe.id,
+                    name: recipe.name,
+                    icon: recipe.icon,
+                    batch_shown: recipe.batch_shown,
+                })
+                .filter(|recipe| !to_look_at || is_to_look_at(recipe))
+                .collect();
+            let count_shown = if to_look_at {
+                recipes_shown(recipes.len())
+            } else {
+                line.count_shown
+            };
+            (!recipes.is_empty()).then_some(LineOfTiles {
+                category: line.category,
+                count_shown,
+                recipes,
+            })
+        })
+        .collect();
+    let every_kept = lines.iter().flat_map(|line| &line.recipes);
+    let kept_count = every_kept.clone().count();
+    let kept_to_look_at = every_kept.filter(|recipe| is_to_look_at(recipe)).count();
+    let summary_shown = match (to_look_at_count, shown) {
+        (0, _) => listed.count_shown.clone(),
+        (count, Some(channel)) => format!(
+            "{}, {} \u{E0} regarder sur {}",
+            listed.count_shown,
+            number_shown(count),
+            channel.shown.name
+        ),
+        (count, None) => format!(
+            "{}, {} \u{E0} regarder",
+            listed.count_shown,
+            number_shown(count)
+        ),
+    };
+    Ok(RecipeTiles {
+        lines,
+        count: listed.count,
+        count_shown: listed.count_shown,
+        summary_shown,
+        to_look_at_shown: (to_look_at_count > 0).then(|| number_shown(to_look_at_count)),
+        to_look_at_kept_shown: (kept_to_look_at > 0).then(|| recipes_shown(kept_to_look_at)),
+        kept_shown: (listed.kept_shown.is_some() || to_look_at).then(|| recipes_shown(kept_count)),
+        channel: shown.map(|channel| channel.shown.clone()),
+        channels: channels.into_iter().map(|channel| channel.shown).collect(),
+    })
+}
+
+/// Whether the tile of a recipe of the list is among those to look at.
+fn is_to_look_at(recipe: &TileOfARecipe) -> bool {
+    recipe.tile.as_ref().is_some_and(|tile| tile.is_to_look_at)
 }
 
 /// The recipes under their categories and their material costs, read once.

@@ -123,7 +123,7 @@ export type ShownScreen = {
 /** The sidebar of a venue without a name, where nothing is counted. */
 const NO_NAME_AND_NOTHING_COUNTED: Sidebar = {
   venueName: null,
-  recipes: { toCompleteShown: "0", categories: [] },
+  recipes: { toLookAtShown: "0", categories: [] },
   purchasing: { articlesShown: "0", suppliersShown: "0" },
   profitability: { channelsShown: "0", appliancesShown: "0" },
 };

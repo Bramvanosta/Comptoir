@@ -1,21 +1,21 @@
 import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
-import type { ScreenAction, ShownRecipeSheet, ShownRecipes } from "../api/bindings.ts";
+import type { ScreenAction, ShownRecipeSheet } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { answerTheAppliancesScreen } from "../testing/appliances-of-the-example.ts";
 import { anArticle } from "../testing/article-builder.ts";
 import { answerTheArticle } from "../testing/article-page-answered.ts";
 import { aCategory } from "../testing/category-builder.ts";
-import { answerTheChannelsScreen } from "../testing/channels-of-the-mockup.ts";
+import { answerTheChannelsScreen, MARCHE } from "../testing/channels-of-the-mockup.ts";
 import { answerCommand } from "../testing/command-answers.ts";
 import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { thePricesOfAnOffer } from "../testing/offer-prices-builder.ts";
 import { aRecipe, aStep } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
-import { answerTheRecipes } from "../testing/recipes-answered.ts";
+import { answerTheRecipes, type ListedRecipes } from "../testing/recipes-answered.ts";
 import { aShownOffer } from "../testing/shown-offer-builder.ts";
-import { aShownRecipe } from "../testing/shown-recipe-builder.ts";
+import { aRecipeTile } from "../testing/recipe-tile-builder.ts";
 import { checkScreen, expect, openScreen, Screen, test } from "../testing/stage.ts";
 import { CHANNEL_MENU_ITEM, MenuItem } from "./menu-items.ts";
 
@@ -38,21 +38,20 @@ const TART = aRecipe()
   .withSteps([aStep("01", "1", "Abaisser la pâte sucrée à 2,5 mm.")], null)
   .build();
 
-const TART_TILE = aShownRecipe()
+const TART_TILE = aRecipeTile()
   .withId(TART_ID)
   .named("Tartelette citron meringuée")
   .ofBatch("12 pièces")
   .costing("0,77 €", "/ pièce")
   .build();
-const WITH_THE_TART: ShownRecipes = {
+const WITH_THE_TART: ListedRecipes = {
   lines: [{ category: TARTS, countShown: "1 recette", recipes: [TART_TILE] }],
   count: 1,
   countShown: "1 recette",
-  toCompleteShown: null,
+  toLookAtShown: null,
   keptShown: null,
-  chips: {
-    everyShown: "1",
-    toCompleteShown: "0",
+  sidebar: {
+    toLookAtShown: "0",
     categories: [{ category: TARTS, countShown: "1" }],
   },
 };
@@ -260,6 +259,9 @@ test("CPT-14.8 AC4: Avec la main d'oeuvre and a channel of Marge sur le canal, c
     arguments: ["left_out"],
     answer: { labour: "left_out", channelId: null },
   });
+  // The list is read again on each choice, as the core writes it then.
+  answerTheRecipes(page, WITH_THE_TART, undefined, { channelId: null, labour: "left_out" });
+  answerTheRecipes(page, WITH_THE_TART, undefined, { channelId: MARKET_ID, labour: "included" });
   await chooseInTheMenu(page, MenuItem.Labour);
   await expect(labourButton).toHaveAttribute("aria-pressed", "false");
   expect(leftOut).toHaveLength(1);
@@ -290,7 +292,8 @@ test("CPT-12.6 AC3: Rentabilité (⌘3), chosen in Présentation from any screen
 }) => {
   // Canaux first, so that the sidebar of the screens that come before it is theirs.
   answerTheChannelsScreen(page);
-  answerTheRecipes(page, WITH_THE_TART);
+  // The list is read on Marché, the channel the station keeps.
+  answerTheRecipes(page, WITH_THE_TART, undefined, { channelId: MARCHE.id, labour: "included" });
   answerTheAppliancesScreen(page);
   await openScreen(page, { screen: Screen.RecipesList, state: "menu-profitability" });
 

@@ -779,25 +779,31 @@ pub mod tauri_commands {
     use uuid::Uuid;
 
     use crate::contract::{
-        ErrorDto, ExpandedRecipe, Recipe, RecipeChange, RecipeCreation, RecipeFilter,
-        RecipeOnItsPage, RecipeUses, ShownRecipes,
+        ErrorDto, ExpandedRecipe, Labour, Recipe, RecipeChange, RecipeCreation, RecipeOnItsPage,
+        RecipeTiles, RecipeTilesFilter, RecipeUses,
     };
-    use crate::profitability::CostsPorts;
+    use crate::profitability::{CostsPorts, FullCostsPorts};
     use crate::purchasing::Purchasing;
     use crate::recipes::Recipes as RecipesOfTheStation;
+    use crate::venue::VenueSettings;
 
-    /// The recipes the filter keeps, under their categories, each with its batch and its material
-    /// cost per unit written, and the counts and the chips of the list.
+    /// The recipes the filter keeps, under their categories, each with its batch and its tile on
+    /// the channel asked, or on the first created, with labour or without it, and the counts of the
+    /// list (CPT-14.4).
     #[tauri::command]
     #[specta::specta]
     pub async fn list_recipes(
         purchasing: State<'_, Purchasing>,
         recipes: State<'_, RecipesOfTheStation>,
-        filter: RecipeFilter,
-    ) -> Result<ShownRecipes, ErrorDto> {
+        venue: State<'_, VenueSettings>,
+        filter: RecipeTilesFilter,
+        channel_id: Option<Uuid>,
+        labour: Labour,
+    ) -> Result<RecipeTiles, ErrorDto> {
         let (purchasing, recipes) = (purchasing.ports().await, recipes.ports());
-        crate::commands::list_shown_recipes_inner(&CostsPorts::of(&purchasing, &recipes), filter)
-            .await
+        let venue = venue.ports().await;
+        let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+        crate::commands::list_recipe_tiles_inner(&ports, filter, channel_id, labour).await
     }
 
     /// One recipe as its page shows it, its yield, its batch and its components written.

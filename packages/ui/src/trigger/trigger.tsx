@@ -107,6 +107,8 @@ export type BadgeTrigger = {
  */
 export type PopUpTrigger = {
   readonly look: typeof TriggerLook.PopUp;
+  /** What it chooses, muted before the entry chosen: "Marge sur". */
+  readonly prefix?: string;
   /** The entry chosen, which it shows. */
   readonly label: string;
   readonly name: string;
@@ -224,6 +226,11 @@ export function TriggerContent({ trigger }: { readonly trigger: Trigger }): Reac
       <>
         <span className="ui-select-value">
           {PopUpIcon === undefined ? null : <PopUpIcon aria-hidden />}
+          {/* The space after the prefix, which a flex item does not draw, keeps it a word of
+              the name the trigger reads. */}
+          {trigger.prefix === undefined ? null : (
+            <span className="ui-select-prefix">{`${trigger.prefix} `}</span>
+          )}
           {trigger.label}
         </span>
         <span className="ui-select-icon" aria-hidden="true">

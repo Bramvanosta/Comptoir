@@ -40,6 +40,13 @@
   margin-right: var(--space-6);
 }
 
+/* What the pop-up chooses, before its value: in the weight of the text, muted, 6 points from it. */
+.ui-select-prefix {
+  margin-right: var(--space-6);
+  color: var(--muted);
+  font-weight: 400;
+}
+
 /* The chevron after the value, a gap apart at least. */
 .ui-select > .ui-select-icon {
   margin-left: var(--space-8);

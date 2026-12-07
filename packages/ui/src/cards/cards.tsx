@@ -48,6 +48,8 @@ export type RecipeCardProps = {
   /** Where a base is used, or what an incomplete recipe misses. */
   readonly foot?: ReactNode;
   readonly footTone?: CardFootTone;
+  /** The bar of the margin rate against the target (`MarginBar`), drawn in place of the foot. */
+  readonly bar?: ReactNode;
   /**
    * What holds the card's content and fills the card: the link that opens the recipe. Without it,
    * a block.
@@ -57,7 +59,8 @@ export type RecipeCardProps = {
 
 /**
  * Prune A's `RecipeCard`: a stripe of the category's hue, the name on two lines at most, the batch
- * and the rate, the cost per unit as a figure, and a foot. Hovering the card moves its icon.
+ * and the rate, the cost per unit as a figure, and a foot, or the bar of the rate in its place.
+ * Hovering the card moves its icon.
  */
 export function RecipeCard({
   colour,
@@ -70,6 +73,7 @@ export function RecipeCard({
   per,
   foot,
   footTone = CardFootTone.Plain,
+  bar,
   children = (content) => <div>{content}</div>,
 }: RecipeCardProps): ReactElement {
   const content = (
@@ -86,12 +90,16 @@ export function RecipeCard({
         <b>{cost}</b>
         <span>{per}</span>
       </span>
-      <span
-        className="ui-card-foot"
-        data-tone={footTone === CardFootTone.Plain ? undefined : footTone}
-      >
-        {foot}
-      </span>
+      {bar === undefined ? (
+        <span
+          className="ui-card-foot"
+          data-tone={footTone === CardFootTone.Plain ? undefined : footTone}
+        >
+          {foot}
+        </span>
+      ) : (
+        <span className="ui-card-bar">{bar}</span>
+      )}
     </>
   );
   return (

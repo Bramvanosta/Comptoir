@@ -35,16 +35,6 @@
   outline-offset: calc(0px - var(--focus-ring-offset));
 }
 
-/* The foot of an incomplete card starts as a sentence, on the words the core writes before such
-   a cost. */
-.recipes-card-at-least {
-  display: block;
-}
-
-.recipes-card-at-least::first-letter {
-  text-transform: uppercase;
-}
-
 /* The actions of an empty state side by side, centred, and what an import that did not start
    says under them. The gaps are margins: Safari 13.1 has no gap in a flex container. */
 .recipes-empty-actions {
@@ -65,4 +55,20 @@
 
 .recipes-empty-actions > .recipes-empty-failure {
   margin-left: 0;
+}
+
+/* The note of a station without a channel: its sentence, then "Créer un canal" on its right, 12
+   points apart, as the mockup Recettes-sans-canal lays them; the sections 32 points under it. */
+.recipes-no-channel {
+  margin-bottom: var(--space-32);
+}
+
+.recipes-no-channel-body {
+  display: flex;
+  align-items: center;
+}
+
+.recipes-no-channel-body > p {
+  flex: 1;
+  margin: 0 var(--space-12) 0 0;
 }

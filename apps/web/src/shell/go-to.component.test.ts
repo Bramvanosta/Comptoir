@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
-import type { SearchResult, SearchResults, ShownRecipes } from "../api/bindings.ts";
+import type { SearchResult, SearchResults } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { aCategory } from "../testing/category-builder.ts";
 import { answerCommand, failCommand, failToReachCommand } from "../testing/command-answers.ts";
@@ -8,8 +8,8 @@ import { chooseInTheMenu } from "../testing/menu-chosen.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage } from "../testing/recipe-page-answered.ts";
-import { answerTheRecipes } from "../testing/recipes-answered.ts";
-import { aShownRecipe } from "../testing/shown-recipe-builder.ts";
+import { answerTheRecipes, type ListedRecipes } from "../testing/recipes-answered.ts";
+import { aRecipeTile } from "../testing/recipe-tile-builder.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 import { MenuItem } from "./menu-items.ts";
 
@@ -33,28 +33,28 @@ const TART_ID = "00000000-0000-4000-8000-000000000701";
 const BOX_ID = "00000000-0000-4000-8000-0000000006b1";
 const PER_PIECE = "/ pièce";
 
-const TART = aShownRecipe()
+const TART = aRecipeTile()
   .withId(TART_ID)
   .named("Tartelette citron meringuée")
   .withIcon("tartelette")
   .ofBatch("12 pièces")
   .costing("3,74 €", PER_PIECE)
   .build();
-const FLAN = aShownRecipe()
+const FLAN = aRecipeTile()
   .withId("00000000-0000-4000-8000-000000000702")
   .named("Flan vanille")
   .withIcon("flan")
   .ofBatch("8 parts")
   .costing("0,62 €", PER_PIECE)
   .build();
-const COOKIE = aShownRecipe()
+const COOKIE = aRecipeTile()
   .withId("00000000-0000-4000-8000-000000000703")
   .named("Cookie chocolat noisette")
   .withIcon("cookie")
   .ofBatch("24 pièces")
   .costing("0,96 €", PER_PIECE)
   .build();
-const FINANCIER = aShownRecipe()
+const FINANCIER = aRecipeTile()
   .withId("00000000-0000-4000-8000-000000000704")
   .named("Financier noisette")
   .withIcon("financier")
@@ -63,18 +63,17 @@ const FINANCIER = aShownRecipe()
   .build();
 
 // The list behind the palette, as the core writes it with no filter.
-const RECIPES: ShownRecipes = {
+const RECIPES: ListedRecipes = {
   lines: [
     { category: TARTS, countShown: "2 recettes", recipes: [FLAN, TART] },
     { category: BISCUITS, countShown: "2 recettes", recipes: [COOKIE, FINANCIER] },
   ],
   count: 4,
   countShown: "4 recettes",
-  toCompleteShown: null,
+  toLookAtShown: null,
   keptShown: null,
-  chips: {
-    everyShown: "4",
-    toCompleteShown: "0",
+  sidebar: {
+    toLookAtShown: "0",
     categories: [
       { category: TARTS, countShown: "2" },
       { category: BISCUITS, countShown: "2" },

@@ -76,19 +76,21 @@ export const catalog = {
   recipes: {
     title: "Recettes",
     list: {
-      // How many recipes there are and how many are to complete, as the core writes them.
-      summaryToComplete: "{{summary}}, {{toComplete}} à compléter",
       // The subtitle of the toolbar with no recipe at all.
       none: "Aucune recette",
       withoutCategory: "Sans catégorie",
-      // The group of the recipes whose cost is incomplete, first, and the number of its recipes.
-      toComplete: "À compléter",
-      toCompleteCount_one: "{{count}} recette",
-      toCompleteCount_other: "{{count}} recettes",
-      // On the card of a recipe whose cost is incomplete: where the rate will be, then its foot,
-      // the words the core writes before such a cost and what it misses.
-      incomplete: "incomplet",
-      atLeast: "{{atLeast}}\u202f: {{missing}}",
+      // The group of the recipes to look at on the channel shown, first (CPT-14.4).
+      toLookAt: "À regarder",
+      // The pop-up of the channel the margins are on, and its name for assistive technology.
+      marginOn: "Marge sur",
+      marginOnChannel: "Marge sur {{name}}",
+      // The bar of a rate on a tile, the target of the channel as the core says it.
+      bar: "Taux de marque {{rate}}",
+      barWithTarget: "Taux de marque {{rate}}, {{target}}",
+      // A station without a channel (Q-1104).
+      noChannel:
+        "Pas encore de canal de vente\u202f: les marges s'affichent dès qu'une recette a un prix sur un canal.",
+      createAChannel: "Créer un canal",
       loadFailed: "Les recettes n'ont pas pu être chargées.",
       notLoaded: "Les recettes n'ont pas pu être chargées",
       search: "Chercher une recette",

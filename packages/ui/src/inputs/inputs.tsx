@@ -13,6 +13,8 @@ export type SearchFieldProps = {
   readonly shortcut?: string;
   /** The field, for a screen that brings the focus to it, as its keys do. */
   readonly ref?: Ref<HTMLInputElement>;
+  /** 232 points wide, as the toolbar of Recettes draws it in M2, where it is 220 elsewhere. */
+  readonly isWide?: boolean;
   /**
    * The list the field drives while it keeps the focus (the pattern of a combobox): its id, the id
    * of its highlighted option, and the keys that move and choose it.
@@ -33,9 +35,14 @@ export function SearchField({
   shortcut,
   ref,
   listbox,
+  isWide = false,
 }: SearchFieldProps): ReactElement {
   return (
-    <span className="ui-search" data-shortcut={shortcut === undefined ? undefined : ""}>
+    <span
+      className="ui-search"
+      data-shortcut={shortcut === undefined ? undefined : ""}
+      data-wide={isWide ? "" : undefined}
+    >
       <SearchIcon />
       <input
         ref={ref}

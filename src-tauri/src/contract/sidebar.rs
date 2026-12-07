@@ -17,13 +17,14 @@ pub struct Sidebar {
     pub profitability: ProfitabilityInTheSidebar,
 }
 
-/// Under Recettes: "À compléter" with the number of the recipes whose material cost is incomplete
-/// written (`0` for none), then each category, in its order, with its hue, its icon and the number
+/// Under Recettes: "À regarder" with the number of the recipes to look at on the channel the
+/// station shows (under its target, incomplete, or without a VAT rate), or whose full cost is
+/// incomplete at a station without a channel, written (`0` for none), then each category, in its order, with its hue, its icon and the number
 /// of its recipes written, a category without a recipe included (`0`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RecipesInTheSidebar {
-    pub to_complete_shown: String,
+    pub to_look_at_shown: String,
     pub categories: Vec<CategoryChip>,
 }
 

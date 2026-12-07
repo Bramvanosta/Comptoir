@@ -81,11 +81,15 @@ export const commands = {
 	/**  The unit price of an article today at the venue, or why it has none. */
 	readUnitPriceOfArticle: (articleId: string, options?: InvokeOptions) => typedError<ArticleUnitPrice, ErrorDto>(__TAURI_INVOKE("read_unit_price_of_article", { articleId }, options)),
 	/**
-	 *  The recipes the filter keeps, under their categories, each with its batch and its material
-	 *  cost per unit written, and the counts and the chips of the list.
+	 *  The recipes the filter keeps, under their categories, each with its batch and its tile on
+	 *  the channel asked, or on the first created, with labour or without it, and the counts of the
+	 *  list (CPT-14.4).
 	 */
-	listRecipes: (filter: RecipeFilter, options?: InvokeOptions) => typedError<ShownRecipes, ErrorDto>(__TAURI_INVOKE("list_recipes", { filter }, options)),
-	/**  The name of the venue and the counts of the sidebar, written: asked again after a write. */
+	listRecipes: (filter: RecipeTilesFilter, channelId: string | null, labour: Labour, options?: InvokeOptions) => typedError<RecipeTiles, ErrorDto>(__TAURI_INVOKE("list_recipes", { filter, channelId, labour }, options)),
+	/**
+	 *  The name of the venue and the counts of the sidebar, written, "À regarder" on the channel
+	 *  and the labour the station keeps: asked again after a write and after a choice of them.
+	 */
 	readSidebar: (options?: InvokeOptions) => typedError<Sidebar, ErrorDto>(__TAURI_INVOKE("read_sidebar", undefined, options)),
 	/**
 	 *  Starts the export as the item of the menu does: the save panel, the export, the dialog that
@@ -712,6 +716,16 @@ export type ChannelChange = {
 /**  What creates a channel: its name as typed. Its settings are typed afterwards. */
 export type ChannelCreation = {
 	name: string,
+};
+
+/**
+ *  A channel the list of recipes can be shown on: its name and its target as the bar of a tile
+ *  says it (`objectif 40 %`), `null` until typed.
+ */
+export type ChannelOfTheList = {
+	id: string,
+	name: string,
+	targetSaid: string | null,
 };
 
 /**
@@ -1520,13 +1534,13 @@ export type LastExportShown = {
 };
 
 /**
- *  A line of the list: a category, `null` for the recipes in no category, the number of the
- *  recipes it keeps written (`2 recettes`), and those recipes in the order of French.
+ *  A line of the list on a channel: a category, `null` for the recipes in no category, the number
+ *  of the recipes it keeps written (`4 recettes`), and their tiles in the order of French.
  */
-export type LineOfRecipes = {
+export type LineOfTiles = {
 	category: Category | null,
 	countShown: string,
-	recipes: ShownRecipe[],
+	recipes: TileOfARecipe[],
 };
 
 /**
@@ -2118,17 +2132,6 @@ export type RecipeChange = {
 };
 
 /**
- *  The chips of the list, whatever the filter keeps: the number of every recipe written (`10`),
- *  of the recipes whose cost is incomplete (`1`), and each category that holds a recipe, in the
- *  order of the categories.
- */
-export type RecipeChips = {
-	everyShown: string,
-	toCompleteShown: string,
-	categories: CategoryChip[],
-};
-
-/**
  *  A component that is a nested recipe, answered with its name and its yield, without its own
  *  components.
  */
@@ -2211,18 +2214,6 @@ export type RecipeDraft = {
 	toReviewLeftShown: (string | null)[],
 };
 
-/**
- *  What the list of the recipes keeps: the recipes whose name holds `search`, whatever its
- *  accents, its ligatures and the case of its letters, empty for every name; with `toComplete`,
- *  only those whose material cost is incomplete; and those of the category `categoryId`, `null`
- *  for every category and none. Each is always sent.
- */
-export type RecipeFilter = {
-	search: string,
-	toComplete: boolean,
-	categoryId: string | null,
-};
-
 /**  The word of a component that is a nested recipe, and of a recipe among the uses of another. */
 export type RecipeKind = "recipe";
 
@@ -2283,6 +2274,40 @@ export type RecipeProposal = {
 	units: Unit[],
 };
 
+/**
+ *  The list of recipes on a channel, the home of the application (CPT-14.4): the lines its filter
+ *  keeps, as `ShownRecipes` keeps them, each recipe with its tile on the channel shown; `count` the
+ *  number of every recipe, and written (`10 recettes`); what the toolbar says (`10 recettes, 2 à
+ *  regarder sur Marché`); the number of the recipes to look at written (`2`), `null` when none is;
+ *  the count of the group "À regarder" as the filter keeps it (`2 recettes`), `null` when it keeps
+ *  none; `keptShown` the number of the recipes kept written, `null` when no filter is used; the
+ *  channel the tiles are on, the one asked when the core lists it, else the first created, `null`
+ *  at a station without a channel; and every channel in the order they were created.
+ */
+export type RecipeTiles = {
+	lines: LineOfTiles[],
+	count: number,
+	countShown: string,
+	summaryShown: string,
+	toLookAtShown: string | null,
+	toLookAtKeptShown: string | null,
+	keptShown: string | null,
+	channel: ChannelOfTheList | null,
+	channels: ChannelOfTheList[],
+};
+
+/**
+ *  What the list of recipes on a channel keeps (CPT-14.4): the recipes whose name holds `search`,
+ *  as `RecipeFilter` keeps them; with `toLookAt`, only those to look at on the channel shown (under
+ *  its target, incomplete, or without a VAT rate); and those of the category `categoryId`, `null`
+ *  for every category and none. Each is always sent.
+ */
+export type RecipeTilesFilter = {
+	search: string,
+	toLookAt: boolean,
+	categoryId: string | null,
+};
+
 /**  A recipe that holds another as a component, by the name a person knows it by. */
 export type RecipeUse = {
 	kind: RecipeKind,
@@ -2306,12 +2331,13 @@ export type RecipeWouldContainItself = {
 };
 
 /**
- *  Under Recettes: "À compléter" with the number of the recipes whose material cost is incomplete
- *  written (`0` for none), then each category, in its order, with its hue, its icon and the number
+ *  Under Recettes: "À regarder" with the number of the recipes to look at on the channel the
+ *  station shows (under its target, incomplete, or without a VAT rate), or whose full cost is
+ *  incomplete at a station without a channel, written (`0` for none), then each category, in its order, with its hue, its icon and the number
  *  of its recipes written, a category without a recipe included (`0`).
  */
 export type RecipesInTheSidebar = {
-	toCompleteShown: string,
+	toLookAtShown: string,
 	categories: CategoryChip[],
 };
 
@@ -2549,20 +2575,6 @@ export type ShownChannelsOfARecipe = {
 export type ShownCostOfAStep = {
 	shown: string,
 	isMissing: boolean,
-};
-
-/**
- *  The material cost per unit of a recipe as its tile shows it: the amount for the reference
- *  quantity of its yield (`0,77 €`), that quantity (`/ pièce`), and what the cost misses, the
- *  articles without a price then the conversions missing, each counted (`1 ingrédient sans prix,
- *  1 conversion manquante`), `null` for a cost that misses nothing, and the words written before
- *  the amount of such a cost (`au moins`), `null` for one that misses nothing.
- */
-export type ShownCostPerUnit = {
-	amountShown: string,
-	perShown: string,
-	missingShown: string | null,
-	atLeastShown: string | null,
 };
 
 /**
@@ -2938,20 +2950,6 @@ export type ShownRateOfATile = {
 };
 
 /**
- *  A recipe as its tile shows it: its name, its batch written (`12 pièces`, `8 parts`, `1,2 kg`),
- *  and its material cost per unit, `null` for a recipe created between the read of the recipes and
- *  that of their costs.
- */
-export type ShownRecipe = {
-	id: string,
-	name: string,
-	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
-	icon: string,
-	batchShown: string,
-	cost: ShownCostPerUnit | null,
-};
-
-/**
  *  The technical sheet of a recipe, every value written: its name, its category, `null` when it is
  *  in none, its batch (`12 pièces`), the facts of its printed head (the batch, then each total of
  *  the times of its steps that is not zero), its bases to prepare and what to weigh, in the order
@@ -2984,37 +2982,25 @@ export type ShownRecipeSheet = {
 /**
  *  The tile of a recipe in the list of recipes on a channel: what it is there, its cost (the full
  *  cost on the channel of a recipe sold, its own full cost otherwise, a base's per kilogram or
- *  litre), with `au moins` when incomplete, the word of its unit (`pièce`, `kg`), its rate when it
- *  is sold, none for a recipe not sold or a base, its foot (`Pas vendue ici`, `Au moins : Purée de
- *  framboise, aucune offre`), and whether it is among those to look at (under the target, or
- *  incomplete), which come first.
+ *  litre), with `au moins` when incomplete, the figure alone (`3,74 €`) and the unit after it as
+ *  the tile writes it (`/ pièce`, `/ kg`), the word of its unit (`pièce`, `kg`), its rate when it is
+ *  sold, `incomplet` for an incomplete cost wherever it is, none otherwise, its foot (`Pas vendue
+ *  ici`, `Sur aucun canal` on a station without a channel, `La TVA manque`, `Au moins : Purée de
+ *  framboise, aucune offre`) and whether it warns, and whether it is among those to look at (under
+ *  the target, incomplete, or without a VAT rate), which come first.
  */
 export type ShownRecipeTile = {
 	recipeId: string,
 	onTheChannel: TileOnAChannel,
 	costShown: string,
+	amountShown: string,
+	perShown: string,
 	unitShown: string,
 	isIncomplete: boolean,
 	rate: ShownRateOfATile | null,
 	footShown: string | null,
+	isFootAWarning: boolean,
 	isToLookAt: boolean,
-};
-
-/**
- *  The list of the recipes as a person reads it: the lines its filter keeps, in the order of the
- *  categories then the recipes in none, a line kept only with a recipe; `count` the number of every
- *  recipe whatever the filter keeps, and written (`10 recettes`); `toCompleteShown` the number of
- *  the recipes whose cost is incomplete written (`1`), `null` when none is; `keptShown` the number
- *  of the recipes kept written (`4 recettes`), `null` when no filter is used, a search of spaces
- *  alone being none; and the chips.
- */
-export type ShownRecipes = {
-	lines: LineOfRecipes[],
-	count: number,
-	countShown: string,
-	toCompleteShown: string | null,
-	keptShown: string | null,
-	chips: RecipeChips,
 };
 
 /**
@@ -3343,10 +3329,25 @@ export type SupplierNameAlreadyUsed = {
 };
 
 /**
- *  What a tile of a recipe shows on a channel: the recipe sold there, not sold there, or a base,
- *  whose yield is a mass or a volume and which no channel sells.
+ *  A recipe of the list on a channel: its name, its icon, its batch written, and its tile on the
+ *  channel shown, `null` for a recipe created between the read of the recipes and that of their
+ *  costs.
  */
-export type TileOnAChannel = "sold" | "not_sold" | "base";
+export type TileOfARecipe = {
+	id: string,
+	name: string,
+	/**  The key of its icon, `layers` or one of the catalogue of the icons. */
+	icon: string,
+	batchShown: string,
+	tile: ShownRecipeTile | null,
+};
+
+/**
+ *  What a tile of a recipe shows on a channel: the recipe sold there, not sold there, on no channel
+ *  at a station that has none yet, or a base, whose yield is a mass or a volume and which no channel
+ *  sells.
+ */
+export type TileOnAChannel = "sold" | "not_sold" | "no_channel" | "base";
 
 /**
  *  A time of a step as its page shows it: its minutes as the field holds them (`120`), and the

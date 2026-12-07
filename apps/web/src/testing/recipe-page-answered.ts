@@ -75,7 +75,7 @@ export function answerTheRecipePage(
     answer: {
       venueName: null,
       recipes: {
-        toCompleteShown: cost.isIncomplete ? "1" : "0",
+        toLookAtShown: cost.isIncomplete ? "1" : "0",
         categories: categories.map((category) => ({
           category,
           countShown: category.id === recipe.categoryId ? "1" : "0",

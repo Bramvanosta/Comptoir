@@ -272,7 +272,7 @@ test("CPT-25.26 AC1: with the system in dark, the frame takes the dark values, a
 function answerTheVenue(page: Page, venueName: string | null): void {
   const sidebar: Sidebar = {
     venueName,
-    recipes: { toCompleteShown: "0", categories: [] },
+    recipes: { toLookAtShown: "0", categories: [] },
     purchasing: { articlesShown: "0", suppliersShown: "0" },
     profitability: { channelsShown: "0", appliancesShown: "0" },
   };
