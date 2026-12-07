@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-read-margins-on-channel"
+description = "Enables the read_margins_on_channel command without any pre-configured scope."
+commands.allow = ["read_margins_on_channel"]
+
+[[permission]]
+identifier = "deny-read-margins-on-channel"
+description = "Denies the read_margins_on_channel command without any pre-configured scope."
+commands.deny = ["read_margins_on_channel"]
