@@ -90,6 +90,12 @@ impl Kept {
         self
     }
 
+    /// A variant kept by Purchasing: its article is kept.
+    pub fn holding_variant(mut self, variant: Variant) -> Self {
+        self.purchasing = self.purchasing.holding_variant(variant);
+        self
+    }
+
     pub fn holding_recipe(mut self, recipe: &Recipe) -> Self {
         self.recipes = self.recipes.holding_recipe(recipe);
         self

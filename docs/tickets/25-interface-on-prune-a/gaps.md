@@ -753,7 +753,7 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 ### G-rc5-2
 - Ticket: Recette rc.5 A
 - Gap: The mockup draws the full cost of M2 beside the components ("Coût de revient complet", its line "Matière" saying "au prix des offres retenues, 2 offres choisies sur la recette", its notice "Citron vert, offre sans prix"); the panel of D0 is the material cost, which says the lime under what it misses, "aucun prix", with "Donner un prix".
-- Followed: Keep the material cost of D0 and say the offers chosen in the heading of the components ("5, dont 1 sur une offre choisie"); the full cost of M2 says the line "Matière" and the offer without a price when it lands.
+- Followed: Keep the material cost of D0 and say the offers chosen in the heading of the components ("5, dont 1 sur une offre choisie"); the full cost of M2 says the line "Matière" and the offer without a price when it lands. Closed by CPT-14.3: the full cost on the page says "Matière connue, sans citron vert, 2 offres choisies sur la recette" and the cause "Citron vert, offre sans prix" with "Donner un prix" (tickets/14-full-cost-margins/gaps.md, G-14.3-7).
 - Mockup: assets/rc5/Offre-recette-choisie.png
 - Built: evidence/rc5/recipe-editing-offer-details-light-1280.png
 
@@ -795,7 +795,7 @@ No mockup draws the popover of an icon: it is drawn from Prune A's IconGrid and 
 ### G-rc5-8
 - Ticket: Recette rc.5 J
 - Gap: The mockup draws the full cost of M2 beside the components, its notice "Chocolat noir 50 %, aucune offre", and writes "manque" on the line of the ganache; D0 shows its material cost, which lists the chocolate under what it misses, "50 %, aucune offre", and the line says "Sans prix" as every line without a price does.
-- Followed: Keep the material cost of D0 and the word of every line without a price; the full cost of M2 says the variant without offer when it lands (as G-rc5-2).
+- Followed: Keep the material cost of D0 and the word of every line without a price; the full cost of M2 says the variant without offer when it lands (as G-rc5-2). Closed by CPT-14.3: the line of a component without a price says "manque", and the full cost on the page says the cause "Chocolat noir 50 %, aucune offre" (tickets/14-full-cost-margins/gaps.md, G-14.3-8).
 - Mockup: assets/rc5/Variante-recette-lignes.png
 - Built: evidence/rc5/recipe-editing-variant-lines-light-1280.png
 

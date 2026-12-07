@@ -179,6 +179,8 @@ export {
   TextTone,
 } from "./list/list.tsx";
 export {
+  CostStack,
+  type CostStackProps,
   Figure,
   type FigureProps,
   FigureSize,
@@ -190,6 +192,8 @@ export {
   Rate,
   type RateProps,
   RateTone,
+  type StackedPart,
+  Swatch,
 } from "./marks/marks.tsx";
 export { Menu, type MenuItem, MenuItemTone, type MenuProps } from "./menu/menu.tsx";
 export { OverlayLayer, type OverlayLayerProps } from "./overlay-layer/overlay-layer.tsx";

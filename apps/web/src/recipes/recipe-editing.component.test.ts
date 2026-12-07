@@ -7,6 +7,7 @@ import type {
   Ratio,
   RecipeChange,
   RecipeOnItsPage,
+  ShownFullCost,
 } from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { aCategory } from "../testing/category-builder.ts";
@@ -36,7 +37,22 @@ import {
   T55,
   WHOLESALER_64,
 } from "../testing/variants-of-the-mockup.ts";
-import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
+import {
+  answerTheFullCost,
+  answerTheRecipePage,
+  type RecipePageHeld,
+} from "../testing/recipe-page-answered.ts";
+import { answerTheAppliancesScreen } from "../testing/appliances-of-the-example.ts";
+import {
+  fullCostOfTheEntremets,
+  fullCostOfTheTart,
+  fullCostOfTheTartWithAnOfferWithoutAPrice,
+  fullCostOfTheTartWithAVariantWithoutAnOffer,
+  fullCostOfTheTartWithoutAKwhPrice,
+  RASPBERRY_PUREE,
+  STEP_COSTS_OF_THE_ENTREMETS,
+  written,
+} from "../testing/full-costs-of-the-mockup.ts";
 import { answerNoRecipe } from "../testing/recipes-answered.ts";
 import { boxOf, roomAcross } from "../testing/geometry.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
@@ -763,7 +779,7 @@ test("CPT-07.6 AC2: each component is a line with its name, its note, what it is
   await expect(quantityField(page, "Citron vert")).toHaveValue("1");
   await expect(lineOf(page, "Citron vert")).toContainText("pièce");
   await expect(lossField(page, "Citron vert")).toHaveValue("60");
-  await expect(lineOf(page, "Citron vert")).toContainText("Sans prix");
+  await expect(lineOf(page, "Citron vert")).toContainText("manque");
   await expect(lossField(page, "Crème citron")).toHaveCount(0);
 });
 
@@ -1370,105 +1386,230 @@ const THE_PRICED_TART: RecipePageHeld = {
   cost: costOfThePricedTart(),
 };
 
-const costCard = (page: Page) => page.getByRole("region", { name: "Coût matière" });
-const costBar = (page: Page) => costCard(page).getByRole("img");
-const legend = (page: Page) => costCard(page).getByRole("listitem");
+/** The inspector's cost, named as its title, complete or not. */
+const costCard = (page: Page) =>
+  page.getByRole("region", { name: /^Coût de revient( complet)?$/u });
+const costFigure = (page: Page) => costCard(page).locator(".ui-figure");
+const costLines = (page: Page) => costCard(page).locator(".ui-line");
+const countedLines = (page: Page) =>
+  page.getByRole("region", { name: "Ce qui est déjà compté" }).locator(".ui-line");
+const causesOf = (page: Page) =>
+  costCard(page).getByRole("region", { name: "Ce qui manque au coût" }).locator(".ui-line");
+const timesOf = (page: Page) => page.getByRole("region", { name: "Les temps" }).locator(".ui-line");
 
-test("CPT-07.6 AC3: a recipe with four priced components shows its cost per piece, the cost of its batch and the bar of the share of each, as in the mockup", async ({
+/** The four parts of the tart and its total, each line its label, its detail and its value. */
+const PARTS_OF_THE_TART = [
+  written("Matière9,60 € la fournée, au prix des offres retenues0,80 €"),
+  written("Main d'oeuvre1 h 12 de travail à 20,00 € de l'heure2,00 €"),
+  written("ÉnergieFour ventilé, Plaque à induction et Batteur mélangeur0,04 €"),
+  written("Part de l'atelier1 h 12 à 9,00 € de l'heure, le coût de l'atelier0,90 €"),
+];
+
+// The full tart of the mockup Recette-edition, its lime priced: 9,60 € of material the batch.
+const THE_TART_PRICED: RecipePageHeld = {
+  ...THE_FULL_TART,
+  recipe: { ...FULL_TART, batchShown: "12 pièces" },
+  cost: (() => {
+    const [curd, pastry, meringue, butter] = SHARES_OF_THE_PRICED_TART;
+    return aRecipeCost()
+      .of(FULL_TART)
+      .perUnit("0,80 €", "par pièce")
+      .totalling("9,60 €")
+      .withLine(CURD_LINE, "6,15 €", curd)
+      .withLine(PASTRY_LINE, "1,66 €", pastry)
+      .withLine(MERINGUE_LINE, "1,20 €", meringue)
+      .withLine(BUTTER_LINE, "0,19 €", butter)
+      .withLine(LIME_LINE, "0,40 €", ["4 %", "97.93", "4.00"])
+      .build();
+  })(),
+};
+
+test("CPT-14.3 AC1: the tart shows its full cost per piece, its batch before the costs of each channel, the stack and its four parts with their detail, and Les temps, as in the mockup", async ({
   page,
 }) => {
-  await openTheFullTart(page, "default", THE_PRICED_TART);
+  await openTheFullTart(page, "full-cost", THE_TART_PRICED);
 
-  await expect(costCard(page)).toContainText("9,20 € la fournée");
-  await expect(costCard(page).locator(".ui-figure")).toHaveText("0,77 € par pièce");
-  await expect(costCard(page)).not.toContainText("au moins");
-  await expect(costBar(page)).toHaveAccessibleName(
-    "Part de chaque composant dans le coût matière : Crème citron 67 %, Pâte sucrée 18 %, Meringue italienne 13 %, Beurre doux 2 %",
+  await expect(costCard(page).getByRole("heading", { level: 2 })).toHaveText(
+    "Coût de revient complet",
   );
-  // Each part drawn where the core draws it, on a bar of 100.
-  const parts = costBar(page).locator("rect");
-  await expect(parts).toHaveCount(4);
-  for (const [place, [, start, width]] of SHARES_OF_THE_PRICED_TART.entries()) {
-    await expect(parts.nth(place)).toHaveAttribute("x", start);
-    await expect(parts.nth(place)).toHaveAttribute("width", width);
+  await expect(costFigure(page)).toHaveText(written("3,74 € par pièce"));
+  await expect(costCard(page)).toContainText(
+    written("44,93 € la fournée de 12 pièces, avant les coûts de chaque canal."),
+  );
+  const stack = costCard(page).getByRole("img");
+  await expect(stack).toHaveAccessibleName(
+    written("Matière 21 %, Main d'oeuvre 53 %, Énergie 1 %, Part de l'atelier 24 %"),
+  );
+  // Each part drawn where the core draws it, on a stack of 100.
+  const drawn = stack.locator("g > rect");
+  await expect(drawn).toHaveCount(4);
+  for (const [place, [start, width]] of [
+    ["0", "21.36"],
+    ["21.36", "53.42"],
+    ["74.78", "1.18"],
+    ["75.96", "24.04"],
+  ].entries()) {
+    await expect(drawn.nth(place)).toHaveAttribute("x", `${start}%`);
+    await expect(drawn.nth(place)).toHaveAttribute("width", `${width}%`);
   }
-  await expect(legend(page)).toHaveText([
-    "Crème citron6,15 €",
-    "Pâte sucrée1,66 €",
-    "Meringue italienne1,20 €",
-    "Beurre doux0,19 €",
+  await expect(costLines(page)).toHaveText([...PARTS_OF_THE_TART, written("Par pièce3,74 €")]);
+  await expect(costLines(page).locator(".ui-line-swatch")).toHaveCount(4);
+  await expect(timesOf(page)).toHaveText([
+    written("Travail13,33 € la fournée40 min"),
+    written("Four ventilé0,38 € d'énergie25 min"),
+    "Reposnon compté2 h",
   ]);
-  // As the mockup draws the legend: its entries under the bar, without a marker nor an indent.
-  const legendList = costCard(page).getByRole("list");
-  await expect(legendList).toHaveCSS("list-style-type", "none");
-  await expect(legendList).toHaveCSS("padding-left", "0px");
-  await expect(legendList).toHaveCSS("margin-top", "0px");
-  await expect(costCard(page).getByRole("link")).toHaveCount(0);
   await keepScreen(page);
 });
 
-test("A long recipe's cost shows the parts the core gives, the others together last, in the bar and in its legend", async ({
+test("CPT-14.3 AC2: with labour left out the heading says so, the line of labour is struck through, and the totals are those without it", async ({
   page,
 }) => {
-  const cost = costOfThePricedTart();
-  const withTheOthers: RecipePageHeld = {
-    ...THE_PRICED_TART,
-    cost: {
-      ...cost,
-      parts: [
-        ...cost.parts,
-        {
-          componentId: null,
-          name: "19 autres composants",
-          costShown: "2,40 €",
-          share: { shown: "4 %", drawnStart: "96", drawnWidth: "4" },
-        },
-      ],
-    },
-  };
-  await openTheFullTart(page, "default", withTheOthers);
+  answerCommand(page, {
+    command: "readStationPreferences",
+    arguments: [],
+    answer: { labour: "left_out", channelId: null },
+  });
+  await openTheFullTart(page, "without-labour", THE_TART_PRICED);
 
-  await expect(costBar(page).locator("rect")).toHaveCount(5);
-  await expect(costBar(page).locator("rect").last()).toHaveAttribute("x", "96");
-  await expect(legend(page).last()).toHaveText("19 autres composants2,40 €");
+  await expect(costCard(page).locator(".ui-section-header")).toContainText(
+    "Coût de revient completsans main d'oeuvre",
+  );
+  await expect(costFigure(page)).toHaveText(written("1,74 € par pièce"));
+  await expect(costCard(page)).toContainText(written("20,93 € la fournée de 12 pièces"));
+  const labour = costLines(page).filter({ hasText: "Main d'oeuvre" });
+  await expect(labour).toHaveAttribute("data-struck", "");
+  await expect(labour.locator(".ui-line-label")).toHaveCSS("text-decoration-line", "line-through");
+  await expect(labour).toContainText("1 h 12 de travail, hors du coût");
+  await expect(costCard(page).getByRole("img").locator("g > rect")).toHaveCount(3);
+  await expect(costLines(page).last()).toHaveText(written("Par pièce1,74 €"));
+  await expect(timesOf(page).first()).toHaveText("Travailhors du coût40 min");
+  await keepScreen(page);
 });
 
-test("CPT-07.6 AC4, CPT-25.17 AC2: an incomplete recipe has its line without a price in a warning, and its inspector says what the cost is at least and each article it misses, whose Donner un prix opens it in Articles", async ({
+test("CPT-14.3 AC3: the entremets says what it costs at least and each cause, Donner un prix opening the article in Articles and Relier opening Appareils on the name of the step", async ({
   page,
 }) => {
-  const milk = { id: "00000000-0000-4000-8000-0000000006a4", name: "Lait entier" };
-  const cost = costOfTheFullTart()
-    .missing(milk, "poids d'un litre manquant (dans Crème citron)")
-    .build();
-  await openTheFullTart(page, "incomplete", { ...THE_FULL_TART, cost });
+  await openTheFullTart(page, "unknown-appliance", {
+    ...THE_FULL_TART,
+    fullCost: fullCostOfTheEntremets(TART_ID),
+    stepCosts: STEP_COSTS_OF_THE_ENTREMETS,
+  });
 
-  // The line of the lime, without a price, in the tone of a warning.
+  await expect(costCard(page).locator(".ui-section-header")).toContainText(
+    "Coût de revientincomplet",
+  );
+  await expect(costFigure(page)).toHaveCount(0);
+  const callout = costCard(page).locator(".ui-callout");
+  await expect(callout).toContainText(written("Au moins 16,65 € par pièce"));
+  await expect(callout).toContainText("Deux choses manquent pour un coût complet.");
+  await expect(causesOf(page)).toHaveText([
+    "Purée de framboiseaucune offre, donc aucun prixDonner un prix",
+    "« Four à sole », étape 3appareil inconnuRelier",
+  ]);
+  await expect(countedLines(page)).toHaveText([
+    written("Matière connuesans purée de framboise9,40 €"),
+    written("Main d'oeuvre30 min de travail à 20,00 € de l'heure5,00 €"),
+    written("Énergiesans l'étape 3, dont l'appareil est inconnu0,00 €"),
+    written("Part de l'atelier30 min à 9,00 € de l'heure2,25 €"),
+    written("Au moins, par pièce16,65 €"),
+  ]);
+  await keepScreen(page);
+
+  answerTheArticle(page, {
+    article: anArticle().withId(RASPBERRY_PUREE.id).named(RASPBERRY_PUREE.name).build(),
+  });
+  await costCard(page).getByRole("button", { name: "Donner un prix à Purée de framboise" }).click();
+  await expect(page).toHaveURL(new RegExp(`/achats/articles/${RASPBERRY_PUREE.id}$`, "u"));
+  await expect(page.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue(
+    RASPBERRY_PUREE.name,
+  );
+});
+
+test("CPT-14.3 AC3: Relier opens Appareils on the name the step holds, its line in view and focused", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "relier", {
+    ...THE_FULL_TART,
+    fullCost: fullCostOfTheEntremets(TART_ID),
+    stepCosts: STEP_COSTS_OF_THE_ENTREMETS,
+  });
+  answerTheAppliancesScreen(page);
+
+  await costCard(page).getByRole("button", { name: "Relier Four à sole à un appareil" }).click();
+
+  await expect(page).toHaveURL(/\/rentabilite\/appareils$/u);
+  await expect(page.getByRole("group", { name: "« Four à sole »" })).toBeFocused();
+});
+
+test("CPT-14.3 AC4: at a venue without a price of the kWh the panel says what the cost is at least, Prix du kWh with Le saisir, which opens Appareils, and the four parts already counted", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "setting-missing", {
+    ...THE_TART_PRICED,
+    fullCost: fullCostOfTheTartWithoutAKwhPrice(TART_ID),
+  });
+
+  await expect(costCard(page).locator(".ui-callout")).toContainText(
+    written("Au moins 3,70 € par pièce"),
+  );
+  await expect(costCard(page).locator(".ui-callout")).toContainText(
+    "Le prix du kWh manque : l'énergie de chaque recette n'est pas comptée.",
+  );
+  await expect(causesOf(page)).toHaveText([
+    "Prix du kWhréglage de l'établissement, non saisiLe saisir",
+  ]);
+  await expect(countedLines(page)).toHaveText([
+    written("Matière9,60 € la fournée, au prix des offres retenues0,80 €"),
+    written("Main d'oeuvre1 h 12 de travail à 20,00 € de l'heure2,00 €"),
+    written("Énergiele prix du kWh manque0,00 €"),
+    written("Part de l'atelier1 h 12 à 9,00 € de l'heure0,90 €"),
+    written("Au moins, par pièce3,70 €"),
+  ]);
+  // The energy, which the setting misses, in the colour of a warning.
+  await expect(countedLines(page).nth(2).locator(".ui-line-swatch")).toHaveAttribute(
+    "data-swatch",
+    "warn",
+  );
+  await keepScreen(page);
+
+  answerTheAppliancesScreen(page);
+  await costCard(page).getByRole("button", { name: "Le saisir : Prix du kWh" }).click();
+  await expect(page).toHaveURL(/\/rentabilite\/appareils$/u);
+});
+
+test("CPT-14.3, G-rc5-2: an offer chosen on the recipe without a price is said in the panel, the line of its component saying manque", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "offer-without-price", {
+    ...THE_FULL_TART,
+    fullCost: fullCostOfTheTartWithAnOfferWithoutAPrice(TART_ID),
+  });
+
+  await expect(lineOf(page, "Citron vert").locator(".ui-row-value")).toHaveText("manque");
+  await expect(costCard(page).locator(".ui-callout")).toContainText(
+    "L'offre choisie n'a pas de prix : le coût ne prend jamais une autre offre à sa place.",
+  );
+  await expect(causesOf(page)).toHaveText(["Citron vertoffre sans prixDonner un prix"]);
+  await expect(countedLines(page).first()).toHaveText(
+    written("Matière connuesans citron vert, 2 offres choisies sur la recette0,77 €"),
+  );
+  await keepScreen(page);
+});
+
+test("CPT-07.6 AC4, CPT-25.17 AC2, CPT-14.3: an incomplete recipe has its line without a price in a warning, which says what it misses", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "incomplete");
+
   const lime = lineOf(page, "Citron vert");
-  await expect(lime.locator(".ui-row-value")).toHaveText("Sans prix");
+  await expect(lime.locator(".ui-row-value")).toHaveText("manque");
   await expect(lime.locator(".ui-row-value")).toHaveAttribute("data-tone", "warn");
   await expect(lime.locator(".ui-row-text > small")).toHaveAttribute("data-tone", "warn");
   await expect(lineOf(page, "Beurre doux").locator(".ui-row-value")).not.toHaveAttribute(
     "data-tone",
   );
-  await expect(costCard(page).getByRole("heading")).toHaveText("Coût matière incomplet");
-  await expect(costCard(page).locator(".ui-figure")).toHaveCount(0);
-  await expect(costCard(page).getByRole("status").first()).toContainText(
-    "au moins 0,77 € par pièce",
-  );
-  await expect(costCard(page)).toContainText("au moins 9,20 € la fournée");
-  const missing = costCard(page).getByRole("list", { name: "Ce qui manque au coût" });
-  await expect(missing.getByRole("listitem")).toHaveText([
-    "Citron vertaucun prixDonner un prix",
-    "Lait entierpoids d'un litre manquant (dans Crème citron)Donner un prix",
-  ]);
-  await keepScreen(page);
-
-  answerTheArticle(page, { article: anArticle().withId(milk.id).named(milk.name).build() });
-  await missing.getByRole("button", { name: "Donner un prix à Lait entier" }).click();
-  await expect(page).toHaveURL(new RegExp(`/achats/articles/${milk.id}$`, "u"));
-  await expect(page.getByRole("textbox", { name: "Nom de l'article" })).toHaveValue("Lait entier");
 });
-
 /** The lime, an article counted in pieces that weighs nothing yet, answered from now on. */
 const LIME_ARTICLE = anArticle()
   .withId(LIME.id)
@@ -1570,46 +1711,62 @@ test("CPT-23.8: a line says what it misses as the core answers it, a price or a 
   const [curd, pastry, meringue] = SHARES_OF_THE_PRICED_TART;
   const cost = aRecipeCost()
     .of(FULL_TART)
-    .withLine(CURD_LINE, "6,15 €", curd)
-    .withLine(PASTRY_LINE, "1,66 €", pastry)
-    .withLine(MERINGUE_LINE, "1,20 €", meringue)
+    .withLine(CURD_LINE, "6,15 €", curd)
+    .withLine(PASTRY_LINE, "1,66 €", pastry)
+    .withLine(MERINGUE_LINE, "1,20 €", meringue)
     .withMissingLine(BUTTER_LINE, "price")
     .withMissingLine(LIME_LINE, "conversion")
-    .sayingTheShares("Crème citron 67 %, Pâte sucrée 18 %, Meringue italienne 13 %")
+    .sayingTheShares("Crème citron 67 %, Pâte sucrée 18 %, Meringue italienne 13 %")
     .incomplete()
     .build();
   answerTheLimeArticle(page);
   await openTheFullTart(page, "line-misses", { ...THE_FULL_TART, cost });
 
-  await expect(lineOf(page, "Beurre doux")).toContainText("Sans prix");
+  await expect(lineOf(page, "Beurre doux")).toContainText("manque");
   await expect(lineOf(page, "Citron vert")).toContainText("Sans conversion");
-  await expect(lineOf(page, "Citron vert")).not.toContainText("Sans prix");
-  // A line without a cost has no part of the bar, whatever it misses.
-  await expect(costBar(page)).toHaveAccessibleName(/Meringue italienne 13\s%$/u);
+  await expect(lineOf(page, "Citron vert")).not.toContainText("manque");
 });
 
-test("CPT-07.6 AC1: the cost per unit follows the yield once the cost is read again", async ({
+/** The full cost of the tart once the core counts a change, its material and its total as given. */
+function fullCostFollowing(material: string, materialBatch: string, total: string) {
+  const cost = fullCostOfTheTart(TART_ID);
+  return {
+    ...cost,
+    amountShown: written(total),
+    costShown: written(total),
+    parts: cost.parts.map((part) =>
+      part.part === "material"
+        ? {
+            ...part,
+            detailShown: written(`${materialBatch} la fournée, au prix des offres retenues`),
+            valueShown: written(material),
+          }
+        : part,
+    ),
+  };
+}
+
+test("CPT-07.6 AC1, CPT-14.3: the cost per unit follows the yield once the cost is read again", async ({
   page,
 }) => {
   await openTheFullTart(page, "cost-follows-yield", THE_PRICED_TART);
   const yieldOf24 = { value: "24", unit: "piece" } as const;
   const changed = { ...PRICED_TART, yieldValue: "24", batchShown: "24 pièces" };
   answerTheChange(page, { yield: yieldOf24, yieldNoun: "pièces" }, changed);
-  const halved = aRecipeCost()
-    .of(PRICED_TART)
-    .perUnit("0,38 €", "par pièce")
-    .totalling("9,20 €")
-    .build();
-  answerTheCost(page, halved);
+  answerTheCost(
+    page,
+    aRecipeCost().of(PRICED_TART).perUnit("0,38 €", "par pièce").totalling("9,20 €").build(),
+  );
+  answerTheFullCost(page, TART_ID, { fullCost: fullCostFollowing("0,38 €", "9,20 €", "1,87 €") });
 
   await yieldChip(page).click();
   await field(page, "Rendement").fill("24");
   await page.getByRole("button", { name: "Enregistrer" }).click();
 
-  await expect(costCard(page).locator(".ui-figure")).toHaveText("0,38 € par pièce");
+  await expect(costFigure(page)).toHaveText(written("1,87 € par pièce"));
 });
 
-test("CPT-07.6 AC2: when a quantity changes, the cost and the bar follow the cost read again", async ({
+test("CPT-07.6 AC2: when a quantity changes, its line follows the cost read again", async ({
   page,
 }) => {
   await openTheFullTart(page, "cost-follows-quantity", THE_PRICED_TART);
@@ -1619,10 +1776,27 @@ test("CPT-07.6 AC2: when a quantity changes, the cost and the bar follow the cos
   await quantityField(page, "Crème citron").fill("300");
   await quantityField(page, "Crème citron").press("Enter");
 
-  await expect(legend(page).first()).toHaveText("Crème citron3,05 €");
-  await expect(costBar(page)).toHaveAccessibleName(
-    /^Part de chaque composant dans le coût matière\s:\sCrème citron 50\s%/u,
-  );
+  await expect(lineOf(page, "Crème citron")).toContainText("3,05 €");
+});
+
+test("CPT-14.3 AC5: when a quantity changes by the Stepper, the four parts and the total follow what the core answers", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "full-cost-follows-quantity", THE_TART_PRICED);
+  await expect(costFigure(page)).toHaveText(written("3,74 € par pièce"));
+  const sent = answerTheNudge(page, CURD_LINE, "up", nudgedTo(CURD_LINE, ["610", "gram", "g"]));
+  answerTheCost(page, costOfThePricedTart(CURD_AT_3_05));
+  answerTheFullCost(page, TART_ID, { fullCost: fullCostFollowing("0,81 €", "9,70 €", "3,75 €") });
+
+  await page.getByRole("button", { name: "Augmenter la quantité de Crème citron" }).click();
+
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(costFigure(page)).toHaveText(written("3,75 € par pièce"));
+  await expect(costLines(page)).toHaveText([
+    written("Matière9,70 € la fournée, au prix des offres retenues0,81 €"),
+    ...PARTS_OF_THE_TART.slice(1),
+    written("Par pièce3,75 €"),
+  ]);
 });
 
 test("CPT-07.6 AC2: a cost read for an earlier change that arrives after the cost of a later one is dropped", async ({
@@ -1644,14 +1818,41 @@ test("CPT-07.6 AC2: a cost read for an earlier change that arrives after the cos
   answerTheCost(page, costOfThePricedTart(CURD_AT_3_05));
   await quantityField(page, "Pâte sucrée").fill("200");
   await quantityField(page, "Pâte sucrée").press("Enter");
-  await expect(legend(page).first()).toHaveText("Crème citron3,05 €");
+  await expect(lineOf(page, "Crème citron")).toContainText("3,05 €");
   earlier.release();
   await earlier.handedBack();
 
-  await expect(legend(page).first()).toHaveText("Crème citron3,05 €");
-  await expect(costCard(page)).toContainText("6,10 € la fournée");
+  await expect(lineOf(page, "Crème citron")).toContainText("3,05 €");
 });
 
+test("CPT-14.3 AC5: a full cost read for an earlier change that arrives after the full cost of a later one is dropped", async ({
+  page,
+}) => {
+  await openTheFullTart(page, "stale-full-cost", THE_PRICED_TART);
+  await expect(costFigure(page)).toHaveText(written("3,74 € par pièce"));
+  answerTheLineChange(page, CURD_LINE, grams("100"));
+  answerTheCost(page, costOfThePricedTart(CURD_AT_1));
+  const earlier = answerCommandOnceReleased(page, {
+    command: "readFullCost",
+    arguments: [TART_ID, "included"],
+    answer: fullCostFollowing("0,34 €", "4,05 €", "3,28 €"),
+  });
+  await quantityField(page, "Crème citron").fill("100");
+  await quantityField(page, "Crème citron").press("Enter");
+  await expect.poll(() => earlier.received.length).toBe(1);
+
+  // The full cost read after the later change is answered by the answer given last.
+  answerTheLineChange(page, PASTRY_LINE, grams("200"));
+  answerTheCost(page, costOfThePricedTart(CURD_AT_3_05));
+  answerTheFullCost(page, TART_ID, { fullCost: fullCostFollowing("0,51 €", "6,10 €", "3,45 €") });
+  await quantityField(page, "Pâte sucrée").fill("200");
+  await quantityField(page, "Pâte sucrée").press("Enter");
+  await expect(costFigure(page)).toHaveText(written("3,45 € par pièce"));
+  earlier.release();
+  await earlier.handedBack();
+
+  await expect(costFigure(page)).toHaveText(written("3,45 € par pièce"));
+});
 // Each nudge as the core answers it, the line written once the nudge is taken.
 const STEPS: readonly (readonly [string, LineQuantity, "Diminuer" | "Augmenter", LineQuantity])[] =
   [
@@ -1892,6 +2093,7 @@ async function openATartOfTheVariants(
     "0,56 €",
     "0,40 €",
   ]).build(),
+  fullCost?: ShownFullCost,
 ): Promise<void> {
   answerCommand(page, {
     command: "listOffersOfArticle",
@@ -1903,7 +2105,12 @@ async function openATartOfTheVariants(
     arguments: [PLAIN_FLOUR.id],
     answer: OFFERS_OF_THE_FLOUR,
   });
-  await openTheFullTart(page, state, { recipe, cost, categories: [TARTS, BASES] });
+  await openTheFullTart(page, state, {
+    recipe,
+    cost,
+    categories: [TARTS, BASES],
+    ...(fullCost === undefined ? {} : { fullCost }),
+  });
 }
 
 /** The line of an ingredient of the tart at a place, from 0. */
@@ -2074,4 +2281,36 @@ test("Recette rc.6: a long recipe, scrolled to its end, never stretches the docu
     return { height: root.scrollHeight, scrolled: root.scrollTop };
   });
   expect(document_).toEqual({ height: page.viewportSize()?.height, scrolled: 0 });
+});
+
+test("CPT-14.3, G-rc5-8: a variant asked on the recipe without an offer is said in the panel, the line of its component saying manque", async ({
+  page,
+}) => {
+  const cost = costOfATartOfTheVariants(
+    TART_OF_THE_LINES,
+    ["6,15 €", "1,66 €", "1,20 €", "0,78 €", "", "0,18 €"],
+    [4],
+  )
+    .missing(DARK_CHOCOLATE_LINE_ARTICLE, "50 %, aucune offre")
+    .incomplete()
+    .build();
+  await openATartOfTheVariants(
+    page,
+    "variant-without-offer",
+    TART_OF_THE_LINES,
+    cost,
+    fullCostOfTheTartWithAVariantWithoutAnOffer(TART_ID),
+  );
+
+  await expect(lines(page).nth(GANACHE).locator(".ui-row-value")).toHaveText("manque");
+  await expect(costCard(page).locator(".ui-callout")).toContainText(
+    "La variante demandée n'a aucune offre : le coût ne prend jamais une autre variante à sa place.",
+  );
+  await expect(causesOf(page)).toHaveText([
+    written("Chocolat noir 50 %aucune offreDonner un prix"),
+  ]);
+  await expect(countedLines(page).first()).toHaveText(
+    written("Matière connuesans chocolat noir, 1 variante demandée sur la recette0,77 €"),
+  );
+  await keepScreen(page);
 });

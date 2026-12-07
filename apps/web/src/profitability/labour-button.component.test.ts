@@ -42,13 +42,19 @@ function fullCostOf(labour: Labour, costShown: string): ShownFullCost {
     recipeId: FIXTURE_RECIPE_ID,
     labour,
     costShown,
+    amountShown: costShown,
     perShown: "par pièce",
     batchShown: "Exemple de fournée",
     yieldShown: "12 pièces",
+    batchSaid: "Exemple de fournée de 12 pièces.",
     isIncomplete: false,
     parts: [],
     sharesShown: "Exemple de parts",
+    totalLabelShown: "Par pièce",
     missing: [],
+    atLeastSaid: null,
+    incompleteSaid: null,
+    causes: [],
   };
 }
 

@@ -46,6 +46,7 @@ import {
   SectionHeader,
   SnowflakeIcon,
   StepRow,
+  Swatch,
   Table,
   Text,
   TextSize,
@@ -454,6 +455,36 @@ export const CONTENT_VIEWS: readonly View[] = [
           <Line label="Énergie" detail="Four, 18 min" detailTone={RowTone.Good} value="0,22 €" />
           <Line label="Beurre doux" before="8,60 €" value="8,90 €" valueTone={RowTone.Warn} />
           <Line label="Coût complet" value="9,20 €" isTotal />
+        </Lines>
+      </div>
+    ),
+  },
+  {
+    // The parts of a full cost, each with the swatch of its colour, labour left out struck through,
+    // and what a cost misses with its button.
+    ...SHOWN,
+    component: "lines",
+    state: "full-cost",
+    render: () => (
+      <div className="content">
+        <Lines>
+          <Line
+            swatch={Swatch.Material}
+            label="Matière"
+            detail="9,60 € la fournée, au prix des offres retenues"
+            value="0,80 €"
+          />
+          <Line
+            swatch={Swatch.Labour}
+            label="Main d'oeuvre"
+            detail="1 h 12 de travail, hors du coût"
+            value="2,00 €"
+            isStruck
+          />
+          <Line swatch={Swatch.Warn} label="Prix du kWh" detail="réglage, non saisi">
+            <Button size={ButtonSize.Small}>Le saisir</Button>
+          </Line>
+          <Line label="Par pièce" value="1,74 €" isTotal />
         </Lines>
       </div>
     ),

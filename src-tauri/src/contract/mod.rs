@@ -76,9 +76,9 @@ pub use costs::{
 pub use error::{DATABASE_MESSAGE, ErrorDto, KEYCHAIN_MESSAGE, PREFERENCE_MESSAGE, sentence_of};
 pub use exports::LastExportShown;
 pub use full_costs::{
-    DrawnShare, FullCostPartKind, Labour, MarginStateShown, ShownChannelOfAProduct, ShownFullCost,
-    ShownFullCostPart, ShownMargin, ShownMissing, ShownRateOfATile, ShownRecipeTile,
-    TileOnAChannel,
+    CauseAction, DrawnShare, FullCostPartKind, Labour, MarginStateShown, ShownCause,
+    ShownChannelOfAProduct, ShownFullCost, ShownFullCostPart, ShownMargin, ShownMissing,
+    ShownRateOfATile, ShownRecipeTile, TileOnAChannel, VenueSettingShown,
 };
 pub use icons::{FoundIcon, FoundIcons};
 pub use journal::{
@@ -127,9 +127,9 @@ pub use sidebar::{
 };
 pub use station_preferences::StationPreferences;
 pub use steps::{
-    ApplianceOfAStep, LinkedStep, NameLinking, ShownCostOfAStep, StepCostOnItsPage,
-    StepCostsOnItsPage, StepOnItsPage, StepsLinked, StepsOnItsPage, TimeOfAStep, TypedStepAddition,
-    TypedStepChange, UnknownApplianceOfAStep,
+    ApplianceOfAStep, LinkedStep, NameLinking, ShownCostOfAStep, ShownTimeOfTheSteps,
+    StepCostOnItsPage, StepCostsOnItsPage, StepOnItsPage, StepsLinked, StepsOnItsPage, TimeOfAStep,
+    TypedStepAddition, TypedStepChange, UnknownApplianceOfAStep,
 };
 pub use suppliers::{
     ListedSupplier, OfferOfSupplier, ShownSupplier, ShownSuppliers, Supplier, SupplierChange,

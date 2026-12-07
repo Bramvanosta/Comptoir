@@ -674,6 +674,13 @@ export type CategoryOffered = {
 };
 
 /**
+ *  What the line of a cause of an incomplete cost leads to: the article to give a price to, in
+ *  Articles; the name a step holds without an appliance, to link in Appareils; the setting of the
+ *  venue to type; or nothing, for a recipe without a working time, whose steps are on its page.
+ */
+export type CauseAction = { kind: "give_price"; articleId: string } | { kind: "link"; name: string } | { kind: "type_setting"; setting: VenueSettingShown } | { kind: "none" };
+
+/**
  *  What changes a channel, as typed: only the fields given change. A name is changed, never
  *  removed; a setting typed blank is emptied. The rates are in percent (`10`, `5,5 %`), the flat
  *  amount in euros excluding tax (`0,15`, `0,15 €`).
@@ -2350,6 +2357,18 @@ export type ShownArticles = {
 };
 
 /**
+ *  A cause of an incomplete full cost as a line of the panel of its recipe says it: what is missing
+ *  (`Purée de framboise`, `« Four à sole », étape 3`, `Prix du kWh`), why (`aucune offre, donc aucun
+ *  prix`, `offre sans prix`, `appareil inconnu`, `réglage de l'établissement, non saisi`), and what
+ *  its button leads to.
+ */
+export type ShownCause = {
+	labelShown: string,
+	detailShown: string,
+	action: CauseAction,
+};
+
+/**
  *  A channel as its settings show it: its name, and each setting written (`10 %`, `0,15 €`,
  *  `35 %`) and as its field holds it (`10`, `0,15`, `35`), `null` until it is typed.
  */
@@ -2448,33 +2467,46 @@ export type ShownFixedCharges = {
 
 /**
  *  The full cost of a recipe as the panel of its page shows it, every value written: the cost for
- *  the reference quantity of its yield (`3,74 €`, `au moins 3,70 €` when incomplete) and that
- *  quantity (`par pièce`, `par kg`), the batch (`44,93 €`) and its yield (`12 pièces`), its four
- *  parts with their shares of the cost stack, said in one text for assistive technology (`Matière
- *  21 %, Main d'oeuvre 53 %, ...`), and what it misses.
+ *  the reference quantity of its yield (`3,74 €`, `au moins 3,70 €` when incomplete), the same
+ *  without `au moins` (`3,70 €`), and that quantity (`par pièce`, `par kg`), the batch (`44,93 €`)
+ *  and its yield (`12 pièces`), said in one sentence (`44,93 € la fournée de 12 pièces, avant les
+ *  coûts de chaque canal.`), its four parts with their shares of the cost stack, said in one text
+ *  for assistive technology (`Matière 21 %, Main d'oeuvre 53 %, ...`), the label of its total
+ *  (`Par pièce`, `Au moins, par pièce`), and what it misses: by its name and why, and as the panel
+ *  says it, the title of its callout (`Au moins 3,70 € par pièce`), its sentence (`Le prix du kWh
+ *  manque : l'énergie de chaque recette n'est pas comptée.`) and each cause, `null` and none when it
+ *  is complete.
  */
 export type ShownFullCost = {
 	recipeId: string,
 	labour: Labour,
 	costShown: string,
+	amountShown: string,
 	perShown: string,
 	batchShown: string,
 	yieldShown: string,
+	batchSaid: string,
 	isIncomplete: boolean,
 	parts: ShownFullCostPart[],
 	sharesShown: string,
+	totalLabelShown: string,
 	missing: ShownMissing[],
+	atLeastSaid: string | null,
+	incompleteSaid: string | null,
+	causes: ShownCause[],
 };
 
 /**
- *  A part of the full cost as the panel of the recipe shows it: its kind, what it is made of
- *  written (`1 h 12 de travail à 20,00 € de l'heure`), its amount for the reference quantity of the
- *  yield (`2,00 €`), whether the total counts it (labour left out is shown struck through), whether
- *  it misses something (a setting of the venue, a price), and its part of the cost stack, `null`
- *  when it is not counted or the total is nothing.
+ *  A part of the full cost as the panel of the recipe shows it: its kind, its label (`Matière`,
+ *  `Matière connue` when it misses an article), what it is made of written (`1 h 12 de travail à
+ *  20,00 € de l'heure`), its amount for the reference quantity of the yield (`2,00 €`), whether the
+ *  total counts it (labour left out is shown struck through), whether it misses something (a
+ *  setting of the venue, a price), and its part of the cost stack, `null` when it is not counted or
+ *  the total is nothing.
  */
 export type ShownFullCostPart = {
 	part: FullCostPartKind,
+	labelShown: string,
 	detailShown: string,
 	valueShown: string,
 	isCounted: boolean,
@@ -2898,6 +2930,18 @@ export type ShownTargetHourlyRate = {
 };
 
 /**
+ *  A total of the times of the steps as "Les temps" of the panel of the recipe shows it: what it
+ *  is the time of (`Travail`, `Four ventilé`, `Repos`), what it costs or why it does not count
+ *  (`13,33 € la fournée`, `0,38 € d'énergie`, `hors du coût`, `non compté`), and the time (`40
+ *  min`).
+ */
+export type ShownTimeOfTheSteps = {
+	labelShown: string,
+	detailShown: string,
+	valueShown: string,
+};
+
+/**
  *  A time zone the venue may choose: its IANA name, which a change sends, and the zone written
  *  (`Europe/Paris, heure de Paris`).
  */
@@ -3055,12 +3099,15 @@ export type StepCostOnItsPage = {
 
 /**
  *  The costs of the steps of a recipe as its page shows them, with labour or without it: each
- *  step in its order, and the heading of the steps (`6, avec 40 min de travail à 13,33 €, 25 min
- *  de Four ventilé à 0,38 € et 2 h de repos`).
+ *  step in its order, the heading of the steps (`6, avec 40 min de travail à 13,33 €, 25 min de
+ *  Four ventilé à 0,38 € et 2 h de repos`), and each total that is not nothing as "Les temps"
+ *  shows it, the working time, each appliance in the order the steps first use it, the time of the
+ *  names without an appliance, then the resting time; none without a time.
  */
 export type StepCostsOnItsPage = {
 	steps: StepCostOnItsPage[],
 	heading: string,
+	times: ShownTimeOfTheSteps[],
 };
 
 /**  What moves a step of a recipe to a position: from 1, the first, to the number of its steps. */
@@ -3345,6 +3392,9 @@ export type VenueChange = {
 	timeZone?: string,
 	subjectToVat?: boolean,
 };
+
+/**  A setting of the venue a cost may miss, which the panel opens to type it. */
+export type VenueSettingShown = "target_hourly_rate" | "production_hours" | "kwh_price";
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

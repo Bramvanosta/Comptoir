@@ -13,14 +13,16 @@ use std::cell::Cell;
 use comptoir_journal::testing::InMemoryFailure;
 use comptoir_journal::testing::at_once;
 use comptoir_kernel::{Amount, Quantity, Ratio, Unit};
-use comptoir_lib::commands::{list_full_costs_inner, list_recipe_tiles_on_channel_inner};
-use comptoir_lib::contract::{Labour, TileOnAChannel};
+use comptoir_lib::commands::{
+    list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
+};
+use comptoir_lib::contract::{CauseAction, Labour, ShownFullCost, TileOnAChannel};
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
 use comptoir_profitability::testing::{
     InMemoryAppliances, InMemoryChannels, InMemoryVenueSettings, a_channel, a_sale, an_appliance,
 };
 use comptoir_profitability::{Appliance, Product};
-use comptoir_purchasing::testing::{a_purchase_price, a_supplier, an_article, an_offer};
+use comptoir_purchasing::testing::{a_purchase_price, a_supplier, a_variant, an_article, an_offer};
 use comptoir_recipes::testing::{a_component, a_recipe, a_step};
 use costs_support::{Counted, Kept};
 use full_costs_support::{StationOfM2, venue_of_the_set};
@@ -229,4 +231,222 @@ fn cpt_14_12_ac5_reads_every_full_cost_and_the_tiles_of_a_channel_in_as_many_rea
     );
     assert_eq!(ten.map(|(_, answered)| answered), [10, 10]);
     assert_eq!(a_hundred.map(|(_, answered)| answered), [100, 100]);
+}
+
+/// Examples of a fictional pastry shop: a lime whose preferred offer is priced and whose other
+/// offer, without a price, the first recipe is pinned on; a dark chocolate whose variant "50 %"
+/// has no offer, which the second recipe asks for; and a third recipe that holds both lines. Each
+/// recipe yields 10 pieces, works ten minutes and bakes 25 minutes in the oven of the venue.
+fn kept_with_an_offer_chosen_and_a_variant_asked() -> Kept {
+    let (lime, chocolate) = (article_id(1), article_id(2));
+    let (preferred, chosen, other_variant) = (
+        example_id(0x3_0001),
+        example_id(0x3_0002),
+        example_id(0x3_0003),
+    );
+    let fifty = example_id(0xa_0001);
+    let seventy = example_id(0xa_0002);
+    let lime_line = || {
+        a_component()
+            .with_id(example_id(0x5_0001).into())
+            .of(lime.into())
+            .measuring(Quantity::of(1, Unit::Piece))
+            .pinned_on(chosen.into())
+            .at(1)
+    };
+    let chocolate_line = |at: i64| {
+        a_component()
+            .with_id(example_id(0x5_0002).into())
+            .of(chocolate.into())
+            .measuring(Quantity::of(120, Unit::Gram))
+            .asking_for(fifty.into())
+            .at(at)
+    };
+    let recipe = |number: u128, name: &str, lines: Vec<_>| {
+        a_recipe()
+            .with_id(recipe_id(number).into())
+            .named(name)
+            .yielding(Quantity::of(10, Unit::Piece), Some("pi\u{E8}ces"))
+            .with(lines)
+            .with_steps([
+                a_step()
+                    .with_id(example_id(0x7_0000 + number * 4 + 1).into())
+                    .at(1)
+                    .saying("Peser.")
+                    .working(10),
+                a_step()
+                    .with_id(example_id(0x7_0000 + number * 4 + 2).into())
+                    .at(2)
+                    .saying("Cuire.")
+                    .using_the_appliance(example_id(0x8_0000).into(), 25),
+            ])
+            .build()
+    };
+    Kept::default()
+        .holding_supplier(
+            a_supplier()
+                .with_id(example_id(SUPPLIER).into())
+                .named("Primeur exemple")
+                .build(),
+        )
+        .holding_article(
+            an_article()
+                .with_id(lime.into())
+                .named("Citron vert exemple")
+                .dosed_in(Unit::Piece)
+                .build(),
+        )
+        .holding_article(
+            an_article()
+                .with_id(chocolate.into())
+                .named("Chocolat noir exemple")
+                .build(),
+        )
+        .holding_offer(
+            an_offer()
+                .with_id(preferred.into())
+                .of_article(lime.into())
+                .from_supplier(example_id(SUPPLIER).into())
+                .packed_by(Quantity::of(1, Unit::Piece))
+                .preferred()
+                .build(),
+        )
+        .holding_purchase_price(
+            a_purchase_price()
+                .with_id(example_id(0x4_0001).into())
+                .of_offer(preferred.into())
+                .dated("2026-11-02")
+                .of(Amount::of_cents(40))
+                .build(),
+        )
+        .holding_offer(
+            an_offer()
+                .with_id(chosen.into())
+                .of_article(lime.into())
+                .from_supplier(example_id(SUPPLIER).into())
+                .packed_by(Quantity::of(1, Unit::Piece))
+                .build(),
+        )
+        .holding_variant(
+            a_variant()
+                .with_id(fifty.into())
+                .of_article(chocolate.into())
+                .named("50 %")
+                .build(),
+        )
+        .holding_variant(
+            a_variant()
+                .with_id(seventy.into())
+                .of_article(chocolate.into())
+                .named("70 %")
+                .build(),
+        )
+        .holding_offer(
+            an_offer()
+                .with_id(other_variant.into())
+                .of_article(chocolate.into())
+                .from_supplier(example_id(SUPPLIER).into())
+                .packed_by(Quantity::of(1, Unit::Kilogram))
+                .of_variant(seventy.into(), true)
+                .preferred()
+                .build(),
+        )
+        .holding_purchase_price(
+            a_purchase_price()
+                .with_id(example_id(0x4_0003).into())
+                .of_offer(other_variant.into())
+                .dated("2026-11-02")
+                .of(Amount::of_cents(1_400))
+                .build(),
+        )
+        .holding_recipe(&recipe(1, "Tartelette exemple", vec![lime_line()]))
+        .holding_recipe(&recipe(2, "Ganache exemple", vec![chocolate_line(1)]))
+        .holding_recipe(&recipe(
+            3,
+            "Entremets exemple",
+            vec![lime_line(), chocolate_line(2)],
+        ))
+}
+
+/// G-rc5-2 and G-rc5-8, closed by CPT-14.3: an offer chosen without a price and a variant asked
+/// without an offer are each a line of the panel, its sentence saying the cost never takes
+/// another in its place; the material says the offers chosen and the variants asked on the recipe.
+#[test]
+fn cpt_14_3_an_offer_chosen_without_a_price_and_a_variant_asked_without_an_offer_are_said_on_the_panel()
+ {
+    let station = StationOfM2::of(
+        kept_with_an_offer_chosen_and_a_variant_asked().on(TODAY),
+        InMemoryVenueSettings {
+            appliances: InMemoryAppliances::holding(&[the_oven()]),
+            ..venue_of_the_set()
+        },
+        TODAY,
+    );
+    let read = |number| {
+        at_once(read_full_cost_inner(
+            &station.ports(),
+            recipe_id(number),
+            Labour::Included,
+        ))
+        .expect("the full cost")
+    };
+    let said = |cost: &ShownFullCost| -> Vec<(String, String)> {
+        cost.causes
+            .iter()
+            .map(|cause| (cause.label_shown.clone(), cause.detail_shown.clone()))
+            .collect()
+    };
+
+    let (tart, ganache, entremets) = (read(1), read(2), read(3));
+
+    assert_eq!(
+        said(&tart),
+        [(
+            "Citron vert exemple".to_string(),
+            "offre sans prix".to_string()
+        )]
+    );
+    assert_eq!(
+        tart.incomplete_said.as_deref(),
+        Some(
+            "L'offre choisie n'a pas de prix : le co\u{FB}t ne prend jamais une autre offre \u{E0} \
+             sa place."
+        )
+    );
+    assert_eq!(
+        tart.parts[0].detail_shown,
+        "sans citron vert exemple, 1 offre choisie sur la recette"
+    );
+    assert_eq!(
+        said(&ganache),
+        [(
+            "Chocolat noir exemple 50 %".to_string(),
+            "aucune offre".to_string()
+        )]
+    );
+    assert_eq!(
+        ganache.incomplete_said.as_deref(),
+        Some(
+            "La variante demand\u{E9}e n'a aucune offre : le co\u{FB}t ne prend jamais une autre \
+             variante \u{E0} sa place."
+        )
+    );
+    assert_eq!(said(&entremets).len(), 2);
+    assert_eq!(
+        entremets.incomplete_said.as_deref(),
+        Some("Deux choses manquent pour un co\u{FB}t complet.")
+    );
+    assert_eq!(
+        entremets.parts[0].detail_shown,
+        "sans citron vert exemple et chocolat noir exemple 50 %, 1 offre choisie et 1 \
+         variante demand\u{E9}e sur la recette"
+    );
+    assert!(matches!(
+        &entremets.causes[0].action,
+        CauseAction::GivePrice { article_id } if *article_id == article_id_of(1)
+    ));
+}
+
+fn article_id_of(number: u128) -> String {
+    article_id(number).to_string()
 }

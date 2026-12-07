@@ -443,7 +443,8 @@ export const catalog = {
       deleted: "Recette supprimée\u202f: {{name}}.",
       notDeleted: "La recette «\u202f{{name}}\u202f» n'a pas été supprimée. {{why}}",
       usedNow: "Elle est utilisée dans {{uses}}.",
-      withoutPrice: "Sans prix",
+      // The cost of a line without a price, as Prune A's row says it (G-rc5-8, CPT-14.3).
+      withoutPrice: "manque",
       withoutConversion: "Sans conversion",
       // What "Sans conversion" opens: the conversions of the article, the weight of a litre of
       // water suggested, to be checked.
@@ -452,21 +453,28 @@ export const catalog = {
         title: "Conversions de {{name}}",
         usualLitre: "1000 pour l'eau, à vérifier",
       },
-      // The material cost beside the components.
+      // The full cost beside the components (CPT-14.3): its figures and its sentences are the
+      // core's; these are its headings and its buttons.
       cost: {
-        title: "Coût matière",
-        batch: "{{amount}} la fournée",
-        bar: "Part de chaque composant dans le coût matière\u202f: {{shares}}",
-        // Beside the title of an incomplete cost.
+        title: "Coût de revient complet",
+        // Beside the title of a cost without labour.
+        withoutLabour: "sans main d'oeuvre",
+        // The title of an incomplete cost, and what follows it.
+        incompleteTitle: "Coût de revient",
         incomplete: "incomplet",
-        incompleteExplanation:
-          "Ce qui suit manque pour un coût matière complet. Le coût par canal attend qu'il le soit.",
+        incompleteWithoutLabour: "incomplet, sans main d'oeuvre",
+        // The parts an incomplete cost already counts.
+        counted: "Ce qui est déjà compté",
         missing: "Ce qui manque au coût",
         // On the line of each article the cost misses, which opens its page.
         givePrice: "Donner un prix",
         givePriceTo: "Donner un prix à {{name}}",
-        // The legend of the bar, the share of each component.
-        legend: "Coût de chaque composant",
+        // On the line of a step whose appliance is a name the venue does not have.
+        link: "Relier",
+        linkName: "Relier {{name}} à un appareil",
+        // On the line of a setting of the venue missing.
+        typeSetting: "Le saisir",
+        typeSettingNamed: "Le saisir : {{name}}",
         // The prices the cost is costed at that grew old, each opening its article.
         oldPrices: "Prix anciens",
         oldPriceThrough: "{{name}}, dans {{through}}",

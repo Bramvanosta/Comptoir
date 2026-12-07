@@ -10,6 +10,7 @@ import { ComponentLines } from "./component-lines.tsx";
 import { createdFromAPhotoIn } from "./created-from-a-photo.ts";
 import type { Category } from "./listed-recipes.ts";
 import { RecipeHeader } from "./recipe-header.tsx";
+import { useFullCost } from "./full-cost.ts";
 import { headOf } from "./recipe-heads.ts";
 import { RecipeInspector } from "./recipe-inspector.tsx";
 import { type Component, PageStatus, type RecipeShown, useRecipePage } from "./recipe-page.ts";
@@ -33,8 +34,9 @@ function useRecipeInTheSidebar({ recipe, cost, categories }: RecipeShown): void 
 
 /**
  * The page of a recipe once shown, Prune A's `Split`: its toolbar; in its content, what the menu
- * says, its components and the field that adds one, then its steps; in its inspector, its material
- * cost and the totals of the times of its steps.
+ * says, its components and the field that adds one, then its steps; in its inspector, its full
+ * cost and the totals of the times of its steps, read again each time the core answers another
+ * material cost or other totals of the steps.
  */
 function ShownRecipe({
   shown,
@@ -61,6 +63,7 @@ function ShownRecipe({
   const { recipe, categories } = shown;
   const [said, setSaid] = useState<string | undefined>(undefined);
   const steps = useRecipeSteps(recipe);
+  const fullCost = useFullCost(recipe.id, JSON.stringify([shown.cost, steps.totals]));
   useRecipeInTheSidebar(shown);
   const oldAfter = useOldPriceDays();
   // The prices the cost is costed at that grew old, said on their lines, in the subtitle of the
@@ -97,9 +100,8 @@ function ShownRecipe({
         </div>
       </Content>
       <RecipeInspector
-        shown={shown}
-        isCostStale={isCostStale}
-        stepTotals={steps.totals}
+        fullCost={fullCost.shown}
+        isCostStale={isCostStale || fullCost.isStale}
         oldPrices={oldPrices}
         oldAfter={oldAfter}
       />
@@ -230,7 +232,7 @@ function CreatedFromAPhoto({ said }: { readonly said: string }): ReactElement | 
 /**
  * The page of a recipe in its two modes, each at its path: in editing (CPT-07.6, CPT-25.17), its
  * name and its yield changed in its toolbar, its components changed on their rows, its steps
- * under them, and its material cost in the inspector, read again after each change; as its technical sheet (CPT-07.7), read and printed, without
+ * under them, and its full cost in the inspector, read again after each change; as its technical sheet (CPT-07.7), read and printed, without
  * a cost. The mode switch of each opens the other; in editing the menu of the recipe sits beside it
  * (CPT-07.12).
  */

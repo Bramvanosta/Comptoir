@@ -207,6 +207,13 @@ function criterionOf(view: View): string {
   if (view.component === "command-palette") {
     return "CPT-25.25 AC1";
   }
+  // The stack of a full cost and the lines of its parts (CPT-14.3).
+  if (
+    view.component === "cost-stack" ||
+    (view.component === "lines" && view.state === "full-cost")
+  ) {
+    return "CPT-14.3 AC1";
+  }
   // The bar of the utilisation of an appliance (CPT-11.6).
   if (view.component === "margin-bar") {
     return "CPT-11.6 AC1";

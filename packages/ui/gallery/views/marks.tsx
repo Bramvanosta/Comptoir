@@ -1,4 +1,5 @@
 import {
+  CostStack,
   Figure,
   FigureSize,
   Kbd,
@@ -6,6 +7,7 @@ import {
   MarginBarTone,
   Rate,
   RateTone,
+  Swatch,
 } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
 import type { View } from "../views.tsx";
@@ -39,6 +41,33 @@ export const MARK_VIEWS: readonly View[] = [
         <MarginBar drawn="48" tone={MarginBarTone.Bad} label="Taux de marque 48 %" />
         <MarginBar drawn="60" tone={MarginBarTone.Signal} label="Utilisation 60 %" />
         <MarginBar drawn="100" tone={MarginBarTone.Signal} label="Utilisation 100 %" />
+      </div>
+    ),
+  },
+  {
+    // The parts of the full cost of the fictional tart, where the core draws them.
+    ...MARK,
+    component: "cost-stack",
+    state: "parts",
+    render: () => (
+      <div className="bars">
+        <CostStack
+          label="Matière 21 %, Main d'oeuvre 53 %, Énergie 1 %, Part de l'atelier 24 %"
+          parts={[
+            { drawnStart: "0", drawnWidth: "21.36", swatch: Swatch.Material },
+            { drawnStart: "21.36", drawnWidth: "53.42", swatch: Swatch.Labour },
+            { drawnStart: "74.78", drawnWidth: "1.18", swatch: Swatch.Energy },
+            { drawnStart: "75.96", drawnWidth: "24.04", swatch: Swatch.Workshop },
+          ]}
+        />
+        <CostStack
+          label="Matière 46 %, Énergie 2 %, Part de l'atelier 52 %"
+          parts={[
+            { drawnStart: "0", drawnWidth: "45.87", swatch: Swatch.Material },
+            { drawnStart: "45.87", drawnWidth: "2.39", swatch: Swatch.Energy },
+            { drawnStart: "48.26", drawnWidth: "51.74", swatch: Swatch.Workshop },
+          ]}
+        />
       </div>
     ),
   },

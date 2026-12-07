@@ -60,6 +60,41 @@
   color: var(--hue-signal);
 }
 
+/* Prune A's `CostStack`: 10 points high, its ends round, each part in its colour. */
+.ui-cost-stack {
+  display: block;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+}
+
+/* The colours of the parts of a full cost, on the stack and on the swatch of a line. */
+[data-swatch="seg-1"] {
+  fill: var(--seg-1);
+  background: var(--seg-1);
+}
+
+[data-swatch="seg-2"] {
+  fill: var(--seg-2);
+  background: var(--seg-2);
+}
+
+[data-swatch="seg-3"] {
+  fill: var(--seg-3);
+  background: var(--seg-3);
+}
+
+[data-swatch="seg-4"] {
+  fill: var(--seg-4);
+  background: var(--seg-4);
+}
+
+[data-swatch="warn"] {
+  fill: var(--warn);
+  background: var(--warn);
+}
+
 /* Prune A's `Figure`: the figure in the display face, its unit muted on the same baseline. */
 .ui-figure {
   display: inline-flex;

@@ -17,9 +17,15 @@ const BUTTER = "Beurre doux 82 %";
 /** The tile of a recipe in the list, by its name. */
 const tileOf = (page: Page, name: string) =>
   page.getByRole("link", { name: new RegExp(`^${name} `, "u") });
-const cost = (page: Page) => page.getByRole("region", { name: "Coût matière" });
-const legendLineOf = (page: Page, name: string) =>
-  cost(page).getByRole("listitem").filter({ hasText: name });
+/** The line of the material in the full cost of the inspector, complete or not (CPT-14.3). */
+const material = (page: Page) =>
+  page
+    .getByRole("region", { name: "Inspecteur de la recette" })
+    .locator(".ui-line")
+    .filter({ hasText: /^Matière/u });
+/** The line of a component of the recipe, by its name. */
+const componentLineOf = (page: Page, name: string) =>
+  page.getByRole("list", { name: "Composants" }).locator("li.ui-row").filter({ hasText: name });
 const prices = (page: Page) => page.getByRole("region", { name: "Prix de l'offre retenue" });
 /** The cell of the price of an article in the table of Articles. */
 const priceCellOf = (page: Page, name: string) =>
@@ -40,9 +46,9 @@ test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred 
 
   await tileOf(page, RECIPE).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(RECIPE);
-  await expect(cost(page).getByText("9,80 € la fournée", { exact: true })).toBeVisible();
-  await expect(cost(page).getByText("0,98 € par pièce", { exact: true })).toBeVisible();
-  await expect(legendLineOf(page, BUTTER).getByText("4,23 €", { exact: true })).toBeVisible();
+  await expect(material(page)).toContainText(/^Matière9,80\s€ la fournée/u);
+  await expect(material(page).locator(".ui-line-value")).toHaveText(/^0,98\s€$/u);
+  await expect(componentLineOf(page, BUTTER).getByText("4,23 €", { exact: true })).toBeVisible();
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-before-price" });
 
   // The line of the butter opens Articles, its row selected and the butter in the inspector.
@@ -80,9 +86,9 @@ test("CPT-08.3 AC2 and AC3, CPT-25.20 AC3: a newer price saved on the preferred 
 
   await tileOf(page, RECIPE).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(RECIPE);
-  await expect(cost(page).getByText("10,70 € la fournée", { exact: true })).toBeVisible();
-  await expect(cost(page).getByText("1,07 € par pièce", { exact: true })).toBeVisible();
-  await expect(legendLineOf(page, BUTTER).getByText("5,13 €", { exact: true })).toBeVisible();
+  await expect(material(page)).toContainText(/^Matière10,70\s€ la fournée/u);
+  await expect(material(page).locator(".ui-line-value")).toHaveText(/^1,07\s€$/u);
+  await expect(componentLineOf(page, BUTTER).getByText("5,13 €", { exact: true })).toBeVisible();
   await checkAndKeepScreen(page, { screen: "recipe-editing", state: "journey-price-changed" });
 
   for (const file of [

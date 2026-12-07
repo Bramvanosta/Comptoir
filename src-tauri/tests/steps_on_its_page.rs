@@ -676,3 +676,52 @@ async fn cpt_11_10_ac2_a_setting_missing_answers_its_cost_missing_and_labour_lef
         ))
     );
 }
+
+/// A total of "Les temps" as the wire carries it.
+fn time_of(label: &str, detail: &str, value: &str) -> Value {
+    json!({ "labelShown": label, "detailShown": as_written(detail), "valueShown": value })
+}
+
+/// CPT-14.3 AC1, AC2: "Les temps" of the tart, the work at its cost for the batch, the oven at its
+/// energy and the rest not counted; with labour left out, the work outside the cost; without the
+/// settings, each says the one it misses; the entremets says its time of an unknown appliance.
+#[tokio::test]
+async fn cpt_14_3_ac1_ac2_the_times_of_the_tart_say_the_work_at_its_cost_the_oven_at_its_energy_and_the_rest_not_counted()
+ {
+    let station = the_example_of_m2();
+    let without = the_example_of_m2_without_its_settings();
+    let tart = "Tartelette citron meringu\u{E9}e";
+
+    let included = costs_of_the_steps_of(&station, tart, Labour::Included).await;
+    let left_out = costs_of_the_steps_of(&station, tart, Labour::LeftOut).await;
+    let missing = costs_of_the_steps_of(&without, tart, Labour::Included).await;
+    let entremets =
+        costs_of_the_steps_of(&station, "Entremets framboise pistache", Labour::Included).await;
+
+    assert_eq!(
+        included["times"],
+        json!([
+            time_of("Travail", "13,33 € la fourn\u{E9}e", "40 min"),
+            time_of("Four ventil\u{E9}", "0,38 € d'\u{E9}nergie", "25 min"),
+            time_of("Repos", "non compt\u{E9}", "2 h"),
+        ])
+    );
+    assert_eq!(
+        left_out["times"][0],
+        time_of("Travail", "hors du co\u{FB}t", "40 min")
+    );
+    assert_eq!(
+        (missing["times"][0].clone(), missing["times"][1].clone()),
+        (
+            time_of("Travail", "le taux horaire cible manque", "40 min"),
+            time_of("Four ventil\u{E9}", "le prix du kWh manque", "25 min"),
+        )
+    );
+    assert_eq!(
+        entremets["times"],
+        json!([
+            time_of("Travail", "10,00 € la fourn\u{E9}e", "30 min"),
+            time_of("Appareil inconnu", "non compt\u{E9}", "35 min"),
+        ])
+    );
+}

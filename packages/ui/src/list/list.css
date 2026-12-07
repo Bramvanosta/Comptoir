@@ -278,6 +278,24 @@
   min-width: 0;
 }
 
+/* The square of the colour of what a line counts, at the height of its label. */
+.ui-line-swatch {
+  flex: none;
+  align-self: flex-start;
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: var(--radius-dot);
+}
+
+/* What the total does not count: its label, its detail and its value struck through, muted. */
+.ui-line[data-struck] > .ui-line-label,
+.ui-line[data-struck] > .ui-line-label > small,
+.ui-line[data-struck] > .ui-line-value {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 .ui-line-label > small {
   display: block;
   margin-top: 1px;

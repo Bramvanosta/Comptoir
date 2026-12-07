@@ -14,8 +14,13 @@ import {
 import { anIngredientProposal, aRecipeProposal } from "../testing/component-proposal-builder.ts";
 import { aListedRecipe, aRatio } from "../testing/listed-recipe-builder.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
+import { fullCostOfTheTart, written } from "../testing/full-costs-of-the-mockup.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
-import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
+import {
+  answerTheFullCost,
+  answerTheRecipePage,
+  type RecipePageHeld,
+} from "../testing/recipe-page-answered.ts";
 import { expect, keepScreen, openScreen, Screen, test } from "../testing/stage.ts";
 
 // Examples, on the fictional tart of the mockup (m1.html, view 3, the field under the components
@@ -202,7 +207,7 @@ const lines = (page: Page) =>
     .locator("li.ui-row:not([data-add], [data-sunken])");
 const addRow = (page: Page) =>
   page.getByRole("button", { name: /^Ajouter un article ou une recette/u });
-const costCard = (page: Page) => page.getByRole("region", { name: "Coût matière" });
+const costCard = (page: Page) => page.getByRole("region", { name: "Coût de revient complet" });
 const quantityOf = (page: Page, name: string) =>
   page.getByRole("textbox", { name: `Quantité de ${name} à ajouter` });
 
@@ -242,6 +247,10 @@ test("CPT-07.11 AC3: a name typed, Enter, a quantity and Enter add the line last
     page,
     aRecipeCost().of(withTheLemon).perUnit("0,79 €", "par pièce").build(),
   );
+  const fullCost = fullCostOfTheTart(TART_ID);
+  answerTheFullCost(page, TART_ID, {
+    fullCost: { ...fullCost, amountShown: written("3,79 €"), costShown: written("3,79 €") },
+  });
   await field(page).press("Enter");
   const quantity = page.getByRole("textbox", { name: "Quantité de Citron jaune à ajouter" });
   await expect(quantity).toBeFocused();
@@ -253,7 +262,7 @@ test("CPT-07.11 AC3: a name typed, Enter, a quantity and Enter add the line last
   await expect(lines(page).last()).toContainText("Citron jaune");
   await expect(field(page)).toHaveValue("");
   await expect(field(page)).toBeFocused();
-  await expect(costCard(page).locator(".ui-figure")).toHaveText("0,79 € par pièce");
+  await expect(costCard(page).locator(".ui-figure")).toHaveText(written("3,79 € par pièce"));
   // The count is the core's, read again with the recipe after the addition.
   await expect(page.getByRole("heading", { name: "Composants 3" })).toBeVisible();
   expect(sent).toHaveLength(1);

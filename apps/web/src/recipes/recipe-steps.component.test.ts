@@ -1,6 +1,11 @@
 import type { Page } from "@playwright/test";
 import { generatePath } from "react-router";
-import type { RecipeOnItsPage, StepOnItsPage, TypedStepChange } from "../api/bindings.ts";
+import type {
+  RecipeOnItsPage,
+  StepCostsOnItsPage,
+  StepOnItsPage,
+  TypedStepChange,
+} from "../api/bindings.ts";
 import { Path } from "../routes/paths.ts";
 import { aCategory } from "../testing/category-builder.ts";
 import {
@@ -11,6 +16,7 @@ import {
   failToReachCommand,
 } from "../testing/command-answers.ts";
 import { aRecipe, aStep } from "../testing/recipe-builder.ts";
+import { written } from "../testing/full-costs-of-the-mockup.ts";
 import { aRecipeCost } from "../testing/recipe-cost-builder.ts";
 import { answerTheRecipePage, type RecipePageHeld } from "../testing/recipe-page-answered.ts";
 import { boxOf } from "../testing/geometry.ts";
@@ -43,6 +49,46 @@ const FILL = aStep(
 );
 const TOTALS = "15 min de travail, 25 min de Four";
 
+// The totals of the times of the steps as "Les temps" of the inspector shows them (CPT-14.3), each
+// with what it costs, read from the costs of the steps, by the totals of the recipe they follow.
+const TIMES_OF: Readonly<Record<string, readonly (readonly [string, string, string])[]>> = {
+  [TOTALS]: [
+    ["Travail", "5,00 € la fournée", "15 min"],
+    ["Four", "0,38 € d'énergie", "25 min"],
+  ],
+  "25 min de travail, 30 min de Four, 2 h de repos": [
+    ["Travail", "8,33 € la fournée", "25 min"],
+    ["Four", "0,45 € d'énergie", "30 min"],
+    ["Repos", "non compté", "2 h"],
+  ],
+  "25 min de Four": [["Four", "0,38 € d'énergie", "25 min"]],
+  "15 min de travail": [["Travail", "5,00 € la fournée", "15 min"]],
+};
+
+/** The costs of the steps that follow the totals given, none for none. */
+function stepCostsFollowing(totals: string | null): StepCostsOnItsPage {
+  return {
+    steps: [],
+    heading: "",
+    times: (totals === null ? [] : (TIMES_OF[totals] ?? [])).map(([label, detail, value]) => ({
+      labelShown: label,
+      detailShown: written(detail),
+      valueShown: value,
+    })),
+  };
+}
+
+/** Answers the costs of the steps of the tart that follow the totals given, from now on. */
+function answerTheTimes(page: Page, totals: string | null): void {
+  for (const labour of ["included", "left_out"] as const) {
+    answerCommand(page, {
+      command: "readStepCosts",
+      arguments: [TART_ID, labour],
+      answer: stepCostsFollowing(totals),
+    });
+  }
+}
+
 const tartWith = (steps: readonly StepOnItsPage[], totals: string | null): RecipeOnItsPage =>
   aRecipe().withId(TART_ID).inCategory(TARTS).withSteps(steps, totals).build();
 
@@ -51,6 +97,7 @@ const THE_TART: RecipePageHeld = {
   recipe: TART,
   cost: aRecipeCost().of(TART).build(),
   categories: [TARTS],
+  stepCosts: stepCostsFollowing(TOTALS),
 };
 
 const PATH_OF_THE_TART = generatePath(Path.Recipe, { id: TART_ID });
@@ -64,9 +111,14 @@ async function openTheTart(page: Page, state: string, held = THE_TART): Promise<
   });
 }
 
-/** Answers the recipe read again after a write of a step with the recipe given, from now on. */
-const answerTheReadAgain = (page: Page, recipe: RecipeOnItsPage) =>
-  answerCommand(page, { command: "readRecipe", arguments: [TART_ID], answer: recipe });
+/**
+ * Answers the recipe read again after a write of a step with the recipe given, and the costs of
+ * its steps that follow its totals, from now on.
+ */
+const answerTheReadAgain = (page: Page, recipe: RecipeOnItsPage) => {
+  answerTheTimes(page, recipe.stepTotals);
+  return answerCommand(page, { command: "readRecipe", arguments: [TART_ID], answer: recipe });
+};
 
 /** Answers the change of a step with the step given, from now on. */
 const answerTheChange = (
@@ -86,8 +138,13 @@ const timesOf = (page: Page, number: string) =>
   // The name of a control collapses the narrow space before the colon into a space.
   page.getByRole("button", { name: new RegExp(`^Temps de l'étape ${number}\\s:`, "u") });
 const stepsHeading = (page: Page) => page.getByRole("heading", { name: /^Étapes/u });
-/** The totals of the times of the steps, in the inspector. */
-const totalsShown = (page: Page) => page.getByRole("region", { name: "Les temps" }).locator("p");
+/** What "Les temps" says without a time, in the inspector. */
+const noTimeShown = (page: Page) => page.getByRole("region", { name: "Les temps" }).locator("p");
+/** The totals of the times of the steps, in the inspector, as they follow the totals given. */
+const expectTheTotals = (page: Page, totals: string) =>
+  expect(page.getByRole("region", { name: "Les temps" }).locator(".ui-line")).toHaveText(
+    (TIMES_OF[totals] ?? []).map(([label, detail, value]) => `${label}${written(detail)}${value}`),
+  );
 const adder = (page: Page) => page.getByRole("textbox", { name: "Ajouter une étape", exact: true });
 const timeField = (page: Page, name: string) => page.getByRole("textbox", { name, exact: true });
 const said = (page: Page) => page.locator(".recipe-steps > [aria-live='polite']");
@@ -98,7 +155,7 @@ test("CPT-07.9: the steps take the full width under the components and the cost,
   await openTheTart(page, "steps");
 
   await expect(stepsHeading(page)).toHaveText("Étapes 3");
-  await expect(totalsShown(page)).toHaveText(TOTALS);
+  await expectTheTotals(page, TOTALS);
   await expect(numbers(page)).toHaveText(["1", "2", "3"]);
   await expect(textOf(page, "1")).toHaveValue(ROLL.text);
   await expect(timesOf(page, "1")).toContainText("Travail 15 min");
@@ -133,11 +190,15 @@ test("CPT-07.9: a recipe without a step says so, and the inspector has no totals
   page,
 }) => {
   const bare = tartWith([], null);
-  await openTheTart(page, "no-step", { ...THE_TART, recipe: bare });
+  await openTheTart(page, "no-step", {
+    ...THE_TART,
+    recipe: bare,
+    stepCosts: stepCostsFollowing(null),
+  });
 
   await expect(stepsHeading(page)).toHaveText("Étapes");
   await expect(page.getByText("Aucune étape pour l'instant.")).toBeVisible();
-  await expect(totalsShown(page)).toHaveText("Aucune étape n'a de temps pour l'instant.");
+  await expect(noTimeShown(page)).toHaveText("Aucune étape n'a de temps pour l'instant.");
 });
 
 test("CPT-07.9 AC1: a step added with its text typed is the last step, and keeps its text once the page is reopened", async ({
@@ -252,7 +313,7 @@ test("CPT-07.9 AC2: a working time, an appliance with its duration and a resting
   await expect(timesOf(page, "3")).toContainText("Travail 10 min");
   await expect(timesOf(page, "3")).toContainText("Four 5 min");
   await expect(timesOf(page, "3")).toContainText("Repos 2 h");
-  await expect(totalsShown(page)).toHaveText(totals);
+  await expectTheTotals(page, totals);
   // The form closes, the focus back on what opened it.
   await expect(timeField(page, "Repos, en minutes")).toHaveCount(0);
   await expect(timesOf(page, "3")).toBeFocused();
@@ -277,7 +338,7 @@ test("CPT-07.9 AC2: the form of the times starts from the times the step has, an
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
 
   await expect(timesOf(page, "1")).toContainText("Ajouter un temps");
-  await expect(totalsShown(page)).toHaveText("25 min de Four");
+  await expectTheTotals(page, "25 min de Four");
 });
 
 test("CPT-07.9 AC2: a time the core refuses is said beside its field, which takes the focus, and the form stays open", async ({
@@ -530,6 +591,7 @@ test("CPT-07.9 AC5, CPT-07.12: a step whose bin is pressed is hidden at once, th
     arguments: [TART_ID, BAKE.id],
     answer: { steps: [ROLL, fillSecond] },
   });
+  answerTheTimes(page, "15 min de travail");
   const read = answerCommandOnceReleased(page, {
     command: "readRecipe",
     arguments: [TART_ID],
@@ -554,7 +616,7 @@ test("CPT-07.9 AC5, CPT-07.12: a step whose bin is pressed is hidden at once, th
   await expect(textOf(page, "2")).toHaveValue(FILL.text);
   await expect(binOf(page, "2")).toBeFocused();
   read.release();
-  await expect(totalsShown(page)).toHaveText("15 min de travail");
+  await expectTheTotals(page, "15 min de travail");
 });
 
 test("CPT-07.9 AC5, CPT-07.12: the last step hidden gives the focus to the bin of the step before it, and the only step to the line that adds one", async ({
@@ -609,7 +671,7 @@ test("CPT-07.9 AC5: when the recipe cannot be read again after a removal, the st
   );
   await expect(numbers(page)).toHaveCount(2);
   // The totals stay the core's last: the page sums nothing.
-  await expect(totalsShown(page)).toHaveText(TOTALS);
+  await expectTheTotals(page, TOTALS);
 });
 
 test("CPT-07.9 AC4, CPT-07.12: a step moved while the one above it waits for its banner goes to the place it takes among the steps shown, sent as its place among every step", async ({

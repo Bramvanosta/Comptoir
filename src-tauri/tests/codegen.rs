@@ -247,7 +247,7 @@ fn cpt_11_10_the_bindings_carry_the_costs_of_the_steps_the_energy_of_an_applianc
         "__TAURI_INVOKE(\"check_appliance_energy\", { check }, options)",
         "__TAURI_INVOKE(\"read_appliances_page\", undefined, options)",
         "export type ApplianceEnergyCheck = {\n\tpower: string,\n\tutilisation: string,\n\ttime: string,\n};",
-        "export type StepCostsOnItsPage = {\n\tsteps: StepCostOnItsPage[],\n\theading: string,\n};",
+        "export type StepCostsOnItsPage = {\n\tsteps: StepCostOnItsPage[],\n\theading: string,\n\ttimes: ShownTimeOfTheSteps[],\n};",
         "export type ProfitabilityInTheSidebar = {\n\tappliancesShown: string,\n};",
     ] {
         assert!(

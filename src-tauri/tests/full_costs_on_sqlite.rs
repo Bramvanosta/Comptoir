@@ -15,12 +15,13 @@ use comptoir_example_data::{FullCostCase, ProductKind, example_data, full_cost_c
 use comptoir_kernel::TimeZone;
 use comptoir_lib::adapters::{ShellTime, SystemClock, UuidV7Generator};
 use comptoir_lib::commands::{
-    list_full_costs_inner, list_recipe_tiles_on_channel_inner, read_full_cost_inner,
-    read_margins_of_product_inner, read_margins_on_channel_inner, remove_target_hourly_rate_inner,
+    create_recipe_inner, list_full_costs_inner, list_recipe_tiles_on_channel_inner,
+    read_full_cost_inner, read_margins_of_product_inner, read_margins_on_channel_inner,
+    remove_kwh_price_inner, remove_target_hourly_rate_inner,
 };
 use comptoir_lib::contract::{
-    ErrorDto, Labour, MarginStateShown, ShownChannelOfAProduct, ShownFullCost, ShownMissing,
-    ShownRecipeTile, TileOnAChannel,
+    CauseAction, ErrorDto, Labour, MarginStateShown, ShownCause, ShownChannelOfAProduct,
+    ShownFullCost, ShownMissing, ShownRecipeTile, TileOnAChannel, VenueSettingShown,
 };
 use comptoir_lib::example_data::load_example_data;
 use comptoir_lib::profitability::{CostsPorts, FullCostsPorts};
@@ -542,4 +543,183 @@ async fn cpt_14_12_ac4_without_labour_the_tart_answers_1_74_a_piece_and_a_venue_
         .await
         .expect("the tart");
     assert_eq!(tart.cost_shown, written("1,74 €"));
+}
+
+#[tokio::test]
+async fn cpt_14_3_ac1_the_tart_says_its_batch_its_parts_and_its_total_as_its_panel_shows_them() {
+    let set = LoadedSet::new().await;
+
+    let tart = set
+        .full_cost(TART, Labour::Included)
+        .await
+        .expect("the tart");
+
+    assert_eq!(tart.amount_shown, written("3,74 €"));
+    assert_eq!(
+        tart.batch_said,
+        written("44,93 € la fournée de 12 pièces, avant les coûts de chaque canal.")
+    );
+    assert_eq!(tart.total_label_shown, "Par pièce");
+    assert_eq!(
+        tart.parts
+            .iter()
+            .map(|part| part.label_shown.as_str())
+            .collect::<Vec<_>>(),
+        ["Matière", "Main d'oeuvre", "Énergie", "Part de l'atelier"]
+    );
+    assert_eq!(tart.at_least_said, None);
+    assert_eq!(tart.incomplete_said, None);
+    assert!(tart.causes.is_empty());
+}
+
+#[tokio::test]
+async fn cpt_14_3_ac3_the_entremets_names_the_puree_to_give_a_price_to_and_the_step_whose_name_to_link()
+ {
+    let set = LoadedSet::new().await;
+
+    let entremets = set
+        .full_cost(ENTREMETS, Labour::Included)
+        .await
+        .expect("the entremets");
+
+    assert_eq!(
+        entremets.at_least_said.as_deref(),
+        Some(written("Au moins 16,65 € par pièce").as_str())
+    );
+    assert_eq!(
+        entremets.incomplete_said.as_deref(),
+        Some("Deux choses manquent pour un coût complet.")
+    );
+    assert_eq!(
+        entremets.causes,
+        vec![
+            ShownCause {
+                label_shown: "Purée de framboise".to_string(),
+                detail_shown: "aucune offre, donc aucun prix".to_string(),
+                action: CauseAction::GivePrice {
+                    article_id: id_of_example("Purée de framboise").to_string(),
+                },
+            },
+            ShownCause {
+                label_shown: "\u{AB}\u{202F}Four à sole\u{202F}\u{BB}, étape 3".to_string(),
+                detail_shown: "appareil inconnu".to_string(),
+                action: CauseAction::Link {
+                    name: "Four à sole".to_string(),
+                },
+            },
+        ]
+    );
+    assert_eq!(entremets.total_label_shown, "Au moins, par pièce");
+    assert_eq!(entremets.parts[0].label_shown, "Matière connue");
+    assert_eq!(entremets.parts[0].detail_shown, "sans purée de framboise");
+    assert_eq!(
+        entremets.parts[2].detail_shown,
+        "sans l'étape 3, dont l'appareil est inconnu"
+    );
+}
+
+#[tokio::test]
+async fn cpt_14_3_ac4_a_venue_without_a_price_of_the_kwh_says_it_to_type_and_what_is_already_counted()
+ {
+    let set = LoadedSet::new().await;
+    let venue = set.venue.ports().await;
+    for price in example_data().kwh_prices {
+        remove_kwh_price_inner(&venue, price.id)
+            .await
+            .expect("the price removed");
+    }
+
+    let tart = set
+        .full_cost(TART, Labour::Included)
+        .await
+        .expect("the tart");
+
+    assert_eq!(
+        tart.at_least_said.as_deref(),
+        Some(written("Au moins 3,70 € par pièce").as_str())
+    );
+    assert_eq!(
+        tart.incomplete_said.as_deref(),
+        Some("Le prix du kWh manque : l'énergie de chaque recette n'est pas comptée.")
+    );
+    assert_eq!(
+        tart.causes,
+        vec![ShownCause {
+            label_shown: "Prix du kWh".to_string(),
+            detail_shown: "réglage de l'établissement, non saisi".to_string(),
+            action: CauseAction::TypeSetting {
+                setting: VenueSettingShown::KwhPrice,
+            },
+        }]
+    );
+    let details: Vec<(&str, &str, &str)> = tart
+        .parts
+        .iter()
+        .map(|part| {
+            (
+                part.label_shown.as_str(),
+                part.detail_shown.as_str(),
+                part.value_shown.as_str(),
+            )
+        })
+        .collect();
+    let lines = [
+        (
+            "Matière",
+            written("9,60 € la fournée, au prix des offres retenues"),
+            written("0,80 €"),
+        ),
+        (
+            "Main d'oeuvre",
+            written("1 h 12 de travail à 20,00 € de l'heure"),
+            written("2,00 €"),
+        ),
+        (
+            "Énergie",
+            "le prix du kWh manque".to_string(),
+            written("0,00 €"),
+        ),
+        (
+            "Part de l'atelier",
+            written("1 h 12 à 9,00 € de l'heure"),
+            written("0,90 €"),
+        ),
+    ];
+    assert_eq!(
+        details,
+        lines
+            .iter()
+            .map(|(label, detail, value)| (*label, detail.as_str(), value.as_str()))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(tart.total_label_shown, "Au moins, par pièce");
+    assert_eq!(tart.amount_shown, written("3,70 €"));
+}
+
+#[tokio::test]
+async fn cpt_14_3_a_recipe_just_created_without_a_component_nor_a_step_has_its_panel() {
+    let set = LoadedSet::new().await;
+    let creation = serde_json::from_value(serde_json::json!({
+        "name": "Sablé exemple",
+        "yield": { "value": "10", "unit": "piece" },
+        "yieldNoun": "pièces",
+    }))
+    .expect("a creation");
+    let id = create_recipe_inner(&set.recipes.ports(), creation)
+        .await
+        .expect("the recipe")
+        .id;
+    let (purchasing, recipes) = (set.purchasing.ports().await, set.recipes.ports());
+    let venue = set.venue.ports().await;
+    let ports = FullCostsPorts::of(CostsPorts::of(&purchasing, &recipes), &venue);
+
+    let id = Uuid::parse_str(&id).expect("an identifier");
+    let shown = read_full_cost_inner(&ports, id, Labour::Included).await;
+
+    let shown = shown.expect("the full cost of a recipe just created");
+    assert_eq!(shown.parts[0].label_shown, "Matière");
+    assert_eq!(
+        shown.parts[0].detail_shown,
+        written("0,00 € la fournée, au prix des offres retenues")
+    );
 }
