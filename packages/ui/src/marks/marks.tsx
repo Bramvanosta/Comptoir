@@ -19,6 +19,48 @@ export function Rate({ tone = RateTone.Plain, children }: RateProps): ReactEleme
   );
 }
 
+/** What a bar says by its colour: a margin above its target, near it, below it, or a share of use. */
+export const MarginBarTone = {
+  Plain: "plain",
+  Good: "good",
+  Warn: "warn",
+  Bad: "bad",
+  Signal: "signal",
+} as const;
+export type MarginBarTone = (typeof MarginBarTone)[keyof typeof MarginBarTone];
+
+export type MarginBarProps = {
+  /** Where the bar is filled to on a bar of 100, as the core draws it, a number of SVG: "62.5". */
+  readonly drawn: string;
+  readonly tone?: MarginBarTone;
+  /** What the bar says to assistive technology, as the core writes its figure: "Utilisation 60 %". */
+  readonly label: string;
+};
+
+/**
+ * Prune A's `MarginBar`: a thin bar filled in its tone to where the core draws it, on a track as
+ * wide as what holds it. Drawn as SVG, whose widths are attributes: the policy of the page refuses
+ * a style.
+ */
+export function MarginBar({
+  drawn,
+  tone = MarginBarTone.Plain,
+  label,
+}: MarginBarProps): ReactElement {
+  return (
+    <svg
+      className="ui-margin-bar"
+      data-tone={tone}
+      role="img"
+      aria-label={label}
+      viewBox="0 0 100 6"
+      preserveAspectRatio="none"
+    >
+      <rect x={0} y={0} width={drawn} height={6} rx={3} ry={3} />
+    </svg>
+  );
+}
+
 /** A figure at the head of a page, or a smaller one in a card. */
 export const FigureSize = { Large: "large", Medium: "medium" } as const;
 export type FigureSize = (typeof FigureSize)[keyof typeof FigureSize];

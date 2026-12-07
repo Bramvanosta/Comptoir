@@ -3,7 +3,10 @@ import {
   type About,
   type Appearance,
   type AppearanceSetting,
-  type OldPriceSetting,
+  type ApplianceChange,
+  type ApplianceCreation,
+  type ApplianceRenaming,
+  type AppliancesOnTheirPage,
   type Article,
   type ArticleChange,
   type ArticleCreation,
@@ -13,10 +16,10 @@ import {
   type AssistantSettings,
   type Categories,
   type Category,
-  type CheckedChargeAmount,
   type CategoryChange,
   type CategoryCreation,
   type CategoryMove,
+  type CheckedChargeAmount,
   type ComponentAddition,
   type ComponentChange,
   type ComponentOnItsPage,
@@ -33,12 +36,15 @@ import {
   type InvalidInput,
   type JournalActors,
   type JournalQuery,
+  type KwhPriceSetting,
   type Labour,
   type LastExportShown,
+  type NameLinking,
   type Offer,
   type OfferAddition,
   type OfferChange,
   type OffersWithTheirUnitPrices,
+  type OldPriceSetting,
   type PhotoGiven,
   type PhotoReading,
   type PreferredOfferChoice,
@@ -62,10 +68,12 @@ import {
   type RecipeUses,
   type ScreenAction,
   type SearchResults,
+  type ShownAppliance,
   type ShownArticles,
   type ShownFixedCharges,
   type ShownFullCost,
   type ShownJournalPage,
+  type ShownKwhPrice,
   type ShownOffers,
   type ShownPurchasePrices,
   type ShownRecipeSheet,
@@ -74,23 +82,24 @@ import {
   type ShownTimeZone,
   type ShownVenue,
   type ShownWorkSettings,
-  type TypedChargeAmount,
   type Sidebar,
   type StationPreferences,
   type StepMove,
   type StepOnItsPage,
+  type StepsLinked,
   type StepsOnItsPage,
   type Supplier,
   type SupplierChange,
   type SupplierCreation,
+  type TypedChargeAmount,
   type TypedQuantity,
   type TypedStepAddition,
   type TypedStepChange,
   type UpdatesShown,
-  type VenueChange,
   type VariantAddition,
   type VariantChange,
   type VariantsCreation,
+  type VenueChange,
 } from "./bindings.ts";
 import type { Answer } from "./sent.ts";
 
@@ -512,6 +521,27 @@ export const desktopApi = {
   /** An amount being typed, read into its amount per month and what its field says; writes nothing. */
   checkFixedChargeAmount: (amount: TypedChargeAmount): Promise<CheckedChargeAmount> =>
     answered(() => commands.checkFixedChargeAmount(amount)),
+  /**
+   * The screen Appareils as the core writes it, today at the venue: its subtitle, the names
+   * without an appliance, the appliances, the price of the kWh and the computation of a step.
+   */
+  readAppliancesPage: (): Promise<AppliancesOnTheirPage> =>
+    answered(() => commands.readAppliancesPage()),
+  /** Creates an appliance, as typed, linking the steps of its name; answers it. */
+  createAppliance: (creation: ApplianceCreation): Promise<ShownAppliance> =>
+    answered(() => commands.createAppliance(creation)),
+  /** Renames an appliance, as typed; answers it. */
+  renameAppliance: (id: string, renaming: ApplianceRenaming): Promise<ShownAppliance> =>
+    answered(() => commands.renameAppliance(id, renaming)),
+  /** Changes the power or the utilisation of an appliance, as typed; answers it. */
+  changeAppliance: (id: string, change: ApplianceChange): Promise<ShownAppliance> =>
+    answered(() => commands.changeAppliance(id, change)),
+  /** Links every step of a name without an appliance to an appliance; answers the steps linked. */
+  linkNameToAppliance: (linking: NameLinking): Promise<StepsLinked> =>
+    answered(() => commands.linkNameToAppliance(linking)),
+  /** Sets the price of the kWh from a day, as typed; answers the price read again. */
+  setKwhPrice: (setting: KwhPriceSetting): Promise<ShownKwhPrice> =>
+    answered(() => commands.setKwhPrice(setting)),
   /** The number of days after which a purchase price is old, 90 before any is set. */
   readOldPriceSetting: (): Promise<OldPriceSetting> =>
     answered(() => commands.readOldPriceSetting()),

@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { ActivityScreen } from "../activity/activity-screen.tsx";
-import { AppliancesScreen, ChannelsScreen } from "../profitability/profitability-entries.tsx";
+import { AppliancesScreen } from "../profitability/appliances-screen.tsx";
+import { ChannelsScreen } from "../profitability/profitability-entries.tsx";
 import { VenueScreen } from "../profitability/venue-screen.tsx";
 import { ArticlesScreen } from "../purchasing/articles-screen.tsx";
 import { SuppliersScreen } from "../purchasing/suppliers-screen.tsx";
@@ -42,11 +43,16 @@ export const APPLICATION_SCREENS: readonly ApplicationScreen[] = [
   { path: Path.Purchasing, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
   { path: Path.Article, area: Area.Purchasing, isSplit: true, element: <ArticlesScreen /> },
   { path: Path.Suppliers, area: Area.Purchasing, isSplit: true, element: <SuppliersScreen /> },
-  // The entries of Rentabilité, Canaux and Appareils until their screens; Établissement lays out
-  // its content, and its inspector with CPT-12.9.
+  // The entries of Rentabilité: Canaux until its screen; Établissement and Appareils, each its
+  // content and its inspector.
   { path: Path.Channels, area: Area.Profitability, element: <ChannelsScreen /> },
   { path: Path.Venue, area: Area.Profitability, isSplit: true, element: <VenueScreen /> },
-  { path: Path.Appliances, area: Area.Profitability, element: <AppliancesScreen /> },
+  {
+    path: Path.Appliances,
+    area: Area.Profitability,
+    isSplit: true,
+    element: <AppliancesScreen />,
+  },
   { path: Path.Activity, area: Area.Activity, element: <ActivityScreen /> },
   // The window Réglages, a window of its own and no frame.
   { path: Path.Settings, isBare: true, element: <SettingsWindow /> },
