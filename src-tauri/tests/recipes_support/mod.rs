@@ -14,7 +14,9 @@ use comptoir_kernel::{IdGenerator, Unit};
 use comptoir_lib::commands::{add_component_inner, create_recipe_inner};
 use comptoir_lib::contract::{ErrorDto, Recipe};
 use comptoir_lib::recipes::RecipesPorts;
-use comptoir_recipes::testing::{InMemoryAppliances, InMemoryIngredients, InMemoryRecipes};
+use comptoir_recipes::testing::{
+    InMemoryAppliances, InMemoryIngredients, InMemoryRecipeSales, InMemoryRecipes,
+};
 use comptoir_recipes::{Article, ArticleType, ReadRecipePorts};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -87,6 +89,8 @@ pub struct InMemory {
     pub unit: InMemoryWriteUnit<InMemoryRecipes>,
     pub ingredients: InMemoryIngredients,
     appliances: InMemoryAppliances,
+    /// Where the recipes are sold, as a test tells it: nowhere until one says so.
+    pub sales: InMemoryRecipeSales,
     ids: Box<dyn IdGenerator>,
     actor: Actor,
 }
@@ -145,6 +149,7 @@ pub type PortsInMemory<'a> = RecipesPorts<
         InMemoryAppliances,
     >,
     InMemoryAppliances,
+    InMemoryRecipeSales,
 >;
 
 impl InMemory {
@@ -168,6 +173,7 @@ impl InMemory {
                 .holding_article(a_box())
                 .holding_article(jam()),
             appliances: InMemoryAppliances::default(),
+            sales: InMemoryRecipeSales::default(),
             ids,
             actor: Actor::Person,
         }
@@ -198,6 +204,7 @@ impl InMemory {
                 appliances: &self.appliances,
             },
             appliances: self.appliances.clone(),
+            sales: &self.sales,
             ids: self.ids.as_ref(),
             actor: &self.actor,
         }

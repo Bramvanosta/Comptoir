@@ -76,8 +76,8 @@ pub(super) fn variant_of(listed: &ListedVariant) -> Variant {
 }
 
 /// The variants of the article that has the identifier as its page shows them, in their order.
-pub(super) async fn shown_variants_of<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub(super) async fn shown_variants_of<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     article_id: Uuid,
 ) -> Result<Vec<ShownVariant>, ErrorDto>
 where
@@ -91,8 +91,8 @@ where
 /// Makes the first two variants of the article that has the identifier: the one its current offers
 /// go into, and a new one without offer, each creation journaled with the actor of the ports.
 /// Answers the article as its page shows it.
-pub async fn create_variants_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn create_variants_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     article_id: Uuid,
     creation: VariantsCreation,
 ) -> Result<ArticleOnItsPage, ErrorDto>
@@ -147,8 +147,8 @@ where
 
 /// Adds a variant without offer to the article that has the identifier, which has variants, its
 /// creation journaled with the actor of the ports. Answers the article as its page shows it.
-pub async fn add_variant_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn add_variant_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     article_id: Uuid,
     addition: VariantAddition,
 ) -> Result<ArticleOnItsPage, ErrorDto>
@@ -198,8 +198,8 @@ where
 /// Renames the variant that has the identifier or changes its weights, the fields the change
 /// gives, each change journaled with the actor of the ports. Answers its article as its page shows
 /// it.
-pub async fn change_variant_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn change_variant_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
     change: VariantChange,
 ) -> Result<ArticleOnItsPage, ErrorDto>
@@ -247,8 +247,8 @@ where
 /// Makes the variant that has the identifier the variant for its article: its preferred offer
 /// becomes the article's, each change journaled with the actor of the ports. Answers its article
 /// as its page shows it.
-pub async fn choose_variant_for_article_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn choose_variant_for_article_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
 ) -> Result<ArticleOnItsPage, ErrorDto>
 where
@@ -277,8 +277,8 @@ where
 
 /// Deletes the variant that has the identifier when it holds no offer and no recipe asks for it,
 /// its deletion journaled with the actor of the ports. Answers its article as its page shows it.
-pub async fn delete_variant_inner<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn delete_variant_inner<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     id: Uuid,
 ) -> Result<ArticleOnItsPage, ErrorDto>
 where

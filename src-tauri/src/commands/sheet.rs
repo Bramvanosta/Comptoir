@@ -51,8 +51,8 @@ impl Printing {
 /// saying whether it can be printed there. An ingredient pinned on an offer says the supplier of
 /// that offer and its brand, range and label, read from Purchasing for the articles of those
 /// ingredients alone; its note stays on the page of the article.
-pub async fn read_shown_recipe_sheet_inner<U, I, R, S, A, P, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn read_shown_recipe_sheet_inner<U, I, R, S, A, C, P, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     offers: &P,
     station_time: &dyn StationTime,
     printing: Printing,

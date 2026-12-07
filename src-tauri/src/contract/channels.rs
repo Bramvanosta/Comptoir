@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
 
+use super::articles::Named;
 use super::reading::present;
 
 /// A channel as its settings show it: its name, and each setting written (`10 %`, `0,15 €`,
@@ -137,4 +138,34 @@ pub struct ShownSale {
     pub vat_rate: Option<String>,
     pub vat_rate_value: Option<String>,
     pub packaging: Vec<ShownPackaging>,
+}
+
+/// The channels a recipe or an article is sold on, or an article packs a product on, as a refusal
+/// to delete it or to change what it is names them: each once, in the order of their names, by
+/// its identifier and its name as it is written, and their names joined as French writes a list
+/// (`« Commande » et « Marché »`), which a page says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelsNamed {
+    pub channels: Vec<Named>,
+    pub channels_shown: String,
+}
+
+impl ChannelsNamed {
+    /// The channels as a refusal names them, given each once in the order of their names, by their
+    /// identifiers and their names.
+    pub fn of<'a>(channels: impl IntoIterator<Item = (String, &'a str)>) -> Self {
+        let named: Vec<Named> = channels
+            .into_iter()
+            .map(|(id, name)| Named {
+                id,
+                name: name.to_string(),
+            })
+            .collect();
+        let names: Vec<&str> = named.iter().map(|channel| channel.name.as_str()).collect();
+        Self {
+            channels_shown: comptoir_kernel::listed_in_french(&names),
+            channels: named,
+        }
+    }
 }

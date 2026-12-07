@@ -27,6 +27,7 @@ use comptoir_lib::purchasing::{
     Purchasing, PurchasingPorts, PurchasingUnit, WhatUsesAnArticle, WhereAnArticleIsUsed,
 };
 use comptoir_lib::recipes::{Recipes, RecipesAndPurchasing};
+use comptoir_lib::sales::SalesOfProfitability;
 use comptoir_lib::venue::{
     MADE_AT_THE_OPENING, StepsNamingAnAppliance, VenueMakingPorts, VenueSettings,
     VenueSettingsPorts, VenueSettingsUnit, venue_made_when_none,
@@ -51,7 +52,7 @@ use comptoir_profitability::{
     change_channel, create_channel, sell_product, set_product_vat_rate,
 };
 use comptoir_purchasing::testing::{
-    InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing, day,
+    InMemoryArticleSales, InMemoryArticleUses, InMemoryArticleUsesReading, InMemoryPurchasing, day,
 };
 use comptoir_purchasing::{
     AddOfferPorts, AddOfferRequest, AddPurchasePricePorts, AddPurchasePriceRequest, OfferDetails,
@@ -107,6 +108,8 @@ pub struct InMemory {
     pub unit: InMemoryWriteUnit<InMemoryPurchasing>,
     pub uses: InMemoryArticleUses,
     uses_reading: InMemoryArticleUsesReading,
+    /// Where the articles are sold and packaging, as a test tells it: nowhere until one says so.
+    pub sales: InMemoryArticleSales,
     ids: ExampleIds,
     /// Today at the example venue, which a test moves with `set`.
     pub station_time: FixedStationTime,
@@ -134,6 +137,7 @@ impl InMemory {
             unit,
             uses,
             uses_reading,
+            sales: InMemoryArticleSales::default(),
             ids: ExampleIds::default(),
             station_time: FixedStationTime::at(time(NOW), 1),
             actor: Actor::Person,
@@ -147,11 +151,13 @@ impl InMemory {
         InMemoryWriteUnit<InMemoryPurchasing>,
         InMemoryArticleUses,
         InMemoryArticleUsesReading,
+        InMemoryArticleSales,
     > {
         PurchasingPorts {
             unit: &self.unit,
             uses: &self.uses,
             uses_reading: &self.uses_reading,
+            sales: &self.sales,
             ids: &self.ids,
             station_time: &self.station_time,
             actor: &self.actor,
@@ -234,7 +240,13 @@ impl OnSqlite {
 
     pub async fn ports(
         &self,
-    ) -> PurchasingPorts<'_, SqliteWriteUnit, WhatUsesAnArticle, WhereAnArticleIsUsed> {
+    ) -> PurchasingPorts<
+        '_,
+        SqliteWriteUnit,
+        WhatUsesAnArticle,
+        WhereAnArticleIsUsed,
+        SalesOfProfitability,
+    > {
         self.purchasing.ports().await
     }
 
@@ -281,8 +293,8 @@ pub fn id_of(text: &str) -> Uuid {
 
 /// An example of an offer of the article by the supplier, in a pack, added by the person at the
 /// station: its identifier.
-pub async fn offer_added<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn offer_added<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     article: &str,
     supplier: &str,
     pack_size: Quantity,
@@ -313,8 +325,8 @@ where
 }
 
 /// An example of a price of the offer from a day, added by the person at the station.
-pub async fn price_added<U, A, R, E>(
-    ports: &PurchasingPorts<'_, U, A, R>,
+pub async fn price_added<U, A, R, C, E>(
+    ports: &PurchasingPorts<'_, U, A, R, C>,
     offer: &str,
     date: &str,
     euros: &str,

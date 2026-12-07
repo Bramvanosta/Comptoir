@@ -32,8 +32,8 @@ fn linked_step(linked: &StepOfARecipe) -> LinkedStep {
 /// Links every step whose name without an appliance is the name given to the appliance, and
 /// answers the appliance by its name with the steps linked. A name that is no name is refused on
 /// `name` with why, an appliance none has on `applianceId`, and nothing is written.
-pub async fn link_name_to_appliance_inner<U, I, R, S, A, E>(
-    ports: &RecipesPorts<'_, U, I, R, S, A>,
+pub async fn link_name_to_appliance_inner<U, I, R, S, A, C, E>(
+    ports: &RecipesPorts<'_, U, I, R, S, A, C>,
     linking: NameLinking,
 ) -> Result<StepsLinked, ErrorDto>
 where

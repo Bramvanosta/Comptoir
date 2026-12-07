@@ -1,6 +1,7 @@
 //! Purchasing composed at the root of the application: its use cases on the stores of SQLite, with
 //! what uses an article (its offers, then the recipes it is a component of, `WhatUsesAnArticle`),
-//! the identifiers, the time at the station and the actor of every write.
+//! then where it is sold and packaging, from the sales of Profitability (`SalesOfProfitability`,
+//! CPT-13.9), the identifiers, the time at the station and the actor of every write.
 //! The operations of Purchasing (`commands`) take its ports, generic over the
 //! write unit, so that their tests run them on the stores in memory as well. The actor is composed,
 //! never given by a command: the application and the journeys' shell compose the person at the
@@ -19,6 +20,8 @@ use comptoir_purchasing::{
 use comptoir_recipes::{NamedRecipe, RecipeRepository};
 use comptoir_sqlite::{Database, SqliteReadUnit, SqliteWriteUnit};
 use uuid::Uuid;
+
+use crate::sales::SalesOfProfitability;
 
 /// The stores of a unit, as the operations of Purchasing write through them.
 pub trait PurchasingStores<E>:
@@ -61,13 +64,15 @@ impl<E, U> PurchasingUnit<E> for U where
 }
 
 /// What the operations of Purchasing go through: the write unit, what uses an
-/// article inside it and where an article is used read outside any unit, what gives an
+/// article inside it and where an article is used read outside any unit, where an article is sold
+/// or packaging, read inside the unit that deletes it or changes it (`sales`), what gives an
 /// identifier, the time at the station, which today is read from, and the actor every write is
 /// journaled with.
-pub struct PurchasingPorts<'a, U, A, R> {
+pub struct PurchasingPorts<'a, U, A, R, C> {
     pub unit: &'a U,
     pub uses: &'a A,
     pub uses_reading: &'a R,
+    pub sales: &'a C,
     pub ids: &'a dyn IdGenerator,
     pub station_time: &'a dyn StationTime,
     pub actor: &'a Actor,
@@ -237,12 +242,19 @@ impl Purchasing {
     /// that the operation reads the venue's zone as it is now.
     pub async fn ports(
         &self,
-    ) -> PurchasingPorts<'_, SqliteWriteUnit, WhatUsesAnArticle, WhereAnArticleIsUsed> {
+    ) -> PurchasingPorts<
+        '_,
+        SqliteWriteUnit,
+        WhatUsesAnArticle,
+        WhereAnArticleIsUsed,
+        SalesOfProfitability,
+    > {
         self.station_time.read_again().await;
         PurchasingPorts {
             unit: &self.unit,
             uses: &self.uses,
             uses_reading: &self.uses_reading,
+            sales: &SalesOfProfitability,
             ids: self.ids.as_ref(),
             station_time: self.station_time.as_ref(),
             actor: &self.actor,
