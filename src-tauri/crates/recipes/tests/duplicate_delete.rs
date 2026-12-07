@@ -81,9 +81,10 @@ fn resting() -> StepId {
     id(0xb3).into()
 }
 
-/// The identifiers a duplication is given: the copy, then its components, then its steps.
-fn copy_ids() -> [Uuid; 7] {
-    [0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7].map(id)
+/// The identifiers a duplication is given: the copy, then its components, then its steps, then
+/// its sales.
+fn copy_ids() -> [Uuid; 10] {
+    [0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9, 0xfa].map(id)
 }
 
 fn copy_id() -> RecipeId {
@@ -233,6 +234,7 @@ impl Given {
     fn duplicate(&self, id: RecipeId) -> Result<Recipe, Refusal<DuplicateRecipeOutcome>> {
         let ports = DuplicateRecipePorts {
             writes: &self.unit,
+            sales: &self.sales,
             ids: &self.ids,
         };
         let request = DuplicateRecipeRequest {
@@ -864,4 +866,131 @@ fn cpt_13_2_ac5_deletes_a_recipe_once_it_is_sold_nowhere_however_others_are_sold
 
     assert_eq!(result, Ok(()));
     assert_eq!(given.kept_whole(tart_id()), None);
+}
+
+// Duplicating a sold recipe (CPT-13.6).
+
+/// The channels Profitability would answer for the tart: Salon de thé, Marché and Commande, in no
+/// order of their names.
+fn the_three_channels() -> [NamedChannel; 3] {
+    let [market, order] = the_market_and_the_order();
+    let salon = NamedChannel {
+        id: ChannelId::from(id(0x0c01)),
+        name: "Salon de thé".to_string(),
+    };
+    [salon, market, order]
+}
+
+/// The entry of a sale of the copy on a channel, as the port in memory journals it.
+fn sale_of_the_copy(sale: Uuid, channel: &NamedChannel) -> (Actor, ObjectChange) {
+    let fields = vec![
+        FieldChange::created("channelId", the_id(channel.id)),
+        FieldChange::created("productKind", json!("recipe")),
+        FieldChange::created("productId", the_id(copy_id())),
+    ];
+    entry("sale", sale, ChangeAction::Created, fields)
+}
+
+#[test]
+fn cpt_13_6_ac1_the_copy_of_the_tart_sold_on_three_channels_is_sold_on_the_three_in_the_unit_of_the_duplication_each_sale_journaled_by_its_actor()
+ {
+    let channels = the_three_channels();
+    let given = Given::sold(InMemoryRecipeSales::default().sold_on(tart_id(), &channels));
+    let sold_nowhere = Given::examples();
+    let [salon, market, order] = &channels;
+
+    let result = given.duplicate(tart_id());
+
+    let copy = sold_nowhere.duplicate(tart_id());
+    assert_eq!(result, copy);
+    let journaled = given.journaled();
+    let (copy_entries, sales) = journaled.split_at(journaled.len() - 3);
+    assert_eq!(copy_entries, sold_nowhere.journaled());
+    assert_eq!(
+        sales,
+        [
+            sale_of_the_copy(id(0xf7), order),
+            sale_of_the_copy(id(0xf8), market),
+            sale_of_the_copy(id(0xf9), salon),
+        ]
+    );
+}
+
+#[test]
+fn cpt_13_6_ac2_ac3_the_copy_is_sold_under_sales_of_its_own_and_the_tart_keeps_its_own() {
+    let channels = the_three_channels();
+    let given = Given::sold(InMemoryRecipeSales::default().sold_on(tart_id(), &channels));
+
+    given.duplicate(tart_id()).expect("the copy");
+
+    let sales: Vec<ObjectChange> = given
+        .journaled()
+        .into_iter()
+        .map(|(_, change)| change)
+        .filter(|change| change.object_kind == "sale")
+        .collect();
+    assert_eq!(sales.len(), 3);
+    for sale in &sales {
+        assert_eq!(
+            sale.fields.last(),
+            Some(&FieldChange::created("productId", the_id(copy_id())))
+        );
+    }
+    assert_eq!(given.kept_whole(tart_id()), Some(tart().build()));
+    assert_eq!(
+        given.delete(tart_id()).map_err(|refusal| refusal.outcome),
+        {
+            let [salon, market, order] = channels;
+            Err(DeleteRecipeOutcome::RecipeSold {
+                channels: vec![order, market, salon],
+            })
+        }
+    );
+}
+
+#[test]
+fn cpt_13_6_ac4_a_recipe_sold_on_no_channel_gives_a_copy_sold_on_none_and_no_sale_is_journaled() {
+    let given = Given::sold(
+        InMemoryRecipeSales::default().sold_on(cream_id(), &the_market_and_the_order()),
+    );
+
+    let result = given.duplicate(tart_id());
+
+    assert!(result.is_ok(), "the copy: {result:?}");
+    let journaled = given.journaled();
+    assert!(
+        journaled
+            .iter()
+            .any(|(_, change)| change.object_kind == "recipe")
+    );
+    assert!(
+        journaled
+            .iter()
+            .all(|(_, change)| change.object_kind != "sale")
+    );
+}
+
+#[test]
+fn cpt_13_6_ac4_a_duplication_whose_copy_of_the_sales_is_refused_keeps_neither_the_copy_nor_any_entry()
+ {
+    let sales = InMemoryRecipeSales::default()
+        .sold_on(tart_id(), &the_three_channels())
+        .refusing_copies("the article \"Boîte exemple\" cannot pack a product on a channel");
+    let given = Given::sold(sales);
+
+    let result = given.duplicate(tart_id());
+
+    assert_eq!(
+        result,
+        Err(refused(
+            DuplicateRecipeOutcome::SalesNotCopied,
+            "the article \"Boîte exemple\" cannot pack a product on a channel",
+        ))
+    );
+    assert_eq!(given.kept_whole(copy_id()), None);
+    assert_eq!(
+        given.names_kept(),
+        names(&["Crème exemple", "Tarte exemple"])
+    );
+    assert_eq!(given.journaled(), []);
 }

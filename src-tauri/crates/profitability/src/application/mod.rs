@@ -2,6 +2,7 @@ pub mod appliance_ports;
 pub mod appliances;
 pub mod channel_ports;
 pub mod channels;
+pub mod copy_sales;
 pub mod fixed_charge_ports;
 pub mod fixed_charges;
 pub mod kwh_price;
