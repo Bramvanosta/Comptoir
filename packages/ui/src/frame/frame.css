@@ -40,6 +40,22 @@
   letter-spacing: var(--font-display-tracking);
 }
 
+/* The name of the venue under the name of the application, which then keeps its room below. */
+.ui-sidebar-name[data-venue] {
+  padding-bottom: 0;
+}
+
+.ui-sidebar-venue {
+  margin: 0;
+  padding: var(--space-2) var(--space-10) var(--space-20);
+  overflow: hidden;
+  color: var(--side-muted);
+  font-size: var(--caption-size);
+  line-height: var(--caption-leading);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .ui-sidebar-entries,
 .ui-sidebar-sub-entries {
   margin: 0;

@@ -17,6 +17,15 @@ export const Path = {
   Suppliers: "/achats/fournisseurs",
   /** Articles with one article selected and in the inspector (CPT-25.20), which its row opens. */
   Article: "/achats/articles/:id",
+  /**
+   * Canaux (CPT-12.6, its screen CPT-13.5), the first entry of Rentabilité: the entry Rentabilité
+   * and its item of Présentation (⌘3) lead there.
+   */
+  Channels: "/rentabilite/canaux",
+  /** Établissement (CPT-12.6, its screen CPT-12.4), the second entry of Rentabilité. */
+  Venue: "/rentabilite/etablissement",
+  /** Appareils (CPT-12.6, its screen CPT-11.6), the third entry of Rentabilité. */
+  Appliances: "/rentabilite/appareils",
   /** The journal of changes (CPT-09.3): the entry Activité leads there. */
   Activity: "/activite",
   /**

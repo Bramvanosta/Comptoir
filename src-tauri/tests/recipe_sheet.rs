@@ -1,6 +1,7 @@
 //! The technical sheet of a recipe (CPT-07.7): what `read_shown_recipe_sheet_inner`, which the
-//! command of the window calls, answers. Examples, on a fictional tart that nests a fictional
-//! dough and holds the example flour and jam; every value is written by the core.
+//! command of the window calls, answers, the name of the venue at its foot (CPT-12.6). Examples,
+//! on a fictional tart that nests a fictional dough and holds the example flour and jam, in a
+//! fictional venue; every value is written by the core.
 
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod recipes_support;
@@ -12,6 +13,7 @@ use comptoir_journal::testing::contract::{example_station, time};
 use comptoir_journal::testing::{FixedClock, IdsInOrder, InMemoryWriteUnit};
 use comptoir_kernel::testing::FixedStationTime;
 use comptoir_lib::commands::{Printing, add_step_inner, read_shown_recipe_sheet_inner};
+use comptoir_profitability::testing::{InMemoryVenue, a_venue};
 use comptoir_purchasing::testing::InMemoryPurchasing;
 use recipes_support::{
     FIRST_CREATED, FLOUR, InMemory, JAM, NOW, TART, arguments, id, id_of, typed, unknown_recipe,
@@ -23,15 +25,29 @@ fn at_the_station() -> FixedStationTime {
     FixedStationTime::at(time(NOW), 1)
 }
 
-/// Purchasing in memory without an offer: no ingredient of these sheets is pinned on one, which
-/// the sheets of the recipes on SQLite show.
-fn no_offer() -> InMemoryWriteUnit<InMemoryPurchasing> {
-    let recorder = ChangeRecorder::new(
+fn recorder() -> ChangeRecorder {
+    ChangeRecorder::new(
         Arc::new(FixedClock::at(time(NOW))),
         Arc::new(IdsInOrder::default()),
         example_station(),
-    );
-    InMemoryWriteUnit::new(InMemoryPurchasing::default(), recorder)
+    )
+}
+
+/// Purchasing in memory without an offer: no ingredient of these sheets is pinned on one, which
+/// the sheets of the recipes on SQLite show.
+fn no_offer() -> InMemoryWriteUnit<InMemoryPurchasing> {
+    InMemoryWriteUnit::new(InMemoryPurchasing::default(), recorder())
+}
+
+/// The venue in memory as the core makes it, without a name.
+fn a_venue_without_a_name() -> InMemoryWriteUnit<InMemoryVenue> {
+    InMemoryWriteUnit::new(InMemoryVenue::holding(a_venue().build()), recorder())
+}
+
+/// The venue in memory, named.
+fn a_venue_named(name: &str) -> InMemoryWriteUnit<InMemoryVenue> {
+    let venue = a_venue().named(name).build();
+    InMemoryWriteUnit::new(InMemoryVenue::holding(venue), recorder())
 }
 
 impl InMemory {
@@ -40,9 +56,20 @@ impl InMemory {
     }
 
     async fn sheet_where(&self, recipe: &str, printing: Printing) -> Result<Value, Value> {
+        self.sheet_in(recipe, printing, &a_venue_without_a_name())
+            .await
+    }
+
+    async fn sheet_in(
+        &self,
+        recipe: &str,
+        printing: Printing,
+        venue: &InMemoryWriteUnit<InMemoryVenue>,
+    ) -> Result<Value, Value> {
         self.call(read_shown_recipe_sheet_inner(
             &self.ports(),
             &no_offer(),
+            venue,
             &at_the_station(),
             printing,
             id_of(recipe),
@@ -130,6 +157,42 @@ async fn cpt_07_7_ac1_the_sheet_lists_the_bases_apart_from_what_to_weigh_with_th
     );
     assert_eq!(sheet["ingredientsShown"], "2 ingrédients");
     assert_eq!(sheet["dayShown"], "2 mars 2026");
+}
+
+#[tokio::test]
+async fn cpt_12_6_ac4_the_foot_of_the_sheet_gives_the_name_of_the_venue_beside_the_day() {
+    let station = InMemory::with_a_tart().await;
+
+    let named = station
+        .sheet_in(
+            &id(TART),
+            Printing::Available,
+            &a_venue_named("Pâtisserie exemple"),
+        )
+        .await
+        .expect("the sheet");
+
+    assert_eq!(named["venueName"], "Pâtisserie exemple");
+    assert_eq!(named["dayShown"], "2 mars 2026");
+}
+
+#[tokio::test]
+async fn cpt_12_6_ac4_a_venue_without_a_name_gives_none_at_the_foot_of_the_sheet() {
+    let station = InMemory::with_a_tart().await;
+
+    let unnamed = station.sheet(&id(TART)).await.expect("the sheet");
+    let before_the_venue = station
+        .sheet_in(
+            &id(TART),
+            Printing::Available,
+            &InMemoryWriteUnit::new(InMemoryVenue::default(), recorder()),
+        )
+        .await
+        .expect("the sheet");
+
+    assert_eq!(unnamed["venueName"], Value::Null);
+    assert_eq!(before_the_venue["venueName"], Value::Null);
+    assert_eq!(unnamed["dayShown"], "2 mars 2026");
 }
 
 #[tokio::test]

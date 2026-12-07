@@ -17,7 +17,9 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { desktopApi } from "../api/desktop-client.ts";
 import { Created, creationAsked } from "../creation/creation-asked.ts";
+import { useAskedListing } from "../listing/asked-listing.ts";
 import { StationPreferencesProvider } from "../profitability/station-preferences.tsx";
 import { CREATES_A_RECIPE } from "../recipes/creates-a-recipe.ts";
 import { PendingRemovalsBanner } from "../removal/pending-removal.tsx";
@@ -56,8 +58,19 @@ function ItemsOfEveryScreen(): null {
   useMenuItem(MenuItem.RecipeFromAPhoto, () => void navigate(Path.RecipeFromAPhoto));
   useMenuItem(MenuItem.Recipes, () => void navigate(Path.Home));
   useMenuItem(MenuItem.Purchasing, () => void navigate(Path.Purchasing));
+  useMenuItem(MenuItem.Profitability, () => void navigate(Path.Channels));
   useMenuItem(MenuItem.Activity, () => void navigate(Path.Activity));
   return null;
+}
+
+/**
+ * The name of the venue, as the read of the sidebar gives it: none until it is read, while the
+ * venue has none, and when the read fails. Read once the frame shows, and again each time the
+ * database changes, so that a name typed on Établissement follows.
+ */
+function useVenueName(): string | undefined {
+  const sidebar = useAskedListing(() => desktopApi.readSidebar());
+  return sidebar.listed?.venueName ?? undefined;
 }
 
 /** Whether a right click on this element keeps WebKit's menu: in a field, to cut, copy or paste. */
@@ -94,8 +107,8 @@ function RouterLink({ href, children, ...link }: SidebarLinkProps): ReactElement
 }
 
 /**
- * The frame of every screen, Prune A's window: the sidebar, with the name of the product and the
- * entries of the areas that have a screen, then the screen in the one `main` of the page, its
+ * The frame of every screen, Prune A's window: the sidebar, with the name of the product, the
+ * venue's under it once it has one, and the entries of the areas that have a screen, then the screen in the one `main` of the page, its
  * toolbar on top, with the layer of what opens over it last. The sidebar comes first in the page,
  * as it does to the eye, so a link before it takes the keyboard straight to the screen. The entry
  * of the area of the screen is current, with the sub-entries its screen gives (the categories of
@@ -115,6 +128,7 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
   const isSplit = children === undefined && isSplitAt(screens, pathname);
   const content = useRef<HTMLElement>(null);
   const ready = useReadyUpdate();
+  const venue = useVenueName();
   const [given, setGiven] = useState<SubEntriesOfAnArea | undefined>(undefined);
   const subEntries = given !== undefined && given.area === current ? given : undefined;
   const entries: readonly SidebarEntry[] = entriesWithAScreen(screens).map((entry) => ({
@@ -145,6 +159,7 @@ export function Shell({ screens, children }: ShellProps): ReactElement {
               <Sidebar
                 label={t("navigation.name")}
                 name={t("productName")}
+                {...(venue === undefined ? {} : { venue })}
                 entries={entries}
                 {...(current === undefined ? {} : { current })}
                 {...(subEntries?.current === undefined

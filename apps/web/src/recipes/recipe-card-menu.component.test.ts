@@ -69,6 +69,7 @@ const SHEET: ShownRecipeSheet = {
   steps: [],
   stepTotals: null,
   dayShown: "30 nov. 2026",
+  venueName: null,
   printAvailable: true,
 };
 

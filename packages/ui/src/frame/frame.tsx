@@ -79,6 +79,8 @@ export type SidebarProps = {
   readonly label: string;
   /** The name of the application, at the top under the traffic lights. */
   readonly name: string;
+  /** The name of the venue, under the name of the application; none until it has one. */
+  readonly venue?: string;
   readonly entries: readonly SidebarEntry[];
   /** The id of the current area: it carries the pill unless one of its sub-entries does. */
   readonly current?: string;
@@ -94,8 +96,8 @@ export type SidebarProps = {
 };
 
 /**
- * Prune A's `Sidebar`: the plum column under the traffic lights, the name of the application, the
- * areas and, under the current one, its sub-entries with their hue and their count; the current
+ * Prune A's `Sidebar`: the plum column under the traffic lights, the name of the application and
+ * the venue's under it, the areas and, under the current one, its sub-entries with their hue and their count; the current
  * entry is a pill and `aria-current`. It navigates only: no action sits among its entries; what
  * the application says at its foot comes under them. The room of the traffic lights and the name
  * are where the window is dragged from.
@@ -103,6 +105,7 @@ export type SidebarProps = {
 export function Sidebar({
   label,
   name,
+  venue,
   entries,
   current,
   currentSubEntry,
@@ -112,9 +115,18 @@ export function Sidebar({
   return (
     <nav className="ui-sidebar" aria-label={label}>
       <div className="ui-sidebar-lights" {...DRAG_REGION} />
-      <p className="ui-sidebar-name" {...DRAG_REGION}>
+      <p
+        className="ui-sidebar-name"
+        data-venue={venue === undefined ? undefined : ""}
+        {...DRAG_REGION}
+      >
         {name}
       </p>
+      {venue === undefined ? null : (
+        <p className="ui-sidebar-venue" {...DRAG_REGION}>
+          {venue}
+        </p>
+      )}
       <ul className="ui-sidebar-entries">
         {entries.map((entry) => {
           const isCurrent = entry.id === current;

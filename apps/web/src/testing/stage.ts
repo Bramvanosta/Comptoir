@@ -11,9 +11,11 @@ import {
 } from "@comptoir/browser-testing";
 import { expect, type Page } from "@playwright/test";
 import { Path } from "../routes/paths.ts";
+import type { Sidebar } from "../api/bindings.ts";
 import {
   answerCommand,
   answerEveryCall,
+  answerEveryCallUnlessAnswered,
   keepTheCommandsForTypedAnswers,
   standInForTheIpc,
 } from "./command-answers.ts";
@@ -63,6 +65,10 @@ export const Screen = {
   RecipeEditing: { name: "recipe-editing", path: Path.Recipe },
   // The technical sheet of one recipe (CPT-07.7), at the path the test gives.
   RecipeSheet: { name: "recipe-sheet", path: Path.RecipeSheet },
+  // The entries of Rentabilité (CPT-12.6), each until its screen.
+  ProfitabilityChannels: { name: "profitability-channels", path: Path.Channels },
+  ProfitabilityVenue: { name: "profitability-venue", path: Path.Venue },
+  ProfitabilityAppliances: { name: "profitability-appliances", path: Path.Appliances },
   ActivityList: { name: "activity-list", path: Path.Activity },
   // The window Réglages (CPT-25.28), each pane under its own name.
   SettingsGeneral: { name: "settings-general", path: Path.Settings, window: SETTINGS_WINDOW },
@@ -112,6 +118,13 @@ export type ShownScreen = {
   readonly withoutScreensOfAreas?: boolean;
 };
 
+/** The sidebar of a venue without a name, where nothing is counted. */
+const NO_NAME_AND_NOTHING_COUNTED: Sidebar = {
+  venueName: null,
+  recipes: { toCompleteShown: "0", categories: [] },
+  purchasing: { articlesShown: "0", suppliersShown: "0" },
+};
+
 // Where the stage is served for the tests of this process is known here alone, so that a test
 // opens a screen through `openScreen` and is checked.
 const { test: testOfTheStage, addressOfThePage } = testOfABuiltPage(VITE_CONFIGURATION);
@@ -134,7 +147,8 @@ const windowsOfShownScreens = new WeakMap<Page, WindowSize>();
  * command it answered nothing to fails, and fails the test, with its name and its arguments; but
  * `enable_menu_items`, which the stage answers to every screen, having no menu bar,
  * `read_update_ready`, answered with no update, `read_old_price_setting`, answered with 90 days,
- * and `read_station_preferences`, answered as a station that never touched them.
+ * `read_station_preferences`, answered as a station that never touched them, and `read_sidebar`,
+ * answered as a venue without a name and nothing to count unless the test answers it.
  */
 export const test = testOfTheStage.extend({
   page: async ({ page }, use) => {
@@ -156,6 +170,9 @@ export const test = testOfTheStage.extend({
       arguments: [],
       answer: { labour: "included", channelId: null },
     });
+    // The frame reads the name of the venue from the sidebar once it shows: a venue without a name,
+    // nothing counted, unless the test answers the sidebar itself, before or after.
+    answerEveryCallUnlessAnswered(page, "read_sidebar", NO_NAME_AND_NOTHING_COUNTED);
     // Runs in the page before its own scripts, as Tauri's own script does in its webview.
     await standInForTheIpc(page);
     await use(page);

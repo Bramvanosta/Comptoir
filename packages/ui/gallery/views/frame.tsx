@@ -18,6 +18,7 @@ import {
   Split,
   Toolbar,
   ToolbarSeparator,
+  TrendingUpIcon,
   Window,
 } from "../../src/index.ts";
 import { Interaction } from "../view.ts";
@@ -76,9 +77,55 @@ const aWindow = (currentSubEntry?: string) => () => (
   </div>
 );
 
+// The areas of the mockup of Établissement: Rentabilité open on its entries.
+const OF_THE_VENUE: readonly SidebarEntry[] = [
+  { id: "recipes", label: "Recettes", href: "#recettes", icon: BookOpenIcon },
+  { id: "purchasing", label: "Achats", href: "#achats", icon: ShoppingBasketIcon },
+  {
+    id: "profitability",
+    label: "Rentabilité",
+    href: "#canaux",
+    icon: TrendingUpIcon,
+    subEntries: [
+      { id: "channels", label: "Canaux", href: "#canaux", count: "4" },
+      { id: "venue", label: "Établissement", href: "#etablissement" },
+      { id: "appliances", label: "Appareils", href: "#appareils", count: "4" },
+    ],
+  },
+  { id: "activity", label: "Activité", href: "#activite", icon: HistoryIcon },
+];
+
 export const FRAME_VIEWS: readonly View[] = [
   { ...FRAME, state: "window", render: aWindow() },
   { ...FRAME, state: "sub-entry", render: aWindow("tarts") },
+  {
+    ...FRAME,
+    state: "venue",
+    holdsNoControl: true,
+    render: () => (
+      <div className="frame">
+        <Window>
+          <Sidebar
+            label="Navigation"
+            name="Comptoir"
+            venue="Pâtisserie exemple"
+            entries={OF_THE_VENUE}
+            current="profitability"
+            currentSubEntry="venue"
+          />
+          <Main isLandmark={false}>
+            <Toolbar
+              title="Établissement"
+              subtitle="Ce que coûtent une heure de travail et une heure d'atelier"
+            />
+            <Content>
+              <p className="frame-text">Le contenu de l'écran, sur la ligne du titre.</p>
+            </Content>
+          </Main>
+        </Window>
+      </div>
+    ),
+  },
   {
     ...FRAME,
     state: "history",

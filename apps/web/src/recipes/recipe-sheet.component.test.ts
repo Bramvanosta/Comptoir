@@ -125,6 +125,7 @@ const TART: ShownRecipeSheet = {
   ],
   stepTotals: TOTALS,
   dayShown: "30 nov. 2026",
+  venueName: null,
   printAvailable: true,
 };
 
@@ -152,6 +153,7 @@ const DOUGH: ShownRecipeSheet = {
   steps: [],
   stepTotals: null,
   dayShown: "30 nov. 2026",
+  venueName: null,
   printAvailable: true,
 };
 
@@ -173,6 +175,7 @@ function answerTheSheet(page: Page, sheet: ShownRecipeSheet): void {
     command: "readSidebar",
     arguments: [],
     answer: {
+      venueName: null,
       recipes: {
         toCompleteShown: "0",
         categories: [
