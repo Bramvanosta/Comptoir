@@ -854,9 +854,14 @@ export type DifferenceWay = "less" | "more" | "same";
 /**  What a quantity measures: a mass, a volume or pieces. */
 export type Dimension = "mass" | "volume" | "piece";
 
-/**  The appliance of a step of the draft and its time in whole minutes, and written (`45 min`). */
+/**
+ *  The appliance of a step of the draft and its time in whole minutes, and written (`45 min`): an
+ *  appliance of the venue, by its identifier and its name as it is written now, or a name the venue
+ *  does not have, alone (`applianceId` `null`), which the screen marks "aucun appareil de ce nom".
+ */
 export type DraftAppliance = {
 	name: string,
+	applianceId: string | null,
 	minutes: number,
 	timeShown: string,
 };
@@ -930,13 +935,16 @@ export type DraftLineKept = { kind: "article"; id: string } | { kind: "recipe"; 
 
 /**
  *  A step of the draft: its text as the reading proposes it, and what was written as the screen
- *  quotes it (`Lu « pétrir 5 min + sel »`), `null` when the two are one; its time of work and its
- *  time of rest in whole minutes, each `null` when the sheet writes none, never guessed, and
+ *  quotes it (`Lu « pétrir 5 min + sel »`), `null` when the two are one; what the screen says under
+ *  it, what was written then the appliance of the venue the reading named (`Lu « pétrir 5 min +
+ *  sel », au batteur mélangeur de l'établissement`), `null` when neither is; its time of work and
+ *  its time of rest in whole minutes, each `null` when the sheet writes none, never guessed, and
  *  written (`10 min`); and its appliance.
  */
 export type DraftStep = {
 	text: string,
 	textReadShown: string | null,
+	readShown: string | null,
 	workingMinutes: number | null,
 	workingShown: string | null,
 	restingMinutes: number | null,
@@ -946,12 +954,15 @@ export type DraftStep = {
 
 /**
  *  A step of a draft as the person kept it: its text and its times typed, whole minutes, blank or
- *  left out when the step has none.
+ *  left out when the step has none. Its appliance is a name (`appliance`), which uses the appliance
+ *  of the venue it matches or stays a name without an appliance, or an appliance of the venue by
+ *  its identifier (`applianceId`), never both.
  */
 export type DraftStepCreation = {
 	text: string,
 	workingTime?: string,
 	appliance?: string,
+	applianceId?: string,
 	applianceTime?: string,
 	restingTime?: string,
 };

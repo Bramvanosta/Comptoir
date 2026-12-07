@@ -132,8 +132,8 @@ pub use domain::recipe::{
     YieldDescription, icon_suggested_for_a_recipe, judged_recipe_name,
 };
 pub use domain::recipe_draft::{
-    CategoryNamed, DraftCategory, DraftContent, DraftLine, DraftStep, DraftYield, Known,
-    RecipeDraft, RecipeNamed, ReviewReason, draft_of,
+    CategoryNamed, DraftAppliance, DraftCategory, DraftContent, DraftLine, DraftStep, DraftYield,
+    Known, RecipeDraft, RecipeNamed, ReviewReason, draft_of,
 };
 pub use domain::recipe_yield::{MAXIMUM_YIELD_NOUN_LENGTH, Yield, YieldOutcome};
 pub use domain::sheet_as_read::{

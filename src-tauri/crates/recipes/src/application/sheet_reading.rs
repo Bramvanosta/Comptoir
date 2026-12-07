@@ -3,12 +3,14 @@ use std::future::Future;
 use crate::domain::sheet_as_read::{PhotoShows, SheetAsRead};
 
 /// The names the reading is given, so that it proposes a name as the station knows it: the
-/// articles and the recipes a line may name, and the categories a recipe may be put in.
+/// articles and the recipes a line may name, the categories a recipe may be put in, and the
+/// appliances of the venue a step may run on, their names alone, never their power nor their use.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct NamesKnown {
     pub articles: Vec<String>,
     pub recipes: Vec<String>,
     pub categories: Vec<String>,
+    pub appliances: Vec<String>,
 }
 
 /// Why a sheet was not read.

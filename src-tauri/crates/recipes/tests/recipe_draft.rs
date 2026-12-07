@@ -6,10 +6,10 @@
 
 use comptoir_kernel::{Quantity, Ratio, Unit};
 use comptoir_recipes::{
-    ApplianceAsRead, Article, ArticleId, ArticleType, CategoryColour, CategoryId, CategoryNamed,
-    DraftCategory, DraftContent, DraftStep, Known, LineAsRead, PhotoShows, ReadAndProposed,
-    RecipeDraft, RecipeId, RecipeNamed, ReviewReason, SheetAsRead, StepAsRead, TimeAsRead,
-    draft_of, look_of_a_new_category,
+    Appliance, ApplianceAsRead, ApplianceId, Article, ArticleId, ArticleType, CategoryColour,
+    CategoryId, CategoryNamed, DraftAppliance, DraftCategory, DraftContent, DraftStep, Known,
+    LineAsRead, PhotoShows, ReadAndProposed, RecipeDraft, RecipeId, RecipeNamed, ReviewReason,
+    SheetAsRead, StepAsRead, TimeAsRead, draft_of, look_of_a_new_category,
 };
 use uuid::Uuid;
 
@@ -112,6 +112,7 @@ fn drafted(
             articles,
             recipes,
             categories,
+            appliances: &[],
         },
     )
 }
@@ -281,7 +282,11 @@ fn ac4_the_yield_and_the_times_of_the_steps_are_read_by_the_core() {
         text_written: None,
         working_time: working,
         resting_time: None,
-        appliance: appliance.map(|(name, minutes)| (name.to_string(), minutes)),
+        appliance: appliance.map(|(name, minutes)| DraftAppliance {
+            name: name.to_string(),
+            appliance_id: None,
+            minutes,
+        }),
     };
     assert_eq!(
         draft.steps,
@@ -473,6 +478,11 @@ fn recette_rc5_entry_10_a_name_proposed_unknown_but_written_as_a_known_one_is_th
 /// The times of a step of the draft: working, resting, and the appliance with its time.
 type StepTimes = (Option<i64>, Option<i64>, Option<(String, i64)>);
 
+/// The name and the time of the appliance of a step of the draft.
+fn name_and_time(appliance: Option<&DraftAppliance>) -> Option<(String, i64)> {
+    appliance.map(|appliance| (appliance.name.clone(), appliance.minutes))
+}
+
 /// The steps of the fictional brioche as the reading sorts their times.
 fn steps_of_the_brioche() -> Vec<StepAsRead> {
     vec![
@@ -539,7 +549,13 @@ fn recette_rc5_entries_11_12_and_19_the_times_sorted_by_the_reading_are_kept_a_r
     let times: Vec<StepTimes> = draft
         .steps
         .iter()
-        .map(|step| (step.working_time, step.resting_time, step.appliance.clone()))
+        .map(|step| {
+            (
+                step.working_time,
+                step.resting_time,
+                name_and_time(step.appliance.as_ref()),
+            )
+        })
         .collect();
     assert_eq!(
         times,
@@ -650,4 +666,128 @@ fn recette_rc5_entry_16_a_new_category_takes_the_icon_and_the_hue_the_lexicon_gi
 
     let (icon, colour) = look_of_a_new_category("Zzz exemple");
     assert_eq!((icon.name(), colour), ("tartelette", CategoryColour::Gold));
+}
+
+/// An appliance of the venue as a step reads it, an example.
+fn appliance(number: u128, name: &str) -> Appliance {
+    Appliance {
+        id: ApplianceId::from(Uuid::from_u128(number)),
+        name: comptoir_kernel::Name::parse(name, "an appliance").expect("a name"),
+    }
+}
+
+/// The appliances of the venue of CPT-11.11: "Four ventilé" and "Batteur mélangeur".
+fn appliances_of_the_venue() -> Vec<Appliance> {
+    vec![
+        appliance(40, "Four ventilé"),
+        appliance(41, "Batteur mélangeur"),
+    ]
+}
+
+/// A step of the brioche whose appliance is read under the name given, for the time given.
+fn step_on(text: &str, name: &str, written: &str, minutes: i64) -> StepAsRead {
+    StepAsRead {
+        appliance: Some(ApplianceAsRead {
+            name: name.to_string(),
+            time: time(written, minutes).expect("a time"),
+        }),
+        ..step(text)
+    }
+}
+
+/// The draft of the sheet on the appliances given, nothing else known.
+fn drafted_on(sheet: &SheetAsRead, appliances: &[Appliance]) -> RecipeDraft {
+    draft_of(
+        sheet,
+        &Known {
+            articles: &[],
+            recipes: &[],
+            categories: &[],
+            appliances,
+        },
+    )
+}
+
+#[test]
+fn cpt_11_11_ac1_an_appliance_read_without_its_accents_nor_its_capitals_is_the_venues_by_its_current_name()
+ {
+    let venue = appliances_of_the_venue();
+    let draft = drafted_on(
+        &brioche(
+            ReadAndProposed::as_written("Brioche"),
+            None,
+            vec![step_on(
+                "Pétrir 5 min, puis ajouter le sel.",
+                "batteur melangeur",
+                "5 min",
+                5,
+            )],
+        ),
+        &venue,
+    );
+
+    assert_eq!(
+        draft.steps[0].appliance,
+        Some(DraftAppliance {
+            name: "Batteur mélangeur".to_string(),
+            appliance_id: Some(ApplianceId::from(Uuid::from_u128(41))),
+            minutes: 5,
+        })
+    );
+}
+
+#[test]
+fn cpt_11_11_ac2_a_name_the_venue_does_not_have_is_kept_alone_with_its_capital() {
+    let venue = appliances_of_the_venue();
+    let draft = drafted_on(
+        &brioche(
+            ReadAndProposed::as_written("Brioche"),
+            None,
+            vec![step_on(
+                "Cuire 20 min à 180 °C.",
+                "four à sole",
+                "20 min",
+                20,
+            )],
+        ),
+        &venue,
+    );
+
+    assert_eq!(
+        draft.steps[0].appliance,
+        Some(DraftAppliance {
+            name: "Four à sole".to_string(),
+            appliance_id: None,
+            minutes: 20,
+        })
+    );
+}
+
+#[test]
+fn cpt_11_11_ac4_without_an_appliance_of_the_venue_every_name_read_is_kept_alone() {
+    let draft = drafted_on(
+        &brioche(
+            ReadAndProposed::as_written("Brioche"),
+            None,
+            vec![
+                step_on("Pétrir 5 min.", "Batteur mélangeur", "5 min", 5),
+                step_on("Cuire 20 min.", "Four ventilé", "20 min", 20),
+            ],
+        ),
+        &[],
+    );
+
+    let read: Vec<(String, Option<ApplianceId>)> = draft
+        .steps
+        .iter()
+        .filter_map(|step| step.appliance.as_ref())
+        .map(|appliance| (appliance.name.clone(), appliance.appliance_id))
+        .collect();
+    assert_eq!(
+        read,
+        vec![
+            ("Batteur mélangeur".to_string(), None),
+            ("Four ventilé".to_string(), None),
+        ]
+    );
 }

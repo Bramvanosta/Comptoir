@@ -61,6 +61,7 @@ async fn ac4_the_fictional_sheet_is_read_with_its_name_its_lines_and_its_steps()
         articles: vec!["Farine T55".to_string(), "Sucre semoule".to_string()],
         recipes: Vec::new(),
         categories: vec!["Biscuits".to_string()],
+        appliances: vec!["Four ventilé".to_string(), "Batteur mélangeur".to_string()],
     };
 
     let sheet = read_recipe_sheet(&reading, prepared.jpeg(), &names)

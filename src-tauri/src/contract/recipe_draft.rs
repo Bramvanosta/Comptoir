@@ -90,24 +90,30 @@ pub struct DraftYield {
     pub noun: Option<String>,
 }
 
-/// The appliance of a step of the draft and its time in whole minutes, and written (`45 min`).
+/// The appliance of a step of the draft and its time in whole minutes, and written (`45 min`): an
+/// appliance of the venue, by its identifier and its name as it is written now, or a name the venue
+/// does not have, alone (`applianceId` `null`), which the screen marks "aucun appareil de ce nom".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DraftAppliance {
     pub name: String,
+    pub appliance_id: Option<String>,
     pub minutes: u32,
     pub time_shown: String,
 }
 
 /// A step of the draft: its text as the reading proposes it, and what was written as the screen
-/// quotes it (`Lu « pétrir 5 min + sel »`), `null` when the two are one; its time of work and its
-/// time of rest in whole minutes, each `null` when the sheet writes none, never guessed, and
+/// quotes it (`Lu « pétrir 5 min + sel »`), `null` when the two are one; what the screen says under
+/// it, what was written then the appliance of the venue the reading named (`Lu « pétrir 5 min +
+/// sel », au batteur mélangeur de l'établissement`), `null` when neither is; its time of work and
+/// its time of rest in whole minutes, each `null` when the sheet writes none, never guessed, and
 /// written (`10 min`); and its appliance.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DraftStep {
     pub text: String,
     pub text_read_shown: Option<String>,
+    pub read_shown: Option<String>,
     pub working_minutes: Option<u32>,
     pub working_shown: Option<String>,
     pub resting_minutes: Option<u32>,
@@ -168,7 +174,9 @@ pub struct DraftLineCreation {
 }
 
 /// A step of a draft as the person kept it: its text and its times typed, whole minutes, blank or
-/// left out when the step has none.
+/// left out when the step has none. Its appliance is a name (`appliance`), which uses the appliance
+/// of the venue it matches or stays a name without an appliance, or an appliance of the venue by
+/// its identifier (`applianceId`), never both.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DraftStepCreation {
@@ -179,6 +187,9 @@ pub struct DraftStepCreation {
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub appliance: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    #[specta(type = Uuid, optional)]
+    pub appliance_id: Option<Uuid>,
     #[serde(default, deserialize_with = "present")]
     #[specta(type = String, optional)]
     pub appliance_time: Option<String>,

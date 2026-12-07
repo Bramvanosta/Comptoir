@@ -7,8 +7,10 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use comptoir_journal::{Actor, Entries, Outcome, WriteUnit};
-use comptoir_kernel::{Duration, IdGenerator, Refusal, shown_count, shown_duration};
-use comptoir_profitability::ApplianceRepository;
+use comptoir_kernel::{
+    Duration, IdGenerator, Refusal, in_french_order, shown_count, shown_duration,
+};
+use comptoir_profitability::{ApplianceReading, ApplianceRepository};
 use comptoir_purchasing::{
     self as purchasing, ArticleAddition, ArticleDescription, ArticleReading, ArticleRepository,
     create_article_in_a_unit, list_articles,
@@ -38,16 +40,18 @@ use crate::contract::{
     RecipeCreatedFromDraft, RecipeDraft, sentence_of,
 };
 use crate::profitability::CostsPorts;
-use crate::recipes::{AppliancesOfProfitability, as_recipes_read_it};
+use crate::recipes::{AppliancesOfProfitability, as_a_step_reads_it, as_recipes_read_it};
 
 /// What a draft is matched to: the articles of the station that are not packaging, as Recipes
-/// reads them, its recipes and its categories by their names; beside them, what the screen draws
-/// on the line of each, which is not sent for the reading.
+/// reads them, its recipes and its categories by their names, and the appliances of the venue as a
+/// step reads them; beside them, what the screen draws on the line of each, which is not sent for
+/// the reading.
 #[derive(Debug, Clone, Default)]
 pub struct KnownToADraft {
     pub articles: Vec<recipes::Article>,
     pub recipes: Vec<RecipeNamed>,
     pub categories: Vec<CategoryNamed>,
+    pub appliances: Vec<recipes::Appliance>,
     pub looks: HashMap<Uuid, DraftLook>,
 }
 
@@ -60,7 +64,8 @@ pub struct DraftLook {
 }
 
 impl KnownToADraft {
-    /// The names the reading is told of, so that it writes them as the station does.
+    /// The names the reading is told of, so that it writes them as the station does: of the
+    /// appliances, their names alone.
     pub fn names(&self) -> NamesKnown {
         NamesKnown {
             articles: self
@@ -78,6 +83,11 @@ impl KnownToADraft {
                 .iter()
                 .map(|category| category.name.clone())
                 .collect(),
+            appliances: self
+                .appliances
+                .iter()
+                .map(|appliance| appliance.name.value().to_string())
+                .collect(),
         }
     }
 
@@ -87,18 +97,21 @@ impl KnownToADraft {
             articles: &self.articles,
             recipes: &self.recipes,
             categories: &self.categories,
+            appliances: &self.appliances,
         }
     }
 }
 
-/// The articles, the recipes and the categories a draft is matched to: three reads whatever their
-/// number, not one transaction.
+/// The articles, the recipes, the categories and the appliances a draft is matched to: four reads
+/// whatever their number, not one transaction. The appliances in the order of their names, as the
+/// reading is told them.
 pub async fn known_to_a_draft<P, R, I, V, E>(
     ports: &CostsPorts<'_, P, R, I, V>,
 ) -> Result<KnownToADraft, ErrorDto>
 where
     P: ArticleReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
+    V: ApplianceReading<Error = E>,
     E: Display,
 {
     let read_articles = list_articles(ports.purchasing)
@@ -116,6 +129,15 @@ where
             name: category.name().value().to_string(),
         })
         .collect();
+    let mut appliances: Vec<recipes::Appliance> = ports
+        .appliances
+        .list_appliances()
+        .await
+        .map_err(ErrorDto::database)?
+        .iter()
+        .map(as_a_step_reads_it)
+        .collect();
+    appliances.sort_by(|one, other| in_french_order(one.name.value(), other.name.value()).into());
     let articles: Vec<&purchasing::Article> = read_articles
         .iter()
         .filter(|article| article.article_type() != purchasing::ArticleType::Packaging)
@@ -148,6 +170,7 @@ where
         articles: articles.into_iter().map(as_recipes_read_it).collect(),
         recipes,
         categories,
+        appliances,
         looks,
     })
 }
@@ -158,7 +181,8 @@ pub fn draft_shown(sheet: &SheetAsRead, known: &KnownToADraft) -> RecipeDraft {
 }
 
 /// The draft of the sheet, its names matched to the articles of the station that are not packaging,
-/// to its recipes and to its categories. Three reads whatever their number, not one transaction.
+/// to its recipes, to its categories and to the appliances of the venue. Four reads whatever their
+/// number, not one transaction.
 pub async fn draft_of_a_sheet_inner<P, R, I, V, E>(
     ports: &CostsPorts<'_, P, R, I, V>,
     sheet: &SheetAsRead,
@@ -167,6 +191,7 @@ where
     P: ArticleReading<Error = E>,
     R: RecipeReading<Error = E> + CategoryReading<Error = E>,
     I: IngredientReading<Error = E>,
+    V: ApplianceReading<Error = E>,
     E: Display,
 {
     Ok(draft_shown(sheet, &known_to_a_draft(ports).await?))
@@ -277,24 +302,59 @@ fn line_shown(line: &recipes::DraftLine, looks: &HashMap<Uuid, DraftLook>) -> Dr
     }
 }
 
-/// A step as the screen shows it, a time too long for a count of minutes left empty.
+/// A step as the screen shows it, a time too long for a count of minutes left empty; under it,
+/// what was read and the appliance of the venue the reading named.
 fn step_shown(step: &recipes::DraftStep) -> DraftStep {
     let minutes = |time: i64| u32::try_from(time).ok();
+    let appliance = step.appliance.as_ref().and_then(|appliance| {
+        minutes(appliance.minutes).map(|minutes| DraftAppliance {
+            name: appliance.name.clone(),
+            appliance_id: appliance.appliance_id.map(|id| id.to_string()),
+            minutes,
+            time_shown: minutes_shown(minutes),
+        })
+    });
+    let text_read_shown = step.text_written.as_deref().map(read_shown);
     DraftStep {
         text: step.text.clone(),
-        text_read_shown: step.text_written.as_deref().map(read_shown),
+        read_shown: said_under(text_read_shown.as_deref(), appliance.as_ref()),
+        text_read_shown,
         working_minutes: step.working_time.and_then(minutes),
         working_shown: step.working_time.and_then(minutes).map(minutes_shown),
         resting_minutes: step.resting_time.and_then(minutes),
         resting_shown: step.resting_time.and_then(minutes).map(minutes_shown),
-        appliance: step.appliance.as_ref().and_then(|(name, time)| {
-            minutes(*time).map(|minutes| DraftAppliance {
-                name: name.clone(),
-                minutes,
-                time_shown: minutes_shown(minutes),
-            })
-        }),
+        appliance,
     }
+}
+
+/// What is said under a step: what was read, then the appliance of the venue the reading named,
+/// `Lu « pétrir 5 min + sel », au batteur mélangeur de l'établissement`; none when neither is.
+fn said_under(read: Option<&str>, appliance: Option<&DraftAppliance>) -> Option<String> {
+    let of_the_venue = appliance
+        .filter(|appliance| appliance.appliance_id.is_some())
+        .map(|appliance| {
+            format!(
+                "au {} de l'établissement",
+                with_its_first_letter(&appliance.name, char::to_lowercase)
+            )
+        });
+    match (read, of_the_venue) {
+        (Some(read), Some(of_the_venue)) => Some(format!("{read}, {of_the_venue}")),
+        (Some(read), None) => Some(read.to_string()),
+        (None, Some(of_the_venue)) => {
+            Some(with_its_first_letter(&of_the_venue, char::to_uppercase))
+        }
+        (None, None) => None,
+    }
+}
+
+/// A text with its first letter changed: small inside a sentence (`batteur mélangeur`), or a
+/// capital at its start (`Au batteur mélangeur`).
+fn with_its_first_letter<C: Iterator<Item = char>>(text: &str, changed: fn(char) -> C) -> String {
+    let mut characters = text.chars();
+    characters.next().map_or_else(String::new, |first| {
+        changed(first).collect::<String>() + characters.as_str()
+    })
 }
 
 /// A time of a step in whole minutes as a recipe writes it (`45 min`, `1 h 30`).
@@ -549,7 +609,7 @@ fn steps_read(typed: &[DraftStepCreation]) -> Result<Vec<StepContent>, ErrorDto>
                 text: step.text.clone(),
                 working_time: minutes_of(&field("workingTime"), step.working_time.as_deref())?,
                 appliance: appliance.map(str::to_string),
-                appliance_id: None,
+                appliance_id: step.appliance_id.map(Into::into),
                 appliance_time: minutes_of(
                     &field("applianceTime"),
                     step.appliance_time.as_deref(),

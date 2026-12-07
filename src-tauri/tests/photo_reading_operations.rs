@@ -6,6 +6,7 @@
 #[allow(dead_code, reason = "each test file uses a part of the support")]
 mod costs_support;
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -17,9 +18,10 @@ use comptoir_lib::commands::{
 };
 use comptoir_lib::contract::{ErrorDto, PhotoGiven, PhotoReading, ReadingFailureKind};
 use comptoir_lib::photo_reading::failure_shown;
+use comptoir_profitability::testing::an_appliance;
 use comptoir_recipes::{
-    LineAsRead, NamesKnown, PhotoShows, ReadAndProposed, ReadingFailure, RecipeSheetReading,
-    SheetAsRead,
+    ApplianceAsRead, LineAsRead, NamesKnown, PhotoShows, ReadAndProposed, ReadingFailure,
+    RecipeSheetReading, SheetAsRead, StepAsRead, TimeAsRead,
 };
 use costs_support::{Kept, Station};
 use tokio::sync::Semaphore;
@@ -374,5 +376,114 @@ fn cpt_24_8_ac3_each_failure_is_said_in_the_words_of_the_mockup() {
     assert_eq!(
         said(ReadingFailure::PhotoUnreadable).1,
         "JPEG, PNG, HEIC ou WebP, jusqu'à 30 Mo."
+    );
+}
+
+/// A reading that keeps the names it was told and answers the brioche of CPT-11.11 at once: its
+/// kneading on "batteur melangeur" for 5 minutes, its baking on "Four à sole" for 20 (examples).
+#[derive(Default)]
+struct BriocheReading {
+    told: Mutex<Vec<NamesKnown>>,
+}
+
+impl RecipeSheetReading for BriocheReading {
+    async fn read_sheet(
+        &self,
+        _jpeg: &[u8],
+        names: &NamesKnown,
+    ) -> Result<SheetAsRead, ReadingFailure> {
+        self.told.lock().expect("the names").push(names.clone());
+        let on = |text: &str, name: &str, minutes: i64| StepAsRead {
+            text: ReadAndProposed::as_written(text),
+            appliance: Some(ApplianceAsRead {
+                name: name.to_string(),
+                time: TimeAsRead {
+                    written: format!("{minutes} min"),
+                    minutes,
+                },
+            }),
+            ..StepAsRead::default()
+        };
+        Ok(SheetAsRead {
+            steps: vec![
+                on("Pétrir 5 min.", "batteur melangeur", 5),
+                on("Cuire 20 min.", "Four à sole", 20),
+            ],
+            ..the_cake_of_the_mockup()
+        })
+    }
+}
+
+/// What the reading of the brioche was told and the appliance of each step of its draft, its
+/// name and its identifier, on the station given.
+async fn the_brioche_read_on(station: &Station) -> (NamesKnown, Vec<(String, Option<String>)>) {
+    let reader = PhotoReader::new(JourneysPreparation, BriocheReading::default());
+    start_photo_reading_inner(&reader, &a_key(), &station.ports(), a_photo())
+        .await
+        .expect("started");
+    let mut standing = read_photo_reading_inner(&reader);
+    for _ in 0..200 {
+        if standing != PhotoReading::Reading {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        standing = read_photo_reading_inner(&reader);
+    }
+    let PhotoReading::Drafted { draft } = standing else {
+        panic!("a draft: {standing:?}");
+    };
+    let told = reader.reading.told.lock().expect("the names").clone();
+    let [names] = told.as_slice() else {
+        panic!("one reading: {told:?}");
+    };
+    let appliances = draft
+        .steps
+        .iter()
+        .filter_map(|step| step.appliance.as_ref())
+        .map(|appliance| (appliance.name.clone(), appliance.appliance_id.clone()))
+        .collect();
+    (names.clone(), appliances)
+}
+
+#[tokio::test]
+async fn cpt_11_11_ac1_the_reading_is_told_the_names_of_the_appliances_and_a_step_uses_the_one_it_names()
+ {
+    let mixer = uuid::Uuid::from_u128(0x0000_0000_0000_4000_8000_0000_0000_0402);
+    let station = Kept::default()
+        .holding_appliance(an_appliance().named("Four ventilé").build())
+        .holding_appliance(
+            an_appliance()
+                .with_id(mixer.into())
+                .named("Batteur mélangeur")
+                .build(),
+        )
+        .on("2026-12-06");
+
+    let (names, appliances) = the_brioche_read_on(&station).await;
+
+    assert_eq!(
+        names.appliances,
+        vec!["Batteur mélangeur".to_string(), "Four ventilé".to_string()]
+    );
+    assert_eq!(
+        appliances,
+        vec![
+            ("Batteur mélangeur".to_string(), Some(mixer.to_string())),
+            ("Four à sole".to_string(), None),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn cpt_11_11_ac4_a_venue_without_an_appliance_tells_none_and_every_name_read_stays_alone() {
+    let (names, appliances) = the_brioche_read_on(&station()).await;
+
+    assert!(names.appliances.is_empty());
+    assert_eq!(
+        appliances,
+        vec![
+            ("Batteur melangeur".to_string(), None),
+            ("Four à sole".to_string(), None),
+        ]
     );
 }

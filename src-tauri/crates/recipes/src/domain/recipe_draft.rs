@@ -8,6 +8,7 @@ use comptoir_kernel::{
     Dimension, Quantity, Ratio, Sign, Unit, folded_for_a_search, holds_the_search,
 };
 
+use super::appliance::{Appliance, ApplianceId};
 use super::category::CategoryId;
 use super::ingredient::{Article, ArticleId};
 use super::recipe::RecipeId;
@@ -27,12 +28,14 @@ pub struct CategoryNamed {
     pub name: String,
 }
 
-/// What a draft is matched to: the articles, the recipes and the categories of the station.
+/// What a draft is matched to: the articles, the recipes and the categories of the station, and
+/// the appliances of the venue.
 #[derive(Debug, Clone, Copy)]
 pub struct Known<'a> {
     pub articles: &'a [Article],
     pub recipes: &'a [RecipeNamed],
     pub categories: &'a [CategoryNamed],
+    pub appliances: &'a [Appliance],
 }
 
 /// The category the draft proposes: one of the station, or a new one, created with the recipe.
@@ -106,6 +109,17 @@ pub struct DraftYield {
     pub noun: Option<String>,
 }
 
+/// The appliance of a step of the draft and its time in whole minutes: the appliance of the venue
+/// whose name the reading wrote, without regard to its accents or the case of its letters, by its
+/// identifier and its name as it is written now; or else the name read alone, with its capital.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DraftAppliance {
+    pub name: String,
+    /// The appliance of the venue the name is, none for a name the venue does not have.
+    pub appliance_id: Option<ApplianceId>,
+    pub minutes: i64,
+}
+
 /// A step of the draft: its text as proposed, and as written when the two differ; its times in
 /// whole minutes, each none when the words of the sheet do not hold it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,7 +129,7 @@ pub struct DraftStep {
     pub working_time: Option<i64>,
     pub resting_time: Option<i64>,
     /// The appliance and its time, such as "Four ventilé" for 45 minutes.
-    pub appliance: Option<(String, i64)>,
+    pub appliance: Option<DraftAppliance>,
 }
 
 /// A recipe as the core read it from a sheet: what the person checks before it is created.
@@ -158,7 +172,11 @@ pub fn draft_of(sheet: &SheetAsRead, known: &Known<'_>) -> RecipeDraft {
             .iter()
             .map(|line| line_of(line, known.articles, known.recipes))
             .collect(),
-        steps: sheet.steps.iter().map(step_of).collect(),
+        steps: sheet
+            .steps
+            .iter()
+            .map(|step| step_of(step, known.appliances))
+            .collect(),
     }
 }
 
@@ -454,8 +472,10 @@ fn time_checked(time: &TimeAsRead) -> Option<i64> {
 }
 
 /// A step of the draft: its text proposed, and as written when they differ, and the times the
-/// reading sorted, each checked against the words of the sheet. Nothing is guessed from the text.
-fn step_of(step: &StepAsRead) -> DraftStep {
+/// reading sorted, each checked against the words of the sheet; its appliance the one of the venue
+/// whose folded name is the one read, as for a step typed by hand, or the name read alone. Nothing
+/// is guessed from the text.
+fn step_of(step: &StepAsRead, appliances: &[Appliance]) -> DraftStep {
     let (text, text_written) = kept_and_written(&step.text);
     DraftStep {
         text: text.unwrap_or_default(),
@@ -465,7 +485,27 @@ fn step_of(step: &StepAsRead) -> DraftStep {
         appliance: step.appliance.as_ref().and_then(|appliance| {
             let name = with_its_capital(&appliance.name);
             let minutes = time_checked(&appliance.time)?;
-            (!name.is_empty()).then_some((name, minutes))
+            if name.is_empty() {
+                return None;
+            }
+            let folded = folded_for_a_search(&name);
+            Some(
+                match appliances
+                    .iter()
+                    .find(|known| folded_for_a_search(known.name.value()) == folded)
+                {
+                    Some(known) => DraftAppliance {
+                        name: known.name.value().to_string(),
+                        appliance_id: Some(known.id),
+                        minutes,
+                    },
+                    None => DraftAppliance {
+                        name,
+                        appliance_id: None,
+                        minutes,
+                    },
+                },
+            )
         }),
     }
 }

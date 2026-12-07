@@ -8,6 +8,14 @@ import type {
   PhotoReading,
   RecipeDraft,
 } from "../api/bindings.ts";
+import {
+  applianceOf,
+  CHILLER,
+  HOB,
+  MIXER,
+  OVEN as THE_OVEN,
+} from "../testing/appliances-of-the-example.ts";
+import { aCategory } from "../testing/category-builder.ts";
 import { answerCommand, failCommand } from "../testing/command-answers.ts";
 import { anIngredientProposal } from "../testing/component-proposal-builder.ts";
 import { aRecipe } from "../testing/recipe-builder.ts";
@@ -28,6 +36,7 @@ const BUTTER = "00000000-0000-4000-8000-000000000a03";
 const EGGS = "00000000-0000-4000-8000-000000000a04";
 const POPPY = "00000000-0000-4000-8000-000000000a05";
 const CAKE = "00000000-0000-4000-8000-000000000a10";
+const OVEN = "00000000-0000-4000-8000-000000000d01";
 
 const NNBSP = " ";
 
@@ -103,6 +112,7 @@ const DRAFT: RecipeDraft = {
     {
       text: "Blanchir les oeufs et le sucre, ajouter les zestes.",
       textReadShown: null,
+      readShown: null,
       workingMinutes: 10,
       workingShown: "10 min",
       restingMinutes: null,
@@ -112,15 +122,17 @@ const DRAFT: RecipeDraft = {
     {
       text: "Cuire à 165 °C.",
       textReadShown: null,
+      readShown: null,
       workingMinutes: null,
       workingShown: null,
       restingMinutes: null,
       restingShown: null,
-      appliance: { name: "Four ventilé", minutes: 45, timeShown: "45 min" },
+      appliance: { name: "Four ventilé", applianceId: OVEN, minutes: 45, timeShown: "45 min" },
     },
     {
       text: "Imbiber de sirop de citron à la sortie du four.",
       textReadShown: null,
+      readShown: null,
       workingMinutes: null,
       workingShown: null,
       restingMinutes: null,
@@ -137,7 +149,7 @@ const DRAFTED: PhotoReading = { state: "drafted", draft: DRAFT };
 
 const STEPS_SENT: DraftCreation["steps"] = [
   { text: "Blanchir les oeufs et le sucre, ajouter les zestes.", workingTime: "10" },
-  { text: "Cuire à 165 °C.", appliance: "Four ventilé", applianceTime: "45" },
+  { text: "Cuire à 165 °C.", applianceId: OVEN, applianceTime: "45" },
   { text: "Imbiber de sirop de citron à la sortie du four." },
 ];
 
@@ -441,6 +453,7 @@ const OF_THE_MOCKUP_DRAFT: RecipeDraft = {
     {
       text: "Blanchir les oeufs et le sucre, ajouter les zestes",
       textReadShown: null,
+      readShown: null,
       workingMinutes: 10,
       workingShown: "10 min",
       restingMinutes: null,
@@ -450,6 +463,7 @@ const OF_THE_MOCKUP_DRAFT: RecipeDraft = {
     {
       text: "Incorporer la farine et le pavot, puis le beurre fondu",
       textReadShown: null,
+      readShown: null,
       workingMinutes: 10,
       workingShown: "10 min",
       restingMinutes: null,
@@ -459,11 +473,12 @@ const OF_THE_MOCKUP_DRAFT: RecipeDraft = {
     {
       text: "Cuire à 165 °C",
       textReadShown: null,
+      readShown: null,
       workingMinutes: null,
       workingShown: null,
       restingMinutes: null,
       restingShown: null,
-      appliance: { name: "Four ventilé", minutes: 45, timeShown: "45 min" },
+      appliance: { name: "Four ventilé", applianceId: OVEN, minutes: 45, timeShown: "45 min" },
     },
   ],
   linesToReview: 0,
@@ -521,9 +536,12 @@ const read = (written: string) => `Lu «${NNBSP}${written}${NNBSP}»`;
 // What was read in an accessible description, whose spaces are plain ones.
 const described = (written: string) => `Lu « ${written} »`;
 
-function aStep(step: Partial<RecipeDraft["steps"][number]> & { readonly text: string }) {
+function aStep(
+  step: Partial<RecipeDraft["steps"][number]> & { readonly text: string },
+): RecipeDraft["steps"][number] {
   return {
     textReadShown: null,
+    readShown: step.textReadShown ?? null,
     workingMinutes: null,
     workingShown: null,
     restingMinutes: null,
@@ -562,7 +580,7 @@ const THE_BRIOCHE: RecipeDraft = {
     aStep({
       text: "Pétrir 5 min, puis ajouter le sel.",
       textReadShown: read("petrir 5 min de pétrissage + sel"),
-      appliance: { name: "Pétrin", minutes: 5, timeShown: "5 min" },
+      appliance: { name: "Pétrin", applianceId: null, minutes: 5, timeShown: "5 min" },
     }),
     aStep({
       text: "Laisser pousser 1 h à 1 h 15 à température ambiante.",
@@ -590,6 +608,7 @@ async function openTheBrioche(page: Page, state: string): Promise<void> {
     arguments: [],
     answer: { state: "drafted", draft: THE_BRIOCHE },
   });
+  answerCommand(page, { command: "listAppliances", arguments: [], answer: [] });
   answerCommand(page, {
     command: "readReadingPhoto",
     arguments: [],
@@ -699,4 +718,260 @@ test("Recette rc.5, entries 11, 12 and 19: the times of a step say work, rest an
   await create(page).click();
 
   await expect.poll(() => created.length).toBe(1);
+});
+
+// CPT-11.11: the fictional brioche of the mockups `Photo-appareils` and `Photo-appareil-relier`,
+// read on a venue whose appliances are those of the example data of M2: its kneading on the venue's
+// "Batteur mélangeur", its baking on "Four à sole", which the venue does not have.
+const VIENNOISERIES = aCategory()
+  .withId("00000000-0000-4000-8000-0000000005c6")
+  .named("Viennoiseries")
+  .coloured("gold")
+  .withIcon("croissant")
+  .build();
+const THE_VENUES_APPLIANCES = [MIXER, CHILLER, THE_OVEN, HOB];
+const OF_THAT_NAME = "aucun appareil de ce nom";
+const DECK_OVEN_BAKING = "Four à sole 20 min";
+
+const THE_BRIOCHE_OF_THE_VENUE: RecipeDraft = {
+  name: "Brioche",
+  nameReadShown: null,
+  category: { kind: "existing", id: VIENNOISERIES.id, name: VIENNOISERIES.name },
+  yield: { written: "2 moules", quantity: pieces("2"), noun: "moules" },
+  lines: [
+    aLine({
+      written: "500 g farine",
+      content: { kind: "article", id: FLOUR, name: "Farine T55", icon: "farine" },
+      quantity: grams("500"),
+    }),
+    aLine({
+      written: "250 g lait",
+      content: { kind: "new_ingredient", name: "Lait", unit: "gram", icon: "milk" },
+      quantity: grams("250"),
+    }),
+    aLine({
+      written: "100 g beurre",
+      content: { kind: "article", id: BUTTER, name: "Beurre doux", icon: "beurre" },
+      quantity: grams("100"),
+    }),
+  ],
+  steps: [
+    aStep({
+      text: "Pétrir 5 min, puis ajouter le sel.",
+      textReadShown: read("petrir 5 min + sel"),
+      readShown: `${read("petrir 5 min + sel")}, au batteur mélangeur de l'établissement`,
+      appliance: { name: MIXER.name, applianceId: MIXER.id, minutes: 5, timeShown: "5 min" },
+    }),
+    aStep({
+      text: "Laisser pousser 1 h à 1 h 15.",
+      textReadShown: read("laisser pousser 1h à 1h15"),
+      restingMinutes: 75,
+      restingShown: "1 h 15",
+    }),
+    aStep({ text: "Façonner.", workingMinutes: 10, workingShown: "10 min" }),
+    aStep({
+      text: "Cuire 20 min à 180 °C.",
+      textReadShown: read("cuire 20 min four à sole 180"),
+      appliance: { name: "Four à sole", applianceId: null, minutes: 20, timeShown: "20 min" },
+    }),
+  ],
+  linesToReview: 0,
+  linesToReviewShown: null,
+  toReviewLeftShown: [null],
+};
+
+/** What the brioche of the venue sends, its last step's appliance as the test gives it. */
+function theBriocheSent(baking: Partial<DraftCreation["steps"][number]>): DraftCreation {
+  return {
+    name: "Brioche",
+    yield: { value: "2", unit: "piece" },
+    yieldNoun: "moules",
+    categoryId: VIENNOISERIES.id,
+    lines: [
+      { content: { kind: "article", id: FLOUR }, quantity: { value: "500", unit: "gram" } },
+      {
+        content: { kind: "new_ingredient", name: "Lait", unit: "gram" },
+        quantity: { value: "250", unit: "gram" },
+      },
+      { content: { kind: "article", id: BUTTER }, quantity: { value: "100", unit: "gram" } },
+    ],
+    steps: [
+      { text: "Pétrir 5 min, puis ajouter le sel.", applianceId: MIXER.id, applianceTime: "5" },
+      { text: "Laisser pousser 1 h à 1 h 15.", restingTime: "75" },
+      { text: "Façonner.", workingTime: "10" },
+      { text: "Cuire 20 min à 180 °C.", applianceTime: "20", ...baking },
+    ],
+  };
+}
+
+async function openTheBriocheOfTheVenue(page: Page, state: string): Promise<void> {
+  answerTheRecipes(page, OF_THE_MOCKUP);
+  answerCommand(page, {
+    command: "readPhotoReading",
+    arguments: [],
+    answer: { state: "drafted", draft: THE_BRIOCHE_OF_THE_VENUE },
+  });
+  answerCommand(page, {
+    command: "readReadingPhoto",
+    arguments: [],
+    answer: { name: "fiche-brioche.jpg", jpeg: PHOTO },
+  });
+  answerCommand(page, {
+    command: "listCategories",
+    arguments: [],
+    answer: { categories: [...CATEGORIES, VIENNOISERIES] },
+  });
+  answerCommand(page, {
+    command: "listAppliances",
+    arguments: [],
+    answer: THE_VENUES_APPLIANCES,
+  });
+  await openScreen(page, { screen: Screen.RecipePhoto, state });
+  await expect(page.getByRole("textbox", { name: "Nom", exact: true })).toHaveValue("Brioche");
+}
+
+/** The name of the appliance of the baking, which opens its menu. */
+const theBaking = (page: Page) =>
+  page.getByRole("button", { name: `Appareil de l'étape${NNBSP}: ${DECK_OVEN_BAKING}` });
+
+/** Creates the brioche of the venue, and answers the call that sends what the test gives. */
+function created(page: Page, baking: Partial<DraftCreation["steps"][number]>) {
+  const sent = answerCommand(page, {
+    command: "createRecipeFromDraft",
+    arguments: [theBriocheSent(baking)],
+    answer: { id: BRIOCHE, articlesCreated: [], createdShown: "Recette créée depuis la photo." },
+  });
+  answerTheRecipePage(page, {
+    recipe: aRecipe().withId(BRIOCHE).build(),
+    cost: aRecipeCost().build(),
+  });
+  return sent;
+}
+
+test("CPT-11.11 AC1, AC2 and AC5: a step uses the venue's appliance it names, one the venue does not have is marked beside its name, as in Photo-appareils", async ({
+  page,
+}) => {
+  await openTheBriocheOfTheVenue(page, "appliances");
+
+  const kneading = stepOf(page, "Pétrir 5 min, puis ajouter le sel.");
+  await expect(kneading).toContainText("Batteur mélangeur 5 min");
+  await expect(kneading).toContainText(
+    `${read("petrir 5 min + sel")}, au batteur mélangeur de l'établissement`,
+  );
+  await expect(kneading).not.toContainText(OF_THAT_NAME);
+  const baking = stepOf(page, "Cuire 20 min à 180 °C.");
+  await expect(baking.locator(".ui-tag")).toHaveText(OF_THAT_NAME);
+  await expect(theBaking(page)).toHaveText(DECK_OVEN_BAKING);
+  await expect(page.getByText("Les appareils lus sont ceux de l'établissement.")).toBeVisible();
+  await keepScreen(page);
+});
+
+test("CPT-11.11 AC2 and AC3: Garder keeps the mark and the recipe keeps the name on its step without an appliance", async ({
+  page,
+}) => {
+  await openTheBriocheOfTheVenue(page, "appliance-kept");
+  const sent = created(page, { appliance: "Four à sole" });
+
+  await theBaking(page).click();
+  await page
+    .getByRole("menuitem", { name: `Garder «${NNBSP}Four à sole${NNBSP}» sans appareil` })
+    .click();
+
+  await expect(stepOf(page, "Cuire 20 min à 180 °C.").locator(".ui-tag")).toHaveText(OF_THAT_NAME);
+  await create(page).click();
+  await expect.poll(() => sent.length).toBe(1);
+});
+
+test("CPT-11.11 AC3 and AC5: the name opens the venue's appliances with their power, then Créer and Garder, as in Photo-appareil-relier; Four ventilé chosen is the step's", async ({
+  page,
+}) => {
+  await openTheBriocheOfTheVenue(page, "appliance-link");
+  const sent = created(page, { applianceId: THE_OVEN.id });
+
+  await theBaking(page).click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    `${MIXER.name}${MIXER.power}`,
+    `${CHILLER.name}${CHILLER.power}`,
+    `${THE_OVEN.name}${THE_OVEN.power}`,
+    `${HOB.name}${HOB.power}`,
+    `Créer l'appareil «${NNBSP}Four à sole${NNBSP}»…`,
+    `Garder «${NNBSP}Four à sole${NNBSP}» sans appareil`,
+  ]);
+  await expect(menu.getByRole("menuitem").first()).toBeFocused();
+  await keepScreen(page);
+  await menu.getByRole("menuitem", { name: /Four ventilé/u }).click();
+
+  const baking = stepOf(page, "Cuire 20 min à 180 °C.");
+  await expect(baking.locator(".ui-tag")).toHaveCount(0);
+  await expect(baking).toContainText("Four ventilé 20 min");
+  await create(page).click();
+  await expect.poll(() => sent.length).toBe(1);
+});
+
+test("CPT-11.11 AC3: Créer l'appareil « Four à sole »… with 9 kW and 100 % creates it, and the step uses it; a power refused is said on its field", async ({
+  page,
+}) => {
+  await openTheBriocheOfTheVenue(page, "appliance-created");
+  const deckOven = applianceOf("00000000-0000-4000-8000-000000011605", "Four à sole", "9", "100");
+  const utilisation = `100${"\u00a0"}%`;
+  failCommand(page, {
+    command: "createAppliance",
+    arguments: [{ name: "Four à sole", power: "0", utilisation }],
+    refusal: {
+      kind: "invalid_input",
+      message: "An example of a message.",
+      data: { field: "power", reason: "not_above_zero" },
+    },
+  });
+  const made = answerCommand(page, {
+    command: "createAppliance",
+    arguments: [{ name: "Four à sole", power: "9 kW", utilisation }],
+    answer: deckOven,
+  });
+  answerCommand(page, {
+    command: "checkApplianceEnergy",
+    arguments: [{ power: "9 kW", utilisation, time: "20" }],
+    answer: {
+      said: `Énergie de l'étape${NNBSP}: 9${"\u00a0"}kW × 20 min × 100${"\u00a0"}% × 0,25${"\u00a0"}€ = 0,75${"\u00a0"}€`,
+      isMissing: false,
+    },
+  });
+  failCommand(page, {
+    command: "checkApplianceEnergy",
+    arguments: [{ power: "0", utilisation, time: "20" }],
+    refusal: {
+      kind: "invalid_input",
+      message: "An example of a message.",
+      data: { field: "power", reason: "not_above_zero" },
+    },
+  });
+  const sent = created(page, { applianceId: deckOven.id });
+
+  await theBaking(page).click();
+  await page
+    .getByRole("menuitem", { name: `Créer l'appareil «${NNBSP}Four à sole${NNBSP}»…` })
+    .click();
+  const popover = page.getByRole("dialog", {
+    name: `Créer l'appareil «${NNBSP}Four à sole${NNBSP}»`,
+  });
+  const power = popover.getByRole("textbox", { name: "Puissance" });
+  await expect(power).toBeFocused();
+  await expect(popover.getByRole("textbox", { name: "Utilisation" })).toHaveValue(utilisation);
+  await power.fill("0");
+  await popover.getByRole("button", { name: "Créer", exact: true }).click();
+  await expect(power).toHaveAccessibleDescription(
+    "Écris une puissance au-dessus de zéro, comme 6 kW.",
+  );
+  await power.fill("9 kW");
+  await expect(popover).toContainText("= 0,75");
+  await popover.getByRole("button", { name: "Créer", exact: true }).click();
+
+  await expect(popover).toBeHidden();
+  expect(made).toHaveLength(1);
+  const baking = stepOf(page, "Cuire 20 min à 180 °C.");
+  await expect(baking.locator(".ui-tag")).toHaveCount(0);
+  await expect(baking).toContainText("Four à sole 20 min");
+  await create(page).click();
+  await expect.poll(() => sent.length).toBe(1);
 });
