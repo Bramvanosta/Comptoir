@@ -96,6 +96,7 @@ M2 runs in this order, rewritten on 2026-12-04 for the Rust core and on the Prun
 5. The screens, on Prune A: CPT-14.8 (the preferences of the station and the button "Main d'oeuvre"), CPT-12.6 (Rentabilité in the sidebar), CPT-12.4 and CPT-12.9 (Établissement), CPT-11.10 then CPT-11.6 (Appareils) then CPT-11.11 (the appliances in the reading of a photo), CPT-14.3 (the cost in the inspector), CPT-11.7 (the costs of the steps), CPT-13.11, CPT-13.5 and CPT-13.10 (Canaux), CPT-14.7 (the channel cards), CPT-14.4 (the list of recipes).
 6. The drinks (decided on 2026-12-04): CPT-14.13 (a component on demand, out of the cost), CPT-14.14 (the drinks and the table of a category of cups).
 7. The tools of the local MCP server, CPT-14.5 and CPT-14.11, and the journeys, CPT-14.10.
+8. The guide of the connector (decided on 2026-12-07): CPT-14.15.
 
 The tickets of M2 were first written for the web on 2026-12-01, read by an independent agent and rewritten on its findings; the points that are a choice were framing lot 11, decided on 2026-12-01.
 

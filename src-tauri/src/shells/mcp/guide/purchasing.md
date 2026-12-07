@@ -1,0 +1,36 @@
+# Purchasing
+
+## What it holds
+
+- An **article** is what the venue buys: a name, a type (`ingredient`, `packaging`,
+  `resold_as_it_is`), a unit (`gram`, `kilogram`, `millilitre`, `litre`, `piece`), and the weight of
+  a piece or of a litre when known, which lets a quantity convert between units.
+- A **supplier** sells offers. An **offer** is an article sold by a supplier in a pack
+  (`packSize`), with optional details: pack name, brand, range, label, link, note.
+- A **purchase price** is the price of an offer's pack excluding tax, from a day. The current
+  price of an offer is the one with the latest date up to today: a price dated tomorrow waits.
+- The **unit price** of an article is the price of its preferred offer divided by its pack size.
+  When there is none, `not_priced` says why: `no_offer`, `no_price` or `pack_does_not_convert`.
+- **Variants** split an article sold in kinds that cost differently (an example: a flour of two
+  types). Each variant has its offers and its preferred offer; one variant is the variant for the
+  article, which gives the article its unit price.
+
+## Reading
+
+- `list_articles`: every article with its unit price today, or why it has none.
+- `read_article`: one article, its offers with their details, and its variants.
+- `list_purchase_prices_of_offer`: the price history of one offer.
+- `list_suppliers`: the suppliers.
+
+## Writing
+
+- `create_article`, `change_article`.
+- `create_supplier`, `change_supplier`.
+- `add_offer` (with `variantId` for an article with variants), `change_offer`,
+  `choose_preferred_offer`.
+- `create_variants` turns an article without variants into one with two, `add_variant`,
+  `change_variant`, `choose_variant_for_article`.
+- `add_purchase_price` for a new price from a day, `correct_purchase_price` for a price typed wrong.
+
+To price a new article: `create_article`, `create_supplier` if new, `add_offer`, then
+`add_purchase_price`. The first offer of an article becomes its preferred one.
