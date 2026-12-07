@@ -20,7 +20,8 @@ comptoir-purchasing = { workspace = true }
 comptoir-recipes = { workspace = true }
 # The assistant: the port of the ledger of the readings by AI, which this crate implements.
 comptoir-assistant = { workspace = true }
-# Profitability: the port of its venue, which this crate implements.
+# Profitability: the ports of its venue, its fixed charges and the settings of its work, which
+# this crate implements.
 comptoir-profitability = { workspace = true }
 # The icon an article kept before its column is given: the one its name suggests.
 comptoir-icons = { workspace = true }
@@ -55,7 +56,8 @@ comptoir-assistant = { workspace = true, features = ["test-support"] }
 comptoir-purchasing = { workspace = true, features = ["test-support"] }
 # The contract suites of Recipes, and their builders.
 comptoir-recipes = { workspace = true, features = ["test-support"] }
-# The contract suite of the venue, and its builder.
+# The contract suites of the venue, the fixed charges and the settings of the work, and their
+# builders.
 comptoir-profitability = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 # The time at the station a test fixes, for a page of the journal.

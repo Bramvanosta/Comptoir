@@ -1342,7 +1342,8 @@ remove an amount, delete a charge, each in one unit that reads the charge for a 
 asked or today at the venue. Each refusal is a `FixedChargeOutcome` with its field. Journaled:
 object kind `fixed-charge`, field `name`; `fixed-charge-amount`, fields `chargeId`, `date`,
 `amount` (the exact wire form of a ratio) and `period` (`month`, `year`). Their contract suite
-(`fixed_charges_contract!`) runs in memory; its SQLite adapter is CPT-12.7, its commands CPT-12.8.
+(`fixed_charges_contract!`) runs in memory and on SQLite (see "Since CPT-12.7"); their commands
+are CPT-12.8.
 
 Since CPT-12.2 the settings of the work of the venue are dated values of `comptoir-profitability`,
 each with its history (`History`): the target hourly rate (`TargetHourlyRate`), an amount of an
@@ -1361,8 +1362,8 @@ the venue (`WorkSettingReading`). Each refusal is a `WorkSettingOutcome` with it
 settings share one body of each use case, through a private trait over the port per setting.
 Journaled: object kind `target-hourly-rate`, fields `date` and `amount`; `production-hours`,
 fields `date`, `hoursPerWeek` (the exact wire form of a ratio) and `weeksPerYear` (a whole
-number). Their contract suite (`work_settings_contract!`) runs in memory; its SQLite adapter is
-CPT-12.7, its commands CPT-12.8.
+number). Their contract suite (`work_settings_contract!`) runs in memory and on SQLite (see
+"Since CPT-12.7"); their commands are CPT-12.8.
 
 Since CPT-12.3 the hourly cost of the workshop is a value of `comptoir-profitability`
 (`WorkshopHourlyCost`), computed and never stored: on a day, the fixed charges per month of that
@@ -1374,6 +1375,30 @@ day (`total_per_month_on`) divided by the production hours of the month of that 
 (`FixedChargeReading`) and the production hours (`WorkSettingReading`), whose errors are of one
 type, on the day asked or today at the venue. Nothing is written, so nothing is journaled; its
 command is CPT-12.8.
+
+Since CPT-12.7 the fixed charges and the settings of the work are kept on SQLite
+(`src/fixed_charges.rs`, `src/work_settings.rs` of `comptoir-sqlite`). A charge is a row of
+`fixed_charge` (migration `0021_create_fixed_charge.sql`), its name and its `folded_name`, folded
+as a search folds it and unique (`fixed_charge_folded_name_unique`), and its amounts rows of
+`fixed_charge_amount`, each with its charge, its date as the text `YYYY-MM-DD`, its amount as two
+`TEXT` columns and its period (`month`, `year`), one per charge and day
+(`fixed_charge_amount_one_per_charge_and_date`); the foreign key on the charge has no cascade, so
+`remove_fixed_charge` deletes the amounts, then the charge, in the unit whose entries journal each
+amount before the charge. A charge is read with its amounts through the domain, so a charge kept
+without an amount is a corrupted row whose read fails naming it; the list reads the charges and the
+amounts in two statements of one transaction. The target hourly rate and the production hours are
+rows of `target_hourly_rate` and `production_hours` (migration
+`0022_create_target_hourly_rate_and_production_hours.sql`), one per date (a unique constraint on
+`date`), the rate and the hours per week as two `TEXT` columns above zero, the weeks a whole number
+from 1 to 52; a setting is read whole as its history, the value of a day chosen by the domain from
+the day given, never the date of the database. A name taken and a date that has a value are
+answered by the unique constraint as values (`ON CONFLICT ... DO NOTHING`, a rename guarded by the
+name being free), so no constraint fails in front of a caller; two units on two connections follow
+each other under `BEGIN IMMEDIATE`, the second reading what the first kept and refused on its
+field. The reads are implemented on `SqliteWriteUnit` and on `SqliteReadUnit`. The four tables
+are data: they travel in an export and an import as every table of the migrations does, and an
+export of M1, which has none of them, imports with no charge, no rate and no production hours.
+The app crate composes these adapters with the commands of CPT-12.8.
 
 Since CPT-07.18 the steps of a recipe keep positions that follow each other from 1: an addition
 takes the next place, a removal and a move renumber the others, and `Recipe::of` checks the
