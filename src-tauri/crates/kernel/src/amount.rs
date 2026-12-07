@@ -102,4 +102,21 @@ impl Amount {
         let rounded = (&halves * magnitude + denominator) / (&halves * denominator);
         if negative { -rounded } else { rounded }
     }
+
+    /// The fewest whole cents that are this amount or more: 6,861 € is 687 cents, -0,019 € is -1
+    /// cent. A price that must reach a figure, such as a minimum price, is rounded so, never below
+    /// it. A `BigInt`, as `rounded_to_cents` gives.
+    pub fn rounded_up_to_cents(&self) -> BigInt {
+        let cents = self.euros.times(&Ratio::from(CENTS_IN_A_EURO));
+        let (numerator, denominator) = (cents.numerator(), cents.denominator());
+        // The division of a `BigInt` goes toward zero, which is up below zero; above it, a
+        // remainder takes one cent more. The denominator is above zero.
+        let truncated = numerator / denominator;
+        let remainder = numerator % denominator;
+        if remainder.sign() == BigIntSign::Plus {
+            truncated + 1
+        } else {
+            truncated
+        }
+    }
 }

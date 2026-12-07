@@ -34,6 +34,7 @@ use comptoir_kernel::StationTime;
 
 use crate::application::channel_full_costs::ChannelFullCostPorts;
 use crate::application::full_costs::FullCostPorts;
+use crate::application::margins::MarginPorts;
 use crate::application::recipe_costs::{ArticlesToCost, RecipeCostPorts, RecipesToCost};
 use crate::domain::RecipeId;
 use crate::domain::material_cost::{ArticleToCost, ComponentToCost, RecipeToCost};
@@ -91,6 +92,21 @@ impl InMemoryCostsToRead {
             channels: venue,
             sales: venue,
             products,
+        }
+    }
+
+    /// The ports of the margins on what is kept, on a venue that keeps the settings, the channels,
+    /// the sales and the venue itself, the stores in memory of the venue settings for example, and
+    /// on the products to sell given, today read from the time given.
+    pub fn margin_ports<'a, V, P>(
+        &'a self,
+        venue: &'a V,
+        products: &'a P,
+        station_time: &'a dyn StationTime,
+    ) -> MarginPorts<'a, Self, Self, V, V, V, V, V, P, V> {
+        MarginPorts {
+            full_costs: self.channel_full_cost_ports(venue, products, station_time),
+            venue,
         }
     }
 
